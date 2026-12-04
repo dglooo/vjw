@@ -17,10 +17,10 @@ export function ringSize(w: number, h: number, depth = 32, cap = 64 << 20): [num
   return [w, h]
 }
 
-interface Ring { tex: WebGLTexture; depth: number; head: number; filled: number; push(src: WebGLTexture): void; dispose(): void }
+export interface Ring { tex: WebGLTexture; depth: number; head: number; filled: number; push(src: WebGLTexture): void; dispose(): void }
 
 /** Sized from the stage (G1: the drawing buffer is the stage), not the governed internal size; a tile's from its `size`. */
-function ring(gl: WebGL2RenderingContext, size?: readonly [number, number], depth = 32): Ring {
+export function ring(gl: WebGL2RenderingContext, size?: readonly [number, number], depth = 32): Ring {
   const [w, h] = ringSize(size?.[0] ?? gl.drawingBufferWidth, size?.[1] ?? gl.drawingBufferHeight, depth)
   const res = [w, h]
   const tex = gl.createTexture()

@@ -2005,5 +2005,25 @@ const CALIBRATION: SceneDoc = {
   layers: [{ gen: { ref: 'native/calib' }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
 }
 
+// Infernal Echo (user order 2026-12-05, Tier S; scenes/echo.ts): the camera's person, dark in a plasma edge, their past
+// poses rising behind the head. No camera or nobody in frame: the space plays alone, so it needs no camera (not in
+// library.ts CAMERA) and has no presence fade. The def's bind, repeated; ⚡ hit = its flash input (≤ 3 onsets/s): the
+// recursion jumps a copy ahead, and its light. The order's twelve knobs are the def's first twelve inputs.
+const INFERNAL_ECHO: SceneDoc = {
+  v: 1, id: 'builtin:infernal-echo', name: 'Infernal Echo', star: true, // camera (optional)
+  layers: [{
+    gen: {
+      ref: 'native/echo',
+      bind: {
+        bass: { source: 'bass', amount: 1, attack: 0.06, release: 0.35, min: 0, max: 1 }, // the rings and the floor circles swell
+        mid: { source: 'mid', amount: 1, attack: 0.1, release: 0.5, min: 0, max: 1 }, // the trail sways, the space bends
+        high: { source: 'hats', amount: 1, attack: 0.08, release: 0.35, min: 0, max: 1 }, // contours and dust (the highs: no `treb` source in a built-in)
+        ...KICK_HIT, // ⚡
+      },
+    },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+  }],
+}
+
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, ...VS3, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, ...VS3, CALIBRATION]
