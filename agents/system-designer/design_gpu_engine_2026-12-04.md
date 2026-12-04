@@ -677,3 +677,349 @@ The lead picks; these are technical gates. The user's gates stay the creative st
 
 ## §14 Recommendation
 Pick **Variant A**. It meets every requirement with the smallest change. The multipass loop, the compile path with last good, the limiter, the bindings, the masks and the relay exist; A removes the three limits that keep toys out of them: one program per def (F2), one limited pass (F3) and 8-bit compositing (F1). It keeps one document, JSON wiring plus GLSL text, so the end goal (an AI writes, validates and saves a scene) needs no second format and one relay redeploy; multipass and particle toys even travel in today's `push`. It shows the user a new capability after three coder steps and a new look after four, where B shows nothing until its graph runs every old scene. B is the right shape if a node-graph UI or a WebGPU executor becomes a goal, and A does not block it: `splitToy` yields the pass list and the version rule is written (§2.4). C is worth reopening only if opaque 3D meshes with depth become a requirement; until then it buys two render stacks for features nobody ordered. Start with M0 (no code), then stage 1 and stage 2 in two lanes, and decide the post-scene budget line from M1.
+
+
+## Skeptic response
+
+Answer to `agents/architecture-skeptic/skeptic_gpu_engine_2026-12-05.md` §1 (C1–C12) and its LOW list (L1–L8). 2026-12-05, system-designer. Source commit `e3103a1` (branch `dev`): Cosmic Portal is merged.
+
+**How to read it.** The lead's instruction: the main text above is not rewritten. Each change is stated here as **rev 2** of a named section. Where rev 2 and the text above differ, rev 2 wins. Every change names a contract, a stage step, a test id (T-…) or a measured gate.
+
+**Code read again for this answer.** `scenes/portal.ts:1-24,265-346`, `scenes/particles.ts:1-14,133-140`, `gl/live.ts:40-99,286-295,398-436,512-552`, `gl/engine.ts:12-68,98-120`, `gl/post.ts:36-114`, `gl/scene.ts:14-24`, `library.ts:181-205,262-279,326-355`, `edit.ts:9,148-167`, `editor/Shader.tsx:76-131`, `main.tsx`, `app.ts:92-109`, `vite.config.ts:82-89`, and a grep for lines that start `// @`. No measurement was run: this role has no runner. Every number below is cited from a file, or it is named as a gate that the lead runs.
+
+**Result: 12 of 12 findings accepted, none rebutted.** Four details differ from the skeptic's text, each with evidence: C1 (the cost per point is not a constant), C2 (a fade does not double the float pair), C7 (a near-miss is a warning, not an error), C8 (the bottom layer keeps the fast path). Variant A stays the designer's pick; the skeptic's §2 agrees.
+
+| ID | Sev | Answer | The change in one line |
+|---|---|---|---|
+| C1 | HIGH | accept | The measured point ceiling is the commitment; "hundreds of thousands" is a stretch. The 5.0 ms line stays. `portal.ts` joins stage 2. The showcase ships as a twin behind a measured gate. |
+| C2 | HIGH | accept | A post scene's targets are named: `hdr`, a float `tmpF` pair, float `small`. The engine's `temps` stay RGBA8. M1 gets a fifth delta. |
+| C3 | HIGH | accept | The app never replays a suspect: a stored suspect gets the `rework` mark, a draft is parked, relay writes pause. A null-context boot path. A buffer memory cap. |
+| C4 | HIGH | accept | A buffer preview replaces the node's output before the limiters. `still` draws off the stage. |
+| C5 | HIGH | accept | No relay call writes a document that a hand saved: an AI save writes AI documents only, else a new scene. The ring holds AI documents only. `base` is required on every new call that writes. |
+| C6 | MED | accept | The composite clamps colour to ≥ 0 and alpha to 0..1. `mask` reads alpha; a toy keeps its alpha with `// @image alpha`. |
+| C7 | MED | accept | Only a complete directive is a directive. A doubtful line is a comment with a warning. Any other `// @word` line is a comment. |
+| C8 | MED | accept | `below` on the bottom layer reads black. A link names its layer: `layer:<name>`. |
+| C9 | MED | accept | One frame, one slot: onsets in the same frame share one slot of the flash budget. |
+| C10 | MED | accept | An AI save gets the existing `rework` mark: out of rotation until the user removes it. |
+| C11 | MED | accept | `vjw` stays at version 1. Versions and parked drafts live in a second database, `vjw-ai`. |
+| C12 | MED | accept | An `f32` buffer must declare a size. The adaptive count thins by a stride and skips passes that hold state. |
+
+**The skeptic's §2 caveat on the bloom: accepted.** Rev 2 of §6 "Why the bloom mixes": the mix keeps the HDR mean; after the curve the displayed mean can still move, and the scene limiter gates it. So stage 2's gate reports **M3**: `stats.limited` on the showcase with a DnB track. Above 10 % of frames (a proposal, D14), RA3's lever is built: limit a rise by gain.
+
+
+### C1 (HIGH) — accept
+
+**Evidence added.** `scenes/portal.ts:19-22`: 121 760 points; the scene's GL timer p95 is 4.5–5.0 ms in 11 of 12 runs (5.7 in one) while another app shared the GPU; "The points cost .8 ms, the stage .7, the bloom and the tone map the rest". So the private bloom and curve take about 3 ms of that scene. `portal.ts:343-346`: `bloom.apply`, then `composite`.
+
+**One correction, to both documents.** §9 (L585) assumed "The cost per visible point equals the TF natives'", and the skeptic's scenario bills ≥ 6.18 ms for 196 608 points. Portal draws its points the way the `@points` section will (positions from `gl_VertexID`, no buffers: `portal.ts:4-5`), and its header gives them .8 ms for 121 760 points. The GPU3D spike billed 4.67 ms p95 for 131 072 bare points (`design_gpu3d.md:589`). The two numbers are not the same measure (a cost split against a billed p95). Together they still show that the cost is not a constant per point: the sprite's size matters. So the stretch is open: not proven, not excluded.
+
+**Changes.**
+1. **The done criterion's point count (rev 2 of §2.9, §9, §10 item 3; D8).** Committed: the done-criterion built-in ships with the largest `count` at which the whole scene bills p95 ≤ 5.0 ms in M2. The stage 9 report states this measured ceiling as a number. Not promised: "hundreds of thousands". It is the upper range of the `count` slider, under today's L-class rule (`particles.ts:7-8`: a built-in with a count above the shipped one is never starred).
+2. **D3 (rev 2).** No second budget line. The 5.0 ms line stays for every starred scene, post scenes included. A scene above it is L-class: never starred, so it is out of the default rotation (view All, group All: `library.ts:189`). This rule needs no measurement. The lead confirms it before the stage 2 plan.
+3. **M0 (rev 2 of §9): no code, lead-run, idle GPU, ABBA blocks.** M0a: `builtin:cosmic-portal` as merged (its header's numbers had a second app on the GPU). M0b: the 4-layer stand-in of §9 at 65 536, 131 072 and 262 144 points. Both results go into the stage 2 plan as the content's cost.
+4. **`portal.ts` joins stage 2 step 3.** Under `f.hdr` it skips `bloom.apply` and `composite`, and copies its half-float target to the bound one with alpha 1. One curve, never two. So D4 = Cosmic Portal.
+5. **The twin rule (rev 2 of §6 "Showcase").** Stage 2 does not edit `builtin:cosmic-portal`. It adds a twin built-in with `post`. The twin takes the original's place only after three passes: the H2 flash gate; the M1 line below; the user's ok on the before / after stills (S3). Until then the starred scene is untouched.
+6. **The M1 line (a measured gate).** The twin's billed p95 ≤ M0a's p95 + 0.5 ms (a proposal, D14), and ≤ 5.0 ms. In words: the finish with its limiter may cost no more than the private bloom and curve it replaces. If it fails: levers 1–3 of §9, one per run. If it still fails: the twin ships unstarred as L-class, and stage 9 returns to it.
+
+**Why the conflict is closed before the build.** The budget rule (2) and the criterion's wording (1) are fixed before the stage 2 plan. What stays measured is a number, not a decision: the ceiling (M2) and the twin's gate (M1).
+
+**What the recheck can verify.** Rules 1, 2, 4, 5 and 6 are design text. M0a and M0b are measurements the lead runs: they need no code, and this role cannot run them.
+
+
+### C2 (HIGH) — accept
+
+**Evidence.** As the skeptic's: `live.ts:293,533,536,546`, `engine.ts:120`. §6 row 1 named `acc` only.
+
+**Change: the targets of a post scene (rev 2 of §2.6 `gl/live.ts`, §6 row 1).**
+| Target | Format | Owner | Used for |
+|---|---|---|---|
+| `hdr` | RGBA16F, stage size | module level, one | the composite destination; what `below` reads |
+| `tmpF` × 2 | RGBA16F | module level, one pair | every node chain of a post scene, in place of `temps` |
+| `small` | RGBA16F | per layer with `res` < 1 | as today |
+| a kept layer target | RGBA16F | per linked layer | `layer:<name>` (C8) |
+| the bloom v2 chain | RGBA16F, from ½ size down | module level | the finish |
+| the scene limiter: `raw` with mips, `hist`, state | RGBA8 | per post scene, at most 2 on stage | after the curve |
+
+- The engine's `temps`, `scratch` and the shots are not touched: RGBA8, legacy scenes only. The pin "no `post`, the same bytes" holds.
+- `f.hdr` is set once per scene render (rev 2 of §2.5): true for every node of a post scene, because every target above is float.
+- **Correction on memory.** The skeptic counts the float pair twice in a fade. Module-level targets are shared by both scenes of a fade, as `temps` are today (the scenes draw one after the other, `engine.ts:242-243`). At 1728×1118 and 8 bytes per pixel: `hdr` 15.5 MB + `tmpF` 30.9 MB + the bloom chain ≈ 5.2 MB = 51.6 MB, once. Each post scene on stage adds ≈ 18 MB for its limiter (4 bytes per pixel, with mips). A fade between two post scenes: ≈ 88 MB. Each `small` or kept target: up to 15.5 MB.
+- A tile's live owns small copies of these (the rule of `live.ts:293`).
+
+**Gates.**
+- M1 gets a fifth delta: the float node chain (`tmpF`, `small`) against RGBA8, on a two-node layer off the fast path.
+- **T-C2** (stage 2 step 2, headless; the skeptic's falsification): a post scene with a particles layer `clip: 'outside'`; a FLOAT `readPixels` of `hdr` shows a sprite-core value above 1.0.
+- **T-A7** (the same step): a scene without `post` gives the same bytes as before the step, with `temps` still RGBA8.
+- Cosmic Portal is one direct layer, so it cannot see this path. Stage 2 adds a second gate scene: the M0b stand-in with `post`. Its frame time is reported, not gated.
+
+### C4 (HIGH) — accept
+
+**Evidence.** As the skeptic's: G shows the stage itself (`engine.ts:19-35`, `Shader.tsx:96`), and §7 had no row for the preview.
+
+**Change: rev 2 of §7 (two new rows, one reworded) and of stage 7.**
+| Path | Rule | Existing mechanism |
+|---|---|---|
+| A buffer preview in G (stage 7) | While the preview is on, a copy of the buffer (clamped to 0..1, alpha 1) is the node's output pass. So the preview passes every limiter that the node's own picture passes: the node limiter in a legacy scene (A4), the scene limiter in a post scene. | `limit()`, `live.ts:189-205` |
+| `still { pass }`, `still { layer }` (stage 10) | Drawn into a private target and read back. Never on the stage. | – |
+
+Row 1 of §7, reworded: "Buffers are not limited. A buffer reaches the stage only as the node's output, through the preview row."
+
+**Why this closes it.** No draw path to the stage exists beside the node output. The preview does not add one: it swaps what the output pass draws. A coder cannot build the preview "around" the limiter, because the limiter wraps the output pass itself.
+
+**Gate. T-C4** (stage 7, the H2 harness; the skeptic's falsification): the reaction-diffusion example with buffer A previewed, once in a legacy scene and once in a post scene. Pass: no luma step above .10.
+
+
+### C3 (HIGH) — accept
+
+**Evidence.** `engine.ts:17-18,40` as the skeptic's. Added: `main.tsx:3` imports `./app` statically, so a null context throws before any UI exists. `edit.ts:148-153`: a draft lives in memory until it is saved, so today a reload drops it and never replays it. The replay came from this design's own restore (§10 item 4). `library.ts:189`: a scene with the `rework` mark is out of the rotation. `app.ts:98-109`: the show starts at load when the audio context runs.
+
+**Change: rev 2 of §10 item 4, D6, RA12 and stage 9. The lead's guidance is applied: the app never replays a suspect.**
+1. **Suspects.** At `webglcontextlost` the handler (moved from `engine.ts:18` to `app.ts`) writes one record to localStorage, then reloads: `vjw.lost = { ids, draft?, t }`. `ids`: the scenes on stage, plus the scene whose programs or targets were built in the last 10 s (a warm-up, a tile, a scene about to fade in). `draft`: the document of an unsaved draft among them.
+2. **The boot plan** (`restorePlan`, pure). With a record: every stored suspect gets the `rework` mark (`library.ts:271`), a built-in too. The draft goes into a `parked` store (database `vjw-ai`, C11; the newest 5 are kept). The show then starts as a normal start, on the playlist. G stays closed. A notice names what was marked and parked.
+3. **Two lines of `playlist()` need care.** The Rework view rotates marked scenes (`library.ts:189`), so the boot plan sets the view to All. The last fallback ignores marks (`library.ts:196`), so it gets the same filter while one unmarked built-in remains.
+4. **Hand confirmation only.** A suspect plays again only when the user picks it in L, removes its mark, or opens the parked draft ("Open anyway"). No code path does it.
+5. **The relay after a loss.** Relay writes (`push` today, `scene.put` later) are refused until the user confirms the notice: `error: "paused after a GPU loss"`. After that, a document equal to a parked one is still refused. So an AI's retry cannot cause the second loss by itself.
+6. **A blocked context.** `main.tsx` asks the stage for its WebGL2 context first. Today's body moves behind a dynamic `import()` (the pattern of `main.tsx:9-10`). Null: no engine module loads, so `engine.ts:17,40` never run. The page shows a black stage and one line: "Graphics are blocked after GPU crashes. Reload the page (Cmd+R)." It tries a scratch canvas every 10 s and reloads when a context arrives.
+7. **Caps (rev 2 of §5.3 `contract.limits`, §5.4 step 5).** `bufferBytes()` (pure, `fx/toy.ts`): RGBA16F 8 bytes per texel, RGBA32F 16, pairs counted, a node-sized buffer counted at the stage's draw size. Two limits. Size: each side of a sized buffer ≤ the GL texture limit (from `caps`). Memory: a scene's buffers ≤ 256 MB in total. ⚠️ Assumption, needs confirmation: the 256 MB should follow the hardware tiers of spec R13, which are not among this design's inputs (gap G11). One function, three callers: `live.ts` at create (the node fails as a compile error does, and the last good one keeps playing), `checkScene`, `contract.limits`. The skeptic's 2 GB case is refused before any allocation. It lands with `@buffer` in stage 1.
+
+**What stays true.**
+- Rules 1–5 remove the replay. They cannot stop two different crashing documents that a hand confirms one after the other. Then rule 6 holds a black stage with a notice until a human reloads. This is the floor without a shader sandbox (non-goal 12).
+- The cost: a loss that the system caused also marks the scenes then on stage. The notice lists them; the user removes a mark in the Rework view. The counter of U5 shows how often it happens.
+
+**Stage.** A new **stage S**, 2 coder steps: (1) rules 6, 1–4 and the sound check of gap G8; (2) rule 5 and the counter of U5. It replaces the "context loss" item of stage 9. It is merged before stage 3 starts (D9), because stage 3 adds `f32` state and user geometry.
+
+**Tests.**
+- **T-C3a** (Vitest): `restorePlan` for a record with a draft, a user scene and a built-in, with the view on Rework. The start scene and the playlist hold no suspect; the view is All; the draft is in `parked`.
+- **T-C3b** (headless): `WEBGL_lose_context.loseContext()` while a draft plays in G. After the reload the stage draws a stored scene that is not a suspect, G is closed, `parked` holds the draft, and a relay `push` is refused.
+- **T-C3c** (the lead, by hand, once; the skeptic's falsification): chrome://gpucrash twice with the app open. Pass: the notice shows, the console holds no exception, a hand reload brings the stage back.
+- **T-C3d** (Vitest, stage 1): a toy with two `4096x4096` buffers (537 MB as RGBA16F pairs) is refused, and the message names the bytes.
+
+**Gaps.** G8 stays (sound after a reload with no click). New G10: when Chromium's block ends without a user reload. Rule 6's retry is correct either way.
+
+
+### C5 (HIGH) — accept
+
+**Evidence.** As the skeptic's. Added: `library.ts:199-205` is the one `put` behind Save, Save as and Import (`library.ts:346-351`). `edit.ts:148-153`: a draft is in memory until it is saved.
+
+**Change: rev 2 of §5.3, §5.5, §5.6. One invariant: no relay call changes or removes a stored document that a hand saved.**
+1. **`SceneDoc.ai?: true`** (optional, so `v` stays 1; library data in the document, as `star` and `created` are). The relay's save sets it. Every hand path (Save, Save as, Import) stores the document without it. So it means: written by the relay, and not saved by hand since.
+2. **The save target.** For a draft whose stored document has `ai`: its own id. For every other draft (a hand-made scene, an imported one, a built-in, a scene the user saved by hand after an AI): a new id, made once per draft, with the name `<name> (AI)`. `scene.save` writes the save target only and answers `id` and `created`. `as: 'new'` stays. No option overwrites a hand-saved document.
+3. **The ring holds AI documents only.** It is keyed by the save target. It takes each `version.save`, and the document that an AI save replaces, which rule 2 makes an AI document. So 20 checkpoints evict 20 AI checkpoints. The user's last hand-saved document is the stored scene itself, outside every ring.
+4. **`base` is required** on every new call that writes: `scene.put`, `scene.open`, `version.restore`, `version.save`, `scene.save`. A missing or stale `base` is refused with the current `rev`, and nothing changes. So an AI reads (`scene.get`) before it writes, and it sees a hand edit before it replaces one. `scene.open` is also refused while the draft holds unsaved hand edits. `push` keeps today's rule for old CLIs: no `base`, one undo step in the field (`Shader.tsx:118-127`).
+5. **No relay call deletes, renames, stars or marks another scene.**
+6. "The token reaches every room" stays (`ai-relay.mjs:10-11`). Under rules 1–5 a foreign caller can replace a draft (only with the current `rev`, and undoable) and add scenes (out of rotation, C10). It cannot change a stored hand-made scene.
+
+**Tests (Vitest, stage 10).**
+- **T-C5a** (the skeptic's scenario): `scene.open` S (hand-made), one `scene.save`, 20 `version.save`. S's stored document is byte-equal to before. The saved scene has a new id.
+- **T-C5b**: a hand Save of an AI scene clears `ai`; the next relay save makes a new id.
+- **T-C5c**: `scene.put` with a stale or missing `base` is refused, and the draft is unchanged. `scene.open` over unsaved hand edits is refused.
+
+### C6 (MED) — accept
+
+**Change: the alpha rule (rev 2 of §2.3, RA7, RA13).** In a post scene a node output holds colour ≥ 0 and alpha in 0..1.
+
+(a) Float accumulation.
+- A geometry pass adds colour and keeps the destination's alpha: `blendFuncSeparate(ONE, ONE, ZERO, ONE)`.
+- A native's `f.hdr` path ends with alpha 1, as its composite does today (`particles.ts:140`).
+- The composite programs clamp what they sample: `max(rgb, 0)`, `clamp(a, 0, 1)`. This is the one place every layer passes. For an RGBA8 source it is the identity, so legacy bytes do not change (T-A7 proves it).
+- The finish applies `max(c, 0)` before the curve, next to the NaN / Inf guard (RA13). PBR Neutral never gets a negative input.
+
+(b) Which channel `mask` reads: alpha.
+- A toy keeps forcing alpha 1 (`glsl.ts:63`, A1's pin).
+- New option `// @image alpha`: the image pass keeps the alpha its code wrote, as straight alpha. The rule of `gl/scene.ts:19-24` applies: the layer is off the fast path, and the normal composite premultiplies it.
+- `checkScene` warns when the generator of a `mask` layer always writes alpha 1: "this mask hides nothing".
+- Layer opacity fades the mask toward no mask.
+
+**Tests.**
+- **T-C6a** (stage 2 step 2, headless; the skeptic's falsification a): an `f.hdr` particles layer off the fast path over a lit layer. A FLOAT `readPixels` of `hdr` holds no value below 0 and no alpha above 1.
+- **T-C6b** (stage 4; falsification b): a toy matte with `// @image alpha` and `fragColor = vec4(0.)` under blend `mask` hides the layers below it.
+
+
+### C7 (MED) — accept, with one difference from the recommended change
+
+**Evidence.** My grep of `web/src` and `web/public` confirms the count: 12 lines in 7 transition files. Their words are `color`, `param` and `range`. No line holds a directive keyword.
+
+**Change: rev 2 of §2.3 (L123) and RA4.**
+1. A directive is a line whose text is `// @`, a directive keyword and valid arguments. The keywords: `common`, `image`, `buffer`, `points`, `lines`, `channel0`–`channel3`.
+2. A line with a keyword and bad arguments (`// @buffer E`), or with a word one edit away from a keyword (`// @bufer A`), is a comment. It gives a **warning** with its line and the nearest valid form.
+3. Any other `// @word` line is a comment. No issue.
+4. Warnings show in G's list and in every relay answer (`push`, `scene.check`, `scene.put`).
+
+**The difference.** The skeptic makes a near-miss an error. An error would stop a stored toy that holds a comment such as `// @point light`: the same break the finding names (§1 L32). A warning keeps that toy's bytes, and RA4 is still met: a typo gives a message.
+
+**Residual.** A stored toy that holds a complete, valid directive line changes meaning. No such line exists in our files.
+
+**T-C7** (Vitest, stage 1 step 1; the skeptic's falsification): `splitToy` over a `mainImage` toy that holds the 12 lines gives 0 issues and today's def. `// @bufer A` and `// @buffer E` give one warning each and no pass.
+
+### C8 (MED) — accept
+
+**(a) `below` on the bottom layer** (rev 2 of §2.4 "Channel defaults"). It is the engine's 1×1 black texture (`live.ts:99`), with a warning.
+
+**Correction.** The layer does not need to leave the fast path. A feedback loop exists only when a pass samples the texture it draws into. With black bound, the fast path's `dst = acc` (`live.ts:546`) is legal. On every other layer `below` is `acc` or `hdr`, and the nodes draw into `tmp`, `tmpF` or `small`: `acc` is a destination only when `direct`, and `direct` needs layer 0 (`live.ts:536,546`).
+
+**(b) Named links** (rev 2 of §2.4 link row, §2.5 `ChannelSrc`, A6).
+- `LayerDoc.name?: string`: optional, 1–32 characters of `a-z`, `0-9`, `_`, `-`.
+- The link line is `// @channelN layer:<name>`. `layerN` is dropped before it ships. `ChannelSrc` holds `` `layer:${string}` `` in its place.
+- At render the link resolves to the layer of that name below the consumer. None: black and a warning.
+- `checkScene`: an error for a missing name, a name that is not below the consumer, or a name used twice.
+- The panel's `addLayer`, `removeLayer` and `moveLayer` (`live.ts:46`) rewrite no code.
+
+**Tests (stage 4).**
+- **T-C8a** (headless): a post scene whose layer 0 toy has `// @channel0 below`. `gl.getError()` is `NO_ERROR` and the stage keeps drawing.
+- **T-C8b** (Vitest; the skeptic's falsification): after `addLayer` and `moveLayer`, a toy that reads `layer:arch` resolves to the same layer document. Moved above the consumer, it resolves to none, with one warning.
+
+### C9 (MED) — accept
+
+**Evidence.** `live.ts:514`: every bound input of a frame passes the same `f.time` to `flashGate` (`post.ts:50-62`). The comment at `live.ts:79-82` calls per-input counting "stricter, harmless": a simplification, not the rule.
+
+**Change: one frame, one slot (rev 2 of §7; `flashGate`).** An onset in a frame that already holds an allowed onset (the newest entry of `onsets` equals `t`) is allowed and spends no slot. This is the skeptic's first option.
+- Why it is the gate's own rule: the gate counts luma steps of the stage. Two inputs that rise in one frame make one step.
+- The cap does not change: 3 allowed frames in any second.
+- No wider time window is used. Onsets in adjacent frames are separate steps.
+- Guide rule: ⚡ inputs that fire together use one binding (the same source and smoothing), so they rise in the same frame.
+
+**Stage.** Stage 6 step 1, before `post.hit` exists.
+
+**Gates.**
+- **T-C9** (Vitest; the skeptic's falsification): two `FlashState`s on one array, a 2 Hz kick for 10 s. Both are allowed on all 20 kicks. At 4 Hz at most 3 frames are allowed in any second.
+- An H2 run on every built-in with two or more ⚡ inputs.
+- Fallback if H2 fails: revert the line and allow one ⚡ per post scene, checked by `checkScene`.
+
+**Planner note.** `audio/history.ts:10` counts `flashOnsets`. After the change it counts frames, not inputs.
+
+
+### C10 (MED) — accept
+
+**Evidence.** `library.ts:185-190`, as the skeptic's. It closes gap G6: an unstarred scene rotates under groups Ours and Mine.
+
+**Change (rev 2 of §5.5 "Save").** The relay's save sets the existing `rework` mark on the saved id (`library.ts:271`). The scene is named, listed and exported, and it plays on a hand pick. It rotates only after the user removes the mark, or picks the Rework view. The answer carries `rotation: false` and the reason. A scene over the budget line is saved the same way, with the warning. `star: false` stays.
+
+**T-C10** (Vitest, stage 10; the skeptic's falsification): `playlist()` for view All with groups All, Ours and Mine holds no relay-saved scene.
+
+### C11 (MED) — accept
+
+**Change (rev 2 of §5.5 "Versions").** `vjw` stays at version 1; `library.ts:369-370` is not touched. A second database `vjw-ai`, version 1, is created whole at first use with two stores: `ring` (key `[id, n]`) and `parked` (C3). Stage S creates both, so stage 10 needs no upgrade. Rule for later: a new store goes into a new database, never a version bump. An older build never opens `vjw-ai`.
+
+**T-C11** (headless, stage S): with `vjw-ai` present, `indexedDB.open('vjw', 1)` succeeds and the library lists the user's scenes.
+
+### C12 (MED) — accept
+
+**Evidence.** `live.ts:408-410` with `engine.ts:104`: a pass with a declared size is fitted to that size at every resize, and `fit` returns at once when the size is unchanged. So a sized buffer is never resampled.
+
+**Change (rev 2 of §2.3 and of §9 "Levers for points").**
+- `f32` needs a size: `// @buffer A 512x512 f32`. Without one the line is a warning and no buffer (C7 rule 2).
+- A node-sized RGBA16F buffer keeps the persistent resample. That is right for image-space state: trails, reaction-diffusion.
+- The adaptive point count (stage 9) is restated. It draws every m-th id, passes the full `count` to the code and multiplies the light by m. So a lattice keeps its shape, and the step adds no luma step. It never applies to a pass that reads a buffer of its node.
+
+**T-C12** (headless, stage 3 gate; the skeptic's falsification): a `256x256 f32` buffer whose pass copies its own last frame. One forced governor step. A FLOAT `readPixels` of the buffer before and after is equal, texel by texel.
+
+### LOW L1–L8 — all accepted, for the planner
+- **L1.** `scene.check` and `scene.put` compile through `programAsync` only (`engine.ts:64-68`): stage 10 step 1, after stage 9 builds that path for the editor. One wait for the relay and the dev channel (`ai-relay.mjs:50`, `vite.config.ts:87`). After a timeout the skill reads `scene.get` for `rev`.
+- **L2.** "One redeploy" means the relay file and one nginx line (`deploy/README.md:57`). The editor measures its answer before it sends it; above `RESULT_MAX` (`ai-relay.mjs:19`) it answers `error: "the answer is too large"`.
+- **L3.** `vite.config.ts:89` builds `{ ...data, id, what }`, as the relay does.
+- **L4.** A node without an image pass clears its output to (0, 0, 0, 1) before its first geometry pass. This holds on the fast path and in `lim.raw`. Stage 3.
+- **L5.** No encode follows the curve. The finish maps display-referred values to display-referred values, as the composite holds them today. A stage 2 test pins it: a legacy layer with a peak below .76 changes by no more than the toe offset (.04).
+- **L6.** RA7 is widened. In a post scene `multiply` clamps its source to 0..1 in the composite shader. `difference` runs through `compositeDst` with clamped operands, as `screen` and `dodge` do. Stage 2 step 2.
+- **L7.** `NodePath` (`edit.ts:9`) gains a `post` kind. `Live.set`, `glide`, undo, presets and MIDI follow it. This is its own step: stage 2 has 5 steps, not 4.
+- **L8.** The R8 row of §2.8 is reworded. Three of R8's modes are sections of one code. "Composite scene" is the layer stack: G edits it through the layer target, E through the panel.
+
+### Research gaps, rev 2
+- **G6: closed** by the skeptic's read of `library.ts:187-189`.
+- **G10 (new).** Chromium's block rule after GPU-process losses: its counts, its window, and whether it ends without a user reload. Who: the skeptic or the researcher, at the stage S plan. It blocks nothing.
+- **G11 (new).** The GPU memory of each hardware tier (spec R13), for the 256 MB cap. Who: the researcher, before stage 1 step 2.
+
+
+### Stage order, rev 2 of §8
+
+Only the changes are listed. A stage that is not named keeps its text.
+
+| Stage | Change | Coder steps |
+|---|---|---|
+| 0 | M0 splits into M0a (Cosmic Portal alone) and M0b (the stand-in at three counts). The lead confirms D3 and D8 before the stage 2 plan. | – |
+| 1 | The directive rule (C7) and `bufferBytes()` in step 1. The memory cap at create (C3) in step 2. Warnings in G's list in step 3. | 3 (as before) |
+| 2 | Five steps, listed below. `portal.ts` joins. The showcase is a twin. | 5 (was 4) |
+| **S (new)** | The safety stage (C3, C11). Merged before stage 3 starts. | 2 |
+| 3 | The geometry blend rule (C6a). The clear rule (L4). `f32` needs a size (C12). | 4 (as before) |
+| 4 | `LayerDoc.name` and `layer:<name>` in place of `layerN` (C8b). `below` on the bottom layer (C8a). `mask` reads alpha; `// @image alpha` (C6b). | 3–4 (as before) |
+| 6 | Step 1 is "one frame, one slot" in `flashGate` (C9), before `post.hit`. | 3 (was 2) |
+| 7 | The buffer preview is the node's output pass (C4). | 3–4 (as before) |
+| 8 | `checkScene` also holds the memory cap, the link names, the mask warning and the directive warnings. `SceneDoc.ai` and `LayerDoc.name` join the frozen contract. | 2 (as before) |
+| 9 | The context-loss item moves to stage S. The adaptive count is the stride rule (C12). | 4 (was 4–5) |
+| 10 | The save target and `ai`; `base` on every new call that writes (C5). The `rework` mark on save (C10). The ring in `vjw-ai` (C11). The limits in `contract` (C3). `still` off the stage (C4). L1, L2, L3. | 5 (was 4–5) |
+
+**Stage 2 in steps (rev 2).**
+1. `gl/finish.ts`, bloom v2, `gl/caps.ts`; the M1 harness with five deltas.
+2. `doc.ts` `post`; `gl/live.ts`: `hdr`, `tmpF`, float `small`, the composite clamp (C6a), RA7 widened (L6), the scene limiter, tile targets. Tests: T-C2, T-C6a, T-A7, the L5 pin.
+3. `f.hdr` in `particles.ts`, `points.ts`, `creatures.ts` and `portal.ts`. Each path ends with alpha 1.
+4. The twin built-in and the stand-in gate scene.
+5. The Look block in E and the `post` path kind (L7).
+
+Then the lead's gates: H2, the M1 line, M3. Then the user's before / after stills (S3).
+
+**Stage S in steps.**
+1. `main.tsx`: the null-context path with its notice and retry. `app.ts`: the loss record and the reload. `restorePlan`, the marks, the view rule, the two `playlist()` lines. The `vjw-ai` database with `ring` and `parked`. The G8 sound check. Tests: T-C3a, T-C3b, T-C3c, T-C11.
+2. The relay pause and the refusal of a parked document, on `push`. The loss counter of U5.
+
+**What stage 10 needs (rev 2).** As before, plus stage S: the `vjw-ai` database, the relay pause and the parked store.
+
+**Lanes (rev 2).** Stage 1 ‖ stage 2, as before; their `live.ts` steps (1.2 and 2.2) are never in flight together. Stage S touches `main.tsx`, `app.ts`, `engine.ts:18` and `library.ts`, and no `live.ts`: it can run beside stage 2's steps 3–5. Two agents at most at any time (the user's rule).
+
+**Effort (rev 2 of §2.12).** Variant A stays L. Rev 2 adds 4 coder steps: one in stage 2, two in stage S, one in stage 6.
+
+### New tests and gates, in one list
+| Kind | Ids | Where |
+|---|---|---|
+| Measurements (the lead) | M0a, M0b | before the stage 2 plan |
+| Measurements (the lead) | M1 with five deltas; the M1 line; M3 | the stage 2 gate |
+| Measurement (the lead) | M2: the measured point ceiling | after stage 4 |
+| Vitest | T-C7; T-C3d | stage 1 |
+| Headless and Vitest | T-C2, T-C6a, T-A7, the L5 pin | stage 2 step 2 |
+| Vitest, headless, by hand | T-C3a, T-C3b, T-C3c; T-C11 | stage S |
+| Headless | T-C12 | stage 3 |
+| Headless and Vitest | T-C8a, T-C8b, T-C6b | stage 4 |
+| Vitest and H2 | T-C9; H2 on every built-in with two or more ⚡ inputs | stage 6 step 1 |
+| H2 | T-C4 | stage 7 |
+| Vitest | T-C5a, T-C5b, T-C5c; T-C10 | stage 10 |
+
+The test-architect turns this list into the matrix after the lead's pick.
+
+
+### For the recheck: C1–C5 against evidence
+| ID | Rev 2 text | Evidence in code | Test or measurement |
+|---|---|---|---|
+| C1 | C1 rules 1–6 | `portal.ts:19-22,343-346`; `particles.ts:7-8`; `library.ts:189` | M0a, M0b; the M1 line; M2 |
+| C2 | the target table | `live.ts:293,533,536,546`; `engine.ts:120,242-243` | T-C2; T-A7; M1's fifth delta |
+| C3 | C3 rules 1–7 | `engine.ts:17-18,40`; `main.tsx:3,9-10`; `edit.ts:148-153`; `library.ts:189,196,271` | T-C3a, T-C3b, T-C3c, T-C3d |
+| C4 | the two new rows of §7 | `engine.ts:19-35`; `Shader.tsx:96`; `live.ts:189-205` | T-C4 |
+| C5 | C5 rules 1–6 | `library.ts:199-205,346-351`; `edit.ts:148-153`; `Shader.tsx:118-127` | T-C5a, T-C5b, T-C5c |
+
+**Open before the recheck.** M0a and M0b are not run. They need no code: one P-harness run each, by the lead. The skeptic's table asks for M0's numbers under C1. The rules of C1 do not depend on them; the stage 2 plan does.
+
+### Decision needed (rev 2 of §13)
+The lead picks; these are technical gates. The user's gates stay the creative stills: the twin showcase before and after `post` (S3), and the done-criterion scene (S7).
+
+| # | Pick | Options | Designer's pick |
+|---|---|---|---|
+| D1 | The variant | A, B, C | **A.** The skeptic agrees (its §2 and §3) |
+| D2 | Lanes | Stage 1 ‖ stage 2; or strictly the user's order | Two lanes. Stage S runs beside stage 2's steps 3–5 |
+| D3 | The budget line for post scenes | Keep 5.0 ms; or a separate line | **Keep 5.0 ms** for every starred scene. Above it: L-class. Decided now, not from M1 (C1) |
+| D4 | The stage 2 showcase | Cosmic Portal; a copy of `builtin:particles` | **Cosmic Portal, as a twin.** It replaces the original only after H2, the M1 line and the user's ok (C1) |
+| D5 | Versions | The ring; library copies | **The ring, in the `vjw-ai` database**, AI documents only. `vjw` stays at version 1 (C5, C11) |
+| D6 | Context loss | A reload; an in-place restore (L) | **A reload to a normal start.** Suspects are marked and parked, relay writes pause, a blocked context shows a notice on a black stage (C3) |
+| D7 | Layer limit | 8; keep 4 | 8 |
+| D8 (new) | The done criterion's point count | The measured ceiling; a fixed promise | **The measured ceiling (M2).** "Hundreds of thousands" is a stretch, not a promise (the lead's guidance) |
+| D9 (new) | Where stage S goes | Before stage 3; before everything; inside stage 9 | **Before stage 3** |
+| D10 (new) | AI saves and the autopilot | The `rework` mark; rotate when under the line | **The `rework` mark** (C10) |
+| D11 (new) | What an AI save may write | AI documents only, else a new scene; or in place, with a kept hand copy | **AI documents only** (C5) |
+| D12 (new) | The shared flash budget | One frame, one slot; or one ⚡ per post scene | **One frame, one slot**, behind the H2 run (C9) |
+| D13 (new) | The buffer memory cap | 256 MB per scene; or a number per hardware tier (R13) | 256 MB until gap G11 is answered (C3) |
+| D14 (new) | Two gate numbers | The M1 line's margin (+0.5 ms); M3's line (10 % of frames) | As proposed. The lead may move either before the stage 2 plan |
+
+**No waiver is asked.** Every HIGH is answered by a design change. None is argued away.
+
+### Recommendation (rev 2 of §14)
+Pick **Variant A** with the rev 2 changes. Order of work: M0a and M0b now (no code); then stage 1 and stage 2 in two lanes; then stage S before stage 3. The point count of the done criterion is the measured ceiling. The showcase is a twin of Cosmic Portal until it passes its gates.
+
+### STATE entry
+SKEPTIC RESPONSE written, GPU engine → `agents/system-designer/design_gpu_engine_2026-12-04.resp1.md` … `.resp9.md` (9 parts, append in order): 12/12 findings accepted as rev 2, none rebutted; new stage S (safety, 2 steps, before stage 3); stage 2 = 5 steps with a Cosmic Portal twin; decisions D1–D14.
+Key rules: the app never replays a suspect (`rework` mark, parked draft, relay pause, null-context notice); post-scene float targets named; an AI save writes AI documents only (`SceneDoc.ai`, ring in `vjw-ai`) and is `rework`-marked; named layer links; one frame = one flash slot.
+Next: the lead runs M0a / M0b (no code) and picks D1–D14; then the skeptic rechecks C1–C5.
