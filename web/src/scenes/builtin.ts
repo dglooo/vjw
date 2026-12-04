@@ -1629,9 +1629,10 @@ const DJ: readonly SceneDoc[] = [
 ]
 
 // Cosmic Portal (user order 2026-12-04, Tier S; scenes/portal.ts): the triangle hall in the green point universe, the
-// camera's person as a dark rimmed silhouette. No camera or nobody in frame: the hall plays empty, so it needs no
-// camera (not in library.ts CAMERA) and has no presence fade: the mask itself is the fade. The def's bind, repeated;
-// ⚡ hit = its flash input (≤ 3 onsets/s): a shock wave from the apex and its light. `rim` (px) is the user's knob.
+// camera's person in black-and-white inside a white rim. No camera or nobody in frame: the hall plays empty, so it
+// needs no camera (not in library.ts CAMERA) and has no presence fade: the mask itself is the fade. The def's bind,
+// repeated; ⚡ hit = its flash input (≤ 3 onsets/s): a shock wave from the apex and its light. The user's knobs: `rim`
+// (px), `contrast`, `exposure`, and the group `triangle` (x, y, size, line, glow).
 const COSMIC_PORTAL: SceneDoc = {
   v: 1, id: 'builtin:cosmic-portal', name: 'Cosmic Portal', star: true, // camera (optional)
   layers: [{
