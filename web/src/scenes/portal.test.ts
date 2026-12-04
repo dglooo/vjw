@@ -19,12 +19,19 @@ test('standXf: the mask box spans the head line to the feet line, its centroid s
   expect([far[1], at(far, 0.5, 0.89)[1]]).toEqual([expect.closeTo(0.35 / 0.32), expect.closeTo(0.7)])
 })
 
-test('the def: ⚡ hit is its only flash input, rim is the user knob in px; the built-in repeats its bind', async () => {
+test('triBox: the default triangle takes the lower half; a moved one stays on the target', async () => {
+  const { triBox } = await import('./portal')
+  expect(triBox(0, 0, 1, 40, 1728, 1118)).toEqual([0, 0, 1728, 599]) // the order's: the base on the bottom edge, the apex at the centre, + the glow
+  expect(triBox(0.16, 0.12, 0.7, 40, 1728, 1118)).toEqual([495, 94, 1233, 472]) // clipped at the right edge
+  expect(triBox(-0.5, -0.3, 0.3, 40, 1728, 1118)).toEqual([0, 0, 300, 0]) // below the stage: an empty box, never a negative size
+})
+
+test('the def: ⚡ hit is its only flash input, the knobs default to the order\'s look; the built-in repeats its bind', async () => {
   const { portal, portalN } = await import('./portal')
-  expect(defaults(portal)).toEqual({ bass: 0.5, mid: 0.5, treb: 0.3, hit: 0, rim: 2 })
+  expect(defaults(portal)).toEqual({ bass: 0.5, mid: 0.5, treb: 0.3, hit: 0, rim: 2, contrast: 1.8, exposure: 1, triX: 0, triY: 0, triSize: 1, line: 1, lineGlow: 1 })
   expect(portal.flash).toEqual(['hit'])
   expect(portal.inputs.find((x) => x.name === 'rim')).toMatchObject({ type: 'float', min: 1, max: 8 })
-  expect(portalN()).toBe(2 * (200 * 44 + 260 * 64 + 16 * 240 + 32 * 220)) // 72 640 points on the stage
+  expect(portalN()).toBe(2 * (220 * 50 + 236 * 130 + 24 * 300 + 40 * 300)) // 121 760 points on the stage
   expect(portalN(0.25)).toBeLessThan(portalN() / 12) // a tile
 
   const d = BUILTIN.find((x) => x.id === 'builtin:cosmic-portal')!
