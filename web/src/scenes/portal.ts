@@ -1,0 +1,300 @@
+// native/portal — «Cosmic Portal» (user order 2026-12-04, Tier S). A white-line triangle stage, A (0,0) B (1,0) C (.5,.5)
+// in uv at any aspect, cut into a neon-green point universe:
+//  · the universe: GL_POINTS whose positions are analytic in the vertex shader (gl_VertexID → a lattice on a parametric
+//    surface; no buffers, no transform feedback): the order's torus ring over the apex, tunnel-sector dunes streaming out
+//    of the apex (the vanishing point), a ray fan, and a pair that morphs fountain (a dipole's field lines) → vortex →
+//    rose. Odd ids mirror x, so the left half is the right half. Curl noise, perspective, additive, the shared bloom.
+//  · the stage: one fragment pass over the lower half (scissor): a hall in one-point perspective (floor grid, wall
+//    panels, light tubes, their reflection in the floor, rings under the feet, a halo), then the triangle's edges.
+//  · the person: the camera's segmentation cut-out (cam.tex / cam.mask) through its own cover (standXf): a dark
+//    contrast silhouette, a white rim on the mask's .5 iso-line (native/outline's rule, `rim` px), mirrored in the floor.
+//    No camera, or nobody in frame: the mask is all-zero and the hall stays empty (no placeholder figure).
+// Audio: bass expands the shapes, mid deforms and spins them, treb twinkles the dots (random phases: the frame's mean
+// luma stays flat). Light on a hit only through ⚡ `hit` (flashGate ≤ 3/s, I-FL1); its rising edge also starts a shock
+// wave from the apex (motion; its light rides `hit`).
+// Measured (M4, headless, 1728×1118, scale 1, person.mjpeg + dnb174-arr): 72 640 points, the scene's GL timer p50 3.2 /
+// p95 3.6 ms, 0 late frames in 10 s; stage luma: no step > .10.
+// Look: the user's reference still + his torus sketch (R 1.8, r .45). Credits: VeeJay Wizard; webgl-noise snoise (Ian
+// McEwan, Ashima Arts, MIT: points.ts NOISE keeps its header); gl/bloom.ts; MediaPipe's mask (web/THIRD_PARTY.md).
+import { bindFramebufferInfo, setUniforms } from 'twgl.js'
+import { cam } from '../camera/camera'
+import * as users from '../camera/users'
+import { createBloom } from '../gl/bloom'
+import { fullscreenProgram, program, renderTarget, tint } from '../gl/engine'
+import type { NativeDef } from '../gl/scene'
+import { COMPOSITE_FS } from './particles'
+import { HASH, NOISE } from './points'
+
+// The lattices, per mirrored half: [along, across]. knob: the point budget (a tile draws a 16th).
+const RING = [200, 44], WINGS = [260, 64], RAYS = [16, 240], MORPH = [32, 220]
+const dims = (q: number) => [RING, WINGS, RAYS, MORPH].map(([a, b]) => [Math.max(2, Math.round(a * q)), Math.max(2, Math.round(b * q))])
+/** The universe's point count: every lattice, both mirrored halves (`q` .25 for a tile). */
+export const portalN = (q = 1) => 2 * dims(q).reduce((n, [a, b]) => n + a * b, 0)
+
+const GLOW = 0.9 // knob: bloom strength
+const FEET = 0.89, HEAD = 0.57 // the figure's window in stage uv, y down: the feet on the rings, the head in the halo
+const MIN_H = 0.35 // knob: the smallest box height (of the frame) fitted to the window: a far person is not blown up past it
+const FRAME_TAU = 0.5 // knob: s, the box's smoothing (the mask's box jitters per mask)
+
+/** The person's own cover (xf.ts's contract: camUv = stageUv · xf.xy + xf.zw, y down): the mask box's top and bottom
+ *  (`y0`, `y1`, 0..1 of the frame) span HEAD..FEET, its centroid `cx` stands under the apex, the picture's aspect kept.
+ *  A waist-up framing just ends at the feet line (the shader feathers the frame's edge). */
+export function standXf(cx: number, y0: number, y1: number, camAspect: number, stageAspect: number, mirror: boolean): [number, number, number, number] {
+  const sy = Math.max(y1 - y0, MIN_H) / (FEET - HEAD)
+  const sx = ((sy * stageAspect) / camAspect) * (mirror ? -1 : 1)
+  return [sx, sy, cx - 0.5 * sx, y1 - FEET * sy]
+}
+
+// The universe. Screen units: the stage is 2 tall, the apex (the screen centre) is the origin and the vanishing point;
+// every family is built on the right (x ≥ 0 where its seam needs it) and mirrored by the id's parity. uSpin and uFlow
+// are phases integrated on the CPU (mid and bass change their speed, never their value) and enter only as fract()s of
+// integer multiples, so their wrap at 1 is seamless.
+const pointsVs = (q: number) => {
+  const [[ru, rv], [wt, wz], [rn, rm], [ma, mb]] = dims(q)
+  return `#version 300 es
+precision highp float;
+uniform float uTime, uAspect, uPx, uBass, uMid, uTreb, uHit, uSpin, uFlow;
+uniform vec3 uWave; // s since each of the last three hits
+out vec3 vColor;
+${NOISE}${HASH}
+const float PI = 3.14159265, TAU = 6.2831853, D = 3.2; // D: the eye's distance
+const int RU = ${ru}, RV = ${rv}, WT = ${wt}, WZ = ${wz}, RN = ${rn}, RM = ${rm}, MA = ${ma}, MB = ${mb};
+const int SEQ[4] = int[4](0, 1, 0, 2); // the morph's order: the fountain is home
+
+// The morphing pair's shapes: a = which line, b = along it.
+vec3 shape(int s, float a, float b) {
+  if (s == 0) { // the fountain: a dipole's field lines out of the apex and back, r = L sin²ψ, stretched up
+    float lam = PI * (fract(a * 4. + 2. * uSpin) - .5), psi = PI * fract(b + 2. * uFlow);
+    float rr = (.5 + .3 * floor(a * 4.)) * (1. + .25 * uBass) * sin(psi) * sin(psi);
+    return vec3(rr * sin(psi) * cos(lam), 1.8 * rr * cos(psi), rr * sin(psi) * sin(lam));
+  }
+  if (s == 1) { // the vortex: a five-arm spiral on a tilted disc
+    float rad = .06 + .62 * pow(b, .8);
+    float th = TAU * floor(a * 5.) / 5. + 5. * rad + .9 * (fract(a * 5.) - .5) + TAU * 3. * uSpin;
+    vec3 o = vec3(rad * cos(th), .05 * sin(9. * rad - uTime) * (1. + 2. * uMid), rad * sin(th));
+    o.yz = vec2(.6 * o.y - .8 * o.z, .8 * o.y + .6 * o.z);
+    return o + vec3(1.02, .55, .5);
+  }
+  float th = PI * b, ph = TAU * a + TAU * 2. * uSpin; // the rose: a sphere breathing in petals
+  float rr = .46 * (1. + .28 * sin(4. * th + uTime * .6) * sin(3. * ph)) * (1. + .15 * uBass);
+  return rr * vec3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph)) + vec3(1., .52, .4);
+}
+void main() {
+  int k = gl_VertexID >> 1, k1 = k - RU * RV, k2 = k1 - WT * WZ, k3 = k2 - RN * RM;
+  uint id = uint(k);
+  float r1 = hash(id), r2 = hash(id + 0x9e3779b9u);
+  vec3 p;
+  float gain = 1., sz = 1.3, szs = 1.; // px at 1080 rows: sz + szs · (its perspective scale)²
+  if (k1 < 0) { // the order's torus (R 1.8, r .45): half of it, flowing back to front; the mirror closes the ring
+    int iu = k % RU;
+    float u = PI * (fract((float(iu) + .5) / float(RU) - 3. * uSpin) - .5), v = TAU * (float(k / RU) + .5 * float(iu & 1)) / float(RV);
+    float r = .45 + .12 * sin(u * 6. + uTime * 2.), R = 1.8 * (1. + .2 * uBass);
+    p = vec3((R + r * cos(v)) * cos(u), .3 * r * sin(v), (R + r * cos(v)) * sin(u)); // the tube flattened: a band, its hole open from the side
+    p.y += sin(p.x * 3. + uTime) * uMid * .3;
+    p *= .45;
+    p.yz = vec2(.936 * p.y + .352 * p.z, -.352 * p.y + .936 * p.z); // tilted: the near rim dips to the apex
+    p += vec3(0., .44, .3);
+  } else if (k2 < 0) { // the dunes: a tunnel's side sector, its ribs streaming out of the apex
+    float a = (float(k1 % WT) + .5) / float(WT), sv = fract((float(k1 / WT) + .5) / float(WZ) + uFlow);
+    float s = mix(.14, 1.15, sv * sv), lz = -log(s); // the rib's perspective scale: spread evenly over the screen
+    float th = mix(-atan(1., uAspect) - .12, 1.2, a); // from the triangle's flank up the side
+    // ridges across the view, moving out: amplitude × frequency just under the radius, so the ribs bunch into bright
+    // crests and spread on the slopes (past it the wall folds over itself on screen)
+    float w = .29 * sin(5. * lz + uTime * .6 + 1.3 * sin(2. * th + uTime * .25) + th) + (.06 + .2 * uMid) * sin(3. * th - 2.2 * lz + uTime * .8);
+    float rho = (1.7 + w) * (1. + .15 * uBass);
+    p = vec3(rho * cos(th), rho * sin(th), D / s - D);
+    gain = .8 * smoothstep(.14, .32, s) * (1. - smoothstep(1., 1.15, s)) * (1. - smoothstep(.75, 1., a)); // far ribs fade: no blob at the apex
+    sz = 1.4; szs = 3.6;
+  } else if (k3 < 0) { // the ray fan: streams rising out of the apex
+    int ir = k2 % RN;
+    float t = fract((float(k2 / RN) + r1) / float(RM) + 3. * uFlow);
+    float bend = (float(ir) + .5) / float(RN) * 1.1 * (1. + .7 * t) + .1 * uMid * sin(6. * t - uTime * 1.5 + float(ir));
+    float rr = t * (1.15 + .3 * hash(uint(ir) + 77u)) * (1. + .2 * uBass);
+    p = vec3(rr * sin(bend), rr * cos(bend), 0.);
+    gain = .9 * sin(PI * t);
+    sz = 1.7; szs = 0.;
+  } else { // the morphing pair: each dot leaves on its own time
+    float a = (float(k3 % MA) + .5) / float(MA), b = (float(k3 / MA) + .5) / float(MB), seg = uTime / 12.;
+    int i0 = int(mod(floor(seg), 4.));
+    p = mix(shape(SEQ[i0], a, b), shape(SEQ[(i0 + 1) % 4], a, b), smoothstep(.55 + .25 * r1, .75 + .25 * r1, fract(seg)));
+    gain = .9 * smoothstep(.03, .2, length(p)); // the fountain's lines all meet at the apex
+    sz = 1.3; szs = 1.;
+  }
+  vec3 g;
+  snoise(p * .7 + vec3(0., uTime * .11, uTime * .07), g);
+  g = (g.yzx - g.zxy) * (.006 + .016 * uMid); // curl of the potential (n, n, n): divergence-free; a slow warp, the lattices stay readable
+  g.x *= min(1., 8. * abs(p.x)); // no push across x = 0: the mirror's seam stays closed
+  p += g;
+  float s = D / (D + p.z);
+  vec2 q = p.xy * s;
+  float d = length(q), push = 0.;
+  for (int i = 0; i < 3; i++) push += exp(-pow((d - 1.7 * uWave[i]) / .13, 2.) - 1.4 * uWave[i]); // the hits' shock waves
+  q *= 1. + .07 * push / max(d, .05);
+  q.x *= (gl_VertexID & 1) == 1 ? -1. : 1.; // the left half mirrors the right
+  // treb: each dot on its own phase (zero-mean), 1 % of them sparkle; ⚡ hit lights the waves' fronts
+  float tw = 1. + uTreb * (.8 * sin(uTime * (5. + 9. * r1) + TAU * r2) + 3. * step(.99, hash(id ^ mixu(uint(uTime * 9. + 7. * r2)))));
+  vColor = vec3(.1, 1., .03) * 2.4 * gain * tw * (1. + .3 * uHit + 2.5 * uHit * push); // #39FF14 after the tone map
+  gl_PointSize = uPx * (sz + szs * s * s);
+  gl_Position = vec4(q * min(1., uAspect / 1.5) / vec2(uAspect, 1.), 0., 1.); // a narrow stage shrinks the universe
+}
+`
+}
+const POINTS_FS = `#version 300 es
+precision highp float;
+in vec3 vColor;
+out vec4 outColor;
+void main() { outColor = vec4(vColor * (1. - smoothstep(.5, 1., 2. * length(gl_PointCoord - .5))), 1.); }` // a round dot
+
+// The stage, premultiplied over the universe (alpha = the triangle's mask). uv: y up. The hall: the eye 1 above the
+// floor, the view ray (x, y, 1) = (uv − the vanishing point (.5, HZ)) / F; side walls at |x| = WALL, the back wall at
+// ZB. No branches: fwidth needs uniform control flow, and its spikes at the surfaces' seams are faded out in the lines.
+const STAGE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uCam, uMask;
+uniform vec2 uRes;
+uniform vec4 uXf;   // the person's cover (standXf)
+uniform vec3 uWave; // s since each of the last three hits
+uniform float uBass, uHit, uRim, uDetail;
+out vec4 outColor;
+const float HZ = .2, F = .5, WALL = 3.2, ZB = 14., FEET = ${(1 - FEET).toFixed(3)}, ZP = F / (HZ - FEET), HALO_R = .08;
+const vec2 HALO = vec2(.5, .39);
+// lines w px wide at the integers of c / at c = 0; lines closer than ~3 px (and a seam's fwidth spike) fade out
+float ln(float c, float w) { float fw = max(fwidth(c), 1e-5); return clamp(.5 * w + .5 - abs(fract(c - .5) - .5) / fw, 0., 1.) * (1. - smoothstep(.12, .4, fw)); }
+float one(float c, float w) { float fw = max(fwidth(c), 1e-5); return clamp(.5 * w + .5 - abs(c) / fw, 0., 1.) * (1. - smoothstep(.5, 1.5, fw)); }
+
+// The person at stage uv p (y down): x = the cut-out's cover, y = the rim, the mask's .5 iso-line uRim px wide
+// (native/outline's rule; the gradient from the tent's four taps, so no screen derivative). The frame's edges are
+// feathered: a waist-up body fades into the floor, the clamped texture never smears.
+vec2 person(vec2 p) {
+  vec2 c = p * uXf.xy + uXf.zw, ts = vec2(textureSize(uMask, 0)), t = .5 / ts;
+  float a = textureLod(uMask, c - t, 0.).r, b = textureLod(uMask, c + t, 0.).r;
+  float e = textureLod(uMask, c + vec2(t.x, -t.y), 0.).r, f = textureLod(uMask, c - vec2(t.x, -t.y), 0.).r;
+  float m = .25 * (a + b + e + f);
+  float g = length(.5 * vec2(b + e - a - f, b + f - a - e) * ts * abs(uXf.xy) / uRes); // per stage px
+  float d = g > 1e-6 ? abs(m - .5) / g : 1e6;
+  float fe = smoothstep(0., .03, c.x) * (1. - smoothstep(.97, 1., c.x)) * smoothstep(0., .03, c.y) * (1. - smoothstep(.92, 1., c.y));
+  return vec2(smoothstep(.35, .65, m), clamp(.5 * uRim + .5 - d, 0., 1.)) * fe;
+}
+// The hall along a ray: z = its wall's depth (a side wall's, or ZB), y = the height above the floor, x across the back wall.
+float walls(float z, float y, float x) {
+  float low = 1. - step(3.6, y), ax = abs(x);
+  float side = ln(z * .5, 1.2) * low * .55                                            // panel seams, up to the top rail
+    + mix(ln(z * .5 + y / 1.8, 1.), ln(z * .5 - y / 1.8, 1.), step(1.8, y)) * low * mod(floor(z * .5), 2.) * .4 // braces
+    + (one(z - 6., 2.6) + one(z - 10., 2.6)) * (1. - step(5.2, y)) * 1.7;             // light tubes
+  float back = one(ax - 1.9, 2.2) * (1. - step(5.2, y)) * 1.5                         // the gate's posts
+    + one(y - 5.2, 1.6) * (1. - step(1.9, ax)) * 1.2                                  // and lintel
+    + one(ax - WALL, 1.5) * .6;                                                       // the corners
+  float rails = (one(y - 3.6, 1.2) + one(y - 1.8, 1.)) * .6;                          // run to the vanishing point, and round
+  return step(0., y) * (mix(side + rails, back + rails * step(1.9, ax), step(ZB, z)) + one(y, 1.2) * .6);
+}
+// The floor at f = (across, depth): the grid, the rings under the feet (bass breathes them), the hits' ripples (⚡ light).
+float ground(vec2 f) {
+  float d = length(f - vec2(0., ZP)), rb = 1. + .07 * uBass, rip = 0.;
+  for (int i = 0; i < 3; i++) rip += exp(-pow((d - 7. * uWave[i]) / .35, 2.) - 2.5 * uWave[i]);
+  return max(ln(f.x / .8, 1.), ln(f.y, 1.)) * .3 * exp(-f.y / 12.)
+    + one(d - .85 * rb, 1.8) + .8 * one(d - 1.6 * rb, 1.4) + .55 * one(d - 2.5 * rb, 1.1) + 1.2 * uHit * rip;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float px = uRes.y / 1080.;
+  // the order's mask, d = uv.y + |uv.x − .5| − .5, in px off the flanks (analytic: fwidth breaks at the apex's kink)
+  float dpx = (uv.y + abs(uv.x - .5) - .5) / length(1. / uRes), mask = 1. - smoothstep(-1., 1., dpx);
+  vec2 r = vec2((uv.x - .5) * uRes.x / uRes.y, uv.y - HZ) / F;
+  float zn = min(WALL / max(abs(r.x), 1e-3), ZB), tf = 1. / max(-r.y, 1e-3), up = -r.y * zn - 1.; // up: the mirrored hit's height
+  float hall = mix(walls(zn, r.y * zn + 1., r.x * ZB),
+    ground(vec2(r.x, 1.) * tf) + .35 * exp(-max(up, 0.) / 3.) * walls(zn, up, r.x * ZB), step(tf, zn)); // a glossy floor
+  float hd = length(gl_FragCoord.xy - HALO * uRes) - HALO_R * uRes.y; // the halo: a clean disc behind the head
+  hall = hall * smoothstep(2. * px, 8. * px, hd) + 1.5 * clamp(1.2 * px + .5 - abs(hd), 0., 1.) + .22 * (1. + uHit) * exp(-abs(hd) / (9. * px));
+  vec2 sp = vec2(uv.x, 1. - uv.y), pe = person(sp), pr = person(vec2(uv.x, 1. - 2. * FEET + uv.y)); // pr: mirrored at the feet
+  float under = 1. - step(FEET, uv.y);
+  vec3 col = vec3(hall) * (1. - .8 * pr.x * under) + pr.y * under * .4 * exp(-(FEET - uv.y) / .06);
+  float luma = dot(textureLod(uCam, sp * uXf.xy + uXf.zw, 0.).rgb, vec3(.2126, .7152, .0722));
+  col = mix(col, vec3(.16 * luma * luma * uDetail), pe.x) + 1.7 * pe.y; // near-black, a slight grey detail, the white rim
+  float edge = max(clamp(1.6 * px + .5 - abs(dpx), 0., 1.), clamp(3.2 * px + .5 - gl_FragCoord.y, 0., 1.)); // flanks, base
+  outColor = vec4(col * mask + 1.8 * edge + .3 * exp(-abs(dpx) / (6. * px)), mask);
+}
+`
+
+export const portal: NativeDef = {
+  id: 'native/portal', name: 'Cosmic Portal', kind: 'generator', category: 'geometry', credit: 'VeeJay Wizard', inputs: [
+    { name: 'bass', type: 'float', min: 0, max: 1, default: 0.5 }, // the shapes expand
+    { name: 'mid', type: 'float', min: 0, max: 1, default: 0.5 }, // deformation and spin
+    { name: 'treb', type: 'float', min: 0, max: 1, default: 0.3 }, // the dots twinkle and sparkle
+    { name: 'hit', type: 'float', min: 0, max: 1, default: 0 }, // ⚡ a shock wave from the apex and its light
+    { name: 'rim', type: 'float', min: 1, max: 8, default: 2 }, // px: the person's white rim
+  ],
+  flash: ['hit'],
+  bind: { // smoothed: nothing steps; treb's release ≥ .3 s (its sparkle adds a little light)
+    bass: { source: 'bass', amount: 1, attack: 0.06, release: 0.35, min: 0, max: 1 },
+    mid: { source: 'mid', amount: 1, attack: 0.1, release: 0.5, min: 0, max: 1 },
+    treb: { source: 'hats', amount: 1, attack: 0.08, release: 0.35, min: 0, max: 1 }, // the built-ins bind no `treb` source (design_td_look policy)
+    hit: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 1 }, // ⚡ builtin.ts KICK_HIT
+  },
+  create(gl, size) {
+    const q = size ? 0.25 : 1 // a tile: a 16th of the points
+    const pts = program(pointsVs(q), POINTS_FS)
+    const n = portalN(q)
+    const vao = gl.createVertexArray() // no attributes: the positions come from gl_VertexID
+    const stage = fullscreenProgram(STAGE_FS)
+    const composite = fullscreenProgram(COMPOSITE_FS)
+    const bloom = createBloom(gl)
+    const target = renderTarget(true)
+    const release = users.use(!size) // a tile takes no camera user (K-11)
+    const wave = [99, 99, 99] // s since the last three hits
+    const box = { cx: 0.5, y0: 0, y1: 1 } // the mask box, smoothed
+    let spin = 0, flow = 0, held = 0, next = 0, gone = Infinity
+    return {
+      draw(f, v) {
+        const dt = Math.min(f.dt, 0.05), w = f.width, h = f.height
+        const [bass, mid, treb, hit] = [v.bass, v.mid, v.treb, v.hit] as number[]
+        spin = (spin + dt * (0.012 + 0.05 * mid)) % 1
+        flow = (flow + dt * (0.03 + 0.05 * bass)) % 1
+        for (let i = 0; i < 3; i++) wave[i] += dt
+        if (hit >= 0.5 && held < 0.5) wave[next++ % 3] = 0 // flashGate's on-line: one wave per allowed hit (≤ 3/s)
+        held = hit
+        // ponytail: the box of one mask's > 50 % pixels, eased; a stray blob moves it. A torso tracker if that bites.
+        const s = cam.stats
+        if (s.area > 0.01 && s.box[3] - s.box[1] > 0.08) {
+          const k = gone > 1 ? 1 : 1 - Math.exp(-dt / FRAME_TAU) // back after a second away: no glide from the old place
+          box.cx += k * (s.cx - box.cx)
+          box.y0 += k * (s.box[1] - box.y0)
+          box.y1 += k * (s.box[3] - box.y1)
+          gone = 0
+        } else gone += dt
+        const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
+        target.fit(w, h)
+        bindFramebufferInfo(gl, target)
+        gl.viewport(0, 0, w, h)
+        tint({ uColor: [0, 0, 0, 1] })
+        gl.enable(gl.BLEND)
+        gl.blendFunc(gl.ONE, gl.ONE)
+        gl.useProgram(pts.program)
+        gl.bindVertexArray(vao)
+        setUniforms(pts, { uTime: f.time, uAspect: w / h, uPx: h / 1080, uBass: bass, uMid: mid, uTreb: treb, uHit: hit, uSpin: spin, uFlow: flow, uWave: wave })
+        gl.drawArrays(gl.POINTS, 0, n)
+        gl.bindVertexArray(null) // fullscreen passes set their attributes on the default VAO
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) // premultiplied: the stage replaces the universe inside the triangle
+        gl.enable(gl.SCISSOR_TEST) // the triangle's box: the lower half, + its apex glow
+        gl.scissor(0, 0, w, Math.ceil(h / 2 + (30 * h) / 1080))
+        stage({
+          uCam: cam.tex, uMask: cam.mask, uRes: [w, h], uWave: wave, uBass: bass, uHit: hit, uRim: v.rim,
+          uXf: standXf(box.cx, box.y0, box.y1, cam.w ? cam.w / cam.h : 16 / 9, w / h, cam.xf[0] < 0),
+          uDetail: cam.live && cam.video && cam.w ? 1 : 0, // Video off hides the picture; the mask's silhouette stays
+        })
+        gl.disable(gl.SCISSOR_TEST)
+        gl.disable(gl.BLEND)
+        const lit = bloom.apply(target.attachments[0], w, h, GLOW * (1 + 0.4 * hit))
+        gl.bindFramebuffer(gl.FRAMEBUFFER, out)
+        gl.viewport(0, 0, w, h)
+        composite({ uSrc: lit, uRes: [w, h] })
+      },
+      dispose() {
+        release()
+        bloom.dispose()
+        gl.deleteFramebuffer(target.framebuffer)
+        gl.deleteTexture(target.attachments[0])
+        gl.deleteVertexArray(vao)
+      },
+    }
+  },
+}
