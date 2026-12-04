@@ -44,6 +44,12 @@ Remote AI API that exposes all of it. Hard rule from the brief: reuse what works
   graceful fallback, WebGL context-loss recovery; no per-particle CPU work. WebGL2 stays the backend; leave a seam
   for WebGPU / WGSL compute later.
 
+- **R12 AI-authored scenes (user 2026-12-04: «чтобы ИИ мог сам клепать сцены по промпту… разные ИИшки подключать,
+  сохранять сцены на нашем движке»).** Any external AI with the skill (Claude, Codex, ChatGPT…) builds a complete
+  scene from a prompt through the relay (passes, particles, layers, masks, post, audio bindings), gets validation and
+  compile errors back, and saves it into the user's library as a normal scene, with versions to restore. Several AIs
+  at once stay apart by relay rooms. Scope note (same day): the FULL R1–R12, not only the look upgrade.
+
 ## The user's order of work (§12 of the brief)
 Audit → multipass + channels → vertex shaders + particles → compositor → video textures → post → G editor + Remote
 AI → scene export / import → backward compatibility + performance. Each stage implemented and tested in turn.
