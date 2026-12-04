@@ -1628,6 +1628,26 @@ const DJ: readonly SceneDoc[] = [
   },
 ]
 
+// Cosmic Portal (user order 2026-12-04, Tier S; scenes/portal.ts): the triangle hall in the green point universe, the
+// camera's person as a dark rimmed silhouette. No camera or nobody in frame: the hall plays empty, so it needs no
+// camera (not in library.ts CAMERA) and has no presence fade: the mask itself is the fade. The def's bind, repeated;
+// ⚡ hit = its flash input (≤ 3 onsets/s): a shock wave from the apex and its light. `rim` (px) is the user's knob.
+const COSMIC_PORTAL: SceneDoc = {
+  v: 1, id: 'builtin:cosmic-portal', name: 'Cosmic Portal', star: true, // camera (optional)
+  layers: [{
+    gen: {
+      ref: 'native/portal', values: { rim: 2 },
+      bind: {
+        bass: { source: 'bass', amount: 1, attack: 0.06, release: 0.35, min: 0, max: 1 }, // the shapes expand
+        mid: { source: 'mid', amount: 1, attack: 0.1, release: 0.5, min: 0, max: 1 }, // deformation and spin
+        treb: { source: 'hats', amount: 1, attack: 0.08, release: 0.35, min: 0, max: 1 }, // the dots twinkle (the highs: no `treb` source in a built-in)
+        ...KICK_HIT, // ⚡
+      },
+    },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+  }],
+}
+
 // GPU3D capability demos (plan_gpu3d § Planner-fixed names): unstarred, so never in the autopilot (I-LIB1); after the
 // spread, so the autopilot's order stays as it was.
 const DEMOS: readonly SceneDoc[] = [
@@ -1986,4 +2006,4 @@ const CALIBRATION: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, ...VS3, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, ...VS3, CALIBRATION]
