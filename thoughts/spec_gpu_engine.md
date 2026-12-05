@@ -53,7 +53,9 @@ Remote AI API that exposes all of it. Hard rule from the brief: reuse what works
 - **R13 Hardware tiers (user 2026-12-05: «на маке это будет работать хуёво, а на компе с хорошей видюхой нормально —
   надо это разруливать»).** The engine must scale by machine: a weak laptop GPU (the M4 MacBook) and a desktop PC
   with a strong discrete GPU get different budgets, particle counts and post quality, chosen by capability detection
-  + a measured profile, not one fixed 5 ms line. The user will add details later.
+  + a measured profile, not one fixed 5 ms line. **Details (user 2026-12-05):** output Full HD, one screen plus a
+  projector. Show machines: a Windows PC with a GTX 1070 or an RTX 3060, and the M4 MacBook. Two profiles: **Mac Light**
+  (fewer points, cheaper post) and **PC Full**; auto-detected at start, switchable by hand.
 
 ## The user's order of work (§12 of the brief)
 Audit → multipass + channels → vertex shaders + particles → compositor → video textures → post → G editor + Remote
