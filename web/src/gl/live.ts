@@ -57,6 +57,9 @@ export interface Live {
   setMask(layer: number, m: MaskMode | undefined): void
   /** The show composition: the layer's frame clip (the scene's first native/frame layer); undefined: none. */
   setClip(layer: number, c: Clip | undefined): void
+  /** The doc's xf (GPU engine 4.5) onto the layer: all four keys, or none (render() reads all or none); every binding
+   *  compiled again, since x … rot bind only on a layer with one. */
+  setXf(layer: number): void
   /** Preview only (design S2), never saved: a muted layer draws nothing. */
   mute(layer: number, on: boolean): void
   /** A bound input's last evaluated value (`key`: `name`, or `name.i` for one component); undefined when unbound. */
@@ -969,6 +972,11 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     setClip(layer, c) {
       layers[layer].clip = c // read per frame
     },
+    setXf(layer) {
+      const xf = doc().layers[layer].xf
+      for (const k of ['x', 'y', 'scale', 'rot'] as const) layers[layer].v[k] = xf?.[k] // undefined: off, as bindAll() leaves it
+      bindAll()
+    },
     mute(layer, on) {
       layers[layer].muted = on // read per frame
     },
@@ -1034,6 +1042,14 @@ const op = {
   setClip: (layer: number, c: Clip | undefined) => restructure((d) => edit.setClip(d, layer, c), (l) => l.setClip(layer, c)),
   setGenre: (g: PresetId | undefined) => restructure((d) => edit.setGenre(d, g), () => {}), // app.ts reads the doc's per frame: nothing to mirror
   setPost: (n: NodeDoc | undefined) => restructure((d) => edit.setPost(d, n), (l) => l.setPost()),
+  setName: (layer: number, name: string | undefined) => restructure((d) => edit.setName(d, layer, name), () => {}), // linkAt reads the doc's names per frame
+  /** As setValue: in place, no re-render (a slider's drag). */
+  setXf(layer: number, xf: Xf | undefined) {
+    const l = edited()
+    const old = edit.setXf(l.doc, layer, xf)
+    l.setXf(layer)
+    return old
+  },
   setValue(p: edit.NodePath, input: string, v: Value | undefined) {
     const l = edited()
     const old = edit.setValue(l.doc, p, input, v)
@@ -1148,6 +1164,16 @@ export const panel = {
   setGenre: (g: PresetId | undefined) => act(() => op.setGenre(g), (old) => op.setGenre(old)),
   /** The Look switch (GPU engine 2.8): on, a finish at its defaults (doc.post); off, none. One undo step. */
   setPost: (on: boolean) => act(() => op.setPost(on ? edit.newNode(finish.id) : undefined), (old) => op.setPost(old)),
+  /** The layer's xf (GPU engine 4.5): all four keys, or undefined (the whole stage); never one key alone, which would
+   *  place the layer at NaN. `key`: a slider's, so one drag is one step, as setValue's; without one (on / off) the
+   *  panel re-renders, its sliders come or go. */
+  setXf(layer: number, xf: Xf | undefined, key?: string) {
+    const old = op.setXf(layer, xf)
+    edits.record({ undo: shown(() => op.setXf(layer, old)), redo: shown(() => op.setXf(layer, xf)), key })
+    if (!key) rerender()
+  },
+  /** The layer's name (what a `layer:<name>` link reads), undefined: none. The caller keeps LAYER_NAME (fx/toy.ts). */
+  setName: (layer: number, name: string | undefined) => act(() => op.setName(layer, name), (old) => op.setName(layer, old)),
   /** Preview only (design S2): never saved, never undone. */
   mute: (layer: number, on: boolean) => edited().mute(layer, on),
   /** A pasted Shadertoy `mainImage` (spec §4.4, design E5) as a new top layer. Returns why not (too long, its compile
