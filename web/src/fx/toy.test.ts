@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
+import { count, use } from '../camera/users'
 import { addLayer, moveLayer, newScene } from '../edit'
-import { BUFFER_BYTES_MAX, bufferBytes, POINTS_MAX, resolveLink, splitToy } from './toy'
+import { BUFFER_BYTES_MAX, bufferBytes, POINTS_MAX, readsCamera, resolveLink, splitToy } from './toy'
 
 const transitions = import.meta.glob('./transitions/*.glsl', { query: '?raw', import: 'default', eager: true })
 const shaders = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -67,7 +68,7 @@ test('T-TOY4 channels: 0 audio, 1-3 noise; a // @channelN line sets its own pass
   expect(r.issues).toEqual([])
   expect(r.passes.map((p) => p.channels)).toEqual([['A', 'noise', 'noise', 'audio'], ['audio', 'noise', 'A', 'noise']])
   expect(r.warnings.map((w) => w.line)).toEqual([2, 9])
-  expect(r.warnings[1].msg).toBe('"// @channel1 video" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|layer:<a-z0-9_-, 1-32>"')
+  expect(r.warnings[1].msg).toBe('"// @channel1 video" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|camera|mask|layer:<a-z0-9_-, 1-32>"')
   expect(split(['// @channel1 noise', MAIN]).passes).toEqual([{ kind: 'image', name: 'image', code: `// @channel1 noise\n${MAIN}`, line: 1, channels: DEFAULT }])
 })
 
@@ -143,7 +144,7 @@ test('T-LNK1 below, input and layer:<name> (1-32 of a-z 0-9 _ -) parse; layer: w
   expect(bad.issues).toEqual([])
   expect(bad.passes[0].channels).toEqual(DEFAULT) // each line stays a comment
   expect(bad.warnings.map((w) => w.line)).toEqual([1, 2, 3, 4, 5, 6])
-  expect(bad.warnings[1].msg).toBe('"// @channel0 layer:Arch" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|layer:<a-z0-9_-, 1-32>"')
+  expect(bad.warnings[1].msg).toBe('"// @channel0 layer:Arch" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|camera|mask|layer:<a-z0-9_-, 1-32>"')
 })
 
 test('T-C8b a toy that reads layer:arch resolves to that layer document after addLayer and moveLayer; above the consumer, to none', () => {
@@ -165,4 +166,23 @@ test('T-C8b a toy that reads layer:arch resolves to that layer document after ad
   expect(d.layers.map((l) => l.name)).toEqual([undefined, undefined, 'arch'])
   expect(resolveLink(d, at(), name)).toBeUndefined()
   expect(resolveLink(d, 2, name)).toBeUndefined() // not itself
+})
+
+test('T-CAM1 camera and mask parse in any pass; a node that reads either holds one camera user, none after its dispose', () => {
+  const both = split(['// @buffer A', '// @channel0 camera', '// @channel1 mask', MAIN, '// @image', '// @channel2 mask', '// @channel3 camera', MAIN])
+  expect({ issues: both.issues, warnings: both.warnings }).toEqual({ issues: [], warnings: [] })
+  expect(both.passes.map((p) => p.channels)).toEqual([['camera', 'mask', 'noise', 'noise'], ['audio', 'noise', 'mask', 'camera']])
+  const near = split(['// @channel0 cam', '// @channel1 masks', '// @channel2 Camera', MAIN])
+  expect(near.passes[0].channels).toEqual(DEFAULT) // each line stays a comment
+  expect(near.warnings.map((w) => w.line)).toEqual([1, 2, 3])
+  // gl/live.ts's node(): users.use(readsCamera(passes)) at the build, the release at freeNode (the native/camera rule)
+  const codes = [both.passes, split(['// @channel1 mask', MAIN]).passes, split(['// @channel0 below', MAIN]).passes, split([MAIN]).passes]
+  expect(codes.map(readsCamera)).toEqual([true, true, false, false])
+  const nodes = codes.map((p) => use(readsCamera(p)))
+  expect(count()).toBe(2) // one per node, however many of its passes and channels read the camera
+  nodes[0]()
+  nodes[0]() // freed twice: still one user given back
+  expect(count()).toBe(1)
+  nodes.forEach((release) => release())
+  expect(count()).toBe(0)
 })

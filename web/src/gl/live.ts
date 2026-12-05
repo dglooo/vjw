@@ -21,7 +21,7 @@ import type { FrameInput } from '../frame'
 import { catalog, lib, toyDef, transitions } from '../fx/catalog'
 import { pairsByTarget, sizeExpr } from '../fx/isf'
 import { donorChain, pushTrail, SYN_BIND, synClock, synValue, TRAIL } from '../fx/syn'
-import { BUFFER_BYTES_MAX, bufferBytes, directive, resolveLink, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
+import { BUFFER_BYTES_MAX, bufferBytes, directive, readsCamera, resolveLink, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
 import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../fx/types'
 import { library } from '../library'
 import { between, factory, glideTo, MORPH_S, presetOf, savable, type Glide } from '../presets'
@@ -80,8 +80,9 @@ export interface Live {
  *  syn_LevelTrail texture is one of them, `trail` its texels and level states. A toy pass (design A2) has its own
  *  program `info` where its `fs` differs from the def's, and binds `ch` to iChannel0-3. `toy`: a toy's passes
  *  (fx/toy.ts), for resize()'s byte cap; `over`: above it at the current size, so the node draws black. `links`: the
- *  `layer:<name>` sources its passes read (GPU engine 4.4); `told`: the link sources it warned about (once each). */
-interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean; links?: readonly ChannelSrc[]; told?: Set<ChannelSrc> }
+ *  `layer:<name>` sources its passes read (GPU engine 4.4); `told`: the link sources it warned about (once each).
+ *  `release` (5.1): gives back the camera user of a toy that reads `camera` or `mask` (none on a tile), idempotent. */
+interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean; links?: readonly ChannelSrc[]; told?: Set<ChannelSrc>; release?: () => void }
 /** A built layer: its nodes (a null one blacks the layer out), its live opacity/speed and xf (bindable) and res, its
  *  clock, the reused FrameInput copy a native reads, its own target once `res` < 1, and the editor's mute (black too).
  *  `mask` (camera CP1): the doc's; `release` gives back the camera user a masked layer holds (K-3), idempotent. `clip`:
@@ -524,6 +525,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter(held) : undefined, toy: tp,
       passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: program(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
       links: [...new Set(passes.flatMap((p) => p.channels ?? []).filter((c) => c.startsWith('layer:')))],
+      release: users.use(!own && !!tp && readsCamera(tp)), // design L140: the native/camera rule (a tile takes none, K-11)
     }
     // ponytail: each node loads its own copy, so a library tile bakes (1 frame) before its images land; share a cache
     // by URL if the tiles show it.
@@ -637,6 +639,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
    *  linked to is its own layer's, never a shared temp. */
   function link(n: Node, c: ChannelSrc, src: WebGLTexture | null) {
     if (c === 'input') return src ?? black
+    // 5.1: the one capture's picture and mask (camera/camera.ts), never a second one; black with the camera off, and
+    // the picture also with the main UI's Video switch off (native/camera's hidden rule)
+    if (c === 'camera') return cam.live && cam.video && cam.w ? cam.tex : black
+    if (c === 'mask') return cam.live ? cam.mask : black
     if (c === 'below' && below) return below
     const j = c === 'below' ? -1 : linkAt(cur, c)
     if (j >= 0) return layers[j].out ?? black // that layer drew nothing this frame (muted, failed, hidden)
@@ -731,6 +737,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     n.images = null
     if (n.lim) freeLim(n.lim)
     n.lim = undefined
+    n.release?.()
   }
   function freeLayer(l: Layer) {
     l.release()
