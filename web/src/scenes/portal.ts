@@ -28,7 +28,7 @@ import * as users from '../camera/users'
 import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, program, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
-import { COMPOSITE_FS } from './particles'
+import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { HASH, NOISE } from './points'
 
 // The lattices, per mirrored half: [along, across]. knob: the point budget (a tile draws a 16th).
@@ -292,6 +292,7 @@ export const portal: NativeDef = {
     const vao = gl.createVertexArray() // no attributes: the positions come from gl_VertexID
     const stage = fullscreenProgram(STAGE_FS)
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS)
     const bloom = createBloom(gl)
     const target = renderTarget(true)
     const release = users.use(!size) // a tile takes no camera user (K-11)
@@ -340,10 +341,10 @@ export const portal: NativeDef = {
         })
         gl.disable(gl.SCISSOR_TEST)
         gl.disable(gl.BLEND)
-        const lit = bloom.apply(target.attachments[0], w, h, GLOW * (1 + 0.4 * hit))
+        const lit = f.hdr ? target.attachments[0] : bloom.apply(target.attachments[0], w, h, GLOW * (1 + 0.4 * hit)) // f.hdr: the finish blooms
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, w, h)
-        composite({ uSrc: lit, uRes: [w, h] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [w, h] })
       },
       dispose() {
         release()

@@ -138,6 +138,15 @@ uniform sampler2D uSrc;
 uniform vec2 uRes;
 out vec4 outColor;
 void main() { outColor = vec4(1.0 - exp(-texture(uSrc, gl_FragCoord.xy / uRes).rgb * ${EXPOSURE.toFixed(2)}), 1.0); }`
+/** GPU engine 2.6 (F12, design C1 rule 4): COMPOSITE_FS's place under `f.hdr` (a post scene) in the four natives with a
+ *  private bloom (particles, swarm, creatures, portal). Their half-float light as is, colour ≥ 0, alpha 1: layer 0's fast
+ *  path writes it straight into live.ts `hdr`, unclamped. The scene's finish blooms and tone-maps it: one curve. */
+export const LINEAR_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uRes;
+out vec4 outColor;
+void main() { outColor = vec4(max(texture(uSrc, gl_FragCoord.xy / uRes).rgb, 0.0), 1.0); }`
 // The splat path's stand-in for the POINTS draw (GPU3D CP2): the canvas holds each pixel's particle count as data
 // (R = count & 255, G = count >> 8, top row first: gpu/splat.ts), read NEAREST by texelFetch (S2.2 ruling: no blend of
 // two counts) and scaled while a resize is pending. A count gets the calm colour at uGain = one TF sprite's energy.
@@ -177,6 +186,7 @@ export const particles: NativeDef = {
     let capacity = tile ? TILE_MAX : COUNT_DEFAULT // points the buffers hold (grow() raises it); a tile's (2b S3.2, design S6): ≈.1 ms
     const prog = (tfProgram ??= createProgramInfo(gl, [VS, FS], { transformFeedbackVaryings: ['posOut', 'velOut'] }))
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS)
     const decode = fullscreenProgram(DECODE_FS)
     const bloom = createBloom(gl)
     const target = renderTarget(true)
@@ -302,10 +312,10 @@ export const particles: NativeDef = {
         wasSplat = drew
         if (bare) return restore(gl, keep)
 
-        const lit = bloom.apply(target.attachments[0], f.width, f.height, v.glow as number)
+        const lit = f.hdr ? target.attachments[0] : bloom.apply(target.attachments[0], f.width, f.height, v.glow as number) // f.hdr: the finish blooms
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height)
-        composite({ uSrc: lit, uRes: [f.width, f.height] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [f.width, f.height] })
         restore(gl, keep)
       },
       dispose() {
