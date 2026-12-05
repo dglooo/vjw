@@ -5,7 +5,7 @@
 import { m4 } from 'twgl.js'
 
 const FOV = Math.PI / 4 // knob: the vertical field of view. Narrower flattens the depth, wider bends the frame's rim
-const NEAR = 0.05 // the clip planes: the wave's scenes are additive points and lines with no depth buffer,
+export const NEAR = 0.05 // the clip planes: the wave's scenes are additive points and lines with no depth buffer,
 const FAR = 100 //   so these only cut what passes behind the eye
 
 /** The camera's distance from the origin, 1/tan(fovY/2): the w of the z = 0 plane's centre, so a vertex shader

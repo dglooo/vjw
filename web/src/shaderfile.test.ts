@@ -112,7 +112,7 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
   test('T-ASK1 a push whose code holds "// @bufer A": ok, and one warning with its line (C7: a near-miss never blocks)', async () => {
     const r = await answerAsk({ id: 10, what: 'push', code: `// rings\n// @bufer A\n${CODE}` }, editor())
     expect(r).toMatchObject({ id: 10, ok: true, status: 'Playing' })
-    expect(r.warnings).toEqual([{ line: 2, msg: expect.stringContaining('the form is "// @buffer A-D [WxH]"') }])
+    expect(r.warnings).toEqual([{ line: 2, msg: expect.stringContaining('the form is "// @buffer A-D [WxH [f32]]"') }])
   })
 
   test('T-ASK1b an error answer carries its pass: an error on line 3 of buffer B reads { pass: B, line: 3 }', async () => {
