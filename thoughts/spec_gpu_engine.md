@@ -50,7 +50,7 @@ Remote AI API that exposes all of it. Hard rule from the brief: reuse what works
   compile errors back, and saves it into the user's library as a normal scene, with versions to restore. Several AIs
   at once stay apart by relay rooms. Scope note (same day): the FULL R1–R12, not only the look upgrade.
 
-- **R13 Hardware tiers (user 2026-12-05: «на маке это будет работать хуёво, а на компе с хорошей видюхой нормально —
+- **R13 Hardware tiers — DEFERRED to the backlog (user 2026-12-05, later the same day: «историю с платформой отложим; сделаем все новые фичи, посмотрим, будет лагать — будем делать профили»).** Original (user 2026-12-05: «на маке это будет работать хуёво, а на компе с хорошей видюхой нормально —
   надо это разруливать»).** The engine must scale by machine: a weak laptop GPU (the M4 MacBook) and a desktop PC
   with a strong discrete GPU get different budgets, particle counts and post quality, chosen by capability detection
   + a measured profile, not one fixed 5 ms line. **Details (user 2026-12-05):** output Full HD, one screen plus a
