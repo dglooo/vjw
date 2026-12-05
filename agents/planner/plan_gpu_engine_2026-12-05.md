@@ -670,7 +670,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** 3.2, 2.1.
 
 
-#### 3.4 [ ] `#include <points>`, the points example, the guide
+#### 3.4 [x] `#include <points>`, the points example, the guide
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an author gets structured layouts and a morph without writing the maths.
 - **Files:** `fx/lib/points.glsl` (new), `editor/shaders/points-morph.glsl` (new), `docs/ai-shader-guide.md` and its public copy, `fx/toy.test.ts`.
@@ -682,6 +682,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** 3.2.
 
 > **Drift from 3.3 (merged after 9a8d4af):** `gl/engine.ts` `renderTarget(hdr: boolean | 'f32', …)`: `'f32'` = RGBA32F / FLOAT, `minMag: NEAREST`. `live.ts` `node()`: a `p.f32` pass gets `renderTarget('f32', p.persistent, …)` at its declared size (fit once from 1×1, never resampled after); `toyPasses` refuses an `f32` code without `caps.f32` ("this GPU has no 32-bit float targets") after the issues check, before the byte cap and the compile (G and build paths). `geo.mjs` += T-C12 (bit-exact across a governor step, no realloc) and T-F32a; it finds RGBA32F textures by wrapping `texImage2D` (backup `geo.mjs.bak-3.2`). C12 scene .92 ms wall. **Open (assigned to 4.4):** `wrapToy` forces alpha 1 in **every** pass incl. buffers (L423; design §2.3 says buffer alpha is kept), so `f32` state is r, g, b only. `iChannelResolution` still gives buffer channels the audio / noise sizes.
+
+> **Drift from 3.4 (merged after 8b6fe9c):** `fx/lib/points.glsl`: `latticeUV(id, count[, cols])` (one helix, any count fills), `sheetPoint`, `torusPoint`, `spherePoint` (equal-area rows), `shellPoint(uv, r, lobes, depth)`, `morphPoints(a, b, mix, t)` (index-stable, `shapes.ts` stagger, smoothstep), `idHash` (pcg). Example `editor/shaders/points-morph.glsl` ("points morph"): `// @buffer A 64x1` (smoothed spectrum) + 131 072 points torus → wave sheet (`morph`, `dotSize`, `tint`, `yaw`, `pitch`) + a 64-line fan; light from edge-on folds only, no ⚡; 1.66 ms wall, billed p95 3.41. Guide § 8 "Points and lines" + § 7 rows (`@image alpha`, `f32`, `@points` / `@lines`, link sources). **4.4 must delete the guide's "This build parses the links; until it binds them they read black."** `rows/points.json` += `points:morph`, `points:morph-lfo` (backup `.bak-3.4`; `rows-34.py` rebuilds it); `look34.mjs`. Public `deploy/skill/vjw-shader/SKILL.md` is stale vs the guide (10.7).
 
 #### 3.5 [ ] The points built-in and the count report
 Invoke the `ponytail` skill (full) before writing code.
