@@ -14,7 +14,7 @@ import type { PresetId } from '../audio/presets'
 import { analysis, bindable, idle, level, type Binding, type BindState, type Sources } from '../bind'
 import { cam } from '../camera/camera'
 import * as users from '../camera/users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
-import { CODE_MAX, defaults, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId } from '../doc'
+import { CODE_MAX, defaults, LAYERS_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from '../doc'
 import * as edit from '../edit'
 import { tiles } from '../editor/tiles'
 import type { FrameInput } from '../frame'
@@ -78,17 +78,19 @@ export interface Live {
  *  program `info` where its `fs` differs from the def's, and binds `ch` to iChannel0-3. `toy`: a toy's passes
  *  (fx/toy.ts), for resize()'s byte cap; `over`: above it at the current size, so the node draws black. */
 interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean }
-/** A built layer: its nodes (a null one blacks the layer out), its live opacity/speed (bindable) and res, its clock,
- *  the reused FrameInput copy a native reads, its own target once `res` < 1, and the editor's mute (black too). `mask`
- *  (camera CP1): the doc's; `release` gives back the camera user a masked layer holds (K-3), idempotent. `clip`: the doc's. */
-interface Layer { blend: Blend; mask?: MaskMode; clip?: Clip; release: () => void; nodes: (Node | null)[]; v: { opacity: number; speed: number; res: number }; t: number; f: FrameInput; small: Target | null; muted: boolean }
+/** A built layer: its nodes (a null one blacks the layer out), its live opacity/speed and xf (bindable) and res, its
+ *  clock, the reused FrameInput copy a native reads, its own target once `res` < 1, and the editor's mute (black too).
+ *  `mask` (camera CP1): the doc's; `release` gives back the camera user a masked layer holds (K-3), idempotent. `clip`:
+ *  the doc's. `v.x` … `v.rot`: the doc's xf (GPU engine 4.2), absent without one. */
+interface Layer { blend: Blend; mask?: MaskMode; clip?: Clip; release: () => void; nodes: (Node | null)[]; v: { opacity: number; speed: number; res: number } & Partial<Xf>; t: number; f: FrameInput; small: Target | null; muted: boolean }
 /** `y`: the value it evaluated last (Live.read). `donor`: a SYN input's donor chain (fx/syn.ts donorChain; none on a
  *  tile), mixed in by `src.donorMix` (post.ts boundStep). `rest`: its stored value (the slider's, as a number), what
  *  it reads with the analysis off; a SYN level's is its binding's idle value (bind.ts idle). */
 interface Bound { u: Record<string, unknown>; name: string; i: number; type: InputType; b: Binding; state: BindState; flash?: FlashState; donor?: Chain; y?: number; rest: number }
 /** A stored value (or its component `i`) as a bound input's `rest`: a bool 0 / 1, anything else not a number 0. */
 const rest = (v: unknown, i: number) => Number(i < 0 ? v : (v as number[])[i]) || 0
-const LAYER_INPUTS: readonly Input[] = [{ name: 'opacity', type: 'float' }, { name: 'speed', type: 'float' }] // bindable
+// bindable; x … rot only on a layer with an xf (without one: "layer: cannot bind x")
+const LAYER_INPUTS: readonly Input[] = ['opacity', 'speed', 'x', 'y', 'scale', 'rot'].map((name) => ({ name, type: 'float' }))
 /** The one flash budget: the allowed onsets' `f.time`s, oldest first, shared by every layer of every scene (both of a
  *  fade). ponytail: hidden layers and a fade's outgoing scene spend it too, and two flashes in one frame count twice;
  *  both stricter, harmless. */
@@ -181,8 +183,13 @@ const free = (t: Target) => {
 // hot()): `fade` (post.ts limitFade) 0 limits it, 1 is off (it draws straight into dst), in between FADE shows the limited
 // frame (kept in hist for the next frame) mixed toward the frame as drawn. A post scene's scene limiter (GPU engine 2.4,
 // design §7) is the same: the finish draws into its `raw`, limit() finishes it into the shot. `held`: its scene's count.
+// A straight-alpha toy (`// @image alpha`, I-FL1) is measured as its layer's composite shows it: under normal its light
+// is rgb × a, so LIMIT reads `pm` (raw premultiplied, made at its first use), and a matte's is its alpha (LIMIT's
+// uAlpha); under the other blends, which ignore alpha, rgb as today. ponytail: MIX still mixes rgb and alpha apart, so a
+// limited frame's light is off the measured step by k(1 − k)·Δrgb·Δa (0 when only one of them moves); limit premultiplied
+// data if a toy shows it.
 interface Held { n: number }
-interface Limiter { raw: Target; hist: Target; state: Target[]; t: number; fade: number; held: Held }
+interface Limiter { raw: Target; hist: Target; state: Target[]; t: number; fade: number; held: Held; pm?: Target }
 const GAP = 0.25 // knob: s without a frame after which the limiter starts again from the toy as drawn
 const LIMIT = fullscreenProgram(`#version 300 es
 precision highp float;
@@ -190,9 +197,11 @@ uniform sampler2D uRaw;
 uniform sampler2D uState;
 uniform float uStep;
 uniform bool uFirst;
+uniform bool uAlpha;
 out vec4 o;
 void main() {
-  float cur = dot(textureLod(uRaw, vec2(0.5), 99.0).rgb, vec3(0.2126, 0.7152, 0.0722)); // Rec. 709, as H2 reads the stage
+  vec4 m = textureLod(uRaw, vec2(0.5), 99.0);
+  float cur = uAlpha ? m.a : dot(m.rgb, vec3(0.2126, 0.7152, 0.0722)); // Rec. 709, as H2 reads the stage
   float prev = texelFetch(uState, ivec2(0), 0).r;
   float d = cur - prev;
   float k = uFirst || abs(d) <= uStep ? 1.0 : uStep / abs(d);
@@ -221,7 +230,7 @@ void main() {
   o = mix(texelFetch(uHist, p, 0), texelFetch(uRaw, p, 0), uFade);
 }`)
 const limiter = (held: Held, fade = 0): Limiter => ({ raw: renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR }), hist: renderTarget(false, true), state: [renderTarget(true), renderTarget(true)], t: -Infinity, fade, held })
-const freeLim = (m: Limiter) => [m.raw, m.hist, ...m.state].forEach(free)
+const freeLim = (m: Limiter) => [m.raw, m.hist, ...m.state, ...(m.pm ? [m.pm] : [])].forEach(free)
 // `limited` without a stall (editor/tiles.ts read()/poll()): limit() reads its new state texel (LIMIT's [mean, k]) into
 // the next slot of a pixel-pack page; a page full or PAGE_AGE frames old gets a fence, and countHeld() reads the pages the
 // GPU got past, k < 1 a held frame. One getBufferSubData per page: it costs ≈ .3 ms of main thread on the M4 (post.mjs),
@@ -269,14 +278,26 @@ function countHeld() {
   }
 }
 /** The limited toy into `dst`, from what it drew into `m.raw` (fitted to dst) this frame; `dt`, `time`: real s; `fade`:
- *  the share of the frame as drawn in dst (a vs3 look turning off, S3d). */
-function limit(m: Limiter, dst: Target, dt: number, time: number, first: boolean, fade = 0) {
+ *  the share of the frame as drawn in dst (a vs3 look turning off, S3d). `seen`: a straight-alpha toy's light (I-FL1):
+ *  'premul' rgb × a, 'alpha' its alpha; none: rgb. */
+function limit(m: Limiter, dst: Target, dt: number, time: number, first: boolean, fade = 0, seen?: 'premul' | 'alpha') {
   first ||= time - m.t > GAP
   m.t = time
   mips(m.raw)
+  let at = m.raw // LIMIT reads its top mip
+  if (seen === 'premul') {
+    at = m.pm ??= renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR })
+    at.fit(m.raw.width, m.raw.height)
+    bindFramebufferInfo(gl, at)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ZERO, gl.ONE, gl.ZERO) // (rgb × a, a): every blending user sets its own factors
+    copy({ uSrc: m.raw.attachments[0], uRes: [at.width, at.height] })
+    gl.disable(gl.BLEND)
+    mips(at)
+  }
   const [s0, s1] = m.state
   bindFramebufferInfo(gl, s1)
-  LIMIT({ uRaw: m.raw.attachments[0], uState: s0.attachments[0], uStep: toyStep(dt), uFirst: first })
+  LIMIT({ uRaw: at.attachments[0], uState: s0.attachments[0], uStep: toyStep(dt), uFirst: first, uAlpha: seen === 'alpha' })
   readK(m.held) // s1 is bound
   m.hist.fit(dst.width, dst.height) // persistent: a resize resamples the last output
   bindFramebufferInfo(gl, dst)
@@ -298,34 +319,56 @@ const BLENDS: Record<Exclude<Blend, 'difference' | 'dodge'>, [mode: number, sf: 
   screen: [1, gl.ONE_MINUS_DST_COLOR, gl.ONE], // 1 − (1 − dst)(1 − op·src)
   multiply: [2, gl.DST_COLOR, gl.ZERO], // dst · mix(1, src, op)
   max: [3, gl.ONE, gl.ONE], // MAX(op·src, dst): the render sets the equation to MAX, then resets it to FUNC_ADD
+  mask: [4, gl.DST_COLOR, gl.ZERO], // dst · mix(1, src.a, op), alpha too (GPU engine 4.2, design L131): a matte
 }
 // The layer mask (camera CP1, D4), in both composites: op × m (person) or × (1 − m) (background), m the feathered
 // mask through cam.xf, sampled where scenes/camera.ts samples it (xf.ts's space, y down). So every blend runs at op = m
 // and nothing darkens the feather twice. uMaskMode 0: op as it was (an unmasked scene renders the same bytes).
 // The frame clip (the show composition) multiplies op the same way, by the inside of the scene's first native/frame
 // layer (scenes/frame.ts frameIn) or 1 − it; uClip 0: none, or no frame layer.
+// A layer's xf (GPU engine 4.2, design L130) places its picture: centre uPlace.xy in 0..1 of the target (y up), turned
+// by uPlace.z rad ccw, scaled by uPlace.w, in height units (scenes/frame.ts FRAME_SDF's convention), so it keeps its
+// aspect. placed() is where a px reads the layer, `w` the share of the px the layer covers (0 outside, antialiased over
+// one px). Outside it the layer is absent: op 0, and a matte's alpha 0. The camera mask follows the picture; the frame
+// clip stays on the stage (its frame is a layer of its own). uPlaced false: the px's own place, w 1 (today's bytes).
+// ponytail: the node targets have no mips, so a fine pattern shrunk far below scale 1 shimmers; mip the source if it shows.
 const MASK = `uniform sampler2D uMask;
 uniform int uMaskMode; // 0 none, 1 person, 2 background
 uniform vec4 uXf;
 uniform float uFeather;
 uniform int uClip; // 0 none, 1 inside the frame, 2 outside
+uniform bool uPlaced;
+uniform vec4 uPlace; // x, y (0..1, y up), rotation (rad, ccw), scale
 ${FRAME_SDF}
-float masked(float op) {
+vec2 placed(out float w) {
+  w = 1.0;
+  if (!uPlaced) return gl_FragCoord.xy / uRes;
+  vec2 p = (gl_FragCoord.xy - uPlace.xy * uRes) / uRes.y;
+  float cs = cos(uPlace.z), sn = sin(uPlace.z);
+  p = mat2(cs, -sn, sn, cs) * p / uPlace.w; // into the layer's frame, unscaled
+  vec2 uv = p * vec2(uRes.y / uRes.x, 1.0) + 0.5, e = min(uv, 1.0 - uv) * uRes * uPlace.w; // e: px to its edges
+  w = clamp(min(e.x, e.y) + 0.5, 0.0, 1.0);
+  return uv;
+}
+float masked(float op, vec2 uv) {
   if (uClip > 0) {
     float c = frameIn(gl_FragCoord.xy, uRes);
     op *= uClip == 1 ? c : 1.0 - c;
   }
   if (uMaskMode == 0) return op;
-  float m = smoothstep(0.5 - uFeather, 0.5 + uFeather, texture(uMask, vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uXf.xy + uXf.zw).r);
+  vec2 q = uPlaced ? vec2(uv.x, 1.0 - uv.y) : vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes;
+  float m = smoothstep(0.5 - uFeather, 0.5 + uFeather, texture(uMask, q * uXf.xy + uXf.zw).r);
   return op * (uMaskMode == 1 ? m : 1.0 - m);
 }`
 const MASK_MODE = { person: 1, background: 2 } as const
 const CLIP = { inside: 1, outside: 2 } as const
 const FRAME = new Float32Array(12) // the clip's shape (frameUniforms), this frame's: both composites read it
+const PLACE = new Float32Array(4) // uPlace, the layer's own: both composites read it
 const FEATHER = 0.15 // D2's global feather f
-// Alpha 0 (add, screen) and 1 (multiply, max) leave acc's alpha as it was.
+// Alpha 0 (add, screen) and 1 (multiply, max) leave acc's alpha as it was; a matte (4) multiplies it with the colour.
 // uHdr (a post scene, GPU engine 2.5, design C6 a, L6): the sample clamped to colour >= 0 and alpha 0..1, multiply's
 // colour to 0..1. Off in a legacy scene: an ISF's FLOAT TARGET can feed it values outside 0..1, and its bytes stay.
+// A matte's alpha is clamped to 0..1 in both: above 1 it would light the layers below.
 const composite = fullscreenProgram(`#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
@@ -336,12 +379,19 @@ uniform bool uHdr;
 ${MASK}
 out vec4 outColor;
 void main() {
-  vec4 c = texture(uSrc, gl_FragCoord.xy / uRes);
+  float w;
+  vec2 uv = placed(w);
+  vec4 c = texture(uSrc, uv);
   if (uHdr) c = vec4(uMode == 2 ? clamp(c.rgb, 0.0, 1.0) : max(c.rgb, 0.0), clamp(c.a, 0.0, 1.0));
-  float op = masked(uOpacity);
+  float op = masked(uOpacity, uv);
+  if (uMode == 4) {
+    outColor = vec4(1.0 - op + op * w * clamp(c.a, 0.0, 1.0)); // opacity fades the matte toward none
+    return;
+  }
+  op *= w;
   outColor = uMode == 0 ? vec4(c.rgb * c.a, c.a) * op : uMode == 1 ? vec4(c.rgb * op, 0.0) : uMode == 3 ? vec4(c.rgb * op, 1.0) : vec4(1.0 - op + op * c.rgb, 1.0);
 }`)
-const cu: Record<string, unknown> = { uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME } // reused every composite
+const cu: Record<string, unknown> = { uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME, uPlaced: false, uPlace: PLACE } // reused every composite
 // difference/dodge (wave-2 S0.1): the old acc is copied into the scratch below, and this two-sampler pass computes
 // the new acc. uMode: 0 difference |acc − op·src|, 1 dodge acc / max(1e-3, 1 − op·src), 2 screen 1 − (1 − acc)(1 − op·src)
 // (a post scene's only). uHdr (a post scene, design RA7, L6): both operands clamped to 0..1.
@@ -356,16 +406,18 @@ uniform bool uHdr;
 ${MASK}
 out vec4 outColor;
 void main() {
+  float w;
+  vec2 uv = placed(w);
   vec4 a = texture(uAcc, gl_FragCoord.xy / uRes);
-  vec4 c = texture(uSrc, gl_FragCoord.xy / uRes);
+  vec4 c = texture(uSrc, uv);
   if (uHdr) {
     a = clamp(a, 0.0, 1.0);
     c = clamp(c, 0.0, 1.0);
   }
-  float op = masked(uOpacity);
+  float op = masked(uOpacity, uv) * w;
   outColor = uMode == 0 ? vec4(abs(a.rgb - op * c.rgb), a.a) : uMode == 1 ? vec4(a.rgb / max(vec3(1e-3), 1.0 - op * c.rgb), a.a) : vec4(1.0 - (1.0 - a.rgb) * (1.0 - op * c.rgb), a.a); // no scalar/vec3 max overload in ES 3.00
 }`)
-const cd: Record<string, unknown> = { uAcc: null, uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME } // reused like cu
+const cd: Record<string, unknown> = { uAcc: null, uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME, uPlaced: false, uPlace: PLACE } // reused like cu
 const scratch = renderTarget() // module level, shared by every scene: difference/dodge's old-acc copy, fit at use
 // A post scene's float targets (GPU engine 2.5, design C2, plan § Deviations 7), module level and fit at use like
 // `scratch` and `hdr`: `tmpF` its node chains' ping-pong (in place of the engine's RGBA8 `temps`), `scratchF` the
@@ -497,7 +549,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     bound = []
     doc().layers.forEach((ld, i) => {
       const l = layers[i]
-      bindInto(l.v, LAYER_INPUTS, { opacity: ld.opacity, speed: ld.speed }, ld.bind, 'layer', old)
+      bindInto(l.v, LAYER_INPUTS, { opacity: ld.opacity, speed: ld.speed, ...ld.xf }, ld.bind, 'layer', old)
       ;[ld.gen, ...ld.fx].forEach((n, k) => {
         const x = l.nodes[k]
         if (x) bindInto(x.u, x.def.inputs, { ...defaults(x.def), ...n.values }, n.bind, n.ref, old, x.def.flash)
@@ -605,7 +657,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         pair.reverse() // what it drew is now the one later passes (and the next frame) read
         n.u[p.target!] = pair[0].attachments[0]
       }
-      if (m) limit(m, (out = dst), f.dt, f.time, n.frames === 1)
+      const seen = !straight(n.def) ? undefined : l.blend === 'normal' ? 'premul' : l.blend === 'mask' ? 'alpha' : undefined // I-FL1
+      if (m) limit(m, (out = dst), f.dt, f.time, n.frames === 1, 0, seen)
     }
     for (const e of n.events) n.u[e] = false
     return out.attachments[0]
@@ -613,7 +666,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
   // A masked layer holds one camera user (K-3); a tile's holds none (N-4), so a library bake or hover never spawns a host.
   const buildLayer = (l: LayerDoc): Layer => (built++, {
-    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res }, t: 0,
+    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res, ...l.xf }, t: 0,
     f: {} as FrameInput, small: l.res < 1 ? renderTarget(!!post) : null, muted: false, // a post scene's is float (2.5)
   })
 
@@ -706,8 +759,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         const last = l.nodes[l.nodes.length - 1]
         const small = l.v.res < 1 ? (l.small ??= renderTarget(!!post)) : null // the panel may lower res after the build
         // The fast path (design E1): its last pass draws straight into acc, unless that pass writes an ISF TARGET or the
-        // generator writes straight alpha (LR-7: only the normal composite premultiplies it).
-        const direct = i === 0 && ok && l.blend === 'normal' && l.v.opacity === 1 && !small && !last?.passes.at(-1)?.pair && !l.mask && !l.clip && !straight(l.nodes[0]?.def)
+        // generator writes straight alpha (LR-7: only the normal composite premultiplies it), or the layer has an xf.
+        const xf = l.v.x !== undefined
+        const direct = i === 0 && ok && l.blend === 'normal' && l.v.opacity === 1 && !small && !last?.passes.at(-1)?.pair && !l.mask && !l.clip && !straight(l.nodes[0]?.def) && !xf
         if (i === 0 && !direct) {
           bindFramebufferInfo(gl, acc)
           gl.clearColor(0, 0, 0, 1)
@@ -725,6 +779,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         cu.uMaskMode = cd.uMaskMode = l.mask ? MASK_MODE[l.mask] : 0
         cu.uClip = cd.uClip = frame && l.clip ? CLIP[l.clip] : 0
         cu.uHdr = cd.uHdr = !!post // both composites clamp what they sample in a post scene only (design C6 a, RA7, L6)
+        cu.uPlaced = cd.uPlaced = xf
+        // bound values may leave the doc's ranges (a binding's min/max are free): scale clamped as doc.ts does, never 0
+        if (xf) PLACE.set([l.v.x!, l.v.y!, (l.v.rot! * Math.PI) / 180, Math.min(4, Math.max(0.1, l.v.scale!))])
         if (l.blend === 'difference' || l.blend === 'dodge' || (post && l.blend === 'screen')) {
           // acc can't be read and written in one pass: copy it, then compute the new acc from the two samplers. A post
           // scene's copy is float (scratchF, recheck condition 6 a): its operands are clamped to 0..1, never 8-bit.
@@ -946,7 +1003,7 @@ const shown = (f: () => unknown) => () => {
   f()
   rerender()
 }
-/** A layer at `at` (the top without); false at 4 layers. Duplicate = a structuredClone of one at i + 1. */
+/** A layer at `at` (the top without); false at LAYERS_MAX layers. Duplicate = a structuredClone of one at i + 1. */
 const insertLayer = (ld: LayerDoc, at = edited().doc.layers.length) => act(() => op.insertLayer(ld, at), () => op.removeLayer(at))
 
 /** The panel's actions on the edited scene (design E6, contract CP5). Each records its inverse into `edits` (design S3)
@@ -1028,11 +1085,11 @@ export const panel = {
   /** Preview only (design S2): never saved, never undone. */
   mute: (layer: number, on: boolean) => edited().mute(layer, on),
   /** A pasted Shadertoy `mainImage` (spec §4.4, design E5) as a new top layer. Returns why not (too long, its compile
-   *  log with the paste's line numbers, 4 layers), or null once the layer plays. */
+   *  log with the paste's line numbers, LAYERS_MAX layers), or null once the layer plays. */
   pasteToy(code: string, credit: string) {
     const gen = toyNode(code, credit)
     if (typeof gen === 'string') return gen
-    return insertLayer(edit.newLayer(gen)) ? null : 'The scene has 4 layers: remove one first'
+    return insertLayer(edit.newLayer(gen)) ? null : `The scene has ${LAYERS_MAX} layers: remove one first`
   },
   /** The shader editor (vs3 port): the edited scene's bottom layer plays this Shadertoy code once it compiles, one undo
    *  step (the same code and credit: none). Returns why not, as pasteToy, or when that layer plays no Shadertoy (the
