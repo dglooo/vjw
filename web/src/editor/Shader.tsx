@@ -12,6 +12,8 @@
 // friends live-code side by side, one token for all. The user only reads it off; typing another is optional.
 // Tabs over the code's sections (sections.ts, plan_gpu_engine 7.1): the field shows one pass, or after an opening or a
 // load the whole code (a load stays undoable); a lit tab is in the field. A click on an error shows its tab and line.
+// A pass alone in the field shows its four channel pickers (7.2: sections.ts setChannel writes its `// @channelN`
+// lines); the examples menu's New group starts a shader from a mode.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { aidb } from '../aidb'
@@ -19,7 +21,7 @@ import { aiPaused, director, setShader } from '../app'
 import type { SceneId } from '../doc'
 import * as edit from '../edit'
 import { toyErrors } from '../fx/glsl'
-import type { Issue } from '../fx/toy'
+import { LAYER_NAME, splitToy, type Issue } from '../fx/toy'
 import { fitStage, stage } from '../gl/engine'
 import { live, panel } from '../gl/live'
 import { download, library } from '../library'
@@ -27,17 +29,25 @@ import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarn
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
 import './editor.css'
-import { addSection, replaceSection, sections } from './sections'
+import { addSection, replaceSection, sections, setChannel } from './sections'
 
 const files = import.meta.glob('./shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-/** The examples menu by name (the file stem, spaced): `new` (ours) first, then the friends' MIT / CC0 picks, each
- *  naming its source and credit in its first lines. */
+/** The examples menu's New group (plan 7.2, design L923): the code a new shader starts from, by mode. "Composite scene"
+ *  is the layer stack (E), no code. */
+const MODES = new Map([
+  ['Classic fragment', files['./shaders/new.glsl']],
+  ['Multipass', files['./shaders/template-multipass.glsl']],
+  ['GPU particle scene', files['./shaders/template-points.glsl']],
+])
+/** Then its examples by name (the file stem, spaced): ours and the friends' MIT / CC0 picks, each naming its source and
+ *  credit in its first lines. */
 const EXAMPLES = new Map(
   Object.entries(files)
+    .filter(([, src]) => ![...MODES.values()].includes(src))
     .map(([path, src]) => [path.slice('./shaders/'.length, -'.glsl'.length).replace(/-/g, ' '), src] as const)
-    .sort(([a], [b]) => Number(b === 'new') - Number(a === 'new') || a.localeCompare(b)),
+    .sort(([a], [b]) => a.localeCompare(b)),
 )
-const NEW = EXAMPLES.get('new')!
+const NEW = MODES.get('Classic fragment')!
 const REST_MS = 700 // knob: typing compiles once the keys rest this long (the friends' value)
 /** A comment's `Credit: …` in the code: the node's credit (an example's names its authors and licence). */
 const creditOf = (code: string) => /^\s*\/\/.*?Credit: (.+)$/m.exec(code)?.[1].trim()
@@ -171,6 +181,19 @@ function Open({ id }: { id: SceneId }) {
     show(sections(whole.current).at(-1)!.line, true)
     run()
   }
+  /** iChannel `n` of the pass in the field reads `src` (sections.ts setChannel), written there as typing (one undo
+   *  step), then run. */
+  const pick = (n: number, src: string) => {
+    const t = ta.current!, top = t.scrollTop
+    const text = setChannel(t.value, { line: 1, text: t.value }, n, src) // the field holds just that pass's tab
+    t.focus()
+    t.select()
+    if (!document.execCommand('insertText', false, text)) t.value = text
+    t.scrollTop = top
+    sync()
+    author.current = 'user'
+    run()
+  }
   /** `src` into the field, undoable there as typing, then run: an example, an import, the AI channel's push. The field
    *  takes the whole code first, so an undo brings back all of it. */
   const load = (src: string, by: 'AI' | 'user') => {
@@ -285,6 +308,11 @@ function Open({ id }: { id: SceneId }) {
     e.preventDefault()
   }
   const bad = new Set(errs?.map((x) => x.line))
+  const lit = field.tabs.filter((t) => t.line >= field.line && t.line < field.line + field.rows) // the field's tabs
+  const one = lit.length === 1 && lit[0].name !== 'common' ? lit[0] : undefined // a pass alone in the field: its pickers
+  /** What a pass's iChannelN may read (fx/toy.ts directive; design L117, L140): the sound, noise, this code's buffers,
+   *  what lies below the layer, a lower layer by name. Not `input`: only a toy in fx reads it, and G edits a generator. */
+  const srcs = ['audio', 'noise', ...[...new Set(field.tabs.map((t) => t.name).filter((n) => n.length === 1))].sort(), 'below', 'layer:']
   const names = new Set(field.tabs.map((t) => t.name))
   const adds = ['common', [...'ABCD'].find((n) => !names.has(n)), 'image', 'points', 'lines'].filter((n): n is string => !!n && !names.has(n))
   /** A list entry; one with a place is a button to it. */
@@ -310,15 +338,17 @@ function Open({ id }: { id: SceneId }) {
           <select
             aria-label="Load an example"
             value=""
-            onChange={(e) => void load(EXAMPLES.get(e.target.value)!, 'user')}
+            onChange={(e) => void load(MODES.get(e.target.value) ?? EXAMPLES.get(e.target.value)!, 'user')}
           >
             <option value="" disabled>
               Examples…
             </option>
-            {[...EXAMPLES.keys()].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
+            {([['New', MODES], ['Examples', EXAMPLES]] as const).map(([group, m]) => (
+              <optgroup key={group} label={group}>
+                {[...m.keys()].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <button title="Cmd/Ctrl+Enter" onClick={run}>
@@ -398,7 +428,7 @@ function Open({ id }: { id: SceneId }) {
         )}
         <div className="tabs">
           {field.tabs.map((t) => {
-            const on = t.line >= field.line && t.line < field.line + field.rows
+            const on = lit.includes(t)
             return (
               <button key={t.line} className={on ? 'on' : undefined} aria-pressed={on} title={`From line ${t.line}`} onClick={() => show(t.line, true)}>
                 {label(t.name)}
@@ -416,6 +446,14 @@ function Open({ id }: { id: SceneId }) {
             ))}
           </select>
         </div>
+        {one && (
+          <header className="chans" title="What this pass reads on iChannel0-3: its // @channelN lines">
+            <span>Channels</span>
+            {(splitToy(one.text, new Map()).passes[0]?.channels ?? []).map((src, n) => (
+              <Pick key={`${one.line} ${n} ${src}`} n={n} src={src} srcs={srcs} set={(s) => pick(n, s)} />
+            ))}
+          </header>
+        )}
         <div className="code">
           <pre ref={gutter} className="gutter" aria-hidden="true">
             {Array.from({ length: field.rows }, (_, i) => (
@@ -467,5 +505,48 @@ function Open({ id }: { id: SceneId }) {
       </aside>
       <div ref={cell} />
     </div>
+  )
+}
+
+/** A pass's iChannel `n` picker: the sources legal there (`srcs`), the one it reads (`src`). `layer:` takes the lower
+ *  layer's name in a text field: G edits layer 0 (edit.toyCode), which has no lower layer whose name it could offer. */
+function Pick({ n, src, srcs, set }: { n: number; src: string; srcs: string[]; set: (src: string) => void }) {
+  const [naming, setNaming] = useState(false) // `layer:` picked, no name yet
+  const name = src.startsWith('layer:') ? src.slice('layer:'.length) : undefined
+  const v = naming || name !== undefined ? 'layer:' : src
+  return (
+    <>
+      <select aria-label={`iChannel${n}`} title={`iChannel${n}`} value={v} onChange={(e) => (e.target.value === 'layer:' ? setNaming(true) : (setNaming(false), set(e.target.value)))}>
+        {(srcs.includes(v) ? srcs : [...srcs, v]).map((s) => (
+          <option key={s} value={s}>
+            {s === 'layer:' ? 'layer…' : s}
+          </option>
+        ))}
+      </select>
+      {v === 'layer:' && (
+        <input
+          aria-label={`iChannel${n} layer name`}
+          placeholder="layer name"
+          spellCheck={false}
+          autoComplete="off"
+          defaultValue={name}
+          autoFocus={naming}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault() // else its newline lands in the code field, which the blur's pick focuses
+            e.currentTarget.blur()
+          }}
+          onBlur={(e) => {
+            const s = e.currentTarget.value.trim().toLowerCase()
+            if (LAYER_NAME.test(s)) {
+              if (s !== name) set(`layer:${s}`)
+            } else {
+              setNaming(false) // not a name: as it was
+              e.currentTarget.value = name ?? ''
+            }
+          }}
+        />
+      )}
+    </>
   )
 }
