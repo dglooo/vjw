@@ -17,11 +17,12 @@
 // shader G edits (the bottom one that plays a shader at first); a stats line under the code shows what the scene costs.
 // A buffer tab's eye (7.3) shows that buffer on the stage in place of the layer's picture, through the same limiter.
 // The AI's writing calls (plan_gpu_engine 10.3, aisave.ts): scene.put replaces the whole draft in one undo step,
-// scene.open cuts to a listed scene (G follows it), scene.save stores the AI's own copy, never a scene saved by hand.
+// scene.open cuts to a listed scene (G follows it), scene.save stores the AI's own copy, never a scene saved by hand, and
+// the editor moves to that copy. Its versions (10.4, aidb.ts ring): version.save, version.list, version.restore (a put).
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { aidb } from '../aidb'
-import { aiName, HAND, handEdits, playWarnings, REWORK, saveTarget, scenePut } from '../aisave'
+import { aidb, ring } from '../aidb'
+import { aiSave, HAND, handEdits, playWarnings, REWORK, saveTarget, scenePut, versionSave, type Saves } from '../aisave'
 import { aiPaused, director, governor, setShader } from '../app'
 import { contract, sceneCheck } from '../contract'
 import type { SceneDoc, SceneId } from '../doc'
@@ -97,6 +98,17 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 const toyLayers = (d: SceneDoc) => d.layers.flatMap((_, i) => (edit.toyCode(d, i) === undefined ? [] : [i]))
 /** The AI's saves this session (aisave.ts saveTarget): each draft's AI copy. */
 const made = new Map<SceneId, SceneId>()
+const saves: Saves = { lib: library, ring, made }
+/** The editor cuts to scene `sid`; resolves false when the app drew no frame for 3 s (a hidden tab): it lands later. */
+const cutTo = async (sid: SceneId) => {
+  director.cut(sid)
+  for (let t = 0; store.getSnapshot().edited !== sid; t += 50) {
+    if (t >= 3000) return false
+    await sleep(50)
+  }
+  return true
+}
+const NO_FRAME = 'the app drew no frame for 3 s (is its tab in view?): the scene comes on stage once it draws; read scene.get then'
 /** The rev the AI's last write (a put, a push, a save) left: scene.open's hand-edit rule (aisave.ts handEdits). */
 let aiRev: number | undefined
 
@@ -345,24 +357,29 @@ function Open({ id }: { id: SceneId }) {
           const d = live(id).doc
           if (handEdits(d, { dirty: edit.dirty.has(id), rev: edit.rev(), aiRev, stored: library.get(id), undo: !!edits.top() })) return { ok: false, error: HAND(d.name), rev: edit.rev() }
           drafted.current = true // a scene without a shader stays: no New draft over it
-          director.cut(sceneId)
-          for (let t = 0; store.getSnapshot().edited !== sceneId; t += 50) {
-            if (t >= 3000) return { ok: false, error: 'the app drew no frame for 3 s (is its tab in view?): the scene comes on stage once it draws; read scene.get then' }
-            await sleep(50)
-          }
+          if (!(await cutTo(sceneId))) return { ok: false, error: NO_FRAME }
         }
         return getOf(sceneId)
       },
-      // scene.save (design C5 rule 2, C10): the AI's copy, never a scene saved by hand; Rework, out of the rotation
+      // scene.save (design C5 rule 2, C10): the AI's copy, never a scene saved by hand; Rework, out of the rotation. Into
+      // another scene (10.3's must-fix): the draft's scene goes back to its stored doc and the editor moves to the copy,
+      // so a hand Save there later stores the user's scene, not the AI's work
       save: async (name, asNew) => {
-        const d = live(id).doc, to = saveTarget(d, library, made, asNew)
-        await library.putAi({ ...d, id: to, name: aiName(name ?? d.name) })
-        made.set(d.id, to)
+        const d = live(id).doc, to = await aiSave(d, name ?? d.name, asNew, saves)
+        let late = false
+        if (to !== d.id) {
+          panel.forget(d.id) // its live instance was built from the AI's draft
+          late = !(await cutTo(to))
+        }
         aiRev = edit.rev()
         tiles.invalidate(to, library.get(to)) // L's tile of an AI copy saved over
         const s = library.get(to)!
-        return { ok: true, sceneId: to, name: s.name, created: s.created, rotation: false, reason: REWORK, rev: aiRev }
+        return { ok: true, sceneId: to, name: s.name, created: s.created, rotation: false, reason: REWORK, rev: aiRev, ...(late && { status: NO_FRAME }) }
       },
+      // the versions (10.4): the ring of the draft's save target; a restore is scene.put's path (shaderfile.ts)
+      versionSave: async (note) => ({ ok: true, n: await versionSave(live(id).doc, saves, note) }),
+      versions: async () => ({ ok: true, versions: await ring.list(saveTarget(live(id).doc, library, made)) }),
+      version: (n) => ring.get(saveTarget(live(id).doc, library, made), n),
       list: () => ({ ok: true, scenes: library.listed('all', 'all').map((d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true }) })) }),
       export: (name) => ({ ok: true, file: exportFile(name), status: "Downloaded in the user's browser" }), // remote only: the dev server writes its own
       paused: aiPaused,

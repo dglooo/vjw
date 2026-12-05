@@ -1,10 +1,13 @@
 // VeeJay Wizard, 2026
-// The AI's writing calls (design_gpu_engine_2026-12-04 §5.3, §5.5, §5.6, C5, C10; plan_gpu_engine step 10.3), pure: what
-// scene.put plays, where scene.save writes, when scene.open may leave the draft, what a put's play warns of. One rule
-// under them all (C5): no AI call changes or removes a scene the user saved by hand. shaderfile.ts answerAsk routes the
-// calls (base, the pause, the user's typing); Shader.tsx holds the page's half (the stage, the still, the library).
+// The AI's writing calls (design_gpu_engine_2026-12-04 §5.3, §5.5, §5.6, C5, C10; plan_gpu_engine steps 10.3, 10.4),
+// pure: what scene.put plays, where scene.save and version.save write, when scene.open may leave the draft, what a put's
+// play warns of. One rule under them all (C5): no AI call changes or removes a scene the user saved by hand.
+// shaderfile.ts answerAsk routes the calls (base, the pause, the user's typing); Shader.tsx holds the page's half (the
+// stage, the still, the cut).
+import type { Ring } from './aidb'
 import { sceneCheck } from './contract'
 import { parseScene, type SceneDoc, type SceneId } from './doc'
+import { dirty, docs } from './edit'
 import type { Issue } from './fx/toy'
 import { BUSY, staleBase } from './shaderfile'
 
@@ -38,16 +41,47 @@ export const KEPT = 'nothing changed: the last good scene keeps playing; fix the
 /** The name of an AI save: `<name> (AI)`, the suffix once. */
 export const aiName = (name: string) => (name.endsWith(' (AI)') ? name : `${name} (AI)`)
 
-/** scene.save's target (design C5 rule 2): a draft whose stored doc is the AI's (`ai`) saves over it. Any other draft (a
- *  hand-made scene, an imported one, a built-in, one the user saved by hand since, a New one never stored) saves into
- *  the AI copy made for it before (`made`: draft id → copy id) while that copy is still the AI's, else a new id. `asNew`:
- *  a new id. Never a stored scene without `ai`. */
+/** scene.save's target (design C5 rule 2), and the ring of its versions: a draft whose stored doc is the AI's (`ai`)
+ *  saves over it. Any other draft (a hand-made scene, an imported one, a built-in, one the user saved by hand since, a
+ *  New one never stored) saves into the AI copy made for it before (`made`: draft id → copy id; version.save makes it
+ *  before the first save) while that copy is still the AI's or not stored yet, else a new id. `asNew`: a new id. Never a
+ *  stored scene without `ai`. */
 export function saveTarget(draft: SceneDoc, lib: { get(id: SceneId): SceneDoc | undefined }, made: ReadonlyMap<SceneId, SceneId>, asNew = false): SceneId {
-  const ais = (id: SceneId | undefined): id is SceneId => id !== undefined && lib.get(id)?.ai === true
   if (asNew) return crypto.randomUUID()
-  if (ais(draft.id)) return draft.id
-  const copy = made.get(draft.id)
-  return ais(copy) ? copy : crypto.randomUUID()
+  if (lib.get(draft.id)?.ai) return draft.id
+  const copy = made.get(draft.id), was = copy === undefined ? undefined : lib.get(copy)
+  return copy !== undefined && (!was || was.ai) ? copy : crypto.randomUUID()
+}
+
+/** What the AI's saves need: the library's get and putAi, the versions' ring (aidb.ts), each draft's AI copy (`made`). */
+export interface Saves { lib: { get(id: SceneId): SceneDoc | undefined; putAi(doc: SceneDoc): Promise<unknown> }; ring: Pick<Ring, 'save'>; made: Map<SceneId, SceneId> }
+/** The note on the version a scene.save replaced. */
+export const REPLACED = 'the stored AI scene that a scene.save replaced'
+
+/** version.save (design §5.5; plan 10.4): the draft as the next version in its save target's ring, the target kept for
+ *  the draft (`made`), so a later scene.save writes where its versions are. Resolves n. */
+export async function versionSave(d: SceneDoc, s: Saves, note?: string) {
+  const to = saveTarget(d, s.lib, s.made)
+  if (to !== d.id) s.made.set(d.id, to)
+  return s.ring.save(to, d, note)
+}
+
+/** scene.save (design C5 rules 2-3, §5.5; plans 10.3, 10.4): the AI document at the draft's save target into that
+ *  target's ring first (the one this save replaces: saveTarget never names a hand-saved one), then the draft over it as
+ *  the AI's, named `<name> (AI)`. A target other than the draft's own id is another scene: the draft's scene goes back to
+ *  its stored doc and is clean, as after Save as (gl/live.ts saveAs; a New draft has no stored doc and stays), and the
+ *  caller moves the editor there. So a hand Save of that scene later never writes the AI's work over it. Resolves the
+ *  target. */
+export async function aiSave(d: SceneDoc, name: string, asNew: boolean, s: Saves) {
+  const to = saveTarget(d, s.lib, s.made, asNew), was = s.lib.get(to)
+  if (was) await s.ring.save(to, was, REPLACED)
+  await s.lib.putAi({ ...d, id: to, name: aiName(name) })
+  s.made.set(d.id, to)
+  if (to !== d.id) {
+    if (s.lib.get(d.id)) docs.delete(d.id)
+    dirty.delete(d.id)
+  }
+  return to
 }
 
 /** Why an AI save is out of the autopilot (design C10): the answer's `reason` beside `rotation: false`. */
