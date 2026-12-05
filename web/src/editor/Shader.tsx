@@ -13,17 +13,19 @@
 // Tabs over the code's sections (sections.ts, plan_gpu_engine 7.1): the field shows one pass, or after an opening or a
 // load the whole code (a load stays undoable); a lit tab is in the field. A click on an error shows its tab and line.
 // A pass alone in the field shows its four channel pickers (7.2: sections.ts setChannel writes its `// @channelN`
-// lines); the examples menu's New group starts a shader from a mode.
+// lines); the examples menu's New group starts a shader from a mode. The layer picker (7.4) chooses which layer's
+// shader G edits (the bottom one that plays a shader at first); a stats line under the code shows what the scene costs.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { aidb } from '../aidb'
-import { aiPaused, director, setShader } from '../app'
-import type { SceneId } from '../doc'
+import { aiPaused, director, governor, setShader } from '../app'
+import { CODE_MAX, type NodeDoc, type SceneId } from '../doc'
 import * as edit from '../edit'
+import { toyDef } from '../fx/catalog'
 import { toyErrors } from '../fx/glsl'
 import { LAYER_NAME, splitToy, type Issue } from '../fx/toy'
-import { fitStage, stage } from '../gl/engine'
-import { live, panel } from '../gl/live'
+import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
+import { live, panel, tile } from '../gl/live'
 import { download, library } from '../library'
 import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
@@ -79,6 +81,23 @@ const still = () =>
       done(c.toDataURL('image/png'))
     }),
   )
+/** Layer `n`'s generator plays `code` once every pass compiles, one undo step (panel.setGen); else why not, as
+ *  panel.setToy says it (layer 0 is its). ponytail: setToy (gl/live.ts) does layer 0 only and keeps its check (toyNode)
+ *  private, so a higher layer's code is built alone in a 1×1 library tile, the same node() checks (its node-sized
+ *  buffers meet the byte cap at the real build); give setToy a layer in live.ts and drop this. */
+function setToy(id: SceneId, n: number, code: string, credit: string) {
+  if (!n) return panel.setToy(code, credit)
+  const old = live(id).doc.layers[n]?.gen
+  if (!old?.ref.startsWith('toy/')) return 'That layer plays no shader'
+  if (old.code === code && old.credit === credit) return null
+  if (code.length > CODE_MAX) return `${code.length} chars: a shader holds at most ${CODE_MAX}`
+  const gen: NodeDoc = { ref: `toy/${crypto.randomUUID()}`, code, credit }
+  const t = tile({ v: 1, id, name: '', star: false, layers: [edit.newLayer(gen)] }, 1, 1)
+  const why = t.errors[0]?.slice(gen.ref.length + 2) // node()'s "<ref>: <why>"
+  t.dispose()
+  if (why === undefined) panel.setGen(n, gen)
+  return why ?? null
+}
 
 export function Shader() {
   const on = useSyncExternalStore(store.subscribe, () => store.getSnapshot().shader)
@@ -88,7 +107,9 @@ export function Shader() {
 
 function Open({ id }: { id: SceneId }) {
   const { doc } = live(id)
-  const code = edit.toyCode(doc) // undefined: no Shadertoy on stage yet (the draft lands on the next frame)
+  const toys = doc.layers.flatMap((_, i) => (edit.toyCode(doc, i) === undefined ? [] : [i])) // the layers G can edit
+  const [layer, setLayer] = useState(() => toys[0] ?? 0) // the one it edits: the bottom one that plays a shader
+  const code = edit.toyCode(doc, layer) // undefined: no Shadertoy on stage yet (the draft lands on the next frame)
   const [first] = useState(() => code ?? NEW) // the text it opens on: the draft plays NEW too
   const whole = useRef(first) // the code, one string: the field shows `view`'s lines of it
   const view = useRef({ line: 1, text: first }) // the field's lines of the code, as last written there
@@ -103,7 +124,7 @@ function Open({ id }: { id: SceneId }) {
   const gutter = useRef<HTMLPreElement>(null)
   const cell = useRef<HTMLDivElement>(null)
   const timer = useRef(0) // a compile waiting for the keys to rest
-  const credit = useRef(code === undefined ? '' : (doc.layers[0].gen.credit ?? '')) // an example's, or the scene's
+  const credit = useRef(code === undefined ? '' : (doc.layers[layer].gen.credit ?? '')) // an example's, or the layer's
   const author = useRef<'AI' | 'user'>('user') // who changed the field last: an export's header
   const last = useRef<Errs>([]) // the last compile's errors (the AI channel's state)
   const file = useRef<HTMLInputElement>(null)
@@ -133,7 +154,7 @@ function Open({ id }: { id: SceneId }) {
     clearTimeout(timer.current)
     timer.current = 0
     const text = whole.current
-    const log = panel.setToy(text, creditOf(text) ?? credit.current)
+    const log = setToy(id, layer, text, creditOf(text) ?? credit.current)
     const e = log === null ? [] : toyErrors(log, text.split('\n').length)
     setWarns(toyWarnings(text))
     setErrs((last.current = e))
@@ -194,6 +215,22 @@ function Open({ id }: { id: SceneId }) {
     author.current = 'user'
     run()
   }
+  /** Layer `n`'s shader into a new field element, so no undo there brings back the last layer's text; what was typed
+   *  last plays on its own layer first. */
+  const target = (n: number) => {
+    if (timer.current) run()
+    const g = live(id).doc.layers[n].gen, text = g.code ?? ''
+    setLayer(n)
+    credit.current = g.credit ?? ''
+    author.current = 'user'
+    whole.current = text
+    view.current = { line: 1, text }
+    refill(text)
+    sync()
+    setErrs(null)
+    last.current = []
+    setWarns(toyWarnings(text))
+  }
   /** `src` into the field, undoable there as typing, then run: an example, an import, the AI channel's push. The field
    *  takes the whole code first, so an undo brings back all of it. */
   const load = (src: string, by: 'AI' | 'user') => {
@@ -242,7 +279,7 @@ function Open({ id }: { id: SceneId }) {
       },
       export: (name) => ({ ok: true, file: exportFile(name), status: "Downloaded in the user's browser" }), // remote only: the dev server writes its own
       paused: aiPaused,
-      parked: () => aidb.parked().then((ds) => ds.map(edit.toyCode), () => []), // no IndexedDB: nothing could be parked
+      parked: () => aidb.parked().then((ds) => ds.flatMap((d) => d.layers.map((_, i) => edit.toyCode(d, i))), () => []), // every layer's: G edits any; no IndexedDB: nothing could be parked
     }),
   )
   const opened = useEffectEvent(listFiles)
@@ -311,8 +348,10 @@ function Open({ id }: { id: SceneId }) {
   const lit = field.tabs.filter((t) => t.line >= field.line && t.line < field.line + field.rows) // the field's tabs
   const one = lit.length === 1 && lit[0].name !== 'common' ? lit[0] : undefined // a pass alone in the field: its pickers
   /** What a pass's iChannelN may read (fx/toy.ts directive; design L117, L140): the sound, noise, this code's buffers,
-   *  what lies below the layer, a lower layer by name. Not `input`: only a toy in fx reads it, and G edits a generator. */
-  const srcs = ['audio', 'noise', ...[...new Set(field.tabs.map((t) => t.name).filter((n) => n.length === 1))].sort(), 'below', 'layer:']
+   *  what lies below the layer, a lower layer by name (the named ones offered). Not `input`: only a toy in fx reads it,
+   *  and G edits a generator. */
+  const lower = doc.layers.slice(0, layer).flatMap((l) => (l.name ? [`layer:${l.name}`] : []))
+  const srcs = ['audio', 'noise', ...[...new Set(field.tabs.map((t) => t.name).filter((n) => n.length === 1))].sort(), 'below', ...new Set(lower), 'layer:']
   const names = new Set(field.tabs.map((t) => t.name))
   const adds = ['common', [...'ABCD'].find((n) => !names.has(n)), 'image', 'points', 'lines'].filter((n): n is string => !!n && !names.has(n))
   /** A list entry; one with a place is a button to it. */
@@ -335,6 +374,15 @@ function Open({ id }: { id: SceneId }) {
       <aside className="stack">
         <header>
           <b title={doc.name}>Shader · {doc.name}</b>
+          {toys.length > 0 && (
+            <select className="target" aria-label="Layer" title="The layer whose shader this edits" value={layer} onChange={(e) => target(+e.target.value)}>
+              {toys.map((i) => (
+                <option key={i} value={i}>
+                  {`Layer ${i + 1}${doc.layers[i].name ? ` · ${doc.layers[i].name}` : ''}`}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             aria-label="Load an example"
             value=""
@@ -502,18 +550,49 @@ function Open({ id }: { id: SceneId }) {
             </span>
           ))}
         </pre>
+        <Stats key={id} id={id} />
       </aside>
       <div ref={cell} />
     </div>
   )
 }
 
-/** A pass's iChannel `n` picker: the sources legal there (`srcs`), the one it reads (`src`). `layer:` takes the lower
- *  layer's name in a text field: G edits layer 0 (edit.toyCode), which has no lower layer whose name it could offer. */
+/** The stats line (plan 7.4): what scene `id` costs, twice a second, from numbers the app keeps (it measures nothing):
+ *  fps (the governor's median frame time), the scene's GPU ms (engine.ts gpuMs: none without a timer), the render
+ *  scale, the share of frames its flash limiters held back (Live.limited per engine frame) and the points its toys'
+ *  `// @points` passes draw. ponytail: a native's own points (particles, swarm) are not in it, none reports them; and
+ *  several limiters holding one frame count it once each, so the share is capped at 100 %. */
+function Stats({ id }: { id: SceneId }) {
+  const [text, setText] = useState('')
+  useEffect(() => {
+    let was = [live(id).limited, engineFrame()]
+    const t = setInterval(() => {
+      const l = live(id), now = [l.limited, engineFrame()], ms = gpuMs.get(id)
+      const held = now[1] > was[1] ? Math.min(1, (now[0] - was[0]) / (now[1] - was[1])) : 0
+      was = now
+      const points = l.doc.layers
+        .flatMap((x) => [x.gen, ...x.fx])
+        .filter((n) => n.ref.startsWith('toy/'))
+        .flatMap((n) => toyDef(n).passes)
+        .reduce((s, p) => s + (p.draw?.mode === 'points' ? p.draw.count : 0), 0)
+      const fps = governor.refreshMs ? Math.round(1000 / governor.refreshMs) : 0
+      setText(`${fps} fps · ${ms === undefined ? 'no timer' : `GPU ${ms.toFixed(1)} ms`} · scale ${store.getSnapshot().scale.toFixed(2)}× · limited ${Math.round(held * 100)} % · ${points.toLocaleString('en')} points`)
+    }, 500)
+    return () => clearInterval(t)
+  }, [id])
+  return (
+    <p className="stats" title="fps · the scene's GPU time · render scale · frames the flash limiter held back · points drawn">
+      {text}
+    </p>
+  )
+}
+
+/** A pass's iChannel `n` picker: the sources legal there (`srcs`, the named lower layers among them), the one it reads
+ *  (`src`). `layer…` takes any other layer name in a text field (a layer not named yet, say). */
 function Pick({ n, src, srcs, set }: { n: number; src: string; srcs: string[]; set: (src: string) => void }) {
   const [naming, setNaming] = useState(false) // `layer:` picked, no name yet
   const name = src.startsWith('layer:') ? src.slice('layer:'.length) : undefined
-  const v = naming || name !== undefined ? 'layer:' : src
+  const v = naming || (name !== undefined && !srcs.includes(src)) ? 'layer:' : src
   return (
     <>
       <select aria-label={`iChannel${n}`} title={`iChannel${n}`} value={v} onChange={(e) => (e.target.value === 'layer:' ? setNaming(true) : (setNaming(false), set(e.target.value)))}>

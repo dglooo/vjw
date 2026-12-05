@@ -200,8 +200,12 @@ export function newShader(code: string): SceneDoc {
   return d
 }
 
-/** The Shadertoy code of a scene's bottom layer, when it plays one: what the shader editor opens. */
-export const toyCode = (d: SceneDoc) => (d.layers[0].gen.ref.startsWith('toy/') ? d.layers[0].gen.code : undefined)
+/** The Shadertoy code of a scene's layer `layer` (0: the bottom), when its generator plays one: what the shader editor
+ *  opens (its layer target, plan_gpu_engine 7.4). */
+export function toyCode(d: SceneDoc, layer = 0) {
+  const g = d.layers[layer]?.gen
+  return g?.ref.startsWith('toy/') ? g.code : undefined
+}
 
 /** Removes a layer and returns it, unless it is the last one: false then, nothing changed. */
 export function removeLayer(doc: SceneDoc, i: number) {

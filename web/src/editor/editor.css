@@ -309,6 +309,17 @@
 .shader .status button:is(:hover, :focus-visible) {
   text-decoration: underline;
 }
+/* The layer picker (plan 7.4): as wide as its text, so the title keeps its room. */
+.shader header .target {
+  flex: none;
+}
+/* The stats line (plan 7.4): what the scene costs, under the code. */
+.shader .stats {
+  margin: 0;
+  font: 11px/1.4 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff8c;
+}
 /* Remote AI (a build; deploy/ai-relay.mjs): its dot, green while the relay's event stream is open. */
 .shader .remote .led {
   flex: none;

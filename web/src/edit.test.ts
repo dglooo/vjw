@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { Binding } from './bind'
 import { parseScene, type LayerDoc, type SceneDoc } from './doc'
-import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, POST, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setName, setPost, setValue, setValues, setXf } from './edit'
+import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, POST, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setName, setPost, setValue, setValues, setXf, toyCode } from './edit'
 
 const B: Binding = { source: 'bass', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 }
 const layer = (ref: string, over: Partial<LayerDoc> = {}): LayerDoc => ({ gen: { ref }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, ...over })
@@ -205,6 +205,18 @@ test('setValues (a preset): exactly its keys on that node, nothing else; its old
   expect(cur(b).layers).toStrictEqual([layer('a', { gen: { ref: 'a', values: { mode: 1, fill: 0.5, keep: 0.9, palette: 5 }, bind: { hit: B } } }), layer('b')])
   setValues(cur(b), at, old)
   expect(cur(b).layers).toStrictEqual(b.layers)
+})
+
+test('T-LT1 toyCode reads each layer; a non-toy layer gives undefined; a write to layer 2 leaves the other layers byte-equal', () => {
+  const toy = (code: string) => layer('toy', { gen: { ref: `toy/${code}`, code, credit: '' } })
+  const b = builtin([toy('a'), layer('native/tunnel'), toy('c'), layer('native/spectrum', { name: 'top' })])
+  expect([0, 1, 2, 3, 4].map((i) => toyCode(b, i))).toEqual(['a', undefined, 'c', undefined, undefined])
+  expect(toyCode(b)).toBe('a') // the default: layer 0, as before
+  const others = (d: SceneDoc) => JSON.stringify({ ...d, layers: d.layers.filter((_, i) => i !== 2) })
+  const was = others(b)
+  setGen(b, 2, { ref: 'toy/c2', code: 'c2', credit: 'me' }) // G's Apply on layer 2 (panel.setGen)
+  expect(toyCode(cur(b), 2)).toBe('c2')
+  expect(others(cur(b))).toBe(was)
 })
 
 test('newScene: one layer of its gen under a fresh id, held and dirty, and a scene parseScene accepts as it is', () => {
