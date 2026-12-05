@@ -1,9 +1,38 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
+import type { NodeDoc } from '../doc'
 import engineSrc from '../gl/engine.ts?raw'
+import { toyDef } from './catalog'
 import { commentParams, toyErrors, wrapToy, wrapTransition } from './glsl'
+
+// toyDef lives in the catalog, whose natives take the page's WebGL, Butterchurn and the audio input at import
+vi.mock('../gl/engine', () => ({ fullscreenProgram: () => () => {}, program: () => ({}), renderTarget: () => ({ fit() {} }), gl: {} }))
+vi.mock('butterchurn', () => ({ default: {} }))
+vi.mock('../audio/input', () => ({ analyser: {}, ctx: {} }))
+vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), createTexture: () => ({}) }))
 
 const count = (s: string, part: string) => s.split(part).length - 1
 const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n'
+const examples = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+
+/** toyDef before GPU engine 1.2 (catalog.ts at 6bec57f), frozen: the def a code without a directive keeps. */
+const today = (n: NodeDoc) => {
+  const w = wrapToy(`#define HW_PERFORMANCE 1\n${n.code}`)
+  return { id: n.ref, name: 'Shadertoy', kind: 'generator', credit: n.credit ?? '', glsl: 300, passes: [{ persistent: false, float: false }], ...w, prefixLines: w.prefixLines + 1 }
+}
+
+describe('toyDef', () => {
+  test("T-A1 a code without a directive builds today's def: every editor example and 2 slider toys", () => {
+    const codes = [
+      ...Object.values(examples),
+      'uniform float gain; // = 0.5\nuniform vec3 tint; // = vec3(1.0, 0.5, 0.25)\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(tint * gain, 1.0); }',
+      'uniform int steps; // = 8\nuniform bool on; // = true\nuniform vec2 at; // = vec2(0.5)\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(at * float(steps), on ? 1.0 : 0.0, 1.0); }',
+    ]
+    codes.forEach((code, i) => {
+      const n = { ref: `toy/t-a1-${i}`, code, credit: i % 2 ? `credit ${i}` : undefined }
+      expect(toyDef(n), code.slice(0, 60)).toEqual(today(n))
+    })
+  })
+})
 
 describe('commentParams', () => {
   test('a float default, a non-numeric comment and a vec2 default', () => {
