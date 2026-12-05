@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { CODE_MAX } from './doc'
 import { toyErrors } from './fx/glsl'
-import { aiSettings, answerAsk, checkExport, checkPush, localOrigin, newRoom, readShader, roomCode, safeName, SHADER_MAX, writeShader } from './shaderfile'
+import { aiSettings, answerAsk, checkExport, checkPush, countLoss, localOrigin, newRoom, PARKED, PAUSED, readShader, roomCode, safeName, SHADER_MAX, writeShader } from './shaderfile'
 
 const CODE = 'void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    fragColor = vec4(0.5);\n}\n'
 
@@ -81,6 +81,8 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
       state: () => (did.push(['state']), { ok: true, code: CODE }),
       push: async (code: string, name?: string) => (did.push(['push', code, name]), { ok: true, status: 'Playing' }),
       export: (name: string) => (did.push(['export', name]), { ok: true, file: `${name}.glsl` }),
+      paused: () => false,
+      parked: async (): Promise<(string | undefined)[]> => [],
     }
   }
 
@@ -121,6 +123,39 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
       id: 11, ok: false, errors: [{ pass: 'B', line: 3, msg: "'nope' : undeclared identifier" }], warnings: [], status: 'The last good shader keeps playing.',
     })
   })
+
+  // Stage S (design C3 rule 5): after a GPU loss.
+  const OTHER = CODE.replace('0.5', '0.6')
+
+  test('T-S5a paused: a push is refused and never reaches the field (the draft unchanged); state and export still answer', async () => {
+    const ed = editor()
+    const held = { ...ed, paused: () => true, parked: async () => [] }
+    expect(await answerAsk({ id: 20, what: 'push', code: OTHER, name: 'Retry' }, held)).toEqual({ id: 20, ok: false, error: PAUSED })
+    expect(PAUSED).toBe('paused after a GPU loss')
+    expect(ed.did).toEqual([])
+    expect(await answerAsk({ id: 21, what: 'state' }, held)).toMatchObject({ id: 21, ok: true })
+    expect(await answerAsk({ id: 22, what: 'export', name: 'x' }, held)).toMatchObject({ id: 22, ok: true })
+  })
+
+  test('T-S5b confirmed: a parked draft\'s code is still refused, another code is accepted', async () => {
+    const ed = editor()
+    let paused = true
+    const held = { ...ed, paused: () => paused, parked: async () => [undefined, CODE] } // a draft with no Shadertoy has no code
+    expect(await answerAsk({ id: 23, what: 'push', code: CODE }, held)).toMatchObject({ ok: false, error: PAUSED })
+    paused = false // the notice's confirm
+    expect(await answerAsk({ id: 24, what: 'push', code: CODE }, held)).toEqual({ id: 24, ok: false, error: PARKED })
+    expect(await answerAsk({ id: 25, what: 'push', code: OTHER }, held)).toEqual({ id: 25, ok: true, status: 'Playing', warnings: [] })
+    expect(ed.did).toEqual([['push', OTHER, undefined]])
+  })
+})
+
+test('T-U5 the loss counter: localStorage vjw.losses grows by 1 per loss, from 0 when missing or broken', () => {
+  const m = new Map<string, string>()
+  const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+  expect([countLoss(s), countLoss(s), countLoss(s)]).toEqual([1, 2, 3])
+  expect(m.get('vjw.losses')).toBe('3')
+  m.set('vjw.losses', 'junk')
+  expect(countLoss(s)).toBe(1)
 })
 
 describe('the Remote AI room (Shader.tsx, deploy/ai-relay.mjs)', () => {

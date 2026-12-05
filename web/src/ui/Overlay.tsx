@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { director, meter, setEditor, setShader, settings } from '../app'
+import { director, meter, resumeAi, setEditor, setShader, settings } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allowCameras, selectCamera, setVideo } from '../camera/camera'
@@ -372,9 +372,10 @@ export function Overlay() {
         </div>
       )}
       {s.notice && (
-        // stage S (app.ts): the start after a GPU loss; it fades with the bar, so the projector shows it only briefly
+        // stage S (app.ts): the start after a GPU loss; it fades with the bar, so the projector shows it only briefly. Its
+        // confirm also ends the AI's pause (C3 rule 5: pushes are refused until then)
         <p className="notice" role="status">
-          {s.notice} <button onClick={() => store.patch({ notice: null })}>OK</button>
+          {s.notice} <button onClick={resumeAi}>OK, resume remote AI</button>
         </p>
       )}
       <Presets />

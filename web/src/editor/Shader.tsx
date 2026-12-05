@@ -11,7 +11,8 @@
 // room code, made on this browser's first Connect and kept (user 2026-11-21), routes the AI's calls to this editor:
 // friends live-code side by side, one token for all. The user only reads it off; typing another is optional.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { director, setShader } from '../app'
+import { aidb } from '../aidb'
+import { aiPaused, director, setShader } from '../app'
 import type { SceneId } from '../doc'
 import * as edit from '../edit'
 import { toyErrors } from '../fx/glsl'
@@ -161,6 +162,8 @@ function Open({ id }: { id: SceneId }) {
         return { ok: true, errors, status: png ? 'Playing' : 'Playing (no still: the app drew no frame; is its tab in view?)', png }
       },
       export: (name) => ({ ok: true, file: exportFile(name), status: "Downloaded in the user's browser" }), // remote only: the dev server writes its own
+      paused: aiPaused,
+      parked: () => aidb.parked().then((ds) => ds.map(edit.toyCode), () => []), // no IndexedDB: nothing could be parked
     }),
   )
   const opened = useEffectEvent(listFiles)
