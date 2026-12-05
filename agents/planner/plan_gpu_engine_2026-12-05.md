@@ -245,7 +245,7 @@ The thinnest end-to-end slice: audio in, a two-buffer shader on the stage, typed
 - L: the done-criterion built-in plays (unstarred): the person without background, a white outline, architecture inside the triangle, green points outside it, bloom, a reflection.
 
 ### CP7 — AI scene authoring (10.1-10.7; gate G10; user look U10)
-> **⏸ User 2026-12-05: Remote AI (10.2–10.7, G10) and the done-criterion scene (9.3, U10) DEFERRED to the backlog.** The epic now ends at G9 after 9.2 (G9 without 9.3's T-DC1 / H2 `done`). 10.1 (the relay route) stays merged.
+> **User 2026-12-06: Remote AI RESUMED** («давай лучше для AI сделаем таску, чтобы с кайфом»): 10.2–10.7 + G10 back in scope; 9.3 stays deferred, so U10 = the user drives an AI-built scene (not the done-criterion one). Earlier: **⏸ User 2026-12-05: Remote AI (10.2–10.7, G10) and the done-criterion scene (9.3, U10) DEFERRED to the backlog.** The epic now ends at G9 after 9.2 (G9 without 9.3's T-DC1 / H2 `done`). 10.1 (the relay route) stays merged.
 **Frozen contract**
 - Route `POST /__ai/call { what, ... }`. The relay checks the token, the room and the size. The editor's `answerAsk` holds the whitelist.
 - Calls (design L404-416 with rev 2, L803-809): `contract`, `scene.get`, `scene.check`, `scene.put`, `scene.save`, `scene.list`, `scene.open`, `version.save`, `version.list`, `version.restore`, `stats`, `still`; `push` gains `layer?`; answers gain `stats` and `rev`.
@@ -977,7 +977,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 10.1 (merged after 96a0889):** `deploy/ai-relay.mjs` exports `CALL_MAX` (2 MiB) and `CALL_WAIT` (30 s); `POST /__ai/call {what, …}`: token 401 → room 400 → size 413 → not-an-object 400; forwards `{...body, id, what}` (the relay's `id` wins); no call names (the editor's `answerAsk` holds the whitelist; today an unknown `what` answers `what: push, state or export, not <what>`). Dev channel `POST /call` in `vite.config.ts` (403 other-site Origin, 415 non-JSON), same shape; the dev `ask` spread is now `{...data, id, what}`. `deploy/Dockerfile` copies `deploy/ai-relay.mjs` (vite.config imports it). No new nginx line (`client_max_body_size 3m` fits). **For 10.5:** a `call` does not honour `still:false` / `?still=0` as `POST shader` does — a png answer can pass ChatGPT's 100 000-char limit. **For 10.6 / 10.7:** the guide, CLI and skill do not name `/__ai/call` yet.
 
-#### 10.2 [⏸ deferred, user 2026-12-05] Read-only calls: `contract`, `scene.get`, `scene.check`
+#### 10.2 [ ] Read-only calls: `contract`, `scene.get`, `scene.check`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI reads the engine's contract and validates a scene without touching the stage.
 - **Files:** `contract.ts` (new, pure), `contract.test.ts` (new), `shaderfile.ts`, `shaderfile.test.ts`, `editor/Shader.tsx`.
@@ -988,7 +988,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing.
 - **Needs:** 8.1, 9.1.
 
-#### 10.3 [⏸ deferred, user 2026-12-05] Writing calls: `scene.put`, `scene.open`, `scene.save`, `scene.list`
+#### 10.3 [ ] Writing calls: `scene.put`, `scene.open`, `scene.save`, `scene.list`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI plays and saves a scene, and cannot change a scene that a hand saved.
 - **Files:** `aisave.ts` (new, pure), `aisave.test.ts` (new), `shaderfile.ts`, `editor/Shader.tsx`.
@@ -999,7 +999,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** an AI-saved scene appears in L under Rework as "<name> (AI)".
 - **Needs:** 10.2, S.4, 8.2.
 
-#### 10.4 [⏸ deferred, user 2026-12-05] Versions on the ring
+#### 10.4 [ ] Versions on the ring
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI checkpoints and restores its own work.
 - **Files:** `aidb.ts`, `aisave.ts`, `aisave.test.ts`, `shaderfile.ts`.
@@ -1011,7 +1011,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** 10.3, S.2.
 
 
-#### 10.5 [⏸ deferred, user 2026-12-05] `still`, `stats`, and `push` with a layer
+#### 10.5 [ ] `still`, `stats`, and `push` with a layer
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI sees one layer or one buffer and reads the render numbers, without drawing to the stage.
 - **Files:** `gl/live.ts`, `shaderfile.ts`, `shaderfile.test.ts`, `editor/Shader.tsx`; scratch `scratchpad/gpu-engine/still.mjs`.
@@ -1022,7 +1022,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing in the UI.
 - **Needs:** 10.4, 7.4.
 
-#### 10.6 [⏸ deferred, user 2026-12-05] The CLIs
+#### 10.6 [ ] The CLIs
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the skill's CLI and the repo's CLI speak every new call.
 - **Files:** `deploy/skill/vjw-shader/scripts/vjw.mjs`, `web/scripts/ai-shader.mjs`, `vjw-skill.test.ts`; scratch `scratchpad/gpu-engine/e2e-ai.mjs`.
@@ -1033,7 +1033,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing until the docs land.
 - **Needs:** 10.1; the call names of CP7.
 
-#### 10.7 [⏸ deferred, user 2026-12-05] SKILL.md and the Remote AI docs
+#### 10.7 [ ] SKILL.md and the Remote AI docs
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an external AI learns the whole contract from the skill and the guide.
 - **Files:** `deploy/skill/vjw-shader/SKILL.md`, `docs/ai-shader-guide.md`, `web/public/ai/shader-guide.md` (its copy), `docs/ai-chatgpt.md` and `web/public/ai/chatgpt.md` only if they name a changed call.
@@ -1154,7 +1154,7 @@ The lead fills this table. A status is PASS, FAIL, BLOCKED or UNKNOWN. UNKNOWN i
 | G7 stage 7 (GATES, H2 `preview` = T-C4) | PASS | lead | 91d2b50: vitest 1114/1114, lint 0, tsc 0; `gate.sh g7 multipass post points xf camera preview` → `gate.g7.log`: PIN 33/33 exit 0, H2 legacy / multipass / post / points / xf / camera / preview all exit 0, no FAIL line | - |
 | G8 stage 8 (GATES, T-DOCPIN) | PASS | lead | 24b44c1: lint 0, tsc 0, vitest 1134/1134 (T-DOCPIN, T-CHK1-8, T-EXP1-2, T-AISTRIP inside), `npm run build` exit 0 | - |
 | G9 regression (GATES, PIN, H2 on every row, tiles) | PASS | lead | 24b44c1: `g9.sh` → `gate.g9.log`: PIN 33/33 exit 0; H2 legacy (b on) / multipass / post / points / xf / camera / preview all PASS; hit see G6; post.mjs (FINISH tiles, T-SL1, T-C2b) exit 0; geo.mjs exit 0; comp.mjs 22/22 after a harness fix (`await panel.setToy`, async since 9.1) in `g9b.log` | 9.3 (T-DC1, H2 `done`) deferred by the user |
-| G10 stage 10 (GATES, T-C5a-c, T-C10, `e2e-ai.mjs`, one real AI session) | DEFERRED | lead | - | stage 10 deferred by the user 2026-12-05 |
+| G10 stage 10 (GATES, T-C5a-c, T-C10, `e2e-ai.mjs`, one real AI session) | UNKNOWN | lead | `g10/` | resumed 2026-12-06; the real AI session builds an AI scene, not 9.3's |
 | U10 the done-criterion scene, from G and from the relay; the point count | UNKNOWN | the user | STATE | - |
 
 ### Rev 2's test list, unchanged (design L968-981; recheck condition 10)
