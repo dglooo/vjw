@@ -825,7 +825,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 6.2 (merged b93e449):** `native/finish` inputs `aber` 0–4, `vignette` 0–.8, `grain` 0–2, `contrast` .5–2, `saturation` 0–2, `tint` colour (alpha = amount), `hit` 0–1 with `flash: ['hit']`; one pass: aberration taps → bloom + `bloom × hot` → exposure → contrast / saturation / tint → NaN guard + curve → vignette / grain → dither; bloom passes also run while `hot > 0`; a full hit adds 1× bloom (fixed). The Look block lists the new inputs by itself (no `Panel.tsx` change). T-FIN6 uses its own pin `fin6.pin.json` + A/A base `pin.fin6pre.json`. T-FIN7 binds `release: .05` (KICK_HIT's .2 holds a 4 Hz kick half lit: one long onset). `rows/hit.json` += `hit:cosmic-portal-hdr` (`post.bind.hit` = KICK_HIT). **H2 hit base widened by the lead** → `vs3-engine/h2.hit.base.json` (c61-pre + 2 runs on pre-6.2 dev + the coder's pre-build noise runs + vs3-synapse's 6 legacy runs); 6.2's (b) then passes 30/30; `gate.sh` passes `h2.<row>.base.json` as BASE when present. Pre-existing: bloom-glitch and vs3-limitless hit 4 steps/s in 1 of 3 runs on the pre-6.1 build (→ `agents/hardening.md`). **For 6.3:** presets hold finish inputs only; the 6.2 inputs are presettable.
 
-#### 6.3 [ ] Look presets
+#### 6.3 [x] Look presets
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the user picks a look in one click.
 - **Files:** the file that holds the node presets (graphify: "node presets"; `presets.ts` has the test `presets.test.ts`), `ui/Panel.tsx`.
@@ -836,6 +836,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** look presets.
 - **Needs:** 6.2.
 
+
+> **Drift from 6.3 (merged ceec1ae):** `presets.ts` `LOOKS` (Clean = the finish defaults, Film, Neon punch, Bleach, Dream; each holds the same 8 keys bloom / radius / aber / vignette / grain / contrast / saturation / tint; no `exposure`, no `hit`), merged into `factory('native/finish')`, hidden from the Presets browser; `presetOf` compares colours item by item; `Panel.tsx` `Looks` picker in the Look block (`panel.setValues(POST, values, true)`: 1.8 s glide, one undo step, "custom" after a slider move). `row.mjs` opt-in key `post.preset` (backup `.bak-6.3`); `rows/post.json` += `post:twin-look-8hz` (pins `post.exposure 1.2`). Open (backlog): `live.ts` keeps one glide per scene, so a scene-preset pick during a look's glide makes the look's grade jump (and the reverse); the scene limiter stands behind it.
 
 ### Stage 7 — the G editor
 
@@ -905,7 +907,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 8.1 (merged c11da71):** `check.ts` `checkScene(x, known: { refs, sources, size })` → `{ doc?, errors, warnings }` (each `{ at, pass?, line?, msg }`, `at` = `parseScene`'s field path; `doc` only without errors); `doc.ts` `fail()` attaches the path; `SceneDoc.ai?: true` (other values dropped); T-DOCPIN fixture `doc.pin.json` + a typed key list. `toyDef` / `lib` moved verbatim to pure `fx/toydef.ts` (catalog re-exports). ⚡ rule = the design's "one ⚡ per post scene", counted over every node incl. the finish. "Name used twice" errors only when a link reads a name two layers carry. The binding rule is duplicated in `check.ts` `unbindable` ("kept alike" with `live.ts` `bindInto`). Not checked: texture-size limit (GPU), `below` on the bottom layer. 246 built-ins: 0 errors, 0 warnings. **For 8.2:** `known.refs = new Map([...catalog, [finish.id, finish]])`; `known.sources = [...SOURCE_IDS, ...custom band ids]` (else a custom-band scene is refused).
 
-#### 8.2 [ ] One scene as one file, out and in
+#### 8.2 [x] One scene as one file, out and in
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** export and import of a single scene with clear errors.
 - **Files:** `library.ts`, `library.test.ts`, the L panel file that holds the Export button (graphify: callers of `exportLibrary`).
@@ -915,6 +917,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; one browser check. Then **G8**.
 - **User sees:** "Export scene" and a single-file Import in L.
 - **Needs:** 8.1.
+
+> **Drift from 8.2 (merged 24b44c1):** `library.ts` `exportScene(doc)` (`<safeName>.json`); `importFile` runs `parseLibrary`, then `checkScene` on every scene, the first error refuses the whole file (path relative to the scene, no `scenes[i].` prefix), warnings to the console; `put` drops `ai` (Save, Save as, Import, star toggle); `createLibrary(…, known = appKnown)` (`appKnown`: catalog + finish, `SOURCE_IDS` + custom bands, `shotSize`, dynamic `import()` → build prints INEFFECTIVE_DYNAMIC_IMPORT notes, harmless). "Export scene" button in `editor/Editor.tsx` (L header), not in the P panel. Open (backlog): one bad scene refuses a whole library file and the message does not name the scene; an exported starred built-in imports starred (plays twice in the autopilot); L's header wraps "Save as…" / "Export scene".
 
 ### Stage 9 — backward compatibility and resources
 
