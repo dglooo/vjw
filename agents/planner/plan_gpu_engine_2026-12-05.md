@@ -1057,6 +1057,10 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 10.7 (merged 6c4a57d):** guide §2 rewritten for sections, bindings travel in the scene document, examples list + `camUV` (9.1) fixed, flash rules in §4 (one ⚡ per post scene, light on a hit through `post.hit`), new §10 (scene document, calls table + `rev` / `base`, AI save rules, versions, limits / stats / still, the pause, a worked loop); SKILL.md: every command, the build loop (always `--base` from your own `scene get`), a minimal `scene.json`, error table (20 s push / state / export, 30 s scene calls, every refusal); README.md updated; ChatGPT schema `sceneCall` (`POST /__ai/call`), `Answer` + `warnings` / `rev`, `Issue` + `at` / `pass`. Code: `contract { refs: false }` (≈ 21 KB, `{ id, name, kind }`) / `contract { ref }`; `scene.list { mine: true }`; push honours `still: false`; the repo CLI's push runs through the skill's `main()`; CLI `contract [ref]`, `scene list --mine`. `ai-docs.test.ts` checks the §10.2 calls table against `CALLS` and the example scenes through `checkScene`. `THIRD_PARTY.md` + `new.glsl` header fixed. Open: long `scene.get` / `state` answers can exceed ChatGPT's 100 K chars (no slim form); an AI save over its own AI scene leaves `saved: false`. After U10: update the public skill repo (SKILL.md, README.md, vjw.mjs; no site URL).
 
+#### 10.8 [ ] Fixes from the real AI session (G10)
+- **Why:** the G10 session (`scratchpad/gpu-engine/g10/ai-session/`) built a scene with 0 errors but met doc and contract gaps: sources are bare names, the gpuMs < 5 rule is unreachable, a re-save over its own AI scene answers `saved: false` without `ai`, `contract <ref>` prints the whole envelope, the size note is wrong, transitions have no slot.
+- **Gate:** GATES + the G10 harnesses (`g10.sh`) rerun by the lead.
+
 ## Acceptance mapping
 Source: `thoughts/spec_gpu_engine.md` L14-71. "Look" = the user in the app.
 
@@ -1166,7 +1170,7 @@ The lead fills this table. A status is PASS, FAIL, BLOCKED or UNKNOWN. UNKNOWN i
 | G7 stage 7 (GATES, H2 `preview` = T-C4) | PASS | lead | 91d2b50: vitest 1114/1114, lint 0, tsc 0; `gate.sh g7 multipass post points xf camera preview` → `gate.g7.log`: PIN 33/33 exit 0, H2 legacy / multipass / post / points / xf / camera / preview all exit 0, no FAIL line | - |
 | G8 stage 8 (GATES, T-DOCPIN) | PASS | lead | 24b44c1: lint 0, tsc 0, vitest 1134/1134 (T-DOCPIN, T-CHK1-8, T-EXP1-2, T-AISTRIP inside), `npm run build` exit 0 | - |
 | G9 regression (GATES, PIN, H2 on every row, tiles) | PASS | lead | 24b44c1: `g9.sh` → `gate.g9.log`: PIN 33/33 exit 0; H2 legacy (b on) / multipass / post / points / xf / camera / preview all PASS; hit see G6; post.mjs (FINISH tiles, T-SL1, T-C2b) exit 0; geo.mjs exit 0; comp.mjs 22/22 after a harness fix (`await panel.setToy`, async since 9.1) in `g9b.log` | 9.3 (T-DC1, H2 `done`) deferred by the user |
-| G10 stage 10 (GATES, T-C5a-c, T-C10, `e2e-ai.mjs`, one real AI session) | UNKNOWN | lead | `g10/` | resumed 2026-12-06; the real AI session builds an AI scene, not 9.3's |
+| G10 stage 10 (GATES, T-C5a-c, T-C10, `e2e-ai.mjs`, one real AI session) | PASS | lead | `scratchpad/gpu-engine/g10/` | 6c4a57d: GATES (lint 0, tsc 0, vitest 1158/1158, build 0); e2e-ai, put103, ver104, still.mjs exit 0; ask102 exit 0 after a harness fix (WHAT used `scene.put` as the unknown call); marks byte-identical; PIN 33/33; H2 legacy / post / preview / camera PASS. Real AI session (Fable, SKILL.md + guide only, headless G): "Neon Pulse Tunnel (AI)" built, checked, put, 3 versions, saved; 82 CLI calls, 0 errors; `stats` fps 60, gpuMs 10-22 (spread), points 12000, losses 0, limited 0. Its doc / contract findings → 10.8 |
 | U10 the done-criterion scene, from G and from the relay; the point count | UNKNOWN | the user | STATE | - |
 
 ### Rev 2's test list, unchanged (design L968-981; recheck condition 10)
