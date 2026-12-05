@@ -1,13 +1,14 @@
 ---
 name: vjw-shader
-description: Use when the user asks to write, push, fix or export a shader for VeeJay Wizard (VJW), to live-code its G shader editor over Remote AI, or to make music-reactive Shadertoy-style GLSL visuals on the VeeJay Wizard site.
+description: Use when the user asks to write, push, fix or export a shader for VeeJay Wizard (VJW), to build, save or version a whole VJW scene (layers, effects, music bindings, the finish), to live-code its G shader editor over Remote AI, or to make music-reactive Shadertoy-style GLSL visuals on the VeeJay Wizard site.
 ---
 
-# VeeJay Wizard shaders
+# VeeJay Wizard shaders and scenes
 
 You write Shadertoy-style GLSL into the **G** shader editor open in the user's browser on the VeeJay Wizard site (a
-music visualizer). The editor compiles and plays your code under the music, and answers with the errors by line and a
-PNG still of the stage. The user watches and tells you what to change.
+music visualizer), or you build a whole scene: layers of shaders and the app's own generators and effects, bound to the
+music, under a finish. The editor compiles and plays it under the music, and answers with the errors (by line, or by
+field path) and a PNG still of the stage. The user watches and tells you what to change.
 
 ## Setup
 
@@ -24,14 +25,27 @@ PNG still of the stage. The user watches and tells you what to change.
 
 The script is `scripts/vjw.mjs` in this skill's base directory (usually `~/.claude/skills/vjw-shader/`). Node ≥ 18.
 
+`vjw` below stands for `node ~/.claude/skills/vjw-shader/scripts/vjw.mjs`.
+
 | Command | Result |
 |---|---|
-| `node ~/.claude/skills/vjw-shader/scripts/vjw.mjs state` | JSON: the code in the editor, its errors, `author` (AI or user) |
-| `node ~/.claude/skills/vjw-shader/scripts/vjw.mjs push my.glsl [name]` | `Playing` + `still: my.png` (open it), or `line N: msg` lines (`B:N msg`: buffer B's line N) and exit 1; `warning: line N: msg` lines either way. `name` titles an unsaved draft; `--no-still` skips the PNG |
-| `node ~/.claude/skills/vjw-shader/scripts/vjw.mjs export "Neon tunnel"` | `Neon tunnel.glsl` downloads in the user's browser |
-| `node ~/.claude/skills/vjw-shader/scripts/vjw.mjs guide` | the full guide (also the page `$VJW_URL/ai/shader-guide.md`) |
+| `vjw state` | JSON: the code in the editor, its errors, `author` (AI or user), `stats`, `rev` |
+| `vjw push my.glsl [name] [--layer i] [--no-still]` | `Playing` + `still: my.png` (open it), or `line N: msg` lines (`B:N msg`: buffer B's line N) and exit 1; `warning: line N: msg` lines either way. `name` titles an unsaved draft; `--layer i`: onto `layers[i]`'s shader; `--no-still`: no PNG |
+| `vjw export "Neon tunnel"` | `Neon tunnel.glsl` downloads in the user's browser |
+| `vjw guide` | the full guide (also the page `$VJW_URL/ai/shader-guide.md`); § 10 = scenes |
+| `vjw contract [ref]` | what a scene may hold: `limits`, `sources`, `blends`, `refs` (each node's inputs), `lib`, `caps`. ≈ 285 KB: `vjw contract > contract.json`, then read parts of it. With a ref id: that ref only |
+| `vjw scene get` | the draft: `scene` (the document), `rev`, `saved`, `errors` |
+| `vjw scene check scene.json` | a dry run: `<field path>: msg` lines (a shader's: `layers[0].gen.code: B:12 msg`), exit 1 on errors; `warning: …` lines; the stage does not change |
+| `vjw scene put scene.json --base R [--no-still]` | the scene plays as the draft (one undo step): JSON `rev`, `stats`, `"still": "scene.png"` (open it); `warning:` lines. On an error nothing changes |
+| `vjw scene save [name] --base R [--new]` | the draft into the user's library as `<name> (AI)` under Rework: `sceneId`, `name`, `rotation: false` |
+| `vjw scene list [--mine]` | the scenes: `id`, `name`, `star`, `ai`, `versions` (`--mine`: no built-ins) |
+| `vjw scene open <id> --base R` | the editor cuts to that saved scene: as `scene get` |
+| `vjw version save [note] --base R` / `version list` / `version restore <n> --base R` | a checkpoint of the draft (`n`) / the checkpoints / checkpoint n plays as the draft (as `scene put`) |
+| `vjw stats` | `fps`, `gpuMs`, `jsMs`, `scale`, `late`, `limited`, `points`, `losses` |
+| `vjw still [file.png] [--layer i] [--pass A]` | the stage, `layers[i]` alone, or one buffer, as a PNG (default `still.png`) |
 
-Every command but `guide` takes `--room <code>`: the user's room code (else `VJW_ROOM`, else the room `main`).
+Every command but `guide` takes `--room <code>`: the user's room code (else `VJW_ROOM`, else the room `main`). In a
+scene file, `"code": "@file:arch.glsl"` is replaced by that file's text (relative to the scene file).
 
 ## Work loop
 
@@ -45,6 +59,40 @@ Every command but `guide` takes `--room <code>`: the user's room code (else `VJW
    lines what you made or changed.
 6. Iterate on the user's words. When they like it, `export "<Name>"` and tell them: "It is in your downloads; press
    **Save as…** in the editor to keep it as a scene."
+
+## Build loop for a whole scene
+
+The scene document, every field and call: the guide's § 10 (`vjw guide`). One rule above all: **every write sends
+`--base R`, where R is the `rev` of your own last `scene get` or of your last write's answer.** Without `--base` the CLI
+reads `rev` just before the write, and that write replaces a hand edit the user made after your last read.
+
+1. The room first (as above). `vjw scene get`: note `rev` R; start from its `scene` to keep the user's work.
+2. `vjw contract > contract.json` once; read `limits`, `sources`, `blends`, `lib` and the refs from the file
+   (`node -e 'for (const r of require("./contract.json").refs) console.log(r.kind, r.id, "·", r.name)'`).
+   `vjw contract <ref>` shows one ref's inputs (ranges, defaults, `"flash": true` = ⚡).
+3. Write each shader to a `.glsl` file and `scene.json` with `"code": "@file:<name>.glsl"` in its toy nodes.
+4. `vjw scene check scene.json` until it prints no error (the stage does not change).
+5. `vjw scene put scene.json --base R`: it plays. Open `scene.png`; read `stats` (`limited` under 0.1, `gpuMs` under
+   about 5) and every `warning:`. Note the answer's `rev` as the new R. `vjw still --layer i` shows one layer alone.
+6. Iterate on the user's words: change the files, put again with `--base R`. At a good point, `vjw version save
+   "<note>" --base R`; `vjw version restore <n> --base R` brings it back.
+7. When the user likes it: `vjw scene save "<Name>" --base R`. Tell them: "<Name> (AI) is in L under Rework: the
+   autopilot skips it until you remove the mark".
+8. A refusal "changed since rev": run `vjw scene get`, keep what the user changed, apply yours again, put with the new R.
+
+A minimal `scene.json` (one shader layer whose `swell` slider follows the sub, its clock on the kicks, under a finish):
+
+```json
+{ "v": 1, "id": "any", "name": "Neon arch", "star": false,
+  "layers": [{ "gen": { "ref": "toy/arch", "code": "@file:arch.glsl",
+                        "bind": { "swell": { "source": "sub", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 } } },
+               "fx": [], "blend": "normal", "opacity": 1, "speed": 1, "res": 1,
+               "bind": { "speed": { "source": "kick", "amount": 1, "attack": 0.02, "release": 0.3, "min": 0.6, "max": 2 } } }],
+  "post": { "ref": "native/finish", "values": { "exposure": 1.4, "bloom": 0.3, "radius": 1.5 } } }
+```
+
+`arch.glsl` declares `uniform float swell; // = 0.0`. More layers go on top (`layers[1]` …) with a `blend`; an effect
+is a `filter` ref in `fx`; the finish's ⚡ `hit` bound to `kick` is the one light on a hit (the guide's § 10.1).
 
 ## The contract
 
@@ -62,9 +110,9 @@ passes and `#include`: **Multipass and the library** below.
   - row 1 (`y = 0.75`): the waveform, 512 samples, 0.5 = silence.
 - `iChannel1`–`iChannel3`: one 256 × 256 RGBA noise texture, repeating, mipmapped.
 - **Sliders:** `uniform float speed; // = 0.5` adds a slider from 0 to 2 × the default. Also `int`, `bool`
-  (`// = true`), `vec2` (a point), `vec3` / `vec4` (a colour, `// = vec3(1.0, 0.5, 0.2)`). The user can bind a slider to
-  a music source (levels, drums, beat, `tonal`, `pitch`, `voice`): declare the slider and ask them to bind it, naming
-  the source.
+  (`// = true`), `vec2` (a point), `vec3` / `vec4` (a colour, `// = vec3(1.0, 0.5, 0.2)`). A binding drives a slider
+  from a music source (levels, drums, the bass sources, beat, `tonal`, `pitch`, `voice`: `contract`'s `sources`). In a
+  scene document a node's `bind` holds them; after a `push`, ask the user to bind it, naming the source.
 - A flash limiter caps the frame-mean brightness change at 0.06 per frame: a strobe turns into a dull grey pulse.
 
 ## Multipass and the library
@@ -73,10 +121,13 @@ Section lines cut the code into passes, drawn in the order written every frame (
 
 - `// @common`: text put before every pass (functions, sliders). `// @buffer A` … `// @buffer D`: a pass that draws into
   that buffer (half-float RGBA at the stage's size, or `// @buffer A 640x360`; `iResolution` is the size it draws).
-  `// @image`: the picture, one. `// @channel1 A` inside a pass: its `iChannel1` reads buffer A (sources `audio`,
-  `noise`, `A`–`D`; default 0 `audio`, 1–3 `noise`).
+  `// @image`: the picture, one (`// @image alpha`: it keeps the alpha you write). `// @points N` / `// @lines N`: N
+  points or N/2 lines in 3D (`mainPoint`, `mainLine`: the guide's § 8). `// @channel1 A` inside a pass: its `iChannel1`
+  reads buffer A. Sources: `audio`, `noise`, `A`–`D`, `below` (the layers under this one), `input` (the effect before:
+  a shader in a layer's effects), `layer:<name>`, the camera's `camera` and `mask` (the guide's § 9); default 0
+  `audio`, 1–3 `noise`.
 - A buffer read gives its own last frame, an earlier pass's new frame or a later pass's last frame. Size:
-  `textureSize(iChannelN, 0)`. Buffers start black; `iFrame == 0` is the first frame. Alpha is 1: data in `.rgb`.
+  `textureSize(iChannelN, 0)`. Buffers start black; `iFrame == 0` is the first frame. A buffer keeps all four channels.
 - Sliders go in `// @common` or inside a section: one above the first section makes a second image pass (an error).
 - One shader's buffers hold at most 256 MB (16 bytes a pixel each; 33 MB for one at 1920 × 1080).
 - Errors name the pass: `B:12 msg`. A line one letter from a directive (`// @bufer A`) or with bad arguments stays a
@@ -84,14 +135,20 @@ Section lines cut the code into passes, drawn in the order written every frame (
 - `#include <name>` on its own line pastes the library once per pass (do not define its names yourself): `noise`
   (`snoise`, webgl-noise, MIT), `sdf` (hg_sdf's `fBox`, `fTorus`, `pR`, `pModPolar`, …, MIT; `HG_PI`, no `PI`), `line`
   (`lineD`, `lineAA`), `tone` (`PBRNeutralToneMapping`, Khronos, Apache-2.0), `rot` (`rot2`, `rotAxis`, `quat`, `qmul`,
-  `qrot`), `raymarch` (you write `float map(vec3 p)`; `raymarch(ro, rd)` → the distance or −1.0, `raymarchNormal(p)`).
-- The editor's examples `feedback trails` and `reaction diffusion` are multipass.
+  `qrot`), `raymarch` (you write `float map(vec3 p)`; `raymarch(ro, rd)` → the distance or −1.0, `raymarchNormal(p)`),
+  `points` (`latticeUV`, `sheetPoint`, `torusPoint`, `spherePoint`, `shellPoint`, `morphPoints`, `idHash`), `camera`
+  (`camUV`, `camPerson`, `camSobel`, `camOutline`).
+- The editor's New group (Classic fragment, Multipass, GPU particle scene) and its examples (feedback trails, reaction
+  diffusion, points morph, reflection, matte, camera displace, camera points, …) show each of these.
 
 ## Forbidden
 
 - **Light driven by the sound.** Never map the spectrum or the waveform to brightness, exposure, the background colour
   or a full-frame colour. Let the sound move shapes: size, position, rotation, distortion, density.
 - **Strobes, full-frame flashes, fast black/white alternation**, whatever drives them (time, kicks, `iFrame`).
+- **Light on a hit except through a ⚡ input.** A ⚡ input (`"flash": true` in `contract`) is the one path for light on
+  a kick, and the app caps it at 3 flashes a second. In a scene with a finish (`post`), that is `post.hit` bound to
+  `kick` or `snare`, and the scene binds one ⚡ input at most. A shader's sliders are never ⚡.
 - **Over budget.** Stay under ~5 ms a frame at 1080p on a laptop GPU: at most ~100 raymarch steps, 8 fractal
   iterations a step, 4 nested loops. Prefer analytic shapes and `smoothstep` to loops.
 - **Anything but GLSL:** no textures from files, no network; `#include` takes only the library's names. No secrets or
@@ -129,5 +186,13 @@ licence of what you adapted).
 | `the server refused the token (401)` | the token is wrong: ask the user for the right one |
 | `no G editor open in room …` | a wrong room code, or G is closed: ask the user for the code beside Connect (site → Start → G → Remote AI → Connect), then run again with `--room <code>` |
 | `a bad room code` | a room code is 1 to 16 letters a–z or digits: ask the user for the code beside Connect |
-| `did not answer in 20 s` | the editor's tab is hidden or asleep: ask the user to bring it into view |
+| `did not answer in 20 s` (push, state, export), `in 30 s` (a scene command) | the editor's tab is hidden or asleep: ask the user to bring it into view. After a write the CLI adds a `hint:` with the editor's `rev` now: run `scene get` before you send it again |
 | `cannot reach …`, `not the relay` | `VJW_URL` is wrong or the site is down: ask the user |
+| `the draft changed since rev N (now M: …)`, `base is missing` | someone edited since your last read: `scene get`, keep their change, send yours again with `--base M` |
+| `the user is typing in this shader (G) right now` | wait a second, `scene get`, then retry |
+| `holds unsaved hand edits` (scene open) | ask the user to save their edits (Save in G or L), then retry |
+| `paused after a GPU loss` | the GPU crashed: ask the user to press "OK, resume remote AI" on the app's notice. Reads still answer |
+| `a parked draft` | that shader was on stage at the GPU loss: make it lighter (fewer steps, smaller buffers, fewer points), then retry |
+| `the still was too large to send` (a warning) | the call worked; the PNG did not fit: run `still` |
+| `the relay is older than this CLI` | ask the site owner to redeploy the relay |
+| `what: push, state or export, not …` | the user's tab runs an older build: ask them to reload the page |

@@ -136,11 +136,13 @@ test('scene commands: what each sends to POST /__ai/call; usage on a wrong word,
   fs.writeFileSync(`${dir}/plain.json`, '{ "v": 1 }')
   const sends: [string[], object][] = [
     [['contract'], { what: 'contract' }],
+    [['contract', 'native/finish'], { what: 'contract', ref: 'native/finish' }], // plan 10.7: one ref
     [['scene', 'check', `${dir}/plain.json`], { what: 'scene.check', scene: { v: 1 } }],
     [['scene', 'put', `${dir}/plain.json`, '--base', '3', '--no-still'], { what: 'scene.put', scene: { v: 1 }, still: false, base: 3 }],
     [['scene', 'get'], { what: 'scene.get' }],
     [['scene', 'save', 'Neon arch', '--new', '--base', '3'], { what: 'scene.save', name: 'Neon arch', as: 'new', base: 3 }],
     [['scene', 'list'], { what: 'scene.list' }],
+    [['scene', 'list', '--mine'], { what: 'scene.list', mine: true }], // plan 10.7: no built-in
     [['scene', 'open', 'u-123', '--base', '3'], { what: 'scene.open', sceneId: 'u-123', base: 3 }],
     [['version', 'save', 'before the drop', '--base', '3'], { what: 'version.save', note: 'before the drop', base: 3 }],
     [['version', 'list'], { what: 'version.list' }],
@@ -152,7 +154,7 @@ test('scene commands: what each sends to POST /__ai/call; usage on a wrong word,
     const r = await run(args)
     expect([r.code, r.out, r.calls.length, r.calls[0].url, r.calls[0].init.method, r.body]).toEqual([0, 'ok', 1, `${SITE}/__ai/call`, 'POST', body])
   }
-  const wrong = [['scene'], ['scene', 'nope'], ['scene', 'put'], ['scene', 'get', 'x'], ['scene', 'open'], ['version', 'restore', 'two'], ['scene', 'save', 'a', 'b'], ['contract', '--bogus'], ['scene', 'get', '--base', '-1'], ['still', '--layer', '1.5'], ['still', '--pass'], ['still', '--layer']]
+  const wrong = [['scene'], ['scene', 'nope'], ['scene', 'put'], ['scene', 'get', 'x'], ['scene', 'open'], ['version', 'restore', 'two'], ['scene', 'save', 'a', 'b'], ['contract', '--bogus'], ['contract', 'a', 'b'], ['scene', 'get', '--base', '-1'], ['still', '--layer', '1.5'], ['still', '--pass'], ['still', '--layer']]
   for (const args of wrong) expect(await run(args)).toMatchObject({ code: 2, out: USAGE, calls: [] })
 })
 
