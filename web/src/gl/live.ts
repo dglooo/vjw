@@ -21,7 +21,7 @@ import type { FrameInput } from '../frame'
 import { catalog, lib, toyDef, transitions } from '../fx/catalog'
 import { pairsByTarget, sizeExpr } from '../fx/isf'
 import { donorChain, pushTrail, SYN_BIND, synClock, synValue, TRAIL } from '../fx/syn'
-import { BUFFER_BYTES_MAX, bufferBytes, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
+import { BUFFER_BYTES_MAX, bufferBytes, directive, resolveLink, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
 import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../fx/types'
 import { library } from '../library'
 import { between, factory, glideTo, MORPH_S, presetOf, savable, type Glide } from '../presets'
@@ -76,13 +76,16 @@ export interface Live {
  *  a synScene's IMAGES textures as they load (null: a native, or freed, when a later load deletes its own); its
  *  syn_LevelTrail texture is one of them, `trail` its texels and level states. A toy pass (design A2) has its own
  *  program `info` where its `fs` differs from the def's, and binds `ch` to iChannel0-3. `toy`: a toy's passes
- *  (fx/toy.ts), for resize()'s byte cap; `over`: above it at the current size, so the node draws black. */
-interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean }
+ *  (fx/toy.ts), for resize()'s byte cap; `over`: above it at the current size, so the node draws black. `links`: the
+ *  `layer:<name>` sources its passes read (GPU engine 4.4); `told`: the link sources it warned about (once each). */
+interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean; links?: readonly ChannelSrc[]; told?: Set<ChannelSrc> }
 /** A built layer: its nodes (a null one blacks the layer out), its live opacity/speed and xf (bindable) and res, its
  *  clock, the reused FrameInput copy a native reads, its own target once `res` < 1, and the editor's mute (black too).
  *  `mask` (camera CP1): the doc's; `release` gives back the camera user a masked layer holds (K-3), idempotent. `clip`:
- *  the doc's. `v.x` … `v.rot`: the doc's xf (GPU engine 4.2), absent without one. */
-interface Layer { blend: Blend; mask?: MaskMode; clip?: Clip; release: () => void; nodes: (Node | null)[]; v: { opacity: number; speed: number; res: number } & Partial<Xf>; t: number; f: FrameInput; small: Target | null; muted: boolean }
+ *  the doc's. `v.x` … `v.rot`: the doc's xf (GPU engine 4.2), absent without one. `keep` (GPU engine 4.4, design C8 b):
+ *  a `layer:<name>` link above reads it this frame, so its last node draws into its own `kept` target (made at first
+ *  use, float in a post scene); `out`: its picture this frame, what that link binds (null: none, or not drawn). */
+interface Layer { blend: Blend; mask?: MaskMode; clip?: Clip; release: () => void; nodes: (Node | null)[]; v: { opacity: number; speed: number; res: number } & Partial<Xf>; t: number; f: FrameInput; small: Target | null; muted: boolean; keep: boolean; kept: Target | null; out: WebGLTexture | null }
 /** `y`: the value it evaluated last (Live.read). `donor`: a SYN input's donor chain (fx/syn.ts donorChain; none on a
  *  tile), mixed in by `src.donorMix` (post.ts boundStep). `rest`: its stored value (the slider's, as a number), what
  *  it reads with the analysis off; a SYN level's is its binding's idle value (bind.ts idle). */
@@ -114,6 +117,7 @@ const TOY = {
 }
 const CH = ['iChannel0', 'iChannel1', 'iChannel2', 'iChannel3']
 const TOY_CH: readonly ChannelSrc[] = ['audio', 'noise', 'noise', 'noise'] // a toy pass without `// @channel` lines
+const NONE: readonly ChannelSrc[] = [] // a node without links
 const black = createTexture(gl, { width: 1, height: 1, src: new Uint8Array(4) }) // a synScene's media stub, and its IMAGES until they load
 /** A synScene IMAGES file (fx/syn.ts) as a texture: decoded off the main thread, upright (ISF's), repeating, mipmapped
  *  (Shadertoy's defaults: ⚠️ the donor's are not on file). `url`: under public/, from the app's base (a sub-path build). */
@@ -143,9 +147,18 @@ function toyLog(src: string, type: GLenum, prefixLines: number, pass?: string) {
  *  its issues (as ERROR lines: the shader editor lists them by line), an `f32` buffer on a GPU without RGBA32F targets,
  *  its buffers above BUFFER_BYTES_MAX (both refused before any allocation), or the first failing pass's compile log. A
  *  geometry pass's log is its vertex stage's, named `points` / `lines` (one of each per code). A code of geometry
- *  passes only plays: run() clears its output first. */
-function toyPasses(n: NodeDoc, size: readonly [number, number]): readonly ToyPass[] | string {
+ *  passes only plays: run() clears its output first. `gen`: a generator's, where a channel reading `input` (the node
+ *  before) is an issue at its line (design A6: input is for a toy in a layer's effects). */
+function toyPasses(n: NodeDoc, size: readonly [number, number], gen = false): readonly ToyPass[] | string {
   const def = toyDef(n), { passes, issues } = splitToy(n.code ?? '', lib)
+  if (gen && passes.some((p) => p.channels.includes('input'))) {
+    const lines = (n.code ?? '').split('\n')
+    const i = lines.findIndex((s) => {
+      const d = directive(s)
+      return typeof d === 'object' && d.kind === 'channel' && d.src === 'input'
+    })
+    issues.push({ line: i + 1, msg: `"${lines[i].trim()}": input is the node before, and a generator has none (put this shader in a layer's effects)` })
+  }
   if (issues.length) return issues.map((x) => `ERROR: ${x.pass ?? 0}:${x.line ?? 0}: ${x.msg}`).join('\n')
   if (!caps.f32 && passes.some((p) => p.f32)) return 'this GPU has no 32-bit float targets'
   const bytes = bufferBytes(passes, size)
@@ -161,7 +174,7 @@ function toyPasses(n: NodeDoc, size: readonly [number, number]): readonly ToyPas
 function toyNode(code: string, credit: string): NodeDoc | string {
   if (code.length > CODE_MAX) return `${code.length} chars: a shader holds at most ${CODE_MAX}`
   const gen: NodeDoc = { ref: `toy/${crypto.randomUUID()}`, code, credit }
-  const why = toyPasses(gen, shotSize()) // compiled into the cache, where node() finds it
+  const why = toyPasses(gen, shotSize(), true) // compiled into the cache, where node() finds it
   return typeof why === 'string' ? why : gen
 }
 /** A FILTER mipmap target's levels from its level 0 (fx/syn.ts): after each draw into it, and after fit(). */
@@ -183,9 +196,9 @@ const free = (t: Target) => {
 // hot()): `fade` (post.ts limitFade) 0 limits it, 1 is off (it draws straight into dst), in between FADE shows the limited
 // frame (kept in hist for the next frame) mixed toward the frame as drawn. A post scene's scene limiter (GPU engine 2.4,
 // design §7) is the same: the finish draws into its `raw`, limit() finishes it into the shot. `held`: its scene's count.
-// A straight-alpha toy (`// @image alpha`, I-FL1) is measured as its layer's composite shows it: under normal its light
-// is rgb × a, so LIMIT reads `pm` (raw premultiplied, made at its first use), and a matte's is its alpha (LIMIT's
-// uAlpha); under the other blends, which ignore alpha, rgb as today. ponytail: MIX still mixes rgb and alpha apart, so a
+// A straight-alpha toy (`// @image alpha`, I-FL1) is measured as its layer's composite shows it: under every blend but
+// mask its light is rgb × a (the composite premultiplies it: uPremul, GPU engine 4.4), so LIMIT reads `pm` (raw
+// premultiplied, made at its first use), and a matte's is its alpha (LIMIT's uAlpha). ponytail: MIX still mixes rgb and alpha apart, so a
 // limited frame's light is off the measured step by k(1 − k)·Δrgb·Δa (0 when only one of them moves); limit premultiplied
 // data if a toy shows it.
 interface Held { n: number }
@@ -369,6 +382,9 @@ const FEATHER = 0.15 // D2's global feather f
 // uHdr (a post scene, GPU engine 2.5, design C6 a, L6): the sample clamped to colour >= 0 and alpha 0..1, multiply's
 // colour to 0..1. Off in a legacy scene: an ISF's FLOAT TARGET can feed it values outside 0..1, and its bytes stay.
 // A matte's alpha is clamped to 0..1 in both: above 1 it would light the layers below.
+// uPremul (GPU engine 4.4): the layer's last node is a straight-alpha toy (`// @image alpha`); every blend but normal
+// (which premultiplies any source) and mask (alpha only) takes its colour × alpha, as native/model writes it there (N3),
+// so a transparent px adds nothing. Under multiply that px is black, as the model's.
 const composite = fullscreenProgram(`#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
@@ -376,6 +392,7 @@ uniform vec2 uRes;
 uniform float uOpacity;
 uniform int uMode;
 uniform bool uHdr;
+uniform bool uPremul;
 ${MASK}
 out vec4 outColor;
 void main() {
@@ -383,6 +400,7 @@ void main() {
   vec2 uv = placed(w);
   vec4 c = texture(uSrc, uv);
   if (uHdr) c = vec4(uMode == 2 ? clamp(c.rgb, 0.0, 1.0) : max(c.rgb, 0.0), clamp(c.a, 0.0, 1.0));
+  if (uPremul && uMode != 0) c.rgb *= c.a;
   float op = masked(uOpacity, uv);
   if (uMode == 4) {
     outColor = vec4(1.0 - op + op * w * clamp(c.a, 0.0, 1.0)); // opacity fades the matte toward none
@@ -391,7 +409,7 @@ void main() {
   op *= w;
   outColor = uMode == 0 ? vec4(c.rgb * c.a, c.a) * op : uMode == 1 ? vec4(c.rgb * op, 0.0) : uMode == 3 ? vec4(c.rgb * op, 1.0) : vec4(1.0 - op + op * c.rgb, 1.0);
 }`)
-const cu: Record<string, unknown> = { uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME, uPlaced: false, uPlace: PLACE } // reused every composite
+const cu: Record<string, unknown> = { uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uPremul: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME, uPlaced: false, uPlace: PLACE } // reused every composite
 // difference/dodge (wave-2 S0.1): the old acc is copied into the scratch below, and this two-sampler pass computes
 // the new acc. uMode: 0 difference |acc − op·src|, 1 dodge acc / max(1e-3, 1 − op·src), 2 screen 1 − (1 − acc)(1 − op·src)
 // (a post scene's only). uHdr (a post scene, design RA7, L6): both operands clamped to 0..1.
@@ -403,6 +421,7 @@ uniform vec2 uRes;
 uniform float uOpacity;
 uniform int uMode;
 uniform bool uHdr;
+uniform bool uPremul;
 ${MASK}
 out vec4 outColor;
 void main() {
@@ -414,10 +433,11 @@ void main() {
     a = clamp(a, 0.0, 1.0);
     c = clamp(c, 0.0, 1.0);
   }
+  if (uPremul) c.rgb *= c.a;
   float op = masked(uOpacity, uv) * w;
   outColor = uMode == 0 ? vec4(abs(a.rgb - op * c.rgb), a.a) : uMode == 1 ? vec4(a.rgb / max(vec3(1e-3), 1.0 - op * c.rgb), a.a) : vec4(1.0 - (1.0 - a.rgb) * (1.0 - op * c.rgb), a.a); // no scalar/vec3 max overload in ES 3.00
 }`)
-const cd: Record<string, unknown> = { uAcc: null, uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME, uPlaced: false, uPlace: PLACE } // reused like cu
+const cd: Record<string, unknown> = { uAcc: null, uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uPremul: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME, uPlaced: false, uPlace: PLACE } // reused like cu
 const scratch = renderTarget() // module level, shared by every scene: difference/dodge's old-acc copy, fit at use
 // A post scene's float targets (GPU engine 2.5, design C2, plan § Deviations 7), module level and fit at use like
 // `scratch` and `hdr`: `tmpF` its node chains' ping-pong (in place of the engine's RGBA8 `temps`), `scratchF` the
@@ -467,8 +487,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     return null
   }
 
-  /** `fixed`: its def, not looked up (the post node: native/finish is not in the catalog). */
-  function node(n: NodeDoc, fixed?: NativeDef): Node | null {
+  /** `fixed`: its def, not looked up (the post node: native/finish is not in the catalog). `gen`: a layer's generator
+   *  (toyPasses: no `input`). */
+  function node(n: NodeDoc, fixed?: NativeDef, gen = false): Node | null {
     const toy = toyOf(n)
     const def = fixed ?? toy ?? catalog.get(n.ref)
     if (!def) return fail(`unknown ref ${n.ref}`)
@@ -481,7 +502,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       return { def, native, u, events, passes: [], w: 0, h: 0, frames: 0, images: null, lim: own ? undefined : native.hot ? limiter(held, 1) : def.id === 'native/video' ? limiter(held) : undefined }
     }
     const { vs, fs, passes, inputs, textures = {} } = def as ShaderDef
-    const tp = toy && toyPasses(n, own?.size ?? shotSize())
+    const tp = toy && toyPasses(n, own?.size ?? shotSize(), gen)
     if (typeof tp === 'string') return fail(`${n.ref}: ${tp}`)
     const info = program(vs, fs) // null when it fails to compile; twgl logged why
     if (!info) return fail(`${n.ref}: shader failed to compile`)
@@ -499,6 +520,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     const x: Node = {
       def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter(held) : undefined, toy: tp,
       passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: program(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
+      links: [...new Set(passes.flatMap((p) => p.channels ?? []).filter((c) => c.startsWith('layer:')))],
     }
     // ponytail: each node loads its own copy, so a library tile bakes (1 frame) before its images land; share a cache
     // by URL if the tiles show it.
@@ -596,6 +618,32 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     }
   }
 
+  // The links (GPU engine 4.4, design A6, C8), set by render() per layer: `cur` its index, `below` what the layers under
+  // it composited (acc: the shot in a legacy scene, hdr in a post scene; null on the bottom layer).
+  let cur = 0
+  let below: WebGLTexture | null = null
+  /** The layer a `layer:<name>` link of layer `i` reads (fx/toy.ts resolveLink: the lowest of that name below i, by the
+   *  doc's names this frame, so a rename or a move rebuilds nothing); -1: none. */
+  const linkAt = (i: number, c: ChannelSrc) => {
+    const d = doc(), t = resolveLink(d, i, c.slice('layer:'.length))
+    return t ? d.layers.indexOf(t) : -1
+  }
+  /** A link channel's texture: `input` the node before (only a toy in `fx` has one: toyPasses), `below`, `layer:<name>`
+   *  that lower layer's picture (its `kept` target or its own); black where there is none, with one warning per node.
+   *  No pass samples the target it draws into: above layer 0 nothing draws into acc but the composite, and a picture
+   *  linked to is its own layer's, never a shared temp. */
+  function link(n: Node, c: ChannelSrc, src: WebGLTexture | null) {
+    if (c === 'input') return src ?? black
+    if (c === 'below' && below) return below
+    const j = c === 'below' ? -1 : linkAt(cur, c)
+    if (j >= 0) return layers[j].out ?? black // that layer drew nothing this frame (muted, failed, hidden)
+    if (!n.told?.has(c)) {
+      ;(n.told ??= new Set()).add(c)
+      console.warn(`${id}: ${n.def.id}: ${c === 'below' ? 'below on the bottom layer' : `${c}: no layer of that name below this one`} reads black`)
+    }
+    return black
+  }
+
   /** One node into `dst` on its layer's clock; returns the texture it produced: dst's, or its last pass's TARGET. */
   function run(n: Node, l: Layer, f: FrameInput, dt: number, src: WebGLTexture | null, dst: Target, s: Sources, w: number) {
     let out = dst
@@ -646,8 +694,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         RS[0] = to.width
         RS[1] = to.height
         n.u.PASSINDEX = j
-        // a toy's channels: a buffer's texture now, i.e. its own last frame or an earlier pass's new one (design A3)
-        if (ch) for (let k = 0; k < 4; k++) n.u[CH[k]] = ch[k] === 'audio' ? audioTex.toy : ch[k] === 'noise' ? noise : n.u[ch[k]]
+        // a toy's channels: a buffer's texture now, i.e. its own last frame or an earlier pass's new one (design A3), or a link
+        if (ch) for (let k = 0; k < 4; k++) n.u[CH[k]] = ch[k] === 'audio' ? audioTex.toy : ch[k] === 'noise' ? noise : /^[A-D]$/.test(ch[k]) ? n.u[ch[k]] : link(n, ch[k], src)
         if (p.draw) {
           n.u._vp = orbitVP(((n.u.yaw as number) * Math.PI) / 180, ((n.u.pitch as number) * Math.PI) / 180, to.width / to.height) // fx/catalog.ts ORBIT: degrees
           drawGeo(gl, info ?? n.info!, n.u, p.draw) // added, the output's alpha kept (design C6 a)
@@ -657,7 +705,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         pair.reverse() // what it drew is now the one later passes (and the next frame) read
         n.u[p.target!] = pair[0].attachments[0]
       }
-      const seen = !straight(n.def) ? undefined : l.blend === 'normal' ? 'premul' : l.blend === 'mask' ? 'alpha' : undefined // I-FL1
+      const seen = !straight(n.def) ? undefined : l.blend === 'mask' ? 'alpha' : 'premul' // I-FL1, as the composite shows it (uPremul)
       if (m) limit(m, (out = dst), f.dt, f.time, n.frames === 1, 0, seen)
     }
     for (const e of n.events) n.u[e] = false
@@ -666,8 +714,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
   // A masked layer holds one camera user (K-3); a tile's holds none (N-4), so a library bake or hover never spawns a host.
   const buildLayer = (l: LayerDoc): Layer => (built++, {
-    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res, ...l.xf }, t: 0,
-    f: {} as FrameInput, small: l.res < 1 ? renderTarget(!!post) : null, muted: false, // a post scene's is float (2.5)
+    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen, undefined, true), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res, ...l.xf }, t: 0,
+    f: {} as FrameInput, small: l.res < 1 ? renderTarget(!!post) : null, muted: false, keep: false, kept: null, out: null, // a post scene's is float (2.5)
   })
 
   /** The one freeing path, of a disposed scene and of a removed node or layer: a native's own dispose() (a milk/* one
@@ -684,6 +732,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   function freeLayer(l: Layer) {
     l.release()
     if (l.small) free(l.small)
+    if (l.kept) free(l.kept)
     l.nodes.forEach(freeNode)
   }
 
@@ -751,6 +800,13 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       IDATE.set([d.getFullYear(), d.getMonth(), d.getDate(), DATE[3] + d.getMilliseconds() / 1000])
       const frame = layers.find((l) => l.nodes[0]?.def.id === 'native/frame')?.nodes[0] // the clip's: its values bound this frame
       if (frame) frameUniforms(frame.u as Record<string, Value>, FRAME)
+      for (const l of layers) l.keep = false // the layers a `layer:<name>` link above reads this frame (linkAt)
+      for (let i = 0; i < layers.length; i++)
+        for (const n of layers[i].nodes)
+          for (const c of n?.links ?? NONE) {
+            const j = linkAt(i, c)
+            if (j >= 0) layers[j].keep = true
+          }
       for (let i = 0; i < layers.length; i++) {
         const l = layers[i]
         const dt = f.dt * l.v.speed
@@ -758,27 +814,36 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         const ok = !l.muted && !l.nodes.includes(null) && !l.nodes[0]?.native?.hidden?.() // not ok: black (layer 0 still clears acc); a hidden gen adds nothing (N-1)
         const last = l.nodes[l.nodes.length - 1]
         const small = l.v.res < 1 ? (l.small ??= renderTarget(!!post)) : null // the panel may lower res after the build
+        const kept = l.keep ? (l.kept ??= renderTarget(!!post)) : null // a linked layer's picture, its last node's dst
         // The fast path (design E1): its last pass draws straight into acc, unless that pass writes an ISF TARGET or the
-        // generator writes straight alpha (LR-7: only the normal composite premultiplies it), or the layer has an xf.
+        // generator writes straight alpha (LR-7: only the normal composite premultiplies it), or the layer has an xf or
+        // is linked (its picture stays its own).
         const xf = l.v.x !== undefined
-        const direct = i === 0 && ok && l.blend === 'normal' && l.v.opacity === 1 && !small && !last?.passes.at(-1)?.pair && !l.mask && !l.clip && !straight(l.nodes[0]?.def) && !xf
+        const direct = i === 0 && ok && l.blend === 'normal' && l.v.opacity === 1 && !small && !last?.passes.at(-1)?.pair && !l.mask && !l.clip && !straight(l.nodes[0]?.def) && !xf && !kept
         if (i === 0 && !direct) {
           bindFramebufferInfo(gl, acc)
           gl.clearColor(0, 0, 0, 1)
           gl.clear(gl.COLOR_BUFFER_BIT)
         }
+        l.out = null
         if (!ok) continue
         small?.fit(Math.max(1, Math.round(acc.width * l.v.res)), Math.max(1, Math.round(acc.height * l.v.res)))
+        kept?.fit(acc.width, acc.height)
+        cur = i
+        below = i ? acc.attachments[0] : null // acc is a node's dst on layer 0 only (direct)
         let src: WebGLTexture | null = null
         for (let k = 0; k < l.nodes.length; k++) {
-          const dst = direct && k === l.nodes.length - 1 ? acc : k === 0 && small ? small : tmp[k % 2]
+          const end = k === l.nodes.length - 1
+          const dst = direct && end ? acc : k === 0 && small ? small : kept && end ? kept : tmp[k % 2]
           src = run(l.nodes[k]!, l, f, dt, src, dst, s, w)
         }
+        l.out = src // a kept layer's is its own: `kept`, its `small` (a lone generator) or its last pass's TARGET
         if (direct) continue
         cu.uMask = cd.uMask = cam.mask // the EMA's current target: it swaps per mask
         cu.uMaskMode = cd.uMaskMode = l.mask ? MASK_MODE[l.mask] : 0
         cu.uClip = cd.uClip = frame && l.clip ? CLIP[l.clip] : 0
         cu.uHdr = cd.uHdr = !!post // both composites clamp what they sample in a post scene only (design C6 a, RA7, L6)
+        cu.uPremul = cd.uPremul = !!last?.toy && straight(last.def) // a native/model premultiplies itself (N3)
         cu.uPlaced = cd.uPlaced = xf
         // bound values may leave the doc's ranges (a binding's min/max are free): scale clamped as doc.ts does, never 0
         if (xf) PLACE.set([l.v.x!, l.v.y!, (l.v.rot! * Math.PI) / 180, Math.min(4, Math.max(0.1, l.v.scale!))])
@@ -864,7 +929,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     setGen(layer) {
       const l = layers[layer]
       freeNode(l.nodes[0])
-      l.nodes[0] = node(doc().layers[layer].gen)
+      l.nodes[0] = node(doc().layers[layer].gen, undefined, true)
       bindAll()
     },
     addLayer(at = doc().layers.length - 1) {
@@ -887,7 +952,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       if (!own) tmp = post ? tmpF : temps
       for (const l of layers) {
         if (l.small) free(l.small)
-        l.small = null // made again at its next draw, float in a post scene (2.5)
+        if (l.kept) free(l.kept)
+        l.small = l.kept = null // made again at its next draw, float in a post scene (2.5)
       }
       bindAll()
     },

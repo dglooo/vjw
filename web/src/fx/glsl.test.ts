@@ -113,6 +113,14 @@ describe('toyDef', () => {
     }
     expect(splitToy(`// @image straight\n${image}`, new Map()).warnings).toEqual([{ line: 1, msg: '"// @image straight" is a comment: the form is "// @image [alpha]"' }])
   })
+
+  test('T-ALPHA2 a buffer keeps the alpha its code wrote (four channels of state); the image beside it still gets alpha 1', () => {
+    const main = 'void mainImage(out vec4 c, in vec2 p) { c = vec4(0.5); }'
+    const def = toyDef({ ref: 'toy/t-alpha2', code: ['// @buffer A 8x8 f32', main, '// @image', main].join('\n') })
+    expect(def.passes[0].fs!.endsWith('\nvoid main() { mainImage(_o, gl_FragCoord.xy); }\n')).toBe(true)
+    expect(def.fs.endsWith('\nvoid main() { mainImage(_o, gl_FragCoord.xy); _o.a = 1.0; }\n')).toBe(true)
+    expect('alpha' in def).toBe(false) // the layer's picture stays opaque: not straight
+  })
 })
 
 describe('commentParams', () => {

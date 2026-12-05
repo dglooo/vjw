@@ -128,7 +128,7 @@ test('T-LIB1 every fx/lib/*.glsl opens with a licence or credit comment', () => 
 })
 
 test('T-EX1 the multipass examples split with no issue and no warning, into their passes', () => {
-  for (const [file, names] of [['feedback-trails', ['A', 'image']], ['reaction-diffusion', ['A', 'B', 'C', 'D', 'image']], ['points-morph', ['A', 'points', 'lines']]] as const) {
+  for (const [file, names] of [['feedback-trails', ['A', 'image']], ['reaction-diffusion', ['A', 'B', 'C', 'D', 'image']], ['points-morph', ['A', 'points', 'lines']], ['reflection', ['image']], ['matte', ['image']]] as const) {
     const r = splitToy(shaders[`../editor/shaders/${file}.glsl`], LIB)
     expect({ issues: r.issues, warnings: r.warnings, passes: r.passes.map((p) => p.name) }, file).toEqual({ issues: [], warnings: [], passes: names })
   }
