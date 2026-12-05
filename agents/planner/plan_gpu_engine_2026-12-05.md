@@ -489,7 +489,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 2.3 (merged ca73d63):** `gl/finish.ts` `finish: NativeDef` ('native/finish', filter, NOT in catalog): inputs exposure (.25..4, default 1, not bindable), bloom (0..1, default .04, not bindable), radius (0..4, default 1); `slew()` via vs3 `KNOBS` (first draw takes the values; then ×4^(1/60)/frame exposure, 1/30 bloom). `draw(f, v, src)`: bloom v2 → re-binds the caller's framebuffer + viewport f.width×f.height → `mix(src, bloom, k) × exposure` → NaN/Inf guard + max 0 → PBR Neutral → static ±½-LSB dither → clamp, alpha 1. No limiter call, no live.ts import. With bloom > 0 BLEND is left off; with bloom 0 the caller's BLEND state is untouched. Pass the STAGE's `f` (not a layer's speed-scaled dt). Static dither keeps PIN deterministic. ~.92 ms at 1080p (bloom .04). S.1 merged (857f561): `main.tsx` probes a scratch context; null → notice «WebGL недоступен — перезапусти браузер / вкладку», no engine module; `boot.tsx` = the old main body.
 
-#### 2.4 [ ] `SceneDoc.post` and the hdr path, part 1: the destination, the finish, the scene limiter
+#### 2.4 [x] `SceneDoc.post` and the hdr path, part 1: the destination, the finish, the scene limiter
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a scene with `post` composites into a float target, passes the finish and one scene limiter; a scene without `post` draws the same bytes.
 - **Files:** `doc.ts`, `doc.test.ts`, `frame.ts`, `gl/live.ts`; scratch `scratchpad/gpu-engine/post.mjs`, `rows/post.json`.
@@ -504,6 +504,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN; H2 `post` (the strobing-toy entry), rule (a).
 - **User sees:** nothing (no shipped scene has `post`).
 - **Needs:** 2.3; 1.3 merged.
+
+> **Drift from 2.4 (merged 358c40d):** `SceneDoc.post?: NodeDoc` (ref must be `native/finish`); `Frame.hdr?`; `Live.limited` (read back in batched 64-slot pixel-pack pages, ≤ ½ s lag — never per frame, it cost .3 ms). A post scene composites into a module-level RGBA16F `hdr`, every native gets `f.hdr = true`, `n.lim` is skipped, the finish (built with its def passed to `node(x, fixed)`) draws from `hdr` into the scene limiter's `raw`, `limit()` writes the shot. **Already done here (2.5 lists them):** a tile of a post scene gets its own lazy `hdr` at its size and no scene limiter. No half-float → `hdr` RGBA8 + one warning. A doc with a wrong `post.ref` that skipped parseScene renders as legacy. H2 rows may hold `{ layers, post }` (row.mjs patched by the lead); `rows/post.json` has the strobe toy only (the exposure-jump entry waits for 2.7's panel path). **Open for 2.7:** `warm()` does not compile `native/finish` / bloom v2 (catalog only). Strobe swing still reads 9 WCAG pairs/s at luma .63–.87 (the limiter caps the step, not the swing: backlog swing limiter). Post path ≈ +.81 ms wall at 1728×1118 (bloom .04).
 
 #### 2.5 [ ] The hdr path, part 2: the float chain, the clamps, the blends, tiles
 Invoke the `ponytail` skill (full) before writing code.
