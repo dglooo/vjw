@@ -292,6 +292,10 @@
 .shader .status.fail {
   color: #ff6b6b;
 }
+/* A warning (fx/toy.ts, design C7: a mistyped directive stays a comment), under the errors: it never blocks the swap. */
+.shader .status .warn {
+  color: #f2c14e;
+}
 /* Remote AI (a build; deploy/ai-relay.mjs): its dot, green while the relay's event stream is open. */
 .shader .remote .led {
   flex: none;

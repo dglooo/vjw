@@ -15,10 +15,11 @@ import { director, setShader } from '../app'
 import type { SceneId } from '../doc'
 import * as edit from '../edit'
 import { toyErrors } from '../fx/glsl'
+import type { Issue } from '../fx/toy'
 import { fitStage, stage } from '../gl/engine'
 import { live, panel } from '../gl/live'
 import { download, library } from '../library'
-import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, writeShader } from '../shaderfile'
+import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
 import './editor.css'
@@ -35,7 +36,9 @@ const NEW = EXAMPLES.get('new')!
 const REST_MS = 700 // knob: typing compiles once the keys rest this long (the friends' value)
 /** A comment's `Credit: …` in the code: the node's credit (an example's names its authors and licence). */
 const creditOf = (code: string) => /^\s*\/\/.*?Credit: (.+)$/m.exec(code)?.[1].trim()
-type Errs = { line: number; msg: string }[]
+type Errs = Issue[]
+/** A list entry's place in the code: `B:12 ` (a multipass toy's pass and line), `line 12: `, or none. */
+const at = (x: Issue) => (x.pass ? `${x.pass}${x.line ? `:${x.line}` : ''} ` : x.line ? `line ${x.line}: ` : '')
 const AI_KEY = 'vjw.ai' // the remote AI's `{ token, room }` (shaderfile.ts aiSettings): this browser's only (never in the build); G connects whenever it opens
 type Link = 'wait' | 'on' | 'refused' | 'replaced'
 const LINK: Record<Link | 'off', string> = {
@@ -72,6 +75,7 @@ function Open({ id }: { id: SceneId }) {
   const [first] = useState(() => code ?? NEW) // the text it opens on: the draft plays NEW too
   const [lines, setLines] = useState(() => first.split('\n').length)
   const [errs, setErrs] = useState<Errs | null>(null) // null: nothing compiled yet
+  const [warns, setWarns] = useState<Errs>([]) // the last compile's warnings (shaderfile.ts toyWarnings): never block it
   const [files, setFiles] = useState<string[]>([]) // dev: web/user-shaders/, newest first (GET /__ai/list)
   const [note, setNote] = useState<{ text: string; err: boolean }>()
   const say: Say = (err, what, done) => setNote(err ? { text: `${what}: ${err}`, err: true } : { text: done, err: false })
@@ -111,6 +115,7 @@ function Open({ id }: { id: SceneId }) {
     const text = ta.current!.value
     const log = panel.setToy(text, creditOf(text) ?? credit.current)
     const e = log === null ? [] : toyErrors(log, text.split('\n').length)
+    setWarns(toyWarnings(text))
     setErrs((last.current = e))
     return e
   }
@@ -358,8 +363,11 @@ function Open({ id }: { id: SceneId }) {
           {errs === null
             ? 'It plays once the keys rest · Cmd/Ctrl+Enter now · Esc closes'
             : errs.length
-              ? `${errs.map((x) => (x.line ? `line ${x.line}: ${x.msg}` : x.msg)).join('\n')}\nThe last good shader keeps playing.`
+              ? `${errs.map((x) => at(x) + x.msg).join('\n')}\nThe last good shader keeps playing.`
               : 'Playing'}
+          {warns.map((w) => (
+            <span key={w.line} className="warn">{`\n${at(w)}${w.msg}`}</span>
+          ))}
         </pre>
       </aside>
       <div ref={cell} />

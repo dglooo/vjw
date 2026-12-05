@@ -1,8 +1,9 @@
 // A shader as a file on the user's disk (user 2026-11-20): `<name>.glsl`, a header over the code (name, author, date,
 // the source scene), as the shader editor's Export downloads it and the dev AI channel (vite.config.ts) writes it into
 // web/user-shaders/; Import reads either back. Also the channel's request checks, the open editor's answer to an ask
-// (dev, and the remote relay) and the Remote AI row's token and room. Pure and import-free: vite.config.ts runs it in
-// Node, Shader.tsx in the page.
+// (dev, and the remote relay) and the Remote AI row's token and room. Pure, its one import (fx/toy.ts) pure and
+// import-free too: vite.config.ts runs it in Node (tsconfig.node.json: hence the `.ts` in the path), Shader.tsx in the page.
+import { splitToy } from './fx/toy.ts'
 
 /** The channel's code limit: doc.ts CODE_MAX, a toy's (shaderfile.test.ts pins the two together). */
 export const SHADER_MAX = 65536
@@ -60,6 +61,10 @@ export function checkExport(body: unknown): { name: string; file: string; overwr
  *  without a CORS preflight, so the channel refuses its Origin. */
 export const localOrigin = (origin: string | undefined) => origin === undefined || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)
 
+/** A toy code's warnings (fx/toy.ts splitToy, design C7): a doubtful directive line, such as `// @bufer A`, stays a
+ *  comment and never stops the swap. They never read the library (an unknown include is an issue: a compile error). */
+export const toyWarnings = (code: string) => splitToy(code, new Map()).warnings
+
 type Reply = Record<string, unknown>
 /** What the open G editor does for the channel (Shader.tsx). */
 interface AskEditor {
@@ -70,7 +75,8 @@ interface AskEditor {
 
 /** One ask to the open editor, `{ id, what, … }`, from the dev server (its HMR socket) or the remote relay
  *  (deploy/ai-relay.mjs, its event stream), and the answer `{ …, id }`. A push and an export pass the dev server's checks
- *  here (the relay forwards them as they came). Never throws: an error is an answer too. */
+ *  here (the relay forwards them as they came). A push's answer also holds the code's `warnings` (toyWarnings; an old
+ *  client ignores the key). Never throws: an error is an answer too. */
 export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   const b = fields(m)
   const id = b?.id
@@ -78,7 +84,7 @@ export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
     if (b?.what === 'state') return { ...ed.state(), id }
     if (b?.what === 'push') {
       const p = checkPush(b)
-      return { ...(typeof p === 'string' ? { ok: false, error: p } : await ed.push(p.code, p.name)), id }
+      return { ...(typeof p === 'string' ? { ok: false, error: p } : { ...(await ed.push(p.code, p.name)), warnings: toyWarnings(p.code) }), id }
     }
     if (b?.what === 'export') {
       const e = checkExport(b)
