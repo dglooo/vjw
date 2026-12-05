@@ -17,7 +17,7 @@ import { fullscreenProgram, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { FOCAL, orbitVP } from '../gl/view'
 import { SETS } from './animals'
-import { COMPOSITE_FS } from './particles'
+import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { HASH, NOISE, tfPoints } from './points'
 import { trailKeep } from './scope'
 import { morphStep, shapePoints, type Morph } from './shapes'
@@ -163,6 +163,7 @@ export const creatures: NativeDef = {
   create(gl, size) {
     const prog = (program ??= createProgramInfo(gl, [VS, FS], { transformFeedbackVaryings: ['stateOut'] }))
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS)
     const bloom = createBloom(gl)
     const trail = renderTarget(true, true) // persistent: the trails survive a governor step
     const n = creaturesN(size)
@@ -198,10 +199,10 @@ export const creatures: NativeDef = {
           uWisp: v.wisp,
         })
         gl.disable(gl.BLEND)
-        const lit = bloom.apply(trail.attachments[0], f.width, f.height, GLOW)
+        const lit = f.hdr ? trail.attachments[0] : bloom.apply(trail.attachments[0], f.width, f.height, GLOW) // f.hdr: the finish blooms
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height)
-        composite({ uSrc: lit, uRes: [f.width, f.height] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [f.width, f.height] })
       },
       dispose() {
         bloom.dispose()

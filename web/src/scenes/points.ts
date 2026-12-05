@@ -15,7 +15,7 @@ import {
 import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
-import { COMPOSITE_FS } from './particles'
+import { COMPOSITE_FS, LINEAR_FS } from './particles'
 
 const N = 65536 // knob: point count (D5 lever: 131072 measured 5.6 ms p95 at res .75)
 /** The swarm's point count: N on the stage, 4096 for a `size` (a tile, 2b S3.2: ≈.1 ms, design S6). */
@@ -208,6 +208,7 @@ export const swarm: NativeDef = {
   create(gl, size) {
     const prog = (tfProgram ??= createProgramInfo(gl, [VS, FS], { transformFeedbackVaryings: ['stateOut'] }))
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS)
     const bloom = createBloom(gl)
     const trail = renderTarget(true, true) // persistent: the trails survive a governor step
     const pts = tfPoints(gl, prog, swarmN(size)) // the first frame scatters every (new) point over the stage
@@ -230,10 +231,10 @@ export const swarm: NativeDef = {
           uSize: v.size, uSparkle: v.sparkle, uHue: v.hueStep, uSpawn: spawn ? 1 : 0, uRound: 0,
         })
         gl.disable(gl.BLEND)
-        const lit = bloom.apply(trail.attachments[0], f.width, f.height, GLOW)
+        const lit = f.hdr ? trail.attachments[0] : bloom.apply(trail.attachments[0], f.width, f.height, GLOW) // f.hdr: the finish blooms
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height)
-        composite({ uSrc: lit, uRes: [f.width, f.height] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [f.width, f.height] })
       },
       dispose() {
         bloom.dispose()
