@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { caps, capsOf } from './caps'
+import { caps, capsOf, sideLimit } from './caps'
+import { splitToy } from '../fx/toy'
 
 // engine.ts takes the page's canvas + WebGL at import. Here: a context where every enum is its own name and every
 // method answers null (no extension), the one `caps` is read from at import.
@@ -25,5 +26,13 @@ describe('gl/caps (GPU engine 2.1)', () => {
     const kinds = (verb: string) => calls.filter((c) => c.startsWith(verb)).map((c) => c.slice(verb.length)).sort()
     expect(kinds('create')).toEqual(['Framebuffer', 'Program', 'Shader', 'Shader', 'Texture', 'VertexArray'])
     expect(kinds('delete')).toEqual(kinds('create'))
+  })
+
+  it('T-CAPS3 a sized buffer side above the max texture size fails the node with a message; one at it plays', () => {
+    const buffers = (a: string) => splitToy(`// @buffer A ${a}\nvoid mainImage(out vec4 o, in vec2 f) { o = vec4(1.0); }\n// @buffer B\nvoid mainImage(out vec4 o, in vec2 f) { o = vec4(1.0); }`, new Map()).passes
+    expect(sideLimit(buffers('16385x1'), 16384)).toBe("buffer A is 16385x1: this GPU's textures are at most 16384 px a side")
+    expect(sideLimit(buffers('16x16385'), 16384)).toMatch(/^buffer A is 16x16385/)
+    expect(sideLimit(buffers('16384x16384'), 16384)).toBeUndefined()
+    expect(sideLimit(buffers('64x64'))).toMatch(/at most 0 px/) // caps itself: a context that answers nothing (T-CAPS1)
   })
 })

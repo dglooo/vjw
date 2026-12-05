@@ -12,6 +12,7 @@ import { defaults, type SceneId } from '../doc'
 import type { FrameInput } from '../frame'
 import type { EffectDef, ShaderDef } from '../fx/types'
 import type { Live } from './live'
+import { programCache } from './programs'
 
 export const stage = document.getElementById('stage') as HTMLCanvasElement
 export const gl = stage.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: false })! // a lost context: app.ts's handler
@@ -50,26 +51,27 @@ in vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }`
 const triangle = createBufferInfoFromArrays(gl, { position: { numComponents: 2, data: [-1, -1, 3, -1, -1, 3] } })
 
-const programs = new Map<string, ProgramInfo>()
-/** Compiled once per source pair. twgl returns null (and logs the log) when it fails to compile or link. */
-export function program(vs: string, fs: string): ProgramInfo {
-  const key = vs + '\0' + fs
-  let info = programs.get(key)
-  if (!info) programs.set(key, (info = createProgramInfo(gl, [vs, fs])))
-  return info
+// Knob (GPU engine 9.2, design R11): the toy programs kept; past it, the least recently used one no live node draws goes.
+const TOY_PROGRAMS = 64
+const make = (vs: string, fs: string) => createProgramInfo(gl, [vs, fs])
+const makeAsync = (vs: string, fs: string) => createProgramInfoAsync(gl, [vs, fs])
+/** A program and its shaders (twgl leaves them attached to a linked one). */
+function freeProgram({ program: p }: ProgramInfo) {
+  for (const s of gl.getAttachedShaders(p) ?? []) gl.deleteShader(s)
+  gl.deleteProgram(p)
 }
-const compiling = new Map<string, Promise<unknown>>()
-/** program() off the main thread (KHR_parallel_shader_compile) into the same cache: the warm-up's path and the shader
- *  editor's (live.ts setToy). Rejects when it fails to compile or link (twgl logged why), caching nothing. A second call
- *  while one compiles waits for that one (GPU engine 9.1: an edit typed on, Cmd+Enter twice), so no pair compiles twice
- *  and no second program is dropped unfreed. */
-export function programAsync(vs: string, fs: string): Promise<unknown> {
-  const key = vs + '\0' + fs
-  if (programs.has(key)) return Promise.resolve()
-  let p = compiling.get(key)
-  if (!p) compiling.set(key, (p = createProgramInfoAsync(gl, [vs, fs]).then((info) => programs.has(key) || programs.set(key, info)).finally(() => compiling.delete(key))))
-  return p
-}
+const programs = programCache(Infinity, make, makeAsync, freeProgram)
+const toys = programCache(TOY_PROGRAMS, make, makeAsync, freeProgram)
+/** Compiled once per source pair. twgl returns null (and logs the log) when it fails to compile or link; that pair then
+ *  answers null without compiling again. `toy`: a Shadertoy code's (gl/programs.ts, bounded): its node holds it
+ *  (holdToy) while it lives. */
+export const program = (vs: string, fs: string, toy = false) => (toy ? toys : programs).get(vs, fs) as ProgramInfo
+/** program() off the main thread (KHR_parallel_shader_compile) into the same cache: the warm-up's path, the tiles' and
+ *  the shader editor's (live.ts setToy). Rejects when it fails to compile or link (twgl logged why), caching nothing. A
+ *  second call while one compiles waits for that one (GPU engine 9.1: an edit typed on, Cmd+Enter twice). */
+export const programAsync = (vs: string, fs: string, toy = false) => (toy ? toys : programs).getAsync(vs, fs)
+/** A toy node's program, `d` 1 as the node is built with it, −1 as it is freed: never evicted while held. */
+export const holdToy = toys.hold
 
 /** The shared fullscreen triangle with this program and uniforms, into the bound framebuffer. */
 export function draw(info: ProgramInfo, uniforms: Record<string, unknown>) {
