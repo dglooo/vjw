@@ -1,6 +1,7 @@
 // The remote AI relay (user 2026-11-21, for development; deploy/README.md § Remote AI): the dev server's AI channel
 // (web/vite.config.ts aiChannel, docs/ai-shader-guide.md) for the published site. The lead's CLI
-// (web/scripts/ai-shader.mjs) calls POST /__ai/shader, POST /__ai/export, GET /__ai/state and GET /__ai/guide; the G
+// (web/scripts/ai-shader.mjs) calls POST /__ai/shader, POST /__ai/export, GET /__ai/state and GET /__ai/guide, and
+// POST /__ai/call `{ what, … }` for every newer ask (GPU engine stage 10: the editor knows the calls, the relay none); the G
 // editor open in the user's browser (web/src/editor/Shader.tsx, Remote AI) listens on GET /__ai/events (server-sent
 // events) and answers each ask on POST /__ai/result. Every call but the guide needs the token, `Authorization: Bearer
 // <token>`; the event stream may carry it as `?token=` instead (an EventSource sends no header). It stores nothing: a
@@ -17,6 +18,8 @@ import { pathToFileURL } from 'node:url'
 
 export const PUSH_MAX = 4 * 65536 // bytes: a push's JSON (the editor's 65 536-char code limit, with its escapes)
 export const RESULT_MAX = 2 * 1024 * 1024 // bytes: the editor's answer (a still, a PNG data URL)
+export const CALL_MAX = 2 * 1024 * 1024 // bytes: a call's JSON (a scene: up to 8 layers of 65 536-char code, with escapes)
+export const CALL_WAIT = 30_000 // ms a call waits for the editor (many passes compile, then a still); the dev channel's too
 export const ROOMS_MAX = 32 // rooms open at once, one editor each: a 33rd editor is refused (503)
 const ROOM = /^[a-z0-9]{1,16}$/ // a room code, case folded (the editor's: web/src/shaderfile.ts roomCode)
 const sha = (s) => createHash('sha256').update(s).digest()
@@ -54,13 +57,13 @@ export function relay({ token, wait = 20_000, log = console.log }) {
   const waiting = new Map() // an ask's id → the end of its wait
   let asks = 0
   /** One ask to the room's editor: its answer, or why none came. */
-  const ask = (room, what, body = {}) =>
+  const ask = (room, what, body = {}, ms = wait) =>
     new Promise((done) => {
       const editor = editors.get(room)
       if (!editor) return done({ ok: false, error: `no G editor open in room ${room}: the user opens the site, presses Start, then G, then Remote AI → Connect; the room code beside Connect is the one to send` })
       const id = ++asks
       const end = (a) => (clearTimeout(t), waiting.delete(id), done(a))
-      const t = setTimeout(() => end({ ok: false, error: `the G editor did not answer in ${wait / 1000} s` }), wait)
+      const t = setTimeout(() => end({ ok: false, error: `the G editor did not answer in ${ms / 1000} s` }), ms)
       waiting.set(id, end)
       editor.write(`data: ${JSON.stringify({ ...body, id, what })}\n\n`)
     })
@@ -109,6 +112,10 @@ export function relay({ token, wait = 20_000, log = console.log }) {
         return send(200, a)
       }
       if (route === 'GET state') return send(200, await ask(room, 'state'))
+      if (route === 'POST call') {
+        const b = await json(req, CALL_MAX)
+        return send(200, await ask(room, b.what, b, CALL_WAIT)) // no call names here: the editor's answerAsk holds the whitelist
+      }
       fail(404, `no ${req.method} ${url.pathname}: see GET /__ai/guide`)
     } catch (e) {
       if (!res.headersSent) fail(e.status ?? 500, e.message) // a second head would throw again: a crashed relay drops the editor
