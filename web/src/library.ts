@@ -60,7 +60,7 @@ const favsOf = (x: unknown): Record<string, string[]> =>
 const CAMERA = new Set(['native/camera', 'native/outline'])
 /** A camera node or a masked layer: with no camera its person layers fade out and it repeats its other layers. */
 const needsCamera = (d: SceneDoc) => d.layers.some((l) => l.mask || [l.gen, ...l.fx].some((n) => CAMERA.has(n.ref)))
-const isBuiltin = (id: SceneId) => id.startsWith('builtin:')
+export const isBuiltin = (id: SceneId) => id.startsWith('builtin:')
 const byCreated = (a: SceneDoc, b: SceneDoc) => (a.created ?? 0) - (b.created ?? 0)
 const uses = (d: SceneDoc, prefix: string) => d.layers.some((l) => [l.gen, ...l.fx].some((n) => n.ref.startsWith(prefix)))
 const vs2 = (d: SceneDoc) => uses(d, 'syn/')
