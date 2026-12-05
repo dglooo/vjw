@@ -767,7 +767,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 4.5 (merged 2bcbc07):** the name field is the first row of the layer's params, not in the head (the head is full in E); the head title shows `N · <name> · <generator>` read-only. `live.ts`: `Live.setXf(layer)` (all four keys or none, then `bindAll()`); `op.setXf`; `panel.setXf(layer, xf | undefined, key?)` (slider drags keyed `${i}/layer/${k}` = one undo step, no re-render; the switch re-renders); `op.setName` / `panel.setName` via `act` + `restructure`. No MIDI on the xf sliders (MIDI goes through `panel.setValue`). Open (backlog): E has no undo key; transform off with x…rot bound leaves a stale "cannot bind x" error (`live.ts` never clears old errors). Evidence `evidence-4.5/`, harness `e45.mjs`.
 
-#### 5.1 [ ] Channels `camera` and `mask`
+#### 5.1 [x] Channels `camera` and `mask`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a user shader reads the live video and the person mask from the one capture.
 - **Files:** `fx/toy.ts`, `gl/live.ts`; tests in `fx/toy.test.ts`; scratch `scratchpad/gpu-engine/cam.mjs`.
@@ -778,6 +778,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** a toy that reads `camera` shows him.
 - **Needs:** 4.4.
 
+
+> **Drift from 5.1 (merged add4050):** `fx/toy.ts` `directive()` parses `camera` / `mask`; pure `readsCamera(passes)`. `live.ts` `link()` has its own branch for them (ahead of the layer lookup): `camera` binds `cam.tex` only when `cam.live && cam.video && cam.w` (the main UI's Video switch off → black, like native/camera), `mask` binds `cam.mask` when `cam.live`; a toy node holds one camera user (`users.use(!own && readsCamera(tp))`, none on a tile), released in `freeNode()` via `n.release?.()`. Harness: `h2.mjs` opt-in `CAM=1` (needs the fake-device flags in `ARGS`, else exit 2), `cam.mjs` (T-CAM2), `rows/camera.json`; `gate.sh` runs a `camera` row with the fake camera (lead patch). **For 5.2:** `cam.tex` is in frame space (row 0 = top, not mirrored, not cover-fitted) and a toy has no uniform for `cam.xf` → the include must supply the flip / cover-fit / mirror (or a uniform is added); `iChannelResolution` keeps fixed values for these channels → use `textureSize()`. Worktree camera steps need the `web/public/mediapipe` symlink (git-ignored). **For 7.3:** G's channel pickers (`Shader.tsx` ~L315) do not offer `camera` / `mask` yet.
 
 #### 5.2 [ ] `#include <camera>` and two camera examples
 Invoke the `ponytail` skill (full) before writing code.
