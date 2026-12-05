@@ -52,12 +52,15 @@ in float _d, _h;
 out vec4 _o;
 void main() { _o = vec4(_c * clamp(_h + 0.5 - abs(_d), 0.0, 1.0), 1.0); } // a 1 px smooth edge
 `
-const pointMain = (count: number) => `void main() {
+// `_ps`: this GPU's largest gl_PointSize (gl/caps.ts pointSize, set by the engine). A sprite above it is cut to it and
+// keeps its light (brighter per px), as one under 1 px stays 1 px and dims.
+const pointMain = (count: number) => `uniform float _ps;
+void main() {
   vec3 _p; float _w; vec4 _k;
   mainPoint(gl_VertexID, ${count}, _p, _w, _k);
   gl_Position = _vp * vec4(_p, 1.0);
   float _n = _near(gl_Position.w), _x = max(_w, 0.0) * iResolution.y / 1000.0 * _n; // its px
-  _s = max(_x, 1.0);
+  _s = min(max(_x, 1.0), _ps - 1.0);
   _c = _k.rgb * _k.a * _x * _x / (_n * _s * _s);
   gl_PointSize = _s + 1.0; // + 1 px: the smooth edge's
 }
