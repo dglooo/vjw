@@ -90,7 +90,7 @@ export function AllowClips() {
 }
 
 // Video files dropped anywhere (the stage, E, L) join the clips, and the first plays on the stage scene's first Video
-// layer, or on a new top one (below 4 layers). Audio files stay audio/input.ts's (it skips clips).
+// layer, or on a new top one (below LAYERS_MAX layers). Audio files stay audio/input.ts's (it skips clips).
 document.addEventListener('drop', (e) => {
   const names = clips.add(e.dataTransfer?.files ?? [])
   const id = store.getSnapshot().edited
