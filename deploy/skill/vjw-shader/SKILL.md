@@ -33,19 +33,20 @@ The script is `scripts/vjw.mjs` in this skill's base directory (usually `~/.clau
 | `vjw push my.glsl [name] [--layer i] [--no-still]` | `Playing` + `still: my.png` (open it), or `line N: msg` lines (`B:N msg`: buffer B's line N) and exit 1; `warning: line N: msg` lines either way. `name` titles an unsaved draft; `--layer i`: onto `layers[i]`'s shader; `--no-still`: no PNG |
 | `vjw export "Neon tunnel"` | `Neon tunnel.glsl` downloads in the user's browser |
 | `vjw guide` | the full guide (also the page `$VJW_URL/ai/shader-guide.md`); § 10 = scenes |
-| `vjw contract [ref]` | what a scene may hold: `limits`, `sources`, `blends`, `refs` (each node's inputs), `lib`, `caps`. ≈ 285 KB: `vjw contract > contract.json`, then read parts of it. With a ref id: that ref only |
+| `vjw contract [ref] [--full]` | what a scene may hold: `limits`, `sources` (each with its `about`: what it follows, its range, where it rests), `blends`, `refs` (`id`, `name`, `kind`), `lib`, `caps` (≈ 45 KB). With a ref id: that ref's inputs in full and its `slot` (`gen`, `fx`, `post`, `none`). `--full`: every ref's inputs (≈ 650 KB: redirect it into a file) |
 | `vjw scene get` | the draft: `scene` (the document), `rev`, `saved`, `errors` |
 | `vjw scene check scene.json` | a dry run: `<field path>: msg` lines (a shader's: `layers[0].gen.code: B:12 msg`), exit 1 on errors; `warning: …` lines; the stage does not change |
 | `vjw scene put scene.json --base R [--no-still]` | the scene plays as the draft (one undo step): JSON `rev`, `stats`, `"still": "scene.png"` (open it); `warning:` lines. On an error nothing changes |
-| `vjw scene save [name] --base R [--new]` | the draft into the user's library as `<name> (AI)` under Rework: `sceneId`, `name`, `rotation: false` |
+| `vjw scene save [name] --base R [--new]` | the draft into the user's library as `<name> (AI)` under Rework: `sceneId`, `name`, `rotation: false`, `rev` (the next R) |
 | `vjw scene list [--mine]` | the scenes: `id`, `name`, `star`, `ai`, `versions` (`--mine`: no built-ins) |
 | `vjw scene open <id> --base R` | the editor cuts to that saved scene: as `scene get` |
-| `vjw version save [note] --base R` / `version list` / `version restore <n> --base R` | a checkpoint of the draft (`n`) / the checkpoints / checkpoint n plays as the draft (as `scene put`) |
+| `vjw version save [note] --base R` / `version list` / `version restore <n> --base R` | a checkpoint of the draft (`n`, `rev` unchanged) / the checkpoints / checkpoint n plays as the draft (as `scene put`) |
 | `vjw stats` | `fps`, `gpuMs`, `jsMs`, `scale`, `late`, `limited`, `points`, `losses` |
 | `vjw still [file.png] [--layer i] [--pass A]` | the stage, `layers[i]` alone, or one buffer, as a PNG (default `still.png`) |
 
 Every command but `guide` takes `--room <code>`: the user's room code (else `VJW_ROOM`, else the room `main`). In a
-scene file, `"code": "@file:arch.glsl"` is replaced by that file's text (relative to the scene file).
+scene file, `"code": "@file:arch.glsl"` is replaced by that file's text (relative to the scene file). The scene
+commands print an answer's `errors` and `warnings` as lines, the rest as JSON: no such line, none.
 
 ## Work loop
 
@@ -69,30 +70,35 @@ reads `rev` just before the write, and that write replaces a hand edit the user 
 1. The room first (as above). `vjw scene get`: note `rev` R; start from its `scene` to keep the user's work.
 2. `vjw contract > contract.json` once; read `limits`, `sources`, `blends`, `lib` and the refs from the file
    (`node -e 'for (const r of require("./contract.json").refs) console.log(r.kind, r.id, "·", r.name)'`).
-   `vjw contract <ref>` shows one ref's inputs (ranges, defaults, `"flash": true` = ⚡).
+   `vjw contract <ref>` shows one ref's inputs (ranges, defaults, `"flash": true` = ⚡) and its slot. Bind a source
+   whose `about` moves on the track: `bass` or `kick`; `sub` reads 0 on a steady bass; `beat` needs a `shape`.
 3. Write each shader to a `.glsl` file and `scene.json` with `"code": "@file:<name>.glsl"` in its toy nodes.
-4. `vjw scene check scene.json` until it prints no error (the stage does not change).
-5. `vjw scene put scene.json --base R`: it plays. Open `scene.png`; read `stats` (`limited` under 0.1, `gpuMs` under
-   about 5) and every `warning:`. Note the answer's `rev` as the new R. `vjw still --layer i` shows one layer alone.
+4. `vjw scene check scene.json` until it prints no error. It is the off-stage path: it compiles and validates, the
+   stage does not change. A put plays on the user's stage (`version restore` or their Ctrl+Z brings it back).
+5. `vjw scene put scene.json --base R`: it plays. Open `scene.png` (a pulse: 2–3 `vjw still` ≈ 0.5 s apart); read
+   `stats` (`limited` under 0.1; `fps` holds, `scale` 1, `late` not growing between two reads; `gpuMs` spreads, so
+   compare it before / after a change only: the finish alone costs several ms on a large stage) and every `warning:`.
+   Note the answer's `rev` as the new R. `vjw still --layer i` shows one layer alone; a heavy one takes `"res": 0.5`.
 6. Iterate on the user's words: change the files, put again with `--base R`. At a good point, `vjw version save
    "<note>" --base R`; `vjw version restore <n> --base R` brings it back.
 7. When the user likes it: `vjw scene save "<Name>" --base R`. Tell them: "<Name> (AI) is in L under Rework: the
    autopilot skips it until you remove the mark".
 8. A refusal "changed since rev": run `vjw scene get`, keep what the user changed, apply yours again, put with the new R.
 
-A minimal `scene.json` (one shader layer whose `swell` slider follows the sub, its clock on the kicks, under a finish):
+A minimal `scene.json` (one shader layer whose `swell` slider follows the bass, its clock on the kicks, under a finish):
 
 ```json
 { "v": 1, "id": "any", "name": "Neon arch", "star": false,
   "layers": [{ "gen": { "ref": "toy/arch", "code": "@file:arch.glsl",
-                        "bind": { "swell": { "source": "sub", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 } } },
+                        "bind": { "swell": { "source": "bass", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 } } },
                "fx": [], "blend": "normal", "opacity": 1, "speed": 1, "res": 1,
                "bind": { "speed": { "source": "kick", "amount": 1, "attack": 0.02, "release": 0.3, "min": 0.6, "max": 2 } } }],
   "post": { "ref": "native/finish", "values": { "exposure": 1.4, "bloom": 0.3, "radius": 1.5 } } }
 ```
 
 `arch.glsl` declares `uniform float swell; // = 0.0`. More layers go on top (`layers[1]` …) with a `blend`; an effect
-is a `filter` ref in `fx`; the finish's ⚡ `hit` bound to `kick` is the one light on a hit (the guide's § 10.1).
+is a `filter` ref in `fx` (`native/finish` plays only as `post`; a `transition` ref is the app's fade between scenes,
+never in one); the finish's ⚡ `hit` bound to `kick` is the one light on a hit (the guide's § 10.1).
 
 ## The contract
 
@@ -109,10 +115,11 @@ passes and `#include`: **Multipass and the library** below.
     `x` for bass ≈ 0.002–0.008, mids 0.02–0.08, highs 0.15–0.5. One bin: `texelFetch(iChannel0, ivec2(bin, 0), 0).r`.
   - row 1 (`y = 0.75`): the waveform, 512 samples, 0.5 = silence.
 - `iChannel1`–`iChannel3`: one 256 × 256 RGBA noise texture, repeating, mipmapped.
-- **Sliders:** `uniform float speed; // = 0.5` adds a slider from 0 to 2 × the default. Also `int`, `bool`
-  (`// = true`), `vec2` (a point), `vec3` / `vec4` (a colour, `// = vec3(1.0, 0.5, 0.2)`). A binding drives a slider
-  from a music source (levels, drums, the bass sources, beat, `tonal`, `pitch`, `voice`: `contract`'s `sources`). In a
-  scene document a node's `bind` holds them; after a `push`, ask the user to bind it, naming the source.
+- **Sliders:** `uniform float speed; // = 0.5` adds a slider from min(0, 2 × the default) to 2 × |the default|
+  (`// = 0.0`: 0..1). Also `int`, `bool` (`// = true`), `vec2` (a point), `vec3` / `vec4` (a colour,
+  `// = vec3(1.0, 0.5, 0.2)`). A binding drives a slider from a music source (`contract`'s `sources`, each with its
+  `about`); its `min` / `max` are not clamped to the slider's range. In a scene document a node's `bind` holds them;
+  after a `push`, ask the user to bind it, naming the source.
 - A flash limiter caps the frame-mean brightness change at 0.06 per frame: a strobe turns into a dull grey pulse.
 
 ## Multipass and the library
@@ -120,7 +127,8 @@ passes and `#include`: **Multipass and the library** below.
 Section lines cut the code into passes, drawn in the order written every frame (the full rules: the guide's § 7):
 
 - `// @common`: text put before every pass (functions, sliders). `// @buffer A` … `// @buffer D`: a pass that draws into
-  that buffer (half-float RGBA at the stage's size, or `// @buffer A 640x360`; `iResolution` is the size it draws).
+  that buffer (half-float RGBA at the stage's size, or `// @buffer A 640x360`, which ignores the stage's aspect;
+  `iResolution` is the size it draws).
   `// @image`: the picture, one (`// @image alpha`: it keeps the alpha you write). `// @points N` / `// @lines N`: N
   points or N/2 lines in 3D (`mainPoint`, `mainLine`: the guide's § 8). `// @channel1 A` inside a pass: its `iChannel1`
   reads buffer A. Sources: `audio`, `noise`, `A`–`D`, `below` (the layers under this one), `input` (the effect before:
@@ -140,17 +148,20 @@ Section lines cut the code into passes, drawn in the order written every frame (
   (`camUV`, `camPerson`, `camSobel`, `camOutline`).
 - The editor's New group (Classic fragment, Multipass, GPU particle scene) and its examples (feedback trails, reaction
   diffusion, points morph, reflection, matte, camera displace, camera points, …) show each of these.
+- Tips: `iTime`'s 2× leap moves a near shape tens of px a frame, so a `max` feedback leaves ghost copies (blend with
+  `mix`); points are flat discs: a glow needs a big faint sprite under a small bright one, or the finish's bloom.
 
 ## Forbidden
 
 - **Light driven by the sound.** Never map the spectrum or the waveform to brightness, exposure, the background colour
-  or a full-frame colour. Let the sound move shapes: size, position, rotation, distortion, density.
+  or a full-frame colour. Let the sound move shapes: size, position, rotation, distortion, density. A level source may
+  tint a shape's hue (a part of the picture, gliding: attack and release ≥ 0.3 s).
 - **Strobes, full-frame flashes, fast black/white alternation**, whatever drives them (time, kicks, `iFrame`).
 - **Light on a hit except through a ⚡ input.** A ⚡ input (`"flash": true` in `contract`) is the one path for light on
   a kick, and the app caps it at 3 flashes a second. In a scene with a finish (`post`), that is `post.hit` bound to
   `kick` or `snare`, and the scene binds one ⚡ input at most. A shader's sliders are never ⚡.
-- **Over budget.** Stay under ~5 ms a frame at 1080p on a laptop GPU: at most ~100 raymarch steps, 8 fractal
-  iterations a step, 4 nested loops. Prefer analytic shapes and `smoothstep` to loops.
+- **Over budget.** The stage keeps its frame rate (`stats`): at most ~100 raymarch steps, 8 fractal iterations a
+  step, 4 nested loops. Prefer analytic shapes and `smoothstep` to loops; a heavy layer takes `"res": 0.5`.
 - **Anything but GLSL:** no textures from files, no network; `#include` takes only the library's names. No secrets or
   personal data in comments.
 

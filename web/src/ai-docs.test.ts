@@ -4,7 +4,9 @@
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from './bind'
 import { checkScene } from './check'
+import { contract } from './contract'
 import { catalog } from './fx/catalog'
+import type { Caps } from './gl/caps'
 import { finish } from './gl/finish'
 import { CALLS } from './shaderfile'
 
@@ -26,6 +28,10 @@ test('the guide § 10 and SKILL.md (plan 10.7): the calls table names exactly CA
   const guide = await read('../../docs/ai-shader-guide.md'), skill = await read('../../deploy/skill/vjw-shader/SKILL.md')
   const table = /### 10\.2 The calls\n\n([\s\S]*?)\n\n/.exec(guide)![1]
   expect([...table.matchAll(/^\| `([\w.]+)` \|/gm)].map((m) => m[1]).slice(1)).toEqual(CALLS.filter((c) => !['push', 'state', 'export'].includes(c)))
+  // 10.8: the contract row names each key contract() answers, and a source's keys
+  const row = /^\| `contract` \|.*$/m.exec(table)![0], c = contract({ refs: new Map([[finish.id, finish]]), sources: ['bass'], size: [1920, 1080] }, {} as Caps)
+  for (const k of Object.keys(c)) expect(row).toContain(`\`${k}\``)
+  expect(row).toContain(`{ ${Object.keys(c.sources[0]).join(', ')} }`)
   const arch = 'uniform float rings; // = 6.0\nuniform float swell; // = 0.0\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(rings * swell); }' // the sliders the texts name
   for (const json of [/### 10\.1 The scene document\n\n```json\n([\s\S]*?)\n```/.exec(guide)![1], /A minimal `scene\.json`.*\n\n```json\n([\s\S]*?)\n```/.exec(skill)![1]]) {
     const scene: unknown = JSON.parse(json, (k, v: unknown) => (k === 'code' && v === '@file:arch.glsl' ? arch : v))

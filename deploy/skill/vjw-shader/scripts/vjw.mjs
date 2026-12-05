@@ -9,9 +9,10 @@ import { fileURLToPath } from 'node:url'
 /** The scene commands' part of USAGE (the project's CLI prints it too). */
 export const SCENE_USAGE = `the scene (POST /__ai/call): the answer as JSON; its errors as "<field path>: msg" lines ("…: B:12 msg": buffer
 B's line 12), then exit 1; its warnings as "warning: …" lines
-  contract [ref]                             what a scene may hold: v, limits, sources, blends, refs (each node's
-                                             inputs), lib, caps (≈ 285 KB: redirect it into a file); with a ref id,
-                                             that one ref only
+  contract [ref] [--full]                    what a scene may hold: v, limits, sources (each with what it follows),
+                                             blends, refs (id, name, kind), lib, caps (≈ 45 KB); with a ref id, that
+                                             ref's inputs in full and its slot; --full: every ref's inputs (≈ 650 KB:
+                                             redirect it into a file)
   scene check <scene.json>                   a dry run: the scene's errors and warnings; the stage does not change
   scene put <scene.json> [--no-still]        the scene plays as the editor's draft (one undo step): rev, stats and
                                              "still": a PNG beside the file; on an error nothing changes
@@ -73,12 +74,12 @@ const whole = (s) => s === undefined || /^\d+$/.test(s)
  *  seams; `usage` (the text of a wrong command) and `stills` (the folder of a still with no file of its own) the
  *  project CLI's. */
 export async function main(args, { env = process.env, fetch = globalThis.fetch, log = console.log, usage = USAGE, stills = '' } = {}) {
-  const opt = {} // --room <code> anywhere in the line; the scene commands' --base, --layer, --pass, --no-still, --new, --mine
+  const opt = {} // --room <code> anywhere in the line; the scene commands' --base, --layer, --pass, --no-still, --new, --mine, --full
   const words = []
   for (let i = 0; i < args.length; i++) {
-    const flag = /^--(room|base|layer|pass|no-still|new|mine)$/.exec(args[i])?.[1]
+    const flag = /^--(room|base|layer|pass|no-still|new|mine|full)$/.exec(args[i])?.[1]
     if (!flag) words.push(args[i])
-    else opt[flag] = flag === 'no-still' || flag === 'new' || flag === 'mine' || (args[++i] ?? '')
+    else opt[flag] = ['no-still', 'new', 'mine', 'full'].includes(flag) || (args[++i] ?? '')
   }
   const [cmd, ...more] = words
   const key = cmd === 'scene' || cmd === 'version' ? `${cmd} ${more.shift()}` : cmd
@@ -146,6 +147,7 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
     if (key === 'scene put' || key === 'version restore') body.still = !opt['no-still']
     if (key === 'scene save' && opt.new) body.as = 'new'
     if (key === 'scene list' && opt.mine) body.mine = true
+    if (key === 'contract' && arg === undefined && !opt.full) body.refs = false // plan 10.8: the whole one prints ≈ 650 KB
     if (key === 'still') Object.assign(body, opt.layer && { layer: Number(opt.layer) }, opt.pass && { pass: opt.pass })
     if (writes && opt.base === undefined) {
       const g = await call('call', { what: 'scene.get' })

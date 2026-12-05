@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from './bind'
 import { POST_FLASH_MAX } from './check'
-import { contract, sceneCheck } from './contract'
+import { about, contract, sceneCheck } from './contract'
 import { BLENDS, CODE_MAX, LAYERS_MAX, type NodeDoc } from './doc'
 import { docs, newShader, rev, setBlend, setValue } from './edit'
 import { catalog } from './fx/catalog'
@@ -26,7 +26,13 @@ test('T-CON1 the contract holds every catalog id, native/finish and every source
   const c = contract(KNOWN, CAPS)
   const ids = c.refs.map((r) => r.id)
   expect(ids).toEqual([...catalog.keys(), finish.id])
-  expect(c.sources).toEqual([...SOURCE_IDS, 'u:1'])
+  expect(c.sources.map((s) => s.name)).toEqual([...SOURCE_IDS, 'u:1'])
+  // 10.8: each with the binding picker's group and its own line (a custom band: the fallback); the list stays small
+  for (const s of c.sources) expect(s.about === about('u:1')).toBe(s.name === 'u:1')
+  expect(c.sources.find((s) => s.name === 'beat')).toEqual({ name: 'beat', group: 'timing', about: expect.stringContaining('`shape`') })
+  expect(c.sources.at(-1)!.group).toBe('custom')
+  expect(about('band0')).toMatch(/^30 Hz–37 Hz \(band 0 of 32\)/)
+  expect(JSON.stringify(c.sources).length).toBeLessThan(16_000)
   expect(c.blends).toEqual(BLENDS)
   expect(c.limits).toEqual({ codeChars: CODE_MAX, layers: LAYERS_MAX, bufferBytes: BUFFER_BYTES_MAX, points: POINTS_MAX, callBytes: CALL_MAX, drawSize: [1920, 1080], postFlashBinds: POST_FLASH_MAX })
   expect(c.lib).toEqual([...lib.keys()])

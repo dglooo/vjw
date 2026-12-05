@@ -72,8 +72,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
   - row 1 (`y = 0.75`): the waveform, 512 samples, `0.5` = silence.
   - `texture(iChannel0, vec2(x, 0.25)).r` reads bin `x · 512`; exact: `texelFetch(iChannel0, ivec2(bin, 0), 0).r`. Bass ≈ `x` 0.002–0.008, mids 0.02–0.08, highs 0.15–0.5.
 - `iChannel1`–`iChannel3`: one 256 × 256 RGBA noise texture, repeating, mipmapped.
-- **Sliders:** `uniform float speed; // = 0.5` adds a slider (0 to 2 × the default) in the panel (E) and the editor (L). Also `int`, `bool` (`// = true`), `vec2` (a point), `vec3` / `vec4` (a colour, `// = vec3(1.0, 0.5, 0.2)`).
-- **Bound sliders:** a binding drives a slider from a music source: the slider sweeps from `min` to `max` as the source moves 0 → 1 (release 0.15 s by default). Bindings travel in the scene document (§ 10: `bind` on the node, `{ "source": "sub", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 }`), so `scene.put` binds. A `push` carries code only: after a push, ask the user to bind a slider (the dot beside it in E), naming the source. Declare each slider you mean to bind (`uniform float mouth; // = 0.0`, range 0..1). Besides the levels, drums and beat grid, the **melody** group has three sources (one 4096-point analyser, ≈ 0.15–0.25 s behind the sound):
+- **Sliders:** `uniform float speed; // = 0.5` adds a slider (from min(0, 2 × the default) to 2 × |the default|; `// = 0.0` gives 0..1) in the panel (E) and the editor (L). Also `int`, `bool` (`// = true`), `vec2` (a point), `vec3` / `vec4` (a colour, `// = vec3(1.0, 0.5, 0.2)`).
+- **Bound sliders:** a binding drives a slider from a music source: the slider sweeps from `min` to `max` as the source moves 0 → 1 (release 0.15 s by default). Bindings travel in the scene document (§ 10: `bind` on the node, `{ "source": "bass", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 }`), so `scene.put` binds. A binding's `min` and `max` are not clamped to the slider's range. A `push` carries code only: after a push, ask the user to bind a slider (the dot beside it in E), naming the source. Declare each slider you mean to bind (`uniform float mouth; // = 0.0`, range 0..1). Each of `contract.sources` has an `about`: what it follows, its range, where it rests. Pick one that moves on the track: `bass` rests ≈ .45 and jumps on each kick; `kick`, `snare`, `hats` pulse; `sub`, `reese` and `wobble` follow the bass's rises, so a steady bass reads 0; `beat`, `bar` and `lfo` are counts (bare, `beat` reads 1: give the binding a `shape`); `energy`, `build`, `subBody` move between sections only. Besides the levels, drums and beat grid, the **melody** group has three sources (one 4096-point analyser, ≈ 0.15–0.25 s behind the sound):
   - `tonal`, 0..1: how tonal 300–3000 Hz is (1 − the spectral flatness, smoothed 0.33 s). High with pads, vocals and leads, low in drum-only parts. For glow width, softness, bloom size.
   - `pitch`, 0 to 11/12: the loudest pitch class / 12 (C = 0, C♯ = 1/12, …, B = 11/12), a step value: a new class wins only after it leads for 1 s, so it changes at most once a second (about 0–2 times in 10 s of music). It is often the key root, not each melody note. For a key colour on part of the picture (the shapes' tint, never the whole frame), ask for the binding's attack and release at ≥ 0.3 s: the colour then glides between classes instead of jumping (B → C glides back across the whole wheel). Never swap a saturated red in and out on it (a red flash).
   - `voice`, 0..1: a vocal-activity estimate, about 0.25 = on. **It also opens on synth leads** (on up to two thirds of lead-only passages), so read it as "a singing-like sound", not as words. For a mouth or a face glow; not a gate.
@@ -92,10 +92,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
 
 ## 4. What is forbidden
 
-- **No light driven straight by the sound.** Never map the spectrum or waveform to brightness, exposure, background colour or a full-frame colour change. Let the sound move shapes (size, position, rotation, distortion, density). The limiter cuts such light anyway, and it will look dull.
+- **No light driven straight by the sound.** Never map the spectrum or waveform to brightness, exposure, background colour or a full-frame colour change. Let the sound move shapes (size, position, rotation, distortion, density). The limiter cuts such light anyway, and it will look dull. A level source (`bass`, `tonal`) may tint a shape's hue, a part of the picture, gliding (attack and release ≥ 0.3 s; `pitch`: § 2); the whole frame's colour never follows the sound.
 - **No strobes, no full-frame flashes, no fast black/white alternation**, whatever drives them (time, kicks, `iFrame`).
 - **Light on a hit only through a ⚡ input.** In `contract`'s refs a ⚡ input is marked `"flash": true` (`native/finish`'s `hit`, a native's `hit` or `burst`, …); the app's flash gate caps every ⚡ at 3 flashes a second. In a scene with a finish (`post`) the light on a kick is `post.hit` bound to `kick` (or `snare`), and such a scene binds one ⚡ input at most, layers and finish together (`contract.limits.postFlashBinds`: 1). A shader's sliders are never ⚡: a slider bound to a hit moves a shape, never the light. Better still: let the kicks run the clock (MUSIC_TIME, § 2).
-- **Frame budget:** under about 5 ms per frame at 1080p on a laptop GPU. At most about 100 raymarch steps, 8 fractal iterations per step, 4 nested loops. Prefer analytic shapes and `smoothstep` to loops.
+- **Frame budget:** the stage keeps its frame rate (`stats`, § 10.5). At most about 100 raymarch steps, 8 fractal iterations per step, 4 nested loops. Prefer analytic shapes and `smoothstep` to loops. A heavy layer takes `res` 0.5 (§ 10.1): a quarter of the pixels.
 - **GLSL only.** No JavaScript, no network, no textures from files. `#include` takes only the library's names (§ 7).
 - **Files:** write only through `export` (into `web/user-shaders/`; remote: the user's downloads) and `scene.save` (the user's library, as an AI scene). Never touch other files of the project.
 - **The user's scenes:** never ask the user to remove a Rework mark or to star a scene for you; that is their call after they look.
@@ -137,7 +137,7 @@ The header block (the first lines up to the blank line) is written by `export` a
 5. A comment line names what it is and its credit (`Credit: own work`, or the author and licence of what you adapted).
 6. The sliders (`// = default`) have sensible defaults.
 7. The user agreed. Then `export "<Name>"` and tell them: "Saved to web/user-shaders/<Name>.glsl (remote: your downloads); press Save as… to keep it as a scene".
-8. A scene (§ 10): `scene.put` answered `ok` with no warning; `stats.limited` is under 0.1; `stats.gpuMs` (when not null) is under about 5; the still and each layer's still (`still { layer: i }`) look right. Then `scene.save` and tell the user its name: "<Name> (AI), in L under Rework".
+8. A scene (§ 10): `scene.put` answered `ok` with no warning; `stats.limited` is under 0.1; `fps` holds, `scale` stays 1 and `late` does not grow between two reads (§ 10.5); the still and each layer's still (`still { layer: i }`) look right. Then `scene.save` and tell the user its name: "<Name> (AI), in L under Rework".
 
 ## 7. Multipass, channels and `#include`
 
@@ -146,7 +146,7 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 | Line | Makes |
 |---|---|
 | `// @common` | text put before every pass: functions, constants, sliders |
-| `// @buffer A` … `// @buffer D` | a pass that draws into buffer A–D: half-float RGBA where the GPU allows (values above 1 and below 0 kept), at the stage's size, or at a fixed size: `// @buffer A 640x360`. `iResolution` is the size the pass draws |
+| `// @buffer A` … `// @buffer D` | a pass that draws into buffer A–D: half-float RGBA where the GPU allows (values above 1 and below 0 kept), at the stage's size, or at a fixed size: `// @buffer A 640x360`. `iResolution` is the size the pass draws. A fixed size ignores the stage's aspect and the layer's `res`: read at `fragCoord / iResolution.xy`, it stretches to the stage |
 | `// @image` | the pass that draws the picture: one, and a code with buffers needs it (or a `// @points` / `// @lines` pass, § 8). `// @image alpha`: the picture keeps the alpha your code writes (straight, not premultiplied), so the layer shows the layers below where alpha < 1 (a cut-out, a matte); without it alpha is 1 |
 | `// @buffer A 256x256 f32` | a buffer of exact 32-bit floats (state: positions, velocities): RGBA32F, nearest filtering, always at its declared size (a resize never resamples it). Read it with `texelFetch(iChannelN, ivec2(x, y), 0)`. The size is required (`// @buffer A f32` stays a comment). A GPU without 32-bit float targets refuses the shader: "this GPU has no 32-bit float targets" |
 | `// @points N`, `// @lines N` | a pass of N points or N/2 lines in 3D (§ 8) |
@@ -154,6 +154,7 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 
 - A pass that reads a buffer sees its own last frame, an earlier pass's new frame, or a later pass's last frame (Shadertoy's rule). Read it with `texture(iChannelN, fragCoord / iResolution.xy)` when the sizes match; its size is `textureSize(iChannelN, 0)` (`iChannelResolution` holds only the sound's and the noise's).
 - A buffer starts black and `iFrame` is 0 on the shader's first frame: set a start state with `if (iFrame == 0)`. A buffer keeps the alpha your code writes: four channels of state, `.a` included. The image's alpha is 1 unless `// @image alpha`.
+- **Feedback trails:** under MUSIC_TIME (§ 2) a near shape jumps tens of px a frame on each kick, so a `max(last, new)` feedback leaves separate ghost copies: blend with `mix(last, new, k)` or keep the shapes slow.
 - Text above the first section line is the image pass, unless it holds only comments and blank lines (a header). **Put sliders in `// @common` or inside a section**: a slider above the first section makes a second image pass, an error.
 - Only the image pass reaches the stage, through the flash limiter (§ 2). A buffer may hold any light; § 4 still holds for the picture.
 - **The 256 MB cap:** one shader's buffers hold at most 268 435 456 bytes, 16 bytes a pixel each (two half-float RGBA copies), an `f32` buffer 32 (two RGBA32F copies). One stage-size buffer at 1920 × 1080 is 33 MB; `// @buffer A 512x512` is 4 MB. Over the cap the shader is refused with the bytes it needs (after a resize: it draws black).
@@ -203,7 +204,7 @@ void mainLine(in int id, in int count, out vec3 pos, out float width, out vec4 c
 
 - **Units.** `pos` is in scene units: at the default camera the z = 0 plane fills the stage, y −1..1 (bottom to top) and x ±aspect (`iResolution.x / iResolution.y`); +z comes toward the eye, 2.414 from the origin. `size` and `width` are px at a 1000 px tall stage on that plane; the app scales them to the stage and by the perspective (nearer the eye bigger, at most 3×).
 - **Camera.** A code with a points or lines pass gets two sliders: `yaw` (−180..180) and `pitch` (−80..80), in degrees. At 0, 0 the view is the 2D one. The user turns or binds them; your code does not set them.
-- **Light.** The colour is added (blend ONE, ONE): `color.rgb × color.a` on every pixel of a point's round sprite (a 1 px smooth edge) or across a line's width. Nearer the eye a point grows and each pixel dims, so its light grows only by its size factor (at most 3×). Under 1 px a point stays 1 px and dims by its area, a line by its width; a point above the GPU's largest sprite is cut to it and keeps its light. Overlaps sum, and without the scene's HDR finish the sum clips at 1: for a dense cloud keep `color.a` low (0.1–0.4) and let the light come from where the surface folds (seen edge on, the points pile up). § 4 holds: the sound moves the points, never their light.
+- **Light.** The colour is added (blend ONE, ONE): `color.rgb × color.a` on every pixel of a point's round sprite (a 1 px smooth edge) or across a line's width. Nearer the eye a point grows and each pixel dims, so its light grows only by its size factor (at most 3×). Under 1 px a point stays 1 px and dims by its area, a line by its width; a point above the GPU's largest sprite is cut to it and keeps its light. Overlaps sum, and without the scene's HDR finish the sum clips at 1: for a dense cloud keep `color.a` low (0.1–0.4) and let the light come from where the surface folds (seen edge on, the points pile up). A point is a flat disc, no falloff: for a glow, draw each point twice at one place (ids 2k and 2k + 1: a big faint sprite and a small bright one), or let the finish's bloom (`post`, § 10.1) spread it. § 4 holds: the sound moves the points, never their light.
 - **Order.** Passes draw in the order written. A points or lines pass that draws the picture first clears it to black. An image pass before it is its background (the points add on top); an image pass after it paints over it, so put the image first.
 - **Channels** work as in § 7, in these passes too (`texture`, `texelFetch`). State a point keeps from frame to frame lives in an `f32` buffer (§ 7): the buffer pass updates texel `id`, the points pass reads it with `texelFetch(iChannel1, ivec2(id % W, id / W), 0)`.
 - The picture goes through the flash limiter (§ 2). 131 072 points of 2 px cost about 2 ms a frame on a laptop GPU.
@@ -259,7 +260,7 @@ A scene is what L stores and the stage plays: 1 to 8 layers, bottom first, each 
 { "v": 1, "id": "any", "name": "Neon arch", "star": false,
   "layers": [{
     "gen": { "ref": "toy/arch", "code": "@file:arch.glsl", "values": { "rings": 8 },
-             "bind": { "swell": { "source": "sub", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 } } },
+             "bind": { "swell": { "source": "bass", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 } } },
     "fx": [{ "ref": "own/td-feedback", "values": { "fade": 0.9 } }],
     "blend": "normal", "opacity": 1, "speed": 1, "res": 1,
     "bind": { "speed": { "source": "kick", "amount": 1, "attack": 0.02, "release": 0.3, "min": 0.6, "max": 2 } } }],
@@ -267,17 +268,18 @@ A scene is what L stores and the stage plays: 1 to 8 layers, bottom first, each 
             "bind": { "hit": { "source": "kick", "amount": 1, "attack": 0, "release": 0.2, "min": 0, "max": 0.5 } } } }
 ```
 
-`arch.glsl` declares the sliders the scene sets and binds (`uniform float rings; // = 6.0`, `uniform float swell; // = 0.0`); the sub swells the arch (a shape), the kicks run its clock and lift the finish's light (`post.hit`, the one ⚡).
+`arch.glsl` declares the sliders the scene sets and binds (`uniform float rings; // = 6.0`, `uniform float swell; // = 0.0`); the bass swells the arch (a shape), the kicks run its clock and lift the finish's light (`post.hit`, the one ⚡).
 
 | Field | Holds |
 |---|---|
 | `v`, `id`, `name`, `star` | required: `v` 1, `id` and `name` non-empty strings, `star` a boolean. A put keeps the draft's own `id`, `star` and `created`; `name` names the draft |
 | `layers` | 1 to 8 (`limits.layers`), bottom first |
 | `layers[i].gen` | the generator: `{ "ref": "toy/<any name>", "code": "<GLSL>" }` (your shader; its code is its def) or a ref of kind `generator` from `contract` (`native/…`, `milk/…`, `syn/…`, `own/…`) |
-| `layers[i].fx` | the effects, in order (`[]`: none): refs of kind `filter`, or a toy that reads `// @channelN input` |
+| `layers[i].fx` | the effects, in order (`[]`: none): refs of kind `filter` (but `native/finish`, which plays only as `post`: in `fx` the scene shows the error "unknown ref native/finish"), or a toy that reads `// @channelN input`. The refs of kind `transition` are the app's fades between scenes (it picks one at each switch, or a set list's cue does): never in a scene (`contract { "ref" }` answers each ref's `slot`) |
 | a node's `values` | its inputs' values by name, over their defaults: a number, a boolean, `[r, g, b, a]` (a colour), `[x, y]` (a point). A toy's inputs are its sliders (§ 2), plus `yaw` and `pitch` with a points or lines pass (§ 8) |
+| a node's `credit` | optional, a toy's: its credit line. G writes it from a `// … Credit: …` comment of a pushed code; a put keeps what you send |
 | a node's `bind` | bindings by input name (`tint.0`: one component): `source` (one of `contract.sources`), `amount` (× the source), `attack` and `release` (s), `min` and `max` (in the input's units: the value sweeps `min` → `max` as the source goes 0 → 1); optional `shape` (`sine`, `tri`, `saw`, `square`, `random`) and `rate`. An input with `"bindable": false` takes none |
-| `blend`, `opacity`, `speed`, `res` | required: one of `contract.blends` (`normal`, `add`, `screen`, `multiply`, `max`, `difference`, `dodge`, `mask`); opacity 0..1; the layer clock's speed 0..4 (1: real time); the render scale 0.25..1. Out-of-range numbers are clamped |
+| `blend`, `opacity`, `speed`, `res` | required: one of `contract.blends` (`normal`, `add`, `screen`, `multiply`, `max`, `difference`, `dodge`, `mask`); opacity 0..1; the layer clock's speed 0..4 (1: real time); the render scale 0.25..1, the cost lever of a heavy shader (0.5: a quarter of the pixels, upscaled). Out-of-range numbers are clamped |
 | `layers[i].bind` | bindings of `opacity`, `speed` and, with `xf`, of `x`, `y`, `scale`, `rot`. `speed` on `kick` from 0.6 to 2 is MUSIC_TIME (§ 2) |
 | `name`, `xf`, `mask`, `clip` | optional: `name` (1–32 of `a–z 0–9 _ -`: what `// @channelN layer:<name>` reads); `xf` `{ "x": 0.5, "y": 0.5, "scale": 1, "rot": 0 }` (the layer's centre 0..1, scale 0.1..4, rot −180..180°); `mask` `person` or `background` (the camera's cut-out); `clip` `inside` or `outside` |
 | `post` | optional, the finish: `ref` `native/finish` only. The layers then composite in half float (light above 1 kept) and the finish tone-maps them: `exposure`, `bloom`, `radius`, `aber`, `vignette`, `grain`, `contrast`, `saturation`, `tint` and the ⚡ `hit` (`contract { "ref": "native/finish" }`) |
@@ -288,14 +290,14 @@ Unknown keys are dropped (`ai` is the app's). In the CLIs, `"code": "@file:arch.
 
 | `what` | Body (besides `what`) | Answer (besides `ok`) |
 |---|---|---|
-| `contract` | `refs`?: false · `ref`?: "<id>" | `v`, `limits`, `sources`, `blends`, `refs` (each `{ id, name, kind, inputs }`: an input's `type`, range, `default`, `"flash": true` on a ⚡ one), `lib` (the `#include` names), `caps`. Whole it is ≈ 285 KB; `refs: false` gives each ref as `{ id, name, kind }` (≈ 21 KB); `ref` gives that one ref in full |
+| `contract` | `refs`?: false · `ref`?: "<id>" | `v`, `limits`, `sources` (each `{ name, group, about }`: what it follows, its range, where it rests), `blends`, `refs` (each `{ id, name, kind, inputs }`: an input's `type`, range, `default`, `"flash": true` on a ⚡ one), `lib` (the `#include` names), `caps`. Whole it is ≈ 295 KB (≈ 650 KB as the CLIs print it); `refs: false` gives each ref as `{ id, name, kind }` (≈ 32 KB, the CLIs' plain `contract`); `ref` answers only `refs` (that one ref, in full) and its `slot`: `gen`, `fx`, `post` or `none` (a transition) |
 | `scene.get` | – | `scene` (the draft on stage), `rev`, `saved` (no edit since its last save), `errors` (`[{ msg }]`) |
 | `scene.check` | `scene` | `errors`, `warnings`, each `{ at, pass?, line?, msg }` (`at`: the field path, such as `layers[0].gen.code`; a shader's: its `pass` and its `line`). Every shader compiles; the stage and `rev` stay |
 | `scene.put` | `scene`, `base`, `still`?: false | after 1.5 s of play: `rev`, `stats`, `warnings`, `png`. On an error nothing changes: `errors`, `warnings`, `rev`, `status` |
 | `scene.open` | `sceneId`, `base` | as `scene.get`, once the editor has cut to that scene (an id of `scene.list`). Refused over the user's unsaved hand edits |
 | `scene.save` | `base`, `name`?, `as`?: "new" | `sceneId`, `name` ("<name> (AI)"), `created`, `rotation`: false, `reason`, `rev` |
 | `scene.list` | `mine`?: true | `scenes`: `[{ id, name, star, created?, ai?, versions? }]`; ≈ 240 built-ins among them unless `mine` |
-| `version.save` | `base`, `note`? | `n` |
+| `version.save` | `base`, `note`? | `n`, `rev` (unchanged) |
 | `version.list` | – | `versions`: `[{ n, name, note? }]` |
 | `version.restore` | `n`, `base`, `still`?: false | as `scene.put` |
 | `stats` | – | `fps`, `gpuMs`, `jsMs`, `scale`, `late`, `limited`, `points`, `losses` (§ 10.5) |
@@ -304,12 +306,14 @@ Unknown keys are dropped (`ai` is the app's). In the CLIs, `"code": "@file:arch.
 - **`rev` and `base`.** `rev` counts every edit on the page: the user's typing and clicks, an undo or a redo, every AI write, another scene on stage. Each write (`scene.put`, `scene.open`, `scene.save`, `version.save`, `version.restore`) needs `base`: the `rev` you last read (`scene.get`, or your last write's answer). When the draft changed since, the write is refused with "the draft changed since rev N (now M: …)" and the current `rev`; nothing changes. Then read `scene.get`, keep the user's change, and send yours again with the new `rev`. A missing `base` is refused the same way.
 - **Always send `--base` from your own `scene get`** (or your last write's `rev`). A CLI write without `--base` reads `rev` just before it and says so (`base: rev N, read just now`): such a write replaces a hand edit the user made after your last read.
 - A put checks and compiles every shader first; then the scene becomes the draft in one undo step (the user's Ctrl+Z takes it back). The draft keeps its `id`, `star` and `created`; G shows its first shader layer. A put warns when the flash limiter held back over 10 % of frames.
+- **Off the stage:** `scene.check` validates and compiles a scene and leaves the stage as it is: probe there. A put plays on the user's stage; `version.restore` or the user's Ctrl+Z brings the scene before it back.
 - A write while the user types in G is refused ("the user is typing in this shader (G) right now"): wait a second, read `scene.get`, retry.
+- The CLIs print an answer's `errors` and `warnings` as lines (`<at>: msg`, `warning: …`) and leave them out of the JSON they print: no such line, none.
 
 ### 10.3 What an AI save may write
 
 - `scene.save` writes the draft into the user's library as an AI scene: `"ai": true`, `"star": false`, the name `<name> (AI)` (the suffix once; no `name`: the draft's), and the **Rework** mark. The answer says `"rotation": false` and the `reason`: the autopilot leaves a Rework scene out until the user removes the mark (L, view Rework); a hand pick plays it now.
-- Where it writes: a draft that is an AI scene saves over it. Any other draft (a scene the user saved, a built-in, a New one) saves into an AI copy made for it, the same copy on every later save; `"as": "new"` makes a new scene each time. The editor then moves to the copy; the user's scene stays as they saved it.
+- Where it writes: a draft that is an AI scene saves over it (the answer's `rev` moves on; `scene.get` then answers `saved: true` and the scene with `"ai": true`). Any other draft (a scene the user saved, a built-in, a New one) saves into an AI copy made for it, the same copy on every later save; `"as": "new"` makes a new scene each time. The editor then moves to the copy; the user's scene stays as they saved it.
 - No call deletes, renames, stars or marks another scene, and none writes over a scene the user saved by hand.
 
 ### 10.4 Versions
@@ -320,9 +324,9 @@ Unknown keys are dropped (`ai` is the app's). In the CLIs, `"code": "@file:arch.
 
 ### 10.5 Limits, stats and stills
 
-- `contract.limits`: `codeChars` 65 536 (one node's code), `layers` 8, `bufferBytes` 268 435 456 (one shader's buffers, § 7), `points` 1 048 576 (one points or lines pass), `callBytes` 2 097 152 (a call's JSON), `drawSize` (the stage's draw size in px: a buffer without its own size counts at it), `postFlashBinds` 1 (§ 4). An answer holds at most 2 MiB. `caps` is this GPU's: `f32` (32-bit float buffers), `pointSize` (the point sprite's px range), `maxTextureSize`.
-- `stats`, the stage's last half second: `fps`; `gpuMs` (GPU ms a frame; `null` without a GPU timer, never 0); `jsMs` (the median JS ms a frame); `scale` (the render scale, 1 = full; the app lowers it when frames run late); `late` (the frames the app dropped since its last mode change: a running total, so compare two readings); `limited` (0..1, the share of frames the flash limiters held back: over 0.1, move the sound from light to shape); `points` (points drawn); `losses` (this browser's GPU losses, § 10.6).
-- `still`: a PNG ≤ 640 px wide, drawn off the stage (the user sees nothing). `{}`: the stage; `{ "layer": i }`: `layers[i]` alone, before its blend; `{ "pass": "A" }`: buffer A of the shader G edits (with `layer`: of that layer's shader), clamped to 0..1, alpha 1. CLI: `still [file.png] [--layer i] [--pass A]`.
+- `contract.limits`: `codeChars` 65 536 (one node's code), `layers` 8, `bufferBytes` 268 435 456 (one shader's buffers, § 7), `points` 1 048 576 (one points or lines pass), `callBytes` 2 097 152 (a call's JSON), `drawSize` (the stage's draw size in px: a buffer without its own size counts at it), `postFlashBinds` 1 (§ 4). An answer holds at most 2 MiB. `caps` is this GPU's: `half` (half-float targets), `f32` (32-bit float buffers), `floatBlend` (blending into them), `pointSize` (the point sprite's px range), `maxTextureSize`, `blend` (whether `normal`, `add`, `max` and `multiply` blend right into a half-float target, a post scene's composite; `mask` uses multiply's blend). `screen` in a post scene, `difference` and `dodge` are drawn by a shader on every GPU. The app swaps no blend that reads false: pick another one for a post scene.
+- `stats`, the stage's last half second: `fps`; `gpuMs` (GPU ms a frame; `null` without a GPU timer, never 0; it spreads between calls, so compare it before and after your change only: the finish, `post`, alone costs several ms on a large stage); `jsMs` (the median JS ms a frame); `scale` (the render scale, 1 = full; the app lowers it when frames run late); `late` (the frames the app dropped since its last mode change: a running total, so compare two readings); `limited` (0..1, the share of frames the flash limiters held back: over 0.1, move the sound from light to shape); `points` (points drawn); `losses` (this browser's GPU losses, § 10.6). A scene is light enough when `fps` holds, `scale` stays 1 and `late` does not grow between two reads.
+- `still`: a PNG ≤ 640 px wide, drawn off the stage (the user sees nothing). A still is one instant: judge a pulse from 2–3 stills ≈ 0.5 s apart. `{}`: the stage; `{ "layer": i }`: `layers[i]` alone, before its blend; `{ "pass": "A" }`: buffer A of the shader G edits (with `layer`: of that layer's shader), clamped to 0..1, alpha 1. CLI: `still [file.png] [--layer i] [--pass A]`.
 - An answer above 2 MiB goes without its `png` and with the warning "the still was too large to send": the call did its work; take a `still` next. Still too large, it is the error "the answer is too large".
 
 ### 10.6 After a GPU loss
@@ -334,8 +338,8 @@ Unknown keys are dropped (`ai` is the app's). In the CLIs, `"code": "@file:arch.
 
 ```sh
 vjw scene get                           # the draft and rev 12 (start from its scene to keep the user's work)
-vjw contract > contract.json            # once: limits, sources, blends, refs, lib, caps (≈ 285 KB: read parts of it)
-vjw contract native/finish              # one ref, its inputs in full
+vjw contract > contract.json            # once: limits, sources (what each follows), blends, refs (id, name, kind), lib, caps
+vjw contract native/finish              # one ref: its inputs in full and its slot (post)
 vjw scene check scene.json              # "layers[0].gen.code: B:12 msg" lines, exit 1; fix and check again
 vjw scene put scene.json --base 12      # plays: rev 13, stats, warnings; "still": scene.png (open it)
 vjw still layer0.png --layer 0          # one layer alone
