@@ -2035,5 +2035,134 @@ const COSMIC_PORTAL_HDR: SceneDoc = {
   post: { ref: 'native/finish', values: { exposure: 1.2, bloom: 0.3, radius: 1.5 } }, // by eye vs scratchpad/cosmic-portal/ref.jpg (2.7)
 }
 
+// Emerald Drift (GPU engine 3.5; design_gpu_engine L585, D8): the shipped scene of the `// @points` draw: one inline toy
+// on #include <points> (fx/lib/points.glsl) + the scene's finish, which blooms it. Unstarred: the user has not picked the
+// point count yet (the count report: scratchpad/gpu-engine/counts.json). A toy has no ⚡ input, so no light follows a
+// hit (I-FL1): the sub, the bass class and the snare move the shape, the kicks rush the layer's clock (edit.ts
+// MUSIC_TIME's values), and the light is the shape's own.
+const EMERALD_DRIFT: SceneDoc = {
+  v: 1, id: 'builtin:emerald-drift', name: 'Emerald Drift', star: false,
+  layers: [{
+    gen: {
+      ref: 'toy/emerald-drift', credit: 'VeeJay Wizard',
+      code: `// Emerald Drift (VeeJay Wizard, own, 2026). Credit: VeeJay Wizard, own work. 262 144 green points hold a shape, then
+// pour into the next: a ring, a seed pod, a whirlpool, a sea, and round again. They gather on strands that wind over
+// every shape and stream along it; a few drift around it as gold dust. The sound moves them, never their light: the
+// spectrum swells each shape along its length, \`swell\` breathes it, \`twist\` wrings it, \`scatter\` puffs the dust out,
+// and the layer's clock (iTime) runs on the kicks. The light is the shape's: where the strands cross and the surface
+// folds, seen edge on, the points pile up, and the scene's finish blooms there. \`morph\` moves the loop on by hand
+// (0..1 = once round); \`still\` stops the loop there. The inputs yaw and pitch turn the camera.
+// @common
+uniform float morph;   // = 0.0
+uniform bool still;    // = false
+uniform float dotSize; // = 1.3
+uniform vec3 tint;     // = vec3(0.1, 1.0, 0.42)
+uniform vec3 accent;   // = vec3(1.0, 0.7, 0.2)
+uniform float swell;   // = 0.0
+uniform float twist;   // = 0.0
+uniform float scatter; // = 0.0
+#include <points>
+#include <rot>
+const float PERIOD = 10.0; // s of the layer's clock a shape takes: it holds, then pours into the next
+const float HOLD = 0.4;    // the held share of it
+const float RIBS = 24.0, WIND = 9.0; // the strands around a shape, and their turns across it
+// The spectrum as buffer A keeps it: x 0..1 runs from ≈ 47 Hz to 12 kHz in octaves; 0..1, smoothed.
+float band(float x) { return texture(iChannel1, vec2(x, 0.5)).r; }
+float loud(float x) { return smoothstep(0.35, 0.95, band(x)); } // the quiet floor cut off
+// The four shapes of one cell q (u around or along x, v across), scene units, centred on the origin.
+vec3 ring(vec2 q) { // a torus, seen from above: lows swell its far side, highs its near side
+    vec3 p = torusPoint(vec2(q.x - 0.25, q.y), 0.72, 0.15 + 0.1 * loud(0.9 * abs(2.0 * q.x - 1.0)));
+    p.yz = rot2(-1.05) * p.yz;
+    return p;
+}
+vec3 pod(vec2 q) { // a five-lobed shell: the lows deepen its lobes, the spectrum swells it from the equator to the poles
+    vec3 p = shellPoint(q, 0.56 * (1.0 + 0.25 * loud(0.9 * abs(2.0 * q.y - 1.0))), 5.0, 0.1 + 0.2 * loud(0.08));
+    p.yz = rot2(-0.7) * p.yz;
+    return p;
+}
+vec3 vortex(vec2 q) { // a whirlpool, seen from above its rim: v runs down its spiral into the throat; the spectrum ripples it
+    float v = q.y * sqrt(q.y), rho = (0.035 + 0.82 * pow(1.0 - v, 1.4)) * (1.0 + 0.25 * loud(0.9 * v)), a = 6.2831853 * (q.x + 0.9 * v * v);
+    vec3 p = vec3(rho * cos(a), 0.2 - 0.95 * pow(v, 2.5), rho * sin(a));
+    p.yz = rot2(0.95) * p.yz;
+    return p;
+}
+vec3 sea(vec2 q) { // a sheet under the eye line, v toward the eye: the bass swells its waves, the spectrum raises a ridge
+    vec2 s = (q - 0.5) * vec2(4.2, 3.4);
+    float h = (0.06 + 0.2 * loud(0.05)) * sin(3.6 * s.x - 1.2 * iTime) * cos(2.8 * s.y + 0.8 * iTime)
+            + 0.4 * loud(min(abs(s.x) / 2.2, 1.0)) * exp(-2.5 * (s.y + 0.3) * (s.y + 0.3));
+    return vec3(s.x, h - 0.4, s.y - 0.4);
+}
+vec3 shape(int k, vec2 q) {
+    if (k == 0) return ring(q);
+    if (k == 1) return pod(q);
+    if (k == 2) return vortex(q);
+    return sea(q);
+}
+// The scene's frame: \`swell\` breathes it, \`twist\` wrings it about its upright axis, and it sways slowly.
+vec3 world(vec3 p) {
+    p *= 1.0 + 0.12 * swell;
+    p.xz = rot2(0.9 * twist * p.y + 0.5 * sin(0.11 * iTime)) * p.xz;
+    p.yz = rot2(0.14 + 0.1 * sin(0.07 * iTime + 1.0)) * p.yz;
+    return p;
+}
+
+// @buffer A 64x1
+// @channel1 A
+// The spectrum in 64 bands, an octave every 8 (bin 2^(8x)), each the mean of 4 taps; up fast, down slow.
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    float x = fragCoord.x / 64.0, now = 0.0;
+    for (int i = 0; i < 4; i++) now += 0.25 * texture(iChannel0, vec2(exp2(8.0 * x + 0.03 * float(i)) / 512.0, 0.25)).r;
+    float last = texture(iChannel1, vec2(x, 0.5)).r;
+    fragColor = vec4(vec3(mix(last, now, now > last ? 0.5 : 0.08)), 1.0);
+}
+
+// @points 262144
+// @channel1 A
+void mainPoint(in int id, in int count, out vec3 pos, out float size, out vec4 color) {
+    // four values of its own, the same every frame; fract(64 h) and fract(4096 h) are more from each one's low bits
+    float h0 = idHash(4 * id), h1 = idHash(4 * id + 1), h2 = idHash(4 * id + 2), h3 = idHash(4 * id + 3);
+    float cols = floor(sqrt(2.0 * float(count)) + 0.5);
+    vec2 cell = latticeUV(id, count) + (vec2(h0, h1) - 0.5) * vec2(1.0, 2.0) / cols; // anywhere in its cell: no lattice lines
+    vec2 q = fract(cell + iTime * vec2(0.006, 0.02)); // the points stream over the shape: slowly around, faster across
+    // the strands: the points gather on RIBS lines that wind over every shape and drift across it, each point more or less
+    float c = fract(RIBS * q.x + WIND * q.y - 0.04 * iTime) - 0.5;
+    q.x += c * (pow(abs(2.0 * c) + 1e-4, 4.0 * fract(4096.0 * h1)) - 1.0) / RIBS;
+    // its place in the loop: shape k held, then poured into shape k + 1
+    float ph = (still ? 0.0 : iTime / PERIOD) + 4.0 * morph;
+    int k = int(ph) & 3;
+    float m = clamp((fract(ph) - HOLD) / (1.0 - HOLD), 0.0, 1.0);
+    float t = 0.5 * (0.95 * ((k & 1) == 0 ? cell.y : abs(2.0 * cell.x - 1.0)) + 0.05 * fract(64.0 * h3)); // the change sweeps across, or around
+    float x = clamp((m - t) / (1.0 - t), 0.0, 1.0); // morphPoints' own run
+    vec3 p = shape(k, q);
+    if (x > 0.0) {
+        p = morphPoints(p, shape((k + 1) & 3, q), m, t);
+        p.xz = rot2(0.8 * sin(3.14159265 * x)) * p.xz; // in flight it arcs about the upright axis
+    }
+    // the dust: most points sit on the surface, a few far out; \`scatter\` puffs them out
+    float w = pow(h2, 16.0);
+    p += (vec3(fract(64.0 * h0), fract(64.0 * h1), fract(64.0 * h2)) - 0.5) * (0.012 + (0.5 + 1.2 * scatter) * w);
+    pos = world(p);
+    // its light, the same every frame: deep and cool far off, lime near the eye; the far dust gold; a few white sparks
+    float near = smoothstep(-1.2, 1.2, pos.z), fog = smoothstep(3.0, 1.6, length(pos.xz));
+    vec3 col = mix(0.3 * tint + vec3(0.0, 0.04, 0.1), tint + vec3(0.22, 0.0, -0.12), near) * (0.45 + 1.1 * h3);
+    col = mix(col, 2.0 * accent, smoothstep(0.3, 0.8, w));
+    col = mix(col, vec3(2.5), pow(h3, 24.0));
+    // out of focus (far from the z = 0 plane, or dust): bigger and thinner
+    float blur = 1.0 + 1.0 * smoothstep(0.6, 2.0, abs(pos.z)) + 2.0 * smoothstep(0.05, 0.5, w);
+    size = dotSize * (0.6 + 0.8 * h3) * blur;
+    color = vec4(col, 0.15 * fog / blur);
+}`,
+      bind: {
+        swell: { source: 'sub', amount: 1, attack: 0.05, release: 0.35, min: 0, max: 1 }, // the sub breathes the shape
+        twist: { source: 'reese', amount: 1, attack: 0.08, release: 0.5, min: 0, max: 1 }, // the bass class wrings it
+        scatter: { source: 'snare', amount: 1, attack: 0.02, release: 0.4, min: 0, max: 1 }, // the snare puffs the dust out
+      },
+    },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+    bind: { speed: { source: 'kick', amount: 1, attack: 0.02, release: 0.3, min: 0.6, max: 2 } }, // the kicks rush its clock
+  }],
+  post: { ref: 'native/finish', values: { exposure: 2.2, bloom: 0.45, radius: 3 } }, // by eye on tracks/ (3.5)
+}
+
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, ...VS3, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, ...VS3, CALIBRATION]
