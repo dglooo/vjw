@@ -1003,7 +1003,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 10.3 (merged 847c495):** pure `aisave.ts` (`scenePut`, `saveTarget`, `aiName`, `handEdits`, `playWarnings`, `REWORK`, `KEPT`); `shaderfile.ts` CALLS = 10 (+ `staleBase`, `PAUSED_WRITE`, `BUSY`, `PARKED_PUT`); `live.ts` `panel.setDoc(doc)` (whole doc, one undo step); `edit.ts` `setDoc()` + `nextScene()` (rev +1 on every change of the edited scene, called once in `app.ts`); `library.ts` `putAi()` (keeps `ai`, star false, rework mark, refuses a hand-saved or built-in id; the hand `put` still strips `ai`). Answers: put `{ rev, stats, warnings, png? }` (stats = 7.4's line: fps, gpuMs|null, scale, limited, points); open `{ sceneId, base }` → as scene.get; save `{ sceneId, name "(AI)", created, rotation: false, reason, rev }`; list `{ scenes[{ id, name, star, created, ai? }] }` (≈ 249 scenes, 18 KB, answers while paused). Extra refusals: busy (typing in G / compile in flight), a put with a parked code. A put keeps the draft's id / star / created, drops `ai`. G follows an opened scene. **For 10.4 (must fix):** after an AI put + save on a hand-saved scene S, S's in-memory draft still holds the AI's content (stored doc unchanged) → a later hand Save on S would write the AI's work over his scene. After `scene.save` lands in a new AI scene, the editor moves to that scene and S's draft reverts to its stored doc (as Save as does). **For 10.7:** `scene.list` holds ≈ 240 built-ins → a slim form (e.g. `mine: true`) for ChatGPT. Harness host: Vite binds `localhost` (::1); use `localhost`, not 127.0.0.1.
 
-#### 10.4 [ ] Versions on the ring
+#### 10.4 [x] Versions on the ring
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI checkpoints and restores its own work.
 - **Files:** `aidb.ts`, `aisave.ts`, `aisave.test.ts`, `shaderfile.ts`.
@@ -1014,6 +1014,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing in the UI.
 - **Needs:** 10.3, S.2.
 
+
+> **Drift from 10.4 (merged 1914eb2):** `aidb.ts` `createRing` over the `vjw-ai` `ring` store (`[id, n]`, `RING = 20`, `save` → n / `list` / `get` / `drop`); `aisave.ts` `versionSave` (fixes the draft's save target), `aiSave` (stores the replaced AI doc first, note `REPLACED`; reverts the hand scene's draft = the 10.3 must-fix, test fails without it); `saveTarget` reuses a reserved, not-yet-stored copy; `live.ts` `panel.forget(id)` (out of `saveAs`); `library.ts` `del()` drops the ring (7th `createLibrary` param `drop`). Answers: `version.save` → `{ n }`; `version.list` → `{ versions[{ n, name, note? }] }`; `version.restore { n, base, still? }` → as `scene.put`. A save that cannot move a hidden tab within 3 s answers ok + `status`. **For 10.7:** design L408 + the CLI USAGE (`vjw.mjs` L20) promise `versions` in `scene.list` entries; 10.3 has none → add the count in 10.5 or drop it from USAGE. Open: an AI save into the draft's own AI scene leaves `dirty` (scene.get `saved: false`); two concurrent `version.save` on one id could share an n (`ponytail:`); `put103.mjs` not rerun since (G10 runs it).
 
 #### 10.5 [ ] `still`, `stats`, and `push` with a layer
 Invoke the `ponytail` skill (full) before writing code.
