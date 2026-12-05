@@ -20,14 +20,16 @@ import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
 import { flushSync } from 'react-dom'
 import { aidb } from '../aidb'
 import { aiPaused, director, governor, setShader } from '../app'
+import { contract, sceneCheck } from '../contract'
 import type { SceneId } from '../doc'
 import * as edit from '../edit'
 import { toyDef } from '../fx/catalog'
 import { toyErrors } from '../fx/glsl'
 import { LAYER_NAME, splitToy, type Issue } from '../fx/toy'
+import { caps } from '../gl/caps'
 import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
-import { live, panel } from '../gl/live'
-import { download, library } from '../library'
+import { checkToy, live, panel } from '../gl/live'
+import { appKnown, download, library } from '../library'
 import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
@@ -266,6 +268,16 @@ function Open({ id }: { id: SceneId }) {
   // The AI channel's asks, the dev server's and the remote relay's, through one handler (shaderfile.ts answerAsk).
   const answer = useEffectEvent((m: unknown) =>
     answerAsk(m, {
+      contract: async () => ({ ok: true, ...contract(await appKnown(), caps) }),
+      // the draft now; errors: its nodes that failed to build, then the field's last compile (the last good one plays)
+      get: () => {
+        const l = live(id)
+        return { ok: true, scene: l.doc, rev: edit.rev(), saved: !edit.dirty.has(id), errors: [...l.errors.map((msg) => ({ msg })), ...last.current] }
+      },
+      check: async (scene) => {
+        const r = await sceneCheck(scene, await appKnown(), checkToy)
+        return { ok: !r.errors.length, ...r }
+      },
       state: () => ({ ok: true, code: whole.current, errors: last.current, author: author.current, scene: doc.name, source: library.get(id)?.name }),
       push: async (code, name) => {
         if (name && !library.get(id)) live(id).doc.name = name.replace(/\s+/g, ' ').trim().slice(0, 200) // names the draft: Save as… offers it

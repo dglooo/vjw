@@ -15,12 +15,19 @@ const LAYER_VALUES: readonly string[] = ['opacity', 'speed', 'res']
 export const docs = new Map<SceneId, SceneDoc>()
 /** The scenes edited since they were last saved. */
 export const dirty = new Set<SceneId>()
+let editCount = 0
+/** The AI's `rev` (GPU engine 10.2, design L448): the edits so far. Every change to a scene's doc here adds to it (each
+ *  goes through editable(); an undo or a redo runs its op again, so it counts too); it never goes back. One count for
+ *  every scene, not one each: an AI's `base` then goes stale on any hand edit after its read, also one made after a
+ *  switch to another scene. */
+export const rev = () => editCount
 
-/** The scene's own copy, cloned on its first edit; marks the scene dirty. */
+/** The scene's own copy, cloned on its first edit; marks the scene dirty and counts the edit (rev). */
 function editable(doc: SceneDoc): SceneDoc {
   let d = docs.get(doc.id)
   if (!d) docs.set(doc.id, (d = structuredClone(doc)))
   dirty.add(doc.id)
+  editCount++
   return d
 }
 
