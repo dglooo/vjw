@@ -242,6 +242,11 @@
   text-overflow: ellipsis;
   font-weight: 600;
 }
+/* The tabs over the code's sections (sections.ts; panel.css .tabs): a lit tab is in the field. */
+.shader .tabs {
+  flex-wrap: wrap;
+  margin: 0;
+}
 /* The code: line numbers (an error's in red) beside the field, both on one font and padding so the rows line up. */
 .shader .code {
   flex: 1;
@@ -295,6 +300,14 @@
 /* A warning (fx/toy.ts, design C7: a mistyped directive stays a comment), under the errors: it never blocks the swap. */
 .shader .status .warn {
   color: #f2c14e;
+}
+/* An entry with a place: a click shows its tab and line in the field. */
+.shader .status button {
+  all: unset;
+  cursor: pointer;
+}
+.shader .status button:is(:hover, :focus-visible) {
+  text-decoration: underline;
 }
 /* Remote AI (a build; deploy/ai-relay.mjs): its dot, green while the relay's event stream is open. */
 .shader .remote .led {
