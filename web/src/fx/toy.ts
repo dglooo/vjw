@@ -43,8 +43,9 @@ function near(a: string, b: string) {
 }
 
 /** C7: a complete directive; a warning for a doubtful one (a keyword with bad arguments, or a word one edit from a
- *  keyword), which stays a comment; or nothing (code, or any other comment, such as gl-transitions' `// @param`). */
-function directive(s: string): Directive | string | undefined {
+ *  keyword), which stays a comment; or nothing (code, or any other comment, such as gl-transitions' `// @param`).
+ *  Also G's tabs (editor/sections.ts): one grammar. */
+export function directive(s: string): Directive | string | undefined {
   const m = /^\s*\/\/\s*@(\w+)(.*)/.exec(s)
   if (!m) return
   const [, word, rest] = m, args = rest.trim()

@@ -10,7 +10,10 @@
 // server's relay (deploy/ai-relay.mjs): off until the user pastes the relay's token once, then on whenever G opens. Its
 // room code, made on this browser's first Connect and kept (user 2026-11-21), routes the AI's calls to this editor:
 // friends live-code side by side, one token for all. The user only reads it off; typing another is optional.
+// Tabs over the code's sections (sections.ts, plan_gpu_engine 7.1): the field shows one pass, or after an opening or a
+// load the whole code (a load stays undoable); a lit tab is in the field. A click on an error shows its tab and line.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { aidb } from '../aidb'
 import { aiPaused, director, setShader } from '../app'
 import type { SceneId } from '../doc'
@@ -24,6 +27,7 @@ import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarn
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
 import './editor.css'
+import { addSection, replaceSection, sections } from './sections'
 
 const files = import.meta.glob('./shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 /** The examples menu by name (the file stem, spaced): `new` (ours) first, then the friends' MIT / CC0 picks, each
@@ -40,6 +44,8 @@ const creditOf = (code: string) => /^\s*\/\/.*?Credit: (.+)$/m.exec(code)?.[1].t
 type Errs = Issue[]
 /** A list entry's place in the code: `B:12 ` (a multipass toy's pass and line), `line 12: `, or none. */
 const at = (x: Issue) => (x.pass ? `${x.pass}${x.line ? `:${x.line}` : ''} ` : x.line ? `line ${x.line}: ` : '')
+/** A tab's label: Common, A-D, Image, Points, Lines. */
+const label = (name: string) => name[0].toUpperCase() + name.slice(1)
 const AI_KEY = 'vjw.ai' // the remote AI's `{ token, room }` (shaderfile.ts aiSettings): this browser's only (never in the build); G connects whenever it opens
 type Link = 'wait' | 'on' | 'refused' | 'replaced'
 const LINK: Record<Link | 'off', string> = {
@@ -74,7 +80,10 @@ function Open({ id }: { id: SceneId }) {
   const { doc } = live(id)
   const code = edit.toyCode(doc) // undefined: no Shadertoy on stage yet (the draft lands on the next frame)
   const [first] = useState(() => code ?? NEW) // the text it opens on: the draft plays NEW too
-  const [lines, setLines] = useState(() => first.split('\n').length)
+  const whole = useRef(first) // the code, one string: the field shows `view`'s lines of it
+  const view = useRef({ line: 1, text: first }) // the field's lines of the code, as last written there
+  const [field, setField] = useState(() => ({ tabs: sections(first), line: 1, rows: first.split('\n').length })) // the tab bar, the gutter
+  const [fresh, setFresh] = useState(0) // the field element's key (refill)
   const [errs, setErrs] = useState<Errs | null>(null) // null: nothing compiled yet
   const [warns, setWarns] = useState<Errs>([]) // the last compile's warnings (shaderfile.ts toyWarnings): never block it
   const [files, setFiles] = useState<string[]>([]) // dev: web/user-shaders/, newest first (GET /__ai/list)
@@ -113,22 +122,69 @@ function Open({ id }: { id: SceneId }) {
   const run = () => {
     clearTimeout(timer.current)
     timer.current = 0
-    const text = ta.current!.value
+    const text = whole.current
     const log = panel.setToy(text, creditOf(text) ?? credit.current)
     const e = log === null ? [] : toyErrors(log, text.split('\n').length)
     setWarns(toyWarnings(text))
     setErrs((last.current = e))
     return e
   }
-  /** `src` into the field, undoable there as typing, then run: an example, an import, the AI channel's push. */
+  /** The field's text into the code (at `view`'s lines), then the tab bar and the gutter. */
+  const sync = () => {
+    const text = ta.current!.value
+    whole.current = replaceSection(whole.current, view.current, text)
+    view.current = { line: view.current.line, text }
+    setField({ tabs: sections(whole.current), line: view.current.line, rows: text.split('\n').length })
+  }
+  /** `text` in a new field element. Chrome keeps one undo stack for the page, and an undo of a replace puts the old text
+   *  back into its element whatever that holds now (another tab's lines); a new element is out of the old steps' reach
+   *  (evidence-7.1/undo-probe.mjs). */
+  const refill = (text: string) => {
+    flushSync(() => setFresh((n) => n + 1))
+    ta.current!.value = text
+    gutter.current!.scrollTop = 0
+  }
+  /** The caret on code line `line`: the field shows its tab unless it holds that line already, or (`tab`, a tab's click)
+   *  unless it shows just that tab. */
+  const show = (line: number, tab = false) => {
+    const v = view.current, s = sections(whole.current).findLast((x) => x.line <= line)!
+    if (tab ? s.line !== v.line || s.text !== v.text : line < v.line || line >= v.line + v.text.split('\n').length) {
+      view.current = s
+      refill(s.text)
+      sync()
+    }
+    const t = ta.current!, row = line - view.current.line, i = t.value.split('\n').slice(0, row).join('\n').length + (row && 1)
+    t.focus()
+    t.setSelectionRange(i, i)
+    t.scrollTop = (row - 3) * parseFloat(getComputedStyle(t).lineHeight)
+  }
+  /** An entry's place: its line; its pass's tab when that line is another pass's (an error past a pass's end). */
+  const jump = ({ pass, line = 0 }: Issue) => {
+    const t = field.tabs.findLast((x) => x.line <= line) // none for line 0
+    const to = t && (!pass || pass === t.name || t.name === 'common') ? line : field.tabs.find((x) => x.name === pass)?.line
+    if (to) show(to)
+  }
+  /** A new section (sections.ts addSection) at the end of the code, in the field, run. */
+  const add = (name: string) => {
+    whole.current = addSection(whole.current, name)
+    author.current = 'user'
+    show(sections(whole.current).at(-1)!.line, true)
+    run()
+  }
+  /** `src` into the field, undoable there as typing, then run: an example, an import, the AI channel's push. The field
+   *  takes the whole code first, so an undo brings back all of it. */
   const load = (src: string, by: 'AI' | 'user') => {
+    if (ta.current!.value !== whole.current) {
+      view.current = { line: 1, text: whole.current }
+      refill(whole.current)
+    }
     const t = ta.current!
     t.focus()
     t.select()
     if (!document.execCommand('insertText', false, src)) t.value = src
+    sync()
     credit.current = creditOf(src) ?? ''
     author.current = by // after insertText: its input event says 'user'
-    setLines(src.split('\n').length)
     return run()
   }
   /** A .glsl file's text (Import, a drop, the AI's folder) into the field without its header; an AI's stays the AI's. */
@@ -144,7 +200,7 @@ function Open({ id }: { id: SceneId }) {
   /** The code as `<name>.glsl` into the downloads (the button: the scene's name; the AI's export: its name). */
   const exportFile = (name = doc.name) => {
     const file = `${safeName(name) || 'shader'}.glsl`
-    download(file, writeShader(ta.current!.value, { name, author: author.current, date: new Date().toISOString(), source: library.get(id)?.name }), 'text/plain')
+    download(file, writeShader(whole.current, { name, author: author.current, date: new Date().toISOString(), source: library.get(id)?.name }), 'text/plain')
     say(null, 'Export', `Exported ${file}`)
     return file
   }
@@ -152,7 +208,7 @@ function Open({ id }: { id: SceneId }) {
   // The AI channel's asks, the dev server's and the remote relay's, through one handler (shaderfile.ts answerAsk).
   const answer = useEffectEvent((m: unknown) =>
     answerAsk(m, {
-      state: () => ({ ok: true, code: ta.current!.value, errors: last.current, author: author.current, scene: doc.name, source: library.get(id)?.name }),
+      state: () => ({ ok: true, code: whole.current, errors: last.current, author: author.current, scene: doc.name, source: library.get(id)?.name }),
       push: async (code, name) => {
         if (name && !library.get(id)) live(id).doc.name = name.replace(/\s+/g, ' ').trim().slice(0, 200) // names the draft: Save as… offers it
         const errors = load(code, 'AI')
@@ -229,6 +285,10 @@ function Open({ id }: { id: SceneId }) {
     e.preventDefault()
   }
   const bad = new Set(errs?.map((x) => x.line))
+  const names = new Set(field.tabs.map((t) => t.name))
+  const adds = ['common', [...'ABCD'].find((n) => !names.has(n)), 'image', 'points', 'lines'].filter((n): n is string => !!n && !names.has(n))
+  /** A list entry; one with a place is a button to it. */
+  const entry = (x: Issue) => (x.line || x.pass ? <button onClick={() => jump(x)}>{at(x) + x.msg}</button> : at(x) + x.msg)
   return (
     <div
       className="shader"
@@ -336,25 +396,46 @@ function Open({ id }: { id: SceneId }) {
             {note.text}
           </p>
         )}
+        <div className="tabs">
+          {field.tabs.map((t) => {
+            const on = t.line >= field.line && t.line < field.line + field.rows
+            return (
+              <button key={t.line} className={on ? 'on' : undefined} aria-pressed={on} title={`From line ${t.line}`} onClick={() => show(t.line, true)}>
+                {label(t.name)}
+              </button>
+            )
+          })}
+          <select aria-label="Add a section" title="Add a section" value="" onChange={(e) => add(e.target.value)}>
+            <option value="" disabled>
+              +
+            </option>
+            {adds.map((n) => (
+              <option key={n} value={n}>
+                {n.length === 1 ? `Buffer ${n}` : label(n)}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="code">
           <pre ref={gutter} className="gutter" aria-hidden="true">
-            {Array.from({ length: lines }, (_, i) => (
-              <span key={i} className={bad.has(i + 1) ? 'bad' : undefined}>
-                {i + 1}
+            {Array.from({ length: field.rows }, (_, i) => (
+              <span key={i} className={bad.has(field.line + i) ? 'bad' : undefined}>
+                {field.line + i}
                 {'\n'}
               </span>
             ))}
           </pre>
           <textarea
+            key={fresh}
             ref={ta}
             aria-label="Shader code"
             spellCheck={false}
             autoCapitalize="off"
             autoComplete="off"
             autoFocus
-            onInput={(e) => {
+            onInput={() => {
               author.current = 'user'
-              setLines(e.currentTarget.value.split('\n').length)
+              sync()
               clearTimeout(timer.current)
               timer.current = window.setTimeout(run, REST_MS)
             }}
@@ -366,10 +447,21 @@ function Open({ id }: { id: SceneId }) {
           {errs === null
             ? 'It plays once the keys rest · Cmd/Ctrl+Enter now · Esc closes'
             : errs.length
-              ? `${errs.map((x) => at(x) + x.msg).join('\n')}\nThe last good shader keeps playing.`
+              ? <>
+                  {errs.map((x, i) => (
+                    <span key={i}>
+                      {entry(x)}
+                      {'\n'}
+                    </span>
+                  ))}
+                  The last good shader keeps playing.
+                </>
               : 'Playing'}
           {warns.map((w) => (
-            <span key={w.line} className="warn">{`\n${at(w)}${w.msg}`}</span>
+            <span key={w.line} className="warn">
+              {'\n'}
+              {entry(w)}
+            </span>
           ))}
         </pre>
       </aside>
