@@ -1024,7 +1024,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing in the UI.
 - **Needs:** 10.4, 7.4.
 
-#### 10.6 [ ] The CLIs
+#### 10.6 [x] The CLIs
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the skill's CLI and the repo's CLI speak every new call.
 - **Files:** `deploy/skill/vjw-shader/scripts/vjw.mjs`, `web/scripts/ai-shader.mjs`, `vjw-skill.test.ts`; scratch `scratchpad/gpu-engine/e2e-ai.mjs`.
@@ -1034,6 +1034,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES. `e2e-ai.mjs` runs at G10, when 10.5 is merged.
 - **User sees:** nothing until the docs land.
 - **Needs:** 10.1; the call names of CP7.
+
+> **Drift from 10.6 (merged 7d945e5) + lead contract calls:** both CLIs speak `contract`, `scene check|put|get|save|list|open`, `version save|list|restore`, `stats`, `still [--layer i] [--pass A-D]` through `POST /__ai/call`; the repo CLI runs the skill's `main()` (one copy; stand-in token `dev` for the dev server); `@file:` in check + put (relative to the scene file); a write without `--base` reads `rev` first and prints a `base:` notice; old relay 404 → "ask the site owner to redeploy the relay"; flags anywhere in the line; `scene put` / `version restore` send `still: true|false`. **Lead calls (sent to the 10.3 coder):** `id` is the transport's ask id (relay + dev channel + answerAsk) → `scene.open` reads `sceneId`, `scene.save` answers `sceneId`; `base` stays a plain number and `rev` also +1 when the draft changes scene; a stale base error contains "changed since rev" + the current rev; `still` defaults true. **For 10.5:** `push { layer }` needs one CLI line (`--layer` already parsed); the dev channel's `checkPush` keeps only `code` + `name`. **For 10.7:** SKILL.md must tell the AI to pass `--base` from its own `scene get` (the automatic base can overwrite a later hand edit); `deploy/skill/vjw-shader/README.md:6` lists only the old commands (add it to 10.7's files); the SKILL.md error table says 20 s, a call waits 30 s. `e2e-ai.mjs` (scratch) runs at G10: `node serve.mjs 5178` from the build's `web/`, then `node e2e-ai.mjs 5178`.
 
 #### 10.7 [ ] SKILL.md and the Remote AI docs
 Invoke the `ponytail` skill (full) before writing code.
