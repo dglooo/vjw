@@ -21,5 +21,5 @@ export interface Native { draw(f: FrameInput, v: Readonly<Record<string, Value>>
 // black. Every other generator keeps the direct path (R5).
 export interface NativeDef extends EffectDef { create(gl: WebGL2RenderingContext, size?: readonly [number, number]): Native; warm?(): Promise<void>; alpha?: 'straight' }
 /** LR-7: a straight-alpha generator, kept off the direct path: such a native, or a toy under `// @image alpha` (its
- *  def's `alpha`, fx/catalog.ts toyDef). Any other shader or native: false. */
+ *  def's `alpha`, fx/toydef.ts toyDef). Any other shader or native: false. */
 export const straight = (def: EffectDef | undefined) => (def as NativeDef | undefined)?.alpha === 'straight'

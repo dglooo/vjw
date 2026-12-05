@@ -1,15 +1,27 @@
 import { describe, expect, test } from 'vitest'
 import { PRESETS } from './audio/presets'
-import { SOURCE_IDS, type Binding } from './bind'
-import { defaults, parseLibrary, parseScene, type SceneDoc } from './doc'
+import { SOURCE_IDS, type Binding, type Clocked } from './bind'
+import { defaults, parseLibrary, parseScene, type LayerDoc, type NodeDoc, type SceneDoc, type Xf } from './doc'
 import type { EffectDef } from './fx/types'
 import { BUILTIN } from './scenes/builtin'
+import DOCPIN from './doc.pin.json?raw'
 import V1PIN from './doc.v1pin.jsonl?raw'
 
 const LAYER = { gen: { ref: 'native/tunnel' }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }
 const doc = (over: object = {}) => ({ v: 1, id: 'u-1', name: 'Mine', star: false, layers: [LAYER], ...over })
 const withLayer = (over: object) => doc({ layers: [{ ...LAYER, ...over }] })
 const B: Binding = { source: 'bass', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 }
+/** T-DOCPIN's frozen contract (design L945): every key of each document type, in parseScene's order. tsc fails here when
+ *  a type gains or loses a key; T-DOCPIN fails when doc.pin.json does not hold exactly these. */
+const CONTRACT = [
+  { v: 0, id: 0, name: 0, star: 0, layers: 0, created: 0, genre: 0, post: 0, ai: 0 } satisfies Record<keyof SceneDoc, 0>,
+  { gen: 0, fx: 0, blend: 0, opacity: 0, speed: 0, res: 0, mask: 0, clip: 0, name: 0, xf: 0, bind: 0 } satisfies Record<keyof LayerDoc, 0>,
+  { ref: 0, code: 0, credit: 0, values: 0, bind: 0 } satisfies Record<keyof NodeDoc, 0>,
+  { source: 0, amount: 0, attack: 0, release: 0, min: 0, max: 0, shape: 0, rate: 0, clock: 0 } satisfies Record<keyof Binding, 0>,
+  { base: 0, k: 0, wrap: 0 } satisfies Record<keyof Clocked, 0>,
+  { x: 0, y: 0, scale: 0, rot: 0 } satisfies Record<keyof Xf, 0>,
+  { opacity: 0, speed: 0, x: 0, y: 0, scale: 0, rot: 0 } satisfies Record<keyof NonNullable<LayerDoc['bind']>, 0>,
+].map((o) => Object.keys(o))
 
 describe('parseScene', () => {
   test('every built-in round-trips through JSON', () => {
@@ -138,6 +150,16 @@ describe('parseScene', () => {
     const lines = V1PIN.trimEnd().split('\n')
     expect(lines).toHaveLength(5)
     for (const s of lines) expect(JSON.stringify(parseScene(JSON.parse(s)))).toBe(s)
+  })
+
+  test('T-DOCPIN doc.pin.json holds every field of the document and round-trips byte-equal; an unknown key is dropped; its key list is the frozen contract', () => {
+    const pin = JSON.parse(DOCPIN), [l] = pin.layers, bytes = JSON.stringify(pin)
+    const objects = [pin, l, l.gen, l.gen.bind.k, l.gen.bind.k.clock, l.xf, l.bind] // one of each type, as CONTRACT lists them
+    expect(objects.map((o) => Object.keys(o))).toStrictEqual(CONTRACT)
+    expect(JSON.stringify(parseScene(pin))).toBe(bytes)
+    expect(parseScene({ ...pin, ai: 'yes' })).not.toHaveProperty('ai') // ai is true or absent
+    for (const o of [...objects, l.fx[0], pin.post]) o.junk = 1 // not into values or a node's bind: open maps by design
+    expect(JSON.stringify(parseScene(pin))).toBe(bytes)
   })
 
   test('code may be exactly CODE_MAX chars; opacity, speed and res clamp', () => {

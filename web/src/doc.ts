@@ -19,8 +19,9 @@ export interface LayerDoc { gen: NodeDoc; fx: NodeDoc[]; blend: Blend; opacity: 
 // layers: 1..LAYERS_MAX, bottom first; created: ms since 1970, a user scene's (its place in the autopilot after the built-ins);
 // genre: the analyser's genre profile while the scene is on stage, under no hand pick (user 2026-11-21, app.ts frame()),
 // absent = the top bar's; post (GPU engine 2.4, design L134): the scene's finish, ref native/finish only: the layers
-// composite in half-float, this node tone-maps them, the scene limiter follows (gl/live.ts); absent = 8-bit as before
-export interface SceneDoc { v: 1; id: SceneId; name: string; star: boolean; created?: number; genre?: PresetId; layers: LayerDoc[]; post?: NodeDoc }
+// composite in half-float, this node tone-maps them, the scene limiter follows (gl/live.ts); absent = 8-bit as before;
+// ai (GPU engine 8.1, design L804): the relay's save wrote it and no hand path (Save, Save as, Import) saved it since
+export interface SceneDoc { v: 1; id: SceneId; name: string; star: boolean; created?: number; genre?: PresetId; layers: LayerDoc[]; post?: NodeDoc; ai?: true }
 export interface LibraryFile { v: 1; scenes: SceneDoc[] }
 
 export const CODE_MAX = 65536 // knob: chars of inline shader code per node
@@ -33,7 +34,7 @@ const SHAPES: readonly string[] = ['sine', 'tri', 'saw', 'square', 'random'] sat
 
 type Obj = Record<string, unknown>
 function fail(at: string, what: string): never {
-  throw new Error(`${at}: ${what}`)
+  throw Object.assign(new Error(`${at}: ${what}`), { at }) // at: the field path alone (check.ts)
 }
 function obj(x: unknown, at: string): Obj {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) fail(at, 'not an object')
@@ -128,6 +129,7 @@ export function parseScene(x: unknown): SceneDoc {
   if (o.created !== undefined) d.created = num(o.created, 'created')
   if (typeof o.genre === 'string' && Object.hasOwn(PRESETS, o.genre)) d.genre = o.genre as PresetId // another value is dropped: the scene follows the top bar
   if (o.post !== undefined && (d.post = node(o.post, 'post')).ref !== 'native/finish') fail('post.ref', 'not native/finish')
+  if (o.ai === true) d.ai = true // another value is dropped: not the relay's
   return d
 }
 

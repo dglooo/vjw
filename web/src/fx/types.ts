@@ -17,7 +17,7 @@ export interface Input { name: string; type: InputType; label?: string; default?
  *  `tags`: an ISF file's raw CATEGORIES, beside the reduced `category` (the library's tag filter, 2b S3.1). */
 export interface EffectDef { id: string; name: string; kind: Kind; category?: Category; tags?: readonly string[]; credit: string; inputs: readonly Input[]; bind?: Readonly<Record<string, Binding>>; flash?: readonly string[] }
 /** `filter`/`wrap`: a synScene TARGET's sampling (fx/syn.ts); linear and clamp without. `mipmap`: trilinear, its levels
- *  generated after each draw (live.ts). A toy pass (fx/catalog.ts toyDef): `vs` / `fs` its own program's, none = the
+ *  generated after each draw (live.ts). A toy pass (fx/toydef.ts toyDef): `vs` / `fs` its own program's, none = the
  *  def's; `channels` its iChannel0-3, none = audio, noise, noise, noise; `draw` a `// @points` / `// @lines` pass's
  *  (`count` vertices into the node output, added; fx/glsl.ts wrapGeo); `f32` an RGBA32F buffer, nearest, at its size.
  *  ISF and syn passes set none of these. */
