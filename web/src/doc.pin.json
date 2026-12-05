@@ -1,0 +1,44 @@
+{
+  "v": 1,
+  "id": "u-pin",
+  "name": "Every field",
+  "star": true,
+  "layers": [
+    {
+      "gen": {
+        "ref": "toy/pin",
+        "code": "uniform float k; // = 0.5\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(k); }",
+        "credit": "VeeJay Wizard",
+        "values": { "k": 0.25, "on": true, "label": "pin", "tint": [1, 0.5, 0.25, 1] },
+        "bind": {
+          "k": { "source": "bass", "amount": 0.8, "attack": 0.05, "release": 0.3, "min": 0.1, "max": 0.9, "shape": "saw", "rate": 2, "clock": { "base": 0.1, "k": -0.5, "wrap": true } }
+        }
+      },
+      "fx": [{ "ref": "isf/x" }],
+      "blend": "mask",
+      "opacity": 0.5,
+      "speed": 2,
+      "res": 0.5,
+      "mask": "person",
+      "clip": "inside",
+      "name": "base",
+      "xf": { "x": 0.25, "y": 0.75, "scale": 2, "rot": -90 },
+      "bind": {
+        "opacity": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 },
+        "speed": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 },
+        "x": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 },
+        "y": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 },
+        "scale": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 },
+        "rot": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 }
+      }
+    }
+  ],
+  "created": 1764950400000,
+  "genre": "dnb",
+  "post": {
+    "ref": "native/finish",
+    "values": { "exposure": 1.2 },
+    "bind": { "hit": { "source": "kick", "amount": 1, "attack": 0, "release": 0.2, "min": 0, "max": 1 } }
+  },
+  "ai": true
+}
