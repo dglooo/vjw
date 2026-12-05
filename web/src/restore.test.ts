@@ -37,7 +37,7 @@ test('T-C3a a loss record with a draft, a user scene and a built-in: no suspect 
   expect(p.length).toBeGreaterThan(0)
   expect(p.filter((id) => [OPENER, mine.id, draft.id].includes(id))).toEqual([])
   expect(await ai.parked()).toEqual([draft])
-  expect(plan.notice).toBe(`The graphics restarted after a GPU crash. Marked rework: ${l.get(OPENER)!.name}, mine name. Draft parked: draft name.`)
+  expect(plan.notice).toBe(`Графика перезапустилась после сбоя видеокарты. На доработку: ${l.get(OPENER)!.name}, mine name. Черновик отложен: draft name.`)
 })
 
 test('T-C3a a record written during warm() marks at most the stage scenes plus one user scene, never a warmed built-in', async () => {
@@ -48,7 +48,7 @@ test('T-C3a a record written during warm() marks at most the stage scenes plus o
   expect(restorePlan({ stage, flight: 'mine' }, l).marks).toEqual([a.id, 'mine'])
   expect(restorePlan({ stage, flight: b.id }, l).marks).toEqual([a.id])
   expect(restorePlan({ stage, flight: a.id }, l).marks).toEqual([a.id])
-  expect(restorePlan({ stage: [] }, l)).toEqual({ marks: [], park: undefined, view: 'all', notice: 'The graphics restarted after a GPU crash.' })
+  expect(restorePlan({ stage: [] }, l)).toEqual({ marks: [], park: undefined, view: 'all', notice: 'Графика перезапустилась после сбоя видеокарты.' })
 })
 
 test('T-PARK1 a 6th parked draft drops the oldest', async () => {

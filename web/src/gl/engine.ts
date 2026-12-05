@@ -14,8 +14,7 @@ import type { EffectDef, ShaderDef } from '../fx/types'
 import type { Live } from './live'
 
 export const stage = document.getElementById('stage') as HTMLCanvasElement
-export const gl = stage.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: false })!
-stage.addEventListener('webglcontextlost', () => location.reload())
+export const gl = stage.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: false })! // a lost context: app.ts's handler
 /** The editor screens (2b S1, the shader editor): the stage CSS-scaled into `cell`, letterboxed centre on centre, until
  *  the returned stop. A transform leaves clientWidth alone, so measure(), the governor and the ring sizes stay live,
  *  and nothing reallocates on the way in or out. The stage sits at 0,0 and scales about its own centre. */

@@ -180,8 +180,9 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
    *  marked rework sits out of every view but its own (user 2026-11-21: «те, что стоят на реворк, убираем сейчас из
    *  прокрутки»); the list still shows it. `camLive` false: a scene that needs the camera sits out (user 2026-11-16: it
    *  played as a duplicate). A manual pick (director.cut) still opens either. An empty view plays the group's All, an
-   *  empty group every group's; nothing there: the built-ins starred by default, marked or not, as the director needs a
-   *  non-empty playlist (plan S2.1). The OPENER, when in it, stands first (the show starts on it, → goes on by name). */
+   *  empty group every group's; nothing there: the built-ins starred by default less the marked rework or trash while
+   *  one remains (stage S: a suspect of a GPU loss stays out), else marked or not, as the director needs a non-empty
+   *  playlist (plan S2.1). The OPENER, when in it, stands first (the show starts on it, → goes on by name). */
   function playlist(camLive = true): SceneId[] {
     const on = (d: SceneDoc) => camLive || !needsCamera(d)
     const rotation = (w: View, g: Group) =>
@@ -193,7 +194,9 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       const p = rotation(w, g)
       if (p.length) return opened(p)
     }
-    return opened([...BUILTIN].sort(byName).filter((d) => d.star && on(d)).map((d) => d.id))
+    const last = [...BUILTIN].sort(byName).filter((d) => d.star && on(d))
+    const unmarked = last.filter((d) => !marks.rework.has(d.id) && !marks.trash.has(d.id))
+    return opened((unmarked.length ? unmarked : last).map((d) => d.id))
   }
 
   async function put(doc: SceneDoc) {
