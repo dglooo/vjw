@@ -17,16 +17,17 @@ import { CODE_MAX, defaults, type Blend, type Clip, type LayerDoc, type MaskMode
 import * as edit from '../edit'
 import { tiles } from '../editor/tiles'
 import type { FrameInput } from '../frame'
-import { catalog, toyDef, transitions } from '../fx/catalog'
+import { catalog, lib, toyDef, transitions } from '../fx/catalog'
 import { pairsByTarget, sizeExpr } from '../fx/isf'
 import { donorChain, pushTrail, SYN_BIND, synClock, synValue, TRAIL } from '../fx/syn'
+import { BUFFER_BYTES_MAX, bufferBytes, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
 import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../fx/types'
 import { library } from '../library'
 import { between, factory, glideTo, MORPH_S, presetOf, savable, type Glide } from '../presets'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
 import { edits } from '../undo'
-import { audioTex, copy, draw, fullscreenProgram, gl, program, programAsync, renderTarget, temps, type Target } from './engine'
+import { audioTex, copy, draw, fullscreenProgram, gl, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
 import { boundStep, limitFade, toyStep, type Chain, type FlashState } from './post'
 import { straight, type Native, type NativeDef } from './scene'
 
@@ -63,8 +64,10 @@ export interface Live {
  *  last frame, a later pass what the previous one wrote, and no pass samples the texture it draws into. `w`/`h`: the
  *  size the targets were fitted for. `frames`: a shader's FRAMEINDEX, its own draws so far (0 on its first). `images`:
  *  a synScene's IMAGES textures as they load (null: a native, or freed, when a later load deletes its own); its
- *  syn_LevelTrail texture is one of them, `trail` its texels and level states. */
-interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter }
+ *  syn_LevelTrail texture is one of them, `trail` its texels and level states. A toy pass (design A2) has its own
+ *  program `info` where its `fs` differs from the def's, and binds `ch` to iChannel0-3. `toy`: a toy's passes
+ *  (fx/toy.ts), for resize()'s byte cap; `over`: above it at the current size, so the node draws black. */
+interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean }
 /** A built layer: its nodes (a null one blacks the layer out), its live opacity/speed (bindable) and res, its clock,
  *  the reused FrameInput copy a native reads, its own target once `res` < 1, and the editor's mute (black too). `mask`
  *  (camera CP1): the doc's; `release` gives back the camera user a masked layer holds (K-3), idempotent. `clip`: the doc's. */
@@ -96,6 +99,8 @@ const TOY = {
   iResolution: IRES, iDate: IDATE, iSampleRate: ctx.sampleRate, iChannel0: audioTex.toy, iChannel1: noise, iChannel2: noise, iChannel3: noise,
   iChannelResolution: [512, 2, 1, 256, 256, 1, 256, 256, 1, 256, 256, 1],
 }
+const CH = ['iChannel0', 'iChannel1', 'iChannel2', 'iChannel3']
+const TOY_CH: readonly ChannelSrc[] = ['audio', 'noise', 'noise', 'noise'] // a toy pass without `// @channel` lines
 const black = createTexture(gl, { width: 1, height: 1, src: new Uint8Array(4) }) // a synScene's media stub, and its IMAGES until they load
 /** A synScene IMAGES file (fx/syn.ts) as a texture: decoded off the main thread, upright (ISF's), repeating, mipmapped
  *  (Shadertoy's defaults: ⚠️ the donor's are not on file). `url`: under public/, from the app's base (a sub-path build). */
@@ -109,23 +114,38 @@ async function image(url: string) {
 }
 /** A pasted Shadertoy node's def, from its inline code (design E5); other refs are the catalog's. */
 const toyOf = (n: NodeDoc) => (n.ref.startsWith('toy/') ? toyDef(n) : undefined)
-/** A toy's compile log, its line numbers counted in the paste. Compiles the shader again: on a failure only. */
-function toyLog(fs: string, prefixLines: number) {
+/** A toy pass's compile log, its line numbers counted in the code (`prefixLines` off; a multipass toy's `#line`s count
+ *  them already) and `pass` (a multipass toy's) written where GL writes the source string: `ERROR: B:12: …` (glsl.ts
+ *  toyErrors). Compiles the shader again: on a failure only. */
+function toyLog(fs: string, prefixLines: number, pass?: string) {
   const sh = gl.createShader(gl.FRAGMENT_SHADER)!
   gl.shaderSource(sh, fs)
   gl.compileShader(sh)
   const log = gl.getShaderInfoLog(sh)?.trim() || 'failed to link'
   gl.deleteShader(sh)
-  return log.replace(/(ERROR|WARNING): (\d+):(\d+)/g, (_, k: string, s: string, n: string) => `${k}: ${s}:${Number(n) - prefixLines}`)
+  return log.replace(/(ERROR|WARNING): (\d+):(\d+)/g, (_, k: string, s: string, n: string) => `${k}: ${pass ?? s}:${Number(n) - prefixLines}`)
 }
-/** A Shadertoy node for this code once it compiles, else why not: too long, or its compile log in the code's lines.
+/** A toy node's passes (fx/toy.ts) once it can play at `size`, every pass compiled into program()'s cache; else why not:
+ *  its issues (as ERROR lines: the shader editor lists them by line), no image pass (design L4's clear lands with stage
+ *  3's geometry passes), its buffers above BUFFER_BYTES_MAX (refused before any allocation), or the first failing
+ *  pass's compile log. */
+function toyPasses(n: NodeDoc, size: readonly [number, number]): readonly ToyPass[] | string {
+  const def = toyDef(n), { passes, issues } = splitToy(n.code ?? '', lib)
+  if (issues.length) return issues.map((x) => `ERROR: ${x.pass ?? 0}:${x.line ?? 0}: ${x.msg}`).join('\n')
+  if (!passes.some((p) => p.kind === 'image')) return 'no image pass: draw the picture in a // @image section'
+  const bytes = bufferBytes(passes, size)
+  if (bytes > BUFFER_BYTES_MAX) return `the buffers need ${bytes} bytes at ${size.join('x')}: a shader holds at most ${BUFFER_BYTES_MAX}`
+  const bad = def.passes.find((p) => !program(def.vs, p.fs ?? def.fs))
+  return bad ? toyLog(bad.fs ?? def.fs, def.prefixLines, def.passes.length > 1 ? (bad.target ?? 'image') : undefined) : passes
+}
+/** A Shadertoy node for this code once every pass compiles (toyPasses), else why not: too long, or toyPasses' reason.
  *  ponytail: every code the shader editor compiles stays cached for the session (toyDef's def, program()'s entry: a
  *  good one's GL program, a bad one's null), one per compile; evict the superseded ones if a long session weighs. */
 function toyNode(code: string, credit: string): NodeDoc | string {
   if (code.length > CODE_MAX) return `${code.length} chars: a shader holds at most ${CODE_MAX}`
   const gen: NodeDoc = { ref: `toy/${crypto.randomUUID()}`, code, credit }
-  const { vs, fs, prefixLines } = toyDef(gen)
-  return program(vs, fs) ? gen : toyLog(fs, prefixLines) // compiled into the cache, where node() finds it
+  const why = toyPasses(gen, shotSize()) // compiled into the cache, where node() finds it
+  return typeof why === 'string' ? why : gen
 }
 /** A FILTER mipmap target's levels from its level 0 (fx/syn.ts): after each draw into it, and after fit(). */
 const mips = (t: Target) => {
@@ -314,8 +334,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       return { def, native, u, events, passes: [], w: 0, h: 0, frames: 0, images: null, lim: own ? undefined : native.hot ? limiter(1) : def.id === 'native/video' ? limiter() : undefined }
     }
     const { vs, fs, passes, inputs, textures = {} } = def as ShaderDef
+    const tp = toy && toyPasses(n, own?.size ?? shotSize())
+    if (typeof tp === 'string') return fail(`${n.ref}: ${tp}`)
     const info = program(vs, fs) // null when it fails to compile; twgl logged why
-    if (!info) return fail(`${n.ref}: ${toy ? toyLog(fs, toy.prefixLines) : 'shader failed to compile'}`)
+    if (!info) return fail(`${n.ref}: shader failed to compile`)
     Object.assign(u, { RENDERSIZE: RS, PASSINDEX: 0, DATE, _inputImage_imgSize: SIZE })
     if (toy) Object.assign(u, TOY)
     for (const { name, type } of inputs) {
@@ -326,7 +348,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     const at = pairsByTarget(passes) // passes naming one TARGET share a pair, built to its first pass's FLOAT/PERSISTENT
     const tex = (p: PassDef) => ({ ...(p.filter === 'nearest' && { minMag: gl.NEAREST }), ...(p.filter === 'mipmap' && { min: gl.LINEAR_MIPMAP_LINEAR }), ...(p.wrap && { wrap: gl.REPEAT }) }) // a synScene TARGET's sampling
     const pairs = passes.map((p, j) => (at[j] === j ? [renderTarget(p.float, p.persistent, tex(p)), renderTarget(p.float, p.persistent, tex(p))] : null))
-    const x: Node = { def, info, u, events, passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]] })), w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter() : undefined }
+    const x: Node = {
+      def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter() : undefined, toy: tp,
+      passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...(p.fs !== undefined && { info: program(vs, p.fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
+    }
     // ponytail: each node loads its own copy, so a library tile bakes (1 frame) before its images land; share a cache
     // by URL if the tiles show it.
     for (const [name, src] of Object.entries(textures)) {
@@ -395,12 +420,19 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     }
   }
 
-  /** Fits a shader node's pass targets to its new size (persistent ones are resampled: design E2).
+  /** Fits a shader node's pass targets to its new size (persistent ones are resampled: design E2). A toy above
+   *  BUFFER_BYTES_MAX at the new size fits nothing and draws black (`over`, one warning) until a size under it.
    *  ponytail: inputs named in a size expression are read here only, so binding one resizes nothing until the next
    *  resize; re-check them per frame if an effect needs it. */
   function resize(n: Node, w: number, h: number) {
     n.w = w
     n.h = h
+    if (n.toy) {
+      const bytes = bufferBytes(n.toy, [w, h]), was = n.over
+      n.over = bytes > BUFFER_BYTES_MAX
+      if (n.over && !was) console.warn(`${id}: ${n.def.id}: the buffers need ${bytes} bytes at ${w}x${h}, above ${BUFFER_BYTES_MAX}: black until the size drops`)
+      if (n.over) return
+    }
     const vars: Record<string, number> = { WIDTH: w, HEIGHT: h }
     for (const [k, v] of Object.entries(n.u)) if (typeof v === 'number') vars[k] = v
     for (const [j, { p, pair }] of n.passes.entries()) {
@@ -446,16 +478,25 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       }
       if ('_synMix' in n.u) n.u._synMix = w // a 'spectrum' texture's node: ours … donor Spectrum (0 on a tile)
       for (let j = 0; j < n.passes.length; j++) {
-        const { p, pair } = n.passes[j]
-        out = pair ? pair[1] : dst
-        if (n.lim) (out = n.lim.raw).fit(dst.width, dst.height) // a toy (one pass, no TARGET): limit() finishes it into dst
-        bindFramebufferInfo(gl, out)
-        RS[0] = out.width
-        RS[1] = out.height
+        const { p, pair, info, ch } = n.passes[j]
+        if (n.over && pair) continue // above the byte cap (resize()): its buffers stay unfitted
+        const to = pair ? pair[1] : n.lim ? n.lim.raw : dst // A4: limit() finishes only the pass that writes the output
+        if (!pair || !ch) out = to // the node's output: a toy's image pass, ISF's and syn's last pass (a TARGET too)
+        if (to === n.lim?.raw) to.fit(dst.width, dst.height)
+        bindFramebufferInfo(gl, to)
+        if (n.over) {
+          gl.clearColor(0, 0, 0, 1)
+          gl.clear(gl.COLOR_BUFFER_BIT)
+          continue
+        }
+        RS[0] = to.width
+        RS[1] = to.height
         n.u.PASSINDEX = j
-        draw(n.info!, n.u)
+        // a toy's channels: a buffer's texture now, i.e. its own last frame or an earlier pass's new one (design A3)
+        if (ch) for (let k = 0; k < 4; k++) n.u[CH[k]] = ch[k] === 'audio' ? audioTex.toy : ch[k] === 'noise' ? noise : n.u[ch[k]]
+        draw(info ?? n.info!, n.u)
         if (!pair) continue
-        if (p.filter === 'mipmap') mips(out)
+        if (p.filter === 'mipmap') mips(to)
         pair.reverse() // what it drew is now the one later passes (and the next frame) read
         n.u[p.target!] = pair[0].attachments[0]
       }
