@@ -1023,3 +1023,29 @@ Pick **Variant A** with the rev 2 changes. Order of work: M0a and M0b now (no co
 SKEPTIC RESPONSE written, GPU engine → `agents/system-designer/design_gpu_engine_2026-12-04.resp1.md` … `.resp9.md` (9 parts, append in order): 12/12 findings accepted as rev 2, none rebutted; new stage S (safety, 2 steps, before stage 3); stage 2 = 5 steps with a Cosmic Portal twin; decisions D1–D14.
 Key rules: the app never replays a suspect (`rework` mark, parked draft, relay pause, null-context notice); post-scene float targets named; an AI save writes AI documents only (`SceneDoc.ai`, ring in `vjw-ai`) and is `rework`-marked; named layer links; one frame = one flash slot.
 Next: the lead runs M0a / M0b (no code) and picks D1–D14; then the skeptic rechecks C1–C5.
+
+
+## R13 addendum (profiles deferred)
+
+2026-12-05, system-designer. **Rev 3**: it wins over rev 2. Sources: the user's two scope changes of 2026-12-05, the recheck §4.2, M0 (`scratchpad/m0/`).
+
+1. **R13 is deferred to the backlog.** No profile, detection, switch or per-profile value. C13 is closed by de-scoping.
+2. **No ms line gates any stage.** Withdrawn: the 5.0 ms gate (C1 rule 2, D3), the M1 line (C1 rule 6), D14, the L-class rule for content over the budget, the relay's over-the-line warning. A star is a creative choice. The twin showcase replaces the original after H2 and the user's ok.
+3. **Frame time is measured and reported in each stage's evidence, never as pass or fail.** M0–M3 stay as reports. D8: the user approves the point count; the report states each count tried and its cost. "Hundreds of thousands" stays a stretch, not a promise.
+4. **Optimisation is a later epic, with R13.** Moved there: the §9 levers, the adaptive point count (C12's stride), stage 9's budget tuning. Stage 9 keeps the regression run, the `caps` fallbacks, toy program eviction and the async compile (stage 10 needs it).
+5. **Gates that stay:** the flash gate (≤ 3 luma steps > .10 per second, I-FL1; H2 per stage); backward compatibility (the pin tests); stage S (never replay a suspect); the AI-save rules; lint, typecheck, tests.
+6. **D3, D8, D14: report only. D13: the 256 MB cap stays as a safety limit** (a black layer is better than a GPU crash). Condition 5 of the recheck: `resize()` re-checks the cap, and a node over it fails as at create.
+
+**C14, the protocol (report only).** Reference: `scratchpad/m0/m0.mjs:1-17`.
+- A run records the renderer string, quality mode, drawn size, GL timer, and the clock class per block (same-session reference scene).
+- An arm reports billed p50 / p95, late frames and the governor's lowest scale. No timer samples: UNKNOWN.
+- Bills compare only within one clock class and drawn size. A bill is not frame occupancy: M0b billed 21.8–23.9 ms p95 with 0 late frames in 2400.
+
+**C15.** The audit of starred scenes is a report (scene, billed p95, clock class, late frames). It unstars nothing.
+
+**C16.** Stage S rule 1, rev 3: a loss marks the scenes on stage plus at most one user scene in flight (its create or `warm()` compile is unfinished; `warm()` compiles user toys one at a time). A warm-up never marks a built-in def; the next boot skips the compile-all once. The 10 s window is dropped. T-C3a gets a record written during `warm()`.
+
+### STATE entry
+R13 NOTE (rev 3) → `agents/system-designer/design_gpu_engine_2026-12-04.r13.md`: profiles deferred (C13 closed by de-scoping); no ms gate in this epic, frame time report-only (C14 protocol); the 256 MB cap stays.
+Gates left: flash (H2), back-compat pins, stage S, AI-save rules, lint / typecheck / tests. C15 = report; C16 = marks ≤ on stage + 1.
+Next: planner, stage 1. Optimisation + R13 = a later epic.
