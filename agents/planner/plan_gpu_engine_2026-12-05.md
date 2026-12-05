@@ -628,7 +628,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from S.4 (merged faa7d9a) and GS (PASS):** `shaderfile.ts` `answerAsk` refuses a push with `"paused after a GPU loss"` until `resumeAi()` (`app.ts`: `aiPaused` / `resumeAi`), then refuses a parked draft's exact code (`"this code was on stage at a GPU loss (a parked draft): push a changed one"`); `countLoss(localStorage)` → `vjw.losses`. The S.3 OK button is the confirm, labelled "OK, resume remote AI". `lost.mjs` B pushes through the dev channel `POST /__ai/shader`. **For 10.7:** the guide and SKILL.md must name both refusals. **Not covered (backlog):** the notice is hidden while G is open (`Overlay.tsx:190`); "Open anyway" for a parked draft (design rule 4) has no step. CP3 complete; stage 3 starts.
 
-#### 3.1 [ ] Grammar and defs for `@points`, `@lines`, `f32` (pure)
+#### 3.1 [x] Grammar and defs for `@points`, `@lines`, `f32` (pure)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a geometry section becomes a `PassDef` with a wrapped vertex stage.
 - **Files:** `fx/toy.ts`, `fx/glsl.ts`, `fx/catalog.ts`; tests in `fx/toy.test.ts`, `fx/glsl.test.ts`.
@@ -638,6 +638,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing (no draw yet); a `@points` line stops being a warning.
 - **Needs:** 1.5; GS done.
+
+> **Drift from 3.1 (merged after a41e002):** `POINTS_MAX = 2**20`; one `@points` or `@lines` section per code (a second is an issue: unique pass names `points` / `lines` for the `ERROR: <pass>:<line>` slot). `wrapGeo({mode, count}, code) → {vs, fs}` in `fx/glsl.ts`; the user's code is in `vs` only, the `fs` is the fixed sprite / line shader. `PassDef` += `vs?` (only where it differs from `def.vs`), `draw?: {mode, count}` (count = vertices; lines = count/2 instanced quads), `f32?`. `yaw` / `pitch` inputs in **degrees** (yaw ±180, pitch ±80, default 0 = today's 2D framing) only with a geometry pass. `bufferBytes`: an `f32` pair = 32 B/texel. `gl/view.ts` exports `NEAR`. **For 3.2 (`gl/live.ts`):** set `uniform mat4 _vp` = `orbitVP(yaw·π/180, pitch·π/180, aspect)` each frame; points `drawArrays(POINTS, 0, count)`, no attributes; lines `drawArraysInstanced(TRIANGLE_STRIP, 0, 4, count/2)`; blend `blendFuncSeparate(ONE, ONE, ZERO, ONE)` (fs writes alpha 1); clamp `gl_PointSize` (= size + 1 px) to the `caps` range; `live.ts:144` must compile `program(p.vs ?? def.vs, p.fs ?? def.fs)`; `live.ts:145` reads the error log from the fragment shader and names the pass `bad.target ?? 'image'` — a geometry pass's error is in the vertex shader, its name `points` / `lines`. **Interim on dev:** image + `@points` → "failed to link" (varying `_c`); points-only → "no image pass". Light rule (for 3.4's guide): point light/px = `rgb × a × (s/ps)² / near`; line = `rgb × a × (s/pw)`; ≤ 3× nearer; below 1 px dims by area / width. Evidence `evidence-3.1/` (`geo31-compile.mjs`). **For 3.4:** `docs/ai-shader-guide.md:149` + `web/public/ai/shader-guide.md:149` still call `@points` "a form this build lacks"; T-A1's example filter (`glsl.test.ts`) needs `points|lines`. Not ours: `scenes/vortex.ts` `pitch` reaches π, `orbitVP` lookAt breaks at π/2.
 
 #### 3.2 [ ] `gl/geo.ts` and the geometry draws
 Invoke the `ponytail` skill (full) before writing code.
