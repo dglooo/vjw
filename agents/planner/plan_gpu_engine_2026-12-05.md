@@ -507,7 +507,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 2.4 (merged 358c40d):** `SceneDoc.post?: NodeDoc` (ref must be `native/finish`); `Frame.hdr?`; `Live.limited` (read back in batched 64-slot pixel-pack pages, ≤ ½ s lag — never per frame, it cost .3 ms). A post scene composites into a module-level RGBA16F `hdr`, every native gets `f.hdr = true`, `n.lim` is skipped, the finish (built with its def passed to `node(x, fixed)`) draws from `hdr` into the scene limiter's `raw`, `limit()` writes the shot. **Already done here (2.5 lists them):** a tile of a post scene gets its own lazy `hdr` at its size and no scene limiter. No half-float → `hdr` RGBA8 + one warning. A doc with a wrong `post.ref` that skipped parseScene renders as legacy. H2 rows may hold `{ layers, post }` (row.mjs patched by the lead); `rows/post.json` has the strobe toy only (the exposure-jump entry waits for 2.7's panel path). **Open for 2.7:** `warm()` does not compile `native/finish` / bloom v2 (catalog only). Strobe swing still reads 9 WCAG pairs/s at luma .63–.87 (the limiter caps the step, not the swing: backlog swing limiter). Post path ≈ +.81 ms wall at 1728×1118 (bloom .04).
 
-#### 2.5 [ ] The hdr path, part 2: the float chain, the clamps, the blends, tiles
+#### 2.5 [x] The hdr path, part 2: the float chain, the clamps, the blends, tiles
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** no value of a post scene is clamped to 1 or rounded to 8 bits before the finish.
 - **Files:** `gl/live.ts`; scratch `scratchpad/gpu-engine/post.mjs` (grows).
@@ -523,6 +523,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing yet.
 - **Needs:** 2.4.
 
+
+> **Drift from 2.5 (merged after 43c88b5):** post scenes only: node chains use a module-level RGBA16F pair `tmpF`; a tile gets its own float pair; a `res` < 1 layer gets a float `small`. The composite clamp is switched by a `uHdr` uniform (post only; always-on would change legacy bytes of an ISF with a FLOAT last pass). screen joins difference/dodge in `compositeDst` (mode 2), old-acc copy in `scratchF`. `hdr` is exported from `gl/live.ts` for harnesses. `post` is built before the layers (a bad `post.ref` error now comes first). **Open for 2.6:** layer 0 on the fast path writes straight into `hdr`, unclamped: the natives must end with alpha 1 and colour ≥ 0 themselves. Toys force alpha 1 (`wrapToy`). T-L5 uses T-FIN1's rule .04 + 1/255. Unused node limiters of hot vs3 / video natives are still allocated (1×1) in a post scene.
 
 #### 2.6 [ ] `f.hdr` in four natives
 Invoke the `ponytail` skill (full) before writing code.
