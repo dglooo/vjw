@@ -382,7 +382,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage 1 — multipass and channels
 
-#### 1.1 [ ] `splitToy` and `bufferBytes` (pure)
+#### 1.1 [x] `splitToy` and `bufferBytes` (pure)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** one pure function turns a toy's code string into passes, issues and warnings.
 - **Files:** `fx/toy.ts` (new), `fx/toy.test.ts` (new).
@@ -392,6 +392,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing (not wired).
 - **Needs:** nothing.
+
+> **Drift from 1.1 (merged 911c52b, tag gpu-1.1), read before 1.2 / 1.3:** `splitToy` writes `#line N` itself at every joint (start of each sectioned pass, after each include); a code with no section and no include comes back byte-equal. So the 1.2 wrapper only prepends its header, and `toyLog`'s prefix subtraction applies only to a pass whose code does not start with `#line`. Text before the first section line = the image pass. A 4th issue "no pass" exists. Open for 1.3: a code with buffers and no image pass gives no issue today — decide what live.ts draws (L4).
 
 #### 1.2 [ ] A toy def with one program per pass (pure plumbing)
 Invoke the `ponytail` skill (full) before writing code.
