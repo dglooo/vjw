@@ -1043,7 +1043,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 10.6 (merged 7d945e5) + lead contract calls:** both CLIs speak `contract`, `scene check|put|get|save|list|open`, `version save|list|restore`, `stats`, `still [--layer i] [--pass A-D]` through `POST /__ai/call`; the repo CLI runs the skill's `main()` (one copy; stand-in token `dev` for the dev server); `@file:` in check + put (relative to the scene file); a write without `--base` reads `rev` first and prints a `base:` notice; old relay 404 → "ask the site owner to redeploy the relay"; flags anywhere in the line; `scene put` / `version restore` send `still: true|false`. **Lead calls (sent to the 10.3 coder):** `id` is the transport's ask id (relay + dev channel + answerAsk) → `scene.open` reads `sceneId`, `scene.save` answers `sceneId`; `base` stays a plain number and `rev` also +1 when the draft changes scene; a stale base error contains "changed since rev" + the current rev; `still` defaults true. **For 10.5:** `push { layer }` needs one CLI line (`--layer` already parsed); the dev channel's `checkPush` keeps only `code` + `name`. **For 10.7:** SKILL.md must tell the AI to pass `--base` from its own `scene get` (the automatic base can overwrite a later hand edit); `deploy/skill/vjw-shader/README.md:6` lists only the old commands (add it to 10.7's files); the SKILL.md error table says 20 s, a call waits 30 s. `e2e-ai.mjs` (scratch) runs at G10: `node serve.mjs 5178` from the build's `web/`, then `node e2e-ai.mjs 5178`.
 
-#### 10.7 [ ] SKILL.md and the Remote AI docs
+#### 10.7 [x] SKILL.md and the Remote AI docs
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an external AI learns the whole contract from the skill and the guide.
 - **Files:** `deploy/skill/vjw-shader/SKILL.md`, `docs/ai-shader-guide.md`, `web/public/ai/shader-guide.md` (its copy), `docs/ai-chatgpt.md` and `web/public/ai/chatgpt.md` only if they name a changed call.
@@ -1054,6 +1054,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** the CP7 demo.
 - **Needs:** 10.5, 10.6.
 
+
+> **Drift from 10.7 (merged 6c4a57d):** guide §2 rewritten for sections, bindings travel in the scene document, examples list + `camUV` (9.1) fixed, flash rules in §4 (one ⚡ per post scene, light on a hit through `post.hit`), new §10 (scene document, calls table + `rev` / `base`, AI save rules, versions, limits / stats / still, the pause, a worked loop); SKILL.md: every command, the build loop (always `--base` from your own `scene get`), a minimal `scene.json`, error table (20 s push / state / export, 30 s scene calls, every refusal); README.md updated; ChatGPT schema `sceneCall` (`POST /__ai/call`), `Answer` + `warnings` / `rev`, `Issue` + `at` / `pass`. Code: `contract { refs: false }` (≈ 21 KB, `{ id, name, kind }`) / `contract { ref }`; `scene.list { mine: true }`; push honours `still: false`; the repo CLI's push runs through the skill's `main()`; CLI `contract [ref]`, `scene list --mine`. `ai-docs.test.ts` checks the §10.2 calls table against `CALLS` and the example scenes through `checkScene`. `THIRD_PARTY.md` + `new.glsl` header fixed. Open: long `scene.get` / `state` answers can exceed ChatGPT's 100 K chars (no slim form); an AI save over its own AI scene leaves `saved: false`. After U10: update the public skill repo (SKILL.md, README.md, vjw.mjs; no site URL).
 
 ## Acceptance mapping
 Source: `thoughts/spec_gpu_engine.md` L14-71. "Look" = the user in the app.
