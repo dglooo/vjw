@@ -861,7 +861,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 7.4 (merged 96e0d08):** `edit.ts` `toyCode(d, layer = 0)` (missing / non-toy layer → `undefined`). `Shader.tsx`: a "Layer N" picker (layers that play a toy, with names; G opens on the bottom toy layer); Apply on layer 0 still goes through `panel.setToy`, on a higher layer the code is checked in a throwaway stage-size `tile()` and written with `panel.setGen` (one undo step) — `live.ts` was off-limits; the Channels row offers `layer:<name>` for each named lower layer; a stats line refreshed at 2 Hz (`fps = 1000 / governor.refreshMs` · GPU ms from `gpuMs` or "no timer" · `store.scale` · limited % from `Live.limited` deltas · `@points` counts; natives' points are not counted, no native exposes them). AI parked-draft check reads every layer. **For 7.3 (owns `live.ts`):** give `panel.setToy` a `layer` parameter (≈3 lines) and delete the tile helper in `Shader.tsx` (≈15 lines, marked `ponytail:`). Open (backlog): `engine.ts` `program()` treats a cached failed compile (`null`) as a miss (`if (!info)`), so a bad compile recompiles + logs again; a Run click during a pending compile compiles twice; `Open` is not keyed by scene id (an autopilot cut keeps the old field).
 
-#### 7.3 [ ] Buffer preview through the node's output
+#### 7.3 [x] Buffer preview through the node's output
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the author looks at a buffer, and the flash gate still holds.
 - **Files:** `gl/live.ts`, `editor/Shader.tsx`; scratch `rows/preview.json`.
@@ -911,6 +911,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** 8.1.
 
 ### Stage 9 — backward compatibility and resources
+
+> **Drift from 7.3 (merged 91d2b50):** `Live.preview(p?, buffer?)`: the toy's first output pass draws a copy of the buffer (stretched, clamped 0..1, alpha 1), other output passes draw nothing; G: an eye beside each buffer tab (A–D), cleared by a new scene, a layer pick or closing G (eye state kept per scene + layer). `panel.setToy(code, credit, layer = 0)`; 7.4's tile helper deleted. `camera` / `mask` in G's pickers. `nodeAt()` returns nothing for a gone layer. `editor.css` +2 rules. Harness: `vs3-engine/row.mjs` optional row key `"preview": "A"` (backup `.bak-7.3`); `rows/preview.json` 4 entries (RD legacy / post + two 8 Hz strobe controls); `evidence-7.3/pv73.mjs`. Open: with the eye on, the AI's still reads the buffer (stage 10, deferred); the toy limiter caps per-frame change, not the multi-frame swing (8 Hz strobe → 5–9 WCAG pairs/s on either path; the existing swing-limiter backlog item).
 
 #### 9.1 [ ] Async compile for the editor
 Invoke the `ponytail` skill (full) before writing code.
