@@ -692,7 +692,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage 4 — compositor
 
-#### 4.1 [ ] The document: `xf`, blend `mask`, `name`, 8 layers (pure)
+#### 4.1 [x] The document: `xf`, blend `mask`, `name`, 8 layers (pure)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the document holds the compositor's new fields.
 - **Files:** `doc.ts`, `edit.ts`, `ui/Panel.tsx` (the import only); tests in `doc.test.ts`, `edit.test.ts`.
@@ -702,6 +702,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** "+ layer" allows 8 layers.
 - **Needs:** 2.8 merged (`edit.ts`).
+
+> **Drift from 4.1 (merged after 96a0889):** `doc.ts`: `LayerDoc.xf? {x, y, scale, rot}` (all four required, clamped x/y 0..1, scale .1..4, rot −180..180), `name?` (`/^[a-z0-9_-]{1,32}$/`), bind keys `opacity, speed, x, y, scale, rot`, `export LAYERS_MAX = 8` (Panel, Stack, edit import it); `edit.ts` `setXf` / `setName` (return the old value; `undefined` deletes). Fixture `doc.v1pin.jsonl` (T-V1PIN). **Blend `'mask'` is NOT on dev:** it waits on branch **`gpu-4.1-mask`** (3ddbf99: `Blend` + parser + T-MASKD1) because `live.ts:288` `BLENDS` is a `Record<Blend…>` (typecheck fails) and `live.ts:729` would throw on `BLENDS.mask`. **4.2 merges `gpu-4.1-mask` first** and draws the matte. Until 4.2: `xf` / `name` are ignored by the renderer; binds on x/y/scale/rot are refused softly (`layer: cannot bind x`). Stale 4-layer strings for 4.2: `live.ts:1022` ("The scene has 4 layers…"), `:936` comment, `ui/Clips.tsx:93` comment; `ui/Panel.tsx:27` blend list lacks `mask` (4.5). `setName` does not validate (Save does via `parseScene`).
 
 #### 4.2 [ ] `gl/live.ts`: `xf`, blend `mask`, 8 layers
 Invoke the `ponytail` skill (full) before writing code.
@@ -921,7 +923,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage 10 — AI scene authoring
 
-#### 10.1 [ ] The generic relay route (the epic's one relay change)
+#### 10.1 [x] The generic relay route (the epic's one relay change)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** one route carries every new call; the relay is redeployed once.
 - **Files:** `deploy/ai-relay.mjs`, `web/vite.config.ts`, `ai-relay.test.ts`, `deploy/README.md`.
@@ -931,6 +933,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing until he redeploys the relay (after G10).
 - **Needs:** nothing.
+
+> **Drift from 10.1 (merged after 96a0889):** `deploy/ai-relay.mjs` exports `CALL_MAX` (2 MiB) and `CALL_WAIT` (30 s); `POST /__ai/call {what, …}`: token 401 → room 400 → size 413 → not-an-object 400; forwards `{...body, id, what}` (the relay's `id` wins); no call names (the editor's `answerAsk` holds the whitelist; today an unknown `what` answers `what: push, state or export, not <what>`). Dev channel `POST /call` in `vite.config.ts` (403 other-site Origin, 415 non-JSON), same shape; the dev `ask` spread is now `{...data, id, what}`. `deploy/Dockerfile` copies `deploy/ai-relay.mjs` (vite.config imports it). No new nginx line (`client_max_body_size 3m` fits). **For 10.5:** a `call` does not honour `still:false` / `?still=0` as `POST shader` does — a png answer can pass ChatGPT's 100 000-char limit. **For 10.6 / 10.7:** the guide, CLI and skill do not name `/__ai/call` yet.
 
 #### 10.2 [ ] Read-only calls: `contract`, `scene.get`, `scene.check`
 Invoke the `ponytail` skill (full) before writing code.
@@ -1099,7 +1103,7 @@ The lead fills this table. A status is PASS, FAIL, BLOCKED or UNKNOWN. UNKNOWN i
 |---|---|---|---|---|
 | G0 baselines (PIN A/A, H2 `legacy` x3) | PASS | lead | eb2af74: `pin.pre.json` (A/A STABLE 33/33; `milk-fed-slowfast` later found bimodal → both hashes held, luma rule); `vs3-engine/h2.legacy.pre.json` retaken at AT=2 (`h2-base.sh`; the silent AT=52 file kept as `evidence-0.1/h2.legacy.pre.SILENT-AT52.json`) | - |
 | G1 stage 1 (GATES, PIN, H2 `legacy`, `multipass`) | PASS | lead | 43c88b5 `gate.sh g1b multipass post` → `gate.g1b.log`: H2 legacy / multipass / post exit 0; PIN 32/33 (milk-fed 2nd hash) → rerun `pin.g1b-r2` 33/33 exit 0; vitest 1082/1082 | - |
-| G2 stage 2 (GATES, PIN, H2 `legacy`, `post`) | UNKNOWN | lead | `g2/` | - |
+| G2 stage 2 (GATES, PIN, H2 `legacy`, `post`) | PASS | lead | 96a0889 `g2/run.sh`: vitest 1094/1094; `gate.g2.log` PIN 33/33 exit 0, H2 legacy (b) exit 0, H2 post (twin, stand-in, strobe, exposure-jump 8 Hz) exit 0; `g2/post.log` post.mjs PASS (T-C2, T-C6a, T-L5, T-RA7, T-TILE1, FAST…). REPORT (not a gate): M1 twin p95 6.43 vs Portal 3.55 ms; bloom 0 → 5.35; nofinish (RUN 3) 6.49 = the finish pass costs ~0; rgba8 (2.7) 6.52; stand-in + post VOID (governed); chain2 + post 12.4–15.7 vs chain2 4.5 (not the float chain, finish or limiter → optimisation epic) | - |
 | U2 the look: Cosmic Portal against the twin | UNKNOWN | the user | STATE | - |
 | GS stage S (T-C3a, T-C3b, T-C3c, T-C11) | PASS | lead | faa7d9a: vitest 1086/1086 (T-C3a); `gs/lost.out.txt` (T-C3b + S.4 lines, N/B/D/C, exit 0); `gs/c11.out.txt` (T-C11 PASS, exit 0); `gs/gpucrash.out.txt` (T-C3c headless via CDP `Browser.crashGpuProcess` ×2, since chrome://gpucrash is unreachable from automation: crash 1 → reload + notice + stage draws; crash 2 → Chrome blocks WebGL → the S.1 notice; hand reload → stage back, luma .32; no page exception). G8: `ctx.state` running only under the autoplay flag → a real browser = UNKNOWN (the user's look) | - |
 | G3 stage 3 (GATES, PIN, H2 `points`, T-C12) | UNKNOWN | lead | `g3/` | - |
