@@ -47,3 +47,30 @@ test('the def: ⚡ hit is its only flash input, the knobs default to the order\'
   }
   expect(bind.treb.release).toBeGreaterThanOrEqual(0.3) // its sparkle's light is slow
 })
+
+// builtin:cosmic-portal as merged (tag cosmic-portal-fix1): the twin rule (design L721) keeps it as it is.
+const PORTAL = {
+  v: 1, id: 'builtin:cosmic-portal', name: 'Cosmic Portal', star: true,
+  layers: [{
+    gen: {
+      ref: 'native/portal', values: { rim: 2 },
+      bind: {
+        bass: { source: 'bass', amount: 1, attack: 0.06, release: 0.35, min: 0, max: 1 },
+        mid: { source: 'mid', amount: 1, attack: 0.1, release: 0.5, min: 0, max: 1 },
+        treb: { source: 'hats', amount: 1, attack: 0.08, release: 0.35, min: 0, max: 1 },
+        hit: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 1 },
+      },
+    },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+  }],
+}
+
+test('T-TW1 the twin: Cosmic Portal\'s layers + native/finish, unstarred, after Infernal Echo; the original untouched', () => {
+  const at = (id: string) => BUILTIN.findIndex((x) => x.id === id)
+  const portal = BUILTIN[at('builtin:cosmic-portal')], twin = BUILTIN[at('builtin:cosmic-portal-hdr')]
+  expect(portal).toStrictEqual(PORTAL)
+  expect(twin.layers).toStrictEqual(portal.layers)
+  expect([twin.name, twin.star, twin.post?.ref]).toEqual(['Cosmic Portal HDR', false, 'native/finish'])
+  expect(parseScene(JSON.parse(JSON.stringify(twin)))).toStrictEqual(twin)
+  expect([at('builtin:infernal-echo'), at('builtin:cosmic-portal-hdr')]).toEqual([at('builtin:cosmic-portal') + 1, at('builtin:cosmic-portal') + 2])
+})

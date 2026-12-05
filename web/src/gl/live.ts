@@ -1066,7 +1066,8 @@ const frame = () => new Promise(requestAnimationFrame)
  *  native with warm() (milk/*: an async preset load) warms itself instead, awaited, one at a time. */
 export async function warm(ids: readonly SceneId[], onProgress?: (done: number, total: number) => void) {
   const nodes = ids.flatMap((id) => find(id)?.layers.flatMap((l) => [l.gen, ...l.fx]) ?? [])
-  const defs = [...new Set([...nodes.map((n) => toyOf(n) ?? catalog.get(n.ref)), ...transitions.map((r) => catalog.get(r))])].filter((d): d is EffectDef => !!d) // live() reports bad refs
+  const post = ids.some((id) => find(id)?.post) && finish // a post scene's native/finish + bloom v2: not in the catalog
+  const defs = [...new Set([...nodes.map((n) => toyOf(n) ?? catalog.get(n.ref)), ...transitions.map((r) => catalog.get(r)), post])].filter((d): d is EffectDef => !!d) // live() reports bad refs
   const natives = defs.filter((d) => 'create' in d) as NativeDef[]
   const shaders = defs.filter((d) => !('create' in d)) as ShaderDef[]
   let done = 0
