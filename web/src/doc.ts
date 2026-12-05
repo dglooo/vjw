@@ -7,7 +7,8 @@ import { LAYER_NAME } from './fx/toy'
 import type { EffectDef, Input, InputType, Value } from './fx/types'
 
 export type SceneId = string // 'builtin:<slug>' | crypto.randomUUID()
-export type Blend = 'normal' | 'add' | 'screen' | 'multiply' | 'max' | 'difference' | 'dodge'
+// mask (GPU engine 4.1, design L131): the layer is a matte, its alpha multiplies everything below it
+export type Blend = 'normal' | 'add' | 'screen' | 'multiply' | 'max' | 'difference' | 'dodge' | 'mask'
 export type MaskMode = 'person' | 'background' // camera CP1: cut out the person, or keep the background
 export type Clip = 'inside' | 'outside' // the show composition: inside or outside the scene's frame (scenes/frame.ts)
 /** A layer's place at the composite (design L148): x, y its centre in 0..1 of the stage, rot in degrees. */
@@ -25,7 +26,7 @@ export interface LibraryFile { v: 1; scenes: SceneDoc[] }
 export const CODE_MAX = 65536 // knob: chars of inline shader code per node
 export const TEXT_MAX = 200 // knob: chars of a text input's value (native/text)
 export const LAYERS_MAX = 8 // knob (GPU engine D7): the panel's "+ layer" and edit.ts's insertLayer read it too
-const BLENDS: readonly string[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge'] satisfies Blend[]
+const BLENDS: readonly string[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge', 'mask'] satisfies Blend[]
 const MASKS: readonly string[] = ['person', 'background'] satisfies MaskMode[]
 const CLIPS: readonly string[] = ['inside', 'outside'] satisfies Clip[]
 const SHAPES: readonly string[] = ['sine', 'tri', 'saw', 'square', 'random'] satisfies Shape[]
