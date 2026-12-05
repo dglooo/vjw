@@ -719,7 +719,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** 4.1, 3.3.
 
 
-#### 4.3 [ ] Link grammar: `below`, `layer:<name>`, `input`, `// @image alpha` (pure)
+#### 4.3 [x] Link grammar: `below`, `layer:<name>`, `input`, `// @image alpha` (pure)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a code can name what it reads from the layer stack, and can keep its alpha.
 - **Files:** `fx/toy.ts`, `fx/glsl.ts`; tests in `fx/toy.test.ts`, `fx/glsl.test.ts`.
@@ -729,6 +729,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing (no binding yet).
 - **Needs:** 3.1, 4.1.
+
+> **Drift from 4.3 (merged after 44691f0):** `fx/toy.ts`: channel sources `below`, `input`, `layer:<name>` (`LAYER_NAME` = `/^[a-z0-9_-]{1,32}$/` now lives in `fx/toy.ts`, imported by `doc.ts` — `toy.ts` must stay import-free, Node runs it via `shaderfile.ts`); a bad name = comment + rule-2 warning; `// @image alpha` → `ToyPass.alpha`, `wrapToy(code, alpha?)` drops `_o.a = 1.0`, `toyDef` sets `alpha: 'straight'` (read by `gl/scene.ts` `straight()`); `resolveLink(doc, i, name)` typed by shape, returns the lowest same-name layer below `i`. Until 4.4: link channels bind `undefined` → read black, no error; `input` on a generator raises no issue yet (T-LNK3). **MUST-FIX in 4.4 (flash safety, I-FL1):** in a legacy scene the node limiter (`live.ts` ≈ 440, the `LIMIT` program ≈ 186-193) measures the rgb of the raw image only; a `// @image alpha` toy's visible light is rgb × a after the composite, so an alpha-only flicker escapes it. Post scenes are covered by the scene limiter. Fix: measure premultiplied (rgb × a) for a straight-alpha def, with a headless T-test (alpha-only 8 Hz flicker → limited). No push to master before this lands. Also: buffer passes force alpha 1 (`wrapToy`) — a Shadertoy buffer keeping state in `.a` loses it (note for 3.4 / the guide); the guide's `@channel` list is stale (3.4 / 10.7).
 
 #### 4.4 [ ] `gl/live.ts`: bind `below`, `layer:<name>`, `input`
 Invoke the `ponytail` skill (full) before writing code.
