@@ -65,6 +65,8 @@ const pointMain = (count: number) => `void main() {
 // A corner of segment k's quad (a strip of 4 by gl_VertexID): end _e (vertex 2k + _e), side gl_VertexID >> 1. Each corner
 // reads both ends; an end behind the eye is cut at the near plane (it would flip through the screen). Its across
 // offset _d runs ±(half width + .5 px) in px: gl_Position.w = 1, so it interpolates linearly on screen.
+// ponytail: butt ends, smoothed across only; a thick polyline shows a notch at a sharp joint: extend each end by its
+// half width (or add round caps) when one does.
 const lineMain = (count: number) => `void main() {
   int _e = gl_VertexID & 1;
   vec3 _p, _q; float _w, _u; vec4 _k, _l;
