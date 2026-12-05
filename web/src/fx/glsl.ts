@@ -67,10 +67,11 @@ export function wrapToy(code: string) {
 }
 
 /** A toy's compile log, its line numbers already in the code (live.ts toyLog), as the shader editor lists it: one entry
- *  per ERROR line; line 0 when it names no line of the code's `lines` (main(), a missing mainImage). A log without an
- *  ERROR line (a link failure, a length error) is one entry, line 0. */
-export function toyErrors(log: string, lines: number): { line: number; msg: string }[] {
-  const errs = [...log.matchAll(/^\s*ERROR:\s*\d+:(-?\d+):\s*(.*)$/gm)].map(([, n, msg]) => ({ line: +n >= 1 && +n <= lines ? +n : 0, msg }))
+ *  per ERROR line; line 0 when it names no line of the code's `lines` (main(), a missing mainImage). `pass`: a
+ *  multipass toy's log names its pass where GL writes the source string number (`ERROR: B:12: …`); a number names
+ *  none. A log without an ERROR line (a link failure, a length error) is one entry, line 0. */
+export function toyErrors(log: string, lines: number): { pass?: string; line: number; msg: string }[] {
+  const errs = [...log.matchAll(/^\s*ERROR:\s*(\w+):(-?\d+):\s*(.*)$/gm)].map(([, at, n, msg]) => ({ ...(/\D/.test(at) && { pass: at }), line: +n >= 1 && +n <= lines ? +n : 0, msg }))
   return errs.length ? errs : [{ line: 0, msg: log.trim() }]
 }
 

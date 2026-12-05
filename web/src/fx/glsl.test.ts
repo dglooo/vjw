@@ -1,9 +1,69 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
+import type { NodeDoc } from '../doc'
 import engineSrc from '../gl/engine.ts?raw'
+import { toyDef } from './catalog'
 import { commentParams, toyErrors, wrapToy, wrapTransition } from './glsl'
+
+// toyDef lives in the catalog, whose natives take the page's WebGL, Butterchurn and the audio input at import
+vi.mock('../gl/engine', () => ({ fullscreenProgram: () => () => {}, program: () => ({}), renderTarget: () => ({ fit() {} }), gl: {} }))
+vi.mock('butterchurn', () => ({ default: {} }))
+vi.mock('../audio/input', () => ({ analyser: {}, ctx: {} }))
+vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), createTexture: () => ({}) }))
 
 const count = (s: string, part: string) => s.split(part).length - 1
 const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n'
+const examples = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+
+/** toyDef before GPU engine 1.2 (catalog.ts at 6bec57f), frozen: the def a code without a directive keeps. */
+const today = (n: NodeDoc) => {
+  const w = wrapToy(`#define HW_PERFORMANCE 1\n${n.code}`)
+  return { id: n.ref, name: 'Shadertoy', kind: 'generator', credit: n.credit ?? '', glsl: 300, passes: [{ persistent: false, float: false }], ...w, prefixLines: w.prefixLines + 1 }
+}
+
+describe('toyDef', () => {
+  test("T-A1 a code without a directive builds today's def: every editor example and 2 slider toys", () => {
+    const codes = [
+      ...Object.values(examples),
+      'uniform float gain; // = 0.5\nuniform vec3 tint; // = vec3(1.0, 0.5, 0.25)\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(tint * gain, 1.0); }',
+      'uniform int steps; // = 8\nuniform bool on; // = true\nuniform vec2 at; // = vec2(0.5)\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(at * float(steps), on ? 1.0 : 0.0, 1.0); }',
+    ]
+    codes.forEach((code, i) => {
+      const n = { ref: `toy/t-a1-${i}`, code, credit: i % 2 ? `credit ${i}` : undefined }
+      expect(toyDef(n), code.slice(0, 60)).toEqual(today(n))
+    })
+  })
+
+  test('T-DEF1 two buffers and an image: 3 passes in the order written, their targets, sizes, channels and programs', () => {
+    const main = (body: string) => `void mainImage(out vec4 c, in vec2 p) { c = ${body}; }`
+    const def = toyDef({ ref: 'toy/t-def1', code: [
+      '// @buffer A 64x32', '// @channel0 A', main('texture(iChannel0, p / iResolution.xy) + 0.1'),
+      '// @buffer B', '// @channel1 A', 'uniform float gain; // = 0.5', main('gain * texture(iChannel1, p / iResolution.xy)'),
+      '// @image', '// @channel0 B', main('texture(iChannel0, p / iResolution.xy)'),
+    ].join('\n') })
+    expect(def.passes.map((p) => ({ ...p, fs: undefined }))).toEqual([
+      { target: 'A', persistent: true, float: true, width: '64', height: '32', channels: ['A', 'noise', 'noise', 'noise'] },
+      { target: 'B', persistent: true, float: true, channels: ['audio', 'A', 'noise', 'noise'] },
+      { persistent: false, float: false, channels: ['B', 'noise', 'noise', 'noise'] },
+    ])
+    const [a, b, image] = def.passes
+    expect(image.fs).toBeUndefined() // the image draws with the def's program
+    for (const [fs, at] of [[a.fs!, '#line 1\n// @buffer A 64x32\n'], [b.fs!, '#line 4\n// @buffer B\n'], [def.fs, '#line 8\n// @image\n']] as const) {
+      expect(fs.startsWith(`${wrapToy('').fs.split('\nvoid main()')[0]}#define HW_PERFORMANCE 1\n${at}`), at).toBe(true) // today's header, then the pass
+      expect(count(fs, 'void mainImage'), at).toBe(1)
+    }
+    expect(def.inputs.map((i) => i.name)).toEqual(['gain']) // B's slider is the node's: every pass that declares it reads it
+    expect(def.prefixLines).toBe(0) // #line numbers the log in the code's lines
+  })
+
+  test('T-DEF3 #include <line> lands once in each pass: from // @common, from the pass, written twice', () => {
+    const def = toyDef({ ref: 'toy/t-def3', code: [
+      '// @common', '#include <line>',
+      '// @buffer A', '#include <line>', 'void mainImage(out vec4 c, in vec2 p) { c = vec4(lineAA(p, vec2(0.0), iResolution.xy, 2.0)); }',
+      '// @image', '#include <line>', '#include <line>', 'void mainImage(out vec4 c, in vec2 p) { c = vec4(lineD(p, vec2(0.0), vec2(9.0))); }',
+    ].join('\n') })
+    for (const fs of [def.passes[0].fs!, def.fs]) expect(count(fs, 'float lineD(')).toBe(1)
+  })
+})
 
 describe('commentParams', () => {
   test('a float default, a non-numeric comment and a vec2 default', () => {
@@ -93,6 +153,15 @@ describe('toyErrors', () => {
 
   test('a log with no ERROR line (a link failure, a length error) is one entry with no line', () => {
     expect(toyErrors('failed to link\n', 5)).toEqual([{ line: 0, msg: 'failed to link' }])
+  })
+
+  test('T-DEF2 a multipass log (#line numbers, the pass in the source string slot) gives { pass, line, msg }', () => {
+    const log = "ERROR: B:12: 'x' : undeclared identifier\nWARNING: A:3: 'y' : unused\nERROR: image:31: past the code\nERROR: 0:7: a plain toy's"
+    expect(toyErrors(log, 30)).toStrictEqual([
+      { pass: 'B', line: 12, msg: "'x' : undeclared identifier" },
+      { pass: 'image', line: 0, msg: 'past the code' },
+      { line: 7, msg: "a plain toy's" },
+    ])
   })
 })
 
