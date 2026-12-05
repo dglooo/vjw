@@ -22,7 +22,7 @@ import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
 import { createDirector, type Shot } from './director'
 import type { SceneId } from './doc'
-import { dirty, docs } from './edit'
+import { dirty, docs, nextScene } from './edit'
 import { tiles } from './editor/tiles'
 import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
@@ -652,7 +652,10 @@ function frame(now: number) {
   const id = shot.to ?? shot.from // the incoming scene as soon as a fade starts: the name shown, the scene edited
   const { doc, errors } = live(id)
   const snap = store.getSnapshot()
-  if (id !== snap.edited) edits.clear() // undo is per edited scene (design S3): open, Save as, the autopilot
+  if (id !== snap.edited) {
+    edits.clear() // undo is per edited scene (design S3): open, Save as, the autopilot
+    nextScene() // and the AI's rev moves on: a base read on the last scene never passes here (plan 10.3)
+  }
   const genre = doc.genre ?? null // its genre profile: the next frame puts it in force, the audio chip names it
   if (doc.name !== snap.sceneName || id !== snap.edited || genre !== snap.sceneGenre) store.patch({ sceneName: doc.name, edited: id, sceneGenre: genre })
   if (presetDue?.scene === id) {

@@ -217,13 +217,23 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     return opened((unmarked.length ? unmarked : last).map((d) => d.id))
   }
 
-  /** Every caller is a hand path (Save, Save as, Import; a star too), so the stored copy has no `ai` (design C5 rule 1).
-   *  ponytail: the relay's save (plan 10.x, deferred) needs its own way in that keeps `ai`. */
-  async function put(doc: SceneDoc) {
-    const d = own({ ...doc, ai: undefined, created: doc.created ?? user.get(doc.id)?.created ?? Date.now() })
+  /** `d` into IndexedDB and the list. */
+  async function store(d: SceneDoc) {
     await db.put(d)
     user.set(d.id, d)
     if (!kv.getItem(PERSISTED)) void globalThis.navigator?.storage?.persist().then((ok) => ok && kv.setItem(PERSISTED, '1'))
+    notify()
+  }
+  /** Every caller is a hand path (Save, Save as, Import; a star too), so the stored copy has no `ai` (design C5 rule 1).
+   *  The relay's save has its own way in: putAi. */
+  const put = async (doc: SceneDoc) => store(own({ ...doc, ai: undefined, created: doc.created ?? user.get(doc.id)?.created ?? Date.now() }))
+  function mark(m: Mark, id: SceneId, on: boolean) {
+    const s = new Set(marks[m])
+    if (on) s.add(id)
+    else s.delete(id)
+    marks = { ...marks, [m]: s }
+    keep(m)
+    disk?.write(file())
     notify()
   }
 
@@ -269,6 +279,15 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     all,
     /** Stores a user scene, new or over the one with its id. Rejects an invalid scene or a built-in's id. */
     put,
+    /** The relay's save (design C5 rule 1, C10; plan 10.3): `doc` stored with `ai: true` and `star: false` (its `created`
+     *  the stored copy's, or now), and the rework mark set, so it stays out of the rotation. Rejects an id a hand saved
+     *  (a stored scene without `ai`) or a built-in's: no relay call changes a scene the user saved. */
+    async putAi(doc: SceneDoc) {
+      const was = user.get(doc.id)
+      if (was && !was.ai) throw new Error(`${doc.id} "${was.name}" was saved by hand: an AI save never writes over it`)
+      await store(own({ ...doc, ai: true, star: false, created: was?.created ?? Date.now() }))
+      mark('rework', doc.id, true)
+    },
     async del(id: SceneId) {
       await db.del(id)
       user.delete(id)
@@ -291,15 +310,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     },
     /** The marks: a new Set per change, so each is its own snapshot. */
     marks: () => marks,
-    mark(m: Mark, id: SceneId, on: boolean) {
-      const s = new Set(marks[m])
-      if (on) s.add(id)
-      else s.delete(id)
-      marks = { ...marks, [m]: s }
-      keep(m)
-      disk?.write(file())
-      notify()
-    },
+    mark,
     /** The user's presets of a ref (presets.ts), oldest first; a new array per change. */
     presets: (ref: string): readonly Preset[] => presets[ref] ?? [],
     /** Keeps `values` as the user's preset `name` of `ref`, over one of that name (which moves to the end). */
