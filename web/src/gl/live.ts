@@ -27,7 +27,9 @@ import { between, factory, glideTo, MORPH_S, presetOf, savable, type Glide } fro
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
 import { edits } from '../undo'
-import { audioTex, copy, draw, fullscreenProgram, gl, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
+import { caps } from './caps'
+import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
+import { finish } from './finish'
 import { boundStep, limitFade, toyStep, type Chain, type FlashState } from './post'
 import { straight, type Native, type NativeDef } from './scene'
 
@@ -57,6 +59,9 @@ export interface Live {
   /** GPU3D N7: every layer's generator is hidden (native/model loading, native/camera without a picture), so a render
    *  draws black. The tile bake waits on it. */
   hidden(): boolean
+  /** The frames its limiters held back (k < 1): its nodes' toy limiters, a post scene's scene limiter (M3, `stats`).
+   *  Counted up to PAGE_AGE frames (½ s) late (readK). */
+  readonly limited: number
 }
 
 /** A built node: a native, or a shader program and its passes; `u` holds its values (+ the ISF uniforms). The passes
@@ -164,8 +169,10 @@ const free = (t: Target) => {
 // frame. ISF effects and the other natives are not touched: their light is gated at their ⚡ inputs. native/video is:
 // a user's clip brings its own light (backlog 8). A vs3 native is while its look is above its stock light (S3d, Native
 // hot()): `fade` (post.ts limitFade) 0 limits it, 1 is off (it draws straight into dst), in between FADE shows the limited
-// frame (kept in hist for the next frame) mixed toward the frame as drawn.
-interface Limiter { raw: Target; hist: Target; state: Target[]; t: number; fade: number }
+// frame (kept in hist for the next frame) mixed toward the frame as drawn. A post scene's scene limiter (GPU engine 2.4,
+// design §7) is the same: the finish draws into its `raw`, limit() finishes it into the shot. `held`: its scene's count.
+interface Held { n: number }
+interface Limiter { raw: Target; hist: Target; state: Target[]; t: number; fade: number; held: Held }
 const GAP = 0.25 // knob: s without a frame after which the limiter starts again from the toy as drawn
 const LIMIT = fullscreenProgram(`#version 300 es
 precision highp float;
@@ -203,7 +210,54 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   o = mix(texelFetch(uHist, p, 0), texelFetch(uRaw, p, 0), uFade);
 }`)
-const limiter = (fade = 0): Limiter => ({ raw: renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR }), hist: renderTarget(false, true), state: [renderTarget(true), renderTarget(true)], t: -Infinity, fade })
+const limiter = (held: Held, fade = 0): Limiter => ({ raw: renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR }), hist: renderTarget(false, true), state: [renderTarget(true), renderTarget(true)], t: -Infinity, fade, held })
+const freeLim = (m: Limiter) => [m.raw, m.hist, ...m.state].forEach(free)
+// `limited` without a stall (editor/tiles.ts read()/poll()): limit() reads its new state texel (LIMIT's [mean, k]) into
+// the next slot of a pixel-pack page; a page full or PAGE_AGE frames old gets a fence, and countHeld() reads the pages the
+// GPU got past, k < 1 a held frame. One getBufferSubData per page: it costs ≈ .3 ms of main thread on the M4 (post.mjs),
+// so not one per limiter per frame. The state is RGBA16F (read as FLOAT), or RGBA8 without half-float targets (1 = 255).
+const SLOTS = 64 // knob: k texels per page
+const PAGE_AGE = 30 // knob: frames (engineFrame) a page stays open: the count's lag
+const PX = caps.half ? 16 : 4 // bytes per texel read
+const K = caps.half ? new Float32Array(4 * SLOTS) : new Uint8Array(4 * SLOTS)
+const reads: { pbo: WebGLBuffer; sync: WebGLSync; held: Held[] }[] = []
+const spare: WebGLBuffer[] = []
+let page: { pbo: WebGLBuffer; held: Held[]; at: number } | null = null
+function readK(held: Held) {
+  if (reads.length > 8) return // ponytail: fences that never pass (a lost context) stop the count, not the frame
+  if (!page) {
+    let pbo = spare.pop()
+    if (!pbo) {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, (pbo = gl.createBuffer()))
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, PX * SLOTS, gl.STREAM_READ)
+    }
+    page = { pbo, held: [], at: engineFrame() }
+  }
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, page.pbo)
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, caps.half ? gl.FLOAT : gl.UNSIGNED_BYTE, PX * page.held.length)
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+  if (page.held.push(held) === SLOTS) fence()
+}
+function fence() {
+  reads.push({ pbo: page!.pbo, held: page!.held, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)! })
+  page = null
+}
+function countHeld() {
+  if (page && engineFrame() - page.at >= PAGE_AGE) fence()
+  while (reads.length) {
+    const r = reads[0]
+    const st = gl.clientWaitSync(r.sync, 0, 0)
+    if (st === gl.TIMEOUT_EXPIRED) return
+    reads.shift()
+    gl.deleteSync(r.sync)
+    spare.push(r.pbo)
+    if (st === gl.WAIT_FAILED) continue
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, r.pbo)
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, K, 0, 4 * r.held.length)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    r.held.forEach((h, i) => K[4 * i + 1] < (caps.half ? 1 : 255) && h.n++)
+  }
+}
 /** The limited toy into `dst`, from what it drew into `m.raw` (fitted to dst) this frame; `dt`, `time`: real s; `fade`:
  *  the share of the frame as drawn in dst (a vs3 look turning off, S3d). */
 function limit(m: Limiter, dst: Target, dt: number, time: number, first: boolean, fade = 0) {
@@ -213,6 +267,7 @@ function limit(m: Limiter, dst: Target, dt: number, time: number, first: boolean
   const [s0, s1] = m.state
   bindFramebufferInfo(gl, s1)
   LIMIT({ uRaw: m.raw.attachments[0], uState: s0.attachments[0], uStep: toyStep(dt), uFirst: first })
+  readK(m.held) // s1 is bound
   m.hist.fit(dst.width, dst.height) // persistent: a resize resamples the last output
   bindFramebufferInfo(gl, dst)
   MIX({ uRaw: m.raw.attachments[0], uHist: m.hist.attachments[0], uState: s1.attachments[0] })
@@ -291,6 +346,11 @@ void main() {
 }`)
 const cd: Record<string, unknown> = { uAcc: null, uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME } // reused like cu
 const scratch = renderTarget() // module level, shared by every scene: difference/dodge's old-acc copy, fit at use
+// A post scene's composite destination (GPU engine 2.4, design C2): RGBA16F (RGBA8 without half-float targets: the finish
+// then gets clamped values, one warning), module level, shared like `temps` (a fade's scenes draw one after the other),
+// fit at use to the shot. A tile has its own at its size.
+const hdr = renderTarget(true)
+let warned = false
 let built = 0 // buildLayer calls (__cam.builds(), the camera harness's B7)
 export const builds = () => built
 
@@ -313,6 +373,14 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   const tmp = own ? [renderTarget(), renderTarget()] : temps // a tile's own ping-pong, at its size
   if (own) for (const t of tmp) t.fit(...own.size)
   const onsets = own ? [] : flashOnsets // a tile never spends the preview's flash budget
+  const held: Held = { n: 0 } // Live.limited
+  // A post scene (doc.post, GPU engine 2.4): `post` its built native/finish (null: none, or it failed: the scene draws as
+  // before), `sl` its scene limiter (made at its first frame; a tile has none), `hdrOwn` a tile's composite target, `pf`
+  // the finish's frame: the stage's clock at the shot's size.
+  let post: Node | null = null
+  let sl: Limiter | undefined
+  let hdrOwn: Target | undefined
+  const pf = {} as FrameInput
 
   const fail = (msg: string) => {
     if (errors.includes(msg)) return null // rebind() meets a bad binding again
@@ -321,9 +389,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     return null
   }
 
-  function node(n: NodeDoc): Node | null {
+  /** `fixed`: its def, not looked up (the post node: native/finish is not in the catalog). */
+  function node(n: NodeDoc, fixed?: NativeDef): Node | null {
     const toy = toyOf(n)
-    const def = toy ?? catalog.get(n.ref)
+    const def = fixed ?? toy ?? catalog.get(n.ref)
     if (!def) return fail(`unknown ref ${n.ref}`)
     const u: Record<string, unknown> = { ...defaults(def), ...n.values }
     const events = def.inputs.filter((x) => x.type === 'event').map((x) => x.name)
@@ -331,7 +400,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       // native/video: a user's clip carries its own light (a filmed strobe), so it runs under the toy limiter too; a vs3
       // look (hot()) only while it is above its stock light, off (fade 1) until then (S3d)
       const native = (def as NativeDef).create(gl, own?.size)
-      return { def, native, u, events, passes: [], w: 0, h: 0, frames: 0, images: null, lim: own ? undefined : native.hot ? limiter(1) : def.id === 'native/video' ? limiter() : undefined }
+      return { def, native, u, events, passes: [], w: 0, h: 0, frames: 0, images: null, lim: own ? undefined : native.hot ? limiter(held, 1) : def.id === 'native/video' ? limiter(held) : undefined }
     }
     const { vs, fs, passes, inputs, textures = {} } = def as ShaderDef
     const tp = toy && toyPasses(n, own?.size ?? shotSize())
@@ -349,7 +418,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     const tex = (p: PassDef) => ({ ...(p.filter === 'nearest' && { minMag: gl.NEAREST }), ...(p.filter === 'mipmap' && { min: gl.LINEAR_MIPMAP_LINEAR }), ...(p.wrap && { wrap: gl.REPEAT }) }) // a synScene TARGET's sampling
     const pairs = passes.map((p, j) => (at[j] === j ? [renderTarget(p.float, p.persistent, tex(p)), renderTarget(p.float, p.persistent, tex(p))] : null))
     const x: Node = {
-      def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter() : undefined, toy: tp,
+      def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter(held) : undefined, toy: tp,
       passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...(p.fs !== undefined && { info: program(vs, p.fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
     }
     // ponytail: each node loads its own copy, so a library tile bakes (1 frame) before its images land; share a cache
@@ -407,6 +476,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         if (x) bindInto(x.u, x.def.inputs, { ...defaults(x.def), ...n.values }, n.bind, n.ref, old, x.def.flash)
       })
     })
+    const p = doc().post
+    if (post && p) bindInto(post.u, post.def.inputs, { ...defaults(post.def), ...p.values }, p.bind, p.ref, old, post.def.flash)
   }
 
   /** A pass's WIDTH/HEIGHT expression in px, or the node's size without one (or when it fails). */
@@ -449,10 +520,11 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   /** One node into `dst` on its layer's clock; returns the texture it produced: dst's, or its last pass's TARGET. */
   function run(n: Node, l: Layer, f: FrameInput, dt: number, src: WebGLTexture | null, dst: Target, s: Sources, w: number) {
     let out = dst
+    const m = post ? undefined : n.lim // a post scene runs no node limiter: its scene limiter stands behind every node (design §7)
     if (n.native) {
-      const was = n.lim?.fade
-      if (n.lim && n.native.hot) n.lim.fade = limitFade(n.lim.fade, n.native.hot(n.u as Record<string, Value>), f.dt) // a vs3 look (S3d)
-      const lim = n.lim && n.lim.fade < 1 ? n.lim : undefined // none: straight into dst (a vs3 look at its stock light)
+      const was = m?.fade
+      if (m && n.native.hot) m.fade = limitFade(m.fade, n.native.hot(n.u as Record<string, Value>), f.dt) // a vs3 look (S3d)
+      const lim = m && m.fade < 1 ? m : undefined // none: straight into dst (a vs3 look at its stock light)
       if (lim) (out = lim.raw).fit(dst.width, dst.height) // a limited native (native/video, a hot vs3 look): limit() finishes it into dst
       bindFramebufferInfo(gl, out)
       const fl = Object.assign(l.f, f) // no allocation: the layer's own copy, on its clock and at its size
@@ -460,6 +532,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.dt = dt
       fl.width = dst.width
       fl.height = dst.height
+      fl.hdr = !!post
       n.native.draw(fl, n.u as Record<string, Value>, src, s, l.blend) // a native filter reads src; null for a generator
       if (lim) limit(lim, (out = dst), f.dt, f.time, was === 1, lim.fade) // on from off: as drawn; a first frame: limit()'s gap rule (t starts at -∞)
     } else {
@@ -480,9 +553,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       for (let j = 0; j < n.passes.length; j++) {
         const { p, pair, info, ch } = n.passes[j]
         if (n.over && pair) continue // above the byte cap (resize()): its buffers stay unfitted
-        const to = pair ? pair[1] : n.lim ? n.lim.raw : dst // A4: limit() finishes only the pass that writes the output
+        const to = pair ? pair[1] : m ? m.raw : dst // A4: limit() finishes only the pass that writes the output
         if (!pair || !ch) out = to // the node's output: a toy's image pass, ISF's and syn's last pass (a TARGET too)
-        if (to === n.lim?.raw) to.fit(dst.width, dst.height)
+        if (to === m?.raw) to.fit(dst.width, dst.height)
         bindFramebufferInfo(gl, to)
         if (n.over) {
           gl.clearColor(0, 0, 0, 1)
@@ -500,7 +573,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         pair.reverse() // what it drew is now the one later passes (and the next frame) read
         n.u[p.target!] = pair[0].attachments[0]
       }
-      if (n.lim) limit(n.lim, (out = dst), f.dt, f.time, n.frames === 1)
+      if (m) limit(m, (out = dst), f.dt, f.time, n.frames === 1)
     }
     for (const e of n.events) n.u[e] = false
     return out.attachments[0]
@@ -508,7 +581,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
   // A masked layer holds one camera user (K-3); a tile's holds none (N-4), so a library bake or hover never spawns a host.
   const buildLayer = (l: LayerDoc): Layer => (built++, {
-    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen), ...l.fx.map(node)], v: { opacity: l.opacity, speed: l.speed, res: l.res }, t: 0,
+    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res }, t: 0,
     f: {} as FrameInput, small: l.res < 1 ? renderTarget() : null, muted: false,
   })
 
@@ -520,7 +593,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     new Set(n.passes.flatMap((x) => x.pair ?? [])).forEach(free) // a shared pair once
     n.images?.forEach((t) => gl.deleteTexture(t))
     n.images = null
-    if (n.lim) [n.lim.raw, n.lim.hist, ...n.lim.state].forEach(free)
+    if (n.lim) freeLim(n.lim)
     n.lim = undefined
   }
   function freeLayer(l: Layer) {
@@ -532,17 +605,31 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   function dispose() {
     layers.forEach(freeLayer)
     layers = []
+    freeNode(post)
+    post = null
+    if (sl) freeLim(sl)
+    if (hdrOwn) free(hdrOwn)
+    sl = hdrOwn = undefined
     if (own) tmp.forEach(free)
   }
 
   layers = doc().layers.map(buildLayer)
+  const pd = doc().post
+  if (pd) {
+    post = pd.ref === finish.id ? node(pd, finish) : fail(`post.ref: ${pd.ref} is not ${finish.id}`)
+    if (post && !caps.half && !warned) {
+      warned = true // one warning per session
+      console.warn('no half-float targets (EXT_color_buffer_float): a post scene composites in RGBA8, its finish gets clamped values')
+    }
+  }
   bindAll()
   return {
     get doc() {
       return doc()
     },
     errors,
-    render(f, s, acc) {
+    render(f, s, out) {
+      countHeld()
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
       if (gliding) {
         // before the bindings: a bound input's binding still drives it (the glide moves its rest)
@@ -558,6 +645,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         else if (x.type === 'bool' || x.type === 'event') [x.u[x.name], x.state.held] = level(x.type, y, x.state.held)
         else x.u[x.name] = x.type === 'long' ? Math.round(y) : y
       }
+      const acc = post ? (own ? (hdrOwn ??= renderTarget(true)) : hdr) : out // the layers' destination: a post scene's is float
+      if (post) acc.fit(out.width, out.height)
       SIZE[0] = acc.width
       SIZE[1] = acc.height
       const d = new Date()
@@ -616,6 +705,16 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           gl.disable(gl.BLEND)
         }
       }
+      if (!post) return
+      // The finish tone-maps hdr into the scene limiter's raw (RGBA8), and limit() finishes that into the shot: the one
+      // limiter of a post scene runs after the curve (design §7). A tile has none: the finish draws into its target.
+      const lim = own ? undefined : (sl ??= limiter(held))
+      lim?.raw.fit(out.width, out.height)
+      bindFramebufferInfo(gl, lim?.raw ?? out)
+      Object.assign(pf, f).width = out.width // the stage's clock (not a layer's), the shot's size
+      pf.height = out.height
+      post.native!.draw(pf, post.u as Record<string, Value>, acc.attachments[0])
+      if (lim) limit(lim, out, f.dt, f.time, false) // a first frame: limit()'s gap rule (t starts at -∞)
     },
     dispose,
     set(p, input, v) {
@@ -699,6 +798,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       return bound.find((x) => x.u === u && x.name === name && x.i === i)?.y
     },
     hidden: () => layers.every((l) => !!l.nodes[0]?.native?.hidden?.()),
+    get limited() {
+      return held.n
+    },
   }
 }
 

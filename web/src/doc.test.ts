@@ -90,6 +90,19 @@ describe('parseScene', () => {
     expect(parseLibrary({ v: 1, scenes: [doc({ genre: 'house' }), doc({ id: 'u-2', genre: 'polka' })] }).map((d) => d.genre)).toEqual(['house', undefined]) // an import keeps both scenes
   })
 
+  test('T-POST1 post: native/finish parses as a node; another ref fails; a doc without post round-trips byte-equal', () => {
+    const post = { ref: 'native/finish', values: { exposure: 1.5, bloom: 0.1 }, bind: { radius: B } }
+    expect(parseScene(doc({ post }))).toStrictEqual(doc({ post }))
+    expect(parseScene(doc({ post: { ref: 'native/finish', junk: 1 } })).post).toStrictEqual({ ref: 'native/finish' })
+    expect(() => parseScene(doc({ post: { ref: 'native/tunnel' } }))).toThrow(/^post\.ref: /)
+    expect(() => parseScene(doc({ post: {} }))).toThrow(/^post\.ref: /)
+    expect(() => parseScene(doc({ post: { ref: 'native/finish', values: { exposure: NaN } } }))).toThrow(/^post\.values\.exposure: /)
+    expect(() => parseScene(doc({ post: 'native/finish' }))).toThrow(/^post: not an object/)
+    expect(parseScene(doc())).not.toHaveProperty('post')
+    // a stored doc (parseScene's key order) serialises exactly as before: the built-ins' sources order some keys otherwise
+    for (const d of [doc({ created: 1, genre: 'dnb' }), withLayer({ mask: 'person', clip: 'inside' }), ...BUILTIN.map(parseScene)]) expect(JSON.stringify(parseScene(JSON.parse(JSON.stringify(d))))).toBe(JSON.stringify(d))
+  })
+
   test('code may be exactly CODE_MAX chars; opacity, speed and res clamp', () => {
     expect(parseScene(withLayer({ gen: { ref: 'a', code: 'x'.repeat(65536) } })).layers[0].gen.code).toHaveLength(65536)
     expect(parseScene(withLayer({ opacity: 2, speed: 9, res: 0.1 })).layers[0]).toMatchObject({ opacity: 1, speed: 4, res: 0.25 })
