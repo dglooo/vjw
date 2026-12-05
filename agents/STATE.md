@@ -9,6 +9,7 @@
 **Specs:** `thoughts/spec_veejay_wizard.md` + `spec_effects`, `spec_audio_reactivity`, `spec_td_look`, `spec_effect_editor`, `spec_camera`. **Process:** `thoughts/creative-engineering-sdlc-v1.2.md` (SDLC v1.2, 2026-11-15; our adaptation = CLAUDE.md § Agents + § Task tiers). **Team (revision 2026-11-15):** Fable 5.2 max = system-designer / planner / creative-director; Opus 5.5 max = frontend-coder / audio-dsp / architecture-skeptic; researcher Opus high; Haiku 5.5 high = test-architect / creative-qa / tester (AV QA); security-auditor disabled.
 
 ### Where we stopped
+- **GATE g2b ✅** (358c40d, lead-run): PIN 33/33 PASS; H2 legacy PASS (b on; vs3-synapse luma .212 vs .213–.23, informational, PIN-identical: noise), multipass PASS, post PASS. Tag `gpu-2.4`.
 - **GPU 2.4 ✅ MERGED** (358c40d, gates 1080/1080): `SceneDoc.post` → RGBA16F composite → native/finish → scene limiter after the curve; legacy path unchanged (coder PIN 33/33). Lead gate g2b running (PIN + H2 legacy/multipass/post). Running: 1.5. Next: 2.5 (live.ts) after g2b.
 - **GPU 1.4 ✅ MERGED** (gates 1079/1079): G shows `B:16 msg` + amber warnings; push answers carry `warnings`. Next: 1.5 (library + examples + guide + CLI/skill) ‖ 2.4 running.
 - **GATE g1 ✅** (dev ca73d63, lead-run: PIN 33/33 PASS, H2 legacy PASS with rule (b) on vs the AT=2 base, H2 multipass PASS; vs3-synapse luma .206 vs band .213–.239 informational, PIN-identical, vs3 untouched → noise). **S.2 ✅ MERGED** (gates 1075): `restore.ts` restorePlan, `aidb.ts` vjw-ai (ring, parked newest 5). Running: 2.4 (live.ts) ‖ 1.4.
