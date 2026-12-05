@@ -123,12 +123,12 @@ test('T-PT4 an f32 buffer is an RGBA32F pair, 2 x 16 bytes a texel; a geometry p
 })
 
 test('T-LIB1 every fx/lib/*.glsl opens with a licence or credit comment', () => {
-  expect([...LIB.keys()]).toEqual(expect.arrayContaining(['line', 'noise', 'raymarch', 'rot', 'sdf', 'tone']))
+  expect([...LIB.keys()]).toEqual(expect.arrayContaining(['line', 'noise', 'points', 'raymarch', 'rot', 'sdf', 'tone']))
   for (const [name, src] of LIB) expect(/^(\/\/.*\n)+/.exec(src)?.[0], name).toMatch(/Credit:|Licen[cs]e/)
 })
 
-test('T-EX1 the two multipass examples split with no issue and no warning, into their passes', () => {
-  for (const [file, names] of [['feedback-trails', ['A', 'image']], ['reaction-diffusion', ['A', 'B', 'C', 'D', 'image']]] as const) {
+test('T-EX1 the multipass examples split with no issue and no warning, into their passes', () => {
+  for (const [file, names] of [['feedback-trails', ['A', 'image']], ['reaction-diffusion', ['A', 'B', 'C', 'D', 'image']], ['points-morph', ['A', 'points', 'lines']]] as const) {
     const r = splitToy(shaders[`../editor/shaders/${file}.glsl`], LIB)
     expect({ issues: r.issues, warnings: r.warnings, passes: r.passes.map((p) => p.name) }, file).toEqual({ issues: [], warnings: [], passes: names })
   }
