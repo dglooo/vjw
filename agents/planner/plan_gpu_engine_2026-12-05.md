@@ -811,7 +811,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 5.2 (merged 65d137e):** `fx/lib/camera.glsl`: `camUV(cam, uv[, mirror])` (stage uv → frame uv: v flip, cover fit by `textureSize(cam)` vs `iResolution`, mirror by default), `camPerson(mask, c)` (.35–.65 feather), `camSobel(cam, c)` (new, not reused: `scenes/camera.ts:60-94` holds only the mask-gradient outline), `camOutline(mask, c)` (px distance to the .5 line; exact for 16:9, `ponytail:` note for 4:3); no `dFdx`, vertex-safe. Examples "camera displace" (A feedback + curl flow + Sobel cyan) and "camera points" (129 600 points, file-stem label, not "Body of points"). Guide § 9 Video + § 7 rows. **For 9.1 (owns `live.ts`):** add `uniform vec4 iCamXf` = `cam.xf` to the toy uniforms (camUv = stageUv·xf.xy + xf.zw, stage y down) and let `camUV` use it: a clip stops showing mirrored, the fit holds with Video off, `camOutline` exact for any aspect. Open: the app's drop flash (`post.ts` `postFor`) fires at dnb174 33.59 s and lands in whichever H2 camera entry covers it (entry step counts depend on the slot); SKILL.md / guide § 2 / THIRD_PARTY.md lag (backlog).
 
-#### 6.2 [ ] The finish's grade and `hit` ⚡
+#### 6.2 [x] The finish's grade and `hit` ⚡
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a scene-wide grade, and one legal way to light a hit.
 - **Files:** `gl/finish.ts`, `gl/finish.test.ts`; scratch `rows/hit.json`.
@@ -822,6 +822,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN; H2 `hit` (the twin with `post.bind.hit` on the kick), rule (a).
 - **User sees:** the grade sliders and a kick glow in the Look block.
 - **Needs:** 6.1, 2.8.
+
+> **Drift from 6.2 (merged b93e449):** `native/finish` inputs `aber` 0–4, `vignette` 0–.8, `grain` 0–2, `contrast` .5–2, `saturation` 0–2, `tint` colour (alpha = amount), `hit` 0–1 with `flash: ['hit']`; one pass: aberration taps → bloom + `bloom × hot` → exposure → contrast / saturation / tint → NaN guard + curve → vignette / grain → dither; bloom passes also run while `hot > 0`; a full hit adds 1× bloom (fixed). The Look block lists the new inputs by itself (no `Panel.tsx` change). T-FIN6 uses its own pin `fin6.pin.json` + A/A base `pin.fin6pre.json`. T-FIN7 binds `release: .05` (KICK_HIT's .2 holds a 4 Hz kick half lit: one long onset). `rows/hit.json` += `hit:cosmic-portal-hdr` (`post.bind.hit` = KICK_HIT). **H2 hit base widened by the lead** → `vs3-engine/h2.hit.base.json` (c61-pre + 2 runs on pre-6.2 dev + the coder's pre-build noise runs + vs3-synapse's 6 legacy runs); 6.2's (b) then passes 30/30; `gate.sh` passes `h2.<row>.base.json` as BASE when present. Pre-existing: bloom-glitch and vs3-limitless hit 4 steps/s in 1 of 3 runs on the pre-6.1 build (→ `agents/hardening.md`). **For 6.3:** presets hold finish inputs only; the 6.2 inputs are presettable.
 
 #### 6.3 [ ] Look presets
 Invoke the `ponytail` skill (full) before writing code.
@@ -916,7 +918,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 7.3 (merged 91d2b50):** `Live.preview(p?, buffer?)`: the toy's first output pass draws a copy of the buffer (stretched, clamped 0..1, alpha 1), other output passes draw nothing; G: an eye beside each buffer tab (A–D), cleared by a new scene, a layer pick or closing G (eye state kept per scene + layer). `panel.setToy(code, credit, layer = 0)`; 7.4's tile helper deleted. `camera` / `mask` in G's pickers. `nodeAt()` returns nothing for a gone layer. `editor.css` +2 rules. Harness: `vs3-engine/row.mjs` optional row key `"preview": "A"` (backup `.bak-7.3`); `rows/preview.json` 4 entries (RD legacy / post + two 8 Hz strobe controls); `evidence-7.3/pv73.mjs`. Open: with the eye on, the AI's still reads the buffer (stage 10, deferred); the toy limiter caps per-frame change, not the multi-frame swing (8 Hz strobe → 5–9 WCAG pairs/s on either path; the existing swing-limiter backlog item).
 
-#### 9.1 [ ] Async compile for the editor
+#### 9.1 [x] Async compile for the editor
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a many-pass edit does not freeze the stage.
 - **Files:** `gl/live.ts`, `editor/Shader.tsx`.
@@ -926,6 +928,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN.
 - **User sees:** typing in a 5-pass shader stays smooth.
 - **Needs:** 7.3.
+
+> **Drift from 9.1 (merged 5979bc6):** `setToy` is async, one lane per layer (`gl/newest.ts`, GL-free "newest edit wins", T-ASY1/2); `toyPasses` / `toyNode` take `compile = false` to run the checks first (refused code never compiles); `engine.ts` `programAsync` shares a compile already running for the same pair; Save / Save as wait for compiles in flight; a cut during a compile drops the edit; a superseded AI push answers "a newer edit replaced this code before it compiled". `iCamXf` (= `cam.xf`) declared in `camera.glsl`; `camUV(…, mirror)` true follows the app (webcam mirrored, clip as filmed); cam52 fit mismatch 0. **Not met in full:** the compile is off the main thread, but the first draw of the new programs still stalls (5 passes × 64 lines: max gap 367 ms vs 383 sync; × 256 lines: 1683 vs 1750) — probably the Metal pipeline build at first draw → optimisation backlog (no ms gates). Clip mirror / Video-off fit / 4:3 outline: UNKNOWN (not measured). Guide L221 still describes the old `camUV` (docs-lag backlog).
 
 #### 9.2 [ ] Toy program eviction and the `caps` fallbacks
 Invoke the `ponytail` skill (full) before writing code.
