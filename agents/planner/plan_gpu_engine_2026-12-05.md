@@ -597,7 +597,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from S.2 (merged):** the loss record is `Lost { stage: SceneId[]; flight?: SceneId; draft?: SceneDoc }` in localStorage `vjw.lost` (rev 3 C16 shape, not rev 2's `{ids, draft?, t}`); S.3 writes this shape. `restorePlan(lost, lib)` → `{ marks, park?, view: 'all', notice }` (`lib` = the LOADED library); a built-in in `flight` is ignored. `aidb.ts`: `vjw-ai` v1 with stores `ring` (keyPath ['id','n'], API is stage 10's) and `parked` (autoInc, newest 5); exports `aidb.park()` / `aidb.parked()`. `library.ts` exports `isBuiltin`. Notice text is English today («The graphics restarted after a GPU crash. Marked rework: …») — S.3 may switch it to Russian like S.1's notice.
 
-#### S.3 [ ] The loss handler and the boot wiring
+#### S.3 [x] The loss handler and the boot wiring
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** after a context loss the app starts normally and never replays a suspect.
 - **Files:** `app.ts`, `gl/engine.ts` (line 18 leaves), `library.ts`, `library.test.ts`; the notice in the existing overlay.
@@ -607,6 +607,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; H2 `legacy` on 3 entries (the boot path changed).
 - **User sees:** the CP3 demo.
 - **Needs:** S.1, S.2.
+
+> **Drift from S.3 (merged after 1ce6ee7):** the handler is in `app.ts` (writes `vjw.lost`, reload in a `finally`); `gl/engine.ts` line 18 is gone. The in-flight marker is an `app.ts` variable (not a localStorage key), set around `prepare()` and around each user scene's own `warm([id])` (built-ins warm in one call). Boot after a loss: view All, first pick leaves out the on-stage scenes, compile-all skipped; marks / park / notice applied after `library.load()` (dev marks file wins at load). The notice is a `store.notice` string shown in `ui/Overlay.tsx` with an OK button (closes it). `playlist()` last fallback skips rework **and trash** while an unmarked built-in remains. Harness `scratchpad/gpu-engine/lost.mjs` (cwd = the build's `web/`, `node lost.mjs <port>`; scenarios N/B/D/C). **For S.4:** the "Resume remote AI" confirm goes on that notice's OK; the loss handler in `app.ts` is where `vjw.losses` grows. **Not covered (backlog):** a loss inside an editor tile preview marks the on-stage scenes, not the tile's; a dev marks-file write before `load()` could overwrite a hand edit.
 
 #### S.4 [ ] The relay pause and the loss counter
 Invoke the `ponytail` skill (full) before writing code.
