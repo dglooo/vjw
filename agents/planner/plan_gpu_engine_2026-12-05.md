@@ -839,7 +839,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 7.1 (merged after cdc6e4c):** `editor/sections.ts`: `sections(code) → {name, line, text}[]`, `replaceSection(code, tab, text)`, `addSection(code, name)` (name 'common' | 'image' | 'A'–'D' | 'points' | 'lines'); uses `splitToy`'s exported `directive()`, no second parser. Open / load (example, import, AI push) shows the **whole** code, every tab lit (keeps Cmd+Z of a load); a tab click narrows the field to that tab in a **new textarea element** (Chrome's page undo crossed tabs). Error and warning clicks jump to tab + line. "+" offers only missing names; new sections come with starter code that compiles (Points / Lines: a ring). Harness `evidence-7.1/tabs71.mjs`; `g14.mjs` refreshed for the 3.1 form text (backup `.bak-3.1`). A harness `page.fill` into G replaces only the open tab once a tab is clicked. Pre-existing: the title stays "Shader · New shader" after an example loads.
 
-#### 7.2 [ ] Channel pickers and mode templates
+#### 7.2 [x] Channel pickers and mode templates
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** channels are picked, not typed; a new shader starts from a mode.
 - **Files:** `editor/sections.ts`, `editor/sections.test.ts`, `editor/Shader.tsx`; `editor/shaders/template-multipass.glsl`, `template-points.glsl` (new).
@@ -860,6 +860,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN; H2 `preview`. Then **G7**.
 - **User sees:** an eye on each buffer tab shows that buffer on the stage.
 - **Needs:** 7.2, 7.4, 2.5.
+
+> **Drift from 7.2 (merged after eaae134):** `editor/sections.ts` `setChannel(code, tab, n, src)` rewrites the tab's `// @channelN` line in place or inserts it after the tab's last directive line; the default (0 `audio`, 1–3 `noise`) removes it; an earlier duplicate in the same tab is merged. `Shader.tsx`: the examples menu has a **New** group (Classic fragment = `new.glsl`, Multipass = `template-multipass.glsl`, GPU particle scene = `template-points.glsl`, 65 536 points seed pod) above **Examples** (`aria-label="Load an example"` unchanged); a **Channels** row (four pickers: audio, noise, the code's buffers, below, layer… → name field; no `input`, since G edits a generator) shows only when one pass tab is alone in the field; a pick goes in through `insertText` (one undo step). Harness `evidence-7.2/ch72.mjs`. **For 7.4:** offer lower-layer names in the `layer:` picker once G has a layer target. **For 10.7:** guide L76 still lists "new" and does not mention the New group; `new.glsl`'s header still says buffer tabs do not run.
 
 #### 7.4 [ ] The layer target and the stats line
 Invoke the `ponytail` skill (full) before writing code.
@@ -1119,7 +1121,7 @@ The lead fills this table. A status is PASS, FAIL, BLOCKED or UNKNOWN. UNKNOWN i
 | U2 the look: Cosmic Portal against the twin | UNKNOWN | the user | STATE | - |
 | GS stage S (T-C3a, T-C3b, T-C3c, T-C11) | PASS | lead | faa7d9a: vitest 1086/1086 (T-C3a); `gs/lost.out.txt` (T-C3b + S.4 lines, N/B/D/C, exit 0); `gs/c11.out.txt` (T-C11 PASS, exit 0); `gs/gpucrash.out.txt` (T-C3c headless via CDP `Browser.crashGpuProcess` ×2, since chrome://gpucrash is unreachable from automation: crash 1 → reload + notice + stage draws; crash 2 → Chrome blocks WebGL → the S.1 notice; hand reload → stage back, luma .32; no page exception). G8: `ctx.state` running only under the autoplay flag → a real browser = UNKNOWN (the user's look) | - |
 | G3 stage 3 (GATES, PIN, H2 `points`, T-C12) | PASS | lead | 7222bae: vitest 1109/1109; `g3/gate.g3.log` PIN 33/33 exit 0, H2 legacy / points (4 entries incl. Emerald Drift) / post / xf exit 0; `g3/geo.log` T-C12 + T-F32a PASS (exit 0). Count table (report): `evidence-3.5/` + STATE | - |
-| G4 stage 4 (GATES, PIN, H2 `xf`, T-C8a, T-C6b) | UNKNOWN | lead | `g4/` | - |
+| G4 stage 4 (GATES, PIN, H2 `xf`, T-C8a, T-C6b) | PASS | lead | eaae134: vitest 1110/1110; `g4/gate.g4.log` PIN 33/33 exit 0, H2 legacy / points / post / xf (6 entries) exit 0; `g4/comp.log` T-C8a, T-C6b (+post), 22 checks PASS (exit 0). M2 (report) deferred to 9.3 / G9 (no ms gates) | - |
 | G5 stage 5 (GATES, H2 `camera`) | UNKNOWN | lead | `g5/` | - |
 | G6 stage 6 (GATES, T-C9, H2 `hit`) | UNKNOWN | lead | `g6/` | - |
 | G7 stage 7 (GATES, H2 `preview` = T-C4) | UNKNOWN | lead | `g7/` | - |
