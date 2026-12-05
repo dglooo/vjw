@@ -751,7 +751,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 4.4 (merged after 7222bae):** `live.ts`: `below` binds acc (shot legacy / `hdr` post; bottom layer → `black` + one warning per node build); `layer:<name>` resolved **every frame** through `resolveLink`, the linked layer's last node draws into its own `kept` target (float in post) and that layer leaves the direct path (a `kept` target stays until its layer is freed or `setPost`); `input` binds `src`; a generator reading `input` is an issue (`toyPasses(…, gen)` from `toyNode`, `buildLayer`, `setGen`). `uPremul` in both composites: a straight-alpha toy is premultiplied under every blend except normal / mask (multiply: transparent → black, native/model's N3 rule); node limiter `seen = 'premul'` for those. `fx/catalog.ts` `wrapPass`: buffers keep alpha (the multipass examples are byte-identical). Examples `reflection.glsl` (synthwave water mirror + its own stand-in sky, `sun 0` turns it off) and `matte.glsl` (neon rose; under `mask` the layers show through it). Guide: link sentence + buffer-alpha line rewritten. Harness `comp.mjs` 22 checks (backup `.bak-4.2`), `rows/xf.json` 6 entries (`.bak-4.2`), `row44.mjs`, `stills44.mjs`. **For 4.5:** no panel op to name a layer yet (`edit.setName` exists) — links only via JSON / AI until 4.5. **For 5.1:** `ChannelSrc` lists `camera` / `mask` but `directive()` does not parse them; `link()` needs its own branch or it binds black with a misleading "no layer of that name". G shows only the bottom layer, so `below` / `mask` are visible only in a multi-layer scene built in E.
 
-#### 4.5 [ ] Panel controls for the compositor
+#### 4.5 [x] Panel controls for the compositor
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the user reaches `xf`, `mask` and the layer name without JSON.
 - **Files:** `ui/Panel.tsx`, `editor/Stack.tsx` (only if the layer head lives there).
@@ -763,6 +763,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** 4.1.
 
 ### Stage 5 — video textures
+
+> **Drift from 4.5 (merged 2bcbc07):** the name field is the first row of the layer's params, not in the head (the head is full in E); the head title shows `N · <name> · <generator>` read-only. `live.ts`: `Live.setXf(layer)` (all four keys or none, then `bindAll()`); `op.setXf`; `panel.setXf(layer, xf | undefined, key?)` (slider drags keyed `${i}/layer/${k}` = one undo step, no re-render; the switch re-renders); `op.setName` / `panel.setName` via `act` + `restructure`. No MIDI on the xf sliders (MIDI goes through `panel.setValue`). Open (backlog): E has no undo key; transform off with x…rot bound leaves a stale "cannot bind x" error (`live.ts` never clears old errors). Evidence `evidence-4.5/`, harness `e45.mjs`.
 
 #### 5.1 [ ] Channels `camera` and `mask`
 Invoke the `ponytail` skill (full) before writing code.
