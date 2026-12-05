@@ -810,7 +810,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage 7 — the G editor
 
-#### 7.1 [ ] Tabs over the sections
+#### 7.1 [x] Tabs over the sections
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the author edits one pass at a time; the code stays one string.
 - **Files:** `editor/sections.ts` (new, pure), `editor/sections.test.ts` (new), `editor/Shader.tsx`.
@@ -820,6 +820,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; one browser check.
 - **User sees:** tabs Image / A / B / Points in G.
 - **Needs:** 3.1.
+
+> **Drift from 7.1 (merged after cdc6e4c):** `editor/sections.ts`: `sections(code) → {name, line, text}[]`, `replaceSection(code, tab, text)`, `addSection(code, name)` (name 'common' | 'image' | 'A'–'D' | 'points' | 'lines'); uses `splitToy`'s exported `directive()`, no second parser. Open / load (example, import, AI push) shows the **whole** code, every tab lit (keeps Cmd+Z of a load); a tab click narrows the field to that tab in a **new textarea element** (Chrome's page undo crossed tabs). Error and warning clicks jump to tab + line. "+" offers only missing names; new sections come with starter code that compiles (Points / Lines: a ring). Harness `evidence-7.1/tabs71.mjs`; `g14.mjs` refreshed for the 3.1 form text (backup `.bak-3.1`). A harness `page.fill` into G replaces only the open tab once a tab is clicked. Pre-existing: the title stays "Shader · New shader" after an example loads.
 
 #### 7.2 [ ] Channel pickers and mode templates
 Invoke the `ponytail` skill (full) before writing code.
