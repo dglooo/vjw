@@ -32,6 +32,7 @@ import { caps } from './caps'
 import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
 import { finish } from './finish'
 import { drawGeo } from './geo'
+import { newest } from './newest'
 import { boundStep, limitFade, toyStep, type Chain, type FlashState } from './post'
 import { straight, type Native, type NativeDef } from './scene'
 import { orbitVP } from './view'
@@ -118,11 +119,12 @@ const MAX_SIZE = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
 const PARALLEL = !!gl.getExtension('KHR_parallel_shader_compile') // warm() compiles off the main thread
 // A toy's fixed uniforms (design E5); iMouse stays 0 (GL zero-fills uniforms). iChannel0 is the audio (row 0 FFT, row 1
 // waveform); iChannel1–3 share one 256² RGBA noise texture, mipmapped and repeating as Shadertoy's. `_ps`: a `// @points`
-// pass's largest gl_PointSize (fx/glsl.ts pointMain), this GPU's.
+// pass's largest gl_PointSize (fx/glsl.ts pointMain), this GPU's. `iCamXf`: the app's camera fit, cam.xf (camera/xf.ts:
+// camUv = stageUv · xy + zw, stage y down), live; fx/lib/camera.glsl declares it, so only a code with that include reads it.
 const noise = createTexture(gl, { width: 256, height: 256, src: Uint8Array.from({ length: 256 * 256 * 4 }, () => Math.random() * 256) })
 const TOY = {
   iResolution: IRES, iDate: IDATE, iSampleRate: ctx.sampleRate, iChannel0: audioTex.toy, iChannel1: noise, iChannel2: noise, iChannel3: noise,
-  iChannelResolution: [512, 2, 1, 256, 256, 1, 256, 256, 1, 256, 256, 1], _ps: caps.pointSize[1],
+  iChannelResolution: [512, 2, 1, 256, 256, 1, 256, 256, 1, 256, 256, 1], _ps: caps.pointSize[1], iCamXf: cam.xf,
 }
 const CH = ['iChannel0', 'iChannel1', 'iChannel2', 'iChannel3']
 const TOY_CH: readonly ChannelSrc[] = ['audio', 'noise', 'noise', 'noise'] // a toy pass without `// @channel` lines
@@ -157,8 +159,9 @@ function toyLog(src: string, type: GLenum, prefixLines: number, pass?: string) {
  *  its buffers above BUFFER_BYTES_MAX (both refused before any allocation), or the first failing pass's compile log. A
  *  geometry pass's log is its vertex stage's, named `points` / `lines` (one of each per code). A code of geometry
  *  passes only plays: run() clears its output first. `gen`: a generator's, where a channel reading `input` (the node
- *  before) is an issue at its line (design A6: input is for a toy in a layer's effects). */
-function toyPasses(n: NodeDoc, size: readonly [number, number], gen = false): readonly ToyPass[] | string {
+ *  before) is an issue at its line (design A6: input is for a toy in a layer's effects). `compile` false: the checks
+ *  alone, nothing compiled (setToy's, before its passes compile off the main thread). */
+function toyPasses(n: NodeDoc, size: readonly [number, number], gen = false, compile = true): readonly ToyPass[] | string {
   const def = toyDef(n), { passes, issues } = splitToy(n.code ?? '', lib)
   if (gen && passes.some((p) => p.channels.includes('input'))) {
     const lines = (n.code ?? '').split('\n')
@@ -172,20 +175,25 @@ function toyPasses(n: NodeDoc, size: readonly [number, number], gen = false): re
   if (!caps.f32 && passes.some((p) => p.f32)) return 'this GPU has no 32-bit float targets'
   const bytes = bufferBytes(passes, size)
   if (bytes > BUFFER_BYTES_MAX) return `the buffers need ${bytes} bytes at ${size.join('x')}: a shader holds at most ${BUFFER_BYTES_MAX}`
-  const bad = def.passes.find((p) => !program(p.vs ?? def.vs, p.fs ?? def.fs))
+  const bad = compile && def.passes.find((p) => !program(p.vs ?? def.vs, p.fs ?? def.fs))
   if (!bad) return passes
   const geo = bad.draw?.mode
   return geo ? toyLog(bad.vs ?? def.vs, gl.VERTEX_SHADER, def.prefixLines, geo) : toyLog(bad.fs ?? def.fs, gl.FRAGMENT_SHADER, def.prefixLines, def.passes.length > 1 ? (bad.target ?? 'image') : undefined)
 }
 /** A Shadertoy node for this code once every pass compiles (toyPasses), else why not: too long, or toyPasses' reason.
  *  ponytail: every code the shader editor compiles stays cached for the session (toyDef's def, program()'s entry: a
- *  good one's GL program, a bad one's null), one per compile; evict the superseded ones if a long session weighs. */
-function toyNode(code: string, credit: string): NodeDoc | string {
+ *  good one's GL program, a bad one's null), one per compile; evict the superseded ones if a long session weighs.
+ *  `compile` false: the node once its checks pass, nothing compiled (toyPasses). */
+function toyNode(code: string, credit: string, compile = true): NodeDoc | string {
   if (code.length > CODE_MAX) return `${code.length} chars: a shader holds at most ${CODE_MAX}`
   const gen: NodeDoc = { ref: `toy/${crypto.randomUUID()}`, code, credit }
-  const why = toyPasses(gen, shotSize(), true) // compiled into the cache, where node() finds it
+  const why = toyPasses(gen, shotSize(), true, compile) // compiled into the cache, where node() finds it
   return typeof why === 'string' ? why : gen
 }
+/** The shader editor's swaps (GPU engine 9.1): a lane per layer (newest.ts: a newer edit of that layer wins), and the
+ *  ones in flight, which Save and Save as wait for. */
+const lanes: ReturnType<typeof newest>[] = []
+const swaps = new Set<Promise<unknown>>()
 /** A FILTER mipmap target's levels from its level 0 (fx/syn.ts): after each draw into it, and after fit(). */
 const mips = (t: Target) => {
   gl.bindTexture(gl.TEXTURE_2D, t.attachments[0])
@@ -1217,21 +1225,37 @@ export const panel = {
     return insertLayer(edit.newLayer(gen)) ? null : `The scene has ${LAYERS_MAX} layers: remove one first`
   },
   /** The shader editor (vs3 port): the edited scene's `layer` (G's layer target, 7.4) plays this Shadertoy code once it
-   *  compiles, one undo step (the same code and credit: none). Returns why not, as pasteToy, or when that layer plays no
-   *  Shadertoy (the scene before the editor's draft lands); null once it plays. The layer's clock runs on, so iTime
-   *  never restarts. */
+   *  compiles, one undo step (the same code and credit: none). Its passes compile off the main thread while the layer's
+   *  last good shader plays (GPU engine 9.1, design RA8). Resolves why not, as pasteToy, or when that layer plays no
+   *  Shadertoy (the scene before the editor's draft lands); null once it plays; undefined when a newer edit of that
+   *  layer began meanwhile, or another scene came on stage (then this edit is dropped). The layer's clock runs on, so
+   *  iTime never restarts.
+   *  ponytail: the swap's first draws still stall the GPU process (M4 / ANGLE Metal: ~0.35 s for five 64-line passes,
+   *  ~1.7 s for five 256-line ones, as the sync path); draw each new program once, one a frame, before the swap if it shows. */
   setToy(code: string, credit: string, layer = 0) {
-    const old = edited().doc.layers[layer]?.gen
-    if (!old?.ref.startsWith('toy/')) return layer ? 'That layer plays no shader' : 'No shader scene on stage yet'
-    const gen = toyNode(code, credit)
-    if (typeof gen === 'string') return gen
-    if (old.code !== code || old.credit !== credit) panel.setGen(layer, gen)
-    return null
+    const id = store.getSnapshot().edited, gen = toyNode(code, credit, false) // its checks, nothing compiled yet
+    const def = typeof gen === 'string' ? undefined : toyDef(gen)
+    const programs = def ? def.passes.map((p) => ({ vs: p.vs ?? def.vs, fs: p.fs ?? def.fs })) : []
+    const swap = (lanes[layer] ??= newest(programAsync))(programs, () => {
+      if (store.getSnapshot().edited !== id) return undefined
+      const old = edited().doc.layers[layer]?.gen
+      if (!old?.ref.startsWith('toy/')) return layer ? 'That layer plays no shader' : 'No shader scene on stage yet'
+      if (typeof gen === 'string') return gen
+      const why = toyPasses(gen, shotSize(), true) // each pass a cache hit by now; a failed one compiles again here, for its log
+      if (typeof why === 'string') return why
+      if (old.code !== code || old.credit !== credit) panel.setGen(layer, gen)
+      return null
+    })
+    const done = () => swaps.delete(swap)
+    swaps.add(swap)
+    swap.then(done, done)
+    return swap
   },
   // Storage (design E4, plan S6.1). Each resolves to an error message, or null once stored.
   /** The edited scene into the library, its tile baked again (a Save as's new id bakes as any new block). A built-in
    *  can't be saved in place: its message says Save as. */
   async save() {
+    await Promise.allSettled(swaps) // what the editor typed last first: a click on Save blurs its field, which runs setToy
     const { doc } = edited()
     try {
       await library.put(doc)
@@ -1247,6 +1271,7 @@ export const panel = {
    *  draft has no stored doc to go back to: it stays in `docs`, since `store.edited` names it until the cut lands and a
    *  render in between must still find it. */
   async saveAs(name: string, id: SceneId = crypto.randomUUID()) {
+    await Promise.allSettled(swaps) // as save()
     const { doc } = edited()
     try {
       await library.put({ ...doc, id, name, star: false, created: Date.now() })

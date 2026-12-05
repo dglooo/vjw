@@ -58,12 +58,17 @@ export function program(vs: string, fs: string): ProgramInfo {
   if (!info) programs.set(key, (info = createProgramInfo(gl, [vs, fs])))
   return info
 }
-/** program() off the main thread (KHR_parallel_shader_compile) into the same cache: the warm-up's path. Rejects when it
- *  fails to compile or link (twgl logged why), caching nothing. */
+const compiling = new Map<string, Promise<unknown>>()
+/** program() off the main thread (KHR_parallel_shader_compile) into the same cache: the warm-up's path and the shader
+ *  editor's (live.ts setToy). Rejects when it fails to compile or link (twgl logged why), caching nothing. A second call
+ *  while one compiles waits for that one (GPU engine 9.1: an edit typed on, Cmd+Enter twice), so no pair compiles twice
+ *  and no second program is dropped unfreed. */
 export function programAsync(vs: string, fs: string): Promise<unknown> {
   const key = vs + '\0' + fs
   if (programs.has(key)) return Promise.resolve()
-  return createProgramInfoAsync(gl, [vs, fs]).then((info) => programs.has(key) || programs.set(key, info))
+  let p = compiling.get(key)
+  if (!p) compiling.set(key, (p = createProgramInfoAsync(gl, [vs, fs]).then((info) => programs.has(key) || programs.set(key, info)).finally(() => compiling.delete(key))))
+  return p
 }
 
 /** The shared fullscreen triangle with this program and uniforms, into the bound framebuffer. */

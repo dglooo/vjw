@@ -7,15 +7,13 @@
 // other functions take that frame uv `c`. With the camera off both channels read black (1 x 1); with the main UI's Video
 // switch off only the picture does.
 // camUV(cam, uv[, mirror]): the frame uv `c` under a stage uv (0..1, y up: fragCoord / iResolution.xy, or a point's place
-// on the stage): the frame covers the target (the overflow cut equally from both sides, as the app's camera layer),
-// upright, mirrored left to right as a webcam preview (mirror false: a clip as filmed). The frame's aspect is cam's size:
-// pass the camera channel (the mask's own size, 256 x 144, fits a 16:9 camera only).
-// ponytail: no uniform carries the app's cam.xf (gl/live.ts), so a clip shows mirrored unless the code passes false, and
-// with the Video switch off (cam black, 1 x 1) the fit takes a square frame; a `uniform vec4` with cam.xf fixes both.
+// on the stage), through the app's own fit (iCamXf, as the app's camera layer): the frame covers the stage (the overflow
+// cut equally from both sides), upright, a webcam mirrored left to right as its preview, a clip as filmed (mirror false:
+// never mirrored). It holds with the Video switch off too. `cam` stays for the signature: the fit no longer reads its size.
+uniform vec4 iCamXf; // the app's cam.xf (gl/live.ts, camera/xf.ts coverFit): camUv = stageUv · xy + zw, stage y down; x < 0 mirrored
 vec2 camUV(sampler2D cam, vec2 uv, bool mirror) {
-    vec2 s = vec2(textureSize(cam, 0)), r = iResolution.xy;
-    vec2 c = 0.5 + (vec2(uv.x, 1.0 - uv.y) - 0.5) * r / s / max(r.x / s.x, r.y / s.y); // × the share of the frame seen
-    return mirror ? vec2(1.0 - c.x, c.y) : c;
+    vec2 c = vec2(uv.x, 1.0 - uv.y) * iCamXf.xy + iCamXf.zw;
+    return mirror || iCamXf.x >= 0.0 ? c : vec2(1.0 - c.x, c.y);
 }
 vec2 camUV(sampler2D cam, vec2 uv) {
     return camUV(cam, uv, true);
@@ -38,12 +36,11 @@ float camSobel(sampler2D cam, vec2 c) {
 // camOutline(mask, c): the distance in px of this pass's target from c to the person's outline (the mask's .5 line), as
 // native/outline's: 0 on the line, rising both ways; 1e6 where the mask is flat (no person, or the camera off). A line w
 // px wide: clamp(0.5 * w + 0.5 - d, 0.0, 1.0); a halo: exp(-d / k).
-// ponytail: the px scale takes the mask's aspect for the frame's (exact for a 16:9 camera: the selfie mask is 256 x 144);
-// a 4:3 camera stretches d by up to 1.33 on one axis. The cam.xf uniform above would make it exact.
+// The px scale per axis is iCamXf's (frame uv per stage px), so d is exact for any camera aspect.
 float camOutline(sampler2D mask, vec2 c) {
     vec2 s = vec2(textureSize(mask, 0)), r = iResolution.xy, t = 1.0 / s;
     vec2 g = vec2(texture(mask, c + vec2(t.x, 0.0)).r - texture(mask, c - vec2(t.x, 0.0)).r,
                   texture(mask, c + vec2(0.0, t.y)).r - texture(mask, c - vec2(0.0, t.y)).r);
-    float n = length(g) / (2.0 * max(r.x / s.x, r.y / s.y)); // the gradient per px: the cover's px per mask texel
+    float n = length(g * s * abs(iCamXf.xy) / (2.0 * r)); // the gradient per px: per texel × texels per frame uv × frame uv per px
     return n > 1e-6 ? abs(texture(mask, c).r - 0.5) / n : 1e6;
 }
