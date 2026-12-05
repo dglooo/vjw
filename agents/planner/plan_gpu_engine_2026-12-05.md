@@ -245,6 +245,7 @@ The thinnest end-to-end slice: audio in, a two-buffer shader on the stage, typed
 - L: the done-criterion built-in plays (unstarred): the person without background, a white outline, architecture inside the triangle, green points outside it, bloom, a reflection.
 
 ### CP7 — AI scene authoring (10.1-10.7; gate G10; user look U10)
+> **⏸ User 2026-12-05: Remote AI (10.2–10.7, G10) and the done-criterion scene (9.3, U10) DEFERRED to the backlog.** The epic now ends at G9 after 9.2 (G9 without 9.3's T-DC1 / H2 `done`). 10.1 (the relay route) stays merged.
 **Frozen contract**
 - Route `POST /__ai/call { what, ... }`. The relay checks the token, the room and the size. The editor's `answerAsk` holds the whitelist.
 - Calls (design L404-416 with rev 2, L803-809): `contract`, `scene.get`, `scene.check`, `scene.put`, `scene.save`, `scene.list`, `scene.open`, `version.save`, `version.list`, `version.restore`, `stats`, `still`; `push` gains `layer?`; answers gain `stats` and `rev`.
@@ -925,7 +926,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing.
 - **Needs:** 9.1.
 
-#### 9.3 [ ] The done-criterion built-in (a scene step; the lead may run it on the Fable scene coder)
+#### 9.3 [⏸ deferred, user 2026-12-05] The done-criterion built-in (a scene step; the lead may run it on the Fable scene coder)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the user's done criterion as one shipped scene.
 - **Files:** `scenes/builtin.ts` and its test; scratch `rows/done.json`, `done-counts.json`.
@@ -952,7 +953,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 10.1 (merged after 96a0889):** `deploy/ai-relay.mjs` exports `CALL_MAX` (2 MiB) and `CALL_WAIT` (30 s); `POST /__ai/call {what, …}`: token 401 → room 400 → size 413 → not-an-object 400; forwards `{...body, id, what}` (the relay's `id` wins); no call names (the editor's `answerAsk` holds the whitelist; today an unknown `what` answers `what: push, state or export, not <what>`). Dev channel `POST /call` in `vite.config.ts` (403 other-site Origin, 415 non-JSON), same shape; the dev `ask` spread is now `{...data, id, what}`. `deploy/Dockerfile` copies `deploy/ai-relay.mjs` (vite.config imports it). No new nginx line (`client_max_body_size 3m` fits). **For 10.5:** a `call` does not honour `still:false` / `?still=0` as `POST shader` does — a png answer can pass ChatGPT's 100 000-char limit. **For 10.6 / 10.7:** the guide, CLI and skill do not name `/__ai/call` yet.
 
-#### 10.2 [ ] Read-only calls: `contract`, `scene.get`, `scene.check`
+#### 10.2 [⏸ deferred, user 2026-12-05] Read-only calls: `contract`, `scene.get`, `scene.check`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI reads the engine's contract and validates a scene without touching the stage.
 - **Files:** `contract.ts` (new, pure), `contract.test.ts` (new), `shaderfile.ts`, `shaderfile.test.ts`, `editor/Shader.tsx`.
@@ -963,7 +964,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing.
 - **Needs:** 8.1, 9.1.
 
-#### 10.3 [ ] Writing calls: `scene.put`, `scene.open`, `scene.save`, `scene.list`
+#### 10.3 [⏸ deferred, user 2026-12-05] Writing calls: `scene.put`, `scene.open`, `scene.save`, `scene.list`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI plays and saves a scene, and cannot change a scene that a hand saved.
 - **Files:** `aisave.ts` (new, pure), `aisave.test.ts` (new), `shaderfile.ts`, `editor/Shader.tsx`.
@@ -974,7 +975,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** an AI-saved scene appears in L under Rework as "<name> (AI)".
 - **Needs:** 10.2, S.4, 8.2.
 
-#### 10.4 [ ] Versions on the ring
+#### 10.4 [⏸ deferred, user 2026-12-05] Versions on the ring
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI checkpoints and restores its own work.
 - **Files:** `aidb.ts`, `aisave.ts`, `aisave.test.ts`, `shaderfile.ts`.
@@ -986,7 +987,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** 10.3, S.2.
 
 
-#### 10.5 [ ] `still`, `stats`, and `push` with a layer
+#### 10.5 [⏸ deferred, user 2026-12-05] `still`, `stats`, and `push` with a layer
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI sees one layer or one buffer and reads the render numbers, without drawing to the stage.
 - **Files:** `gl/live.ts`, `shaderfile.ts`, `shaderfile.test.ts`, `editor/Shader.tsx`; scratch `scratchpad/gpu-engine/still.mjs`.
@@ -997,7 +998,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing in the UI.
 - **Needs:** 10.4, 7.4.
 
-#### 10.6 [ ] The CLIs
+#### 10.6 [⏸ deferred, user 2026-12-05] The CLIs
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the skill's CLI and the repo's CLI speak every new call.
 - **Files:** `deploy/skill/vjw-shader/scripts/vjw.mjs`, `web/scripts/ai-shader.mjs`, `vjw-skill.test.ts`; scratch `scratchpad/gpu-engine/e2e-ai.mjs`.
@@ -1008,7 +1009,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing until the docs land.
 - **Needs:** 10.1; the call names of CP7.
 
-#### 10.7 [ ] SKILL.md and the Remote AI docs
+#### 10.7 [⏸ deferred, user 2026-12-05] SKILL.md and the Remote AI docs
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an external AI learns the whole contract from the skill and the guide.
 - **Files:** `deploy/skill/vjw-shader/SKILL.md`, `docs/ai-shader-guide.md`, `web/public/ai/shader-guide.md` (its copy), `docs/ai-chatgpt.md` and `web/public/ai/chatgpt.md` only if they name a changed call.
