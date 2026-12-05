@@ -2026,5 +2026,14 @@ const INFERNAL_ECHO: SceneDoc = {
   }],
 }
 
+// Cosmic Portal HDR (GPU engine 2.7; design L721, the twin rule): Cosmic Portal's layers + the scene's finish (half-float
+// composite, bloom v2, PBR Neutral: gl/finish.ts), so L shows the two side by side. Unstarred until H2, M1 and the user's
+// before / after ok; only then it may take the original's place. builtin:cosmic-portal stays as it is (T-TW1).
+const COSMIC_PORTAL_HDR: SceneDoc = {
+  v: 1, id: 'builtin:cosmic-portal-hdr', name: 'Cosmic Portal HDR', star: false, // camera (optional)
+  layers: COSMIC_PORTAL.layers,
+  post: { ref: 'native/finish', values: { exposure: 1.2, bloom: 0.3, radius: 1.5 } }, // by eye vs scratchpad/cosmic-portal/ref.jpg (2.7)
+}
+
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, ...VS3, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, ...VS3, CALIBRATION]
