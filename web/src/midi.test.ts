@@ -158,6 +158,7 @@ test('storage: the mappings come back after a reload; a corrupt entry is left ou
     'x',
   ]
   expect(mappingsOf([...junk, ...again])).toEqual(again)
+  expect(mappingsOf([{ ctl: CC21, target: { ...P, node: 'post' } }])).toHaveLength(1) // the Look block's finish (GPU engine 2.8)
   for (const x of [null, 'x', {}, 5]) expect(mappingsOf(x)).toEqual([])
 })
 

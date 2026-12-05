@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { Binding } from './bind'
 import { parseScene, type LayerDoc, type SceneDoc } from './doc'
-import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setValue, setValues } from './edit'
+import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, POST, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setPost, setValue, setValues } from './edit'
 
 const B: Binding = { source: 'bass', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 }
 const layer = (ref: string, over: Partial<LayerDoc> = {}): LayerDoc => ({ gen: { ref }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, ...over })
@@ -123,7 +123,7 @@ test('setGen replaces a layer generator, keeps its effects, and returns the old 
 // put back a first value or binding by deleting it, record and all.
 const roundTrips: [string, (d: SceneDoc) => (c: SceneDoc) => unknown][] = [
   ['setValue', (d) => { const old = setValue(d, { layer: 1, node: 0 }, 'sides', 8); return (c) => setValue(c, { layer: 1, node: 0 }, 'sides', old) }],
-  ['setBinding', (d) => { const old = setBinding(d, { layer: 0, node: 'gen' }, 'glow', B); return (c) => setBinding(c, { layer: 0, node: 'gen' }, 'glow', old) }],
+  ['setBinding', (d) => { const old = setBinding(d, { layer: 0, node: 'gen' }, 'glow', B) as Binding | null; return (c) => setBinding(c, { layer: 0, node: 'gen' }, 'glow', old) }],
   ['setBlend', (d) => { const old = setBlend(d, 2, 'add'); return (c) => setBlend(c, 2, old) }],
   ['setMask', (d) => { const old = setMask(d, 2, 'person'); return (c) => setMask(c, 2, old) }],
   ['setClip', (d) => { const old = setClip(d, 2, 'inside'); return (c) => setClip(c, 2, old) }],
@@ -205,4 +205,30 @@ test('newScene: one layer of its gen under a fresh id, held and dirty, and a sce
   expect(docs.get(d.id)).toBe(d)
   expect(dirty.has(d.id)).toBe(true)
   expect(newScene({ ref: 'native/spectrum' }).id).not.toBe(d.id)
+})
+
+test('T-PATH1 the post path: a value lands in doc.post.values and its undo restores it; exposure takes no binding; removing post gives back a byte-equal doc', () => {
+  const hdr: SceneDoc = frozen({ v: 1, id: 'builtin:h', name: 'H', star: false, layers: [layer('native/portal')], post: { ref: 'native/finish', values: { exposure: 1.2 } } })
+  const json = JSON.stringify(hdr)
+  expect(setBinding(hdr, POST, 'exposure', B)).toBe(false) // refused: neither cloned nor marked
+  expect(setBinding(hdr, POST, 'bloom', B)).toBe(false)
+  expect([docs.size, dirty.size]).toEqual([0, 0])
+  const old = setValue(hdr, POST, 'exposure', 2)
+  expect(cur(hdr).post).toStrictEqual({ ref: 'native/finish', values: { exposure: 2 } })
+  expect(cur(hdr).layers).toStrictEqual(hdr.layers)
+  setValue(cur(hdr), POST, 'exposure', old) // the panel's undo
+  expect(JSON.stringify(cur(hdr))).toBe(json)
+  expect(setBinding(cur(hdr), POST, 'radius', B)).toBeNull() // radius binds as any node input
+  expect(cur(hdr).post!.bind).toStrictEqual({ radius: B })
+  setBinding(cur(hdr), POST, 'radius', null)
+  const removed = setPost(cur(hdr), undefined) // the Look switch off, then its undo
+  expect(Object.hasOwn(cur(hdr), 'post')).toBe(false)
+  setPost(cur(hdr), removed)
+  expect(JSON.stringify(cur(hdr))).toBe(json)
+  const plain = builtin() // on, then off
+  const was = JSON.stringify(plain)
+  expect(setPost(plain, { ref: 'native/finish' })).toBeUndefined()
+  expect(parseScene(cur(plain))).toStrictEqual(cur(plain))
+  expect(setPost(cur(plain), undefined)).toStrictEqual({ ref: 'native/finish' })
+  expect(JSON.stringify(cur(plain))).toBe(was)
 })

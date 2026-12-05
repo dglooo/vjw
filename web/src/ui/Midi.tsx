@@ -23,7 +23,7 @@ const midi = createMidi(
     layers: stage,
     param(t, v) {
       const l = stage()[t.layer] // the scene on stage: t's own, or its first vs3 native's layer for '*'
-      if (!l || (typeof t.node === 'number' && !l.fx[t.node])) return // its node went (a structural edit): the knob waits
+      if (!l || (typeof t.node === 'number' && !l.fx[t.node]) || (t.node === 'post' && !live(t.scene).doc.post)) return // its node went (a structural edit): the knob waits
       panel.setValue({ layer: t.layer, node: t.node }, t.input, v)
       const el = document.querySelector<HTMLInputElement>(`[data-midi="${CSS.escape(paramId(t))}"]`)
       if (el) el.value = String(v)
@@ -43,9 +43,9 @@ addEventListener(
     e.stopPropagation()
     const [l, n, ...rest] = el.dataset.midi!.split('/')
     const { edited, sceneName } = store.getSnapshot()
-    const layer = +l, node = /^\d+$/.test(n) ? +n : (n as 'gen' | 'layer'), input = rest.join('/')
+    const layer = +l, node = /^\d+$/.test(n) ? +n : (n as 'gen' | 'layer' | 'post'), input = rest.join('/')
     const name = el.closest('.row')?.firstElementChild?.textContent ?? input
-    const ld = stage()[layer], ref = node === 'gen' ? ld?.gen.ref : node === 'layer' ? undefined : ld?.fx[node]?.ref
+    const ld = stage()[layer], ref = node === 'gen' ? ld?.gen.ref : typeof node === 'number' ? ld?.fx[node]?.ref : undefined
     const look = !!ref && !!catalog.get(ref)?.inputs.some((x) => x.name === input && x.group === 'look') // C7: it follows the stage
     midi.arm({ kind: 'param', scene: look ? '*' : edited, layer, node, input, lo: +el.min, hi: +el.max, label: `${name} · ${look ? 'any vs3 scene' : sceneName}` })
   },
