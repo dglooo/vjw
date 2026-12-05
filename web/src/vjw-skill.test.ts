@@ -2,7 +2,7 @@
 // its error messages. Here, not beside the script: the gate (npm test) runs src/ only.
 import { afterAll, beforeAll, expect, test } from 'vitest'
 // @ts-expect-error -- a plain .mjs (the skill ships one script, no types), so its exports are `any` here
-import { main, USAGE } from '../../deploy/skill/vjw-shader/scripts/vjw.mjs'
+import { main, OLD_RELAY, USAGE } from '../../deploy/skill/vjw-shader/scripts/vjw.mjs'
 
 // the app tsconfig has no node types (presets.test.ts): node:fs and node:os by name, typed by hand
 interface Fs {
@@ -26,16 +26,17 @@ beforeAll(async () => {
 })
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-type Reply = Response | ((url: string) => Response)
-/** One run on a fake fetch: `reply` answers every call (a function that throws = no network). */
-async function run(args: string[], reply: Reply = Response.json({ ok: true }), env: Record<string, string> = { VJW_URL: SITE, VJW_AI_TOKEN: 'tok-0123' }) {
+type Reply = Response | ((url: string, init: RequestInit) => Response)
+/** One run on a fake fetch: `reply` answers every call (a function that throws = no network). `opts`: main's other
+ *  options (`stills`). */
+async function run(args: string[], reply: Reply = Response.json({ ok: true }), env: Record<string, string> = { VJW_URL: SITE, VJW_AI_TOKEN: 'tok-0123' }, opts = {}) {
   const lines: string[] = []
   const calls: { url: string; init: RequestInit }[] = []
   const fetch = async (url: string, init: RequestInit) => {
     calls.push({ url, init })
-    return typeof reply === 'function' ? reply(url) : reply
+    return typeof reply === 'function' ? reply(url, init) : reply
   }
-  const code = await main(args, { env, fetch, log: (l: string) => lines.push(l) })
+  const code = await main(args, { env, fetch, log: (l: string) => lines.push(l), ...opts })
   return { code, out: lines.join('\n'), calls, body: calls[0] && JSON.parse(String(calls[0].init.body ?? 'null')) }
 }
 
@@ -93,4 +94,87 @@ test('errors: a wrong token, no editor, GLSL errors, a missing file, no network,
   expect(await run(['state'], offline)).toMatchObject({ code: 1, out: `error: cannot reach ${SITE}/__ai/state (ENOTFOUND): check VJW_URL` })
   const html = new Response('<html>502</html>', { status: 502, statusText: 'Bad Gateway' })
   expect(await run(['export', 'x'], html)).toMatchObject({ code: 1, out: expect.stringMatching(/^error: HTTP 502 Bad Gateway from .*__ai\/export, not the relay/) })
+})
+
+/** A fake relay that answers each call by its `what`. */
+const by = (answers: Record<string, object>) => (_: string, init: RequestInit) => Response.json(answers[JSON.parse(String(init.body)).what])
+const sent = (r: { calls: { init: RequestInit }[] }) => r.calls.map((c) => JSON.parse(String(c.init.body)))
+
+test('T-CLI1 a scene file\'s "code": "@file:<path>" is that file\'s text (relative to the scene file); a missing file is an error before any request', async () => {
+  const FX = 'void mainImage(out vec4 o, in vec2 p) { o = texture(iChannel0, p / iResolution.xy); }'
+  fs.writeFileSync(`${dir}/fx.glsl`, FX)
+  const scene = (gen: string, fx: string) => ({ v: 1, id: 'u1', name: 'Rings', star: false, layers: [{ gen: { ref: 'toy/rings', code: gen }, fx: [{ ref: 'toy/fx', code: fx }], blend: 'normal', opacity: 1, speed: 1, res: 1 }], post: { ref: 'native/finish', code: 'kept' } })
+  fs.writeFileSync(`${dir}/scene.json`, JSON.stringify(scene('@file:rings.glsl', `@file:${dir}/fx.glsl`)))
+  for (const cmd of ['check', 'put']) {
+    const r = await run(['scene', cmd, `${dir}/scene.json`, '--base', '7'])
+    expect(sent(r)).toHaveLength(1)
+    expect(r.body.scene).toEqual(scene(CODE, FX)) // the test's cwd is web/: rings.glsl is found beside the scene file
+  }
+  fs.writeFileSync(`${dir}/gone.json`, JSON.stringify(scene('@file:nope.glsl', 'x')))
+  const gone = `error: cannot read ${dir}/nope.glsl (ENOENT), named by "@file:" in ${dir}/gone.json (a path relative to the scene file)`
+  for (const cmd of ['check', 'put']) expect(await run(['scene', cmd, `${dir}/gone.json`])).toMatchObject({ code: 2, out: gone, calls: [] })
+  expect(await run(['scene', 'put', `${dir}/none.json`])).toMatchObject({ code: 2, out: `error: cannot read ${dir}/none.json (ENOENT)`, calls: [] })
+  fs.writeFileSync(`${dir}/broken.json`, '{ "v": 1,')
+  expect(await run(['scene', 'check', `${dir}/broken.json`])).toMatchObject({ code: 2, out: expect.stringMatching(/^error: .*broken\.json is not JSON \(/), calls: [] })
+})
+
+test('T-CLI2 a scene command against a relay from before POST /__ai/call (its own 404): ask the site owner to redeploy the relay', async () => {
+  expect(OLD_RELAY).toBe('the relay is older than this CLI (no POST /__ai/call, 404): ask the site owner to redeploy the relay')
+  const old = () => Response.json({ ok: false, error: 'no POST /__ai/call: see GET /__ai/guide' }, { status: 404 })
+  for (const args of [['contract'], ['scene', 'get'], ['scene', 'save'], ['stats']]) {
+    const r = await run(args, old)
+    expect(r).toMatchObject({ code: 1, out: `error: ${OLD_RELAY}` })
+    expect(r.calls.map((c) => c.url)).toEqual([`${SITE}/__ai/call`]) // a write stops at its rev read
+  }
+  const nginx = () => new Response('<html>404</html>', { status: 404, statusText: 'Not Found' }) // not the relay at all
+  expect(await run(['contract'], nginx)).toMatchObject({ code: 1, out: `error: HTTP 404 Not Found from ${SITE}/__ai/call, not the relay: check VJW_URL` })
+})
+
+test('scene commands: what each sends to POST /__ai/call; usage on a wrong word, flag or number', async () => {
+  fs.writeFileSync(`${dir}/plain.json`, '{ "v": 1 }')
+  const sends: [string[], object][] = [
+    [['contract'], { what: 'contract' }],
+    [['scene', 'check', `${dir}/plain.json`], { what: 'scene.check', scene: { v: 1 } }],
+    [['scene', 'put', `${dir}/plain.json`, '--base', '3', '--no-still'], { what: 'scene.put', scene: { v: 1 }, still: false, base: 3 }],
+    [['scene', 'get'], { what: 'scene.get' }],
+    [['scene', 'save', 'Neon arch', '--new', '--base', '3'], { what: 'scene.save', name: 'Neon arch', as: 'new', base: 3 }],
+    [['scene', 'list'], { what: 'scene.list' }],
+    [['scene', 'open', 'u-123', '--base', '3'], { what: 'scene.open', sceneId: 'u-123', base: 3 }],
+    [['version', 'save', 'before the drop', '--base', '3'], { what: 'version.save', note: 'before the drop', base: 3 }],
+    [['version', 'list'], { what: 'version.list' }],
+    [['--base', '0', 'version', 'restore', '2', '--room', 'x7k2p'], { what: 'version.restore', n: 2, still: true, base: 0 }],
+    [['stats'], { what: 'stats' }],
+    [['still', '--layer', '0', '--pass', 'A'], { what: 'still', layer: 0, pass: 'A' }],
+  ]
+  for (const [args, body] of sends) {
+    const r = await run(args)
+    expect([r.code, r.out, r.calls.length, r.calls[0].url, r.calls[0].init.method, r.body]).toEqual([0, 'ok', 1, `${SITE}/__ai/call`, 'POST', body])
+  }
+  const wrong = [['scene'], ['scene', 'nope'], ['scene', 'put'], ['scene', 'get', 'x'], ['scene', 'open'], ['version', 'restore', 'two'], ['scene', 'save', 'a', 'b'], ['contract', '--bogus'], ['scene', 'get', '--base', '-1'], ['still', '--layer', '1.5'], ['still', '--pass'], ['still', '--layer']]
+  for (const args of wrong) expect(await run(args)).toMatchObject({ code: 2, out: USAGE, calls: [] })
+})
+
+test('scene commands: a write without --base reads the rev first and says so; the answer as JSON, issue lines, a still, the hints', async () => {
+  const save = await run(['scene', 'save', 'Rings'], by({ 'scene.get': { ok: true, rev: 12, scene: {} }, 'scene.save': { ok: true, id: 4, name: 'Rings (AI)', rotation: false } }))
+  expect(sent(save)).toEqual([{ what: 'scene.get' }, { what: 'scene.save', name: 'Rings', base: 12 }])
+  const read = 'base: rev 12, read just now by scene get (send --base <the rev you read> to have the call refused if the scene changed since you read it)'
+  expect(save).toMatchObject({ code: 0, out: `${read}\n${JSON.stringify({ name: 'Rings (AI)', rotation: false }, null, 2)}` }) // no ok, no ask id
+  const file = `${dir}/plain.json`
+  const bad = { ok: false, errors: [{ at: 'layers[0].gen.code', pass: 'B', line: 12, msg: "'x' : undeclared identifier" }, { at: 'layers[1].ref', msg: 'unknown ref toy' }], warnings: [{ at: 'layers[0].gen.values.speed', msg: 'toy/rings has no input speed' }], rev: 12 }
+  expect(await run(['scene', 'put', file, '--base', '12'], by({ 'scene.put': bad }))).toMatchObject({ code: 1, out: `layers[0].gen.code: B:12 'x' : undeclared identifier\nlayers[1].ref: unknown ref toy\nwarning: layers[0].gen.values.speed: toy/rings has no input speed\n{\n  "rev": 12\n}` })
+
+  const png = `data:image/png;base64,${btoa('a png')}`
+  const shot = await run(['scene', 'put', file, '--base', '12'], by({ 'scene.put': { ok: true, rev: 13, png, stats: { fps: 60 } } }))
+  expect(JSON.parse(shot.out)).toEqual({ rev: 13, stats: { fps: 60 }, still: `${dir}/plain.png` }) // beside the scene file
+  expect(new TextDecoder().decode(fs.readFileSync(`${dir}/plain.png`))).toBe('a png')
+  expect(JSON.parse((await run(['still'], by({ still: { ok: true, png } }), undefined, { stills: dir })).out)).toEqual({ still: `${dir}/still.png` })
+  expect(JSON.parse((await run(['still', `${dir}/b.png`, '--pass', 'B'], by({ still: { ok: true, png } }))).out)).toEqual({ still: `${dir}/b.png` })
+
+  const slow = await run(['scene', 'put', file, '--base', '12'], by({ 'scene.put': { ok: false, error: 'the G editor did not answer in 30 s' }, 'scene.get': { ok: true, rev: 13 } }))
+  expect(sent(slow).map((b) => b.what)).toEqual(['scene.put', 'scene.get'])
+  expect(slow).toMatchObject({ code: 1, out: 'error: the G editor did not answer in 30 s\nhint: the call may still land: the editor holds rev 13 now (you sent base 12); run scene get to see the scene before you send it again' })
+  const stale = await run(['scene', 'put', file, '--base', '12'], by({ 'scene.put': { ok: false, error: 'the scene changed since rev 12', rev: 14 } }))
+  expect(stale).toMatchObject({ code: 1, out: '{\n  "rev": 14\n}\nerror: the scene changed since rev 12\nhint: run scene get to see what changed, then send your change again with --base 14' })
+  const oldTab = await run(['contract'], by({ contract: { ok: false, error: 'what: push, state or export, not contract', id: 3 } }))
+  expect(oldTab).toMatchObject({ code: 1, out: "error: what: push, state or export, not contract\nhint: the user's G editor is an older build of the site, without this call: ask the user to reload the site's page; if that does not help, ask the site owner to rebuild the site" })
 })
