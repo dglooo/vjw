@@ -24,7 +24,9 @@ import { store, type UiSnapshot } from '../store'
 import './panel.css'
 
 const GPU_BUDGET = 5 // ms per scene (CP4's bench gate): the hint turns amber above 80 % of it, red above it
-const BLENDS: readonly Blend[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge']
+const BLENDS: readonly Blend[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge', 'mask']
+/** A layer's xf sliders (GPU engine 4.5): key, doc.ts's range. */
+const XF = [['x', 0, 1], ['y', 0, 1], ['scale', 0.1, 4], ['rot', -180, 180]] as const
 const SHAPES: readonly Shape[] = ['sine', 'tri', 'saw', 'square', 'random']
 /** A float input whose range is one turn (a hue, an angle, a phase): a clock bound to it wraps; any other clamps. */
 const TURN = /hue$|angle$|^rotation$|^phase$|^yaw$/i
@@ -398,12 +400,14 @@ export function Meters({ id }: { id: SceneId }) {
   return null
 }
 
-/** A layer's head row: its number and generator, its blend and camera mask, `children` (the editor's buttons), remove. */
+/** A layer's head row: its number, name (GPU engine 4.5) and generator, its blend and camera mask, `children` (the
+ *  editor's buttons), remove. */
 export function LayerHead({ i, l, n, children }: { i: number; l: LayerDoc; n: number; children?: ReactNode }) {
   return (
     <div className="head">
       <span>
-        {i + 1} · {defOf(l.gen)?.name ?? l.gen.ref}
+        {i + 1} · {l.name && `${l.name} · `}
+        {defOf(l.gen)?.name ?? l.gen.ref}
       </span>
       <select aria-label="Blend" defaultValue={l.blend} onChange={(e) => panel.setBlend(i, e.target.value as Blend)}>
         {BLENDS.map((b) => <option key={b}>{b}</option>)}
@@ -423,13 +427,33 @@ export function LayerHead({ i, l, n, children }: { i: number; l: LayerDoc; n: nu
   )
 }
 
-/** A layer's opacity and speed (both bindable), res and frame clip (the scene's first Frame layer's inside or outside). */
+/** A layer's name, opacity and speed (both bindable), res and frame clip (the scene's first Frame layer's inside or
+ *  outside); its transform (GPU engine 4.5): on, the xf sliders, each bindable. The name is set on Enter or leaving the
+ *  field, one undo step; empty removes it. The xf sliders write all four keys at once (panel.setXf); no MIDI tag, since
+ *  MIDI moves a value through panel.setValue. */
 export function LayerParams({ i, l }: { i: number; l: LayerDoc }) {
   const at: NodePath = { layer: i, node: 'layer' }
   const set = (k: string) => (y: number) => panel.setValue(at, k, y)
   const tag = (k: string) => paramId({ ...at, input: k })
+  const xf = (k: (typeof XF)[number][0]) => (y: number) => panel.setXf(i, { ...live(store.getSnapshot().edited).doc.layers[i].xf!, [k]: y }, `${i}/layer/${k}`)
   return (
     <>
+      <Param label="name">
+        <input
+          type="text"
+          aria-label="Layer name"
+          placeholder="none"
+          title="What a shader's layer:<name> channel reads: a-z, 0-9, _ and -; empty: none"
+          maxLength={32}
+          defaultValue={l.name}
+          autoComplete="off"
+          spellCheck={false}
+          onInput={(e) => (e.currentTarget.value = e.currentTarget.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))} // LAYER_NAME's characters only
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onPointerUp={(e) => e.stopPropagation()} // the panel's blur-on-pointer-up would unfocus it
+          onBlur={(e) => e.currentTarget.value !== (l.name ?? '') && panel.setName(i, e.currentTarget.value || undefined)}
+        />
+      </Param>
       <Param label="opacity" bind={{ path: at, k: 'opacity', lo: 0, hi: 1, init: l.bind?.opacity, wrap: false }}>
         {slider(0, 1, l.opacity, set('opacity'), undefined, tag('opacity'))}
       </Param>
@@ -444,6 +468,15 @@ export function LayerParams({ i, l }: { i: number; l: LayerDoc }) {
           <option value="outside">outside frame</option>
         </select>
       </Param>
+      <Param label="transform">
+        <input type="checkbox" title="Move, scale and turn the layer (off: the whole stage)" defaultChecked={!!l.xf} onChange={(e) => panel.setXf(i, e.target.checked ? { x: 0.5, y: 0.5, scale: 1, rot: 0 } : undefined)} />
+      </Param>
+      {l.xf &&
+        XF.map(([k, lo, hi]) => (
+          <Param key={k} label={k} bind={{ path: at, k, lo, hi, init: l.bind?.[k], wrap: k === 'rot' }}>
+            {slider(lo, hi, l.xf![k], xf(k), k === 'rot' ? 1 : 0.01)}
+          </Param>
+        ))}
     </>
   )
 }
