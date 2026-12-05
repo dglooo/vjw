@@ -24,7 +24,7 @@ import * as edit from '../edit'
 import { toyDef } from '../fx/catalog'
 import { toyErrors } from '../fx/glsl'
 import { LAYER_NAME, splitToy, type Issue } from '../fx/toy'
-import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
+import { engineFrame, fitStage, gpuMs, shotSize, stage } from '../gl/engine'
 import { live, panel, tile } from '../gl/live'
 import { download, library } from '../library'
 import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
@@ -83,8 +83,9 @@ const still = () =>
   )
 /** Layer `n`'s generator plays `code` once every pass compiles, one undo step (panel.setGen); else why not, as
  *  panel.setToy says it (layer 0 is its). ponytail: setToy (gl/live.ts) does layer 0 only and keeps its check (toyNode)
- *  private, so a higher layer's code is built alone in a 1×1 library tile, the same node() checks (its node-sized
- *  buffers meet the byte cap at the real build); give setToy a layer in live.ts and drop this. */
+ *  private, so a higher layer's code is built alone in a library tile at the shots' size (toyNode's: the same node()
+ *  checks, the byte cap too), whose two temps it allocates and frees per check; give setToy a layer in live.ts and
+ *  drop this. */
 function setToy(id: SceneId, n: number, code: string, credit: string) {
   if (!n) return panel.setToy(code, credit)
   const old = live(id).doc.layers[n]?.gen
@@ -92,7 +93,7 @@ function setToy(id: SceneId, n: number, code: string, credit: string) {
   if (old.code === code && old.credit === credit) return null
   if (code.length > CODE_MAX) return `${code.length} chars: a shader holds at most ${CODE_MAX}`
   const gen: NodeDoc = { ref: `toy/${crypto.randomUUID()}`, code, credit }
-  const t = tile({ v: 1, id, name: '', star: false, layers: [edit.newLayer(gen)] }, 1, 1)
+  const t = tile({ v: 1, id, name: '', star: false, layers: [edit.newLayer(gen)] }, ...shotSize())
   const why = t.errors[0]?.slice(gen.ref.length + 2) // node()'s "<ref>: <why>"
   t.dispose()
   if (why === undefined) panel.setGen(n, gen)
