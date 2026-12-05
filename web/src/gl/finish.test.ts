@@ -6,11 +6,29 @@ vi.mock('./engine', () => ({})) // takes the page's canvas + WebGL at import; th
 
 test('T-FIN3 def: native/finish, a filter; exposure 1 and bloom .04 not bindable, radius 1 bindable', () => {
   expect([finish.id, finish.kind]).toEqual(['native/finish', 'filter'])
-  expect(finish.inputs.map((i) => [i.name, i.type, i.default, i.bindable])).toEqual([
+  expect(finish.inputs.slice(0, 3).map((i) => [i.name, i.type, i.default, i.bindable])).toEqual([
     ['exposure', 'float', 1, false],
     ['bloom', 'float', 0.04, false],
     ['radius', 'float', 1, undefined],
   ])
+})
+
+test('T-FIN5 def: stage 6 adds aber, vignette, grain, contrast, saturation, tint and ⚡ hit (flash), all bindable; each default is the no-op and inside its range', () => {
+  expect(finish.flash).toEqual(['hit']) // live.ts gates it through flashGate on the scene's shared budget
+  expect(finish.inputs.slice(3).map((i) => [i.name, i.type, i.default, i.bindable])).toEqual([
+    ['aber', 'float', 0, undefined],
+    ['vignette', 'float', 0, undefined],
+    ['grain', 'float', 0, undefined],
+    ['contrast', 'float', 1, undefined],
+    ['saturation', 'float', 1, undefined],
+    ['tint', 'color', [1, 1, 1, 0.5], undefined], // white: × 1 at any amount
+    ['hit', 'float', 0, undefined],
+  ])
+  for (const i of finish.inputs.filter((x) => x.type === 'float')) {
+    expect(i.default).toBeGreaterThanOrEqual(i.min as number)
+    expect(i.default).toBeLessThanOrEqual(i.max as number)
+  }
+  expect(finish.inputs.at(-1)).toMatchObject({ min: 0, max: 1 }) // hit: rises through flashGate's on-level .5
 })
 
 test('T-FIN4 slew: a jump ramps (exposure ×/÷ LIGHT_X per s, bloom its range in KNOB_S), dt capped; a bad value never latches', () => {
