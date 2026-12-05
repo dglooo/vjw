@@ -892,7 +892,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage 8 — scene export and import
 
-#### 8.1 [ ] `check.ts`: `checkScene`, and the frozen document
+#### 8.1 [x] `check.ts`: `checkScene`, and the frozen document
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** one pure validator for Import, the relay and the AI.
 - **Files:** `check.ts` (new), `check.test.ts` (new), `doc.ts`, `doc.test.ts`.
@@ -902,6 +902,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing yet.
 - **Needs:** 4.3, 5.1, 6.2.
+
+> **Drift from 8.1 (merged c11da71):** `check.ts` `checkScene(x, known: { refs, sources, size })` → `{ doc?, errors, warnings }` (each `{ at, pass?, line?, msg }`, `at` = `parseScene`'s field path; `doc` only without errors); `doc.ts` `fail()` attaches the path; `SceneDoc.ai?: true` (other values dropped); T-DOCPIN fixture `doc.pin.json` + a typed key list. `toyDef` / `lib` moved verbatim to pure `fx/toydef.ts` (catalog re-exports). ⚡ rule = the design's "one ⚡ per post scene", counted over every node incl. the finish. "Name used twice" errors only when a link reads a name two layers carry. The binding rule is duplicated in `check.ts` `unbindable` ("kept alike" with `live.ts` `bindInto`). Not checked: texture-size limit (GPU), `below` on the bottom layer. 246 built-ins: 0 errors, 0 warnings. **For 8.2:** `known.refs = new Map([...catalog, [finish.id, finish]])`; `known.sources = [...SOURCE_IDS, ...custom band ids]` (else a custom-band scene is refused).
 
 #### 8.2 [ ] One scene as one file, out and in
 Invoke the `ponytail` skill (full) before writing code.
@@ -931,7 +933,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 9.1 (merged 5979bc6):** `setToy` is async, one lane per layer (`gl/newest.ts`, GL-free "newest edit wins", T-ASY1/2); `toyPasses` / `toyNode` take `compile = false` to run the checks first (refused code never compiles); `engine.ts` `programAsync` shares a compile already running for the same pair; Save / Save as wait for compiles in flight; a cut during a compile drops the edit; a superseded AI push answers "a newer edit replaced this code before it compiled". `iCamXf` (= `cam.xf`) declared in `camera.glsl`; `camUV(…, mirror)` true follows the app (webcam mirrored, clip as filmed); cam52 fit mismatch 0. **Not met in full:** the compile is off the main thread, but the first draw of the new programs still stalls (5 passes × 64 lines: max gap 367 ms vs 383 sync; × 256 lines: 1683 vs 1750) — probably the Metal pipeline build at first draw → optimisation backlog (no ms gates). Clip mirror / Video-off fit / 4:3 outline: UNKNOWN (not measured). Guide L221 still describes the old `camUV` (docs-lag backlog).
 
-#### 9.2 [ ] Toy program eviction and the `caps` fallbacks
+#### 9.2 [x] Toy program eviction and the `caps` fallbacks
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a long editing or AI session does not grow GPU memory without bound.
 - **Files:** `gl/engine.ts`, `gl/live.ts`, a test beside the cache.
@@ -941,6 +943,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN.
 - **User sees:** nothing.
 - **Needs:** 9.1.
+
+> **Drift from 9.2 (merged c11da71^2 side: 9673b2e):** bounded toy cache in pure `gl/programs.ts` (`programCache(max, make, makeAsync, free)`: `get` / `getAsync` / `hold`), `TOY_PROGRAMS` 64; built-ins keep an unbounded cache (natives hold programs in closures); `program(vs, fs, toy)` / `programAsync(…, toy)` / `holdToy`; evicted programs deleted with their shaders; failed compiles cached (7.4 bug fixed; the first try of a bad G edit still compiles twice by 9.1's design); a late async duplicate is freed. `caps.sideLimit` refuses a sized side above `maxTextureSize`. `editor/tiles.ts` passes the toy flag. ev92: 80 G edits → 64 toy programs (83 compiled). caps fallbacks: half-float + RGBA32F headless-tested only; the point-size clamp has no test (UNKNOWN). Any new toy compile must pass `toy = true`.
 
 #### 9.3 [⏸ deferred, user 2026-12-05] The done-criterion built-in (a scene step; the lead may run it on the Fable scene coder)
 Invoke the `ponytail` skill (full) before writing code.
