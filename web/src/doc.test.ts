@@ -108,7 +108,13 @@ describe('parseScene', () => {
     expect(() => parseScene(doc({ layers: Array(9).fill(LAYER) }))).toThrow(/^layers: not an array of 1\.\.8 layers/)
   })
 
-  test('T-XFD1 xf: x, y clamp to 0..1, scale to .1..4, rot to -180..180; its four bind keys parse; a bad xf names the field', () => {
+  test('T-MASKD1 blend mask parses and round-trips byte-equal', () => {
+    const x = withLayer({ blend: 'mask' })
+    expect(parseScene(x)).toStrictEqual(x)
+    expect(JSON.stringify(parseScene(x))).toBe(JSON.stringify(x))
+  })
+
+  test('T-XFD1 xf:x, y clamp to 0..1, scale to .1..4, rot to -180..180; its four bind keys parse; a bad xf names the field', () => {
     const xf = { x: 0.25, y: 0.75, scale: 0.5, rot: -90 }
     const bind = { x: B, y: B, scale: B, rot: B }
     expect(parseScene(withLayer({ xf, bind }))).toStrictEqual(withLayer({ xf, bind }))
