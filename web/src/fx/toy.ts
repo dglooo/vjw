@@ -1,11 +1,16 @@
 // VeeJay Wizard, 2026
-// A toy's code string → its passes (design_gpu_engine_2026-12-04 §2.3-2.5 and C7; plan_gpu_engine steps 1.1, 3.1), pure.
-// Sections `// @common`, `// @image`, `// @buffer A-D [WxH [f32]]`, `// @points N`, `// @lines N`; in a pass
-// `// @channel0-3 audio|noise|A-D`; `#include <name>`.
+// A toy's code string → its passes (design_gpu_engine_2026-12-04 §2.3-2.5, C6 b, C7, C8 b; plan_gpu_engine steps 1.1,
+// 3.1, 4.3), pure and import-free (shaderfile.ts runs it in Node). Sections `// @common`, `// @image [alpha]`,
+// `// @buffer A-D [WxH [f32]]`, `// @points N`, `// @lines N`; in a pass `// @channel0-3 audio|noise|A-D|below|input|
+// layer:<name>`; `#include <name>`.
 
 export type ChannelSrc = 'audio' | 'noise' | 'A' | 'B' | 'C' | 'D' | 'input' | 'below' | 'camera' | 'mask' | `layer:${string}`
+/** A layer's name (design L860): doc.ts LayerDoc.name, and what a `// @channelN layer:<name>` line names. */
+export const LAYER_NAME = /^[a-z0-9_-]{1,32}$/
 export interface ToyPass {
   kind: 'buffer' | 'image' | 'points' | 'lines'; name: string
+  /** `// @image alpha` (design C6 b): the image keeps the alpha its code wrote, straight; without it, alpha 1. */
+  alpha?: true
   /** Its text: the `// @common` text first, includes replaced, with a `#line` at each joint (GLSL ES 3.00: the next line
    *  gets that number), so a compile log names lines of the code as written. A code without a section line or an
    *  include comes back as it is. */
@@ -26,14 +31,14 @@ export const POINTS_MAX = 2 ** 20
 const KEYWORDS = ['common', 'image', 'buffer', 'points', 'lines', 'channel0', 'channel1', 'channel2', 'channel3']
 /** Each keyword's form, named in a doubtful line's warning (C7 rule 2). */
 const FORMS: Record<string, string> = {
-  common: '// @common', image: '// @image', buffer: '// @buffer A-D [WxH [f32]]', points: `// @points 1-${POINTS_MAX}`,
-  lines: `// @lines 2-${POINTS_MAX}, even`, channel: '// @channel0-3 audio|noise|A-D',
+  common: '// @common', image: '// @image [alpha]', buffer: '// @buffer A-D [WxH [f32]]', points: `// @points 1-${POINTS_MAX}`,
+  lines: `// @lines 2-${POINTS_MAX}, even`, channel: '// @channel0-3 audio|noise|A-D|below|input|layer:<a-z0-9_-, 1-32>',
 }
 // ponytail: a library file's own `#include` is not expanded; recurse here when a library file needs another one.
 const INCLUDE = /^\s*#include\s*<([^>]*)>/
 
-type Directive = { kind: 'common' | 'image' } | { kind: 'buffer'; name: string; size?: [number, number]; f32?: boolean } | { kind: 'points' | 'lines'; count: number } | { kind: 'channel'; n: number; src: ChannelSrc }
-interface Section { kind: 'common' | 'image' | 'buffer' | 'points' | 'lines'; name: string; line: number; text: string[]; ch: [n: number, src: ChannelSrc, line: number][]; size?: [number, number]; f32?: boolean; count?: number }
+type Directive = { kind: 'common' | 'image'; alpha?: true } | { kind: 'buffer'; name: string; size?: [number, number]; f32?: boolean } | { kind: 'points' | 'lines'; count: number } | { kind: 'channel'; n: number; src: ChannelSrc }
+interface Section { kind: 'common' | 'image' | 'buffer' | 'points' | 'lines'; name: string; line: number; text: string[]; ch: [n: number, src: ChannelSrc, line: number][]; size?: [number, number]; f32?: boolean; count?: number; alpha?: true }
 
 /** a and b are equal or one insert, delete or change apart. */
 function near(a: string, b: string) {
@@ -53,11 +58,13 @@ export function directive(s: string): Directive | string | undefined {
   if (!kw) return
   if (kw === word) {
     if ((kw === 'common' || kw === 'image') && !args) return { kind: kw }
+    if (kw === 'image' && args === 'alpha') return { kind: kw, alpha: true }
     const b = /^([A-D])(?:\s+([1-9]\d*)x([1-9]\d*)(\s+f32)?)?$/.exec(args) // f32 only after a size (C12)
     if (kw === 'buffer' && b) return { kind: 'buffer', name: b[1], ...(b[2] && { size: [+b[2], +b[3]] }), ...(b[4] && { f32: true }) }
     const n = /^[1-9]\d*$/.test(args) ? +args : 0
     if ((kw === 'points' || (kw === 'lines' && n % 2 === 0)) && n && n <= POINTS_MAX) return { kind: kw, count: n }
-    if (kw.startsWith('channel') && /^(audio|noise|[A-D])$/.test(args)) return { kind: 'channel', n: +kw[7], src: args as ChannelSrc }
+    const link = /^(below|input)$/.test(args) || (args.startsWith('layer:') && LAYER_NAME.test(args.slice('layer:'.length)))
+    if (kw.startsWith('channel') && (link || /^(audio|noise|[A-D])$/.test(args))) return { kind: 'channel', n: +kw[7], src: args as ChannelSrc }
   }
   return `"${s.trim()}" is a comment: the form is "${FORMS[kw.replace(/\d$/, '')]}"`
 }
@@ -100,8 +107,8 @@ export function splitToy(code: string, lib: ReadonlyMap<string, string>): { pass
       seen.add(inc[1])
       return [text, `#line ${p.line + j + 1}`]
     })]
-    const { kind, name, line, size, f32, count } = x
-    return [{ kind, name, code: joined ? [...common, x].flatMap(piece).join('\n') : code, line, channels, ...(size && { size }), ...(f32 && { f32 }), ...(count && { count }) }]
+    const { kind, name, line, size, f32, count, alpha } = x
+    return [{ kind, name, code: joined ? [...common, x].flatMap(piece).join('\n') : code, line, channels, ...(size && { size }), ...(f32 && { f32 }), ...(count && { count }), ...(alpha && { alpha }) }]
   })
   for (const p of passes) {
     const first = passes.find((q) => q.name === p.name)
@@ -121,3 +128,7 @@ export function bufferBytes(passes: readonly ToyPass[], size: readonly [number, 
     return p.kind === 'buffer' ? bytes + (p.f32 ? 32 : 16) * w * h : bytes
   }, 0)
 }
+
+/** What a `// @channelN layer:<name>` line in layer `i` reads (design C8 b): the layer of that name below it (layers
+ *  bottom first), or none. Typed by shape, so this module stays import-free: a doc.ts SceneDoc fits. */
+export const resolveLink = <L extends { name?: string }>(doc: { layers: readonly L[] }, i: number, name: string) => doc.layers.slice(0, i).find((l) => l.name === name)

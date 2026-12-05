@@ -20,5 +20,6 @@ export interface Native { draw(f: FrameInput, v: Readonly<Record<string, Value>>
 // layer never takes live.ts's direct path: the normal composite premultiplies it, so as layer 0 it reads d·a over
 // black. Every other generator keeps the direct path (R5).
 export interface NativeDef extends EffectDef { create(gl: WebGL2RenderingContext, size?: readonly [number, number]): Native; warm?(): Promise<void>; alpha?: 'straight' }
-/** LR-7: a straight-alpha generator, kept off the direct path. A shader or any other native: false. */
+/** LR-7: a straight-alpha generator, kept off the direct path: such a native, or a toy under `// @image alpha` (its
+ *  def's `alpha`, fx/catalog.ts toyDef). Any other shader or native: false. */
 export const straight = (def: EffectDef | undefined) => (def as NativeDef | undefined)?.alpha === 'straight'
