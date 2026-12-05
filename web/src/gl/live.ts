@@ -31,8 +31,10 @@ import { edits } from '../undo'
 import { caps } from './caps'
 import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
 import { finish } from './finish'
+import { drawGeo } from './geo'
 import { boundStep, limitFade, toyStep, type Chain, type FlashState } from './post'
 import { straight, type Native, type NativeDef } from './scene'
+import { orbitVP } from './view'
 
 export { docs, type NodePath } from '../edit'
 
@@ -101,11 +103,12 @@ const AUDIO_SIZE = [512, 1] // the engine's audio textures
 const MAX_SIZE = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
 const PARALLEL = !!gl.getExtension('KHR_parallel_shader_compile') // warm() compiles off the main thread
 // A toy's fixed uniforms (design E5); iMouse stays 0 (GL zero-fills uniforms). iChannel0 is the audio (row 0 FFT, row 1
-// waveform); iChannel1–3 share one 256² RGBA noise texture, mipmapped and repeating as Shadertoy's.
+// waveform); iChannel1–3 share one 256² RGBA noise texture, mipmapped and repeating as Shadertoy's. `_ps`: a `// @points`
+// pass's largest gl_PointSize (fx/glsl.ts pointMain), this GPU's.
 const noise = createTexture(gl, { width: 256, height: 256, src: Uint8Array.from({ length: 256 * 256 * 4 }, () => Math.random() * 256) })
 const TOY = {
   iResolution: IRES, iDate: IDATE, iSampleRate: ctx.sampleRate, iChannel0: audioTex.toy, iChannel1: noise, iChannel2: noise, iChannel3: noise,
-  iChannelResolution: [512, 2, 1, 256, 256, 1, 256, 256, 1, 256, 256, 1],
+  iChannelResolution: [512, 2, 1, 256, 256, 1, 256, 256, 1, 256, 256, 1], _ps: caps.pointSize[1],
 }
 const CH = ['iChannel0', 'iChannel1', 'iChannel2', 'iChannel3']
 const TOY_CH: readonly ChannelSrc[] = ['audio', 'noise', 'noise', 'noise'] // a toy pass without `// @channel` lines
@@ -124,27 +127,29 @@ async function image(url: string) {
 const toyOf = (n: NodeDoc) => (n.ref.startsWith('toy/') ? toyDef(n) : undefined)
 /** A toy pass's compile log, its line numbers counted in the code (`prefixLines` off; a multipass toy's `#line`s count
  *  them already) and `pass` (a multipass toy's) written where GL writes the source string: `ERROR: B:12: …` (glsl.ts
- *  toyErrors). Compiles the shader again: on a failure only. */
-function toyLog(fs: string, prefixLines: number, pass?: string) {
-  const sh = gl.createShader(gl.FRAGMENT_SHADER)!
-  gl.shaderSource(sh, fs)
+ *  toyErrors). `type`: the stage that holds the code (a geometry pass's is its vertex stage). Compiles the shader
+ *  again: on a failure only. */
+function toyLog(src: string, type: GLenum, prefixLines: number, pass?: string) {
+  const sh = gl.createShader(type)!
+  gl.shaderSource(sh, src)
   gl.compileShader(sh)
   const log = gl.getShaderInfoLog(sh)?.trim() || 'failed to link'
   gl.deleteShader(sh)
   return log.replace(/(ERROR|WARNING): (\d+):(\d+)/g, (_, k: string, s: string, n: string) => `${k}: ${pass ?? s}:${Number(n) - prefixLines}`)
 }
 /** A toy node's passes (fx/toy.ts) once it can play at `size`, every pass compiled into program()'s cache; else why not:
- *  its issues (as ERROR lines: the shader editor lists them by line), no image pass (design L4's clear lands with stage
- *  3's geometry passes), its buffers above BUFFER_BYTES_MAX (refused before any allocation), or the first failing
- *  pass's compile log. */
+ *  its issues (as ERROR lines: the shader editor lists them by line), its buffers above BUFFER_BYTES_MAX (refused
+ *  before any allocation), or the first failing pass's compile log. A geometry pass's log is its vertex stage's, named
+ *  `points` / `lines` (one of each per code). A code of geometry passes only plays: run() clears its output first. */
 function toyPasses(n: NodeDoc, size: readonly [number, number]): readonly ToyPass[] | string {
   const def = toyDef(n), { passes, issues } = splitToy(n.code ?? '', lib)
   if (issues.length) return issues.map((x) => `ERROR: ${x.pass ?? 0}:${x.line ?? 0}: ${x.msg}`).join('\n')
-  if (!passes.some((p) => p.kind === 'image')) return 'no image pass: draw the picture in a // @image section'
   const bytes = bufferBytes(passes, size)
   if (bytes > BUFFER_BYTES_MAX) return `the buffers need ${bytes} bytes at ${size.join('x')}: a shader holds at most ${BUFFER_BYTES_MAX}`
-  const bad = def.passes.find((p) => !program(def.vs, p.fs ?? def.fs))
-  return bad ? toyLog(bad.fs ?? def.fs, def.prefixLines, def.passes.length > 1 ? (bad.target ?? 'image') : undefined) : passes
+  const bad = def.passes.find((p) => !program(p.vs ?? def.vs, p.fs ?? def.fs))
+  if (!bad) return passes
+  const geo = bad.draw?.mode
+  return geo ? toyLog(bad.vs ?? def.vs, gl.VERTEX_SHADER, def.prefixLines, geo) : toyLog(bad.fs ?? def.fs, gl.FRAGMENT_SHADER, def.prefixLines, def.passes.length > 1 ? (bad.target ?? 'image') : undefined)
 }
 /** A Shadertoy node for this code once every pass compiles (toyPasses), else why not: too long, or toyPasses' reason.
  *  ponytail: every code the shader editor compiles stays cached for the session (toyDef's def, program()'s entry: a
@@ -438,7 +443,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     const pairs = passes.map((p, j) => (at[j] === j ? [renderTarget(p.float, p.persistent, tex(p)), renderTarget(p.float, p.persistent, tex(p))] : null))
     const x: Node = {
       def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter(held) : undefined, toy: tp,
-      passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...(p.fs !== undefined && { info: program(vs, p.fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
+      passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: program(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
     }
     // ponytail: each node loads its own copy, so a library tile bakes (1 frame) before its images land; share a cache
     // by URL if the tiles show it.
@@ -569,24 +574,29 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TRAIL, 1, gl.RGBA, gl.UNSIGNED_BYTE, n.trail.bytes)
       }
       if ('_synMix' in n.u) n.u._synMix = w // a 'spectrum' texture's node: ours … donor Spectrum (0 on a tile)
+      let fresh = true // no pass wrote the node output yet this frame: a geometry pass clears it first (design L4)
       for (let j = 0; j < n.passes.length; j++) {
         const { p, pair, info, ch } = n.passes[j]
         if (n.over && pair) continue // above the byte cap (resize()): its buffers stay unfitted
-        const to = pair ? pair[1] : m ? m.raw : dst // A4: limit() finishes only the pass that writes the output
-        if (!pair || !ch) out = to // the node's output: a toy's image pass, ISF's and syn's last pass (a TARGET too)
+        const to = pair ? pair[1] : m ? m.raw : dst // A4: limit() finishes what writes the output (image, points, lines)
+        if (!pair || !ch) out = to // the node's output: a toy's image or geometry pass, ISF's and syn's last pass (a TARGET too)
         if (to === m?.raw) to.fit(dst.width, dst.height)
         bindFramebufferInfo(gl, to)
-        if (n.over) {
-          gl.clearColor(0, 0, 0, 1)
+        if (n.over || (fresh && p.draw)) {
+          gl.clearColor(0, 0, 0, 1) // a geometry pass only adds: on the fast path dst is acc, m.raw holds its last frame
           gl.clear(gl.COLOR_BUFFER_BIT)
-          continue
+          if (n.over) continue
         }
+        if (!pair) fresh = false
         RS[0] = to.width
         RS[1] = to.height
         n.u.PASSINDEX = j
         // a toy's channels: a buffer's texture now, i.e. its own last frame or an earlier pass's new one (design A3)
         if (ch) for (let k = 0; k < 4; k++) n.u[CH[k]] = ch[k] === 'audio' ? audioTex.toy : ch[k] === 'noise' ? noise : n.u[ch[k]]
-        draw(info ?? n.info!, n.u)
+        if (p.draw) {
+          n.u._vp = orbitVP(((n.u.yaw as number) * Math.PI) / 180, ((n.u.pitch as number) * Math.PI) / 180, to.width / to.height) // fx/catalog.ts ORBIT: degrees
+          drawGeo(gl, info ?? n.info!, n.u, p.draw) // added, the output's alpha kept (design C6 a)
+        } else draw(info ?? n.info!, n.u)
         if (!pair) continue
         if (p.filter === 'mipmap') mips(to)
         pair.reverse() // what it drew is now the one later passes (and the next frame) read
