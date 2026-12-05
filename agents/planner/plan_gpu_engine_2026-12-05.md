@@ -526,7 +526,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 2.5 (merged after 43c88b5):** post scenes only: node chains use a module-level RGBA16F pair `tmpF`; a tile gets its own float pair; a `res` < 1 layer gets a float `small`. The composite clamp is switched by a `uHdr` uniform (post only; always-on would change legacy bytes of an ISF with a FLOAT last pass). screen joins difference/dodge in `compositeDst` (mode 2), old-acc copy in `scratchF`. `hdr` is exported from `gl/live.ts` for harnesses. `post` is built before the layers (a bad `post.ref` error now comes first). **Open for 2.6:** layer 0 on the fast path writes straight into `hdr`, unclamped: the natives must end with alpha 1 and colour ≥ 0 themselves. Toys force alpha 1 (`wrapToy`). T-L5 uses T-FIN1's rule .04 + 1/255. Unused node limiters of hot vs3 / video natives are still allocated (1×1) in a post scene.
 
-#### 2.6 [ ] `f.hdr` in four natives
+#### 2.6 [x] `f.hdr` in four natives
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** in a post scene these natives give linear light and leave the curve to the finish.
 - **Files:** `scenes/particles.ts`, `scenes/points.ts`, `scenes/creatures.ts`, `scenes/portal.ts` (one pattern, four files).
@@ -536,6 +536,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN.
 - **User sees:** nothing yet.
 - **Needs:** 2.5.
+
+> **Drift from 2.6 (merged after 120f1d1):** `LINEAR_FS` (exported from `scenes/particles.ts`: `vec4(max(rgb, 0), 1)`) replaces the private bloom + `COMPOSITE_FS` under `f.hdr` in particles, swarm (`points.ts`), creatures and portal; two lines per native became ternaries on `f.hdr` (legacy calls unchanged, PIN identical). `post.mjs` now passes a full idle frame (`window.__frame`) so natives render; new checks T-C2, T-C6a (particles), FAST (each native as layer 0: max particles 4.08, swarm 3.13, creatures 11.71, portal 18.61, alpha 1); `pin26.json` pins swarm/spirit/abyss. **Not covered (backlog):** echo, scope, spectrum, plexus, orb, wireform, vortex, isobars still apply their own curve in a post scene (two curves). The twin uses only `native/portal`, so 2.7 is covered. **Open from 2.4 for 2.7:** `warm()` does not compile `native/finish` / bloom v2. PIN `builtin:milk-fed-slowfast-1-1` is bimodal (two hashes on the same code): `pin.pre.json` holds both, so it takes the luma rule.
 
 #### 2.7 [ ] The twin and the stand-in
 Invoke the `ponytail` skill (full) before writing code.
