@@ -539,7 +539,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 2.6 (merged after 120f1d1):** `LINEAR_FS` (exported from `scenes/particles.ts`: `vec4(max(rgb, 0), 1)`) replaces the private bloom + `COMPOSITE_FS` under `f.hdr` in particles, swarm (`points.ts`), creatures and portal; two lines per native became ternaries on `f.hdr` (legacy calls unchanged, PIN identical). `post.mjs` now passes a full idle frame (`window.__frame`) so natives render; new checks T-C2, T-C6a (particles), FAST (each native as layer 0: max particles 4.08, swarm 3.13, creatures 11.71, portal 18.61, alpha 1); `pin26.json` pins swarm/spirit/abyss. **Not covered (backlog):** echo, scope, spectrum, plexus, orb, wireform, vortex, isobars still apply their own curve in a post scene (two curves). The twin uses only `native/portal`, so 2.7 is covered. **Open from 2.4 for 2.7:** `warm()` does not compile `native/finish` / bloom v2. PIN `builtin:milk-fed-slowfast-1-1` is bimodal (two hashes on the same code): `pin.pre.json` holds both, so it takes the luma rule.
 
-#### 2.7 [ ] The twin and the stand-in
+#### 2.7 [x] The twin and the stand-in
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the user can compare Cosmic Portal with and without `post`.
 - **Files:** `scenes/builtin.ts`, `scenes/portal.test.ts`; scratch `rows/post.json` (grows to the entries of § Gates), `scratchpad/gpu-engine/m1.json`.
@@ -549,6 +549,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; the lead runs H2 `post` on this branch before the merge (the twin and the stand-in, rule (a)).
 - **User sees:** "Cosmic Portal HDR" in L.
 - **Needs:** 2.6.
+
+> **Drift from 2.7 (merged after c466e2a; lead H2 `post` on its branch 35cf0c9: twin, stand-in, strobe rule (a) PASS, `evidence-2.7/lead.h2.post.log`):** `builtin:cosmic-portal-hdr` "Cosmic Portal HDR" = `COSMIC_PORTAL.layers` + `post` (`native/finish`: exposure 1.2, bloom .3, radius 1.5), unstarred, after Infernal Echo; T-TW1 in `scenes/portal.test.ts`. `warm()` adds `finish` to its defs when a warmed scene has `post` (compiles the finish + bloom v2 DOWN2/UP2). `rows/post.json` = the twin (`ids`) + `post:strobe-8hz` + `post:standin` (M0b at 131 072 points with the twin's `post`); backup `rows/post.json.bak-2.6`. **The `exposure`-jump entry is 2.8's:** it needs the `post` NodePath (row.mjs `__put` only writes layer 0's generator). M1 report (`m1.json`, `m1.mjs` = report.mjs + scenes + `RUN=<i>` served-file rewrites): twin p95 6.85 vs original 5.12 ms; chain2 + post +4.7 ms p50 over chain2 (float chain ruled out by chain8) — G2 looks; nofinish / nolimit UNKNOWN (shared GPU) → G2 reruns on an idle GPU. Wall: twin 1.87 vs 1.43 ms. Harness note: `__media.currentTime` does nothing on a dropped FLAC (`look27.mjs` waits for media time).
 
 #### 2.8 [ ] The Look block in E and the `post` path
 Invoke the `ponytail` skill (full) before writing code.

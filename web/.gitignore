@@ -29,7 +29,7 @@ public/isf-sweep/
 # MediaPipe self-host (plan_camera S0.2, design D7: localhost only): the postinstall wasm copy and the
 # downloaded Pose lite model; the Selfie model is committed (S1.2a, K-12). `models/*`, not `models/`: git
 # cannot re-include a file whose parent directory is excluded.
-public/mediapipe/
+public/mediapipe
 public/models/*
 !public/models/selfie_segmenter_landscape.tflite
 !public/models/Wolf.glb
