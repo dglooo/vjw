@@ -144,11 +144,15 @@ function Open({ id }: { id: SceneId }) {
     return () => l.preview()
   }, [id, layer, peek])
 
-  const run = () => {
+  /** The field's code onto the layer: it compiles off the main thread, the last good shader plays meanwhile (GPU engine
+   *  9.1). Resolves its errors; undefined when a newer edit took over or the field holds other code by then (typed on,
+   *  another layer's), whose own run reports. */
+  const run = async () => {
     clearTimeout(timer.current)
     timer.current = 0
     const text = whole.current
-    const log = panel.setToy(text, creditOf(text) ?? credit.current, layer)
+    const log = await panel.setToy(text, creditOf(text) ?? credit.current, layer)
+    if (log === undefined || whole.current !== text) return
     const e = log === null ? [] : toyErrors(log, text.split('\n').length)
     setWarns(toyWarnings(text))
     setErrs((last.current = e))
@@ -265,7 +269,8 @@ function Open({ id }: { id: SceneId }) {
       state: () => ({ ok: true, code: whole.current, errors: last.current, author: author.current, scene: doc.name, source: library.get(id)?.name }),
       push: async (code, name) => {
         if (name && !library.get(id)) live(id).doc.name = name.replace(/\s+/g, ' ').trim().slice(0, 200) // names the draft: Save as… offers it
-        const errors = load(code, 'AI')
+        const errors = await load(code, 'AI')
+        if (!errors) return { ok: false, error: 'a newer edit replaced this code before it compiled' }
         if (errors.length) return { ok: false, errors, status: 'The last good shader keeps playing.' }
         await new Promise((ok) => setTimeout(ok, STILL_MS))
         const png = await Promise.race([still(), new Promise<null>((ok) => setTimeout(ok, 3000, null))]) // a hidden or covered tab draws no frame
