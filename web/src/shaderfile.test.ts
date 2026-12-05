@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { CALL_MAX as RELAY_CALL_MAX, RESULT_MAX as RELAY_RESULT_MAX } from '../../deploy/ai-relay.mjs'
 import { CODE_MAX } from './doc'
 import { toyErrors } from './fx/glsl'
-import { aiSettings, answerAsk, CALL_MAX, CALLS, checkExport, checkPush, countLoss, localOrigin, newRoom, PARKED, PAUSED, readShader, RESULT_MAX, roomCode, safeName, SHADER_MAX, TOO_LARGE, writeShader } from './shaderfile'
+import { aiSettings, answerAsk, BUSY, CALL_MAX, CALLS, checkExport, checkPush, countLoss, localOrigin, newRoom, PARKED, PARKED_PUT, PAUSED, PAUSED_WRITE, readShader, RESULT_MAX, roomCode, safeName, SHADER_MAX, staleBase, TOO_LARGE, writeShader } from './shaderfile'
 
 const CODE = 'void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    fragColor = vec4(0.5);\n}\n'
 
@@ -88,6 +88,12 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
       export: (name: string) => (did.push(['export', name]), { ok: true, file: `${name}.glsl` }),
       paused: () => false,
       parked: async (): Promise<(string | undefined)[]> => [],
+      rev: () => 7,
+      busy: () => false,
+      put: async (scene: unknown, base: number, still: boolean) => (did.push(['scene.put', scene, base, still]), { ok: true, rev: 8 }),
+      open: async (sceneId: string) => (did.push(['scene.open', sceneId]), { ok: true, rev: 8 }),
+      save: async (name: string | undefined, asNew: boolean) => (did.push(['scene.save', name, asNew]), { ok: true, sceneId: 'u-1' }),
+      list: () => (did.push(['scene.list']), { ok: true, scenes: [] }),
     }
   }
 
@@ -104,7 +110,7 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(await answerAsk({ id: 4, what: 'push', code: '' }, ed)).toEqual({ id: 4, ok: false, error: 'code: not a non-empty string' })
     expect(await answerAsk({ id: 5, what: 'push', code: 'x'.repeat(SHADER_MAX + 1) }, ed)).toMatchObject({ id: 5, ok: false })
     expect(await answerAsk({ id: 6, what: 'export', name: '../..' }, ed)).toMatchObject({ id: 6, ok: false })
-    expect(await answerAsk({ id: 7, what: 'eval' }, ed)).toEqual({ id: 7, ok: false, error: 'what: contract, scene.get, scene.check, push, state or export, not eval' })
+    expect(await answerAsk({ id: 7, what: 'eval' }, ed)).toEqual({ id: 7, ok: false, error: 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, push, state or export, not eval' })
     expect(await answerAsk('not an ask', ed)).toMatchObject({ ok: false })
     expect(ed.did).toEqual([])
     const boom = () => {
@@ -154,20 +160,54 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
   })
 
   test('T-ASK2 the whitelist: each call of CALLS reaches its own handler with its fields; any other what lists them and runs nothing; paused, the read-only calls still answer', async () => {
-    expect(CALLS).toEqual(['contract', 'scene.get', 'scene.check', 'push', 'state', 'export'])
+    expect(CALLS).toEqual(['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'push', 'state', 'export'])
     const ed = editor(), scene = { v: 1, layers: [] }
     expect(await answerAsk({ id: 30, what: 'contract', scene }, ed)).toEqual({ id: 30, ok: true, v: 1 })
     expect(await answerAsk({ id: 31, what: 'scene.get' }, ed)).toEqual({ id: 31, ok: true, rev: 7 })
     expect(await answerAsk({ id: 32, what: 'scene.check', scene }, ed)).toEqual({ id: 32, ok: true, errors: [], warnings: [] })
     expect(await answerAsk({ id: 33, what: 'scene.check' }, ed)).toMatchObject({ id: 33 }) // checkScene answers a missing scene (at: scene)
     expect(ed.did).toEqual([['contract'], ['scene.get'], ['scene.check', scene], ['scene.check', undefined]])
-    const list = 'what: contract, scene.get, scene.check, push, state or export'
-    for (const what of ['scene.put', 'Contract', 'scene', '__proto__', 'toString', 7, null, undefined]) expect(await answerAsk({ id: 34, what }, ed)).toEqual({ id: 34, ok: false, error: `${list}, not ${String(what)}` })
+    const list = 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, push, state or export'
+    for (const what of ['scene.delete', 'Contract', 'scene', '__proto__', 'toString', 7, null, undefined]) expect(await answerAsk({ id: 34, what }, ed)).toEqual({ id: 34, ok: false, error: `${list}, not ${String(what)}` })
     expect(ed.did).toHaveLength(4)
     const paused = { ...editor(), paused: () => true }
-    for (const what of ['contract', 'scene.get', 'scene.check', 'state']) expect(await answerAsk({ id: 35, what }, paused)).toMatchObject({ id: 35, ok: true })
+    for (const what of ['contract', 'scene.get', 'scene.check', 'scene.list', 'state']) expect(await answerAsk({ id: 35, what }, paused)).toMatchObject({ id: 35, ok: true })
     expect(await answerAsk({ id: 36, what: 'push', code: CODE }, paused)).toEqual({ id: 36, ok: false, error: PAUSED })
-    expect(paused.did.map(([w]) => w)).toEqual(['contract', 'scene.get', 'scene.check', 'state'])
+    expect(paused.did.map(([w]) => w)).toEqual(['contract', 'scene.get', 'scene.check', 'scene.list', 'state'])
+  })
+
+  test('T-C5c a write with a stale or missing base is refused with the current rev and reaches nothing (the draft unchanged); with rev it goes through, the scene id as sceneId', async () => {
+    const ed = editor(), scene = { v: 1 }
+    for (const what of ['scene.put', 'scene.open', 'scene.save']) {
+      const stale = await answerAsk({ id: 50, what, scene, sceneId: 'u-2', base: 6 }, ed)
+      expect(stale).toEqual({ id: 50, ok: false, rev: 7, error: expect.stringContaining('the draft changed since rev 6 (now 7') })
+      expect(stale.error).toMatch(/read scene\.get and retry$/)
+      for (const base of [undefined, '7', null, { rev: 7 }]) expect(await answerAsk({ id: 51, what, scene, sceneId: 'u-2', base }, ed)).toEqual({ id: 51, ok: false, rev: 7, error: expect.stringContaining('changed since rev') })
+    }
+    expect(staleBase(7, 7)).toBeNull()
+    expect(ed.did).toEqual([])
+    expect(await answerAsk({ id: 52, what: 'scene.put', scene, base: 7 }, ed)).toEqual({ id: 52, ok: true, rev: 8 })
+    expect(await answerAsk({ id: 53, what: 'scene.put', scene, base: 7, still: false }, ed)).toMatchObject({ ok: true })
+    expect(await answerAsk({ id: 54, what: 'scene.open', sceneId: 'u-2', base: 7 }, ed)).toMatchObject({ id: 54, ok: true })
+    expect(await answerAsk({ id: 55, what: 'scene.save', base: 7, name: ' Neon\nrain ' }, ed)).toEqual({ id: 55, ok: true, sceneId: 'u-1' }) // the ask's id stays the transport's
+    expect(await answerAsk({ id: 56, what: 'scene.save', base: 7, as: 'new' }, ed)).toMatchObject({ ok: true })
+    expect(ed.did).toEqual([['scene.put', scene, 7, true], ['scene.put', scene, 7, false], ['scene.open', 'u-2'], ['scene.save', 'Neon rain', false], ['scene.save', undefined, true]])
+    // fields: each wrong one says what it takes, and nothing runs
+    expect(await answerAsk({ id: 57, what: 'scene.open', base: 7 }, ed)).toEqual({ id: 57, ok: false, error: 'sceneId: the id of a scene from scene.list' })
+    expect(await answerAsk({ id: 58, what: 'scene.put', scene, base: 7, still: 'no' }, ed)).toMatchObject({ ok: false, error: expect.stringContaining('still: true or false') })
+    expect(await answerAsk({ id: 59, what: 'scene.save', base: 7, name: ' ' }, ed)).toMatchObject({ ok: false, error: expect.stringContaining('name:') })
+    expect(await answerAsk({ id: 60, what: 'scene.save', base: 7, as: 'over' }, ed)).toMatchObject({ ok: false, error: expect.stringContaining("as: 'new'") })
+    expect(ed.did).toHaveLength(5)
+  })
+
+  test('T-PAUSE2 paused after a GPU loss: a put (an open, a save) is refused with what ends the pause, and reaches nothing; the user typing in G refuses it too; a parked code is refused once resumed', async () => {
+    const ed = editor(), scene = { v: 1, layers: [{ gen: { ref: 'toy/a', code: CODE } }] }
+    const paused = { ...ed, paused: () => true }
+    for (const what of ['scene.put', 'scene.open', 'scene.save']) expect(await answerAsk({ id: 61, what, scene, sceneId: 'u-2', base: 7 }, paused)).toEqual({ id: 61, ok: false, error: PAUSED_WRITE })
+    expect(PAUSED_WRITE).toMatch(/^paused after a GPU loss: .*OK, resume remote AI/)
+    expect(await answerAsk({ id: 62, what: 'scene.put', scene, base: 7 }, { ...ed, busy: () => true })).toEqual({ id: 62, ok: false, error: BUSY, rev: 7 })
+    expect(await answerAsk({ id: 63, what: 'scene.put', scene, base: 7 }, { ...ed, parked: async () => [CODE] })).toEqual({ id: 63, ok: false, error: PARKED_PUT, rev: 7 })
+    expect(ed.did).toEqual([])
   })
 
   test('T-ASK3 the size rule: an answer above RESULT_MAX bytes as sent (JSON, UTF-8) is "the answer is too large" under its id; at RESULT_MAX it goes as it is', async () => {

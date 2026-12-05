@@ -21,6 +21,9 @@ let editCount = 0
  *  every scene, not one each: an AI's `base` then goes stale on any hand edit after its read, also one made after a
  *  switch to another scene. */
 export const rev = () => editCount
+/** The draft became another scene (app.ts, wherever the edited scene changes: a cut, scene.open, G's new draft, Save
+ *  as): `rev` moves on too, so a `base` read on one scene never passes on another (plan 10.3). */
+export const nextScene = () => void editCount++
 
 /** The scene's own copy, cloned on its first edit; marks the scene dirty and counts the edit (rev). */
 function editable(doc: SceneDoc): SceneDoc {
@@ -131,6 +134,13 @@ export function setPost(doc: SceneDoc, n: NodeDoc | undefined): NodeDoc | undefi
   const old = d.post
   if (n === undefined) delete d.post
   else d.post = n
+  return old
+}
+
+/** The whole scene (the AI's scene.put, GPU engine 10.3): `next` under the scene's id. Returns the doc it replaced. */
+export function setDoc(doc: SceneDoc, next: SceneDoc) {
+  const old = editable(doc)
+  docs.set(doc.id, { ...next, id: doc.id })
   return old
 }
 

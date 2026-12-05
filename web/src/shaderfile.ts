@@ -73,7 +73,9 @@ export const CALL_MAX = 2 * 1024 * 1024
 /** An answer above RESULT_MAX (a still, a long scene), measured as the editor sends it (design L2). */
 export const TOO_LARGE = 'the answer is too large'
 /** The calls the open editor answers (design §5.3), the whitelist: the relay and the dev channel know none. */
-export const CALLS = ['contract', 'scene.get', 'scene.check', 'push', 'state', 'export'] as const
+export const CALLS = ['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'push', 'state', 'export'] as const
+/** The calls that change the draft or the library (plan 10.3): each needs `base`, none runs while paused or busy. */
+const WRITES: readonly unknown[] = ['scene.put', 'scene.open', 'scene.save']
 
 type Reply = Record<string, unknown>
 /** What the open G editor does for the channel (Shader.tsx). */
@@ -87,6 +89,19 @@ interface AskEditor {
   state(): Reply
   push(code: string, name?: string): Promise<Reply>
   export(name: string): Reply
+  /** edit.ts rev now: what a write's `base` must be. */
+  rev(): number
+  /** The user's typing in G is not on stage yet (its compile pending): a write now would race it. */
+  busy(): boolean
+  /** aisave.ts scenePut on `scene`, then the play: `rev`, `stats`, `warnings`, `png` unless `still` is false. `base` is
+   *  rev now; the put checks it again once its compiles are done. */
+  put(scene: unknown, base: number, still: boolean): Promise<Reply>
+  /** The editor cuts to scene `sceneId` (one of list's); answers as get. */
+  open(sceneId: string): Promise<Reply>
+  /** The draft into the library as the AI's (aisave.ts saveTarget): `sceneId`, `name`, `created`, `rotation`, `reason`. */
+  save(name: string | undefined, asNew: boolean): Promise<Reply>
+  /** The scenes open may cut to: `scenes[]` (id, name, star, created?, ai?). */
+  list(): Reply
   /** Stage S (design C3 rule 5): true after a GPU loss until the user confirms the notice (app.ts aiPaused). */
   paused(): boolean
   /** The codes of the drafts parked after a GPU loss (aidb.ts; a draft that plays no Shadertoy has none). */
@@ -94,6 +109,23 @@ interface AskEditor {
 }
 export const PAUSED = 'paused after a GPU loss'
 export const PARKED = 'this code was on stage at a GPU loss (a parked draft): push a changed one'
+/** A write's refusal while paused: why, and what ends it. */
+export const PAUSED_WRITE = `${PAUSED}: ask the user to press "OK, resume remote AI" on the app's notice, then retry`
+export const PARKED_PUT = 'a shader of this scene was on stage at a GPU loss (a parked draft): change it, then put again'
+/** A write's refusal while the user's typing in G is on its way to the stage. */
+export const BUSY = 'the user is typing in this shader (G) right now: wait a second, read scene.get and retry'
+
+/** Why a write's `base` is refused, or null when it is the draft's rev now (design §5.6, C5 rule 4; plan 10.3): an AI
+ *  reads scene.get before it writes, so it never replaces a change it has not seen. The CLIs match "changed since rev". */
+export function staleBase(base: unknown, rev: number) {
+  if (base === rev) return null
+  return typeof base === 'number'
+    ? `the draft changed since rev ${base} (now ${rev}: a hand edit, another write or another scene on stage): read scene.get and retry`
+    : `base is missing (now rev ${rev}): send the rev of your last scene.get as base, as the draft may have changed since rev you read; read scene.get and retry`
+}
+/** Every toy code in a scene as sent, read loosely: its shape is checked later. */
+const list = (x: unknown) => (Array.isArray(x) ? (x as unknown[]) : [])
+const codesIn = (scene: unknown) => list(fields(scene)?.layers).flatMap((l) => [fields(l)?.gen, ...list(fields(l)?.fx)]).map((n) => fields(n)?.code)
 
 /** One ask to the open editor, `{ id, what, … }`, from the dev server (its HMR socket) or the remote relay
  *  (deploy/ai-relay.mjs, its event stream), and the answer `{ …, id }`. Only a call of CALLS runs; its fields are checked
@@ -101,9 +133,11 @@ export const PARKED = 'this code was on stage at a GPU loss (a parked draft): pu
  *  scene.check's `scene` by checkScene, the one validator). A push's answer also holds the code's `warnings`
  *  (toyWarnings; an old client ignores the key). After a GPU loss (C3 rule 5: an AI's retry cannot cause the second
  *  loss) the pause holds the writing calls only: a push never reaches the field, PAUSED until the user's confirm, then
- *  PARKED for a parked draft's code. The read-only calls (contract, scene.get, scene.check, state) still answer:
- *  scene.check compiles but builds and draws nothing. An answer above RESULT_MAX as sent (JSON, UTF-8) becomes
- *  TOO_LARGE. Never throws: an error is an answer too. */
+ *  PARKED for a parked draft's code. The read-only calls (contract, scene.get, scene.check, scene.list, state) still
+ *  answer: scene.check compiles but builds and draws nothing. The writes of plan 10.3 (scene.put, scene.open,
+ *  scene.save) need `base`, the rev of the AI's last scene.get (staleBase), and wait out the pause and the user's
+ *  typing; each refusal holds the current `rev`. The scene's id travels as `sceneId`: `id` is the ask's. An answer
+ *  above RESULT_MAX as sent (JSON, UTF-8) becomes TOO_LARGE. Never throws: an error is an answer too. */
 export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   const b = fields(m) ?? {}
   let r: Reply
@@ -121,6 +155,22 @@ async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
   if (b.what === 'scene.get') return ed.get()
   if (b.what === 'scene.check') return ed.check(b.scene)
   if (b.what === 'state') return ed.state()
+  if (b.what === 'scene.list') return ed.list()
+  if (WRITES.includes(b.what)) {
+    if (ed.paused()) return { ok: false, error: PAUSED_WRITE }
+    const rev = ed.rev(), why = ed.busy() ? BUSY : staleBase(b.base, rev)
+    if (why) return { ok: false, error: why, rev }
+    if (b.what === 'scene.open') return typeof b.sceneId === 'string' ? ed.open(b.sceneId) : { ok: false, error: 'sceneId: the id of a scene from scene.list' }
+    if (b.what === 'scene.save') {
+      if (b.name !== undefined && (typeof b.name !== 'string' || !b.name.trim())) return { ok: false, error: 'name: a non-empty string, or none (the draft\'s)' }
+      if (b.as !== undefined && b.as !== 'new') return { ok: false, error: `as: 'new' (a new scene every time), or none` }
+      return ed.save(typeof b.name === 'string' ? one(b.name) : undefined, b.as === 'new')
+    }
+    if (b.still !== undefined && typeof b.still !== 'boolean') return { ok: false, error: 'still: true or false (default true)' }
+    const parked = await ed.parked()
+    if (codesIn(b.scene).some((c) => typeof c === 'string' && parked.includes(c))) return { ok: false, error: PARKED_PUT, rev }
+    return ed.put(b.scene, rev, b.still !== false)
+  }
   if (b.what === 'push') {
     const p = checkPush(b)
     if (typeof p === 'string') return { ok: false, error: p }

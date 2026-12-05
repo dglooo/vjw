@@ -16,12 +16,15 @@
 // lines); the examples menu's New group starts a shader from a mode. The layer picker (7.4) chooses which layer's
 // shader G edits (the bottom one that plays a shader at first); a stats line under the code shows what the scene costs.
 // A buffer tab's eye (7.3) shows that buffer on the stage in place of the layer's picture, through the same limiter.
+// The AI's writing calls (plan_gpu_engine 10.3, aisave.ts): scene.put replaces the whole draft in one undo step,
+// scene.open cuts to a listed scene (G follows it), scene.save stores the AI's own copy, never a scene saved by hand.
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { aidb } from '../aidb'
+import { aiName, HAND, handEdits, playWarnings, REWORK, saveTarget, scenePut } from '../aisave'
 import { aiPaused, director, governor, setShader } from '../app'
 import { contract, sceneCheck } from '../contract'
-import type { SceneId } from '../doc'
+import type { SceneDoc, SceneId } from '../doc'
 import * as edit from '../edit'
 import { toyDef } from '../fx/catalog'
 import { toyErrors } from '../fx/glsl'
@@ -33,8 +36,10 @@ import { appKnown, download, library } from '../library'
 import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
+import { edits } from '../undo'
 import './editor.css'
 import { addSection, replaceSection, sections, setChannel } from './sections'
+import { tiles } from './tiles'
 
 const files = import.meta.glob('./shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 /** The examples menu's New group (plan 7.2, design L923): the code a new shader starts from, by mode. "Composite scene"
@@ -73,6 +78,7 @@ const LINK: Record<Link | 'off', string> = {
 const BAD_ROOM = 'a room code is 1 to 16 letters a–z or digits'
 const STILL_MS = 1500 // knob: the AI channel's still, this long after a good compile (the picture has moved by then)
 const STILL_W = 640 // px: its width at most
+const NO_STILL = 'Playing (no still: the app drew no frame; is its tab in view?)'
 /** The stage as a PNG data URL ≤ STILL_W wide, drawn in the next frame just after the app's draw: the stage keeps no
  *  drawing buffer (preserveDrawingBuffer off), so outside that frame it reads blank. */
 const still = () =>
@@ -84,6 +90,15 @@ const still = () =>
       done(c.toDataURL('image/png'))
     }),
   )
+/** still(), or null when the app drew no frame in 3 s (a hidden or covered tab). */
+const shot = () => Promise.race([still(), new Promise<null>((ok) => setTimeout(ok, 3000, null))])
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+/** The layers whose generator plays a Shadertoy: the ones G can edit. */
+const toyLayers = (d: SceneDoc) => d.layers.flatMap((_, i) => (edit.toyCode(d, i) === undefined ? [] : [i]))
+/** The AI's saves this session (aisave.ts saveTarget): each draft's AI copy. */
+const made = new Map<SceneId, SceneId>()
+/** The rev the AI's last write (a put, a push, a save) left: scene.open's hand-edit rule (aisave.ts handEdits). */
+let aiRev: number | undefined
 
 export function Shader() {
   const on = useSyncExternalStore(store.subscribe, () => store.getSnapshot().shader)
@@ -93,7 +108,7 @@ export function Shader() {
 
 function Open({ id }: { id: SceneId }) {
   const { doc } = live(id)
-  const toys = doc.layers.flatMap((_, i) => (edit.toyCode(doc, i) === undefined ? [] : [i])) // the layers G can edit
+  const toys = toyLayers(doc)
   const [layer, setLayer] = useState(() => toys[0] ?? 0) // the one it edits: the bottom one that plays a shader
   const code = edit.toyCode(doc, layer) // undefined: no Shadertoy on stage yet (the draft lands on the next frame)
   const [first] = useState(() => code ?? NEW) // the text it opens on: the draft plays NEW too
@@ -115,6 +130,8 @@ function Open({ id }: { id: SceneId }) {
   const last = useRef<Errs>([]) // the last compile's errors (the AI channel's state)
   const file = useRef<HTMLInputElement>(null)
   const drafted = useRef(false)
+  const runs = useRef(0) // run()s whose compile is under way
+  const busy = () => !!timer.current || runs.current > 0 // the user's typing is not on stage yet
   const [remote, setRemote] = useState(() => {
     if (import.meta.env.DEV) return { token: '', room: '', on: true }
     const s = aiSettings(localStorage.getItem(AI_KEY))
@@ -153,7 +170,8 @@ function Open({ id }: { id: SceneId }) {
     clearTimeout(timer.current)
     timer.current = 0
     const text = whole.current
-    const log = await panel.setToy(text, creditOf(text) ?? credit.current, layer)
+    runs.current++
+    const log = await panel.setToy(text, creditOf(text) ?? credit.current, layer).finally(() => runs.current--)
     if (log === undefined || whole.current !== text) return
     const e = log === null ? [] : toyErrors(log, text.split('\n').length)
     setWarns(toyWarnings(text))
@@ -265,15 +283,28 @@ function Open({ id }: { id: SceneId }) {
     return file
   }
   const listFiles = () => void fetch('/__ai/list').then((r) => r.json()).then((r: { files?: string[] }) => setFiles(r.files ?? []), () => {})
+  /** scene.get's answer for scene `sid`: its doc, rev, saved, errors (its nodes that failed to build, then the field's
+   *  last compile when G shows it; the last good one plays). */
+  const getOf = (sid: SceneId) => {
+    const l = live(sid)
+    return { ok: true, scene: l.doc, rev: edit.rev(), saved: !edit.dirty.has(sid), errors: [...l.errors.map((msg) => ({ msg })), ...(sid === id ? last.current : [])] }
+  }
+  // G follows the edited scene when its shader is not the field's (the AI's scene.open): the first toy layer's code.
+  const followed = useRef(id)
+  const follow = useEffectEvent(() => {
+    const d = live(id).doc
+    if (edit.toyCode(d, layer) !== whole.current) target(toyLayers(d)[0] ?? 0)
+  })
+  useEffect(() => {
+    if (followed.current === id) return
+    followed.current = id
+    queueMicrotask(() => follow()) // target()'s flushSync cannot run inside an effect
+  }, [id])
   // The AI channel's asks, the dev server's and the remote relay's, through one handler (shaderfile.ts answerAsk).
   const answer = useEffectEvent((m: unknown) =>
     answerAsk(m, {
       contract: async () => ({ ok: true, ...contract(await appKnown(), caps) }),
-      // the draft now; errors: its nodes that failed to build, then the field's last compile (the last good one plays)
-      get: () => {
-        const l = live(id)
-        return { ok: true, scene: l.doc, rev: edit.rev(), saved: !edit.dirty.has(id), errors: [...l.errors.map((msg) => ({ msg })), ...last.current] }
-      },
+      get: () => getOf(id),
       check: async (scene) => {
         const r = await sceneCheck(scene, await appKnown(), checkToy)
         return { ok: !r.errors.length, ...r }
@@ -284,10 +315,55 @@ function Open({ id }: { id: SceneId }) {
         const errors = await load(code, 'AI')
         if (!errors) return { ok: false, error: 'a newer edit replaced this code before it compiled' }
         if (errors.length) return { ok: false, errors, status: 'The last good shader keeps playing.' }
-        await new Promise((ok) => setTimeout(ok, STILL_MS))
-        const png = await Promise.race([still(), new Promise<null>((ok) => setTimeout(ok, 3000, null))]) // a hidden or covered tab draws no frame
-        return { ok: true, errors, status: png ? 'Playing' : 'Playing (no still: the app drew no frame; is its tab in view?)', png }
+        aiRev = edit.rev()
+        await sleep(STILL_MS)
+        const png = await shot()
+        return { ok: true, errors, status: png ? 'Playing' : NO_STILL, png }
       },
+      rev: edit.rev,
+      busy,
+      // scene.put (plan 10.3): checked and compiled, then the draft in one undo step (panel.setDoc); G shows its shader;
+      // after STILL_MS of play its stats, the limiter's warning and the still
+      put: async (scene, base, wantStill) => {
+        const r = await scenePut(scene, base, { draft: () => live(id).doc, rev: edit.rev, busy, known: await appKnown(), compile: checkToy, apply: (d) => panel.setDoc(d) })
+        if (!r.ok) return r
+        aiRev = r.rev
+        drafted.current = true // the AI's scene is the draft, a shader or not: no New draft over it
+        setEye(undefined)
+        const ts = toyLayers(live(id).doc)
+        target(ts.includes(layer) ? layer : (ts[0] ?? 0))
+        author.current = 'AI'
+        const was = [live(id).limited, engineFrame()]
+        await sleep(STILL_MS)
+        const stats = statsOf(id, was), png = wantStill ? await shot() : null
+        return { ...r, warnings: [...r.warnings, ...playWarnings(stats.limited)], stats, ...(png ? { png } : wantStill && { status: NO_STILL }) }
+      },
+      // scene.open (design C5 rule 4): refused over unsaved hand edits; answers as scene.get once the cut lands
+      open: async (sceneId) => {
+        if (!library.listed('all', 'all').some((d) => d.id === sceneId)) return { ok: false, error: `no scene ${sceneId} to open: take an id from scene.list` }
+        if (sceneId !== id) {
+          const d = live(id).doc
+          if (handEdits(d, { dirty: edit.dirty.has(id), rev: edit.rev(), aiRev, stored: library.get(id), undo: !!edits.top() })) return { ok: false, error: HAND(d.name), rev: edit.rev() }
+          drafted.current = true // a scene without a shader stays: no New draft over it
+          director.cut(sceneId)
+          for (let t = 0; store.getSnapshot().edited !== sceneId; t += 50) {
+            if (t >= 3000) return { ok: false, error: 'the app drew no frame for 3 s (is its tab in view?): the scene comes on stage once it draws; read scene.get then' }
+            await sleep(50)
+          }
+        }
+        return getOf(sceneId)
+      },
+      // scene.save (design C5 rule 2, C10): the AI's copy, never a scene saved by hand; Rework, out of the rotation
+      save: async (name, asNew) => {
+        const d = live(id).doc, to = saveTarget(d, library, made, asNew)
+        await library.putAi({ ...d, id: to, name: aiName(name ?? d.name) })
+        made.set(d.id, to)
+        aiRev = edit.rev()
+        tiles.invalidate(to, library.get(to)) // L's tile of an AI copy saved over
+        const s = library.get(to)!
+        return { ok: true, sceneId: to, name: s.name, created: s.created, rotation: false, reason: REWORK, rev: aiRev }
+      },
+      list: () => ({ ok: true, scenes: library.listed('all', 'all').map((d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true }) })) }),
       export: (name) => ({ ok: true, file: exportFile(name), status: "Downloaded in the user's browser" }), // remote only: the dev server writes its own
       paused: aiPaused,
       parked: () => aidb.parked().then((ds) => ds.flatMap((d) => d.layers.map((_, i) => edit.toyCode(d, i))), () => []), // every layer's: G edits any; no IndexedDB: nothing could be parked
@@ -594,16 +670,9 @@ function Stats({ id }: { id: SceneId }) {
   useEffect(() => {
     let was = [live(id).limited, engineFrame()]
     const t = setInterval(() => {
-      const l = live(id), now = [l.limited, engineFrame()], ms = gpuMs.get(id)
-      const held = now[1] > was[1] ? Math.min(1, (now[0] - was[0]) / (now[1] - was[1])) : 0
-      was = now
-      const points = l.doc.layers
-        .flatMap((x) => [x.gen, ...x.fx])
-        .filter((n) => n.ref.startsWith('toy/'))
-        .flatMap((n) => toyDef(n).passes)
-        .reduce((s, p) => s + (p.draw?.mode === 'points' ? p.draw.count : 0), 0)
-      const fps = governor.refreshMs ? Math.round(1000 / governor.refreshMs) : 0
-      setText(`${fps} fps · ${ms === undefined ? 'no timer' : `GPU ${ms.toFixed(1)} ms`} · scale ${store.getSnapshot().scale.toFixed(2)}× · limited ${Math.round(held * 100)} % · ${points.toLocaleString('en')} points`)
+      const s = statsOf(id, was)
+      was = [live(id).limited, engineFrame()]
+      setText(`${s.fps} fps · ${s.gpuMs === null ? 'no timer' : `GPU ${s.gpuMs.toFixed(1)} ms`} · scale ${s.scale.toFixed(2)}× · limited ${Math.round(s.limited * 100)} % · ${s.points.toLocaleString('en')} points`)
     }, 500)
     return () => clearInterval(t)
   }, [id])
@@ -612,6 +681,24 @@ function Stats({ id }: { id: SceneId }) {
       {text}
     </p>
   )
+}
+
+/** The stats line's numbers (also a put's `stats`): fps, GPU ms (null without a timer), scale, the share of frames the
+ *  scene's flash limiters held back since `was` ([Live.limited, engineFrame()]; a scene built again since counts from 0),
+ *  the points its toys draw. */
+function statsOf(id: SceneId, was: readonly number[]) {
+  const l = live(id), ms = gpuMs.get(id), frames = engineFrame() - was[1]
+  return {
+    fps: governor.refreshMs ? Math.round(1000 / governor.refreshMs) : 0,
+    gpuMs: ms === undefined ? null : +ms.toFixed(2),
+    scale: +store.getSnapshot().scale.toFixed(2),
+    limited: frames > 0 ? Math.min(1, Math.max(0, l.limited - was[0]) / frames) : 0,
+    points: l.doc.layers
+      .flatMap((x) => [x.gen, ...x.fx])
+      .filter((n) => n.ref.startsWith('toy/'))
+      .flatMap((n) => toyDef(n).passes)
+      .reduce((s, p) => s + (p.draw?.mode === 'points' ? p.draw.count : 0), 0),
+  }
 }
 
 /** A pass's iChannel `n` picker: the sources legal there (`srcs`, the named lower layers among them), the one it reads

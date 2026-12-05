@@ -1232,6 +1232,20 @@ export const panel = {
   },
   /** The layer's name (what a `layer:<name>` link reads), undefined: none. The caller keeps LAYER_NAME (fx/toy.ts). */
   setName: (layer: number, name: string | undefined) => act(() => op.setName(layer, name), (old) => op.setName(layer, old)),
+  /** The AI's scene.put (GPU engine 10.3): `doc` becomes the edited scene's whole doc (its id kept), one undo step; the
+   *  scene is built again from it at once (its toys are in the program cache by then: the put's check compiled them). */
+  setDoc(doc: SceneDoc) {
+    const id = store.getSnapshot().edited
+    const swap = (d: SceneDoc) => {
+      const old = edit.setDoc(live(id).doc, d)
+      cache.get(id)?.dispose()
+      cache.delete(id)
+      live(id)
+      rerender()
+      return old
+    }
+    act(() => swap(doc), swap)
+  },
   /** Preview only (design S2): never saved, never undone. */
   mute: (layer: number, on: boolean) => edited().mute(layer, on),
   /** A pasted Shadertoy `mainImage` (spec §4.4, design E5) as a new top layer. Returns why not (too long, its compile
