@@ -66,9 +66,24 @@ export const localOrigin = (origin: string | undefined) => origin === undefined 
  *  comment and never stops the swap. They never read the library (an unknown include is an issue: a compile error). */
 export const toyWarnings = (code: string) => splitToy(code, new Map()).warnings
 
+/** deploy/ai-relay.mjs's RESULT_MAX and CALL_MAX, bytes (the page cannot import the relay; shaderfile.test.ts pins the
+ *  two): the relay refuses an answer or a call above them. */
+export const RESULT_MAX = 2 * 1024 * 1024
+export const CALL_MAX = 2 * 1024 * 1024
+/** An answer above RESULT_MAX (a still, a long scene), measured as the editor sends it (design L2). */
+export const TOO_LARGE = 'the answer is too large'
+/** The calls the open editor answers (design §5.3), the whitelist: the relay and the dev channel know none. */
+export const CALLS = ['contract', 'scene.get', 'scene.check', 'push', 'state', 'export'] as const
+
 type Reply = Record<string, unknown>
 /** What the open G editor does for the channel (Shader.tsx). */
 interface AskEditor {
+  /** contract.ts contract: the engine's limits, sources, blends, refs, library and caps, built now. */
+  contract(): Promise<Reply>
+  /** The draft: `scene`, `rev` (edit.ts), `saved` (no edit since its last save), `errors`. */
+  get(): Reply
+  /** contract.ts sceneCheck on `scene`: `errors`, `warnings`; nothing changes. */
+  check(scene: unknown): Promise<Reply>
   state(): Reply
   push(code: string, name?: string): Promise<Reply>
   export(name: string): Reply
@@ -81,31 +96,43 @@ export const PAUSED = 'paused after a GPU loss'
 export const PARKED = 'this code was on stage at a GPU loss (a parked draft): push a changed one'
 
 /** One ask to the open editor, `{ id, what, … }`, from the dev server (its HMR socket) or the remote relay
- *  (deploy/ai-relay.mjs, its event stream), and the answer `{ …, id }`. A push and an export pass the dev server's checks
- *  here (the relay forwards them as they came). A push's answer also holds the code's `warnings` (toyWarnings; an old
- *  client ignores the key). After a GPU loss a push never reaches the field (C3 rule 5: an AI's retry cannot cause the
- *  second loss): PAUSED until the user's confirm, then PARKED for a parked draft's code. Never throws: an error is an
- *  answer too. */
+ *  (deploy/ai-relay.mjs, its event stream), and the answer `{ …, id }`. Only a call of CALLS runs; its fields are checked
+ *  here (a push's and an export's as the dev server checks them, since the relay forwards them as they came; a
+ *  scene.check's `scene` by checkScene, the one validator). A push's answer also holds the code's `warnings`
+ *  (toyWarnings; an old client ignores the key). After a GPU loss (C3 rule 5: an AI's retry cannot cause the second
+ *  loss) the pause holds the writing calls only: a push never reaches the field, PAUSED until the user's confirm, then
+ *  PARKED for a parked draft's code. The read-only calls (contract, scene.get, scene.check, state) still answer:
+ *  scene.check compiles but builds and draws nothing. An answer above RESULT_MAX as sent (JSON, UTF-8) becomes
+ *  TOO_LARGE. Never throws: an error is an answer too. */
 export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
-  const b = fields(m)
-  const id = b?.id
+  const b = fields(m) ?? {}
+  let r: Reply
   try {
-    if (b?.what === 'state') return { ...ed.state(), id }
-    if (b?.what === 'push') {
-      const p = checkPush(b)
-      if (typeof p === 'string') return { ok: false, error: p, id }
-      const held = ed.paused() ? PAUSED : (await ed.parked()).includes(p.code) ? PARKED : null
-      if (held) return { ok: false, error: held, id }
-      return { ...(await ed.push(p.code, p.name)), warnings: toyWarnings(p.code), id }
-    }
-    if (b?.what === 'export') {
-      const e = checkExport(b)
-      return { ...(typeof e === 'string' ? { ok: false, error: e } : ed.export(e.name)), id }
-    }
-    return { ok: false, error: `what: push, state or export, not ${String(b?.what)}`, id }
+    r = await call(b, ed)
   } catch (e) {
-    return { ok: false, error: String(e), id }
+    r = { ok: false, error: String(e) }
   }
+  const a = { ...r, id: b.id }
+  return new TextEncoder().encode(JSON.stringify(a)).length > RESULT_MAX ? { ok: false, error: TOO_LARGE, id: b.id } : a
+}
+
+async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
+  if (b.what === 'contract') return ed.contract()
+  if (b.what === 'scene.get') return ed.get()
+  if (b.what === 'scene.check') return ed.check(b.scene)
+  if (b.what === 'state') return ed.state()
+  if (b.what === 'push') {
+    const p = checkPush(b)
+    if (typeof p === 'string') return { ok: false, error: p }
+    const held = ed.paused() ? PAUSED : (await ed.parked()).includes(p.code) ? PARKED : null
+    if (held) return { ok: false, error: held }
+    return { ...(await ed.push(p.code, p.name)), warnings: toyWarnings(p.code) }
+  }
+  if (b.what === 'export') {
+    const e = checkExport(b)
+    return typeof e === 'string' ? { ok: false, error: e } : ed.export(e.name)
+  }
+  return { ok: false, error: `what: ${CALLS.slice(0, -1).join(', ')} or ${CALLS.at(-1)}, not ${String(b.what)}` }
 }
 
 /** U5 (design §6.5): this browser's count of WebGL context losses, localStorage `vjw.losses`; app.ts's loss handler adds

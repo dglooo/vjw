@@ -113,8 +113,9 @@ function own(x: unknown) {
 type Known = Parameters<typeof checkScene>[1]
 /** The app's, read at each Import (plan 8.1's note): the catalog and gl/finish's `finish` (no catalog entry), the
  *  sources with the user's custom bands, the shot's size. Imported on use: a static import would load the natives (GL,
- *  Butterchurn) and app.ts into every module and test that imports the library. */
-async function appKnown(): Promise<Known> {
+ *  Butterchurn) and app.ts into every module and test that imports the library. Also the AI's contract and scene.check
+ *  (Shader.tsx, GPU engine 10.2). */
+export async function appKnown(): Promise<Known> {
   const [{ catalog }, { finish }, { settings }, { shotSize }] = await Promise.all([import('./fx/catalog'), import('./gl/finish'), import('./app'), import('./gl/engine')])
   return { refs: new Map([...catalog, [finish.id, finish]]), sources: [...SOURCE_IDS, ...settings.get().custom.map((b) => b.id)], size: shotSize() }
 }

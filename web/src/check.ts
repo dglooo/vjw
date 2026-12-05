@@ -8,6 +8,10 @@ import { lib, toyDef } from './fx/toydef'
 import type { EffectDef, Input } from './fx/types'
 import { straight } from './gl/scene'
 
+/** Plan 6.1's result: each ⚡ input spends its own flash slot, so two in a post scene take turns. The ⚡ inputs a post
+ *  scene binds, over its layers and its finish, at most (also the AI's contract: contract.ts). */
+export const POST_FLASH_MAX = 1
+
 /** gl/live.ts bindInto's rule, kept alike: why `key` (`name`, or `name.i` for one component) cannot drive an input of a
  *  node that holds `values` (its def's defaults under its own); nothing when it can. */
 function unbindable(key: string, inputs: readonly Input[], values: Record<string, unknown>) {
@@ -82,7 +86,6 @@ export function checkScene(x: unknown, known: { refs: ReadonlyMap<string, Effect
     }
   })
   if (doc.post) node(doc.post, 'post', -1, false)
-  // plan 6.1's result: each ⚡ input spends its own flash slot, so two in a post scene take turns
-  if (doc.post && flashes.length > 1) errors.push({ at: flashes[1], msg: `a post scene binds one ⚡ input at most: ${flashes.join(', ')} are bound` })
+  if (doc.post && flashes.length > POST_FLASH_MAX) errors.push({ at: flashes[POST_FLASH_MAX], msg: `a post scene binds one ⚡ input at most: ${flashes.join(', ')} are bound` })
   return { ...(!errors.length && { doc }), errors, warnings }
 }

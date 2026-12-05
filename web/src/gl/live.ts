@@ -192,6 +192,19 @@ function toyNode(code: string, credit: string, compile = true): NodeDoc | string
   const why = toyPasses(gen, shotSize(), true, compile) // compiled into the cache, where node() finds it
   return typeof why === 'string' ? why : gen
 }
+/** The AI's scene.check, step 6 (GPU engine 10.2, design §5.4): toy node `n` as setToy runs it, short of the swap. Its
+ *  checks first (refused code never compiles), then its passes compile off the main thread into the toy cache (9.1),
+ *  then toyPasses again (each pass a cache hit; a failed one compiles again, for its log). Null when it would play,
+ *  else why not, as toyPasses says it. Builds no node and draws nothing: no scene and no stage changes. `gen`: a layer's
+ *  generator (no `input` channel). */
+export async function checkToy(n: NodeDoc, gen: boolean) {
+  const why = toyPasses(n, shotSize(), gen, false)
+  if (typeof why === 'string') return why
+  const def = toyDef(n)
+  await Promise.allSettled(def.passes.map((p) => programAsync(p.vs ?? def.vs, p.fs ?? def.fs, true)))
+  const log = toyPasses(n, shotSize(), gen)
+  return typeof log === 'string' ? log : null
+}
 /** The shader editor's swaps (GPU engine 9.1): a lane per layer (newest.ts: a newer edit of that layer wins), and the
  *  ones in flight, which Save and Save as wait for. */
 const lanes: ReturnType<typeof newest>[] = []

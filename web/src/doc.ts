@@ -27,7 +27,7 @@ export interface LibraryFile { v: 1; scenes: SceneDoc[] }
 export const CODE_MAX = 65536 // knob: chars of inline shader code per node
 export const TEXT_MAX = 200 // knob: chars of a text input's value (native/text)
 export const LAYERS_MAX = 8 // knob (GPU engine D7): the panel's "+ layer" and edit.ts's insertLayer read it too
-const BLENDS: readonly string[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge', 'mask'] satisfies Blend[]
+export const BLENDS: readonly string[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge', 'mask'] satisfies Blend[] // also the AI's contract (contract.ts)
 const MASKS: readonly string[] = ['person', 'background'] satisfies MaskMode[]
 const CLIPS: readonly string[] = ['inside', 'outside'] satisfies Clip[]
 const SHAPES: readonly string[] = ['sine', 'tri', 'saw', 'square', 'random'] satisfies Shape[]
