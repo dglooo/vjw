@@ -792,6 +792,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage 6 — the grade (L4)
 
+> **Lead call 2026-12-05:** 6.1 runs before the U2 verdict (pure flash logic in `gl/post.ts`, no look in it); 6.2 / 6.3 likewise (the grade defaults equal 2.3's output). Only 2.9 (the twin replaces the original) waits for U2.
+
 #### 6.1 [ ] `flashGate`: one frame, one slot
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** two ⚡ inputs that rise in one frame count as one flash.
@@ -853,6 +855,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** channel pickers; three starting modes.
 - **Needs:** 7.1, 4.3.
 
+> **Drift from 7.4 (merged 96e0d08):** `edit.ts` `toyCode(d, layer = 0)` (missing / non-toy layer → `undefined`). `Shader.tsx`: a "Layer N" picker (layers that play a toy, with names; G opens on the bottom toy layer); Apply on layer 0 still goes through `panel.setToy`, on a higher layer the code is checked in a throwaway stage-size `tile()` and written with `panel.setGen` (one undo step) — `live.ts` was off-limits; the Channels row offers `layer:<name>` for each named lower layer; a stats line refreshed at 2 Hz (`fps = 1000 / governor.refreshMs` · GPU ms from `gpuMs` or "no timer" · `store.scale` · limited % from `Live.limited` deltas · `@points` counts; natives' points are not counted, no native exposes them). AI parked-draft check reads every layer. **For 7.3 (owns `live.ts`):** give `panel.setToy` a `layer` parameter (≈3 lines) and delete the tile helper in `Shader.tsx` (≈15 lines, marked `ponytail:`). Open (backlog): `engine.ts` `program()` treats a cached failed compile (`null`) as a miss (`if (!info)`), so a bad compile recompiles + logs again; a Run click during a pending compile compiles twice; `Open` is not keyed by scene id (an autopilot cut keeps the old field).
+
 #### 7.3 [ ] Buffer preview through the node's output
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the author looks at a buffer, and the flash gate still holds.
@@ -866,7 +870,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 7.2 (merged after eaae134):** `editor/sections.ts` `setChannel(code, tab, n, src)` rewrites the tab's `// @channelN` line in place or inserts it after the tab's last directive line; the default (0 `audio`, 1–3 `noise`) removes it; an earlier duplicate in the same tab is merged. `Shader.tsx`: the examples menu has a **New** group (Classic fragment = `new.glsl`, Multipass = `template-multipass.glsl`, GPU particle scene = `template-points.glsl`, 65 536 points seed pod) above **Examples** (`aria-label="Load an example"` unchanged); a **Channels** row (four pickers: audio, noise, the code's buffers, below, layer… → name field; no `input`, since G edits a generator) shows only when one pass tab is alone in the field; a pick goes in through `insertText` (one undo step). Harness `evidence-7.2/ch72.mjs`. **For 7.4:** offer lower-layer names in the `layer:` picker once G has a layer target. **For 10.7:** guide L76 still lists "new" and does not mention the New group; `new.glsl`'s header still says buffer tabs do not run.
 
-#### 7.4 [ ] The layer target and the stats line
+#### 7.4 [x] The layer target and the stats line
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** G opens any layer's shader, and shows what the scene costs.
 - **Files:** `edit.ts`, `edit.test.ts`, `editor/Shader.tsx`.
