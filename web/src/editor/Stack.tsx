@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
-import type { LayerDoc, SceneId } from '../doc'
+import { LAYERS_MAX, type LayerDoc, type SceneId } from '../doc'
 import { newLayer } from '../edit'
 import { live, panel } from '../gl/live'
 import { store } from '../store'
-import { Fx, FxOptions, LAYERS_MAX, LayerHead, LayerParams, LayerPick, Meters } from '../ui/Panel'
+import { Fx, FxOptions, LayerHead, LayerParams, LayerPick, Meters } from '../ui/Panel'
 import { adjustForSource, dragged, insertIndex, MIME } from './dnd'
 import { clampSel, muteMask, type Sel } from './layers'
 

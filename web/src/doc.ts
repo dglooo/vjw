@@ -9,9 +9,12 @@ export type SceneId = string // 'builtin:<slug>' | crypto.randomUUID()
 export type Blend = 'normal' | 'add' | 'screen' | 'multiply' | 'max' | 'difference' | 'dodge'
 export type MaskMode = 'person' | 'background' // camera CP1: cut out the person, or keep the background
 export type Clip = 'inside' | 'outside' // the show composition: inside or outside the scene's frame (scenes/frame.ts)
+/** A layer's place at the composite (design L148): x, y its centre in 0..1 of the stage, rot in degrees. */
+export interface Xf { x: number; y: number; scale: number; rot: number }
 export interface NodeDoc { ref: string; code?: string; credit?: string; values?: Record<string, Value>; bind?: Record<string, Binding> }
-export interface LayerDoc { gen: NodeDoc; fx: NodeDoc[]; blend: Blend; opacity: number; speed: number; res: number; mask?: MaskMode; clip?: Clip; bind?: Partial<Record<'opacity' | 'speed', Binding>> }
-// layers: 1..4, bottom first; created: ms since 1970, a user scene's (its place in the autopilot after the built-ins);
+// name: what a code's `// @channelN layer:<name>` link reads (design L860); xf: absent = the whole stage, as before
+export interface LayerDoc { gen: NodeDoc; fx: NodeDoc[]; blend: Blend; opacity: number; speed: number; res: number; mask?: MaskMode; clip?: Clip; name?: string; xf?: Xf; bind?: Partial<Record<'opacity' | 'speed' | 'x' | 'y' | 'scale' | 'rot', Binding>> }
+// layers: 1..LAYERS_MAX, bottom first; created: ms since 1970, a user scene's (its place in the autopilot after the built-ins);
 // genre: the analyser's genre profile while the scene is on stage, under no hand pick (user 2026-11-21, app.ts frame()),
 // absent = the top bar's; post (GPU engine 2.4, design L134): the scene's finish, ref native/finish only: the layers
 // composite in half-float, this node tone-maps them, the scene limiter follows (gl/live.ts); absent = 8-bit as before
@@ -20,8 +23,9 @@ export interface LibraryFile { v: 1; scenes: SceneDoc[] }
 
 export const CODE_MAX = 65536 // knob: chars of inline shader code per node
 export const TEXT_MAX = 200 // knob: chars of a text input's value (native/text)
-const LAYERS_MAX = 4
+export const LAYERS_MAX = 8 // knob (GPU engine D7): the panel's "+ layer" and edit.ts's insertLayer read it too
 const BLENDS: readonly string[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge'] satisfies Blend[]
+const NAME = /^[a-z0-9_-]{1,32}$/ // a layer's name (design L860)
 const MASKS: readonly string[] = ['person', 'background'] satisfies MaskMode[]
 const CLIPS: readonly string[] = ['inside', 'outside'] satisfies Clip[]
 const SHAPES: readonly string[] = ['sine', 'tri', 'saw', 'square', 'random'] satisfies Shape[]
@@ -99,10 +103,16 @@ function layer(x: unknown, at: string): LayerDoc {
   }
   if (o.mask !== undefined) l.mask = oneOf(o.mask, MASKS, `${at}.mask`) as MaskMode
   if (o.clip !== undefined) l.clip = oneOf(o.clip, CLIPS, `${at}.clip`) as Clip
+  if (o.name !== undefined) l.name = typeof o.name === 'string' && NAME.test(o.name) ? o.name : fail(`${at}.name`, 'not 1..32 chars of a-z, 0-9, _, -')
+  if (o.xf !== undefined) {
+    const x = obj(o.xf, `${at}.xf`)
+    const n = (k: string, lo: number, hi: number) => clamp(num(x[k], `${at}.xf.${k}`), lo, hi)
+    l.xf = { x: n('x', 0, 1), y: n('y', 0, 1), scale: n('scale', 0.1, 4), rot: n('rot', -180, 180) }
+  }
   if (o.bind !== undefined) {
     const b = obj(o.bind, `${at}.bind`)
     l.bind = {}
-    for (const k of ['opacity', 'speed'] as const) if (b[k] !== undefined) l.bind[k] = binding(b[k], `${at}.bind.${k}`)
+    for (const k of ['opacity', 'speed', 'x', 'y', 'scale', 'rot'] as const) if (b[k] !== undefined) l.bind[k] = binding(b[k], `${at}.bind.${k}`)
   }
   return l
 }

@@ -3,13 +3,12 @@
 // (unsaved: the library clears that on save, S6). Each op takes the scene's current doc, as `live` finds it.
 import type { PresetId } from './audio/presets'
 import type { Binding } from './bind'
-import type { Blend, Clip, LayerDoc, MaskMode, NodeDoc, SceneDoc, SceneId } from './doc'
+import { LAYERS_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from './doc'
 import type { Value } from './fx/types'
 
 /** number: an fx index; 'post': the scene's finish (doc.post, GPU engine 2.8), whose `layer` is never read (POST's 0). */
 export type NodePath = { layer: number; node: 'gen' | 'layer' | 'post' | number }
 export const POST: NodePath = { layer: 0, node: 'post' }
-const LAYERS_MAX = 4 // doc.ts's limit
 const LAYER_VALUES: readonly string[] = ['opacity', 'speed', 'res']
 
 /** Scenes held in memory, found by `live` ahead of the built-ins: the edited copies, and ?bench's test docs. */
@@ -97,6 +96,25 @@ export function setClip(doc: SceneDoc, layer: number, c: Clip | undefined): Clip
   const old = l.clip
   if (c === undefined) delete l.clip
   else l.clip = c
+  return old
+}
+
+/** The layer's transform (GPU engine 4.1): undefined clears it (the whole stage). The caller keeps the doc's ranges. */
+export function setXf(doc: SceneDoc, layer: number, xf: Xf | undefined): Xf | undefined {
+  const l = editable(doc).layers[layer]
+  const old = l.xf
+  if (xf === undefined) delete l.xf
+  else l.xf = xf
+  return old
+}
+
+/** The layer's name (what a `layer:<name>` link reads): undefined clears it. The caller keeps doc.ts's charset; a bad
+ *  one fails at Save (library.put parses). */
+export function setName(doc: SceneDoc, layer: number, name: string | undefined): string | undefined {
+  const l = editable(doc).layers[layer]
+  const old = l.name
+  if (name === undefined) delete l.name
+  else l.name = name
   return old
 }
 
