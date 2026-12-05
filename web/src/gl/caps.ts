@@ -1,5 +1,6 @@
 // GPU engine 2.1 (design L187, U4): what this GPU can do, read once at start. The fallbacks (half-float, RGBA32F, the
 // point size, the texture size) and the AI contract ask `caps`.
+import type { ToyPass } from '../fx/toy'
 import { gl } from './engine'
 import { glState, restore } from './glstate'
 
@@ -90,3 +91,10 @@ function probe(gl: GL, out: Record<Probed, boolean>) {
 }
 
 export const caps = capsOf(gl)
+
+/** A toy's sized buffer (`// @buffer A 4096x4096`) above `max` px a side (GPU engine 9.2): why its node fails, else
+ *  undefined. A buffer without a size takes the node's. */
+export function sideLimit(passes: readonly ToyPass[], max = caps.maxTextureSize) {
+  const p = passes.find((x) => x.size && Math.max(...x.size) > max)
+  return p && `buffer ${p.name} is ${p.size!.join('x')}: this GPU's textures are at most ${max} px a side`
+}

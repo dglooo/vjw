@@ -28,8 +28,8 @@ import { between, factory, glideTo, MORPH_S, presetOf, savable, type Glide } fro
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
 import { edits } from '../undo'
-import { caps } from './caps'
-import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
+import { caps, sideLimit } from './caps'
+import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, holdToy, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
 import { finish } from './finish'
 import { drawGeo } from './geo'
 import { newest } from './newest'
@@ -173,16 +173,18 @@ function toyPasses(n: NodeDoc, size: readonly [number, number], gen = false, com
   }
   if (issues.length) return issues.map((x) => `ERROR: ${x.pass ?? 0}:${x.line ?? 0}: ${x.msg}`).join('\n')
   if (!caps.f32 && passes.some((p) => p.f32)) return 'this GPU has no 32-bit float targets'
+  const side = sideLimit(passes)
+  if (side) return side
   const bytes = bufferBytes(passes, size)
   if (bytes > BUFFER_BYTES_MAX) return `the buffers need ${bytes} bytes at ${size.join('x')}: a shader holds at most ${BUFFER_BYTES_MAX}`
-  const bad = compile && def.passes.find((p) => !program(p.vs ?? def.vs, p.fs ?? def.fs))
+  const bad = compile && def.passes.find((p) => !program(p.vs ?? def.vs, p.fs ?? def.fs, true))
   if (!bad) return passes
   const geo = bad.draw?.mode
   return geo ? toyLog(bad.vs ?? def.vs, gl.VERTEX_SHADER, def.prefixLines, geo) : toyLog(bad.fs ?? def.fs, gl.FRAGMENT_SHADER, def.prefixLines, def.passes.length > 1 ? (bad.target ?? 'image') : undefined)
 }
 /** A Shadertoy node for this code once every pass compiles (toyPasses), else why not: too long, or toyPasses' reason.
- *  ponytail: every code the shader editor compiles stays cached for the session (toyDef's def, program()'s entry: a
- *  good one's GL program, a bad one's null), one per compile; evict the superseded ones if a long session weighs.
+ *  Its programs go to the bounded toy cache (engine.ts, GPU engine 9.2). ponytail: toyDef's def (strings, no GPU
+ *  memory) stays memoised for the session, one per code; bound it as the programs are if a long session weighs.
  *  `compile` false: the node once its checks pass, nothing compiled (toyPasses). */
 function toyNode(code: string, credit: string, compile = true): NodeDoc | string {
   if (code.length > CODE_MAX) return `${code.length} chars: a shader holds at most ${CODE_MAX}`
@@ -531,7 +533,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     const { vs, fs, passes, inputs, textures = {} } = def as ShaderDef
     const tp = toy && toyPasses(n, own?.size ?? shotSize(), gen)
     if (typeof tp === 'string') return fail(`${n.ref}: ${tp}`)
-    const info = program(vs, fs) // null when it fails to compile; twgl logged why
+    const prog = (v: string, f: string) => (toy ? holdToy(program(v, f, true), 1) : program(v, f)) // a toy's: held (never evicted) until freeNode
+    const info = prog(vs, fs) // null when it fails to compile; twgl logged why
     if (!info) return fail(`${n.ref}: shader failed to compile`)
     Object.assign(u, { RENDERSIZE: RS, PASSINDEX: 0, DATE, _inputImage_imgSize: SIZE })
     if (toy) Object.assign(u, TOY)
@@ -546,7 +549,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     const pairs = passes.map((p, j) => (at[j] === j ? [renderTarget(p.f32 ? 'f32' : p.float, p.persistent, tex(p)), renderTarget(p.f32 ? 'f32' : p.float, p.persistent, tex(p))] : null))
     const x: Node = {
       def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter(held) : undefined, toy: tp,
-      passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: program(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
+      passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: prog(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
       links: [...new Set(passes.flatMap((p) => p.channels ?? []).filter((c) => c.startsWith('layer:')))],
       release: users.use(!own && !!tp && readsCamera(tp)), // design L140: the native/camera rule (a tile takes none, K-11)
     }
@@ -769,6 +772,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     if (n.lim) freeLim(n.lim)
     n.lim = undefined
     n.release?.()
+    if (n.toy) [n.info, ...n.passes.map((x) => x.info)].forEach((i) => holdToy(i, -1)) // evictable again (engine.ts)
   }
   function freeLayer(l: Layer) {
     l.release()
@@ -1236,7 +1240,7 @@ export const panel = {
     const id = store.getSnapshot().edited, gen = toyNode(code, credit, false) // its checks, nothing compiled yet
     const def = typeof gen === 'string' ? undefined : toyDef(gen)
     const programs = def ? def.passes.map((p) => ({ vs: p.vs ?? def.vs, fs: p.fs ?? def.fs })) : []
-    const swap = (lanes[layer] ??= newest(programAsync))(programs, () => {
+    const swap = (lanes[layer] ??= newest((vs, fs) => programAsync(vs, fs, true)))(programs, () => {
       if (store.getSnapshot().edited !== id) return undefined
       const old = edited().doc.layers[layer]?.gen
       if (!old?.ref.startsWith('toy/')) return layer ? 'That layer plays no shader' : 'No shader scene on stage yet'
@@ -1319,11 +1323,12 @@ export async function warm(ids: readonly SceneId[], onProgress?: (done: number, 
   const tick = () => onProgress?.(++done, defs.length)
   onProgress?.(0, defs.length)
   const jobs: Promise<unknown>[] = []
-  for (const [i, { vs, fs }] of shaders.entries()) {
+  for (const [i, { id, vs, fs }] of shaders.entries()) {
     // A failed compile counts as done too: twgl logged it, and live() reports it when the scene is built.
-    if (PARALLEL) jobs.push(programAsync(vs, fs).catch(() => {}).finally(tick))
+    const toy = id.startsWith('toy/') // a Shadertoy code's: the bounded cache, where node() looks
+    if (PARALLEL) jobs.push(programAsync(vs, fs, toy).catch(() => {}).finally(tick))
     else {
-      program(vs, fs)
+      program(vs, fs, toy)
       tick()
       if (i % 4 === 3) await frame()
     }

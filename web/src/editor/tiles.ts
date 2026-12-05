@@ -72,7 +72,7 @@ const compile = (doc: SceneDoc) =>
     nodes(doc)
       .map((n) => (n.ref.startsWith('toy/') ? toyDef(n) : catalog.get(n.ref)))
       .filter((d): d is ShaderDef => !!d && 'fs' in d)
-      .map((d) => programAsync(d.vs, d.fs)),
+      .map((d) => programAsync(d.vs, d.fs, d.id.startsWith('toy/'))), // a toy's: the bounded cache (engine.ts), where node() looks
   )
 
 const docs = new Map<string, SceneDoc>() // every block the library listed: what its tile renders
