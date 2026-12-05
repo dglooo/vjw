@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { BUFFER_BYTES_MAX, bufferBytes, POINTS_MAX, splitToy } from './toy'
+import { addLayer, moveLayer, newScene } from '../edit'
+import { BUFFER_BYTES_MAX, bufferBytes, POINTS_MAX, resolveLink, splitToy } from './toy'
 
 const transitions = import.meta.glob('./transitions/*.glsl', { query: '?raw', import: 'default', eager: true })
 const shaders = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -62,11 +63,11 @@ test('T-TOY3 // @common text goes before every pass, wherever it stands', () => 
 })
 
 test('T-TOY4 channels: 0 audio, 1-3 noise; a // @channelN line sets its own pass; another source or one in @common warns', () => {
-  const r = split(['// @common', '// @channel1 A', '// @buffer A', '// @channel0 A', '// @channel3 audio', 'A();', '// @image', '// @channel2 A', '// @channel1 below', 'I();'])
+  const r = split(['// @common', '// @channel1 A', '// @buffer A', '// @channel0 A', '// @channel3 audio', 'A();', '// @image', '// @channel2 A', '// @channel1 video', 'I();'])
   expect(r.issues).toEqual([])
   expect(r.passes.map((p) => p.channels)).toEqual([['A', 'noise', 'noise', 'audio'], ['audio', 'noise', 'A', 'noise']])
   expect(r.warnings.map((w) => w.line)).toEqual([2, 9])
-  expect(r.warnings[1].msg).toBe('"// @channel1 below" is a comment: the form is "// @channel0-3 audio|noise|A-D"')
+  expect(r.warnings[1].msg).toBe('"// @channel1 video" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|layer:<a-z0-9_-, 1-32>"')
   expect(split(['// @channel1 noise', MAIN]).passes).toEqual([{ kind: 'image', name: 'image', code: `// @channel1 noise\n${MAIN}`, line: 1, channels: DEFAULT }])
 })
 
@@ -131,4 +132,37 @@ test('T-EX1 the two multipass examples split with no issue and no warning, into 
     const r = splitToy(shaders[`../editor/shaders/${file}.glsl`], LIB)
     expect({ issues: r.issues, warnings: r.warnings, passes: r.passes.map((p) => p.name) }, file).toEqual({ issues: [], warnings: [], passes: names })
   }
+})
+
+test('T-LNK1 below, input and layer:<name> (1-32 of a-z 0-9 _ -) parse; layer: with a bad name is a rule-2 warning', () => {
+  const n32 = 'a'.repeat(32)
+  const ok = split(['// @channel0 below', '// @channel1 input', `// @channel2 layer:${n32}`, '// @channel3 layer:arch_2-b', MAIN])
+  expect({ issues: ok.issues, warnings: ok.warnings }).toEqual({ issues: [], warnings: [] })
+  expect(ok.passes[0].channels).toEqual(['below', 'input', `layer:${n32}`, 'layer:arch_2-b'])
+  const bad = split(['// @channel0 layer:', '// @channel0 layer:Arch', `// @channel0 layer:${n32}a`, '// @channel0 layer:a b', '// @channel0 layer:é', '// @channel0 layer arch', MAIN])
+  expect(bad.issues).toEqual([])
+  expect(bad.passes[0].channels).toEqual(DEFAULT) // each line stays a comment
+  expect(bad.warnings.map((w) => w.line)).toEqual([1, 2, 3, 4, 5, 6])
+  expect(bad.warnings[1].msg).toBe('"// @channel0 layer:Arch" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|layer:<a-z0-9_-, 1-32>"')
+})
+
+test('T-C8b a toy that reads layer:arch resolves to that layer document after addLayer and moveLayer; above the consumer, to none', () => {
+  const code = `// @channel0 layer:arch\n${MAIN}`
+  const [src] = splitToy(code, NO_LIB).passes[0].channels
+  expect(src).toBe('layer:arch')
+  const name = src.slice('layer:'.length)
+  const d = newScene({ ref: 'native/tunnel' }) // held in edit.ts's docs: the edits below change d itself
+  d.layers[0].name = 'arch'
+  const arch = d.layers[0]
+  const at = () => d.layers.findIndex((l) => l.gen.code === code) // the consumer
+  addLayer(d, { ref: 'toy/t-c8b', code }) // arch, toy
+  expect(resolveLink(d, at(), name)).toBe(arch)
+  addLayer(d, { ref: 'native/spectrum' })
+  moveLayer(d, 2, 0) // spectrum, arch, toy
+  expect(resolveLink(d, at(), name)).toBe(arch)
+  expect(resolveLink(d, at(), 'nope')).toBeUndefined()
+  moveLayer(d, 1, 2) // spectrum, toy, arch: above the consumer
+  expect(d.layers.map((l) => l.name)).toEqual([undefined, undefined, 'arch'])
+  expect(resolveLink(d, at(), name)).toBeUndefined()
+  expect(resolveLink(d, 2, name)).toBeUndefined() // not itself
 })

@@ -75,7 +75,7 @@ export const transitions: readonly string[] = Object.entries(transitionFiles).ma
 // A toy's `#include <name>` library (design R6): `fx/lib/<name>.glsl`. live.ts splits a toy's code with it again (issues,
 // buffer bytes).
 export const lib = new Map(Object.entries(import.meta.glob('./lib/*.glsl', { query: '?raw', import: 'default', eager: true })).map(([path, src]) => [path.slice('./lib/'.length, -'.glsl'.length), src]))
-const toys = new Map<string, ShaderDef & { prefixLines: number }>()
+const toys = new Map<string, ShaderDef & { prefixLines: number; alpha?: 'straight' }>()
 /** A geometry pass's camera (design §2.3): gl/view.ts orbitVP's yaw and pitch, in degrees, bindable. At 0, 0 the z = 0
  *  plane lands on the 2D stage. */
 const ORBIT: readonly Input[] = [{ name: 'yaw', type: 'float', min: -180, max: 180, default: 0 }, { name: 'pitch', type: 'float', min: -80, max: 80, default: 0 }]
@@ -84,7 +84,7 @@ const drawOf = (p?: ToyPass) => ((p?.kind === 'points' || p?.kind === 'lines') &
 /** A pass's program: a `// @points` / `// @lines` pass's (glsl.ts wrapGeo), else today's toy wrapper. */
 const wrapPass = (p: ToyPass | undefined, code: string) => {
   const draw = drawOf(p)
-  return draw ? wrapGeo(draw, hw(p!.code)) : wrapToy(hw(p?.code ?? code))
+  return draw ? wrapGeo(draw, hw(p!.code)) : wrapToy(hw(p?.code ?? code), p?.alpha)
 }
 /** A pasted Shadertoy node (design E5): its inline code as a generator, memoised by the code. Shadertoy's own prefix
  *  defines HW_PERFORMANCE (1: a capable GPU), so ours does too. One pass per section (fx/toy.ts), in the order written:
@@ -93,16 +93,18 @@ const wrapPass = (p: ToyPass | undefined, code: string) => {
  *  image's program (no image: the first pass's); a pass sets its own only where it differs from that, and `channels`
  *  only where they are not audio, noise, noise, noise. Every pass shares the whole code's `// =` sliders; a code with a
  *  geometry pass also gets ORBIT. A code without a section or an include is one pass, its line n line n + prefixLines
- *  of `fs`; else the `#line`s number every log in the code's lines (prefixLines 0). */
+ *  of `fs`; else the `#line`s number every log in the code's lines (prefixLines 0). An image under `// @image alpha`
+ *  keeps its code's alpha, and the def is `alpha: 'straight'` (gl/scene.ts straight(): off live.ts's direct path). */
 export function toyDef(node: NodeDoc) {
   const code = node.code ?? ''
   let def = toys.get(code)
   if (!def) {
     const { passes } = splitToy(code, lib)
-    const w = wrapPass(passes.find((p) => p.kind === 'image') ?? passes[0], code)
+    const image = passes.find((p) => p.kind === 'image')
+    const w = wrapPass(image ?? passes[0], code)
     // ponytail: a slider declared in two sections is listed twice in `inputs`; dedupe by name when an author does that.
     def = {
-      id: node.ref, name: 'Shadertoy', kind: 'generator', credit: node.credit ?? '', glsl: 300, vs: w.vs, fs: w.fs,
+      id: node.ref, name: 'Shadertoy', kind: 'generator', credit: node.credit ?? '', glsl: 300, vs: w.vs, fs: w.fs, ...(image?.alpha && { alpha: 'straight' as const }),
       inputs: passes.some((p) => drawOf(p)) ? [...commentParams(code), ...ORBIT] : commentParams(code),
       prefixLines: passes[0]?.code === code ? wrapToy('').prefixLines + 1 : 0, // + 1: hw's line
       passes: passes.map((p) => {

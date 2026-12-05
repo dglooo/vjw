@@ -121,9 +121,10 @@ export function commentParams(src: string): Input[] {
   return inputs
 }
 
-/** A Shadertoy `mainImage` paste → an ES 3.00 program. Compile-log line n is paste line n − prefixLines. */
-export function wrapToy(code: string) {
-  const fs = `${TOY}${code}\nvoid main() { mainImage(_o, gl_FragCoord.xy); _o.a = 1.0; }\n`
+/** A Shadertoy `mainImage` paste → an ES 3.00 program. Compile-log line n is paste line n − prefixLines. Alpha 1, as
+ *  Shadertoy shows it; `alpha` (a `// @image alpha` image, design C6 b): the alpha the code wrote, straight. */
+export function wrapToy(code: string, alpha?: boolean) {
+  const fs = `${TOY}${code}\nvoid main() { mainImage(_o, gl_FragCoord.xy);${alpha ? '' : ' _o.a = 1.0;'} }\n`
   return { vs: VS, fs, inputs: commentParams(code), prefixLines: TOY.split('\n').length - 1 }
 }
 

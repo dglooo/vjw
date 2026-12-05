@@ -3,6 +3,7 @@
 // objects. `values` holds only overrides of the effect's defaults.
 import { PRESETS, type PresetId } from './audio/presets'
 import { PHASES, type Binding, type Shape } from './bind'
+import { LAYER_NAME } from './fx/toy'
 import type { EffectDef, Input, InputType, Value } from './fx/types'
 
 export type SceneId = string // 'builtin:<slug>' | crypto.randomUUID()
@@ -25,7 +26,6 @@ export const CODE_MAX = 65536 // knob: chars of inline shader code per node
 export const TEXT_MAX = 200 // knob: chars of a text input's value (native/text)
 export const LAYERS_MAX = 8 // knob (GPU engine D7): the panel's "+ layer" and edit.ts's insertLayer read it too
 const BLENDS: readonly string[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge'] satisfies Blend[]
-const NAME = /^[a-z0-9_-]{1,32}$/ // a layer's name (design L860)
 const MASKS: readonly string[] = ['person', 'background'] satisfies MaskMode[]
 const CLIPS: readonly string[] = ['inside', 'outside'] satisfies Clip[]
 const SHAPES: readonly string[] = ['sine', 'tri', 'saw', 'square', 'random'] satisfies Shape[]
@@ -103,7 +103,7 @@ function layer(x: unknown, at: string): LayerDoc {
   }
   if (o.mask !== undefined) l.mask = oneOf(o.mask, MASKS, `${at}.mask`) as MaskMode
   if (o.clip !== undefined) l.clip = oneOf(o.clip, CLIPS, `${at}.clip`) as Clip
-  if (o.name !== undefined) l.name = typeof o.name === 'string' && NAME.test(o.name) ? o.name : fail(`${at}.name`, 'not 1..32 chars of a-z, 0-9, _, -')
+  if (o.name !== undefined) l.name = typeof o.name === 'string' && LAYER_NAME.test(o.name) ? o.name : fail(`${at}.name`, 'not 1..32 chars of a-z, 0-9, _, -')
   if (o.xf !== undefined) {
     const x = obj(o.xf, `${at}.xf`)
     const n = (k: string, lo: number, hi: number) => clamp(num(x[k], `${at}.xf.${k}`), lo, hi)

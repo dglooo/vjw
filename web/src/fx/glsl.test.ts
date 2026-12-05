@@ -1,8 +1,10 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { NodeDoc } from '../doc'
 import engineSrc from '../gl/engine.ts?raw'
+import { straight } from '../gl/scene'
 import { toyDef } from './catalog'
 import { commentParams, toyErrors, wrapToy, wrapTransition } from './glsl'
+import { splitToy } from './toy'
 
 // toyDef lives in the catalog, whose natives take the page's WebGL, Butterchurn and the audio input at import
 vi.mock('../gl/engine', () => ({ fullscreenProgram: () => () => {}, program: () => ({}), renderTarget: () => ({ fit() {} }), gl: {} }))
@@ -95,6 +97,21 @@ describe('toyDef', () => {
     const only = toyDef({ ref: 'toy/t-pt3-only', code: `// @points 64\n${point}` }) // no image: its pass draws with the def's program
     expect(only.passes).toEqual([{ persistent: false, float: false, draw: { mode: 'points', count: 64 } }])
     expect(count(only.vs, 'mainPoint(gl_VertexID, 64,')).toBe(1)
+  })
+
+  test("T-ALPHA1 // @image alpha: the image keeps its code's alpha, the def is alpha straight; without it: alpha 1, no alpha", () => {
+    const image = 'void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0, 0.5, 0.25, 0.5); }'
+    const kept = toyDef({ ref: 'toy/t-alpha1', code: `// @image alpha\n${image}` })
+    expect(kept.alpha).toBe('straight')
+    expect(straight(kept)).toBe(true) // what live.ts reads: off the direct path, the normal composite premultiplies it
+    expect(kept.fs.endsWith('\nvoid main() { mainImage(_o, gl_FragCoord.xy); }\n')).toBe(true)
+    for (const code of [image, `// @image\n${image}`, `// @image straight\n${image}`]) {
+      const forced = toyDef({ ref: 'toy/t-alpha1-off', code })
+      expect('alpha' in forced, code).toBe(false)
+      expect(straight(forced), code).toBe(false)
+      expect(forced.fs.endsWith('\nvoid main() { mainImage(_o, gl_FragCoord.xy); _o.a = 1.0; }\n'), code).toBe(true)
+    }
+    expect(splitToy(`// @image straight\n${image}`, new Map()).warnings).toEqual([{ line: 1, msg: '"// @image straight" is a comment: the form is "// @image [alpha]"' }])
   })
 })
 
