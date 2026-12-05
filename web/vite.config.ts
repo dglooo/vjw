@@ -5,6 +5,8 @@ import type { IncomingMessage } from 'node:http'
 import { join } from 'node:path'
 import type { Plugin, WebSocketClient } from 'vite'
 import { defineConfig } from 'vitest/config'
+// @ts-expect-error -- a plain .mjs (the server copies one file), so no types: its exports are `any` here
+import { CALL_MAX, CALL_WAIT } from '../deploy/ai-relay.mjs'
 import { checkExport, checkPush, localOrigin, safeName, SHADER_MAX, writeShader } from './src/shaderfile.ts'
 
 /** Dev only: web/scene-marks.json, the editor list's marks and stars (library.ts), for the lead to act on. GET reads it (`null`
@@ -61,7 +63,8 @@ type Answer = { ok: boolean; error?: string; [k: string]: unknown }
 /** Dev only: the AI channel (docs/ai-shader-guide.md; user 2026-11-20, variant 1: Claude Code live-codes the user's open G
  *  editor). The open editor (Shader.tsx) announces itself over the HMR socket and answers the asks: `push` compiles the
  *  code as if typed and answers its errors and a still (a PNG data URL, written here into scratchpad/ai/stills/), `state`
- *  the field's code. Exports go into web/user-shaders/ (git-ignored). GLSL text only, never run here; JSON bodies only and
+ *  the field's code; `POST /call { what, … }` passes any newer ask on, as the relay does (deploy/ai-relay.mjs: one size, one
+ *  wait). Exports go into web/user-shaders/ (git-ignored). GLSL text only, never run here; JSON bodies only and
  *  no other site's page (localOrigin): a page elsewhere could send a simple POST without a CORS preflight. */
 const aiChannel: Plugin = {
   name: 'ai-channel',
@@ -78,15 +81,16 @@ const aiChannel: Plugin = {
       else if (editor === client) editor = null
     })
     server.ws.on('vjw:ai-reply', (a: Answer & { id: number }) => waiting.get(a.id)?.(a))
-    /** One ask to the open editor: its answer, or why none came. */
-    const ask = (what: 'push' | 'state', data = {}) =>
+    /** One ask to the open editor, `{ ...data, id, what }` as the relay sends it (the body cannot set the id or the ask):
+     *  its answer, or why none came. */
+    const ask = (what: unknown, data: object = {}, ms = 10_000) =>
       new Promise<Answer>((done) => {
         if (!editor || editor.socket.readyState !== editor.socket.OPEN) return done({ ok: false, error: 'no G editor open' })
         const id = ++asks
         const end = (a: Answer) => (clearTimeout(t), waiting.delete(id), done(a))
-        const t = setTimeout(() => end({ ok: false, error: 'the G editor did not answer in 10 s' }), 10_000)
+        const t = setTimeout(() => end({ ok: false, error: `the G editor did not answer in ${ms / 1000} s` }), ms)
         waiting.set(id, end)
-        editor.send('vjw:ai', { id, what, ...data })
+        editor.send('vjw:ai', { ...data, id, what })
       })
     server.middlewares.use('/__ai', (req, res) => {
       const send = (status: number, body: unknown, type = 'application/json') => {
@@ -113,13 +117,17 @@ const aiChannel: Plugin = {
           const text = await readFile(join(dir, f), 'utf8').catch(() => null)
           return text === null ? fail(404, `no ${f}`) : send(200, text, 'text/plain')
         }
-        if (req.method !== 'POST' || (route !== 'POST /shader' && route !== 'POST /export')) return fail(404, `no ${route}: see GET /__ai/guide`)
+        if (req.method !== 'POST' || (route !== 'POST /shader' && route !== 'POST /export' && route !== 'POST /call')) return fail(404, `no ${route}: see GET /__ai/guide`)
         if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') return fail(415, 'send JSON (content-type: application/json)')
         let body: unknown
         try {
-          body = await jsonBody(req, 4 * SHADER_MAX) // JSON escapes: up to ~2x the code
+          body = await jsonBody(req, route === 'POST /call' ? CALL_MAX : 4 * SHADER_MAX) // JSON escapes: up to ~2x the code
         } catch (e) {
           return fail(400, (e as Error).message)
+        }
+        if (route === 'POST /call') {
+          if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'send a JSON object')
+          return send(200, await ask((body as { what?: unknown }).what, body, CALL_WAIT)) // as the relay: the editor's answerAsk holds the whitelist
         }
         if (route === 'POST /shader') {
           const p = checkPush(body)

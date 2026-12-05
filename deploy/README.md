@@ -54,7 +54,7 @@ One file, Node 20, no npm packages, nothing stored. Its only lock is a token you
          proxy_set_header X-Real-IP $remote_addr;
          proxy_buffering off;       # the editor's event stream (SSE) goes through at once
          proxy_read_timeout 1h;     # an idle stream stays open
-         client_max_body_size 3m;   # the editor's answer carries a PNG still (nginx's default is 1m)
+         client_max_body_size 3m;   # the editor's answer carries a PNG still, a call a scene (nginx's default is 1m)
          access_log off;            # the stream's URL carries the token; the relay logs each call without it
        }
 4. Upload a build that has the Remote AI row: `cd web && VJW_BASE=/vjw001/ npm run build`, then `web/dist/` as before.
@@ -78,3 +78,11 @@ One file, Node 20, no npm packages, nothing stored. Its only lock is a token you
 9. Rooms (2026-11-21): a relay from before rooms holds one editor for everyone. Redeploy it (step 8) and rebuild the
    site (step 4), in either order: an old relay ignores the room, and an old CLI or skill without a room lands in the
    room `main`. Then each person's G shows its room code beside Connect.
+10. Scene calls (GPU engine stage 10): every newer AI ask travels one route, `POST /__ai/call` with a JSON `{ what, … }`
+    of at most 2 MiB; the editor has 30 s to answer. When the lead says stage 10 is ready, redeploy the relay (step 8)
+    and rebuild the site (step 4), once: later calls need a site build only. nginx needs one line for them, the step-3
+    block's `client_max_body_size 3m;` (a call carries a whole scene, over nginx's default 1m). A block made from step 3
+    has it; add it if yours does not. Check, with your token:
+        curl -s -H 'Authorization: Bearer <token>' -d '{"what":"state"}' https://<host>/vjw001/__ai/call
+    The new relay answers the editor's state, or `no G editor open in room main: …`; an old one answers
+    `no POST /__ai/call: see GET /__ai/guide`.

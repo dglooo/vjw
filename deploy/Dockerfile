@@ -10,6 +10,8 @@ COPY web/scripts ./scripts
 RUN npm ci
 # web/ brings web/scene-marks.json (git-ignored) when it exists: the build bakes it in as the default marks and stars
 COPY web/ ./
+# vite.config.ts takes the AI call's size and wait from the relay (one constant each)
+COPY deploy/ai-relay.mjs /deploy/
 RUN VJW_BASE=/$SLUG/ npm run build
 
 FROM nginx:1.30-alpine

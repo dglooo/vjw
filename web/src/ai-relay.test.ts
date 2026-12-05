@@ -1,8 +1,11 @@
 // The remote AI relay (deploy/ai-relay.mjs) on an ephemeral port: the token, the size caps, one editor a room, the rooms,
-// and each ask paired with its answer by id. Here, not beside the relay: the gate (npm test) runs src/ only.
+// each ask paired with its answer by id, and the generic call (also the dev channel's, vite.config.ts). Here, not beside
+// the relay: the gate (npm test) runs src/ only.
 import { afterEach, expect, test, vi } from 'vitest'
 // @ts-expect-error -- a plain .mjs (the server copies one file), so no types: its exports are `any` here
-import { PUSH_MAX, relay, RESULT_MAX, ROOMS_MAX } from '../../deploy/ai-relay.mjs'
+import { CALL_MAX, PUSH_MAX, relay, RESULT_MAX, ROOMS_MAX } from '../../deploy/ai-relay.mjs'
+// @ts-expect-error -- the app's tsconfig has no Node types (this test runs in Node): `any` here
+import { createServer } from 'node:http'
 
 const TOKEN = 'test-token-0123456789abcdef'
 const CODE = 'void mainImage(out vec4 fragColor, in vec2 fragCoord) { fragColor = vec4(1.0); }'
@@ -182,4 +185,73 @@ test('room codes: a bad one is 400 after the token; at most ROOMS_MAX rooms; a c
   expect((await editor('query', 'r0')).status).toBe(200) // a newer tab in an open room still joins it
   eds[1].close()
   await vi.waitFor(async () => expect((await editor('query', 'extra')).status).toBe(200))
+})
+
+test('T-RL1 POST call: the token, the room and CALL_MAX first; a good call reaches the editor with its what; others 404', async () => {
+  await start()
+  const ed = await editor()
+  const body = { what: 'scene.get', layer: 2 }
+  expect((await call('call', { token: '', body })).status).toBe(401)
+  expect((await call('call', { token: 'nope', body })).status).toBe(401)
+  expect((await call('call', { room: 'a-b', body })).status).toBe(400)
+  expect((await call('call', { body: { what: 'scene.put', code: 'x'.repeat(CALL_MAX) } })).status).toBe(413)
+  expect((await call('call', { body: '[1, 2]' })).status).toBe(400)
+  expect(ed.asks).toEqual([]) // nothing refused reached the editor
+  const big = { what: 'scene.put', code: 'x'.repeat(CALL_MAX - 100) } // over PUSH_MAX, in CALL_MAX: a room with no editor answers it
+  expect(await (await call('call', { room: 'green', body: big })).json()).toMatchObject({ ok: false, error: expect.stringMatching(/^no G editor open in room green: /) })
+
+  const c = call('call', { body: { ...body, id: 99 } }).then((r) => r.json())
+  await vi.waitFor(() => expect(ed.asks).toHaveLength(1))
+  const [a] = ed.asks
+  expect(a).toEqual({ ...body, id: a.id }) // the body's fields and its what, the relay's id: the body cannot set it
+  expect(a.id).not.toBe(99)
+  await call('result', { body: { id: a.id, ok: true, rev: 3 } })
+  expect(await c).toEqual({ id: a.id, ok: true, rev: 3 })
+
+  for (const path of ['calls', 'call/x', 'scene.get']) expect(await (await call(path, { body })).json(), path).toEqual({ ok: false, error: `no POST /__ai/${path}: see GET /__ai/guide` })
+  expect((await call('call')).status).toBe(404) // GET: a call is a POST
+})
+
+/** The dev AI channel (vite.config.ts aiChannel) on a plain node:http server, a fake HMR socket its open editor: that one
+ *  answers every ask `{ ok: true }` at once, and `asks` holds what it got. */
+async function devChannel() {
+  const path = '../vite.config.ts' // a variable: the app's tsc (no Node types) leaves the config out
+  const { default: config } = await import(path)
+  const on: Record<string, (a: unknown, b?: unknown) => void> = {}
+  let mw: unknown
+  config.plugins.flat().find((p: { name?: string } | null) => p?.name === 'ai-channel').configureServer({
+    config: { root: '/nonexistent' },
+    ws: { on: (e: string, f: (a: unknown, b?: unknown) => void) => (on[e] = f) },
+    middlewares: { use: (_: string, f: unknown) => (mw = f) },
+  })
+  const asks: { id: number; [k: string]: unknown }[] = []
+  on['vjw:ai-editor'](true, { socket: { readyState: 1, OPEN: 1 }, send: (_: string, m: { id: number }) => (asks.push(m), on['vjw:ai-reply']({ id: m.id, ok: true })) })
+  const dev = createServer(mw)
+  await new Promise((ok) => dev.listen(0, '127.0.0.1', ok))
+  const post = (route: string, body: unknown) =>
+    fetch(`http://127.0.0.1:${dev.address().port}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  return { asks, post, close: () => (dev.closeAllConnections(), dev.close()) }
+}
+
+test('T-RL2 the dev channel passes a call on in the relay shape, { ...body, id, what }; a push keeps its shape', async () => {
+  const body = { what: 'scene.check', scene: { v: 1, layers: [] }, id: 99 }
+  await start()
+  const ed = await editor()
+  const relayed = call('call', { body })
+  await vi.waitFor(() => expect(ed.asks).toHaveLength(1))
+  await call('result', { body: { id: ed.asks[0].id, ok: true } })
+  await relayed
+
+  const dev = await devChannel()
+  try {
+    expect(await (await dev.post('call', body)).json()).toEqual({ id: dev.asks[0].id, ok: true })
+    expect({ ...dev.asks[0], id: 0 }).toEqual({ ...ed.asks[0], id: 0 }) // the same shape both ways
+    expect([dev.asks[0].id, ed.asks[0].id]).not.toContain(99)
+    expect((await dev.post('call', [1, 2])).status).toBe(400)
+    expect(await (await dev.post('calls', body)).json()).toEqual({ ok: false, error: 'no POST /calls: see GET /__ai/guide' })
+    await dev.post('shader', { code: CODE, id: 7, what: 'state' }) // an old route: checkPush keeps the code and the name only
+    expect(dev.asks.slice(1)).toEqual([{ code: CODE, id: dev.asks[1].id, what: 'push' }])
+  } finally {
+    dev.close()
+  }
 })
