@@ -369,7 +369,7 @@ Fields: **Goal · Files · Reads · Behaviour · Tests · Gate · User sees · N
 
 ### Stage 0 — harnesses
 
-#### 0.1 [ ] Gate harnesses (scratch only)
+#### 0.1 [x] Gate harnesses (scratch only)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the lead can run PIN, H2 and REPORT for this epic.
 - **Files (git-ignored, no merge):** `scratchpad/gpu-engine/serve.mjs`, `pin.mjs`, `pin.json`, `report.mjs`, `rows/legacy.json`.
@@ -395,7 +395,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 1.1 (merged 911c52b, tag gpu-1.1), read before 1.2 / 1.3:** `splitToy` writes `#line N` itself at every joint (start of each sectioned pass, after each include); a code with no section and no include comes back byte-equal. So the 1.2 wrapper only prepends its header, and `toyLog`'s prefix subtraction applies only to a pass whose code does not start with `#line`. Text before the first section line = the image pass. A 4th issue "no pass" exists. Open for 1.3: a code with buffers and no image pass gives no issue today — decide what live.ts draws (L4).
 
-#### 1.2 [ ] A toy def with one program per pass (pure plumbing)
+#### 1.2 [x] A toy def with one program per pass (pure plumbing)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** `toyDef` builds one `PassDef` per pass; a code without a directive gives today's def.
 - **Files:** `fx/glsl.ts`, `fx/catalog.ts`, `fx/types.ts`; `fx/lib/line.glsl` (new, own code with a credit line: the distance to a segment with a 1 px smooth edge); tests in `fx/glsl.test.ts`.
@@ -406,6 +406,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing new; every toy plays as before.
 - **Needs:** 1.1.
 
+
+> **Drift from 1.2 (merged 72087d8, tag gpu-1.2), read before 1.3 / 1.5:** `PassDef` += `fs?`, `channels?` only (`vs`, `draw`, `f32` wait for 3.1). Buffer pass = `{target A–D, persistent, float, width?, height?}` + own `fs`; image pass uses `def.fs`. `toyErrors` reads the pass from GL's source-string slot (`ERROR: B:12: msg`), so 1.3's `toyLog` must write the failing pass's name into that slot; prefixLines is 0 for code with `#line`. Issues / warnings are NOT on the def yet: 1.3 fails the node on issues (an unknown `#include` is empty text until then). A buffer pass's wrapper `main()` sits one past its last line (a missing `mainImage` in A shows the next section's line). Interim on dev: sectioned code pasted into G compiles its image pass with the old channels. **For 1.5:** T-A1 globs `editor/shaders/*.glsl`; narrow it to code without sections when the multipass examples land (`glsl.test.ts` is then in 1.5's files). Harnesses (0.1): `scratchpad/gpu-engine/` (serve, pin, report, rows/legacy.json); G0 baselines `pin.pre.json`, `../vs3-engine/h2.legacy.pre.json`, `report.pre.json` — the lead runs PIN g1 + H2 against them before 1.3 merges.
 
 #### 1.3 [ ] `gl/live.ts`: run a toy pass by pass
 Invoke the `ponytail` skill (full) before writing code.
