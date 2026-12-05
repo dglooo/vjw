@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { CODE_MAX } from './doc'
+import { toyErrors } from './fx/glsl'
 import { aiSettings, answerAsk, checkExport, checkPush, localOrigin, newRoom, readShader, roomCode, safeName, SHADER_MAX, writeShader } from './shaderfile'
 
 const CODE = 'void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    fragColor = vec4(0.5);\n}\n'
@@ -86,7 +87,7 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
   test('each ask to its handler, the answer under its id', async () => {
     const ed = editor()
     expect(await answerAsk({ id: 1, what: 'state' }, ed)).toEqual({ id: 1, ok: true, code: CODE })
-    expect(await answerAsk({ id: 2, what: 'push', code: CODE, name: 'Rings' }, ed)).toEqual({ id: 2, ok: true, status: 'Playing' })
+    expect(await answerAsk({ id: 2, what: 'push', code: CODE, name: 'Rings' }, ed)).toEqual({ id: 2, ok: true, status: 'Playing', warnings: [] })
     expect(await answerAsk({ id: 3, what: 'export', name: ' Neon tunnel ', overwrite: true }, ed)).toEqual({ id: 3, ok: true, file: 'Neon tunnel.glsl' })
     expect(ed.did).toEqual([['state'], ['push', CODE, 'Rings'], ['export', 'Neon tunnel']])
   })
@@ -104,6 +105,21 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     }
     expect(await answerAsk({ id: 8, what: 'state' }, { ...ed, state: boom })).toEqual({ id: 8, ok: false, error: 'Error: boom' })
     expect(await answerAsk({ id: 9, what: 'push', code: CODE }, { ...ed, push: async () => boom() })).toEqual({ id: 9, ok: false, error: 'Error: boom' })
+  })
+
+  test('T-ASK1 a push whose code holds "// @bufer A": ok, and one warning with its line (C7: a near-miss never blocks)', async () => {
+    const r = await answerAsk({ id: 10, what: 'push', code: `// rings\n// @bufer A\n${CODE}` }, editor())
+    expect(r).toMatchObject({ id: 10, ok: true, status: 'Playing' })
+    expect(r.warnings).toEqual([{ line: 2, msg: expect.stringContaining('the form is "// @buffer A-D [WxH]"') }])
+  })
+
+  test('T-ASK1b an error answer carries its pass: an error on line 3 of buffer B reads { pass: B, line: 3 }', async () => {
+    const code = ['// @buffer B', 'void mainImage(out vec4 c, in vec2 p) {', '  c = nope;', '}', '// @image', '// @channel0 B', CODE].join('\n')
+    const log = "ERROR: B:3: 'nope' : undeclared identifier" // live.ts toyLog: the pass where GL writes the source string
+    const push = async (c: string) => ({ ok: false, errors: toyErrors(log, c.split('\n').length), status: 'The last good shader keeps playing.' }) // Shader.tsx's
+    expect(await answerAsk({ id: 11, what: 'push', code }, { ...editor(), push })).toEqual({
+      id: 11, ok: false, errors: [{ pass: 'B', line: 3, msg: "'nope' : undeclared identifier" }], warnings: [], status: 'The last good shader keeps playing.',
+    })
   })
 })
 
