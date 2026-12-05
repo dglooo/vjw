@@ -13,6 +13,7 @@ import { finish } from '../gl/finish'
 import { live, panel, type NodePath } from '../gl/live'
 import { library } from '../library'
 import { paramId } from '../midi'
+import { factory, presetOf } from '../presets'
 import { ClipRow } from './Clips'
 import { CATS, pickList, type Cat } from './pick'
 import { Pop } from './Pop'
@@ -375,6 +376,27 @@ export function PresetSelect() {
       <option value="save">Save as preset…</option>
       {i >= t.factory && <option value="delete">Delete “{t.now!.name}”</option>}
     </select>
+  )
+}
+
+/** The Look block's picker (GPU engine 6.3): the finish's looks (presets.ts), the one its values match, else "custom";
+ *  a pick glides there (panel.setValues, MORPH_S), one undo step. It re-reads on every store change, as PresetSelect. */
+function Looks({ id }: { id: SceneId }) {
+  const list = factory(finish.id)
+  const now = useSyncExternalStore(store.subscribe, () => presetOf(list, { ...defaults(finish), ...live(id).doc.post?.values }))
+  return (
+    <Param label="look">
+      <select aria-label="Look" value={now ? list.indexOf(now) : -1} onChange={(e) => panel.setValues(POST, list[+e.currentTarget.value].values, true)}>
+        <option value={-1} disabled>
+          custom
+        </option>
+        {list.map((p, j) => (
+          <option key={p.name} value={j}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </Param>
   )
 }
 
@@ -841,6 +863,7 @@ function Open({ id }: { id: SceneId }) {
           <Param label="HDR finish">
             <input type="checkbox" title="Mix the layers in half-float, then exposure, bloom and a filmic curve" defaultChecked={!!post} onChange={(e) => panel.setPost(e.target.checked)} />
           </Param>
+          {post && <Looks id={id} />}
           {post && <Fx path={POST} n={post} />}
         </section>
       </div>

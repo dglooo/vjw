@@ -1,6 +1,7 @@
 // presets.ts: the factory data against the natives it names, and the current preset / custom of a node's values.
 import { expect, test, vi } from 'vitest'
 import { defaults } from './doc'
+import { finish } from './gl/finish'
 import { between, ease, factory, factoryRefs, glideTo, MORPH_S, presetOf, savable } from './presets'
 import { put, VS3 } from './vs3/host'
 import FACTORY from './vs3/presets.json'
@@ -47,6 +48,24 @@ test('M3 preset keys: the factory presets of every vs3 scene (scripts/vs3-preset
     ['★ melt — coo coo', false], ['★ smear — oh fawk', false], ['★ smear — oh fawkkkk', false], ['★ droste — ay yo?', false], ['★ smear — tokyomelt', false], ['★ smear — watertrip', false], ['★ breathe — forestlayers', false],
   ])
   expect(factory('native/vs3-limitless')[0].values).toMatchObject({ mode: 8, speed: 0.39, complexity: 0.84, fill: 0.51, contrast: 0.5, lens: 0.93, twist: 0.85 }) // melt, its look too
+})
+
+test('T-LP1 looks: native/finish\'s five presets; each key a finish input, never ⚡ hit, each value in its range; all hold the same keys; the picker names each, a colour item by item', () => {
+  const looks = factory(finish.id)
+  expect(looks.map((p) => p.name)).toEqual(['Clean', 'Film', 'Neon punch', 'Bleach', 'Dream'])
+  expect(factoryRefs).not.toContain(finish.id) // the browser's thumbs: vs3's only
+  for (const p of looks) {
+    expect(Object.keys(p.values), p.name).toEqual(Object.keys(looks[0].values))
+    for (const [k, v] of Object.entries(p.values)) {
+      const i = finish.inputs.find((x) => x.name === k)
+      expect(i && !finish.flash?.includes(k), `${p.name}: ${k}`).toBe(true)
+      if (i!.type === 'color') expect(Array.isArray(v) && v.length === 4 && v.every((x) => x >= 0 && x <= 1), `${p.name}: ${k} ${v}`).toBe(true)
+      else expect(typeof v === 'number' && v >= (i!.min as number) && v <= (i!.max as number), `${p.name}: ${k} ${v}`).toBe(true)
+    }
+    expect(presetOf(looks, { ...defaults(finish), ...structuredClone(p.values) })?.name).toBe(p.name) // a doc's own copy, as a saved scene holds it
+  }
+  expect(presetOf(looks, defaults(finish))?.name).toBe('Clean') // a new finish
+  expect(presetOf(looks, { ...defaults(finish), tint: [1, 1, 1, 0.51] })).toBeUndefined() // custom
 })
 
 test('presetOf: the preset the values match; one edit makes it custom, the edit undone brings the name back', () => {
