@@ -53,7 +53,7 @@ node scripts/ai-shader.mjs list
 
 ## 2. What exists: the shader contract
 
-A Shadertoy-style pass in GLSL ES 3.00 (WebGL2). Write only `mainImage`; the app adds `#version`, the uniforms and `main()`. Several passes (buffers A–D), `#include` and the library: § 7. Points and lines in 3D: § 8.
+A Shadertoy-style pass in GLSL ES 3.00 (WebGL2). Write only `mainImage`; the app adds `#version`, the uniforms and `main()`. Several passes (buffers A–D), `#include` and the library: § 7. Points and lines in 3D: § 8. The camera and the person: § 9.
 
 ```glsl
 void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (0,0) bottom left; alpha is forced to 1
@@ -73,7 +73,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
   - `voice`, 0..1: a vocal-activity estimate, about 0.25 = on. **It also opens on synth leads** (on up to two thirds of lead-only passages), so read it as "a singing-like sound", not as words. For a mouth or a face glow; not a gate.
   - With the analysis off (A), a bound slider rests at its own stored value.
 - **MUSIC_TIME:** a shader made in the editor runs its layer's clock on the music: `iTime` advances at 0.6× between kicks and leaps to 2× on each kick (back in 0.3 s). Animate with `iTime` and the picture surges on the beat by itself. The user may change it in the editor (L).
-- **Examples** in the editor's menu: new, apollonian, feedback trails, glitter grove, golden tunnel, menger sponge, points morph, reaction diffusion, star nest, topologica, treasure (`web/src/editor/shaders/`; each names its author and licence). Feedback trails and reaction diffusion are multipass (§ 7); points morph draws 131 072 points and a line fan (§ 8).
+- **Examples** in the editor's menu: new, apollonian, feedback trails, glitter grove, golden tunnel, menger sponge, points morph, reaction diffusion, star nest, topologica, treasure, camera displace, camera points (`web/src/editor/shaders/`; each names its author and licence). Feedback trails and reaction diffusion are multipass (§ 7); points morph draws 131 072 points and a line fan (§ 8); camera displace and camera points read the camera (§ 9).
 - **The flash limiter:** a shader's frame-mean brightness (Rec. 709 luma, 0..1) may change by at most 0.06 per frame at 60 fps (WCAG 2.3.1 safety; the project counts a step over 0.10 as a flash). Faster changes are blended from the last frame, so a strobe turns into a soft grey pulse and a beat flash into a slow swell.
 
 ## 3. What you may do
@@ -140,7 +140,7 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 | `// @image` | the pass that draws the picture: one, and a code with buffers needs it (or a `// @points` / `// @lines` pass, § 8). `// @image alpha`: the picture keeps the alpha your code writes (straight, not premultiplied), so the layer shows the layers below where alpha < 1 (a cut-out, a matte); without it alpha is 1 |
 | `// @buffer A 256x256 f32` | a buffer of exact 32-bit floats (state: positions, velocities): RGBA32F, nearest filtering, always at its declared size (a resize never resamples it). Read it with `texelFetch(iChannelN, ivec2(x, y), 0)`. The size is required (`// @buffer A f32` stays a comment). A GPU without 32-bit float targets refuses the shader: "this GPU has no 32-bit float targets" |
 | `// @points N`, `// @lines N` | a pass of N points or N/2 lines in 3D (§ 8) |
-| `// @channel0` … `// @channel3` + a source | inside a pass: what its `iChannelN` reads. Default: 0 `audio`, 1–3 `noise`. Sources: `audio`, `noise`, `A`–`D`, and the links `below` (everything drawn under this layer; on the bottom layer, black), `input` (the effect before, for a shader in a layer's effects only) and `layer:<name>` (the last frame of the layer of that name below this one; names are 1–32 of `a–z 0–9 _ -`) |
+| `// @channel0` … `// @channel3` + a source | inside a pass: what its `iChannelN` reads. Default: 0 `audio`, 1–3 `noise`. Sources: `audio`, `noise`, `A`–`D`, and the links `below` (everything drawn under this layer; on the bottom layer, black), `input` (the effect before, for a shader in a layer's effects only) and `layer:<name>` (the last frame of the layer of that name below this one; names are 1–32 of `a–z 0–9 _ -`); the camera's `camera` and `mask` (§ 9) |
 
 - A pass that reads a buffer sees its own last frame, an earlier pass's new frame, or a later pass's last frame (Shadertoy's rule). Read it with `texture(iChannelN, fragCoord / iResolution.xy)` when the sizes match; its size is `textureSize(iChannelN, 0)` (`iChannelResolution` holds only the sound's and the noise's).
 - A buffer starts black and `iFrame` is 0 on the shader's first frame: set a start state with `if (iFrame == 0)`. A buffer keeps the alpha your code writes: four channels of state, `.a` included. The image's alpha is 1 unless `// @image alpha`.
@@ -161,6 +161,7 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 | `rot` | `rot2(a)` (mat2), `rotAxis(axis, a)` (mat3), `quat(axis, a)`, `qmul(a, b)`, `qrot(q, v)` | VeeJay Wizard |
 | `raymarch` | you write `float map(vec3 p)`; `raymarch(ro, rd)`: the hit distance or −1.0; `raymarchNormal(p)`. `#define MARCH_STEPS` (100) or `MARCH_FAR` (50.0) above the include to change them | VeeJay Wizard |
 | `points` | for § 8: `latticeUV(id, count)` (or `latticeUV(id, count, cols)`): the id's cell, u and v 0..1; layouts of a cell, centred on the origin: `sheetPoint(uv, size)` (z = 0 plane), `torusPoint(uv, R, r)`, `spherePoint(uv, r)`, `shellPoint(uv, r, lobes, depth)` (a sphere with `lobes` lobes); `morphPoints(a, b, mix, t)`: an index-stable morph (each point starts when `mix` passes its own `t`, all land at 1); `idHash(id)`: a fixed value 0..1 per id | VeeJay Wizard |
+| `camera` | for § 9: `camUV(cam, uv)` (or `camUV(cam, uv, mirror)`): a stage place → the camera frame's uv `c`; `camPerson(mask, c)`, `camSobel(cam, c)`, `camOutline(mask, c)` | VeeJay Wizard |
 
 ```glsl
 // Comet: buffer A keeps its last frame, fading; the image shows it. Credit: own work.
@@ -206,5 +207,34 @@ void mainPoint(in int id, in int count, out vec3 pos, out float size, out vec4 c
     pos = spherePoint(latticeUV(id, count), 0.6 + 0.15 * bass);
     size = 2.0;
     color = vec4(0.3, 0.9, 1.0, 0.3);
+}
+```
+
+## 9. Video: the camera and the person
+
+Two channel sources bring the live camera into any pass (image, buffer, points, lines): `// @channelN camera` (the picture, RGB) and `// @channelN mask` (the person, `.r` 0..1, from the app's segmentation). Both come from the app's one capture: the user picks the camera in the main UI; your shader opens none. **With no camera picked both read black** (a 1 × 1 texture); with the main UI's Video switch off the picture reads black and the mask keeps working. A pass that names them has no sound unless you give it a channel too (`// @channel3 audio`).
+
+Both arrive in the camera frame's space: row 0 is the frame's top, not mirrored, not cropped to the stage. `#include <camera>` maps a stage place onto it, and its other functions take that frame uv `c`:
+
+| Function | Gives |
+|---|---|
+| `camUV(cam, uv)`, `camUV(cam, uv, mirror)` | the frame uv `c` under a stage uv (`fragCoord / iResolution.xy`, y up; in § 8 a point's place 0..1): the frame covers the target (the overflow cut equally from both sides, as the app's camera layer), upright, mirrored left to right as a webcam preview (`mirror` false: a clip as filmed). `cam` is the camera channel: its size sets the aspect |
+| `camPerson(mask, c)` | the person at `c`, 0..1, the edge feathered as the app's camera layer. The cut-out: `texture(cam, c).rgb * camPerson(mask, c)`; the room: × `(1.0 - camPerson(mask, c))` |
+| `camSobel(cam, c)` | the picture's edge at `c`: the Sobel gradient of its luma, one texel apart; ~0 on flat areas, 0.3–1 at a clear edge, up to 4 |
+| `camOutline(mask, c)` | the distance in px of this pass's target from `c` to the person's outline: a line `clamp(0.5 * w + 0.5 - d, 0.0, 1.0)` (w px wide), a halo `exp(-d / k)`; 1e6 with no person |
+
+- Sizes: `textureSize(iChannelN, 0)` (`iChannelResolution` holds only the sound's and the noise's). The mask is 256 × 144.
+- The camera's light reaches the stage through the flash limiter like any picture, and § 4 holds: the sound moves the picture (displacement, position, size, a wave through the points), never its light.
+
+```glsl
+// Cut-out: the person in colour, the room in dim grey. Credit: own work.
+// @channel0 camera
+// @channel1 mask
+#include <camera>
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 c = camUV(iChannel0, fragCoord / iResolution.xy);
+    vec3 rgb = texture(iChannel0, c).rgb;
+    float grey = 0.2 * dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+    fragColor = vec4(mix(vec3(grey), rgb, camPerson(iChannel1, c)), 1.0);
 }
 ```
