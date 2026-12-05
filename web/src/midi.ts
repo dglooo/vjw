@@ -8,7 +8,7 @@ export interface Control { kind: 'cc' | 'note'; ch: number; num: number } // ch 
 /** A layer input of `scene` (gl/live.ts panel.setValue's path); a CC 0–127 maps onto [lo, hi]. `'*'` (plan_vs3_engine
  *  S7.2, C7): a vs3 look input (vs3/look.json's keys) on the first vs3 native of the scene on stage, wherever that is;
  *  `layer` / `node` only say where it was learnt. No other node is ever written. */
-export interface ParamTarget { kind: 'param'; scene: SceneId | '*'; layer: number; node: 'gen' | 'layer' | number; input: string; lo: number; hi: number; label: string }
+export interface ParamTarget { kind: 'param'; scene: SceneId | '*'; layer: number; node: 'gen' | 'layer' | 'post' | number; input: string; lo: number; hi: number; label: string }
 /** A pad presses this app.ts hotkey (e.code): one code path with the keyboard's. */
 export interface KeyTarget { kind: 'key'; code: string }
 export type Target = ParamTarget | KeyTarget
@@ -50,7 +50,7 @@ const target = (t: unknown) =>
   rec(t) &&
   (t.kind === 'key'
     ? typeof t.code === 'string' && Object.hasOwn(KEYS, t.code)
-    : t.kind === 'param' && typeof t.scene === 'string' && int(t.layer, 0, 3) && (t.node === 'gen' || t.node === 'layer' || int(t.node, 0, 99)) &&
+    : t.kind === 'param' && typeof t.scene === 'string' && int(t.layer, 0, 3) && (t.node === 'gen' || t.node === 'layer' || t.node === 'post' || int(t.node, 0, 99)) &&
       typeof t.input === 'string' && (t.scene !== '*' || Object.hasOwn(LOOK.base, t.input)) && finite(t.lo) && finite(t.hi) && typeof t.label === 'string')
 /** The mappings of a stored or baked value (the trust boundary): a corrupt one, a pad on a slider or a knob on an
  *  action, or a `'*'` one on anything but a look key, is left out. */

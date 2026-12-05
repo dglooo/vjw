@@ -5,9 +5,11 @@ import { PRESETS, type PresetId } from '../audio/presets'
 import { BAND_COUNT } from '../audio/energy'
 import { BIND_DEFAULTS, bindable, PHASES, sourceGroups, type Binding, type Shape } from '../bind'
 import { defaults, TEXT_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneId } from '../doc'
+import { POST } from '../edit'
 import { catalog, toyDef } from '../fx/catalog'
 import { donorChain } from '../fx/syn'
 import type { Input, Kind, Value } from '../fx/types'
+import { finish } from '../gl/finish'
 import { live, panel, type NodePath } from '../gl/live'
 import { library } from '../library'
 import { paramId } from '../midi'
@@ -37,7 +39,7 @@ const hz = (i: number) => {
   const f = 30 * (16000 / 30) ** (i / BAND_COUNT)
   return f < 1000 ? `${Math.round(f)} Hz` : `${(f / 1000).toFixed(1)} kHz`
 }
-const defOf = (n: NodeDoc) => (n.ref.startsWith('toy/') ? toyDef(n) : catalog.get(n.ref)) // as live.ts finds it
+const defOf = (n: NodeDoc) => (n.ref.startsWith('toy/') ? toyDef(n) : n.ref === finish.id ? finish : catalog.get(n.ref)) // as live.ts finds it
 const hex = (c: readonly number[]) =>
   `#${c.slice(0, 3).map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join('')}`
 /** A color row's value, read back from its two inputs (the swatch and the alpha slider). */
@@ -59,8 +61,8 @@ function withClock(b: Binding, wrap?: boolean): Binding {
 }
 /** A binding as the edited scene's doc holds it now. */
 function bindingAt({ layer, node }: NodePath, k: string): Binding {
-  const l = live(store.getSnapshot().edited).doc.layers[layer]
-  const o: { bind?: Record<string, Binding> } = node === 'layer' ? l : node === 'gen' ? l.gen : l.fx[node]
+  const d = live(store.getSnapshot().edited).doc, l = d.layers[layer]
+  const o: { bind?: Record<string, Binding> } = node === 'post' ? d.post! : node === 'layer' ? l : node === 'gen' ? l.gen : l.fx[node]
   return o.bind![k]
 }
 const useSnap = <K extends keyof UiSnapshot>(k: K) => useSyncExternalStore(store.subscribe, () => store.getSnapshot()[k])
@@ -715,7 +717,7 @@ function Open({ id }: { id: SceneId }) {
   const [note, setNote] = useState<{ text: string; err: boolean }>()
   const [tab, setTab] = useState<'scene' | 'sources'>('scene') // a view concern, not a store field (S6.1)
   const say: Say = (err, what, done) => setNote(err ? { text: `${what}: ${err}`, err: true } : { text: done, err: false })
-  const { layers } = live(id).doc // its name is the bar's, right above
+  const { layers, post } = live(id).doc // its name is the bar's, right above
   return (
     <div
       className="panel"
@@ -798,6 +800,17 @@ function Open({ id }: { id: SceneId }) {
           </section>
         ))}
         <LayerPick n={layers.length} paste onPick={(ref) => (ref === PASTE ? paste.current!.showModal() : panel.addLayer(ref))} />
+        {/* The Look block (GPU engine 2.8): the scene's finish (doc.post) on or off, one undo step; its sliders from its
+            def (exposure and bloom take no binding). */}
+        <section className="layer">
+          <div className="head">
+            <span>Look</span>
+          </div>
+          <Param label="HDR finish">
+            <input type="checkbox" title="Mix the layers in half-float, then exposure, bloom and a filmic curve" defaultChecked={!!post} onChange={(e) => panel.setPost(e.target.checked)} />
+          </Param>
+          {post && <Fx path={POST} n={post} />}
+        </section>
       </div>
         </>
       )}

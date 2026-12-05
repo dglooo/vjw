@@ -48,6 +48,8 @@ export interface Live {
    *  layer keeps its state and clock. addFx/addLayer build the doc's fx/layer at `at` (the last one without). */
   addFx(layer: number, at?: number): void; removeFx(layer: number, i: number): void; moveFx(layer: number, from: number, to: number): void
   setGen(layer: number): void; addLayer(at?: number): void; removeLayer(i: number): void; moveLayer(from: number, to: number): void
+  /** The doc's post (the Look switch, GPU engine 2.8): its finish built again, or none; the layers keep running. */
+  setPost(): void
   setBlend(layer: number, b: Blend): void
   /** camera CP1: the layer's mask; none → a mode takes the layer's camera user, a mode → none releases it. */
   setMask(layer: number, m: MaskMode | undefined): void
@@ -396,6 +398,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   let sl: Limiter | undefined
   let hdrOwn: Target | undefined
   const pf = {} as FrameInput
+  /** The built node at `p` (none for a layer's own values; null: it failed, or no post). */
+  const nodeAt = (p: edit.NodePath) => (p.node === 'post' ? post : p.node === 'layer' ? undefined : layers[p.layer].nodes[p.node === 'gen' ? 0 : p.node + 1])
 
   const fail = (msg: string) => {
     if (errors.includes(msg)) return null // rebind() meets a bad binding again
@@ -628,17 +632,22 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     if (own) tmp.forEach(free)
   }
 
-  const pd = doc().post
-  if (pd) {
-    post = pd.ref === finish.id ? node(pd, finish) : fail(`post.ref: ${pd.ref} is not ${finish.id}`)
-    if (post && !caps.half && !warned) {
-      warned = true // one warning per session
-      console.warn('no half-float targets (EXT_color_buffer_float): a post scene composites in RGBA8, its finish gets clamped values')
+  /** The doc's post into `post` (null before): at build, and on setPost. */
+  function buildPost() {
+    const pd = doc().post
+    if (pd) {
+      post = pd.ref === finish.id ? node(pd, finish) : fail(`post.ref: ${pd.ref} is not ${finish.id}`)
+      if (post && !caps.half && !warned) {
+        warned = true // one warning per session
+        console.warn('no half-float targets (EXT_color_buffer_float): a post scene composites in RGBA8, its finish gets clamped values')
+      }
     }
   }
+  buildPost()
   // The node chains' ping-pong, known once `post` is: a tile's own at its size (float in a post scene), else the stage's,
-  // a post scene's float `tmpF` (GPU engine 2.5) or the engine's `temps`. The layers come after it: their `small` too.
-  const tmp = own ? [renderTarget(!!post), renderTarget(!!post)] : post ? tmpF : temps
+  // a post scene's float `tmpF` (GPU engine 2.5) or the engine's `temps` (setPost swaps them). The layers come after it:
+  // their `small` too.
+  let tmp = own ? [renderTarget(!!post), renderTarget(!!post)] : post ? tmpF : temps
   if (own) for (const t of tmp) t.fit(...own.size)
   layers = doc().layers.map(buildLayer)
   bindAll()
@@ -743,10 +752,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     },
     dispose,
     set(p, input, v) {
-      const l = layers[p.layer]
-      let u: Record<string, unknown> = l.v
+      let u: Record<string, unknown> = layers[p.layer].v
       if (p.node !== 'layer') {
-        const n = l.nodes[p.node === 'gen' ? 0 : p.node + 1]
+        const n = nodeAt(p)
         if (!n) return
         v ??= defaults(n.def)[input] // an undone first value
         u = n.u
@@ -755,7 +763,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       write(u, input, v)
     },
     glide(p, values) {
-      const n = p.node === 'layer' ? null : layers[p.layer].nodes[p.node === 'gen' ? 0 : p.node + 1]
+      const n = nodeAt(p)
       if (!n) return
       const d = defaults(n.def), to: Record<string, Value> = {}
       for (const [k, v] of Object.entries(values)) {
@@ -800,6 +808,19 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     moveLayer(from, to) {
       edit.move(layers, from, to)
     },
+    setPost() {
+      freeNode(post)
+      post = null
+      if (sl) freeLim(sl)
+      sl = undefined
+      buildPost()
+      if (!own) tmp = post ? tmpF : temps
+      for (const l of layers) {
+        if (l.small) free(l.small)
+        l.small = null // made again at its next draw, float in a post scene (2.5)
+      }
+      bindAll()
+    },
     setBlend(layer, b) {
       layers[layer].blend = b // read per frame
     },
@@ -818,8 +839,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     read(p, key) {
       const [name, idx] = key.split('.')
       const i = idx === undefined ? -1 : Number(idx)
-      const l = layers[p.layer]
-      const u = p.node === 'layer' ? l.v : l.nodes[p.node === 'gen' ? 0 : p.node + 1]?.u
+      const u = p.node === 'layer' ? layers[p.layer].v : nodeAt(p)?.u
       return bound.find((x) => x.u === u && x.name === name && x.i === i)?.y
     },
     hidden: () => layers.every((l) => !!l.nodes[0]?.native?.hidden?.()),
@@ -877,6 +897,7 @@ const op = {
   setMask: (layer: number, m: MaskMode | undefined) => restructure((d) => edit.setMask(d, layer, m), (l) => l.setMask(layer, m)),
   setClip: (layer: number, c: Clip | undefined) => restructure((d) => edit.setClip(d, layer, c), (l) => l.setClip(layer, c)),
   setGenre: (g: PresetId | undefined) => restructure((d) => edit.setGenre(d, g), () => {}), // app.ts reads the doc's per frame: nothing to mirror
+  setPost: (n: NodeDoc | undefined) => restructure((d) => edit.setPost(d, n), (l) => l.setPost()),
   setValue(p: edit.NodePath, input: string, v: Value | undefined) {
     const l = edited()
     const old = edit.setValue(l.doc, p, input, v)
@@ -964,6 +985,7 @@ export const panel = {
   newScene: () => edit.newScene(fresh('native/spectrum')).id,
   setBinding(p: edit.NodePath, key: string, b: Binding | null) {
     const old = op.setBinding(p, key, b)
+    if (old === false) return // refused (edit.ts): nothing to undo
     edits.record({ undo: shown(() => op.setBinding(p, key, old)), redo: shown(() => op.setBinding(p, key, b)), key: `${p.layer}/${p.node}/${key} bind` })
   },
   addFx(layer: number, ref: string, at = edited().doc.layers[layer].fx.length) {
@@ -988,6 +1010,8 @@ export const panel = {
   setClip: (layer: number, c: Clip | undefined) => act(() => op.setClip(layer, c), (old) => op.setClip(layer, old)),
   /** The scene's genre profile (doc.ts), undefined = none: app.ts puts it in force while the scene is on stage. */
   setGenre: (g: PresetId | undefined) => act(() => op.setGenre(g), (old) => op.setGenre(old)),
+  /** The Look switch (GPU engine 2.8): on, a finish at its defaults (doc.post); off, none. One undo step. */
+  setPost: (on: boolean) => act(() => op.setPost(on ? edit.newNode(finish.id) : undefined), (old) => op.setPost(old)),
   /** Preview only (design S2): never saved, never undone. */
   mute: (layer: number, on: boolean) => edited().mute(layer, on),
   /** A pasted Shadertoy `mainImage` (spec §4.4, design E5) as a new top layer. Returns why not (too long, its compile

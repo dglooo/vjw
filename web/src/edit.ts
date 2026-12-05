@@ -6,7 +6,9 @@ import type { Binding } from './bind'
 import type { Blend, Clip, LayerDoc, MaskMode, NodeDoc, SceneDoc, SceneId } from './doc'
 import type { Value } from './fx/types'
 
-export type NodePath = { layer: number; node: 'gen' | 'layer' | number } // number = fx index
+/** number: an fx index; 'post': the scene's finish (doc.post, GPU engine 2.8), whose `layer` is never read (POST's 0). */
+export type NodePath = { layer: number; node: 'gen' | 'layer' | 'post' | number }
+export const POST: NodePath = { layer: 0, node: 'post' }
 const LAYERS_MAX = 4 // doc.ts's limit
 const LAYER_VALUES: readonly string[] = ['opacity', 'speed', 'res']
 
@@ -23,7 +25,10 @@ function editable(doc: SceneDoc): SceneDoc {
   return d
 }
 
-const nodeAt = (d: SceneDoc, p: NodePath) => (p.node === 'gen' ? d.layers[p.layer].gen : d.layers[p.layer].fx[p.node as number])
+const nodeAt = (d: SceneDoc, p: NodePath) => (p.node === 'post' ? d.post! : p.node === 'gen' ? d.layers[p.layer].gen : d.layers[p.layer].fx[p.node as number])
+/** The finish's light never takes a binding (design L525, I-FL1). ponytail: finish.ts's `bindable: false` inputs by
+ *  name, so edit.ts stays free of GL; a new one joins this list. */
+const POST_FIXED: readonly string[] = ['exposure', 'bloom']
 
 /** A new node for an effect, with its suggested bindings (VJW_BIND, design E3) copied. */
 export const newNode = (ref: string, bind?: Readonly<Record<string, Binding>>): NodeDoc => (bind ? { ref, bind: structuredClone(bind) } : { ref })
@@ -55,8 +60,10 @@ export function setValue(doc: SceneDoc, p: NodePath, input: string, v: Value | u
 export const setValues = (doc: SceneDoc, p: NodePath, values: Readonly<Record<string, Value | undefined>>) =>
   Object.fromEntries(Object.entries(values).map(([k, v]) => [k, setValue(doc, p, k, v)]))
 
-/** Binds a node's input (`name`, or `name.i` for one component) or a layer's opacity/speed; null unbinds it. */
+/** Binds a node's input (`name`, or `name.i` for one component) or a layer's opacity/speed; null unbinds it. False:
+ *  refused (the finish's exposure or bloom), nothing changed. */
 export function setBinding(doc: SceneDoc, p: NodePath, key: string, b: Binding | null) {
+  if (b && p.node === 'post' && POST_FIXED.includes(key)) return false
   const d = editable(doc)
   const o: { bind?: Record<string, Binding> } = p.node === 'layer' ? d.layers[p.layer] : nodeAt(d, p)
   const old = o.bind?.[key] ?? null
@@ -90,6 +97,15 @@ export function setClip(doc: SceneDoc, layer: number, c: Clip | undefined): Clip
   const old = l.clip
   if (c === undefined) delete l.clip
   else l.clip = c
+  return old
+}
+
+/** The scene's finish (doc.post): a native/finish node turns the post path on, undefined turns it off. */
+export function setPost(doc: SceneDoc, n: NodeDoc | undefined): NodeDoc | undefined {
+  const d = editable(doc)
+  const old = d.post
+  if (n === undefined) delete d.post
+  else d.post = n
   return old
 }
 
