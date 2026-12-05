@@ -22,7 +22,8 @@ B's line 12), then exit 1; its warnings as "warning: …" lines
   version save [note]                        a checkpoint of the draft: its number n
   version list                               the draft's checkpoints
   version restore <n> [--no-still]           checkpoint n plays as the draft, as scene put; nothing is saved
-  stats                                      the render numbers: fps, gpuMs, jsMs, scale, late, limited, points
+  stats                                      the render numbers: fps, gpuMs, jsMs, scale, late, limited, points,
+                                             losses
   still [file.png] [--layer <i>] [--pass <A-D>]
                                              the stage, layers[i] alone (--layer) or one buffer (--pass), as a PNG:
                                              file.png, else still.png
@@ -32,8 +33,10 @@ and the editor refuses it if the scene changed since. Without --base this CLI re
 
 export const USAGE = `usage: node vjw.mjs <command> [--room <code>]
 the shader:
-  push <file.glsl> [name] [--no-still]       the code into the editor: "Playing" + "still: <png beside the file>",
-                                             or "line N: msg" / "B:N msg" lines (exit 1); "warning: line N: msg" lines
+  push <file.glsl> [name] [--layer <i>] [--no-still]
+                                             the code into the editor (--layer: onto layers[i], which G then edits):
+                                             "Playing" + "still: <png beside the file>", or "line N: msg" / "B:N msg"
+                                             lines (exit 1); "warning: line N: msg" lines
   state                                      the editor's code, its last errors, who wrote it last (JSON)
   export <name>                              the editor's shader as <name>.glsl, downloaded in the user's browser
   guide                                      the full guide (markdown; no token needed)
@@ -81,7 +84,7 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
   const [what, word = '', writes = false] = Object.hasOwn(CALLS, key) ? CALLS[key] : []
   const fits = what
     ? more.length <= (word ? 1 : 0) && more.length >= (word.endsWith('!') ? 1 : 0) && !more.some((a) => a.startsWith('--')) && whole(opt.base) && whole(opt.layer) && (word !== 'n!' || whole(arg))
-    : cmd === 'state' || cmd === 'guide' || ((cmd === 'push' || cmd === 'export') && arg)
+    : cmd === 'state' || cmd === 'guide' || ((cmd === 'push' || cmd === 'export') && arg && whole(opt.layer))
   if (opt.room === '' || opt.pass === '' || !fits) {
     log(usage)
     return 2
@@ -177,7 +180,7 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
       log(`error: cannot read ${arg} (${e.code ?? e.message})`)
       return 2
     }
-    r = await call('shader', { code, ...(name && { name }), ...(opt['no-still'] && { still: false }) })
+    r = await call('shader', { code, ...(name && { name }), ...(opt.layer && { layer: Number(opt.layer) }), ...(opt['no-still'] && { still: false }) })
     if (typeof r.png === 'string' && r.png.startsWith(PNG)) {
       const file = arg.replace(/(\.[^./\\]*)?$/, '.png') // beside the shader: rings.glsl → rings.png
       await writeFile(file, Buffer.from(r.png.slice(PNG.length), 'base64'))
