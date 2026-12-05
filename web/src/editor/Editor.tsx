@@ -19,8 +19,9 @@ let libRev = 0 // +1 per library change, as Panel.tsx's: the open list and Expor
 library.onChange(() => libRev++)
 
 /** The editor's header (S2.4), on top of the builder: New, open (any library scene, starred or not), the GPU hint; then
- *  the scene's star, Save and Save as… (the panel's SceneHead), Export and Import. Both cut (director.cut), so
- *  `store.edited` follows and undo starts again (S1.2). */
+ *  the scene's star, Save and Save as… (the panel's SceneHead), Export scene (the draft as Save would store it, GPU
+ *  engine 8.2), Export and Import. New and open cut (director.cut), so `store.edited` follows and undo starts again
+ *  (S1.2). */
 function Head({ id, say }: { id: SceneId; say: Say }) {
   useSyncExternalStore(library.onChange, () => libRev)
   const scenes = [...BUILTIN.map((b) => library.get(b.id)!), ...library.all()]
@@ -41,6 +42,9 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
         <Gpu />
       </header>
       <SceneHead id={id} say={say}>
+        <button title="This scene as one JSON file: Import reads it back" onClick={() => library.exportScene(live(id).doc)}>
+          Export scene
+        </button>
         <LibraryIo say={say} />
       </SceneHead>
     </>

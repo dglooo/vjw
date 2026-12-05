@@ -1,13 +1,17 @@
 // The scene library (design E4, contract CP6): the user's scenes in IndexedDB, the user's stars over the built-ins and
-// the list's marks, view and group in localStorage, the autopilot's playlist from the list, and one JSON file to export
-// and import every user scene. The browser side is four seams (`Db`, `Kv`, `download`, `Disk`), so the logic runs in
-// Vitest without a browser.
+// the list's marks, view and group in localStorage, the autopilot's playlist from the list, and JSON files out and in:
+// every user scene in one, or one scene (GPU engine 8.2). The browser side is five seams (`Db`, `Kv`, `download`,
+// `Disk`, `known`), so the logic runs in Vitest without a browser.
+import { SOURCE_IDS } from './bind'
+import { checkScene } from './check'
 import { parseLibrary, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
 import { docs } from './edit'
+import type { Issue } from './fx/toy'
 import type { Value } from './fx/types'
 import type { Preset } from './presets'
 import { BUILTIN } from './scenes/builtin'
 import { parseSets, type SetList } from './setlist'
+import { safeName } from './shaderfile'
 
 export interface Db { all(): Promise<unknown[]>; put(doc: SceneDoc): Promise<unknown>; del(id: SceneId): Promise<unknown> }
 type Kv = Pick<Storage, 'getItem' | 'setItem'>
@@ -105,9 +109,22 @@ function own(x: unknown) {
   return chainOffForLegacy(d)
 }
 
+/** What checkScene knows of the app: the defs, the binding sources, the draw size. */
+type Known = Parameters<typeof checkScene>[1]
+/** The app's, read at each Import (plan 8.1's note): the catalog and gl/finish's `finish` (no catalog entry), the
+ *  sources with the user's custom bands, the shot's size. Imported on use: a static import would load the natives (GL,
+ *  Butterchurn) and app.ts into every module and test that imports the library. */
+async function appKnown(): Promise<Known> {
+  const [{ catalog }, { finish }, { settings }, { shotSize }] = await Promise.all([import('./fx/catalog'), import('./gl/finish'), import('./app'), import('./gl/engine')])
+  return { refs: new Map([...catalog, [finish.id, finish]]), sources: [...SOURCE_IDS, ...settings.get().custom.map((b) => b.id)], size: shotSize() }
+}
+/** An issue as Import shows it: `<field path>: <problem>`, a code issue's pass and line (`B:12 `) before the problem. */
+const said = (x: Issue) => `${x.at ? `${x.at}: ` : ''}${x.pass ? `${x.pass}${x.line ? `:${x.line}` : ''} ` : x.line ? `line ${x.line}: ` : ''}${x.msg}`
+
 /** `baked`: the build's defaults, web/scene-marks.json's marks and stars (vite.config.ts __VJW_MARKS__, user 2026-11-20):
- *  what a visitor with empty storage starts from. A stored mark or star beats them; they beat a built-in's own star. */
-export function createLibrary(db: Db, kv: Kv, download: (name: string, text: string) => void, disk?: Disk, baked?: unknown) {
+ *  what a visitor with empty storage starts from. A stored mark or star beats them; they beat a built-in's own star.
+ *  `known`: checkScene's facts at an Import. */
+export function createLibrary(db: Db, kv: Kv, download: (name: string, text: string) => void, disk?: Disk, baked?: unknown, known: () => Promise<Known> = appKnown) {
   const base = rec(baked) ? baked : {}
   const baseStars = rec(base.stars) ? base.stars : {}
   const user = new Map<SceneId, SceneDoc>()
@@ -199,8 +216,10 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     return opened((unmarked.length ? unmarked : last).map((d) => d.id))
   }
 
+  /** Every caller is a hand path (Save, Save as, Import; a star too), so the stored copy has no `ai` (design C5 rule 1).
+   *  ponytail: the relay's save (plan 10.x, deferred) needs its own way in that keeps `ai`. */
   async function put(doc: SceneDoc) {
-    const d = own({ ...doc, created: doc.created ?? user.get(doc.id)?.created ?? Date.now() })
+    const d = own({ ...doc, ai: undefined, created: doc.created ?? user.get(doc.id)?.created ?? Date.now() })
     await db.put(d)
     user.set(d.id, d)
     if (!kv.getItem(PERSISTED)) void globalThis.navigator?.storage?.persist().then((ok) => ok && kv.setItem(PERSISTED, '1'))
@@ -346,11 +365,23 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       const date = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
       download(`veejay-library-${date}.json`, JSON.stringify({ v: 1, scenes: all() } satisfies LibraryFile, null, 2))
     },
-    /** A library file or a single scene. Each scene overwrites the user scene with its id (a backup restores); one
-     *  with a built-in's id comes in as a new scene. Resolves to an error message, or null once imported. */
+    /** Downloads one scene as `<its name>.json` (plan 8.2); Import reads it back. */
+    exportScene(doc: SceneDoc) {
+      download(`${safeName(doc.name) || 'scene'}.json`, JSON.stringify(doc, null, 2))
+    },
+    /** A library file or a single scene, each through checkScene (design §5.4 steps 1-5): the first error refuses the
+     *  file before anything is stored, as `<field path>: <problem>`; a warning goes to the console only. Each scene
+     *  overwrites the user scene with its id (a backup restores); one with a built-in's id comes in as a new scene.
+     *  Resolves to an error message, or null once imported. */
     async importFile(f: File) {
       try {
-        for (const d of parseLibrary(JSON.parse(await f.text()))) await put(isBuiltin(d.id) ? { ...d, id: crypto.randomUUID() } : d)
+        const scenes = parseLibrary(JSON.parse(await f.text())) // the file's shape: today's messages
+        const k = await known()
+        const checked = scenes.map((d) => checkScene(d, k))
+        const bad = checked.find((c) => c.errors.length)
+        if (bad) return said(bad.errors[0])
+        for (const w of checked.flatMap((c) => c.warnings)) console.warn(`import: ${said(w)}`)
+        for (const d of scenes) await put(isBuiltin(d.id) ? { ...d, id: crypto.randomUUID() } : d)
         return null
       } catch (e) {
         return (e as Error).message
