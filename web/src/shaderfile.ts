@@ -1,8 +1,9 @@
 // A shader as a file on the user's disk (user 2026-11-20): `<name>.glsl`, a header over the code (name, author, date,
 // the source scene), as the shader editor's Export downloads it and the dev AI channel (vite.config.ts) writes it into
 // web/user-shaders/; Import reads either back. Also the channel's request checks, the open editor's answer to an ask
-// (dev, and the remote relay) and the Remote AI row's token and room. Pure, its one import (fx/toy.ts) pure and
-// import-free too: vite.config.ts runs it in Node (tsconfig.node.json: hence the `.ts` in the path), Shader.tsx in the page.
+// (dev, and the remote relay; held after a GPU loss), the GPU loss counter and the Remote AI row's token and room.
+// Pure, its one import (fx/toy.ts) pure and import-free too: vite.config.ts runs it in Node (tsconfig.node.json: hence
+// the `.ts` in the path), Shader.tsx in the page.
 import { splitToy } from './fx/toy.ts'
 
 /** The channel's code limit: doc.ts CODE_MAX, a toy's (shaderfile.test.ts pins the two together). */
@@ -71,12 +72,20 @@ interface AskEditor {
   state(): Reply
   push(code: string, name?: string): Promise<Reply>
   export(name: string): Reply
+  /** Stage S (design C3 rule 5): true after a GPU loss until the user confirms the notice (app.ts aiPaused). */
+  paused(): boolean
+  /** The codes of the drafts parked after a GPU loss (aidb.ts; a draft that plays no Shadertoy has none). */
+  parked(): Promise<readonly (string | undefined)[]>
 }
+export const PAUSED = 'paused after a GPU loss'
+export const PARKED = 'this code was on stage at a GPU loss (a parked draft): push a changed one'
 
 /** One ask to the open editor, `{ id, what, … }`, from the dev server (its HMR socket) or the remote relay
  *  (deploy/ai-relay.mjs, its event stream), and the answer `{ …, id }`. A push and an export pass the dev server's checks
  *  here (the relay forwards them as they came). A push's answer also holds the code's `warnings` (toyWarnings; an old
- *  client ignores the key). Never throws: an error is an answer too. */
+ *  client ignores the key). After a GPU loss a push never reaches the field (C3 rule 5: an AI's retry cannot cause the
+ *  second loss): PAUSED until the user's confirm, then PARKED for a parked draft's code. Never throws: an error is an
+ *  answer too. */
 export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   const b = fields(m)
   const id = b?.id
@@ -84,7 +93,10 @@ export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
     if (b?.what === 'state') return { ...ed.state(), id }
     if (b?.what === 'push') {
       const p = checkPush(b)
-      return { ...(typeof p === 'string' ? { ok: false, error: p } : { ...(await ed.push(p.code, p.name)), warnings: toyWarnings(p.code) }), id }
+      if (typeof p === 'string') return { ok: false, error: p, id }
+      const held = ed.paused() ? PAUSED : (await ed.parked()).includes(p.code) ? PARKED : null
+      if (held) return { ok: false, error: held, id }
+      return { ...(await ed.push(p.code, p.name)), warnings: toyWarnings(p.code), id }
     }
     if (b?.what === 'export') {
       const e = checkExport(b)
@@ -94,6 +106,14 @@ export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   } catch (e) {
     return { ok: false, error: String(e), id }
   }
+}
+
+/** U5 (design §6.5): this browser's count of WebGL context losses, localStorage `vjw.losses`; app.ts's loss handler adds
+ *  1 (a missing or broken value counts as 0) and gets the new count. The AI's `stats` shows it (stage 10). */
+export function countLoss(s: { getItem(k: string): string | null; setItem(k: string, v: string): void }) {
+  const n = (Number(s.getItem('vjw.losses')) || 0) + 1
+  s.setItem('vjw.losses', String(n))
+  return n
 }
 
 /** A room code of the remote relay (deploy/ai-relay.mjs ROOM): 1 to 16 of a–z and 0–9, case folded; null if not one. */

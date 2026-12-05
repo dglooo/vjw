@@ -37,6 +37,7 @@ import { restorePlan, type Lost } from './restore'
 import { BUILTIN } from './scenes/builtin'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
+import { countLoss } from './shaderfile'
 import { store } from './store'
 import { edits } from './undo'
 
@@ -79,6 +80,14 @@ const lost = ((): Lost | null => {
   }
 })()
 if (lost) library.setView('all') // restorePlan's view, before the director's first pick: Rework would rotate the marks
+let paused = lost !== null // C3 rule 5: after a loss the AI's pushes are refused until the user confirms the notice
+/** Shader.tsx's AI channel (shaderfile.ts answerAsk): true after a GPU loss until resumeAi. */
+export const aiPaused = () => paused
+/** The notice's confirm (ui/Overlay.tsx): it closes, and the AI may push again; a parked draft's code stays refused. */
+export function resumeAi() {
+  paused = false
+  store.patch({ notice: null })
+}
 let onStage: Shot | null = null // the director's shot as the last frame left it
 let flight: SceneId | undefined // C16: the user scene whose build or warm-up compile is under way
 /** Names `id` in flight while the context lives; a built-in never (a warm-up never marks a built-in def). */
@@ -94,6 +103,7 @@ stage.addEventListener('webglcontextlost', () => {
   const d = [...ids, flight].find((id) => id !== undefined && dirty.has(id))
   try {
     localStorage.setItem(LOST, JSON.stringify({ stage: ids, flight, draft: d === undefined ? undefined : docs.get(d) } satisfies Lost))
+    countLoss(localStorage) // U5, after the record: the record is the one that must land
   } finally {
     location.reload() // a full quota must not keep the page on a dead context
   }
