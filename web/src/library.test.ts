@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { SOURCE_IDS, type Binding } from './bind'
 import { parseScene, type LayerDoc, type NodeDoc, type SceneDoc } from './doc'
 import { docs, MUSIC_TIME, newShader, toyCode } from './edit'
+import { catalog } from './fx/catalog'
+import { finish } from './gl/finish'
 import { byName, chainOffForLegacy, createLibrary, GROUPS, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
@@ -9,8 +11,14 @@ import { chainState, frame, type LookValues } from './vs3/chain'
 import type { Signal } from './vs3/host'
 import look from './vs3/look.json'
 
-vi.mock('./gl/engine', () => ({})) // vs3/chain's GL half imports it (it takes the page's canvas + WebGL at import); unused here
+// The natives, gl/finish and vs3/chain's GL half take the page's canvas + WebGL at import (gl/scene.test.ts's mocks)
+vi.mock('./gl/engine', () => ({ fullscreenProgram: () => () => {}, program: () => ({}), renderTarget: () => ({ fit() {} }), gl: {} }))
+vi.mock('butterchurn', () => ({ default: {} })) // reads window at import; milk/* stay in the catalog
+vi.mock('./audio/input', () => ({ analyser: {}, ctx: {} })) // reads location at import
+vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), createTexture: () => ({}) })) // milkdrop's shared texture, at import
 
+/** checkScene's facts as library.ts appKnown gives them: the catalog with finish, the sources with one custom band. */
+const KNOWN = { refs: new Map([...catalog, [finish.id, finish]]), sources: [...SOURCE_IDS, 'u:1'], size: [1920, 1080] as const }
 const B: Binding = { source: 'bass', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 }
 const scene = (id: string, over: Partial<SceneDoc> = {}): SceneDoc => ({
   v: 1, id, name: id, star: false, layers: [{ gen: { ref: 'native/tunnel' }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }], ...over,
@@ -42,7 +50,7 @@ function browser(marks?: { text?: string; unreadable?: boolean }, baked?: unknow
     write: (text) => void (marks.text = text),
   }
   const open = () =>
-    createLibrary(db, { getItem: (k) => kv.get(k) ?? null, setItem: (k, v) => void kv.set(k, v) }, (name, text) => void files.push({ name, text }), disk, baked)
+    createLibrary(db, { getItem: (k) => kv.get(k) ?? null, setItem: (k, v) => void kv.set(k, v) }, (name, text) => void files.push({ name, text }), disk, baked, async () => KNOWN)
   return { rows, kv, files, open }
 }
 async function loaded(b = browser()) {
@@ -189,6 +197,61 @@ test('import id collisions: a user id overwrites, the last of a repeated id wins
   expect(ids).toEqual(inOrder(lib, [...STARRED, mine.id])) // the copy is starred, as its built-in was; no id twice
   expect(await lib.importFile(file(scene('u-3')))).toBeNull() // a single scene
   expect(lib.get('u-3')).toBeDefined()
+})
+
+test('T-EXP1 Export scene then Import: the same document; a built-in comes in under a new id', async () => {
+  const src = browser()
+  const from = await loaded(src)
+  const mine = scene('u-1', { name: 'My: tunnel/2', created: 5, genre: 'dnb', post: { ref: 'native/finish', values: { exposure: 1.5 } } })
+  mine.layers[0].gen.bind = { speed: { ...B, source: 'u:1' } } // a custom band of this browser
+  await from.put(mine)
+  const hdr = BUILTIN.find((d) => d.id === 'builtin:cosmic-portal-hdr')!
+  from.exportScene(from.get('u-1')!)
+  from.exportScene(from.get(hdr.id)!)
+  expect(src.files.map((f) => f.name)).toEqual(['My tunnel2.json', 'Cosmic Portal HDR.json'])
+  expect(JSON.parse(src.files[0].text)).toStrictEqual(mine)
+
+  const dst = browser()
+  const to = await loaded(dst)
+  for (const { name, text } of src.files) expect(await to.importFile(new File([text], name))).toBeNull()
+  expect(to.get('u-1')).toStrictEqual(mine)
+  const got = to.all().find((d) => d.name === hdr.name)!
+  expect(got.id).toMatch(/^[0-9a-f-]{36}$/) // the id rule: a built-in's comes in as a new scene
+  expect(got).toStrictEqual({ ...hdr, id: got.id, created: got.created })
+  expect((await loaded(dst)).get(got.id)).toStrictEqual(got)
+})
+
+test('T-EXP2 a broken file: Import shows <field path>: <problem> and stores nothing; a warning does not block', async () => {
+  const b = browser()
+  const lib = await loaded(b)
+  await lib.put(scene('u-1', { name: 'Kept' }))
+  const gen = (g: NodeDoc, id = 'u-2') => scene(id, { layers: [{ gen: g, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] })
+  const unknown = gen({ ref: 'native/nope' })
+  expect(await lib.importFile(file(unknown))).toBe('layers[0].gen.ref: unknown ref native/nope')
+  expect(await lib.importFile(file(gen({ ref: 'native/tunnel', bind: { speed: { ...B, source: 'u:9' } } })))).toBe('layers[0].gen.bind.speed.source: unknown source u:9')
+  expect(await lib.importFile(file(gen({ ref: 'toy/t', code: '#include <nope>\nvoid mainImage(out vec4 o, vec2 p) { o = vec4(1); }' })))).toBe('layers[0].gen.code: image:1 unknown include <nope>')
+  expect(await lib.importFile(file({ v: 1, scenes: [scene('u-3'), unknown] }))).toBe('layers[0].gen.ref: unknown ref native/nope') // one bad scene refuses the file
+  expect(lib.all().map((d) => d.name)).toEqual(['Kept'])
+  expect([...b.rows.keys()]).toEqual(['u-1'])
+
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  expect(await lib.importFile(file(gen({ ref: 'native/tunnel', values: { sped: 1 } }, 'u-4')))).toBeNull()
+  expect(warn).toHaveBeenCalledWith('import: layers[0].gen.values.sped: native/tunnel has no input sped')
+  expect(lib.get('u-4')).toBeDefined()
+})
+
+test('T-AISTRIP Save, Save as and Import store the document without ai', async () => {
+  const b = browser()
+  const lib = await loaded(b)
+  const ai = scene('u-1', { ai: true })
+  expect(parseScene(ai).ai).toBe(true) // the relay's mark survives a parse: the paths below drop it
+  await lib.put(ai) // Save: gl/live.ts panel.save()
+  await lib.put({ ...ai, id: 'u-2', name: 'Copy', star: false, created: 3 }) // Save as: panel.saveAs()
+  expect(await lib.importFile(file({ ...ai, id: 'u-3' }))).toBeNull() // Import
+  for (const id of ['u-1', 'u-2', 'u-3']) {
+    expect(lib.get(id)).not.toHaveProperty('ai')
+    expect(b.rows.get(id)).not.toHaveProperty('ai')
+  }
 })
 
 test('stars: the starred scenes, built-in and user alike, in the list order; built-in stars survive a reload', async () => {
