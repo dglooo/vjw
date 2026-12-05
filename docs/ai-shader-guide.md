@@ -9,6 +9,8 @@
 > его своему ИИ (или `VJW_ROOM`). Так несколько человек работают одновременно, каждый ИИ в своём редакторе.
 > Подключить ChatGPT или другой ИИ: страница `ai/chatgpt.md` этого сайта (`<SITE_URL>/ai/chatgpt.md`; `<SITE_URL>` —
 > адрес сайта от его владельца, вида `https://<host>/vjw001`).
+> Целую сцену (слои, эффекты, привязки к музыке, финиш) ИИ собирает через `POST /__ai/call` (§ 10) и сохраняет как
+> «<имя> (AI)» с меткой Rework: автопилот её не играет, пока вы не снимете метку. Сцены, сохранённые вами, ИИ не меняет.
 
 ## 1. Connect
 
@@ -18,21 +20,24 @@
 
 | Call | Body | Answer |
 |---|---|---|
-| `POST /__ai/shader` | `{ "code": "<GLSL>", "name"?: "…" }` | `{ "ok": true, "status": "Playing", "errors": [], "warnings": [], "still": "/abs/path.png" }` or `{ "ok": false, "errors": [{ "line": 7, "msg": "'x' : undeclared identifier" }], "warnings": [], "status": "…" }` |
+| `POST /__ai/shader` | `{ "code": "<GLSL>", "name"?: "…", "layer"?: 1, "still"?: false }` | `{ "ok": true, "status": "Playing", "errors": [], "warnings": [], "still": "/abs/path.png", "stats": {…}, "rev": 12 }` or `{ "ok": false, "errors": [{ "line": 7, "msg": "'x' : undeclared identifier" }], "warnings": [], "status": "…", "stats": {…}, "rev": 12 }` |
+| `POST /__ai/call` | `{ "what": "<call>", … }` | the call's answer: the scene calls of § 10 (`what`: `contract`, `scene.get`, `scene.check`, `scene.put`, `scene.open`, `scene.save`, `scene.list`, `version.save`, `version.list`, `version.restore`, `stats`, `still`), and `push`, `state`, `export` with the bodies above |
 | `POST /__ai/export` | `{ "name": "Neon tunnel", "overwrite"?: true }` | `{ "ok": true, "file": "/abs/web/user-shaders/Neon tunnel.glsl" }`; an existing file without `overwrite` answers 409 |
 | `GET /__ai/state` | – | `{ "ok": true, "code": "…", "errors": […], "author": "AI" \| "user", "scene": "New shader", "source"?: "<saved scene>" }` |
 | `GET /__ai/list` | – | `{ "ok": true, "files": ["Neon tunnel.glsl", …] }`, newest first |
 | `GET /__ai/file?name=Neon%20tunnel.glsl` | – | the file's text (header included) |
 | `GET /__ai/guide` | – | this file |
 
-- `push` puts the code into the editor field (the user sees it) and compiles it, as if typed. A good shader plays at once; the still is a PNG of the stage (≤ 640 px wide) taken about 1.5 s later. Open it to see what you made.
+- `push` puts the code into the editor field (the user sees it) and compiles it, as if typed. A good shader plays at once; the still is a PNG of the stage (≤ 640 px wide) taken about 1.5 s later. Open it to see what you made. `"still": false`: no still. `"layer": i`: the code replaces the shader of `layers[i]` (G moves to that layer; one that plays no shader is refused). The scene's other layers stay.
 - A bad shader answers its errors by line (lines of YOUR code). The last good shader keeps playing. In a code with sections (§ 7) an error also names its pass: `{ "pass": "B", "line": 12, "msg": "…" }`.
 - `warnings` (`[{ "line": 3, "msg": "…" }]`, always present): lines that look like a directive but are not one (§ 7). They stay comments and never block the swap; fix them anyway.
-- The answer waits for the editor at most 10 s. `code`: text, 1 to 65 536 characters.
-- The CLI (from `web/`; `VJW_URL` changes the server):
+- `push`, `state` and `export` also answer `stats` and `rev` (§ 10).
+- A push waits for the editor at most 10 s, a `POST /__ai/call` 30 s. `code`: text, 1 to 65 536 characters.
+- The CLI (from `web/`; `VJW_URL` changes the server; the scene commands: § 10):
 
 ```sh
-node scripts/ai-shader.mjs push my.glsl [name] # prints "Playing" + "still: <path>", or "line N: msg" / "B:N msg" lines (a pass's);
+node scripts/ai-shader.mjs push my.glsl [name] [--layer i] [--no-still]
+                                                # prints "Playing" + "still: <path>", or "line N: msg" / "B:N msg" lines (a pass's);
                                                 # "warning: line N: msg" lines either way; exit 1 on errors
                                                 # name: titles an unsaved draft (Save as… offers it)
 node scripts/ai-shader.mjs export "Neon tunnel" [--overwrite]
@@ -48,15 +53,16 @@ node scripts/ai-shader.mjs list
 - **Ask for the room first.** Unless the user gave you the code (or `VJW_ROOM` is set), ask them in one line before the first call: «Открой сайт → Start → G → Remote AI: какой там код комнаты (рядом с Connect)?». Then send that code in every call.
 - No editor in the room: `{ "ok": false, "error": "no G editor open in room <code>: …" }`. A bad code answers 400. A relay with 32 rooms open refuses a 33rd editor.
 - The CLI: `VJW_URL=<SITE_URL> VJW_AI_TOKEN=<token> VJW_ROOM=<code> node scripts/ai-shader.mjs push my.glsl` (the same commands).
-- Differences from dev (the dev server has no rooms: it ignores the room): the still comes back as base64 (`png`); the CLI saves it into `scratchpad/ai/stills/` and prints its path. `export` downloads `<name>.glsl` in the user's browser (Chrome may ask once to allow downloads); nothing is stored on the server and `--overwrite` does nothing. No `list`, no `file`. An answer waits at most 20 s.
-- `"still": false` in the push body (or `?still=0`) answers without `png`: for a client that cannot take an image (a ChatGPT Action, `<SITE_URL>/ai/chatgpt.md`). Then ask the user what they see.
+- Differences from dev (the dev server has no rooms: it ignores the room): the still comes back as base64 (`png`); the CLI saves it beside the shader (`my.glsl` → `my.png`) and prints its path. `export` downloads `<name>.glsl` in the user's browser (Chrome may ask once to allow downloads); nothing is stored on the server and `--overwrite` does nothing. No `list`, no `file`. A push, `state` or `export` waits at most 20 s, a `POST /__ai/call` 30 s.
+- `"still": false` in the body of a push (or `?still=0` on `POST /__ai/shader`), a `scene.put` or a `version.restore` answers without `png`: for a client that cannot take an image (a ChatGPT Action, `<SITE_URL>/ai/chatgpt.md`). Then read `stats` and ask the user what they see.
+- The skill's CLI (`deploy/skill/vjw-shader/`, `scripts/vjw.mjs`) speaks every call; its `SKILL.md` holds the commands and the build loop.
 
 ## 2. What exists: the shader contract
 
-A Shadertoy-style pass in GLSL ES 3.00 (WebGL2). Write only `mainImage`; the app adds `#version`, the uniforms and `main()`. Several passes (buffers A–D), `#include` and the library: § 7. Points and lines in 3D: § 8. The camera and the person: § 9.
+A shader is one code of Shadertoy-style GLSL ES 3.00 (WebGL2). You write the entry points only; the app adds `#version`, the uniforms and `main()`. A code without a section line is one pass: write `mainImage`. Section lines cut one code into passes, drawn in the order written, each with its own entry point: `// @common` (shared text), `// @buffer A`–`D` (`mainImage` into a buffer), `// @image` (`mainImage`, the picture), `// @points N` (`mainPoint`) and `// @lines N` (`mainLine`). Sections, channels, `#include` and the library: § 7. Points and lines in 3D: § 8. The camera and the person: § 9. A whole scene (layers, effects, bindings, the finish): § 10. Everything below holds in every pass.
 
 ```glsl
-void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (0,0) bottom left; alpha is forced to 1
+void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (0,0) bottom left; the image's alpha is 1 (// @image alpha keeps it)
 ```
 
 - `vec3 iResolution` (px, z = 1) · `float iTime` (s, the layer's clock) · `float iTimeDelta` · `int iFrame` · `float iFrameRate` · `vec4 iDate` · `float iSampleRate`.
@@ -67,13 +73,13 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
   - `texture(iChannel0, vec2(x, 0.25)).r` reads bin `x · 512`; exact: `texelFetch(iChannel0, ivec2(bin, 0), 0).r`. Bass ≈ `x` 0.002–0.008, mids 0.02–0.08, highs 0.15–0.5.
 - `iChannel1`–`iChannel3`: one 256 × 256 RGBA noise texture, repeating, mipmapped.
 - **Sliders:** `uniform float speed; // = 0.5` adds a slider (0 to 2 × the default) in the panel (E) and the editor (L). Also `int`, `bool` (`// = true`), `vec2` (a point), `vec3` / `vec4` (a colour, `// = vec3(1.0, 0.5, 0.2)`).
-- **Bound sliders:** the dot beside a slider in E binds it to a music source; the slider then sweeps its range as the source moves 0 → 1 (release 0.15 s by default). You cannot bind through the channel: declare the slider (`uniform float mouth; // = 0.0`, range 0..1) and ask the user to bind it, naming the source. Besides the levels, drums and beat grid, the **melody** group has three sources (one 4096-point analyser, ≈ 0.15–0.25 s behind the sound):
+- **Bound sliders:** a binding drives a slider from a music source: the slider sweeps from `min` to `max` as the source moves 0 → 1 (release 0.15 s by default). Bindings travel in the scene document (§ 10: `bind` on the node, `{ "source": "sub", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 }`), so `scene.put` binds. A `push` carries code only: after a push, ask the user to bind a slider (the dot beside it in E), naming the source. Declare each slider you mean to bind (`uniform float mouth; // = 0.0`, range 0..1). Besides the levels, drums and beat grid, the **melody** group has three sources (one 4096-point analyser, ≈ 0.15–0.25 s behind the sound):
   - `tonal`, 0..1: how tonal 300–3000 Hz is (1 − the spectral flatness, smoothed 0.33 s). High with pads, vocals and leads, low in drum-only parts. For glow width, softness, bloom size.
   - `pitch`, 0 to 11/12: the loudest pitch class / 12 (C = 0, C♯ = 1/12, …, B = 11/12), a step value: a new class wins only after it leads for 1 s, so it changes at most once a second (about 0–2 times in 10 s of music). It is often the key root, not each melody note. For a key colour on part of the picture (the shapes' tint, never the whole frame), ask for the binding's attack and release at ≥ 0.3 s: the colour then glides between classes instead of jumping (B → C glides back across the whole wheel). Never swap a saturated red in and out on it (a red flash).
   - `voice`, 0..1: a vocal-activity estimate, about 0.25 = on. **It also opens on synth leads** (on up to two thirds of lead-only passages), so read it as "a singing-like sound", not as words. For a mouth or a face glow; not a gate.
   - With the analysis off (A), a bound slider rests at its own stored value.
-- **MUSIC_TIME:** a shader made in the editor runs its layer's clock on the music: `iTime` advances at 0.6× between kicks and leaps to 2× on each kick (back in 0.3 s). Animate with `iTime` and the picture surges on the beat by itself. The user may change it in the editor (L).
-- **Examples** in the editor's menu: new, apollonian, feedback trails, glitter grove, golden tunnel, menger sponge, points morph, reaction diffusion, star nest, topologica, treasure, camera displace, camera points (`web/src/editor/shaders/`; each names its author and licence). Feedback trails and reaction diffusion are multipass (§ 7); points morph draws 131 072 points and a line fan (§ 8); camera displace and camera points read the camera (§ 9).
+- **MUSIC_TIME:** a shader made in the editor runs its layer's clock on the music: `iTime` advances at 0.6× between kicks and leaps to 2× on each kick (back in 0.3 s). Animate with `iTime` and the picture surges on the beat by itself. The user may change it in the editor (L). It is the layer's `speed` binding (§ 10): a scene you put has it only if its layer holds it.
+- **The examples menu** (`web/src/editor/shaders/`; each names its author and licence). Its **New** group starts a shader from a mode: Classic fragment (one pass), Multipass (buffer A feeds the image), GPU particle scene (65 536 points). Its **Examples**: apollonian, camera displace, camera points, feedback trails, glitter grove, golden tunnel, matte, menger sponge, points morph, reaction diffusion, reflection, star nest, topologica, treasure. Multipass, feedback trails, reaction diffusion and camera displace use buffers (§ 7); reflection reads `below` and matte writes its alpha (`// @image alpha`, blend `mask`) (§ 7); GPU particle scene, points morph (131 072 points and a line fan) and camera points draw points (§ 8); camera displace and camera points read the camera (§ 9).
 - **The flash limiter:** a shader's frame-mean brightness (Rec. 709 luma, 0..1) may change by at most 0.06 per frame at 60 fps (WCAG 2.3.1 safety; the project counts a step over 0.10 as a flash). Faster changes are blended from the last frame, so a strobe turns into a soft grey pulse and a beat flash into a slow swell.
 
 ## 3. What you may do
@@ -81,15 +87,18 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
 - Write a shader, push it, read the errors and the still, fix, push again. Iterate until the user is happy.
 - Read `state` before you change anything: the user may have typed in the field. Keep their edits unless they ask otherwise.
 - Export a shader the user liked (`export`). Tell the user its file name; ask them to press **Save as…** to keep it as a scene in their library.
-- Describe what you changed in one or two lines after each push.
+- Build a whole scene (§ 10): read `contract`, `scene.check` it, `scene.put` it, look at the still and `stats`, checkpoint it (`version.save`), save it (`scene.save`: "<name> (AI)" under Rework). Open the user's saved scenes (`scene.list`, `scene.open`) to remix them: a save never writes over them.
+- Describe what you changed in one or two lines after each push or put.
 
 ## 4. What is forbidden
 
 - **No light driven straight by the sound.** Never map the spectrum or waveform to brightness, exposure, background colour or a full-frame colour change. Let the sound move shapes (size, position, rotation, distortion, density). The limiter cuts such light anyway, and it will look dull.
 - **No strobes, no full-frame flashes, no fast black/white alternation**, whatever drives them (time, kicks, `iFrame`).
+- **Light on a hit only through a ⚡ input.** In `contract`'s refs a ⚡ input is marked `"flash": true` (`native/finish`'s `hit`, a native's `hit` or `burst`, …); the app's flash gate caps every ⚡ at 3 flashes a second. In a scene with a finish (`post`) the light on a kick is `post.hit` bound to `kick` (or `snare`), and such a scene binds one ⚡ input at most, layers and finish together (`contract.limits.postFlashBinds`: 1). A shader's sliders are never ⚡: a slider bound to a hit moves a shape, never the light. Better still: let the kicks run the clock (MUSIC_TIME, § 2).
 - **Frame budget:** under about 5 ms per frame at 1080p on a laptop GPU. At most about 100 raymarch steps, 8 fractal iterations per step, 4 nested loops. Prefer analytic shapes and `smoothstep` to loops.
 - **GLSL only.** No JavaScript, no network, no textures from files. `#include` takes only the library's names (§ 7).
-- **Files:** write only through `export` (into `web/user-shaders/`; remote: the user's downloads). Never touch other files of the project.
+- **Files:** write only through `export` (into `web/user-shaders/`; remote: the user's downloads) and `scene.save` (the user's library, as an AI scene). Never touch other files of the project.
+- **The user's scenes:** never ask the user to remove a Rework mark or to star a scene for you; that is their call after they look.
 - No secrets, keys or personal data in shader comments.
 
 ## 5. The target code
@@ -128,6 +137,7 @@ The header block (the first lines up to the blank line) is written by `export` a
 5. A comment line names what it is and its credit (`Credit: own work`, or the author and licence of what you adapted).
 6. The sliders (`// = default`) have sensible defaults.
 7. The user agreed. Then `export "<Name>"` and tell them: "Saved to web/user-shaders/<Name>.glsl (remote: your downloads); press Save as… to keep it as a scene".
+8. A scene (§ 10): `scene.put` answered `ok` with no warning; `stats.limited` is under 0.1; `stats.gpuMs` (when not null) is under about 5; the still and each layer's still (`still { layer: i }`) look right. Then `scene.save` and tell the user its name: "<Name> (AI), in L under Rework".
 
 ## 7. Multipass, channels and `#include`
 
@@ -218,7 +228,7 @@ Both arrive in the camera frame's space: row 0 is the frame's top, not mirrored,
 
 | Function | Gives |
 |---|---|
-| `camUV(cam, uv)`, `camUV(cam, uv, mirror)` | the frame uv `c` under a stage uv (`fragCoord / iResolution.xy`, y up; in § 8 a point's place 0..1): the frame covers the target (the overflow cut equally from both sides, as the app's camera layer), upright, mirrored left to right as a webcam preview (`mirror` false: a clip as filmed). `cam` is the camera channel: its size sets the aspect |
+| `camUV(cam, uv)`, `camUV(cam, uv, mirror)` | the frame uv `c` under a stage uv (`fragCoord / iResolution.xy`, y up; in § 8 a point's place 0..1), through the app's own fit (the uniform `iCamXf`, as the app's camera layer): the frame covers the stage (the overflow cut equally from both sides), upright. `mirror` true (the default) follows the app: a webcam mirrored left to right as its preview, a clip as filmed; `mirror` false: never mirrored. `cam` stays for the signature (the fit no longer reads its size) |
 | `camPerson(mask, c)` | the person at `c`, 0..1, the edge feathered as the app's camera layer. The cut-out: `texture(cam, c).rgb * camPerson(mask, c)`; the room: × `(1.0 - camPerson(mask, c))` |
 | `camSobel(cam, c)` | the picture's edge at `c`: the Sobel gradient of its luma, one texel apart; ~0 on flat areas, 0.3–1 at a clear edge, up to 4 |
 | `camOutline(mask, c)` | the distance in px of this pass's target from `c` to the person's outline: a line `clamp(0.5 * w + 0.5 - d, 0.0, 1.0)` (w px wide), a halo `exp(-d / k)`; 1e6 with no person |
@@ -238,3 +248,100 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     fragColor = vec4(mix(vec3(grey), rgb, camPerson(iChannel1, c)), 1.0);
 }
 ```
+
+## 10. Scenes: the whole scene over `POST /__ai/call`
+
+A scene is what L stores and the stage plays: 1 to 8 layers, bottom first, each a generator and its effects, blended over the layers below, and an optional finish. Your shader is one node of it (`toy/…`). Every call below is `POST /__ai/call` with `{ "what": "<call>", … }` (remote: the token and the room as in § 1) and answers JSON with `ok`. The CLIs take the same words: `scene put scene.json`, `version save "note"`, … (`node scripts/ai-shader.mjs` from `web/`, or the skill's `vjw.mjs`; either prints its USAGE when run with no command).
+
+### 10.1 The scene document
+
+```json
+{ "v": 1, "id": "any", "name": "Neon arch", "star": false,
+  "layers": [{
+    "gen": { "ref": "toy/arch", "code": "@file:arch.glsl", "values": { "rings": 8 },
+             "bind": { "swell": { "source": "sub", "amount": 1, "attack": 0.05, "release": 0.35, "min": 0, "max": 1 } } },
+    "fx": [{ "ref": "own/td-feedback", "values": { "fade": 0.9 } }],
+    "blend": "normal", "opacity": 1, "speed": 1, "res": 1,
+    "bind": { "speed": { "source": "kick", "amount": 1, "attack": 0.02, "release": 0.3, "min": 0.6, "max": 2 } } }],
+  "post": { "ref": "native/finish", "values": { "exposure": 1.4, "bloom": 0.3, "radius": 1.5 },
+            "bind": { "hit": { "source": "kick", "amount": 1, "attack": 0, "release": 0.2, "min": 0, "max": 0.5 } } } }
+```
+
+`arch.glsl` declares the sliders the scene sets and binds (`uniform float rings; // = 6.0`, `uniform float swell; // = 0.0`); the sub swells the arch (a shape), the kicks run its clock and lift the finish's light (`post.hit`, the one ⚡).
+
+| Field | Holds |
+|---|---|
+| `v`, `id`, `name`, `star` | required: `v` 1, `id` and `name` non-empty strings, `star` a boolean. A put keeps the draft's own `id`, `star` and `created`; `name` names the draft |
+| `layers` | 1 to 8 (`limits.layers`), bottom first |
+| `layers[i].gen` | the generator: `{ "ref": "toy/<any name>", "code": "<GLSL>" }` (your shader; its code is its def) or a ref of kind `generator` from `contract` (`native/…`, `milk/…`, `syn/…`, `own/…`) |
+| `layers[i].fx` | the effects, in order (`[]`: none): refs of kind `filter`, or a toy that reads `// @channelN input` |
+| a node's `values` | its inputs' values by name, over their defaults: a number, a boolean, `[r, g, b, a]` (a colour), `[x, y]` (a point). A toy's inputs are its sliders (§ 2), plus `yaw` and `pitch` with a points or lines pass (§ 8) |
+| a node's `bind` | bindings by input name (`tint.0`: one component): `source` (one of `contract.sources`), `amount` (× the source), `attack` and `release` (s), `min` and `max` (in the input's units: the value sweeps `min` → `max` as the source goes 0 → 1); optional `shape` (`sine`, `tri`, `saw`, `square`, `random`) and `rate`. An input with `"bindable": false` takes none |
+| `blend`, `opacity`, `speed`, `res` | required: one of `contract.blends` (`normal`, `add`, `screen`, `multiply`, `max`, `difference`, `dodge`, `mask`); opacity 0..1; the layer clock's speed 0..4 (1: real time); the render scale 0.25..1. Out-of-range numbers are clamped |
+| `layers[i].bind` | bindings of `opacity`, `speed` and, with `xf`, of `x`, `y`, `scale`, `rot`. `speed` on `kick` from 0.6 to 2 is MUSIC_TIME (§ 2) |
+| `name`, `xf`, `mask`, `clip` | optional: `name` (1–32 of `a–z 0–9 _ -`: what `// @channelN layer:<name>` reads); `xf` `{ "x": 0.5, "y": 0.5, "scale": 1, "rot": 0 }` (the layer's centre 0..1, scale 0.1..4, rot −180..180°); `mask` `person` or `background` (the camera's cut-out); `clip` `inside` or `outside` |
+| `post` | optional, the finish: `ref` `native/finish` only. The layers then composite in half float (light above 1 kept) and the finish tone-maps them: `exposure`, `bloom`, `radius`, `aber`, `vignette`, `grain`, `contrast`, `saturation`, `tint` and the ⚡ `hit` (`contract { "ref": "native/finish" }`) |
+
+Unknown keys are dropped (`ai` is the app's). In the CLIs, `"code": "@file:arch.glsl"` is replaced by that file's text (the path relative to the scene file): write GLSL files, not escaped strings. Start from `scene.get`'s `scene` to keep what the user has.
+
+### 10.2 The calls
+
+| `what` | Body (besides `what`) | Answer (besides `ok`) |
+|---|---|---|
+| `contract` | `refs`?: false · `ref`?: "<id>" | `v`, `limits`, `sources`, `blends`, `refs` (each `{ id, name, kind, inputs }`: an input's `type`, range, `default`, `"flash": true` on a ⚡ one), `lib` (the `#include` names), `caps`. Whole it is ≈ 285 KB; `refs: false` gives each ref as `{ id, name, kind }` (≈ 21 KB); `ref` gives that one ref in full |
+| `scene.get` | – | `scene` (the draft on stage), `rev`, `saved` (no edit since its last save), `errors` (`[{ msg }]`) |
+| `scene.check` | `scene` | `errors`, `warnings`, each `{ at, pass?, line?, msg }` (`at`: the field path, such as `layers[0].gen.code`; a shader's: its `pass` and its `line`). Every shader compiles; the stage and `rev` stay |
+| `scene.put` | `scene`, `base`, `still`?: false | after 1.5 s of play: `rev`, `stats`, `warnings`, `png`. On an error nothing changes: `errors`, `warnings`, `rev`, `status` |
+| `scene.open` | `sceneId`, `base` | as `scene.get`, once the editor has cut to that scene (an id of `scene.list`). Refused over the user's unsaved hand edits |
+| `scene.save` | `base`, `name`?, `as`?: "new" | `sceneId`, `name` ("<name> (AI)"), `created`, `rotation`: false, `reason`, `rev` |
+| `scene.list` | `mine`?: true | `scenes`: `[{ id, name, star, created?, ai?, versions? }]`; ≈ 240 built-ins among them unless `mine` |
+| `version.save` | `base`, `note`? | `n` |
+| `version.list` | – | `versions`: `[{ n, name, note? }]` |
+| `version.restore` | `n`, `base`, `still`?: false | as `scene.put` |
+| `stats` | – | `fps`, `gpuMs`, `jsMs`, `scale`, `late`, `limited`, `points`, `losses` (§ 10.5) |
+| `still` | `layer`?: i, `pass`?: "A"–"D" | `png`, `layer`? (§ 10.5) |
+
+- **`rev` and `base`.** `rev` counts every edit on the page: the user's typing and clicks, an undo or a redo, every AI write, another scene on stage. Each write (`scene.put`, `scene.open`, `scene.save`, `version.save`, `version.restore`) needs `base`: the `rev` you last read (`scene.get`, or your last write's answer). When the draft changed since, the write is refused with "the draft changed since rev N (now M: …)" and the current `rev`; nothing changes. Then read `scene.get`, keep the user's change, and send yours again with the new `rev`. A missing `base` is refused the same way.
+- **Always send `--base` from your own `scene get`** (or your last write's `rev`). A CLI write without `--base` reads `rev` just before it and says so (`base: rev N, read just now`): such a write replaces a hand edit the user made after your last read.
+- A put checks and compiles every shader first; then the scene becomes the draft in one undo step (the user's Ctrl+Z takes it back). The draft keeps its `id`, `star` and `created`; G shows its first shader layer. A put warns when the flash limiter held back over 10 % of frames.
+- A write while the user types in G is refused ("the user is typing in this shader (G) right now"): wait a second, read `scene.get`, retry.
+
+### 10.3 What an AI save may write
+
+- `scene.save` writes the draft into the user's library as an AI scene: `"ai": true`, `"star": false`, the name `<name> (AI)` (the suffix once; no `name`: the draft's), and the **Rework** mark. The answer says `"rotation": false` and the `reason`: the autopilot leaves a Rework scene out until the user removes the mark (L, view Rework); a hand pick plays it now.
+- Where it writes: a draft that is an AI scene saves over it. Any other draft (a scene the user saved, a built-in, a New one) saves into an AI copy made for it, the same copy on every later save; `"as": "new"` makes a new scene each time. The editor then moves to the copy; the user's scene stays as they saved it.
+- No call deletes, renames, stars or marks another scene, and none writes over a scene the user saved by hand.
+
+### 10.4 Versions
+
+- `version.save` stores the draft as checkpoint `n` (with its `note`) in the ring of its save target: the AI scene that `scene.save` would write. A ring keeps 20; the 21st drops the oldest. Each `scene.save` first stores the AI scene it replaces (note: "the stored AI scene that a scene.save replaced").
+- `version.list` lists the ring; `version.restore` plays version `n` as a `scene.put` (one undo step; nothing is saved).
+- Deleting a scene deletes its ring. Versions are not exported.
+
+### 10.5 Limits, stats and stills
+
+- `contract.limits`: `codeChars` 65 536 (one node's code), `layers` 8, `bufferBytes` 268 435 456 (one shader's buffers, § 7), `points` 1 048 576 (one points or lines pass), `callBytes` 2 097 152 (a call's JSON), `drawSize` (the stage's draw size in px: a buffer without its own size counts at it), `postFlashBinds` 1 (§ 4). An answer holds at most 2 MiB. `caps` is this GPU's: `f32` (32-bit float buffers), `pointSize` (the point sprite's px range), `maxTextureSize`.
+- `stats`, the stage's last half second: `fps`; `gpuMs` (GPU ms a frame; `null` without a GPU timer, never 0); `jsMs` (the median JS ms a frame); `scale` (the render scale, 1 = full; the app lowers it when frames run late); `late` (the frames the app dropped since its last mode change: a running total, so compare two readings); `limited` (0..1, the share of frames the flash limiters held back: over 0.1, move the sound from light to shape); `points` (points drawn); `losses` (this browser's GPU losses, § 10.6).
+- `still`: a PNG ≤ 640 px wide, drawn off the stage (the user sees nothing). `{}`: the stage; `{ "layer": i }`: `layers[i]` alone, before its blend; `{ "pass": "A" }`: buffer A of the shader G edits (with `layer`: of that layer's shader), clamped to 0..1, alpha 1. CLI: `still [file.png] [--layer i] [--pass A]`.
+- An answer above 2 MiB goes without its `png` and with the warning "the still was too large to send": the call did its work; take a `still` next. Still too large, it is the error "the answer is too large".
+
+### 10.6 After a GPU loss
+
+- When the browser's GPU fails, the app reloads and shows a notice. Until the user presses **OK, resume remote AI** on it, every write answers "paused after a GPU loss: …"; the reads (`contract`, `scene.get`, `scene.check`, `scene.list`, `version.list`, `state`, `stats`, `still`) still answer. Tell the user what ran when it happened; do not retry in a loop.
+- After the resume, a shader that was on stage at the loss is refused ("a parked draft"): make it lighter (fewer steps, smaller buffers, fewer points) before you put it again.
+
+### 10.7 The build loop
+
+```sh
+vjw scene get                           # the draft and rev 12 (start from its scene to keep the user's work)
+vjw contract > contract.json            # once: limits, sources, blends, refs, lib, caps (≈ 285 KB: read parts of it)
+vjw contract native/finish              # one ref, its inputs in full
+vjw scene check scene.json              # "layers[0].gen.code: B:12 msg" lines, exit 1; fix and check again
+vjw scene put scene.json --base 12      # plays: rev 13, stats, warnings; "still": scene.png (open it)
+vjw still layer0.png --layer 0          # one layer alone
+vjw version save "arch ok" --base 13    # n 1: a checkpoint
+vjw scene put scene.json --base 13      # the next change: rev 14 (version restore 1 --base 14 brings n 1 back)
+vjw scene save "Neon arch" --base 14    # "Neon arch (AI)", in L under Rework
+```
+
+`vjw` stands for `node scripts/ai-shader.mjs` (from `web/`) or `node <skill>/scripts/vjw.mjs`. Over HTTP, each line is one `POST /__ai/call` with the same fields.

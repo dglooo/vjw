@@ -284,6 +284,26 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(got).toEqual([CODE, undefined, 1])
     expect(await answerAsk({ id: 87, what: 'push', code: CODE, layer: '1' }, at)).toMatchObject({ id: 87, ok: false, error: expect.stringMatching(/^layer:/) })
   })
+
+  test('plan 10.7: contract { refs: false } (id, name, kind) and { ref } (that one, in full), scene.list { mine }, push { still: false }; a wrong field runs nothing', async () => {
+    const refs = [{ id: 'native/finish', name: 'Finish', kind: 'filter', inputs: [{ name: 'hit', type: 'float', flash: true }] }, { id: 'own/x', name: 'X', kind: 'generator', inputs: [] }]
+    const lists: boolean[] = [], stills: boolean[] = []
+    const ed = { ...editor(), contract: async () => ({ ok: true, v: 1, limits: { layers: 8 }, refs }), list: async (mine: boolean) => (lists.push(mine), { ok: true, scenes: [] }), push: async (_c: string, _n: string | undefined, _l: number | undefined, still: boolean) => (stills.push(still), { ok: true, status: 'Playing' }) }
+    expect(await answerAsk({ id: 90, what: 'contract' }, ed)).toEqual({ id: 90, ok: true, v: 1, limits: { layers: 8 }, refs }) // the CLI's default: whole
+    expect(await answerAsk({ id: 91, what: 'contract', refs: false }, ed)).toEqual({ id: 91, ok: true, v: 1, limits: { layers: 8 }, refs: [{ id: 'native/finish', name: 'Finish', kind: 'filter' }, { id: 'own/x', name: 'X', kind: 'generator' }] })
+    expect(await answerAsk({ id: 92, what: 'contract', ref: 'native/finish' }, ed)).toEqual({ id: 92, ok: true, v: 1, limits: { layers: 8 }, refs: [refs[0]] })
+    expect(await answerAsk({ id: 93, what: 'contract', ref: 'own/nope' }, ed)).toEqual({ id: 93, ok: false, error: 'ref: no ref own/nope (contract with refs: false lists them)' })
+    for (const bad of [{ refs: 'no' }, { refs: 0 }, { ref: 7 }, { ref: null }]) expect(await answerAsk({ id: 94, what: 'contract', ...bad }, ed)).toMatchObject({ id: 94, ok: false, error: expect.stringMatching(/^refs?: /) })
+    await answerAsk({ id: 95, what: 'scene.list' }, ed)
+    await answerAsk({ id: 96, what: 'scene.list', mine: true }, ed)
+    expect(await answerAsk({ id: 97, what: 'scene.list', mine: 'yes' }, ed)).toEqual({ id: 97, ok: false, error: 'mine: true (no built-in scenes) or none' })
+    expect(lists).toEqual([false, true])
+    expect(await answerAsk({ id: 98, what: 'push', code: CODE, still: false }, ed)).toMatchObject({ id: 98, ok: true, status: 'Playing' })
+    await answerAsk({ id: 99, what: 'push', code: CODE }, ed)
+    expect(await answerAsk({ id: 100, what: 'push', code: CODE, still: 'no' }, ed)).toEqual({ id: 100, ok: false, error: 'still: true or false (default true)' })
+    expect(stills).toEqual([false, true])
+    expect(checkPush({ code: CODE, still: false })).toEqual({ code: CODE, still: false }) // the dev channel passes it on (vite.config.ts)
+  })
 })
 
 test('T-U5 the loss counter: localStorage vjw.losses grows by 1 per loss, from 0 when missing or broken', () => {

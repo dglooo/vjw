@@ -35,7 +35,7 @@ import { LAYER_NAME, splitToy, type Issue } from '../fx/toy'
 import { caps } from '../gl/caps'
 import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
 import { checkToy, live, panel, type Live } from '../gl/live'
-import { appKnown, download, library } from '../library'
+import { appKnown, download, isBuiltin, library } from '../library'
 import { aiSettings, answerAsk, losses, newRoom, readShader, renderStats, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
@@ -340,7 +340,7 @@ function Open({ id }: { id: SceneId }) {
       },
       state: () => ({ ok: true, code: whole.current, errors: last.current, author: author.current, scene: doc.name, source: library.get(id)?.name }),
       // push `at` (plan 10.5): G moves to that layer first, as its layer picker does (7.4)
-      push: async (code, name, at) => {
+      push: async (code, name, at, wantStill) => {
         if (at !== undefined && at !== layer) {
           const ts = toyLayers(live(id).doc)
           if (!ts.includes(at)) return { ok: false, error: `layer ${at} plays no shader (G edits layer ${ts.join(', ') || 'none'}): push to one of them, or change the scene with scene.put` }
@@ -352,8 +352,8 @@ function Open({ id }: { id: SceneId }) {
         if (errors.length) return { ok: false, errors, status: 'The last good shader keeps playing.' }
         aiRev = edit.rev()
         await sleep(STILL_MS)
-        const png = await shot()
-        return { ok: true, errors, status: png ? 'Playing' : NO_STILL, png }
+        const png = wantStill ? await shot() : null
+        return { ok: true, errors, status: png || !wantStill ? 'Playing' : NO_STILL, png }
       },
       rev: edit.rev,
       busy,
@@ -403,10 +403,11 @@ function Open({ id }: { id: SceneId }) {
       versionSave: async (note) => ({ ok: true, n: await versionSave(live(id).doc, saves, note) }),
       versions: async () => ({ ok: true, versions: await ring.list(saveTarget(live(id).doc, library, made)) }),
       version: (n) => ring.get(saveTarget(live(id).doc, library, made), n),
-      // `versions` (plan 10.5): an AI scene's ring size; only an AI save target holds a ring (aisave.ts saveTarget)
-      list: async () => ({
+      // `versions` (plan 10.5): an AI scene's ring size; only an AI save target holds a ring (aisave.ts saveTarget).
+      // `mine` (plan 10.7): no built-in
+      list: async (mine) => ({
         ok: true,
-        scenes: await Promise.all(library.listed('all', 'all').map(async (d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true, versions: (await ring.list(d.id)).length }) }))),
+        scenes: await Promise.all(library.listed('all', 'all').filter((d) => !mine || !isBuiltin(d.id)).map(async (d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true, versions: (await ring.list(d.id)).length }) }))),
       }),
       export: (name) => ({ ok: true, file: exportFile(name), status: "Downloaded in the user's browser" }), // remote only: the dev server writes its own
       // stats and still (plan 10.5): the stats line's numbers; a still of the stage, a layer alone or a buffer

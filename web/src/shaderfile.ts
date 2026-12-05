@@ -41,10 +41,12 @@ const text = (s: string) => ![...s].some((c) => c < ' ' && c !== '\t' && c !== '
 /** A layer index as sent: a whole number from 0 (the editor checks the scene has it). */
 const index = (x: unknown) => Number.isInteger(x) && (x as number) >= 0
 const LAYER = 'layer: a layer index from 0 (scene.get: scene.layers), or none'
+const STILL = 'still: true or false (default true)'
 
-/** POST /__ai/shader's JSON body: `{ code, name?, layer? }`, code GLSL text of 1 to SHADER_MAX chars, `layer` the layer
- *  whose shader it replaces (G's layer target, plan 10.5; none: the one G edits). The fields, or why not. */
-export function checkPush(body: unknown): { code: string; name?: string; layer?: number } | string {
+/** POST /__ai/shader's JSON body: `{ code, name?, layer?, still? }`, code GLSL text of 1 to SHADER_MAX chars, `layer` the
+ *  layer whose shader it replaces (G's layer target, plan 10.5; none: the one G edits), `still: false` no still taken
+ *  (plan 10.7; default true). The fields, or why not. */
+export function checkPush(body: unknown): { code: string; name?: string; layer?: number; still?: boolean } | string {
   const b = fields(body)
   if (!b) return 'the body is not a JSON object'
   if (typeof b.code !== 'string' || !b.code.trim()) return 'code: not a non-empty string'
@@ -52,7 +54,8 @@ export function checkPush(body: unknown): { code: string; name?: string; layer?:
   if (!text(b.code)) return 'code: not plain text (control characters)'
   if (b.name !== undefined && typeof b.name !== 'string') return 'name: not a string'
   if (b.layer !== undefined && !index(b.layer)) return LAYER
-  return { code: b.code, name: b.name, layer: b.layer as number | undefined }
+  if (b.still !== undefined && typeof b.still !== 'boolean') return STILL
+  return { code: b.code, name: b.name, layer: b.layer as number | undefined, still: b.still as boolean | undefined }
 }
 
 /** POST /__ai/export's JSON body: `{ name, overwrite? }`. `file`: the name through safeName, never empty. */
@@ -95,8 +98,8 @@ interface AskEditor {
   /** contract.ts sceneCheck on `scene`: `errors`, `warnings`; nothing changes. */
   check(scene: unknown): Promise<Reply>
   state(): Reply
-  /** `code` onto layer `layer` (G's layer target, 7.4; none: the one G edits). */
-  push(code: string, name?: string, layer?: number): Promise<Reply>
+  /** `code` onto layer `layer` (G's layer target, 7.4; none: the one G edits); `still` false: no `png`. */
+  push(code: string, name: string | undefined, layer: number | undefined, still: boolean): Promise<Reply>
   export(name: string): Reply
   /** renderStats of the scene on stage now: what the stats line shows. */
   stats(): ReturnType<typeof renderStats>
@@ -114,8 +117,9 @@ interface AskEditor {
   open(sceneId: string): Promise<Reply>
   /** The draft into the library as the AI's (aisave.ts saveTarget): `sceneId`, `name`, `created`, `rotation`, `reason`. */
   save(name: string | undefined, asNew: boolean): Promise<Reply>
-  /** The scenes open may cut to: `scenes[]` (id, name, star, created?, ai?, versions?: an AI scene's ring size). */
-  list(): Promise<Reply>
+  /** The scenes open may cut to: `scenes[]` (id, name, star, created?, ai?, versions?: an AI scene's ring size); `mine`:
+   *  no built-in (plan 10.7: ≈ 240 of them, too long for a ChatGPT Action). */
+  list(mine: boolean): Promise<Reply>
   /** aisave.ts versionSave: the draft into the ring of its save target: `n`. */
   versionSave(note: string | undefined): Promise<Reply>
   /** The versions in the ring of the draft's save target: `versions[]` (n, name, note?). */
@@ -179,13 +183,26 @@ export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   return { ok: false, error: TOO_LARGE, id: b.id }
 }
 
+/** contract's slim forms (plan 10.7: the whole one, ≈ 285 KB, is about 3× a ChatGPT Action's 100 000 characters):
+ *  `refs: false` gives each ref as its id, name and kind only (≈ 21 KB); `ref: "<id>"` keeps that one ref, in full. */
+function contractOf(b: Record<string, unknown>, c: Reply): Reply {
+  if (b.refs !== undefined && typeof b.refs !== 'boolean') return { ok: false, error: 'refs: false (each ref as id, name and kind only), or none' }
+  if (b.ref !== undefined && typeof b.ref !== 'string') return { ok: false, error: 'ref: a ref id (contract with refs: false lists them), or none' }
+  const refs = list(c.refs).map((r) => fields(r) ?? {})
+  if (b.ref !== undefined) {
+    const one = refs.filter((r) => r.id === b.ref)
+    return one.length ? { ...c, refs: one } : { ok: false, error: `ref: no ref ${String(b.ref)} (contract with refs: false lists them)` }
+  }
+  return b.refs === false ? { ...c, refs: refs.map(({ id, name, kind }) => ({ id, name, kind })) } : c
+}
+
 async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
   const now = () => ({ stats: ed.stats(), rev: ed.rev() }) // push, state, export (plan 10.5)
-  if (b.what === 'contract') return ed.contract()
+  if (b.what === 'contract') return contractOf(b, await ed.contract())
   if (b.what === 'scene.get') return ed.get()
   if (b.what === 'scene.check') return ed.check(b.scene)
   if (b.what === 'state') return { ...ed.state(), ...now() }
-  if (b.what === 'scene.list') return ed.list()
+  if (b.what === 'scene.list') return b.mine === undefined || typeof b.mine === 'boolean' ? ed.list(b.mine === true) : { ok: false, error: 'mine: true (no built-in scenes) or none' }
   if (b.what === 'version.list') return ed.versions()
   if (b.what === 'stats') return { ok: true, ...ed.stats() }
   if (b.what === 'still') {
@@ -207,7 +224,7 @@ async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
       if (b.note !== undefined && typeof b.note !== 'string') return { ok: false, error: 'note: a string, or none' }
       return ed.versionSave(typeof b.note === 'string' ? one(b.note) : undefined)
     }
-    if (b.still !== undefined && typeof b.still !== 'boolean') return { ok: false, error: 'still: true or false (default true)' }
+    if (b.still !== undefined && typeof b.still !== 'boolean') return { ok: false, error: STILL }
     let scene = b.scene
     if (b.what === 'version.restore') {
       if (!Number.isInteger(b.n)) return { ok: false, error: 'n: a version number from version.list' }
@@ -223,7 +240,7 @@ async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
     if (typeof p === 'string') return { ok: false, error: p }
     const held = ed.paused() ? PAUSED : (await ed.parked()).includes(p.code) ? PARKED : null
     if (held) return { ok: false, error: held }
-    return { ...(await ed.push(p.code, p.name, p.layer)), warnings: toyWarnings(p.code), ...now() }
+    return { ...(await ed.push(p.code, p.name, p.layer, p.still !== false)), warnings: toyWarnings(p.code), ...now() }
   }
   if (b.what === 'export') {
     const e = checkExport(b)

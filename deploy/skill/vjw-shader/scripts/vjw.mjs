@@ -9,15 +9,17 @@ import { fileURLToPath } from 'node:url'
 /** The scene commands' part of USAGE (the project's CLI prints it too). */
 export const SCENE_USAGE = `the scene (POST /__ai/call): the answer as JSON; its errors as "<field path>: msg" lines ("…: B:12 msg": buffer
 B's line 12), then exit 1; its warnings as "warning: …" lines
-  contract                                   what a scene may hold: v, limits, sources, blends, refs (each node's
-                                             inputs), lib, caps
+  contract [ref]                             what a scene may hold: v, limits, sources, blends, refs (each node's
+                                             inputs), lib, caps (≈ 285 KB: redirect it into a file); with a ref id,
+                                             that one ref only
   scene check <scene.json>                   a dry run: the scene's errors and warnings; the stage does not change
   scene put <scene.json> [--no-still]        the scene plays as the editor's draft (one undo step): rev, stats and
                                              "still": a PNG beside the file; on an error nothing changes
   scene get                                  the draft: scene, rev, saved, errors
   scene save [name] [--new]                  the draft into the user's library as an AI scene "<name> (AI)" under
                                              Rework: its id and name (--new: always a new scene, as Save as)
-  scene list                                 the user's saved scenes: id, name, star, created, versions
+  scene list [--mine]                        the scenes: id, name, star, created, ai, versions (an AI scene's);
+                                             --mine: no built-in
   scene open <id>                            the editor cuts to that saved scene (an id from scene list): as scene get
   version save [note]                        a checkpoint of the draft: its number n
   version list                               the draft's checkpoints
@@ -50,7 +52,7 @@ export const OLD_RELAY = 'the relay is older than this CLI (no POST /__ai/call, 
 const PNG = 'data:image/png;base64,'
 /** The scene commands: [the call's `what`, the body key its word fills (`!`: required; `file`: the still's file), writes]. */
 const CALLS = {
-  contract: ['contract'],
+  contract: ['contract', 'ref'],
   'scene check': ['scene.check', 'scene!'],
   'scene put': ['scene.put', 'scene!', true],
   'scene get': ['scene.get'],
@@ -71,12 +73,12 @@ const whole = (s) => s === undefined || /^\d+$/.test(s)
  *  seams; `usage` (the text of a wrong command) and `stills` (the folder of a still with no file of its own) the
  *  project CLI's. */
 export async function main(args, { env = process.env, fetch = globalThis.fetch, log = console.log, usage = USAGE, stills = '' } = {}) {
-  const opt = {} // --room <code> anywhere in the line; the scene commands' --base, --layer, --pass, --no-still, --new
+  const opt = {} // --room <code> anywhere in the line; the scene commands' --base, --layer, --pass, --no-still, --new, --mine
   const words = []
   for (let i = 0; i < args.length; i++) {
-    const flag = /^--(room|base|layer|pass|no-still|new)$/.exec(args[i])?.[1]
+    const flag = /^--(room|base|layer|pass|no-still|new|mine)$/.exec(args[i])?.[1]
     if (!flag) words.push(args[i])
-    else opt[flag] = flag === 'no-still' || flag === 'new' || (args[++i] ?? '')
+    else opt[flag] = flag === 'no-still' || flag === 'new' || flag === 'mine' || (args[++i] ?? '')
   }
   const [cmd, ...more] = words
   const key = cmd === 'scene' || cmd === 'version' ? `${cmd} ${more.shift()}` : cmd
@@ -143,6 +145,7 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
     } else if (arg !== undefined && word !== 'file') body[word.replace('!', '')] = word === 'n!' ? Number(arg) : arg
     if (key === 'scene put' || key === 'version restore') body.still = !opt['no-still']
     if (key === 'scene save' && opt.new) body.as = 'new'
+    if (key === 'scene list' && opt.mine) body.mine = true
     if (key === 'still') Object.assign(body, opt.layer && { layer: Number(opt.layer) }, opt.pass && { pass: opt.pass })
     if (writes && opt.base === undefined) {
       const g = await call('call', { what: 'scene.get' })
