@@ -796,7 +796,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Lead call 2026-12-05:** 6.1 runs before the U2 verdict (pure flash logic in `gl/post.ts`, no look in it); 6.2 / 6.3 likewise (the grade defaults equal 2.3's output). Only 2.9 (the twin replaces the original) waits for U2.
 
-#### 6.1 [ ] `flashGate`: one frame, one slot
+#### 6.1 [x — fallback taken, no code merged] `flashGate`: one frame, one slot
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** two ⚡ inputs that rise in one frame count as one flash.
 - **Files:** `gl/post.ts`, `gl/post.test.ts`.
@@ -806,6 +806,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; the lead runs H2 `hit` on every built-in with 2 or more ⚡ inputs, rules (a) and (b). If it fails: revert the line; 8.1 then allows one ⚡ per post scene.
 - **User sees:** scenes with two ⚡ inputs flash together instead of taking turns.
 - **Needs:** 2.9 or the U2 verdict.
+
+> **Result of 6.1 (2026-12-05, lead call: the plan's fallback):** the line (`if (onsets.at(-1) === t) return …`) made T-C9 green but **H2 `hit` failed** on 30 built-ins with ≥ 2 ⚡ inputs (base = the unchanged build, `scratchpad/vs3-engine/h2.hit.c61-pre.json`, 30/30 (a) PASS): rule (a) FAIL bloom-glitch 4/1 s, vs3-limitless 6/1 s; rule (b) FAIL 10/30 (led-grid / logo-grid-pulses 22 vs 11). Cause: today the per-input count half-lights the second DnB kick of each bar; one slot per frame lights both kicks fully, and two inputs lit together cross .10 on 2–3 frames in a row. The design premise "two inputs in one frame = one step" does not hold for H2's per-frame luma. **Branch dropped, nothing merged; the per-input rule stays** (the `live.ts` L100-102 comment stays true). **For 8.1:** allow one ⚡ per post scene (the plan's fallback). **For 6.2:** `rows/hit.json` (30 built-ins, from `evidence-6.1/hit-list.mjs`) + the base `h2.hit.c61-pre.json` are ready; the twin with `post.bind.hit` joins the row; `gate.sh` runs extra rows without BASE, so pass BASE by hand. Evidence `evidence-6.1/`.
 
 #### 6.2 [ ] The finish's grade and `hit` ⚡
 Invoke the `ponytail` skill (full) before writing code.
