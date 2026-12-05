@@ -566,7 +566,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 2.8 (merged after 585dd8a):** `edit.ts`: `NodePath.node` += `'post'`, `POST = {layer: 0, node: 'post'}`, `nodeAt` handles it, `setPost(doc, n | undefined)`; `setBinding` returns `false` on a refusal (exposure / bloom on post), no clone. `gl/live.ts`: a `nodeAt(p)` helper behind `set` / `glide` / `read`; `buildPost()` pulled out; `Live.setPost()` rebuilds only the finish (frees finish + scene limiter, switches `tmp` between `tmpF` and `temps`, frees `small`, `bindAll()`); `op.setPost`, `panel.setPost(on)` = one undo step. `ui/Panel.tsx`: the Look block after "+ layer" (checkbox "HDR finish"; on → a fresh finish at defaults; sliders from the def; bind dot on `radius` only). MIDI: `midi.ts` `ParamTarget.node` += `'post'`, `Midi.tsx` learns from `data-midi` (a knob waits while the scene has no post). Harness: `row.mjs` learns `post.<input>` keys and a per-entry `jump: {key: {id, a, b, swapMs}}` (backup `row.mjs.bak-2.7`); `rows/post.json` += `post:twin-exposure-8hz` (backup `.bak-2.7`); `look28.mjs` (12 checks). **Noticed:** `gl.getError()` = 1282 pending after load + settle on the twin, before any Look action (source unknown → hardening); a 125 ms flip at 60 Hz is 7/8 frames (slewed value drifts; matters for rule (b) / 6.3's preset row); `panel.presetNode()` does not list the finish (6.3).
 
-#### 2.9 [ ] (after the user's ok at U2) The twin takes the original's place
+#### 2.9 [⏸ parked by the user 2026-12-06: «потом»] (after the user's ok at U2) The twin takes the original's place
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the starred Cosmic Portal carries `post`.
 - **Files:** `scenes/builtin.ts`, `scenes/portal.test.ts`.
