@@ -446,7 +446,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage 2 — the look (L1)
 
-#### 2.1 [ ] `gl/caps.ts`: one capability probe
+#### 2.1 [x] `gl/caps.ts`: one capability probe
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the engine knows what the GPU can do; U4 gets its evidence.
 - **Files:** `gl/caps.ts` (new), `gl/caps.test.ts` (new).
@@ -457,7 +457,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing.
 - **Needs:** nothing.
 
-#### 2.2 [ ] Bloom v2 kernels
+#### 2.2 [x] Bloom v2 kernels
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a second bloom: 13-tap down, 3x3 tent up, mixed in without a threshold.
 - **Files:** `gl/bloom.ts`, `gl/bloom.test.ts` (new); scratch `scratchpad/gpu-engine/bloom.mjs`.
@@ -467,6 +467,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing (no caller yet).
 - **Needs:** nothing.
+
+> **Drift from 2.1 + 2.2 (merged ec05dcc, tag gpu-2.2; PIN g2a PASS 33/33):** `gl/caps.ts` `caps` {half, f32 (= half), floatBlend, pointSize, maxTextureSize, blend{normal, add, max, multiply}}; M4: all true, points [1, 511], texture 16384; logged on ?debug (app.ts +2 lines). Bloom v2: `createBloom2(gl).apply(src, w, h, radius = 1)` returns a HALF-SIZE RGBA16F texture = the 4 levels averaged (Karis normalised + a NaN/neg guard on level 0); it leaves its own target bound and BLEND off — the caller re-binds and mixes `mix(scene, bloom, k)`. `createBloom` untouched. G0 baselines: `scratchpad/gpu-engine/pin.pre.json`, `../vs3-engine/h2.legacy.pre.json`, `report.pre.json`; PIN gate = `scratchpad/gpu-engine/pin-gate.sh <tag>`.
 
 #### 2.3 [ ] `gl/finish.ts`: the `native/finish` node
 Invoke the `ponytail` skill (full) before writing code.
