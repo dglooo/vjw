@@ -15,17 +15,18 @@
 // A pass alone in the field shows its four channel pickers (7.2: sections.ts setChannel writes its `// @channelN`
 // lines); the examples menu's New group starts a shader from a mode. The layer picker (7.4) chooses which layer's
 // shader G edits (the bottom one that plays a shader at first); a stats line under the code shows what the scene costs.
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+// A buffer tab's eye (7.3) shows that buffer on the stage in place of the layer's picture, through the same limiter.
+import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { aidb } from '../aidb'
 import { aiPaused, director, governor, setShader } from '../app'
-import { CODE_MAX, type NodeDoc, type SceneId } from '../doc'
+import type { SceneId } from '../doc'
 import * as edit from '../edit'
 import { toyDef } from '../fx/catalog'
 import { toyErrors } from '../fx/glsl'
 import { LAYER_NAME, splitToy, type Issue } from '../fx/toy'
-import { engineFrame, fitStage, gpuMs, shotSize, stage } from '../gl/engine'
-import { live, panel, tile } from '../gl/live'
+import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
+import { live, panel } from '../gl/live'
 import { download, library } from '../library'
 import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
@@ -81,24 +82,6 @@ const still = () =>
       done(c.toDataURL('image/png'))
     }),
   )
-/** Layer `n`'s generator plays `code` once every pass compiles, one undo step (panel.setGen); else why not, as
- *  panel.setToy says it (layer 0 is its). ponytail: setToy (gl/live.ts) does layer 0 only and keeps its check (toyNode)
- *  private, so a higher layer's code is built alone in a library tile at the shots' size (toyNode's: the same node()
- *  checks, the byte cap too), whose two temps it allocates and frees per check; give setToy a layer in live.ts and
- *  drop this. */
-function setToy(id: SceneId, n: number, code: string, credit: string) {
-  if (!n) return panel.setToy(code, credit)
-  const old = live(id).doc.layers[n]?.gen
-  if (!old?.ref.startsWith('toy/')) return 'That layer plays no shader'
-  if (old.code === code && old.credit === credit) return null
-  if (code.length > CODE_MAX) return `${code.length} chars: a shader holds at most ${CODE_MAX}`
-  const gen: NodeDoc = { ref: `toy/${crypto.randomUUID()}`, code, credit }
-  const t = tile({ v: 1, id, name: '', star: false, layers: [edit.newLayer(gen)] }, ...shotSize())
-  const why = t.errors[0]?.slice(gen.ref.length + 2) // node()'s "<ref>: <why>"
-  t.dispose()
-  if (why === undefined) panel.setGen(n, gen)
-  return why ?? null
-}
 
 export function Shader() {
   const on = useSyncExternalStore(store.subscribe, () => store.getSnapshot().shader)
@@ -150,12 +133,22 @@ function Open({ id }: { id: SceneId }) {
     director.cut(edit.newShader(NEW).id)
   }, [code])
   useEffect(() => () => clearTimeout(timer.current), [])
+  // The eye on a buffer tab (7.3): that buffer is the layer's picture (Live.preview), through the layer's limiter. A new
+  // scene or layer starts without it; closing G clears it.
+  const [eye, setEye] = useState<{ id: SceneId; layer: number; buf: string }>()
+  const peek = eye?.id === id && eye.layer === layer ? eye.buf : undefined
+  useEffect(() => {
+    if (!peek) return
+    const l = live(id)
+    l.preview({ layer, node: 'gen' }, peek)
+    return () => l.preview()
+  }, [id, layer, peek])
 
   const run = () => {
     clearTimeout(timer.current)
     timer.current = 0
     const text = whole.current
-    const log = setToy(id, layer, text, creditOf(text) ?? credit.current)
+    const log = panel.setToy(text, creditOf(text) ?? credit.current, layer)
     const e = log === null ? [] : toyErrors(log, text.split('\n').length)
     setWarns(toyWarnings(text))
     setErrs((last.current = e))
@@ -349,10 +342,10 @@ function Open({ id }: { id: SceneId }) {
   const lit = field.tabs.filter((t) => t.line >= field.line && t.line < field.line + field.rows) // the field's tabs
   const one = lit.length === 1 && lit[0].name !== 'common' ? lit[0] : undefined // a pass alone in the field: its pickers
   /** What a pass's iChannelN may read (fx/toy.ts directive; design L117, L140): the sound, noise, this code's buffers,
-   *  what lies below the layer, a lower layer by name (the named ones offered). Not `input`: only a toy in fx reads it,
-   *  and G edits a generator. */
+   *  what lies below the layer, the camera's picture and its person mask (5.1), a lower layer by name (the named ones
+   *  offered). Not `input`: only a toy in fx reads it, and G edits a generator. */
   const lower = doc.layers.slice(0, layer).flatMap((l) => (l.name ? [`layer:${l.name}`] : []))
-  const srcs = ['audio', 'noise', ...[...new Set(field.tabs.map((t) => t.name).filter((n) => n.length === 1))].sort(), 'below', ...new Set(lower), 'layer:']
+  const srcs = ['audio', 'noise', ...[...new Set(field.tabs.map((t) => t.name).filter((n) => n.length === 1))].sort(), 'below', 'camera', 'mask', ...new Set(lower), 'layer:']
   const names = new Set(field.tabs.map((t) => t.name))
   const adds = ['common', [...'ABCD'].find((n) => !names.has(n)), 'image', 'points', 'lines'].filter((n): n is string => !!n && !names.has(n))
   /** A list entry; one with a place is a button to it. */
@@ -477,11 +470,27 @@ function Open({ id }: { id: SceneId }) {
         )}
         <div className="tabs">
           {field.tabs.map((t) => {
-            const on = lit.includes(t)
+            const on = lit.includes(t), seen = peek === t.name
             return (
-              <button key={t.line} className={on ? 'on' : undefined} aria-pressed={on} title={`From line ${t.line}`} onClick={() => show(t.line, true)}>
-                {label(t.name)}
-              </button>
+              <Fragment key={t.line}>
+                <button className={on ? 'on' : undefined} aria-pressed={on} title={`From line ${t.line}`} onClick={() => show(t.line, true)}>
+                  {label(t.name)}
+                </button>
+                {t.name.length === 1 && (
+                  <button
+                    className={seen ? 'eye on' : 'eye'}
+                    aria-pressed={seen}
+                    aria-label={`Show buffer ${t.name} on the stage`}
+                    title={seen ? "Back to the layer's picture" : `Buffer ${t.name} on the stage, in place of the layer's picture`}
+                    onClick={() => setEye(seen ? undefined : { id, layer, buf: t.name })}
+                  >
+                    <svg viewBox="0 0 16 10" width="16" height="10" aria-hidden="true">
+                      <path d="M1 5Q8-3 15 5Q8 13 1 5Z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+                      <circle cx="8" cy="5" r="2" fill="currentColor" />
+                    </svg>
+                  </button>
+                )}
+              </Fragment>
             )
           })}
           <select aria-label="Add a section" title="Add a section" value="" onChange={(e) => add(e.target.value)}>

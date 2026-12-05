@@ -62,6 +62,11 @@ export interface Live {
   setXf(layer: number): void
   /** Preview only (design S2), never saved: a muted layer draws nothing. */
   mute(layer: number, on: boolean): void
+  /** G's eye (GPU engine 7.3, design C4), never saved: while set, the output pass of the toy at `p` draws a copy of its
+   *  buffer `buffer` (A–D) instead, clamped to 0..1 with alpha 1, so it reaches the stage only as that node's output,
+   *  through the limiter its picture passes (the node limiter in a legacy scene, the scene limiter in a post scene).
+   *  None, or a buffer the code lacks: the picture. */
+  preview(p?: edit.NodePath, buffer?: string): void
   /** A bound input's last evaluated value (`key`: `name`, or `name.i` for one component); undefined when unbound. */
   read(p: edit.NodePath, key: string): number | undefined
   /** GPU3D N7: every layer's generator is hidden (native/model loading, native/camera without a picture), so a render
@@ -245,6 +250,15 @@ out vec4 o;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   o = mix(texelFetch(uHist, p, 0), texelFetch(uRaw, p, 0), uFade);
+}`)
+/** A previewed buffer (Live.preview) as its node's output: stretched over the target, clamped to 0..1, opaque. */
+const PEEK = fullscreenProgram(`#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uRes;
+out vec4 o;
+void main() {
+  o = vec4(clamp(texture(uSrc, gl_FragCoord.xy / uRes).rgb, 0.0, 1.0), 1.0);
 }`)
 const limiter = (held: Held, fade = 0): Limiter => ({ raw: renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR }), hist: renderTarget(false, true), state: [renderTarget(true), renderTarget(true)], t: -Infinity, fade, held })
 const freeLim = (m: Limiter) => [m.raw, m.hist, ...m.state, ...(m.pm ? [m.pm] : [])].forEach(free)
@@ -481,8 +495,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   let sl: Limiter | undefined
   let hdrOwn: Target | undefined
   const pf = {} as FrameInput
-  /** The built node at `p` (none for a layer's own values; null: it failed, or no post). */
-  const nodeAt = (p: edit.NodePath) => (p.node === 'post' ? post : p.node === 'layer' ? undefined : layers[p.layer].nodes[p.node === 'gen' ? 0 : p.node + 1])
+  let pv: { p: edit.NodePath; buffer: string } | undefined // Live.preview
+  /** The built node at `p` (none for a layer's own values, or a layer gone; null: it failed, or no post). */
+  const nodeAt = (p: edit.NodePath) => (p.node === 'post' ? post : p.node === 'layer' ? undefined : layers[p.layer]?.nodes[p.node === 'gen' ? 0 : p.node + 1])
 
   const fail = (msg: string) => {
     if (errors.includes(msg)) return null // rebind() meets a bad binding again
@@ -687,6 +702,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       }
       if ('_synMix' in n.u) n.u._synMix = w // a 'spectrum' texture's node: ours … donor Spectrum (0 on a tile)
       let fresh = true // no pass wrote the node output yet this frame: a geometry pass clears it first (design L4)
+      const peek = pv && n === nodeAt(pv.p) ? pv.buffer : undefined // Live.preview's buffer, when it names this node
       for (let j = 0; j < n.passes.length; j++) {
         const { p, pair, info, ch } = n.passes[j]
         if (n.over && pair) continue // above the byte cap (resize()): its buffers stay unfitted
@@ -698,6 +714,13 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           gl.clearColor(0, 0, 0, 1) // a geometry pass only adds: on the fast path dst is acc, m.raw holds its last frame
           gl.clear(gl.COLOR_BUFFER_BIT)
           if (n.over) continue
+        }
+        // the preview (design C4): the first output pass draws the buffer's copy, the others nothing; limit() still runs
+        const shown = !pair && peek ? n.u[peek] : undefined
+        if (shown instanceof WebGLTexture) {
+          if (fresh) PEEK({ uSrc: shown, uRes: [to.width, to.height] })
+          fresh = false
+          continue
         }
         if (!pair) fresh = false
         RS[0] = to.width
@@ -987,6 +1010,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     mute(layer, on) {
       layers[layer].muted = on // read per frame
     },
+    preview(p, buffer) {
+      pv = p && buffer ? { p, buffer } : undefined // run() finds its node per frame: a node built again (Apply) stays previewed
+    },
     read(p, key) {
       const [name, idx] = key.split('.')
       const i = idx === undefined ? -1 : Number(idx)
@@ -1190,15 +1216,16 @@ export const panel = {
     if (typeof gen === 'string') return gen
     return insertLayer(edit.newLayer(gen)) ? null : `The scene has ${LAYERS_MAX} layers: remove one first`
   },
-  /** The shader editor (vs3 port): the edited scene's bottom layer plays this Shadertoy code once it compiles, one undo
-   *  step (the same code and credit: none). Returns why not, as pasteToy, or when that layer plays no Shadertoy (the
-   *  scene before the editor's draft lands); null once it plays. The layer's clock runs on, so iTime never restarts. */
-  setToy(code: string, credit: string) {
-    const old = edited().doc.layers[0].gen
-    if (!old.ref.startsWith('toy/')) return 'No shader scene on stage yet'
+  /** The shader editor (vs3 port): the edited scene's `layer` (G's layer target, 7.4) plays this Shadertoy code once it
+   *  compiles, one undo step (the same code and credit: none). Returns why not, as pasteToy, or when that layer plays no
+   *  Shadertoy (the scene before the editor's draft lands); null once it plays. The layer's clock runs on, so iTime
+   *  never restarts. */
+  setToy(code: string, credit: string, layer = 0) {
+    const old = edited().doc.layers[layer]?.gen
+    if (!old?.ref.startsWith('toy/')) return layer ? 'That layer plays no shader' : 'No shader scene on stage yet'
     const gen = toyNode(code, credit)
     if (typeof gen === 'string') return gen
-    if (old.code !== code || old.credit !== credit) panel.setGen(0, gen)
+    if (old.code !== code || old.credit !== credit) panel.setGen(layer, gen)
     return null
   },
   // Storage (design E4, plan S6.1). Each resolves to an error message, or null once stored.

@@ -247,6 +247,14 @@
   flex-wrap: wrap;
   margin: 0;
 }
+/* A buffer tab's eye (plan 7.3), beside its tab; lit (.on) while that buffer is on the stage. */
+.shader .tabs .eye {
+  margin-left: -4px;
+  padding: 2px 5px;
+}
+.shader .tabs .eye svg {
+  display: block;
+}
 /* The code: line numbers (an error's in red) beside the field, both on one font and padding so the rows line up. */
 .shader .code {
   flex: 1;
