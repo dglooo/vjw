@@ -72,8 +72,9 @@ export const transitions: readonly string[] = Object.entries(transitionFiles).ma
   return def.id
 })
 
-// A toy's `#include <name>` library (design R6): `fx/lib/<name>.glsl`.
-const lib = new Map(Object.entries(import.meta.glob('./lib/*.glsl', { query: '?raw', import: 'default', eager: true })).map(([path, src]) => [path.slice('./lib/'.length, -'.glsl'.length), src]))
+// A toy's `#include <name>` library (design R6): `fx/lib/<name>.glsl`. live.ts splits a toy's code with it again (issues,
+// buffer bytes).
+export const lib = new Map(Object.entries(import.meta.glob('./lib/*.glsl', { query: '?raw', import: 'default', eager: true })).map(([path, src]) => [path.slice('./lib/'.length, -'.glsl'.length), src]))
 const toys = new Map<string, ShaderDef & { prefixLines: number }>()
 /** A pasted Shadertoy node (design E5): its inline code as a generator, memoised by the code. Shadertoy's own prefix
  *  defines HW_PERFORMANCE (1: a capable GPU), so ours does too. One pass per section (fx/toy.ts), in the order written:
