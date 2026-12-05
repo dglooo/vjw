@@ -1,8 +1,8 @@
 // VeeJay Wizard, 2026
 // A toy's code string → its passes (design_gpu_engine_2026-12-04 §2.3-2.5, C6 b, C7, C8 b; plan_gpu_engine steps 1.1,
-// 3.1, 4.3), pure and import-free (shaderfile.ts runs it in Node). Sections `// @common`, `// @image [alpha]`,
+// 3.1, 4.3, 5.1), pure and import-free (shaderfile.ts runs it in Node). Sections `// @common`, `// @image [alpha]`,
 // `// @buffer A-D [WxH [f32]]`, `// @points N`, `// @lines N`; in a pass `// @channel0-3 audio|noise|A-D|below|input|
-// layer:<name>`; `#include <name>`.
+// camera|mask|layer:<name>`; `#include <name>`.
 
 export type ChannelSrc = 'audio' | 'noise' | 'A' | 'B' | 'C' | 'D' | 'input' | 'below' | 'camera' | 'mask' | `layer:${string}`
 /** A layer's name (design L860): doc.ts LayerDoc.name, and what a `// @channelN layer:<name>` line names. */
@@ -32,7 +32,7 @@ const KEYWORDS = ['common', 'image', 'buffer', 'points', 'lines', 'channel0', 'c
 /** Each keyword's form, named in a doubtful line's warning (C7 rule 2). */
 const FORMS: Record<string, string> = {
   common: '// @common', image: '// @image [alpha]', buffer: '// @buffer A-D [WxH [f32]]', points: `// @points 1-${POINTS_MAX}`,
-  lines: `// @lines 2-${POINTS_MAX}, even`, channel: '// @channel0-3 audio|noise|A-D|below|input|layer:<a-z0-9_-, 1-32>',
+  lines: `// @lines 2-${POINTS_MAX}, even`, channel: '// @channel0-3 audio|noise|A-D|below|input|camera|mask|layer:<a-z0-9_-, 1-32>',
 }
 // ponytail: a library file's own `#include` is not expanded; recurse here when a library file needs another one.
 const INCLUDE = /^\s*#include\s*<([^>]*)>/
@@ -64,7 +64,7 @@ export function directive(s: string): Directive | string | undefined {
     const n = /^[1-9]\d*$/.test(args) ? +args : 0
     if ((kw === 'points' || (kw === 'lines' && n % 2 === 0)) && n && n <= POINTS_MAX) return { kind: kw, count: n }
     const link = /^(below|input)$/.test(args) || (args.startsWith('layer:') && LAYER_NAME.test(args.slice('layer:'.length)))
-    if (kw.startsWith('channel') && (link || /^(audio|noise|[A-D])$/.test(args))) return { kind: 'channel', n: +kw[7], src: args as ChannelSrc }
+    if (kw.startsWith('channel') && (link || /^(audio|noise|camera|mask|[A-D])$/.test(args))) return { kind: 'channel', n: +kw[7], src: args as ChannelSrc }
   }
   return `"${s.trim()}" is a comment: the form is "${FORMS[kw.replace(/\d$/, '')]}"`
 }
@@ -128,6 +128,10 @@ export function bufferBytes(passes: readonly ToyPass[], size: readonly [number, 
     return p.kind === 'buffer' ? bytes + (p.f32 ? 32 : 16) * w * h : bytes
   }, 0)
 }
+
+/** A toy whose passes read `camera` or `mask` (design L140): its node holds one camera user while it lives (gl/live.ts,
+ *  the native/camera rule of scenes/camera.ts). */
+export const readsCamera = (passes: readonly ToyPass[]) => passes.some((p) => p.channels.some((c) => c === 'camera' || c === 'mask'))
 
 /** What a `// @channelN layer:<name>` line in layer `i` reads (design C8 b): the layer of that name below it (layers
  *  bottom first), or none. Typed by shape, so this module stays import-free: a doc.ts SceneDoc fits. */
