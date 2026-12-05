@@ -552,7 +552,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 2.7 (merged after c466e2a; lead H2 `post` on its branch 35cf0c9: twin, stand-in, strobe rule (a) PASS, `evidence-2.7/lead.h2.post.log`):** `builtin:cosmic-portal-hdr` "Cosmic Portal HDR" = `COSMIC_PORTAL.layers` + `post` (`native/finish`: exposure 1.2, bloom .3, radius 1.5), unstarred, after Infernal Echo; T-TW1 in `scenes/portal.test.ts`. `warm()` adds `finish` to its defs when a warmed scene has `post` (compiles the finish + bloom v2 DOWN2/UP2). `rows/post.json` = the twin (`ids`) + `post:strobe-8hz` + `post:standin` (M0b at 131 072 points with the twin's `post`); backup `rows/post.json.bak-2.6`. **The `exposure`-jump entry is 2.8's:** it needs the `post` NodePath (row.mjs `__put` only writes layer 0's generator). M1 report (`m1.json`, `m1.mjs` = report.mjs + scenes + `RUN=<i>` served-file rewrites): twin p95 6.85 vs original 5.12 ms; chain2 + post +4.7 ms p50 over chain2 (float chain ruled out by chain8) — G2 looks; nofinish / nolimit UNKNOWN (shared GPU) → G2 reruns on an idle GPU. Wall: twin 1.87 vs 1.43 ms. Harness note: `__media.currentTime` does nothing on a dropped FLAC (`look27.mjs` waits for media time).
 
-#### 2.8 [ ] The Look block in E and the `post` path
+#### 2.8 [x] The Look block in E and the `post` path
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the finish is edited, undone and learned by MIDI like any node.
 - **Files:** `edit.ts`, `edit.test.ts`, `gl/live.ts`, `ui/Panel.tsx`.
@@ -562,6 +562,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; one browser check on the twin: the CP2 demo's slider jump.
 - **User sees:** the Look block.
 - **Needs:** 2.7. Then **G2** and **U2**.
+
+> **Drift from 2.8 (merged after 585dd8a):** `edit.ts`: `NodePath.node` += `'post'`, `POST = {layer: 0, node: 'post'}`, `nodeAt` handles it, `setPost(doc, n | undefined)`; `setBinding` returns `false` on a refusal (exposure / bloom on post), no clone. `gl/live.ts`: a `nodeAt(p)` helper behind `set` / `glide` / `read`; `buildPost()` pulled out; `Live.setPost()` rebuilds only the finish (frees finish + scene limiter, switches `tmp` between `tmpF` and `temps`, frees `small`, `bindAll()`); `op.setPost`, `panel.setPost(on)` = one undo step. `ui/Panel.tsx`: the Look block after "+ layer" (checkbox "HDR finish"; on → a fresh finish at defaults; sliders from the def; bind dot on `radius` only). MIDI: `midi.ts` `ParamTarget.node` += `'post'`, `Midi.tsx` learns from `data-midi` (a knob waits while the scene has no post). Harness: `row.mjs` learns `post.<input>` keys and a per-entry `jump: {key: {id, a, b, swapMs}}` (backup `row.mjs.bak-2.7`); `rows/post.json` += `post:twin-exposure-8hz` (backup `.bak-2.7`); `look28.mjs` (12 checks). **Noticed:** `gl.getError()` = 1282 pending after load + settle on the twin, before any Look action (source unknown → hardening); a 125 ms flip at 60 Hz is 7/8 frames (slewed value drifts; matters for rule (b) / 6.3's preset row); `panel.presetNode()` does not list the finish (6.3).
 
 #### 2.9 [ ] (after the user's ok at U2) The twin takes the original's place
 Invoke the `ponytail` skill (full) before writing code.
