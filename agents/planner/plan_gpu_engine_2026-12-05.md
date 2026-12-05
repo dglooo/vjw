@@ -612,7 +612,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from S.3 (merged after 1ce6ee7):** the handler is in `app.ts` (writes `vjw.lost`, reload in a `finally`); `gl/engine.ts` line 18 is gone. The in-flight marker is an `app.ts` variable (not a localStorage key), set around `prepare()` and around each user scene's own `warm([id])` (built-ins warm in one call). Boot after a loss: view All, first pick leaves out the on-stage scenes, compile-all skipped; marks / park / notice applied after `library.load()` (dev marks file wins at load). The notice is a `store.notice` string shown in `ui/Overlay.tsx` with an OK button (closes it). `playlist()` last fallback skips rework **and trash** while an unmarked built-in remains. Harness `scratchpad/gpu-engine/lost.mjs` (cwd = the build's `web/`, `node lost.mjs <port>`; scenarios N/B/D/C). **For S.4:** the "Resume remote AI" confirm goes on that notice's OK; the loss handler in `app.ts` is where `vjw.losses` grows. **Not covered (backlog):** a loss inside an editor tile preview marks the on-stage scenes, not the tile's; a dev marks-file write before `load()` could overwrite a hand edit.
 
-#### S.4 [ ] The relay pause and the loss counter
+#### S.4 [x] The relay pause and the loss counter
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI's retry cannot cause the second loss.
 - **Files:** `shaderfile.ts`, `shaderfile.test.ts`, `editor/Shader.tsx`, `app.ts`.
@@ -625,6 +625,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 
 ### Stage 3 — vertex stage, points, lines
+
+> **Drift from S.4 (merged faa7d9a) and GS (PASS):** `shaderfile.ts` `answerAsk` refuses a push with `"paused after a GPU loss"` until `resumeAi()` (`app.ts`: `aiPaused` / `resumeAi`), then refuses a parked draft's exact code (`"this code was on stage at a GPU loss (a parked draft): push a changed one"`); `countLoss(localStorage)` → `vjw.losses`. The S.3 OK button is the confirm, labelled "OK, resume remote AI". `lost.mjs` B pushes through the dev channel `POST /__ai/shader`. **For 10.7:** the guide and SKILL.md must name both refusals. **Not covered (backlog):** the notice is hidden while G is open (`Overlay.tsx:190`); "Open anyway" for a parked draft (design rule 4) has no step. CP3 complete; stage 3 starts.
 
 #### 3.1 [ ] Grammar and defs for `@points`, `@lines`, `f32` (pure)
 Invoke the `ponytail` skill (full) before writing code.
@@ -1087,11 +1089,11 @@ The lead fills this table. A status is PASS, FAIL, BLOCKED or UNKNOWN. UNKNOWN i
 ### The lead's stage gates (§ Gates)
 | Gate | Status | Reviewer | Evidence | Waiver |
 |---|---|---|---|---|
-| G0 baselines (PIN A/A, H2 `legacy` x3) | UNKNOWN | lead | `g0/pin.pre.json`, `g0/h2.legacy.pre.json` | - |
-| G1 stage 1 (GATES, PIN, H2 `legacy`, `multipass`) | UNKNOWN | lead | `g1/` | - |
+| G0 baselines (PIN A/A, H2 `legacy` x3) | PASS | lead | eb2af74: `pin.pre.json` (A/A STABLE 33/33; `milk-fed-slowfast` later found bimodal → both hashes held, luma rule); `vs3-engine/h2.legacy.pre.json` retaken at AT=2 (`h2-base.sh`; the silent AT=52 file kept as `evidence-0.1/h2.legacy.pre.SILENT-AT52.json`) | - |
+| G1 stage 1 (GATES, PIN, H2 `legacy`, `multipass`) | PASS | lead | 43c88b5 `gate.sh g1b multipass post` → `gate.g1b.log`: H2 legacy / multipass / post exit 0; PIN 32/33 (milk-fed 2nd hash) → rerun `pin.g1b-r2` 33/33 exit 0; vitest 1082/1082 | - |
 | G2 stage 2 (GATES, PIN, H2 `legacy`, `post`) | UNKNOWN | lead | `g2/` | - |
 | U2 the look: Cosmic Portal against the twin | UNKNOWN | the user | STATE | - |
-| GS stage S (T-C3a, T-C3b, T-C3c, T-C11) | UNKNOWN | lead | `gs/` | - |
+| GS stage S (T-C3a, T-C3b, T-C3c, T-C11) | PASS | lead | faa7d9a: vitest 1086/1086 (T-C3a); `gs/lost.out.txt` (T-C3b + S.4 lines, N/B/D/C, exit 0); `gs/c11.out.txt` (T-C11 PASS, exit 0); `gs/gpucrash.out.txt` (T-C3c headless via CDP `Browser.crashGpuProcess` ×2, since chrome://gpucrash is unreachable from automation: crash 1 → reload + notice + stage draws; crash 2 → Chrome blocks WebGL → the S.1 notice; hand reload → stage back, luma .32; no page exception). G8: `ctx.state` running only under the autoplay flag → a real browser = UNKNOWN (the user's look) | - |
 | G3 stage 3 (GATES, PIN, H2 `points`, T-C12) | UNKNOWN | lead | `g3/` | - |
 | G4 stage 4 (GATES, PIN, H2 `xf`, T-C8a, T-C6b) | UNKNOWN | lead | `g4/` | - |
 | G5 stage 5 (GATES, H2 `camera`) | UNKNOWN | lead | `g5/` | - |
