@@ -3,11 +3,14 @@ import { describe, expect, test } from 'vitest'
 import { CALL_MAX as RELAY_CALL_MAX, RESULT_MAX as RELAY_RESULT_MAX } from '../../deploy/ai-relay.mjs'
 import { CODE_MAX } from './doc'
 import { toyErrors } from './fx/glsl'
-import { aiSettings, answerAsk, BUSY, CALL_MAX, CALLS, checkExport, checkPush, countLoss, localOrigin, newRoom, PARKED, PARKED_PUT, PAUSED, PAUSED_WRITE, readShader, RESULT_MAX, roomCode, safeName, SHADER_MAX, staleBase, TOO_LARGE, writeShader } from './shaderfile'
+import { aiSettings, answerAsk, BUSY, CALL_MAX, CALLS, checkExport, checkPush, countLoss, localOrigin, losses, newRoom, PARKED, PARKED_PUT, PAUSED, PAUSED_WRITE, readShader, renderStats, RESULT_MAX, roomCode, safeName, SHADER_MAX, staleBase, STILL_TOO_LARGE, TOO_LARGE, writeShader } from './shaderfile'
 
 const CODE = 'void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    fragColor = vec4(0.5);\n}\n'
 /** The fake editor's version 2: a scene with one toy layer. */
 const TWO = { v: 1, name: 'two', layers: [{ gen: { ref: 'toy/a', code: CODE } }] }
+/** The fake editor's stats (plan 10.5): a push's, a state's and an export's answer holds them, with rev 7. */
+const S = renderStats({ fps: 60, gpuMs: 1.234, jsMs: 0.5, scale: 1, late: 0, limited: 0, points: 0, losses: 0 })
+const PNG = 'data:image/png;base64,AAAA'
 
 describe('safeName', () => {
   test('keeps [A-Za-z0-9 _-] only: no dots, slashes or anything that leaves the folder', () => {
@@ -95,18 +98,20 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
       put: async (scene: unknown, base: number, still: boolean) => (did.push(['scene.put', scene, base, still]), { ok: true, rev: 8 }),
       open: async (sceneId: string) => (did.push(['scene.open', sceneId]), { ok: true, rev: 8 }),
       save: async (name: string | undefined, asNew: boolean) => (did.push(['scene.save', name, asNew]), { ok: true, sceneId: 'u-1' }),
-      list: () => (did.push(['scene.list']), { ok: true, scenes: [] }),
+      list: async () => (did.push(['scene.list']), { ok: true, scenes: [] }),
       versionSave: async (note?: string) => (did.push(['version.save', note]), { ok: true, n: 3 }),
       versions: async () => (did.push(['version.list']), { ok: true, versions: [] }),
       version: async (n: number) => (did.push(['version', n]), n === 2 ? TWO : undefined),
+      stats: () => S,
+      still: async (layer?: number, pass?: string) => (did.push(['still', layer, pass]), { ok: true, png: PNG }),
     }
   }
 
   test('each ask to its handler, the answer under its id', async () => {
     const ed = editor()
-    expect(await answerAsk({ id: 1, what: 'state' }, ed)).toEqual({ id: 1, ok: true, code: CODE })
-    expect(await answerAsk({ id: 2, what: 'push', code: CODE, name: 'Rings' }, ed)).toEqual({ id: 2, ok: true, status: 'Playing', warnings: [] })
-    expect(await answerAsk({ id: 3, what: 'export', name: ' Neon tunnel ', overwrite: true }, ed)).toEqual({ id: 3, ok: true, file: 'Neon tunnel.glsl' })
+    expect(await answerAsk({ id: 1, what: 'state' }, ed)).toEqual({ id: 1, ok: true, code: CODE, stats: S, rev: 7 })
+    expect(await answerAsk({ id: 2, what: 'push', code: CODE, name: 'Rings' }, ed)).toEqual({ id: 2, ok: true, status: 'Playing', warnings: [], stats: S, rev: 7 })
+    expect(await answerAsk({ id: 3, what: 'export', name: ' Neon tunnel ', overwrite: true }, ed)).toEqual({ id: 3, ok: true, file: 'Neon tunnel.glsl', stats: S, rev: 7 })
     expect(ed.did).toEqual([['state'], ['push', CODE, 'Rings'], ['export', 'Neon tunnel']])
   })
 
@@ -115,7 +120,7 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(await answerAsk({ id: 4, what: 'push', code: '' }, ed)).toEqual({ id: 4, ok: false, error: 'code: not a non-empty string' })
     expect(await answerAsk({ id: 5, what: 'push', code: 'x'.repeat(SHADER_MAX + 1) }, ed)).toMatchObject({ id: 5, ok: false })
     expect(await answerAsk({ id: 6, what: 'export', name: '../..' }, ed)).toMatchObject({ id: 6, ok: false })
-    expect(await answerAsk({ id: 7, what: 'eval' }, ed)).toEqual({ id: 7, ok: false, error: 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, version.save, version.list, version.restore, push, state or export, not eval' })
+    expect(await answerAsk({ id: 7, what: 'eval' }, ed)).toEqual({ id: 7, ok: false, error: 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, version.save, version.list, version.restore, stats, still, push, state or export, not eval' })
     expect(await answerAsk('not an ask', ed)).toMatchObject({ ok: false })
     expect(ed.did).toEqual([])
     const boom = () => {
@@ -136,7 +141,7 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     const log = "ERROR: B:3: 'nope' : undeclared identifier" // live.ts toyLog: the pass where GL writes the source string
     const push = async (c: string) => ({ ok: false, errors: toyErrors(log, c.split('\n').length), status: 'The last good shader keeps playing.' }) // Shader.tsx's
     expect(await answerAsk({ id: 11, what: 'push', code }, { ...editor(), push })).toEqual({
-      id: 11, ok: false, errors: [{ pass: 'B', line: 3, msg: "'nope' : undeclared identifier" }], warnings: [], status: 'The last good shader keeps playing.',
+      id: 11, ok: false, errors: [{ pass: 'B', line: 3, msg: "'nope' : undeclared identifier" }], warnings: [], status: 'The last good shader keeps playing.', stats: S, rev: 7,
     })
   })
 
@@ -160,25 +165,25 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(await answerAsk({ id: 23, what: 'push', code: CODE }, held)).toMatchObject({ ok: false, error: PAUSED })
     paused = false // the notice's confirm
     expect(await answerAsk({ id: 24, what: 'push', code: CODE }, held)).toEqual({ id: 24, ok: false, error: PARKED })
-    expect(await answerAsk({ id: 25, what: 'push', code: OTHER }, held)).toEqual({ id: 25, ok: true, status: 'Playing', warnings: [] })
+    expect(await answerAsk({ id: 25, what: 'push', code: OTHER }, held)).toEqual({ id: 25, ok: true, status: 'Playing', warnings: [], stats: S, rev: 7 })
     expect(ed.did).toEqual([['push', OTHER, undefined]])
   })
 
   test('T-ASK2 the whitelist: each call of CALLS reaches its own handler with its fields; any other what lists them and runs nothing; paused, the read-only calls still answer', async () => {
-    expect(CALLS).toEqual(['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'version.save', 'version.list', 'version.restore', 'push', 'state', 'export'])
+    expect(CALLS).toEqual(['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'version.save', 'version.list', 'version.restore', 'stats', 'still', 'push', 'state', 'export'])
     const ed = editor(), scene = { v: 1, layers: [] }
     expect(await answerAsk({ id: 30, what: 'contract', scene }, ed)).toEqual({ id: 30, ok: true, v: 1 })
     expect(await answerAsk({ id: 31, what: 'scene.get' }, ed)).toEqual({ id: 31, ok: true, rev: 7 })
     expect(await answerAsk({ id: 32, what: 'scene.check', scene }, ed)).toEqual({ id: 32, ok: true, errors: [], warnings: [] })
     expect(await answerAsk({ id: 33, what: 'scene.check' }, ed)).toMatchObject({ id: 33 }) // checkScene answers a missing scene (at: scene)
     expect(ed.did).toEqual([['contract'], ['scene.get'], ['scene.check', scene], ['scene.check', undefined]])
-    const list = 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, version.save, version.list, version.restore, push, state or export'
+    const list = 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, version.save, version.list, version.restore, stats, still, push, state or export'
     for (const what of ['scene.delete', 'Contract', 'scene', '__proto__', 'toString', 7, null, undefined]) expect(await answerAsk({ id: 34, what }, ed)).toEqual({ id: 34, ok: false, error: `${list}, not ${String(what)}` })
     expect(ed.did).toHaveLength(4)
     const paused = { ...editor(), paused: () => true }
-    for (const what of ['contract', 'scene.get', 'scene.check', 'scene.list', 'version.list', 'state']) expect(await answerAsk({ id: 35, what }, paused)).toMatchObject({ id: 35, ok: true })
+    for (const what of ['contract', 'scene.get', 'scene.check', 'scene.list', 'version.list', 'state', 'stats', 'still']) expect(await answerAsk({ id: 35, what }, paused)).toMatchObject({ id: 35, ok: true })
     expect(await answerAsk({ id: 36, what: 'push', code: CODE }, paused)).toEqual({ id: 36, ok: false, error: PAUSED })
-    expect(paused.did.map(([w]) => w)).toEqual(['contract', 'scene.get', 'scene.check', 'scene.list', 'version.list', 'state'])
+    expect(paused.did.map(([w]) => w)).toEqual(['contract', 'scene.get', 'scene.check', 'scene.list', 'version.list', 'state', 'still'])
   })
 
   test('T-C5c a write with a stale or missing base is refused with the current rev and reaches nothing (the draft unchanged); with rev it goes through, the scene id as sceneId', async () => {
@@ -230,19 +235,54 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(ed.did).toEqual([])
   })
 
-  test('T-ASK3 the size rule: an answer above RESULT_MAX bytes as sent (JSON, UTF-8) is "the answer is too large" under its id; at RESULT_MAX it goes as it is', async () => {
+  test('T-ASK3 the size rule: an answer above RESULT_MAX bytes as sent (JSON, UTF-8) is "the answer is too large" under its id; at RESULT_MAX it goes as it is; one with a still goes without it first, with a warning (plan 10.5)', async () => {
     expect(RESULT_MAX).toBe(RELAY_RESULT_MAX) // the relay's caps, which the page cannot import
     expect(CALL_MAX).toBe(RELAY_CALL_MAX)
     expect(TOO_LARGE).toBe('the answer is too large')
-    const head = JSON.stringify({ ok: true, code: '', id: 40 }).length
     const sized = (code: string) => ({ ...editor(), state: () => ({ ok: true, code }) })
+    const head = JSON.stringify(await answerAsk({ id: 40, what: 'state' }, sized(''))).length
     const fits = 'x'.repeat(RESULT_MAX - head)
-    expect(await answerAsk({ id: 40, what: 'state' }, sized(fits))).toEqual({ ok: true, code: fits, id: 40 })
+    expect(await answerAsk({ id: 40, what: 'state' }, sized(fits))).toEqual({ ok: true, code: fits, stats: S, rev: 7, id: 40 })
     expect(await answerAsk({ id: 40, what: 'state' }, sized(`${fits}x`))).toEqual({ ok: false, error: TOO_LARGE, id: 40 })
     const wide = 'é'.repeat(Math.ceil((RESULT_MAX - head + 1) / 2)) // fewer chars than RESULT_MAX, 2 bytes each
     expect(await answerAsk({ id: 40, what: 'state' }, sized(wide))).toEqual({ ok: false, error: TOO_LARGE, id: 40 })
-    const still = { ...editor(), push: async () => ({ ok: true, png: `data:image/png;base64,${'A'.repeat(RESULT_MAX)}` }) } // a push's still too
-    expect(await answerAsk({ id: 41, what: 'push', code: CODE }, still)).toEqual({ ok: false, error: TOO_LARGE, id: 41 })
+    // a push, a put (a version restore is one), a still: the answer goes on without its png, so the AI learns it played
+    const png = `data:image/png;base64,${'A'.repeat(RESULT_MAX)}`, warned = { msg: STILL_TOO_LARGE }
+    expect(STILL_TOO_LARGE).toBe('the still was too large to send')
+    expect(await answerAsk({ id: 41, what: 'push', code: CODE }, { ...editor(), push: async () => ({ ok: true, status: 'Playing', png }) })).toEqual({ ok: true, status: 'Playing', warnings: [warned], stats: S, rev: 7, id: 41 })
+    expect(await answerAsk({ id: 42, what: 'scene.put', scene: TWO, base: 7 }, { ...editor(), put: async () => ({ ok: true, rev: 8, warnings: [{ msg: 'w' }], png }) })).toEqual({ ok: true, rev: 8, warnings: [{ msg: 'w' }, warned], id: 42 })
+    expect(await answerAsk({ id: 43, what: 'still', layer: 0 }, { ...editor(), still: async () => ({ ok: true, png, layer: 0 }) })).toEqual({ ok: true, layer: 0, warnings: [warned], id: 43 })
+    expect(await answerAsk({ id: 44, what: 'push', code: CODE }, { ...editor(), push: async () => ({ ok: true, status: 'x'.repeat(RESULT_MAX), png }) })).toEqual({ ok: false, error: TOO_LARGE, id: 44 }) // too large without it too
+  })
+
+  test('T-STATS1 stats: fps, gpuMs, jsMs, scale, late, limited, points, losses; gpuMs is null without a GPU timer, never 0', async () => {
+    const n = { fps: 60, jsMs: 1.234, scale: 0.8549, late: 2, limited: 0.05, points: 131072, losses: 1 }
+    expect(renderStats(n)).toEqual({ fps: 60, gpuMs: null, jsMs: 1.23, scale: 0.85, late: 2, limited: 0.05, points: 131072, losses: 1 })
+    expect(renderStats({ ...n, gpuMs: undefined }).gpuMs).toBeNull()
+    for (const ms of [0, 0.001, 0.0049]) expect(renderStats({ ...n, gpuMs: ms }).gpuMs).toBe(0.01) // a timer that read ≈ 0: never 0
+    expect(renderStats({ ...n, gpuMs: 3.456 }).gpuMs).toBe(3.46)
+    const ed = editor()
+    expect(Object.keys(S).sort()).toEqual(['fps', 'gpuMs', 'jsMs', 'late', 'limited', 'losses', 'points', 'scale'])
+    expect(await answerAsk({ id: 80, what: 'stats' }, ed)).toEqual({ id: 80, ok: true, ...S })
+    expect(ed.did).toEqual([])
+  })
+
+  test('still (plan 10.5): the stage, layer i alone, or buffer A-D (of the layer G edits by default); a wrong layer or pass runs nothing. push takes a layer (7.4\'s target)', async () => {
+    const ed = editor()
+    expect(await answerAsk({ id: 81, what: 'still' }, ed)).toEqual({ id: 81, ok: true, png: PNG })
+    expect(await answerAsk({ id: 82, what: 'still', layer: 1, pass: 'A' }, ed)).toMatchObject({ id: 82, ok: true })
+    expect(await answerAsk({ id: 83, what: 'still', pass: 'D' }, ed)).toMatchObject({ id: 83, ok: true })
+    expect(ed.did).toEqual([['still', undefined, undefined], ['still', 1, 'A'], ['still', undefined, 'D']])
+    for (const layer of [-1, 1.5, '1', null]) expect(await answerAsk({ id: 84, what: 'still', layer }, ed)).toEqual({ id: 84, ok: false, error: expect.stringMatching(/^layer: a layer index from 0/) })
+    for (const pass of ['E', 'a', 'AB', '', 1, ['A'], null]) expect(await answerAsk({ id: 85, what: 'still', pass }, ed)).toEqual({ id: 85, ok: false, error: 'pass: a buffer A, B, C or D, or none' })
+    expect(ed.did).toHaveLength(3)
+    expect(checkPush({ code: CODE, layer: 2 })).toEqual({ code: CODE, layer: 2 })
+    for (const layer of [-1, 0.5, '2', null]) expect(checkPush({ code: CODE, layer })).toMatch(/^layer: a layer index from 0/)
+    let got: unknown[] = []
+    const at = { ...editor(), push: async (code: string, name?: string, layer?: number) => ((got = [code, name, layer]), { ok: true, status: 'Playing' }) }
+    expect(await answerAsk({ id: 86, what: 'push', code: CODE, layer: 1 }, at)).toEqual({ id: 86, ok: true, status: 'Playing', warnings: [], stats: S, rev: 7 })
+    expect(got).toEqual([CODE, undefined, 1])
+    expect(await answerAsk({ id: 87, what: 'push', code: CODE, layer: '1' }, at)).toMatchObject({ id: 87, ok: false, error: expect.stringMatching(/^layer:/) })
   })
 })
 
@@ -253,6 +293,7 @@ test('T-U5 the loss counter: localStorage vjw.losses grows by 1 per loss, from 0
   expect(m.get('vjw.losses')).toBe('3')
   m.set('vjw.losses', 'junk')
   expect(countLoss(s)).toBe(1)
+  expect([losses(s), losses({ getItem: () => null })]).toEqual([1, 0]) // what stats shows (plan 10.5)
 })
 
 describe('the Remote AI room (Shader.tsx, deploy/ai-relay.mjs)', () => {

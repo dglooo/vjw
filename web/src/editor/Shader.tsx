@@ -19,6 +19,8 @@
 // The AI's writing calls (plan_gpu_engine 10.3, aisave.ts): scene.put replaces the whole draft in one undo step,
 // scene.open cuts to a listed scene (G follows it), scene.save stores the AI's own copy, never a scene saved by hand, and
 // the editor moves to that copy. Its versions (10.4, aidb.ts ring): version.save, version.list, version.restore (a put).
+// 10.5: stats (the stats line's numbers), still (the stage, one layer alone or one buffer, drawn off the stage), and a
+// push onto a given layer.
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { aidb, ring } from '../aidb'
@@ -32,9 +34,9 @@ import { toyErrors } from '../fx/glsl'
 import { LAYER_NAME, splitToy, type Issue } from '../fx/toy'
 import { caps } from '../gl/caps'
 import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
-import { checkToy, live, panel } from '../gl/live'
+import { checkToy, live, panel, type Live } from '../gl/live'
 import { appKnown, download, library } from '../library'
-import { aiSettings, answerAsk, newRoom, readShader, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
+import { aiSettings, answerAsk, losses, newRoom, readShader, renderStats, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
 import { edits } from '../undo'
@@ -80,20 +82,35 @@ const BAD_ROOM = 'a room code is 1 to 16 letters a–z or digits'
 const STILL_MS = 1500 // knob: the AI channel's still, this long after a good compile (the picture has moved by then)
 const STILL_W = 640 // px: its width at most
 const NO_STILL = 'Playing (no still: the app drew no frame; is its tab in view?)'
+const NO_FRAME_3S = 'no still: the app drew no frame in 3 s (is its tab in view?)'
+/** A still's canvas: the stage's aspect, ≤ STILL_W wide. */
+const canvas = () => {
+  const k = Math.min(1, STILL_W / stage.width)
+  return Object.assign(document.createElement('canvas'), { width: Math.round(stage.width * k), height: Math.round(stage.height * k) })
+}
 /** The stage as a PNG data URL ≤ STILL_W wide, drawn in the next frame just after the app's draw: the stage keeps no
  *  drawing buffer (preserveDrawingBuffer off), so outside that frame it reads blank. */
 const still = () =>
   new Promise<string>((done) =>
     requestAnimationFrame(() => {
-      const k = Math.min(1, STILL_W / stage.width)
-      const c = Object.assign(document.createElement('canvas'), { width: Math.round(stage.width * k), height: Math.round(stage.height * k) })
+      const c = canvas()
       c.getContext('2d')!.drawImage(stage, 0, 0, c.width, c.height)
       done(c.toDataURL('image/png'))
     }),
   )
-/** still(), or null when the app drew no frame in 3 s (a hidden or covered tab). */
-const shot = () => Promise.race([still(), new Promise<null>((ok) => setTimeout(ok, 3000, null))])
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+/** `p`, or null when it takes over 3 s (the app draws no frame in a hidden or covered tab). */
+const in3s = <T,>(p: Promise<T>) => Promise.race([p, sleep(3000).then(() => null)])
+/** still(), or null when the app drew no frame in 3 s. */
+const shot = () => in3s(still())
+/** Layer `n` alone, or its generator's buffer `pass`, as a PNG data URL like still()'s (Live.still: a private target,
+ *  never the stage), or null when it drew nothing (in 3 s). */
+const layerStill = async (l: Live, n: number, pass?: string) => {
+  const c = canvas(), img = await in3s(l.still(n, pass, c.width, c.height))
+  if (!img) return null
+  c.getContext('2d')!.putImageData(img, 0, 0)
+  return c.toDataURL('image/png')
+}
 /** The layers whose generator plays a Shadertoy: the ones G can edit. */
 const toyLayers = (d: SceneDoc) => d.layers.flatMap((_, i) => (edit.toyCode(d, i) === undefined ? [] : [i]))
 /** The AI's saves this session (aisave.ts saveTarget): each draft's AI copy. */
@@ -177,13 +194,13 @@ function Open({ id }: { id: SceneId }) {
 
   /** The field's code onto the layer: it compiles off the main thread, the last good shader plays meanwhile (GPU engine
    *  9.1). Resolves its errors; undefined when a newer edit took over or the field holds other code by then (typed on,
-   *  another layer's), whose own run reports. */
-  const run = async () => {
+   *  another layer's), whose own run reports. `at`: the layer, when a push's target() just moved G there. */
+  const run = async (at = layer) => {
     clearTimeout(timer.current)
     timer.current = 0
     const text = whole.current
     runs.current++
-    const log = await panel.setToy(text, creditOf(text) ?? credit.current, layer).finally(() => runs.current--)
+    const log = await panel.setToy(text, creditOf(text) ?? credit.current, at).finally(() => runs.current--)
     if (log === undefined || whole.current !== text) return
     const e = log === null ? [] : toyErrors(log, text.split('\n').length)
     setWarns(toyWarnings(text))
@@ -263,7 +280,7 @@ function Open({ id }: { id: SceneId }) {
   }
   /** `src` into the field, undoable there as typing, then run: an example, an import, the AI channel's push. The field
    *  takes the whole code first, so an undo brings back all of it. */
-  const load = (src: string, by: 'AI' | 'user') => {
+  const load = (src: string, by: 'AI' | 'user', at = layer) => {
     if (ta.current!.value !== whole.current) {
       view.current = { line: 1, text: whole.current }
       refill(whole.current)
@@ -275,7 +292,7 @@ function Open({ id }: { id: SceneId }) {
     sync()
     credit.current = creditOf(src) ?? ''
     author.current = by // after insertText: its input event says 'user'
-    return run()
+    return run(at)
   }
   /** A .glsl file's text (Import, a drop, the AI's folder) into the field without its header; an AI's stays the AI's. */
   const importText = (name: string, text: Promise<string>) =>
@@ -322,9 +339,15 @@ function Open({ id }: { id: SceneId }) {
         return { ok: !r.errors.length, ...r }
       },
       state: () => ({ ok: true, code: whole.current, errors: last.current, author: author.current, scene: doc.name, source: library.get(id)?.name }),
-      push: async (code, name) => {
+      // push `at` (plan 10.5): G moves to that layer first, as its layer picker does (7.4)
+      push: async (code, name, at) => {
+        if (at !== undefined && at !== layer) {
+          const ts = toyLayers(live(id).doc)
+          if (!ts.includes(at)) return { ok: false, error: `layer ${at} plays no shader (G edits layer ${ts.join(', ') || 'none'}): push to one of them, or change the scene with scene.put` }
+          target(at)
+        }
         if (name && !library.get(id)) live(id).doc.name = name.replace(/\s+/g, ' ').trim().slice(0, 200) // names the draft: Save as… offers it
-        const errors = await load(code, 'AI')
+        const errors = await load(code, 'AI', at)
         if (!errors) return { ok: false, error: 'a newer edit replaced this code before it compiled' }
         if (errors.length) return { ok: false, errors, status: 'The last good shader keeps playing.' }
         aiRev = edit.rev()
@@ -380,8 +403,25 @@ function Open({ id }: { id: SceneId }) {
       versionSave: async (note) => ({ ok: true, n: await versionSave(live(id).doc, saves, note) }),
       versions: async () => ({ ok: true, versions: await ring.list(saveTarget(live(id).doc, library, made)) }),
       version: (n) => ring.get(saveTarget(live(id).doc, library, made), n),
-      list: () => ({ ok: true, scenes: library.listed('all', 'all').map((d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true }) })) }),
+      // `versions` (plan 10.5): an AI scene's ring size; only an AI save target holds a ring (aisave.ts saveTarget)
+      list: async () => ({
+        ok: true,
+        scenes: await Promise.all(library.listed('all', 'all').map(async (d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true, versions: (await ring.list(d.id)).length }) }))),
+      }),
       export: (name) => ({ ok: true, file: exportFile(name), status: "Downloaded in the user's browser" }), // remote only: the dev server writes its own
+      // stats and still (plan 10.5): the stats line's numbers; a still of the stage, a layer alone or a buffer
+      stats: () => (line?.id === id ? line.s : statsOf(id, [live(id).limited, engineFrame()])),
+      still: async (at, pass) => {
+        if (at === undefined && pass === undefined) {
+          const png = await shot()
+          return png ? { ok: true, png } : { ok: false, error: NO_FRAME_3S }
+        }
+        const l = live(id), n = at ?? layer, gen = l.doc.layers[n]?.gen
+        if (!gen) return { ok: false, error: `layer ${n}: no such layer (the scene has ${l.doc.layers.length}, from 0)` }
+        if (pass && !(gen.ref.startsWith('toy/') && toyDef(gen).passes.some((p) => p.target === pass))) return { ok: false, error: `layer ${n} has no buffer ${pass}` }
+        const png = await layerStill(l, n, pass)
+        return png ? { ok: true, png, layer: n } : { ok: false, error: `no still: layer ${n} drew nothing (muted, failed or hidden), or the app drew no frame in 3 s (is its tab in view?)` }
+      },
       paused: aiPaused,
       parked: () => aidb.parked().then((ds) => ds.flatMap((d) => d.layers.map((_, i) => edit.toyCode(d, i))), () => []), // every layer's: G edits any; no IndexedDB: nothing could be parked
     }),
@@ -503,7 +543,7 @@ function Open({ id }: { id: SceneId }) {
               </optgroup>
             ))}
           </select>
-          <button title="Cmd/Ctrl+Enter" onClick={run}>
+          <button title="Cmd/Ctrl+Enter" onClick={() => run()}>
             Run
           </button>
           <button title="Esc · G" onClick={close}>
@@ -681,17 +721,21 @@ function Open({ id }: { id: SceneId }) {
  *  fps (the governor's median frame time), the scene's GPU ms (engine.ts gpuMs: none without a timer), the render
  *  scale, the share of frames its flash limiters held back (Live.limited per engine frame) and the points its toys'
  *  `// @points` passes draw. ponytail: a native's own points (particles, swarm) are not in it, none reports them; and
- *  several limiters holding one frame count it once each, so the share is capped at 100 %. */
+ *  several limiters holding one frame count it once each, so the share is capped at 100 %. Its last numbers are `line`. */
 function Stats({ id }: { id: SceneId }) {
   const [text, setText] = useState('')
   useEffect(() => {
     let was = [live(id).limited, engineFrame()]
     const t = setInterval(() => {
       const s = statsOf(id, was)
+      line = { id, s }
       was = [live(id).limited, engineFrame()]
       setText(`${s.fps} fps · ${s.gpuMs === null ? 'no timer' : `GPU ${s.gpuMs.toFixed(1)} ms`} · scale ${s.scale.toFixed(2)}× · limited ${Math.round(s.limited * 100)} % · ${s.points.toLocaleString('en')} points`)
     }, 500)
-    return () => clearInterval(t)
+    return () => {
+      clearInterval(t)
+      line = undefined // a G opened again later starts from fresh numbers
+    }
   }, [id])
   return (
     <p className="stats" title="fps · the scene's GPU time · render scale · frames the flash limiter held back · points drawn">
@@ -700,23 +744,29 @@ function Stats({ id }: { id: SceneId }) {
   )
 }
 
-/** The stats line's numbers (also a put's `stats`): fps, GPU ms (null without a timer), scale, the share of frames the
- *  scene's flash limiters held back since `was` ([Live.limited, engineFrame()]; a scene built again since counts from 0),
- *  the points its toys draw. */
+/** The stats line's numbers (also the AI's `stats`, and a put's: shaderfile.ts renderStats): fps, GPU ms (none without a
+ *  timer), the governor's median JS ms and late frames, scale, the share of frames the scene's flash limiters held back
+ *  since `was` ([Live.limited, engineFrame()]; a scene built again since counts from 0), the points its toys draw, the
+ *  GPU losses. */
 function statsOf(id: SceneId, was: readonly number[]) {
-  const l = live(id), ms = gpuMs.get(id), frames = engineFrame() - was[1]
-  return {
+  const l = live(id), frames = engineFrame() - was[1]
+  return renderStats({
     fps: governor.refreshMs ? Math.round(1000 / governor.refreshMs) : 0,
-    gpuMs: ms === undefined ? null : +ms.toFixed(2),
-    scale: +store.getSnapshot().scale.toFixed(2),
+    gpuMs: gpuMs.get(id),
+    jsMs: governor.jsMs,
+    scale: store.getSnapshot().scale,
+    late: governor.drops,
     limited: frames > 0 ? Math.min(1, Math.max(0, l.limited - was[0]) / frames) : 0,
     points: l.doc.layers
       .flatMap((x) => [x.gen, ...x.fx])
       .filter((n) => n.ref.startsWith('toy/'))
       .flatMap((n) => toyDef(n).passes)
       .reduce((s, p) => s + (p.draw?.mode === 'points' ? p.draw.count : 0), 0),
-  }
+    losses: losses(localStorage),
+  })
 }
+/** The stats line's last numbers and their scene (the AI's `stats`). */
+let line: { id: SceneId; s: ReturnType<typeof statsOf> } | undefined
 
 /** A pass's iChannel `n` picker: the sources legal there (`srcs`, the named lower layers among them), the one it reads
  *  (`src`). `layer…` takes any other layer name in a text field (a layer not named yet, say). */

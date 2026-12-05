@@ -59,6 +59,8 @@ test('arguments: usage, the site, the token, the room, and what each command sen
   expect(shot.calls[0].init.headers).toMatchObject({ 'x-vjw-room': 'main' }) // no VJW_ROOM: main, the relay's room before rooms
   expect(shot.out).toBe(`Playing\nstill: ${dir}/rings.png`) // beside the shader, for the agent to open
   expect(new TextDecoder().decode(fs.readFileSync(`${dir}/rings.png`))).toBe('a png')
+  expect((await run(['push', glsl, '--layer', '1'])).body).toEqual({ code: CODE, layer: 1 }) // plan 10.5: G's layer target
+  for (const args of [['push', glsl, '--layer'], ['push', glsl, '--layer', '1.5']]) expect(await run(args)).toMatchObject({ code: 2, out: USAGE, calls: [] })
 
   const ex = await run(['export', 'Neon tunnel'], Response.json({ ok: true, file: 'Neon tunnel.glsl', status: "Downloaded in the user's browser" }))
   expect(ex).toMatchObject({ code: 0, out: "exported: Neon tunnel.glsl\nDownloaded in the user's browser", body: { name: 'Neon tunnel' } })

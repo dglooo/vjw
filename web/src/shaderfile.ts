@@ -38,15 +38,21 @@ const fields = (body: unknown) => (body && typeof body === 'object' && !Array.is
 /** Text, not a binary: no control character but tab, line feed and carriage return. */
 const text = (s: string) => ![...s].some((c) => c < ' ' && c !== '\t' && c !== '\n' && c !== '\r')
 
-/** POST /__ai/shader's JSON body: `{ code, name? }`, code GLSL text of 1 to SHADER_MAX chars. The fields, or why not. */
-export function checkPush(body: unknown): { code: string; name?: string } | string {
+/** A layer index as sent: a whole number from 0 (the editor checks the scene has it). */
+const index = (x: unknown) => Number.isInteger(x) && (x as number) >= 0
+const LAYER = 'layer: a layer index from 0 (scene.get: scene.layers), or none'
+
+/** POST /__ai/shader's JSON body: `{ code, name?, layer? }`, code GLSL text of 1 to SHADER_MAX chars, `layer` the layer
+ *  whose shader it replaces (G's layer target, plan 10.5; none: the one G edits). The fields, or why not. */
+export function checkPush(body: unknown): { code: string; name?: string; layer?: number } | string {
   const b = fields(body)
   if (!b) return 'the body is not a JSON object'
   if (typeof b.code !== 'string' || !b.code.trim()) return 'code: not a non-empty string'
   if (b.code.length > SHADER_MAX) return `code: ${b.code.length} chars, at most ${SHADER_MAX}`
   if (!text(b.code)) return 'code: not plain text (control characters)'
   if (b.name !== undefined && typeof b.name !== 'string') return 'name: not a string'
-  return { code: b.code, name: b.name }
+  if (b.layer !== undefined && !index(b.layer)) return LAYER
+  return { code: b.code, name: b.name, layer: b.layer as number | undefined }
 }
 
 /** POST /__ai/export's JSON body: `{ name, overwrite? }`. `file`: the name through safeName, never empty. */
@@ -70,10 +76,12 @@ export const toyWarnings = (code: string) => splitToy(code, new Map()).warnings
  *  two): the relay refuses an answer or a call above them. */
 export const RESULT_MAX = 2 * 1024 * 1024
 export const CALL_MAX = 2 * 1024 * 1024
-/** An answer above RESULT_MAX (a still, a long scene), measured as the editor sends it (design L2). */
+/** An answer above RESULT_MAX (a long scene), measured as the editor sends it (design L2). */
 export const TOO_LARGE = 'the answer is too large'
+/** The warning of an answer sent without its still: with it, the answer was above RESULT_MAX. */
+export const STILL_TOO_LARGE = 'the still was too large to send'
 /** The calls the open editor answers (design §5.3), the whitelist: the relay and the dev channel know none. */
-export const CALLS = ['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'version.save', 'version.list', 'version.restore', 'push', 'state', 'export'] as const
+export const CALLS = ['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'version.save', 'version.list', 'version.restore', 'stats', 'still', 'push', 'state', 'export'] as const
 /** The calls that change the draft or what is stored (plans 10.3, 10.4): each needs `base`, none runs while paused or busy. */
 const WRITES: readonly unknown[] = ['scene.put', 'scene.open', 'scene.save', 'version.save', 'version.restore']
 
@@ -87,8 +95,14 @@ interface AskEditor {
   /** contract.ts sceneCheck on `scene`: `errors`, `warnings`; nothing changes. */
   check(scene: unknown): Promise<Reply>
   state(): Reply
-  push(code: string, name?: string): Promise<Reply>
+  /** `code` onto layer `layer` (G's layer target, 7.4; none: the one G edits). */
+  push(code: string, name?: string, layer?: number): Promise<Reply>
   export(name: string): Reply
+  /** renderStats of the scene on stage now: what the stats line shows. */
+  stats(): ReturnType<typeof renderStats>
+  /** `png`: the stage; layer `layer` alone; or buffer `pass` of a layer's generator (layer none: the one G edits).
+   *  Drawn into a private target, never on the stage (design C4). */
+  still(layer?: number, pass?: string): Promise<Reply>
   /** edit.ts rev now: what a write's `base` must be. */
   rev(): number
   /** The user's typing in G is not on stage yet (its compile pending): a write now would race it. */
@@ -100,8 +114,8 @@ interface AskEditor {
   open(sceneId: string): Promise<Reply>
   /** The draft into the library as the AI's (aisave.ts saveTarget): `sceneId`, `name`, `created`, `rotation`, `reason`. */
   save(name: string | undefined, asNew: boolean): Promise<Reply>
-  /** The scenes open may cut to: `scenes[]` (id, name, star, created?, ai?). */
-  list(): Reply
+  /** The scenes open may cut to: `scenes[]` (id, name, star, created?, ai?, versions?: an AI scene's ring size). */
+  list(): Promise<Reply>
   /** aisave.ts versionSave: the draft into the ring of its save target: `n`. */
   versionSave(note: string | undefined): Promise<Reply>
   /** The versions in the ring of the draft's save target: `versions[]` (n, name, note?). */
@@ -143,8 +157,10 @@ const codesIn = (scene: unknown) => list(fields(scene)?.layers).flatMap((l) => [
  *  state) still answer: scene.check compiles but builds and draws nothing. The writes of plan 10.3 (scene.put, scene.open,
  *  scene.save) and of plan 10.4 (version.save, version.restore: a put of the version's scene) need `base`, the rev of
  *  the AI's last scene.get (staleBase), and wait out the pause and the user's typing; each refusal holds the current
- *  `rev`. The scene's id travels as `sceneId`: `id` is the ask's. An answer above RESULT_MAX as sent (JSON, UTF-8)
- *  becomes TOO_LARGE. Never throws: an error is an answer too. */
+ *  `rev`. The scene's id travels as `sceneId`: `id` is the ask's. Plan 10.5: `stats` and `still` only read (they answer
+ *  while paused); push, state and export answers also hold `stats` and `rev`. An answer above RESULT_MAX as sent (JSON,
+ *  UTF-8) goes without its `png` (a push's, a put's, a still's) and with STILL_TOO_LARGE in its warnings; still above it,
+ *  it becomes TOO_LARGE. Never throws: an error is an answer too. */
 export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   const b = fields(m) ?? {}
   let r: Reply
@@ -153,17 +169,30 @@ export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   } catch (e) {
     r = { ok: false, error: String(e) }
   }
-  const a = { ...r, id: b.id }
-  return new TextEncoder().encode(JSON.stringify(a)).length > RESULT_MAX ? { ok: false, error: TOO_LARGE, id: b.id } : a
+  const a: Reply = { ...r, id: b.id }, fits = () => new TextEncoder().encode(JSON.stringify(a)).length <= RESULT_MAX
+  if (fits()) return a
+  if (typeof a.png === 'string') {
+    delete a.png
+    a.warnings = [...list(a.warnings), { msg: STILL_TOO_LARGE }]
+    if (fits()) return a
+  }
+  return { ok: false, error: TOO_LARGE, id: b.id }
 }
 
 async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
+  const now = () => ({ stats: ed.stats(), rev: ed.rev() }) // push, state, export (plan 10.5)
   if (b.what === 'contract') return ed.contract()
   if (b.what === 'scene.get') return ed.get()
   if (b.what === 'scene.check') return ed.check(b.scene)
-  if (b.what === 'state') return ed.state()
+  if (b.what === 'state') return { ...ed.state(), ...now() }
   if (b.what === 'scene.list') return ed.list()
   if (b.what === 'version.list') return ed.versions()
+  if (b.what === 'stats') return { ok: true, ...ed.stats() }
+  if (b.what === 'still') {
+    if (b.layer !== undefined && !index(b.layer)) return { ok: false, error: LAYER }
+    if (b.pass !== undefined && !(typeof b.pass === 'string' && /^[A-D]$/.test(b.pass))) return { ok: false, error: 'pass: a buffer A, B, C or D, or none' }
+    return ed.still(b.layer as number | undefined, b.pass as string | undefined)
+  }
   if (WRITES.includes(b.what)) {
     if (ed.paused()) return { ok: false, error: PAUSED_WRITE }
     const rev = ed.rev(), why = ed.busy() ? BUSY : staleBase(b.base, rev)
@@ -194,22 +223,35 @@ async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
     if (typeof p === 'string') return { ok: false, error: p }
     const held = ed.paused() ? PAUSED : (await ed.parked()).includes(p.code) ? PARKED : null
     if (held) return { ok: false, error: held }
-    return { ...(await ed.push(p.code, p.name)), warnings: toyWarnings(p.code) }
+    return { ...(await ed.push(p.code, p.name, p.layer)), warnings: toyWarnings(p.code), ...now() }
   }
   if (b.what === 'export') {
     const e = checkExport(b)
-    return typeof e === 'string' ? { ok: false, error: e } : ed.export(e.name)
+    return typeof e === 'string' ? { ok: false, error: e } : { ...ed.export(e.name), ...now() }
   }
   return { ok: false, error: `what: ${CALLS.slice(0, -1).join(', ')} or ${CALLS.at(-1)}, not ${String(b.what)}` }
 }
 
-/** U5 (design §6.5): this browser's count of WebGL context losses, localStorage `vjw.losses`; app.ts's loss handler adds
- *  1 (a missing or broken value counts as 0) and gets the new count. The AI's `stats` shows it (stage 10). */
+/** U5 (design §6.5): this browser's count of WebGL context losses, localStorage `vjw.losses` (a missing or broken value
+ *  counts as 0). The AI's `stats` shows it (stage 10). */
+export const losses = (s: { getItem(k: string): string | null }) => Number(s.getItem('vjw.losses')) || 0
+/** app.ts's loss handler: one more loss; the new count. */
 export function countLoss(s: { getItem(k: string): string | null; setItem(k: string, v: string): void }) {
-  const n = (Number(s.getItem('vjw.losses')) || 0) + 1
+  const n = losses(s) + 1
   s.setItem('vjw.losses', String(n))
   return n
 }
+
+/** The AI's `stats` (design §5.3, plan 10.5) from the numbers the app keeps (Shader.tsx statsOf): fps, the scene's GPU
+ *  ms (none: no GPU timer, so null; a reading is never 0, which would read as "free": under 0.005 ms it says 0.01), the
+ *  median JS ms per frame, the render scale, the late frames (the governor's drops), the share of frames the flash
+ *  limiters held back, the points drawn, the GPU losses (U5). */
+export const renderStats = (n: { fps: number; gpuMs?: number; jsMs: number; scale: number; late: number; limited: number; points: number; losses: number }) => ({
+  ...n,
+  gpuMs: n.gpuMs === undefined ? null : Math.max(0.01, +n.gpuMs.toFixed(2)),
+  jsMs: +n.jsMs.toFixed(2),
+  scale: +n.scale.toFixed(2),
+})
 
 /** A room code of the remote relay (deploy/ai-relay.mjs ROOM): 1 to 16 of a–z and 0–9, case folded; null if not one. */
 export const roomCode = (s: string) => {

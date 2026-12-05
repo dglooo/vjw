@@ -68,6 +68,13 @@ export interface Live {
    *  through the limiter its picture passes (the node limiter in a legacy scene, the scene limiter in a post scene).
    *  None, or a buffer the code lacks: the picture. */
   preview(p?: edit.NodePath, buffer?: string): void
+  /** The AI's still (GPU engine 10.5, design C4): at the next render, layer `layer`'s picture (before its composite),
+   *  or buffer `buffer` (A–D) of its generator, drawn into a private w×h target as the preview draws it (clamped to
+   *  0..1, alpha 1) and read back: RGBA rows top down. Null when that layer drew nothing that frame (muted, failed,
+   *  hidden, none) or has no such buffer, or a newer still took its place. Never on the stage; no state changes.
+   *  ponytail: a sync readPixels after that frame (one GPU wait per still); a pixel-pack buffer behind a fence
+   *  (tiles.ts read()) if a still ever shows as a late frame. */
+  still(layer: number, buffer: string | undefined, w: number, h: number): Promise<ImageData | null>
   /** A bound input's last evaluated value (`key`: `name`, or `name.i` for one component); undefined when unbound. */
   read(p: edit.NodePath, key: string): number | undefined
   /** GPU3D N7: every layer's generator is hidden (native/model loading, native/camera without a picture), so a render
@@ -489,6 +496,7 @@ const scratchF = renderTarget(true)
 // then gets clamped values, one warning), module level, shared like `temps` (a fade's scenes draw one after the other),
 // fit at use to the shot. A tile has its own at its size. Exported for the harnesses' FLOAT reads (T-C2a, T-C6a, T-RA7).
 export const hdr = renderTarget(true)
+const box = renderTarget() // Live.still's private target (the AI's still, GPU engine 10.5), module level and fit at use
 let warned = false
 let built = 0 // buildLayer calls (__cam.builds(), the camera harness's B7)
 export const builds = () => built
@@ -519,6 +527,17 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   let hdrOwn: Target | undefined
   const pf = {} as FrameInput
   let pv: { p: edit.NodePath; buffer: string } | undefined // Live.preview
+  let grab: { layer: number; buffer?: string; done: (ok: boolean) => void } | undefined // Live.still's, until its frame
+  /** Live.still's draw: `t` (a layer's picture, a buffer's texture; anything else: none) into the box, as PEEK. */
+  const take = (t: unknown) => {
+    const g = grab!
+    grab = undefined
+    if (t instanceof WebGLTexture) {
+      bindFramebufferInfo(gl, box)
+      PEEK({ uSrc: t, uRes: [box.width, box.height] })
+    }
+    g.done(t instanceof WebGLTexture)
+  }
   /** The built node at `p` (none for a layer's own values, or a layer gone; null: it failed, or no post). */
   const nodeAt = (p: edit.NodePath) => (p.node === 'post' ? post : p.node === 'layer' ? undefined : layers[p.layer]?.nodes[p.node === 'gen' ? 0 : p.node + 1])
 
@@ -896,6 +915,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           src = run(l.nodes[k]!, l, f, dt, src, dst, s, w)
         }
         l.out = src // a kept layer's is its own: `kept`, its `small` (a lone generator) or its last pass's TARGET
+        if (grab?.layer === i) take(grab.buffer ? l.nodes[0]?.u[grab.buffer] : src) // before acc gets the layers above
         if (direct) continue
         cu.uMask = cd.uMask = cam.mask // the EMA's current target: it swaps per mask
         cu.uMaskMode = cd.uMaskMode = l.mask ? MASK_MODE[l.mask] : 0
@@ -932,6 +952,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           gl.disable(gl.BLEND)
         }
       }
+      if (grab) take(null) // its layer drew nothing this frame, or is none
       if (!post) return
       // The finish tone-maps hdr into the scene limiter's raw (RGBA8), and limit() finishes that into the shot: the one
       // limiter of a post scene runs after the curve (design §7). A tile has none: the finish draws into its target.
@@ -1037,6 +1058,17 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     },
     preview(p, buffer) {
       pv = p && buffer ? { p, buffer } : undefined // run() finds its node per frame: a node built again (Apply) stays previewed
+    },
+    async still(layer, buffer, w, h) {
+      grab?.done(false)
+      box.fit(w, h)
+      if (!(await new Promise<boolean>((done) => (grab = { layer, buffer, done })))) return null
+      const px = new Uint8Array(4 * w * h), img = new ImageData(w, h)
+      bindFramebufferInfo(gl, box)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
+      bindFramebufferInfo(gl, null) // the stage's, as engine.ts render() leaves it
+      for (let y = 0; y < h; y++) img.data.set(px.subarray(4 * w * (h - 1 - y), 4 * w * (h - y)), 4 * w * y) // GL's rows go bottom up
+      return img
     },
     read(p, key) {
       const [name, idx] = key.split('.')
