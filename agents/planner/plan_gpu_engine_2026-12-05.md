@@ -658,7 +658,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 3.2 (merged after 1c6674d):** `gl/geo.ts` `drawGeo(gl, info, u, {mode, count})` (empty module-level VAO; restores blend, program, VAO, texture units 0–3 + `ACTIVE_TEXTURE`; a code's own sampler on unit ≥ 4 is not restored — `ponytail:` note). `live.ts`: `_vp` = `orbitVP(yaw·π/180, pitch·π/180, to.width/to.height)` each frame; the first pass that writes the node output in a frame clears it to (0, 0, 0, 1) when it is a geometry pass; `program(p.vs ?? def.vs, p.fs ?? def.fs)`; `toyLog` takes the shader stage (geometry errors name `points` / `lines`, even as the only pass); the "no image pass" refusal is gone; toy uniforms += `_ps` = `caps.pointSize[1]`. `fx/glsl.ts` `pointMain`: `uniform float _ps`, size clamped `min(max(_x, 1), _ps − 1)` (light kept). Harnesses: `geo.mjs` (T-GEO2 ×4, T-GEO3, LINES, BURST, G), `rows/points.json` (`points:burst-kick`); any harness calling `wrapGeo` directly must set `_ps` (e.g. 511). 131 072 points: 1.27 ms wall. **Still open:** `warm()` compiles only a toy's main program (since 1.3); `gl.getError()` 1282 pending after load (hardening).
 
-#### 3.3 [ ] `f32` state buffers
+#### 3.3 [x] `f32` state buffers
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a simulation keeps exact state in RGBA32F.
 - **Files:** `gl/engine.ts` (`renderTarget` gets an RGBA32F, nearest form), `gl/live.ts`; scratch `geo.mjs` (grows).
@@ -680,6 +680,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; H2 `points` with the example, rule (a).
 - **User sees:** the CP4 demo's example.
 - **Needs:** 3.2.
+
+> **Drift from 3.3 (merged after 9a8d4af):** `gl/engine.ts` `renderTarget(hdr: boolean | 'f32', …)`: `'f32'` = RGBA32F / FLOAT, `minMag: NEAREST`. `live.ts` `node()`: a `p.f32` pass gets `renderTarget('f32', p.persistent, …)` at its declared size (fit once from 1×1, never resampled after); `toyPasses` refuses an `f32` code without `caps.f32` ("this GPU has no 32-bit float targets") after the issues check, before the byte cap and the compile (G and build paths). `geo.mjs` += T-C12 (bit-exact across a governor step, no realloc) and T-F32a; it finds RGBA32F textures by wrapping `texImage2D` (backup `geo.mjs.bak-3.2`). C12 scene .92 ms wall. **Open (assigned to 4.4):** `wrapToy` forces alpha 1 in **every** pass incl. buffers (L423; design §2.3 says buffer alpha is kept), so `f32` state is r, g, b only. `iChannelResolution` still gives buffer channels the audio / noise sizes.
 
 #### 3.5 [ ] The points built-in and the count report
 Invoke the `ponytail` skill (full) before writing code.
