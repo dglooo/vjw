@@ -12,6 +12,12 @@ vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), 
 
 const count = (s: string, part: string) => s.split(part).length - 1
 const HEAD = '#version 300 es\nprecision highp float;\nprecision highp int;\n'
+const UNIFORMS = [
+  'uniform vec3 iResolution;', 'uniform float iTime;', 'uniform float iTimeDelta;', 'uniform int iFrame;',
+  'uniform float iFrameRate;', 'uniform vec4 iMouse;', 'uniform vec4 iDate;', 'uniform float iSampleRate;',
+  'uniform float iChannelTime[4];', 'uniform vec3 iChannelResolution[4];', 'uniform sampler2D iChannel0;',
+  'uniform sampler2D iChannel1;', 'uniform sampler2D iChannel2;', 'uniform sampler2D iChannel3;',
+]
 const examples = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 /** toyDef before GPU engine 1.2 (catalog.ts at 6bec57f), frozen: the def a code without a directive keeps. */
@@ -62,6 +68,33 @@ describe('toyDef', () => {
       '// @image', '#include <line>', '#include <line>', 'void mainImage(out vec4 c, in vec2 p) { c = vec4(lineD(p, vec2(0.0), vec2(9.0))); }',
     ].join('\n') })
     for (const fs of [def.passes[0].fs!, def.fs]) expect(count(fs, 'float lineD(')).toBe(1)
+  })
+
+  test('T-PT3 a geometry pass: draw, its own vs and fs, every toy uniform in its vertex stage; yaw and pitch only with one', () => {
+    const point = 'void mainPoint(in int id, in int count, out vec3 pos, out float size, out vec4 color) { pos = vec3(float(id) / float(count), texture(iChannel0, vec2(0.5)).x, 0.0); size = 2.0; color = vec4(1.0); }'
+    const line = 'void mainLine(in int id, in int count, out vec3 pos, out float width, out vec4 color) { pos = vec3(float(id & 1), 0.0, 0.0); width = 1.0; color = vec4(1.0); }'
+    const image = 'void mainImage(out vec4 c, in vec2 p) { c = texture(iChannel1, p / iResolution.xy); }'
+    const def = toyDef({ ref: 'toy/t-pt3', code: ['// @buffer A 256x256 f32', image, '// @points 1000', '// @channel1 A', point, '// @lines 512', line, '// @image', '// @channel1 A', image].join('\n') })
+    expect(def.passes.map((p) => ({ ...p, vs: undefined, fs: undefined }))).toEqual([
+      { target: 'A', persistent: true, float: true, width: '256', height: '256', f32: true },
+      { persistent: false, float: false, draw: { mode: 'points', count: 1000 }, channels: ['audio', 'A', 'noise', 'noise'] },
+      { persistent: false, float: false, draw: { mode: 'lines', count: 512 } },
+      { persistent: false, float: false, channels: ['audio', 'A', 'noise', 'noise'] },
+    ])
+    const [a, points, lines, img] = def.passes
+    expect([a.vs, img.vs, img.fs, def.vs]).toEqual([undefined, undefined, undefined, wrapToy('').vs]) // the def's: the image's
+    for (const [p, entry, varying] of [[points, 'mainPoint(gl_VertexID, 1000,', 'in float _s;'], [lines, 'mainLine(2 * gl_InstanceID + _e, 512,', 'in float _d, _h;']] as const) {
+      expect(p.vs!.startsWith(HEAD), entry).toBe(true)
+      for (const u of UNIFORMS) expect(count(p.vs!, u), u).toBe(1) // iChannel0 in the vertex stage too
+      expect(count(p.vs!, entry)).toBe(1)
+      expect(p.fs).toContain(varying)
+    }
+    expect(def.inputs).toEqual([{ name: 'yaw', type: 'float', min: -180, max: 180, default: 0 }, { name: 'pitch', type: 'float', min: -80, max: 80, default: 0 }]) // bindable: no `bindable: false`
+    expect(toyDef({ ref: 'toy/t-pt3-image', code: image }).inputs).toEqual([])
+    expect(toyDef({ ref: 'toy/t-pt3-buffer', code: ['// @buffer A 64x64 f32', image, '// @image', image].join('\n') }).inputs).toEqual([])
+    const only = toyDef({ ref: 'toy/t-pt3-only', code: `// @points 64\n${point}` }) // no image: its pass draws with the def's program
+    expect(only.passes).toEqual([{ persistent: false, float: false, draw: { mode: 'points', count: 64 } }])
+    expect(count(only.vs, 'mainPoint(gl_VertexID, 64,')).toBe(1)
   })
 })
 
@@ -120,12 +153,7 @@ describe('wrapToy', () => {
 
   test('the ES 3.00 prefix declares every Shadertoy uniform once, then the paste, then main()', () => {
     expect(toy.fs.startsWith(HEAD)).toBe(true)
-    for (const u of [
-      'uniform vec3 iResolution;', 'uniform float iTime;', 'uniform float iTimeDelta;', 'uniform int iFrame;',
-      'uniform float iFrameRate;', 'uniform vec4 iMouse;', 'uniform vec4 iDate;', 'uniform float iSampleRate;',
-      'uniform float iChannelTime[4];', 'uniform vec3 iChannelResolution[4];', 'uniform sampler2D iChannel0;',
-      'uniform sampler2D iChannel1;', 'uniform sampler2D iChannel2;', 'uniform sampler2D iChannel3;', 'out vec4 _o;',
-    ]) expect(count(toy.fs, u), u).toBe(1)
+    for (const u of [...UNIFORMS, 'out vec4 _o;']) expect(count(toy.fs, u), u).toBe(1)
     // main() sits on its own line, so a trailing // comment in the paste can't swallow it
     expect(toy.fs.endsWith(`${paste}\nvoid main() { mainImage(_o, gl_FragCoord.xy); _o.a = 1.0; }\n`)).toBe(true)
     expect(toy.inputs).toEqual([{ name: 'gain', type: 'float', default: 2, min: 0, max: 4 }])

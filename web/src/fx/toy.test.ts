@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { BUFFER_BYTES_MAX, bufferBytes, splitToy } from './toy'
+import { BUFFER_BYTES_MAX, bufferBytes, POINTS_MAX, splitToy } from './toy'
 
 const transitions = import.meta.glob('./transitions/*.glsl', { query: '?raw', import: 'default', eager: true })
 const shaders = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -20,8 +20,8 @@ test('T-C7 only a complete directive is one: the 12 gl-transitions // @ lines ar
   expect(typos.passes.map((p) => p.name)).toEqual(['image'])
   expect(typos.issues).toEqual([])
   expect(typos.warnings).toEqual([
-    { line: 1, msg: '"// @bufer A" is a comment: the form is "// @buffer A-D [WxH]"' },
-    { line: 2, msg: '"// @buffer E" is a comment: the form is "// @buffer A-D [WxH]"' },
+    { line: 1, msg: '"// @bufer A" is a comment: the form is "// @buffer A-D [WxH [f32]]"' },
+    { line: 2, msg: '"// @buffer E" is a comment: the form is "// @buffer A-D [WxH [f32]]"' },
   ])
 })
 
@@ -88,11 +88,37 @@ test('T-TOY6 issues: a buffer named twice, a second image pass, a channel that r
   expect(split(['// @common', 'float k;']).issues).toEqual([{ msg: 'no pass: the code holds only // @common text' }])
 })
 
-test('T-TOY7 // @points 100 is a warning in this build, and no pass', () => {
-  const r = split(['// @points 100', MAIN])
+test('T-PT1 // @points N (1..POINTS_MAX) and // @lines N (even) start a pass with its count; any other count warns', () => {
+  expect(POINTS_MAX).toBe(1_048_576)
+  const r = split([MAIN, '// @points 1', 'P();', '// @lines 1048576', 'L();']) // the T-TOY7 line of 1.1 is a pass now
+  expect(r.issues).toEqual([])
+  expect(r.warnings).toEqual([])
+  expect(r.passes.map((p) => [p.kind, p.name, p.line, p.count])).toEqual([['image', 'image', 1, undefined], ['points', 'points', 2, 1], ['lines', 'lines', 4, 1_048_576]])
+  expect(r.passes[1].code).toBe('#line 2\n// @points 1\nP();')
+  const bad = split(['// @points 0', '// @points 1048577', '// @points', '// @points 1e3', '// @lines 3', '// @lines 0', '// @lines 1048578', '// @point 100', MAIN])
+  expect(bad.passes.map((p) => p.name)).toEqual(['image'])
+  expect(bad.issues).toEqual([])
+  expect(bad.warnings.map((w) => w.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  expect(bad.warnings[1].msg).toBe('"// @points 1048577" is a comment: the form is "// @points 1-1048576"')
+  expect(bad.warnings[4].msg).toBe('"// @lines 3" is a comment: the form is "// @lines 2-1048576, even"')
+  expect(split(['// @points 8', 'P();', '// @points 9', 'Q();']).issues).toEqual([{ pass: 'points', line: 3, msg: 'a second points pass; the first is at line 1' }])
+})
+
+test('T-PT2 f32 needs a size: "// @buffer A f32" is one warning and no buffer; "// @buffer A 256x256 f32" sets f32', () => {
+  const r = split(['// @buffer A f32', MAIN])
   expect(r.passes.map((p) => p.name)).toEqual(['image'])
   expect(r.issues).toEqual([])
-  expect(r.warnings).toEqual([{ line: 1, msg: '"// @points 100" is a comment: "// @points" is not available in this build' }])
+  expect(r.warnings).toEqual([{ line: 1, msg: '"// @buffer A f32" is a comment: the form is "// @buffer A-D [WxH [f32]]"' }])
+  const ok = split(['// @buffer A 256x256 f32', MAIN, '// @buffer B 64x64', MAIN, '// @image', MAIN])
+  expect(ok.warnings).toEqual([])
+  expect(ok.passes.map((p) => [p.name, p.size, p.f32])).toEqual([['A', [256, 256], true], ['B', [64, 64], undefined], ['image', undefined, undefined]])
+})
+
+test('T-PT4 an f32 buffer is an RGBA32F pair, 2 x 16 bytes a texel; a geometry pass holds none', () => {
+  const r = split(['// @buffer A 256x256 f32', MAIN, '// @buffer B 256x256', MAIN, '// @points 1000', 'P();', '// @image', MAIN])
+  expect(r.issues).toEqual([])
+  expect(bufferBytes(r.passes.slice(0, 1), [1920, 1080])).toBe(2_097_152)
+  expect(bufferBytes(r.passes, [1920, 1080])).toBe(2_097_152 + 1_048_576)
 })
 
 test('T-LIB1 every fx/lib/*.glsl opens with a licence or credit comment', () => {

@@ -17,9 +17,11 @@ export interface Input { name: string; type: InputType; label?: string; default?
  *  `tags`: an ISF file's raw CATEGORIES, beside the reduced `category` (the library's tag filter, 2b S3.1). */
 export interface EffectDef { id: string; name: string; kind: Kind; category?: Category; tags?: readonly string[]; credit: string; inputs: readonly Input[]; bind?: Readonly<Record<string, Binding>>; flash?: readonly string[] }
 /** `filter`/`wrap`: a synScene TARGET's sampling (fx/syn.ts); linear and clamp without. `mipmap`: trilinear, its levels
- *  generated after each draw (live.ts). A toy pass (fx/catalog.ts toyDef): `fs` its own program, none = the def's;
- *  `channels` its iChannel0-3, none = audio, noise, noise, noise. ISF and syn passes set neither. */
-export interface PassDef { target?: string; persistent: boolean; float: boolean; width?: string; height?: string; filter?: 'nearest' | 'mipmap'; wrap?: 'repeat'; fs?: string; channels?: readonly ChannelSrc[] }
+ *  generated after each draw (live.ts). A toy pass (fx/catalog.ts toyDef): `vs` / `fs` its own program's, none = the
+ *  def's; `channels` its iChannel0-3, none = audio, noise, noise, noise; `draw` a `// @points` / `// @lines` pass's
+ *  (`count` vertices into the node output, added; fx/glsl.ts wrapGeo); `f32` an RGBA32F buffer, nearest, at its size.
+ *  ISF and syn passes set none of these. */
+export interface PassDef { target?: string; persistent: boolean; float: boolean; width?: string; height?: string; filter?: 'nearest' | 'mipmap'; wrap?: 'repeat'; vs?: string; fs?: string; channels?: readonly ChannelSrc[]; draw?: { mode: 'points' | 'lines'; count: number }; f32?: boolean }
 /** A synScene clock (fx/syn.ts): uniform `u` stepped by clock.ts each frame, its rate read from the node's values.
  *  `frame`: one step per frame, not per second (a bang counter: + 1 on its event's draw). `donor`: a SYN clock's rate
  *  in donor mode, blended in by the mix (fx/syn.ts synClock). */
