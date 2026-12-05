@@ -435,7 +435,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 1.4 (merged):** G lists multipass errors as `B:16 msg` and warnings in amber under them (never blocking); push answers always carry `warnings: Issue[]` (`shaderfile.ts` `toyWarnings(code)` = `splitToy(code, new Map()).warnings`; it imports `./fx/toy.ts` with the suffix for nodenext). **Add to 1.5:** `web/scripts/ai-shader.mjs push` prints errors as `line N: msg` (drops the pass) and prints no warnings → print `<pass>:<line>` and the warnings (2 lines); `docs/ai-shader-guide.md` + `web/public/ai/shader-guide.md` (drift test) describe `pass` and `warnings` in the push answer, the section grammar, `#include`, and "put sliders in `// @common` or inside a section" (a slider above the first section makes a second image pass). Also mirror in `deploy/skill/vjw-shader/SKILL.md` (no site URL).
 
-#### 1.5 [ ] The library, two multipass examples, the guide
+#### 1.5 [x] The library, two multipass examples, the guide
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** `#include <noise>` and `<sdf>` work; G offers two multipass examples; an AI can read the grammar.
 - **Files:** `fx/lib/noise.glsl`, `fx/lib/sdf.glsl` (new); `editor/shaders/feedback-trails.glsl`, `editor/shaders/reaction-diffusion.glsl` (new); `docs/ai-shader-guide.md` and its copy `web/public/ai/shader-guide.md`; `fx/toy.test.ts`.
