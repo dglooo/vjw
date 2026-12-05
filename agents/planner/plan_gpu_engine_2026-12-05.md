@@ -1136,11 +1136,11 @@ The lead fills this table. A status is PASS, FAIL, BLOCKED or UNKNOWN. UNKNOWN i
 | G3 stage 3 (GATES, PIN, H2 `points`, T-C12) | PASS | lead | 7222bae: vitest 1109/1109; `g3/gate.g3.log` PIN 33/33 exit 0, H2 legacy / points (4 entries incl. Emerald Drift) / post / xf exit 0; `g3/geo.log` T-C12 + T-F32a PASS (exit 0). Count table (report): `evidence-3.5/` + STATE | - |
 | G4 stage 4 (GATES, PIN, H2 `xf`, T-C8a, T-C6b) | PASS | lead | eaae134: vitest 1110/1110; `g4/gate.g4.log` PIN 33/33 exit 0, H2 legacy / points / post / xf (6 entries) exit 0; `g4/comp.log` T-C8a, T-C6b (+post), 22 checks PASS (exit 0). M2 (report) deferred to 9.3 / G9 (no ms gates) | - |
 | G5 stage 5 (GATES, H2 `camera`) | UNKNOWN | lead | `g5/` | - |
-| G6 stage 6 (GATES, T-C9, H2 `hit`) | UNKNOWN | lead | `g6/` | - |
-| G7 stage 7 (GATES, H2 `preview` = T-C4) | UNKNOWN | lead | `g7/` | - |
+| G6 stage 6 (GATES, T-C9, H2 `hit`) | UNKNOWN | lead | `g6/` | T-C9 waived: 6.1 dropped by its fallback (H2 `hit` FAIL), see the note before 6.2 |
+| G7 stage 7 (GATES, H2 `preview` = T-C4) | PASS | lead | 91d2b50: vitest 1114/1114, lint 0, tsc 0; `gate.sh g7 multipass post points xf camera preview` → `gate.g7.log`: PIN 33/33 exit 0, H2 legacy / multipass / post / points / xf / camera / preview all exit 0, no FAIL line | - |
 | G8 stage 8 (GATES, T-DOCPIN) | UNKNOWN | lead | `g8/` | - |
 | G9 regression (GATES, PIN, H2 on every row, tiles) | UNKNOWN | lead | `g9/` | - |
-| G10 stage 10 (GATES, T-C5a-c, T-C10, `e2e-ai.mjs`, one real AI session) | UNKNOWN | lead | `g10/` | - |
+| G10 stage 10 (GATES, T-C5a-c, T-C10, `e2e-ai.mjs`, one real AI session) | DEFERRED | lead | - | stage 10 deferred by the user 2026-12-05 |
 | U10 the done-criterion scene, from G and from the relay; the point count | UNKNOWN | the user | STATE | - |
 
 ### Rev 2's test list, unchanged (design L968-981; recheck condition 10)
