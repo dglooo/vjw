@@ -25,6 +25,7 @@ import { docs } from './edit'
 import { tiles } from './editor/tiles'
 import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
+import { caps } from './gl/caps'
 import { gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
 import { builds, flashOnsets, live, panel, prepare, warm } from './gl/live'
 import { postFor } from './gl/post'
@@ -316,6 +317,7 @@ const melody = createMelody(ctx.sampleRate, analyser4k.fftSize) // tonal, pitch,
 const mag4k = new Float32Array(analyser4k.frequencyBinCount)
 const hits = { kick: 0, snare: 0, hats: 0 } // ?debug: hits drained per drum, printed by the overlay
 if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets and the fades' transition, for DevTools and browser checks
+if (DEBUG) console.info('caps', caps) // ?debug: what this GPU can do (gl/caps.ts, GPU engine 2.1)
 // plan_camera CP1 (S1.2b): the camera's harness hooks — mask users, SegmentWorker constructions, frames posted to a
 // host; also on the probe and bench pages (their harnesses read it, camGpuMs under ?bench)
 if (DEBUG || /camprobe|bench/.test(location.search))
