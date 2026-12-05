@@ -578,7 +578,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing in a normal start.
 - **Needs:** nothing.
 
-#### S.2 [ ] `restorePlan` and the `vjw-ai` database
+#### S.2 [x] `restorePlan` and the `vjw-ai` database
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the boot rule is pure and tested; parked drafts and the ring have a store.
 - **Files:** `restore.ts` (new), `restore.test.ts` (new), `aidb.ts` (new: the two stores behind an injected interface, the pattern of `createLibrary(db, kv, ...)`).
@@ -588,6 +588,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing.
 - **Needs:** nothing.
+
+> **Drift from S.2 (merged):** the loss record is `Lost { stage: SceneId[]; flight?: SceneId; draft?: SceneDoc }` in localStorage `vjw.lost` (rev 3 C16 shape, not rev 2's `{ids, draft?, t}`); S.3 writes this shape. `restorePlan(lost, lib)` → `{ marks, park?, view: 'all', notice }` (`lib` = the LOADED library); a built-in in `flight` is ignored. `aidb.ts`: `vjw-ai` v1 with stores `ring` (keyPath ['id','n'], API is stage 10's) and `parked` (autoInc, newest 5); exports `aidb.park()` / `aidb.parked()`. `library.ts` exports `isBuiltin`. Notice text is English today («The graphics restarted after a GPU crash. Marked rework: …») — S.3 may switch it to Russian like S.1's notice.
 
 #### S.3 [ ] The loss handler and the boot wiring
 Invoke the `ponytail` skill (full) before writing code.
