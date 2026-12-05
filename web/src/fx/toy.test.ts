@@ -2,6 +2,9 @@ import { expect, test } from 'vitest'
 import { BUFFER_BYTES_MAX, bufferBytes, splitToy } from './toy'
 
 const transitions = import.meta.glob('./transitions/*.glsl', { query: '?raw', import: 'default', eager: true })
+const shaders = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+// catalog.ts's `lib` (the catalog imports the natives, which need the page's WebGL)
+const LIB = new Map(Object.entries(import.meta.glob('./lib/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([p, s]) => [p.slice('./lib/'.length, -'.glsl'.length), s]))
 const NO_LIB = new Map<string, string>()
 const MAIN = 'void mainImage(out vec4 o, in vec2 p) { o = vec4(1.0); }'
 const DEFAULT = ['audio', 'noise', 'noise', 'noise']
@@ -90,4 +93,16 @@ test('T-TOY7 // @points 100 is a warning in this build, and no pass', () => {
   expect(r.passes.map((p) => p.name)).toEqual(['image'])
   expect(r.issues).toEqual([])
   expect(r.warnings).toEqual([{ line: 1, msg: '"// @points 100" is a comment: "// @points" is not available in this build' }])
+})
+
+test('T-LIB1 every fx/lib/*.glsl opens with a licence or credit comment', () => {
+  expect([...LIB.keys()]).toEqual(expect.arrayContaining(['line', 'noise', 'raymarch', 'rot', 'sdf', 'tone']))
+  for (const [name, src] of LIB) expect(/^(\/\/.*\n)+/.exec(src)?.[0], name).toMatch(/Credit:|Licen[cs]e/)
+})
+
+test('T-EX1 the two multipass examples split with no issue and no warning, into their passes', () => {
+  for (const [file, names] of [['feedback-trails', ['A', 'image']], ['reaction-diffusion', ['A', 'B', 'C', 'D', 'image']]] as const) {
+    const r = splitToy(shaders[`../editor/shaders/${file}.glsl`], LIB)
+    expect({ issues: r.issues, warnings: r.warnings, passes: r.passes.map((p) => p.name) }, file).toEqual({ issues: [], warnings: [], passes: names })
+  }
 })
