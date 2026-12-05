@@ -4,6 +4,7 @@ import { SOURCE_IDS, type Binding } from './bind'
 import { defaults, parseLibrary, parseScene, type SceneDoc } from './doc'
 import type { EffectDef } from './fx/types'
 import { BUILTIN } from './scenes/builtin'
+import V1PIN from './doc.v1pin.jsonl?raw'
 
 const LAYER = { gen: { ref: 'native/tunnel' }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }
 const doc = (over: object = {}) => ({ v: 1, id: 'u-1', name: 'Mine', star: false, layers: [LAYER], ...over })
@@ -35,7 +36,6 @@ describe('parseScene', () => {
   test('rejections name the field', () => {
     expect(() => parseScene(doc({ v: 2 }))).toThrow(/^v: unsupported scene version 2/)
     expect(() => parseScene(doc({ layers: [] }))).toThrow(/^layers: /)
-    expect(() => parseScene(doc({ layers: Array(5).fill(LAYER) }))).toThrow(/^layers: /)
     expect(() => parseScene(withLayer({ blend: 'xor' }))).toThrow(/^layers\[0\]\.blend: /)
     expect(() => parseScene(withLayer({ mask: 'face' }))).toThrow(/^layers\[0\]\.mask: /)
     expect(() => parseScene(withLayer({ clip: 'person' }))).toThrow(/^layers\[0\]\.clip: /)
@@ -101,6 +101,37 @@ describe('parseScene', () => {
     expect(parseScene(doc())).not.toHaveProperty('post')
     // a stored doc (parseScene's key order) serialises exactly as before: the built-ins' sources order some keys otherwise
     for (const d of [doc({ created: 1, genre: 'dnb' }), withLayer({ mask: 'person', clip: 'inside' }), ...BUILTIN.map(parseScene)]) expect(JSON.stringify(parseScene(JSON.parse(JSON.stringify(d))))).toBe(JSON.stringify(d))
+  })
+
+  test('T-L8 layers: 8 parse, 9 fail', () => {
+    expect(parseScene(doc({ layers: Array(8).fill(LAYER) })).layers).toHaveLength(8)
+    expect(() => parseScene(doc({ layers: Array(9).fill(LAYER) }))).toThrow(/^layers: not an array of 1\.\.8 layers/)
+  })
+
+  test('T-XFD1 xf: x, y clamp to 0..1, scale to .1..4, rot to -180..180; its four bind keys parse; a bad xf names the field', () => {
+    const xf = { x: 0.25, y: 0.75, scale: 0.5, rot: -90 }
+    const bind = { x: B, y: B, scale: B, rot: B }
+    expect(parseScene(withLayer({ xf, bind }))).toStrictEqual(withLayer({ xf, bind }))
+    expect(parseScene(withLayer({ xf: { x: -1, y: 2, scale: 0, rot: 270 } })).layers[0].xf).toStrictEqual({ x: 0, y: 1, scale: 0.1, rot: 180 })
+    expect(parseScene(withLayer({ xf: { x: 1.5, y: -0.5, scale: 9, rot: -720 } })).layers[0].xf).toStrictEqual({ x: 1, y: 0, scale: 4, rot: -180 })
+    expect(parseScene(withLayer({ xf: { ...xf, junk: 1 } })).layers[0].xf).toStrictEqual(xf)
+    expect(parseScene(doc()).layers[0]).not.toHaveProperty('xf')
+    expect(() => parseScene(withLayer({ xf: { x: 0.5, y: 0.5, scale: 1 } }))).toThrow(/^layers\[0\]\.xf\.rot: /)
+    expect(() => parseScene(withLayer({ xf: { ...xf, scale: NaN } }))).toThrow(/^layers\[0\]\.xf\.scale: /)
+    expect(() => parseScene(withLayer({ xf: [0.5, 0.5, 1, 0] }))).toThrow(/^layers\[0\]\.xf: not an object/)
+    expect(() => parseScene(withLayer({ bind: { rot: { ...B, amount: 'x' } } }))).toThrow(/^layers\[0\]\.bind\.rot\.amount: /)
+  })
+
+  test('T-NAME1 a layer name: 1..32 chars of a-z, 0-9, _ and -; anything else names the field', () => {
+    for (const name of ['a', 'arch', 'layer_2', 'x-y', '0', 'a'.repeat(32)]) expect(parseScene(withLayer({ name })), name).toStrictEqual(withLayer({ name }))
+    for (const name of ['', 'a'.repeat(33), 'Arch', 'a b', 'a.b', 'a:b', 'é', ' a', 'a\n', 5, null, true, ['a']]) expect(() => parseScene(withLayer({ name })), String(name)).toThrow(/^layers\[0\]\.name: /)
+    expect(parseScene(doc()).layers[0]).not.toHaveProperty('name')
+  })
+
+  test('T-V1PIN a stored copy of 5 shipped built-ins (doc.v1pin.jsonl, the parser before GPU engine 4.1) round-trips byte-equal', () => {
+    const lines = V1PIN.trimEnd().split('\n')
+    expect(lines).toHaveLength(5)
+    for (const s of lines) expect(JSON.stringify(parseScene(JSON.parse(s)))).toBe(s)
   })
 
   test('code may be exactly CODE_MAX chars; opacity, speed and res clamp', () => {

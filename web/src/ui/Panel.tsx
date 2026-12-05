@@ -4,7 +4,7 @@ import { activePreset } from '../audio/settings'
 import { PRESETS, type PresetId } from '../audio/presets'
 import { BAND_COUNT } from '../audio/energy'
 import { BIND_DEFAULTS, bindable, PHASES, sourceGroups, type Binding, type Shape } from '../bind'
-import { defaults, TEXT_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneId } from '../doc'
+import { defaults, LAYERS_MAX, TEXT_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneId } from '../doc'
 import { POST } from '../edit'
 import { catalog, toyDef } from '../fx/catalog'
 import { donorChain } from '../fx/syn'
@@ -24,7 +24,6 @@ import { store, type UiSnapshot } from '../store'
 import './panel.css'
 
 const GPU_BUDGET = 5 // ms per scene (CP4's bench gate): the hint turns amber above 80 % of it, red above it
-export const LAYERS_MAX = 4 // doc.ts's limit
 const BLENDS: readonly Blend[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge']
 const SHAPES: readonly Shape[] = ['sine', 'tri', 'saw', 'square', 'random']
 /** A float input whose range is one turn (a hue, an angle, a phase): a clock bound to it wraps; any other clamps. */

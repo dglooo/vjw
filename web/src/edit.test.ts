@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { Binding } from './bind'
 import { parseScene, type LayerDoc, type SceneDoc } from './doc'
-import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, POST, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setPost, setValue, setValues } from './edit'
+import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, POST, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setName, setPost, setValue, setValues, setXf } from './edit'
 
 const B: Binding = { source: 'bass', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 }
 const layer = (ref: string, over: Partial<LayerDoc> = {}): LayerDoc => ({ gen: { ref }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, ...over })
@@ -41,35 +41,42 @@ test('the first edit clones the built-in under its id and marks it dirty; later 
 test('dirty: a refused edit neither clones nor marks; a saved scene is marked again by its next edit', () => {
   const one = builtin()
   expect(removeLayer(one, 0)).toBe(false)
-  const four = builtin([layer('a'), layer('b'), layer('c'), layer('d')])
-  expect(addLayer(four, { ref: 'e' })).toBe(false)
-  expect(insertLayer(four, layer('e'), 0)).toBe(false)
+  const full = builtin([...'abcdefgh'].map((r) => layer(r)))
+  expect(addLayer(full, { ref: 'i' })).toBe(false)
+  expect(insertLayer(full, layer('i'), 0)).toBe(false)
   expect(docs.size).toBe(0)
   expect(dirty.size).toBe(0)
-  setBlend(four, 1, 'add')
-  expect(dirty.has(four.id)).toBe(true)
-  dirty.delete(four.id) // saved (S6)
-  setBlend(cur(four), 1, 'screen')
-  expect(dirty.has(four.id)).toBe(true)
-  expect(cur(four).layers.map((l) => l.blend)).toEqual(['normal', 'screen', 'normal', 'normal'])
+  setBlend(full, 1, 'add')
+  expect(dirty.has(full.id)).toBe(true)
+  dirty.delete(full.id) // saved (S6)
+  setBlend(cur(full), 1, 'screen')
+  expect(dirty.has(full.id)).toBe(true)
+  expect(cur(full).layers.map((l) => l.blend)).toEqual(['normal', 'screen', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal'])
 })
 
-test('addLayer: up to 4 layers, each new one on top at normal, opacity 1', () => {
+test('addLayer: up to 8 layers, each new one on top at normal, opacity 1', () => {
   const b = builtin()
-  expect(addLayer(b, { ref: 'g1' })).toBe(true)
-  expect(addLayer(cur(b), { ref: 'g2' })).toBe(true)
-  expect(addLayer(cur(b), { ref: 'g3' })).toBe(true)
-  expect(addLayer(cur(b), { ref: 'g4' })).toBe(false)
-  expect(refs(b)).toEqual(['native/tunnel', 'g1', 'g2', 'g3'])
-  expect(cur(b).layers[3]).toStrictEqual(layer('g3'))
+  for (let i = 1; i < 8; i++) expect(addLayer(cur(b), { ref: `g${i}` })).toBe(true)
+  expect(addLayer(cur(b), { ref: 'g8' })).toBe(false)
+  expect(refs(b)).toEqual(['native/tunnel', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'])
+  expect(cur(b).layers[7]).toStrictEqual(layer('g7'))
 })
 
-test('insertLayer: at any index (0 = bottom), up to 4 layers', () => {
-  const b = builtin([layer('a'), layer('b')])
+test('insertLayer: at any index (0 = bottom), up to 8 layers', () => {
+  const b = builtin([...'abcdef'].map((r) => layer(r)))
   expect(insertLayer(b, layer('x'), 0)).toBe(true)
   expect(insertLayer(cur(b), layer('y'), 2)).toBe(true)
   expect(insertLayer(cur(b), layer('z'), 1)).toBe(false)
-  expect(refs(b)).toEqual(['x', 'a', 'y', 'b'])
+  expect(refs(b)).toEqual(['x', 'a', 'y', 'b', 'c', 'd', 'e', 'f'])
+})
+
+test('T-C8b (part 1) a layer name survives addLayer and moveLayer: it moves with its layer', () => {
+  const b = builtin([layer('a', { name: 'arch' }), layer('b')])
+  addLayer(b, { ref: 'c' })
+  expect(cur(b).layers.map((l) => l.name)).toEqual(['arch', undefined, undefined])
+  moveLayer(cur(b), 0, 2)
+  expect(cur(b).layers.map((l) => [l.gen.ref, l.name])).toEqual([['b', undefined], ['c', undefined], ['a', 'arch']])
+  expect(parseScene(cur(b)).layers[2].name).toBe('arch')
 })
 
 test('removeLayer: removes that one layer and returns it, never the last', () => {
@@ -127,6 +134,8 @@ const roundTrips: [string, (d: SceneDoc) => (c: SceneDoc) => unknown][] = [
   ['setBlend', (d) => { const old = setBlend(d, 2, 'add'); return (c) => setBlend(c, 2, old) }],
   ['setMask', (d) => { const old = setMask(d, 2, 'person'); return (c) => setMask(c, 2, old) }],
   ['setClip', (d) => { const old = setClip(d, 2, 'inside'); return (c) => setClip(c, 2, old) }],
+  ['setXf', (d) => { const old = setXf(d, 2, { x: 0.25, y: 0.5, scale: 0.5, rot: 45 }); return (c) => setXf(c, 2, old) }],
+  ['setName', (d) => { const old = setName(d, 2, 'arch'); return (c) => setName(c, 2, old) }],
   ['setGenre', (d) => { const old = setGenre(d, 'house'); return (c) => setGenre(c, old) }],
   ['addFx at', (d) => { addFx(d, 1, { ref: 'x' }, 1); return (c) => removeFx(c, 1, 1) }],
   ['removeFx', (d) => { const n = removeFx(d, 1, 0); return (c) => addFx(c, 1, n, 0) }],
