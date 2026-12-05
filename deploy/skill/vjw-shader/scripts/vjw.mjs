@@ -1,7 +1,7 @@
 // The vjw-shader skill's CLI (../SKILL.md): drives the G shader editor open in the VeeJay Wizard site through the site's
 // AI relay. Node ≥ 18, built-ins only (a standalone copy of the project's web/scripts/ai-shader.mjs, remote only).
 //   node vjw.mjs push <file.glsl> [name] [--no-still]   the code into the editor: "Playing" + "still: <png beside the file>",
-//                                                       or "line N: msg" lines
+//                                                       or "line N: msg" / "B:N msg" lines; "warning: line N: msg" lines
 //   node vjw.mjs state                                  the editor's code, its last errors, who wrote it last (JSON)
 //   node vjw.mjs export <name>                          the editor's shader as <name>.glsl, downloaded in the user's browser
 //   node vjw.mjs guide                                  the full guide (markdown; no token needed)
@@ -71,7 +71,8 @@ export async function main(args, { env = process.env, fetch = globalThis.fetch, 
       await writeFile(file, Buffer.from(r.png.slice(PNG.length), 'base64'))
       r.still = file
     }
-    for (const e of r.errors ?? []) log(e.line ? `line ${e.line}: ${e.msg}` : e.msg)
+    for (const e of r.errors ?? []) log(`${e.pass ? `${e.pass}${e.line ? `:${e.line}` : ''} ` : e.line ? `line ${e.line}: ` : ''}${e.msg}`) // B:12 msg: a pass's
+    for (const w of r.warnings ?? []) log(`warning: ${w.line ? `line ${w.line}: ` : ''}${w.msg}`)
     if (r.status) log(r.status)
     if (r.still) log(`still: ${r.still}`)
   } else if (cmd === 'export') {

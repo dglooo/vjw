@@ -262,9 +262,17 @@ The four tables come from `node scripts/shaders.mjs`, which reads each file's he
 - Author: Michael Feldstein. URL: https://github.com/msfeldstein/interactive-shader-format-js. License: MIT ("Copyright (c) 2025 Michael Feldstein").
 - The file keeps the repo's MIT text as its header, followed by the list of our changes.
 
+### The `#include` library
+
+`src/fx/lib/<name>.glsl`, pasted into a shader editor toy by `#include <name>` (`src/fx/toy.ts`). Each file opens with its credit line, then keeps the library's own header.
+- `noise.glsl`: webgl-noise `noise2D.glsl`, `noise3D.glsl` and `noise3Dgrad.glsl` (Ian McEwan, Ashima Arts; maintainer Stefan Gustavson), https://github.com/ashima/webgl-noise, https://github.com/stegu/webgl-noise. MIT. Copied from `donor/webgl-noise/src/` with each file's header; the helpers repeated across the files are kept once.
+- `sdf.glsl`: hg_sdf (Mercury, version 2021-07-28), https://mercury.sexy/hg_sdf. Dual-licensed `MIT OR CC-BY-NC-4.0`, used under MIT ("Copyright (c) 2011-2021 Mercury Demogroup"). Copied from `donor/hg_sdf/hg_sdf.glsl` with its licence header: the helpers, the primitives and the domain operators; ported to GLSL ES 3.00 (float literals; the PI / TAU / PHI / saturate macros replaced by `HG_PI`, `HG_PHI` and a clamp).
+- `tone.glsl`: Khronos PBR Neutral, `PBR_Neutral/pbrNeutral.glsl` of https://github.com/KhronosGroup/ToneMapping, Copyright 2024 The Khronos Group, Inc., Apache-2.0. Verbatim with its header, as `src/gl/finish.ts` holds it.
+- `line.glsl`, `rot.glsl`, `raymarch.glsl`: VeeJay Wizard (own, MIT). `raymarch.glsl`'s normal is after Inigo Quilez, https://iquilezles.org/articles/normalsSDF/ (MIT), rewritten.
+
 ### Inlined libraries
 
-No `#include` machinery: each file carries its own copy, with the library's header.
+Each file below carries its own copy, with the library's header.
 - webgl-noise, MIT ("Copyright (C) 2011 by Ashima Arts (Simplex noise)", "Copyright (C) 2011-2016 by Stefan Gustavson (Classic noise and others)"). URLs: https://github.com/ashima/webgl-noise, https://github.com/stegu/webgl-noise.
   - `snoise` (`noise2D.glsl`, Ian McEwan, Ashima Arts) in `own/domain-warp.fs` and `own/ink.fs`.
   - `srdnoise` with `rgrad2`, `permute` and `mod289` (`psrdnoise2D.glsl`, Stefan Gustavson) in `own/smoke.fs`.
@@ -422,7 +430,7 @@ The factory presets (2026-11-21): `src/vs3/presets.json`, written by `scripts/vs
 
 ## Shader editor examples
 
-`src/editor/shaders/*.glsl`, the shader editor's examples menu (`src/editor/Shader.tsx`). Seven are Shadertoy shaders copied from `donor/vs3/visual_kit/src/lib/shader-examples.js`. The friends took them from public GitHub copies of the Shadertoy sources and checked each licence on 2026-11-12 (their `THIRD-PARTY-NOTICES.txt`). Each file keeps its own licence header. Above that header, our two lines name the source and end in `Credit: …`, the donor's credit, which the scene node stores. The donor gives no Shadertoy URLs. ⚠️ Add each Shadertoy page URL when it is confirmed. `new.glsl` is ours (MIT).
+`src/editor/shaders/*.glsl`, the shader editor's examples menu (`src/editor/Shader.tsx`). Seven are Shadertoy shaders copied from `donor/vs3/visual_kit/src/lib/shader-examples.js`. The friends took them from public GitHub copies of the Shadertoy sources and checked each licence on 2026-11-12 (their `THIRD-PARTY-NOTICES.txt`). Each file keeps its own licence header. Above that header, our two lines name the source and end in `Credit: …`, the donor's credit, which the scene node stores. The donor gives no Shadertoy URLs. ⚠️ Add each Shadertoy page URL when it is confirmed. `new.glsl`, `feedback-trails.glsl` and `reaction-diffusion.glsl` are ours (MIT).
 
 | file | author | source | licence |
 |---|---|---|---|
@@ -434,3 +442,5 @@ The factory presets (2026-11-21): `src/vs3/presets.json`, written by `scripts/vs
 | `glitter-grove.glsl` (Galactic Glitter Grove) | mrange | donor/vs3/visual_kit/src/lib/shader-examples.js (the friends' `App:` zero-inits kept) | CC0 |
 | `topologica.glsl` | Otavio Good | donor/vs3/visual_kit/src/lib/shader-examples.js | CC0 |
 | `new.glsl` | VeeJay Wizard | ours | MIT |
+| `feedback-trails.glsl` | VeeJay Wizard (includes `noise`, `line`, `tone`: see The `#include` library) | ours | MIT |
+| `reaction-diffusion.glsl` | VeeJay Wizard; the Gray-Scott model (Pearson 1993) with Karl Sims' rates, as `own/reaction-diffusion.fs` | ours | MIT |

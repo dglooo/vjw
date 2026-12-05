@@ -1,7 +1,7 @@
 // The AI channel's CLI (docs/ai-shader-guide.md): drives the user's open G editor from a shell, through the dev server
 // (vite.config.ts aiChannel) or the published site's relay (deploy/ai-relay.mjs).
 // usage (cwd = web/):
-//   node scripts/ai-shader.mjs push <file.glsl> [name]      the code into the editor: "Playing" + the still's path, or the errors by line
+//   node scripts/ai-shader.mjs push <file.glsl> [name]      the code into the editor: "Playing" + the still's path, or the errors by line ("B:12 msg": buffer B's); its warnings
 //   node scripts/ai-shader.mjs export <name> [--overwrite]  the editor's shader as <name>.glsl: dev into web/user-shaders/, remote into the user's downloads
 //   node scripts/ai-shader.mjs state                        the editor's code, its last errors, author, scene (JSON)
 //   node scripts/ai-shader.mjs list                         the files in web/user-shaders/, newest first (JSON; dev only)
@@ -36,7 +36,8 @@ if (cmd === 'push' && arg) {
     await writeFile(f, Buffer.from(r.png.slice(PNG.length), 'base64'))
     r.still = fileURLToPath(f)
   }
-  for (const e of r.errors ?? []) console.log(e.line ? `line ${e.line}: ${e.msg}` : e.msg)
+  for (const e of r.errors ?? []) console.log(`${e.pass ? `${e.pass}${e.line ? `:${e.line}` : ''} ` : e.line ? `line ${e.line}: ` : ''}${e.msg}`) // G's form: B:12 msg
+  for (const w of r.warnings ?? []) console.log(`warning: ${w.line ? `line ${w.line}: ` : ''}${w.msg}`)
   if (r.status) console.log(r.status)
   if (r.still) console.log(`still: ${r.still}`)
   out(r)

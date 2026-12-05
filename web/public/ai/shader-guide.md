@@ -18,7 +18,7 @@
 
 | Call | Body | Answer |
 |---|---|---|
-| `POST /__ai/shader` | `{ "code": "<GLSL>", "name"?: "…" }` | `{ "ok": true, "status": "Playing", "errors": [], "still": "/abs/path.png" }` or `{ "ok": false, "errors": [{ "line": 7, "msg": "'x' : undeclared identifier" }], "status": "…" }` |
+| `POST /__ai/shader` | `{ "code": "<GLSL>", "name"?: "…" }` | `{ "ok": true, "status": "Playing", "errors": [], "warnings": [], "still": "/abs/path.png" }` or `{ "ok": false, "errors": [{ "line": 7, "msg": "'x' : undeclared identifier" }], "warnings": [], "status": "…" }` |
 | `POST /__ai/export` | `{ "name": "Neon tunnel", "overwrite"?: true }` | `{ "ok": true, "file": "/abs/web/user-shaders/Neon tunnel.glsl" }`; an existing file without `overwrite` answers 409 |
 | `GET /__ai/state` | – | `{ "ok": true, "code": "…", "errors": […], "author": "AI" \| "user", "scene": "New shader", "source"?: "<saved scene>" }` |
 | `GET /__ai/list` | – | `{ "ok": true, "files": ["Neon tunnel.glsl", …] }`, newest first |
@@ -26,12 +26,14 @@
 | `GET /__ai/guide` | – | this file |
 
 - `push` puts the code into the editor field (the user sees it) and compiles it, as if typed. A good shader plays at once; the still is a PNG of the stage (≤ 640 px wide) taken about 1.5 s later. Open it to see what you made.
-- A bad shader answers its errors by line (lines of YOUR code). The last good shader keeps playing.
+- A bad shader answers its errors by line (lines of YOUR code). The last good shader keeps playing. In a code with sections (§ 7) an error also names its pass: `{ "pass": "B", "line": 12, "msg": "…" }`.
+- `warnings` (`[{ "line": 3, "msg": "…" }]`, always present): lines that look like a directive but are not one (§ 7). They stay comments and never block the swap; fix them anyway.
 - The answer waits for the editor at most 10 s. `code`: text, 1 to 65 536 characters.
 - The CLI (from `web/`; `VJW_URL` changes the server):
 
 ```sh
-node scripts/ai-shader.mjs push my.glsl [name] # prints "Playing" + "still: <path>", or "line N: msg" lines; exit 1 on errors
+node scripts/ai-shader.mjs push my.glsl [name] # prints "Playing" + "still: <path>", or "line N: msg" / "B:N msg" lines (a pass's);
+                                                # "warning: line N: msg" lines either way; exit 1 on errors
                                                 # name: titles an unsaved draft (Save as… offers it)
 node scripts/ai-shader.mjs export "Neon tunnel" [--overwrite]
 node scripts/ai-shader.mjs state                # JSON: the code the user sees now, its errors, who wrote it last
@@ -51,14 +53,14 @@ node scripts/ai-shader.mjs list
 
 ## 2. What exists: the shader contract
 
-A Shadertoy-style **single pass** in GLSL ES 3.00 (WebGL2). Write only `mainImage`; the app adds `#version`, the uniforms and `main()`.
+A Shadertoy-style pass in GLSL ES 3.00 (WebGL2). Write only `mainImage`; the app adds `#version`, the uniforms and `main()`. Several passes (buffers A–D), `#include` and the library: § 7.
 
 ```glsl
 void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (0,0) bottom left; alpha is forced to 1
 ```
 
 - `vec3 iResolution` (px, z = 1) · `float iTime` (s, the layer's clock) · `float iTimeDelta` · `int iFrame` · `float iFrameRate` · `vec4 iDate` · `float iSampleRate`.
-- `vec4 iMouse` is always 0. `HW_PERFORMANCE` is defined as 1. No Buffer A–D tabs, no cubemaps, no keyboard texture.
+- `vec4 iMouse` is always 0. `HW_PERFORMANCE` is defined as 1. Buffers A–D are sections of the one code (§ 7); no cubemaps, no keyboard texture.
 - **`iChannel0` = the sound, 512 × 2, one channel (`.r`), linear filtering:**
   - row 0 (`y = 0.25`): the spectrum, 512 bins from 0 Hz to Nyquist; bin `i` is `i · sampleRate / 1024` Hz (≈ 47 Hz at 48 kHz). The value is `0..1` for −100…−30 dB, no smoothing (it jitters frame to frame).
   - row 1 (`y = 0.75`): the waveform, 512 samples, `0.5` = silence.
@@ -71,7 +73,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
   - `voice`, 0..1: a vocal-activity estimate, about 0.25 = on. **It also opens on synth leads** (on up to two thirds of lead-only passages), so read it as "a singing-like sound", not as words. For a mouth or a face glow; not a gate.
   - With the analysis off (A), a bound slider rests at its own stored value.
 - **MUSIC_TIME:** a shader made in the editor runs its layer's clock on the music: `iTime` advances at 0.6× between kicks and leaps to 2× on each kick (back in 0.3 s). Animate with `iTime` and the picture surges on the beat by itself. The user may change it in the editor (L).
-- **Examples** in the editor's menu: new, apollonian, glitter grove, golden tunnel, menger sponge, star nest, topologica, treasure (`web/src/editor/shaders/`; each names its author and licence).
+- **Examples** in the editor's menu: new, apollonian, feedback trails, glitter grove, golden tunnel, menger sponge, reaction diffusion, star nest, topologica, treasure (`web/src/editor/shaders/`; each names its author and licence). Feedback trails and reaction diffusion are multipass (§ 7).
 - **The flash limiter:** a shader's frame-mean brightness (Rec. 709 luma, 0..1) may change by at most 0.06 per frame at 60 fps (WCAG 2.3.1 safety; the project counts a step over 0.10 as a flash). Faster changes are blended from the last frame, so a strobe turns into a soft grey pulse and a beat flash into a slow swell.
 
 ## 3. What you may do
@@ -86,7 +88,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
 - **No light driven straight by the sound.** Never map the spectrum or waveform to brightness, exposure, background colour or a full-frame colour change. Let the sound move shapes (size, position, rotation, distortion, density). The limiter cuts such light anyway, and it will look dull.
 - **No strobes, no full-frame flashes, no fast black/white alternation**, whatever drives them (time, kicks, `iFrame`).
 - **Frame budget:** under about 5 ms per frame at 1080p on a laptop GPU. At most about 100 raymarch steps, 8 fractal iterations per step, 4 nested loops. Prefer analytic shapes and `smoothstep` to loops.
-- **GLSL only.** No JavaScript, no network, no `#include`, no textures from files.
+- **GLSL only.** No JavaScript, no network, no textures from files. `#include` takes only the library's names (§ 7).
 - **Files:** write only through `export` (into `web/user-shaders/`; remote: the user's downloads). Never touch other files of the project.
 - No secrets, keys or personal data in shader comments.
 
@@ -126,3 +128,52 @@ The header block (the first lines up to the blank line) is written by `export` a
 5. A comment line names what it is and its credit (`Credit: own work`, or the author and licence of what you adapted).
 6. The sliders (`// = default`) have sensible defaults.
 7. The user agreed. Then `export "<Name>"` and tell them: "Saved to web/user-shaders/<Name>.glsl (remote: your downloads); press Save as… to keep it as a scene".
+
+## 7. Multipass, channels and `#include`
+
+A code without a section line is one pass, as in § 2. Section lines cut it into passes, drawn in the order written every frame:
+
+| Line | Makes |
+|---|---|
+| `// @common` | text put before every pass: functions, constants, sliders |
+| `// @buffer A` … `// @buffer D` | a pass that draws into buffer A–D: half-float RGBA where the GPU allows (values above 1 and below 0 kept), at the stage's size, or at a fixed size: `// @buffer A 640x360`. `iResolution` is the size the pass draws |
+| `// @image` | the pass that draws the picture: one, and a code with buffers needs it |
+| `// @channel0` … `// @channel3` + `audio`, `noise` or `A`–`D` | inside a pass: what its `iChannelN` reads. Default: 0 `audio`, 1–3 `noise` |
+
+- A pass that reads a buffer sees its own last frame, an earlier pass's new frame, or a later pass's last frame (Shadertoy's rule). Read it with `texture(iChannelN, fragCoord / iResolution.xy)` when the sizes match; its size is `textureSize(iChannelN, 0)` (`iChannelResolution` holds only the sound's and the noise's).
+- A buffer starts black and `iFrame` is 0 on the shader's first frame: set a start state with `if (iFrame == 0)`. Every pass's alpha is 1: keep data in `.rgb`.
+- Text above the first section line is the image pass, unless it holds only comments and blank lines (a header). **Put sliders in `// @common` or inside a section**: a slider above the first section makes a second image pass, an error.
+- Only the image pass reaches the stage, through the flash limiter (§ 2). A buffer may hold any light; § 4 still holds for the picture.
+- **The 256 MB cap:** one shader's buffers hold at most 268 435 456 bytes, 16 bytes a pixel each (two half-float RGBA copies). One stage-size buffer at 1920 × 1080 is 33 MB; `// @buffer A 512x512` is 4 MB. Over the cap the shader is refused with the bytes it needs (after a resize: it draws black).
+- **Errors** name the pass and the line of your code: `B:12 'x' : undeclared identifier` (push: `"pass": "B"`). Also errors: an unknown include, a buffer named twice, a second image pass, a channel that reads a buffer the code does not have.
+- **Warnings** never block: a word one letter from a directive (`// @bufer A`), a directive with bad arguments (`// @buffer E`, `// @channel1 video`), a `// @channelN` line in `// @common`, a form this build lacks (`// @points`). Each such line stays a comment. Other `// @…` comments (`// @param`) are plain comments.
+
+`#include <name>` on its own line, in `// @common` or in a pass, pastes a library file once per pass; error lines stay those of your code. Do not define its names yourself. The library (`web/src/fx/lib/`):
+
+| Name | Gives | Source, licence |
+|---|---|---|
+| `noise` | `snoise(vec2)`, `snoise(vec3)`: simplex noise, −1..1; `snoise(vec3 v, out vec3 g)`: the same and its gradient (curl: `vec2(g.y, -g.x)`); helpers `mod289`, `permute`, `taylorInvSqrt` | webgl-noise (Ian McEwan, Ashima Arts; Stefan Gustavson), MIT |
+| `sdf` | hg_sdf: `fSphere`, `fPlane`, `fBox`, `fBox2`, `fCylinder`, `fCapsule`, `fTorus`, `fCircle`, `fDisc`, `fCone`, `fHexagonCircumcircle`, `fOctahedron`, `fDodecahedron`, `fIcosahedron`, …; `pR`, `pR45`, `pMod1`, `pModMirror1`, `pModPolar`, `pMod2`, `pModGrid2`, `pMod3`, `pMirror`, `pMirrorOctant`, `pReflect`, …; `sgn`, `vmax`, `vmin`, `square`; `HG_PI`, `HG_PHI` (no `PI`) | hg_sdf (Mercury), MIT |
+| `line` | `lineD(p, a, b)`: the distance to a segment; `lineAA(fragCoord, a, b, widthPx)`: its coverage, a 1 px smooth edge | VeeJay Wizard |
+| `tone` | `PBRNeutralToneMapping(col)`: light above ~0.76 rolls off toward 1, hue kept (for a buffer's sums above 1) | Khronos PBR Neutral, Apache-2.0 |
+| `rot` | `rot2(a)` (mat2), `rotAxis(axis, a)` (mat3), `quat(axis, a)`, `qmul(a, b)`, `qrot(q, v)` | VeeJay Wizard |
+| `raymarch` | you write `float map(vec3 p)`; `raymarch(ro, rd)`: the hit distance or −1.0; `raymarchNormal(p)`. `#define MARCH_STEPS` (100) or `MARCH_FAR` (50.0) above the include to change them | VeeJay Wizard |
+
+```glsl
+// Comet: buffer A keeps its last frame, fading; the image shows it. Credit: own work.
+// @common
+uniform float fade; // = 0.03
+// @buffer A
+// @channel1 A
+#include <line>
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 c = 0.5 * iResolution.xy + 0.3 * iResolution.y * vec2(cos(iTime), sin(1.7 * iTime));
+    vec3 last = texture(iChannel1, fragCoord / iResolution.xy).rgb * (1.0 - fade);
+    fragColor = vec4(last + vec3(0.3, 0.8, 1.0) * lineAA(fragCoord, c, c, 12.0), 1.0);
+}
+// @image
+// @channel0 A
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    fragColor = vec4(texture(iChannel0, fragCoord / iResolution.xy).rgb, 1.0);
+}
+```
