@@ -138,12 +138,14 @@ function toyLog(src: string, type: GLenum, prefixLines: number, pass?: string) {
   return log.replace(/(ERROR|WARNING): (\d+):(\d+)/g, (_, k: string, s: string, n: string) => `${k}: ${pass ?? s}:${Number(n) - prefixLines}`)
 }
 /** A toy node's passes (fx/toy.ts) once it can play at `size`, every pass compiled into program()'s cache; else why not:
- *  its issues (as ERROR lines: the shader editor lists them by line), its buffers above BUFFER_BYTES_MAX (refused
- *  before any allocation), or the first failing pass's compile log. A geometry pass's log is its vertex stage's, named
- *  `points` / `lines` (one of each per code). A code of geometry passes only plays: run() clears its output first. */
+ *  its issues (as ERROR lines: the shader editor lists them by line), an `f32` buffer on a GPU without RGBA32F targets,
+ *  its buffers above BUFFER_BYTES_MAX (both refused before any allocation), or the first failing pass's compile log. A
+ *  geometry pass's log is its vertex stage's, named `points` / `lines` (one of each per code). A code of geometry
+ *  passes only plays: run() clears its output first. */
 function toyPasses(n: NodeDoc, size: readonly [number, number]): readonly ToyPass[] | string {
   const def = toyDef(n), { passes, issues } = splitToy(n.code ?? '', lib)
   if (issues.length) return issues.map((x) => `ERROR: ${x.pass ?? 0}:${x.line ?? 0}: ${x.msg}`).join('\n')
+  if (!caps.f32 && passes.some((p) => p.f32)) return 'this GPU has no 32-bit float targets'
   const bytes = bufferBytes(passes, size)
   if (bytes > BUFFER_BYTES_MAX) return `the buffers need ${bytes} bytes at ${size.join('x')}: a shader holds at most ${BUFFER_BYTES_MAX}`
   const bad = def.passes.find((p) => !program(p.vs ?? def.vs, p.fs ?? def.fs))
@@ -440,7 +442,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     }
     const at = pairsByTarget(passes) // passes naming one TARGET share a pair, built to its first pass's FLOAT/PERSISTENT
     const tex = (p: PassDef) => ({ ...(p.filter === 'nearest' && { minMag: gl.NEAREST }), ...(p.filter === 'mipmap' && { min: gl.LINEAR_MIPMAP_LINEAR }), ...(p.wrap && { wrap: gl.REPEAT }) }) // a synScene TARGET's sampling
-    const pairs = passes.map((p, j) => (at[j] === j ? [renderTarget(p.float, p.persistent, tex(p)), renderTarget(p.float, p.persistent, tex(p))] : null))
+    // an `f32` pair (a toy's, always sized: fx/toy.ts) is fitted to its own size only, so no resize resamples it (C12)
+    const pairs = passes.map((p, j) => (at[j] === j ? [renderTarget(p.f32 ? 'f32' : p.float, p.persistent, tex(p)), renderTarget(p.f32 ? 'f32' : p.float, p.persistent, tex(p))] : null))
     const x: Node = {
       def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter(held) : undefined, toy: tp,
       passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: program(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),

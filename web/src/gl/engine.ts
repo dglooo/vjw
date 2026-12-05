@@ -92,11 +92,13 @@ void main() {
 }`)
 
 /** A color-only target, linear filtering, clamped (`tex`: twgl's min/minMag/wrap otherwise, kept across fit()): RGBA8, or
- *  half-float with `hdr` where the GPU renders to it. A
+ *  half-float with `hdr` where the GPU renders to it, or with `'f32'` RGBA32F, nearest (a toy's `f32` state buffer, GPU
+ *  engine 3.3: drawn without blending; the caller checks caps.f32 first). A
  *  `persistent` one keeps its content when fit() resizes it, resampled into the new size (design E2: trails survive a
  *  governor step). Every target starts cleared: WebGL zero-fills new textures. fit() may leave the target bound. */
-export function renderTarget(hdr = false, persistent = false, tex: { min?: number; minMag?: number; wrap?: number } = {}) {
-  const attach = [{ ...(hdr && HALF ? { internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT } : { format: gl.RGBA, type: gl.UNSIGNED_BYTE }), ...tex }]
+export function renderTarget(hdr: boolean | 'f32' = false, persistent = false, tex: { min?: number; minMag?: number; wrap?: number } = {}) {
+  const fmt = hdr === 'f32' ? { internalFormat: gl.RGBA32F, format: gl.RGBA, type: gl.FLOAT, minMag: gl.NEAREST } : hdr && HALF ? { internalFormat: gl.RGBA16F, format: gl.RGBA, type: gl.HALF_FLOAT } : { format: gl.RGBA, type: gl.UNSIGNED_BYTE }
+  const attach = [{ ...fmt, ...tex }]
   const fb = createFramebufferInfo(gl, attach, 1, 1)
   return Object.assign(fb, {
     fit(w: number, h: number) {
