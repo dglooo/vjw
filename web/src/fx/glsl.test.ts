@@ -32,6 +32,37 @@ describe('toyDef', () => {
       expect(toyDef(n), code.slice(0, 60)).toEqual(today(n))
     })
   })
+
+  test('T-DEF1 two buffers and an image: 3 passes in the order written, their targets, sizes, channels and programs', () => {
+    const main = (body: string) => `void mainImage(out vec4 c, in vec2 p) { c = ${body}; }`
+    const def = toyDef({ ref: 'toy/t-def1', code: [
+      '// @buffer A 64x32', '// @channel0 A', main('texture(iChannel0, p / iResolution.xy) + 0.1'),
+      '// @buffer B', '// @channel1 A', 'uniform float gain; // = 0.5', main('gain * texture(iChannel1, p / iResolution.xy)'),
+      '// @image', '// @channel0 B', main('texture(iChannel0, p / iResolution.xy)'),
+    ].join('\n') })
+    expect(def.passes.map((p) => ({ ...p, fs: undefined }))).toEqual([
+      { target: 'A', persistent: true, float: true, width: '64', height: '32', channels: ['A', 'noise', 'noise', 'noise'] },
+      { target: 'B', persistent: true, float: true, channels: ['audio', 'A', 'noise', 'noise'] },
+      { persistent: false, float: false, channels: ['B', 'noise', 'noise', 'noise'] },
+    ])
+    const [a, b, image] = def.passes
+    expect(image.fs).toBeUndefined() // the image draws with the def's program
+    for (const [fs, at] of [[a.fs!, '#line 1\n// @buffer A 64x32\n'], [b.fs!, '#line 4\n// @buffer B\n'], [def.fs, '#line 8\n// @image\n']] as const) {
+      expect(fs.startsWith(`${wrapToy('').fs.split('\nvoid main()')[0]}#define HW_PERFORMANCE 1\n${at}`), at).toBe(true) // today's header, then the pass
+      expect(count(fs, 'void mainImage'), at).toBe(1)
+    }
+    expect(def.inputs.map((i) => i.name)).toEqual(['gain']) // B's slider is the node's: every pass that declares it reads it
+    expect(def.prefixLines).toBe(0) // #line numbers the log in the code's lines
+  })
+
+  test('T-DEF3 #include <line> lands once in each pass: from // @common, from the pass, written twice', () => {
+    const def = toyDef({ ref: 'toy/t-def3', code: [
+      '// @common', '#include <line>',
+      '// @buffer A', '#include <line>', 'void mainImage(out vec4 c, in vec2 p) { c = vec4(lineAA(p, vec2(0.0), iResolution.xy, 2.0)); }',
+      '// @image', '#include <line>', '#include <line>', 'void mainImage(out vec4 c, in vec2 p) { c = vec4(lineD(p, vec2(0.0), vec2(9.0))); }',
+    ].join('\n') })
+    for (const fs of [def.passes[0].fs!, def.fs]) expect(count(fs, 'float lineD(')).toBe(1)
+  })
 })
 
 describe('commentParams', () => {
@@ -122,6 +153,15 @@ describe('toyErrors', () => {
 
   test('a log with no ERROR line (a link failure, a length error) is one entry with no line', () => {
     expect(toyErrors('failed to link\n', 5)).toEqual([{ line: 0, msg: 'failed to link' }])
+  })
+
+  test('T-DEF2 a multipass log (#line numbers, the pass in the source string slot) gives { pass, line, msg }', () => {
+    const log = "ERROR: B:12: 'x' : undeclared identifier\nWARNING: A:3: 'y' : unused\nERROR: image:31: past the code\nERROR: 0:7: a plain toy's"
+    expect(toyErrors(log, 30)).toStrictEqual([
+      { pass: 'B', line: 12, msg: "'x' : undeclared identifier" },
+      { pass: 'image', line: 0, msg: 'past the code' },
+      { line: 7, msg: "a plain toy's" },
+    ])
   })
 })
 
