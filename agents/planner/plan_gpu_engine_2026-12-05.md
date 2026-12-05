@@ -977,7 +977,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 10.1 (merged after 96a0889):** `deploy/ai-relay.mjs` exports `CALL_MAX` (2 MiB) and `CALL_WAIT` (30 s); `POST /__ai/call {what, …}`: token 401 → room 400 → size 413 → not-an-object 400; forwards `{...body, id, what}` (the relay's `id` wins); no call names (the editor's `answerAsk` holds the whitelist; today an unknown `what` answers `what: push, state or export, not <what>`). Dev channel `POST /call` in `vite.config.ts` (403 other-site Origin, 415 non-JSON), same shape; the dev `ask` spread is now `{...data, id, what}`. `deploy/Dockerfile` copies `deploy/ai-relay.mjs` (vite.config imports it). No new nginx line (`client_max_body_size 3m` fits). **For 10.5:** a `call` does not honour `still:false` / `?still=0` as `POST shader` does — a png answer can pass ChatGPT's 100 000-char limit. **For 10.6 / 10.7:** the guide, CLI and skill do not name `/__ai/call` yet.
 
-#### 10.2 [ ] Read-only calls: `contract`, `scene.get`, `scene.check`
+#### 10.2 [x] Read-only calls: `contract`, `scene.get`, `scene.check`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI reads the engine's contract and validates a scene without touching the stage.
 - **Files:** `contract.ts` (new, pure), `contract.test.ts` (new), `shaderfile.ts`, `shaderfile.test.ts`, `editor/Shader.tsx`.
@@ -987,6 +987,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES.
 - **User sees:** nothing.
 - **Needs:** 8.1, 9.1.
+
+> **Drift from 10.2 (merged bbca2c9):** `contract.ts` (pure): `{ v: 1, limits: { codeChars 65536, layers 8, bufferBytes, points, callBytes, drawSize, postFlashBinds: 1 }, sources, blends, refs[{ id, name, kind, inputs[… flash?] }], lib, caps }` (285 KB, 273 refs). `scene.get` → `{ scene, rev, saved, errors }`; `scene.check` → checkScene + `live.ts` `checkToy(n, gen)` (async compile of every pass, no swap), errors `{ at, pass?, line?, msg }`; compiles even when bindings fail (one answer holds both). `edit.ts` `rev()` = ONE page-wide edit counter (+1 in `editable()`, undo/redo included). `shaderfile.ts` mirrors `RESULT_MAX` / `CALL_MAX` (pinned to the relay by a test). Read-only calls answer while paused. Exports: `library.ts` `appKnown`, `doc.ts` `BLENDS`, `check.ts` `POST_FLASH_MAX`. **For 10.3:** a page-wide `rev` does not identify the scene → `base` should pair `rev` with the draft's `scene.id`. **For 10.5:** a too-large push answer hides that the push played → drop the PNG, keep the rest. **For 10.7:** `contract` is 285 KB, ≈ 3× ChatGPT's 100 000-char Action limit → a slim form (e.g. `contract { refs: false }` or per-kind) for ChatGPT. Pre-existing: `warm()` compiles only a toy's main image program, not every pass (first-draw stall backlog).
 
 #### 10.3 [ ] Writing calls: `scene.put`, `scene.open`, `scene.save`, `scene.list`
 Invoke the `ponytail` skill (full) before writing code.
