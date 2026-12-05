@@ -6,6 +6,8 @@ import { toyErrors } from './fx/glsl'
 import { aiSettings, answerAsk, BUSY, CALL_MAX, CALLS, checkExport, checkPush, countLoss, localOrigin, newRoom, PARKED, PARKED_PUT, PAUSED, PAUSED_WRITE, readShader, RESULT_MAX, roomCode, safeName, SHADER_MAX, staleBase, TOO_LARGE, writeShader } from './shaderfile'
 
 const CODE = 'void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    fragColor = vec4(0.5);\n}\n'
+/** The fake editor's version 2: a scene with one toy layer. */
+const TWO = { v: 1, name: 'two', layers: [{ gen: { ref: 'toy/a', code: CODE } }] }
 
 describe('safeName', () => {
   test('keeps [A-Za-z0-9 _-] only: no dots, slashes or anything that leaves the folder', () => {
@@ -94,6 +96,9 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
       open: async (sceneId: string) => (did.push(['scene.open', sceneId]), { ok: true, rev: 8 }),
       save: async (name: string | undefined, asNew: boolean) => (did.push(['scene.save', name, asNew]), { ok: true, sceneId: 'u-1' }),
       list: () => (did.push(['scene.list']), { ok: true, scenes: [] }),
+      versionSave: async (note?: string) => (did.push(['version.save', note]), { ok: true, n: 3 }),
+      versions: async () => (did.push(['version.list']), { ok: true, versions: [] }),
+      version: async (n: number) => (did.push(['version', n]), n === 2 ? TWO : undefined),
     }
   }
 
@@ -110,7 +115,7 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(await answerAsk({ id: 4, what: 'push', code: '' }, ed)).toEqual({ id: 4, ok: false, error: 'code: not a non-empty string' })
     expect(await answerAsk({ id: 5, what: 'push', code: 'x'.repeat(SHADER_MAX + 1) }, ed)).toMatchObject({ id: 5, ok: false })
     expect(await answerAsk({ id: 6, what: 'export', name: '../..' }, ed)).toMatchObject({ id: 6, ok: false })
-    expect(await answerAsk({ id: 7, what: 'eval' }, ed)).toEqual({ id: 7, ok: false, error: 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, push, state or export, not eval' })
+    expect(await answerAsk({ id: 7, what: 'eval' }, ed)).toEqual({ id: 7, ok: false, error: 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, version.save, version.list, version.restore, push, state or export, not eval' })
     expect(await answerAsk('not an ask', ed)).toMatchObject({ ok: false })
     expect(ed.did).toEqual([])
     const boom = () => {
@@ -160,29 +165,29 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
   })
 
   test('T-ASK2 the whitelist: each call of CALLS reaches its own handler with its fields; any other what lists them and runs nothing; paused, the read-only calls still answer', async () => {
-    expect(CALLS).toEqual(['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'push', 'state', 'export'])
+    expect(CALLS).toEqual(['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'version.save', 'version.list', 'version.restore', 'push', 'state', 'export'])
     const ed = editor(), scene = { v: 1, layers: [] }
     expect(await answerAsk({ id: 30, what: 'contract', scene }, ed)).toEqual({ id: 30, ok: true, v: 1 })
     expect(await answerAsk({ id: 31, what: 'scene.get' }, ed)).toEqual({ id: 31, ok: true, rev: 7 })
     expect(await answerAsk({ id: 32, what: 'scene.check', scene }, ed)).toEqual({ id: 32, ok: true, errors: [], warnings: [] })
     expect(await answerAsk({ id: 33, what: 'scene.check' }, ed)).toMatchObject({ id: 33 }) // checkScene answers a missing scene (at: scene)
     expect(ed.did).toEqual([['contract'], ['scene.get'], ['scene.check', scene], ['scene.check', undefined]])
-    const list = 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, push, state or export'
+    const list = 'what: contract, scene.get, scene.check, scene.put, scene.open, scene.save, scene.list, version.save, version.list, version.restore, push, state or export'
     for (const what of ['scene.delete', 'Contract', 'scene', '__proto__', 'toString', 7, null, undefined]) expect(await answerAsk({ id: 34, what }, ed)).toEqual({ id: 34, ok: false, error: `${list}, not ${String(what)}` })
     expect(ed.did).toHaveLength(4)
     const paused = { ...editor(), paused: () => true }
-    for (const what of ['contract', 'scene.get', 'scene.check', 'scene.list', 'state']) expect(await answerAsk({ id: 35, what }, paused)).toMatchObject({ id: 35, ok: true })
+    for (const what of ['contract', 'scene.get', 'scene.check', 'scene.list', 'version.list', 'state']) expect(await answerAsk({ id: 35, what }, paused)).toMatchObject({ id: 35, ok: true })
     expect(await answerAsk({ id: 36, what: 'push', code: CODE }, paused)).toEqual({ id: 36, ok: false, error: PAUSED })
-    expect(paused.did.map(([w]) => w)).toEqual(['contract', 'scene.get', 'scene.check', 'scene.list', 'state'])
+    expect(paused.did.map(([w]) => w)).toEqual(['contract', 'scene.get', 'scene.check', 'scene.list', 'version.list', 'state'])
   })
 
   test('T-C5c a write with a stale or missing base is refused with the current rev and reaches nothing (the draft unchanged); with rev it goes through, the scene id as sceneId', async () => {
     const ed = editor(), scene = { v: 1 }
-    for (const what of ['scene.put', 'scene.open', 'scene.save']) {
-      const stale = await answerAsk({ id: 50, what, scene, sceneId: 'u-2', base: 6 }, ed)
+    for (const what of ['scene.put', 'scene.open', 'scene.save', 'version.save', 'version.restore']) {
+      const stale = await answerAsk({ id: 50, what, scene, sceneId: 'u-2', n: 2, base: 6 }, ed)
       expect(stale).toEqual({ id: 50, ok: false, rev: 7, error: expect.stringContaining('the draft changed since rev 6 (now 7') })
       expect(stale.error).toMatch(/read scene\.get and retry$/)
-      for (const base of [undefined, '7', null, { rev: 7 }]) expect(await answerAsk({ id: 51, what, scene, sceneId: 'u-2', base }, ed)).toEqual({ id: 51, ok: false, rev: 7, error: expect.stringContaining('changed since rev') })
+      for (const base of [undefined, '7', null, { rev: 7 }]) expect(await answerAsk({ id: 51, what, scene, sceneId: 'u-2', n: 2, base }, ed)).toEqual({ id: 51, ok: false, rev: 7, error: expect.stringContaining('changed since rev') })
     }
     expect(staleBase(7, 7)).toBeNull()
     expect(ed.did).toEqual([])
@@ -200,10 +205,25 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(ed.did).toHaveLength(5)
   })
 
+  test('the version calls (plan 10.4): version.save passes its note as one line and answers n, version.list only reads, version.restore puts the version\'s scene as scene.put does; a wrong or unknown n, a bad note or a parked code runs nothing', async () => {
+    const ed = editor()
+    expect(await answerAsk({ id: 70, what: 'version.save', base: 7, note: ' before\nthe drop ' }, ed)).toEqual({ id: 70, ok: true, n: 3 })
+    expect(await answerAsk({ id: 71, what: 'version.save', base: 7 }, ed)).toEqual({ id: 71, ok: true, n: 3 })
+    expect(await answerAsk({ id: 72, what: 'version.list' }, ed)).toEqual({ id: 72, ok: true, versions: [] })
+    expect(await answerAsk({ id: 73, what: 'version.restore', n: 2, base: 7 }, ed)).toEqual({ id: 73, ok: true, rev: 8 })
+    expect(await answerAsk({ id: 74, what: 'version.restore', n: 2, base: 7, still: false }, ed)).toMatchObject({ ok: true })
+    expect(ed.did).toEqual([['version.save', 'before the drop'], ['version.save', undefined], ['version.list'], ['version', 2], ['scene.put', TWO, 7, true], ['version', 2], ['scene.put', TWO, 7, false]])
+    expect(await answerAsk({ id: 75, what: 'version.save', base: 7, note: 7 }, ed)).toEqual({ id: 75, ok: false, error: 'note: a string, or none' })
+    for (const n of [undefined, '2', 1.5]) expect(await answerAsk({ id: 76, what: 'version.restore', n, base: 7 }, ed)).toEqual({ id: 76, ok: false, error: 'n: a version number from version.list' })
+    expect(await answerAsk({ id: 77, what: 'version.restore', n: 9, base: 7 }, ed)).toEqual({ id: 77, ok: false, error: 'no version 9 of this draft: take an n from version.list', rev: 7 })
+    expect(await answerAsk({ id: 78, what: 'version.restore', n: 2, base: 7 }, { ...ed, parked: async () => [CODE] })).toEqual({ id: 78, ok: false, error: PARKED_PUT, rev: 7 })
+    expect(ed.did.slice(7)).toEqual([['version', 9], ['version', 2]])
+  })
+
   test('T-PAUSE2 paused after a GPU loss: a put (an open, a save) is refused with what ends the pause, and reaches nothing; the user typing in G refuses it too; a parked code is refused once resumed', async () => {
     const ed = editor(), scene = { v: 1, layers: [{ gen: { ref: 'toy/a', code: CODE } }] }
     const paused = { ...ed, paused: () => true }
-    for (const what of ['scene.put', 'scene.open', 'scene.save']) expect(await answerAsk({ id: 61, what, scene, sceneId: 'u-2', base: 7 }, paused)).toEqual({ id: 61, ok: false, error: PAUSED_WRITE })
+    for (const what of ['scene.put', 'scene.open', 'scene.save', 'version.save', 'version.restore']) expect(await answerAsk({ id: 61, what, scene, sceneId: 'u-2', n: 2, base: 7 }, paused)).toEqual({ id: 61, ok: false, error: PAUSED_WRITE })
     expect(PAUSED_WRITE).toMatch(/^paused after a GPU loss: .*OK, resume remote AI/)
     expect(await answerAsk({ id: 62, what: 'scene.put', scene, base: 7 }, { ...ed, busy: () => true })).toEqual({ id: 62, ok: false, error: BUSY, rev: 7 })
     expect(await answerAsk({ id: 63, what: 'scene.put', scene, base: 7 }, { ...ed, parked: async () => [CODE] })).toEqual({ id: 63, ok: false, error: PARKED_PUT, rev: 7 })

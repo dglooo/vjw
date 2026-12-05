@@ -1311,10 +1311,15 @@ export const panel = {
     }
     if (library.get(doc.id)) edit.docs.delete(doc.id)
     edit.dirty.delete(doc.id)
-    cache.get(doc.id)?.dispose()
-    cache.delete(doc.id)
-    edits.clear() // the steps were the old id's; app.ts clears again when the cut lands
+    panel.forget(doc.id)
     return null
+  },
+  /** Scene `id`'s live instance, built from a draft gone under another id (Save as; an AI save into its copy, aisave.ts
+   *  aiSave): freed, so the scene is built again from its doc when next shown. The undo steps were that draft's. */
+  forget(id: SceneId) {
+    cache.get(id)?.dispose()
+    cache.delete(id)
+    edits.clear() // app.ts clears again when the cut lands
   },
   toggleStar() {
     const { id } = edited().doc

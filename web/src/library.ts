@@ -1,7 +1,8 @@
 // The scene library (design E4, contract CP6): the user's scenes in IndexedDB, the user's stars over the built-ins and
 // the list's marks, view and group in localStorage, the autopilot's playlist from the list, and JSON files out and in:
-// every user scene in one, or one scene (GPU engine 8.2). The browser side is five seams (`Db`, `Kv`, `download`,
-// `Disk`, `known`), so the logic runs in Vitest without a browser.
+// every user scene in one, or one scene (GPU engine 8.2). The browser side is six seams (`Db`, `Kv`, `download`,
+// `Disk`, `known`, `drop`), so the logic runs in Vitest without a browser.
+import { ring } from './aidb'
 import { SOURCE_IDS } from './bind'
 import { checkScene } from './check'
 import { parseLibrary, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
@@ -124,8 +125,8 @@ const said = (x: Issue) => `${x.at ? `${x.at}: ` : ''}${x.pass ? `${x.pass}${x.l
 
 /** `baked`: the build's defaults, web/scene-marks.json's marks and stars (vite.config.ts __VJW_MARKS__, user 2026-11-20):
  *  what a visitor with empty storage starts from. A stored mark or star beats them; they beat a built-in's own star.
- *  `known`: checkScene's facts at an Import. */
-export function createLibrary(db: Db, kv: Kv, download: (name: string, text: string) => void, disk?: Disk, baked?: unknown, known: () => Promise<Known> = appKnown) {
+ *  `known`: checkScene's facts at an Import. `drop`: a deleted scene's AI versions out (aidb.ts ring, plan 10.4). */
+export function createLibrary(db: Db, kv: Kv, download: (name: string, text: string) => void, disk?: Disk, baked?: unknown, known: () => Promise<Known> = appKnown, drop: (id: SceneId) => Promise<unknown> = async () => {}) {
   const base = rec(baked) ? baked : {}
   const baseStars = rec(base.stars) ? base.stars : {}
   const user = new Map<SceneId, SceneDoc>()
@@ -288,10 +289,12 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       await store(own({ ...doc, ai: true, star: false, created: was?.created ?? Date.now() }))
       mark('rework', doc.id, true)
     },
+    /** Deletes a user scene, then its AI versions (design §5.5). */
     async del(id: SceneId) {
       await db.del(id)
       user.delete(id)
       notify()
+      await drop(id)
     },
     setStar(id: SceneId, on: boolean) {
       const copy = docs.get(id) // the panel's unsaved copy (edit.ts) stars along
@@ -460,4 +463,4 @@ const disk: Disk | undefined = import.meta.env.DEV
 /** The build's copy of web/scene-marks.json, or null without one (vite.config.ts `define`). Dev reads the file itself. */
 declare const __VJW_MARKS__: unknown
 
-export const library = createLibrary(idb(), globalThis.localStorage, download, disk, import.meta.env.DEV ? undefined : __VJW_MARKS__)
+export const library = createLibrary(idb(), globalThis.localStorage, download, disk, import.meta.env.DEV ? undefined : __VJW_MARKS__, appKnown, ring.drop)
