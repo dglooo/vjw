@@ -10,18 +10,29 @@ import FACTORY from './vs3/presets.json'
 /** `thumb`: a factory preset's picture, a file in public/vs3/thumbs/presets/ (thumbUrl). */
 export interface Preset { name: string; values: Record<string, Value>; thumb?: string }
 
-const ALL = FACTORY as Record<string, Preset[] | undefined>
+/** native/finish's looks (GPU engine 6.3): the Look block's picker (ui/Panel.tsx Looks), no thumbs, never in the
+ *  browser. The grade and the bloom, never the scene's exposure nor ⚡ hit; each holds the same keys, so a pick lands
+ *  the same from any look. Clean is the finish's defaults. Tuned by eye on Cosmic Portal HDR. */
+const LOOKS: Preset[] = [
+  { name: 'Clean', values: { bloom: 0.04, radius: 1, aber: 0, vignette: 0, grain: 0, contrast: 1, saturation: 1, tint: [1, 1, 1, 0.5] } },
+  { name: 'Film', values: { bloom: 0.15, radius: 2, aber: 0.6, vignette: 0.5, grain: 1.6, contrast: 0.85, saturation: 0.75, tint: [1, 0.85, 0.62, 0.5] } },
+  { name: 'Neon punch', values: { bloom: 0.45, radius: 1.5, aber: 1.2, vignette: 0.25, grain: 0, contrast: 1.4, saturation: 1.8, tint: [1, 1, 1, 0.5] } },
+  { name: 'Bleach', values: { bloom: 0.08, radius: 1, aber: 0, vignette: 0.3, grain: 0.5, contrast: 1.6, saturation: 0.3, tint: [0.9, 0.97, 1, 0.3] } },
+  { name: 'Dream', values: { bloom: 0.6, radius: 3, aber: 0.8, vignette: 0.35, grain: 0, contrast: 0.8, saturation: 1.15, tint: [1, 0.8, 1, 0.5] } },
+]
+const ALL = { ...FACTORY, 'native/finish': LOOKS } as Record<string, Preset[] | undefined>
 /** A ref's factory presets. */
 export const factory = (ref: string): readonly Preset[] => ALL[ref] ?? []
-/** The refs with factory presets, in presets.json's order. */
-export const factoryRefs = Object.keys(ALL)
+/** The refs with factory presets, in presets.json's order (the browser's: the finish's looks stay out). */
+export const factoryRefs = Object.keys(FACTORY)
 /** A thumb's URL under the app's base (a deploy's sub-path). */
 export const thumbUrl = (thumb: string) => `${import.meta.env.BASE_URL}vs3/thumbs/presets/${thumb}`
 
+/** A preset's value against the node's: a colour or a point item by item. */
+const same = (a: Value | undefined, b: Value) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]))
 /** The first preset whose every value the node holds now (`cur`: its doc values over the def's defaults); undefined:
- *  custom. ponytail: values compare with ===, so an array (colour, point2D) never matches; compare per item when a
- *  preset carries one. */
-export const presetOf = (list: readonly Preset[], cur: Readonly<Record<string, Value>>) => list.find((p) => Object.entries(p.values).every(([k, v]) => cur[k] === v))
+ *  custom. */
+export const presetOf = (list: readonly Preset[], cur: Readonly<Record<string, Value>>) => list.find((p) => Object.entries(p.values).every(([k, v]) => same(cur[k], v)))
 
 /** What Save as preset keeps of a node: each value-bearing input's value, less the def's ⚡ inputs (an impulse drives
  *  them), events and texts (a preset is a look: native/text keeps its words). */
