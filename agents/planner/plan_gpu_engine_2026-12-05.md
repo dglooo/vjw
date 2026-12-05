@@ -685,7 +685,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 3.4 (merged after 8b6fe9c):** `fx/lib/points.glsl`: `latticeUV(id, count[, cols])` (one helix, any count fills), `sheetPoint`, `torusPoint`, `spherePoint` (equal-area rows), `shellPoint(uv, r, lobes, depth)`, `morphPoints(a, b, mix, t)` (index-stable, `shapes.ts` stagger, smoothstep), `idHash` (pcg). Example `editor/shaders/points-morph.glsl` ("points morph"): `// @buffer A 64x1` (smoothed spectrum) + 131 072 points torus → wave sheet (`morph`, `dotSize`, `tint`, `yaw`, `pitch`) + a 64-line fan; light from edge-on folds only, no ⚡; 1.66 ms wall, billed p95 3.41. Guide § 8 "Points and lines" + § 7 rows (`@image alpha`, `f32`, `@points` / `@lines`, link sources). **4.4 must delete the guide's "This build parses the links; until it binds them they read black."** `rows/points.json` += `points:morph`, `points:morph-lfo` (backup `.bak-3.4`; `rows-34.py` rebuilds it); `look34.mjs`. Public `deploy/skill/vjw-shader/SKILL.md` is stale vs the guide (10.7).
 
-#### 3.5 [ ] The points built-in and the count report
+#### 3.5 [x] The points built-in and the count report
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** one shipped scene shows the new points; the lead knows what each count costs.
 - **Files:** `scenes/builtin.ts` and its test; scratch `scratchpad/gpu-engine/counts.json` (REPORT arms).
