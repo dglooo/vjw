@@ -81,10 +81,11 @@ const toys = new Map<string, ShaderDef & { prefixLines: number; alpha?: 'straigh
 const ORBIT: readonly Input[] = [{ name: 'yaw', type: 'float', min: -180, max: 180, default: 0 }, { name: 'pitch', type: 'float', min: -80, max: 80, default: 0 }]
 const hw = (c: string) => `#define HW_PERFORMANCE 1\n${c}`
 const drawOf = (p?: ToyPass) => ((p?.kind === 'points' || p?.kind === 'lines') && p.count ? { mode: p.kind, count: p.count } : undefined)
-/** A pass's program: a `// @points` / `// @lines` pass's (glsl.ts wrapGeo), else today's toy wrapper. */
+/** A pass's program: a `// @points` / `// @lines` pass's (glsl.ts wrapGeo), else today's toy wrapper; a buffer keeps the
+ *  alpha its code wrote (design §2.3: four channels of state), an image only under `// @image alpha`. */
 const wrapPass = (p: ToyPass | undefined, code: string) => {
   const draw = drawOf(p)
-  return draw ? wrapGeo(draw, hw(p!.code)) : wrapToy(hw(p?.code ?? code), p?.alpha)
+  return draw ? wrapGeo(draw, hw(p!.code)) : wrapToy(hw(p?.code ?? code), p?.alpha || p?.kind === 'buffer')
 }
 /** A pasted Shadertoy node (design E5): its inline code as a generator, memoised by the code. Shadertoy's own prefix
  *  defines HW_PERFORMANCE (1: a capable GPU), so ours does too. One pass per section (fx/toy.ts), in the order written:
@@ -93,8 +94,9 @@ const wrapPass = (p: ToyPass | undefined, code: string) => {
  *  image's program (no image: the first pass's); a pass sets its own only where it differs from that, and `channels`
  *  only where they are not audio, noise, noise, noise. Every pass shares the whole code's `// =` sliders; a code with a
  *  geometry pass also gets ORBIT. A code without a section or an include is one pass, its line n line n + prefixLines
- *  of `fs`; else the `#line`s number every log in the code's lines (prefixLines 0). An image under `// @image alpha`
- *  keeps its code's alpha, and the def is `alpha: 'straight'` (gl/scene.ts straight(): off live.ts's direct path). */
+ *  of `fs`; else the `#line`s number every log in the code's lines (prefixLines 0). A buffer keeps its code's alpha; an
+ *  image under `// @image alpha` does too, and the def is `alpha: 'straight'` (gl/scene.ts straight(): off live.ts's
+ *  direct path). */
 export function toyDef(node: NodeDoc) {
   const code = node.code ?? ''
   let def = toys.get(code)
