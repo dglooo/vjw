@@ -238,6 +238,18 @@ test('nothing starred: the playlist falls back to the built-ins starred by defau
   expect(lib.playlist()).toEqual(STARRED)
 })
 
+test('T-PL1 the last fallback leaves out the built-ins marked rework or trash while one unmarked remains', async () => {
+  const lib = await loaded()
+  for (const d of BUILTIN) lib.setStar(d.id, false)
+  const [a, b, ...rest] = STARRED
+  expect(rest.length).toBeGreaterThan(0)
+  lib.mark('rework', a, true) // a suspect of a GPU loss (stage S)
+  lib.mark('trash', b, true)
+  expect(lib.playlist()).toEqual(rest)
+  for (const id of rest) lib.mark('rework', id, true)
+  expect(lib.playlist()).toEqual(STARRED) // all marked: marked or not, never empty
+})
+
 test('no live camera: a scene that needs one (a camera node or a masked layer) sits out of the playlist (user 2026-11-16)', async () => {
   const DJ = ['builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost']
   expect(STARRED).toEqual(expect.arrayContaining(DJ))

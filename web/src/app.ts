@@ -15,23 +15,26 @@ import { createTempoSource } from './audio/tempo'
 import { createVs3, vs3Live } from './audio/vs3'
 import { createStyle, styleIn, type StyleOut } from './audio/style'
 import { type Hit } from './audio/drums'
+import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { cam, camGate, camGpuMs, camMask, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
-import { createDirector } from './director'
+import { createDirector, type Shot } from './director'
 import type { SceneId } from './doc'
-import { docs } from './edit'
+import { dirty, docs } from './edit'
 import { tiles } from './editor/tiles'
 import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
 import { caps } from './gl/caps'
-import { gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
+import { gl, gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
 import { builds, flashOnsets, live, panel, prepare, warm } from './gl/live'
 import { postFor } from './gl/post'
-import { library } from './library'
+import { isBuiltin, library } from './library'
 import { createGovernor, nextMode, outputFor, type QualityMode } from './quality'
 import { startRecording } from './recorder'
+import { restorePlan, type Lost } from './restore'
+import { BUILTIN } from './scenes/builtin'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
 import { store } from './store'
@@ -60,13 +63,52 @@ scenes.live = live
 scenes.catalog = catalog
 let transition = 'own/crossfade' // the fades' look (design E7): a random pick per fade, never the same twice in a row
 setTransition(transition)
+// Stage S (design C3, rev 3 C16): a lost WebGL context reloads to a normal start, and no code path replays a suspect.
+// The handler records the scenes on stage, the user scene in flight and an unsaved draft among them (restore.ts Lost);
+// the start after it reads the record once: the view All, the show off those scenes, no compile-all, and once the
+// library is read their rework marks, the draft parked and the notice. G stays closed (nothing opens it at a start).
+const LOST = 'vjw.lost'
+const lost = ((): Lost | null => {
+  try {
+    const x = JSON.parse(localStorage.getItem(LOST) ?? 'null') as Lost | null
+    return Array.isArray(x?.stage) ? x : null
+  } catch {
+    return null // a corrupt record: a normal start
+  } finally {
+    localStorage.removeItem(LOST)
+  }
+})()
+if (lost) library.setView('all') // restorePlan's view, before the director's first pick: Rework would rotate the marks
+let onStage: Shot | null = null // the director's shot as the last frame left it
+let flight: SceneId | undefined // C16: the user scene whose build or warm-up compile is under way
+/** Names `id` in flight while the context lives; a built-in never (a warm-up never marks a built-in def). */
+const fly = (id: SceneId | undefined) => {
+  if (id !== undefined && !isBuiltin(id) && !gl.isContextLost()) flight = id
+}
+/** The build is over: `was` in flight again, unless the context was lost meanwhile (then the handler names it). */
+const land = (was?: SceneId) => {
+  if (!gl.isContextLost()) flight = was
+}
+stage.addEventListener('webglcontextlost', () => {
+  const ids = onStage ? [onStage.from, ...(onStage.to ? [onStage.to] : [])] : []
+  const d = [...ids, flight].find((id) => id !== undefined && dirty.has(id))
+  try {
+    localStorage.setItem(LOST, JSON.stringify({ stage: ids, flight, draft: d === undefined ? undefined : docs.get(d) } satisfies Lost))
+  } finally {
+    location.reload() // a full quota must not keep the page on a dead context
+  }
+})
 // The playlist is the editor list's view in the list's order (library.ts playlist, user 2026-11-19), in step with the
 // library. It starts with the built-ins; the user's join once IndexedDB is read. With no camera playing, the scenes that
 // need one sit out; frame() re-sets it when the camera goes live or off. A scene opened off it goes on from its place
 // in the list (slot).
 let playLive = cam.live // the camera state the director's playlist was made for
 const playlist = () => library.playlist((playLive = cam.live))
-const director = createDirector(playlist(), { confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive), auto: () => store.getSnapshot().autopilot })
+// After a loss the show starts off the scenes then on stage (their marks land once the library is read); none left:
+// off the built-ins starred by default (library.ts playlist's last fallback).
+const safe = (ids: readonly SceneId[]) => ids.filter((id) => !lost?.stage.includes(id))
+const first = safe(playlist())
+const director = createDirector(first.length ? first : safe(BUILTIN.filter((d) => d.star).map((d) => d.id)), { confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive), auto: () => store.getSnapshot().autopilot })
 library.onChange(() => director.setPlaylist(playlist()))
 // The set list (setlist.ts, user 2026-11-20): the armed set's cues play in place of the playlist (director.arm), each
 // fading in with its own transition, preset and switches (frame()); ←/→ step through them, a time-code cue starts at its
@@ -97,13 +139,30 @@ export function cutTo(scene: SceneId, preset: string) {
   presetDue = { scene, preset }
 }
 const loaded = library.load().catch((e: unknown) => console.error('library', e)) // no IndexedDB: the built-ins only
+if (lost)
+  void loaded.then(() => {
+    const plan = restorePlan(lost, library)
+    for (const id of plan.marks) library.mark('rework', id, true)
+    if (plan.park) aidb.park(plan.park).catch((e: unknown) => console.error('parked', e))
+    store.patch({ notice: plan.notice })
+  })
 // Compile-all at Start (design E2): once the audio context runs (the Start click, or at load when autoplay is allowed)
-// and the library is read, every program of the playlist compiles while the loop plays on.
-// plan_camera S1.4 (decision 7): the saved camera reopens at the same moment.
+// and the library is read, every program of the playlist compiles while the loop plays on: the built-ins at once, then
+// the user scenes one at a time, each in flight while it compiles (C16: a loss names at most one). The start after a
+// loss skips it. plan_camera S1.4 (decision 7): the saved camera reopens at the same moment.
 const warmUp = () => {
   void startCamera()
+  if (lost) return
   void loaded
-    .then(() => warm(library.playlist(), (n, of) => store.patch({ compiling: `compiling ${n}/${of}` })))
+    .then(async () => {
+      const ids = library.playlist()
+      await warm(ids.filter(isBuiltin), (n, of) => store.patch({ compiling: `compiling ${n}/${of}` }))
+      for (const id of ids.filter((id) => !isBuiltin(id))) {
+        fly(id)
+        await warm([id])
+        land()
+      }
+    })
     .then(() => store.patch({ compiling: null }))
 }
 if (ctx.state === 'running') warmUp()
@@ -523,8 +582,16 @@ function frame(now: number) {
     if (cue?.text !== undefined) showText(cue.text) // its switches (setlist.ts), as X and A would; absent: as they are
     if (cue?.analysis !== undefined && cue.analysis === (settings.get().analyser === 'off')) settings.patch(toggleAnalysis(settings.get()))
   }
+  onStage = shot
   // Between fades: the next scene built, the others freed (E2). The editor holds, so no next scene (a ring costs 62 MB).
-  if (!shot.to) prepare(store.getSnapshot().editor ? [shot.from] : [shot.from, director.peek()])
+  // A user scene built ahead is the one in flight (C16).
+  if (!shot.to) {
+    const next = store.getSnapshot().editor ? undefined : director.peek()
+    const was = flight
+    fly(next)
+    prepare(next === undefined ? [shot.from] : [shot.from, next])
+    land(was)
+  }
   // S4.3: Auto-style. The built-ins' bindings are remapped through the active preset's map with a 2 s crossfade;
   // Auto off (or Default) is a fade back to {} — their own sources.
   const [rmFrom, rmTo, rmW] = remap.frame(st.auto ? PRESETS[active].map : {}, f.dt)

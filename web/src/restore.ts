@@ -16,9 +16,9 @@ export function restorePlan(lost: Lost, lib: { get(id: SceneId): SceneDoc | unde
   const flight = lost.flight !== undefined && !isBuiltin(lost.flight) ? [lost.flight] : []
   const marks = [...new Set([...lost.stage, ...flight])].filter((id) => lib.get(id))
   const notice = [
-    'The graphics restarted after a GPU crash.',
-    marks.length ? `Marked rework: ${marks.map((id) => lib.get(id)!.name).join(', ')}.` : '',
-    lost.draft ? `Draft parked: ${lost.draft.name}.` : '',
+    'Графика перезапустилась после сбоя видеокарты.',
+    marks.length ? `На доработку: ${marks.map((id) => lib.get(id)!.name).join(', ')}.` : '',
+    lost.draft ? `Черновик отложен: ${lost.draft.name}.` : '',
   ]
   return { marks, park: lost.draft, view: 'all', notice: notice.filter(Boolean).join(' ') }
 }

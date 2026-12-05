@@ -371,6 +371,12 @@ export function Overlay() {
           <pre>{JSON.stringify(d.settings, null, 1)}</pre>
         </div>
       )}
+      {s.notice && (
+        // stage S (app.ts): the start after a GPU loss; it fades with the bar, so the projector shows it only briefly
+        <p className="notice" role="status">
+          {s.notice} <button onClick={() => store.patch({ notice: null })}>OK</button>
+        </p>
+      )}
       <Presets />
       <Analysis />
       {s.needsStart && (

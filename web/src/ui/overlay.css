@@ -715,6 +715,37 @@
   background: #222d;
 }
 
+/* Stage S: the notice after a GPU loss, under the top bar; hidden with it (as the preset browser). */
+.notice {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(640px, 90vw);
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  pointer-events: auto;
+  transition: opacity 0.5s ease;
+}
+.notice button {
+  margin-left: 8px;
+  padding: 2px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+:root:has(.bar.hidden) .notice {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .debug {
   position: absolute;
   left: 18px;
