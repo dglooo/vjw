@@ -1,8 +1,9 @@
 // A live scene (design E1–E3, E5, Variant A): renders a SceneDoc into a target every frame, outside React. Per layer the
 // generator draws (at size × res), then each effect reads the previous texture as `inputImage`, ping-ponging the two
-// engine temps; an ISF file runs its PASSES through its own TARGETs; a pasted Shadertoy (`toy/…`) is a generator. Each
-// layer is composited onto `acc` with its blend and opacity, except the fast path: a bottom layer at normal, opacity 1,
-// res 1 draws straight into `acc`, unless its generator writes straight alpha (native/model, LR-7).
+// engine temps (a post scene: the float `tmpF`); an ISF file runs its PASSES through its own TARGETs; a pasted
+// Shadertoy (`toy/…`) is a generator. Each layer is composited onto `acc` with its blend and opacity, except the fast
+// path: a bottom layer at normal, opacity 1, res 1 draws straight into `acc`, unless its generator writes straight alpha
+// (native/model, LR-7).
 // Every layer runs its own clock (`speed`). Bindings write the nodes' uniforms and the layers' opacity/speed per frame.
 // The panel (design E6) edits the current scene through `panel`: values and bindings in place, structure by the same one
 // op on the built layers (every other node keeps running), each with its inverse recorded for undo (design S3); it saves
@@ -280,7 +281,8 @@ function limit(m: Limiter, dst: Target, dt: number, time: number, first: boolean
 }
 
 // The layer composite (design E2): the shader pre-scales the source, fixed-function blending does the rest.
-// difference/dodge are absent here: they need acc read and written at once, so they go through compositeDst.
+// difference/dodge are absent here: they need acc read and written at once, so they go through compositeDst. So does a
+// post scene's screen (GPU engine 2.5, design RA7): over a float acc above 1, 1 − dst goes negative.
 const BLENDS: Record<Exclude<Blend, 'difference' | 'dodge'>, [mode: number, sf: GLenum, df: GLenum]> = {
   normal: [0, gl.ONE, gl.ONE_MINUS_SRC_ALPHA], // alpha-over × opacity
   add: [1, gl.ONE, gl.ONE], // dst + op·src
@@ -313,22 +315,27 @@ const CLIP = { inside: 1, outside: 2 } as const
 const FRAME = new Float32Array(12) // the clip's shape (frameUniforms), this frame's: both composites read it
 const FEATHER = 0.15 // D2's global feather f
 // Alpha 0 (add, screen) and 1 (multiply, max) leave acc's alpha as it was.
+// uHdr (a post scene, GPU engine 2.5, design C6 a, L6): the sample clamped to colour >= 0 and alpha 0..1, multiply's
+// colour to 0..1. Off in a legacy scene: an ISF's FLOAT TARGET can feed it values outside 0..1, and its bytes stay.
 const composite = fullscreenProgram(`#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
 uniform vec2 uRes;
 uniform float uOpacity;
 uniform int uMode;
+uniform bool uHdr;
 ${MASK}
 out vec4 outColor;
 void main() {
   vec4 c = texture(uSrc, gl_FragCoord.xy / uRes);
+  if (uHdr) c = vec4(uMode == 2 ? clamp(c.rgb, 0.0, 1.0) : max(c.rgb, 0.0), clamp(c.a, 0.0, 1.0));
   float op = masked(uOpacity);
   outColor = uMode == 0 ? vec4(c.rgb * c.a, c.a) * op : uMode == 1 ? vec4(c.rgb * op, 0.0) : uMode == 3 ? vec4(c.rgb * op, 1.0) : vec4(1.0 - op + op * c.rgb, 1.0);
 }`)
-const cu: Record<string, unknown> = { uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME } // reused every composite
+const cu: Record<string, unknown> = { uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME } // reused every composite
 // difference/dodge (wave-2 S0.1): the old acc is copied into the scratch below, and this two-sampler pass computes
-// the new acc. uMode: 0 difference |acc − op·src|, 1 dodge acc / max(1e-3, 1 − op·src).
+// the new acc. uMode: 0 difference |acc − op·src|, 1 dodge acc / max(1e-3, 1 − op·src), 2 screen 1 − (1 − acc)(1 − op·src)
+// (a post scene's only). uHdr (a post scene, design RA7, L6): both operands clamped to 0..1.
 const compositeDst = fullscreenProgram(`#version 300 es
 precision highp float;
 uniform sampler2D uAcc;
@@ -336,20 +343,30 @@ uniform sampler2D uSrc;
 uniform vec2 uRes;
 uniform float uOpacity;
 uniform int uMode;
+uniform bool uHdr;
 ${MASK}
 out vec4 outColor;
 void main() {
   vec4 a = texture(uAcc, gl_FragCoord.xy / uRes);
   vec4 c = texture(uSrc, gl_FragCoord.xy / uRes);
+  if (uHdr) {
+    a = clamp(a, 0.0, 1.0);
+    c = clamp(c, 0.0, 1.0);
+  }
   float op = masked(uOpacity);
-  outColor = uMode == 0 ? vec4(abs(a.rgb - op * c.rgb), a.a) : vec4(a.rgb / max(vec3(1e-3), 1.0 - op * c.rgb), a.a); // no scalar/vec3 max overload in ES 3.00
+  outColor = uMode == 0 ? vec4(abs(a.rgb - op * c.rgb), a.a) : uMode == 1 ? vec4(a.rgb / max(vec3(1e-3), 1.0 - op * c.rgb), a.a) : vec4(1.0 - (1.0 - a.rgb) * (1.0 - op * c.rgb), a.a); // no scalar/vec3 max overload in ES 3.00
 }`)
-const cd: Record<string, unknown> = { uAcc: null, uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME } // reused like cu
+const cd: Record<string, unknown> = { uAcc: null, uSrc: null, uRes: SIZE, uOpacity: 1, uMode: 0, uHdr: false, uMask: null, uMaskMode: 0, uXf: cam.xf, uFeather: FEATHER, uClip: 0, uFrame: FRAME } // reused like cu
 const scratch = renderTarget() // module level, shared by every scene: difference/dodge's old-acc copy, fit at use
+// A post scene's float targets (GPU engine 2.5, design C2, plan § Deviations 7), module level and fit at use like
+// `scratch` and `hdr`: `tmpF` its node chains' ping-pong (in place of the engine's RGBA8 `temps`), `scratchF` the
+// old-acc copy of its screen, dodge and difference. A tile owns its own pair at its size.
+const tmpF = [renderTarget(true), renderTarget(true)]
+const scratchF = renderTarget(true)
 // A post scene's composite destination (GPU engine 2.4, design C2): RGBA16F (RGBA8 without half-float targets: the finish
 // then gets clamped values, one warning), module level, shared like `temps` (a fade's scenes draw one after the other),
-// fit at use to the shot. A tile has its own at its size.
-const hdr = renderTarget(true)
+// fit at use to the shot. A tile has its own at its size. Exported for the harnesses' FLOAT reads (T-C2a, T-C6a, T-RA7).
+export const hdr = renderTarget(true)
 let warned = false
 let built = 0 // buildLayer calls (__cam.builds(), the camera harness's B7)
 export const builds = () => built
@@ -370,8 +387,6 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   const step = (g: NonNullable<typeof gliding>, k: number) => {
     for (const [name, v] of Object.entries(between(g, k))) write(g.u, name, v)
   }
-  const tmp = own ? [renderTarget(), renderTarget()] : temps // a tile's own ping-pong, at its size
-  if (own) for (const t of tmp) t.fit(...own.size)
   const onsets = own ? [] : flashOnsets // a tile never spends the preview's flash budget
   const held: Held = { n: 0 } // Live.limited
   // A post scene (doc.post, GPU engine 2.4): `post` its built native/finish (null: none, or it failed: the scene draws as
@@ -582,7 +597,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   // A masked layer holds one camera user (K-3); a tile's holds none (N-4), so a library bake or hover never spawns a host.
   const buildLayer = (l: LayerDoc): Layer => (built++, {
     blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res }, t: 0,
-    f: {} as FrameInput, small: l.res < 1 ? renderTarget() : null, muted: false,
+    f: {} as FrameInput, small: l.res < 1 ? renderTarget(!!post) : null, muted: false, // a post scene's is float (2.5)
   })
 
   /** The one freeing path, of a disposed scene and of a removed node or layer: a native's own dispose() (a milk/* one
@@ -613,7 +628,6 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     if (own) tmp.forEach(free)
   }
 
-  layers = doc().layers.map(buildLayer)
   const pd = doc().post
   if (pd) {
     post = pd.ref === finish.id ? node(pd, finish) : fail(`post.ref: ${pd.ref} is not ${finish.id}`)
@@ -622,6 +636,11 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       console.warn('no half-float targets (EXT_color_buffer_float): a post scene composites in RGBA8, its finish gets clamped values')
     }
   }
+  // The node chains' ping-pong, known once `post` is: a tile's own at its size (float in a post scene), else the stage's,
+  // a post scene's float `tmpF` (GPU engine 2.5) or the engine's `temps`. The layers come after it: their `small` too.
+  const tmp = own ? [renderTarget(!!post), renderTarget(!!post)] : post ? tmpF : temps
+  if (own) for (const t of tmp) t.fit(...own.size)
+  layers = doc().layers.map(buildLayer)
   bindAll()
   return {
     get doc() {
@@ -646,7 +665,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         else x.u[x.name] = x.type === 'long' ? Math.round(y) : y
       }
       const acc = post ? (own ? (hdrOwn ??= renderTarget(true)) : hdr) : out // the layers' destination: a post scene's is float
-      if (post) acc.fit(out.width, out.height)
+      if (post) {
+        acc.fit(out.width, out.height)
+        for (const t of tmp) t.fit(out.width, out.height) // the float pair at the shot's size (a tile's own: already)
+      }
       SIZE[0] = acc.width
       SIZE[1] = acc.height
       const d = new Date()
@@ -660,7 +682,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         l.t += dt
         const ok = !l.muted && !l.nodes.includes(null) && !l.nodes[0]?.native?.hidden?.() // not ok: black (layer 0 still clears acc); a hidden gen adds nothing (N-1)
         const last = l.nodes[l.nodes.length - 1]
-        const small = l.v.res < 1 ? (l.small ??= renderTarget()) : null // the panel may lower res after the build
+        const small = l.v.res < 1 ? (l.small ??= renderTarget(!!post)) : null // the panel may lower res after the build
         // The fast path (design E1): its last pass draws straight into acc, unless that pass writes an ISF TARGET or the
         // generator writes straight alpha (LR-7: only the normal composite premultiplies it).
         const direct = i === 0 && ok && l.blend === 'normal' && l.v.opacity === 1 && !small && !last?.passes.at(-1)?.pair && !l.mask && !l.clip && !straight(l.nodes[0]?.def)
@@ -680,15 +702,18 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         cu.uMask = cd.uMask = cam.mask // the EMA's current target: it swaps per mask
         cu.uMaskMode = cd.uMaskMode = l.mask ? MASK_MODE[l.mask] : 0
         cu.uClip = cd.uClip = frame && l.clip ? CLIP[l.clip] : 0
-        if (l.blend === 'difference' || l.blend === 'dodge') {
-          // acc can't be read and written in one pass: copy it, then compute the new acc from the two samplers.
-          scratch.fit(acc.width, acc.height)
-          bindFramebufferInfo(gl, scratch)
+        cu.uHdr = cd.uHdr = !!post // both composites clamp what they sample in a post scene only (design C6 a, RA7, L6)
+        if (l.blend === 'difference' || l.blend === 'dodge' || (post && l.blend === 'screen')) {
+          // acc can't be read and written in one pass: copy it, then compute the new acc from the two samplers. A post
+          // scene's copy is float (scratchF, recheck condition 6 a): its operands are clamped to 0..1, never 8-bit.
+          const sc = post ? scratchF : scratch
+          sc.fit(acc.width, acc.height)
+          bindFramebufferInfo(gl, sc)
           copy({ uSrc: acc.attachments[0], uRes: SIZE })
-          cd.uAcc = scratch.attachments[0]
+          cd.uAcc = sc.attachments[0]
           cd.uSrc = src
           cd.uOpacity = l.v.opacity
-          cd.uMode = l.blend === 'difference' ? 0 : 1
+          cd.uMode = l.blend === 'difference' ? 0 : l.blend === 'dodge' ? 1 : 2
           bindFramebufferInfo(gl, acc)
           compositeDst(cd) // linear like composite: a layer drawn at res < 1 is upscaled here
         } else {
