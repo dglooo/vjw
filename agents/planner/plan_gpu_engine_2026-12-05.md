@@ -1017,7 +1017,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 10.4 (merged 1914eb2):** `aidb.ts` `createRing` over the `vjw-ai` `ring` store (`[id, n]`, `RING = 20`, `save` → n / `list` / `get` / `drop`); `aisave.ts` `versionSave` (fixes the draft's save target), `aiSave` (stores the replaced AI doc first, note `REPLACED`; reverts the hand scene's draft = the 10.3 must-fix, test fails without it); `saveTarget` reuses a reserved, not-yet-stored copy; `live.ts` `panel.forget(id)` (out of `saveAs`); `library.ts` `del()` drops the ring (7th `createLibrary` param `drop`). Answers: `version.save` → `{ n }`; `version.list` → `{ versions[{ n, name, note? }] }`; `version.restore { n, base, still? }` → as `scene.put`. A save that cannot move a hidden tab within 3 s answers ok + `status`. **For 10.7:** design L408 + the CLI USAGE (`vjw.mjs` L20) promise `versions` in `scene.list` entries; 10.3 has none → add the count in 10.5 or drop it from USAGE. Open: an AI save into the draft's own AI scene leaves `dirty` (scene.get `saved: false`); two concurrent `version.save` on one id could share an n (`ponytail:`); `put103.mjs` not rerun since (G10 runs it).
 
-#### 10.5 [ ] `still`, `stats`, and `push` with a layer
+#### 10.5 [x] `still`, `stats`, and `push` with a layer
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** an AI sees one layer or one buffer and reads the render numbers, without drawing to the stage.
 - **Files:** `gl/live.ts`, `shaderfile.ts`, `shaderfile.test.ts`, `editor/Shader.tsx`; scratch `scratchpad/gpu-engine/still.mjs`.
@@ -1027,6 +1027,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN.
 - **User sees:** nothing in the UI.
 - **Needs:** 10.4, 7.4.
+
+> **Drift from 10.5 (merged 60a26f9):** `live.ts` `Live.still(layer, buffer, w, h)` copies the live layer's picture (before its composite) or a generator buffer (clamped, alpha 1) into a private target `box` at the next frame and reads it back (blocking `readPixels`, `ponytail:` → PBO + fence if it ever shows late); a tile was rejected (it restarts the layer's clock / buffers). `still {}` / `{ layer }` / `{ pass }` → `{ png, layer? }`; `stats` → `{ fps, gpuMs|null (never 0: < .005 → .01), jsMs, scale, late (governor drops since the last mode reset: a running total), limited, points, losses }` from the stats line's last 0.5 s sample; push / state / export + `stats` + `rev`; too large → png dropped first + warning "the still was too large to send"; `scene.list` AI entries + `versions`; `push { layer }` moves G to that layer; `still` / `stats` answer while paused. CLI: `push --layer <i>` (skill `vjw.mjs`). **Harness warning:** `still.mjs` LIST calls `scene.save`, which writes the served root's `web/scene-marks.json` → back up the user's file before running it on the main checkout (as `lost.mjs` / `put103.mjs`). **For 10.7:** `web/scripts/ai-shader.mjs` has its own `push` (not through `main()`), so `--layer` is taken as the shader name there → route it through `main()` or parse it; `push --no-still` is ignored by the editor (pre-existing); document `push --layer`, the still's `layer`, `stats.losses`, the too-large warning, `late` as a running total.
 
 #### 10.6 [x] The CLIs
 Invoke the `ponytail` skill (full) before writing code.
