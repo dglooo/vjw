@@ -53,7 +53,7 @@ node scripts/ai-shader.mjs list
 
 ## 2. What exists: the shader contract
 
-A Shadertoy-style pass in GLSL ES 3.00 (WebGL2). Write only `mainImage`; the app adds `#version`, the uniforms and `main()`. Several passes (buffers A–D), `#include` and the library: § 7.
+A Shadertoy-style pass in GLSL ES 3.00 (WebGL2). Write only `mainImage`; the app adds `#version`, the uniforms and `main()`. Several passes (buffers A–D), `#include` and the library: § 7. Points and lines in 3D: § 8.
 
 ```glsl
 void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (0,0) bottom left; alpha is forced to 1
@@ -73,7 +73,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord)  // fragCoord in pixels, (
   - `voice`, 0..1: a vocal-activity estimate, about 0.25 = on. **It also opens on synth leads** (on up to two thirds of lead-only passages), so read it as "a singing-like sound", not as words. For a mouth or a face glow; not a gate.
   - With the analysis off (A), a bound slider rests at its own stored value.
 - **MUSIC_TIME:** a shader made in the editor runs its layer's clock on the music: `iTime` advances at 0.6× between kicks and leaps to 2× on each kick (back in 0.3 s). Animate with `iTime` and the picture surges on the beat by itself. The user may change it in the editor (L).
-- **Examples** in the editor's menu: new, apollonian, feedback trails, glitter grove, golden tunnel, menger sponge, reaction diffusion, star nest, topologica, treasure (`web/src/editor/shaders/`; each names its author and licence). Feedback trails and reaction diffusion are multipass (§ 7).
+- **Examples** in the editor's menu: new, apollonian, feedback trails, glitter grove, golden tunnel, menger sponge, points morph, reaction diffusion, star nest, topologica, treasure (`web/src/editor/shaders/`; each names its author and licence). Feedback trails and reaction diffusion are multipass (§ 7); points morph draws 131 072 points and a line fan (§ 8).
 - **The flash limiter:** a shader's frame-mean brightness (Rec. 709 luma, 0..1) may change by at most 0.06 per frame at 60 fps (WCAG 2.3.1 safety; the project counts a step over 0.10 as a flash). Faster changes are blended from the last frame, so a strobe turns into a soft grey pulse and a beat flash into a slow swell.
 
 ## 3. What you may do
@@ -137,16 +137,18 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 |---|---|
 | `// @common` | text put before every pass: functions, constants, sliders |
 | `// @buffer A` … `// @buffer D` | a pass that draws into buffer A–D: half-float RGBA where the GPU allows (values above 1 and below 0 kept), at the stage's size, or at a fixed size: `// @buffer A 640x360`. `iResolution` is the size the pass draws |
-| `// @image` | the pass that draws the picture: one, and a code with buffers needs it |
-| `// @channel0` … `// @channel3` + `audio`, `noise` or `A`–`D` | inside a pass: what its `iChannelN` reads. Default: 0 `audio`, 1–3 `noise` |
+| `// @image` | the pass that draws the picture: one, and a code with buffers needs it (or a `// @points` / `// @lines` pass, § 8). `// @image alpha`: the picture keeps the alpha your code writes (straight, not premultiplied), so the layer shows the layers below where alpha < 1 (a cut-out, a matte); without it alpha is 1 |
+| `// @buffer A 256x256 f32` | a buffer of exact 32-bit floats (state: positions, velocities): RGBA32F, nearest filtering, always at its declared size (a resize never resamples it). Read it with `texelFetch(iChannelN, ivec2(x, y), 0)`. The size is required (`// @buffer A f32` stays a comment). A GPU without 32-bit float targets refuses the shader: "this GPU has no 32-bit float targets" |
+| `// @points N`, `// @lines N` | a pass of N points or N/2 lines in 3D (§ 8) |
+| `// @channel0` … `// @channel3` + a source | inside a pass: what its `iChannelN` reads. Default: 0 `audio`, 1–3 `noise`. Sources: `audio`, `noise`, `A`–`D`, and the links `below` (everything drawn under this layer; on the bottom layer, black), `input` (the effect before, for a shader in a layer's effects only) and `layer:<name>` (the last frame of the layer of that name below this one; names are 1–32 of `a–z 0–9 _ -`). This build parses the links; until it binds them they read black |
 
 - A pass that reads a buffer sees its own last frame, an earlier pass's new frame, or a later pass's last frame (Shadertoy's rule). Read it with `texture(iChannelN, fragCoord / iResolution.xy)` when the sizes match; its size is `textureSize(iChannelN, 0)` (`iChannelResolution` holds only the sound's and the noise's).
-- A buffer starts black and `iFrame` is 0 on the shader's first frame: set a start state with `if (iFrame == 0)`. Every pass's alpha is 1: keep data in `.rgb`.
+- A buffer starts black and `iFrame` is 0 on the shader's first frame: set a start state with `if (iFrame == 0)`. A buffer's alpha is always 1 (a Shadertoy buffer that keeps state in `.a` loses it): keep data in `.rgb`. Only an image under `// @image alpha` keeps its alpha.
 - Text above the first section line is the image pass, unless it holds only comments and blank lines (a header). **Put sliders in `// @common` or inside a section**: a slider above the first section makes a second image pass, an error.
 - Only the image pass reaches the stage, through the flash limiter (§ 2). A buffer may hold any light; § 4 still holds for the picture.
-- **The 256 MB cap:** one shader's buffers hold at most 268 435 456 bytes, 16 bytes a pixel each (two half-float RGBA copies). One stage-size buffer at 1920 × 1080 is 33 MB; `// @buffer A 512x512` is 4 MB. Over the cap the shader is refused with the bytes it needs (after a resize: it draws black).
-- **Errors** name the pass and the line of your code: `B:12 'x' : undeclared identifier` (push: `"pass": "B"`). Also errors: an unknown include, a buffer named twice, a second image pass, a channel that reads a buffer the code does not have.
-- **Warnings** never block: a word one letter from a directive (`// @bufer A`), a directive with bad arguments (`// @buffer E`, `// @channel1 video`), a `// @channelN` line in `// @common`, a form this build lacks (`// @points`). Each such line stays a comment. Other `// @…` comments (`// @param`) are plain comments.
+- **The 256 MB cap:** one shader's buffers hold at most 268 435 456 bytes, 16 bytes a pixel each (two half-float RGBA copies), an `f32` buffer 32 (two RGBA32F copies). One stage-size buffer at 1920 × 1080 is 33 MB; `// @buffer A 512x512` is 4 MB. Over the cap the shader is refused with the bytes it needs (after a resize: it draws black).
+- **Errors** name the pass and the line of your code: `B:12 'x' : undeclared identifier` (push: `"pass": "B"`). Also errors: an unknown include, a buffer named twice, a second image pass, a second `// @points` or `// @lines` pass, a channel that reads a buffer the code does not have.
+- **Warnings** never block: a word one letter from a directive (`// @bufer A`), a directive with bad arguments (`// @buffer E`, `// @channel1 video`, `// @points 0`, `// @lines 3`, `// @channel0 layer:Arch`), a `// @channelN` line in `// @common`. Each such line stays a comment. Other `// @…` comments (`// @param`) are plain comments.
 
 `#include <name>` on its own line, in `// @common` or in a pass, pastes a library file once per pass; error lines stay those of your code. Do not define its names yourself. The library (`web/src/fx/lib/`):
 
@@ -158,6 +160,7 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 | `tone` | `PBRNeutralToneMapping(col)`: light above ~0.76 rolls off toward 1, hue kept (for a buffer's sums above 1) | Khronos PBR Neutral, Apache-2.0 |
 | `rot` | `rot2(a)` (mat2), `rotAxis(axis, a)` (mat3), `quat(axis, a)`, `qmul(a, b)`, `qrot(q, v)` | VeeJay Wizard |
 | `raymarch` | you write `float map(vec3 p)`; `raymarch(ro, rd)`: the hit distance or −1.0; `raymarchNormal(p)`. `#define MARCH_STEPS` (100) or `MARCH_FAR` (50.0) above the include to change them | VeeJay Wizard |
+| `points` | for § 8: `latticeUV(id, count)` (or `latticeUV(id, count, cols)`): the id's cell, u and v 0..1; layouts of a cell, centred on the origin: `sheetPoint(uv, size)` (z = 0 plane), `torusPoint(uv, R, r)`, `spherePoint(uv, r)`, `shellPoint(uv, r, lobes, depth)` (a sphere with `lobes` lobes); `morphPoints(a, b, mix, t)`: an index-stable morph (each point starts when `mix` passes its own `t`, all land at 1); `idHash(id)`: a fixed value 0..1 per id | VeeJay Wizard |
 
 ```glsl
 // Comet: buffer A keeps its last frame, fading; the image shows it. Credit: own work.
@@ -175,5 +178,33 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 // @channel0 A
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     fragColor = vec4(texture(iChannel0, fragCoord / iResolution.xy).rgb, 1.0);
+}
+```
+
+## 8. Points and lines: `// @points`, `// @lines`
+
+A `// @points N` section draws N round points (1 to 1 048 576); a `// @lines N` section draws N / 2 straight lines (N even). A code holds at most one of each, with or without buffers and an image. Write the entry point; the app adds the projection, the sprite and the blend:
+
+```glsl
+void mainPoint(in int id, in int count, out vec3 pos, out float size, out vec4 color) // id 0..count-1, every frame
+void mainLine(in int id, in int count, out vec3 pos, out float width, out vec4 color) // ids 2k and 2k + 1 end line k
+```
+
+- **Units.** `pos` is in scene units: at the default camera the z = 0 plane fills the stage, y −1..1 (bottom to top) and x ±aspect (`iResolution.x / iResolution.y`); +z comes toward the eye, 2.414 from the origin. `size` and `width` are px at a 1000 px tall stage on that plane; the app scales them to the stage and by the perspective (nearer the eye bigger, at most 3×).
+- **Camera.** A code with a points or lines pass gets two sliders: `yaw` (−180..180) and `pitch` (−80..80), in degrees. At 0, 0 the view is the 2D one. The user turns or binds them; your code does not set them.
+- **Light.** The colour is added (blend ONE, ONE): `color.rgb × color.a` on every pixel of a point's round sprite (a 1 px smooth edge) or across a line's width. Nearer the eye a point grows and each pixel dims, so its light grows only by its size factor (at most 3×). Under 1 px a point stays 1 px and dims by its area, a line by its width; a point above the GPU's largest sprite is cut to it and keeps its light. Overlaps sum, and without the scene's HDR finish the sum clips at 1: for a dense cloud keep `color.a` low (0.1–0.4) and let the light come from where the surface folds (seen edge on, the points pile up). § 4 holds: the sound moves the points, never their light.
+- **Order.** Passes draw in the order written. A points or lines pass that draws the picture first clears it to black. An image pass before it is its background (the points add on top); an image pass after it paints over it, so put the image first.
+- **Channels** work as in § 7, in these passes too (`texture`, `texelFetch`). State a point keeps from frame to frame lives in an `f32` buffer (§ 7): the buffer pass updates texel `id`, the points pass reads it with `texelFetch(iChannel1, ivec2(id % W, id / W), 0)`.
+- The picture goes through the flash limiter (§ 2). 131 072 points of 2 px cost about 2 ms a frame on a laptop GPU.
+
+```glsl
+// Breathing sphere: 65 536 points on a sphere; the bass swells it. Credit: own work.
+// @points 65536
+#include <points>
+void mainPoint(in int id, in int count, out vec3 pos, out float size, out vec4 color) {
+    float bass = texture(iChannel0, vec2(0.004, 0.25)).r;
+    pos = spherePoint(latticeUV(id, count), 0.6 + 0.15 * bass);
+    size = 2.0;
+    color = vec4(0.3, 0.9, 1.0, 0.3);
 }
 ```

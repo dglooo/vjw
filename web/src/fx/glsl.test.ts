@@ -31,7 +31,7 @@ const today = (n: NodeDoc) => {
 describe('toyDef', () => {
   test("T-A1 a code without a directive builds today's def: every one-pass editor example and 2 slider toys", () => {
     const codes = [
-      ...Object.values(examples).filter((code) => !/^\s*\/\/\s*@(common|image|buffer)\b/m.test(code)), // the multipass ones: T-EX1
+      ...Object.values(examples).filter((code) => !/^\s*\/\/\s*@(common|image|buffer|points|lines)\b/m.test(code)), // the multipass and geometry ones: T-EX1
       'uniform float gain; // = 0.5\nuniform vec3 tint; // = vec3(1.0, 0.5, 0.25)\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(tint * gain, 1.0); }',
       'uniform int steps; // = 8\nuniform bool on; // = true\nuniform vec2 at; // = vec2(0.5)\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(at * float(steps), on ? 1.0 : 0.0, 1.0); }',
     ]
