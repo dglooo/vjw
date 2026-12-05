@@ -422,7 +422,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 1.3 (merged c52a353):** live.ts runs a toy pass by pass (per-pass program + channels; the node limiter on the image pass only; buffers into their own pairs). `toyPasses()` refuses a toy before allocating on: an issue, NO image pass ("no image pass: draw the picture in a // @image section"; 3.2 replaces this line), buffers over `BUFFER_BYTES_MAX` (message names the bytes), a pass that fails to compile. Issues fail the node as `ERROR: <pass>:<line>: <msg>` lines — 1.4 shows the pass name from these. `catalog.ts` exports `lib`. `resize()` re-checks the cap (over → black + one warn). Open: the 1.2 wrapper forces alpha 1 in every pass (buffer alpha not kept; design §2.3 says kept); `warm()` compiles only a toy's main program; `iChannelResolution` holds audio/noise sizes for buffer channels; a slider above the first section → "second image pass" (1.5's guide: put it in `// @common`). H2 rows may now hold `scenes: {id: LayerDoc[]}` (row.mjs patched by the lead). **H2 baseline re-taken at AT=2** (G0's AT=52 ran past the 45.6 s fixture, in silence): `scratchpad/vs3-engine/h2.legacy.pre.json`; stage gate = `scratchpad/gpu-engine/gate.sh <tag> [rows…]`.
 
-#### 1.4 [ ] Pass names and warnings in G and in `push`
+#### 1.4 [x] Pass names and warnings in G and in `push`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the author sees which pass failed, and every warning.
 - **Files:** `editor/Shader.tsx`, `shaderfile.ts`, `shaderfile.test.ts`.
@@ -432,6 +432,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; one browser check: the CP1 demo's typo and broken-line cases.
 - **User sees:** "B:12 ..." in the error list; a warning for a mistyped directive.
 - **Needs:** 1.3.
+
+> **Drift from 1.4 (merged):** G lists multipass errors as `B:16 msg` and warnings in amber under them (never blocking); push answers always carry `warnings: Issue[]` (`shaderfile.ts` `toyWarnings(code)` = `splitToy(code, new Map()).warnings`; it imports `./fx/toy.ts` with the suffix for nodenext). **Add to 1.5:** `web/scripts/ai-shader.mjs push` prints errors as `line N: msg` (drops the pass) and prints no warnings → print `<pass>:<line>` and the warnings (2 lines); `docs/ai-shader-guide.md` + `web/public/ai/shader-guide.md` (drift test) describe `pass` and `warnings` in the push answer, the section grammar, `#include`, and "put sliders in `// @common` or inside a section" (a slider above the first section makes a second image pass). Also mirror in `deploy/skill/vjw-shader/SKILL.md` (no site URL).
 
 #### 1.5 [ ] The library, two multipass examples, the guide
 Invoke the `ponytail` skill (full) before writing code.
