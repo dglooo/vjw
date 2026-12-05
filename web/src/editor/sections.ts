@@ -53,3 +53,16 @@ void mainLine(in int id, in int count, out vec3 pos, out float width, out vec4 c
 export function addSection(code: string, name: string) {
   return `${code}${code.endsWith('\n') ? '\n' : '\n\n'}${NEW[name] ?? `// @buffer ${name}\n${MAIN}`}`
 }
+
+/** The code with tab `t`'s (as sections() gave it) channel `n` reading `src` (plan 7.2, G's pickers): the tab's
+ *  `// @channelN` line rewritten in place (the last one, which counts; any earlier one for `n` goes), or a new one after
+ *  the tab's last directive line (at its top when it has none). The default source (0 audio, 1-3 noise) removes the
+ *  line. Every other byte stays. */
+export function setChannel(code: string, t: { line: number; text: string }, n: number, src: string) {
+  const rows = t.text.split('\n'), d = rows.map((s) => directive(s))
+  const hit = d.map((x) => typeof x === 'object' && x.kind === 'channel' && x.n === n), hits = hit.filter(Boolean).length
+  const keep = rows.filter((_, i) => !hit[i])
+  const at = hits ? hit.lastIndexOf(true) - hits + 1 : d.findLastIndex((x) => typeof x === 'object') + 1
+  keep.splice(at, 0, ...(src === (n ? 'noise' : 'audio') ? [] : [`// @channel${n} ${src}`]))
+  return replaceSection(code, t, keep.join('\n'))
+}
