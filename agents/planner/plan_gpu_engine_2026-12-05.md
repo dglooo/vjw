@@ -409,7 +409,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 1.2 (merged 72087d8, tag gpu-1.2), read before 1.3 / 1.5:** `PassDef` += `fs?`, `channels?` only (`vs`, `draw`, `f32` wait for 3.1). Buffer pass = `{target A–D, persistent, float, width?, height?}` + own `fs`; image pass uses `def.fs`. `toyErrors` reads the pass from GL's source-string slot (`ERROR: B:12: msg`), so 1.3's `toyLog` must write the failing pass's name into that slot; prefixLines is 0 for code with `#line`. Issues / warnings are NOT on the def yet: 1.3 fails the node on issues (an unknown `#include` is empty text until then). A buffer pass's wrapper `main()` sits one past its last line (a missing `mainImage` in A shows the next section's line). Interim on dev: sectioned code pasted into G compiles its image pass with the old channels. **For 1.5:** T-A1 globs `editor/shaders/*.glsl`; narrow it to code without sections when the multipass examples land (`glsl.test.ts` is then in 1.5's files). Harnesses (0.1): `scratchpad/gpu-engine/` (serve, pin, report, rows/legacy.json); G0 baselines `pin.pre.json`, `../vs3-engine/h2.legacy.pre.json`, `report.pre.json` — the lead runs PIN g1 + H2 against them before 1.3 merges.
 
-#### 1.3 [ ] `gl/live.ts`: run a toy pass by pass
+#### 1.3 [x] `gl/live.ts`: run a toy pass by pass
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a multipass toy plays; a single-pass toy draws the same bytes.
 - **Files:** `gl/live.ts`; scratch `scratchpad/gpu-engine/mp.mjs`, `rows/multipass.json`.
@@ -419,6 +419,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; PIN (all STABLE entries equal); H2 `multipass` rule (a).
 - **User sees:** a multipass code pasted into G plays.
 - **Needs:** 1.2; G0 baselines captured.
+
+> **Drift from 1.3 (merged c52a353):** live.ts runs a toy pass by pass (per-pass program + channels; the node limiter on the image pass only; buffers into their own pairs). `toyPasses()` refuses a toy before allocating on: an issue, NO image pass ("no image pass: draw the picture in a // @image section"; 3.2 replaces this line), buffers over `BUFFER_BYTES_MAX` (message names the bytes), a pass that fails to compile. Issues fail the node as `ERROR: <pass>:<line>: <msg>` lines — 1.4 shows the pass name from these. `catalog.ts` exports `lib`. `resize()` re-checks the cap (over → black + one warn). Open: the 1.2 wrapper forces alpha 1 in every pass (buffer alpha not kept; design §2.3 says kept); `warm()` compiles only a toy's main program; `iChannelResolution` holds audio/noise sizes for buffer channels; a slider above the first section → "second image pass" (1.5's guide: put it in `// @common`). H2 rows may now hold `scenes: {id: LayerDoc[]}` (row.mjs patched by the lead). **H2 baseline re-taken at AT=2** (G0's AT=52 ran past the 45.6 s fixture, in silence): `scratchpad/vs3-engine/h2.legacy.pre.json`; stage gate = `scratchpad/gpu-engine/gate.sh <tag> [rows…]`.
 
 #### 1.4 [ ] Pass names and warnings in G and in `push`
 Invoke the `ponytail` skill (full) before writing code.
@@ -470,7 +472,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 2.1 + 2.2 (merged ec05dcc, tag gpu-2.2; PIN g2a PASS 33/33):** `gl/caps.ts` `caps` {half, f32 (= half), floatBlend, pointSize, maxTextureSize, blend{normal, add, max, multiply}}; M4: all true, points [1, 511], texture 16384; logged on ?debug (app.ts +2 lines). Bloom v2: `createBloom2(gl).apply(src, w, h, radius = 1)` returns a HALF-SIZE RGBA16F texture = the 4 levels averaged (Karis normalised + a NaN/neg guard on level 0); it leaves its own target bound and BLEND off — the caller re-binds and mixes `mix(scene, bloom, k)`. `createBloom` untouched. G0 baselines: `scratchpad/gpu-engine/pin.pre.json`, `../vs3-engine/h2.legacy.pre.json`, `report.pre.json`; PIN gate = `scratchpad/gpu-engine/pin-gate.sh <tag>`.
 
-#### 2.3 [ ] `gl/finish.ts`: the `native/finish` node
+#### 2.3 [x] `gl/finish.ts`: the `native/finish` node
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** one node turns an HDR image into the displayed image.
 - **Files:** `gl/finish.ts` (new), `gl/finish.test.ts` (new); scratch `scratchpad/gpu-engine/finish.mjs`.
@@ -482,6 +484,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **User sees:** nothing (no scene has `post` yet).
 - **Needs:** 2.2.
 
+
+> **Drift from 2.3 (merged ca73d63):** `gl/finish.ts` `finish: NativeDef` ('native/finish', filter, NOT in catalog): inputs exposure (.25..4, default 1, not bindable), bloom (0..1, default .04, not bindable), radius (0..4, default 1); `slew()` via vs3 `KNOBS` (first draw takes the values; then ×4^(1/60)/frame exposure, 1/30 bloom). `draw(f, v, src)`: bloom v2 → re-binds the caller's framebuffer + viewport f.width×f.height → `mix(src, bloom, k) × exposure` → NaN/Inf guard + max 0 → PBR Neutral → static ±½-LSB dither → clamp, alpha 1. No limiter call, no live.ts import. With bloom > 0 BLEND is left off; with bloom 0 the caller's BLEND state is untouched. Pass the STAGE's `f` (not a layer's speed-scaled dt). Static dither keeps PIN deterministic. ~.92 ms at 1080p (bloom .04). S.1 merged (857f561): `main.tsx` probes a scratch context; null → notice «WebGL недоступен — перезапусти браузер / вкладку», no engine module; `boot.tsx` = the old main body.
 
 #### 2.4 [ ] `SceneDoc.post` and the hdr path, part 1: the destination, the finish, the scene limiter
 Invoke the `ponytail` skill (full) before writing code.
@@ -563,7 +567,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### Stage S — safety (merged before stage 3 starts)
 
-#### S.1 [ ] A blocked WebGL context shows a notice
+#### S.1 [x] A blocked WebGL context shows a notice
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a null context loads no engine module and tells the user what to do.
 - **Files:** `main.tsx`, `boot.tsx` (new: today's body of `main.tsx`); scratch `scratchpad/gpu-engine/safe.mjs`.
