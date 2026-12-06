@@ -183,15 +183,18 @@ export async function answerAsk(m: unknown, ed: AskEditor): Promise<Reply> {
   return { ok: false, error: TOO_LARGE, id: b.id }
 }
 
-/** contract's slim forms (plan 10.7: the whole one, ≈ 285 KB, is about 3× a ChatGPT Action's 100 000 characters):
- *  `refs: false` gives each ref as its id, name and kind only (≈ 21 KB); `ref: "<id>"` keeps that one ref, in full. */
+/** contract's slim forms (plan 10.7: the whole one, ≈ 295 KB, is about 3× a ChatGPT Action's 100 000 characters):
+ *  `refs: false` gives each ref as its id, name and kind only (≈ 32 KB); `ref: "<id>"` answers that one ref in full and
+ *  its `slot` (plan 10.8: no envelope): `gen` (a generator), `fx` (a filter), `post` (native/finish, which plays only
+ *  there) or `none` (a transition: the app's fade between scenes, never in a scene). */
 function contractOf(b: Record<string, unknown>, c: Reply): Reply {
   if (b.refs !== undefined && typeof b.refs !== 'boolean') return { ok: false, error: 'refs: false (each ref as id, name and kind only), or none' }
   if (b.ref !== undefined && typeof b.ref !== 'string') return { ok: false, error: 'ref: a ref id (contract with refs: false lists them), or none' }
   const refs = list(c.refs).map((r) => fields(r) ?? {})
   if (b.ref !== undefined) {
-    const one = refs.filter((r) => r.id === b.ref)
-    return one.length ? { ...c, refs: one } : { ok: false, error: `ref: no ref ${String(b.ref)} (contract with refs: false lists them)` }
+    const one = refs.find((r) => r.id === b.ref)
+    const slot = one?.id === 'native/finish' ? 'post' : one?.kind === 'generator' ? 'gen' : one?.kind === 'filter' ? 'fx' : 'none'
+    return one ? { ok: c.ok, refs: [one], slot } : { ok: false, error: `ref: no ref ${String(b.ref)} (contract with refs: false lists them)` }
   }
   return b.refs === false ? { ...c, refs: refs.map(({ id, name, kind }) => ({ id, name, kind })) } : c
 }

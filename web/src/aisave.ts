@@ -7,7 +7,7 @@
 import type { Ring } from './aidb'
 import { sceneCheck } from './contract'
 import { parseScene, type SceneDoc, type SceneId } from './doc'
-import { dirty, docs } from './edit'
+import { dirty, docs, nextScene } from './edit'
 import type { Issue } from './fx/toy'
 import { BUSY, staleBase } from './shaderfile'
 
@@ -68,19 +68,19 @@ export async function versionSave(d: SceneDoc, s: Saves, note?: string) {
 
 /** scene.save (design C5 rules 2-3, §5.5; plans 10.3, 10.4): the AI document at the draft's save target into that
  *  target's ring first (the one this save replaces: saveTarget never names a hand-saved one), then the draft over it as
- *  the AI's, named `<name> (AI)`. A target other than the draft's own id is another scene: the draft's scene goes back to
- *  its stored doc and is clean, as after Save as (gl/live.ts saveAs; a New draft has no stored doc and stays), and the
- *  caller moves the editor there. So a hand Save of that scene later never writes the AI's work over it. Resolves the
- *  target. */
+ *  the AI's, named `<name> (AI)`. Then the draft's scene goes back to its stored doc and is clean (a New draft has no
+ *  stored doc and stays): over the draft's own AI scene that is the doc just stored (`ai`, the name; plan 10.8), and
+ *  `rev` moves on, as the cut to another scene moves it. A target other than the draft's own id is another scene, as
+ *  after Save as (gl/live.ts saveAs), and the caller moves the editor there. So a hand Save of that scene later never
+ *  writes the AI's work over it. Resolves the target. */
 export async function aiSave(d: SceneDoc, name: string, asNew: boolean, s: Saves) {
   const to = saveTarget(d, s.lib, s.made, asNew), was = s.lib.get(to)
   if (was) await s.ring.save(to, was, REPLACED)
   await s.lib.putAi({ ...d, id: to, name: aiName(name) })
   s.made.set(d.id, to)
-  if (to !== d.id) {
-    if (s.lib.get(d.id)) docs.delete(d.id)
-    dirty.delete(d.id)
-  }
+  if (s.lib.get(d.id)) docs.delete(d.id)
+  dirty.delete(d.id)
+  if (to === d.id) nextScene()
   return to
 }
 

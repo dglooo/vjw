@@ -135,7 +135,8 @@ test('T-CLI2 a scene command against a relay from before POST /__ai/call (its ow
 test('scene commands: what each sends to POST /__ai/call; usage on a wrong word, flag or number', async () => {
   fs.writeFileSync(`${dir}/plain.json`, '{ "v": 1 }')
   const sends: [string[], object][] = [
-    [['contract'], { what: 'contract' }],
+    [['contract'], { what: 'contract', refs: false }], // plan 10.8: slim by default
+    [['contract', '--full'], { what: 'contract' }],
     [['contract', 'native/finish'], { what: 'contract', ref: 'native/finish' }], // plan 10.7: one ref
     [['scene', 'check', `${dir}/plain.json`], { what: 'scene.check', scene: { v: 1 } }],
     [['scene', 'put', `${dir}/plain.json`, '--base', '3', '--no-still'], { what: 'scene.put', scene: { v: 1 }, still: false, base: 3 }],

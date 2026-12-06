@@ -400,7 +400,7 @@ function Open({ id }: { id: SceneId }) {
         return { ok: true, sceneId: to, name: s.name, created: s.created, rotation: false, reason: REWORK, rev: aiRev, ...(late && { status: NO_FRAME }) }
       },
       // the versions (10.4): the ring of the draft's save target; a restore is scene.put's path (shaderfile.ts)
-      versionSave: async (note) => ({ ok: true, n: await versionSave(live(id).doc, saves, note) }),
+      versionSave: async (note) => ({ ok: true, n: await versionSave(live(id).doc, saves, note), rev: edit.rev() }), // rev: unchanged, as every write answers it (10.8)
       versions: async () => ({ ok: true, versions: await ring.list(saveTarget(live(id).doc, library, made)) }),
       version: (n) => ring.get(saveTarget(live(id).doc, library, made), n),
       // `versions` (plan 10.5): an AI scene's ring size; only an AI save target holds a ring (aisave.ts saveTarget).

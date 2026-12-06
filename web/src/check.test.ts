@@ -111,3 +111,15 @@ test('T-CHK8 a mask layer whose generator writes alpha 1 warns "this mask hides 
   expect(hides(toy(MAIN))).toStrictEqual(nothing)
   expect(hides(toy(`// @image alpha\n${MAIN}`))).toStrictEqual([])
 })
+
+test("T-CHK9 a ref's kind fits its slot (plan 10.8, finding f): gen a generator, fx a filter but native/finish (post only), a transition none; a toy fits either", () => {
+  const TR: EffectDef = { id: 'gl/fade', name: 'fade', kind: 'transition', credit: '', inputs: [] }
+  const slots = (x: unknown) => checkScene(x, { ...known, refs: new Map([...known.refs, [TR.id, TR]]) }).errors
+  expect(slots(scene(layer({ fx: [{ ref: 'native/finish' }] })))).toStrictEqual([{ at: 'layers[0].fx[0].ref', msg: 'native/finish (filter) goes in post, not fx' }])
+  expect(slots(scene(layer({ gen: { ref: TR.id } })))).toStrictEqual([{ at: 'layers[0].gen.ref', msg: "gl/fade (transition) is the app's fade between scenes: it goes in no slot" }])
+  expect(slots(scene(layer({ gen: { ref: FX.id }, fx: [{ ref: GEN.id }] })))).toStrictEqual([
+    { at: 'layers[0].gen.ref', msg: 'isf/f (filter) goes in fx, not gen' },
+    { at: 'layers[0].fx[0].ref', msg: 'native/g (generator) goes in gen, not fx' },
+  ])
+  expect(slots({ ...scene(layer({ gen: toy(MAIN), fx: [{ ref: FX.id }, toy(`// @channel0 input\n${MAIN}`)] })), post: { ref: 'native/finish' } })).toStrictEqual([])
+})

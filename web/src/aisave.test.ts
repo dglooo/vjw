@@ -218,3 +218,16 @@ test('10.3 must-fix: an AI save that lands in another scene puts the draft\'s sc
   await l.put(docs.get('u-H') ?? l.get('u-H')!)
   expect(JSON.stringify(rows.get('u-H'))).toBe(row)
 })
+
+test('10.8: a re-save over the draft\'s own AI scene answers rev + 1 and leaves the draft as stored: saved, ai, the new content', async () => {
+  const { l } = lib(), s: Saves = { lib: l, ring: createRing(ringStore()), made: new Map() }
+  await l.putAi({ ...(scene() as unknown as SceneDoc), id: 'ai-X', name: 'Neon rain (AI)' }) // the first save's AI scene, open
+  expect(await scenePut(scene(`${MAIN}\n// v2`), rev(), page(l.get('ai-X')!))).toMatchObject({ ok: true }) // the next put
+  expect(dirty.has('ai-X')).toBe(true)
+  const was = rev()
+  expect(await aiSave(docs.get('ai-X')!, 'Neon rain', false, s)).toBe('ai-X')
+  expect(rev()).toBe(was + 1)
+  expect(docs.has('ai-X')).toBe(false) // live.ts find: the stored doc, ai and all
+  expect(dirty.has('ai-X')).toBe(false) // scene.get: saved true
+  expect(l.get('ai-X')).toMatchObject({ ai: true, name: 'Neon rain (AI)', layers: [{}, { gen: { code: `${MAIN}\n// v2` } }] })
+})

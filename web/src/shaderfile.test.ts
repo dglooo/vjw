@@ -289,9 +289,11 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     const refs = [{ id: 'native/finish', name: 'Finish', kind: 'filter', inputs: [{ name: 'hit', type: 'float', flash: true }] }, { id: 'own/x', name: 'X', kind: 'generator', inputs: [] }]
     const lists: boolean[] = [], stills: boolean[] = []
     const ed = { ...editor(), contract: async () => ({ ok: true, v: 1, limits: { layers: 8 }, refs }), list: async (mine: boolean) => (lists.push(mine), { ok: true, scenes: [] }), push: async (_c: string, _n: string | undefined, _l: number | undefined, still: boolean) => (stills.push(still), { ok: true, status: 'Playing' }) }
-    expect(await answerAsk({ id: 90, what: 'contract' }, ed)).toEqual({ id: 90, ok: true, v: 1, limits: { layers: 8 }, refs }) // the CLI's default: whole
+    expect(await answerAsk({ id: 90, what: 'contract' }, ed)).toEqual({ id: 90, ok: true, v: 1, limits: { layers: 8 }, refs }) // the call's default: whole (the CLI's: refs false)
     expect(await answerAsk({ id: 91, what: 'contract', refs: false }, ed)).toEqual({ id: 91, ok: true, v: 1, limits: { layers: 8 }, refs: [{ id: 'native/finish', name: 'Finish', kind: 'filter' }, { id: 'own/x', name: 'X', kind: 'generator' }] })
-    expect(await answerAsk({ id: 92, what: 'contract', ref: 'native/finish' }, ed)).toEqual({ id: 92, ok: true, v: 1, limits: { layers: 8 }, refs: [refs[0]] })
+    // 10.8: one ref is that ref and its slot only, no envelope
+    expect(await answerAsk({ id: 92, what: 'contract', ref: 'native/finish' }, ed)).toEqual({ id: 92, ok: true, refs: [refs[0]], slot: 'post' })
+    expect(await answerAsk({ id: 92, what: 'contract', ref: 'own/x' }, ed)).toEqual({ id: 92, ok: true, refs: [refs[1]], slot: 'gen' })
     expect(await answerAsk({ id: 93, what: 'contract', ref: 'own/nope' }, ed)).toEqual({ id: 93, ok: false, error: 'ref: no ref own/nope (contract with refs: false lists them)' })
     for (const bad of [{ refs: 'no' }, { refs: 0 }, { ref: 7 }, { ref: null }]) expect(await answerAsk({ id: 94, what: 'contract', ...bad }, ed)).toMatchObject({ id: 94, ok: false, error: expect.stringMatching(/^refs?: /) })
     await answerAsk({ id: 95, what: 'scene.list' }, ed)

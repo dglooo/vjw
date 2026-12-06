@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from './bind'
-import { POST_FLASH_MAX } from './check'
-import { contract, sceneCheck } from './contract'
+import { checkScene, POST_FLASH_MAX } from './check'
+import { about, contract, sceneCheck } from './contract'
 import { BLENDS, CODE_MAX, LAYERS_MAX, type NodeDoc } from './doc'
 import { docs, newShader, rev, setBlend, setValue } from './edit'
 import { catalog } from './fx/catalog'
@@ -9,6 +9,7 @@ import { BUFFER_BYTES_MAX, POINTS_MAX } from './fx/toy'
 import { lib } from './fx/toydef'
 import type { Caps } from './gl/caps'
 import { finish } from './gl/finish'
+import { BUILTIN } from './scenes/builtin'
 import { CALL_MAX } from './shaderfile'
 
 // The natives, gl/finish and vs3/chain's GL half take the page's canvas + WebGL at import (library.test.ts's mocks)
@@ -26,7 +27,13 @@ test('T-CON1 the contract holds every catalog id, native/finish and every source
   const c = contract(KNOWN, CAPS)
   const ids = c.refs.map((r) => r.id)
   expect(ids).toEqual([...catalog.keys(), finish.id])
-  expect(c.sources).toEqual([...SOURCE_IDS, 'u:1'])
+  expect(c.sources.map((s) => s.name)).toEqual([...SOURCE_IDS, 'u:1'])
+  // 10.8: each with the binding picker's group and its own line (a custom band: the fallback); the list stays small
+  for (const s of c.sources) expect(s.about === about('u:1')).toBe(s.name === 'u:1')
+  expect(c.sources.find((s) => s.name === 'beat')).toEqual({ name: 'beat', group: 'timing', about: expect.stringContaining('`shape`') })
+  expect(c.sources.at(-1)!.group).toBe('custom')
+  expect(about('band0')).toMatch(/^30 Hz–37 Hz \(band 0 of 32\)/)
+  expect(JSON.stringify(c.sources).length).toBeLessThan(16_000)
   expect(c.blends).toEqual(BLENDS)
   expect(c.limits).toEqual({ codeChars: CODE_MAX, layers: LAYERS_MAX, bufferBytes: BUFFER_BYTES_MAX, points: POINTS_MAX, callBytes: CALL_MAX, drawSize: [1920, 1080], postFlashBinds: POST_FLASH_MAX })
   expect(c.lib).toEqual([...lib.keys()])
@@ -40,6 +47,10 @@ test('T-CON1 the contract holds every catalog id, native/finish and every source
   expect(f.inputs.filter((i) => 'flash' in i).map((i) => i.name)).toEqual(finish.flash)
   for (const [id, d] of catalog) expect(c.refs.find((r) => r.id === id)!.inputs.map((i) => i.name)).toEqual(d.inputs.map((i) => i.name))
   expect(JSON.parse(JSON.stringify(c)).refs).toHaveLength(catalog.size + 1) // JSON as it goes out
+})
+
+test('10.8: every built-in passes checkScene with the app\'s facts, the kind ↔ slot rule included: an AI that opens one can put it back', () => {
+  for (const d of BUILTIN) expect(checkScene(d, KNOWN).errors, d.id).toEqual([])
 })
 
 const toy = (code: string) => ({ ref: 'toy/t', code })
