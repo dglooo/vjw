@@ -57,6 +57,14 @@ export function checkScene(x: unknown, known: { refs: ReadonlyMap<string, Effect
       errors.push(toy ? { at: `${at}.code`, msg: 'missing: a toy/… node holds its code' } : { at: `${at}.ref`, msg: `unknown ref ${n.ref}` })
       return
     }
+    // the slot (plan 10.8, finding f): gen a generator, fx a filter but native/finish (gl/live.ts builds it only as post:
+    // in fx it is an unknown ref), post native/finish (parseScene), a transition none (the app's fade between scenes); a
+    // toy fits gen and fx alike (in fx it reads `input`). Same rule: shaderfile.ts contractOf's slot.
+    const slot = gen ? 'gen' : i < 0 ? 'post' : 'fx', fits = n.ref === 'native/finish' ? 'post' : def.kind === 'generator' ? 'gen' : def.kind === 'filter' ? 'fx' : undefined
+    if (!toy && fits !== slot) {
+      errors.push({ at: `${at}.ref`, msg: fits ? `${n.ref} (${def.kind}) goes in ${fits}, not ${slot}` : `${n.ref} (${def.kind}) is the app's fade between scenes: it goes in no slot` })
+      return
+    }
     for (const k of Object.keys(n.values ?? {})) if (!def.inputs.some((x) => x.name === k)) warnings.push({ at: `${at}.values.${k}`, msg: `${n.ref} has no input ${k}` }) // 3 values
     const values = { ...defaults(def), ...n.values }
     for (const [k, b] of Object.entries(n.bind ?? {})) { // 4 bindings

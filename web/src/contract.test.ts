@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from './bind'
-import { POST_FLASH_MAX } from './check'
+import { checkScene, POST_FLASH_MAX } from './check'
 import { about, contract, sceneCheck } from './contract'
 import { BLENDS, CODE_MAX, LAYERS_MAX, type NodeDoc } from './doc'
 import { docs, newShader, rev, setBlend, setValue } from './edit'
@@ -9,6 +9,7 @@ import { BUFFER_BYTES_MAX, POINTS_MAX } from './fx/toy'
 import { lib } from './fx/toydef'
 import type { Caps } from './gl/caps'
 import { finish } from './gl/finish'
+import { BUILTIN } from './scenes/builtin'
 import { CALL_MAX } from './shaderfile'
 
 // The natives, gl/finish and vs3/chain's GL half take the page's canvas + WebGL at import (library.test.ts's mocks)
@@ -46,6 +47,10 @@ test('T-CON1 the contract holds every catalog id, native/finish and every source
   expect(f.inputs.filter((i) => 'flash' in i).map((i) => i.name)).toEqual(finish.flash)
   for (const [id, d] of catalog) expect(c.refs.find((r) => r.id === id)!.inputs.map((i) => i.name)).toEqual(d.inputs.map((i) => i.name))
   expect(JSON.parse(JSON.stringify(c)).refs).toHaveLength(catalog.size + 1) // JSON as it goes out
+})
+
+test('10.8: every built-in passes checkScene with the app\'s facts, the kind ↔ slot rule included: an AI that opens one can put it back', () => {
+  for (const d of BUILTIN) expect(checkScene(d, KNOWN).errors, d.id).toEqual([])
 })
 
 const toy = (code: string) => ({ ref: 'toy/t', code })
