@@ -100,6 +100,11 @@ describe("gate (S1.1: the mask's EMA weight, D2; the knobs are the [R0] design d
     expect(s.held).toBe(0)
   })
 
+  it('a person-like move just under JUMP passes at KEEP; just over it is held', () => {
+    expect(gate(settled(0.1), 0.169)).toBe(KEEP) // +69 %
+    expect(gate(settled(0.1), 0.171)).toBe(0) // +71 %: a jump, streak 1 ≤ HOLD
+  })
+
   it('AREA_MAX holds even after HOLD: a flood is k 0 whatever the streak', () => {
     const s = settled(0.05)
     for (let i = 0; i < HOLD + 4; i++) expect(gate(s, 0.9)).toBe(0)

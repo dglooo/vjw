@@ -12,10 +12,11 @@ export const KEEP = 0.85
 
 // Gate + presence knobs (S1.1): the design defaults — [R0] re-tunes them (and the jump's shape) on the clip.
 export const AREA_MAX = 0.6 // [R0] area above this = a flooded mask, never shown (the "never flash the whole frame" guarantee)
-// a jump: the relative area change above this. .6 since the camera cutout bench (2026-12-11, gatesweep.mjs): a fast arm
-// is +55 % in one mask (hands30 #216; .5 froze it 3 frames), a vanish is 100 %, a flood is AREA_MAX's. ponytail: .54 is
-// the largest person move measured; a faster one is held again: raise toward .9 (a vanish stays held below 1)
-export const JUMP = 0.6
+// a jump: the relative area change above this. .7 since the camera cutout bench (2026-12-11, gatesweep.mjs): a fast arm
+// is +55 % in one mask (hands30 #216; .5 froze it 3 frames), a vanish is 100 %, a flood is AREA_MAX's; .7 still holds
+// every torch flash frame (rel .75 on multiclass). ponytail: .54 is the largest person move measured (30 % headroom); a
+// faster one is held again: raise toward .9 (a vanish stays held below 1; the torch flash holds end above .75)
+export const JUMP = 0.7
 export const HOLD = 6 // [R0] jump masks held at k 0 (≈250 ms) before SLOW accepts
 export const SLOW = 0.15 // [R0] k while a jump keeps up past HOLD (a real entry or exit, accepted until it settles)
 export const PRESENCE_FULL = 0.08 // [R0] the area that reads presence 1
