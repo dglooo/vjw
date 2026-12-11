@@ -94,6 +94,12 @@ describe("gate (S1.1: the mask's EMA weight, D2; the knobs are the [R0] design d
     expect(s.area).toBe(0.12)
   })
 
+  it('a fast arm is not a jump: +55 % in one mask (the bench, hands30 #216) passes at KEEP', () => {
+    const s = settled(0.097)
+    expect(gate(s, 0.15)).toBe(KEEP) // |.15 − .097| / .097 = .55 < JUMP
+    expect(s.held).toBe(0)
+  })
+
   it('AREA_MAX holds even after HOLD: a flood is k 0 whatever the streak', () => {
     const s = settled(0.05)
     for (let i = 0; i < HOLD + 4; i++) expect(gate(s, 0.9)).toBe(0)
