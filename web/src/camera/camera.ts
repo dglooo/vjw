@@ -3,7 +3,7 @@
 // cam.tex at once while no host is ready (or with ALIGN off); with a ready host it goes there (transferred, the worker
 // closes it) and its ALIGN clone (D2) waits for the mask, so the silhouette never trails the hands. tick(), once per
 // rAF in app.ts before render(), owns the rest: the host's life (one while mask users > 0 && cam.live; RECYCLE's
-// make-before-break; retire, K-6, K-11) and the GL: the aligned frame + its mask, the EMA pass at the gate's k, the
+// make-before-break; retire, K-6, K-11) and the GL: the aligned frame + its mask, the EMA pass at the gate's k, the FGF, the
 // cam.ref pass (K-5). The host is the dedicated segment.worker (the R0-Mac ruling). The upload rule is
 // milkdrop/native.ts's copy(): texImage2D, then texSubImage2D while the size holds.
 import { bindFramebufferInfo, createFramebufferInfo, createTexture, resizeFramebufferInfo } from 'twgl.js'
@@ -11,7 +11,7 @@ import { fullscreenProgram, gl, stage } from '../gl/engine'
 import { store, type UiSnapshot } from '../store'
 import { RECYCLE_MS, retryAt, stalled, STUCK_MS, type HostClock } from './host'
 import { halfToU8 } from './metrics'
-import { gate } from './smooth'
+import { FGF_EPS, FGF_R, gate } from './smooth'
 import type { Gate, MaskStats } from './smooth'
 import { count } from './users'
 import { coverFit } from './xf'
@@ -24,6 +24,11 @@ type MaskMsg = Extract<FromWorker, { type: 'mask' }>
 const DOM = typeof document !== 'undefined'
 const EMPTY: MaskStats = { area: 0, cx: 0, cy: 0, box: [0, 0, 0, 0] }
 const REF_TAU = 1000 // ms: cam.ref's time constant (K-5, τ ≈ 1 s)
+
+// The FGF's targets (glSide): a, b at mask res (half float, filterable for fgfOut's bilinear read) and q at the frame's res.
+const FGF_AB = DOM ? [{ internalFormat: gl.RG16F, format: gl.RG, type: gl.HALF_FLOAT }] : []
+const FGF_Q = DOM ? [{ internalFormat: gl.R8, format: gl.RED, type: gl.UNSIGNED_BYTE }] : []
+const LUM = 'float lum(vec2 uv) { return dot(texture(uCam, uv).rgb, vec3(0.2126, 0.7152, 0.0722)); }'
 
 /** The GL side, built once at import: cam.tex, the raw mask, two ping-pongs in one format (D2's mask EMA at mask res;
  *  K-5's cam.ref 1×1: R the slow EMA of the frame's mean luma, G this frame's mean) and their passes. */
@@ -42,6 +47,66 @@ function glSide() {
     // `ema = mix(ema, tent(raw), k)`, one pass at mask res, only when a mask arrived (D2). The 3×3 tent (4 bilinear
     // taps on the texel corners) is for every mask reader: one tap of the near-binary mask, through the readers'
     // smoothstep, cuts a staircase of its texels (≈ 7 px at 1728 wide) and turns the model's unsure checker into blocks.
+    // The Fast Guided Filter (He & Sun 2015, Alg. 2; the camera cutout bench, 2026-12-11): the EMA mask refined against
+    // the camera frame, so every mask user gets the frame's edges. fgfAB: at mask res, the (2R+1)² box stats of the guide
+    // I (the frame's luma averaged over each mask texel, 4 bilinear taps) and the mask p, then a, b in fp32 (no fp16
+    // cancellation); fgfBox: their box means; fgfOut: q = ā·I + b̄ at the frame's res, the one full-res pass. Float only.
+    fgf: float ? { ab: createFramebufferInfo(gl, FGF_AB, 1, 1), box: createFramebufferInfo(gl, FGF_AB, 1, 1), out: createFramebufferInfo(gl, FGF_Q, 1, 1) } : null,
+    fgfAB: fullscreenProgram(`#version 300 es
+precision highp float;
+uniform sampler2D uCam;
+uniform sampler2D uMask;
+uniform vec2 uRes;
+uniform float uEps;
+out vec4 outColor;
+${LUM}
+void main() {
+  vec2 t = 1.0 / uRes, q = 0.25 * t;
+  float n = 0.0, mI = 0.0, mp = 0.0, mII = 0.0, mIp = 0.0;
+  for (int y = -${FGF_R}; y <= ${FGF_R}; y++)
+    for (int x = -${FGF_R}; x <= ${FGF_R}; x++) {
+      vec2 uv = (gl_FragCoord.xy + vec2(x, y)) * t;
+      if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue; // the box shrinks at the border
+      float I = 0.25 * (lum(uv - q) + lum(uv + q) + lum(uv + vec2(q.x, -q.y)) + lum(uv - vec2(q.x, -q.y)));
+      float p = texture(uMask, uv).r;
+      n += 1.0;
+      mI += I;
+      mp += p;
+      mII += I * I;
+      mIp += I * p;
+    }
+  mI /= n; mp /= n; mII /= n; mIp /= n;
+  float a = (mIp - mI * mp) / (mII - mI * mI + uEps);
+  outColor = vec4(a, mp - a * mI, 0.0, 1.0);
+}`),
+    fgfBox: fullscreenProgram(`#version 300 es
+precision highp float;
+uniform sampler2D uAB;
+uniform vec2 uRes;
+out vec4 outColor;
+void main() {
+  vec2 t = 1.0 / uRes, s = vec2(0.0);
+  float n = 0.0;
+  for (int y = -${FGF_R}; y <= ${FGF_R}; y++)
+    for (int x = -${FGF_R}; x <= ${FGF_R}; x++) {
+      vec2 uv = (gl_FragCoord.xy + vec2(x, y)) * t;
+      if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue;
+      s += texture(uAB, uv).rg;
+      n += 1.0;
+    }
+  outColor = vec4(s / n, 0.0, 1.0);
+}`),
+    fgfOut: fullscreenProgram(`#version 300 es
+precision highp float;
+uniform sampler2D uCam;
+uniform sampler2D uAB;
+uniform vec2 uRes;
+out vec4 outColor;
+${LUM}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes, ab = texture(uAB, uv).rg; // ā, b̄ up-sampled bilinearly
+  outColor = vec4(clamp(ab.x * lum(uv) + ab.y, 0.0, 1.0), 0.0, 0.0, 1.0);
+}`),
     emaPass: fullscreenProgram(`#version 300 es
 precision highp float;
 uniform sampler2D uRaw;
@@ -78,7 +143,7 @@ let ri = 0 // cam.ref's current target
 /** The CP1 contract (rev 2), + w/h: cam.tex's size (0 = no image). */
 export const cam = {
   tex: G?.tex,
-  mask: G?.ema[0].attachments[0] as WebGLTexture, // the EMA's current target: never null, all-zero until a mask (N-2)
+  mask: G?.ema[0].attachments[0] as WebGLTexture, // every user's mask: the FGF's output (float GPUs) or the EMA's current target; never null, all-zero until a mask (N-2)
   xf: new Float32Array(4),
   ref: G?.ref[0].attachments[0] as WebGLTexture, // 1×1: R the slow EMA (τ ≈ 1 s) of the mean luma, G this frame's mean
   stats: EMPTY, // the last good mask's
@@ -124,9 +189,10 @@ export const camMask = {
   hosts: 0, // SegmentWorker constructions (__cam.hosts())
   frames: 0, // frames posted to a host (__cam.frames())
 }
-/** The host's model, read at each spawn: the app's is the [R0] pick (Selfie, CPU); the probe sets it per arm, and its
- *  &fault= (S1.2b) goes to the next spawn only (`dead` to every spawn). */
-export const camHost = { model: 'selfie' as ModelId, delegate: 'CPU' as 'CPU' | 'GPU', base: import.meta.env.BASE_URL, recycleMs: RECYCLE_MS, fault: '' }
+/** The host's model, read at each spawn: the app's is multiclass on the GPU (the camera cutout bench, 2026-12-11; the
+ *  worker falls back to the selfie on the CPU by itself); the probe sets it per arm, and its &fault= (S1.2b) goes to the
+ *  next spawn only (`dead` to every spawn). */
+export const camHost = { model: 'multiclass' as ModelId, delegate: 'GPU' as 'CPU' | 'GPU', base: import.meta.env.BASE_URL, recycleMs: RECYCLE_MS, fault: '' }
 // ?bench (K-9): one GL timer query around tick's camera GL → camGpuMs (ms, one per frame with camera GL; the D6 budget
 // is scene + this). ponytail: no GPU_DISJOINT_EXT check (reading it clears it for the engine's poll); a power-state
 // change can leave one bad sample.
@@ -210,7 +276,7 @@ function resetMask() {
     fresh.frame?.close()
     fresh = null
   }
-  for (const fb of G.ema) {
+  for (const fb of G.fgf ? [...G.ema, G.fgf.out] : G.ema) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb.framebuffer)
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]) // leaves the engine's clearColor alone
   }
@@ -322,6 +388,22 @@ function emaPass(area: number) {
   cam.mask = G.ema[ei].attachments[0] as WebGLTexture
 }
 
+/** The FGF (glSide): cam.mask becomes the EMA mask refined against cam.tex, at cam.tex's size. */
+function fgfPass() {
+  const f = G.fgf
+  if (!f || !cam.w) return
+  const res = [camMask.w, camMask.h]
+  if (f.ab.width !== camMask.w || f.ab.height !== camMask.h) for (const fb of [f.ab, f.box]) resizeFramebufferInfo(gl, fb, FGF_AB, camMask.w, camMask.h)
+  if (f.out.width !== cam.w || f.out.height !== cam.h) resizeFramebufferInfo(gl, f.out, FGF_Q, cam.w, cam.h)
+  bindFramebufferInfo(gl, f.ab)
+  G.fgfAB({ uCam: G.tex, uMask: G.ema[ei].attachments[0], uRes: res, uEps: FGF_EPS })
+  bindFramebufferInfo(gl, f.box)
+  G.fgfBox({ uAB: f.ab.attachments[0], uRes: res })
+  bindFramebufferInfo(gl, f.out)
+  G.fgfOut({ uCam: G.tex, uAB: f.box.attachments[0], uRes: [cam.w, cam.h] })
+  cam.mask = f.out.attachments[0] as WebGLTexture
+}
+
 function refPass(now: number) {
   const k0 = 1 - Math.exp(-(now - refAt) / REF_TAU) // the first frame (refAt 0): k ≈ 1, the ref starts at its mean
   refAt = now
@@ -351,7 +433,7 @@ export function tick(now: number) {
   }
 }
 
-/** tick's GL: the aligned frame + its mask, the EMA pass, then cam.ref when the image changed. */
+/** tick's GL: the aligned frame + its mask, the EMA pass, the FGF, then cam.ref when the image changed. */
 function camGl(now: number) {
   if (fresh) {
     const { mask: m, frame } = fresh
@@ -362,6 +444,7 @@ function camGl(now: number) {
     }
     uploadMask(m.w, m.h, m.data)
     emaPass(m.stats.area)
+    fgfPass()
     cam.stats = m.stats
   }
   if (imageFresh) {
@@ -602,7 +685,7 @@ export function readCam(): { data: Uint8Array; w: number; h: number } | null {
   return { data, w, h }
 }
 
-/** The EMA mask (after D2 smoothing), top-first u8: cam.mask's current target, all-zero before any mask (N-2). */
+/** The EMA mask (after D2 smoothing, before the FGF), top-first u8, all-zero before any mask (N-2). */
 export function readMask(): { data: Uint8Array; w: number; h: number } {
   const fb = G.ema[ei]
   const { width: w, height: h } = fb

@@ -12,7 +12,11 @@ export const KEEP = 0.85
 
 // Gate + presence knobs (S1.1): the design defaults — [R0] re-tunes them (and the jump's shape) on the clip.
 export const AREA_MAX = 0.6 // [R0] area above this = a flooded mask, never shown (the "never flash the whole frame" guarantee)
-export const JUMP = 0.5 // [R0] a jump: the relative area change above this
+// a jump: the relative area change above this. .7 since the camera cutout bench (2026-12-11, gatesweep.mjs): a fast arm
+// is +55 % in one mask (hands30 #216; .5 froze it 3 frames), a vanish is 100 %, a flood is AREA_MAX's; .7 still holds
+// every torch flash frame (rel .75 on multiclass). ponytail: .54 is the largest person move measured (30 % headroom); a
+// faster one is held again: raise toward .9 (a vanish stays held below 1; the torch flash holds end above .75)
+export const JUMP = 0.7
 export const HOLD = 6 // [R0] jump masks held at k 0 (≈250 ms) before SLOW accepts
 export const SLOW = 0.15 // [R0] k while a jump keeps up past HOLD (a real entry or exit, accepted until it settles)
 export const PRESENCE_FULL = 0.08 // [R0] the area that reads presence 1
@@ -97,6 +101,22 @@ export function downsample(data: Uint8Array<ArrayBuffer>, w: number, h: number, 
   }
   return out
 }
+
+/** The multiclass model's person (camera cutout bench, 2026-12-11): 1 − its background class (mask 0), levelled from
+ *  [LO, 1 − LO] to 0..1 and clamped, a fresh array; the .5 iso-line (stats' area, the bench's IoU) stays put. The levels
+ *  clear the floor the model leaves on the room, which every masked layer would show as a ghost of it (T-CAM2's fixture:
+ *  every background texel ≥ .05, mean .09 on the GPU delegate, .045 on the CPU; the selfie's .005). The bench's other
+ *  mapping, hair + skins + clothes (1 − background − "others"), kept the empty dark chair all the same, cut a held phone
+ *  and scored lower (IoU .831 vs .845, flicker 2.2 vs 1.9 %). */
+const LO = 0.1
+export function person(background: Float32Array): Float32Array {
+  return background.map((v) => Math.min(1, Math.max(0, (1 - LO - v) / (1 - 2 * LO))))
+}
+
+/** The Fast Guided Filter's knobs (camera.ts fgfPass; He & Sun 2015, s = the camera/mask ratio, 4 at 1280×720 → 320×180):
+ *  the box radius in mask texels (2 = 8 px at 720p) and ε (on luma 0..1; larger = softer, fewer holes at textured hands). */
+export const FGF_R = 2
+export const FGF_EPS = 1e-4
 
 /** 0..1 confidence → u8: 0→0, 1→255, .5→128, out-of-range clamps. A fresh ArrayBuffer (transferable). */
 export function quantize(f32: Float32Array): Uint8Array<ArrayBuffer> {
