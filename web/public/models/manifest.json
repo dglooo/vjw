@@ -6,5 +6,13 @@
     "licence": "CC0-1.0",
     "source": "https://poly.pizza/m/P1gU3Qkr9r",
     "fetched": "2026-11-16"
+  },
+  {
+    "file": "selfie_multiclass_256x256.tflite",
+    "title": "MediaPipe Selfie Multiclass Segmentation 256x256 (float32)",
+    "author": "Google",
+    "licence": "Apache-2.0",
+    "source": "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite",
+    "fetched": "2026-12-11"
   }
 ]

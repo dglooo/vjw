@@ -32,5 +32,6 @@ public/isf-sweep/
 public/mediapipe
 public/models/*
 !public/models/selfie_segmenter_landscape.tflite
+!public/models/selfie_multiclass_256x256.tflite
 !public/models/Wolf.glb
 !public/models/manifest.json

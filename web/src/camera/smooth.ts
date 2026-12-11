@@ -98,6 +98,22 @@ export function downsample(data: Uint8Array<ArrayBuffer>, w: number, h: number, 
   return out
 }
 
+/** The multiclass model's person (camera cutout bench, 2026-12-11): 1 − its background class (mask 0), levelled from
+ *  [LO, 1 − LO] to 0..1 and clamped, a fresh array; the .5 iso-line (stats' area, the bench's IoU) stays put. The levels
+ *  clear the floor the model leaves on the room, which every masked layer would show as a ghost of it (T-CAM2's fixture:
+ *  every background texel ≥ .05, mean .09 on the GPU delegate, .045 on the CPU; the selfie's .005). The bench's other
+ *  mapping, hair + skins + clothes (1 − background − "others"), kept the empty dark chair all the same, cut a held phone
+ *  and scored lower (IoU .831 vs .845, flicker 2.2 vs 1.9 %). */
+const LO = 0.1
+export function person(background: Float32Array): Float32Array {
+  return background.map((v) => Math.min(1, Math.max(0, (1 - LO - v) / (1 - 2 * LO))))
+}
+
+/** The Fast Guided Filter's knobs (camera.ts fgfPass; He & Sun 2015, s = the camera/mask ratio, 4 at 1280×720 → 320×180):
+ *  the box radius in mask texels (2 = 8 px at 720p) and ε (on luma 0..1; larger = softer, fewer holes at textured hands). */
+export const FGF_R = 2
+export const FGF_EPS = 1e-4
+
 /** 0..1 confidence → u8: 0→0, 1→255, .5→128, out-of-range clamps. A fresh ArrayBuffer (transferable). */
 export function quantize(f32: Float32Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(f32.length)

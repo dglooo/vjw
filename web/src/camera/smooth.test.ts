@@ -1,6 +1,6 @@
 // plan_camera S0.2 + S1.1 tests for the frozen contract's mask math (design D10).
 import { describe, expect, it } from 'vitest'
-import { downsample, gate, HOLD, KEEP, presence, PRESENCE_FULL, quantize, SLOW, stats, type Gate } from './smooth'
+import { downsample, gate, HOLD, KEEP, person, presence, PRESENCE_FULL, quantize, SLOW, stats, type Gate } from './smooth'
 
 describe('stats', () => {
   it('empty → area 0 and an empty box', () => {
@@ -160,5 +160,14 @@ describe('presence (S1.1: the binding source, the CP1 contract)', () => {
     expect(presence(0.5)).toBe(1)
     expect(presence(1)).toBe(1)
     expect(presence(-0.1)).toBe(0)
+  })
+})
+
+describe('person (multiclass)', () => {
+  it('is 1 − background levelled from [.1, .9] to 0..1: the floor goes, the .5 iso-line stays, a fresh array', () => {
+    const bg = Float32Array.from([0, 1, 0.5, 0.25, 0.95, 1.2, -0.1])
+    const p = person(bg)
+    expect(Array.from(p)).toEqual([1, 0, 0.5, 0.8125, 0, 0, 1])
+    expect(p).not.toBe(bg)
   })
 })
