@@ -1,7 +1,7 @@
 # Plan HW profiles: step S2
 Part of `agents/planner/plan_hw_profiles_2026-12-13.md`. Contract: `plan_hw_profiles_2026-12-13_cp.md`, CP1.
 
-### S2 [ ] wiring: renderer string, override key, governor range, badge button
+### S2 [x] wiring: renderer string, override key, governor range, badge button
 Invoke the `ponytail` skill (full) before writing code.
 
 - **Goal:** the app detects the profile at every start, runs the governor inside its range, shows the profile, and flips it on one click.
@@ -43,3 +43,10 @@ Invoke the `ponytail` skill (full) before writing code.
    4. Click: `Light`. The key is `null`.
    5. In a 1920x1080 viewport at DPR 1 the stage canvas is 1920x1080.
 3. Report one frame-time number (the GPU ms of one scene in 60A). It is a report, not a gate.
+
+**Drift from S2:** none in the product rules. `overlay.css` untouched: the shared `.bar button` rules already give the group's font and colour, the pointer, the hover and the disabled state, and the idle rule (L304) fades the button with the badge (opacity 1 → 0 measured, `fade.mjs`). Code and test side only:
+1. The start's result is named `boot` in `app.ts`: `first` already names the start playlist (L122).
+2. T-HW9 (a) also answers `RENDERER: 'WebKit WebGL'`, so the unmasked string must win, not merely be read. One more row: an empty unmasked string falls through to `RENDERER` (behaviour 1, "not empty").
+3. T-HW10 also asserts `caps` has no `renderer` key (T-CAPS1's `toEqual` already holds it).
+
+Browser check (headless Chrome on the M4, `scratchpad/hw-profiles/s2/check.json`): renderer `ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)` (row 12). (1) `Light`, 5 s of badges all `0.75×`. (2) `Full*`, key `full`, `1.00×`. (3) Reload: `Full*` before and after Start. (4) `Light`, key `null`, `0.75×`. (5) 1920x1080 at DPR 1: canvas 1920x1080. CP1 demo 5: the button is disabled while REC runs. Frame time (report): `Martin - disco mix` GPU 2.0 ms at Light 0.75×, 4.0 ms at Full 1.00×.

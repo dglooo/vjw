@@ -90,7 +90,16 @@ function probe(gl: GL, out: Record<Probed, boolean>) {
   gl.deleteTexture(tex)
 }
 
+/** The GPU's renderer string (spec R13, quality.ts profileOf): WEBGL_debug_renderer_info's unmasked one when it reads
+ *  non-empty, else RENDERER, else ''. Never throws: a lost context reads null (camprobe.ts reads it the same way). */
+export function rendererOf(gl: GL): string {
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info')
+  return (dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || ''
+}
+
 export const caps = capsOf(gl)
+/** Read once per start. Never a field of Caps: the contract sends `caps` to a remote AI, the GPU name stays on the page. */
+export const renderer = rendererOf(gl)
 
 /** A toy's sized buffer (`// @buffer A 4096x4096`) above `max` px a side (GPU engine 9.2): why its node fails, else
  *  undefined. A buffer without a size takes the node's. */

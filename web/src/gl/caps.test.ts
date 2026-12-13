@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { caps, capsOf, sideLimit } from './caps'
+import { caps, capsOf, renderer, rendererOf, sideLimit } from './caps'
 import { splitToy } from '../fx/toy'
 
 // engine.ts takes the page's canvas + WebGL at import. Here: a context where every enum is its own name and every
@@ -34,5 +34,26 @@ describe('gl/caps (GPU engine 2.1)', () => {
     expect(sideLimit(buffers('16x16385'), 16384)).toMatch(/^buffer A is 16x16385/)
     expect(sideLimit(buffers('16384x16384'), 16384)).toBeUndefined()
     expect(sideLimit(buffers('64x64'))).toMatch(/at most 0 px/) // caps itself: a context that answers nothing (T-CAPS1)
+  })
+
+  it('T-HW9 rendererOf: the unmasked string, else RENDERER, else empty', () => {
+    const M4 = 'ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)' // quality.test.ts row 12
+    const fake = (ext: object | null, params: Record<string, unknown>) => {
+      const answers: Record<string, (...a: never[]) => unknown> = {
+        getExtension: (name: string) => (name === 'WEBGL_debug_renderer_info' ? ext : null),
+        getParameter: (p: string | number) => params[p] ?? null,
+      }
+      return new Proxy({}, { get: (_, k: string) => answers[k] ?? (/^[A-Z0-9_]+$/.test(k) ? k : () => null) }) as unknown as WebGL2RenderingContext
+    }
+    const DBG = { UNMASKED_RENDERER_WEBGL: 37446 }
+    expect(rendererOf(fake(DBG, { 37446: M4, RENDERER: 'WebKit WebGL' }))).toBe(M4) // (a) the unmasked one wins
+    expect(rendererOf(fake(null, { RENDERER: 'WebKit WebGL' }))).toBe('WebKit WebGL') // (b)
+    expect(rendererOf(fake(DBG, {}))).toBe('') // (c) both read null
+    expect(rendererOf(fake(DBG, { 37446: '', RENDERER: 'WebKit WebGL' }))).toBe('WebKit WebGL') // an empty unmasked one
+  })
+
+  it('T-HW10 renderer, read at import from a context that answers nothing, is empty; caps holds no renderer', () => {
+    expect(renderer).toBe('')
+    expect(caps).not.toHaveProperty('renderer')
   })
 })

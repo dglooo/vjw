@@ -2,7 +2,7 @@ import type { Drum } from './audio/drums'
 import { AUTOPILOT, type Autopilot } from './director'
 import type { Genre, PresetId } from './audio/presets'
 import type { SceneId } from './doc'
-import type { QualityMode } from './quality'
+import type { Profile, QualityMode } from './quality'
 
 // Engine → UI snapshot for useSyncExternalStore (design S1). Fields may be added later, never renamed.
 export interface UiSnapshot {
@@ -54,6 +54,8 @@ export interface UiSnapshot {
   autopilot: Autopilot // the playlist's shot length (director.ts), read by app.ts's director every frame; the bar's ⟳ chip sets it (ui/Autopilot.tsx: vjw.autopilot)
   due: number // the director's due(), 4×/s: the bars or seconds to its next timed switch; Infinity: none
   notice: string | null // stage S (app.ts): what the reload after a GPU loss marked and parked; null once OK'd
+  profile: Profile // the hardware profile (spec R13, app.ts): detected at every start, flipped by the status button
+  profilePicked: boolean // a hand pick (localStorage vjw.profile), not the detected one
 }
 
 let snap: UiSnapshot = {
@@ -62,7 +64,7 @@ let snap: UiSnapshot = {
   panel: false, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
   editor: false, shader: false, cameras: [], camera: null, camLive: false, camVideo: true, camError: null, camFail: null,
   clip: false, clipHint: false, muted: [], text: true, armedSet: null, cue: '', browse: false, analysisView: false,
-  autopilot: AUTOPILOT, due: Infinity, notice: null,
+  autopilot: AUTOPILOT, due: Infinity, notice: null, profile: 'light', profilePicked: false,
 }
 const subs = new Set<() => void>()
 
