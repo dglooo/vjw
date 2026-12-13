@@ -114,3 +114,4 @@
 - `agents/architecture-skeptic/skeptic_vs3_engine_2026-11-21.md` — vs3 engine design challenge: BLOCKED 3 HIGH (flash amplification, one-frame light jumps, washout), fixes that unblock A
 - `agents/planner/plan_vs3_engine_2026-11-21.md` — vs3 engine plan: 19 steps / 4 CPs (limiter, warp, macros, lens, grain, hue drift, full presets, MIDI *), gates H2/W/P
 - `agents/system-designer/design_hw_profiles_2026-12-13.md` — hardware profiles Mac Light / PC Full (R13, C13's five rules): A scale range only [lead pick 2026-12-13] / B + thinning / C per-profile doc fields; 60A canvas ≤ Full HD px; gaps G1–G5. Current.
+- `agents/architecture-skeptic/skeptic_hw_profiles_2026-12-13.md` — skeptic on HW profiles A: BLOCKED on HIGH C1 (governor cuts on JS stalls), 4 MED / 6 LOW; C13 closed; detection pattern review. Current.
