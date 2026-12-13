@@ -7,7 +7,7 @@ import { SOURCE_IDS } from './bind'
 import { checkScene } from './check'
 import { inFile, parseLibrary, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
 import { docs } from './edit'
-import type { Issue } from './fx/toy'
+import { DRAW_REF, type Issue } from './fx/toy'
 import type { Value } from './fx/types'
 import type { Preset } from './presets'
 import { BUILTIN } from './scenes/builtin'
@@ -110,15 +110,16 @@ function own(x: unknown) {
   return chainOffForLegacy(d)
 }
 
-/** What checkScene knows of the app: the defs, the binding sources, the draw size. */
+/** What checkScene knows of the app: the defs, the binding sources, the reference draw size. */
 type Known = Parameters<typeof checkScene>[1]
 /** The app's, read at each Import (plan 8.1's note): the catalog and gl/finish's `finish` (no catalog entry), the
- *  sources with the user's custom bands, the shot's size. Imported on use: a static import would load the natives (GL,
- *  Butterchurn) and app.ts into every module and test that imports the library. Also the AI's contract and scene.check
- *  (Shader.tsx, GPU engine 10.2). */
+ *  sources with the user's custom bands, the reference draw size (DRAW_REF: the same at every window size, mode, scale
+ *  and profile, so a verdict never moves with them; design_hw_profiles rule 4). Imported on use: a static import would
+ *  load the natives (GL, Butterchurn) and app.ts into every module and test that imports the library. Also the AI's
+ *  contract and scene.check (Shader.tsx, GPU engine 10.2). */
 export async function appKnown(): Promise<Known> {
-  const [{ catalog }, { finish }, { settings }, { shotSize }] = await Promise.all([import('./fx/catalog'), import('./gl/finish'), import('./app'), import('./gl/engine')])
-  return { refs: new Map([...catalog, [finish.id, finish]]), sources: [...SOURCE_IDS, ...settings.get().custom.map((b) => b.id)], size: shotSize() }
+  const [{ catalog }, { finish }, { settings }] = await Promise.all([import('./fx/catalog'), import('./gl/finish'), import('./app')])
+  return { refs: new Map([...catalog, [finish.id, finish]]), sources: [...SOURCE_IDS, ...settings.get().custom.map((b) => b.id)], size: DRAW_REF }
 }
 /** An issue as Import shows it: `<field path>: <problem>`, a code issue's pass and line (`B:12 `) before the problem. */
 const said = (x: Issue) => `${x.at ? `${x.at}: ` : ''}${x.pass ? `${x.pass}${x.line ? `:${x.line}` : ''} ` : x.line ? `line ${x.line}: ` : ''}${x.msg}`

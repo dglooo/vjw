@@ -23,8 +23,8 @@ const KNOWN = { refs: new Map([...catalog, [finish.id, finish]]), sources: [...S
 const CAPS: Caps = { half: true, f32: true, floatBlend: false, pointSize: [1, 1024], maxTextureSize: 16384, blend: { normal: true, add: true, max: true, multiply: true } }
 const MAIN = 'void mainImage(out vec4 c, in vec2 p) { c = vec4(0.5); }'
 
-test('T-CON1 the contract holds every catalog id, native/finish and every source (custom bands too), built from what checkScene knows', () => {
-  const c = contract(KNOWN, CAPS)
+test('T-CON1 + T-HW11 the contract holds every catalog id, native/finish and every source (custom bands too), built from what checkScene knows, and the profile', () => {
+  const c = contract(KNOWN, CAPS, 'light')
   const ids = c.refs.map((r) => r.id)
   expect(ids).toEqual([...catalog.keys(), finish.id])
   expect(c.sources.map((s) => s.name)).toEqual([...SOURCE_IDS, 'u:1'])
@@ -35,7 +35,8 @@ test('T-CON1 the contract holds every catalog id, native/finish and every source
   expect(about('band0')).toMatch(/^30 Hz–37 Hz \(band 0 of 32\)/)
   expect(JSON.stringify(c.sources).length).toBeLessThan(16_000)
   expect(c.blends).toEqual(BLENDS)
-  expect(c.limits).toEqual({ codeChars: CODE_MAX, layers: LAYERS_MAX, bufferBytes: BUFFER_BYTES_MAX, points: POINTS_MAX, callBytes: CALL_MAX, drawSize: [1920, 1080], postFlashBinds: POST_FLASH_MAX })
+  expect(c.limits).toEqual({ codeChars: CODE_MAX, layers: LAYERS_MAX, bufferBytes: BUFFER_BYTES_MAX, points: POINTS_MAX, callBytes: CALL_MAX, drawSize: [1920, 1080], postFlashBinds: POST_FLASH_MAX, profile: 'light' })
+  expect(contract(KNOWN, CAPS, 'full').limits).toEqual({ ...c.limits, profile: 'full' }) // a read-out: it moves no limit
   expect(c.lib).toEqual([...lib.keys()])
   expect(c.lib).toContain('noise')
   expect(c.caps).toBe(CAPS)

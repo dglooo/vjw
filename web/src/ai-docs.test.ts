@@ -29,7 +29,7 @@ test('the guide § 10 and SKILL.md (plan 10.7): the calls table names exactly CA
   const table = /### 10\.2 The calls\n\n([\s\S]*?)\n\n/.exec(guide)![1]
   expect([...table.matchAll(/^\| `([\w.]+)` \|/gm)].map((m) => m[1]).slice(1)).toEqual(CALLS.filter((c) => !['push', 'state', 'export'].includes(c)))
   // 10.8: the contract row names each key contract() answers, and a source's keys
-  const row = /^\| `contract` \|.*$/m.exec(table)![0], c = contract({ refs: new Map([[finish.id, finish]]), sources: ['bass'], size: [1920, 1080] }, {} as Caps)
+  const row = /^\| `contract` \|.*$/m.exec(table)![0], c = contract({ refs: new Map([[finish.id, finish]]), sources: ['bass'], size: [1920, 1080] }, {} as Caps, 'light')
   for (const k of Object.keys(c)) expect(row).toContain(`\`${k}\``)
   expect(row).toContain(`{ ${Object.keys(c.sources[0]).join(', ')} }`)
   const arch = 'uniform float rings; // = 6.0\nuniform float swell; // = 0.0\nvoid mainImage(out vec4 c, in vec2 p) { c = vec4(rings * swell); }' // the sliders the texts name
