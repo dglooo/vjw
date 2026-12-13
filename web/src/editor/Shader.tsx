@@ -332,7 +332,7 @@ function Open({ id }: { id: SceneId }) {
   // The AI channel's asks, the dev server's and the remote relay's, through one handler (shaderfile.ts answerAsk).
   const answer = useEffectEvent((m: unknown) =>
     answerAsk(m, {
-      contract: async () => ({ ok: true, ...contract(await appKnown(), caps) }),
+      contract: async () => ({ ok: true, ...contract(await appKnown(), caps, store.getSnapshot().profile) }),
       get: () => getOf(id),
       check: async (scene) => {
         const r = await sceneCheck(scene, await appKnown(), checkToy)

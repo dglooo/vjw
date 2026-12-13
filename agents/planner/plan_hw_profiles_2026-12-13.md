@@ -51,7 +51,7 @@ Out of scope. This plan builds none of these:
 |---|---|---|---|---|
 | S1 | [x] | the pure rules | `web/src/fx/toy.ts`, `web/src/quality.ts` | none |
 | S2 | [x] | wiring and the badge button | `web/src/gl/caps.ts`, `web/src/store.ts`, `web/src/app.ts`, `web/src/ui/Overlay.tsx` | S1 |
-| S3 | [ ] | the cap's reference size, the contract field | `web/src/library.ts`, `web/src/contract.ts`, `web/src/editor/Shader.tsx` | S1, S2 |
+| S3 | [x] | the cap's reference size, the contract field | `web/src/library.ts`, `web/src/contract.ts`, `web/src/editor/Shader.tsx` | S1, S2 |
 
 Each step ends with `npm run lint && npm run typecheck && npm test` in `web/`. A coder that deviates writes `**Changed during implementation:** <what & why>`.
 

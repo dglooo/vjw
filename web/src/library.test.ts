@@ -3,8 +3,9 @@ import { SOURCE_IDS, type Binding } from './bind'
 import { parseScene, type LayerDoc, type NodeDoc, type SceneDoc } from './doc'
 import { docs, MUSIC_TIME, newShader, toyCode } from './edit'
 import { catalog } from './fx/catalog'
+import { DRAW_REF } from './fx/toy'
 import { finish } from './gl/finish'
-import { byName, chainOffForLegacy, createLibrary, GROUPS, OPENER, type Db, type Disk } from './library'
+import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
 import { chainState, frame, type LookValues } from './vs3/chain'
@@ -16,6 +17,7 @@ vi.mock('./gl/engine', () => ({ fullscreenProgram: () => () => {}, program: () =
 vi.mock('butterchurn', () => ({ default: {} })) // reads window at import; milk/* stay in the catalog
 vi.mock('./audio/input', () => ({ analyser: {}, ctx: {} })) // reads location at import
 vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), createTexture: () => ({}) })) // milkdrop's shared texture, at import
+vi.mock('./app', () => ({ settings: { get: () => ({ custom: [] }) } })) // appKnown's custom bands (T-HW12)
 
 /** checkScene's facts as library.ts appKnown gives them: the catalog with finish, the sources with one custom band. */
 const KNOWN = { refs: new Map([...catalog, [finish.id, finish]]), sources: [...SOURCE_IDS, 'u:1'], size: [1920, 1080] as const }
@@ -238,6 +240,11 @@ test('T-EXP2 a broken file: Import shows <field path>: <problem> and stores noth
   expect(await lib.importFile(file(gen({ ref: 'native/tunnel', values: { sped: 1 } }, 'u-4')))).toBeNull()
   expect(warn).toHaveBeenCalledWith('import: layers[0].gen.values.sped: native/tunnel has no input sped')
   expect(lib.get('u-4')).toBeDefined()
+})
+
+test("T-HW12 appKnown: Import judges at the reference draw size, never the stage's (the gl/engine mock has no shotSize)", async () => {
+  expect((await appKnown()).size).toEqual(DRAW_REF)
+  expect(DRAW_REF).toEqual([1920, 1080])
 })
 
 test('T-AISTRIP Save, Save as and Import store the document without ai', async () => {

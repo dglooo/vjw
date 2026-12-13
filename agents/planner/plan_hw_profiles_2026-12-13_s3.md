@@ -1,7 +1,7 @@
 # Plan HW profiles: step S3
 Part of `agents/planner/plan_hw_profiles_2026-12-13.md`. Contract: `plan_hw_profiles_2026-12-13_cp.md`, CP2.
 
-### S3 [ ] one cap at the reference size; the contract names the profile
+### S3 [x] one cap at the reference size; the contract names the profile
 Invoke the `ponytail` skill (full) before writing code.
 
 - **Goal:** `checkScene` judges the memory cap at the fixed 1920x1080 on every machine. The AI contract reports the profile in one field.
@@ -31,3 +31,11 @@ Invoke the `ponytail` skill (full) before writing code.
 1. `cd web && npm run lint && npm run typecheck && npm test`: exit 0.
 2. `git diff --stat` lists no change in `web/src/check.ts`, `web/src/gl/live.ts` and `web/src/quality.ts`.
 3. One targeted browser check in an 800x600 window, mode 60A. In the page, as `scratchpad/vs3-engine/h2.mjs` L29-30 imports a module: `(await (await import('/src/library.ts')).appKnown()).size` is `[1920, 1080]`.
+
+**Drift from S3:** none in the product rules. `check.ts`, `gl/live.ts` and `quality.ts` are untouched. Text and test side only:
+1. The guide writes `1920 × 1080` (its own prose form, § 7 L160), not `1920x1080`. `profile` follows `postFlashBinds`, the contract's key order.
+2. T-HW11's extra line is `expect(contract(KNOWN, CAPS, 'full').limits).toEqual({ ...c.limits, profile: 'full' })`: `profile` is `'full'`, and every other limit equals Light's (the guide's "changes no limit"). T-CON1's title names T-HW11.
+3. T-HW12 stays in `library.test.ts`: the `./app` mock broke no other test. It fails on the old `appKnown` (library.ts at dev HEAD: 1 failed).
+4. The `contract()` doc comment is reflowed around the new `profile` clause.
+
+Browser check (headless Chrome on the M4, `scratchpad/hw-profiles/s3/check.json`, this worktree's dev server :5191): 800x600 at DPR 1, mode 60A (`vjw.quality` null), profile `light`: the shot is 600x450, `appKnown().size` is `[1920, 1080]`. With G open, `POST /__ai/call { what: 'contract', refs: false }` answers `limits.drawSize` `[1920, 1080]` and `limits.profile` `light` (the CP2 demo 2). No page error.

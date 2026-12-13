@@ -11,6 +11,7 @@ import { toyErrors } from './fx/glsl'
 import { BUFFER_BYTES_MAX, POINTS_MAX, splitToy, type Issue } from './fx/toy'
 import { lib } from './fx/toydef'
 import type { Caps } from './gl/caps'
+import type { Profile } from './quality'
 import { CALL_MAX } from './shaderfile'
 
 /** What checkScene knows of the app (library.ts appKnown): the defs by id, the binding sources, the draw size. */
@@ -70,15 +71,15 @@ export function about(id: string) {
 const GROUP = new Map(sourceGroups().flatMap((g) => g.ids.map((id) => [id, g.label] as const)))
 
 /** The engine's contract (design §5.3): `v` the scene document's version; `limits` (`drawSize`: where a buffer without
- *  its own size counts toward `bufferBytes`; `postFlashBinds`: the ⚡ inputs a post scene binds at most); the binding
- *  `sources`, each `{ name, group, about }` (the binding picker's group, about()); the layer `blends`; every node ref
- *  but `toy/…` (a toy node holds its own code), each with its inputs as the def declares them (type, label, min / max or
- *  values / labels, default, `bindable: false`), a ⚡ one marked `flash: true`; the `#include` library; this GPU's
- *  `caps` (gl/caps.ts). */
-export function contract(known: Known, caps: Caps) {
+ *  its own size counts toward `bufferBytes`; `postFlashBinds`: the ⚡ inputs a post scene binds at most; `profile`: this
+ *  machine's hardware profile, a read-out and not a validity limit); the binding `sources`, each `{ name, group, about }`
+ *  (the binding picker's group, about()); the layer `blends`; every node ref but `toy/…` (a toy node holds its own
+ *  code), each with its inputs as the def declares them (type, label, min / max or values / labels, default,
+ *  `bindable: false`), a ⚡ one marked `flash: true`; the `#include` library; this GPU's `caps` (gl/caps.ts). */
+export function contract(known: Known, caps: Caps, profile: Profile) {
   return {
     v: 1,
-    limits: { codeChars: CODE_MAX, layers: LAYERS_MAX, bufferBytes: BUFFER_BYTES_MAX, points: POINTS_MAX, callBytes: CALL_MAX, drawSize: known.size, postFlashBinds: POST_FLASH_MAX },
+    limits: { codeChars: CODE_MAX, layers: LAYERS_MAX, bufferBytes: BUFFER_BYTES_MAX, points: POINTS_MAX, callBytes: CALL_MAX, drawSize: known.size, postFlashBinds: POST_FLASH_MAX, profile },
     sources: known.sources.map((name) => ({ name, group: GROUP.get(name) ?? 'custom', about: about(name) })),
     blends: BLENDS,
     refs: [...known.refs].map(([id, d]) => ({ id, name: d.name, kind: d.kind, inputs: d.inputs.map((i) => (d.flash?.includes(i.name) ? { ...i, flash: true } : i)) })),
