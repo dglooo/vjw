@@ -1,6 +1,13 @@
 // plan_camera S1.2b (matrix U2): the host watchdog and the respawn window, with an injected `now` (K-1, K-6, N-3).
 import { expect, test } from 'vitest'
-import { INIT_MS, RETRY_MS, retryAt, stalled, STUCK_MS } from './host'
+import { INIT_MS, RETRY_MS, retryAt, shows, stalled, STUCK_MS } from './host'
+
+test('shows: ALIGN on, a frame shows as it goes to the idle host and the busy host drops it; off, every frame shows', () => {
+  expect(shows(true, false)).toBe(true) // the image never waits for its mask (the Osmo lag, 2026-12-13): one mask ahead at most
+  expect(shows(true, true)).toBe(false) // it would run two masks ahead
+  expect(shows(false, false)).toBe(true)
+  expect(shows(false, true)).toBe(true)
+})
 
 test('U2: stalled after the first mask = the oldest unanswered request older than STUCK_MS (strict)', () => {
   expect(STUCK_MS).toBe(1000)

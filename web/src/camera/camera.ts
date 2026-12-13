@@ -1,15 +1,16 @@
 // Camera/clip source + the segmentation host (plan_camera S0.1–S0.4, S1.2b; the CP1 contract rev 2). A device or a
 // clip plays in one hidden <video> attached to the document. Each new frame (requestVideoFrameCallback) uploads into
-// cam.tex at once while no host is ready (or with ALIGN off); with a ready host it goes there (transferred, the worker
-// closes it) and its ALIGN clone (D2) waits for the mask, so the silhouette never trails the hands. tick(), once per
-// rAF in app.ts before render(), owns the rest: the host's life (one while mask users > 0 && cam.live; RECYCLE's
-// make-before-break; retire, K-6, K-11) and the GL: the aligned frame + its mask, the EMA pass at the gate's k, the FGF, the
-// cam.ref pass (K-5). The host is the dedicated segment.worker (the R0-Mac ruling). The upload rule is
-// milkdrop/native.ts's copy(): texImage2D, then texSubImage2D while the size holds.
+// cam.tex at once while no host is ready; with a ready host a clone goes to it when it is idle (the worker closes it),
+// and host.ts shows() picks the frames that upload: with ALIGN (D2) the ones sent, so the image runs at most one mask
+// ahead of its mask and never waits for it (the Osmo lag, 2026-12-13). tick(), once per rAF in app.ts before render(),
+// owns the rest: the host's life (one while mask users > 0 && cam.live; RECYCLE's make-before-break; retire, K-6, K-11)
+// and the GL: the mask, the EMA pass at the gate's k, the FGF, the cam.ref pass (K-5). The host is the dedicated
+// segment.worker (the R0-Mac ruling). The upload rule is milkdrop/native.ts's copy(): texImage2D, then texSubImage2D
+// while the size holds.
 import { bindFramebufferInfo, createFramebufferInfo, createTexture, resizeFramebufferInfo } from 'twgl.js'
 import { fullscreenProgram, gl, stage } from '../gl/engine'
 import { store, type UiSnapshot } from '../store'
-import { RECYCLE_MS, retryAt, stalled, STUCK_MS, type HostClock } from './host'
+import { RECYCLE_MS, retryAt, shows, stalled, STUCK_MS, type HostClock } from './host'
 import { halfToU8 } from './metrics'
 import { FGF_EPS, FGF_R, gate } from './smooth'
 import type { Gate, MaskStats } from './smooth'
@@ -199,8 +200,8 @@ export const camHost = { model: 'multiclass' as ModelId, delegate: 'GPU' as 'CPU
 const timer = DOM && location.search.includes('bench') ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null
 const flight: WebGLQuery[] = []
 export const camGpuMs: number[] = []
-/** ALIGN (design D2): on = the image waits for its mask (the clone uploaded with the mask); off = the newest frame
- *  uploads at once, the mask lags one inference. The probe flips it per arm (S0.3). */
+/** ALIGN (design D2, host.ts shows()): on = a frame shows as it goes to the host, the mask trails the image by one mask
+ *  period at most; off = every frame uploads at once, the mask trails by up to two. The probe flips it per arm (S0.3). */
 export const camAlign = { on: true }
 export const camGate: Gate = { area: 0, held: 0 } // S1.1: the gate's state — the EMA's k (D2); presence reads its area (D3)
 
@@ -212,8 +213,7 @@ interface Host extends HostClock {
 let slot: Host | null = null // serving
 let next: Host | null = null // RECYCLE's incoming (D2 make-before-break): inits beside the slot, swaps in at its first mask
 const leaving = new Set<Host>() // retired with a frame in flight: terminated on its reply, or by the watchdog (K-6)
-let pending: VideoFrame | null = null // the ALIGN clone (D2) of the slot's frame in flight
-let fresh: { mask: MaskMsg; frame: VideoFrame | null } | null = null // a mask back (+ its ALIGN frame), for the next tick
+let fresh: MaskMsg | null = null // a mask back, for the next tick
 let imageFresh = false // cam.tex changed since the last tick: the ref pass runs
 let refAt = 0
 let nextId = 0
@@ -238,10 +238,6 @@ function spawn(now: number): Host {
 
 /** A host stop (K-6): it gets no new frame; an idle one is terminated at once, a busy one on its reply. */
 function retire(h: Host) {
-  if (h === slot && pending) {
-    pending.close()
-    pending = null
-  }
   if (h.inFlight) leaving.add(h)
   else h.w.terminate()
 }
@@ -254,10 +250,6 @@ function fail(h: Host, why: string, now: number) {
   h.sentAt = null
   if (h === slot) {
     slot = null
-    if (pending) {
-      pending.close()
-      pending = null
-    }
     cam.error = why
     publish()
     failAt = now
@@ -272,10 +264,7 @@ function fail(h: Host, why: string, now: number) {
 function resetMask() {
   camGate.area = camGate.held = 0
   cam.stats = EMPTY
-  if (fresh) {
-    fresh.frame?.close()
-    fresh = null
-  }
+  fresh = null
   for (const fb of G.fgf ? [...G.ema, G.fgf.out] : G.ema) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb.framebuffer)
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]) // leaves the engine's clearColor alone
@@ -347,9 +336,7 @@ function onMask(h: Host, m: MaskMsg) {
   cam.error = null // a good mask (K-1)
   publish()
   failAt = null
-  fresh?.frame?.close() // two masks inside one rAF: the newer wins
-  fresh = { mask: m, frame: pending } // ALIGN (D2): the image waits for its mask
-  pending = null
+  fresh = m // two masks inside one rAF: the newer wins
   camMask.workerMs.push(m.ms)
   camMask.ts.push(t0)
   // both keep the whole probe window (60 s × 60 fps + a 3 min soak): 20 000 — the 600 cap of S0.3 truncated the
@@ -414,8 +401,8 @@ function refPass(now: number) {
   cam.ref = G.ref[ri].attachments[0] as WebGLTexture
 }
 
-/** Once per rAF in app.ts's frame, before render() (D1): the host's life, then the GL (the aligned frame + its mask,
- *  the EMA pass at the gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
+/** Once per rAF in app.ts's frame, before render() (D1): the host's life, then the GL (the mask, the EMA pass at the
+ *  gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
 export function tick(now: number) {
   if (!cam.live && !slot && !next && !leaving.size && !fresh && !imageFresh) return // no camera: one test per frame
   const t0 = performance.now()
@@ -433,15 +420,11 @@ export function tick(now: number) {
   }
 }
 
-/** tick's GL: the aligned frame + its mask, the EMA pass, the FGF, then cam.ref when the image changed. */
+/** tick's GL: the mask, the EMA pass, the FGF, then cam.ref when the image changed. */
 function camGl(now: number) {
   if (fresh) {
-    const { mask: m, frame } = fresh
+    const m = fresh
     fresh = null
-    if (frame) {
-      uploadTex(frame, frame.displayWidth, frame.displayHeight) // ALIGN: the image waits for its mask
-      frame.close()
-    }
     uploadMask(m.w, m.h, m.data)
     emaPass(m.stats.area)
     fgfPass()
@@ -499,7 +482,7 @@ function uploadTex(src: TexImageSource, w: number, h: number) {
   if (camStat.at.push(performance.now()) > 20000) camStat.at.shift()
 }
 
-/** The rVFC callback: the raw upload, or the frame to the host (+ its ALIGN clone). */
+/** The rVFC callback: the raw upload, or the frame to the idle host and into cam.tex by shows(). */
 function upload() {
   const t0 = performance.now()
   const s = slot?.ready ? slot : null
@@ -514,20 +497,11 @@ function upload() {
     // With a host the frame is a VideoFrame, so the &upload= A/B applies only to the base arms (S0.3).
     const vf = new VideoFrame(video)
     const nx = next?.ready && !next.inFlight ? next : null // RECYCLE's incoming builds its first mask at video rate
-    if (!camAlign.on) {
-      uploadTex(vf, vf.displayWidth, vf.displayHeight) // ALIGN off (D2): the newest frame shows at once
-      if (!s.inFlight) send(s, vf.clone()) // the mask lags one inference
-      if (nx) send(nx, vf.clone())
-      vf.close()
-    } else if (s.inFlight) {
-      if (nx) send(nx, vf)
-      else vf.close() // one frame in flight: the image runs at the mask rate
-    } else {
-      pending?.close()
-      pending = vf.clone() // ALIGN (D2): tick uploads it with this frame's mask
-      if (nx) send(nx, vf.clone())
-      send(s, vf) // transferred
-    }
+    const busy = s.inFlight !== 0 // one frame in flight
+    if (!busy) send(s, vf.clone())
+    if (nx) send(nx, vf.clone())
+    if (shows(camAlign.on, busy)) uploadTex(vf, vf.displayWidth, vf.displayHeight)
+    vf.close()
   }
   const ms = performance.now() - t0
   acc += ms
