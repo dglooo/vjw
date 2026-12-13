@@ -1,6 +1,6 @@
 // The rAF loop (Variant A): read (a) → drain (b) → (c) phase → director → engine.render. Per-frame data never goes
 // through React: the store hears about scene and lock changes, and gets the badge and the BPM at most 4×/s.
-import { createArrangement, shouldCut, SILENT_RMS, type ArrangeOut } from './audio/arrange'
+import { createArrangement, dropKick, shouldCut, SILENT_RMS, type ArrangeOut } from './audio/arrange'
 import { createDonor, mixStep, type DonorIn } from './audio/donor'
 import { BAND_COUNT, createEnergy, rms } from './audio/energy'
 import { createFeatures } from './audio/features'
@@ -20,7 +20,7 @@ import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } f
 import { cam, camGate, camGpuMs, camMask, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
-import { createDirector, type Shot } from './director'
+import { createDirector, createIntro, type Shot } from './director'
 import type { SceneId } from './doc'
 import { dirty, docs, nextScene } from './edit'
 import { tiles } from './editor/tiles'
@@ -424,6 +424,10 @@ const style = createStyle()
 const arrangement = createArrangement()
 let arrangeOut: ArrangeOut = { build: 0, drop: 0, heat: 0, energy: 0, sparse: false, fired: null, confirmed: null }
 let dropAt = -Infinity
+// dsp_phrase_grid_2026-12-13: the last fire's kick on f.time's clock, bar 1 of its square (R1 sets the downbeat there,
+// R2 counts the drop cut's shot from it), and the intro hold's start (Rec 4: the first loud frame of a start)
+let kickAt: number | undefined
+const intro = createIntro()
 // The file transport: a seek or a resume moves the music's phase under the grid, not its tempo. The tempo source drops
 // the onsets before it (and settles its ODF), the grid hides and re-anchors on the first confident reading at its tempo.
 // A seek also lands in another section of the track: the arrangement restarts its section for a second (arrange.ts
@@ -436,6 +440,8 @@ player.addEventListener('play', regrid)
 player.addEventListener('seeked', () => {
   regrid()
   arrangement.seek(performance.now() / 1000) // f.time's clock
+  intro.seek() // not from its start any more: no intro hold
+  director.intro(null)
 })
 // energy.ts's 30 Hz–16 kHz log grid: the first band at/above 4 kHz; `high` = the sum of those bands (S5.3).
 const highStart = Math.ceil((BAND_COUNT * Math.log(4000 / 30)) / Math.log(16000 / 30))
@@ -528,6 +534,12 @@ function frame(now: number) {
   let high = 0
   for (let i = highStart; i < BAND_COUNT; i++) high += eb[i]
   arrangeOut = arrangement.update({ low: PRESETS[song].low === 'sub' ? features.raw.sub : features.raw.sub + features.raw.reese, high, total: frameRms, kick: kickThisFrame, beat: f.sync.confidence >= 0.3 ? f.sync.beat : null, cuts: cutsOn(PRESETS[song], tempo.free()), now: f.time })
+  if (arrangeOut.fired !== null) {
+    // R1: the drop's kick is the downbeat (as B; on a grid at the arrangement's lock, ≥ .3), before this frame's phase
+    const k = dropKick(hits8, f.audioNow)
+    if (k !== null && f.sync.confidence >= 0.3) sync.downbeat(k)
+    kickAt = k === null ? undefined : f.time - (f.audioNow - k)
+  }
   const freeze = (lvl.bass < SILENCE && lvl.mid < SILENCE && lvl.treb < SILENCE) || arrangeOut.sparse
   styleOut = style.update(styleIn({ kick8, hat8, bpm: f.sync.bpm, confidence: f.sync.confidence, wobble: features.raw.wobbleDepth, bass: total > 0 ? (features.raw.sub + features.raw.reese) / total : 0, families: { dnb: fdn, dubstep: fdu, techno: fte }, freeze }), now / 1000)
   // A manual pick (incl. the ?preset= dev hook) locks the classifier; else the on-stage scene's genre (the store's, as
@@ -582,6 +594,7 @@ function frame(now: number) {
   const timed = tt > trackAt && armedCues?.findLast((c) => c.time !== undefined && trackAt < c.time && c.time <= tt)
   if (timed) director.jump(timed, true)
   trackAt = tt
+  if (intro.frame(store.getSnapshot().source, frameRms, f.dt)) director.intro(f.time)
   const shot = director.update(f.time, f.sync) // rAF's now is on the performance.now() clock
   if (director.switches() !== switched) {
     switched = director.switches()
@@ -637,8 +650,9 @@ function frame(now: number) {
   if (donorMix > 0) setDonorSpectrum(donor.spectrum) // S3.2: syn_Spectrum's donor half at this frame's mix; ours uploads nothing
   if (!off) f.dt *= 1 + 0.5 * arrangeOut.heat // heat speeds the frame; fill and remap above used the unscaled dt (recomputed next frame)
   if (arrangeOut.fired !== null) dropAt = f.time
-  // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars
-  if (!armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.cut(director.peek())
+  // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
+  // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact).
+  if (!armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.cut(director.peek(), kickAt)
   // S5.3: the live heat post pass (postFor at rest = identity: the engine skips it).
   const post = off ? REST : postFor(arrangeOut.heat, dropAt > 0 ? f.time - dropAt : Infinity, f.sync.beat, f.sync.bpm, f.sync.confidence)
   sources(f, src)

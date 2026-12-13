@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { ZERO_SYNC, type Sync } from './audio/sync'
-import { AUTOPILOT, createDirector, parseAutopilot, type Autopilot, type Director, type Shot } from './director'
+import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type Shot } from './director'
 import type { Cue } from './setlist'
 
 const playlist = ['tunnel', 'spectrum', 'particles', 'glitch']
@@ -463,5 +463,109 @@ describe('an armed set (setlist.ts)', () => {
     d.next()
     expect({ ...d.update(4.55, sure(4.55)) }).toEqual({ from: 'particles', to: null, mix: 0 })
     expect(d.cue()).toMatchObject({ index: 2, of: abb[2] })
+  })
+})
+
+describe('phrase (dsp_phrase_grid_2026-12-13): the drop anchor (R2) and the intro hold (Rec 4)', () => {
+  const BAR = 240 / 174 // s: a bar while unsure (cueBpm)
+
+  test('R2, unsure: cut(id, at) counts the shot from `at` (the drop\'s kick), not from the cut frame', () => {
+    const d = createDirector(playlist, B16)
+    frames(d, 0, 10.6)
+    d.cut(d.peek(), 10) // the confirmed cut, 0.6 s after its kick
+    expect(fades(frames(d, 10.6 + 1 / 60, 40))).toEqual([[on(10 + 16 * BAR), 'spectrum', 'particles']])
+    const late = createDirector(playlist, B16) // no `at`: from the cut's next frame, as before
+    frames(late, 0, 10.6)
+    late.cut(late.peek())
+    expect(fades(frames(late, 10.6 + 1 / 60, 40))).toEqual([[on(10.6 + 1 / 60 + 16 * BAR), 'spectrum', 'particles']])
+  })
+
+  test('R2, sure: the shot counts from the bar line nearest `at`, a cut more than a bar after its kick too', () => {
+    const d = createDirector(playlist, B16)
+    frames(d, 0, 5.3, bars(() => 0.9)) // 1 bar a second, sure from bar 2
+    d.cut(d.peek(), 3.97) // its kick 30 ms before bar line 4, the cut 1.3 bars on
+    expect(fades(frames(d, 5.35, 30, bars(() => 0.9)))).toEqual([[20, 'spectrum', 'particles']]) // not 21
+  })
+
+  test('the intro (no drop within 48 bars): no timed switch for 48 bars at cueBpm from intro(at), then one on time', () => {
+    const d = createDirector(playlist, B16)
+    d.update(0, ZERO_SYNC)
+    d.intro(0.5) // the first loud frame
+    const end = 0.5 + 48 * BAR
+    const s = frames(d, 1 / 60, 10)
+    expect(d.due()).toBe(42) // the ⟳ chip: the hold's bars left, (end − 10 s) / BAR = 41.1
+    s.push(...frames(d, 10 + 1 / 60, 100))
+    expect(fades(s)).toEqual([
+      [on(end), 'tunnel', 'spectrum'],
+      [on(end + 16 * BAR), 'spectrum', 'particles'],
+    ])
+    const sure = createDirector(playlist, B16) // a sure grid waits too: its bar phase is a guess before the first drop
+    sure.update(0, ZERO_SYNC)
+    sure.intro(0.5)
+    expect(fades(frames(sure, 1 / 60, 67, bars(() => 0.9)))).toEqual([[on(end), 'tunnel', 'spectrum']])
+  })
+
+  test('the first drop ends the intro: its cut, the shots counted from its kick', () => {
+    const d = createDirector(playlist, B16)
+    d.update(0, ZERO_SYNC)
+    d.intro(0)
+    expect(fades(frames(d, 1 / 60, 30))).toEqual([])
+    d.cut(d.peek(), 29.7)
+    expect({ ...d.update(30 + 1 / 60, ZERO_SYNC) }).toEqual({ from: 'spectrum', to: null, mix: 0 })
+    expect(fades(frames(d, 30.05, 60))).toEqual([[on(29.7 + 16 * BAR), 'spectrum', 'particles']])
+  })
+
+  test('intro(null) (a seek) ends the hold; off makes no switch at its end; the lock still holds', () => {
+    const d = createDirector(playlist, B16)
+    d.update(0, ZERO_SYNC)
+    d.intro(0)
+    frames(d, 1 / 60, 30)
+    d.intro(null)
+    expect(d.update(30 + 1 / 60, ZERO_SYNC)).toMatchObject({ from: 'tunnel', to: 'spectrum' }) // overdue since 22 s
+    const off = createDirector(playlist, auto({ mode: 'off' }))
+    off.update(0, ZERO_SYNC)
+    off.intro(0)
+    expect(fades(frames(off, 1 / 60, 100))).toEqual([])
+    expect(off.due()).toBe(Infinity)
+    const held = createDirector(playlist, B16)
+    held.update(0, ZERO_SYNC)
+    held.intro(0)
+    held.setHold(true)
+    expect(fades(frames(held, 1 / 60, 100))).toEqual([])
+  })
+})
+
+describe('createIntro: the intro hold begins on the first loud frame of a start (Rec 4)', () => {
+  const FILE = { kind: 'file', name: 'a.flac' } as const
+  const DEV = { kind: 'device', id: 'usb' } as const
+  /** Frames i / 60 from t0 to t1 s at level `rms(t)`; the times the hold began. */
+  function starts(g: ReturnType<typeof createIntro>, src: { kind: 'file'; name: string } | typeof DEV | null, rms: (t: number) => number, t0: number, t1: number) {
+    const out: number[] = []
+    for (let i = Math.round(t0 * 60); i <= Math.round(t1 * 60); i++) if (g.frame(src, rms(i / 60), 1 / 60)) out.push(i / 60)
+    return out
+  }
+
+  test('a file played from its start: on its first frame above −20 dBFS, once (a quiet lead-in waits)', () => {
+    const g = createIntro()
+    expect(starts(g, FILE, (t) => (t < 0.3 ? 0 : t < 2 ? 0.03 : 0.2), 0, 120)).toEqual([2])
+  })
+
+  test('line-in joined mid-track (loud from its first frame, silence before Start): never', () => {
+    const g = createIntro()
+    expect(starts(g, null, () => 0, 0, 30)).toEqual([]) // no source yet: the page before Start
+    expect(starts(g, DEV, (t) => (t < 30.4 ? 0 : 0.2), 30, 300)).toEqual([]) // 0.4 s of a starting stream, then music
+  })
+
+  test('line-in: the first loud frame after ≥ 1 s at or under −60 dBFS (the set starts), again after the next pause', () => {
+    const g = createIntro()
+    expect(starts(g, DEV, (t) => (t < 1.5 ? 0 : t < 100 ? 0.2 : t < 103 ? 0.0005 : 0.2), 0, 200)).toEqual([1.5, 103])
+  })
+
+  test('a seek disarms a file (no longer from its start); a new file arms again', () => {
+    const g = createIntro()
+    starts(g, FILE, () => 0, 0, 1)
+    g.seek()
+    expect(starts(g, FILE, () => 0.2, 1, 60)).toEqual([])
+    expect(starts(g, { kind: 'file', name: 'b.flac' }, (t) => (t < 61 ? 0 : 0.2), 60, 70)).toEqual([61])
   })
 })

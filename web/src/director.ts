@@ -2,6 +2,7 @@
 // `now` is seconds. `update` returns the same Shot object every frame. An armed set (setlist.ts) plays its cues in
 // place of the playlist, each for its own bars; ←/→ step through them, a timeline click jumps on the next bar line.
 // The playlist's shot length is the user's (Autopilot, the top bar's ⟳ chip).
+import { SILENT_RMS } from './audio/arrange'
 import type { Sync } from './audio/sync'
 import type { SceneId } from './doc'
 import type { Cue } from './setlist'
@@ -31,7 +32,14 @@ export interface Shot { from: SceneId; to: SceneId | null; mix: number }
 export interface Director {
   update(now: number, sync: Sync): Shot; next(): void; prev(): void; setHold(on: boolean): void
   setPlaylist(ids: readonly SceneId[]): void; peek(): SceneId // peek = the autopilot's next id
-  cut(id: SceneId): void // to `id` at once, no fade (the panel's Save as); an armed set keeps its place
+  /** To `id` at once, no fade (the panel's Save as, a drop); an armed set keeps its place. The shot counts from `at` (s:
+   *  a drop's kick, R2 of dsp_phrase_grid_2026-12-13; while sure, from the bar line nearest it), else from the next update.
+   *  It ends the intro. */
+  cut(id: SceneId, at?: number): void
+  /** The music starts at `at` (s: createIntro's first loud frame): the playlist's next timed switch waits for a cut (the
+   *  first drop's) or INTRO_BARS at cueBpm on, then comes on time, in place of the drop the detector missed. ←/→ end the
+   *  wait too. Null: none (a seek). Off: no switch at its end. */
+  intro(at: number | null): void
   /** A set's cues in place of the playlist, faded to from the first at the next update; the armed set again (an edit:
    *  the same cue objects) keeps the cue on stage. Null or none: back to the playlist, the scene on stage playing on. */
   arm(cues: readonly Cue[] | null): void
@@ -66,6 +74,35 @@ export interface DirectorOpts {
 const DEFAULTS: DirectorOpts = {
   auto: () => AUTOPILOT, barsTransition: 1, confidentTheta: 0.6, confidentBars: 2, fallbackTransition: 2, cueBpm: 174,
 }
+/** knob (dsp_phrase_grid_2026-12-13 Rec 4): the intro's longest hold, bars. The 6 marked DnB intros run 32–48 bars (2–3
+ *  squares of 16); a missed first drop at bar 49 lands on time. A bet on the genre's convention, not a detection. */
+const INTRO_BARS = 48
+const LOUD = 0.1 // the first frame above −20 dBFS RMS (Rec 4): bar 1 of the music on 5 of the 6 tracks
+const QUIET = 1 // s at or under SILENT_RMS: a pause (app.ts PAUSE), after which line-in starts a set
+
+/** The intro hold's start (Rec 4), per frame: true on the first frame above −20 dBFS RMS of a start. A start is a file
+ *  played from its start (a new source; a seek disarms it), or line-in after ≥ 1 s at or under −60 dBFS on that source
+ *  (the first track of a set, and after each pause). Line-in that is loud from its first second (a mix joined mid-track)
+ *  never starts one, nor does the silence before Start (no source).
+ *  ponytail: a DJ's ≥ 1 s full stop mid-track holds the next 48 bars as an intro; a longer QUIET if a real set shows it. */
+export function createIntro() {
+  let source: object | null = null
+  let armed = false
+  let quiet = 0
+  return {
+    frame(src: { kind: 'file' | 'device' } | null, rms: number, dt: number) {
+      if (src !== source) [source, armed, quiet] = [src, src?.kind === 'file', 0]
+      quiet = rms <= SILENT_RMS ? quiet + dt : 0
+      if (src?.kind === 'device' && quiet >= QUIET) armed = true
+      if (!armed || rms <= LOUD) return false
+      armed = false
+      return true
+    },
+    seek() {
+      armed = false
+    },
+  }
+}
 
 export function createDirector(playlist: readonly SceneId[], opts?: Partial<DirectorOpts>): Director {
   const o = { ...DEFAULTS, ...opts }
@@ -85,6 +122,8 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   let jumpTo: Cue | null = null // jump(): the cue to fade to on the next bar line …
   let jumpNow = false // … or at the next update
   let switches = 0 // begin() calls
+  let cutAt: number | undefined // cut(id, at): the next update counts the shot from `at`
+  let introEnd: number | null = null // intro(): the playlist's timed switch waits until then, unless a cut or a step comes first
   const barS = 240 / o.cueBpm // s: a bar while unsure (4 beats of 60 / bpm s): an armed set's cue, a bars shot
 
   /** The playlist index `by` steps from the current scene. If it left the playlist, the scene that followed it now
@@ -107,6 +146,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     switchedAt = at
     switchedBar = bar
     switches++
+    introEnd = null
   }
 
   /** The shot's length in bars: the cue's (a hold never ends; nor does the cue before a time-code one, which its track
@@ -135,8 +175,9 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const { bar } = sync
       if (!last) {
         last = { now, bar }
-        switchedAt = now
-        switchedBar = Math.floor(bar)
+        switchedAt = cutAt ?? now
+        switchedBar = cutAt === undefined ? Math.floor(bar) : Math.round(bar - ((now - cutAt) * sync.bpm) / 240) // R2: the kick's bar line (R1 put it there)
+        cutAt = undefined
       }
       sureSince = sync.confidence < o.confidentTheta ? null : (sureSince ?? bar)
       sure = sureSince !== null && bar - sureSince >= o.confidentBars
@@ -177,7 +218,13 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         const timed = !cues && a.mode === 'seconds' // the playlist on the clock
         const n = length()
         const secs = timed ? a.seconds : n * barS
-        if (sure) {
+        if (introEnd !== null && !cues) {
+          // The intro: on time at its end, sure or not (the bar phase is a guess before the first drop's R1)
+          if (a.mode !== 'off' && now >= introEnd) {
+            const at = Math.max(introEnd, last.now)
+            begin(away(1), (now - at) / o.fallbackTransition, at, line)
+          }
+        } else if (sure) {
           // On the first frame past the bar line (the n-th; timed, the first once the seconds are up), already faded by
           // the part of the bar that has passed. ponytail: timed on frame times, so seconds that are a whole number of
           // bars (120 s at 174 BPM: 87) land on that bar line or the next by the frames' phase; time the bar line itself
@@ -208,14 +255,19 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     peek() {
       return playlist[away(1)]
     },
-    cut(id) {
+    cut(id, at) {
       shot.from = id
       shot.to = null
       shot.mix = 0
       const i = playlist.indexOf(id)
       if (cues) stand = true // an armed set keeps its place
       else cur = i >= 0 ? i : (o.slot?.(id) ?? cur) // off the playlist: its slot, else the one it cut from; the next switch lands there
-      last = null // the autopilot counts from the next update, as after a switch
+      last = null // the autopilot counts from the next update (from `at`), as after a switch
+      cutAt = at
+      introEnd = null
+    },
+    intro(at) {
+      introEnd = at === null ? null : at + INTRO_BARS * barS
     },
     arm(next) {
       if (!next?.length) {
@@ -254,6 +306,10 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     due() {
       const a = o.auto()
       if (cues || hold) return Infinity
+      if (introEnd !== null && a.mode !== 'off') {
+        const s = introEnd - (last?.now ?? 0)
+        return Math.max(0, Math.ceil(a.mode === 'seconds' ? s : s / barS))
+      }
       return a.mode === 'seconds' ? Math.max(0, Math.ceil(a.seconds - (last ? last.now - switchedAt : 0))) : left(length())
     },
   }
