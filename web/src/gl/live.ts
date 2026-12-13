@@ -1123,10 +1123,10 @@ const op = {
   setPost: (n: NodeDoc | undefined) => restructure((d) => edit.setPost(d, n), (l) => l.setPost()),
   setName: (layer: number, name: string | undefined) => restructure((d) => edit.setName(d, layer, name), () => {}), // linkAt reads the doc's names per frame
   /** As setValue: in place, no re-render (a slider's drag). */
-  setXf(layer: number, xf: Xf | undefined) {
+  setXf(layer: number, xf: Xf | undefined, bind?: LayerDoc['bind']) {
     const l = edited()
-    const old = edit.setXf(l.doc, layer, xf)
-    l.setXf(layer)
+    const old = edit.setXf(l.doc, layer, xf, bind)
+    l.setXf(layer) // rebinds from the doc
     return old
   },
   setValue(p: edit.NodePath, input: string, v: Value | undefined) {
@@ -1247,8 +1247,8 @@ export const panel = {
    *  place the layer at NaN. `key`: a slider's, so one drag is one step, as setValue's; without one (on / off) the
    *  panel re-renders, its sliders come or go. */
   setXf(layer: number, xf: Xf | undefined, key?: string) {
-    const old = op.setXf(layer, xf)
-    edits.record({ undo: shown(() => op.setXf(layer, old)), redo: shown(() => op.setXf(layer, xf)), key })
+    const [old, bind] = op.setXf(layer, xf) // off: its x…rot bindings go in this step too (backlog L72)
+    edits.record({ undo: shown(() => op.setXf(layer, old, bind)), redo: shown(() => op.setXf(layer, xf)), key })
     if (!key) rerender()
   },
   /** The layer's name (what a `layer:<name>` link reads), undefined: none. The caller keeps LAYER_NAME (fx/toy.ts). */

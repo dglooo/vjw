@@ -36,7 +36,7 @@ import { caps } from '../gl/caps'
 import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
 import { checkToy, live, panel, type Live } from '../gl/live'
 import { appKnown, download, isBuiltin, library } from '../library'
-import { aiSettings, answerAsk, losses, newRoom, readShader, renderStats, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
+import { aiSettings, answerAsk, heldNote, losses, newRoom, readShader, renderStats, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
 import { edits } from '../undo'
@@ -425,6 +425,10 @@ function Open({ id }: { id: SceneId }) {
       },
       paused: aiPaused,
       parked: () => aidb.parked().then((ds) => ds.flatMap((d) => d.layers.map((_, i) => edit.toyCode(d, i))), () => []), // every layer's: G edits any; no IndexedDB: nothing could be parked
+    }).then((r) => {
+      const held = heldNote(r) // a write held after a GPU loss: say so here too (backlog L71)
+      if (held) setNote({ text: held, err: true })
+      return r
     }),
   )
   const opened = useEffectEvent(listFiles)

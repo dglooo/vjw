@@ -136,6 +136,10 @@ export const PARKED = 'this code was on stage at a GPU loss (a parked draft): pu
 /** A write's refusal while paused: why, and what ends it. */
 export const PAUSED_WRITE = `${PAUSED}: ask the user to press "OK, resume remote AI" on the app's notice, then retry`
 export const PARKED_PUT = 'a shader of this scene was on stage at a GPU loss (a parked draft): change it, then put again'
+/** G's note for an answer that held a write after a GPU loss (backlog L71: the user sees why the AI's change did not
+ *  land), else null. */
+export const heldNote = ({ error: e }: Reply) =>
+  typeof e !== 'string' ? null : e.startsWith(PAUSED) ? 'Remote AI paused after a GPU loss: press OK on the notice' : e === PARKED || e === PARKED_PUT ? `Remote AI: ${e}` : null
 /** A write's refusal while the user's typing in G is on its way to the stage. */
 export const BUSY = 'the user is typing in this shader (G) right now: wait a second, read scene.get and retry'
 

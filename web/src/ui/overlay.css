@@ -730,6 +730,7 @@
   border-radius: 10px;
   pointer-events: auto;
   transition: opacity 0.5s ease;
+  z-index: 1; /* over L and G, which come after it in #ui (backlog L71) */
 }
 .notice button {
   margin-left: 8px;

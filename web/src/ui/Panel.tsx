@@ -22,6 +22,7 @@ import { BUILTIN } from '../scenes/builtin'
 import { DJ, dj } from '../scenes/text'
 import { CLIP } from '../scenes/video'
 import { store, type UiSnapshot } from '../store'
+import { edits } from '../undo'
 import './panel.css'
 
 const GPU_BUDGET = 5 // ms per scene (CP4's bench gate): the hint turns amber above 80 % of it, red above it
@@ -771,6 +772,19 @@ function Open({ id }: { id: SceneId }) {
   const [note, setNote] = useState<{ text: string; err: boolean }>()
   const [tab, setTab] = useState<'scene' | 'sources'>('scene') // a view concern, not a store field (S6.1)
   const say: Say = (err, what, done) => setNote(err ? { text: `${what}: ${err}`, err: true } : { text: done, err: false })
+  useEffect(() => {
+    // Cmd/Ctrl+Z undoes, with Shift redoes, as in L (backlog L72; app.ts lets no Cmd chord through). A focused text field
+    // keeps its own undo (editor/Editor.tsx's rule).
+    const keys = (e: KeyboardEvent) => {
+      const t = e.target
+      if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyZ' || t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.selectionStart !== null)) return
+      if (e.shiftKey) edits.redo()
+      else edits.undo()
+      e.preventDefault()
+    }
+    addEventListener('keydown', keys)
+    return () => removeEventListener('keydown', keys)
+  }, [])
   const { layers, post } = live(id).doc // its name is the bar's, right above
   return (
     <div
