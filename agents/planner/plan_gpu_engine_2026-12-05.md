@@ -950,7 +950,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 9.2 (merged c11da71^2 side: 9673b2e):** bounded toy cache in pure `gl/programs.ts` (`programCache(max, make, makeAsync, free)`: `get` / `getAsync` / `hold`), `TOY_PROGRAMS` 64; built-ins keep an unbounded cache (natives hold programs in closures); `program(vs, fs, toy)` / `programAsync(…, toy)` / `holdToy`; evicted programs deleted with their shaders; failed compiles cached (7.4 bug fixed; the first try of a bad G edit still compiles twice by 9.1's design); a late async duplicate is freed. `caps.sideLimit` refuses a sized side above `maxTextureSize`. `editor/tiles.ts` passes the toy flag. ev92: 80 G edits → 64 toy programs (83 compiled). caps fallbacks: half-float + RGBA32F headless-tested only; the point-size clamp has no test (UNKNOWN). Any new toy compile must pass `toy = true`.
 
-#### 9.3 [⏸ deferred, user 2026-12-05] The done-criterion built-in (a scene step; the lead may run it on the Fable scene coder)
+#### 9.3 [ ] (RESUMED by the user 2026-12-13; was ⏸ deferred 2026-12-05) The done-criterion built-in (a scene step; the lead may run it on the Fable scene coder)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the user's done criterion as one shipped scene.
 - **Files:** `scenes/builtin.ts` and its test; scratch `rows/done.json`, `done-counts.json`.
