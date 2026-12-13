@@ -33,11 +33,11 @@ The lead fills this table. UNKNOWN is never PASS.
 
 | stage | status | reviewer | evidence | waiver |
 |---|---|---|---|---|
-| S2 skeptic | UNKNOWN | architecture-skeptic, lead | `skeptic_hw_profiles_2026-12-13_recheck.md` (verdict BLOCKED on C17); STATE HEAD L12 (the rule is split out, C17 void) | |
-| S3 spike + user | UNKNOWN | lead | no spike planned; the design sets no user gate | |
+| S2 skeptic | PASS (by arbitration) | architecture-skeptic, lead | `skeptic_hw_profiles_2026-12-13_recheck.md` (verdict BLOCKED on C17); C17's subject (the GPU-evidence rule) split out to the optimisation epic, so C17 is void, not waived | lead 2026-12-13 |
+| S3 spike + user | N/A | lead | no spike planned; the design sets no user gate | |
 | S4 coverage | UNKNOWN | test-architect or lead | T-HW1 to T-HW12 (`_s1_tests.md`, `_s2.md`, `_s3.md`); the mapping in `_accept.md` | |
-| S5 build, G-S1 | UNKNOWN | lead | SHA, commands, exit codes | |
-| S5 build, G-CP1 | UNKNOWN | lead | SHA, commands, exit codes | |
+| S5 build, G-S1 | PASS | lead | 5004ffa: lint 0, tsc 0, vitest 1193/1193 | |
+| S5 build, G-CP1 | PASS | lead | 3069197: lint 0, tsc 0, vitest 1195/1195, build 0; `gate.sh gcp1 post preview camera` with `vjw.profile = full` pinned (pin.mjs + lib.mjs): PIN 33/33, H2 legacy (b on) / post / preview / camera PASS; idle machine (load 5) | |
 | S5 build, G-CP2 | UNKNOWN | lead | SHA, commands, exit codes; `ask102.mjs` | |
 | S6 gates + AV QA | UNKNOWN | lead (runner), tester | PIN 33/33; H2 rows with `vjw.profile = full`; a new base, if taken | |
 | S7 user | UNKNOWN | the user | CP1 demo, steps 1 to 7 (`_cp.md`) | |
