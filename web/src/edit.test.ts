@@ -134,7 +134,7 @@ const roundTrips: [string, (d: SceneDoc) => (c: SceneDoc) => unknown][] = [
   ['setBlend', (d) => { const old = setBlend(d, 2, 'add'); return (c) => setBlend(c, 2, old) }],
   ['setMask', (d) => { const old = setMask(d, 2, 'person'); return (c) => setMask(c, 2, old) }],
   ['setClip', (d) => { const old = setClip(d, 2, 'inside'); return (c) => setClip(c, 2, old) }],
-  ['setXf', (d) => { const old = setXf(d, 2, { x: 0.25, y: 0.5, scale: 0.5, rot: 45 }); return (c) => setXf(c, 2, old) }],
+  ['setXf', (d) => { const [old, bind] = setXf(d, 2, { x: 0.25, y: 0.5, scale: 0.5, rot: 45 }); return (c) => setXf(c, 2, old, bind) }],
   ['setName', (d) => { const old = setName(d, 2, 'arch'); return (c) => setName(c, 2, old) }],
   ['setGenre', (d) => { const old = setGenre(d, 'house'); return (c) => setGenre(c, old) }],
   ['addFx at', (d) => { addFx(d, 1, { ref: 'x' }, 1); return (c) => removeFx(c, 1, 1) }],
@@ -154,6 +154,17 @@ test.each(roundTrips)('%s, then its inverse, gives back the original doc', (_, o
   inverse(cur(b))
   expect(cur(b)).toEqual(b)
   expect(parseScene(cur(b))).toEqual(b)
+})
+
+test('setXf off drops the layer\'s x…rot bindings in the same op, its undo puts both back (backlog L72)', () => {
+  const xf = { x: 0.25, y: 0.5, scale: 0.5, rot: 45 }
+  const b = builtin([layer('a', { xf, bind: { x: B, rot: B, opacity: B } })])
+  const [old, bind] = setXf(b, 0, undefined)
+  expect(cur(b).layers[0].xf).toBeUndefined()
+  expect(cur(b).layers[0].bind).toEqual({ opacity: B }) // x and rot bind nothing without an xf
+  expect(parseScene(cur(b))).toEqual(cur(b))
+  setXf(cur(b), 0, old, bind)
+  expect(cur(b)).toEqual(b)
 })
 
 test('newNode copies the suggested bindings, and has no bind key without them', () => {

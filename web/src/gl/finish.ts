@@ -6,6 +6,7 @@
 // `catalog` (the layer picker never offers it); gl/live.ts draws it, gates its ⚡ `hit` (the def's `flash`) and runs the
 // scene limiter after it, so this file never imports live.ts (plan § Deviations 5, 6).
 import type { Value } from '../fx/types'
+import TONE from '../fx/lib/tone.glsl?raw' // the Khronos PBR Neutral text, its one copy (backlog L68)
 import { KNOBS } from '../vs3/chain'
 import { createBloom2 } from './bloom'
 import { fullscreenProgram } from './engine'
@@ -22,30 +23,7 @@ uniform vec2 uRes;
 uniform float uK, uExposure, uHot, uAber, uVig, uGrain, uGrainT, uContrast, uSat;
 uniform vec4 uTint;
 out vec4 outColor;
-// Khronos PBR Neutral: PBR_Neutral/pbrNeutral.glsl of https://github.com/KhronosGroup/ToneMapping, Copyright 2024 The
-// Khronos Group, Inc., SPDX-License-Identifier: Apache-2.0 (the repo's .reuse/dep5). Copied verbatim with its header:
-// Input color is non-negative and resides in the Linear Rec. 709 color space.
-// Output color is also Linear Rec. 709, but in the [0, 1] range.
-
-vec3 PBRNeutralToneMapping( vec3 color ) {
-  const float startCompression = 0.8 - 0.04;
-  const float desaturation = 0.15;
-
-  float x = min(color.r, min(color.g, color.b));
-  float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
-  color -= offset;
-
-  float peak = max(color.r, max(color.g, color.b));
-  if (peak < startCompression) return color;
-
-  const float d = 1. - startCompression;
-  float newPeak = 1. - d * d / (peak + d - startCompression);
-  color *= newPeak / peak;
-
-  float g = 1. - 1. / (desaturation * (peak - newPeak) + 1.);
-  return mix(color, newPeak * vec3(1, 1, 1), g);
-}
-// End of the Khronos text.
+${TONE}
 // vs3: the friends' three.js engine, used with permission (2026-11-19); donor/vs3/visual_kit/src/engine/post-shaders.js,
 // FinishShader (vs3/host.ts FINISH): the aberration's offset, the vignette, the film grain and its hash.
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uGrainT) * 43758.5453); }

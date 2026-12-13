@@ -2,7 +2,7 @@
 import { expect, test, vi } from 'vitest'
 import { defaults } from './doc'
 import { finish } from './gl/finish'
-import { between, ease, factory, factoryRefs, glideTo, MORPH_S, presetOf, savable } from './presets'
+import { between, ease, factory, factoryRefs, glideFrame, glideTo, MORPH_S, presetOf, savable } from './presets'
 import { put, VS3 } from './vs3/host'
 import FACTORY from './vs3/presets.json'
 
@@ -113,4 +113,20 @@ test('a pick mid-glide starts from the in-between values, and the first glide\'s
   expect(next.to).toEqual({ speed: 0.1, fill: 1, mode: 5 }) // fill heads on for the first preset's 1
   expect(between(next, 0)).toEqual(mid) // no jump at the re-pick
   expect(between(next, 1)).toEqual({ speed: 0.1, fill: 1, mode: 5 })
+})
+
+test('glideFrame: one glide per node, so a pick on another node never cuts a running one short (backlog L76)', () => {
+  const look: Record<string, unknown> = { exposure: 0 }, gen: Record<string, unknown> = { speed: 0 }
+  const on = new Map([[look, glideTo(look, { exposure: 1 }, new Set(['exposure']))]])
+  const write = (u: Record<string, unknown>, name: string, v: unknown) => void (u[name] = v)
+  glideFrame(on, 10, write) // the look glide's first frame
+  on.set(gen, glideTo(gen, { speed: 1 }, new Set(['speed']))) // a scene-preset pick meanwhile
+  glideFrame(on, 10 + MORPH_S / 2, write)
+  expect(look.exposure).toBeCloseTo(0.5) // the look glides on
+  expect(gen.speed).toBe(0) // the pick's first frame
+  glideFrame(on, 10 + MORPH_S, write)
+  expect([look.exposure, on.has(look)]).toEqual([1, false]) // done: out of the map
+  expect(gen.speed).toBeCloseTo(0.5)
+  glideFrame(on, 10 + 2 * MORPH_S, write)
+  expect([gen.speed, on.size]).toEqual([1, 0])
 })

@@ -109,13 +109,26 @@ export function setClip(doc: SceneDoc, layer: number, c: Clip | undefined): Clip
   return old
 }
 
-/** The layer's transform (GPU engine 4.1): undefined clears it (the whole stage). The caller keeps the doc's ranges. */
-export function setXf(doc: SceneDoc, layer: number, xf: Xf | undefined): Xf | undefined {
+/** The layer's transform (GPU engine 4.1): undefined clears it (the whole stage) and drops its x…rot bindings, which
+ *  bind nothing without it (backlog L72); `bind` puts such bindings back (the undo). Returns what undoes it: the old xf
+ *  and the bindings dropped. The caller keeps the doc's ranges. */
+export function setXf(doc: SceneDoc, layer: number, xf: Xf | undefined, bind: LayerDoc['bind'] = {}): [Xf | undefined, NonNullable<LayerDoc['bind']>] {
   const l = editable(doc).layers[layer]
   const old = l.xf
-  if (xf === undefined) delete l.xf
-  else l.xf = xf
-  return old
+  const dropped: NonNullable<LayerDoc['bind']> = {}
+  if (xf === undefined) {
+    delete l.xf
+    for (const k of ['x', 'y', 'scale', 'rot'] as const) {
+      if (!l.bind?.[k]) continue
+      dropped[k] = l.bind[k]
+      delete l.bind[k]
+    }
+    if (l.bind && !Object.keys(l.bind).length) delete l.bind
+  } else {
+    l.xf = xf
+    if (Object.keys(bind).length) l.bind = { ...l.bind, ...bind }
+  }
+  return [old, dropped]
 }
 
 /** The layer's name (what a `layer:<name>` link reads): undefined clears it. The caller keeps doc.ts's charset; a bad

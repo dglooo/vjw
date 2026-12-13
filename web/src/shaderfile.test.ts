@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { CALL_MAX as RELAY_CALL_MAX, RESULT_MAX as RELAY_RESULT_MAX } from '../../deploy/ai-relay.mjs'
 import { CODE_MAX } from './doc'
 import { toyErrors } from './fx/glsl'
-import { aiSettings, answerAsk, BUSY, CALL_MAX, CALLS, checkExport, checkPush, countLoss, localOrigin, losses, newRoom, PARKED, PARKED_PUT, PAUSED, PAUSED_WRITE, readShader, renderStats, RESULT_MAX, roomCode, safeName, SHADER_MAX, staleBase, STILL_TOO_LARGE, TOO_LARGE, writeShader } from './shaderfile'
+import { aiSettings, answerAsk, BUSY, CALL_MAX, CALLS, checkExport, checkPush, countLoss, heldNote, localOrigin, losses, newRoom, PARKED, PARKED_PUT, PAUSED, PAUSED_WRITE, readShader, renderStats, RESULT_MAX, roomCode, safeName, SHADER_MAX, staleBase, STILL_TOO_LARGE, TOO_LARGE, writeShader } from './shaderfile'
 
 const CODE = 'void mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    fragColor = vec4(0.5);\n}\n'
 /** The fake editor's version 2: a scene with one toy layer. */
@@ -233,6 +233,15 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     expect(await answerAsk({ id: 62, what: 'scene.put', scene, base: 7 }, { ...ed, busy: () => true })).toEqual({ id: 62, ok: false, error: BUSY, rev: 7 })
     expect(await answerAsk({ id: 63, what: 'scene.put', scene, base: 7 }, { ...ed, parked: async () => [CODE] })).toEqual({ id: 63, ok: false, error: PARKED_PUT, rev: 7 })
     expect(ed.did).toEqual([])
+  })
+
+  test('heldNote: G says why a write was held after a GPU loss (backlog L71); any other answer, none', () => {
+    expect(heldNote({ ok: false, error: PAUSED })).toBe('Remote AI paused after a GPU loss: press OK on the notice')
+    expect(heldNote({ ok: false, error: PAUSED_WRITE })).toBe('Remote AI paused after a GPU loss: press OK on the notice')
+    expect(heldNote({ ok: false, error: PARKED })).toBe(`Remote AI: ${PARKED}`)
+    expect(heldNote({ ok: false, error: PARKED_PUT, rev: 7 })).toBe(`Remote AI: ${PARKED_PUT}`)
+    expect(heldNote({ ok: false, error: BUSY })).toBeNull()
+    expect(heldNote({ ok: true })).toBeNull()
   })
 
   test('T-ASK3 the size rule: an answer above RESULT_MAX bytes as sent (JSON, UTF-8) is "the answer is too large" under its id; at RESULT_MAX it goes as it is; one with a still goes without it first, with a warning (plan 10.5)', async () => {

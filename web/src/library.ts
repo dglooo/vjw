@@ -5,7 +5,7 @@
 import { ring } from './aidb'
 import { SOURCE_IDS } from './bind'
 import { checkScene } from './check'
-import { parseLibrary, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
+import { inFile, parseLibrary, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
 import { docs } from './edit'
 import type { Issue } from './fx/toy'
 import type { Value } from './fx/types'
@@ -165,10 +165,13 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     const f = { ...Object.fromEntries(MARK_IDS.map((m) => [m, [...marks[m]].sort()])), stars: Object.fromEntries(on), ...(Object.keys(presets).length && { presets }), ...(Array.isArray(midi) && midi.length && { midi }), ...(sets.length && { sets }), ...(Object.keys(presetFavs).length && { presetFavs }) }
     return `${JSON.stringify(f, null, 2)}\n`
   }
+  /** Dev: load() reads the file first, as it wins; a change before that is not written, so a hand edit survives. */
+  let read = false
+  const save = () => read && disk?.write(file())
   const keepPresets = (next: Record<string, Preset[]>) => {
     presets = next
     kv.setItem(PRESETS, JSON.stringify(presets))
-    disk?.write(file())
+    save()
     notify()
   }
   const v = stored(VIEW)
@@ -234,7 +237,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     else s.delete(id)
     marks = { ...marks, [m]: s }
     keep(m)
-    disk?.write(file())
+    save()
     notify()
   }
 
@@ -244,6 +247,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
      *  cannot be read is left alone. */
     async load() {
       const f = await disk?.read().catch(() => undefined)
+      read = true
       if (rec(f)) {
         marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(f[m])])) as typeof marks
         MARK_IDS.forEach(keep)
@@ -304,7 +308,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
         b.star = on
         stars = { ...stars, [id]: on }
         kv.setItem(STARS, JSON.stringify(stars))
-        disk?.write(file())
+        save()
         notify()
         return
       }
@@ -332,21 +336,21 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       if (!next[ref].length) delete next[ref]
       presetFavs = next
       kv.setItem(PRESET_FAVS, JSON.stringify(presetFavs))
-      disk?.write(file())
+      save()
       notify()
     },
     /** The MIDI mappings as stored, else the build's (midi.ts checks them). */
     midi: () => midi,
     setMidi(m: unknown) {
       kv.setItem(MIDI, JSON.stringify((midi = m)))
-      disk?.write(file())
+      save()
     },
     /** The set lists (setlist.ts), in the Set menu's order; a new array per change. */
     sets: (): readonly SetList[] => sets,
     setSets(next: readonly SetList[]) {
       sets = [...next]
       kv.setItem(SETS, JSON.stringify(sets))
-      disk?.write(file())
+      save()
       notify()
     },
     /** The list's view, kept over a reload; the playlist follows it. */
@@ -385,16 +389,17 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       download(`${safeName(doc.name) || 'scene'}.json`, JSON.stringify(doc, null, 2))
     },
     /** A library file or a single scene, each through checkScene (design §5.4 steps 1-5): the first error refuses the
-     *  file before anything is stored, as `<field path>: <problem>`; a warning goes to the console only. Each scene
-     *  overwrites the user scene with its id (a backup restores); one with a built-in's id comes in as a new scene.
-     *  Resolves to an error message, or null once imported. */
+     *  file before anything is stored, as `<field path>: <problem>`, in a library file after `scenes[i] "<name>": `; a
+     *  warning goes to the console only. Each scene overwrites the user scene with its id (a backup restores); one with
+     *  a built-in's id comes in as a new scene. Resolves to an error message, or null once imported. */
     async importFile(f: File) {
       try {
-        const scenes = parseLibrary(JSON.parse(await f.text())) // the file's shape: today's messages
+        const x: unknown = JSON.parse(await f.text())
+        const scenes = parseLibrary(x) // the file's shape: today's messages
         const k = await known()
         const checked = scenes.map((d) => checkScene(d, k))
-        const bad = checked.find((c) => c.errors.length)
-        if (bad) return said(bad.errors[0])
+        const i = checked.findIndex((c) => c.errors.length)
+        if (i >= 0) return (rec(x) && 'scenes' in x ? inFile(i, scenes[i]) : '') + said(checked[i].errors[0])
         for (const w of checked.flatMap((c) => c.warnings)) console.warn(`import: ${said(w)}`)
         for (const d of scenes) await put(isBuiltin(d.id) ? { ...d, id: crypto.randomUUID() } : d)
         return null

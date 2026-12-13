@@ -133,13 +133,22 @@ export function parseScene(x: unknown): SceneDoc {
   return d
 }
 
-/** A `LibraryFile` or a single scene. */
+/** Which scene of a library file a message is about: `scenes[i] "<name>": `, the name when it has one. */
+export const inFile = (i: number, s: unknown) => `scenes[${i}]${typeof (s as Obj | null)?.name === 'string' ? ` ${JSON.stringify((s as Obj).name)}` : ''}: `
+
+/** A `LibraryFile` or a single scene. A library file's bad scene throws its message after `inFile`. */
 export function parseLibrary(x: unknown): SceneDoc[] {
   const o = obj(x, 'library')
   if (!('scenes' in o)) return [parseScene(o)]
   if (o.v !== 1) fail('v', `unsupported library version ${JSON.stringify(o.v)}`)
   if (!Array.isArray(o.scenes)) fail('scenes', 'not an array')
-  return o.scenes.map((s) => parseScene(s))
+  return o.scenes.map((s, i) => {
+    try {
+      return parseScene(s)
+    } catch (e) {
+      throw new Error(inFile(i, s) + (e as Error).message, { cause: e })
+    }
+  })
 }
 
 const FALLBACK: Partial<Record<InputType, (i: Input) => Value>> = {

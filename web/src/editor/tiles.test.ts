@@ -177,3 +177,20 @@ test('N7: still hidden after warm() resolved (a failed load): the job leaves the
     expect(l.dispose).toHaveBeenCalledOnce()
   }
 })
+
+test('flight (C16, backlog L69): the scene of a live tile instance, the hovered one first, else the started bake', async () => {
+  run(60) // the bakes queued above finish
+  expect(tiles.flight()).toBeUndefined()
+  catalog.set('native/slow', { id: 'native/slow', name: 'slow', kind: 'generator', credit: '', inputs: [], create: () => ({ draw() {} }) } as NativeDef)
+  tiles.want([{ id: 'u-bake', scene: { ...scene('native/slow'), id: 'u-bake' } }])
+  await flush()
+  run(1) // a 90-frame bake started: its instance lives
+  expect(tiles.flight()).toBe('u-bake')
+  tiles.want([{ id: 'u-bake', scene: { ...scene('native/slow'), id: 'u-bake' } }, { id: 'u-hot', scene: { ...scene('isf/plain'), id: 'u-hot' } }])
+  tiles.hover('u-hot')
+  run(1)
+  expect(tiles.flight()).toBe('u-hot')
+  tiles.hover(null)
+  run(30) // the bake done: its instance let go
+  expect(tiles.flight()).toBeUndefined()
+})

@@ -208,7 +208,8 @@ describe('parseLibrary', () => {
   test('rejects another version or a bad scene', () => {
     expect(() => parseLibrary({ v: 0, scenes: [] })).toThrow(/^v: unsupported library version 0/)
     expect(() => parseLibrary({ v: 1, scenes: {} })).toThrow(/^scenes: /)
-    expect(() => parseLibrary({ v: 1, scenes: [doc({ v: 2 })] })).toThrow(/^v: unsupported scene version/)
+    expect(() => parseLibrary({ v: 1, scenes: [doc({ v: 2 })] })).toThrow(/^scenes\[0\] "[^"]*": v: unsupported scene version/) // the scene named (backlog L76)
+    expect(() => parseLibrary({ v: 1, scenes: [doc(), 7] })).toThrow(/^scenes\[1\]: scene: /)
   })
 })
 

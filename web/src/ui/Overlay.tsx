@@ -186,13 +186,26 @@ export function Overlay() {
     }
   }, [])
 
-  // The editor screens have the whole window (2b S1) but the file transport, docked under them (user 2026-11-20)
+  const notice = s.notice && (
+    // stage S (app.ts): the start after a GPU loss; it fades with the bar, so the projector shows it only briefly. Its
+    // confirm also ends the AI's pause (C3 rule 5: pushes are refused until then)
+    <p className="notice" role="status">
+      {s.notice} <button onClick={resumeAi}>OK, resume remote AI</button>
+    </p>
+  )
+  // The editor screens have the whole window (2b S1) but the file transport, docked under them (user 2026-11-20), and
+  // the loss notice (backlog L71: G is where the AI's pause bites)
   if (s.editor || s.shader)
-    return s.source?.kind === 'file' ? (
-      <div className="bar transport docked" onPointerUp={release}>
-        <Transport />
-      </div>
-    ) : null
+    return (
+      <>
+        {notice}
+        {s.source?.kind === 'file' && (
+          <div className="bar transport docked" onPointerUp={release}>
+            <Transport />
+          </div>
+        )}
+      </>
+    )
   const dev = s.source?.kind === 'device' ? s.source.id : null
   const hot = s.clipHint && dev !== null // clips spread over > 1 s on line-in: the mixer's gain is too high
   const bpm = a.bpm ?? s.bpm
@@ -371,13 +384,7 @@ export function Overlay() {
           <pre>{JSON.stringify(d.settings, null, 1)}</pre>
         </div>
       )}
-      {s.notice && (
-        // stage S (app.ts): the start after a GPU loss; it fades with the bar, so the projector shows it only briefly. Its
-        // confirm also ends the AI's pause (C3 rule 5: pushes are refused until then)
-        <p className="notice" role="status">
-          {s.notice} <button onClick={resumeAi}>OK, resume remote AI</button>
-        </p>
-      )}
+      {notice}
       <Presets />
       <Analysis />
       {s.needsStart && (

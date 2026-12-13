@@ -68,6 +68,7 @@ uniform float uReflect;
 uniform float uHot;
 uniform float uTime;
 uniform float uExposure;
+uniform bool uHdr; // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
 out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
@@ -79,7 +80,7 @@ void main() {
   }
   float px = abs(d) * uRes.y; // pixels from the floor line
   c += vec3(0.45, 0.65, 1.0) * (0.08 + 0.8 * uHot) * (exp(-px * 0.7) + 0.25 * exp(-px * 0.05));
-  outColor = vec4(1.0 - exp(-c * uExposure), 1.0);
+  outColor = vec4(uHdr ? max(c, 0.0) : 1.0 - exp(-c * uExposure), 1.0);
 }`
 
 /** Low bands narrower than a bin read the same bins as the band below (`bandEdges`), so they would move in lockstep:
@@ -132,11 +133,11 @@ export const spectrum: NativeDef = {
         gl.useProgram(bars.program)
         setUniforms(bars, { uH: h, uTime: f.time, uHot: hot, uHue: v.hue })
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, BARS)
-        const lit = bloom.apply(target.attachments[0], f.width, f.height, v.glow as number)
+        const lit = f.hdr ? target.attachments[0] : bloom.apply(target.attachments[0], f.width, f.height, v.glow as number)
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height)
         composite({
-          uSrc: lit, uRes: [f.width, f.height], uReflect: v.reflect, uHot: hot, uTime: f.time, uExposure: v.exposure,
+          uSrc: lit, uRes: [f.width, f.height], uReflect: v.reflect, uHot: hot, uTime: f.time, uExposure: v.exposure, uHdr: f.hdr,
         })
       },
       dispose() {

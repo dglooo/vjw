@@ -24,7 +24,7 @@ import { donorChain, pushTrail, SYN_BIND, synClock, synValue, TRAIL } from '../f
 import { BUFFER_BYTES_MAX, bufferBytes, directive, readsCamera, resolveLink, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
 import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../fx/types'
 import { library } from '../library'
-import { between, factory, glideTo, MORPH_S, presetOf, savable, type Glide } from '../presets'
+import { factory, glideFrame, glideTo, presetOf, savable, type Glide } from '../presets'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
 import { edits } from '../undo'
@@ -506,16 +506,12 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   const errors: string[] = []
   let layers: Layer[] = []
   let bound: Bound[] = []
-  let gliding: (Glide & { u: Record<string, unknown> }) | null = null // a preset's glide (Live.glide) on the node with `u`
+  const gliding = new Map<Record<string, unknown>, Glide>() // each node's preset glide (Live.glide), by its `u`
   const doc = () => own?.doc ?? find(id)! // the panel's copy (edit.ts) from the scene's first edit on
   /** One input's value into `u` (a node's uniforms or a layer's values), and a bound one's `rest`. */
   const write = (u: Record<string, unknown>, input: string, v: Value | undefined) => {
     u[input] = Array.isArray(v) ? [...v] : v // our own copy: a binding may write into it
     for (const x of bound) if (x.u === u && x.name === input) x.rest = rest(v, x.i) // a bound input's slider: its value with the analysis off
-  }
-  /** The glide's values at its time share `k` into its node. */
-  const step = (g: NonNullable<typeof gliding>, k: number) => {
-    for (const [name, v] of Object.entries(between(g, k))) write(g.u, name, v)
   }
   const onsets = own ? [] : flashOnsets // a tile never spends the preview's flash budget
   const held: Held = { n: 0 } // Live.limited
@@ -851,13 +847,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     render(f, s, out) {
       countHeld()
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
-      if (gliding) {
-        // before the bindings: a bound input's binding still drives it (the glide moves its rest)
-        if (Number.isNaN(gliding.t0)) gliding.t0 = f.time // its first frame: the values it found
-        const k = (f.time - gliding.t0) / MORPH_S
-        step(gliding, k)
-        if (k >= 1) gliding = null
-      }
+      glideFrame(gliding, f.time, write) // before the bindings: a bound input's binding still drives it (the glide moves its rest)
       for (const x of bound) {
         const y = boundStep(x, s, w, onsets, f.dt, f.time, analysis.off) // ours / donor crossfade, the flash gate last
         x.y = y
@@ -973,7 +963,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         v ??= defaults(n.def)[input] // an undone first value
         u = n.u
       }
-      if (gliding?.u === u) delete gliding.to[input] // a slider, an undo: the hand's now, not the glide's
+      delete gliding.get(u)?.to[input] // a slider, an undo: the hand's now, not the glide's
       write(u, input, v)
     },
     glide(p, values) {
@@ -985,9 +975,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         if (i?.fade) write(n.u, k, v ?? d[k]) // vs3's palette: its native crossfades from here
         else if (i) to[k] = v ?? d[k]
       }
-      if (gliding && gliding.u !== n.u) step(gliding, 1) // another node's: done at once
       const eased = new Set(n.def.inputs.filter((i) => i.type === 'float' || i.type === 'color' || i.type === 'point2D').map((i) => i.name))
-      gliding = { u: n.u, ...glideTo(n.u, to, eased, gliding?.u === n.u ? gliding : undefined) }
+      gliding.set(n.u, glideTo(n.u, to, eased, gliding.get(n.u))) // another node's glide runs on (backlog L76)
     },
     rebind: bindAll,
     // The structural ops, mirrored by index as edit.ts made them (nodes[0] is the gen): only what an op adds is built,
@@ -1134,10 +1123,10 @@ const op = {
   setPost: (n: NodeDoc | undefined) => restructure((d) => edit.setPost(d, n), (l) => l.setPost()),
   setName: (layer: number, name: string | undefined) => restructure((d) => edit.setName(d, layer, name), () => {}), // linkAt reads the doc's names per frame
   /** As setValue: in place, no re-render (a slider's drag). */
-  setXf(layer: number, xf: Xf | undefined) {
+  setXf(layer: number, xf: Xf | undefined, bind?: LayerDoc['bind']) {
     const l = edited()
-    const old = edit.setXf(l.doc, layer, xf)
-    l.setXf(layer)
+    const old = edit.setXf(l.doc, layer, xf, bind)
+    l.setXf(layer) // rebinds from the doc
     return old
   },
   setValue(p: edit.NodePath, input: string, v: Value | undefined) {
@@ -1258,8 +1247,8 @@ export const panel = {
    *  place the layer at NaN. `key`: a slider's, so one drag is one step, as setValue's; without one (on / off) the
    *  panel re-renders, its sliders come or go. */
   setXf(layer: number, xf: Xf | undefined, key?: string) {
-    const old = op.setXf(layer, xf)
-    edits.record({ undo: shown(() => op.setXf(layer, old)), redo: shown(() => op.setXf(layer, xf)), key })
+    const [old, bind] = op.setXf(layer, xf) // off: its x…rot bindings go in this step too (backlog L72)
+    edits.record({ undo: shown(() => op.setXf(layer, old, bind)), redo: shown(() => op.setXf(layer, xf)), key })
     if (!key) rerender()
   },
   /** The layer's name (what a `layer:<name>` link reads), undefined: none. The caller keeps LAYER_NAME (fx/toy.ts). */

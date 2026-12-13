@@ -11,7 +11,7 @@ import { fullscreenProgram, renderTarget } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { SETS } from './animals'
 import { morphStep, shapePoints, stagger, type Morph } from './shapes'
-import { COMPOSITE_FS } from './particles'
+import { COMPOSITE_FS, LINEAR_FS } from './particles'
 
 const N = 400 // knob: node count (the design's < 0.1 ms CPU budget)
 /** The plexus's node count: N on the stage, N/10 for a `size` (a tile, 2b S3.2 — swarmN's ×.1 precedent). */
@@ -118,6 +118,7 @@ export const plexus: NativeDef = {
     const progLine = (lineProgram ??= createProgramInfo(gl, [VS, LINE_FS], PROGOPT))
     const progNode = (nodeProgram ??= createProgramInfo(gl, [VS, NODE_FS], PROGOPT))
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
     const bloom = createBloom(gl)
     const target = renderTarget(true) // hdr: the overlaps add above 8 bits before the tone map
     // The deterministic per-node orbit (a hash of the id: no Math.random, so the stills are reproducible).
@@ -224,10 +225,10 @@ export const plexus: NativeDef = {
         gl.drawArrays(gl.POINTS, 0, n)
         gl.bindVertexArray(null) // the fullscreen passes set their own on the default VAO
         gl.disable(gl.BLEND) // as the swarm: no state into the next node
-        const lit = bloom.apply(target.attachments[0], f.width, f.height, GLOW)
+        const lit = f.hdr ? target.attachments[0] : bloom.apply(target.attachments[0], f.width, f.height, GLOW)
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height)
-        composite({ uSrc: lit, uRes: [f.width, f.height] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [f.width, f.height] })
       },
       dispose() {
         bloom.dispose()

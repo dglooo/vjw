@@ -100,9 +100,10 @@ const land = (was?: SceneId) => {
 }
 stage.addEventListener('webglcontextlost', () => {
   const ids = onStage ? [onStage.from, ...(onStage.to ? [onStage.to] : [])] : []
-  const d = [...ids, flight].find((id) => id !== undefined && dirty.has(id))
+  const fl = flight ?? tiles.flight() // else an editor tile's scene (backlog L69)
+  const d = [...ids, fl].find((id) => id !== undefined && dirty.has(id))
   try {
-    localStorage.setItem(LOST, JSON.stringify({ stage: ids, flight, draft: d === undefined ? undefined : docs.get(d) } satisfies Lost))
+    localStorage.setItem(LOST, JSON.stringify({ stage: ids, flight: fl, draft: d === undefined ? undefined : docs.get(d) } satisfies Lost))
     countLoss(localStorage) // U5, after the record: the record is the one that must land
   } finally {
     location.reload() // a full quota must not keep the page on a dead context

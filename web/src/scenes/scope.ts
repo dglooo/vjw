@@ -10,7 +10,7 @@ import { createProgramInfo, setUniforms, type ProgramInfo } from 'twgl.js'
 import { createBloom } from '../gl/bloom'
 import { audioTex, fullscreenProgram, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
-import { COMPOSITE_FS } from './particles'
+import { COMPOSITE_FS, LINEAR_FS } from './particles'
 
 const VERTS = 512 // the waveform samples, one line vertex each (waveLR's width)
 const GAIN = 2 // knob: one pass's line brightness (the additive trail sums ≈ GAIN/(1 − keep) where covered)
@@ -65,6 +65,7 @@ export const scope: NativeDef = {
     // and bloom fit() to f at draw.
     const prog = (line ??= createProgramInfo(gl, [VS, FS]))
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
     const bloom = createBloom(gl)
     const trail = renderTarget(true, true) // persistent half-float: the figure survives a governor step
     const vao = gl.createVertexArray() // empty: the line reads gl_VertexID, no attributes
@@ -87,10 +88,10 @@ export const scope: NativeDef = {
         gl.drawArrays(gl.LINE_STRIP, 0, VERTS)
         gl.bindVertexArray(null) // the fullscreen passes set the triangle on the default VAO
         gl.disable(gl.BLEND)
-        const lit = bloom.apply(trail.attachments[0], f.width, f.height, v.width as number)
+        const lit = f.hdr ? trail.attachments[0] : bloom.apply(trail.attachments[0], f.width, f.height, v.width as number)
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height) // bloom left its own target bound; the tone map goes to the engine's
-        composite({ uSrc: lit, uRes: [f.width, f.height] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [f.width, f.height] })
       },
       dispose() {
         bloom.dispose()
