@@ -173,7 +173,7 @@ test('import refuses bad JSON, another version or one bad scene, and then change
   expect(await lib.importFile(file('{ nope'))).toMatch(/JSON/)
   expect(await lib.importFile(file({ v: 2, scenes: [] }))).toBe('v: unsupported library version 2')
   expect(await lib.importFile(file({ ...scene('u-1'), v: 2 }))).toBe('v: unsupported scene version 2')
-  expect(await lib.importFile(file({ v: 1, scenes: [scene('u-1', { name: 'Lost' }), { ...scene('u-2'), layers: [] }] }))).toMatch(/^layers: /)
+  expect(await lib.importFile(file({ v: 1, scenes: [scene('u-1', { name: 'Lost' }), { ...scene('u-2'), layers: [] }] }))).toMatch(/^scenes\[1\] "u-2": layers: /)
   expect(await lib.importFile(file('[]'))).toMatch(/^library: not an object/)
   expect(lib.all().map((d) => d.name)).toEqual(['Kept'])
   expect([...b.rows.keys()]).toEqual(['u-1'])
@@ -230,7 +230,7 @@ test('T-EXP2 a broken file: Import shows <field path>: <problem> and stores noth
   expect(await lib.importFile(file(unknown))).toBe('layers[0].gen.ref: unknown ref native/nope')
   expect(await lib.importFile(file(gen({ ref: 'native/tunnel', bind: { speed: { ...B, source: 'u:9' } } })))).toBe('layers[0].gen.bind.speed.source: unknown source u:9')
   expect(await lib.importFile(file(gen({ ref: 'toy/t', code: '#include <nope>\nvoid mainImage(out vec4 o, vec2 p) { o = vec4(1); }' })))).toBe('layers[0].gen.code: image:1 unknown include <nope>')
-  expect(await lib.importFile(file({ v: 1, scenes: [scene('u-3'), unknown] }))).toBe('layers[0].gen.ref: unknown ref native/nope') // one bad scene refuses the file
+  expect(await lib.importFile(file({ v: 1, scenes: [scene('u-3'), unknown] }))).toBe('scenes[1] "u-2": layers[0].gen.ref: unknown ref native/nope') // one bad scene refuses the file, named (backlog L76)
   expect(lib.all().map((d) => d.name)).toEqual(['Kept'])
   expect([...b.rows.keys()]).toEqual(['u-1'])
 
@@ -517,6 +517,21 @@ test('dev marks file (web/scene-marks.json): ours start it, each change mirrors 
   const text = disk.text
   expect((await loaded(browser(disk))).marks().trash).toEqual(new Set())
   expect(disk.text).toBe(text)
+})
+
+test('dev marks file: a change before load() has read it never writes over a hand edit (backlog L69)', async () => {
+  const hand = `${JSON.stringify({ favourite: ['builtin:glitch'], trash: [], rework: [], stars: { 'builtin:tunnel': true }, presetFavs: { r: ['a'] } }, null, 2)}\n`
+  const disk = { text: hand }
+  const lib = browser(disk).open()
+  lib.mark('trash', 'builtin:glitch', true)
+  lib.setStar('builtin:tunnel', false)
+  lib.setPresetFav('r', 'b', true)
+  expect(disk.text).toBe(hand)
+  await lib.load() // the file wins
+  expect([lib.marks().favourite, lib.marks().trash, lib.get('builtin:tunnel')!.star, lib.presetFavs()]).toEqual([new Set(['builtin:glitch']), new Set(), true, { r: ['a'] }])
+  expect(disk.text).toBe(hand)
+  lib.mark('trash', 'u-1', true) // after load a change mirrors it again
+  expect(JSON.parse(disk.text).trash).toEqual(['u-1'])
 })
 
 test('a build bakes scene-marks.json in (user 2026-11-20): a stored mark or star beats it, it beats a built-in own star', async () => {
