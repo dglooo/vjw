@@ -113,3 +113,5 @@
 
 - **GPU engine 4.2 (2026-12-05):** legacy scenes do not limit composite-stage light: a bound layer `xf` (scale swell) or `opacity` can step the stage (rows/xf-stress: 22 steps / 15 s, ≤ 2/s at 174 BPM kicks; post scenes 0). An ISF / native matte under blend `mask` has no node limiter. Fix idea: a composite limiter for legacy scenes with bound composite inputs, or flash-gate composite bindings.
 - **Flash edge, bloom-glitch + vs3-limitless + bars ★ (lead, 2026-12-05, GPU 6.1/6.2/G9 H2 hit runs; bars 4/1 s in 1 of 7 runs):** on DnB (dnb174, AT=2) both sit at 3 luma steps/s and reach 4/s in 1 of 3 runs on an untouched build (bloom-glitch steps cluster at 13.5–14.9 s; vs3-limitless with late frames under load). Pre-existing; rule (a) edge. Fix: a swing limiter / stricter heat on their ⚡ inputs. Evidence `scratchpad/vs3-engine/h2.hit.hitbase2.json`.
+
+- **Emerald Gate (9.3, 2026-12-13):** the hall and the field repeat the frame's place (size 1, y .45) in their code; the hall marches only that triangle (`cut`). A frame moved or resized in E needs `cut` off. Bills 17–20 ms at scale 1 on the M4 (governor .6) → R13 profiles.
