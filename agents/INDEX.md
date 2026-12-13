@@ -116,3 +116,5 @@
 - `agents/system-designer/design_hw_profiles_2026-12-13.md` — hardware profiles Mac Light / PC Full (R13, C13's five rules): A scale range only [lead pick 2026-12-13] / B + thinning / C per-profile doc fields; 60A canvas ≤ Full HD px; gaps G1–G5. Current.
 - `agents/architecture-skeptic/skeptic_hw_profiles_2026-12-13.md` — skeptic on HW profiles A: BLOCKED on HIGH C1 (governor cuts on JS stalls), 4 MED / 6 LOW; C13 closed; detection pattern review. Current.
 - `agents/audio-dsp/dsp_phrase_grid_2026-12-13.md` — «квадратура» feasibility: 6 DnB tracks hand-marked (8-bar grid 41/41), app bar phase random, drops 9/16; R1 downbeat at the drop kick, R2 shots from the kick, intro hold; comb not shipped. Current.
+- `agents/system-designer/design_hw_profiles_2026-12-13_response.md` (+ _response2–5) — HW profiles rev 2: C1–C11 accepted; GPU-evidence governor rule (later split out to the optimisation epic), detection table. Current.
+- `agents/architecture-skeptic/skeptic_hw_profiles_2026-12-13_recheck.md` — recheck rev 2: C1–C11 closed; HIGH C17 (the new governor rule under-cuts) → lead split the rule out. Current.
