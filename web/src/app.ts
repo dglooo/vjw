@@ -651,8 +651,9 @@ function frame(now: number) {
   if (!off) f.dt *= 1 + 0.5 * arrangeOut.heat // heat speeds the frame; fill and remap above used the unscaled dt (recomputed next frame)
   if (arrangeOut.fired !== null) dropAt = f.time
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
-  // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact).
-  if (!armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.cut(director.peek(), kickAt)
+  // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact); a fade begun on the
+  // drop's line already shows its change (director.drop)
+  if (!armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.drop(kickAt)
   // S5.3: the live heat post pass (postFor at rest = identity: the engine skips it).
   const post = off ? REST : postFor(arrangeOut.heat, dropAt > 0 ? f.time - dropAt : Infinity, f.sync.beat, f.sync.bpm, f.sync.confidence)
   sources(f, src)

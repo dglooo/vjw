@@ -505,6 +505,18 @@ describe('phrase (dsp_phrase_grid_2026-12-13): the drop anchor (R2) and the intr
     expect(fades(frames(sure, 1 / 60, 67, bars(() => 0.9)))).toEqual([[on(end), 'tunnel', 'spectrum']])
   })
 
+  test('drop(at): a fade begun within the last bar lands on its incoming scene (one change on the drop); else cut(peek(), at)', () => {
+    const d = createDirector(playlist, B16)
+    frames(d, 0, 22.5) // the 16-bar fade tunnel → spectrum began on time at 16 bars, ≈ 22.07 s
+    d.drop(22.1) // its kick on that line, the cut 0.6 bar on
+    expect({ ...d.update(22.55, ZERO_SYNC) }).toEqual({ from: 'spectrum', to: null, mix: 0 }) // not particles
+    expect(fades(frames(d, 22.6, 46))).toEqual([[on(22.1 + 16 * BAR), 'spectrum', 'particles']]) // counted from the kick
+    const late = createDirector(playlist, B16)
+    frames(late, 0, 23.6) // the fade began 1.5 s (more than a bar) ago and still runs
+    late.drop()
+    expect({ ...late.update(23.65, ZERO_SYNC) }).toEqual({ from: 'particles', to: null, mix: 0 }) // peek(), as before
+  })
+
   test('the first drop ends the intro: its cut, the shots counted from its kick', () => {
     const d = createDirector(playlist, B16)
     d.update(0, ZERO_SYNC)

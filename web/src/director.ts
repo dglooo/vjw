@@ -36,6 +36,9 @@ export interface Director {
    *  a drop's kick, R2 of dsp_phrase_grid_2026-12-13; while sure, from the bar line nearest it), else from the next update.
    *  It ends the intro. */
   cut(id: SceneId, at?: number): void
+  /** A confirmed drop's cut (app.ts): cut(peek(), at). A fade begun within the last bar (at cueBpm) lands on its incoming
+   *  scene instead: one change on the drop, not a fade on its line and then the cut 0.6 bar on. */
+  drop(at?: number): void
   /** The music starts at `at` (s: createIntro's first loud frame): the playlist's next timed switch waits for a cut (the
    *  first drop's) or INTRO_BARS at cueBpm on, then comes on time, in place of the drop the detector missed. ←/→ end the
    *  wait too. Null: none (a seek). Off: no switch at its end. */
@@ -170,7 +173,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     playlist = ids
   }
 
-  return {
+  const self: Director = {
     update(now, sync) {
       const { bar } = sync
       if (!last) {
@@ -266,6 +269,9 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       cutAt = at
       introEnd = null
     },
+    drop(at) {
+      self.cut(shot.to !== null && last !== null && last.now - switchedAt <= barS ? shot.to : self.peek(), at)
+    },
     intro(at) {
       introEnd = at === null ? null : at + INTRO_BARS * barS
     },
@@ -313,4 +319,5 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       return a.mode === 'seconds' ? Math.max(0, Math.ceil(a.seconds - (last ? last.now - switchedAt : 0))) : left(length())
     },
   }
+  return self
 }
