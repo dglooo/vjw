@@ -26,12 +26,12 @@ import { dirty, docs, nextScene } from './edit'
 import { tiles } from './editor/tiles'
 import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
-import { caps } from './gl/caps'
+import { caps, renderer } from './gl/caps'
 import { gl, gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
 import { builds, flashOnsets, live, panel, prepare, warm } from './gl/live'
 import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
-import { createGovernor, nextMode, outputFor, type QualityMode } from './quality'
+import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
 import { startRecording } from './recorder'
 import { restorePlan, type Lost } from './restore'
 import { BUILTIN } from './scenes/builtin'
@@ -42,6 +42,7 @@ import { store } from './store'
 import { edits } from './undo'
 
 const QUALITY_KEY = 'vjw.quality'
+const PROFILE_KEY = 'vjw.profile' // absent = auto (detected at every start); 'light' | 'full' = a hand pick
 const STALE = 1 // s: older onsets are dropped on drain (a stalled or hidden tab)
 const BADGE_MS = 250 // the quality badge and the BPM update at most 4×/s
 const HIT_WINDOW_S = 8 // S4.3: the classifier's kick/hat counts span (design C4)
@@ -180,7 +181,22 @@ if (ctx.state === 'running') warmUp()
 else ctx.addEventListener('statechange', warmUp, { once: true })
 const tempo = createTempoSource()
 const sync = createSync(tempo)
-export const governor = createGovernor()
+// The hardware profile (spec R13) sets the governor's scale range. The start detects it (or reads a hand pick) and
+// writes nothing to the key.
+const boot = startProfile(localStorage.getItem(PROFILE_KEY), renderer)
+export const governor = createGovernor(PROFILES[boot.profile])
+store.patch({ profile: boot.profile, profilePicked: boot.picked })
+/** The status button: the other profile. A hand pick goes to the key; back to the detected one clears it. No measure():
+ *  the canvas does not depend on the profile. */
+export function switchProfile() {
+  const s = store.getSnapshot()
+  if (s.recording) return // as KeyQ: nothing changes during REC
+  const { profile, picked } = flipProfile(s.profile, renderer)
+  if (picked) localStorage.setItem(PROFILE_KEY, profile)
+  else localStorage.removeItem(PROFILE_KEY)
+  governor.reset(PROFILES[profile])
+  store.patch({ profile, profilePicked: picked })
+}
 const saved = localStorage.getItem(QUALITY_KEY)
 let mode: QualityMode = saved === '60-full' || saved === '30' ? saved : '60-adaptive'
 let out = outputFor(mode, 0, 0)

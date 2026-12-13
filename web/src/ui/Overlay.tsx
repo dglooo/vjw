@@ -1,11 +1,12 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { director, meter, resumeAi, setEditor, setShader, settings } from '../app'
+import { director, meter, resumeAi, setEditor, setShader, settings, switchProfile } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allowCameras, selectCamera, setVideo } from '../camera/camera'
+import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
 import { library } from '../library'
-import { badge } from '../quality'
+import { badge, profileWord } from '../quality'
 import { showText } from '../scenes/text'
 import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
@@ -344,6 +345,15 @@ export function Overlay() {
 
         <div className="group status" title="Q cycles the quality: 60A adaptive · 60F full · 30 fps; then the render scale and the frames dropped">
           {s.compiling && <span>{s.compiling}</span>}
+          <button
+            type="button"
+            className="profile"
+            disabled={s.recording}
+            onClick={switchProfile}
+            title={`Hardware profile: ${profileWord(s.profile, false)}, ${s.profilePicked ? 'picked by hand.' : 'detected. It sets the 60A render scale range.'} Click for ${s.profile === 'light' ? 'Full' : 'Light'}. GPU: ${renderer}`}
+          >
+            {profileWord(s.profile, s.profilePicked)}
+          </button>
           <span>{badge(s)}</span>
         </div>
       </div>
