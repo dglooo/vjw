@@ -1,8 +1,19 @@
 // builtin:emerald-drift (GPU engine 3.5): the points built-in, one inline toy on #include <points> + the scene's finish.
-import { expect, test } from 'vitest'
+// builtin:emerald-gate (GPU engine 9.3): the done-criterion scene.
+import { expect, test, vi } from 'vitest'
+import { SOURCE_IDS } from '../bind'
+import { checkScene } from '../check'
 import { parseScene } from '../doc'
+import { catalog } from '../fx/catalog'
 import { splitToy } from '../fx/toy'
+import { finish } from '../gl/finish'
 import { BUILTIN } from './builtin'
+
+// The natives and gl/finish take the page's canvas + WebGL at import (contract.test.ts's mocks)
+vi.mock('../gl/engine', () => ({ fullscreenProgram: () => () => {}, program: () => ({}), renderTarget: () => ({ fit() {} }), gl: {} }))
+vi.mock('butterchurn', () => ({ default: {} }))
+vi.mock('../audio/input', () => ({ analyser: {}, ctx: {} }))
+vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), createTexture: () => ({}) }))
 
 // catalog.ts's `lib` (the catalog imports the natives, which need the page's WebGL)
 const LIB = new Map(Object.entries(import.meta.glob('../fx/lib/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([p, s]) => [p.slice('../fx/lib/'.length, -'.glsl'.length), s]))
@@ -18,4 +29,18 @@ test('T-BI1 the points built-in parses, its code splits with 0 issues; unstarred
   const bind = { ...d.layers[0].gen.bind, ...d.layers[0].bind }
   expect(Object.keys(bind)).toEqual(['swell', 'twist', 'scatter', 'speed']) // motion only: a toy has no ⚡ input (I-FL1)
   for (const [k, b] of Object.entries(bind)) expect(Math.min(b.attack, b.release), k).toBeGreaterThan(0) // smoothed: nothing steps
+})
+
+test('T-DC1 the done-criterion built-in: checkScene gives 0 errors; 6 layers; a 3-sided frame; post with the one ⚡ on the kick', () => {
+  const d = BUILTIN.find((x) => x.id === 'builtin:emerald-gate')!
+  expect(checkScene(d, { refs: new Map([...catalog, [finish.id, finish]]), sources: SOURCE_IDS, size: [1920, 1080] })).toMatchObject({ errors: [], warnings: [] })
+  expect([d.star, d.layers.length, d.post?.ref, d.post?.bind?.hit.source]).toEqual([false, 6, 'native/finish', 'kick'])
+  expect(d.layers.map((l) => [l.gen.ref.split('/')[0], l.clip])).toEqual([['toy', 'outside'], ['toy', 'inside'], ['native', undefined], ['native', undefined], ['native', undefined], ['toy', undefined]])
+  expect(d.layers[2].gen).toMatchObject({ ref: 'native/frame', values: { shape: 4, sides: 3 } }) // n-gon, 3 sides: the line and the clip
+  expect([d.layers[3].gen.ref, d.layers[3].gen.values?.cut, d.layers[4].gen.ref]).toEqual(['native/camera', 1, 'native/outline'])
+  const passes = (i: number) => splitToy(d.layers[i].gen.code!, LIB).passes
+  expect(passes(0).map((p) => [p.kind, p.count])).toContainEqual(['points', 262144]) // D8
+  expect(passes(5).flatMap((p) => p.channels)).toContain('below')
+  // a toy's slider is never ⚡ (I-FL1), and no native ⚡ is bound: the finish's hit is the scene's only light on a hit
+  expect(d.layers.flatMap((l) => [l.gen, ...l.fx]).flatMap((n) => Object.keys(n.bind ?? {}).filter((k) => catalog.get(n.ref)?.flash?.includes(k)))).toEqual([])
 })
