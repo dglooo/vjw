@@ -3,7 +3,7 @@ Part of `agents/planner/plan_hw_profiles_2026-12-13.md`. Tests and done-check: `
 
 ## Steps
 
-### S1 [ ] the pure rules: detection, profile table, governor range, 60A canvas
+### S1 [x] the pure rules: detection, profile table, governor range, 60A canvas
 Invoke the `ponytail` skill (full) before writing code.
 
 - **Goal:** every rule of this epic as pure, tested code. After S1 the app shows one change: the 60A canvas. The governor still runs with today's range, because `app.ts` is not touched.
@@ -31,3 +31,9 @@ Invoke the `ponytail` skill (full) before writing code.
 **Why floor in 11.3.** The design says "at most". Rounding to the nearest even number breaks it: the base 3456x2234 (H2's viewport) gives 1792x1158 = 2 075 136 px. Floor gives 1790x1156 = 2 069 240 px.
 
 **What S1 changes in the running app.** In 60A the canvas grows: 960x540 becomes 1920x1080 on a Full HD output, and 1728x1118 becomes 1790x1156 in H2's viewport. Nothing else changes until S2.
+
+**Drift from S1:** none in the product rules. Every T-HW6 and T-HW8 number reproduced as written. Test-side only:
+1. T-HW6 checks 0.66 and 0.726 with `toBeCloseTo(…, 9)`. The plan named no matcher for them, and 0.6 × 1.1 is not exact in floating point.
+2. T-HW7 runs a warm-up and one `missing5` window (5 drops, scale 0.85) before `reset(PROFILES.light)`, so its `drops = 0` check is not vacuous.
+3. T-HW8's sweep is 46 × 44 = 2 024 bases, odd sides included. It also checks that a base under the cap gives the 60F size (rule 11.2), and that 60A never sets `everyOtherFrame`.
+4. The old `outputFor` test keeps its 60F and 30 rows under a new name: "outputFor: 60F and 30 the base…".
