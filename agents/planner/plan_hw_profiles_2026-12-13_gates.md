@@ -38,6 +38,6 @@ The lead fills this table. UNKNOWN is never PASS.
 | S4 coverage | UNKNOWN | test-architect or lead | T-HW1 to T-HW12 (`_s1_tests.md`, `_s2.md`, `_s3.md`); the mapping in `_accept.md` | |
 | S5 build, G-S1 | PASS | lead | 5004ffa: lint 0, tsc 0, vitest 1193/1193 | |
 | S5 build, G-CP1 | PASS | lead | 3069197: lint 0, tsc 0, vitest 1195/1195, build 0; `gate.sh gcp1 post preview camera` with `vjw.profile = full` pinned (pin.mjs + lib.mjs): PIN 33/33, H2 legacy (b on) / post / preview / camera PASS; idle machine (load 5) | |
-| S5 build, G-CP2 | UNKNOWN | lead | SHA, commands, exit codes; `ask102.mjs` | |
+| S5 build, G-CP2 | PASS | lead | 04049c7: lint 0, tsc 0, vitest 1196/1196, build 0; `g10.sh gcp2`: e2e-ai, ask102, put103, ver104, still.mjs exit 0; marks identical | |
 | S6 gates + AV QA | UNKNOWN | lead (runner), tester | PIN 33/33; H2 rows with `vjw.profile = full`; a new base, if taken | |
 | S7 user | UNKNOWN | the user | CP1 demo, steps 1 to 7 (`_cp.md`) | |
