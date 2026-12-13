@@ -5,7 +5,7 @@
 - **The app today.**
   - The beat phase is good: p50 11 ms and p90 16 ms while locked, with 0–1 slips per track.
   - The bar phase is arbitrary because nothing detects the downbeat. The app's bar lines fall on true downbeats on 0–77 % of beats per track, and on 19 % of beats in a 15-min mix.
-  - The director's sure grid (confidence ≥ 0.6) holds for only 0–37 % of beats. The rest of the time it cuts on its 174-BPM timer, counted from the cut frame.
+  - The director's sure grid (confidence ≥ 0.6) holds for only 0–37 % of beats. The rest of the time its shots run on a 174-BPM timer, counted from the last cut or switch.
   - Drops: 9 of 16 fire, with 0 false fires. The fire comes +0.24 bar after the impact, and the cut +0.6 bar after it. The first drop fires on 2 of 6 tracks.
 - **The cheapest causal fix: take the downbeat from the drop's kick.** All 9 fire kicks round to a true downbeat. After the first fire, 90–100 % of the bar lines are right. Squares counted from that kick land on the true 8-bar grid in 23 of 23 cases where the drop sits on its line. On the hook-first track, 0 of 13 land on it: they come 2 bars late.
 - **The candidate phrase comb (causal, 2-bar latency).** One minute after lock, it gets the 8-bar line right 57–100 % of the time on 5 of 6 tracks, and 0 % on Andy C. At confidence ≥ 0.4 it is right 78 % of the time pooled (86 % on the mix), and it gives an answer on 42–50 % of locked beats. Reactive boundary detection does not work: it finds 37 % of the lines at a precision of 0.55.
@@ -14,14 +14,14 @@
   - R1: set the downbeat from the drop's kick.
   - R2: count the next shots from that kick.
   - Hold the intro until the first drop, for 48 bars at most.
-  - Do not ship the comb now. It is right before the first drop on only 1 track of 6, and it is confidently wrong on the hook-first track.
+  - Do not ship the comb now. It reaches ≥ 90 % right before the first drop on only 1 track of 6, and it is confidently wrong on the hook-first track.
 
 ## Freshness
 - **Date and author:** 2026-12-13, audio-dsp (Opus 5.5).
-- **Code:** `dev` @ `0d50fcc`. `web/src/audio`, `app.ts`, `director.ts` and `bind.ts` are unchanged at `a4b78d4` (empty `git diff`). No product code was touched.
+- **Code:** `dev` @ `0d50fcc`. `web/src/audio`, `app.ts`, `director.ts` and `bind.ts` are unchanged at `8ea523a` (empty `git diff 0d50fcc HEAD`). No product code was touched.
 - **Read:**
   - `agents/backlog.md` L20–35 (L27 holds the user's words).
-  - `dsp_genre_melodic_2026-11-21.md` L1–40.
+  - `dsp_genre_melodic_2026-11-21.md` L1–40 and L193.
   - `dsp_detector_2026-11-16.md` L1–30.
   - `audio/sync.ts`, `audio/arrange.ts`, `audio/tempo.ts`, `director.ts`, `app.ts` and `bind.ts` (the lines are cited below).
 - **Harness:** `scratchpad/phrase/` (git-ignored).
@@ -56,7 +56,7 @@ For a DJ mix on line-in, all four must be causal. A file played from its start m
 
 The tracks run 2:57–3:39.
 
-**Method.** `truth.py` builds the reference; the scene lines are marked by hand.
+**Method.** `truth.py` builds the reference; the section lines are marked by hand.
 - **Grid.** The global tempo and phase come from `ref.py`, via `../trackview/out/*.ref.npz`.
   - The comb offset stays within −14 to +4 ms per 8-bar block.
   - Six blocks are outliers at 20–46 ms. They are intro starts, breakdowns and an outro end, where kicks are sparse.
@@ -116,12 +116,12 @@ Per-track numbers are in this order: 1991, Andy C, Bicep, Kanine FTV, Release Me
 |---|---|---|---|
 | beat phase | `sync.ts` `beat`; PLL `feed()` L129 | per frame | at conf ≥ .3 and at tempo: \|err\| p50 9 / 11 / 10 / 12 / 12 / 9 ms; p90 19 / 50 / 13 / 16 / 14 / 18 ms<br>drift per 16 bars within ±16 ms; one 48–50 ms block each on 1991 and Andy C<br>slips 1 / 1 / 0 / 0 / 0 / 0 |
 | lock | `sync.ts` LOCK .3 (L34); `tempo.ts` | first lock 6.5 / 19.3 / 57.9 / 11.9 / 59.3 / 44.8 s | 3 of 6 tracks first lock at bars 33–44<br>locked on 71 / 53 / 42 / 81 / 60 / 54 % of beats<br>0.67× reading (116 for 174) on Andy C, Kanine and Sub Focus |
-| director "sure" | `director.ts` L141–142 (θ .6 for 2 bars); `app.ts` L53 | — | sure on 37 / 16 / 4 / 11 / 0 / 21 % of beats<br>Otherwise shots run on the cueBpm-174 timer (`director.ts` L186), counted from the cut frame. |
-| bar phase (downbeat) | `sync.ts` L166 `bar = (beat − downbeatOffset)/4` | — | offset set only by the B key (`sync.ts` L199, `app.ts` L304); zeroed by the 16-bar hold reset (L155)<br>app bar lines on true downbeats: 51 / 54 / 0 / 0 / 0 / 77 % of locked beats; mix 19 %<br>The offset is constant per lock (3, 0 or 2 beats), so it is random per lock. |
+| director "sure" | `director.ts` L141–142 (θ .6 for 2 bars); `app.ts` L53 | — | sure on 37 / 16 / 4 / 11 / 0 / 21 % of beats<br>Otherwise shots run on the cueBpm-174 timer (`director.ts` L186), counted from the last cut or switch. |
+| bar phase (downbeat) | `sync.ts` L166 `bar = (beat − downbeatOffset)/4` | — | offset set only by the B key (`sync.ts` L199, `app.ts` L304); zeroed by the 16-bar hold reset (L155)<br>app bar lines on true downbeats: 51 / 54 / 0 / 0 / 0 / 77 % of locked beats; mix 19 %<br>The offset holds for long stretches and jumps on relocks (0–3 beats), so it is random per lock. |
 | drop (fire → confirmed cut) | `arrange.ts` L175–196; `app.ts` L639–641 (`shouldCut` ≥ .6, L101) | fire +0.23 to +0.26 bar; cut +0.59 to +0.62 bar after the impact | fired 1/4, 3/3, 1/2, 3/3, 0/2, 1/2 = 9/16; mix 6/16<br>0 false fires anywhere<br>first drop fired on 2 of 6 (Andy C, Kanine) |
 | fire kick | `arrange.ts` `kickAt` / `kickBeat` (L117, L163) | — | 8 of 9 sit 20–40 ms after the marked downbeat; 1 (Kanine bar 113) sits 77 ms before it (1 beat = 345 ms)<br>All 9 round to the downbeat. |
 | breakdown (`sparse`) | `arrange.ts` L136 | ±1.2 bar | starts at −1.00, +0.76, −0.13, −0.47 and +1.21 bars from the 5 marked breakdown lines<br>1991 has no breakdown: its sub never leaves. |
-| `build` | `arrange.ts` L156 | — | mean .16–.48 in the 5 sections that are mostly sparse (sparse on ≥ 79 % of beats)<br>mean .00–.06 in the 5 others (sparse on ≤ 36 %), which includes the bass-carrying builds of 1991 and Release Me |
+| `build` | `arrange.ts` L156 | — | mean .16–.48 in the 5 sections that are mostly sparse (sparse on ≥ 79 % of beats)<br>mean .00–.06 in the 5 others (sparse on ≤ 33 %), which includes the bass-carrying builds of 1991 and Release Me |
 | `energy` | `arrange.ts` L140 | τ 3 s | drop .55–.72; intro .50–.67; breakdown .26–.49 |
 
 ### §2.1 Candidates measured offline (the same 6 tracks and mix1; scripts in `scratchpad/phrase/`)
@@ -195,12 +195,12 @@ Only 31 % of the predicted 8-bar lines (44 % at 16 bars) meet a marked L1/L2 lin
   - on Release Me 0.26 s early throughout.
 
 **Look-ahead (the whole file analysed first).**
-- The automatic part of `truth.py` (grid and downbeat fold) gives a drift-free grid. The downbeat was right on 5 of 7 tracks without help.
+- The automatic part of `truth.py` (grid and downbeat fold) gives a grid within −14 to +4 ms per 8-bar block. Its downbeat was right on 5 of 7 tracks without help.
 - ⚠️ An automatic line finder over the whole file was not built or scored.
 
 **Cost.** ⚠️ Not measured.
 - R1 and R2 add a few operations per fire.
-- C2 adds an 11-dim mean per beat and a few comb updates per bar, at about 3 bars per second.
+- C2 adds an 11-dim mean per beat (about 3 beats per second at 174) and a few comb updates per bar.
 - For scale: `melody.ts` costs 38 µs per frame in Node (`dsp_genre_melodic_2026-11-21.md` M2).
 
 **Prior art** (titles and URLs only; numbers not reproduced):
@@ -220,6 +220,7 @@ Only 31 % of the predicted 8-bar lines (44 % at 16 bars) meet a marked L1/L2 lin
 - **Edit splices (Sub Focus, +2 bars).** "Count from the start" and "count from drop 1" both break. The next fire re-anchors R2 (Sub Focus drop 2 at bar 107 does).
 - **Lead-in risers (1991, Release Me).** "Bar 1 = the first sound" can be off by up to 1 bar. Release Me's first kick is in the riser.
 - **The 0.67× reading** (116 for 174) on 3 of 6 tracks. Bars counted at 116 run 1.5× slow. The sure gate and the cueBpm timer hide this today. Lowering the director's θ to .3 would expose it. At conf ≥ .3 the phase is good (p90 16 ms), so a lower θ is possible, but it needs a tempo check first.
+- **The cueBpm timer assumes 174.** On the timed path, a track at 172 BPM ends a 16-bar shot 0.18 bar early, and a 128-bar shot 1.5 bars early. Our 6 tracks run at 174.00, so this was not measured.
 - **`energy` does not tell an intro from a drop** (intro .50–.67, drop .55–.72). Do not hold the intro on low energy.
 - **Bass-carrying builds** (1991, Release Me). `build` stays .00 and `sparse` does not fire, so "hold while it builds" never triggers.
 - **The R1 offset is fragile.**
@@ -236,13 +237,13 @@ These are director rules, safest first. All are causal and work on a file and on
    - Expected: 90–100 % right bar lines after the first fire.
    - Re-apply after a sync reset, from the stored kick time.
 3. **R2 (S, `director.ts`): count the shot from the kick, not from the cut frame.**
-   - Change: `cut(id, at?)`. On the sure path, R1 already does the job: `cut()` sets `last = null`, and the next update sets `switchedBar = floor(bar)`. That is the drop's bar, because the cut comes < 1 bar after it.
-   - On the timed path (sure on only 0–37 % of beats), set `switchedAt = at` so that the timer counts from the drop.
-   - `AUTO_BARS` (8–128, L13) are already squares.
+   - On the sure path, R1 is enough. `cut()` sets `last = null`, and the next update sets `switchedBar = floor(bar)`. That is the drop's bar, because the cut comes < 1 bar after the impact.
+   - On the timed path (the director is sure on only 0–37 % of beats), add `cut(id, at?)` and use `switchedAt = at`, so that the timer counts from the drop's kick instead of the cut frame.
+   - `AUTO_BARS` (8–128, L13) are already multiples of 8 bars.
    - Expected: switches on the true 8-bar grid in 23/23 cases where the drop sits on its line; 2 bars late on hook-first tracks.
-4. **Intro hold (S, `director.ts`; a file played from its start, and the first track of a set).**
-   - Make no timed switch before the first confirmed drop.
-   - End the hold at 48 bars after the first frame above −20 dBFS (66 s at 174), whichever comes first.
+4. **Intro hold (S, `director.ts`, with the first loud frame's time from `app.ts`; a file played from its start, and the first track of a set).**
+   - Make no timed switch before the hold ends.
+   - The hold ends at the first confirmed drop, or 48 bars after the first frame above −20 dBFS (66 s at 174), whichever comes first.
    - Measured on the 4 tracks whose first drop the app misses:
      - Bicep: on the drop line (bar 49.02).
      - 1991: on the drop line (bar 50.00).
@@ -261,5 +262,5 @@ These are director rules, safest first. All are causal and work on a file and on
 - Test set for the step (SDLC §4): `scratchpad/phrase/out/base_*.json` (the replay of the same 6 tracks and mix1) with `eval_grid.py` and `anchor_bar.py`, before and after.
 
 ## STATE entry
-audio-dsp phrase study ✅ `agents/audio-dsp/dsp_phrase_grid_2026-12-13.md`: 6 DnB tracks hand-marked (41/41 section lines on the 8-bar grid, intros 32–48 bars, 13/16 drops on their line, Andy C hook-first +2). App: beat phase p50 11 ms, bar phase random (0–77 %), director sure 0–37 %, drops 9/16 with 0 false, first drop 2/6.
+audio-dsp phrase study done, `agents/audio-dsp/dsp_phrase_grid_2026-12-13.md`: 6 DnB tracks hand-marked (41/41 section lines on the 8-bar grid, intros 32–48 bars, 13/16 drops on their line, Andy C hook-first +2). App: beat phase p50 11 ms, bar phase random (0–77 %), director sure 0–37 %, drops 9/16 with 0 false, first drop 2/6.
 Next: Tier 2 step: R1 `sync.downbeat` at the drop's kick, plus R2 `director.cut(id, at)` (shots counted from it), plus an intro hold (first drop or 48 bars). The C2 comb is not shipped (78 % right at conf ≥ .4, wrong on hook-first). Ask the user by ear: does Andy C's square start at bar 33 (hook) or bar 35 (bass)?
