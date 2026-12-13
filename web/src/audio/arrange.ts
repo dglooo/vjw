@@ -99,6 +99,9 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
 /** A confident drop (≥ 0.6), once `confirmed`, cuts the scene — unless the user holds (LOCK or the panel open) (plan S5.3). */
 export const shouldCut = (fired: number | null, hold: boolean) => fired !== null && fired >= 0.6 && !hold
+/** R1 (dsp_phrase_grid_2026-12-13): the drop's kick, bar 1 of its square: the first kick in `hits` (oldest first) at most
+ *  0.6 s before the fire at `at`, on the hits' clock; null: none. All 9 fires of the study's 6 tracks round to a downbeat. */
+export const dropKick = (hits: readonly { drum: string; t: number }[], at: number) => hits.find((h) => h.drum === 'kick' && h.t >= at - 0.6)?.t ?? null
 
 export function createArrangement(opts?: Partial<ArrangeOpts>): { update(x: ArrangeIn): ArrangeOut; seek(now: number): void } {
   const o = { ...DEFAULTS, ...opts }

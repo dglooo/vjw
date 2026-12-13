@@ -1,6 +1,6 @@
 import FFT from 'fft.js'
 import { expect, test } from 'vitest'
-import { createArrangement, shouldCut, type ArrangeIn, type ArrangeOpts } from './arrange'
+import { createArrangement, dropKick, shouldCut, type ArrangeIn, type ArrangeOpts } from './arrange'
 import { knee } from './features'
 import { createBank } from './bands'
 import { createDrums } from './drums'
@@ -209,6 +209,12 @@ test('cutsOn: a preset with cuts off (4/4, Dubstep) cuts on a sure band-free rea
     expect(cutsOn(PRESETS[id], null), id).toBe(false)
   }
   expect(cutsOn(PRESETS.dnb, null)).toBe(true)
+})
+
+test('dropKick (R1, dsp_phrase_grid_2026-12-13): the first kick within 0.6 s before the fire; none: null', () => {
+  const h = (drum: 'kick' | 'snare' | 'hats', t: number) => ({ drum, t, strength: 1 })
+  expect(dropKick([h('kick', 9.3), h('kick', 9.5), h('snare', 9.7), h('kick', 9.85)], 10)).toBe(9.5)
+  expect(dropKick([h('kick', 9.3), h('hats', 9.6)], 10)).toBe(null)
 })
 
 test('shouldCut: a confident drop (≥ 0.6) cuts, weak or missing never, and a hold blocks even a confident one', () => {

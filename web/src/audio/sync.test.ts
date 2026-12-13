@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { dropKick } from './arrange'
 import { snapOctave } from './presets'
 import { createSync, type Sync } from './sync'
 import type { TempoReading } from './tempo'
@@ -99,6 +100,16 @@ describe('grid and manual controls', () => {
     expect(s.at(13).bar % 1).toBeCloseTo(0, 9)
     expect(s.at(17).bar - s.at(13).bar).toBeCloseTo(1, 9) // 4 beats at 60 BPM
     expect(s.at(14).bar % 1).toBeCloseTo(0.25, 9)
+  })
+
+  test('R1 (dsp_phrase_grid_2026-12-13): a fired drop\'s kick (dropKick), as a downbeat, puts the bar line on it', () => {
+    const s = createSync(stub())
+    for (const t of [1, 1.5, 2, 2.5]) s.tap(t) // 120 BPM, beats every half second; the count's bar lines are arbitrary
+    expect(s.at(10).bar % 1).toBeCloseTo(0.25, 9) // the drop's beat at 10 s sits a beat past a bar line
+    const kick = dropKick([{ drum: 'kick', t: 9.98 }, { drum: 'snare', t: 10.25 }], 10.33) // the fire; its kick 20 ms early
+    s.downbeat(kick!)
+    expect(s.at(10).bar % 1).toBeCloseTo(0, 9)
+    expect(s.at(12).bar - s.at(10).bar).toBeCloseTo(1, 9)
   })
 
   test('nudge shifts the shown grid and stays put while the PLL keeps the grid on the kicks', () => {
