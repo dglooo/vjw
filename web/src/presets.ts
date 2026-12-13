@@ -68,3 +68,13 @@ export function between(g: Glide, k: number): Record<string, Value> {
     return [n, k < 0.5 ? a : b]
   }))
 }
+/** One frame of every node's glide (live.ts, one per node: a pick on one never cuts another's short, backlog L76):
+ *  each one's values at `time` into its node; a done one leaves `on`. */
+export function glideFrame<U>(on: Map<U, Glide>, time: number, write: (u: U, name: string, v: Value) => void) {
+  for (const [u, g] of on) {
+    if (Number.isNaN(g.t0)) g.t0 = time // its first frame: the values it found
+    const k = (time - g.t0) / MORPH_S
+    for (const [name, v] of Object.entries(between(g, k))) write(u, name, v)
+    if (k >= 1) on.delete(u)
+  }
+}

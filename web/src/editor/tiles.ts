@@ -176,6 +176,10 @@ export const tiles = {
   },
   /** A tile's still, rows bottom-up; undefined until its first bake lands. */
   get: (id: string) => cache.get(id),
+  /** C16 in the editor (backlog L69): the scene whose tile instance lives, the hovered one's first, else the started
+   *  bake's, for app.ts's loss handler (restorePlan never marks a built-in).
+   *  ponytail: one name, so a hovered built-in hides a baking user scene; name both if a loss there ever goes unmarked. */
+  flight: () => (hot?.live ? hot.id : queue.find((j) => j.live)?.id),
   /** Bakes `id` again from `doc` (a saved scene's stored doc: Library hands it over a render later), else from its
    *  latest doc, once however often called; its old still shows until then. */
   invalidate(id: string, doc = docs.get(id)) {

@@ -14,6 +14,7 @@
 import { bindFramebufferInfo, createProgramInfo, setUniforms } from 'twgl.js'
 import { fullscreenProgram, renderTarget } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
+import { LINEAR_FS } from './particles'
 
 const TAU = 6.2831853
 
@@ -337,6 +338,7 @@ export const isobars: NativeDef = {
     const cap = size ? SEG_CAP / 2 : SEG_CAP
     const ribbon = createProgramInfo(gl, [VS, FS], { attribLocations: { aPos: 0, aDir: 1, aLevel: 2, aSide: 3 } })
     const composite = fullscreenProgram(COMPOSITE)
+    const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the beams as is, the finish blooms (the haze's place) and tone-maps them (backlog L70)
     const blur = fullscreenProgram(BLUR)
     const tH = renderTarget(true), tV = renderTarget(true) // the far haze: the horizontal pass, then the vertical
     const tA = renderTarget(true) // the beams (hdr: the overlaps add before the tone map); its mip chain = the haze
@@ -497,9 +499,14 @@ export const isobars: NativeDef = {
         // The haze: the beam pass's mip chain, read by the composite (internal to the native: the S1.3 bloom
         // ruling — own/bloom as a def pass billed +3.3 ms over the gate).
         gl.bindTexture(gl.TEXTURE_2D, tA.attachments[0])
-        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.generateMipmap(gl.TEXTURE_2D) // also under f.hdr: tA samples LINEAR_MIPMAP_LINEAR, so it needs its chain
         gl.disable(gl.BLEND)
-        const L = Math.max(0, Math.round(Math.log2(f.height / HAZE_FAR_N))), hw = Math.max(1, f.width >> L), hh = Math.max(1, f.height >> L)
+        if (f.hdr) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, out)
+          gl.viewport(0, 0, f.width, f.height)
+          return linear({ uSrc: tA.attachments[0], uRes: [f.width, f.height] })
+        }
+        const L =Math.max(0, Math.round(Math.log2(f.height / HAZE_FAR_N))), hw = Math.max(1, f.width >> L), hh = Math.max(1, f.height >> L)
         tH.fit(hw, hh)
         tV.fit(hw, hh)
         bindFramebufferInfo(gl, tH) // (sets the viewport)

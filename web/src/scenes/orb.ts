@@ -16,7 +16,7 @@ import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { FOCAL, orbitVP } from '../gl/view'
-import { COMPOSITE_FS } from './particles'
+import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { HASH, NOISE } from './points'
 import { trailKeep } from './scope'
 
@@ -144,6 +144,7 @@ export const orb: NativeDef = {
   create(gl, size) {
     const prog = (program ??= createProgramInfo(gl, [VS, FS], { attribLocations: { aPos: 0 } }))
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
     const bloom = createBloom(gl)
     const trail = renderTarget(true, true) // persistent: the short trail survives a governor step
     const n = orbN(size)
@@ -187,10 +188,10 @@ export const orb: NativeDef = {
         gl.drawArrays(gl.POINTS, 0, n)
         gl.bindVertexArray(null) // the fullscreen passes set their own on the default VAO
         gl.disable(gl.BLEND) // as the swarm: no state into the next node
-        const lit = bloom.apply(trail.attachments[0], f.width, f.height, GLOW)
+        const lit = f.hdr ? trail.attachments[0] : bloom.apply(trail.attachments[0], f.width, f.height, GLOW)
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height)
-        composite({ uSrc: lit, uRes: [f.width, f.height] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [f.width, f.height] })
       },
       dispose() {
         bloom.dispose()

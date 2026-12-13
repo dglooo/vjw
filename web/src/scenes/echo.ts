@@ -25,6 +25,7 @@ import { createBloom } from '../gl/bloom'
 import { copy, fullscreenProgram, renderTarget } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { ring, ringSize, slot } from './history'
+import { LINEAR_FS } from './particles'
 
 export const DEPTH = 32 // ring slots: 30 copies + the one fading out
 const FEET = 0.93, HEAD = 0.38 // the figure's window in stage uv, y down: the feet on the floor circles' centre
@@ -259,6 +260,7 @@ export const echo: NativeDef = {
     const res = ringSize(size?.[0] ?? gl.drawingBufferWidth, size?.[1] ?? gl.drawingBufferHeight, DEPTH) // ring()'s own: ½ stage
     const figure = fullscreenProgram(FIG_FS), trails = fullscreenProgram(TRAIL_FS), copies = fullscreenProgram(ECHO_FS)
     const stage = fullscreenProgram(STAGE_FS), composite = fullscreenProgram(OUT_FS)
+    const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
     const r = ring(gl, size, DEPTH) // 62 MB at 1728×1118, as every ring native
     const noise = createTexture(gl, { src: noiseBytes(), width: 256, height: 256, min: gl.LINEAR_MIPMAP_LINEAR, mag: gl.LINEAR, wrap: gl.REPEAT })
     const fig = [0, 1].map(() => renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR })) // ping-pong pairs
@@ -341,6 +343,11 @@ export const echo: NativeDef = {
           uRes: [w, h], uXf: xf, uA: A, uB: B, uWave: wave, uTime: f.time, uFlow: flow, uHere: here, uBass: bass, uHigh: high, uHit: hit,
           uLine: n('line'), uWarp: n('plasma'), uDetail: detail,
         })
+        if (f.hdr) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, out)
+          gl.viewport(0, 0, w, h)
+          return linear({ uSrc: target.attachments[0], uRes: [w, h] })
+        }
         half.fit(Math.max(1, w >> 1), Math.max(1, h >> 1))
         bindFramebufferInfo(gl, half)
         copy({ uSrc: target.attachments[0], uRes: [half.width, half.height] })

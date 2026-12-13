@@ -14,7 +14,7 @@ import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, renderTarget } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { FOCAL, orbitVP } from '../gl/view'
-import { COMPOSITE_FS } from './particles'
+import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { morphStep, type Morph } from './shapes'
 
 const TAU = Math.PI * 2
@@ -173,6 +173,7 @@ export const wireform: NativeDef = {
     const progLine = (lineProgram ??= createProgramInfo(gl, [VS, LINE_FS], { attribLocations: ALOC }))
     const progPoint = (pointProgram ??= createProgramInfo(gl, [VS, POINT_FS], { attribLocations: ALOC }))
     const composite = fullscreenProgram(COMPOSITE_FS)
+    const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
     const bloom = createBloom(gl)
     const target = renderTarget(true) // hdr: the overlaps add above 8 bits before the tone map
     const nC = (G + 1) * (G + 1) // the corner grids (u = v = 1 evaluated: the v seam's row)
@@ -282,10 +283,10 @@ export const wireform: NativeDef = {
         gl.drawArrays(gl.LINES, nPts, nLines)
         gl.bindVertexArray(null) // the fullscreen passes set their own on the default VAO
         gl.disable(gl.BLEND) // as the swarm: no state into the next node
-        const lit = bloom.apply(target.attachments[0], f.width, f.height, GLOW)
+        const lit = f.hdr ? target.attachments[0] : bloom.apply(target.attachments[0], f.width, f.height, GLOW)
         gl.bindFramebuffer(gl.FRAMEBUFFER, out)
         gl.viewport(0, 0, f.width, f.height)
-        composite({ uSrc: lit, uRes: [f.width, f.height] })
+        ;(f.hdr ? linear : composite)({ uSrc: lit, uRes: [f.width, f.height] })
       },
       dispose() {
         bloom.dispose()
