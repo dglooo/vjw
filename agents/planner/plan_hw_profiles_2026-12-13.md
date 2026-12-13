@@ -49,7 +49,7 @@ Out of scope. This plan builds none of these:
 ## Step list
 | ID | Status | Goal | Product files | Depends on |
 |---|---|---|---|---|
-| S1 | [ ] | the pure rules | `web/src/fx/toy.ts`, `web/src/quality.ts` | none |
+| S1 | [x] | the pure rules | `web/src/fx/toy.ts`, `web/src/quality.ts` | none |
 | S2 | [ ] | wiring and the badge button | `web/src/gl/caps.ts`, `web/src/store.ts`, `web/src/app.ts`, `web/src/ui/Overlay.tsx` | S1 |
 | S3 | [ ] | the cap's reference size, the contract field | `web/src/library.ts`, `web/src/contract.ts`, `web/src/editor/Shader.tsx` | S1, S2 |
 

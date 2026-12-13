@@ -27,6 +27,9 @@ export interface Issue { at?: string; pass?: string; line?: number; msg: string 
 export const BUFFER_BYTES_MAX = 256 * 2 ** 20
 /** A `// @points` or `// @lines` count at most (plan Q4). */
 export const POINTS_MAX = 2 ** 20
+/** The reference draw size, where `checkScene` judges the caps on every machine (design_hw_profiles rule 4). The 60A
+ *  canvas never holds more pixels (quality.ts `outputFor`). */
+export const DRAW_REF = [1920, 1080] as const
 
 const KEYWORDS = ['common', 'image', 'buffer', 'points', 'lines', 'channel0', 'channel1', 'channel2', 'channel3']
 /** Each keyword's form, named in a doubtful line's warning (C7 rule 2). */
