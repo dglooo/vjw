@@ -950,7 +950,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 > **Drift from 9.2 (merged c11da71^2 side: 9673b2e):** bounded toy cache in pure `gl/programs.ts` (`programCache(max, make, makeAsync, free)`: `get` / `getAsync` / `hold`), `TOY_PROGRAMS` 64; built-ins keep an unbounded cache (natives hold programs in closures); `program(vs, fs, toy)` / `programAsync(…, toy)` / `holdToy`; evicted programs deleted with their shaders; failed compiles cached (7.4 bug fixed; the first try of a bad G edit still compiles twice by 9.1's design); a late async duplicate is freed. `caps.sideLimit` refuses a sized side above `maxTextureSize`. `editor/tiles.ts` passes the toy flag. ev92: 80 G edits → 64 toy programs (83 compiled). caps fallbacks: half-float + RGBA32F headless-tested only; the point-size clamp has no test (UNKNOWN). Any new toy compile must pass `toy = true`.
 
-#### 9.3 [ ] (RESUMED by the user 2026-12-13; was ⏸ deferred 2026-12-05) The done-criterion built-in (a scene step; the lead may run it on the Fable scene coder)
+#### 9.3 [x] (RESUMED by the user 2026-12-13; was ⏸ deferred 2026-12-05) The done-criterion built-in (a scene step; the lead may run it on the Fable scene coder)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the user's done criterion as one shipped scene.
 - **Files:** `scenes/builtin.ts` and its test; scratch `rows/done.json`, `done-counts.json`.
@@ -960,6 +960,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Gate:** GATES; H2 `done` on the branch before the merge. Then **G9**.
 - **User sees:** the done-criterion scene in L.
 - **Needs:** 4.4, 5.1, 6.2, 8.1.
+
+> **Changed during implementation (9.3, Fable scene coder, 2026-12-13):** `builtin:emerald-gate` «Emerald Gate», unstarred, after Emerald Drift; four inline toys (`toy/gate-field` 262 144 points in 384 lines on halo → funnel → shell → valley; `toy/gate-hall` raymarch on `<sdf>`; `toy/gate-floor` reads `below`; `toy/gate-white`). (1) **A 4th toy:** `native/outline` draws a cyan-white line and has no colour input, so the outline layer's `fx` holds `toy/gate-white` (reads `input`, writes its brightest channel): the white outline without a change to the native. (2) **One ⚡:** `post.hit` ← kick; the frame's `hit` and the outline's `glow` stay unbound (`POST_FLASH_MAX` 1). (3) **The hall's `res` is 0.75** and its toy marches only the frame's triangle (`cut`, the frame's place written into the toy: size 1, y 0.45): a frame moved or resized in E needs `cut` off. (4) **`library.test.ts`:** the scene holds `native/camera` + `native/outline`, so `needsCamera` puts it in the `camera` group (5 built-ins, was 4; it sits out of the rotation with no live camera, plays empty on a hand pick); two expectations updated. (5) T-DC1 lives in `scenes/builtin.test.ts` with `contract.test.ts`'s four import mocks. (6) Camera layer: `values.cut` 1 (design L240), not the layer `mask`. REPORT (never a gate; measured under outside load, another lane's camera harness on the same GPU): billed GL ms at scale 1, 1728×1118, dnb174-arr, fake camera: 262K p50 16.6 / p95 19.2–21.6; 65K 16.3 / 18.9 · 131K 17.1 / 25.2 · 524K 17.8 / 23.8 (the count is not the cost; the six half-float layers and the finish are); the governor settles at scale 0.6 (GL p50 6.2 / p95 9.3). Same session: Emerald Drift p50 6.1 / p95 10.1. H2 `done` on the branch: exit 0, (a) PASS, steps 0 (max 0 / 1 s), luma .280; the 8 Hz exposure stress 2 steps (max 2 / 1 s).
 
 
 ### Stage 10 — AI scene authoring

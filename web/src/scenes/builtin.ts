@@ -2164,5 +2164,335 @@ void mainPoint(in int id, in int count, out vec3 pos, out float size, out vec4 c
   post: { ref: 'native/finish', values: { exposure: 2.2, bloom: 0.45, radius: 3 } }, // by eye on tracks/ (3.5)
 }
 
+// Emerald Gate (GPU engine 9.3; spec_gpu_engine L64-67 the done criterion, design §2.9, D8): the engine's whole path in
+// one scene. Bottom first: the field (262 144 green points, clipped outside the frame), the hall (a raymarched
+// colonnade of morphing gates, clipped inside), the white triangle (native/frame, 3 sides: the line and the clip), the
+// camera's person, their white outline, and the floor (a toy that reads `below`: the mirror floor and the light
+// shafts); the finish blooms and tone-maps it. No camera or nobody in frame: the gate plays empty. One ⚡ (check.ts
+// POST_FLASH_MAX): the finish's `hit` on the kick; everything else the sound moves is a shape or a clock.
+// ponytail: the hall and the field repeat the frame's place (size 1, y 0.45) in their code: the hall marches only that
+// triangle (`cut`), the field sits around it. A frame moved or resized in E: turn `cut` off. Upgrade: hand a clipped
+// toy the frame's uniforms.
+const GATE_FIELD = `// Emerald Gate, the field (VeeJay Wizard, own, 2026). Credit: VeeJay Wizard, own work. 262 144 green points on the
+// surfaces around the gate: a halo ring about its tip, a funnel that drains behind it, a three-lobed shell, a valley
+// of waves; each holds, then pours into the next (index-stable: #include <points>). They sit in lines that run along
+// every shape, and stream down them. The sound moves them, never their light: the spectrum swells each shape along
+// its length, swell breathes the field, twist turns it about the gate, scatter puffs its dust out, and the layer's
+// clock (iTime) runs on the kicks. morph moves the loop on by hand (0..1 = once round); still stops it.
+// @common
+uniform float morph;   // = 0.0
+uniform bool still;    // = false
+uniform float dotSize; // = 1.8
+uniform vec3 tint;     // = vec3(0.1, 1.0, 0.42)
+uniform float swell;   // = 0.0
+uniform float twist;   // = 0.0
+uniform float scatter; // = 0.0
+#include <points>
+#include <rot>
+const float PERIOD = 12.0; // s of the layer's clock a shape takes: it holds, then pours into the next
+const float HOLD = 0.45;   // the held share of it
+const int LINES = 384;     // the lines of points along every shape (u); count / LINES points on each (v)
+const vec3 GATE = vec3(0.0, -0.1, 0.0); // the gate's centre in scene units (native/frame at y 0.45)
+// The spectrum as buffer A keeps it: x 0..1 runs from ≈ 47 Hz to 12 kHz in octaves; 0..1, smoothed.
+float band(float x) { return texture(iChannel1, vec2(x, 0.5)).r; }
+float loud(float x) { return smoothstep(0.35, 0.95, band(x)); } // the quiet floor cut off
+// The four shapes of one cell q (u around, v across or along), scene units; the gate hides their middle.
+vec3 halo(vec2 q) { // a ring about the gate's tip, seen from under its rim: the spectrum swells its tube around the ring
+    vec3 p = torusPoint(vec2(q.x - 0.25, q.y), 1.3, 0.14 + 0.16 * loud(0.9 * abs(2.0 * q.x - 1.0)));
+    p.yz = rot2(-1.2) * p.yz;
+    return p + vec3(0.0, 0.55, -0.3);
+}
+vec3 funnel(vec2 q) { // a whirlpool that drains behind the gate, in 64 arms (6 lines each, their points interleaved): v runs from its rim down the spiral; the spectrum ripples it
+    float k = 64.0 * q.x, v = fract(q.y + fract(k) * float(LINES) / 262144.0);
+    q.x = (floor(k) + 0.5) / 64.0;
+    float rho = (0.75 + 1.3 * pow(1.0 - v, 1.2)) * (1.0 + 0.22 * loud(0.9 * v)), a = 6.2831853 * (q.x + 1.1 * v * v);
+    return GATE + vec3(rho * cos(a), rho * sin(a), 0.3 - 1.9 * pow(v, 1.3));
+}
+vec3 shell(vec2 q) { // a three-lobed shell behind the gate, a lobe out of each of its sides: the lows deepen the lobes
+    vec3 p = shellPoint(q, 1.2 * (1.0 + 0.2 * loud(0.9 * abs(2.0 * q.y - 1.0))), 3.0, 0.35 + 0.3 * loud(0.08));
+    p.xy = rot2(0.5236) * p.xy;
+    return GATE + p + vec3(0.0, 0.0, -0.7);
+}
+vec3 valley(vec2 q) { // a valley of waves that run to the eye, the gate in its bed: the bass swells them, the spectrum raises a ridge
+    vec2 s = (q - 0.5) * vec2(5.6, 4.6);
+    float h = (0.05 + 0.18 * loud(0.05)) * sin(3.2 * s.x - 1.1 * iTime) * cos(2.6 * s.y + 0.9 * iTime)
+            + 0.35 * loud(min(abs(s.x) / 2.8, 1.0)) * exp(-1.2 * (s.y + 0.8) * (s.y + 0.8));
+    return vec3(s.x, h - 0.82 + 0.36 * s.x * s.x, s.y - 1.7);
+}
+vec3 shape(int k, vec2 q) {
+    if (k == 0) return halo(q);
+    if (k == 1) return funnel(q);
+    if (k == 2) return shell(q);
+    return valley(q);
+}
+// The field's frame: swell breathes it from the gate, twist turns it about the gate, and it sways slowly.
+vec3 world(vec3 p) {
+    p = GATE + (p - GATE) * (1.0 + 0.1 * swell);
+    p.xy = GATE.xy + rot2(0.3 * twist + 0.1 * sin(0.11 * iTime)) * (p.xy - GATE.xy);
+    return p;
+}
+
+// @buffer A 64x1
+// @channel1 A
+// The spectrum in 64 bands, an octave every 8 (bin 2^(8x)), each the mean of 4 taps; up fast, down slow.
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    float x = fragCoord.x / 64.0, now = 0.0;
+    for (int i = 0; i < 4; i++) now += 0.25 * texture(iChannel0, vec2(exp2(8.0 * x + 0.03 * float(i)) / 512.0, 0.25)).r;
+    float last = texture(iChannel1, vec2(x, 0.5)).r;
+    fragColor = vec4(vec3(mix(last, now, now > last ? 0.5 : 0.08)), 1.0);
+}
+
+// @points 262144
+// @channel1 A
+void mainPoint(in int id, in int count, out vec3 pos, out float size, out vec4 color) {
+    // four values of its own, the same every frame; fract(64 h) is one more from its low bits
+    float h0 = idHash(4 * id), h1 = idHash(4 * id + 1), h2 = idHash(4 * id + 2), h3 = idHash(4 * id + 3);
+    vec2 cell = latticeUV(id, count, LINES); // its line (u) and its place on it (v)
+    vec2 q = vec2(cell.x, fract(cell.y + 0.012 * iTime)); // the points stream down their lines
+    // its place in the loop: shape k held, then poured into shape k + 1
+    float ph = (still ? 0.0 : iTime / PERIOD) + 4.0 * morph;
+    int k = int(ph) & 3;
+    float m = clamp((fract(ph) - HOLD) / (1.0 - HOLD), 0.0, 1.0);
+    float t = 0.5 * (0.95 * ((k & 1) == 0 ? cell.y : abs(2.0 * cell.x - 1.0)) + 0.05 * fract(64.0 * h3)); // the change sweeps along, or around
+    float x = clamp((m - t) / (1.0 - t), 0.0, 1.0); // morphPoints' own run
+    vec3 p = shape(k, q);
+    if (x > 0.0) {
+        p = morphPoints(p, shape((k + 1) & 3, q), m, t);
+        p.xy = GATE.xy + rot2(0.7 * sin(3.14159265 * x)) * (p.xy - GATE.xy); // in flight it arcs about the gate
+    }
+    // the dust: most points sit on the surface, a few far out; scatter puffs them out
+    float w = pow(h2, 24.0);
+    p += (vec3(h0, h1, fract(64.0 * h2)) - 0.5) * (0.004 + (0.3 + 0.9 * scatter) * w);
+    pos = world(p);
+    // its light, the same every frame: deep and cool far off, lime near the eye; the dust mint; a few white sparks
+    float near = smoothstep(-2.6, 0.8, pos.z);
+    vec3 col = mix(0.4 * tint + vec3(0.0, 0.03, 0.07), tint + vec3(0.15, 0.0, -0.08), near) * (0.55 + 0.9 * h3);
+    col = mix(col, vec3(0.8, 1.7, 1.2), smoothstep(0.3, 0.8, w));
+    col = mix(col, vec3(2.5), pow(h3, 24.0));
+    float blur = 1.0 + smoothstep(0.4, 1.6, pos.z) + 2.0 * smoothstep(0.05, 0.5, w); // near the eye, or dust: bigger and thinner
+    size = dotSize * (0.8 + 0.4 * h3) * blur;
+    color = vec4(col, 0.5 / blur);
+}`
+const GATE_HALL = `// Emerald Gate, the hall (VeeJay Wizard, own, 2026). Credit: VeeJay Wizard, own work; the distances are #include <sdf>
+// (hg_sdf, Mercury, MIT), sphere tracing after John C. Hart (1996). A hall flown through, seen in the gate: a
+// colonnade under two beams, a glass floor, and in every bay a gate of light whose opening morphs from a ring to a
+// triangle to a square and round again, each bay a step ahead of the next; between the gates float solids that morph
+// between an octahedron and a sphere. The sound moves the shapes, never their light: open widens the gates and swells
+// the solids, beat twists the gates a notch, the layer's clock (iTime) flies the camera on the kicks. morph moves the
+// shapes on by hand. cut: only the frame's triangle is marched (the scene's clip hides the rest); off, the whole stage.
+uniform float morph; // = 0.0
+uniform float open;  // = 0.0
+uniform float beat;  // = 0.0
+uniform bool cut;    // = true
+#include <sdf>
+#include <raymarch>
+const float BAY = 3.0;            // the hall's bay along z: a gate in each, the columns and the solids between
+const float LOOP = 300.0;         // bays the camera flies before z wraps (float precision): every per-bay phase repeats in it
+const vec2 EYE = vec2(0.5, 0.43); // the vanishing point on the stage (the frame's centre is 0.5, 0.45)
+const float TAU = 6.2831853;
+float lum;   // the last map()'s distance to the light: the gates and the solids
+bool solid;  // ... and whether that is a solid
+// The gate's opening in its plane: a ring, a triangle, a square and round again as k runs 0..3; each held, then morphed.
+float opening(vec2 p, float k) {
+    vec2 t = vec2(-p.y, p.x);
+    pModPolar(t, 3.0);
+    float c = length(p) - 0.9, tr = t.x - 0.52, sq = fBox2(p, vec2(0.74));
+    k = mod(k, 3.0);
+    float f = smoothstep(0.55, 1.0, fract(k));
+    return k < 1.0 ? mix(c, tr, f) : k < 2.0 ? mix(tr, sq, f) : mix(sq, c, f);
+}
+float map(vec3 p) {
+    float d = min(p.y + 1.0, fBox2(vec2(abs(p.x) - 1.8, p.y - 1.2), vec2(0.12, 0.06))); // the floor, the two beams
+    vec3 q = p;
+    float i = pMod1(q.z, BAY); // this bay: its gate at q.z = 0
+    d = min(d, fBox(vec3(abs(q.x) - 1.8, q.y - 0.1, abs(q.z) - 0.5 * BAY), vec3(0.1, 1.1, 0.1))); // the columns, between the gates
+    float g = abs(q.z) - 0.03; // far from the gate's plane that is near enough (a lower bound); close by, its opening
+    if (g < 0.22) {
+        pR(q.xy, (mod(i, 2.0) - 0.5) * 0.9 * beat); // the gates twist a notch, each the other way
+        g = max(abs(opening(q.xy, 3.0 * morph + 0.11 * iTime + 0.41 * i) - 0.12 * open) - 0.022, g);
+    }
+    float sz = p.z + 0.5 * BAY, j = pMod1(sz, BAY); // the solids' bays: half a bay on
+    vec3 r = vec3(abs(p.x) - 1.02, p.y + 0.3, sz);
+    float s = length(r) - 0.62; // a solid's bounds (its bob and its swell in them): a lower bound too
+    if (s < 0.2) {
+        r.y -= 0.12 * sin(1.1 * iTime + TAU * 0.37 * j);
+        pR(r.xz, 0.6 * iTime + TAU * 0.13 * j);
+        pR(r.xy, 0.4 * iTime);
+        s = mix(fOctahedron(r, 0.2), fSphere(r, 0.27), 0.5 + 0.5 * sin(0.8 * iTime + TAU * (0.3 * j + morph))) - 0.08 * open;
+    }
+    solid = s < g;
+    lum = min(g, s);
+    return min(d, lum);
+}
+// White lattice lines on the surface at p (normal n): where it crosses the planes k apart; w: a pixel's size there.
+float lines(vec3 p, vec3 n, float k, float w) {
+    vec3 g = abs(fract(p / k + 0.5) - 0.5) * k; // to the nearest plane, per axis
+    vec3 l = (1.0 - smoothstep(w, 2.5 * w, g)) * step(abs(n), vec3(0.7)); // a face draws no line of its own axis
+    return max(l.x, max(l.y, l.z)) * smoothstep(0.35 * k, 0.1 * k, w); // gone before they crowd
+}
+// The light at the hall's end and the dark around it: what a ray that hits nothing sees, and what the distance fades to.
+vec3 sky(vec3 rd) {
+    float a = length(rd.xy) / max(-rd.z, 1e-3);
+    return vec3(0.85, 0.95, 1.0) * (0.7 * exp(-60.0 * a * a) + 0.03 * exp(-4.0 * a));
+}
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = (fragCoord - EYE * iResolution.xy) / iResolution.y;
+    fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+    if (cut) { // native/frame's triangle (3 sides, size 1, y 0.45) and a margin for its pulse
+        vec2 t = vec2(0.45 - EYE.y - uv.y, uv.x);
+        pModPolar(t, 3.0);
+        if (t.x > 0.29) return;
+    }
+    vec3 ro = vec3(0.1 * sin(0.21 * iTime), -0.18 + 0.05 * sin(0.33 * iTime), -mod(1.5 * iTime, LOOP * BAY));
+    vec3 rd = normalize(vec3(uv, -1.3));
+    pR(rd.xy, 0.07 * sin(0.17 * iTime));
+    float t = 0.02, glow = 0.0;
+    bool hit = false;
+    for (int i = 0; i < 56; i++) {
+        float d = map(ro + rd * t);
+        glow += exp(-24.0 * max(lum, 0.0)); // a ray that passes the light picks it up
+        if (d < 0.0015 * t) { hit = true; break; }
+        t += min(d, 1.2);
+        if (t > 32.0) break;
+    }
+    vec3 col = sky(rd);
+    if (hit) {
+        vec3 p = ro + rd * t, white = vec3(0.9, 0.97, 1.0);
+        bool light = lum < 0.003 * t, body = solid;
+        vec3 n = raymarchNormal(p);
+        float fres = pow(1.0 - abs(dot(n, rd)), 3.0), w = t / (1.3 * iResolution.y) / max(abs(dot(n, rd)), 0.06);
+        vec3 c;
+        if (light && !body) c = white * (0.3 + 1.3 * smoothstep(1.5, 5.0, t)); // a gate: light, dimmer as it passes the eye
+        else if (!light && n.y > 0.5 && p.y < -0.98) { // the glass floor: its grid, and the light above it mirrored, blurred
+            vec3 rr = reflect(rd, n);
+            float tr = 0.05, gr = 0.0;
+            for (int i = 0; i < 14; i++) {
+                float d = map(p + rr * tr);
+                gr += exp(-9.0 * max(lum, 0.0));
+                if (d < 0.01) break;
+                tr += min(d, 1.2);
+            }
+            c = white * (0.012 + 0.03 * gr * (0.35 + 0.65 * fres) + 0.5 * lines(p, n, 0.6, w));
+        } else { // a solid, a column, a beam: dark glass, its corners drawn in light (past a corner a step along the face leaves it)
+            vec3 a = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), b = cross(n, a);
+            float h = 3.0 * t / (1.3 * iResolution.y);
+            p -= n * map(p);
+            float e = max(max(map(p + a * h), map(p - a * h)), max(map(p + b * h), map(p - b * h)));
+            c = white * (0.012 + (body ? 1.8 * fres * fres : 0.06 * fres + 0.3 * lines(p, n, 0.6, w)) + 0.9 * smoothstep(0.2 * h, 0.6 * h, e));
+        }
+        col = mix(col, c, exp(-0.07 * t));
+    }
+    fragColor = vec4(col + vec3(0.8, 0.93, 1.0) * 0.03 * glow, 1.0);
+}`
+const GATE_FLOOR = `// Emerald Gate, the floor and the air (VeeJay Wizard, own, 2026). Credit: VeeJay Wizard, own work; the shafts after
+// Kenny Mitchell, "Volumetric Light Scattering as a Post-Process" (GPU Gems 3, ch. 13, 2007), rewritten. The top
+// layer: it reads everything drawn under it (below). Under the horizon the stage is a glass floor: the picture above
+// it mirrored about the horizon, rippled, blurred with depth, under a grid that runs to the eye. Over all of it the
+// picture's bright parts throw shafts of light away from the gate. The sound moves the floor, never the light:
+// ripple is its swell, and the layer's clock (iTime) runs the grid and the ripples on the kicks.
+// @image
+// @channel1 below
+// @channel2 noise
+uniform float horizon; // = 0.2
+uniform float gloss;   // = 0.7
+uniform float ripple;  // = 0.0
+uniform float shafts;  // = 0.25
+uniform float grid;    // = 0.3
+const vec2 GATE = vec2(0.5, 0.45); // the gate's centre on the stage (native/frame's x, y): the shafts' source
+vec3 scene(vec2 uv) { return texture(iChannel1, uv).rgb; }
+// The light the bright parts of the picture throw at uv: 8 taps toward the gate, the near ones strongest.
+vec3 shaft(vec2 uv, float dither) {
+    vec2 d = 0.5 * (GATE - uv) / 8.0;
+    vec3 s = vec3(0.0);
+    float w = 1.0;
+    uv += d * dither;
+    for (int i = 0; i < 8; i++) {
+        uv += d;
+        s += w * max(scene(uv) - 0.7, 0.0);
+        w *= 0.8;
+    }
+    return s / 4.0;
+}
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = fragCoord / iResolution.xy;
+    float d = horizon - uv.y, n = texture(iChannel2, fragCoord / 256.0).r; // the depth under the horizon; a dither
+    vec3 col;
+    if (d <= 0.0) col = scene(uv);
+    else {
+        float z = 0.25 / max(d, 0.002); // the floor's distance
+        vec2 f = vec2((uv.x - 0.5) * iResolution.x / iResolution.y * z, z); // floor coordinates
+        vec2 g = vec2(0.6, 1.0) * cos(dot(f, vec2(0.6, 1.0)) * 4.0 - 2.1 * iTime)
+               + vec2(-0.8, 0.5) * cos(dot(f, vec2(-0.8, 0.5)) * 6.5 - 2.7 * iTime + 1.3); // the ripples' slope
+        uv = vec2(uv.x, horizon + d) + g * (0.2 + ripple) * 0.012 * (0.2 + 4.0 * d); // the mirrored point, rippled
+        vec3 m = vec3(0.0);
+        for (int i = -1; i <= 1; i++) m += scene(uv + vec2(0.0, float(i) + n - 0.5) * 0.03 * d); // rougher with depth
+        col = m / 3.0 * gloss * mix(1.0, 0.3, smoothstep(0.0, horizon, d));
+        vec2 px = 0.5 * z / iResolution.y * vec2(1.0, 4.0 * z); // a pixel's size in grid cells: across, along the depth
+        vec2 cell = abs(fract(vec2(0.5 * f.x, 0.5 * f.y + 0.2 * iTime)) - 0.5) / px; // px to the grid lines
+        col += grid * vec3(0.55, 1.0, 0.8) * (1.0 - smoothstep(0.75, 1.75, min(cell.x, cell.y))) * exp(-0.35 * z);
+        col += vec3(0.6, 1.0, 0.8) * 0.5 * exp(-900.0 * d); // the floor's far edge
+    }
+    fragColor = vec4(col + shafts * shaft(uv, n), 1.0);
+}`
+// native/outline draws a cyan-white line (its hue starts at cyan); this effect turns it into white light.
+const GATE_WHITE = `// Emerald Gate, the white line (VeeJay Wizard, own, 2026). Credit: VeeJay Wizard, own work. The effect before
+// (the person's outline, in its own hue) as white light: its brightest channel on all three.
+// @image
+// @channel1 input
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec3 c = texture(iChannel1, fragCoord / iResolution.xy).rgb;
+    fragColor = vec4(vec3(1.5 * max(c.r, max(c.g, c.b))), 1.0);
+}`
+const KICK_CLOCK: Binding = { source: 'kick', amount: 1, attack: 0.02, release: 0.3, min: 0.6, max: 2 } // the kicks rush a layer's clock (edit.ts MUSIC_TIME's values)
+const EMERALD_GATE: SceneDoc = {
+  v: 1, id: 'builtin:emerald-gate', name: 'Emerald Gate', star: false, // camera (optional)
+  layers: [
+    { // the field: 262 144 points (D8), outside the triangle
+      gen: {
+        ref: 'toy/gate-field', credit: 'VeeJay Wizard', code: GATE_FIELD,
+        bind: {
+          swell: { source: 'bass', amount: 1, attack: 0.05, release: 0.35, min: 0, max: 1 }, // the bass breathes the field
+          twist: { source: 'reese', amount: 1, attack: 0.08, release: 0.5, min: 0, max: 1 }, // the bass class turns it about the gate
+          scatter: { source: 'snare', amount: 1, attack: 0.02, release: 0.4, min: 0, max: 1 }, // the snare puffs the dust out
+        },
+      },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, clip: 'outside', bind: { speed: KICK_CLOCK },
+    },
+    { // the hall, inside it
+      gen: {
+        ref: 'toy/gate-hall', credit: 'VeeJay Wizard (distances: hg_sdf, Mercury, MIT)', code: GATE_HALL,
+        bind: {
+          open: { source: 'bass', amount: 1, attack: 0.05, release: 0.3, min: 0, max: 1 }, // the bass widens the gates, swells the solids
+          beat: { source: 'beat', shape: 'saw', amount: 1, attack: 0.05, release: 0, min: 0, max: 1 }, // each beat twists the gates a notch
+        },
+      },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 0.75, clip: 'inside', bind: { speed: KICK_CLOCK }, // res: the march's cost lever (9.3: 6-8 ms at 1 → about half)
+    },
+    { // the white triangle: its line, and the clip of the two layers under it; the kick pulses it (motion)
+      gen: {
+        ref: 'native/frame', values: { shape: 4, sides: 3, size: 1, y: 0.45, width: 0.006, color: [1, 1, 1, 1], glow: 0.35 },
+        bind: { pulse: { source: 'kick', amount: 1, attack: 0, release: 0.15, min: 0, max: 0.02 } },
+      },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+    },
+    { gen: { ref: 'native/camera', values: { cut: 1 } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, bind: { opacity: PRESENCE } }, // the person, no background
+    { // their white outline; the sub thickens it (no ⚡ glow here: the scene's one ⚡ is the finish's)
+      gen: { ref: 'native/outline', bind: { width: { source: 'sub', amount: 1, attack: 0.05, release: 0.4, min: 2, max: 5 } } },
+      fx: [{ ref: 'toy/gate-white', credit: 'VeeJay Wizard', code: GATE_WHITE }], blend: 'add', opacity: 1, speed: 1, res: 1, bind: { opacity: PRESENCE },
+    },
+    { // the floor and the air over everything below
+      gen: {
+        ref: 'toy/gate-floor', credit: 'VeeJay Wizard (shafts after K. Mitchell, GPU Gems 3)', code: GATE_FLOOR,
+        bind: { ripple: { source: 'bass', amount: 1, attack: 0.05, release: 0.35, min: 0, max: 1 } }, // the bass swells the floor's ripples
+      },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, bind: { speed: KICK_CLOCK },
+    },
+  ],
+  post: {
+    ref: 'native/finish', values: { exposure: 1.15, bloom: 0.3, radius: 2, vignette: 0.25 },
+    bind: { hit: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 0.6 } }, // ⚡ the one light on a kick
+  },
+}
+
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, ...VS3, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, CALIBRATION]
