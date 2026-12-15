@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { ZERO_SYNC, type Sync } from './audio/sync'
-import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type Shot } from './director'
+import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type DirectorOpts, type Shot } from './director'
 import type { Cue } from './setlist'
 
 const playlist = ['tunnel', 'spectrum', 'particles', 'glitch']
@@ -200,9 +200,9 @@ describe('cut', () => {
 
 describe('the shot length (the top bar\'s ⟳ chip, user 2026-11-21)', () => {
   test('parseAutopilot repairs a stored or typed value; both lengths are kept, whichever the mode', () => {
-    expect(parseAutopilot(undefined)).toEqual({ mode: 'bars', bars: 128, seconds: 180 }) // nothing stored: 128 bars
-    expect(parseAutopilot({ mode: 'seconds', bars: 32, seconds: 90 })).toEqual({ mode: 'seconds', bars: 32, seconds: 90 })
-    expect(parseAutopilot({ mode: 'off', bars: 8, seconds: 600 })).toEqual({ mode: 'off', bars: 8, seconds: 600 })
+    expect(parseAutopilot(undefined)).toEqual({ mode: 'bars', bars: 128, seconds: 180, presets: 0 }) // nothing stored: 128 bars
+    expect(parseAutopilot({ mode: 'seconds', bars: 32, seconds: 90 })).toEqual({ mode: 'seconds', bars: 32, seconds: 90, presets: 0 })
+    expect(parseAutopilot({ mode: 'off', bars: 8, seconds: 600, presets: 16 })).toEqual({ mode: 'off', bars: 8, seconds: 600, presets: 16 })
     expect(parseAutopilot({ mode: 'fast', bars: 24, seconds: '90' })).toEqual(AUTOPILOT) // junk: the default's
     expect([null, 'bars', 128, [1]].map((x) => parseAutopilot(x))).toEqual([AUTOPILOT, AUTOPILOT, AUTOPILOT, AUTOPILOT])
     // seconds: a step of 5 inside 10–600 s; not a number: the default's
@@ -579,5 +579,132 @@ describe('createIntro: the intro hold begins on the first loud frame of a start 
     g.seek()
     expect(starts(g, FILE, () => 0.2, 1, 60)).toEqual([])
     expect(starts(g, { kind: 'file', name: 'b.flac' }, (t) => (t < 61 ? 0 : 0.2), 60, 70)).toEqual([61])
+  })
+})
+
+describe('the preset autopilot (user 2026-12-16): the scene\'s presets step on phrase lines between cuts', () => {
+  const BAR = 240 / 174 // s: a bar while unsure (cueBpm)
+  const sure = bars(() => 0.9) // 1 bar a second, sure from bar 2
+  /** A director with the preset autopilot set by `a` (the scene autopilot off unless `a` names it) over a scene with
+   *  `count` presets; `steps` collects each step's frame time. `a` is read on every update: a test may change it. */
+  function pilot(a: Partial<Autopilot>, count = 3, more: Partial<DirectorOpts> = {}) {
+    const steps: number[] = []
+    let now = 0
+    const d = createDirector(playlist, { auto: () => ({ ...AUTOPILOT, mode: 'off', ...a }), presetCount: () => count, stepPreset: () => steps.push(now), ...more })
+    const run = (t0: number, t1: number, sync: (t: number) => Sync = () => ZERO_SYNC) => frames(d, t0, t1, (t) => ((now = t), sync(t)))
+    return { d, steps, run }
+  }
+
+  test('off by default: stored as 0, repaired to 0, 8 or 16; a director left at the default never steps', () => {
+    expect(AUTOPILOT.presets).toBe(0)
+    expect([8, 16, 0, 4, 32, '8', null, NaN].map((presets) => parseAutopilot({ presets }).presets)).toEqual([8, 16, 0, 0, 0, 0, 0, 0])
+    const steps: number[] = []
+    frames(createDirector(playlist, { presetCount: () => 3, stepPreset: () => steps.push(1) }), 0, 300, sure)
+    expect(steps).toEqual([])
+  })
+
+  test('on the phrase lines: every 8 (or 16) bars of the shot, on the bar line while sure, at cueBpm while unsure', () => {
+    const p8 = pilot({ presets: 8 })
+    p8.run(0, 40.5, sure)
+    expect(p8.steps).toEqual([8, 16, 24, 32, 40])
+    const p16 = pilot({ presets: 16 })
+    p16.run(0, 40.5, sure)
+    expect(p16.steps).toEqual([16, 32])
+    const unsure = pilot({ presets: 8 })
+    unsure.run(0, 25)
+    expect(unsure.steps).toEqual([on(8 * BAR), on(16 * BAR)])
+  })
+
+  test('a scene cut or switch counts again from its start: the first step 8 bars after it', () => {
+    const c = pilot({ presets: 8 })
+    c.run(0, 8.5, sure)
+    c.d.handPreset() // a count from line 8 ends with the shot too
+    c.run(8.55, 10.5, sure)
+    c.d.cut(c.d.peek(), 10) // a drop's cut, its kick on bar line 10
+    c.run(10.55, 30, sure)
+    expect(c.steps).toEqual([8, 18, 26])
+    const s = pilot({ presets: 8, mode: 'bars', bars: 16 }) // the scene autopilot's switches on 16 and 32 restart it
+    s.run(0, 45, sure)
+    expect(s.steps).toEqual([8, 24, 40])
+  })
+
+  test('a step within a bar of the next timed switch gives way to it (bars and seconds)', () => {
+    const b = pilot({ presets: 8, mode: 'bars', bars: 16 })
+    b.run(0, 7.5, sure)
+    b.d.handPreset() // the count from bar line 7: its line 15 is a bar before the switch on 16
+    b.run(7.55, 30, sure)
+    expect(b.steps).toEqual([24])
+    const s = pilot({ presets: 8, mode: 'seconds', seconds: 23 }) // unsure: due at 8 and 16 bars at cueBpm (≈ 11.0, 22.1 s)
+    s.run(0, 30)
+    expect(s.steps).toEqual([on(8 * BAR)]) // 22.1 s is less than a bar (1.38 s) before the switch at 23 s
+  })
+
+  test('a step within a bar after a fired drop gives way to it, cut or not', () => {
+    const d = pilot({ presets: 8 })
+    d.run(0, 7.5, sure)
+    d.d.fired(7.4) // no cut (unconfirmed, a hold, an armed set): its flash keeps the bar
+    d.run(7.55, 17, sure)
+    expect(d.steps).toEqual([16])
+    const early = pilot({ presets: 8 })
+    early.run(0, 6.8, sure)
+    early.d.fired(6.8) // 1.2 bars before the line
+    early.run(6.85, 9, sure)
+    expect(early.steps).toEqual([8])
+  })
+
+  test('none in a fade, the intro hold or a hold (Space, the E panel, an editor); the count runs on through them', () => {
+    const f = pilot({ presets: 8 }, 3, { barsTransition: 12 }) // a 12-bar fade from bar line 4 covers its line 12
+    f.run(0, 4.5, sure)
+    f.d.next()
+    f.run(4.55, 30, sure)
+    expect(f.steps).toEqual([20, 28])
+    const i = pilot({ presets: 8, mode: 'bars' }) // the intro: 48 bars at cueBpm (≈ 66.2 s), then the timed switch on line 66
+    i.run(0, 0, sure)
+    i.d.intro(0)
+    i.run(1 / 60, 81, sure)
+    expect(i.steps).toEqual([74])
+    const off = pilot({ presets: 8 }) // the scene autopilot off: no switch ends the hold, its time does
+    off.run(0, 0, sure)
+    off.d.intro(0)
+    off.run(1 / 60, 81, sure)
+    expect(off.steps).toEqual([72, 80])
+    const h = pilot({ presets: 8 })
+    h.d.setHold(true)
+    h.run(0, 30, sure)
+    h.d.setHold(false)
+    h.run(30.05, 41, sure)
+    expect(h.steps).toEqual([32, 40])
+  })
+
+  test('a hand ↑/↓ restarts the count from its bar line (unsure: from its time)', () => {
+    const s = pilot({ presets: 8 })
+    s.run(0, 5.5, sure)
+    s.d.handPreset()
+    s.run(5.55, 22, sure)
+    expect(s.steps).toEqual([13, 21])
+    const u = pilot({ presets: 8 })
+    u.run(0, 3)
+    u.d.handPreset()
+    u.run(3 + 1 / 60, 15)
+    expect(u.steps).toEqual([on(3 + 8 * BAR)])
+  })
+
+  test('a scene with 0 or 1 presets never steps', () => {
+    for (const count of [0, 1]) {
+      const p = pilot({ presets: 8 }, count)
+      p.run(0, 40, sure)
+      expect(p.steps).toEqual([])
+    }
+  })
+
+  test('turned on, or 8 → 16, mid-shot: the next phrase line of the new length, never at once', () => {
+    const a: Partial<Autopilot> = { presets: 0 }
+    const p = pilot(a)
+    p.run(0, 20.5, sure)
+    a.presets = 8
+    p.run(20.55, 33, sure)
+    a.presets = 16
+    p.run(33.05, 49, sure)
+    expect(p.steps).toEqual([24, 32, 48])
   })
 })

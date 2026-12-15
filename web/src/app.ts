@@ -120,7 +120,8 @@ const playlist = () => library.playlist((playLive = cam.live))
 // off the built-ins starred by default (library.ts playlist's last fallback).
 const safe = (ids: readonly SceneId[]) => ids.filter((id) => !lost?.stage.includes(id))
 const first = safe(playlist())
-const director = createDirector(first.length ? first : safe(BUILTIN.filter((d) => d.star).map((d) => d.id)), { confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive), auto: () => store.getSnapshot().autopilot })
+// The preset autopilot (user 2026-12-16) steps the scene on stage as ↓ does: its glide, never a hard jump.
+const director = createDirector(first.length ? first : safe(BUILTIN.filter((d) => d.star).map((d) => d.id)), { confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive), auto: () => store.getSnapshot().autopilot, presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1) })
 library.onChange(() => director.setPlaylist(playlist()))
 // The set list (setlist.ts, user 2026-11-20): the armed set's cues play in place of the playlist (director.arm), each
 // fading in with its own transition, preset and switches (frame()); ←/→ step through them, a time-code cue starts at its
@@ -291,6 +292,7 @@ addEventListener('keydown', (e) => {
     case 'ArrowDown':
       e.preventDefault()
       panel.stepPreset(e.code === 'ArrowDown' ? 1 : -1)
+      director.handPreset() // the hand wins: the preset autopilot counts its phrase again from here
       break
     case 'Space': {
       const hold = !store.getSnapshot().hold
@@ -551,6 +553,7 @@ function frame(now: number) {
   for (let i = highStart; i < BAND_COUNT; i++) high += eb[i]
   arrangeOut = arrangement.update({ low: PRESETS[song].low === 'sub' ? features.raw.sub : features.raw.sub + features.raw.reese, high, total: frameRms, kick: kickThisFrame, beat: f.sync.confidence >= 0.3 ? f.sync.beat : null, cuts: cutsOn(PRESETS[song], tempo.free()), now: f.time })
   if (arrangeOut.fired !== null) {
+    director.fired(f.time) // the preset autopilot leaves the drop its bar, cut or not
     // R1: the drop's kick is the downbeat (as B; on a grid at the arrangement's lock, ≥ .3), before this frame's phase
     const k = dropKick(hits8, f.audioNow)
     if (k !== null && f.sync.confidence >= 0.3) sync.downbeat(k)

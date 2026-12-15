@@ -1,7 +1,7 @@
 // The autopilot (design S3), pure: while the (c) phase is confident it switches on bar lines, otherwise on time.
 // `now` is seconds. `update` returns the same Shot object every frame. An armed set (setlist.ts) plays its cues in
 // place of the playlist, each for its own bars; ←/→ step through them, a timeline click jumps on the next bar line.
-// The playlist's shot length is the user's (Autopilot, the top bar's ⟳ chip).
+// The playlist's shot length is the user's (Autopilot, the top bar's ⟳ chip), as is the preset autopilot's (its presets).
 import { SILENT_RMS } from './audio/arrange'
 import type { Sync } from './audio/sync'
 import type { SceneId } from './doc'
@@ -9,15 +9,19 @@ import type { Cue } from './setlist'
 
 /** The playlist's shot length (user 2026-11-21: «очень быстро щёлкается … два раза по 64 такта»): `bars` on the grid
  *  (while unsure, timed at cueBpm), `seconds` on the clock (while confident, on the next bar line), `off`: no timed
- *  switch (←/→, a cut, a drop still switch). Both lengths stay stored, whichever the mode. */
-export interface Autopilot { mode: 'bars' | 'seconds' | 'off'; bars: number; seconds: number }
+ *  switch (←/→, a cut, a drop still switch). Both lengths stay stored, whichever the mode. `presets`: the preset
+ *  autopilot's phrase, bars (one of AUTO_PRESETS; 0: off, the default), user 2026-12-16 («автоматизации на
+ *  переключение этих кастомных сцен в рамках VS3»): the scene on stage steps to its next preset as ↓ does. */
+export interface Autopilot { mode: 'bars' | 'seconds' | 'off'; bars: number; seconds: number; presets: number }
 export const AUTO_BARS = [8, 16, 32, 64, 128]
+export const AUTO_PRESETS = [8, 16]
 export const AUTO_SECONDS = [30, 60, 90, 120, 180] // the quick picks; any of SECONDS_RANGE in steps of 5 is typed
 export const SECONDS_RANGE = [10, 600] as const
-export const AUTOPILOT: Autopilot = { mode: 'bars', bars: 128, seconds: 180 } // 128 bars: two 64s, ≈ 2:57 at 174 BPM
+export const AUTOPILOT: Autopilot = { mode: 'bars', bars: 128, seconds: 180, presets: 0 } // 128 bars: two 64s, ≈ 2:57 at 174 BPM
 
-/** A stored or typed setting, repaired (the trust boundary): an unknown mode or a bar count off AUTO_BARS takes the
- *  default's; seconds are rounded to a step of 5 inside SECONDS_RANGE (not a number: the default's). */
+/** A stored or typed setting, repaired (the trust boundary): an unknown mode or a bar count off AUTO_BARS (presets: off
+ *  AUTO_PRESETS) takes the default's; seconds are rounded to a step of 5 inside SECONDS_RANGE (not a number: the
+ *  default's). */
 export function parseAutopilot(x: unknown): Autopilot {
   const o = typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {}
   const s = o.seconds
@@ -25,6 +29,7 @@ export function parseAutopilot(x: unknown): Autopilot {
     mode: o.mode === 'bars' || o.mode === 'seconds' || o.mode === 'off' ? o.mode : AUTOPILOT.mode,
     bars: AUTO_BARS.includes(o.bars as number) ? (o.bars as number) : AUTOPILOT.bars,
     seconds: typeof s === 'number' && Number.isFinite(s) ? Math.min(SECONDS_RANGE[1], Math.max(SECONDS_RANGE[0], Math.round(s / 5) * 5)) : AUTOPILOT.seconds,
+    presets: AUTO_PRESETS.includes(o.presets as number) ? (o.presets as number) : AUTOPILOT.presets,
   }
 }
 
@@ -61,6 +66,10 @@ export interface Director {
    *  else at cueBpm) or the seconds left (seconds: on the clock, then the bar line while confident). Infinity: none
    *  (off, a hold, an armed set: cue() counts its cue). */
   due(): number
+  /** A drop fired at `at` (s, the arrangement's `fired`, cut or not): the preset autopilot gives it the bar after. */
+  fired(at: number): void
+  /** A preset picked by hand (↑/↓, the browser, E): the preset autopilot counts its phrase again from this bar line. */
+  handPreset(): void
 }
 export interface DirectorOpts {
   auto: () => Autopilot // the playlist's shot length, read every update; confident, on a bar line, …
@@ -72,10 +81,15 @@ export interface DirectorOpts {
    *  playlist[slot]; undefined, or no `slot`: the slot it cut from. */
   slot?: (id: SceneId) => number | undefined
   cueBpm: number // knob: while unsure, a bar lasts 4 beats at this tempo (the user's DnB): an armed set's cue, a bars shot
+  /** The preset autopilot (Autopilot.presets): the scene on stage's preset count, read on a phrase line only (2 or more:
+   *  it steps), and its step to the next preset (app.ts: the ↓ path, the glide). */
+  presetCount: () => number
+  stepPreset: () => void
 }
 
 const DEFAULTS: DirectorOpts = {
   auto: () => AUTOPILOT, barsTransition: 1, confidentTheta: 0.6, confidentBars: 2, fallbackTransition: 2, cueBpm: 174,
+  presetCount: () => 0, stepPreset: () => {},
 }
 /** knob (dsp_phrase_grid_2026-12-13 Rec 4): the intro's longest hold, bars. The 6 marked DnB intros run 32–48 bars (2–3
  *  squares of 16); a missed first drop at bar 49 lands on time. A bet on the genre's convention, not a detection. */
@@ -127,6 +141,9 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   let switches = 0 // begin() calls
   let cutAt: number | undefined // cut(id, at): the next update counts the shot from `at`
   let introEnd: number | null = null // intro(): the playlist's timed switch waits until then, unless a cut or a step comes first
+  let presetFrom = 0 // the preset autopilot's count starts here, in the shot's bars: 0, or a hand pick's bar line …
+  let presetQ = 0 // … and stood at this many bars on the last update
+  let firedAt = -Infinity // fired(): the last drop's
   const barS = 240 / o.cueBpm // s: a bar while unsure (4 beats of 60 / bpm s): an armed set's cue, a bars shot
 
   /** The playlist index `by` steps from the current scene. If it left the playlist, the scene that followed it now
@@ -150,6 +167,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     switchedBar = bar
     switches++
     introEnd = null
+    presetFrom = presetQ = 0
   }
 
   /** The shot's length in bars: the cue's (a hold never ends; nor does the cue before a time-code one, which its track
@@ -181,6 +199,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         switchedAt = cutAt ?? now
         switchedBar = cutAt === undefined ? Math.floor(bar) : Math.round(bar - ((now - cutAt) * sync.bpm) / 240) // R2: the kick's bar line (R1 put it there)
         cutAt = undefined
+        presetFrom = presetQ = 0
       }
       sureSince = sync.confidence < o.confidentTheta ? null : (sureSince ?? bar)
       sure = sureSince !== null && bar - sureSince >= o.confidentBars
@@ -238,6 +257,21 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
           begin(away(1), (now - at) / o.fallbackTransition, at, line)
         }
       }
+
+      // The preset autopilot: a step on each phrase line, every `presets` bars of the shot (as its count: the grid's while
+      // sure, else at cueBpm) from its start or the last hand pick, unless a fade, the intro hold, a hold, the next timed
+      // switch or a fired drop is within a bar. Past lines count while off or skipped: never a step off its line.
+      // ponytail: a drop that fires just after a step (its kick on the step's line) cuts the step's glide 0.5 s on; defer
+      // steps while arrange.ts has a return armed if that shows.
+      const p = sure ? bar - switchedBar : (now - switchedAt) / barS
+      const q = p - presetFrom
+      const { presets: n, mode, seconds } = o.auto()
+      if (n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
+        const len = sure ? 240 / sync.bpm : barS // s: a bar
+        const near = !cues && mode === 'seconds' ? seconds - (now - switchedAt) <= len : length() - p <= 1
+        if (!shot.to && !hold && !(introEnd !== null && !cues && now < introEnd) && !near && now - firedAt > len && o.presetCount() > 1) o.stepPreset()
+      }
+      presetQ = q
       last.now = now
       last.bar = bar
       return shot
@@ -317,6 +351,14 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         return Math.max(0, Math.ceil(a.mode === 'seconds' ? s : s / barS))
       }
       return a.mode === 'seconds' ? Math.max(0, Math.ceil(a.seconds - (last ? last.now - switchedAt : 0))) : left(length())
+    },
+    fired(at) {
+      firedAt = at
+    },
+    handPreset() {
+      const p = played()
+      presetFrom = sure ? Math.floor(p) : p
+      presetQ = p - presetFrom
     },
   }
   return self
