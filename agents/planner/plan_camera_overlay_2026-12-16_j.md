@@ -55,6 +55,7 @@ The lead fills this table. UNKNOWN is never PASS. The two S2 rows carry the lead
 | S7 user | UNKNOWN | user | T-USER1: the look by eye in the app | |
 
 Per-CP runner evidence (the lead adds SHA, command, exit code):
+- **CP0 PASS** (lead, 669fe9f, tag `overlay-base`, M4 ANGLE Metal): GATES lint 0 / typecheck 0 / vitest 0 (1205/1205); RUN selftest 0; smoke 0; base-8hz 0; base-8hz --control 0; pin --capture 0 (5 STABLE + 4 luma-only, base `scratchpad/overlay-runner/pin.base.json`); pin 0; pin --control 1 (mutant caught, as E2 requires; note: pin's control exits 1 on a caught mutant, base-8hz's control exits 0 — the runner's two conventions).
 
 | CP | status | evidence |
 |---|---|---|
