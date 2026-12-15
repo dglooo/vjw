@@ -2,7 +2,7 @@
 
 ## Steps
 
-### S0.1 [ ] Runner core, fixtures, `selftest`, `smoke`
+### S0.1 [x] Runner core, fixtures, `selftest`, `smoke`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** one headless Chrome runner in git that opens the app with the fake camera and the audio fixture.
 - **Files:** `web/scripts/overlay-runner.mjs` (new).
@@ -17,6 +17,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** `selftest`. Vitest includes `src/**/*.test.ts` only (`vite.config.ts:184`).
 - **Done:** GATES; RUN `selftest` exits 0; RUN `smoke` exits 0.
 - **Needs:** RG1 closed, or `person.mp4` in place.
+- **Changed during implementation:** (1) M5: Chrome 159 labels the file-backed fake camera with the file's path (`…/scratchpad/cam/person.mjpeg`), never "fake". The PASS check is label = the mjpeg path that the runner gives Chrome, and the runner opens no other device. (2) RG4: the default headless Chrome (`channel: 'chrome'`) gets the real GPU (`ANGLE … Apple M4`), so no extra flag. (3) The ⚠️ `ssrLoadModule` assumption holds: `make-fx.mjs` writes `scratchpad/fx_audio/`. The person fetch uses `curl`, because Node 20's `fetch` ignores `HTTPS_PROXY`. (4) `--control` writes `<row>.control.json`, so it keeps the row's own JSON. (5) The core adds `maxSteps` (rule (a)'s 1 s windows), because the selftest's ramp case needs it.
 
 ### S0.2 [ ] Row `base-8hz`, the jump, the mutant
 Invoke the `ponytail` skill (full) before writing code.
