@@ -1,0 +1,21 @@
+# Skeptic: camera point tracking (face + hands), S2 challenge
+
+## TL;DR
+- Verdict **BLOCKED**: 0 BLOCKER, 3 HIGH, 4 MEDIUM, 5 LOW. B over A holds. The D2 spike is required before the plan.
+- C1: the CPU delegate is not GPU-free: tasks-vision 1.2.2 makes a WebGL2 context per task and uploads every frame into it.
+- C2: the guard named for the `Lane` refactor (R-B2) does not exist: no test imports `camera.ts`.
+- C3: the I-PT1 bound (≤ 2.5 pairs/s) is false for partial swings of `on`; the 8 Hz check cannot fail.
+
+## Freshness
+2026-12-16 · source_commit a42ade8 (dev). `git diff 8506604 a42ade8 -- web/` is empty: the design's code lines still apply.
+- Design main + `_b`…`_k` (all). Research `research_camera_point_tracking_2026-12-16.md` 1-88. Overlay: design main 1-40, `_c`, `_response_f` §R3, plan main 1-60 + grep hits.
+- Code (graphify first): `camera/` segment.worker.ts, camera.ts, host.ts, users.ts and their tests (whole); `bind.ts` 1-112, 155-198; `gl/post.ts` 1-105; `gl/live.ts` 226-250, 575-592, 780-795, 846-858; `fx/toy.ts` 1-12, 130-142; `quality.ts` 145-160; `camera.glsl` 1-20; `smooth.ts` 1-9; `geo.ts` 1-6; `contract.ts` 45-52; `app.ts` 85-112, 630-660; `library.ts` 65-80, 204-210; `editor/Shader.tsx` 80-110.
+- Library source: `tasks-vision` 1.2.2 `vision_bundle.mjs`, `wasm/vision_wasm_internal.js` (grep). Web: MediaPipe docs (Sources, part `_e`).
+- Parts: this file C1–C2 · `_b` C3–C5 · `_c` C6–C9 · `_d` C10–C12, §2 · `_e` claim check, §3, Sources.
+
+## §1 Findings (part 1)
+
+| ID | sev | claim | evidence | failure scenario | falsification | recommended change |
+|---|---|---|---|---|---|---|
+| C1 | HIGH | CPU-delegate landmark tasks still do GPU work in two hidden WebGL2 contexts. `_f` "On the CPU delegate the GPU does none" and `_g` "worker GL context lost: CPU: there is no context" are wrong | `vision_bundle.mjs`: the GraphRunner constructor (class `Hh`) sets `canvas = new OffscreenCanvas(1,1)` when none is given; each detect call (`Qu` → `Ea` → `Bh`) runs `getContext("webgl2")` + `texImage2D(…, imageSource)` on any delegate. `gpuCanvas('CPU')` passes `undefined` (`segment.worker.ts:110`), so `lost()` (`:111`) and `glloss@N` (`:133`) cannot see these contexts | Hands + face on CPU: each run makes 2 full-frame (1280×720) uploads, GPU pre-processing and sync readbacks in the GPU process that serves the segmenter and the stage too. The segmenter has 5 ms of room (28 of 33.3 ms). A few ms of queueing make the mask host busy at the next frame; under ALIGN the picture then drops to the mask rate, the failure B is picked to avoid. A landmark context lost alone goes undetected: empty results, no error, until RECYCLE (30 min) | Spike on the M4 with a heavy scene on stage (e.g. `builtin:emerald-gate`, Light scale): mask fps and picture fps, points off vs CPU points on. Give each CPU task an own `OffscreenCanvas`, call `loseContext()` at frame N, record throw vs silent empty results | Correct `_f`, `_g`, `_j`. Spike rule: CPU points keep mask fps and picture fps within 1 fps of points-off, else Light runs face every 2nd frame or `numHands 1`. Pass an own canvas to every task on both delegates, so `lost()` watches each context |
+| C2 | HIGH | The guard for the `Lane` refactor does not exist: "Its node tests are the guard" (`_f`), "Node tests and the rebuilt probe" (R-B2) | A grep of every `web/src/**/*.test.ts` for `camera/camera`: 0 files. `host.test.ts` + `host.adversarial.test.ts` test only `stalled`, `retryAt`, `shows`. `segment.worker.test.ts:3`: "glloss@N … the browser fault run covers it"; that runner and its fixtures were deleted (STATE HEAD L14) | The refactor moves `camera.ts:213-354` and `:486-505`. Two regressions that pass every gate: (1) "any ready host" at `:488` feeds the points host's `inFlight` into `shows()`, so the picture runs at the points rate during a mask init (≤ 10 s) or respawn wait (5 s); (2) the early return at `:407` checks only the mask lane, so the points worker is never retired after the camera stops | Rerun the grep: an empty result confirms | First step: move the lane life into a pure module with injected `spawn`, `post`, `now` (the `host.ts` pattern); node tests pin today's K-1, K-6, N-3, D2 and ALIGN behaviour. Then add the points lane. One browser row through the overlay's runner (its S0.1): mask fps + picture fps, points off / on |
