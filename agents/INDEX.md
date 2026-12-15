@@ -128,3 +128,4 @@
 - `agents/research/research_camera_point_tracking_2026-12-16.md` — face + hand landmark tracking S1 (2026-12-16, 88 lines): tasks-vision 1.2.2 landmarkers, costs, One Euro, trend refs. Fresh.
 - `agents/planner/plan_camera_overlay_2026-12-16.md` (+ `_b`…`_j`) — camera overlay S4 plan (2026-12-16): 16 steps, CP0–CP3, runner in git, gate record. Current.
 - `agents/test-architect/coverage_camera_overlay_2026-12-16.md` — camera overlay S4 coverage (2026-12-16): GAPS 6 blocking + 13 minor, closed by lead edits in plan `_j`. Current.
+- `agents/system-designer/design_camera_tracking_2026-12-16.md` (+ `_b`…`_k`) — face + hand tracking S2 (2026-12-16): A same worker / B points lane (rec.) / C holistic, 15 sources, I-PT1, gaps G1–G13. Current.

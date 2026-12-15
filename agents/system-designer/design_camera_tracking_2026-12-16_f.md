@@ -1,4 +1,4 @@
-# Design: camera point tracking — part f: Variant B, points lane (recommended), 1 of 2
+# Design: camera point tracking — part f: Variant B, points lane (recommended), 1 of 3
 
 ## Summary
 A second host runs a second instance of the same worker script with `model: 'points'`. It loads only the two landmark tasks. It gets its own clone of each shown camera frame when it is idle. The mask host, its worker and its hot path do not change.
@@ -67,7 +67,7 @@ interface Lane {
 - `hostLife(lane, now)` runs for both lanes. `host.ts` is reused as it is (`stalled`, `retryAt`, the four knobs). `leaving` stays one set.
 - The mask lane's behaviour stays identical. Its node tests are the guard.
 - RECYCLE (30 min, make-before-break, `host.ts:6`) applies to the points lane through the same code. Whether a landmark worker needs it is gap G9.
-- The points worker loads both tasks at its init (simplest; no load path for a growing need). The `run` bits choose per frame. Lever, not built: load by family, if the spike's init time or memory asks for it.
+- The points worker loads both tasks at its init (simplest; no load path for a growing need). The `run` bits choose per frame. Lever L2, not built: load by family, if the spike's init time or memory asks for it.
 
 ```ts
 type ModelId = 'synthetic' | 'multiclass' | 'selfie' | 'pose-lite' | 'points'

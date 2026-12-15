@@ -4,7 +4,7 @@
 
 ```ts
 export interface PointsState { /* per slot: filtered points, on, lostAt; the derived scalars */ }
-export function step(s: PointsState, m: PointsMsg, now: number): void   // per message
+export function step(s: PointsState, m: PointsMsg, now: number, w: number, h: number): void // per message; w, h = cam.tex's size
 export function tick(s: PointsState, now: number, dt: number): void     // per render frame: the on envelopes
 export function fill(s: PointsState, xf: ArrayLike<number>, out: Sources): void // P6
 export function pack(s: PointsState, hands: Float32Array, face: Float32Array): void // P7 texel rows
@@ -51,6 +51,7 @@ The ids are keys of `Sources` (`bind.ts:15`: open ids). They are plain camelCase
 | | `headSize` | height of that box ÷ the frame height (lean in = larger) | 0 |
 | | `mouthOpen` | the `jawOpen` blendshape | 0 |
 
+- Every distance is measured in frame pixels (uv × `w`, `h`), so a turned hand reads the same.
 - Landmark 9 as the cursor follows the Codrops demo (research §5). The fingertip indices are not in the research: gap G6.
 - Wiring: `SOURCE_IDS` and two `sourceGroups` rows (`bind.ts:34`, `:40-49`); the `.5` list of `IDLE` (`bind.ts:63-65`); one `contract.ts` row each; `fill()` after `camTick(now)`, beside `src.presence` (`app.ts:644-645`).
 - These sources are never in an Auto-style map, as `presence` is not (`bind.ts:47`).

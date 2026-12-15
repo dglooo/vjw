@@ -21,7 +21,7 @@ flowchart LR
 | families | hands and face come from the same run, so they belong to one frame |
 | cost | not published (research §2 [Ho]). It is the largest model set |
 | Light | lower rate only (every 2nd lane frame). "Hands only" does not exist |
-| two people | the person count is not documented (research §2, ⚠️ unverified) |
+| two people | the person count is not documented (research §2, unverified) |
 | body | shoulders, elbows and wrists arrive: skeleton effects, and a steadier anchor for the overlay |
 
 Modules, file layout, lane and libraries: as Variant B. The worker has one task instead of two.
@@ -40,7 +40,7 @@ As Variant B. The body is already there, so no later "pose family" step exists.
 ## Effort
 L = Variant B + the pose rows; more unknowns than B.
 
-The spike can add one row for this graph at almost no extra work (part `_j`).
+The spike can add one row for this graph at almost no extra work (part `_k`).
 
 ## Rejected options
 
@@ -48,9 +48,9 @@ The spike can add one row for this graph at almost no extra work (part `_j`).
 |---|---|
 | keep the points that `poseModel` drops (`segment.worker.ts:98-106`) | 33 body points: no fingertips and no face mesh. The app runs multiclass, not pose-lite (research §1) |
 | run the landmark tasks on the page thread (the three.js demo pattern, research §5) | a blocking pass of L per camera frame inside the render thread |
-| the holistic pose mask as the cutout, so one model gives mask + points | the bench put the pose mask behind multiclass: flicker 8.2 against 2.1, plus keyboard spill (STATE HEAD L43) |
+| a pose mask as the cutout, so one model gives mask + points | the bench put a pose model's mask (pose-full) behind multiclass: flicker 8.2 against 2.1, plus keyboard spill (STATE HEAD L43). The holistic mask itself is unmeasured |
 | optical flow or learned trackers | drift without re-detection; no browser build (research §3) |
 | TF.js models | dormant, and slower than the MediaPipe runtime (research §2) |
-| `GestureRecognizer` now | `pinch` and `grip` cover the triggers (P6). Its GPU time is higher than the hand task's (research §2: 20.9 against 12.3 ms) |
+| `GestureRecognizer` now | `pinch` and `grip` cover the triggers (P6). Its published GPU time is higher than the hand task's (research §2: 20.9 against 12.3 ms) |
 | one worker per family | a third wasm runtime. Only if the spike shows hand time + face time > 33 ms and both must run at 30 fps |
 | a native layer per effect (`native/hands`, `native/facemesh`) | toy passes already draw points and lines from a texture (P8). A native is added when a built-in needs it |

@@ -32,7 +32,7 @@ Extra narrow reads, one per claim:
 
 Not read: `thoughts/spec_*.md`, `live.ts` (beyond the grep hits), `contract.ts`, `engine.ts`, the body of `toy.ts`, `camprobe.ts`. The brief names no spec section, so the acceptance list is the brief's.
 
-## Parts
+## Parts (11 files)
 
 | part | content |
 |---|---|
@@ -40,10 +40,11 @@ Not read: `thoughts/spec_*.md`, `live.ts` (beyond the grep hits), `contract.ts`,
 | `_b` | shared contract 1: terms, opt-in, models, raw message (P1–P3) |
 | `_c` | shared contract 2: slots, smoothing, hold, sources (P4–P6) |
 | `_d` | shared contract 3: textures, drawing, overlay, flash rule (P7–P10) |
-| `_e` | Variant A |
-| `_f`, `_g` | Variant B |
-| `_h` | Variant C, rejected options |
-| `_i` | Comparison, Recommendation, Decision needed, Research gaps |
+| `_e` | Variant A: same worker |
+| `_f`, `_g`, `_h` | Variant B: points lane |
+| `_i` | Variant C: holistic graph; rejected options |
+| `_j` | Comparison, Recommendation, Decision needed |
+| `_k` | the spike's report, Research gaps, open levers |
 
 ## Constraints
 - Stack (spec §5, quoted from `CLAUDE.md` § Stack): browser, Chrome-first, WebGL2, localhost. Model files are same-origin; the worker blocks foreign fetches (research §1).
