@@ -122,3 +122,4 @@
 - `agents/research/research_camera_overlay_2026-12-16.md` — global camera overlay S1 (2026-12-16, 200 lines): camera pipeline, composition order, scene-change survival, clip/inset, hotkeys, donor shape masks, 8 web refs, MengTo + cinematic skills §9–§10. Fresh.
 - `agents/system-designer/design_camera_overlay_2026-12-16.md` (+ `_b`…`_j`) — global camera overlay S2 (2026-12-16): variants A plate / B stage compositor (rec.) / C overlay scene, OverlayLook data, key C, gaps G1–G10. Current.
 - `agents/architecture-skeptic/skeptic_camera_overlay_2026-12-16.md` (+ `_b`–`_d`) — camera overlay skeptic (2026-12-16): HIGH C1 switch flash rate, MED C2–C5, LOW C6–C12, G2 closed, B over A. Current.
+- `agents/system-designer/design_camera_overlay_2026-12-16_response.md` (+ `_b`…`_g`) — camera overlay rev 2, skeptic response (2026-12-16): I-OV1 rate rule, want/shown/held, privacy fail-closed still. Current.

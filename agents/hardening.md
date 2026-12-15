@@ -116,3 +116,4 @@
 
 - **Emerald Gate (9.3, 2026-12-13):** the hall and the field repeat the frame's place (size 1, y .45) in their code; the hall marches only that triangle (`cut`). A frame moved or resized in E needs `cut` off. Bills 17–20 ms at scale 1 on the M4 (governor .6) → R13 profiles.
 - 2026-12-16 (skeptic camera overlay, outside the epic): ←/→ during a fade cuts the full stage at the key-press rate (`director.ts:161`), no 3/s limit on hand cuts. Check against the flash gate.
+- 2026-12-16 (camera overlay C12): the plate crop dims the scene edges (scene-inside looks); tune by eye after the build.
