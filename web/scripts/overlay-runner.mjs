@@ -1,11 +1,12 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
-// with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2). From web/:
+// with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3). From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
 // (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
-// remade or fetched when missing.
+// remade or fetched when missing. --root serves another tree's web/ (it needs its own node_modules and
+// public/mediapipe); fixtures, outputs and pin.base.json stay in this script's tree.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -342,13 +343,190 @@ async function base8hz({ page, port, mjpeg, control }) {
   }
 }
 
-const ROWS = { selftest: { run: selftest }, smoke: { run: smoke, browser: true }, 'base-8hz': { run: base8hz, browser: true, control: true } }
+// S0.3 (T-PIN1): overlay off = today's stage, as pixels. Each entry's scene is built afresh (a cut to NEUTRAL first:
+// a cut to the scene on stage keeps its instance) on a fixed clock with the analysis Off (the scenes read the idle
+// frame, every binding its stored value), so a scene that hashes alike in both passes of --capture is STABLE.
+// Order: the camera opens for the last entry only; before it the portal shows nobody.
+const NEUTRAL = 'builtin:calibration'
+const PIN = [
+  { id: 'builtin:tunnel' }, // a plain native
+  { id: 'builtin:show-frame' }, // native/frame
+  { id: SCENE }, // the HDR twin
+  { id: 'builtin:milk-geiss-untitled', luma: true }, // a MilkDrop preset: mean luma only, its visualizer comes from a pool
+  // (milkdrop/native.ts) with its last feedback and loads async (2 of 3 captures hashed it alike; luma .2347 or .2320)
+  { id: 'builtin:vs3-ink', luma: true }, // a vs3 scene: mean luma only, 1 of 10 passes drew it otherwise (luma .0366 vs .0369)
+  { id: 'builtin:toy-plasma' }, // a Shadertoy code
+  { id: 'builtin:tunnel-beauty-6' }, // a Synesthesia port (syn/): Tunnel's next in the playlist (by name), so the fade below runs between two ids
+  { id: 'builtin:tunnel', fade: true }, // → (the app's own keydown) from Tunnel into tunnel-beauty-6: mean luma only
+  { id: 'builtin:dj-over-tunnel', camera: true }, // the fake camera: its frames and mask run on the wall clock, so mean luma only
+]
+const pinKey = (e) => (e.fade ? `fade:${e.id}` : e.id)
+const PIN_FRAMES = 120 // the scene's frames; the hash is the last one's (the lost pin's frame 120)
+const FADE_AT = 30 // the fade entry's → key, this many frames in; the fade then runs 2 s (director fallbackTransition)
+const PIN_LUMA = 0.01 // a luma-only entry's tolerance (plan _b, plan_gpu_engine :329)
+const PIN_BASE = join(OUT, 'pin.base.json')
+// --control (E2): one constant of a STABLE entry's FS (native/tunnel's rings), so its hash must leave the base: exit 1.
+const PIN_MUTANT = { scene: 'builtin:tunnel', file: '/src/scenes/tunnel.ts', from: 'float rings = 0.55 + 0.45', to: 'float rings = 0.45 + 0.45' }
+
+/** The pin's fixed clock, an init script (plan A1: no product change). Each rAF callback and performance.now() get a
+ *  virtual ms: from __pinAt(ms) on, it steps 1000/60 once per real frame (null: the wall clock again). Math.random is
+ *  seeded (mulberry32), again at each __pinAt (MilkDrop's rand(), the fade's transition pick); the quality is 60 full
+ *  (no governor scale). */
+function fixedClock() {
+  const raf = requestAnimationFrame.bind(window)
+  let v = null
+  let real
+  let seen // the real frame v last stepped on
+  window.__pinAt = (ms) => {
+    v = ms
+    seen = real
+    a = 0x2545f491 // each entry draws the same numbers
+  }
+  window.requestAnimationFrame = (cb) =>
+    raf((t) => {
+      real = t
+      if (v !== null && t !== seen) [v, seen] = [v + 1000 / 60, t]
+      cb(v ?? t)
+    })
+  const wall = performance.now.bind(performance)
+  performance.now = () => v ?? wall() // the same clock: vs3's host times its draws by it, camera.ts's watchdog compares the two
+  let a = 0x2545f491
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  localStorage.setItem('vjw.quality', '60-full')
+}
+
+/** One entry on the fixed clock, each step after the app's draw (sample()'s rule): the clock to `t0` s and a cut to
+ *  NEUTRAL, then the cut to `id` (cutTo, the preset browser's path), so its first frame has dt 1/60 at t0 + 2/60. Then
+ *  `frames` frames: the 64×36 mean luma of each, the SHA-256 of the last at full size. `fadeAt` ≥ 0: the → keydown then. */
+const pinFrames = (page, args) =>
+  page.evaluate(
+    ({ id, t0, frames, fadeAt, neutral }) =>
+      new Promise((done, fail) => {
+        const stage = document.getElementById('stage')
+        const g = new OffscreenCanvas(64, 36).getContext('2d')
+        g.imageSmoothingQuality = 'high'
+        const { app } = window.__run
+        const out = { luma: 0 }
+        let k = -2
+        const step = () => {
+          if (k === -2) {
+            window.__pinAt(t0 * 1000)
+            app.cutTo(neutral, '')
+          } else if (k === -1) app.cutTo(id, '')
+          else {
+            g.drawImage(stage, 0, 0, 64, 36)
+            const d = g.getImageData(0, 0, 64, 36).data
+            for (let i = 0; i < d.length; i += 4) out.luma += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / (255 * 64 * 36 * frames)
+            if (k === fadeAt) {
+              out.to = app.director.peek()
+              dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }))
+            }
+          }
+          if (++k < frames) return requestAnimationFrame(loop)
+          const c = new OffscreenCanvas(stage.width, stage.height).getContext('2d')
+          c.drawImage(stage, 0, 0)
+          out.size = [stage.width, stage.height]
+          crypto.subtle.digest('SHA-256', c.getImageData(0, 0, stage.width, stage.height).data).then((h) => {
+            out.hash = [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
+            done(out)
+          }, fail)
+        }
+        const loop = () => {
+          try {
+            step()
+          } catch (e) {
+            fail(e) // else the evaluate waits for ever
+          }
+        }
+        requestAnimationFrame(loop)
+      }),
+    { ...args, neutral: NEUTRAL },
+  )
+
+/** The camera entry, on the wall clock: the fake camera's frames and the person's mask come in real time, so mean luma
+ *  only. The camera through the picker path, the scene held until the mask is in, then 2 s of luma. */
+async function pinCamera(page, mjpeg, id) {
+  await page.evaluate(() => window.__pinAt(null))
+  if (!(await camera(page, mjpeg)).fake) throw blocked(`pin: no fake camera for ${id}`)
+  await hold(page, id)
+  await page.waitForFunction(() => __run.camera.cam.stats.area > 0, null, { timeout: 20_000 }).catch(() => {
+    throw blocked(`pin: no person mask in 20 s on ${id}`)
+  })
+  await page.waitForTimeout(2000) // the mask's fade-in and the outline settle
+  return { luma: mean(await sample(page, 2)) }
+}
+
+/** One pass over PIN in a fresh page: the app started, its compile-all done (store.compiling set, then cleared), the
+ *  analysis Off, the stage held. */
+async function pinPass(page, port, mjpeg) {
+  await page.addInitScript(fixedClock)
+  await open(page, port)
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling !== null, null, { timeout: 10_000 }).catch(() => {}) // done already
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  await page.evaluate(() => __run.app.settings.patch({ analyser: 'off' }))
+  await hold(page, NEUTRAL)
+  const out = []
+  for (const [i, e] of PIN.entries()) {
+    console.error(`pin: ${pinKey(e)}`)
+    const r = e.camera
+      ? await pinCamera(page, mjpeg, e.id)
+      : await pinFrames(page, { id: e.id, t0: 1000 * (i + 1), frames: e.fade ? FADE_AT + 150 : PIN_FRAMES, fadeAt: e.fade ? FADE_AT : -1 })
+    out.push({ key: pinKey(e), ...r, luma: r4(r.luma), ...(e.luma || e.fade || e.camera ? { hash: undefined, lumaOnly: true } : {}) })
+  }
+  return { renderer: await page.evaluate(() => __run.caps.renderer), entries: out }
+}
+
+/** --capture: two passes, each in its own Chrome (a second page in one Chrome drew the portal and vs3 otherwise, on
+ *  each try); an entry hashed alike in both is STABLE (plan _b "Pin"). The base keeps the first pass's values. Else the
+ *  compare: every STABLE entry's hash = the base's, every other entry's mean luma within PIN_LUMA of it (E2: PIN ≥ 8). */
+async function pin({ page, newPage, port, mjpeg, control, capture, sha }) {
+  const served = control && (await mutant(page, PIN_MUTANT.file, PIN_MUTANT.from, PIN_MUTANT.to))
+  const a = await pinPass(page, port, mjpeg)
+  const replaced = served ? served() : 0
+  const ids = PIN.map(pinKey)
+  if (capture) {
+    await page.context().browser().close()
+    const b = await pinPass(await newPage(), port, mjpeg)
+    const entries = a.entries.map((e, i) => ({ ...e, stable: !e.lumaOnly && e.hash === b.entries[i].hash, luma2: b.entries[i].luma }))
+    // A luma-only entry that moved more than PIN_LUMA between the passes would fail a compare on this same tree.
+    const shaky = entries.filter((e) => !e.stable && Math.abs(e.luma - e.luma2) > PIN_LUMA).map((e) => e.key)
+    const checks = { pinIds: ids.length >= 8, stableAny: entries.some((e) => e.stable), lumaRepeats: !shaky.length }
+    if (Object.values(checks).every(Boolean)) writeFileSync(PIN_BASE, `${JSON.stringify({ sha, renderer: a.renderer, entries }, null, 1)}\n`)
+    return { renderer: a.renderer, base: PIN_BASE, stable: entries.filter((e) => e.stable).length, entries, shaky, checks }
+  }
+  if (!existsSync(PIN_BASE)) throw blocked(`no ${PIN_BASE}: run pin --capture`)
+  const base = JSON.parse(readFileSync(PIN_BASE, 'utf8'))
+  if (base.renderer !== a.renderer) throw blocked(`pin: the base is from ${base.renderer}, this GPU is ${a.renderer}`)
+  if (base.entries.map((e) => e.key).join() !== ids.join()) throw blocked('pin: the base holds another PIN list: run pin --capture')
+  if (control && !base.entries.find((e) => e.key === PIN_MUTANT.scene)?.stable) throw blocked(`pin --control: ${PIN_MUTANT.scene} is not STABLE in the base`)
+  const entries = a.entries.map((e, i) => {
+    const b = base.entries[i]
+    return { key: e.key, stable: b.stable, ok: b.stable ? e.hash === b.hash : Math.abs(e.luma - b.luma) <= PIN_LUMA, luma: e.luma, base: b.luma, hash: e.hash?.slice(0, 12) }
+  })
+  const failed = entries.filter((e) => !e.ok).map((e) => e.key)
+  return {
+    renderer: a.renderer,
+    base: { sha: base.sha, file: PIN_BASE },
+    mutant: control ? { scene: PIN_MUTANT.scene, file: PIN_MUTANT.file, replaced } : undefined,
+    stable: entries.filter((e) => e.stable).length,
+    entries,
+    failed,
+    checks: { pinIds: ids.length >= 8, stableHashes: entries.every((e) => !e.stable || e.ok), luma: entries.every((e) => e.stable || e.ok) },
+  }
+}
+
+const ROWS = { selftest: { run: selftest }, smoke: { run: smoke, browser: true }, 'base-8hz': { run: base8hz, browser: true, control: true }, pin: { run: pin, browser: true, control: true, capture: true } }
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
-async function inBrowser(run, { root, port, dir, control }) {
+async function inBrowser(run, { root, port, dir, control, capture, sha }) {
   const mjpeg = person()
   const server = await createServer({ root, cacheDir: join(OUT, 'vite-cache'), logLevel: 'warn', server: { port, strictPort: true, hmr: false } })
-  let browser
+  const browsers = []
   try {
     await audio(server)
     await server.listen().catch((e) => {
@@ -356,16 +534,21 @@ async function inBrowser(run, { root, port, dir, control }) {
     })
     // The fake camera only: there is no launch without these flags, so the real camera is never opened.
     const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${mjpeg}`, '--disable-audio-output']
-    browser = await chromium.launch({ channel: 'chrome', headless: true, args }).catch((e) => {
-      throw blocked(`chrome: ${e.message}`)
-    })
-    const page = await (await browser.newContext({ permissions: ['camera'] })).newPage()
     const errors = []
-    page.on('pageerror', (e) => errors.push(e.message))
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-    return { ...(await run({ page, port, dir, mjpeg, control })), errors: errors.slice(0, 5), errorCount: errors.length }
+    // Each page in its own Chrome: pin --capture's second pass then starts as cold as a compare run (one Chrome a run).
+    const newPage = async () => {
+      const browser = await chromium.launch({ channel: 'chrome', headless: true, args }).catch((e) => {
+        throw blocked(`chrome: ${e.message}`)
+      })
+      browsers.push(browser)
+      const page = await (await browser.newContext({ permissions: ['camera'] })).newPage()
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+      return page
+    }
+    return { ...(await run({ page: await newPage(), newPage, port, dir, mjpeg, control, capture, sha })), errors: errors.slice(0, 5), errorCount: errors.length }
   } finally {
-    await browser?.close()
+    for (const b of browsers) await b.close()
     await server.close()
   }
 }
@@ -384,14 +567,15 @@ try {
   const r = ROWS[row]
   if (!r) throw blocked(`no row "${row}": ${Object.keys(ROWS).join(', ')}`)
   if (opt.control && !r.control) throw blocked(`${row} has no --control`)
+  if (opt.capture && (!r.capture || opt.control)) throw blocked(`${row} has no --capture${opt.control ? ' with --control' : ''}`)
   mkdirSync(dir, { recursive: true })
-  report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control }) : await r.run()
+  report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control, capture: !!opt.capture, sha }) : await r.run()
   verdict = Object.values(report.checks).every(Boolean) ? 'PASS' : 'FAIL'
 } catch (e) {
   verdict = e.blocked ? 'BLOCKED' : 'FAIL'
   report.error = e.message ?? String(e)
 }
-const line = JSON.stringify({ row, verdict, sha, renderer: report.renderer ?? null, control: !!opt.control, ...report })
-if (existsSync(dir)) writeFileSync(join(dir, `${row}${opt.control ? '.control' : ''}.json`), `${line}\n`)
+const line = JSON.stringify({ row, verdict, sha, renderer: report.renderer ?? null, control: !!opt.control, capture: !!opt.capture, ...report })
+if (existsSync(dir)) writeFileSync(join(dir, `${row}${opt.control ? '.control' : opt.capture ? '.capture' : ''}.json`), `${line}\n`)
 console.log(line)
 process.exit({ PASS: 0, FAIL: 1, BLOCKED: 2 }[verdict])
