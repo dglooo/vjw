@@ -19,7 +19,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** RG1 closed, or `person.mp4` in place.
 - **Changed during implementation:** (1) M5: Chrome 159 labels the file-backed fake camera with the file's path (`…/scratchpad/cam/person.mjpeg`), never "fake". The PASS check is label = the mjpeg path that the runner gives Chrome, and the runner opens no other device. (2) RG4: the default headless Chrome (`channel: 'chrome'`) gets the real GPU (`ANGLE … Apple M4`), so no extra flag. (3) The ⚠️ `ssrLoadModule` assumption holds: `make-fx.mjs` writes `scratchpad/fx_audio/`. The person fetch uses `curl`, because Node 20's `fetch` ignores `HTTPS_PROXY`. (4) `--control` writes `<row>.control.json`, so it keeps the row's own JSON. (5) The core adds `maxSteps` (rule (a)'s 1 s windows), because the selftest's ramp case needs it.
 
-### S0.2 [ ] Row `base-8hz`, the jump, the mutant
+### S0.2 [x] Row `base-8hz`, the jump, the mutant
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the `exposure-8hz` scene of N2 as a row, with a control that proves the meter.
 - **Files:** `web/scripts/overlay-runner.mjs`.
@@ -33,6 +33,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** the control.
 - **Done:** GATES; RUN `base-8hz` exits 0; RUN `base-8hz --control` exits 0.
 - **Needs:** S0.1.
+- **RG2 (measured 2026-12-16, Apple M4, track playing, camera on, slew off, 1 s means):** exposures **0.25 and 4**, the finish's whole range (`finish.ts` EXPOSURE). Stage luma: 0.25 → .076 / .100 · 0.35 → .116 · 0.5 → .158 · 0.7 → .205 · 1 → .252 · 1.2 → .275 · 1.6 → .314 · 2 → .347 · 3 → .412 · 4 → .465 / .457. The gap between 0.25 and 4 is .36–.39. The gap between 0.5 and 4 is only .30.
+- **Changed during implementation:** (1) `WCAG` does not gate this path. With the plan's mutant (`const WCAG = 1e9;`, 1 replacement), the row still gives max 0 steps/s, so that control exits 1. `WCAG` caps ⚡ onsets only. The gate of the exposure path is the finish's light slew: `finish.ts` `slew()` moves exposure by at most ×/÷ `KNOBS.LIGHT_X` (4) per s (`vs3/chain.ts:25`). The control mutates `LIGHT_X: 4,` → `LIGHT_X: Infinity,` in `/src/vs3/chain.ts`. Each value then lands in one frame, and only the scene limiter's per-frame step (`TOY_STEP` .06) remains: max 9 steps/s, 80 steps for 80 sets. (2) `jump(page, input, a, b, ms, seconds)`: `input` is an input of the finish (the POST path only), and `seconds` bounds the run. It runs at the same time as `sample()` and a new `flashes()` (it reads `__flash` every frame). (3) `base-8hz` also opens the fake camera, because the portal draws the person. So `overlay-8hz` = this stage + the overlay. (4) ⚡ does not reach its cap on this track: 14 onsets in 10 s = 1.40/s, max 2 in a 1 s window. This is the fixture's kick rate: DnB two-step, kicks on 16th steps 0 and 6 = 1.45/s, max 2 per 1 s. (5) Mono vs stereo: the ⚡ path (the onset worklet, `analysis.ts:71-75`) averages the channels it receives. So the mono wav gives it the same signal as a stereo file with L = R. Only the splitter (`input.ts:18`, 2 discrete channels) reads R as silence. That silence goes to `waveLR` and the meter, and this scene reads neither. No stereo fixture is needed. (6) `--control` reaches the row as `control`. `smoke` now shares `frameMs()` and `mean()` with the new row. `SMOKE_SCENE` → `SCENE`.
 
 ### S0.3 [ ] Row `pin`
 Invoke the `ponytail` skill (full) before writing code.

@@ -1,5 +1,5 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
-// with the fake camera and the audio fixture. Rows: selftest (no browser), smoke. From web/:
+// with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2). From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
 // (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
@@ -61,6 +61,11 @@ const isProbe = (r, g, b) => r >= 247 && g <= 8 && b >= 247
 /** The value at quantile q of xs (nearest rank). */
 const pct = (xs, q) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(q * xs.length) - 1)]
 const r4 = (x) => Math.round(x * 1e4) / 1e4
+/** The animation-frame interval of samples [{ t }], p50 and p95 in ms (reported, never gated). */
+const frameMs = (xs) => {
+  const gaps = xs.slice(1).map((x, i) => (x.t - xs[i].t) * 1000)
+  return { p50: r4(pct(gaps, 0.5)), p95: r4(pct(gaps, 0.95)) }
+}
 
 // --- fixtures ---
 
@@ -179,6 +184,65 @@ const sample = (page, seconds) =>
     seconds * 1000,
   )
 
+/** `input` of the held scene's finish set to `a` and `b` in turn, one value every `ms` for `seconds`, through the panel's
+ *  edit path (gl/live.ts panel.setValue on edit.ts POST, a slider's). Returns the values set. */
+const jump = (page, input, a, b, ms, seconds) =>
+  page.evaluate(
+    async ({ input, a, b, ms, seconds }) => {
+      const [{ panel }, { POST }] = await Promise.all([import('/src/gl/live.ts'), import('/src/edit.ts')])
+      let n = 0
+      const set = () => panel.setValue(POST, input, n++ % 2 ? b : a)
+      set()
+      return new Promise((done) => {
+        const id = setInterval(() => {
+          if (n * ms < seconds * 1000) return set()
+          clearInterval(id)
+          done(n)
+        }, ms)
+      })
+    },
+    { input, a, b, ms, seconds },
+  )
+
+/** The ⚡ budget's allowed onsets seen over `seconds`: window.__flash (app.ts ?debug, live.ts flashOnsets) read each
+ *  animation frame. Its times are f.time, rAF's clock in s, as sample()'s `t`. */
+const flashes = (page, seconds) =>
+  page.evaluate(
+    (ms) =>
+      new Promise((done) => {
+        const seen = new Set()
+        const t0 = performance.now()
+        const frame = () => {
+          for (const t of window.__flash) seen.add(t)
+          if (performance.now() - t0 < ms) requestAnimationFrame(frame)
+          else done([...seen].sort((a, b) => a - b))
+        }
+        requestAnimationFrame(frame)
+      }),
+    seconds * 1000,
+  )
+
+/** Plan _b "Mutant": the served module `file` (a /src/ path) with every `from` replaced by `to`, through a Playwright
+ *  route; set it before open(). The returned check throws BLOCKED unless the page loaded it with ≥ 1 replacement. No
+ *  product code changes. */
+async function mutant(page, file, from, to) {
+  let n = null
+  await page.route(
+    (u) => u.pathname === file,
+    async (route) => {
+      const res = await route.fetch()
+      const text = await res.text()
+      const body = text.replaceAll(from, to)
+      n = text.split(from).length - 1
+      await route.fulfill({ response: res, body, headers: { ...res.headers(), 'content-length': String(Buffer.byteLength(body)) } }) // fulfill keeps the response's own length
+    },
+  )
+  return () => {
+    if (!n) throw blocked(`mutant: ${file} ${n === null ? 'never loaded' : `holds no "${from}"`}`)
+    return n
+  }
+}
+
 /** The share of probe pixels (isProbe) in `rect` (stage fractions), read at full size after the app's next draw. */
 const probeShare = (page, rect = { x: 0, y: 0, w: 1, h: 1 }) =>
   page.evaluate(
@@ -212,12 +276,13 @@ function selftest() {
   return { square, ramps, dip, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean) } }
 }
 
-const SMOKE_SCENE = 'builtin:cosmic-portal-hdr'
+const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
+const mean = (xs) => xs.reduce((s, x) => s + x.y, 0) / xs.length
 async function smoke({ page, port, dir, mjpeg }) {
   await open(page, port)
   await loadTrack(page, WAV)
   const { label, fake } = await camera(page, mjpeg)
-  await hold(page, SMOKE_SCENE)
+  await hold(page, SCENE)
   const xs = await sample(page, 5)
   const probe = await probeShare(page)
   await page.screenshot({ path: join(dir, 'stage.png') })
@@ -225,25 +290,62 @@ async function smoke({ page, port, dir, mjpeg }) {
     const { live, w, h } = __run.camera.cam
     return { renderer: __run.caps.renderer, cam: { live, w, h } }
   })
-  const luma = xs.reduce((s, x) => s + x.y, 0) / xs.length
-  const gaps = xs.slice(1).map((x, i) => (x.t - xs[i].t) * 1000)
+  const luma = mean(xs)
   return {
     renderer,
     label,
-    scene: SMOKE_SCENE,
+    scene: SCENE,
     cam,
     luma: r4(luma),
     frames: xs.length,
-    frameMs: { p50: r4(pct(gaps, 0.5)), p95: r4(pct(gaps, 0.95)) },
+    frameMs: frameMs(xs),
     probe: r4(probe),
     checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, camLive: cam.live, camW: cam.w > 0, luma: luma > 0 },
   }
 }
 
-const ROWS = { selftest: { run: selftest }, smoke: { run: smoke, browser: true } }
+// S0.2 (N2): the exposure-8hz scene, overlay off. The HDR twin's finish exposure jumps between EXPOSURE's two values
+// every SWAP_MS for JUMP_S; RG2: their stage luma lies ≥ .3 apart (.08–.10 vs .46, plan _e S0.2 note). PASS: rule (a).
+const EXPOSURE = [0.25, 4] // the finish's whole range (finish.ts EXPOSURE): 0.5 vs 4 is only .30 apart
+const SWAP_MS = 125
+const JUMP_S = 10
+async function base8hz({ page, port, mjpeg, control }) {
+  // --control: this path's gate is the finish's light slew (finish.ts slew(), ×/÷ KNOBS.LIGHT_X per s), not WCAG (that
+  // caps ⚡ onsets). At Infinity each value lands in one frame; the scene limiter's per-frame step alone lets 8 Hz through.
+  const served = control && (await mutant(page, '/src/vs3/chain.ts', 'LIGHT_X: 4,', 'LIGHT_X: Infinity,'))
+  await open(page, port)
+  const replaced = served ? served() : 0
+  await loadTrack(page, WAV)
+  const { label, fake } = await camera(page, mjpeg) // the portal shows the person: overlay-8hz's stage, less the overlay
+  await hold(page, SCENE)
+  const [xs, sets, seen] = await Promise.all([sample(page, JUMP_S), jump(page, 'exposure', ...EXPOSURE, SWAP_MS, JUMP_S), flashes(page, JUMP_S)])
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  const max = maxSteps(xs)
+  const [t0, t1] = [xs[0].t, xs.at(-1).t]
+  const fl = seen.filter((t) => t >= t0 && t <= t1)
+  return {
+    renderer,
+    label,
+    scene: SCENE,
+    key: 'post.exposure',
+    exposure: EXPOSURE,
+    swapMs: SWAP_MS,
+    sets,
+    mutant: replaced,
+    frames: xs.length,
+    luma: r4(mean(xs)),
+    maxStepsPerS: max,
+    steps: steps(xs),
+    flash: { onsets: fl.length, perS: r4(fl.length / (t1 - t0)), max1s: Math.max(0, ...fl.map((a) => fl.filter((b) => b >= a && b <= a + 1).length)) },
+    frameMs: frameMs(xs),
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...(control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 }) },
+  }
+}
+
+const ROWS = { selftest: { run: selftest }, smoke: { run: smoke, browser: true }, 'base-8hz': { run: base8hz, browser: true, control: true } }
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
-async function inBrowser(run, { root, port, dir }) {
+async function inBrowser(run, { root, port, dir, control }) {
   const mjpeg = person()
   const server = await createServer({ root, cacheDir: join(OUT, 'vite-cache'), logLevel: 'warn', server: { port, strictPort: true, hmr: false } })
   let browser
@@ -261,7 +363,7 @@ async function inBrowser(run, { root, port, dir }) {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-    return { ...(await run({ page, port, dir, mjpeg })), errors: errors.slice(0, 5), errorCount: errors.length }
+    return { ...(await run({ page, port, dir, mjpeg, control })), errors: errors.slice(0, 5), errorCount: errors.length }
   } finally {
     await browser?.close()
     await server.close()
@@ -283,7 +385,7 @@ try {
   if (!r) throw blocked(`no row "${row}": ${Object.keys(ROWS).join(', ')}`)
   if (opt.control && !r.control) throw blocked(`${row} has no --control`)
   mkdirSync(dir, { recursive: true })
-  report = r.browser ? await inBrowser(r.run, { root, port, dir }) : await r.run()
+  report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control }) : await r.run()
   verdict = Object.values(report.checks).every(Boolean) ? 'PASS' : 'FAIL'
 } catch (e) {
   verdict = e.blocked ? 'BLOCKED' : 'FAIL'
