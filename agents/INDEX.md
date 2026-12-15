@@ -119,3 +119,4 @@
 - `agents/system-designer/design_hw_profiles_2026-12-13_response.md` (+ _response2–5) — HW profiles rev 2: C1–C11 accepted; GPU-evidence governor rule (later split out to the optimisation epic), detection table. Current.
 - `agents/architecture-skeptic/skeptic_hw_profiles_2026-12-13_recheck.md` — recheck rev 2: C1–C11 closed; HIGH C17 (the new governor rule under-cuts) → lead split the rule out. Current.
 - `agents/planner/plan_hw_profiles_2026-12-13.md` (+ _cp, _s1, _s1_tests, _s2, _s3, _gates, _accept) — HW profiles plan: 3 steps, T-HW1–12, gate record. Current.
+- `agents/research/research_camera_overlay_2026-12-16.md` — global camera overlay S1 (2026-12-16, 200 lines): camera pipeline, composition order, scene-change survival, clip/inset, hotkeys, donor shape masks, 8 web refs, MengTo + cinematic skills §9–§10. Fresh.
