@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
-import { cutTo } from '../app'
+import { cutTo, director } from '../app'
 import { panel } from '../gl/live'
 import { library } from '../library'
 import { factory, factoryRefs, thumbUrl, type Preset } from '../presets'
@@ -34,8 +34,10 @@ export function Presets() {
   const close = () => store.patch({ browse: false })
   function pick(ref: string, p: Preset) {
     const at = panel.presetNode()
-    if (at?.ref === ref) panel.setValues(at.path, p.values, true)
-    else {
+    if (at?.ref === ref) {
+      panel.setValues(at.path, p.values, true)
+      director.handPreset() // the preset autopilot counts its phrase again from here
+    } else {
       const s = sceneOf(ref)
       if (s) cutTo(s.id, p.name)
     }

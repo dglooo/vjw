@@ -362,7 +362,10 @@ export function PresetSelect() {
         if (v === 'save') setNaming(true)
         else if (v === 'browse') store.patch({ browse: true })
         else if (v === 'delete') library.deletePreset(t.ref, t.now!.name)
-        else panel.setValues(t.path, t.list[+v].values, true)
+        else {
+          panel.setValues(t.path, t.list[+v].values, true)
+          director.handPreset() // the preset autopilot counts its phrase again from here
+        }
       }}
     >
       <option value={-1} disabled>
