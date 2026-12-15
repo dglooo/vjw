@@ -50,7 +50,7 @@ The lead fills this table. UNKNOWN is never PASS. The two S2 rows carry the lead
 | S2 skeptic | PASS | `architecture-skeptic` | `agents/architecture-skeptic/skeptic_camera_overlay_2026-12-16_recheck.md` + `_b` (0 BLOCKER/HIGH; open LOW: C12, N1, N2) | |
 | S2 matrix | PASS (delivered) | `test-architect` | `agents/test-architect/matrix_camera_overlay_2026-12-16.md` (31 tests) | |
 | S3 spike + user | UNKNOWN | lead · user | no spike was run: "planned directly" (STATE HEAD :12) | |
-| S4 coverage | UNKNOWN | `test-architect` | | |
+| S4 coverage | PASS (GAPS 6 + 13 → lead edits E1–E6, M1–M13 below) | `test-architect` | `agents/test-architect/coverage_camera_overlay_2026-12-16.md` §3 | |
 | S6 gates + AV QA | UNKNOWN | lead (runner) · `tester` | | |
 | S7 user | UNKNOWN | user | T-USER1: the look by eye in the app | |
 
@@ -62,3 +62,16 @@ Per-CP runner evidence (the lead adds SHA, command, exit code):
 | CP1 | UNKNOWN | |
 | CP2 | UNKNOWN | |
 | CP3 | UNKNOWN | |
+
+## Lead edits after S4 coverage (2026-12-16, binding on every step)
+Source: `agents/test-architect/coverage_camera_overlay_2026-12-16.md` §3. Each coder applies the edits that name its step; the edit text there is the rule.
+- **E1 = G1** (S2.5, CP2): add `overlay-still-ai --control` (mutant removes the `drawn()` wait in `still()`), must exit 1.
+- **E2 = G2** (S0.3, CP0): add `pin --control` (mutant changes one constant in one STABLE scene's FS), must exit 1. T-PIN1 pass rule = every STABLE hash = base, PIN list ≥ 8 ids (the old 33/33 is dead).
+- **E3 = G3** (S2.4, CP2): add `overlay-G --control` (mutant forces `editing` false in `overlay.ts`), must exit 1; keep the no-press run as a meter check.
+- **E4 = G4** (S1.1): T-OV1 asserts ramp-start spacing ≥ 0.5 s explicitly (the window count alone passes GAP .3).
+- **E5 = G5** (S1.1): T-OV4b = the overlay's own handles = 1 at every sample; `users.count()` ≥ 1 while held.
+- **E6 = G6** (S1.1, moved from S1.4): T-OV3b on `stepSwitch`: picture false at k = 1 → per 1/60 s step |Δk| ≤ 0.084; k never jumps to 0 in one step.
+- **M1–M13** accepted as written (coverage §3 Minor); the step each names applies it. M10: audio fixture = `scratchpad/fx_audio/dnb174-arr.wav` (regenerate with `web/scripts/make-fx.mjs`); scene for T-OV-8HZ = `builtin:cosmic-portal-hdr` with the `post.exposure` jump.
+- **R1 (lead decision):** `overlay-8hz` stays a hard CP1 gate (stage sum ≤ 3/s, WCAG). A FAIL is a design finding → `system-designer`; S2.3 (KeyC on pads) waits for it.
+- **Fixture (RG1):** `person.mp4` source = https://upload.wikimedia.org/wikipedia/commons/8/8b/Tobefree-gdi-klavierspiel-2018-03-01-forestdance-korobeiniki-prophecy-wansti.webm (CC BY-SA 4.0, T. Frei); the runner converts it to 1280×720 30 fps mp4 + mjpeg in `scratchpad/cam/` when missing.
+
