@@ -130,3 +130,4 @@
 - `agents/test-architect/coverage_camera_overlay_2026-12-16.md` — camera overlay S4 coverage (2026-12-16): GAPS 6 blocking + 13 minor, closed by lead edits in plan `_j`. Current.
 - `agents/system-designer/design_camera_tracking_2026-12-16.md` (+ `_b`…`_k`) — face + hand tracking S2 (2026-12-16): A same worker / B points lane (rec.) / C holistic, 15 sources, I-PT1, gaps G1–G13. Current.
 - `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16.md` (+ `_b`…`_e`) — face + hand tracking skeptic (2026-12-16): BLOCKED, HIGH C1–C3, MED C4–C7, LOW C8–C12; B over A; spike required. Current.
+- `agents/system-designer/design_camera_tracking_2026-12-16_response.md` (+ `_b`…`_k`) — face + hand tracking rev 2 (2026-12-16): C1–C12 accepted, I-PT1 rev 2, lane-pin guard, points off by default, spike M1–M9. Current.
