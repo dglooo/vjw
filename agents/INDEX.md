@@ -126,3 +126,4 @@
 - `agents/architecture-skeptic/skeptic_camera_overlay_2026-12-16_recheck.md` (+ `_b`) — camera overlay recheck (2026-12-16): PASS, C1 closed by I-OV1, LOW C12/N1/N2. Current.
 - `agents/test-architect/matrix_camera_overlay_2026-12-16.md` — camera overlay test matrix (2026-12-16): 31 tests (unit 16, browser 8, visual 2, perf 2 reported, manual 3). Current.
 - `agents/research/research_camera_point_tracking_2026-12-16.md` — face + hand landmark tracking S1 (2026-12-16, 88 lines): tasks-vision 1.2.2 landmarkers, costs, One Euro, trend refs. Fresh.
+- `agents/planner/plan_camera_overlay_2026-12-16.md` (+ `_b`…`_j`) — camera overlay S4 plan (2026-12-16): 16 steps, CP0–CP3, runner in git, gate record. Current.
