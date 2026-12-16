@@ -1,7 +1,8 @@
 // plan_camera_tracking S1.1 (design _response_e, skeptic C2): the pure lane's rules T-LANE1–6 = the mask lane's life as
 // camera.ts runs it today. A fake clock (`now` literals) and fake hosts whose `w` is two spies. The fake onData is
 // camera.ts's onMask bookkeeping (:334-342): a reply to the frame in flight marks the host masked; only the serving
-// host's data is kept (`kept`), and it clears failAt (a good reply, K-1).
+// host's data is kept (`kept`), and it clears failAt (a good reply, K-1). T-LANE8–9 (S3.2, skeptic C2): two Lane records,
+// the points lane beside the mask lane, one clock (camera.ts's tick() runs both).
 import { expect, test, vi } from 'vitest'
 import { INIT_MS, RETRY_MS, STUCK_MS } from './host'
 import { accept, fail, idle, life, retire, type Host, type Lane } from './lane'
@@ -213,4 +214,61 @@ test('T-LANE6 D2: the incoming host swaps in at its first reply; its first data 
   expect([l.slot, l.failAt]).toEqual([b, null])
   expect(b.w.terminate).not.toHaveBeenCalled()
   expect(l.onFail).not.toHaveBeenCalled()
+})
+
+test('T-LANE8 regression 2: not wanted, the lane retires; idle() is false while a busy host is leaving and true after its reply', () => {
+  const m = lane(false) // the mask lane: no host
+  const p = lane()
+  life(m, 0)
+  life(p, 0)
+  const a = p.slot!
+  accept(p, a, ready, 10)
+  send(a, 1, 20)
+  p.want = false // the camera stops
+  life(m, 30)
+  expect([idle(m), idle(p)]).toEqual([true, false]) // a tick() that reads idle(mask) only stops here and never retires a
+  life(p, 30)
+  expect([p.slot, p.next, p.leaving.has(a)]).toEqual([null, null, true])
+  expect(a.w.terminate).not.toHaveBeenCalled() // busy: on its reply
+  expect(p.onStop).toHaveBeenCalledTimes(1)
+  expect([idle(m), idle(p)]).toEqual([true, false])
+  accept(p, a, { type: 'points', id: 1, ms: 1 }, 40) // its reply
+  expect(a.w.terminate).toHaveBeenCalledTimes(1)
+  expect(p.onData).not.toHaveBeenCalled()
+  expect([idle(m), idle(p)]).toEqual([true, true])
+})
+
+test('T-LANE9 two lanes: a points failure calls the points onFail only; the mask lane slot, failAt and retry window stay', () => {
+  const m = lane(false) // the person layer comes after the points
+  const p = lane()
+  m.recycleMs = p.recycleMs = () => Infinity // no RECYCLE swap here
+  const tick = (now: number) => {
+    life(m, now)
+    life(p, now)
+  }
+  const why = 'points context lost: hands'
+  tick(0)
+  accept(p, p.slot!, { type: 'error', msg: why }, 10) // the first points failure: its respawn at once
+  tick(10)
+  accept(p, p.slot!, { type: 'error', msg: why }, 20) // the second: the next points spawn waits for 10 + RETRY_MS
+  m.want = true
+  tick(20)
+  expect(m.spawn).toHaveBeenCalledWith(20, false) // the mask lane spawns at once: the points window is not its own
+  const a = m.slot!
+  accept(m, a, ready, 30)
+  send(a, 1, 40)
+  accept(m, a, data(1), 50) // the mask lane serves
+  tick(10 + RETRY_MS) // no good points reply for STUCK_MS: the points onStop (K-1 rule 4); the points respawn
+  tick(10 + RETRY_MS + INIT_MS + 1) // it never replied: the watchdog
+  expect(vi.mocked(p.onFail).mock.calls).toEqual([[why], [why], ['stalled']])
+  expect(p.onStop).toHaveBeenCalledTimes(1)
+  expect(m.onFail).not.toHaveBeenCalled()
+  expect(m.onStop).not.toHaveBeenCalled()
+  expect(m.slot).toBe(a)
+  expect([m.failAt, m.nextSpawnAt, m.lastRetryAt]).toEqual([null, -Infinity, null])
+  const t = 10 + RETRY_MS + INIT_MS + 2
+  fail(m, a, 'mask', t) // the mask lane's first failure: its respawn at once (its own window)
+  tick(t)
+  expect(m.spawn).toHaveBeenCalledTimes(2)
+  expect(m.onFail).toHaveBeenCalledWith('mask')
 })

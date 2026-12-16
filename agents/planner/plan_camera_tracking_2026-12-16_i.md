@@ -21,7 +21,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Spike port:** `git show 18d7e99:web/src/camera/segment.worker.ts`, the block "SPIKE D2 … the points arm" (`makePoints`, `ptCanvas`, `ptLost`). Leave out the GPU delegate, the holistic task, `numHands` as an option and the `probe` message.
 - **Changed during implementation:** (1) RG1: the official pages [H], [F] now link Hugging Face (`litert-community`), not MediaPipe's storage; `models.mjs` uses those URLs. Both hosts serve the same bytes (SHA-256 equal to the files on disk). (2) The synthetic arm's `ready` carries `edges` too: it imports the package for the static lists, but loads no model and fetches nothing. The missing-model check skips a scripted init. (3) The ⚠️ holds: Chrome's fake camera timestamps rise through the clip loop, on the wall clock (2 s clip, 8 s, 241 frames, 0 backward steps; `scratchpad/tracking-s31/ts.json`). The script stays on `frame.timestamp`. (4) The lost context answers exactly `points context lost: hands` (no stack). `faulty()` runs before the points branch, so the other probe faults work in a points worker too.
 
-### S3.2 [ ] `route()` + T-LANE7–9
+### S3.2 [x] `route()` + T-LANE7–9
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the frame rule for two hosts, and the two-lane rules, in node, before `camera.ts` uses them.
 - **Files:** `web/src/camera/host.ts`, `web/src/camera/host.test.ts`, `web/src/camera/lane.test.ts`.

@@ -1,5 +1,5 @@
 // Host health (CP1 contract rev 2, K-1 + N-3): the [R0] knobs and two pure seams, testable in node. camera.ts's tick()
-// is their only caller (design § K-1 closure). Also shows(), the frame rule of camera.ts's upload().
+// is their only caller (design § K-1 closure). Also shows() and route(), the frame rule of camera.ts's upload().
 export const STUCK_MS = 1000 // [R0] after its first mask, a host's oldest unanswered request older than this = stalled (89× the clip p95)
 export const INIT_MS = 10_000 // [R0] before its first mask, a host's spawn older than this = stalled (40× the measured start)
 export const RETRY_MS = 5000 // [R0] a host that keeps dying respawns at most once per this
@@ -30,3 +30,18 @@ export function retryAt(now: number, lastRetryAt: number | null): number {
  *  the busy host cannot take is dropped, so the image runs at the mask rate. Off, every frame shows: the mask trails by
  *  up to two mask periods. */
 export const shows = (align: boolean, busy: boolean) => !align || !busy
+
+/** What route() reads of a host (lane.ts's Host fits). */
+export interface HostState {
+  ready: boolean
+  inFlight: number
+}
+
+/** upload()'s frame rule for two hosts (CP3, design _response_e): `show` = the frame uploads into cam.tex, `mask` /
+ *  `points` = a clone goes to that host. `show` reads the mask host only, so a busy points host never slows the image;
+ *  with no ready mask host every frame shows. The points host takes only a shown frame: its result belongs to a frame
+ *  on screen. RECYCLE's incoming host keeps its own rule in upload(). */
+export function route(mask: HostState | null, points: HostState | null, align: boolean): { mask: boolean; points: boolean; show: boolean } {
+  const show = !mask?.ready || shows(align, mask.inFlight !== 0)
+  return { mask: !!mask?.ready && !mask.inFlight, points: show && !!points?.ready && !points.inFlight, show }
+}
