@@ -28,6 +28,7 @@ function lane(want = true) {
     wanted: () => l.want,
     recycleMs: () => MS,
     spawn: vi.fn((now: number) => host(now)),
+    onSwap: vi.fn(),
     onData: vi.fn((h: Host, m: FromWorker) => {
       if (m.type !== 'mask' || m.id !== h.inFlight) return
       h.inFlight = 0
@@ -185,6 +186,7 @@ test('T-LANE6 D2: the incoming host swaps in at its first reply; its first data 
   accept(l, a, data(1), 30)
   life(l, MS + 1)
   const b = l.next!
+  expect(vi.mocked(l.spawn).mock.calls).toEqual([[0, false], [MS + 1, true]]) // S1.2 seam: camMask.model vs the recycle log
   accept(l, b, ready, MS + 2)
   life(l, MS + 3)
   expect(l.slot).toBe(a) // ready is not a reply to a frame: no swap yet
@@ -194,6 +196,7 @@ test('T-LANE6 D2: the incoming host swaps in at its first reply; its first data 
   expect(l.kept).toEqual([1]) // dropped: a still serves
   life(l, MS + 6) // the swap
   expect([l.slot, l.next, l.leaving.has(a)]).toEqual([b, null, true]) // a was busy: it retires on its reply
+  expect(vi.mocked(l.onSwap).mock.calls).toEqual([[MS + 6]]) // S1.2 seam: once, at the swap (camMask.recycleCount)
   accept(l, a, data(2), MS + 7)
   expect(a.w.terminate).toHaveBeenCalledTimes(1)
   send(b, 4, MS + 8)

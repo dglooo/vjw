@@ -10,7 +10,8 @@
 import { bindFramebufferInfo, createFramebufferInfo, createTexture, resizeFramebufferInfo } from 'twgl.js'
 import { fullscreenProgram, gl, stage } from '../gl/engine'
 import { store, type UiSnapshot } from '../store'
-import { RECYCLE_MS, retryAt, shows, stalled, STUCK_MS, type HostClock } from './host'
+import { RECYCLE_MS, shows } from './host'
+import { accept, idle, life, type Host, type Lane } from './lane'
 import { halfToU8 } from './metrics'
 import { FGF_EPS, FGF_R, gate } from './smooth'
 import type { Gate, MaskStats } from './smooth'
@@ -208,58 +209,65 @@ export const camPlateMs: number[] = []
 export const camAlign = { on: true }
 export const camGate: Gate = { area: 0, held: 0 } // S1.1: the gate's state — the EMA's k (D2); presence reads its area (D3)
 
-interface Host extends HostClock {
-  w: Worker
-  ready: boolean // its 'ready' reply: frames go to it from then on
-  inFlight: number // the frame id in flight, 0 = idle
-}
-let slot: Host | null = null // serving
-let next: Host | null = null // RECYCLE's incoming (D2 make-before-break): inits beside the slot, swaps in at its first mask
-const leaving = new Set<Host>() // retired with a frame in flight: terminated on its reply, or by the watchdog (K-6)
 let fresh: MaskMsg | null = null // a mask back, for the next tick
 let imageFresh = false // cam.tex changed since the last tick: the ref pass runs
 let refAt = 0
 let nextId = 0
-let nextSpawnAt = -Infinity // tick spawns no host before this (K-1 rule 2)
-let lastRetryAt: number | null = null // the last granted respawn: retryAt's window (N-3); only fail() writes it
-let failAt: number | null = null // the serving host's last failure, until a good mask: STUCK_MS later → resetMask()
 let acc = 0 // main-thread ms of the camera frame in progress: the rVFC callback + onMask + tick (K-9's mainMs)
 let camFbo: WebGLFramebuffer | null = null // readCam's attachment of cam.tex
 
-function spawn(now: number): Host {
-  const h: Host = { w: new SegmentWorker(), ready: false, masked: false, born: now, sentAt: null, inFlight: 0 }
-  h.w.onmessage = (e: MessageEvent<FromWorker>) => onMsg(h, e.data)
-  h.w.onerror = (e) => {
-    e.preventDefault() // fail() logs it once; uncancelled, it would also surface as the page's uncaught error
-    onMsg(h, { type: 'error', msg: `crashed: ${e.message || 'worker error'}` })
+function spawn(now: number, incoming: boolean): Host {
+  const w = new SegmentWorker()
+  const h: Host = { w, ready: false, masked: false, born: now, sentAt: null, inFlight: 0 }
+  w.onmessage = (e: MessageEvent<FromWorker>) => {
+    const m = e.data
+    accept(mask, h, m, performance.now())
+    if (m.type === 'ready' && h === mask.slot) {
+      camMask.ready = m.info
+      camMask.readyAt = performance.now()
+    }
   }
-  h.w.postMessage({ type: 'init', model: camHost.model, delegate: camHost.delegate, base: camHost.base, fault: camHost.fault } satisfies ToWorker)
+  w.onerror = (e) => {
+    e.preventDefault() // fail() logs it once; uncancelled, it would also surface as the page's uncaught error
+    // through accept, not fail(): a retired host's crash only terminates it, a stopped host's is dropped (K-6)
+    accept(mask, h, { type: 'error', msg: `crashed: ${e.message || 'worker error'}` }, performance.now())
+  }
+  w.postMessage({ type: 'init', model: camHost.model, delegate: camHost.delegate, base: camHost.base, fault: camHost.fault } satisfies ToWorker)
   if (camHost.fault !== 'dead') camHost.fault = '' // a probe fault hits one host; `dead` hits every host (B3)
   camMask.hosts++
+  if (incoming) console.info(`cam: recycle started — a new ${camHost.model} ${camHost.delegate} worker initialises beside the old`)
+  else camMask.model = camHost.model
   return h
 }
 
-/** A host stop (K-6): it gets no new frame; an idle one is terminated at once, a busy one on its reply. */
-function retire(h: Host) {
-  if (h.inFlight) leaving.add(h)
-  else h.w.terminate()
-}
-
-/** The one failure path (K-1): an error reply, the worker's onerror, the watchdog. The host is terminated at once and
- *  the image takes the raw path (no host ready); the respawn waits for retryAt (N-3). Never throws (D7). */
-function fail(h: Host, why: string, now: number) {
-  h.w.terminate()
-  h.inFlight = 0
-  h.sentAt = null
-  if (h === slot) {
-    slot = null
+/** The mask lane: lane.ts runs its host's life (K-1, K-3, K-6, K-11), one host while mask users > 0 && cam.live.
+ *  camMask's model is set at the slot's spawn, ready/readyAt at its ready; all three null when it fails or the lane
+ *  stops. */
+const mask: Lane = {
+  slot: null,
+  next: null,
+  leaving: new Set(),
+  failAt: null,
+  nextSpawnAt: -Infinity,
+  lastRetryAt: null,
+  wanted: () => count() > 0 && cam.live,
+  recycleMs: () => camHost.recycleMs,
+  spawn,
+  onSwap: (now) => {
+    camMask.recycleCount++
+    console.info(`cam: recycle ${camMask.recycleCount} — ${camHost.model} ${camHost.delegate} is live after ${Math.round(now - mask.slot!.born)} ms, the old host retired`)
+  },
+  onData: onMask,
+  onStop: () => {
+    // the lane stopped: no slot. K-1 rule 4's stop keeps a respawned slot's (with no slot they are null already)
+    if (!mask.slot) camMask.model = camMask.ready = camMask.readyAt = null
+    resetMask()
+  },
+  onFail: (why) => {
     cam.error = why
     publish()
-    failAt = now
     camMask.model = camMask.ready = camMask.readyAt = null
-  } else next = null // RECYCLE's incoming: the old host keeps serving
-  nextSpawnAt = lastRetryAt = retryAt(now, lastRetryAt)
-  console.warn(`cam: host failed (${why}) — terminated; the next spawn in ${Math.round(nextSpawnAt - now)} ms`)
+  },
 }
 
 /** K-4 + N-2: no mask. The gate's area and held 0 (presence 0), empty stats, and BOTH EMA targets cleared: cam.mask
@@ -275,70 +283,16 @@ function resetMask() {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 }
 
-/** The host's life (K-1, K-3, K-6, K-11): one is wanted while mask users > 0 && cam.live; the watchdog fails a
- *  stalled one (host.ts). */
-function hostLife(now: number) {
-  for (const h of leaving)
-    if (stalled(h, now)) {
-      h.w.terminate()
-      leaving.delete(h)
-    }
-  if (slot && stalled(slot, now)) fail(slot, 'stalled', now)
-  if (next && stalled(next, now)) fail(next, 'stalled', now)
-  if (failAt !== null && now - failAt > STUCK_MS) {
-    failAt = null // no good mask within STUCK_MS of the failure: no frozen ghost stays on screen (K-1 rule 4)
-    resetMask()
-  }
-  if (count() > 0 && cam.live) {
-    if (next?.masked) {
-      // D2 make-before-break: the incoming's first mask is back; the old host retires (on its in-flight reply)
-      if (slot) retire(slot)
-      slot = next
-      next = null
-      camMask.recycleCount++
-      console.info(`cam: recycle ${camMask.recycleCount} — ${camHost.model} ${camHost.delegate} is live after ${Math.round(now - slot.born)} ms, the old host retired`)
-    }
-    if (!slot) {
-      if (now >= nextSpawnAt) {
-        slot = spawn(now)
-        camMask.model = camHost.model
-      }
-    } else if (!next && now - slot.born > camHost.recycleMs && now >= nextSpawnAt) {
-      next = spawn(now)
-      console.info(`cam: recycle started — a new ${camHost.model} ${camHost.delegate} worker initialises beside the old`)
-    }
-  } else if (slot || next) {
-    if (next) retire(next)
-    if (slot) retire(slot)
-    slot = next = null
-    camMask.model = camMask.ready = camMask.readyAt = null
-    resetMask() // segmentation stops (not a RECYCLE swap): person layers empty, presence 0 (K-4)
-  }
-}
-
-function onMsg(h: Host, m: FromWorker) {
-  if (leaving.delete(h)) return h.w.terminate() // retired: terminated on its reply (K-6)
-  if (h !== slot && h !== next) return // a stopped host's straggler
-  if (m.type === 'ready') {
-    h.ready = true
-    if (h === slot) {
-      camMask.ready = m.info
-      camMask.readyAt = performance.now()
-    }
-  } else if (m.type === 'error') fail(h, m.msg.split('\n')[0], performance.now()) // the stack's first line
-  else onMask(h, m)
-}
-
 function onMask(h: Host, m: MaskMsg) {
   const t0 = performance.now()
   if (m.id !== h.inFlight) return
   h.inFlight = 0
   h.sentAt = null
   h.masked = true
-  if (h !== slot) return // RECYCLE's incoming: tick swaps it in; this first mask is dropped
+  if (h !== mask.slot) return // RECYCLE's incoming: tick swaps it in; this first mask is dropped
   cam.error = null // a good mask (K-1)
   publish()
-  failAt = null
+  mask.failAt = null
   fresh = m // two masks inside one rAF: the newer wins
   camMask.workerMs.push(m.ms)
   camMask.ts.push(t0)
@@ -407,11 +361,11 @@ function refPass(now: number) {
 /** Once per rAF in app.ts's frame, before render() (D1): the host's life, then the GL (the mask, the EMA pass at the
  *  gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
 export function tick(now: number) {
-  if (!cam.live && !slot && !next && !leaving.size && !fresh && !imageFresh) return // no camera: one test per frame
+  if (!cam.live && idle(mask) && !fresh && !imageFresh) return // no camera: one test per frame
   const t0 = performance.now()
   const gpu = fresh !== null || imageFresh
   try {
-    hostLife(now)
+    life(mask, now)
     if (gpu) timed(camGpuMs, () => camGl(now))
   } catch (e) {
     console.error('cam: tick threw, the loop goes on (D7):', e)
@@ -489,7 +443,7 @@ function uploadTex(src: TexImageSource, w: number, h: number) {
 /** The rVFC callback: the raw upload, or the frame to the idle host and into cam.tex by shows(). */
 function upload() {
   const t0 = performance.now()
-  const s = slot?.ready ? slot : null
+  const s = mask.slot?.ready ? mask.slot : null
   if (!s) {
     // no host ready (none wanted, or still initialising): the image runs at video rate, no mask
     if (camStat.path === 'frame') {
@@ -500,7 +454,7 @@ function upload() {
   } else {
     // With a host the frame is a VideoFrame, so the &upload= A/B applies only to the base arms (S0.3).
     const vf = new VideoFrame(video)
-    const nx = next?.ready && !next.inFlight ? next : null // RECYCLE's incoming builds its first mask at video rate
+    const nx = mask.next?.ready && !mask.next.inFlight ? mask.next : null // RECYCLE's incoming builds its first mask at video rate
     const busy = s.inFlight !== 0 // one frame in flight
     if (!busy) send(s, vf.clone())
     if (nx) send(nx, vf.clone())
