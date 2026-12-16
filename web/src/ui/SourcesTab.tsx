@@ -145,7 +145,9 @@ export function SourcesTab() {
   const root = useRef<HTMLDivElement>(null)
   // The loop reads the live `src` every frame, but `els` is captured once per run: restart it when the meter *set*
   // changes (a band added or removed), not on every settings change (a gain drag re-renders but the set is the same).
-  const idsKey = sourceGroups(s.custom).map((g) => g.ids.join()).join(' ')
+  const pts = useSyncExternalStore(store.subscribe, () => store.getSnapshot().camPoints) // tracking L11: no hands / face meters while the points switch is off
+  const groups = sourceGroups(s.custom, pts)
+  const idsKey = groups.map((g) => g.ids.join()).join(' ')
   useEffect(() => {
     const els = root.current?.querySelectorAll<HTMLMeterElement>('[data-src]') ?? []
     let raf = 0
@@ -193,7 +195,7 @@ export function SourcesTab() {
         <span>analyser</span>
         <AnalyserSelect />
       </label>
-      {sourceGroups(s.custom).map((g) => {
+      {groups.map((g) => {
         const all = g.ids.every((id) => s.mute.includes(id))
         const rows = g.ids.map((id) => {
           const band = id.startsWith('u:') ? custom(id) : undefined

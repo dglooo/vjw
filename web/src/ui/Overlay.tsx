@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type But
 import { director, meter, resumeAi, setEditor, setShader, settings, switchProfile } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
-import { allowCameras, selectCamera, setVideo } from '../camera/camera'
+import { allowCameras, selectCamera, setCamPoints, setVideo } from '../camera/camera'
 import { LOOKS, setCamLook, setCamOverlay } from '../camera/overlay'
 import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
@@ -284,6 +284,16 @@ export function Overlay() {
                 {n}
               </button>
             ))}
+            {/* tracking S4.1 (rev 2 §R5): the app-wide points switch, kept in vjw.camPoints; no key, no pad */}
+            <button aria-pressed={s.camPoints} onClick={() => setCamPoints(!s.camPoints)}>
+              Hand + face points {s.camPoints ? 'on' : 'off'}
+            </button>
+            {s.camPoints && s.camLive && s.ptsError && (
+              // as the camera's own line: the points host's failure while the lane is wanted
+              <p className="err" role="status">
+                {s.ptsError.startsWith('Model missing') ? s.ptsError : `Points stopped (${s.ptsError}), retrying`}
+              </p>
+            )}
             <h3>Clips</h3>
             <span className="line">
               <ClipsFolder />

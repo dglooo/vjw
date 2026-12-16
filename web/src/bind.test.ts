@@ -140,6 +140,11 @@ describe('the camera points sources (tracking S2.6, design P6)', () => {
     for (const p of Object.values(PRESETS)) for (const [k, v] of Object.entries(p.map)) expect(pointBits(k) || pointBits(v), `${p.name} ${k}`).toBe(0)
   })
 
+  test('L11: points false (the switch off) drops the hands and face groups only', () => {
+    const custom = [{ id: 'u:1', name: '8k' }]
+    expect(sourceGroups(custom, false)).toEqual(sourceGroups(custom).filter((g) => g.label !== 'hands' && g.label !== 'face'))
+  })
+
   test('T-PT9 (C9): with the analyser off pinchL reads 0 and handLX .5: every X / Y id .5, the rest 0', () => {
     const s: Sources = Object.fromEntries([...HAND, ...FACES].map((id) => [id, 0.9]))
     gain(s, { sens: {}, mute: [], analyser: 'off' })

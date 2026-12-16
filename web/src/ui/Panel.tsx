@@ -3,7 +3,7 @@ import { director, settings } from '../app'
 import { activePreset } from '../audio/settings'
 import { PRESETS, type PresetId } from '../audio/presets'
 import { BAND_COUNT } from '../audio/energy'
-import { BIND_DEFAULTS, bindable, PHASES, sourceGroups, type Binding, type Shape } from '../bind'
+import { BIND_DEFAULTS, bindable, PHASES, pointBits, sourceGroups, type Binding, type Shape } from '../bind'
 import { defaults, LAYERS_MAX, TEXT_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneId } from '../doc'
 import { POST } from '../edit'
 import { catalog, toyDef } from '../fx/catalog'
@@ -101,6 +101,7 @@ function AutoHint({ source }: { source: string }) {
 export function Param({ label, bind, children }: { label: string; bind?: Bindable; children: ReactNode }) {
   const [b, show] = useState(bind?.init) // what is drawn: bound or not, and whether the source takes a shape
   const s = useSyncExternalStore(settings.onChange, settings.get) // the custom bands in the select
+  const pts = useSnap('camPoints') // tracking L11: the hands / face groups while the points switch is on
   const send = (x: Binding | undefined, redraw = false) => {
     panel.setBinding(bind!.path, bind!.k, x ?? null)
     if (redraw) show(x)
@@ -138,7 +139,8 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
           <div className="src">
             {/* keyed by the mode: a clock lists no phase source, and turning one on may move the source to bass */}
             <select key={b.clock ? 'clock' : 'level'} aria-label="Source" defaultValue={b.source} onChange={(e) => send(withSource(now(), e.target.value), true)}>
-              {sourceGroups(s.custom).map((g) => (
+              {/* a binding already on a point id keeps its groups, so the select shows its real source */}
+              {sourceGroups(s.custom, pts || pointBits(b.source) > 0).map((g) => (
                 <optgroup key={g.label} label={g.label}>
                   {g.ids.map((sid, i) =>
                     b.clock && PHASES.includes(sid) ? null : (
