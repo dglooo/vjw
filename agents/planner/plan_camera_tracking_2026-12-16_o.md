@@ -7,7 +7,7 @@ The lead fills this table. S2 and the S-R4 row are prefilled from recorded evide
 |---|---|---|---|---|
 | S2 skeptic | PASS (with findings) | `architecture-skeptic` | `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16_recheck.md` + `_recheck_b.md`: C1–C12 closed, no open BLOCKER / HIGH. N1 (MED): lead arbitration in STATE HEAD :13, test P-N1 | none |
 | S3 spike, rule S-R4 | PASS | spike coder, lead | `agents/research/_adhoc/tracking_spike_2026-12-16.md` (M4, "Rules"); branch `worktree-agent-a32031db71243e1a4` 18d7e99, row `pts-loss` exit 0 | none |
-| S3 spike, rule S-R1 | UNKNOWN | lead | the spike voided 10 of 11 rows (S-R0). Closes with S0.0, then with `points-rate` at CP3 | |
+| S3 spike, rule S-R1 | UNKNOWN | lead | the spike voided 10 of 11 rows (S-R0). S0.0 2026-12-16: two lead runs, both1 VOID twice (off arms drift 16.7–30 fps even with `--pin 0.75`); row `hands` SR1 HOLDS. Stays UNKNOWN; closes with `points-rate` at CP3 (`scratchpad/tracking-spike/pts-rate/`) | |
 | S4 coverage | PASS (GAPS 10 → lead edits L1–L10 below) | `test-architect` | `agents/test-architect/coverage_camera_tracking_2026-12-16.md` §5 | |
 | S6 gates + runner rows | UNKNOWN | lead | the CP5 commands (part `_d`) | |
 | S6 AV QA | UNKNOWN | `tester` | | |

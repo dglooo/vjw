@@ -2,7 +2,7 @@
 
 ## Steps
 
-### S0.0 [ ] The S-R1 rerun (the LEAD runs it; no coder, no code)
+### S0.0 [x] The S-R1 rerun (the LEAD runs it; no coder, no code)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rule S-R1 gets a verdict on an idle machine.
 - **Files:** none. Nothing is ported into `dev` first (PP1).
@@ -23,6 +23,7 @@ cd /Users/shaixee/Codered/Veejay-Wizard/.claude/worktrees/agent-a32031db71243e1a
 
 - Rows `both2`, `hands`, `handsGPU` are data for levers L5 and D4. No rule of this plan reads them.
 - **Depends:** nothing.
+- **Done 2026-12-16 (lead):** run 1 (no pin) all four rows SR0 VOID (both1 dMask +0.375, governor scale drifted .726 vs .75). Run 2 `--pin 0.75`: both1 VOID (dMask −1.09), both2 VOID (−2.51), **hands SR0 ok / SR1 HOLDS** (−0.28), handsGPU VOID (−0.16); off arms 16.7 / 27.4 / 29.2 / 30.0 / 20.0 fps (the first and last off arms sag). Two void runs → **S-R1 UNKNOWN**, the build goes on; CP3 `points-rate` is the hard gate. Evidence `scratchpad/tracking-spike/pts-rate/` (`pts-rate.json`, `pts-rate.pin.json`, `s00-run1.log`, `s00-run2-pin.log`).
 
 ### S0.1 [ ] Runner row `lane-pin` + `--control`, on the unmoved `camera.ts`
 Invoke the `ponytail` skill (full) before writing code.
