@@ -35,3 +35,4 @@ Invoke the `ponytail` skill (full) before writing code.
 4. The row's JSON `verdict` (`none` / `hold`) replaces the runner's PASS / UNKNOWN in the JSON line, because the runner spreads the row's fields after its own. The exit code keeps the runner verdict.
 5. Extra JSON fields: `ids` (every vs3 id, also with `--limit`), and per scene `s` (wall seconds) and `load`.
 6. The stereo file is made in `audio()` (every browser row, only when missing) with ffmpeg (`pan=stereo|c0=c0|c1=0.25*c0`), not in `make-fx.mjs`. Checked: left = `WAV` bit for bit, right = `WAV` × 0.25 within 0.5 LSB.
+7. (S0.2, lead fix for drift 3) Each `m-rg1` phase now starts with `seek()`: the player jumps to `DROP_S` = 34.2 s (the drop, 34.10–45.14 s), then waits 0.5 s. All three phases of every scene hear the same 10 s of the drop. The settle and the cut to `NEUTRAL` still hear whatever plays. Run at S0.2: `m-rg1 --limit 2` exit 0, 37.8 s a scene.
