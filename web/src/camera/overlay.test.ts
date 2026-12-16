@@ -1,8 +1,13 @@
 // plan_camera_overlay S1.1: the switch and its flash bound (I-OV1, _response_c §R1; §R2, _response_e) and the one mask
 // handle on the real users.count(). Fake clock, 60 steps/s. Matrix T-OV1–T-OV5a, T-OV8; coverage edits E4–E6, M1, M2.
-import { afterEach, expect, test } from 'vitest'
-import { hold, LOOKS, stepSwitch, type Switch, type SwitchIn } from './overlay'
+// S1.4: the plate's uniforms (T-OV6, plan-local P-UV1) and the slot's draw call (P-DRAW1).
+import { afterEach, expect, test, vi } from 'vitest'
+import { cam } from './camera'
+import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
+
+const engine = vi.hoisted(() => ({ draw: vi.fn(), info: { program: 'plate' } }))
+vi.mock('../gl/engine', () => ({ VS: '', program: () => engine.info, draw: engine.draw })) // takes the page's canvas + WebGL at import
 
 const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
 const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
@@ -147,4 +152,45 @@ test('T-OV8: a pick while k = 1 (card → corner) keeps card until k = 0, then r
   const changes = out.filter((o, i) => o.s.shown !== (i ? out[i - 1].s.shown : 'card'))
   expect(changes.map((o) => [o.s.shown, o.s.k])).toEqual([['corner', 0]]) // one look change, at k = 0
   expect(out.at(-1)!.s).toMatchObject({ k: 1, shown: 'corner' })
+})
+
+const STAGE = { w: 1280, h: 720 }
+const CAM = { w: 1280, h: 720, mirror: false }
+
+test('T-OV6: every plate uniform is finite: each row × k 0, .5, 1 × camera on, mirrored, off; a zero-size frame and stage', () => {
+  const nums = (u: Record<string, unknown>) => Object.values(u).flatMap((v) => (typeof v === 'number' ? [v] : Array.from(v as ArrayLike<number>)))
+  const zero = { ...LOOKS.card, frame: { ...LOOKS.card.frame, size: 0 } }
+  const bad: string[] = []
+  for (const [name, look] of [...Object.entries(LOOKS), ['zero-size', zero] as const])
+    for (const k of [0, 0.5, 1])
+      for (const camera of [CAM, { ...CAM, mirror: true }, { w: 0, h: 0, mirror: false }])
+        for (const stage of [STAGE, { w: 0, h: 0 }])
+          if (!nums(plateUniforms(look, k, stage, camera)).every(Number.isFinite)) bad.push(`${name} k ${k} cam ${camera.w}${camera.mirror ? 'm' : ''} stage ${stage.w}`)
+  expect(bad).toEqual([])
+})
+
+test('P-UV1: k 0 is the identity, no light; the picture fits the box on the stage (cutout, half), mirrored by the flag; the scene placed by its row; the picture share is k (N1)', () => {
+  const at = (xf: number[], x: number, y: number) => [x * xf[0] + xf[2], y * xf[1] + xf[3]]
+  const close = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 3))
+  expect(plateUniforms(LOOKS.window, 0, STAGE, CAM)).toMatchObject({ uView: [1, 1, 0, 0], uBack: [0, 0, 0, 0], uColor: [1, 1, 1, 0], uPic: 0 })
+  const cutout = plateUniforms(LOOKS.cutout, 1, STAGE, CAM).uXf // its frame is past the stage: the picture fits the stage
+  close(at(cutout, 0, 720), [0, 0]) // the stage's top left = the picture's (xf.ts: y down)
+  close(at(cutout, 1280, 0), [1, 1])
+  close(at(plateUniforms(LOOKS.cutout, 1, STAGE, { ...CAM, mirror: true }).uXf, 0, 720), [1, 0])
+  close(at(plateUniforms(LOOKS.half, 1, STAGE, CAM).uXf, 320, 360), [0.5, 0.5]) // the left half's centre = the picture's
+  const crop = { ...LOOKS.cutout, cam: { x: 0.25, y: 0.75, zoom: 2 } } // the crop's centre: left and up, of the shown picture
+  close(at(plateUniforms(crop, 1, STAGE, CAM).uXf, 640, 360), [0.25, 0.25])
+  close(at(plateUniforms(crop, 1, STAGE, CAM).uXf, 0, 720), [0, 0]) // zoom 2: half the picture each way
+  close(at(plateUniforms(crop, 1, STAGE, { ...CAM, mirror: true }).uXf, 640, 360), [0.75, 0.25]) // the shown left = the camera's right
+  close(at(plateUniforms(LOOKS.window, 1, STAGE, CAM).uView, 0.62, 0.6), [0.5, 0.5]) // the scene's centre at the row's x, y
+  expect(plateUniforms(LOOKS.card, 0.5, STAGE, CAM)).toMatchObject({ uPic: 0.5, uCut: 1, uBack: [0.1, 0.04, 0.22, 0.5] })
+  expect(plateUniforms(LOOKS.cutout, 1, STAGE, CAM).uColor[3]).toBe(0) // width 0: no line, no glow
+})
+
+test('P-DRAW1: the slot draws the plate program with the uniforms, cam.tex, cam.mask, cam.ref and the scene; the mirror is cam.xf[0] < 0', () => {
+  Object.assign(cam, { tex: 'tex', mask: 'mask', ref: 'ref', w: 1280, h: 720 })
+  cam.xf[0] = -1 // a mirrored webcam (camera.ts uploadTex)
+  drawPlate(LOOKS.card, 1, [1280, 720], 'scene' as never)
+  const u = plateUniforms(LOOKS.card, 1, STAGE, { ...CAM, mirror: true })
+  expect(engine.draw).toHaveBeenCalledWith(engine.info, { ...u, uScene: 'scene', uCam: 'tex', uMask: 'mask', uRef: 'ref' })
 })
