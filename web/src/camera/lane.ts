@@ -20,7 +20,8 @@ export interface Lane {
   lastRetryAt: number | null // the last granted respawn: retryAt's window (N-3); only fail() writes it
   wanted(): boolean // mask: count() > 0 && cam.live
   recycleMs(): number // the serving host's age at which a make-before-break swap starts (mask: camHost.recycleMs)
-  spawn(now: number): Host // a new worker, its init posted
+  spawn(now: number, incoming: boolean): Host // a new worker, its init posted; incoming: RECYCLE's (l.next), else the slot (S1.2 seam)
+  onSwap(now: number): void // D2's swap is done, l.slot = the incoming (S1.2 seam; mask: camMask.recycleCount + the log)
   onData(h: Host, m: FromWorker): void // a reply that is not ready / error (mask: onMask)
   onStop(): void // no data any more (mask: resetMask())
   onFail(why: string): void // the serving host failed (mask: cam.error)
@@ -69,10 +70,11 @@ export function life(l: Lane, now: number) {
       if (l.slot) retire(l, l.slot)
       l.slot = l.next
       l.next = null
+      l.onSwap(now)
     }
     if (!l.slot) {
-      if (now >= l.nextSpawnAt) l.slot = l.spawn(now)
-    } else if (!l.next && now - l.slot.born > l.recycleMs() && now >= l.nextSpawnAt) l.next = l.spawn(now)
+      if (now >= l.nextSpawnAt) l.slot = l.spawn(now, false)
+    } else if (!l.next && now - l.slot.born > l.recycleMs() && now >= l.nextSpawnAt) l.next = l.spawn(now, true)
   } else if (l.slot || l.next) {
     if (l.next) retire(l, l.next)
     if (l.slot) retire(l, l.slot)
