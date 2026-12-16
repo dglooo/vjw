@@ -394,7 +394,11 @@ function selftest() {
   const probe = [isProbe(255, 0, 255), isProbe(247, 8, 247), !isProbe(246, 0, 255), !isProbe(255, 9, 255), !isProbe(255, 0, 246)]
   const moves = [movesPerS(at(121, (t) => (t < 1 ? 0.3 : t))), movesPerS(at(121, (t) => t))] // still in the first second; moving
   const gap = maxGap([50, 100, 350], 0, 400) // lane-pin's meter: the 250 ms hole, edges counted
-  return { square, ramps, dip, moves, gap, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250 } }
+  // points-rate's judge: on arm 1 holds by the 5 % tolerance only (m 30, −1.2), on arm 3 costs 11.5 mask fps, its
+  // picture neighbours 31 / 12 are void
+  const sr = srJudge([['off', 29, 29], ['on', 28.8, 28.8], ['off', 31, 31], ['on', 17, 17], ['off', 26, 12]].map(([arm, maskFps, picFps]) => ({ arm, maskFps, picFps })))
+  const srOk = sr[1].mask.holds && !sr[1].mask.void && !sr[3].mask.holds && !sr[3].mask.void && sr[3].pic.void
+  return { square, ramps, dip, moves, gap, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk } }
 }
 
 const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
@@ -1583,16 +1587,33 @@ async function lanePin({ page, port, mjpeg, control, capture, sha }) {
   return { ...out, base, checks: { ...checks, nearBase: ['maskFps', 'picFps'].every((k) => Math.abs(steady[k] - base[k]) <= NEAR * base[k]) } }
 }
 
-// Tracking S3.4 (plan_camera_tracking _j; design _response_d item 4, _response_j S-R0 / S-R1): rule S-R1 on the product
-// lane. The tracking fixture, PTS_SCENE held (a mask user: ALIGN applies), profile Light, the governor's scale pinned
-// (--pin, default .75: the stage cost stops moving between arms), the track looping (one audio regime in every arm).
-// After PTS_WARM s, arms off → on → off in one page load, --arm s each (default 60). Mask fps = camMask.ts, picture fps =
-// camStat.at, points fps = camPts.ts in an arm's window. sr0: the off arms ≤ 1 fps apart, mask and picture (void: the run
-// is `blocked`, run it again); sr1: on ≥ the off arms' mean − 1, mask and picture. lossAlone (PP12): glloss@30 in the
-// next points host, then the claim: camPts.error names the lost context, one respawn serves, cam.error stays null, no
-// mask host spawns. idleAfterStop (last): the camera Off → both lanes idle (__cam.idle()) within 1 s.
+// Tracking S3.4, S3.4b (plan_camera_tracking _j; design _response_d item 4, _response_j S-R0 / S-R1): rule S-R1 on the
+// product lane. The tracking fixture, PTS_SCENE held (a mask user: ALIGN applies), profile Light, the governor's scale
+// pinned (--pin, default .75: the stage cost stops moving between arms), the track looping (one audio regime in every
+// arm). After PTS_WARM s, arms off → on → off → on → off in one page load, --arm s each (default PTS_ARM: one loop of the
+// clip, so each arm sees every frame once). Mask fps = camMask.ts, picture fps = camStat.at, points fps = camPts.ts in an
+// arm's window. S3.4b: the mask fps drifts over minutes in one page load (17.9 → 23.6 in 2 min), so each on arm is
+// judged against the mean m of its two neighbouring off arms (srJudge), mask and picture fps: a linear drift cancels in
+// m. sr0 (void: the run is `blocked`, run it again): an on arm's neighbours differ by > PTS_VOID·m (gross noise only).
+// sr1: both on arms ≥ m − max(1 fps, PTS_TOL·m). Each on arm reports its `delta` (on − m). lossAlone (PP12): glloss@30
+// in the next points host, then the claim: camPts.error names the lost context, one respawn serves, cam.error stays
+// null, no mask host spawns. idleAfterStop (last): the camera Off → both lanes idle (__cam.idle()) within 1 s.
 const PTS_SCENE = 'builtin:emerald-gate'
 const PTS_WARM = 10
+const PTS_ARM = SEGS.reduce((s, [, , , len]) => s + Math.round(len * 30), 0) / 30 // tracking(): 1251 frames at 30 fps = 41.7 s
+const PTS_VOID = 0.3
+const PTS_TOL = 0.05
+/** Each on arm of `arms` (off / on / off / …) with `mask` and `pic`: its fps against the mean m of its two neighbouring
+ *  off arms. `void` when they differ by > PTS_VOID·m; `holds` when on ≥ m − max(1, PTS_TOL·m). */
+function srJudge(arms) {
+  const vs = (p, a, n) => {
+    const m = (p + n) / 2
+    const tol = Math.max(1, PTS_TOL * m)
+    return { delta: r2(a - m), tol: r2(tol), spread: r2(Math.abs(p - n) / m), void: Math.abs(p - n) > PTS_VOID * m, holds: a >= m - tol }
+  }
+  const at = (i, k) => vs(arms[i - 1][k], arms[i][k], arms[i + 1][k])
+  return arms.map((a, i) => (a.arm === 'on' ? { ...a, mask: at(i, 'maskFps'), pic: at(i, 'picFps') } : a))
+}
 /** The points claimed (setPoints + usePoints(HANDS | FACE), the release kept in __run) or released; page ms. */
 const claim = (page, on) =>
   page.evaluate((on) => {
@@ -1620,7 +1641,7 @@ async function ptsArm(page, on, s) {
   return on ? { ...arm, pointsFps: r2(w.ms.length / w.s), workerMs: p50p95(w.ms), firstMs: r2(first - t) } : arm
 }
 async function pointsRate({ page, port, mjpeg, opt }) {
-  const secs = Number(opt.arm ?? 60)
+  const secs = Number(opt.arm ?? PTS_ARM)
   const pin = Number(opt.pin ?? 0.75)
   await open(page, port)
   const renderer = await hardware(page, 'points-rate')
@@ -1639,14 +1660,16 @@ async function pointsRate({ page, port, mjpeg, opt }) {
   if (!(await until(page, () => __cam.users() > 0, null, 5000))) throw blocked(`points-rate: __cam.users() = 0 on ${PTS_SCENE}`)
   if (!(await until(page, () => __run.camera.cam.stats.area > 0, null, 20_000))) throw blocked(`points-rate: no person mask in 20 s on ${PTS_SCENE}`)
   await page.waitForTimeout(PTS_WARM * 1000)
-  const arms = []
-  for (const on of [false, true, false]) {
+  const raw = []
+  for (const on of [false, true, false, true, false]) {
     console.error(`points-rate: ${on ? 'on' : 'off'}`)
-    arms.push(await ptsArm(page, on, secs))
+    raw.push(await ptsArm(page, on, secs))
   }
-  const [o1, a, o2] = arms
-  const sr0 = Math.abs(o1.maskFps - o2.maskFps) <= 1 && Math.abs(o1.picFps - o2.picFps) <= 1
-  const sr1 = sr0 ? a.maskFps >= (o1.maskFps + o2.maskFps) / 2 - 1 && a.picFps >= (o1.picFps + o2.picFps) / 2 - 1 : null
+  const arms = srJudge(raw)
+  const ons = arms.filter((a) => a.arm === 'on')
+  const vs = ons.flatMap((a) => [a.mask, a.pic])
+  const sr0 = !vs.some((v) => v.void)
+  const sr1 = sr0 ? vs.every((v) => v.holds) : null
 
   console.error('points-rate: lossAlone')
   // released by the last off arm, so the fault reaches the claim's host (a fault hits the next spawn only)
@@ -1679,8 +1702,8 @@ async function pointsRate({ page, port, mjpeg, opt }) {
     arms,
     lossAlone,
     idleAfterStopMs: idleMs,
-    ...(sr0 ? {} : { blocked: `S-R0 void: the off arms' mask fps ${o1.maskFps} / ${o2.maskFps}, picture fps ${o1.picFps} / ${o2.picFps}` }),
-    unknown: a.workerMs ? [] : ['workerMs'],
+    ...(sr0 ? {} : { blocked: `S-R0 void: an on arm's neighbours differ by > ${PTS_VOID * 100} % of their mean (spread per on arm, mask / picture: ${ons.map((a) => `${a.mask.spread} / ${a.pic.spread}`).join(', ')})` }),
+    unknown: ons.every((a) => a.workerMs) ? [] : ['workerMs'],
     checks: {
       sr0,
       sr1,
