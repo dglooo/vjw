@@ -136,3 +136,4 @@
 - `agents/research/_adhoc/tracking_spike_2026-12-16.md` — face + hand D2 spike numbers M1–M9, S-R0–S-R4 (2026-12-16): S-R4 holds, S-R1 UNKNOWN (load), B holds. Current.
 - `agents/system-designer/design_camera_overlay_2026-12-16_response2.md` — camera overlay rev 3 (2026-12-16): R1 fix, one mix by k (uK), monotone ramps, T-OV9. Current.
 - `agents/planner/plan_camera_tracking_2026-12-16.md` (+ `_b`…`_o`, `_j2`) — face + hand tracking S4 plan (2026-12-16): 20 steps, CP0–CP5, S0.0 lead rerun, gate record `_o`. Current.
+- `agents/test-architect/coverage_camera_tracking_2026-12-16.md` — face + hand tracking S4 coverage (2026-12-16): GAPS 10, closed by lead edits in plan `_o`. Current.

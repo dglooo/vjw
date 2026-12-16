@@ -8,7 +8,7 @@ The lead fills this table. S2 and the S-R4 row are prefilled from recorded evide
 | S2 skeptic | PASS (with findings) | `architecture-skeptic` | `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16_recheck.md` + `_recheck_b.md`: C1–C12 closed, no open BLOCKER / HIGH. N1 (MED): lead arbitration in STATE HEAD :13, test P-N1 | none |
 | S3 spike, rule S-R4 | PASS | spike coder, lead | `agents/research/_adhoc/tracking_spike_2026-12-16.md` (M4, "Rules"); branch `worktree-agent-a32031db71243e1a4` 18d7e99, row `pts-loss` exit 0 | none |
 | S3 spike, rule S-R1 | UNKNOWN | lead | the spike voided 10 of 11 rows (S-R0). Closes with S0.0, then with `points-rate` at CP3 | |
-| S4 coverage | UNKNOWN | `test-architect` | | |
+| S4 coverage | PASS (GAPS 10 → lead edits L1–L10 below) | `test-architect` | `agents/test-architect/coverage_camera_tracking_2026-12-16.md` §5 | |
 | S6 gates + runner rows | UNKNOWN | lead | the CP5 commands (part `_d`) | |
 | S6 AV QA | UNKNOWN | `tester` | | |
 | S7 user | UNKNOWN | the user | his own check: the switch on + `web/scripts/points-toy.json` (CP5 demo). The build can close S6 without it | |
@@ -44,3 +44,13 @@ S5.1 → S5.2 → S5.3 → CP5 [→ S5.4 on the lead's word] → S6 tester → S
 - The overlay's follow (P9) and its `usePoints(FACE)` claim: a later change of the overlay epic.
 - D13: a toy's `camera` / `mask` channels in `needsCamera`: a hardening line, the lead's.
 - Gap G9: whether a landmark worker needs RECYCLE. It gets the same 30 min rule through the shared code.
+
+## Lead edits after S4 coverage (2026-12-16, binding on every step)
+Source: `agents/test-architect/coverage_camera_tracking_2026-12-16.md` §5 (G1–G10). Each coder applies the edits that name its step; the edit text there is the rule.
+- **L1 = G1 HIGH (S3.4):** `points-rate --control` (a mutant that must make `sr1` / `lossAlone` fail); the control exits 0 when it catches (the runner's rule, as in the overlay epic).
+- **L2 = G2 HIGH:** row `points-off` (+ control) moves to S4.1, the step that adds the switch; S5.3 keeps only its extension.
+- **L3–L10 = G3–G10:** accepted as written (model-fetch count in `points-off`, PP3 pinned by a test, the 15 sources pinned by name, caller-side hysteresis + claim OR, claim release on dispose, points-rate JSON keys, manual pick case in T-PT10, `overlay-ctx` with the switch on at CP4).
+- **PP3 confirmed** by the lead (falls start before rises at a shared gate opening).
+- **S-R1:** UNKNOWN does not block S0.1–S3.3; the CP3 and CP4 tags stay open until S0.0 gives PASS (or a ladder rung holds). S-R4 FAIL route (G8 note) = back to `system-designer`.
+- **Not added:** a 60 s autopilot late-frame run (frame time is reported, never gated).
+
