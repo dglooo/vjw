@@ -3,6 +3,7 @@ import { director, meter, resumeAi, setEditor, setShader, settings, switchProfil
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allowCameras, selectCamera, setVideo } from '../camera/camera'
+import { LOOKS, setCamLook, setCamOverlay } from '../camera/overlay'
 import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
 import { library } from '../library'
@@ -275,6 +276,14 @@ export function Overlay() {
                 Camera picture {s.camVideo ? 'shown' : 'hidden'}
               </button>
             )}
+            {/* plan_camera_overlay S2.2: the overlay's look (the Camera button and C switch it on); no key steps them */}
+            <h3>Camera overlay</h3>
+            {Object.keys(LOOKS).map((n) => (
+              <button key={n} className="opt" aria-pressed={n === s.camLook} onClick={() => setCamLook(n)}>
+                <Icon name="check" />
+                {n}
+              </button>
+            ))}
             <h3>Clips</h3>
             <span className="line">
               <ClipsFolder />
@@ -337,6 +346,7 @@ export function Overlay() {
           <SetMenu />
           <Midi />
           <Tool icon="text" label="Text" k="X" className="tool text" aria-pressed={s.text} title="Every text layer on / off · X" onClick={() => showText(!s.text)} />
+          <Tool icon="cam" label="Camera" k="C" aria-pressed={s.camOverlay} title="The camera overlay on / off (its look: the Camera menu) · C" onClick={() => setCamOverlay(!s.camOverlay)} />
           <Tool icon="chart" label="Analysis" k="Y" aria-pressed={s.analysisView} title="What the analyser heard over the last 30 s · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
           <Tool icon="layers" label="Editor" k="L" title="The scene editor · L" onClick={() => setEditor(true)} />
           <Tool icon="code" label="Shader" k="G" title="The shader editor · G" onClick={() => setShader(true)} />

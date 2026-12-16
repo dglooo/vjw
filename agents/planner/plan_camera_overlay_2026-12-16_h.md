@@ -10,7 +10,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES.
 - **Needs:** S1.5.
 
-### S2.2 [ ] The tool-bar button and the look list
+### S2.2 [x] The tool-bar button and the look list
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the one control on screen, and the look pick.
 - **Files:** `web/src/ui/Overlay.tsx` (+ its icon or CSS file, only when the button needs one).
@@ -19,6 +19,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** none: no logic. T-PER1 covers the setters.
 - **Done:** GATES; one browser check: steps 1 and 2 of the CP2 demo.
 - **Needs:** S1.5.
+- **Changed during implementation:** the look names sit under their own heading, "Camera overlay", in the Camera menu (input popover). Why: under the "Camera" heading the five names read as more camera devices (both lists are `.opt` rows with a check).
 
 ### S2.3 [ ] `KeyC` on the MIDI pads (D9)
 Invoke the `ponytail` skill (full) before writing code.
