@@ -46,7 +46,8 @@ export interface Lane {
   slot: Host | null; next: Host | null; leaving: Set<Host>
   failAt: number | null; nextSpawnAt: number; lastRetryAt: number | null
   wanted(): boolean; recycleMs(): number
-  spawn(now: number): Host
+  spawn(now: number, incoming: boolean): Host   // S1.2 seam: false = the slot, true = the incoming host
+  onSwap(now: number): void                     // S1.2 seam: right after D2's swap
   onData(h: Host, m: FromWorker): void
   onStop(): void
   onFail(why: string): void
