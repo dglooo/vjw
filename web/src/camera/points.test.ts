@@ -4,12 +4,13 @@
 // at 30 or 15 Hz, render ticks at 60 Hz. The bound's numbers are literals (0.2 s = 12 ticks, 0.5 s = 30 ticks), so a
 // knob mutant fails here too. S2.3: P-SL1 (hand → slot), P-EU1 (One Euro, restart, glide); `euro.test.ts` ported.
 // S2.4: T-PT11, P-SRC1 (the 15 sources), P-ANC1 (the anchor). S2.5: T-PT12 (pack, setEdges), P-RB1 (runBits).
+// S4.4: T-PT9's switch-off case (L12, reset).
 import { FaceLandmarker, HandLandmarker } from '@mediapipe/tasks-vision' // T-PT12's edge lists: test only (plan _o, 7)
 import { expect, test } from 'vitest'
 import type { Sources } from '../bind'
 import type { Profile } from '../quality'
 import { euro } from './euro'
-import { anchor, create, fill, GAP, pack, ran, runBits, setEdges, step, stop, tick, type PointsMsg, type PointsState } from './points'
+import { anchor, create, fill, GAP, pack, ran, reset, runBits, setEdges, step, stop, tick, type PointsMsg, type PointsState } from './points'
 import { FACE as FACE_BIT, HANDS } from './users'
 import { coverFit } from './xf'
 
@@ -350,6 +351,23 @@ test('P-SRC1: on loss every value holds, hands and face follow on to 0; the head
   expect(lit).toMatchObject({ hands: 1, face: 1, handLX: expect.closeTo(0.3, 6), handLY: expect.closeTo(0.4, 6), pinchL: expect.closeTo(0.92, 2), headX: expect.closeTo(0.5, 6), headY: expect.closeTo(0.55, 6), headSize: expect.closeTo(0.3, 6), mouthOpen: 0.7 })
   feed(s, 1, 1, { hands: new Float32Array(0), face: new Float32Array(0) })
   expect(src(s)).toEqual({ ...lit, hands: 0, face: 0 })
+})
+
+test('T-PT9 (L12, the switch off): reset() idles the 13 values at once, hands and face follow on to 0, the points hold; a hand seen again while on > 0 restarts its filters (no NaN)', () => {
+  const s = create(), idle = src(create()) // P-SRC1's idle
+  feed(s, 0, 1, { hands: Float32Array.from([...AT(0.3, 0.6), ...AT(0.7, 0.4)]), handed: Uint8Array.of(0, 1), score: Float32Array.of(0.9, 0.9), world: Float32Array.from([...turned(PINCH, 0), ...turned(FIST, 0)]), face: Float32Array.of(0.2, 0.3, 0, 0.4, 0.6, 0), mouth: 0.7 })
+  const lit = src(s)
+  for (const k of Object.keys(idle)) expect(lit[k], k).not.toBe(idle[k]) // every one of the 15 lit
+  reset(s)
+  expect(src(s)).toEqual({ ...idle, hands: 1, face: 1 })
+  for (let k = 1; k <= 60; k++) tick(s, 1 + k / 60) // > GAP + RAMP
+  expect(src(s)).toEqual(idle)
+  expect([s.handL.pts[0], s.face.pts[0]]).toEqual([Math.fround(0.3), Math.fround(0.2)]) // pack() fades them in place
+  const r = create()
+  feed(r, 0, 1, { hands: AT(0.3, 0.6), handed: Uint8Array.of(0), score: Float32Array.of(0.9) })
+  reset(r)
+  hands(r, 1, [0.6, 0.2, 0, 0.9]) // the switch on again before the fall
+  expect([r.handL.on, r.handL.pts[0], r.handL.pts[1]]).toEqual([1, Math.fround(0.6), Math.fround(0.2)])
 })
 
 test('P-ANC1: anchor() = the face box centre and height in camera uv (y down, not mirrored) and the face slot’s on (as fill()’s `face`); it holds after a loss', () => {

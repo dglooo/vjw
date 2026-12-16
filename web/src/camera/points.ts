@@ -5,7 +5,8 @@
 // ≥ GAP apart. So any closed 1 s holds ≤ 3 runs of any weighted sum, product, min or max of the `on` values (≤ 1.5
 // flashes/s; the app's cap is WCAG = 3, post.ts). A message (frame time) changes `want` only; tick (render clock)
 // moves `on`. S2.3 (rule P4): hands stick to slots by wrist position, One Euro per hand coordinate, hold-last-valid.
-// S2.4 (rule P6 rev 2, P9): fill() writes the 15 named sources, anchor() the face's place for the overlay.
+// S2.4 (rule P6 rev 2, P9): fill() writes the 15 named sources, anchor() the face's place for the overlay. L12 (S4.4):
+// reset() at the switch-off idles them.
 // S2.5 (P7 rev 2, design _g "Rate"): pack() the texel rows, setEdges() the package's edge lists, runBits() the rate.
 import type { Sources } from '../bind'
 import type { Profile } from '../quality'
@@ -40,8 +41,8 @@ const slot = (n: number): Slot => ({ pts: new Float32Array(n), f: [], on: 0, wan
 const clamp = (x: number) => (x > 0 ? Math.min(x, 1) : 0) // NaN → 0
 const slots = (s: PointsState) => [s.handL, s.handR, s.face]
 /** P4: a live slot holds a hand: its `on` > 0, or the family's previous run saw it (so the two runs of SEEN meet in
- *  one slot when the label flickers, _response_f). */
-const live = (o: Slot) => o.on > 0 || o.seen > 0
+ *  one slot when the label flickers, _response_f). A reset() slot holds none: its next hand restarts the filters. */
+const live = (o: Slot) => o.last > -Infinity && (o.on > 0 || o.seen > 0)
 
 export function create(): PointsState {
   return { handL: slot(HAND_N), handR: slot(HAND_N), face: slot(FACE_N), spread: 0, mouth: 0, edges: { hand: [], face: [] } }
@@ -117,6 +118,18 @@ export function stop(s: PointsState) {
   }
 }
 
+/** The switch off (plan_camera_tracking L12): stop(), and every slot reads as never seen, so fill()'s 13 values beside
+ *  `hands` and `face` read idle (X / Y .5, the rest 0). `on` still falls by its ramps and the points hold, so pack()'s
+ *  textures fade them where they were. */
+export function reset(s: PointsState) {
+  stop(s)
+  for (const o of slots(s)) {
+    o.last = -Infinity
+    o.pinch = o.grip = 0
+  }
+  s.spread = s.mouth = 0
+}
+
 /** One render frame, `now` = real seconds (rule 5). The running ramps advance. At a gate opening the slots whose
  *  `want` differs from their resting `on` start together, in ONE direction: the falls if any slot waits to fall, else
  *  the rises (N1, PP3). True when an `on` moved. */
@@ -175,7 +188,7 @@ export function fill(s: PointsState, xf: ArrayLike<number>, out: Sources) {
   out.face = F.on
   out.headX = x(F, hx)
   out.headY = y(F, hy)
-  out.headSize = clamp(hs) // the box height ÷ the frame height (lean in = larger)
+  out.headSize = F.last > -Infinity ? clamp(hs) : 0 // the box height ÷ the frame height (lean in = larger)
   out.mouthOpen = s.mouth
 }
 

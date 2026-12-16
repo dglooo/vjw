@@ -11,7 +11,7 @@
 import { bindFramebufferInfo, createTexture, type ProgramInfo } from 'twgl.js'
 import { ctx } from '../audio/input'
 import type { PresetId } from '../audio/presets'
-import { analysis, bindable, idle, level, type Binding, type BindState, type Sources } from '../bind'
+import { analysis, bindable, idle, level, pointBits, type Binding, type BindState, type Sources } from '../bind'
 import { cam } from '../camera/camera'
 import * as users from '../camera/users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { CODE_MAX, defaults, LAYERS_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from '../doc'
@@ -508,6 +508,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   const errors: string[] = []
   let layers: Layer[] = []
   let bound: Bound[] = []
+  let claims: (() => void)[] = [] // tracking P1 site 2: each binding owner's points claim (bindInto), bindAll's last
   const gliding = new Map<Record<string, unknown>, Glide>() // each node's preset glide (Live.glide), by its `u`
   const doc = () => own?.doc ?? find(id)! // the panel's copy (edit.ts) from the scene's first edit on
   /** One input's value into `u` (a node's uniforms or a layer's values), and a bound one's `rest`. */
@@ -608,9 +609,11 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
   /** Compiles `binds` onto `u` (a node's uniforms or a layer's values). An input bound before (in `old`) first gets
    *  its value from `base` back; one still bound keeps its smoothing state. The `flashes` (the def's `flash`, WCAG
-   *  2.3.1) are gated by flashGate. A SYN input off a tile also gets its donor chain (state kept the same way). */
+   *  2.3.1) are gated by flashGate. A SYN input off a tile also gets its donor chain (state kept the same way). The
+   *  owner (a layer, a node, the post) claims the points families its bindings read (tracking P1 site 2; a tile none). */
   function bindInto(u: Record<string, unknown>, inputs: readonly Input[], base: Record<string, unknown>, binds: Record<string, Binding> = {}, ref: string, old: Bound[], flashes?: readonly string[]) {
     for (const x of old) if (x.u === u) u[x.name] = base[x.name]
+    let bits = 0
     for (const [key, b] of Object.entries(binds)) {
       const [name, idx] = key.split('.')
       const i = idx === undefined ? -1 : Number(idx)
@@ -622,17 +625,20 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         continue
       }
       if (i >= 0) u[name] = [...(v as number[])] // our own copy: never write into the def's or the doc's array
+      bits |= pointBits(b.source)
       const was = old.find((x) => x.u === u && x.name === name && x.i === i)
       const flash = flashes?.includes(name) ? (was?.flash ?? { prev: 0, blocked: false }) : undefined // kept like `state`: a rebind mid-flash neither re-counts nor leaks
       const d = own ? undefined : donorChain(name, b) // a tile stays ours (w 0)
       bound.push({ u, name, i, type: input.type, b, state: was?.state ?? { y: 0 }, flash, donor: d && { b: d, state: was?.donor?.state ?? { y: 0 } }, rest: Object.hasOwn(SYN_BIND, name) ? idle(b) : rest(base[name], i) })
     }
+    if (bits && !own) claims.push(users.usePoints(bits))
   }
 
   /** The doc's bindings (design E3) onto the built layers and nodes: at build, and after the panel's setBinding. */
   function bindAll() {
-    const old = bound
+    const old = bound, was = claims
     bound = []
+    claims = []
     doc().layers.forEach((ld, i) => {
       const l = layers[i]
       bindInto(l.v, LAYER_INPUTS, { opacity: ld.opacity, speed: ld.speed, ...ld.xf }, ld.bind, 'layer', old)
@@ -643,6 +649,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     })
     const p = doc().post
     if (post && p) bindInto(post.u, post.def.inputs, { ...defaults(post.def), ...p.values }, p.bind, p.ref, old, post.def.flash)
+    was.forEach((f) => f()) // after the new claims (a removed owner's, an old bits'): a family still read never counts 0
   }
 
   /** A pass's WIDTH/HEIGHT expression in px, or the node's size without one (or when it fails). */
@@ -817,6 +824,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   }
 
   function dispose() {
+    claims.forEach((f) => f())
+    claims = []
     layers.forEach(freeLayer)
     layers = []
     freeNode(post)
@@ -859,7 +868,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         const y = boundStep(x, s, w, onsets, f.dt, f.time, analysis.off) // ours / donor crossfade, the flash gate last
         x.y = y
         if (x.i >= 0) (x.u[x.name] as number[])[x.i] = y
-        else if (x.type === 'bool' || x.type === 'event') [x.u[x.name], x.state.held] = level(x.type, y, x.state.held)
+        else if (x.type === 'bool' || x.type === 'event') [x.u[x.name], x.state.held] = level(x.type, y, x.state.held, pointBits(x.b.source) ? 0.1 : 0) // C6: a points trigger's hysteresis
         else x.u[x.name] = x.type === 'long' ? Math.round(y) : y
       }
       const acc = post ? (own ? (hdrOwn ??= renderTarget(true)) : hdr) : out // the layers' destination: a post scene's is float
