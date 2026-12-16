@@ -17,6 +17,9 @@ import { CALL_MAX } from './shaderfile'
 /** What checkScene knows of the app (library.ts appKnown): the defs by id, the binding sources, the draw size. */
 type Known = Parameters<typeof checkScene>[1]
 
+/** A camera points value's rest (tracking P6): points.ts fill() holds it through a loss and after the switch goes off
+ *  (stop() keeps the last points), gain() idles it with the analyser off. */
+const pts = (idle: string) => `; holds when lost and while the points switch is off; ${idle} before any tracking and while the analyser is off`
 /** What each binding source follows, its range and where it rests (plan 10.8: bare names left the G10 AI probing them),
  *  beside bind.ts SOURCE_IDS (contract.test.ts fails on a source without one). The 32 bands and the donor's 31 are
  *  written by `about`. */
@@ -47,6 +50,21 @@ const ABOUT: Record<string, string> = {
   pitch: 'the loudest pitch class / 12 (C 0 … B 11/12), a step that changes at most once a second: a key colour on part of the picture',
   voice: 'vocal activity 0..1, ≈ .25 = on; synth leads open it too',
   presence: 'how much of the camera frame a person fills, 0..1; 0 with no camera',
+  hands: 'the camera points: 1 while one or two hands are seen, up / down in 0.2 s; 0 while the points switch or the analyser is off',
+  handLX: `the left hand's palm centre on the stage as shown, x: 0 left … 1 right${pts('.5')}`,
+  handLY: `the left hand's palm centre, y: 0 bottom … 1 top${pts('.5')}`,
+  handRX: `the right hand's, as handLX${pts('.5')}`,
+  handRY: `the right hand's, as handLY${pts('.5')}`,
+  pinchL: `the left hand's pinch: 1 = thumb tip on index tip, an open hand ≤ .4; a ratio to the hand's size, so the distance to the camera cancels${pts('0')}`,
+  pinchR: `the right hand's, as pinchL${pts('0')}`,
+  gripL: `the left hand's grip: 0 open … 1 fist${pts('0')}`,
+  gripR: `the right hand's, as gripL${pts('0')}`,
+  spread: `the two palm centres' distance ÷ the frame diagonal; moves while both hands are seen${pts('0')}`,
+  face: 'the camera points: 1 while a face is seen, up / down in 0.2 s; 0 while the points switch or the analyser is off',
+  headX: `the face's centre on the stage as shown, x: 0 left … 1 right${pts('.5')}`,
+  headY: `the face's centre, y: 0 bottom … 1 top${pts('.5')}`,
+  headSize: `the face's height ÷ the frame height (lean in = larger)${pts('0')}`,
+  mouthOpen: `the mouth (jawOpen): 0 closed … 1 wide open${pts('0')}`,
   syn_Intensity: 'the music\'s push: 6 s of .8 bass + .2 highs against their 60 s spread; .5 = usual',
   syn_FadeInOut: '1 while sound plays, 0 in silence (rises in 1.5 s, falls in 2.5 s)',
   syn_BassExpoCurve: 'charges toward 1 over 4 s of strong bass, drains in 1 s (an exponential curve)',

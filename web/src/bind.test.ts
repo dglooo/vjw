@@ -5,7 +5,10 @@ import { createFeatures } from './audio/features'
 import { PRESETS } from './audio/presets'
 import { parseSettings } from './audio/settings'
 import { ZERO_SYNC } from './audio/sync'
-import { bindable, createRemap, evaluate, gain, level, restyle, sourceGroups, sources, sourcesFor, SOURCE_IDS, type Binding, type Clocked, type Sources } from './bind'
+import { rng } from './audio/synth'
+import { bindable, createRemap, evaluate, gain, level, pointBits, restyle, sourceGroups, sources, sourcesFor, SOURCE_IDS, type Binding, type Clocked, type Sources } from './bind'
+import { create, fill } from './camera/points'
+import { FACE, HANDS } from './camera/users'
 import { heardAt, type FrameInput } from './frame'
 import type { EffectDef } from './fx/types'
 import { model } from './scenes/model'
@@ -82,10 +85,11 @@ describe('sources', () => {
     out.pitch = 0.75
     out.voice = 0.3
     out.presence = 0.3 // presence: app.ts fills it (the camera, S1.1), not sources()/fill()
+    fill(create(), [1, 1, 0, 0], out) // the camera points' 15: app.ts runs camera/points.ts fill() after presence (tracking P6)
     const g = { beat: 0, bpm: 0, confidence: 0, kick: false, fired: false, build: 0, peakDb: -60, silent: false }
     createDonor(48000, 1024).update(new Float32Array(512).fill(-60), new Float32Array(1024), 1 / 60, g, out) // the donor core: app.ts runs it every frame (S1.4)
     expect(Object.keys(out).sort()).toEqual([...SOURCE_IDS, 'syn_BeatTime', 'syn_BPMTwitcher', 'syn_BPM', 'syn_BPMConfidence', 'syn_PrimeAndBang'].sort()) // + its 5 unlisted keys (PA1)
-    expect(SOURCE_IDS).toHaveLength(3 + BAND_COUNT + 5 + 3 + 7 + 3 + 1 + 31 + 1 + 3) // bass 5 → 7 (subBody, reeseBody: P1), arrangement 2 → 3 (energy: P2), + 31 donor ids (design L109–114), + kickAccent (S5.1: P4, spec R5), + melody 3 (tonal, pitch, voice)
+    expect(SOURCE_IDS).toHaveLength(3 + BAND_COUNT + 5 + 3 + 7 + 3 + 1 + 31 + 1 + 3 + 15) // + the camera points' 15 (tracking P6), bass 5 → 7 (subBody, reeseBody: P1), arrangement 2 → 3 (energy: P2), + 31 donor ids (design L109–114), + kickAccent (S5.1: P4, spec R5), + melody 3 (tonal, pitch, voice)
     for (const k of SOURCE_IDS) expect(Number.isFinite(out[k]), k).toBe(true)
   })
 })
@@ -111,7 +115,7 @@ describe('sourceGroups (the Scene tab select optgroups, S6.3)', () => {
     const ids = DONOR_GROUPS.flatMap((g) => g.ids)
     expect(ids).toHaveLength(31)
     expect(new Set(ids).size).toBe(31)
-    expect(sourceGroups([{ id: 'u:01ab02', name: '8k' }]).map((g) => g.label)).toEqual(['levels', 'drums', 'bass', 'arrangement', 'melody', 'timing', 'camera', ...DONOR_GROUPS.map((g) => g.label), 'custom', 'band'])
+    expect(sourceGroups([{ id: 'u:01ab02', name: '8k' }]).map((g) => g.label)).toEqual(['levels', 'drums', 'bass', 'arrangement', 'melody', 'timing', 'camera', 'hands', 'face', ...DONOR_GROUPS.map((g) => g.label), 'custom', 'band'])
   })
 
   test('a non-empty custom adds a custom group, not in the fixed groups', () => {
@@ -122,6 +126,25 @@ describe('sourceGroups (the Scene tab select optgroups, S6.3)', () => {
     const g = sourceGroups(custom)
     expect(g.find((x) => x.label === 'custom')?.ids).toEqual(['u:01ab02', 'u:03cd04'])
     expect([...idsOf(custom)].sort()).toEqual([...SOURCE_IDS, ...custom.map((c) => c.id)].sort())
+  })
+})
+
+describe('the camera points sources (tracking S2.6, design P6)', () => {
+  const HAND = ['hands', 'handLX', 'handLY', 'handRX', 'handRY', 'pinchL', 'pinchR', 'gripL', 'gripR', 'spread']
+  const FACES = ['face', 'headX', 'headY', 'headSize', 'mouthOpen']
+
+  test('P-GRP1: the hands and face groups follow camera (the coverage test above takes their ids once); pointBits per group, else 0; no Auto-style map names one', () => {
+    const g = sourceGroups(), at = g.findIndex((x) => x.label === 'camera')
+    expect(g.slice(at + 1, at + 3)).toEqual([{ label: 'hands', ids: HAND }, { label: 'face', ids: FACES }])
+    for (const id of [...SOURCE_IDS, 'u:1']) expect(pointBits(id), id).toBe(HAND.includes(id) ? HANDS : FACES.includes(id) ? FACE : 0)
+    for (const p of Object.values(PRESETS)) for (const [k, v] of Object.entries(p.map)) expect(pointBits(k) || pointBits(v), `${p.name} ${k}`).toBe(0)
+  })
+
+  test('T-PT9 (C9): with the analyser off pinchL reads 0 and handLX .5: every X / Y id .5, the rest 0', () => {
+    const s: Sources = Object.fromEntries([...HAND, ...FACES].map((id) => [id, 0.9]))
+    gain(s, { sens: {}, mute: [], analyser: 'off' })
+    expect([s.pinchL, s.handLX]).toEqual([0, 0.5])
+    expect(s).toMatchObject(Object.fromEntries([...HAND, ...FACES].map((id) => [id, /[XY]$/.test(id) ? 0.5 : 0])))
   })
 })
 
@@ -291,10 +314,10 @@ describe('evaluate', () => {
 
 describe('level (a bound bool or event, S1.3)', () => {
   /** The values written over a run of frames, `held` carried as live.ts carries it. */
-  const run = (type: 'bool' | 'event', ys: number[]) => {
+  const run = (type: 'bool' | 'event', ys: number[], hy?: number) => {
     let held: boolean | undefined
     return ys.map((y) => {
-      const [v, h] = level(type, y, held)
+      const [v, h] = level(type, y, held, hy)
       held = h
       return v
     })
@@ -306,6 +329,15 @@ describe('level (a bound bool or event, S1.3)', () => {
 
   test('event fires once on a rising edge, stays false while held, re-arms after y < .5', () => {
     expect(run('event', [0, 0.6, 0.9, 0.5, 0.49, 0.8, 0.8, 0.2])).toEqual([false, true, false, false, false, true, false, false])
+  })
+
+  test('T-PT6 (C6): h .1 is on at ≥ .6, off below .4; pinchL .5 ± .03 at 30 Hz for 10 s fires ≤ 1 event, one pinch exactly 1; control h 0: > 3 events/s', () => {
+    expect(run('bool', [0.59, 0.6, 0.41, 0.4, 0.39, 0.59, 0.6], 0.1)).toEqual([false, true, true, true, false, false, true])
+    const r = rng(6), noise = Array.from({ length: 300 }, () => 0.47 + 0.06 * r())
+    const events = (ys: number[], h: number) => run('event', ys, h).filter(Boolean).length
+    expect(events(noise, 0.1)).toBeLessThanOrEqual(1)
+    expect(events(noise.map((n, i) => n - 0.5 + 0.9 * Math.sin((Math.PI * i) / 300)), 0.1)).toBe(1) // a slow pinch 0 → .9 → 0 on the same noise
+    expect(events(noise, 0) / 10).toBeGreaterThan(3) // the control: today's rule fires on the noise
   })
 })
 
