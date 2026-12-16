@@ -16,6 +16,9 @@ import { FACE, HANDS } from './users'
 /** The knobs ([R0] start values): RAMP and GAP real seconds, GRACE frame seconds, SEEN runs. GAP's floor is 0.39 s
  *  (3 × GAP > 1.16 s; P-GAP), with no runtime clamp. */
 export const RAMP = .2, GAP = .5, GRACE = .1, SEEN = 2
+/** Rule I-LG1 rule 4 (lightGate.ts): on the shared record the points open GAP + YIELD after `gate.last` (s, real time),
+ *  so a key that waits at an opening starts first. It orders them at ≥ 20 frames per 1 s (design _response_d). */
+export const YIELD = 0.05
 /** One Euro β per px/s, measured at 1280 × 720 (spike M6); fcmin 1 Hz and dcutoff 1 Hz are euro()'s defaults. */
 const BETA = .1
 /** [R0] pinch and grip (C11, world metres ÷ the hand size wrist → 9): pinch = 1 − the thumb-to-index tip gap ÷ size, the
@@ -132,8 +135,9 @@ export function reset(s: PointsState) {
 
 /** One render frame, `now` = real seconds (rule 5). The running ramps advance. At a gate opening the slots whose
  *  `want` differs from their resting `on` start together, in ONE direction: the falls if any slot waits to fall, else
- *  the rises (N1, PP3). True when an `on` moved. */
-export function tick(s: PointsState, now: number): boolean {
+ *  the rises (N1, PP3). True when an `on` moved. `gate`: rule I-LG1's record (lightGate.ts), shared with the keys: the
+ *  opening waits GAP + YIELD after `gate.last`, and a frame that starts a ramp writes it. None = the slots' own gate. */
+export function tick(s: PointsState, now: number, gate?: { last: number }): boolean {
   let moved = false, last = -Infinity
   for (const o of slots(s)) {
     if (o.dir) { // a running ramp is never stopped and never turned
@@ -144,13 +148,14 @@ export function tick(s: PointsState, now: number): boolean {
     }
     last = Math.max(last, o.at)
   }
-  if (now - last < GAP) return moved // one gate for the three slots
+  if (gate ? now - gate.last < GAP + YIELD : now - last < GAP) return moved // one gate for the three slots
   const waits = slots(s).filter((o) => !o.dir && o.on !== (o.want ? 1 : 0)) // `want` is read at `on` 0 and 1 only
   const fall = waits.some((o) => o.on === 1)
   for (const o of waits)
     if (o.on === (fall ? 1 : 0)) {
       o.dir = fall ? -1 : 1
       o.at = now
+      if (gate) gate.last = now
     }
   return moved
 }
