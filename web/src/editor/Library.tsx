@@ -66,7 +66,7 @@ export function Library() {
   const marks = library.marks()
   const t = text.trim().toLowerCase()
   const shown = library.listed(view).filter((d) => d.name.toLowerCase().includes(t))
-  const rotation = new Set(library.playlist(cam.live))
+  const rotation = new Set(library.playlist(cam.live, store.getSnapshot().camPoints))
   return (
     <aside className="library">
       <div className="top">

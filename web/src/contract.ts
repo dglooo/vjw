@@ -17,9 +17,9 @@ import { CALL_MAX } from './shaderfile'
 /** What checkScene knows of the app (library.ts appKnown): the defs by id, the binding sources, the draw size. */
 type Known = Parameters<typeof checkScene>[1]
 
-/** A camera points value's rest (tracking P6): points.ts fill() holds it through a loss and after the switch goes off
- *  (stop() keeps the last points), gain() idles it with the analyser off. */
-const pts = (idle: string) => `; holds when lost and while the points switch is off; ${idle} before any tracking and while the analyser is off`
+/** A camera points value's rest (tracking P6): points.ts fill() holds it through a loss, reset() idles it at the
+ *  switch-off (L12), gain() idles it with the analyser off. */
+const pts = (idle: string) => `; holds when lost; ${idle} before any tracking, while the points switch is off and while the analyser is off`
 /** What each binding source follows, its range and where it rests (plan 10.8: bare names left the G10 AI probing them),
  *  beside bind.ts SOURCE_IDS (contract.test.ts fails on a source without one). The 32 bands and the donor's 31 are
  *  written by `about`. */

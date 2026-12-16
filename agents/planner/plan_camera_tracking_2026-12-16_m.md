@@ -1,12 +1,13 @@
 # Plan: camera point tracking · part m: steps S5.1–S5.4 (CP5)
 
-### S5.1 [ ] `library.ts`: `needsPoints` + the playlist rule
+### S5.1 [x] `library.ts`: `needsPoints` + the playlist rule
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** C10: a points scene sits out unless the camera is live and the switch is on.
 - **Files:** `web/src/library.ts`, `web/src/library.test.ts`.
 - **Behaviour:** `needsPoints(d)` beside `needsCamera` (:67): a node of `[l.gen, ...l.fx]` whose toy `code` declares a `hands` / `face` channel (through `toy.ts`'s own parser; no second parser), or a binding of a layer, a node or the post with `pointBits(source)` not 0 (field names: `doc.ts`). The rule at :210 also asks `!needsPoints(d) || (camLive && ptsOn)`; `ptsOn` = the store's `camPoints`, read where `camLive` is read. A manual pick still opens the scene. No new group.
 - **Tests:** T-PT10 (a doc with a `hands` channel, and a doc with a `pinchL` binding: out with the switch off, out with the camera off, in with both on). T-PT-LIB (every built-in doc: `needsPoints(d)` is false).
 - **Done:** GATES. **Depends:** S4.1, S4.2, S2.6. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** `camLive` is read in `app.ts` (the director's playlist, `slot`, the frame() re-set) and `editor/Library.tsx:69` (the dimmed out-of-rotation rows), so `ptsOn` is read there too: `playlist(camLive = true, ptsOn = true)`, `slot(id, camLive = true, ptsOn = true)`, frame() re-sets the playlist when `camPoints` changes. The Files list named neither file. `needsPoints` checks a `toy/` ref before parsing, as gl/live.ts `toyOf` does. T-PT10 also covers G9 (`slot(id, false, false)` places the scene).
 
 ### S5.2 [ ] The test toy `web/scripts/points-toy.json`
 Invoke the `ponytail` skill (full) before writing code.

@@ -114,16 +114,16 @@ stage.addEventListener('webglcontextlost', () => {
 })
 // The playlist is the editor list's view in the list's order (library.ts playlist, user 2026-11-19), in step with the
 // library. It starts with the built-ins; the user's join once IndexedDB is read. With no camera playing, the scenes that
-// need one sit out; frame() re-sets it when the camera goes live or off. A scene opened off it goes on from its place
-// in the list (slot).
-let playLive = cam.live // the camera state the director's playlist was made for
-const playlist = () => library.playlist((playLive = cam.live))
+// need one sit out, and the points scenes unless the points switch is on too (tracking C10); frame() re-sets it when
+// either changes. A scene opened off it goes on from its place in the list (slot).
+let playLive = cam.live, playPts = store.getSnapshot().camPoints // the camera and switch states the director's playlist was made for
+const playlist = () => library.playlist((playLive = cam.live), (playPts = store.getSnapshot().camPoints))
 // After a loss the show starts off the scenes then on stage (their marks land once the library is read); none left:
 // off the built-ins starred by default (library.ts playlist's last fallback).
 const safe = (ids: readonly SceneId[]) => ids.filter((id) => !lost?.stage.includes(id))
 const first = safe(playlist())
 // The preset autopilot (user 2026-12-16) steps the scene on stage as ↓ does: its glide, never a hard jump.
-const director = createDirector(first.length ? first : safe(BUILTIN.filter((d) => d.star).map((d) => d.id)), { confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive), auto: () => store.getSnapshot().autopilot, presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1) })
+const director = createDirector(first.length ? first : safe(BUILTIN.filter((d) => d.star).map((d) => d.id)), { confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive, playPts), auto: () => store.getSnapshot().autopilot, presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1) })
 library.onChange(() => director.setPlaylist(playlist()))
 // The set list (setlist.ts, user 2026-11-20): the armed set's cues play in place of the playlist (director.arm), each
 // fading in with its own transition, preset and switches (frame()); ←/→ step through them, a time-code cue starts at its
@@ -612,7 +612,7 @@ function frame(now: number) {
     } else if (toConfident === null && firstOnset !== null && f.sync.confidence >= CONFIDENT) toConfident = t - firstOnset
     locked = f.sync.bpm > 0
   }
-  if (cam.live !== playLive) director.setPlaylist(playlist()) // the camera scenes join or leave the rotation
+  if (cam.live !== playLive || store.getSnapshot().camPoints !== playPts) director.setPlaylist(playlist()) // the camera / points scenes join or leave the rotation
   // A time-code cue (setlist.ts `time`): the playing file crossing its track time (a seek forward too) starts it at once
   const tt = store.getSnapshot().source?.kind === 'file' ? player.currentTime : -1
   const timed = tt > trackAt && armedCues?.findLast((c) => c.time !== undefined && trackAt < c.time && c.time <= tt)
