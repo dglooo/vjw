@@ -2,7 +2,7 @@
 
 No points code in either step (rev 2 `_response_d`: a change that mixes the move and the points lane is not accepted).
 
-### S1.1 [ ] The pure lane module + T-LANE1–6
+### S1.1 [x] The pure lane module + T-LANE1–6
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** today's mask-lane life as a pure module that takes its state as an argument.
 - **Files:** `web/src/camera/lane.ts` (new), `web/src/camera/lane.test.ts` (new). `camera.ts` is not edited in this step.
@@ -24,6 +24,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. Each test fails under one mutant of its rule (the report lists the mutants tried).
 - **Depends:** S0.1 merged and CP0 passed (the base exists before any lane code).
 - **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** the bodies are copies except six mask-only lines that write `camMask` / `camHost` (camera.ts today: `fail` :259, `hostLife` :298-299, :304, :308, :314, `onMsg` :324-327). The frozen contract has no seam for them and `lane.ts` cannot import camera.ts, so they are not in `lane.ts`; the `ready` branch lost its `if (h === slot)` block. S1.2 must re-home them in camera.ts (`lane-pin` reads `recycleCount`, `model`, `readyAt`): seam-free options are in the S1.1 coder report.
 
 ### S1.2 [ ] `camera.ts` runs its mask lane through `lane.ts`
 Invoke the `ponytail` skill (full) before writing code.
