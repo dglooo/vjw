@@ -18,6 +18,7 @@ import { type Hit } from './audio/drums'
 import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { cam, camGate, camGpuMs, camMask, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
+import { camOverlayFrame, setCamOverlay } from './camera/overlay'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
 import { createDirector, createIntro, type Shot } from './director'
@@ -323,6 +324,9 @@ addEventListener('keydown', (e) => {
       break
     case 'KeyX': // every native/text layer on / off (scenes/text.ts)
       showText(!store.getSnapshot().text)
+      break
+    case 'KeyC': // the camera overlay on / off (camera/overlay.ts); the camera itself stays the Camera menu's: no prompt
+      setCamOverlay(!store.getSnapshot().camOverlay)
       break
     case 'KeyA': // the analysis off / back on (settings.ts toggleAnalysis)
       settings.patch(toggleAnalysis(settings.get()))
@@ -642,6 +646,7 @@ function frame(now: number) {
   src.drop = arrangeOut.drop
   src.energy = arrangeOut.energy // P2: the section level (dsp_formula_review_2026-11-17)
   camTick(now) // plan_camera S1.2b (D1): the camera host's life + its GL (upload, EMA, ref), before render() and presence
+  camOverlayFrame(now / 1000) // the camera overlay's switch, mask handle and stage slot, on real seconds (not the music clock)
   src.presence = presence(camGate.area) // S1.1 (design D3): the gate's held area — stable through flood/strobe; rests at 0 with no camera
   // S1.4 (donor mode): the core on this frame's grid, kick, arrangement, held peak and the instant silence test (G1, not
   // PAUSE's 1 s), then the mix; both on the unscaled dt. A turn to donor counts the core's beats on from our grid's.

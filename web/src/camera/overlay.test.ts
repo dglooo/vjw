@@ -1,13 +1,14 @@
 // plan_camera_overlay S1.1: the switch and its flash bound (I-OV1, _response_c §R1; §R2, _response_e) and the one mask
 // handle on the real users.count(). Fake clock, 60 steps/s. Matrix T-OV1–T-OV5a, T-OV8; coverage edits E4–E6, M1, M2.
 // S1.4: the plate's uniforms (T-OV6, plan-local P-UV1) and the slot's draw call (P-DRAW1).
+// S1.5: the wiring on a fresh import (T-PER1, T-FAIL1, plan-local P-SLOT1; coverage M1's draw count).
 import { afterEach, expect, test, vi } from 'vitest'
 import { cam } from './camera'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
 
-const engine = vi.hoisted(() => ({ draw: vi.fn(), info: { program: 'plate' } }))
-vi.mock('../gl/engine', () => ({ VS: '', program: () => engine.info, draw: engine.draw })) // takes the page's canvas + WebGL at import
+const engine = vi.hoisted(() => ({ draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null }))
+vi.mock('../gl/engine', () => ({ VS: '', program: () => engine.info, draw: engine.draw, setStageOverlay: engine.setStageOverlay })) // takes the page's canvas + WebGL at import
 
 const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
 const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
@@ -59,7 +60,10 @@ function expectBound(out: Sample[], end: number) {
   expect(out.at(-1)!.s.k).toBe(end) // 4. k ends at the last press's value
 }
 
-afterEach(() => hold(false))
+afterEach(() => {
+  hold(false)
+  vi.unstubAllGlobals()
+})
 
 test('D4: the rows, corner first (the fallback); only card and cutout need the mask', () => {
   expect(Object.keys(LOOKS)).toEqual(['corner', 'card', 'window', 'half', 'cutout'])
@@ -193,4 +197,78 @@ test('P-DRAW1: the slot draws the plate program with the uniforms, cam.tex, cam.
   drawPlate(LOOKS.card, 1, [1280, 720], 'scene' as never)
   const u = plateUniforms(LOOKS.card, 1, STAGE, { ...CAM, mirror: true })
   expect(engine.draw).toHaveBeenCalledWith(engine.info, { ...u, uScene: 'scene', uCam: 'tex', uMask: 'mask', uRef: 'ref' })
+})
+
+/** S1.5: the overlay module as after a page reload: imported again (with its store, camera and mask counter) on a
+ *  localStorage stub over `kv`. `linked` false: program() answers null at import (C7). */
+async function reload(kv: Map<string, string>, linked = true) {
+  vi.resetModules()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kv.get(k) ?? null, setItem: (k: string, v: string) => void kv.set(k, v) })
+  engine.info = linked ? { program: 'plate' } : null
+  engine.setStageOverlay.mockClear()
+  const [overlay, { store }, { cam }, users] = await Promise.all([import('./overlay'), import('../store'), import('./camera'), import('./users')])
+  Object.assign(cam, { live: true, video: true, w: 1280, h: 720 }) // the camera picture is there
+  return { ...overlay, store, cam, users }
+}
+
+test.each([
+  ['unset', {}, false, 'corner'], // off by default, the first row
+  ['vjw.camOverlay 1', { 'vjw.camOverlay': '1' }, true, 'corner'], // on after a reload
+  ['vjw.camLook nope', { 'vjw.camLook': 'nope' }, false, 'corner'], // a renamed row: the first
+  ['vjw.camLook card', { 'vjw.camLook': 'card' }, false, 'card'], // kept
+])('T-PER1: %s at import: camOverlay %s, camLook %s', async (_, kv, camOverlay, camLook) => {
+  const { store } = await reload(new Map(Object.entries(kv)))
+  expect(store.getSnapshot()).toMatchObject({ camOverlay, camLook })
+})
+
+test('T-PER1: the setters keep the switch and the look over a reload; an unknown name (toString too) is the first row', async () => {
+  const kv = new Map<string, string>()
+  let o = await reload(kv)
+  o.setCamOverlay(true)
+  o.setCamLook('cutout')
+  o = await reload(kv)
+  expect(o.store.getSnapshot()).toMatchObject({ camOverlay: true, camLook: 'cutout' })
+  o.setCamOverlay(false)
+  o.setCamLook('toString') // Object.prototype's, no row
+  expect(o.store.getSnapshot()).toMatchObject({ camOverlay: false, camLook: 'corner' })
+  expect(Object.fromEntries(kv)).toEqual({ 'vjw.camOverlay': '0', 'vjw.camLook': 'corner' })
+})
+
+test('T-FAIL1: a failed link (program null at import): no slot set through a whole on ramp, never drawn, mask count 0', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]), false)
+  for (let n = 0; n <= 60; n++) {
+    o.camOverlayFrame(n / 60)
+    expect([o.camOverlayDrawn(), o.users.count()]).toEqual([false, 0])
+  }
+  expect(engine.setStageOverlay).not.toHaveBeenCalled()
+})
+
+test('P-SLOT1: the slot is set as k leaves 0, cleared at k = 0, once each (C, a look pick, G, the picture hidden: no draw (M1), back, C); it draws the shown look at k', async () => {
+  const o = await reload(new Map([['vjw.camLook', 'card']]))
+  const pass = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  const after: Record<number, () => void> = { // each runs after its frame, as a key between two frames
+    0: () => o.setCamOverlay(true), // key C; the ramp starts at frame 1
+    7: () => {
+      expect(pass().uPic).toBeCloseTo(0.5, 6) // half in: the pass reads k
+      expect([pass().uCut, o.users.count()]).toEqual([1, 1]) // card, with its mask handle
+    },
+    30: () => o.setCamLook('corner'),
+    37: () => expect(pass().uCut).toBe(1), // card ramps out first: the shown look, not the pick (I-OV1)
+    90: () => expect(pass().uCut).toBe(0), // then corner ramps in
+    120: () => o.store.patch({ shader: true }), // G
+    180: () => (o.store.patch({ shader: false }), (o.cam.video = false)), // back on the stage; the picture hidden (C3)
+    240: () => (o.cam.video = true),
+    300: () => o.setCamOverlay(false), // key C
+  }
+  const drawn: boolean[] = []
+  for (let n = 0; n <= 360; n++) {
+    o.camOverlayFrame(n / 60)
+    drawn.push(o.camOverlayDrawn())
+    after[n]?.()
+  }
+  expect(engine.setStageOverlay.mock.calls.map(([p]) => p !== null)).toEqual([true, false, true, false, true, false])
+  expect([drawn[100], drawn[170], drawn[235], drawn[290], drawn[360]]).toEqual([true, false, false, true, false])
 })

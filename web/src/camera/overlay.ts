@@ -5,9 +5,12 @@
 // button, a look pick, a camera drop and an editor screen only change `want` (_response_e §R2).
 // S1.4: the plate. plateUniforms turns a look at `k` into the uniforms of one opaque stage pass (design _f "Contract"),
 // which joins the shared chunks of native/frame and native/camera (G5) and reads the mixed scene.
-import { draw, program, VS } from '../gl/engine'
+// S1.5: the wiring. The store's switch and look (kept in localStorage), and camOverlayFrame: app.ts calls it every frame
+// before render(); it steps the switch, keeps the mask handle and sets the engine's stage slot while k > 0.
+import { draw, program, setStageOverlay, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
+import { store } from '../store'
 import { cam } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { coverFit } from './xf'
@@ -177,3 +180,43 @@ export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: W
   const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: cam.w, h: cam.h, mirror: cam.xf[0] < 0 })
   draw(info, { ...u, uScene: scene, uCam: cam.tex, uMask: cam.mask, uRef: cam.ref })
 }
+
+const ON_KEY = 'vjw.camOverlay'
+const LOOK_KEY = 'vjw.camLook'
+const FIRST = Object.keys(LOOKS)[0]
+/** A stored or picked name as a LOOKS key: an unknown one (a renamed row; `toString` is no row) = the first row, so
+ *  stepSwitch only ever sees a row. */
+const known = (name: string | null | undefined) => (name && Object.hasOwn(LOOKS, name) ? name : FIRST)
+
+/** The overlay on / off (key C; later the bar and a pad): the store and vjw.camOverlay. It never opens the camera,
+ *  that stays the Camera menu's: without a picture a camera look stays at k = 0. */
+export function setCamOverlay(on: boolean) {
+  store.patch({ camOverlay: on })
+  globalThis.localStorage?.setItem(ON_KEY, on ? '1' : '0')
+}
+/** The look to show: the store and vjw.camLook. It takes over at the next k = 0 (stepSwitch). */
+export function setCamLook(name: string) {
+  const camLook = known(name)
+  store.patch({ camLook })
+  globalThis.localStorage?.setItem(LOOK_KEY, camLook)
+}
+store.patch({ camOverlay: globalThis.localStorage?.getItem(ON_KEY) === '1', camLook: known(globalThis.localStorage?.getItem(LOOK_KEY)) }) // default off
+
+let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
+let drawn = false // the engine's slot is set
+const plate = (uRes: number[], scene: WebGLTexture) => drawPlate(LOOKS[sw.shown], sw.k, uRes, scene)
+
+/** One frame of the overlay (app.ts: after camTick, before render; `t` real seconds): the switch over the store and
+ *  the camera picture (native/camera's `hidden` rule, inverted), the mask handle, and the stage slot, set when k leaves
+ *  0 and cleared when it is back at 0 (§R2 rule 5). A failed link (C7): nothing, so the stage stays today's. */
+export function camOverlayFrame(t: number) {
+  if (!info) return
+  const s = store.getSnapshot()
+  sw = stepSwitch(sw, { on: s.camOverlay, pick: s.camLook, editing: s.editor || s.shader, picture: cam.live && cam.video && cam.w > 0 }, t)
+  hold(sw.held)
+  if (drawn === sw.k > 0) return
+  drawn = !drawn
+  setStageOverlay(drawn ? plate : null)
+}
+/** Some part of the overlay is on the stage: the slot is set (the AI still waits for false, _response_f). */
+export const camOverlayDrawn = () => drawn
