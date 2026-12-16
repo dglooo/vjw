@@ -23,7 +23,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** S1.5.
 - **Changed during implementation:** the look names sit under their own heading, "Camera overlay", in the Camera menu (input popover). Why: under the "Camera" heading the five names read as more camera devices (both lists are `.opt` rows with a check).
 
-### S2.3 [ ] `KeyC` on the MIDI pads (D9)
+### S2.3 [x] `KeyC` on the MIDI pads (D9)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a pad presses C; a pad train cannot strobe.
 - **Files:** `web/src/midi.ts`, `web/src/midi.test.ts`, `web/src/camera/overlay.test.ts`.

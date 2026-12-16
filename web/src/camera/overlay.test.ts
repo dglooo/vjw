@@ -3,7 +3,9 @@
 // S1.4: the plate's uniforms (T-OV6, plan-local P-UV1) and the slot's draw call (P-DRAW1).
 // S1.5: the wiring on a fresh import (T-PER1, T-FAIL1, plan-local P-SLOT1; coverage M1's draw count).
 // S1.6b: design rev 3 (_response2), k as one mix weight uK (T-OV9).
+// S2.3: a KeyC pad train through the midi path (T-OV7b, D9).
 import { afterEach, expect, test, vi } from 'vitest'
+import { createMidi } from '../midi'
 import { cam } from './camera'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
@@ -158,6 +160,22 @@ test('T-OV8: a pick while k = 1 (card → corner) keeps card until k = 0, then r
   const changes = out.filter((o, i) => o.s.shown !== (i ? out[i - 1].s.shown : 'card'))
   expect(changes.map((o) => [o.s.shown, o.s.k])).toEqual([['corner', 0]]) // one look change, at k = 0
   expect(out.at(-1)!.s).toMatchObject({ k: 1, shown: 'corner' })
+})
+
+test('T-OV7b: a KeyC pad hit 8 times/s for 5 s through the midi path: every closed 1 s holds ≤ 2 ramp starts', () => {
+  let on = false
+  const midi = createMidi(
+    { load: () => [{ ctl: { kind: 'note', ch: 1, num: 36 }, target: { kind: 'key', code: 'KeyC' } }], save: () => {} },
+    { scene: () => 's', layers: () => [], param: () => {}, key: (code) => void (code === 'KeyC' && (on = !on)) }, // app.ts: C flips the switch
+  )
+  let hits = 0
+  const out = run((t) => {
+    for (; hits < 40 && hits / 8 <= t; hits++) midi.message([0x90, 36, 100]) // the hits due by this step, note-on
+    return { ...ON, on }
+  }, 5, clear())
+  const starts = [...new Set(out.map((o) => o.s.started))].filter(Number.isFinite) // `started` moves at a ramp start only
+  expect(starts.length).toBeGreaterThan(2) // the pad does move the switch
+  for (const s of starts) expect(starts.filter((x) => x >= s && x <= s + 1 + 1e-9).length).toBeLessThanOrEqual(2)
 })
 
 const STAGE = { w: 1280, h: 720 }
