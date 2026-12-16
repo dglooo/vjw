@@ -1,5 +1,6 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
-// with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3). From web/:
+// with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
+// overlay-8hz and overlay-survive (S1.6). From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
 // (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
@@ -52,9 +53,10 @@ function steps(xs, h = STEP) {
   return n
 }
 
-/** Rule (a)'s count: the most steps in any closed window of `w` s. Appending samples never lowers steps(), so the
- *  windows that start on a sample cover them all. */
-const maxSteps = (xs, w = 1) => Math.max(0, ...xs.map((a) => steps(xs.filter((b) => b.t >= a.t && b.t <= a.t + w))))
+/** Rule (a)'s windows: the steps in each closed window of `w` s that starts on a sample. Appending samples never lowers
+ *  steps(), so these windows cover them all; maxSteps = the rule's count. */
+const windows = (xs, w = 1) => xs.map((a) => ({ t: a.t, n: steps(xs.filter((b) => b.t >= a.t && b.t <= a.t + w)) }))
+const maxSteps = (xs, w = 1) => Math.max(0, ...windows(xs, w).map((x) => x.n))
 
 /** A probe pixel: #ff00ff within 8 per channel (matrix §1). Self-contained: probeShare() runs its source in the page. */
 const isProbe = (r, g, b) => r >= 247 && g <= 8 && b >= 247
@@ -116,8 +118,8 @@ async function open(page, port) {
   await page.waitForFunction(() => window.__cam, null, { timeout: 60_000 })
   const one = await page.evaluate(async () => {
     const before = window.__cam
-    const [camera, store, app, input, caps] = await Promise.all(['/src/camera/camera.ts', '/src/store.ts', '/src/app.ts', '/src/audio/input.ts', '/src/gl/caps.ts'].map((u) => import(u)))
-    window.__run = { camera, store: store.store, app, input, caps }
+    const [camera, store, app, input, caps, overlay] = await Promise.all(['/src/camera/camera.ts', '/src/store.ts', '/src/app.ts', '/src/audio/input.ts', '/src/gl/caps.ts', '/src/camera/overlay.ts'].map((u) => import(u)))
+    window.__run = { camera, store: store.store, app, input, caps, overlay }
     return camera.cam === before.cam && window.__cam === before
   })
   if (!one) throw blocked('tripwire: the page imported a second app instance (HMR history?)')
@@ -159,8 +161,8 @@ async function hold(page, id) {
   await page.waitForFunction((id) => __run.store.getSnapshot().edited === id && __run.store.getSnapshot().hold, id)
 }
 
-/** `seconds` of luma samples [{ t (s), y }] (plan _b): each animation frame, after the app's draw (still()'s rule,
- *  Shader.tsx), the stage into a 64×36 canvas; y = its mean Rec. 709 luma, 0..1. */
+/** `seconds` of luma samples [{ t (s), y, on }] (plan _b): each animation frame, after the app's draw (still()'s rule,
+ *  Shader.tsx), the stage into a 64×36 canvas; y = its mean Rec. 709 luma, 0..1; on = the overlay's slot is set. */
 const sample = (page, seconds) =>
   page.evaluate(
     (ms) =>
@@ -175,7 +177,7 @@ const sample = (page, seconds) =>
           const d = g.getImageData(0, 0, 64, 36).data
           let y = 0
           for (let i = 0; i < d.length; i += 4) y += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
-          out.push({ t: t / 1000, y: y / (255 * 64 * 36) })
+          out.push({ t: t / 1000, y: y / (255 * 64 * 36), on: __run.overlay.camOverlayDrawn() })
           t0 ??= t
           if (t - t0 < ms) requestAnimationFrame(frame)
           else done(out)
@@ -265,6 +267,29 @@ const probeShare = (page, rect = { x: 0, y: 0, w: 1, h: 1 }) =>
     { rect, src: String(isProbe) },
   )
 
+/** open() with the camera overlay on (plan S1.6): an init script stores vjw.camOverlay '1' and vjw.camLook `look` before
+ *  the app reads them; then `patch` goes into the page's LOOKS[look] (plain objects, read every frame). */
+async function overlayOn(page, port, look, patch) {
+  await page.addInitScript((look) => {
+    localStorage.setItem('vjw.camOverlay', '1')
+    localStorage.setItem('vjw.camLook', look)
+  }, look)
+  await open(page, port)
+  await page.evaluate(([look, patch]) => Object.assign(__run.overlay.LOOKS[look], patch), [look, patch])
+}
+
+/** `key` through the keyboard every `ms` for `seconds`, each press on its own slot of Node's clock (no drift). Returns
+ *  the presses. */
+async function press(page, key, ms, seconds) {
+  const t0 = Date.now()
+  let n = 0
+  for (; n * ms < seconds * 1000; n++) {
+    await new Promise((r) => setTimeout(r, t0 + n * ms - Date.now()))
+    await page.keyboard.press(key)
+  }
+  return n
+}
+
 // --- rows ---
 
 function selftest() {
@@ -307,24 +332,40 @@ async function smoke({ page, port, dir, mjpeg }) {
 
 // S0.2 (N2): the exposure-8hz scene, overlay off. The HDR twin's finish exposure jumps between EXPOSURE's two values
 // every SWAP_MS for JUMP_S; RG2: their stage luma lies ≥ .3 apart (.08–.10 vs .46, plan _e S0.2 note). PASS: rule (a).
+// S1.6 (T-OV-8HZ, N2): overlay-8hz = this stage + the camera overlay, look OV_LOOK with a white backdrop (the worst
+// case for any later tuning) and KeyC through the keyboard every SWAP_MS for JUMP_S. PASS: rule (a) on the stage sum.
 const EXPOSURE = [0.25, 4] // the finish's whole range (finish.ts EXPOSURE): 0.5 vs 4 is only .30 apart
 const SWAP_MS = 125
 const JUMP_S = 10
-async function base8hz({ page, port, mjpeg, control }) {
-  // --control: this path's gate is the finish's light slew (finish.ts slew(), ×/÷ KNOBS.LIGHT_X per s), not WCAG (that
-  // caps ⚡ onsets). At Infinity each value lands in one frame; the scene limiter's per-frame step alone lets 8 Hz through.
-  const served = control && (await mutant(page, '/src/vs3/chain.ts', 'LIGHT_X: 4,', 'LIGHT_X: Infinity,'))
-  await open(page, port)
+const OV_LOOK = 'window'
+// --control: base-8hz's gate is the finish's light slew (finish.ts slew(), ×/÷ KNOBS.LIGHT_X per s), not WCAG (that
+// caps ⚡ onsets): at Infinity each value lands in one frame, the scene limiter's per-frame step alone lets 8 Hz
+// through. overlay-8hz's is I-OV1: RAMP and GAP near 0, so each press lands in a frame or two.
+const BASE_MUTANT = ['/src/vs3/chain.ts', 'LIGHT_X: 4,', 'LIGHT_X: Infinity,']
+const OV_MUTANT = ['/src/camera/overlay.ts', 'RAMP = .2, GAP = .5', 'RAMP = .001, GAP = .001'] // the served text: Vite's transform prints 0.2 as .2
+async function base8hz({ page, port, mjpeg, control, dir }, overlay = false) {
+  const served = control && (await mutant(page, ...(overlay ? OV_MUTANT : BASE_MUTANT)))
+  if (overlay) await overlayOn(page, port, OV_LOOK, { backdrop: [1, 1, 1, 1] })
+  else await open(page, port)
   const replaced = served ? served() : 0
   await loadTrack(page, WAV)
   const { label, fake } = await camera(page, mjpeg) // the portal shows the person: overlay-8hz's stage, less the overlay
   await hold(page, SCENE)
-  const [xs, sets, seen] = await Promise.all([sample(page, JUMP_S), jump(page, 'exposure', ...EXPOSURE, SWAP_MS, JUMP_S), flashes(page, JUMP_S)])
+  if (overlay) await page.waitForFunction(() => __run.overlay.camOverlayDrawn(), null, { timeout: 15_000 }).catch(() => {
+    throw blocked('overlay-8hz: no plate on stage in 15 s')
+  })
+  const [xs, sets, seen, keys] = await Promise.all([sample(page, JUMP_S), jump(page, 'exposure', ...EXPOSURE, SWAP_MS, JUMP_S), flashes(page, JUMP_S), overlay && press(page, 'KeyC', SWAP_MS, JUMP_S)])
   const renderer = await page.evaluate(() => __run.caps.renderer)
   const max = maxSteps(xs)
   const [t0, t1] = [xs[0].t, xs.at(-1).t]
   const fl = seen.filter((t) => t >= t0 && t <= t1)
+  const ramps = xs.slice(1).filter((x, i) => x.on !== xs[i].on).length // I-OV1: every ramp is whole, so one slot flip each
+  const over = windows(xs).filter((x) => x.n > 3) // rule (a)'s failing windows
+  // The series beside the row's JSON, to read a failing window: [t (s from the first sample), luma, slot set 1/0]
+  writeFileSync(join(dir, `samples${control ? '.control' : ''}.json`), JSON.stringify(xs.map((x) => [r4(x.t - t0), r4(x.y), x.on ? 1 : 0])))
   return {
+    ...(overlay ? { look: OV_LOOK, backdrop: 'white', keys, ramps, rampsPerS: r4(ramps / (t1 - t0)) } : {}),
+    over: { windows: over.length, first: over.slice(0, 10).map((x) => [r4(x.t - t0), x.n]) }, // [start, s from the first sample; steps]
     renderer,
     label,
     scene: SCENE,
@@ -339,7 +380,8 @@ async function base8hz({ page, port, mjpeg, control }) {
     steps: steps(xs),
     flash: { onsets: fl.length, perS: r4(fl.length / (t1 - t0)), max1s: Math.max(0, ...fl.map((a) => fl.filter((b) => b >= a && b <= a + 1).length)) },
     frameMs: frameMs(xs),
-    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...(control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 }) },
+    // ramped: ≥ 1 ramp a second, so the presses reach the switch (else overlay-8hz passes on base-8hz alone)
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...(overlay ? { ramped: ramps >= JUMP_S } : {}), ...(control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 }) },
   }
 }
 
@@ -520,7 +562,99 @@ async function pin({ page, newPage, port, mjpeg, control, capture, sha }) {
   }
 }
 
-const ROWS = { selftest: { run: selftest }, smoke: { run: smoke, browser: true }, 'base-8hz': { run: base8hz, browser: true, control: true }, pin: { run: pin, browser: true, control: true, capture: true } }
+// S1.6 (T-SURV1): the plate through scene changes. Look card with the probe backdrop over SURVIVE.from, a camera scene
+// (its own mask user), no track (no drop flash on the probe). Once k = 1 has settled: a cut (the old scene's teardown
+// comes the frame after), a fade (→, on time with no track: 2 s) and a prepare() that builds another camera scene
+// ahead (the app frees it the next frame). Each frame after the app's draw, the probe share of the card's box. PASS: the
+// probe in 100 % of the frames, and each change landed. --control: the overlay off one frame after the cut: must fail.
+const SURVIVE = { from: 'builtin:dj-over-tunnel', cut: 'builtin:tunnel', prepare: 'builtin:dj-over-tunnel', fadeAt: 1, prepareAt: 3.5, end: 4.5 } // s from the cut
+async function overlaySurvive({ page, port, mjpeg, control }) {
+  await overlayOn(page, port, 'card', { backdrop: [1, 0, 1, 1] }) // #ff00ff: isProbe
+  const { label, fake } = await camera(page, mjpeg)
+  await hold(page, SURVIVE.from)
+  await page.waitForFunction(() => __run.overlay.camOverlayDrawn() && __run.camera.cam.stats.area > 0, null, { timeout: 20_000 }).catch(() => {
+    throw blocked('overlay-survive: no plate or no person mask in 20 s')
+  })
+  await page.waitForTimeout(700) // k = 1 settles (GAP + RAMP)
+  const r = await page.evaluate(
+    async ({ S, control, src }) => {
+      const isProbe = new Function(`return ${src}`)()
+      const { prepare } = await import('/src/gl/live.ts')
+      const { app, store, overlay } = window.__run
+      const stage = document.getElementById('stage')
+      const { x, y, size, aspect } = overlay.LOOKS.card.frame // the card's box: frame.ts, size of the stage's height, y up
+      const [w, h] = [Math.round(size * aspect * stage.height), Math.round(size * stage.height)]
+      const [x0, y0] = [Math.round(x * stage.width - w / 2), Math.round((1 - y) * stage.height - h / 2)]
+      const g = new OffscreenCanvas(w, h).getContext('2d')
+      const out = { frames: [], hosts: [__cam.hosts()], masks: [__cam.frames()] }
+      let t0
+      return new Promise((done, fail) => {
+        const frame = (t) => {
+          try {
+            t0 ??= t
+            const at = (t - t0) / 1000
+            g.drawImage(stage, x0, y0, w, h, 0, 0, w, h)
+            const d = g.getImageData(0, 0, w, h).data
+            let n = 0
+            for (let i = 0; i < d.length; i += 4) n += isProbe(d[i], d[i + 1], d[i + 2]) ? 1 : 0
+            const i = out.frames.push({ t: at, share: n / (w * h), edited: store.getSnapshot().edited, users: __cam.users() }) - 1
+            if (i === 0) app.cutTo(S.cut, '') // each change after this frame's read: the next frame shows it
+            if (i === 1 && control) overlay.setCamOverlay(false)
+            if (at >= S.fadeAt && !out.fadeTo) {
+              out.fadeTo = app.director.peek()
+              dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }))
+            }
+            if (at >= S.prepareAt && !out.prepared) {
+              const before = __cam.users()
+              prepare([store.getSnapshot().edited, app.director.peek(), S.prepare]) // the app's E2 keep + another scene
+              out.prepared = [before, __cam.users()]
+            }
+            if (at < S.end) return requestAnimationFrame(frame)
+            out.hosts.push(__cam.hosts())
+            out.masks.push(__cam.frames())
+            done(out)
+          } catch (e) {
+            fail(e) // else the evaluate waits for ever
+          }
+        }
+        requestAnimationFrame(frame)
+      })
+    },
+    { S: SURVIVE, control, src: String(isProbe) },
+  )
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  const xs = r.frames
+  const lost = xs.filter((f) => !(f.share > 0))
+  return {
+    renderer,
+    label,
+    look: 'card',
+    scenes: { from: SURVIVE.from, cut: SURVIVE.cut, fadeTo: r.fadeTo, prepare: SURVIVE.prepare },
+    frames: xs.length,
+    probe: { min: r4(Math.min(...xs.map((f) => f.share))), mean: r4(xs.reduce((s, f) => s + f.share, 0) / xs.length), lost: lost.length, firstLost: lost[0] && r4(lost[0].t) },
+    users: { min: Math.min(...xs.map((f) => f.users)), prepare: r.prepared }, // mask handles: the frames' least; around the prepare()
+    hosts: r.hosts, // SegmentWorker constructions, before and after: equal = the worker lived through
+    maskFrames: r.masks,
+    frameMs: frameMs(xs),
+    checks: {
+      gpu: !!renderer && !SOFTWARE.test(renderer),
+      fakeCamera: fake,
+      cut: xs.some((f) => f.edited === SURVIVE.cut),
+      fade: r.fadeTo !== SURVIVE.cut && xs.some((f) => f.edited === r.fadeTo),
+      prepared: r.prepared[1] > r.prepared[0], // the other scene built afresh, with its mask users
+      ...(control ? { probeLost: lost.length > 0 } : { probeEvery: !lost.length }),
+    },
+  }
+}
+
+const ROWS = {
+  selftest: { run: selftest },
+  smoke: { run: smoke, browser: true },
+  'base-8hz': { run: base8hz, browser: true, control: true },
+  pin: { run: pin, browser: true, control: true, capture: true },
+  'overlay-8hz': { run: (o) => base8hz(o, true), browser: true, control: true },
+  'overlay-survive': { run: overlaySurvive, browser: true, control: true },
+}
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
 async function inBrowser(run, { root, port, dir, control, capture, sha }) {
