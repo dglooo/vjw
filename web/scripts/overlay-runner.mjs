@@ -8,7 +8,8 @@
 // points-sweep and points-off (plan_camera_tracking S5.3: rule I-PT1 and the OFF rule on scripts/points-toy.json);
 // m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports);
 // plan_reaction_hotkeys S0.3 (plan _f): meter G (gateMeter: the runs' exact starts, in selftest and overlay-8hz) and the
-// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level, react-reach, react-keys, analyser-8hz (BLOCKED until S4.1–S4.3).
+// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level (S4.1, plan _m), react-reach, react-keys, analyser-8hz
+// (BLOCKED until S4.2–S4.3).
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
 //     [--every <s>] [--limit <n>]
@@ -123,12 +124,13 @@ function gateMeter(starts, mix = []) {
 }
 
 /** Meter G's starts of samples (sample()), sorted by t: each distinct finite overlay `s` (who 'overlay') and reaction
- *  `r[k]` (who k), and a commit (who 'commit') at `gate`, __lightGate.last, on each sample whose analyser `an` is new. */
-function startsOf(xs) {
+ *  `r[k]` (who k; with `one`, who 'react': a run starts all its ramps in one frame, I-LG1 rule 1, so the keys that start
+ *  together are one start), and a commit (who 'commit') at `gate`, __lightGate.last, on each sample whose analyser `an` is new. */
+function startsOf(xs, one = false) {
   const runs = new Map() // a run's start stays in the samples frame after frame: one entry per who and time
   const commits = []
   xs.forEach((x, i) => {
-    for (const [who, t] of [['overlay', x.s], ...Object.entries(x.r ?? {})]) if (Number.isFinite(t)) runs.set(`${who} ${t}`, { t, who })
+    for (const [who, t] of [['overlay', x.s], ...Object.entries(x.r ?? {}).map(([k, t]) => [one ? 'react' : k, t])]) if (Number.isFinite(t)) runs.set(`${who} ${t}`, { t, who })
     if (i && x.an !== xs[i - 1].an && Number.isFinite(x.gate)) commits.push({ t: x.gate, who: 'commit' })
   })
   return [...runs.values(), ...commits].sort((a, b) => a.t - b.t)
@@ -478,7 +480,10 @@ function selftest() {
   // or 1.7 (≤ 0.3 s after the rest) fails, one at 2 s passes.
   const mix = Array.from({ length: 31 }, (_, i) => ({ t: i / 10, v: Math.min(1, Math.max(0, i / 5 - 2)) }))
   const g3 = [1.3, 1.7, 2].map((t) => gateMeter([{ t: mix[11].t, who: 'commit' }, { t, who: 'kick' }], mix).g3)
-  return { square, ramps, tri, dip, moves, gap, minGap: { exact: exact.minGap, flips: flipped.minGap }, g3, checks: { square: square > 3, ramps: ramps <= 3, tri: tri > 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk, g1Exact: exact.g1, g1Flips: !(flipped.minGap >= 0.5 - 1 / 60), g3: g3.join() === 'false,false,true' } }
+  // S4.1: one run starts all its ramps in one frame (react-4pad: four keys): `one` makes them one start, else four
+  const four = [{ t: 0, r: { kick: 0.5, bass: 0.5, snare: 0.5, lead: 0.5 } }]
+  const one = [startsOf(four, true).length, startsOf(four).length]
+  return { square, ramps, tri, dip, moves, gap, minGap: { exact: exact.minGap, flips: flipped.minGap }, g3, one, checks: { square: square > 3, ramps: ramps <= 3, tri: tri > 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk, g1Exact: exact.g1, g1Flips: !(flipped.minGap >= 0.5 - 1 / 60), g3: g3.join() === 'false,false,true', runOne: one.join() === '1,4' } }
 }
 
 const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
@@ -525,8 +530,23 @@ const WHITE = { backdrop: [1, 1, 1, 1] }
 // through. overlay-8hz's is I-OV1: RAMP and GAP near 0, so each press lands in a frame or two.
 const BASE_MUTANT = ['/src/vs3/chain.ts', 'LIGHT_X: 4,', 'LIGHT_X: Infinity,']
 const OV_MUTANT = ['/src/camera/overlay.ts', 'RAMP = .2, GAP = .5', 'RAMP = .001, GAP = .001'] // the served text: Vite's transform prints 0.2 as .2
-async function base8hz({ page, port, mjpeg, control, dir }, overlay = null) { // overlay: OV_LOOK's patch, null = off
-  const served = control && (await mutant(page, ...(overlay ? OV_MUTANT : BASE_MUTANT)))
+// S4.1 (plan_reaction_hotkeys _m): the reaction rows on this stage. A REACT row = the keys it presses (presses(): each key
+// every `ms`, from `offset`) and its --control's mutant: the reactions on RAMP and GAP near 0 (I-RK1's two knobs, RX_MUTANT,
+// the served text as OV_MUTANT's), or for the sum the overlay on its private gate (it reads its own `started`: I-LG1 rule 1
+// gone). `report`: no judge. Meter L = the stage luma (ruleA); meter G = the runs' starts and the vs2 mix (g1–g3), and
+// `reached`: ≥ 1 start per 1 s, and in the sum each feature ≥ 1 per 2 s (design _response_i:24). A --control is judged on
+// meter G alone (gCaught); meter L is reported (design _response_i:26, _f:23).
+const RX_MUTANT = ['/src/reactions.ts', 'RAMP = .2, GAP = .5', 'RAMP = .001, GAP = .001']
+const REACT = {
+  'react-8hz': { keys: [{ key: 'Digit1', ms: SWAP_MS }], mutant: RX_MUTANT },
+  // KeyC and Digit1 every 250 ms, 125 ms apart: 8 presses a second (design _response_f:15)
+  'react-8hz-sum': { keys: [{ key: 'KeyC', ms: 250 }, { key: 'Digit1', ms: 250, offset: 125 }], mutant: ['/src/camera/overlay.ts', 't - gate.last >= GAP', 't - started >= GAP'] },
+  'react-4pad': { keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4'].map((key) => ({ key, ms: SWAP_MS })), report: true }, // the four in one slot
+}
+/** A row's `g`: meter G's starts as [s from the first sample (a start before it: negative), who], and its numbers. */
+const gJson = (starts, g, t0) => ({ starts: starts.map((x) => [r4(x.t - t0), x.who]), minGap: g.minGap, g1: g.g1, g2: g.g2, g3: g.g3, perS: g.perS })
+async function base8hz({ page, port, mjpeg, control, dir }, overlay = null, react = null) { // overlay: OV_LOOK's patch, null = off; react: a REACT row, null = none
+  const served = control && (await mutant(page, ...(react?.mutant ?? (overlay ? OV_MUTANT : BASE_MUTANT))))
   if (overlay) await overlayOn(page, port, OV_LOOK, overlay)
   else await open(page, port)
   const replaced = served ? served() : 0
@@ -536,20 +556,28 @@ async function base8hz({ page, port, mjpeg, control, dir }, overlay = null) { //
   if (overlay) await page.waitForFunction(() => __run.overlay.camOverlayDrawn(), null, { timeout: 15_000 }).catch(() => {
     throw blocked('overlay-8hz: no plate on stage in 15 s')
   })
-  const [xs, sets, seen, keys] = await Promise.all([sample(page, JUMP_S), jump(page, 'exposure', ...EXPOSURE, SWAP_MS, JUMP_S), flashes(page, JUMP_S), overlay && presses(page, [{ key: 'KeyC', ms: SWAP_MS }], JUMP_S)])
+  const pad = react?.keys ?? (overlay && [{ key: 'KeyC', ms: SWAP_MS }])
+  const [xs, sets, seen, keys] = await Promise.all([sample(page, JUMP_S), jump(page, 'exposure', ...EXPOSURE, SWAP_MS, JUMP_S), flashes(page, JUMP_S), pad && presses(page, pad, JUMP_S)])
   const renderer = await page.evaluate(() => __run.caps.renderer)
   const max = maxSteps(xs)
   const [t0, t1] = [xs[0].t, xs.at(-1).t]
   const fl = seen.filter((t) => t >= t0 && t <= t1)
   const ramps = xs.slice(1).filter((x, i) => x.on !== xs[i].on).length // I-OV1: every ramp is whole, so one slot flip each
-  const starts = overlay ? startsOf(xs) : []
-  const g = gateMeter(starts) // meter G (S0.3, N1): the overlay's exact ramp starts, no slot flips
+  const starts = overlay || react ? startsOf(xs, !!react) : []
+  // meter G (S0.3, N1): the exact starts, no slot flips; a react row sees the vs2 mix too (g3)
+  const g = gateMeter(starts, react ? xs.map(({ t, mix }) => ({ t, v: mix })) : [])
+  const overlaySource = xs.some((x) => Number.isFinite(x.s)) ? 'started' : null // N1: the overlay's own `started`, read in the samples
+  const reached = g.perS.total >= 1 && (!overlay || (g.perS.overlay >= 0.5 && g.perS.react >= 0.5))
   const over = windows(xs).filter((x) => x.n > 3) // rule (a)'s failing windows
+  // ramped: ≥ 1 ramp a second, so the presses reach the switch (else overlay-8hz passes on base-8hz alone)
+  const judged = react
+    ? react.report ? {} : control ? { gCaught: !g.g1 } : { ruleA: max <= 3, g1: g.g1, g2: g.g2, g3: g.g3, reached, ...(overlay ? { overlaySource: overlaySource === 'started' } : {}) }
+    : { ...(overlay ? { ramped: ramps >= JUMP_S } : {}), ...(control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 }), ...(overlay ? (control ? { gCaught: !g.g1 } : { g1: g.g1, g2: g.g2 }) : {}) }
   // The series beside the row's JSON, to read a failing window: [t (s from the first sample), luma, slot set 1/0]
   writeFileSync(join(dir, `samples${control ? '.control' : ''}.json`), JSON.stringify(xs.map((x) => [r4(x.t - t0), r4(x.y), x.on ? 1 : 0])))
   return {
-    // g.starts: [s from the first sample (the start before it: negative), who]
-    ...(overlay ? { look: OV_LOOK, patch: overlay, keys, ramps, rampsPerS: r4(ramps / (t1 - t0)), overlaySource: 'started', g: { starts: starts.map((x) => [r4(x.t - t0), x.who]), minGap: g.minGap, g1: g.g1, g2: g.g2 } } : {}),
+    ...(overlay ? { look: OV_LOOK, patch: overlay, ramps, rampsPerS: r4(ramps / (t1 - t0)), overlaySource } : {}),
+    ...(overlay || react ? { keys, g: gJson(starts, g, t0) } : {}),
     over: { windows: over.length, first: over.slice(0, 10).map((x) => [r4(x.t - t0), x.n]) }, // [start, s from the first sample; steps]
     renderer,
     label,
@@ -565,8 +593,7 @@ async function base8hz({ page, port, mjpeg, control, dir }, overlay = null) { //
     steps: steps(xs),
     flash: { onsets: fl.length, perS: r4(fl.length / (t1 - t0)), max1s: Math.max(0, ...fl.map((a) => fl.filter((b) => b >= a && b <= a + 1).length)) },
     frameMs: frameMs(xs),
-    // ramped: ≥ 1 ramp a second, so the presses reach the switch (else overlay-8hz passes on base-8hz alone)
-    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...(overlay ? { ramped: ramps >= JUMP_S } : {}), ...(control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 }), ...(overlay ? (control ? { gCaught: !g.g1 } : { g1: g.g1, g2: g.g2 }) : {}) },
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...judged },
   }
 }
 
@@ -2117,10 +2144,43 @@ async function mRg6({ page, port, opt }) {
   }
 }
 
-// S0.3: the seven rows of CP0's contract (plan_reaction_hotkeys _m, _m2), BLOCKED until built: each row's S4.x step
-// replaces this throw (and gives its ROWS entry `browser`), so the row never reads "no row" and never PASS before.
+// S4.1 react-8hz-level (plan _m; design _response_i:36-40): B4's luma link on a real stage. LEVEL alone (the CP0 record's
+// M-RG5 pick, plan _f2: muting the bass row moves its stage luma .21, 8 steps a second), no exposure jump, no camera; WAV
+// looping, each phase from seek() as M-RG5 measured it; Digit2 (the bass reaction) every SWAP_MS for JUMP_S. PASS: rule (a)
+// on the stage luma. --control: RX_MUTANT, so each press lands in a frame or two and the luma steps at the press rate:
+// meterSees8Hz. Meter G is reported, not judged.
+const LEVEL = 'builtin:myoplasm'
+async function reactLevel({ page, port, control, dir }) {
+  const served = control && (await mutant(page, ...RX_MUTANT))
+  const renderer = await looping(page, port, 'react-8hz-level', WAV)
+  const replaced = served ? served() : 0
+  await hold(page, LEVEL)
+  await page.waitForTimeout(SETTLE_S * 1000)
+  await seek(page)
+  const [xs, keys] = await Promise.all([sample(page, JUMP_S), presses(page, [{ key: 'Digit2', ms: SWAP_MS }], JUMP_S)])
+  const max = maxSteps(xs)
+  const starts = startsOf(xs, true)
+  const g = gateMeter(starts, xs.map(({ t, mix }) => ({ t, v: mix })))
+  writeFileSync(join(dir, `samples${control ? '.control' : ''}.json`), JSON.stringify(xs.map((x) => [r4(x.t - xs[0].t), r4(x.y)]))) // to read a failing window
+  return {
+    renderer,
+    scene: LEVEL,
+    keys,
+    mutant: replaced,
+    frames: xs.length,
+    luma: r4(mean(xs)),
+    maxStepsPerS: max,
+    steps: steps(xs),
+    g: gJson(starts, g, xs[0].t),
+    frameMs: frameMs(xs),
+    checks: control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 },
+  }
+}
+
+// S0.3: the three rows of CP0's contract that S4.1 did not build (plan_reaction_hotkeys _m2), BLOCKED until built: each
+// row's S4.x step replaces this throw (and gives its ROWS entry `browser`), so the row never reads "no row" and never PASS before.
 const reactRow = (o, name) => {
-  throw blocked(`${name}: not built (plan S4.1–S4.3)`)
+  throw blocked(`${name}: not built (plan S4.2–S4.3)`)
 }
 
 const ROWS = {
@@ -2148,10 +2208,10 @@ const ROWS = {
   'm-rg1': { run: mRg1, browser: true },
   'm-rg5': { run: mRg5, browser: true },
   'm-rg6': { run: mRg6, browser: true },
-  'react-8hz': { run: (o) => reactRow(o, 'react-8hz') },
-  'react-8hz-sum': { run: (o) => reactRow(o, 'react-8hz-sum') },
-  'react-4pad': { run: (o) => reactRow(o, 'react-4pad') },
-  'react-8hz-level': { run: (o) => reactRow(o, 'react-8hz-level') },
+  'react-8hz': { run: (o) => base8hz(o, null, REACT['react-8hz']), browser: true, control: true },
+  'react-8hz-sum': { run: (o) => base8hz(o, WHITE, REACT['react-8hz-sum']), browser: true, control: true },
+  'react-4pad': { run: (o) => base8hz(o, null, REACT['react-4pad']), browser: true },
+  'react-8hz-level': { run: reactLevel, browser: true, control: true },
   'react-reach': { run: (o) => reactRow(o, 'react-reach') },
   'react-keys': { run: (o) => reactRow(o, 'react-keys') },
   'analyser-8hz': { run: (o) => reactRow(o, 'analyser-8hz') },

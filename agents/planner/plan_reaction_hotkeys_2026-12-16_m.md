@@ -7,7 +7,7 @@ Rules for S4.1–S4.3:
 - A control's from-text comes from the merged source as Vite serves it. `mutant()` (:253) returns BLOCKED when the text is not served, so a later refactor cannot pass silently.
 - Each row's JSON holds `frameMs`, `maxStepsPerS`, `g` and the keys pressed. Frame time is not a check.
 
-### S4.1 [ ] Rows `react-8hz`, `react-8hz-sum`, `react-4pad`, `react-8hz-level`
+### S4.1 [x] Rows `react-8hz`, `react-8hz-sum`, `react-4pad`, `react-8hz-level`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** R2 as rows that can fail: the stage's luma steps stay ≤ 3 per 1 s under 8 presses per 1 s, and the starts obey I-LG1 (design `_response_i`:10-40, `_response_f`:14-23).
 - **Files:** `web/scripts/overlay-runner.mjs`.
@@ -27,6 +27,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. RUN `selftest`: exit 0. RUN each hard row once and its control once: exit 0. RUN `react-4pad`: exit 0. The report gives, per row, `maxStepsPerS`, `g.minGap`, the starts per 1 s and one frame-time number.
 - **Depends:** CP3. **LOCK:** tracking S5.3 (the runner file): merged, or not yet dispatched.
 - **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) `startsOf(xs, one)` gained an optional flag. The react rows pass `true`: the keys that start in one frame are ONE start, who `'react'` (a run starts all its ramps in one frame, I-LG1 rule 1). Without it `react-4pad`'s `g.minGap` reads 0 by construction (four keys, one run). So the `who` in these rows' JSON is `'react'`, not the key name. Selftest check `runOne`. (2) `g` in the JSON gains `g3` and `perS` (also for the overlay rows, additive); `overlaySource` is computed from the samples (`'started'` when the page gave a finite `started`), no longer a literal; the sum row checks it. (3) `g3` is CHECKED (D13 stays): `react-8hz` and `react-8hz-sum` pass the `__src.donorMix` samples to `gateMeter`. The presses never move the mix, so it holds by construction here; a mix move would show. (4) `react-4pad` keeps `fakeCamera` beside `gpu` in `checks` (the stage's precondition, as every `base8hz` row); no other check. (5) `react-8hz-level` is its own function `reactLevel` (another stage: no exposure jump, no camera; `looping()` + `seek()` as M-RG5 measured it), not a `base8hz` branch. (6) The sum row's `reached` = total ≥ 1 start per 1 s and each of overlay / react ≥ 0.5 per 1 s (design `_response_i`:24). Served from-texts (read from Vite's output, each once): `reactions.ts` `RAMP = .2, GAP = .5`; `overlay.ts` `t - gate.last >= GAP`.
 
 Notes:
 - Why `react-8hz` cannot carry a luma control (design `_response_i`:5-8): the kick row holds hits only. A press adds no pulse, so a mutant on `Digit1` moves no reliable luma. Meter G needs no property of the scene, so it judges the control.
