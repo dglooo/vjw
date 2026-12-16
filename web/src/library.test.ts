@@ -5,7 +5,7 @@ import { docs, MUSIC_TIME, newShader, toyCode } from './edit'
 import { catalog } from './fx/catalog'
 import { DRAW_REF } from './fx/toy'
 import { finish } from './gl/finish'
-import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, OPENER, type Db, type Disk } from './library'
+import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
 import { chainState, frame, type LookValues } from './vs3/chain'
@@ -336,6 +336,28 @@ test('no live camera: a scene that needs one (a camera node or a masked layer) s
   for (const id of rest) only.setStar(id, false)
   expect(only.playlist(true)).toEqual(inOrder(only, DJ))
   expect(only.playlist(false)).toEqual(rest)
+})
+
+test('T-PT10 a points scene (a toy reading hands, a pinchL binding) sits out unless the camera is live and the switch is on; a manual pick still places it (C10, G9)', async () => {
+  const plain = scene('x').layers[0]
+  const lib = await loaded()
+  await lib.put({ ...newShader('// @channel1 hands\nvoid mainImage(out vec4 c, in vec2 p) { c = texture(iChannel1, p); }'), id: 'u-hands', star: true, created: 1 })
+  await lib.put(scene('u-pinch', { star: true, created: 2, layers: [{ ...plain, bind: { opacity: { ...B, source: 'pinchL' } } }] }))
+  await lib.put(scene('u-plain', { star: true, created: 3 }))
+  const POINTS = ['u-hands', 'u-pinch']
+  expect(POINTS.map((id) => needsPoints(lib.get(id)!))).toEqual([true, true])
+  expect(lib.playlist(true, false)).toEqual(inOrder(lib, [...STARRED, 'u-plain'])) // the switch off: only they sit out
+  for (const p of [lib.playlist(true, false), lib.playlist(false, true), lib.playlist(false, false)]) {
+    expect(p).toContain('u-plain')
+    for (const id of POINTS) expect(p).not.toContain(id)
+  }
+  expect(lib.playlist(true, true)).toEqual(inOrder(lib, [...STARRED, ...POINTS, 'u-plain'])) // both on: they join
+  expect(lib.playlist()).toEqual(lib.playlist(true, true))
+  for (const id of POINTS) expect(lib.slot(id, false, false)).toBeTypeOf('number') // director.cut opens it in its place
+})
+
+test('T-PT-LIB no built-in scene needs the camera points', () => {
+  expect(BUILTIN.filter(needsPoints).map((d) => d.id)).toEqual([])
 })
 
 test('corrupt built-in stars in localStorage: the built-ins keep their own', async () => {

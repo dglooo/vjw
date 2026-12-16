@@ -3,11 +3,11 @@
 // every user scene in one, or one scene (GPU engine 8.2). The browser side is six seams (`Db`, `Kv`, `download`,
 // `Disk`, `known`, `drop`), so the logic runs in Vitest without a browser.
 import { ring } from './aidb'
-import { SOURCE_IDS } from './bind'
+import { pointBits, SOURCE_IDS } from './bind'
 import { checkScene } from './check'
 import { inFile, parseLibrary, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
 import { docs } from './edit'
-import { DRAW_REF, type Issue } from './fx/toy'
+import { DRAW_REF, readsPoints, splitToy, type Issue } from './fx/toy'
 import type { Value } from './fx/types'
 import type { Preset } from './presets'
 import { BUILTIN } from './scenes/builtin'
@@ -65,6 +65,13 @@ const favsOf = (x: unknown): Record<string, string[]> =>
 const CAMERA = new Set(['native/camera', 'native/outline'])
 /** A camera node or a masked layer: with no camera its person layers fade out and it repeats its other layers. */
 const needsCamera = (d: SceneDoc) => d.layers.some((l) => l.mask || [l.gen, ...l.fx].some((n) => CAMERA.has(n.ref)))
+/** A points scene (tracking C10): a toy node whose code reads `hands` or `face` (gl/live.ts's own test), or a binding
+ *  of a layer, a node or the post to a hand or face source. */
+export const needsPoints = (d: SceneDoc) => {
+  const nodes = [...d.layers.flatMap((l) => [l.gen, ...l.fx]), ...(d.post ? [d.post] : [])]
+  const binds = [...d.layers.map((l) => l.bind), ...nodes.map((n) => n.bind)].flatMap((b) => Object.values(b ?? {}))
+  return nodes.some((n) => n.ref.startsWith('toy/') && readsPoints(splitToy(n.code ?? '', new Map()).passes)) || binds.some((b) => b && pointBits(b.source))
+}
 export const isBuiltin = (id: SceneId) => id.startsWith('builtin:')
 const byCreated = (a: SceneDoc, b: SceneDoc) => (a.created ?? 0) - (b.created ?? 0)
 const uses = (d: SceneDoc, prefix: string) => d.layers.some((l) => [l.gen, ...l.fx].some((n) => n.ref.startsWith(prefix)))
@@ -202,12 +209,13 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
    *  stays out), in one group all its scenes; a mark's view: its scenes, starred or not; the trash's: All's. A scene
    *  marked rework sits out of every view but its own (user 2026-11-21: «те, что стоят на реворк, убираем сейчас из
    *  прокрутки»); the list still shows it. `camLive` false: a scene that needs the camera sits out (user 2026-11-16: it
-   *  played as a duplicate). A manual pick (director.cut) still opens either. An empty view plays the group's All, an
+   *  played as a duplicate); a points scene (needsPoints) sits out unless the camera is live and `ptsOn`, the points
+   *  switch (tracking C10). A manual pick (director.cut) still opens either. An empty view plays the group's All, an
    *  empty group every group's; nothing there: the built-ins starred by default less the marked rework or trash while
    *  one remains (stage S: a suspect of a GPU loss stays out), else marked or not, as the director needs a non-empty
    *  playlist (plan S2.1). The OPENER, when in it, stands first (the show starts on it, → goes on by name). */
-  function playlist(camLive = true): SceneId[] {
-    const on = (d: SceneDoc) => camLive || !needsCamera(d)
+  function playlist(camLive = true, ptsOn = true): SceneId[] {
+    const on = (d: SceneDoc) => (camLive || !needsCamera(d)) && ((camLive && ptsOn) || !needsPoints(d))
     const rotation = (w: View, g: Group) =>
       listed(w, g)
         .filter((d) => on(d) && (w === 'rework' || !marks.rework.has(d.id)) && (w === 'all' ? g !== 'all' || d.star : w !== 'trash'))
@@ -370,13 +378,13 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     },
     listed,
     playlist,
-    /** Where `id` stands in `playlist(camLive)`, for director.cut: its index, or off the playlist the index of the first
-     *  scene after it in the list (past the end: the first), so ←/→ go on from its place in the list. Undefined: not a
-     *  library scene (New's draft). */
-    slot(id: SceneId, camLive = true) {
+    /** Where `id` stands in `playlist(camLive, ptsOn)`, for director.cut: its index, or off the playlist the index of
+     *  the first scene after it in the list (past the end: the first), so ←/→ go on from its place in the list.
+     *  Undefined: not a library scene (New's draft). */
+    slot(id: SceneId, camLive = true, ptsOn = true) {
       const d = get(id)
       if (!d) return undefined
-      const p = playlist(camLive)
+      const p = playlist(camLive, ptsOn)
       const i = p.findIndex((x) => x === id || (x !== OPENER && byName(get(x)!, d) >= 0)) // the opener stands first, out of the name order
       return i < 0 ? p.length : i
     },
