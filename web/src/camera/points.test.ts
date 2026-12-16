@@ -2,26 +2,24 @@
 // §R3) + N1 (one direction per gate opening) + PP3 (falls first; coverage G4). Tests _response_g "Tests" with the
 // plan's S2.2 edits: T-PT1, the control T-PT1c, plan-local P-N1 and P-GAP, T-PT5. Fake clocks on one time axis: frames
 // at 30 or 15 Hz, render ticks at 60 Hz. The bound's numbers are literals (0.2 s = 12 ticks, 0.5 s = 30 ticks), so a
-// knob mutant fails here too.
+// knob mutant fails here too. S2.3: P-SL1 (hand → slot), P-EU1 (One Euro, restart, glide); `euro.test.ts` ported.
 import { expect, test } from 'vitest'
-import { create, GAP, step, stop, tick, type PointsMsg, type PointsState } from './points'
+import { euro } from './euro'
+import { create, GAP, ran, step, stop, tick, type PointsState } from './points'
 
 /** The slots [handL, handR, face] that the frame at t (s) shows; both families run on every frame. */
 type Seen = (t: number) => boolean[]
-const msg = (seen: boolean[]): PointsMsg => ({
-  type: 'points',
-  id: 0,
-  ms: 0,
-  hands: new Float32Array(63 * seen.slice(0, 2).filter(Boolean).length),
-  handed: Uint8Array.from([0, 1].filter((k) => seen[k])),
-  face: new Float32Array(seen[2] ? 1434 : 0),
-})
+const W = 1280, H = 720 // the camera frame (px)
 
 /** Render ticks k0 … k1 − 1 at 60 Hz, each after the frame due at it (one every 60 / fps ticks; frame time = render
- *  time). `v` collects each slot's `on` per tick. */
+ *  time). `v` collects each slot's `on` per tick. The runs drive each slot's envelope directly (`ran`): S2.3's slot
+ *  rule keeps a lone hand in the live slot, so step() cannot show every pattern here. */
 function play(s: PointsState, seen: Seen, fps: number, k0: number, k1: number, v: number[][]) {
   for (let k = k0; k < k1; k++) {
-    if (k % (60 / fps) === 0) step(s, msg(seen(k / 60)), k / 60)
+    if (k % (60 / fps) === 0) {
+      const b = seen(k / 60)
+      ;[s.handL, s.handR, s.face].forEach((o, i) => ran(o, b[i], k / 60))
+    }
     tick(s, k / 60)
     v[0].push(s.handL.on)
     v[1].push(s.handR.on)
@@ -127,7 +125,7 @@ test('T-PT5: face runs 133 ms apart: one empty run keeps want true and on at 1; 
   const wants: boolean[] = [], ons: number[] = []
   for (let k = 0, n = 0; k < 120; k++) {
     for (; n < seq.length && n * 0.133 <= k / 60; n++) {
-      step(s, { type: 'points', id: n, ms: 0, face: new Float32Array(seq[n] ? 1434 : 0) }, n * 0.133)
+      step(s, { type: 'points', id: n, ms: 0, face: new Float32Array(seq[n] ? 1434 : 0) }, n * 0.133, W, H)
       wants.push(s.face.want)
     }
     const was = s.face.on
@@ -141,8 +139,8 @@ test('T-PT5: face runs 133 ms apart: one empty run keeps want true and on at 1; 
 
 test('S2.2 step(): a hand takes the slot of its label; an absent family changes nothing; 2 empty runs inside GRACE keep want; a lost slot keeps its points; stop() drops every want and restarts the seen row', () => {
   const s = create()
-  const both = (t: number) => step(s, { type: 'points', id: 0, ms: 0, hands: new Float32Array(126).fill(1, 0, 63).fill(2, 63), handed: Uint8Array.of(1, 0), face: new Float32Array(1434) }, t)
-  const none = (t: number) => step(s, { type: 'points', id: 0, ms: 0, hands: new Float32Array(0) }, t) // the face does not run
+  const both = (t: number) => step(s, { type: 'points', id: 0, ms: 0, hands: new Float32Array(126).fill(1, 0, 63).fill(2, 63), handed: Uint8Array.of(1, 0), face: new Float32Array(1434) }, t, W, H)
+  const none = (t: number) => step(s, { type: 'points', id: 0, ms: 0, hands: new Float32Array(0) }, t, W, H) // the face does not run
   both(0)
   expect([s.handL.want, s.handR.want, s.face.want]).toEqual([false, false, false]) // SEEN = 2 runs
   both(1 / 30)
@@ -162,4 +160,84 @@ test('S2.2 step(): a hand takes the slot of its label; an absent family changes 
 
 test('P-GAP: GAP ≥ 0.39 s, the bound’s floor (3 × GAP > 1.16 s)', () => {
   expect(GAP).toBeGreaterThanOrEqual(0.39)
+})
+
+// S2.3 (rule P4): hand → slot, One Euro, hold. A hand here: [wrist x, wrist y (uv), handed (0 = left), score]; its 21
+// points sit on the wrist, z 0.
+type Hand = [x: number, y: number, handed: number, score: number]
+const hands = (s: PointsState, t: number, ...hs: Hand[]) =>
+  step(s, { type: 'points', id: 0, ms: 0, hands: Float32Array.from(hs.flatMap(([x, y]) => Array.from({ length: 21 }, () => [x, y, 0]).flat())), handed: Uint8Array.from(hs, (o) => o[2]), score: Float32Array.from(hs, (o) => o[3]) }, t, W, H)
+/** Hands runs at 30 Hz from t0 (s) for `secs`, a render tick after each. */
+function track(s: PointsState, t0: number, secs: number, hs: (t: number, n: number) => Hand[]) {
+  for (let n = 0; n < secs * 30; n++) {
+    hands(s, t0 + n / 30, ...hs(t0 + n / 30, n))
+    tick(s, t0 + n / 30)
+  }
+}
+
+test('P-SL1: a flickering label keeps the slot, from the 2nd run of SEEN on', () => {
+  const s = create()
+  hands(s, 0, [0.3, 0.5, 0, 0.9]) // left: a new hand takes the slot of its label
+  hands(s, 1 / 30, [0.31, 0.5, 1, 0.9]) // the label flips; handL saw the hand in the previous run, so it keeps it
+  expect([s.handL.want, s.handR.seen]).toEqual([true, 0])
+  track(s, 2 / 30, 2, (t, n) => [[0.31 + t / 100, 0.5, n % 2, 0.9]]) // lit; the label flips on every run
+  expect([s.handL.on, s.handR.on, s.handR.want]).toEqual([1, 0, false])
+  expect(s.handL.pts[0]).toBeCloseTo(0.33, 2)
+})
+
+test('P-SL1: two new hands with one label: the higher score takes the labelled slot, the other the free slot', () => {
+  for (const handed of [0, 1]) {
+    const s = create(), [hi, lo] = handed ? [s.handR, s.handL] : [s.handL, s.handR]
+    hands(s, 0, [0.7, 0.5, handed, 0.6], [0.3, 0.5, handed, 0.9]) // the higher score comes second
+    expect([hi.pts[0], lo.pts[0]].map((x) => +x.toFixed(4))).toEqual([0.3, 0.7])
+  }
+})
+
+test('P-SL1: two people with one hand each: the slots stick by position (not label, score or order); one leaves, the other keeps its slot', () => {
+  const s = create()
+  hands(s, 0, [0.3, 0.5, 1, 0.9], [0.7, 0.4, 1, 0.8]) // two right hands: .9 takes handR, .8 the free handL
+  track(s, 1 / 30, 2, (t, n) => {
+    const a: Hand = [0.3 + t / 50, 0.5, n % 2, 0.7], b: Hand = [0.7 - t / 50, 0.4, 1, 0.95] // labels flicker, scores swap
+    return n % 3 ? [a, b] : [b, a] // and the message order changes
+  })
+  expect([s.handR.pts[0], s.handL.pts[0], s.handL.on, s.handR.on]).toEqual([expect.closeTo(0.34, 2), expect.closeTo(0.66, 2), 1, 1])
+  track(s, 2.1, 1, () => [[0.66, 0.4, 1, 0.95]]) // the person at .34 leaves; the other hand's label still says right
+  expect([s.handL.pts[0], s.handR.pts[0], s.handL.on, s.handR.on]).toEqual([expect.closeTo(0.66, 2), expect.closeTo(0.34, 2), 1, 0])
+})
+
+test('P-EU1: a hand seen again at on = 0 restarts the filter at its new place; a lost slot holds its points', () => {
+  const s = create()
+  track(s, 0, 1, () => [[0.3, 0.5, 0, 0.9]]) // lit
+  track(s, 1, 1, () => []) // lost: want falls, on ramps to 0
+  expect([s.handL.on, s.handL.seen, s.handL.pts[0]]).toEqual([0, 0, Math.fround(0.3)]) // held at its last place
+  hands(s, 2, [0.7, 0.2, 0, 0.9])
+  expect([s.handL.pts[0], s.handL.pts[1]]).toEqual([Math.fround(0.7), Math.fround(0.2)]) // the new place, unfiltered
+})
+
+test('P-EU1: a hand seen again while on > 0 glides: the filter goes on over Δt = the time since the slot’s last run', () => {
+  const s = create(), f = euro(1, 0.1)
+  track(s, 0, 1, () => [[0.3, 0.5, 0, 0.9]]) // lit, still: the filter sits on .3
+  hands(s, 1)
+  hands(s, 1 + 1 / 30) // two empty runs inside GRACE: want and on hold
+  hands(s, 1 + 2 / 30, [0.32, 0.5, 1, 0.9]) // seen again (the label flipped too)
+  f(Math.fround(0.3) * W, 0)
+  const glide = f(Math.fround(0.32) * W, 1 + 2 / 30 - 29 / 30) / W
+  expect([s.handL.on, s.handR.seen]).toEqual([1, 0])
+  expect(s.handL.pts[0]).toBeCloseTo(glide, 6)
+  expect(glide).toBeGreaterThan(0.31) // a glide: between the two places
+  expect(glide).toBeLessThan(0.319)
+})
+
+test('P-EU1: Δt 33 and 66 ms mixed: every hand float follows One Euro (fcmin 1 Hz, β 0.1 per px/s, dcutoff 1 Hz) in frame px (x, z × W; y × H) over the real Δt; the face is not filtered', () => {
+  const s = create(), ref = [0, 1, 2].map(() => euro(1, 0.1)), S = [W, H, W]
+  let t = 0, prev = 0
+  for (let n = 0; n < 45; n++) {
+    t += n === 0 ? 0 : n % 3 ? 1 / 30 : 2 / 30
+    const p = [0.2 + t / 4, 0.8 - t / 3, -0.05 * t], face = Float32Array.of(t, t, t) // the hand moves in x, y and z
+    step(s, { type: 'points', id: n, ms: 0, hands: Float32Array.from({ length: 63 }, (_, j) => p[j % 3]), handed: Uint8Array.of(0), score: Float32Array.of(0.9), face }, t, W, H)
+    const want = p.map((v, j) => ref[j](Math.fround(v) * S[j], t - prev) / S[j])
+    for (const j of [0, 1, 2, 60, 61, 62]) expect(s.handL.pts[j], `run ${n}, float ${j}`).toBeCloseTo(want[j % 3], 6)
+    expect(s.face.pts).toBe(face)
+    prev = t
+  }
 })
