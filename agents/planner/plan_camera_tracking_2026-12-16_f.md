@@ -26,7 +26,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **npm deps:** none. **Donor:** none.
 - **Changed during implementation:** the bodies are copies except six mask-only lines that write `camMask` / `camHost` (camera.ts today: `fail` :259, `hostLife` :298-299, :304, :308, :314, `onMsg` :324-327). The frozen contract has no seam for them and `lane.ts` cannot import camera.ts, so they are not in `lane.ts`; the `ready` branch lost its `if (h === slot)` block. S1.2 must re-home them in camera.ts (`lane-pin` reads `recycleCount`, `model`, `readyAt`): seam-free options are in the S1.1 coder report.
 
-### S1.2 [ ] `camera.ts` runs its mask lane through `lane.ts`
+### S1.2 [x] `camera.ts` runs its mask lane through `lane.ts`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** one copy of the lane life. `camera.ts` keeps GL, `resetMask()`, `onMask`, `send()`, `upload()` and the `camMask` counters.
 - **Files:** `web/src/camera/camera.ts`. `lane.ts` only if a seam is missing (the report says which).
@@ -40,3 +40,4 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. In the coder's worktree: RUN `lane-pin --capture` exit 0 (the five checks on the moved code). The report gives the mask fps and the picture fps. The base comparison (`nearBase`) is the lead's, at CP1, on an idle machine.
 - **Depends:** S1.1.
 - **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** two seams in `lane.ts` (the CP1 contract grows by them; the fake lane gets `onSwap`, T-LANE6 pins both). `spawn(now, incoming: boolean)`: camera.ts's spawn sets `camMask.model` for the slot and logs "recycle started" for the incoming, with no reliance on the evaluation order of `l.slot = l.spawn(now)`. `onSwap(now)` after D2's swap: `recycleCount++` and the "recycle N is live" log. The no-seam tick placement (after `life()`) was not taken: the two recycle logs swap order when the swap and the next incoming fall in one `life()` call, and a spawn that throws in that call skips `recycleCount++`. `onStop` = `if (!mask.slot)` null `camMask.model`, `ready`, `readyAt`, then `resetMask()` (K-1 rule 4's stop keeps a respawned slot's; with no slot they are null already). `onFail` nulls the three after the `cam.error` write. The `ready` branch runs in `onmessage` after `accept`. `onerror` calls `accept` with an error message, as `onMsg` did, not `fail()`: a retired host's crash would null `next`.
