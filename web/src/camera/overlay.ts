@@ -3,7 +3,14 @@
 // (0..1) that moves only in whole linear ramps of RAMP, each started ≥ GAP after the previous start, so any closed 1 s
 // holds ≤ 3 runs (≤ 1.5 flashes/s; the app's cap is WCAG = 3, post.ts). No caller writes k: the key, a pad, the
 // button, a look pick, a camera drop and an editor screen only change `want` (_response_e §R2).
+// S1.4: the plate. plateUniforms turns a look at `k` into the uniforms of one opaque stage pass (design _f "Contract"),
+// which joins the shared chunks of native/frame and native/camera (G5) and reads the mixed scene.
+import { draw, program, VS } from '../gl/engine'
+import { CAMERA_DIM_EDGE } from '../scenes/camera'
+import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
+import { cam } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
+import { coverFit } from './xf'
 
 /** One look: the whole plate as data (design _b). `frame` and `line` take native/frame's names, units and shape
  *  indices (scenes/frame.ts: 0 rect, 1 rounded rect, 2 circle, 3 hexagon, 4 n-gon; `size` of the stage's height, x
@@ -15,7 +22,7 @@ export type OverlayLook = {
   side: 'in' | 'out' // plate inside the frame (camera in a frame) · outside it (the show in a window)
   frame: { shape: number; sides: number; round: number; size: number; aspect: number; x: number; y: number; rotation: number }
   line: { width: number; color: [number, number, number]; glow: number }
-  cam: { x: number; y: number; zoom: number } // crop of the picture inside the plate
+  cam: { x: number; y: number; zoom: number } // crop of the picture inside the plate: its centre (of the shown picture, y up) and zoom (> 1 in)
   scene: { x: number; y: number; zoom: number } // the scene's centre and scale; identity = .5, .5, 1
 }
 
@@ -94,4 +101,79 @@ export function hold(held: boolean) {
     release?.()
     release = null
   }
+}
+
+/** The look at `k` as the plate pass's uniforms (CP1 contract). Pure; every value finite, a zero-size frame and a
+ *  camera without a frame yet (w 0) included. No picture flag: hiding the picture goes through `k` only (N1). */
+export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; h: number }, camera: { w: number; h: number; mirror: boolean }) {
+  const { w: W, h: H } = stage
+  const uFrame = new Float32Array(12)
+  frameUniforms({ ...look.frame, pulse: 0, width: look.line.width }, uFrame) // C8: frame.ts reads both
+  // The picture's box, px, y up: the frame's on the stage, or the stage ('out'). Clipped to the stage, so a frame
+  // past its edges (cutout, half) fits the picture to what shows. shortcut: the box ignores `rotation` (every row 0).
+  const [x, y, , , hw, hh] = uFrame
+  const [x0, y0, x1, y1] = look.side === 'out' ? [0, 0, W, H] : [Math.max(0, x * W - hw * H), Math.max(0, y * H - hh * H), Math.min(W, x * W + hw * H), Math.min(H, y * H + hh * H)]
+  const bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0) // ≥ 1 px: a zero-size frame stays finite
+  const [sx, sy, tx, ty] = coverFit(bw, bh, camera.w || bw, camera.h || bh, camera.mirror) // no frame yet: the box's aspect
+  // The camera uv (xf.ts's space) from the frag coord: the box's uv through the fit, then the crop about the centre.
+  const { x: cx, y: cy, zoom: z } = look.cam
+  const uXf = [sx / bw / z, -sy / bh / z, (tx - (x0 / bw) * sx - 0.5) / z + 0.5 + Math.sign(sx) * (cx - 0.5), (ty + (y1 / bh) * sy - 0.5) / z + 1 - cy]
+  // The scene's placement, slewed by k from the identity: sceneUv = (uv − xy) / zoom + .5 = uv · uView.xy + uView.zw.
+  const X = 0.5 + (look.scene.x - 0.5) * k, Y = 0.5 + (look.scene.y - 0.5) * k, Z = 1 + (look.scene.zoom - 1) * k
+  const [r, g, b, a] = look.backdrop
+  return {
+    uRes: [W, H], uFrame, uXf, uView: [1 / Z, 1 / Z, 0.5 - X / Z, 0.5 - Y / Z],
+    // k scales every light term: the backdrop, the picture, the line and the glow (width 0: no line)
+    uBack: [r, g, b, a * k], uColor: [...look.line.color, look.line.width > 0 ? k : 0], uGlow: look.line.glow,
+    uPic: look.person === 'off' ? 0 : k, uCut: look.person === 'cut' ? 1 : 0, uOut: look.side === 'out' ? 1 : 0, uPop: look.popout && look.person === 'cut' ? 1 : 0,
+  }
+}
+
+// The stage pass: the scene, then bottom to top the backdrop, the picture, the line and the glow; with popout the person
+// over the line, not clipped. Opaque, no blend state. The chunks' joins: S1.3's notes (plan _f).
+const FS = `#version 300 es
+precision highp float;
+${FRAME_SDF}
+uniform sampler2D uScene; // the mixed scene at the shots' size: shot a, or the fade (engine.ts render)
+uniform sampler2D uCam;
+uniform sampler2D uMask;
+uniform sampler2D uRef;
+uniform vec2 uRes;   // the stage, px
+uniform vec4 uXf;    // the camera uv from the frag coord: gl_FragCoord.xy * uXf.xy + uXf.zw
+uniform vec4 uView;  // the scene's uv from the stage's: uv * uView.xy + uView.zw
+uniform vec4 uBack;  // the backdrop, straight RGBA
+uniform vec4 uColor; // the line and the glow
+uniform float uGlow;
+uniform float uPic;  // the picture's share
+uniform float uCut;  // 1: the person only (the mask)
+uniform float uOut;  // 1: the plate outside the frame
+uniform float uPop;  // 1: the person over the line
+out vec4 outColor;
+const float uHot = 0.0;   // FRAME_LINE's ⚡ light: the overlay has no audio input, so no flash source (design _d)
+const float uLimit = 1.0; // CAMERA_DIM_EDGE's limiter, full: a filmed strobe dims as in a camera scene (design _d)
+${FRAME_REACH}
+void main() {
+${FRAME_LINE}
+  vec2 s = gl_FragCoord.xy / uRes * uView.xy + uView.zw;
+  vec3 col = texture(uScene, s).rgb * float(s == clamp(s, 0.0, 1.0)); // black outside the scene
+  vec2 c = gl_FragCoord.xy * uXf.xy + uXf.zw;
+${CAMERA_DIM_EDGE}
+  float pic = uPic * mix(1.0, m, uCut) * float(c == clamp(c, 0.0, 1.0)); // C9: none past the picture's edge (no streak)
+  vec3 person = texture(uCam, c).rgb * dim;
+  float f = frameIn(gl_FragCoord.xy, uRes);
+  float plate = mix(f, 1.0 - f, uOut);
+  col = mix(col, uBack.rgb, uBack.a * plate);
+  col = mix(col, person, pic * plate * (1.0 - uPop));
+  col = mix(col, uColor.rgb, glow);
+  col = mix(col, mix(uColor.rgb, vec3(1.0), 0.5), line); // native/frame's white-hot core, at rest
+  outColor = vec4(mix(col, person, pic * uPop), 1.0);
+}`
+
+const info = program(VS, FS) // C7: built at import, in the engine's cache; null (twgl logged why) keeps the slot null
+
+/** The slot's pass (setStageOverlay; S1.5 hands it the shown look and k): the plate over `scene` into the bound stage,
+ *  `uRes` px. */
+export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: WebGLTexture) {
+  const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: cam.w, h: cam.h, mirror: cam.xf[0] < 0 })
+  draw(info, { ...u, uScene: scene, uCam: cam.tex, uMask: cam.mask, uRef: cam.ref })
 }
