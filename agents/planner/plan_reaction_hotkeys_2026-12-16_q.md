@@ -1,0 +1,51 @@
+# Plan — reaction hotkeys, part q: dispatch order, tracking locks, gate record
+
+Part of `plan_reaction_hotkeys_2026-12-16.md`.
+
+## Dispatch order
+```
+S0.1 → S0.2 → S0.3 → CP0 (the lead fills the record, part _f2)
+S1.1 → S1.2 → CP1 (N5 reruns)
+S2.1 → S2.2 → S2.2b ; S2.3 → S2.4 ; S2.5 ; S2.6 → CP2
+        wait: tracking S4.1, S4.3, S4.4 merged
+S3.1 → S3.2 → S3.3 → S3.4 → CP3 (first visible slice; the user's M-RK1…3 can start)
+        wait: tracking S5.3 merged, or not yet dispatched
+S4.1 → S4.2 → S4.3 → CP4 → coverage (test-architect) → AV QA (tester)
+        wait: tracking CP5
+S5.1 → CP5            S5.2 only on the user's M-RK1 answer
+```
+- One step per coder, one merge at a time. This lane is one of the lead's two.
+- S2.3 needs S2.2. S2.2b needs S2.2 and S1.2. S2.5 and S2.6 need S2.1 only.
+- S1.1 may run before CP0 if the runner file is locked (part `_f2`).
+
+## Tracking locks (one lane per file; design `_response_l` §R8)
+Tracking steps still open at plan time: S3.4, [S3.5], S4.1–S4.4, S5.1–S5.3, [S5.4]. `[…]` = a conditional or optional step. Their file lists: tracking plan `_j`:32, `_j2`:7, `_k`:6, `_k`:21, `_l`:6, `_l`:19, `_m`:6, `_m`:14, `_m`:23, `_m`:37; lead edits L11 and L12 in `_o`:59-60.
+
+| file | this plan's steps | tracking steps on it | rule |
+|---|---|---|---|
+| `web/scripts/overlay-runner.mjs` | S0.1, S0.2, S0.3, S4.1, S4.2, S4.3, S5.1, [S5.2] | S3.4, S5.3 | never open together; the later step starts from the earlier merge |
+| `camera/overlay.ts` | S0.3, S1.1 | none | this lane only, in sequence |
+| `camera/points.ts` | S1.2 | [S3.5], [S5.4], and S4.4 if L12 touches it (RG8) | S1.2 between two of them |
+| `camera/camera.ts` | S3.1 | S4.1, S4.3, [S3.5 rung 2] | S3.1 after all of them |
+| `app.ts` | S3.1, S3.2, S3.3, S3.4 | S4.4 | S3.1 after S4.4 |
+| `store.ts`, `ui/Overlay.tsx` | S3.4 | S4.1 | S3.4 after S4.1 |
+| `midi.ts`, `gl/post.ts`, `ui/bar.ts`, `lightGate.ts`, `reactions.ts` and their tests | S1.1, S1.2, S2.x, S3.2, [S5.2] | none | free |
+
+## Gate record
+The lead fills this table. UNKNOWN is never PASS. A PASS needs runner evidence: commit SHA, command, exit code.
+
+| stage | status | reviewer | evidence | waiver |
+|---|---|---|---|---|
+| S2 skeptic (recheck, N1–N5) | UNKNOWN | architecture-skeptic | `agents/architecture-skeptic/skeptic_reaction_hotkeys_2026-12-16_recheck.md` + `_b`, `_c` | |
+| S3 spike + user | UNKNOWN | lead | non-visual epic: no spike is planned (spec TL;DR) | |
+| S4 coverage (plan ↔ matrix) | UNKNOWN | test-architect | | |
+| CP0 measurements + meter G | UNKNOWN | lead | part `_b`; the CP0 record, part `_f2` | |
+| CP1 gate + N5 reruns | UNKNOWN | lead | part `_b` | |
+| CP2 core, F-OFF | UNKNOWN | lead | part `_c` | |
+| CP3 wired + N5 reruns | UNKNOWN | lead | part `_c` | |
+| CP4 hard rows | UNKNOWN | lead | part `_d` | |
+| CP5 `points-sum` | UNKNOWN | lead | part `_d` | |
+| S6 gates + AV QA | UNKNOWN | lead (runner) + tester | | |
+| S7 user (M-RK1, M-RK2, M-RK3; no stills) | UNKNOWN | the user | part `_d` | |
+
+With the record the lead also notes: `react-8hz-level` = built / no scene (M-RG5); D13 = stays / lever (M-RG6); M-RG1 = none / HOLD.

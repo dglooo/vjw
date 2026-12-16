@@ -1,0 +1,42 @@
+# Plan — reaction hotkeys, part m2: steps S4.2, S4.3 (reach, keys, analyser)
+
+Part of `plan_reaction_hotkeys_2026-12-16.md`. The rules at the top of part `_m` apply.
+
+### S4.2 [ ] Rows `react-reach`, `react-keys`
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** R1 on the three scene classes; R3 and the keys' state (design `_g`:7, `_d`:12; matrix entries `react-reach`, `react-keys`).
+- **Files:** `web/scripts/overlay-runner.mjs`.
+- **Behaviour:**
+  - **`react-reach`** (hard), track `WAV2`. Three classes: the ours scene in `ours`; the SYN scene in `donor` (after `__src.donorMix` reads 1); the vs3 scene in `vs3`. Per class:
+    1. the probe swings by > 0.1 over 2 s, else BLOCKED (a dead probe proves nothing);
+    2. `Digit1`; 1 s later the probe's maximum over 1 s is ≤ its minimum + 0.02;
+    3. `Backquote`, and a wait for the rise.
+    - Probes: ours `__src.kick`; vs2 `__src.syn_BassHits`; vs3 `vs3Live.s.kick` (`/src/audio/vs3.ts`). If the panel has a read path for a bound input's live value, one input bound to `kick` is a second probe on the ours scene (matrix: "the probe input").
+    - If S2.3 or S2.4 reported a test that could not import (`signal()`, `hear()`, the tunnel builder), this row carries that check (matrix G3).
+    - `--control`: the factor removed from the vs3 funnel in the served `/src/reactions.ts`. The vs3 probe check must fail.
+  - **`react-keys`** (hard), scene `SCENE`, track `WAV`. State is read from `__reactions` and `__settings`.
+    1. Each of `Digit1`–`Digit4` once: its `want` reads false, and its `g` reads 0 after 0.8 s.
+    2. `Backquote`: four `want` true; four `g` 1 after 0.8 s (R3).
+    3. `Digit9`, `Digit0`, `Digit8`, each after the gate reopens: the analyser reads `donor`, `vs3`, `ours`.
+    4. `Digit1`, then `KeyL`: with the editor open kick's `g` reads 1 (`editorOn`); a `Digit1` there changes no `want` (`editorKey`); `KeyL` again: `g` returns to 0 (`editorBack`); `Backquote`.
+    - `--control`: the editing term removed from `tick` in the served `reactions.ts`. `editorOn` must fail.
+- **Tests:** no Vitest test; each row has its control.
+- **Done:** GATES. RUN both rows and both controls: exit 0. The report gives the three probe ranges before and after the press and one frame-time number.
+- **Depends:** S4.1. **LOCK:** tracking S5.3. **npm deps:** none. **Donor:** none.
+
+### S4.3 [ ] Row `analyser-8hz`
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** R4 as a row that can fail (design `_response_j`:36; matrix entry `analyser-8hz`).
+- **Files:** `web/scripts/overlay-runner.mjs`.
+- **Behaviour:** the CP0 record's vs3 scene (the largest `sw`), track `WAV2`.
+  - Pattern A: `Digit8` and `Digit0` in turn every 125 ms for 10 s. Checks: `ruleA`; `g1` on the commits (exact times: `__lightGate.last`, S0.3); `reached` (≥ 1 commit per 1 s).
+  - Pattern B: `Digit8` and `Digit9` in turn every 125 ms for 12 s. Check: `g3` (no start while the mix moves, none within 0.3 s after it rests).
+  - `--control`: the commit gate bypassed in the served `reactions.ts` (the pick returns with no gate test). Check on pattern A: `gCaught`.
+  - Only with HOLD in the CP0 record: a vs3 commit's time is `__lightGate.last − HOLD`; `reached` becomes ≥ 1 commit per 2 s.
+- **Tests:** no Vitest test; the row has its control.
+- **Done:** GATES. RUN `analyser-8hz` and its control: exit 0. The report gives `maxStepsPerS`, the commits per 1 s, `g.minGap` and one frame-time number.
+- **Depends:** S4.2. **LOCK:** tracking S5.3. **npm deps:** none. **Donor:** none.
+
+Notes:
+- ⚠️ Matrix note 1 (part `_r2`): the matrix pairs `react-keys`' control (the editing term) with the check "a `Digit1` on the editor changes no state". That check belongs to the key handler (`app.ts:263`), so the control cannot fail it. The plan adds `editorOn`, which the control fails. `editorKey` has no control.
+- vs2 keeps its 2 s crossfade (R4): PA2 pins `mixStep` unedited, and pattern B reads the mix through `__src.donorMix`.
