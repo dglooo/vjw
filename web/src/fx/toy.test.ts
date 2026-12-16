@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { count, use } from '../camera/users'
+import { count, FACE, HANDS, use } from '../camera/users'
 import { addLayer, moveLayer, newScene } from '../edit'
-import { BUFFER_BYTES_MAX, bufferBytes, POINTS_MAX, readsCamera, resolveLink, splitToy } from './toy'
+import { BUFFER_BYTES_MAX, bufferBytes, POINTS_MAX, readsCamera, readsPoints, resolveLink, splitToy } from './toy'
 
 const transitions = import.meta.glob('./transitions/*.glsl', { query: '?raw', import: 'default', eager: true })
 const shaders = import.meta.glob('../editor/shaders/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -68,7 +68,7 @@ test('T-TOY4 channels: 0 audio, 1-3 noise; a // @channelN line sets its own pass
   expect(r.issues).toEqual([])
   expect(r.passes.map((p) => p.channels)).toEqual([['A', 'noise', 'noise', 'audio'], ['audio', 'noise', 'A', 'noise']])
   expect(r.warnings.map((w) => w.line)).toEqual([2, 9])
-  expect(r.warnings[1].msg).toBe('"// @channel1 video" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|camera|mask|layer:<a-z0-9_-, 1-32>"')
+  expect(r.warnings[1].msg).toBe('"// @channel1 video" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|camera|mask|hands|face|layer:<a-z0-9_-, 1-32>"')
   expect(split(['// @channel1 noise', MAIN]).passes).toEqual([{ kind: 'image', name: 'image', code: `// @channel1 noise\n${MAIN}`, line: 1, channels: DEFAULT }])
 })
 
@@ -144,7 +144,7 @@ test('T-LNK1 below, input and layer:<name> (1-32 of a-z 0-9 _ -) parse; layer: w
   expect(bad.issues).toEqual([])
   expect(bad.passes[0].channels).toEqual(DEFAULT) // each line stays a comment
   expect(bad.warnings.map((w) => w.line)).toEqual([1, 2, 3, 4, 5, 6])
-  expect(bad.warnings[1].msg).toBe('"// @channel0 layer:Arch" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|camera|mask|layer:<a-z0-9_-, 1-32>"')
+  expect(bad.warnings[1].msg).toBe('"// @channel0 layer:Arch" is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|camera|mask|hands|face|layer:<a-z0-9_-, 1-32>"')
 })
 
 test('T-C8b a toy that reads layer:arch resolves to that layer document after addLayer and moveLayer; above the consumer, to none', () => {
@@ -185,4 +185,23 @@ test('T-CAM1 camera and mask parse in any pass; a node that reads either holds o
   expect(count()).toBe(1)
   nodes.forEach((release) => release())
   expect(count()).toBe(0)
+})
+
+test('P-CH1 hands and face parse in any pass; readsPoints = the HANDS | FACE bits read, no camera user; #include <points> resolves as <camera>', () => {
+  const both = split(['// @buffer A', '// @channel1 hands', MAIN, '// @image', '// @channel2 face', MAIN])
+  expect({ issues: both.issues, warnings: both.warnings }).toEqual({ issues: [], warnings: [] })
+  expect(both.passes.map((p) => p.channels)).toEqual([['audio', 'hands', 'noise', 'noise'], ['audio', 'noise', 'face', 'noise']])
+  const hands = split(['// @channel1 hands', MAIN]).passes, face = split(['// @channel2 face', MAIN]).passes
+  expect([hands, face, both.passes, split(['// @channel0 camera', MAIN]).passes].map(readsPoints)).toEqual([1, 2, 3, 0])
+  expect([HANDS, FACE]).toEqual([1, 2]) // toy.ts's literal bits are users.ts's
+  expect([hands, both.passes].map(readsCamera)).toEqual([false, false]) // no mask user (design _response_h)
+  const bad = split(['// @channel1 hand', '// @channel2 faces', MAIN]) // an unknown kind: still a rule-2 warning, a comment
+  expect(bad.passes[0].channels).toEqual(DEFAULT)
+  expect(bad.warnings.map((w) => w.msg)).toEqual(['"// @channel1 hand"', '"// @channel2 faces"'].map((d) => `${d} is a comment: the form is "// @channel0-3 audio|noise|A-D|below|input|camera|mask|hands|face|layer:<a-z0-9_-, 1-32>"`))
+  // fx/toydef.ts's `lib` (check.ts, contract.ts, live.ts): both in one pass, each text once; iCamXf declared under one guard
+  const r = split(['// @points 21', '// @channel0 hands', '#include <camera>', '#include <points>', MAIN], LIB)
+  expect(r.issues).toEqual([])
+  const code = r.passes[0].code
+  expect(['vec4 ptHand(sampler2D hands, int side, int i)', 'vec4 ptFace(sampler2D face, int i)', 'ivec2 ptEdge(sampler2D tex, int row, int e)', 'vec2 ptStage(vec2 c)', 'vec2 camUV(sampler2D cam, vec2 uv)'].filter((f) => !code.includes(f))).toEqual([])
+  expect(code.match(/#ifndef VJW_CAM_XF\n#define VJW_CAM_XF\nuniform vec4 iCamXf;/g)).toHaveLength(code.match(/uniform vec4 iCamXf/g)!.length)
 })

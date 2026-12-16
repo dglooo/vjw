@@ -499,10 +499,10 @@ function Open({ id }: { id: SceneId }) {
   const lit = field.tabs.filter((t) => t.line >= field.line && t.line < field.line + field.rows) // the field's tabs
   const one = lit.length === 1 && lit[0].name !== 'common' ? lit[0] : undefined // a pass alone in the field: its pickers
   /** What a pass's iChannelN may read (fx/toy.ts directive; design L117, L140): the sound, noise, this code's buffers,
-   *  what lies below the layer, the camera's picture and its person mask (5.1), a lower layer by name (the named ones
-   *  offered). Not `input`: only a toy in fx reads it, and G edits a generator. */
+   *  what lies below the layer, the camera's picture and its person mask (5.1), its hand and face points (tracking P7),
+   *  a lower layer by name (the named ones offered). Not `input`: only a toy in fx reads it, and G edits a generator. */
   const lower = doc.layers.slice(0, layer).flatMap((l) => (l.name ? [`layer:${l.name}`] : []))
-  const srcs = ['audio', 'noise', ...[...new Set(field.tabs.map((t) => t.name).filter((n) => n.length === 1))].sort(), 'below', 'camera', 'mask', ...new Set(lower), 'layer:']
+  const srcs = ['audio', 'noise', ...[...new Set(field.tabs.map((t) => t.name).filter((n) => n.length === 1))].sort(), 'below', 'camera', 'mask', 'hands', 'face', ...new Set(lower), 'layer:']
   const names = new Set(field.tabs.map((t) => t.name))
   const adds = ['common', [...'ABCD'].find((n) => !names.has(n)), 'image', 'points', 'lines'].filter((n): n is string => !!n && !names.has(n))
   /** A list entry; one with a place is a button to it. */
