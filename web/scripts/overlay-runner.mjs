@@ -1,6 +1,6 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
-// overlay-8hz and overlay-survive (S1.6). From web/:
+// overlay-8hz, overlay-8hz-off and overlay-survive (S1.6). From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
 // (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
@@ -334,18 +334,21 @@ async function smoke({ page, port, dir, mjpeg }) {
 // every SWAP_MS for JUMP_S; RG2: their stage luma lies ≥ .3 apart (.08–.10 vs .46, plan _e S0.2 note). PASS: rule (a).
 // S1.6 (T-OV-8HZ, N2): overlay-8hz = this stage + the camera overlay, look OV_LOOK with a white backdrop (the worst
 // case for any later tuning) and KeyC through the keyboard every SWAP_MS for JUMP_S. PASS: rule (a) on the stage sum.
+// overlay-8hz-off (design rev 3, rerun rule 3): the same with person 'off', so the white shows on 64 % of the stage at
+// k = 1 (the full picture now hides it at every k).
 const EXPOSURE = [0.25, 4] // the finish's whole range (finish.ts EXPOSURE): 0.5 vs 4 is only .30 apart
 const SWAP_MS = 125
 const JUMP_S = 10
 const OV_LOOK = 'window'
+const WHITE = { backdrop: [1, 1, 1, 1] }
 // --control: base-8hz's gate is the finish's light slew (finish.ts slew(), ×/÷ KNOBS.LIGHT_X per s), not WCAG (that
 // caps ⚡ onsets): at Infinity each value lands in one frame, the scene limiter's per-frame step alone lets 8 Hz
 // through. overlay-8hz's is I-OV1: RAMP and GAP near 0, so each press lands in a frame or two.
 const BASE_MUTANT = ['/src/vs3/chain.ts', 'LIGHT_X: 4,', 'LIGHT_X: Infinity,']
 const OV_MUTANT = ['/src/camera/overlay.ts', 'RAMP = .2, GAP = .5', 'RAMP = .001, GAP = .001'] // the served text: Vite's transform prints 0.2 as .2
-async function base8hz({ page, port, mjpeg, control, dir }, overlay = false) {
+async function base8hz({ page, port, mjpeg, control, dir }, overlay = null) { // overlay: OV_LOOK's patch, null = off
   const served = control && (await mutant(page, ...(overlay ? OV_MUTANT : BASE_MUTANT)))
-  if (overlay) await overlayOn(page, port, OV_LOOK, { backdrop: [1, 1, 1, 1] })
+  if (overlay) await overlayOn(page, port, OV_LOOK, overlay)
   else await open(page, port)
   const replaced = served ? served() : 0
   await loadTrack(page, WAV)
@@ -364,7 +367,7 @@ async function base8hz({ page, port, mjpeg, control, dir }, overlay = false) {
   // The series beside the row's JSON, to read a failing window: [t (s from the first sample), luma, slot set 1/0]
   writeFileSync(join(dir, `samples${control ? '.control' : ''}.json`), JSON.stringify(xs.map((x) => [r4(x.t - t0), r4(x.y), x.on ? 1 : 0])))
   return {
-    ...(overlay ? { look: OV_LOOK, backdrop: 'white', keys, ramps, rampsPerS: r4(ramps / (t1 - t0)) } : {}),
+    ...(overlay ? { look: OV_LOOK, patch: overlay, keys, ramps, rampsPerS: r4(ramps / (t1 - t0)) } : {}),
     over: { windows: over.length, first: over.slice(0, 10).map((x) => [r4(x.t - t0), x.n]) }, // [start, s from the first sample; steps]
     renderer,
     label,
@@ -652,7 +655,8 @@ const ROWS = {
   smoke: { run: smoke, browser: true },
   'base-8hz': { run: base8hz, browser: true, control: true },
   pin: { run: pin, browser: true, control: true, capture: true },
-  'overlay-8hz': { run: (o) => base8hz(o, true), browser: true, control: true },
+  'overlay-8hz': { run: (o) => base8hz(o, WHITE), browser: true, control: true },
+  'overlay-8hz-off': { run: (o) => base8hz(o, { ...WHITE, person: 'off' }), browser: true, control: true },
   'overlay-survive': { run: overlaySurvive, browser: true, control: true },
 }
 
