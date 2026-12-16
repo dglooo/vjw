@@ -1,6 +1,6 @@
 # Plan: camera point tracking · part g: steps S2.1–S2.3 (CP2, the pure core 1 of 2)
 
-### S2.1 [ ] `users.ts`: the points claim and the switch gate
+### S2.1 [x] `users.ts`: the points claim and the switch gate
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rule P1 + §R5 item 2, pure.
 - **Files:** `web/src/camera/users.ts`, `web/src/camera/users.test.ts`.
