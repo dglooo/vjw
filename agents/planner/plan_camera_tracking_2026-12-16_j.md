@@ -26,7 +26,7 @@ Invoke the `ponytail` skill (full) before writing code.
   - `camHost.ptsFault` follows the rule of `camHost.fault`: a fault hits one host, `dead` hits every host. RECYCLE's incoming points host gets `run = need()`. `camPts.error` is not cleared by a good reply (S4.1 adds the clear with `ptsError`).
   - A shared `host()` helper in `camera.ts` wires each worker for both lanes (init, `accept`, `onerror`). The mask lane is unchanged: `lane-pin --capture` PASS. In `app.ts` the import line changes too (`camPts`, `lanesIdle`).
 
-### S3.4 [ ] Runner row `points-rate`
+### S3.4 [x] Runner row `points-rate`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rule S-R1 as a permanent row on the product lane (rev 2 `_response_d` item 4).
 - **Files:** `web/scripts/overlay-runner.mjs` only.
@@ -43,3 +43,10 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. RUN `selftest`, `smoke` exit 0. RUN `points-rate --arm 15` exit 0 or 2 in the coder's worktree (the rates are the lead's, at CP3).
 - **Depends:** S3.3. **npm deps:** none. **Donor:** none.
 - **Spike port:** `git show 18d7e99:web/scripts/overlay-runner.mjs`: `tracking()`, `SEGS`, `TRACK_LICENSE`, the arm math of `ptsRate`, `ptsLoss`. Not `PT_ROWS`, the raw log, `pts-look`, `pts-filter`, `pts-recycle`.
+- **Changed during implementation:**
+  - `uptime` is reported as `load` on each arm: `loadAvg()`, the 1-min load average (the style of `lane-pin` and `overlay-cost`).
+  - A void `sr0` sets the row's `blocked` (the reason, with the off-arm spread), and `checks.sr1` is null. The runner's verdict reads `report.blocked` before the checks. A void run therefore keeps its whole JSON (arms, `lossAlone`, `idleAfterStop`) and exits 2.
+  - The row waits for the app's compile-all (`lane-pin`'s two lines). Before the warm-up it requires a mask user and a person mask (`lane-pin`'s guards; else BLOCKED). Without these guards, a mask lane that never served would pass `sr0` and `sr1` at 0 fps. The track loops (`overlay-cost`'s rule): the WAV is about 25 s, shorter than one arm.
+  - `lossAlone`: the last off arm already released the points. The row sets `ptsFault` and then claims ("release, claim again"). "`camPts.hosts` rises by 1" is read as `lane-pin` throw30's `moreHosts`: from the faulty host's spawn to the respawn's first points. The check also requires `camPts.error` to be null before the fault.
+  - `tracking()` writes no `tracking.segments.json`: no row reads it, and `SEGS` holds the same table. Only a missing `tracking.mjpeg` triggers a remake. Each missing clip is fetched from `CLIP_URL` into `scratchpad/tracking-clip/dl/` (`.part`, then rename). Verified: the fetched clips and the remade mjpeg are byte-identical (sha256) to the researcher's and the spike's files.
+  - The XNNPACK INFO line is skipped by exact text in `inBrowser`'s console handler (all rows). `opt` reaches the row through `inBrowser`.
