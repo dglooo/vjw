@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S2.5 [ ] F-OFF: Off clears the flash memory (D6)
+### S2.5 [x] F-OFF: Off clears the flash memory (D6)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the root fix of finding F-OFF (design `_d`:25-34). A bugfix by SDLC §6: the failing test first.
 - **Files:** `web/src/gl/post.ts`, `web/src/gl/post.test.ts`.
@@ -17,6 +17,10 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. The report gives the RED output, the GREEN output and the number of changed lines in `post.ts`.
 - **Depends:** S2.1 (T-RK2d drives the real `tick`). **LOCK:** none: no tracking step edits `gl/post.ts`.
 - **npm deps:** none. **Donor:** none.
+
+**Changed during implementation:**
+- The fix is the one statement of the plan: `post.ts:74` `if (off) return x.flash ? (x.flash.prev = 0) : (x.rest ?? 0)` (the same 0 returns). I also reworded the `boundStep` doc comment (+1 line): "its states hold for the turn back on" is no longer true for a ⚡ input's `prev`.
+- T-RK2d asserts one more thing than the plan: `ups(out)` equals `ups(g)` (each rise of `g` through .5 is one counted onset: none refused, none the held source's own). `≤ 3` alone is too weak here: under the real `tick` the run has 9 rises in 10 s, at most 2 in any closed 1 s (0 and 0.87 s, then ≥ 1.23 s apart), so the cap never acts. Mutation checks on `post.ts` (restored after): `flashGate` forgetting `prev` each frame fails the equality (exit 1); `cap = Infinity` (the matrix's second bad input for T-RK2d) does NOT fail T-RK2d. The four existing `flashGate` tests catch that one (4 fail), so the per-second limit stays pinned there.
 
 Not in this step:
 - F-OFF's twin for a built scene that is cut back in (`gl/live.ts:621`): a hardening line (design `_response_m`:49).
