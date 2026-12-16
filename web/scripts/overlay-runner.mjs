@@ -1,10 +1,12 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
 // overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
-// overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2).
+// overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
+// lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's).
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
-// Exit 0 PASS, 1 FAIL, 2 BLOCKED, 3 UNKNOWN (a reported number is missing). The last stdout line is the row's JSON,
+// Exit 0 PASS, 1 FAIL, 2 BLOCKED, 3 UNKNOWN (a reported number is missing); --control: 0 its mutant caught, 1 not
+// caught, 2 a crash or BLOCKED (the mutant text not served). The last stdout line is the row's JSON,
 // also in scratchpad/overlay-runner/<row>/ (<row>.json; <row>.control.json with --control); progress goes to stderr.
 // Fixtures in scratchpad/ (git-ignored) are remade or fetched when missing. --root serves another tree's web/ (it needs
 // its own node_modules and public/mediapipe); fixtures, outputs and pin.base.json stay in this script's tree.
@@ -70,6 +72,12 @@ function movesPerS(xs) {
 
 /** A probe pixel: #ff00ff within 8 per channel (matrix §1). Self-contained: probeShare() runs its source in the page. */
 const isProbe = (r, g, b) => r >= 247 && g <= 8 && b >= 247
+
+/** The longest gap (ms) between stamps xs (ms) in the window [a, b], its edges included. */
+const maxGap = (xs, a, b) => {
+  const w = [a, ...xs.filter((t) => t > a && t < b), b]
+  return Math.max(...w.slice(1).map((t, i) => t - w[i]))
+}
 
 /** The value at quantile q of xs (nearest rank). */
 const pct = (xs, q) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(q * xs.length) - 1)]
@@ -320,7 +328,8 @@ function selftest() {
   const dip = steps(at(31, (t) => 0.2 + t - (t > 0.25 && t < 0.3 ? t - 0.2 : 0))) // 0.2 → 0.7, a .05 dip at 0.25 s
   const probe = [isProbe(255, 0, 255), isProbe(247, 8, 247), !isProbe(246, 0, 255), !isProbe(255, 9, 255), !isProbe(255, 0, 246)]
   const moves = [movesPerS(at(121, (t) => (t < 1 ? 0.3 : t))), movesPerS(at(121, (t) => t))] // still in the first second; moving
-  return { square, ramps, dip, moves, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0 } }
+  const gap = maxGap([50, 100, 350], 0, 400) // lane-pin's meter: the 250 ms hole, edges counted
+  return { square, ramps, dip, moves, gap, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250 } }
 }
 
 const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
@@ -431,7 +440,8 @@ const PIN_FRAMES = 120 // the scene's frames; the hash is the last one's (the lo
 const FADE_AT = 30 // the fade entry's → key, this many frames in; the fade then runs 2 s (director fallbackTransition)
 const PIN_LUMA = 0.01 // a luma-only entry's tolerance (plan _b, plan_gpu_engine :329)
 const PIN_BASE = join(OUT, 'pin.base.json')
-// --control (E2): one constant of a STABLE entry's FS (native/tunnel's rings), so its hash must leave the base: exit 1.
+// --control (E2): one constant of a STABLE entry's FS (native/tunnel's rings), so its hash must leave the base: exit 0
+// when it does (the runner's --control rule), 1 when it holds the base's.
 const PIN_MUTANT = { scene: 'builtin:tunnel', file: '/src/scenes/tunnel.ts', from: 'float rings = 0.55 + 0.45', to: 'float rings = 0.45 + 0.45' }
 
 /** The pin's fixed clock, an init script (plan A1: no product change). Each rAF callback and performance.now() get a
@@ -582,7 +592,10 @@ async function pin({ page, newPage, port, mjpeg, control, capture, sha }) {
     stable: entries.filter((e) => e.stable).length,
     entries,
     failed,
-    checks: { pinIds: ids.length >= 8, stableHashes: entries.every((e) => !e.stable || e.ok), luma: entries.every((e) => e.stable || e.ok) },
+    checks: {
+      pinIds: ids.length >= 8,
+      ...(control ? { caught: !entries.find((e) => e.key === PIN_MUTANT.scene).ok } : { stableHashes: entries.every((e) => !e.stable || e.ok), luma: entries.every((e) => e.stable || e.ok) }),
+    },
   }
 }
 
@@ -685,7 +698,7 @@ const plateOn = (page, row) =>
 // hold the probe, else BLOCKED. Then KeyG (on a scene with no Shadertoy the editor cuts to a new draft, whose palette never
 // reaches #ff00ff), and from G_WAIT s after the press G_READ s of reads. PASS: no probe pixel in any.
 // --control (E3): the served overlay.ts never sees an editor screen, so the probe stays. Exit 0 = the control caught it
-// (the runner's --control rule); a crash or a timeout exits 1, never 0.
+// (the runner's --control rule); a crash or a timeout exits 2 (BLOCKED), never 0.
 const G_WAIT = 0.7 // s: GAP + RAMP, the longest a ramp down can wait and run
 const G_READ = 1
 const G_MUTANT = ['/src/camera/overlay.ts', 'editing: s.editor || s.shader', 'editing: false']
@@ -1369,6 +1382,142 @@ async function overlayG1({ page, port, mjpeg }) {
   }
 }
 
+// Tracking S0.1 (plan_camera_tracking _e; design _response_d §Row lane-pin): today's mask lane, pinned before camera.ts
+// moves. The fake camera, SCENE held (the portal: a mask user), the host serving; then in order steady (ALIGN, D2),
+// throw30 (K-1), cutAway (K-4, K-6), recycle (D2's make-before-break), dead (N-3; last: `dead` stays on every spawn).
+// camStat.at = cam.tex uploads, camMask.ts = mask arrivals (page ms); fps = the stamps in a window ÷ its length. A fault
+// reaches the next spawn only, so throw30 and dead cut AWAY and back. --capture: the five, then LANE_BASE (only when
+// they pass). Plain: + nearBase (steady's mask and picture fps each within NEAR = ±15 % of the base's). --control:
+// RETRY_MS 5000 → 100 in the served host.ts, then dead alone: exit 0 only when it fails (> 3 hosts).
+const LANE_BASE = join(OUT, 'lane-pin.base.json')
+const LANE_MUTANT = ['/src/camera/host.ts', 'RETRY_MS = 5e3', 'RETRY_MS = 100'] // the served text: Vite prints 5000 as 5e3
+const AWAY = 'builtin:tunnel' // no mask user
+const GAP_MS = 200
+const NEAR = 0.15 // nearBase (lead 2026-12-16): one tree read 22.95–26.25 mask fps run to run; a mask every 2nd frame (≈ 12) still fails
+const FIRST_MS = 15_000 // a host's first mask: INIT_MS (host.ts) + 5 s
+/** fn(arg)'s truthy value once it holds (a page function, polled each frame); null after `ms`. */
+const until = (page, fn, arg, ms) =>
+  page.waitForFunction(fn, arg, { timeout: ms }).then(
+    (h) => h.jsonValue(),
+    (e) => {
+      if (e.name !== 'TimeoutError') throw e
+      return null
+    },
+  )
+/** The lane now: page ms, hosts spawned, frames posted to a host. */
+const lane = (page) => page.evaluate(() => ({ t: performance.now(), hosts: __cam.hosts(), frames: __run.camera.camMask.frames }))
+/** camStat.at and camMask.ts in [a, b] (page ms). */
+const stamps = (page, a, b) =>
+  page.evaluate(([a, b]) => {
+    const f = (xs) => xs.filter((t) => t >= a && t <= b)
+    return { at: f(__run.camera.camStat.at), ts: f(__run.camera.camMask.ts) }
+  }, [a, b])
+/** A cut AWAY: the ms until camMask.model is null (the host retired), null after 5 s. */
+async function away(page) {
+  const { t } = await lane(page)
+  await hold(page, AWAY)
+  const t1 = await until(page, () => __run.camera.camMask.model === null && performance.now(), null, 5000)
+  return t1 && r2(t1 - t)
+}
+/** The cut back to SCENE: __cam.hosts() once its host spawned, null after 5 s. */
+async function back(page) {
+  const { hosts } = await lane(page)
+  await hold(page, SCENE)
+  return until(page, (h) => __cam.hosts() > h && __cam.hosts(), hosts, 5000)
+}
+/** dead: `dead` from the cut back's host on; `more` = the hosts after it in 12 s, its respawns (N-3). */
+async function dead(page) {
+  await page.evaluate(() => (__run.camera.camHost.fault = 'dead'))
+  await away(page)
+  const h = await back(page)
+  await page.waitForTimeout(12_000)
+  return { more: h === null ? null : (await lane(page)).hosts - h }
+}
+async function lanePin({ page, port, mjpeg, control, capture, sha }) {
+  if (!control && !capture && !existsSync(LANE_BASE)) throw blocked(`no ${LANE_BASE}: run lane-pin --capture`)
+  const served = control && (await mutant(page, ...LANE_MUTANT))
+  await open(page, port)
+  const replaced = served ? served() : 0
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling !== null, null, { timeout: 10_000 }).catch(() => {}) // done already
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  const { label, fake } = await camera(page, mjpeg)
+  if (!fake) throw blocked(`lane-pin: no fake camera (${label})`)
+  await hold(page, SCENE)
+  if (!(await until(page, () => __cam.users() > 0, null, 5000))) throw blocked(`lane-pin: __cam.users() = 0 on ${SCENE}`)
+  if (!(await until(page, () => __run.camera.cam.stats.area > 0, null, 20_000))) throw blocked(`lane-pin: no person mask in 20 s on ${SCENE}`)
+  await page.waitForTimeout(2000) // the first masks settle
+  const renderer = await hardware(page, 'lane-pin')
+  if (control) {
+    const d = await dead(page)
+    return { renderer, label, scene: SCENE, mutant: { file: LANE_MUTANT[0], replaced }, dead: d, checks: { caught: d.more > 3 } }
+  }
+
+  console.error('lane-pin: steady')
+  const a = await lane(page)
+  await page.waitForTimeout(20_000)
+  const b = await lane(page)
+  const s = await stamps(page, a.t, b.t)
+  const sec = (b.t - a.t) / 1000
+  const steady = { s: r2(sec), picFps: r2(s.at.length / sec), maskFps: r2(s.ts.length / sec), moreHosts: b.hosts - a.hosts, load: loadAvg() }
+
+  console.error('lane-pin: throw30')
+  await page.evaluate(() => (__run.camera.camHost.fault = 'throw@30'))
+  await away(page)
+  const h1 = await back(page)
+  const err = await until(page, () => __run.camera.cam.error !== null && { t: performance.now(), e: __run.camera.cam.error }, null, FIRST_MS)
+  const tHost = err && (await until(page, (h) => __cam.hosts() > h && performance.now(), h1, 5000))
+  const tClear = err && (await until(page, (t) => __run.camera.cam.error === null && __run.camera.camMask.ts.at(-1) > t && performance.now(), err.t, FIRST_MS))
+  const tReady = tClear && (await page.evaluate(() => __run.camera.camMask.readyAt)) // the respawned host's ready
+  const at = tClear && (await stamps(page, err.t, tClear)).at
+  const throw30 = {
+    error: err?.e ?? null,
+    respawnMs: tHost && r2(tHost - err.t),
+    moreHosts: (await lane(page)).hosts - h1, // at the error's clear: the one respawn
+    clearMs: tClear && r2(tClear - err.t),
+    picGapMs: tClear && r2(maxGap(at, err.t, tReady)), // the raw path: the error → the new host's ready (no host ready)
+    firstMaskGapMs: tClear && r2(maxGap(at, tReady, tClear)), // reported: ALIGN holds the image through the cold host's first inference
+  }
+
+  console.error('lane-pin: cutAway')
+  await page.evaluate(() => (__run.camera.camHost.fault = ''))
+  const nullMs = await away(page)
+  const f0 = (await lane(page)).frames
+  await page.waitForTimeout(1000)
+  const { frames: f1, t: tb } = await lane(page)
+  await hold(page, SCENE)
+  const tFirst = await until(page, (t) => __run.camera.camMask.ts.at(-1) > t && performance.now(), tb, FIRST_MS)
+  await page.waitForTimeout(2000)
+  const cutAway = { nullMs, frames: [f0, f1], firstMaskMs: tFirst && r2(tFirst - tb), backFps: tFirst && (await stamps(page, tFirst, tFirst + 2000)).ts.length / 2 }
+
+  console.error('lane-pin: recycle')
+  const rc = await page.evaluate(async (ms) => {
+    const { camHost, camMask } = __run.camera
+    const [old, t0, n0] = [camHost.recycleMs, performance.now(), camMask.recycleCount]
+    camHost.recycleMs = 3000
+    await new Promise((ok) => setTimeout(ok, ms))
+    camHost.recycleMs = old
+    return { t0, t1: performance.now(), n: camMask.recycleCount - n0 }
+  }, 10_000)
+  const recycle = { recycles: rc.n, maskGapMs: r2(maxGap((await stamps(page, rc.t0, rc.t1)).ts, rc.t0, rc.t1)) }
+
+  console.error('lane-pin: dead')
+  const d = await dead(page)
+  const checks = {
+    steady: Math.abs(s.at.length - s.ts.length) / sec <= 1 && steady.moreHosts === 0,
+    throw30: !!err && throw30.respawnMs !== null && throw30.respawnMs <= 1000 && throw30.moreHosts === 1 && tClear !== null && throw30.picGapMs <= GAP_MS,
+    cutAway: nullMs !== null && nullMs <= 1000 && f1 === f0 && cutAway.backFps > 0,
+    recycle: rc.n >= 2 && recycle.maskGapMs <= GAP_MS,
+    dead: d.more >= 2 && d.more <= 3,
+  }
+  const out = { renderer, label, scene: SCENE, steady, throw30, cutAway, recycle, dead: d }
+  if (capture) {
+    if (Object.values(checks).every(Boolean)) writeFileSync(LANE_BASE, `${JSON.stringify({ sha, maskFps: steady.maskFps, picFps: steady.picFps }, null, 1)}\n`)
+    return { ...out, base: LANE_BASE, checks }
+  }
+  const base = JSON.parse(readFileSync(LANE_BASE, 'utf8'))
+  return { ...out, base, checks: { ...checks, nearBase: ['maskFps', 'picFps'].every((k) => Math.abs(steady[k] - base[k]) <= NEAR * base[k]) } }
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -1386,6 +1535,7 @@ const ROWS = {
   'overlay-still': { run: overlayStill, browser: true, control: true },
   'overlay-cost': { run: overlayCost, browser: true },
   'overlay-g1': { run: overlayG1, browser: true },
+  'lane-pin': { run: lanePin, browser: true, control: true, capture: true },
 }
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
@@ -1438,7 +1588,7 @@ try {
   report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control, capture: !!opt.capture, sha }) : await r.run()
   verdict = !Object.values(report.checks).every(Boolean) ? 'FAIL' : report.unknown?.length ? 'UNKNOWN' : 'PASS'
 } catch (e) {
-  verdict = e.blocked ? 'BLOCKED' : 'FAIL'
+  verdict = e.blocked || opt.control ? 'BLOCKED' : 'FAIL' // a --control that crashed proves nothing; its 1 = mutant not caught
   report.error = e.message ?? String(e)
 }
 const line = JSON.stringify({ row, verdict, sha, renderer: report.renderer ?? null, control: !!opt.control, capture: !!opt.capture, ...report })
