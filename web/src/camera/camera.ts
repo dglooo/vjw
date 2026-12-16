@@ -6,19 +6,21 @@
 // owns the rest: the host's life (one while mask users > 0 && cam.live; RECYCLE's make-before-break; retire, K-6, K-11)
 // and the GL: the mask, the EMA pass at the gate's k, the FGF, the cam.ref pass (K-5). The host is the dedicated
 // segment.worker (the R0-Mac ruling). The upload rule is milkdrop/native.ts's copy(): texImage2D, then texSubImage2D
-// while the size holds.
+// while the size holds. A second lane (plan_camera_tracking S3.3) runs a points host (Hand + Face) on a clone of each
+// shown frame while need() > 0 && cam.live; with the points switch off it is never wanted.
 import { bindFramebufferInfo, createFramebufferInfo, createTexture, resizeFramebufferInfo } from 'twgl.js'
 import { fullscreenProgram, gl, stage } from '../gl/engine'
 import { store, type UiSnapshot } from '../store'
-import { RECYCLE_MS, shows } from './host'
+import { RECYCLE_MS, route } from './host'
 import { accept, idle, life, type Host, type Lane } from './lane'
 import { halfToU8 } from './metrics'
+import * as P from './points'
 import { FGF_EPS, FGF_R, gate } from './smooth'
 import type { Gate, MaskStats } from './smooth'
-import { count } from './users'
+import { count, FACE, HANDS, need } from './users'
 import { coverFit } from './xf'
 import SegmentWorker from './segment.worker.ts?worker' // classic (G1): see vite.config's worker.format
-import type { FromWorker, ModelId, ToWorker } from './segment.worker'
+import type { FromWorker, ModelId, PtsScript, ToWorker } from './segment.worker'
 
 type MaskMsg = Extract<FromWorker, { type: 'mask' }>
 // Vitest (node) imports this module (S1.2b item 5: gl/live.ts and scenes/camera.ts import cam): no page and no GL
@@ -194,7 +196,13 @@ export const camMask = {
 /** The host's model, read at each spawn: the app's is multiclass on the GPU (the camera cutout bench, 2026-12-11; the
  *  worker falls back to the selfie on the CPU by itself); the probe sets it per arm, and its &fault= (S1.2b) goes to the
  *  next spawn only (`dead` to every spawn). */
-export const camHost = { model: 'multiclass' as ModelId, delegate: 'GPU' as 'CPU' | 'GPU', base: import.meta.env.BASE_URL, recycleMs: RECYCLE_MS, fault: '' }
+export const camHost = { model: 'multiclass' as ModelId, delegate: 'GPU' as 'CPU' | 'GPU', base: import.meta.env.BASE_URL, recycleMs: RECYCLE_MS, fault: '', ptsScript: undefined as PtsScript | undefined, ptsFault: '' }
+/** The points lane for the probe (CP3): hosts spawned, frames posted, reply times (main clock), the model's ms (worker
+ *  clock), its last failure (cam.error stays the mask's). */
+export const camPts = { hosts: 0, frames: 0, ts: [] as number[], ms: [] as number[], error: null as string | null }
+/** The points' slots (points.ts): onPoints steps them, tick() moves their `on`. */
+export const pts = P.create()
+let ptsK = 0 // the points lane's frame count: runBits' k
 // ?bench or ?camtimer (K-9): one GL timer query around tick's camera GL → camGpuMs (ms, one per frame with camera GL;
 // the D6 budget is scene + this), one around the overlay's plate pass → camPlateMs (overlay S3.2, C2). ?camtimer: the
 // ?bench page drives the scenes itself, so the overlay runner times the app under ?debug&camtimer. Without either flag
@@ -216,23 +224,31 @@ let nextId = 0
 let acc = 0 // main-thread ms of the camera frame in progress: the rVFC callback + onMask + tick (K-9's mainMs)
 let camFbo: WebGLFramebuffer | null = null // readCam's attachment of cam.tex
 
-function spawn(now: number, incoming: boolean): Host {
+/** A SegmentWorker for lane `l`, `init` posted. Its replies and its crash go through accept(); `onReady` sees each
+ *  ready after it. */
+function host(l: Lane, now: number, init: ToWorker, onReady: (h: Host, m: Extract<FromWorker, { type: 'ready' }>) => void): Host {
   const w = new SegmentWorker()
   const h: Host = { w, ready: false, masked: false, born: now, sentAt: null, inFlight: 0 }
   w.onmessage = (e: MessageEvent<FromWorker>) => {
     const m = e.data
-    accept(mask, h, m, performance.now())
-    if (m.type === 'ready' && h === mask.slot) {
-      camMask.ready = m.info
-      camMask.readyAt = performance.now()
-    }
+    accept(l, h, m, performance.now())
+    if (m.type === 'ready') onReady(h, m)
   }
   w.onerror = (e) => {
     e.preventDefault() // fail() logs it once; uncancelled, it would also surface as the page's uncaught error
     // through accept, not fail(): a retired host's crash only terminates it, a stopped host's is dropped (K-6)
-    accept(mask, h, { type: 'error', msg: `crashed: ${e.message || 'worker error'}` }, performance.now())
+    accept(l, h, { type: 'error', msg: `crashed: ${e.message || 'worker error'}` }, performance.now())
   }
-  w.postMessage({ type: 'init', model: camHost.model, delegate: camHost.delegate, base: camHost.base, fault: camHost.fault } satisfies ToWorker)
+  w.postMessage(init)
+  return h
+}
+
+function spawn(now: number, incoming: boolean): Host {
+  const h = host(mask, now, { type: 'init', model: camHost.model, delegate: camHost.delegate, base: camHost.base, fault: camHost.fault }, (h, m) => {
+    if (h !== mask.slot) return
+    camMask.ready = m.info
+    camMask.readyAt = performance.now()
+  })
   if (camHost.fault !== 'dead') camHost.fault = '' // a probe fault hits one host; `dead` hits every host (B3)
   camMask.hosts++
   if (incoming) console.info(`cam: recycle started — a new ${camHost.model} ${camHost.delegate} worker initialises beside the old`)
@@ -270,6 +286,40 @@ const mask: Lane = {
   },
 }
 
+/** The points host (S3.3): Hand + Face on the CPU, or camHost.ptsScript's synthetic arm (no model fetch). Its ready
+ *  carries the package's edge lists (PP6). ptsFault hits one host, `dead` every host, as camHost.fault. */
+function spawnPts(now: number): Host {
+  const init: ToWorker = { type: 'init', model: 'points', delegate: 'CPU', base: camHost.base, fam: HANDS | FACE, script: camHost.ptsScript, fault: camHost.ptsFault }
+  const h = host(ptsLane, now, init, (_, m) => {
+    if (m.edges) P.setEdges(pts, m.edges.hand, m.edges.face)
+  })
+  if (camHost.ptsFault !== 'dead') camHost.ptsFault = ''
+  camPts.hosts++
+  return h
+}
+
+/** The points lane (design _f): one host while need() > 0 && cam.live, fed by route(). Its failure is camPts.error. */
+const ptsLane: Lane = {
+  slot: null,
+  next: null,
+  leaving: new Set(),
+  failAt: null,
+  nextSpawnAt: -Infinity,
+  lastRetryAt: null,
+  wanted: () => need() > 0 && cam.live,
+  recycleMs: () => camHost.recycleMs,
+  spawn: spawnPts,
+  onSwap: () => console.info('cam: points recycle — the new host is live, the old retired'),
+  onData: onPoints,
+  onStop: () => P.stop(pts),
+  onFail: (why) => {
+    camPts.error = why
+  },
+}
+
+/** __cam.idle(): the mask lane, the points lane hold no worker. */
+export const lanesIdle = (): [boolean, boolean] => [idle(mask), idle(ptsLane)]
+
 /** K-4 + N-2: no mask. The gate's area and held 0 (presence 0), empty stats, and BOTH EMA targets cleared: cam.mask
  *  stays a valid all-zero texture (a kept target would show the old silhouette for HOLD masks on re-entry). */
 function resetMask() {
@@ -303,11 +353,33 @@ function onMask(h: Host, m: MaskMsg) {
   acc += performance.now() - t0
 }
 
-function send(h: Host, f: VideoFrame) {
+/** A points reply, stepped at its frame's send time (_response_h §R4). A family out of need() runs no more (runBits),
+ *  so its slots read lost on each reply (rule 1) and fall after GRACE: none stays lit while the lane serves the other
+ *  family (the S2.2 open item). On Light the face skips frames but stays in need(), so this never touches it. */
+function onPoints(h: Host, m: P.PointsMsg) {
+  if (m.id !== h.inFlight) return
+  const t = h.sentAt! / 1000 // read before it is cleared
+  h.inFlight = 0
+  h.sentAt = null
+  h.masked = true
+  // RECYCLE's incoming: tick swaps it in, this first reply is dropped. No image (K-4, a reply after the stream stopped):
+  // no frame size, so no step (a 0 size makes NaN points)
+  if (h !== ptsLane.slot || !cam.w) return
+  ptsLane.failAt = null // a good reply (K-1)
+  P.step(pts, m, t, cam.w, cam.h)
+  const gone = ~need()
+  if (gone & HANDS) for (const o of [pts.handL, pts.handR]) P.ran(o, false, t)
+  if (gone & FACE) P.ran(pts.face, false, t)
+  if (camPts.ts.push(performance.now()) > 20000) camPts.ts.shift()
+  if (camPts.ms.push(m.ms) > 20000) camPts.ms.shift()
+}
+
+/** Frame `f` to host h, which closes it; `run` = the families of a points host (none: a mask host). */
+function send(h: Host, f: VideoFrame, run?: number) {
   h.inFlight = ++nextId
   h.sentAt = performance.now()
-  camMask.frames++
-  h.w.postMessage({ type: 'frame', id: h.inFlight, frame: f } satisfies ToWorker, [f])
+  ;(run === undefined ? camMask : camPts).frames++
+  h.w.postMessage({ type: 'frame', id: h.inFlight, frame: f, run } satisfies ToWorker, [f])
 }
 
 function uploadMask(w: number, h: number, data: Uint8Array<ArrayBuffer>) {
@@ -358,14 +430,16 @@ function refPass(now: number) {
   cam.ref = G.ref[ri].attachments[0] as WebGLTexture
 }
 
-/** Once per rAF in app.ts's frame, before render() (D1): the host's life, then the GL (the mask, the EMA pass at the
- *  gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
+/** Once per rAF in app.ts's frame, before render() (D1): the points' `on` ramps, both hosts' life, then the GL (the
+ *  mask, the EMA pass at the gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
 export function tick(now: number) {
-  if (!cam.live && idle(mask) && !fresh && !imageFresh) return // no camera: one test per frame
+  P.tick(pts, now / 1000) // every render frame, real seconds (rule 5): the ramps run on after the lane stops
+  if (!cam.live && idle(mask) && idle(ptsLane) && !fresh && !imageFresh) return // no camera: one test per frame
   const t0 = performance.now()
   const gpu = fresh !== null || imageFresh
   try {
     life(mask, now)
+    life(ptsLane, now)
     if (gpu) timed(camGpuMs, () => camGl(now))
   } catch (e) {
     console.error('cam: tick threw, the loop goes on (D7):', e)
@@ -440,11 +514,11 @@ function uploadTex(src: TexImageSource, w: number, h: number) {
   if (camStat.at.push(performance.now()) > 20000) camStat.at.shift()
 }
 
-/** The rVFC callback: the raw upload, or the frame to the idle host and into cam.tex by shows(). */
+/** The rVFC callback: the raw upload, or the frame's clones to the idle hosts and into cam.tex by route(). */
 function upload() {
   const t0 = performance.now()
-  const s = mask.slot?.ready ? mask.slot : null
-  if (!s) {
+  const r = route(mask.slot, ptsLane.slot, camAlign.on)
+  if (!mask.slot?.ready && !ptsLane.slot?.ready) {
     // no host ready (none wanted, or still initialising): the image runs at video rate, no mask
     if (camStat.path === 'frame') {
       const vf = new VideoFrame(video) // the A arm: a copy out of the element, then the upload
@@ -454,11 +528,12 @@ function upload() {
   } else {
     // With a host the frame is a VideoFrame, so the &upload= A/B applies only to the base arms (S0.3).
     const vf = new VideoFrame(video)
-    const nx = mask.next?.ready && !mask.next.inFlight ? mask.next : null // RECYCLE's incoming builds its first mask at video rate
-    const busy = s.inFlight !== 0 // one frame in flight
-    if (!busy) send(s, vf.clone())
-    if (nx) send(nx, vf.clone())
-    if (shows(camAlign.on, busy)) uploadTex(vf, vf.displayWidth, vf.displayHeight)
+    if (r.mask) send(mask.slot!, vf.clone())
+    const run = r.points && P.runBits(need(), store.getSnapshot().profile, ptsK++) // only a shown frame (route)
+    if (run) send(ptsLane.slot!, vf.clone(), run)
+    // RECYCLE's incoming builds its first reply at video rate, beside its lane's ready slot
+    for (const l of [mask, ptsLane]) if (l.slot?.ready && l.next?.ready && !l.next.inFlight) send(l.next, vf.clone(), l === ptsLane ? need() : undefined)
+    if (r.show) uploadTex(vf, vf.displayWidth, vf.displayHeight)
     vf.close()
   }
   const ms = performance.now() - t0

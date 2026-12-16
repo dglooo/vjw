@@ -17,7 +17,7 @@ import { createStyle, styleIn, type StyleOut } from './audio/style'
 import { type Hit } from './audio/drums'
 import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
-import { cam, camGate, camGpuMs, camMask, camPlateMs, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
+import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
 import { camOverlayFrame, setCamOverlay } from './camera/overlay'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
@@ -413,7 +413,7 @@ if (DEBUG) console.info('caps', caps) // ?debug: what this GPU can do (gl/caps.t
 // plan_camera CP1 (S1.2b): the camera's harness hooks — mask users, SegmentWorker constructions, frames posted to a
 // host; also on the probe and bench pages (their harnesses read it; camGpuMs and camPlateMs fill under ?bench or ?camtimer)
 if (DEBUG || /camprobe|bench/.test(location.search))
-  Object.assign(window, { __cam: { cam, users: camUsers, hosts: () => camMask.hosts, frames: () => camMask.frames, builds, readCam, readMask, select: selectCamera, gpuMs: camGpuMs, plateMs: camPlateMs } })
+  Object.assign(window, { __cam: { cam, users: camUsers, hosts: () => camMask.hosts, frames: () => camMask.frames, builds, readCam, readMask, select: selectCamera, gpuMs: camGpuMs, plateMs: camPlateMs, pts: () => camPts, idle: lanesIdle } })
 
 /** S2.5: the worklet's config for the active preset (T1: frame() moves `configured` to it, picked or detected). Sent
  * only when it really changed (ids + Hz, drums and knobs too) — a sens or auto toggle must not re-send. `rev` grows
