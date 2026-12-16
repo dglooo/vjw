@@ -15,7 +15,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. **Depends:** S2.3. **npm deps:** none. **Donor:** none.
 - **Changed during implementation:** (1) The spike has a map for pinch only (`clamp(1 − gap ÷ size)`). Grip's map is new: 0 at a mean tip reach ÷ size of 1.7 (open hand), 1 at 0.8 (fist), from hand proportions, unmeasured. The One Euro β on the 4 scalars is 1 per unit/s (unmeasured). All are `[R0]` knobs with a `ponytail:` comment. (2) `fill()` has no frame size, so `step()` computes `spread`, on runs that see both hands only. It holds while either hand is lost, as P6 "on loss every value holds". (3) Positions and `headSize` are clamped to 0..1: a hand outside a cropped stage reads its edge. (4) `anchor()` returns `{ x, y, size, on }`, size = the box height in camera uv; before any face it returns .5, .5, 0. RG4 checked against the tasks-vision hand landmarker docs: tips 4, 8, 12, 16, 20.
 
-### S2.5 [ ] `points.ts`: `pack`, `setEdges`, `runBits`
+### S2.5 [x] `points.ts`: `pack`, `setEdges`, `runBits`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the texel rows (P7 rev 2) and the rate table (design `_g`).
 - **Files:** `web/src/camera/points.ts`, `web/src/camera/points.test.ts`.
@@ -27,6 +27,7 @@ Invoke the `ponytail` skill (full) before writing code.
   - If S0.0 failed S-R1, the rung that held is the start table, on every profile (the lead's brief names it).
 - **Tests:** T-PT12: after the last message `pack()` follows `on` to 0; with the package's two lists every edge texel holds two indices < 478 (face) or < 21 (hand), and the counts are 2556 and 21. The lists come from a test-only import of `@mediapipe/tasks-vision` (⚠️ part `_o`, assumption 7). P-RB1: each cell of the `runBits` table.
 - **Done:** GATES. **Depends:** S2.4. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** two details the step left open. (1) `pack()` writes 0 for a missing or NaN point coordinate, so `a` × anything vanishes (NaN × 0 = NaN). (2) On Light the face runs beside hands on even `k`, so lane frame 0 runs both families. Assumption 7 (part `_o`) held: the test file imports `@mediapipe/tasks-vision` in node, and T-PT12 checks the real lists (21 and 2556 edges).
 
 ### S2.6 [ ] `bind.ts` + `contract.ts`: ids, groups, idle, trigger hysteresis
 Invoke the `ponytail` skill (full) before writing code.
