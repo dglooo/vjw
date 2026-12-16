@@ -1,6 +1,6 @@
 # Plan: camera overlay · part h: steps S2.1–S2.4
 
-### S2.1 [ ] The AI still fails closed (§R3 layer 2)
+### S2.1 [x] The AI still fails closed (§R3 layer 2)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** `still()` never encodes a frame with the overlay in it.
 - **Files:** `web/src/editor/Shader.tsx`, `web/src/camera/overlay.ts`, `web/src/editor/Shader.test.ts` (new).
@@ -9,6 +9,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** T-OV5c. Flag true on every frame: 0 copies, and the 3 s race answers null. Flag true for 2 frames, then false: 1 copy, in frame 3.
 - **Done:** GATES.
 - **Needs:** S1.5.
+
+**Changed during implementation:** the helper is `whenOverlayOff(drawn, raf, fn)`. T-OV5c drives it with still()'s copy callback and in3s's 3 s race rebuilt in the test (fake timers, a fake rAF every 16 ms): importing Shader.tsx in Node pulls in the whole app. The unit test therefore does not see still()'s wiring; E1 (S2.5 `overlay-still-ai --control`) does.
 
 ### S2.2 [ ] The tool-bar button and the look list
 Invoke the `ponytail` skill (full) before writing code.
