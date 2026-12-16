@@ -2,7 +2,7 @@
 
 Step S3.5 (conditional) is in part `_j2`.
 
-### S3.3 [ ] `camera.ts`: the second `Lane`
+### S3.3 [x] `camera.ts`: the second `Lane`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a points host takes a clone of each shown frame while `need() > 0 && cam.live` (design `_f`; rev 2 `_response_e`, `_response_h`).
 - **Files:** `web/src/camera/camera.ts`, `web/src/app.ts` (the `__cam` line, :416).
@@ -18,6 +18,13 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** none new in node (T-LANE7–9 and the `points.ts` tests pin the logic).
 - **Done:** GATES. In the coder's worktree: RUN `lane-pin --capture` exit 0. One browser check on `?debug` with the fake camera: `u = await import('/src/camera/users.ts'); u.setPoints(true); u.usePoints(3)` → `__cam.pts().frames` rises, `__cam.pts().error` is null; `u.setPoints(false)` → `__cam.idle()[1]` is true within 1 s. The report gives the worker ms p50 / p95 and one frame-time number.
 - **Depends:** S2.5, S3.1, S3.2. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:**
+  - No fresh mark yet. Nothing in S3.3 reads it, and `noUnusedLocals` rejects a variable that is only written. S4.3 adds it (`let ptsFresh`, set in `onPoints`) in the same diff as its reader.
+  - `P.tick(pts, now / 1000)` has no `dt` argument: `points.ts` `tick(s, now)` takes none.
+  - The S2.2 open item is handled in `onPoints`. A family that is not in `need()` is not run again (`runBits`), so on each reply its slots read lost: `P.ran(slot, false, t)`. They fall after GRACE through the gate. On Light the face skips frames but stays in `need()`, so this rule never touches it. Browser check, synthetic arm: the face falls in 485 ms after the FACE claim drops, the hands fall in 509 ms; the kept family stays at `on` 1 and the lane stays up.
+  - `onPoints` also clears `ptsLane.failAt` on a good reply (the `Lane` contract, as `onMask` does). Without it, `life()` calls `onStop` 1 s after any failure, while the respawned host is healthy. A reply that arrives while `cam.w` is 0 (the stream stopped) is not stepped, because a frame size of 0 makes NaN points.
+  - `camHost.ptsFault` follows the rule of `camHost.fault`: a fault hits one host, `dead` hits every host. RECYCLE's incoming points host gets `run = need()`. `camPts.error` is not cleared by a good reply (S4.1 adds the clear with `ptsError`).
+  - A shared `host()` helper in `camera.ts` wires each worker for both lanes (init, `accept`, `onerror`). The mask lane is unchanged: `lane-pin --capture` PASS. In `app.ts` the import line changes too (`camPts`, `lanesIdle`).
 
 ### S3.4 [ ] Runner row `points-rate`
 Invoke the `ponytail` skill (full) before writing code.
