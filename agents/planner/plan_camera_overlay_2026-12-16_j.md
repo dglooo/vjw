@@ -51,7 +51,7 @@ The lead fills this table. UNKNOWN is never PASS. The two S2 rows carry the lead
 | S2 matrix | PASS (delivered) | `test-architect` | `agents/test-architect/matrix_camera_overlay_2026-12-16.md` (31 tests) | |
 | S3 spike + user | UNKNOWN | lead · user | no spike was run: "planned directly" (STATE HEAD :12) | |
 | S4 coverage | PASS (GAPS 6 + 13 → lead edits E1–E6, M1–M13 below) | `test-architect` | `agents/test-architect/coverage_camera_overlay_2026-12-16.md` §3 | |
-| S6 gates + AV QA | runner PASS · AV QA UNKNOWN | lead (runner) · `tester` | 38dc1c8, `scratchpad/overlay-runner/s6/` | |
+| S6 gates + AV QA | PASS with waivers | lead (runner) · `tester` | 38dc1c8, `scratchpad/overlay-runner/s6/`; `agents/tester/avqa_camera_overlay_2026-12-16.md` (32 PASS, 0 FAIL, 2 UNKNOWN) | I-1 shipped glow / line → S7 eye + hardening (lead); I-2 C12 → hardening debt (skeptic LOW) |
 | S7 user | UNKNOWN | user | T-USER1: the look by eye in the app | |
 
 Per-CP runner evidence (the lead adds SHA, command, exit code):
