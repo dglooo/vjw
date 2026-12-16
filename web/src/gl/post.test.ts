@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { evaluate, type Binding, type Sources } from '../bind'
 import { donorChain, SYN_BIND } from '../fx/syn'
+import { create, tick, toggle } from '../reactions'
 import { boundStep, flashGate, limitFade, postFor, TOY_STEP, toyLimit, toyStep, type Chain, type FlashState } from './post'
 
 const NONE = Infinity // no drop yet
@@ -250,6 +251,45 @@ describe('boundStep: the read point (design rev 2, C1)', () => {
     console.log(`T5: ${ups(A).length} + ${ups(B).length} passes, ${refused} refused onsets in 60 s`)
     expect(maxPerSecond(passes)).toBeLessThanOrEqual(3)
     expect(refused).toBeGreaterThan(0)
+  })
+
+  // plan_reaction_hotkeys S2.5, finding F-OFF (design _d I3): Off left `flash.prev` set, so a held ⚡ source came back
+  // through min(y, prev) with no counted onset: a flash outside the budget of 3 per 1 s.
+  test('T-OFF1: a ⚡ input on a held source returns from Off only through a counted onset', () => {
+    const x = chain('kick', { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 1 }, true)
+    const s: Sources = { kick: 0.9 } // held ≥ .5 the whole time
+    const onsets: number[] = []
+    // on for 30 frames, Off for 20, on again: the return is frame 50. t = k / FPS, the clock `ups` reports in.
+    const out = Array.from({ length: 80 }, (_, k) => boundStep(x, s, 0, onsets, DT, k / FPS, k >= 30 && k < 50))
+    expect(out.slice(30, 50)).toEqual(Array(20).fill(0)) // Off: a ⚡ input reads 0
+    expect(out[50]).toBe(0.9) // back on: the held source lights again …
+    expect(onsets).toEqual(ups(out)) // … and every rise through .5 is a counted onset: frame 0 and the return
+  })
+
+  // plan_reaction_hotkeys S2.5, matrix T-RK2d: the reaction gain g multiplies the source before the binding, so before
+  // the gate (design _d I2): a returning reaction lights a ⚡ input only through a counted onset.
+  test('T-RK2d: key 1 pressed every 125 ms for 10 s, a held ⚡ source × the real tick: ≤ 3 counted onsets in any closed 1 s', () => {
+    const rs = create()
+    const gate = { last: -Infinity }
+    const x = chain('kick', { source: 'kick', amount: 1, attack: 0, release: 0, min: 0, max: 1 }, true)
+    const s: Sources = { kick: 1 }
+    const onsets: number[] = []
+    const g: number[] = []
+    let press = 0.125
+    const out = Array.from({ length: 10 * FPS }, (_, k) => {
+      const t = k / FPS
+      if (t >= press) {
+        toggle(rs, 'kick')
+        press += 0.125
+      }
+      tick(rs, t, { editing: false, analyser: 'ours' }, gate)
+      s.kick = rs.r.kick.g // the held source (1) × g
+      g.push(s.kick)
+      return boundStep(x, s, 0, onsets, DT, t)
+    })
+    expect(ups(g).length).toBeGreaterThan(1) // the presses move g: the check is not vacuous
+    expect(ups(out)).toEqual(ups(g)) // each rise of g through .5 is one counted onset: none refused, none the held source's own
+    expect(maxPerSecond(ups(out))).toBeLessThanOrEqual(3)
   })
 })
 
