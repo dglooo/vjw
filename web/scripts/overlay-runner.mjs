@@ -2,10 +2,12 @@
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
 // overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
 // overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
-// lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's).
+// lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's),
+// points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture).
 // From web/:
-//   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
-// Exit 0 PASS, 1 FAIL, 2 BLOCKED, 3 UNKNOWN (a reported number is missing); --control: 0 its mutant caught, 1 not
+//   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
+// Exit 0 PASS, 1 FAIL, 2 BLOCKED (also a row's `blocked`: its run is void, run it again), 3 UNKNOWN (a reported number is
+// missing); --control: 0 its mutant caught, 1 not
 // caught, 2 a crash or BLOCKED (the mutant text not served). The last stdout line is the row's JSON,
 // also in scratchpad/overlay-runner/<row>/ (<row>.json; <row>.control.json with --control); progress goes to stderr.
 // Fixtures in scratchpad/ (git-ignored) are remade or fetched when missing. --root serves another tree's web/ (it needs
@@ -119,6 +121,69 @@ function person() {
   return mjpeg
 }
 
+// The tracking fixture (ported from spike D2, 18d7e99): two CC0 clips (agents/research/_adhoc/tracking_clip_2026-12-16.md).
+const CLIPS = join(PAD, 'tracking-clip/dl')
+const ALPHA = 'Alphabets_-_Ghanaian_Sign_Language.webm'
+const HOLI = 'Public_Holidays_in_Ghana_-_sign_language_interpretation.webm'
+const CLIP_URL = {
+  [ALPHA]: `https://upload.wikimedia.org/wikipedia/commons/d/d8/${ALPHA}`,
+  [HOLI]: `https://upload.wikimedia.org/wikipedia/commons/7/76/${HOLI}`,
+}
+const PAGE = (f) => `https://commons.wikimedia.org/wiki/File:${f}`
+// [name, clip, start s, length s, filter before the scale]; `still` = one frame held 3 s with temporal noise (M6)
+const SEGS = [
+  ['none', HOLI, 10, 5, 'crop=560:315:0:0,'], // the empty wall above-left of the signer: no person, no hand
+  ['face', ALPHA, 0, 2.2, ''], // face only, arms down
+  ['hand1', ALPHA, 2.5, 6.5, ''], // one raised hand fingerspelling (the 2nd rests at the bottom edge)
+  ['turn', ALPHA, 9, 3, ''], // open palm B → sideways C → D (angle unmeasured)
+  ['still', ALPHA, 9.6, 3, 'still'], // B held: a still hand and a still face
+  ['hands2', HOLI, 33, 7, 'crop=1202:676:338:380,'], // two hands, the face cropped off
+  ['face2', HOLI, 24, 9, ''], // face + two hands
+  ['fast', HOLI, 41, 6, ''], // fast moves with motion blur
+]
+const TRACK_LICENSE = `tracking.mjpeg: a test fixture of web/scripts/overlay-runner.mjs (points-rate; git-ignored, never shipped).
+Sources (both CC0 1.0, author Uprising Man, Wikimedia Commons):
+  ${PAGE(ALPHA)}
+  ${PAGE(HOLI)}
+Changes: segments cut and joined (scripts/overlay-runner.mjs SEGS), crops, one held frame with noise, scaled to
+1280x720, 30 fps, audio removed, a 16-bit frame number drawn at x 1152..1279, y 712..719, MJPEG.
+`
+
+/** scratchpad/cam/tracking.mjpeg from the two CC0 clips in CLIPS, each fetched from CLIP_URL when missing (person()'s
+ *  pattern: written beside, renamed when complete). */
+function tracking() {
+  const mjpeg = join(CAM, 'tracking.mjpeg')
+  if (existsSync(mjpeg)) return mjpeg
+  try {
+    mkdirSync(CLIPS, { recursive: true }) // the downloads' own directory (untrusted data): only ffmpeg reads it
+    for (const [f, url] of Object.entries(CLIP_URL))
+      if (!existsSync(join(CLIPS, f))) {
+        console.error(`fixture: fetching ${url}`)
+        execFileSync('curl', ['-fsSL', '-A', 'overlay-runner/1 (test fixture)', '-o', join(CLIPS, `${f}.part`), url])
+        renameSync(join(CLIPS, `${f}.part`), join(CLIPS, f))
+      }
+    mkdirSync(CAM, { recursive: true })
+    console.error(`fixture: ${CLIPS} -> ${mjpeg}`)
+    const ins = []
+    const chains = []
+    SEGS.forEach(([, clip, start, len, pre], i) => {
+      const n = Math.round(len * 30)
+      ins.push('-ss', String(start), '-t', String(pre === 'still' ? 0.2 : len + 0.5), '-i', join(CLIPS, clip))
+      const head = pre === 'still' ? `trim=end_frame=1,loop=loop=${n - 1}:size=1:start=0,setpts=N/30/TB,` : pre
+      const tail = pre === 'still' ? ',noise=alls=6:allf=t' : ''
+      chains.push(`[${i}:v]${head}scale=1280:720,fps=30,setpts=N/30/TB,setsar=1,trim=end_frame=${n}${tail},format=yuv420p[s${i}]`)
+    })
+    const bits = Array.from({ length: 16 }, (_, b) => `drawbox=x=${1152 + 8 * b}:y=712:w=8:h=8:color=white:t=fill:enable='mod(floor(n/${2 ** b}),2)'`)
+    const graph = `${chains.join(';')};${SEGS.map((_, i) => `[s${i}]`).join('')}concat=n=${SEGS.length}:v=1:a=0,drawbox=x=1152:y=712:w=128:h=8:color=black:t=fill,${bits.join(',')}[out]`
+    ffmpeg(...ins, '-filter_complex', graph, '-map', '[out]', '-an', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'mjpeg', `${mjpeg}.part`)
+    renameSync(`${mjpeg}.part`, mjpeg)
+    writeFileSync(join(CAM, 'tracking.LICENSE.txt'), TRACK_LICENSE)
+  } catch (e) {
+    throw blocked(`no ${mjpeg}: ${e.message}`)
+  }
+  return mjpeg
+}
+
 /** scratchpad/fx_audio/dnb174-arr.wav: make-fx.mjs through the runner's Vite server (Node 20 cannot strip types). */
 async function audio(server) {
   if (existsSync(WAV)) return
@@ -140,8 +205,8 @@ async function ready(page) {
   await page.waitForFunction(() => window.__cam, null, { timeout: 60_000 })
   const one = await page.evaluate(async () => {
     const before = window.__cam
-    const [camera, store, app, input, caps, overlay] = await Promise.all(['/src/camera/camera.ts', '/src/store.ts', '/src/app.ts', '/src/audio/input.ts', '/src/gl/caps.ts', '/src/camera/overlay.ts'].map((u) => import(u)))
-    window.__run = { camera, store: store.store, app, input, caps, overlay }
+    const [camera, store, app, input, caps, overlay, users] = await Promise.all(['/src/camera/camera.ts', '/src/store.ts', '/src/app.ts', '/src/audio/input.ts', '/src/gl/caps.ts', '/src/camera/overlay.ts', '/src/camera/users.ts'].map((u) => import(u)))
+    window.__run = { camera, store: store.store, app, input, caps, overlay, users }
     return camera.cam === before.cam && window.__cam === before
   })
   if (!one) throw blocked('tripwire: the page imported a second app instance (HMR history?)')
@@ -1518,6 +1583,115 @@ async function lanePin({ page, port, mjpeg, control, capture, sha }) {
   return { ...out, base, checks: { ...checks, nearBase: ['maskFps', 'picFps'].every((k) => Math.abs(steady[k] - base[k]) <= NEAR * base[k]) } }
 }
 
+// Tracking S3.4 (plan_camera_tracking _j; design _response_d item 4, _response_j S-R0 / S-R1): rule S-R1 on the product
+// lane. The tracking fixture, PTS_SCENE held (a mask user: ALIGN applies), profile Light, the governor's scale pinned
+// (--pin, default .75: the stage cost stops moving between arms), the track looping (one audio regime in every arm).
+// After PTS_WARM s, arms off → on → off in one page load, --arm s each (default 60). Mask fps = camMask.ts, picture fps =
+// camStat.at, points fps = camPts.ts in an arm's window. sr0: the off arms ≤ 1 fps apart, mask and picture (void: the run
+// is `blocked`, run it again); sr1: on ≥ the off arms' mean − 1, mask and picture. lossAlone (PP12): glloss@30 in the
+// next points host, then the claim: camPts.error names the lost context, one respawn serves, cam.error stays null, no
+// mask host spawns. idleAfterStop (last): the camera Off → both lanes idle (__cam.idle()) within 1 s.
+const PTS_SCENE = 'builtin:emerald-gate'
+const PTS_WARM = 10
+/** The points claimed (setPoints + usePoints(HANDS | FACE), the release kept in __run) or released; page ms. */
+const claim = (page, on) =>
+  page.evaluate((on) => {
+    const { users } = __run
+    if (on) __run.release = users.usePoints(users.HANDS | users.FACE)
+    else __run.release?.()
+    users.setPoints(on)
+    return performance.now()
+  }, on)
+/** One arm: on = claimed, its window starts 3 s after the first points; off = released, a 5 s settle. Then `s` s. */
+async function ptsArm(page, on, s) {
+  const t = await claim(page, on)
+  const first = on && (await until(page, (t) => __run.camera.camPts.ts.find((x) => x > t), t, FIRST_MS))
+  if (on && !first) throw blocked(`points-rate: no points ${FIRST_MS} ms after the claim`)
+  await page.waitForTimeout(on ? 3000 : 5000)
+  const a = await page.evaluate(() => performance.now())
+  await page.waitForTimeout(s * 1000)
+  const w = await page.evaluate((a) => {
+    const b = performance.now()
+    const { camMask, camStat, camPts } = __run.camera
+    const n = (xs) => xs.filter((t) => t >= a && t <= b).length
+    return { s: (b - a) / 1000, mask: n(camMask.ts), pic: n(camStat.at), ms: camPts.ms.filter((_, i) => camPts.ts[i] >= a && camPts.ts[i] <= b) }
+  }, a)
+  const arm = { arm: on ? 'on' : 'off', s: r2(w.s), maskFps: r2(w.mask / w.s), picFps: r2(w.pic / w.s), load: loadAvg() }
+  return on ? { ...arm, pointsFps: r2(w.ms.length / w.s), workerMs: p50p95(w.ms), firstMs: r2(first - t) } : arm
+}
+async function pointsRate({ page, port, mjpeg, opt }) {
+  const secs = Number(opt.arm ?? 60)
+  const pin = Number(opt.pin ?? 0.75)
+  await open(page, port)
+  const renderer = await hardware(page, 'points-rate')
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling !== null, null, { timeout: 10_000 }).catch(() => {}) // done already
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  const profile = await page.evaluate((pin) => {
+    if (__run.store.getSnapshot().profile !== 'light') __run.app.switchProfile()
+    __run.app.governor.reset({ min: pin, max: pin })
+    return __run.store.getSnapshot().profile
+  }, pin)
+  await loadTrack(page, WAV)
+  await page.evaluate(() => (__run.input.player.loop = true))
+  const { label, fake } = await camera(page, mjpeg)
+  if (!fake) throw blocked(`points-rate: no fake camera (${label})`)
+  await hold(page, PTS_SCENE)
+  if (!(await until(page, () => __cam.users() > 0, null, 5000))) throw blocked(`points-rate: __cam.users() = 0 on ${PTS_SCENE}`)
+  if (!(await until(page, () => __run.camera.cam.stats.area > 0, null, 20_000))) throw blocked(`points-rate: no person mask in 20 s on ${PTS_SCENE}`)
+  await page.waitForTimeout(PTS_WARM * 1000)
+  const arms = []
+  for (const on of [false, true, false]) {
+    console.error(`points-rate: ${on ? 'on' : 'off'}`)
+    arms.push(await ptsArm(page, on, secs))
+  }
+  const [o1, a, o2] = arms
+  const sr0 = Math.abs(o1.maskFps - o2.maskFps) <= 1 && Math.abs(o1.picFps - o2.picFps) <= 1
+  const sr1 = sr0 ? a.maskFps >= (o1.maskFps + o2.maskFps) / 2 - 1 && a.picFps >= (o1.picFps + o2.picFps) / 2 - 1 : null
+
+  console.error('points-rate: lossAlone')
+  // released by the last off arm, so the fault reaches the claim's host (a fault hits the next spawn only)
+  const l0 = await page.evaluate(() => {
+    __run.camera.camHost.ptsFault = 'glloss@30'
+    return { mask: __cam.hosts(), pts: __cam.pts().hosts, error: __cam.pts().error }
+  })
+  await claim(page, true)
+  const h1 = await until(page, (h) => __cam.pts().hosts > h && __cam.pts().hosts, l0.pts, 5000)
+  const err = h1 && (await until(page, () => __cam.pts().error !== null && { t: performance.now(), e: __cam.pts().error }, null, 2 * FIRST_MS))
+  const tBack = err && (await until(page, (t) => __cam.pts().ts.at(-1) > t && performance.now(), err.t, FIRST_MS)) // the respawn's first points
+  const l1 = await page.evaluate(() => ({ mask: __cam.hosts(), pts: __cam.pts().hosts, camError: __run.camera.cam.error }))
+  const lossAlone = { error: err?.e ?? null, backMs: tBack ? r2(tBack - err.t) : null, moreHosts: h1 ? l1.pts - h1 : null, maskHosts: l1.mask - l0.mask, camError: l1.camError }
+
+  console.error('points-rate: idleAfterStop')
+  const t0 = await page.evaluate(async () => {
+    const t = performance.now()
+    await __run.camera.selectCamera('off')
+    return t
+  })
+  const tIdle = await until(page, () => __cam.idle().every(Boolean) && performance.now(), null, 5000)
+  const idleMs = tIdle && r2(tIdle - t0)
+  return {
+    renderer,
+    label,
+    scene: PTS_SCENE,
+    profile,
+    pin,
+    armS: secs,
+    arms,
+    lossAlone,
+    idleAfterStopMs: idleMs,
+    ...(sr0 ? {} : { blocked: `S-R0 void: the off arms' mask fps ${o1.maskFps} / ${o2.maskFps}, picture fps ${o1.picFps} / ${o2.picFps}` }),
+    unknown: a.workerMs ? [] : ['workerMs'],
+    checks: {
+      sr0,
+      sr1,
+      lossAlone: l0.error === null && /context lost/.test(lossAlone.error) && lossAlone.backMs !== null && lossAlone.moreHosts === 1 && lossAlone.maskHosts === 0 && lossAlone.camError === null,
+      idleAfterStop: idleMs !== null && idleMs <= 1000,
+      gpu: !SOFTWARE.test(renderer),
+      fakeCamera: fake,
+    },
+  }
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -1536,11 +1710,14 @@ const ROWS = {
   'overlay-cost': { run: overlayCost, browser: true },
   'overlay-g1': { run: overlayG1, browser: true },
   'lane-pin': { run: lanePin, browser: true, control: true, capture: true },
+  'points-rate': { run: pointsRate, browser: true, fixture: tracking },
 }
 
+// The points worker's wasm prints this on stderr and Chrome reports it as a console error (tracking S3.3): not counted.
+const XNNPACK = 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.'
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
-async function inBrowser(run, { root, port, dir, control, capture, sha }) {
-  const mjpeg = person()
+async function inBrowser(run, { root, port, dir, control, capture, sha, fixture = person, opt }) {
+  const mjpeg = fixture()
   const server = await createServer({ root, cacheDir: join(OUT, 'vite-cache'), logLevel: 'warn', server: { port, strictPort: true, hmr: false } })
   const browsers = []
   try {
@@ -1559,17 +1736,17 @@ async function inBrowser(run, { root, port, dir, control, capture, sha }) {
       browsers.push(browser)
       const page = await (await browser.newContext({ permissions: ['camera'] })).newPage()
       page.on('pageerror', (e) => errors.push(e.message))
-      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+      page.on('console', (m) => m.type() === 'error' && m.text() !== XNNPACK && errors.push(m.text()))
       return page
     }
-    return { ...(await run({ page: await newPage(), newPage, port, dir, mjpeg, control, capture, sha })), errors: errors.slice(0, 5), errorCount: errors.length }
+    return { ...(await run({ page: await newPage(), newPage, port, dir, mjpeg, control, capture, sha, opt })), errors: errors.slice(0, 5), errorCount: errors.length }
   } finally {
     for (const b of browsers) await b.close()
     await server.close()
   }
 }
 
-const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { control: { type: 'boolean' }, capture: { type: 'boolean' }, root: { type: 'string' }, port: { type: 'string' } } })
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { control: { type: 'boolean' }, capture: { type: 'boolean' }, root: { type: 'string' }, port: { type: 'string' }, arm: { type: 'string' }, pin: { type: 'string' } } })
 const row = positionals[0]
 const dir = join(OUT, String(row))
 const root = resolve(opt.root ?? join(HERE, '..'))
@@ -1585,8 +1762,8 @@ try {
   if (opt.control && !r.control) throw blocked(`${row} has no --control`)
   if (opt.capture && (!r.capture || opt.control)) throw blocked(`${row} has no --capture${opt.control ? ' with --control' : ''}`)
   mkdirSync(dir, { recursive: true })
-  report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control, capture: !!opt.capture, sha }) : await r.run()
-  verdict = !Object.values(report.checks).every(Boolean) ? 'FAIL' : report.unknown?.length ? 'UNKNOWN' : 'PASS'
+  report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control, capture: !!opt.capture, sha, fixture: r.fixture, opt }) : await r.run()
+  verdict = report.blocked ? 'BLOCKED' : !Object.values(report.checks).every(Boolean) ? 'FAIL' : report.unknown?.length ? 'UNKNOWN' : 'PASS'
 } catch (e) {
   verdict = e.blocked || opt.control ? 'BLOCKED' : 'FAIL' // a --control that crashed proves nothing; its 1 = mutant not caught
   report.error = e.message ?? String(e)
