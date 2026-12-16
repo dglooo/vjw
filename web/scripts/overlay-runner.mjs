@@ -1,9 +1,10 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
-// overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
+// overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4; overlay-ctx-points
+// plan_camera_tracking S6.1),
 // overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
 // lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's),
-// points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture);
+// points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture; --control S6.1);
 // points-sweep and points-off (plan_camera_tracking S5.3: rule I-PT1 and the OFF rule on scripts/points-toy.json);
 // m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports);
 // plan_reaction_hotkeys S0.3 (plan _f): meter G (gateMeter: the runs' exact starts, in selftest and overlay-8hz) and the
@@ -374,23 +375,29 @@ const flashes = (page, seconds) =>
     seconds * 1000,
   )
 
-/** Plan _b "Mutant": the served module `file` (a /src/ path) with every `from` replaced by `to`, through a Playwright
- *  route; set it before open(). The returned check throws BLOCKED unless the page loaded it with ≥ 1 replacement. No
- *  product code changes. */
-async function mutant(page, file, from, to) {
+/** Plan _b "Mutant": the served module `file` (a /src/ path) with every `from` replaced by `to` (more pairs: from, to,
+ *  from, to, …), through a Playwright route; set it before open(). The returned check throws BLOCKED unless the page
+ *  loaded it with ≥ 1 replacement of each `from`; it returns the fewest. No product code changes. */
+async function mutant(page, file, ...pairs) {
   let n = null
+  let miss
   await page.route(
     (u) => u.pathname === file,
     async (route) => {
       const res = await route.fetch()
-      const text = await res.text()
-      const body = text.replaceAll(from, to)
-      n = text.split(from).length - 1
+      let body = await res.text()
+      n = Infinity
+      for (let i = 0; i < pairs.length; i += 2) {
+        const k = body.split(pairs[i]).length - 1
+        if (!k) miss ??= pairs[i]
+        n = Math.min(n, k)
+        body = body.replaceAll(pairs[i], pairs[i + 1])
+      }
       await route.fulfill({ response: res, body, headers: { ...res.headers(), 'content-length': String(Buffer.byteLength(body)) } }) // fulfill keeps the response's own length
     },
   )
   return () => {
-    if (!n) throw blocked(`mutant: ${file} ${n === null ? 'never loaded' : `holds no "${from}"`}`)
+    if (!n) throw blocked(`mutant: ${file} ${n === null ? 'never loaded' : `holds no "${miss}"`}`)
     return n
   }
 }
@@ -883,14 +890,19 @@ async function overlayG({ page, port, mjpeg, control }) {
 // change), so the reloaded page draws it from its first frame. The reloaded app reopens the saved camera at Start (camera.ts
 // decision 7); headless Chrome runs the audio context at load, so Start needs no click here. PASS: a new document, the
 // overlay on in card, and a read with the probe and the slot set within BACK_S of the reload's navigation start.
+// overlay-ctx-points (S6.1, coverage G10): the same with vjw.camPoints '1' and the points claimed, served before the loss
+// (cam.hands / cam.face live); + the switch still on after the reload.
 const PROBE_CARD = ['/src/camera/overlay.ts', 'export const RAMP', `Object.assign(LOOKS.card, ${JSON.stringify(PROBE)});\nexport const RAMP`]
 const BACK_S = 2
-async function overlayCtx({ page, port, mjpeg }) {
+async function overlayCtx({ page, port, mjpeg }, points = false) {
   const served = await mutant(page, ...PROBE_CARD)
+  if (points) await page.addInitScript(() => localStorage.setItem('vjw.camPoints', '1'))
   await open(page, port)
   served()
   const { label, fake } = await camera(page, mjpeg)
   await hold(page, SCENE)
+  if (points) await claim(page, true)
+  if (points && !(await until(page, () => __run.camera.camPts.ts.length > 0, null, FIRST_MS))) throw blocked('overlay-ctx-points: no points served')
   await page.evaluate(() => {
     __run.overlay.setCamLook('card')
     __run.overlay.setCamOverlay(true)
@@ -916,17 +928,17 @@ async function overlayCtx({ page, port, mjpeg }) {
   for (const t0 = Date.now(); reloaded && backAt === null && Date.now() - t0 < 10_000; ) {
     if ((await probeShare(page)) > 0 && (await page.evaluate(() => __run.overlay.camOverlayDrawn()))) backAt = await page.evaluate(() => performance.now())
   }
-  const after = reloaded ? await page.evaluate(() => ({ renderer: __run.caps.renderer, on: __run.store.getSnapshot().camOverlay, look: __run.store.getSnapshot().camLook })) : {}
+  const after = reloaded ? await page.evaluate(() => ({ renderer: __run.caps.renderer, on: __run.store.getSnapshot().camOverlay, look: __run.store.getSnapshot().camLook, pts: __run.store.getSnapshot().camPoints })) : {}
   return {
     renderer: after.renderer,
     label,
     scene: SCENE,
     before: r4(before),
     reloaded,
-    store: { camOverlay: after.on, camLook: after.look },
+    store: { camOverlay: after.on, camLook: after.look, camPoints: after.pts },
     readsFrom: readsFrom && Math.round(readsFrom),
     backAt: backAt && Math.round(backAt),
-    checks: { gpu: !!after.renderer && !SOFTWARE.test(after.renderer), fakeCamera: fake, reloaded, on: after.on === true, look: after.look === 'card', back: backAt !== null && backAt <= BACK_S * 1000 },
+    checks: { gpu: !!after.renderer && !SOFTWARE.test(after.renderer), fakeCamera: fake, reloaded, on: after.on === true, look: after.look === 'card', back: backAt !== null && backAt <= BACK_S * 1000, ...(points ? { points: after.pts === true } : {}) },
   }
 }
 
@@ -1674,11 +1686,15 @@ async function lanePin({ page, port, mjpeg, control, capture, sha }) {
 // sr1: both on arms ≥ m − max(1 fps, PTS_TOL·m). Each on arm reports its `delta` (on − m). lossAlone (PP12): glloss@30
 // in the next points host, then the claim: camPts.error names the lost context, one respawn serves, cam.error stays
 // null, no mask host spawns. idleAfterStop (last): the camera Off → both lanes idle (__cam.idle()) within 1 s.
+// --control (S6.1, plan _o L1 / coverage G1): PTS_MUTANT, the served camera.ts. Each points reply stalls the main thread
+// 40 ms (the on arms cost mask fps: sr1 must read false), and a points host's failure also drops the mask host (a mask
+// host spawns: lossAlone must read false). Exit 0 = both caught (the runner's --control rule).
 const PTS_SCENE = 'builtin:emerald-gate'
 const PTS_WARM = 10
 const PTS_ARM = SEGS.reduce((s, [, , , len]) => s + Math.round(len * 30), 0) / 30 // tracking(): 1251 frames at 30 fps = 41.7 s
 const PTS_VOID = 0.3
 const PTS_TOL = 0.05
+const PTS_MUTANT = ['/src/camera/camera.ts', 'ptsFresh = true;', 'ptsFresh = true; for (const e = performance.now() + 40; performance.now() < e;);', 'camPts.error = why;', 'camPts.error = why; mask.slot?.w.terminate(); mask.slot = null;']
 /** Each on arm of `arms` (off / on / off / …) with `mask` and `pic`: its fps against the mean m of its two neighbouring
  *  off arms. `void` when they differ by > PTS_VOID·m; `holds` when on ≥ m − max(1, PTS_TOL·m). */
 function srJudge(arms) {
@@ -1716,10 +1732,12 @@ async function ptsArm(page, on, s) {
   const arm = { arm: on ? 'on' : 'off', s: r2(w.s), maskFps: r2(w.mask / w.s), picFps: r2(w.pic / w.s), load: loadAvg() }
   return on ? { ...arm, pointsFps: r2(w.ms.length / w.s), workerMs: p50p95(w.ms), firstMs: r2(first - t) } : arm
 }
-async function pointsRate({ page, port, mjpeg, opt }) {
+async function pointsRate({ page, port, mjpeg, control, opt }) {
   const secs = Number(opt.arm ?? PTS_ARM)
   const pin = Number(opt.pin ?? 0.75)
+  const served = control && (await mutant(page, ...PTS_MUTANT))
   await open(page, port)
+  const replaced = served && served()
   const renderer = await hardware(page, 'points-rate')
   await page.waitForFunction(() => __run.store.getSnapshot().compiling !== null, null, { timeout: 10_000 }).catch(() => {}) // done already
   await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
@@ -1759,6 +1777,7 @@ async function pointsRate({ page, port, mjpeg, opt }) {
   const tBack = err && (await until(page, (t) => __cam.pts().ts.at(-1) > t && performance.now(), err.t, FIRST_MS)) // the respawn's first points
   const l1 = await page.evaluate(() => ({ mask: __cam.hosts(), pts: __cam.pts().hosts, camError: __run.camera.cam.error }))
   const lossAlone = { error: err?.e ?? null, backMs: tBack ? r2(tBack - err.t) : null, moreHosts: h1 ? l1.pts - h1 : null, maskHosts: l1.mask - l0.mask, camError: l1.camError }
+  const alone = l0.error === null && /context lost/.test(lossAlone.error) && lossAlone.backMs !== null && lossAlone.moreHosts === 1 && lossAlone.maskHosts === 0 && lossAlone.camError === null
 
   console.error('points-rate: idleAfterStop')
   const t0 = await page.evaluate(async () => {
@@ -1778,13 +1797,11 @@ async function pointsRate({ page, port, mjpeg, opt }) {
     arms,
     lossAlone,
     idleAfterStopMs: idleMs,
+    ...(control ? { mutant: { file: PTS_MUTANT[0], replaced } } : {}),
     ...(sr0 ? {} : { blocked: `S-R0 void: an on arm's neighbours differ by > ${PTS_VOID * 100} % of their mean (spread per on arm, mask / picture: ${ons.map((a) => `${a.mask.spread} / ${a.pic.spread}`).join(', ')})` }),
     unknown: ons.every((a) => a.workerMs) ? [] : ['workerMs'],
     checks: {
-      sr0,
-      sr1,
-      lossAlone: l0.error === null && /context lost/.test(lossAlone.error) && lossAlone.backMs !== null && lossAlone.moreHosts === 1 && lossAlone.maskHosts === 0 && lossAlone.camError === null,
-      idleAfterStop: idleMs !== null && idleMs <= 1000,
+      ...(control ? { sr1Caught: sr1 === false, lossCaught: !alone } : { sr0, sr1, lossAlone: alone, idleAfterStop: idleMs !== null && idleMs <= 1000 }),
       gpu: !SOFTWARE.test(renderer),
       fakeCamera: fake,
     },
@@ -1800,7 +1817,8 @@ async function pointsRate({ page, port, mjpeg, opt }) {
 // ⅓, ⅔ of its period: 2 s after its first points, SWEEP_S s of samples; PASS: maxSteps ≤ 3 on each. --control:
 // points.ts GAP = 0, pattern 100/200 must read > 3.
 // points-off, the OFF rule: default storage (the switch off), the toy held, the fake camera live, OFF_S s: no points
-// host (__cam.pts().hosts 0). --control: the same with vjw.camPoints '1' must count ≥ 1 host.
+// host (__cam.pts().hosts 0) and no request for a points model (S6.1, coverage G3: models 0). --control: the same with
+// vjw.camPoints '1' must count ≥ 1 host and ≥ 1 model request.
 const TOY = 'points-toy' // its id
 const SWEEP_GUARD = 0.36 // L14: ≈ .12 a slot; the gate opens one slot at a time and the meter steps at STEP
 const SWEEP = [[100, 200], [70, 130], [50, 100], [62, 62]]
@@ -1865,12 +1883,14 @@ async function pointsSweep({ page, port, mjpeg, control, dir }) {
 }
 async function pointsOff({ page, port, mjpeg, control }) {
   if (control) await page.addInitScript(() => localStorage.setItem('vjw.camPoints', '1'))
+  let models = 0 // the worker's fetches too: Chromium reports a dedicated worker's requests on its page
+  page.on('request', (r) => /(hand|face)_landmarker\.task/.test(r.url()) && models++)
   await open(page, port)
   const renderer = await hardware(page, 'points-off')
   const label = await toyOn(page, mjpeg)
   await page.waitForTimeout(OFF_S * 1000)
   const s = await page.evaluate(() => ({ hosts: __cam.pts().hosts, camPoints: __run.store.getSnapshot().camPoints, camLive: __run.camera.cam.live, onStage: __run.store.getSnapshot().edited }))
-  return { renderer, label, scene: TOY, ...s, checks: { held: s.camLive && s.onStage === TOY, ...(control ? { caught: s.hosts >= 1 } : { noHost: s.hosts === 0 }) } }
+  return { renderer, label, scene: TOY, ...s, models, checks: { held: s.camLive && s.onStage === TOY, ...(control ? { caught: s.hosts >= 1, fetched: models >= 1 } : { noHost: s.hosts === 0, noFetch: models === 0 }) } }
 }
 
 // --- measurement helpers (plan_reaction_hotkeys S0.1; S0.2 reuses them) ---
@@ -2113,6 +2133,7 @@ const ROWS = {
   'overlay-survive': { run: overlaySurvive, browser: true, control: true },
   'overlay-G': { run: overlayG, browser: true, control: true },
   'overlay-ctx': { run: overlayCtx, browser: true },
+  'overlay-ctx-points': { run: (o) => overlayCtx(o, true), browser: true },
   'overlay-fail': { run: overlayFail, browser: true },
   'overlay-still-ai': { run: overlayStillAi, browser: true, control: true },
   'overlay-rec': { run: overlayRec, browser: true, control: true },
@@ -2121,7 +2142,7 @@ const ROWS = {
   'overlay-cost': { run: overlayCost, browser: true },
   'overlay-g1': { run: overlayG1, browser: true },
   'lane-pin': { run: lanePin, browser: true, control: true, capture: true },
-  'points-rate': { run: pointsRate, browser: true, fixture: tracking },
+  'points-rate': { run: pointsRate, browser: true, control: true, fixture: tracking },
   'points-sweep': { run: pointsSweep, browser: true, control: true, fixture: tracking },
   'points-off': { run: pointsOff, browser: true, control: true, fixture: tracking },
   'm-rg1': { run: mRg1, browser: true },
