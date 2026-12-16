@@ -3,6 +3,7 @@ import { AUTOPILOT, type Autopilot } from './director'
 import type { Genre, PresetId } from './audio/presets'
 import type { SceneId } from './doc'
 import type { Profile, QualityMode } from './quality'
+import type { Reaction } from './reactions'
 
 // Engine → UI snapshot for useSyncExternalStore (design S1). Fields may be added later, never renamed.
 export interface UiSnapshot {
@@ -64,6 +65,7 @@ export interface UiSnapshot {
   notice: string | null // stage S (app.ts): what the reload after a GPU loss marked and parked; null once OK'd
   profile: Profile // the hardware profile (spec R13, app.ts): detected at every start, flipped by the status button
   profilePicked: boolean // a hand pick (localStorage vjw.profile), not the detected one
+  reactOff: readonly Reaction[] // the audio chip's muted reactions (reactions.ts off(): names `want`, so at the press); memory only, a reload starts with all four on; never the Sources tab's `muted`
 }
 
 let snap: UiSnapshot = {
@@ -72,7 +74,7 @@ let snap: UiSnapshot = {
   panel: false, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
   editor: false, shader: false, cameras: [], camera: null, camLive: false, camVideo: true, camError: null, camFail: null,
   clip: false, clipHint: false, muted: [], text: true, camOverlay: false, camLook: '', camPoints: false, ptsError: null, armedSet: null, cue: '', browse: false,
-  analysisView: false, autopilot: AUTOPILOT, due: Infinity, notice: null, profile: 'light', profilePicked: false,
+  analysisView: false, autopilot: AUTOPILOT, due: Infinity, notice: null, profile: 'light', profilePicked: false, reactOff: [],
 }
 const subs = new Set<() => void>()
 

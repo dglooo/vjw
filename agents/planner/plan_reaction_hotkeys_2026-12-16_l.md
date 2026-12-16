@@ -22,7 +22,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 **Changed during implementation:** (a) the module-level frame is `heardFrame`, not `heard`: `app.ts` already has `const heard = () => heardAt(...)` (:231). (b) `frame` is `app.ts`'s own rAF function, so both functions come in renamed: `frame as reactBands`, `vs3 as reactVs3`; the scratch beside `vs3` is `vs3Heard = { ...vs3.out }`; `heardFrame` takes its `level` and `att` as copies of `AVERAGE`. (c) The plan's line numbers had moved: found by text. (d) Done line 3, "`A` twice within 0.3 s: the analyser does not change", holds when the first `A` lands in a closed gate (design `_response_k` C10; T-RK4b: "the gate is closed in all three cases"). At an open gate the first `A` commits Off at the next frame and the second returns at the next opening: measured off at +2 ms, ours again at +502 ms.
 
-### S3.4 [ ] The chip shows the muted reactions (D7)
+### S3.4 [x] The chip shows the muted reactions (D7)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the user sees a mute at the press, also while a ramp waits behind the gate (design `_e`:35 and :54, `_response_d`:52).
 - **Files:** `web/src/store.ts`, `web/src/ui/Overlay.tsx`, `web/src/app.ts`.
@@ -35,6 +35,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Depends:** S3.2, S2.6.
 - **LOCK:** tracking S4.1 (`store.ts`, `ui/Overlay.tsx`) and S4.4 (`app.ts`) merged.
 - **npm deps:** none. **Donor:** none.
+
+**Changed during implementation:** (a) `off` comes into `app.ts` as `off as reactOff`: `frame()` has its own `const off` (the analysis-off flag, :562), and the other imports from `reactions.ts` are renamed the same way. (b) The editor screens draw no audio chip: `Overlay.tsx` returns only the transport and the notice when `s.editor || s.shader`, and `app.ts` ignores every key there but L, G and Esc. So "with the editor open the suffix stays" is read from the store: `reactOff` stays `["kick","lead"]` while the editor is open (`want` false, `g` back at 1 by rule 6), a `` ` `` pressed there changes nothing, and the chip reads `· −kick −lead` again the moment the editor closes. (c) A `pin` run in a fresh worktree needs the git-ignored `web/public/mediapipe/` and `web/public/models/*.task` (copied from the main repo; without them `pin` exits 2 BLOCKED, "Model missing").
 
 Notes:
 - S3.3 and S3.4 both edit `app.ts`: one at a time, S3.3 first.

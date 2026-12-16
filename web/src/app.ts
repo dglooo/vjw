@@ -35,7 +35,7 @@ import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
-import { apply, create, frame as reactBands, keyA, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
+import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
 import { restorePlan, type Lost } from './restore'
 import { BUILTIN } from './scenes/builtin'
@@ -334,21 +334,27 @@ addEventListener('keydown', (e) => {
     case 'KeyA': // the analysis off / back on: a pick against the pending one, committed through the gate (reactions.ts keyA, C10)
       keyA(rx, settings.get())
       break
-    // plan_reaction_hotkeys S3.2 (reactions.ts): a key changes a `want` or a pick; reactFrame moves the light, through the gate
+    // plan_reaction_hotkeys S3.2 (reactions.ts): a key changes a `want` or a pick; reactFrame moves the light, through the gate.
+    // S3.4: the chip names `want` at the press (store.reactOff), before any ramp starts; a pick changes no `want`
     case 'Digit1':
       toggle(rx, 'kick')
+      store.patch({ reactOff: reactOff(rx) })
       break
     case 'Digit2':
       toggle(rx, 'bass')
+      store.patch({ reactOff: reactOff(rx) })
       break
     case 'Digit3':
       toggle(rx, 'snare')
+      store.patch({ reactOff: reactOff(rx) })
       break
     case 'Digit4':
       toggle(rx, 'lead')
+      store.patch({ reactOff: reactOff(rx) })
       break
     case 'Backquote':
       reset(rx)
+      store.patch({ reactOff: reactOff(rx) })
       break
     case 'Digit8':
       pick(rx, 'ours')
