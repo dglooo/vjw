@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`. The rules at the top of part `_m` apply.
 
-### S4.2 [ ] Rows `react-reach`, `react-keys`
+### S4.2 [x] Rows `react-reach`, `react-keys`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** R1 on the three scene classes; R3 and the keys' state (design `_g`:7, `_d`:12; matrix entries `react-reach`, `react-keys`).
 - **Files:** `web/scripts/overlay-runner.mjs`.
@@ -23,6 +23,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** no Vitest test; each row has its control.
 - **Done:** GATES. RUN both rows and both controls: exit 0. The report gives the three probe ranges before and after the press and one frame-time number.
 - **Depends:** S4.1. **LOCK:** tracking S5.3. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) `sample()` (shared) carries one more field, `p: window.__probe?.()`; `react-reach` installs the hook per class (`probeHook`), no other row sets it. (2) `react-reach`: the ours class has two probes, `__src.kick` and the tunnel's `hit` input (bound to kick; the panel's read path is `live(id).read(path, key)`, gl/live.ts:79). "Its minimum" = the least value of the probe over the before and after windows: `quiet` = after-max ≤ that + 0.02. Each class also checks `back` (every probe swings > 0.1 again after the Backquote rise: "comes back"). `--control` runs the vs3 class alone (the mutant `out[f] *= s.r[k].g` → `out[f] *= 1` touches funnel 2 only). (3) `react-keys` step 4 waits 0.8 s after `Digit1` (kick's g 0) before `KeyL`, so the editing term must raise a *muted* reaction (a Digit1 straight before KeyL would pass `editorOn` with no fall to undo). Added `editorOpen` (store `editor` true, kick's g 0 before); `editorCaught` needs `editor.open` too, so the control cannot pass on a KeyL that opened nothing. Mutant from-text: `o.want || i.editing ? 1 : 0` → `o.want ? 1 : 0`. (4) Both rows' JSON hold `keys`, `frameMs`, `maxStepsPerS`, `g`. In `react-keys` `g` counts the reaction starts only: a vs3 commit's time reads HOLD late in `__lightGate.last` (S4.3's correction).
 
 ### S4.3 [ ] Row `analyser-8hz`
 Invoke the `ponytail` skill (full) before writing code.

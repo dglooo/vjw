@@ -8,8 +8,8 @@
 // points-sweep and points-off (plan_camera_tracking S5.3: rule I-PT1 and the OFF rule on scripts/points-toy.json);
 // m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports);
 // plan_reaction_hotkeys S0.3 (plan _f): meter G (gateMeter: the runs' exact starts, in selftest and overlay-8hz) and the
-// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level (S4.1, plan _m), react-reach, react-keys, analyser-8hz
-// (BLOCKED until S4.2–S4.3).
+// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level (S4.1, plan _m), react-reach and react-keys (S4.2, plan _m2);
+// analyser-8hz is BLOCKED until S4.3.
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
 //     [--every <s>] [--limit <n>]
@@ -309,7 +309,8 @@ async function hold(page, id) {
  *  app's draw (still()'s rule, Shader.tsx), the stage into a 64×36 canvas; y = its mean Rec. 709 luma, 0..1; on = the
  *  overlay's slot is set; a = the track time (s); v = __src[key] (?debug), with a `key`. Meter G's reads (S0.3), on
  *  rAF's clock as t: s = the overlay's last ramp start (camOverlaySwitch().started); when the page has them, r = { k:
- *  __reactions.r[k].at }, gate = __lightGate.last, an = __settings.get().analyser, mix = __src.donorMix. */
+ *  __reactions.r[k].at }, gate = __lightGate.last, an = __settings.get().analyser, mix = __src.donorMix; p = window.__probe()
+ *  (S4.2 probeHook: the probes a row installed, else undefined). */
 const sample = (page, seconds, key) =>
   page.evaluate(
     ({ ms, key }) =>
@@ -328,7 +329,7 @@ const sample = (page, seconds, key) =>
           out.push({
             t: t / 1000, y: y / (255 * 64 * 36), on: __run.overlay.camOverlayDrawn(), a: __run.input.player.currentTime, v: key && __src[key],
             s: __run.overlay.camOverlaySwitch().started, r: rx && Object.fromEntries(Object.entries(rx.r).map(([k, x]) => [k, x.at])),
-            gate: window.__lightGate?.last, an: window.__settings?.get().analyser, mix: window.__src?.donorMix,
+            gate: window.__lightGate?.last, an: window.__settings?.get().analyser, mix: window.__src?.donorMix, p: window.__probe?.(),
           })
           t0 ??= t
           if (t - t0 < ms) requestAnimationFrame(frame)
@@ -2177,10 +2178,199 @@ async function reactLevel({ page, port, control, dir }) {
   }
 }
 
-// S0.3: the three rows of CP0's contract that S4.1 did not build (plan_reaction_hotkeys _m2), BLOCKED until built: each
-// row's S4.x step replaces this throw (and gives its ROWS entry `browser`), so the row never reads "no row" and never PASS before.
+// S4.2 (plan _m2; design _g:7, _d:12). Both rows read the app's own state: __reactions (want, g), __settings (analyser),
+// __lightGate (the gate) and the funnels' outputs; the keys go through the keyboard.
+const LAND_MS = 800 // a key's whole effect: the gate's GAP .5 + RAMP .2 + a frame or two (reactions.ts)
+/** `key` through the keyboard, noted in `log`. */
+const tapper = (page, log) => async (key) => {
+  log.push(key)
+  await page.keyboard.press(key)
+}
+/** The light gate is open: GAP (.5) + .1 s since the last start, __lightGate.last on rAF's clock. The vs2 mix and a vs3 commit's HOLD
+ *  hold it shut through the same record (lightGate.ts rule 3, reactions.ts HOLD). */
+const gateOpen = (page) => page.waitForFunction((s) => performance.now() / 1000 - __lightGate.last >= s, 0.6, { timeout: 10_000 })
+
+// react-reach (R1 on the three scene classes). WAV2 looping, each class from seek(): the ours scene in `ours`, the SYN scene
+// in `donor` (once __src.donorMix reads 1), the vs3 scene in `vs3` (ids: the CP0 record, plan _f2). A probe is a value a
+// funnel scales: ours __src.kick, and the tunnel's input `hit` (bound to kick; live().read, the panel's read path); vs2
+// __src.syn_BassHits; vs3 vs3Live.s.kick (audio/vs3.ts). Per class: each probe swings > 0.1 over 2 s (else BLOCKED: a dead
+// probe proves nothing); Digit1, and 1 s later its maximum over 1 s is ≤ its floor (its least value over both windows) + 0.02
+// (quiet); Backquote, the rise, and each probe swings again (back). --control: funnel 2's factor removed in the served
+// reactions.ts; the vs3 class alone runs, and its quiet must fail (vs3Caught). Reported, never judged: the stage luma's
+// maxStepsPerS (the scene's own kicks mostly: no key presses at 8 Hz here), meter G over the class's reaction starts, frameMs.
+const REACH = [
+  { name: 'ours', id: 'builtin:tunnel', analyser: 'ours', probes: ['kick', 'hit'] },
+  { name: 'vs2', id: 'builtin:beats-in-4d', analyser: 'donor', probes: ['syn_BassHits'] },
+  { name: 'vs3', id: 'builtin:vs3-mandala', analyser: 'vs3', probes: ['vs3kick'] },
+]
+const VS3_MUTANT = ['/src/reactions.ts', 'out[f] *= s.r[k].g', 'out[f] *= 1'] // the served text: funnel 2's factor
+const EDIT_MUTANT = ['/src/reactions.ts', 'o.want || i.editing ? 1 : 0', 'o.want ? 1 : 0'] // the served text: tick's editing term (rule 6)
+/** window.__probe, which sample() reads as `p`: the probes `names`, each a number (undefined when the app has none). */
+const probeHook = (page, names) =>
+  page.evaluate(
+    async ({ names, tunnel }) => {
+      const [{ vs3Live }, { live }] = await Promise.all([import('/src/audio/vs3.ts'), import('/src/gl/live.ts')])
+      const read = { kick: () => __src.kick, syn_BassHits: () => __src.syn_BassHits, vs3kick: () => vs3Live.s?.kick, hit: () => live(tunnel).read({ layer: 0, node: 'gen' }, 'hit') }
+      window.__probe = () => Object.fromEntries(names.map((k) => [k, read[k]()]))
+    },
+    { names, tunnel: REACH[0].id },
+  )
+/** The least and the largest value of probe `k` over samples xs (NaN when a sample has none: no check passes on it). */
+const range = (xs, k) => [r4(Math.min(...xs.map((x) => x.p[k]))), r4(Math.max(...xs.map((x) => x.p[k])))]
+const swing = ([lo, hi]) => hi - lo
+async function reachClass(page, c) {
+  await hold(page, c.id)
+  await page.evaluate((analyser) => __settings.patch({ analyser }), c.analyser)
+  await page.waitForFunction((w) => __src.donorMix === w, +(c.analyser === 'donor')) // the vs2 mix rests on its target
+  await page.waitForTimeout(SETTLE_S * 1000) // the gate opens 0.3 s after the mix rests
+  await probeHook(page, c.probes)
+  await seek(page)
+  const pre = await sample(page, 2)
+  const dead = c.probes.filter((k) => !(swing(range(pre, k)) > 0.1)) // NaN: dead too
+  if (dead.length) throw blocked(`react-reach: ${c.name}: probe ${dead} swings ≤ 0.1 over 2 s`)
+  const keys = []
+  const tap = tapper(page, keys)
+  await tap('Digit1')
+  await page.waitForTimeout(1000)
+  const post = await sample(page, 1)
+  await tap('Backquote')
+  await page.waitForFunction(() => Object.values(__reactions.r).every((x) => x.g === 1 && !x.dir), null, { timeout: 4000 }).catch(() => {
+    throw new Error(`react-reach: ${c.name}: Backquote brought no rise in 4 s`)
+  })
+  const back = await sample(page, 2)
+  const probes = Object.fromEntries(
+    c.probes.map((k) => {
+      const [before, after, again] = [pre, post, back].map((xs) => range(xs, k))
+      return [k, { before, after, back: again, quiet: after[1] <= Math.min(before[0], after[0]) + 0.02, returns: swing(again) > 0.1 }]
+    }),
+  )
+  const xs = [...pre, ...post, ...back]
+  const starts = startsOf(xs, true) // the analyser stays: no commit in these samples
+  return {
+    name: c.name,
+    id: c.id,
+    analyser: c.analyser,
+    keys,
+    probes,
+    quiet: Object.values(probes).every((p) => p.quiet),
+    returns: Object.values(probes).every((p) => p.returns),
+    frames: xs.length,
+    maxStepsPerS: Math.max(...[pre, post, back].map((w) => maxSteps(w))),
+    g: gJson(starts, gateMeter(starts, xs.map(({ t, mix }) => ({ t, v: mix }))), pre[0].t),
+    pre, // for the row's frameMs, dropped from the JSON
+  }
+}
+async function reactReach({ page, port, control }) {
+  const served = control && (await mutant(page, ...VS3_MUTANT))
+  const renderer = await looping(page, port, 'react-reach', WAV2)
+  const replaced = served ? served() : 0
+  const classes = []
+  for (const c of REACH.filter((c) => !control || c.name === 'vs3')) classes.push(await reachClass(page, c))
+  return {
+    renderer,
+    track: basename(WAV2),
+    keys: classes.flatMap((c) => c.keys),
+    mutant: replaced,
+    classes: classes.map(({ pre, ...c }) => ({ ...c, frameMs: frameMs(pre) })),
+    maxStepsPerS: Math.max(...classes.map((c) => c.maxStepsPerS)),
+    frameMs: frameMs(classes.flatMap((c) => c.pre)), // the 2 s windows joined: the gaps between classes are 2 of ~350, p50 and p95 do not see them
+    checks: control ? { vs3Caught: !classes[0].quiet } : Object.fromEntries(classes.flatMap((c) => [[`${c.name}Quiet`, c.quiet], [`${c.name}Back`, c.returns]])),
+  }
+}
+
+// react-keys (R3, R4, rule 6; the keys' state). SCENE on WAV looping; the state is read from __reactions and __settings. 1:
+// Digit1–Digit4, one at a time: its `want` reads false at the press and its `g` 0 after LAND_MS. 2: Backquote (R3): four
+// `want` true, four `g` 1 after LAND_MS. 3: Digit9, Digit0, Digit8, each once the gate is open: the analyser reads donor,
+// vs3, ours. 4: Digit1 (kick's g 0); KeyL: with the editor open kick's g reads 1 (editorOn, rule 6); a Digit1 there changes
+// no `want` (editorKey: the key handler's rule, app.ts, so no control sees it); KeyL: g returns to 0 (editorBack); Backquote.
+// --control: tick's editing term removed in the served reactions.ts; editorOn must fail (editorCaught: the editor was open and
+// g stayed 0). Reported: the stage luma's maxStepsPerS, meter G over the reaction starts only (a commit's time is the gate's
+// less HOLD for vs3: analyser-8hz's, S4.3), frameMs.
+const KEYS_S = 20 // the sample's span: the keys' script fits it (15 s on the M4)
+async function reactKeys({ page, port, control }) {
+  const served = control && (await mutant(page, ...EDIT_MUTANT))
+  const renderer = await looping(page, port, 'react-keys', WAV)
+  const replaced = served ? served() : 0
+  await hold(page, SCENE)
+  await page.waitForTimeout(SETTLE_S * 1000)
+  const keys = []
+  const tap = tapper(page, keys)
+  const kick = () => page.evaluate(() => ({ want: __reactions.r.kick.want, g: __reactions.r.kick.g }))
+  const all = () => page.evaluate(() => Object.values(__reactions.r).map((x) => ({ want: x.want, g: x.g })))
+  const script = async () => {
+    const falls = {}
+    for (const [i, k] of ['kick', 'bass', 'snare', 'lead'].entries()) {
+      await gateOpen(page)
+      await tap(`Digit${i + 1}`)
+      const { want } = await page.evaluate((k) => ({ want: __reactions.r[k].want }), k)
+      await page.waitForTimeout(LAND_MS)
+      falls[k] = { want, g: await page.evaluate((k) => __reactions.r[k].g, k) }
+    }
+    await tap('Backquote')
+    const wants = (await all()).map((x) => x.want)
+    await page.waitForTimeout(LAND_MS)
+    const reset = { want: wants, g: (await all()).map((x) => x.g) }
+    const picks = {}
+    for (const [key, analyser] of [['Digit9', 'donor'], ['Digit0', 'vs3'], ['Digit8', 'ours']]) {
+      await gateOpen(page) // a pick waits for the gate: the vs2 mix and a vs3 commit's HOLD close it
+      await tap(key)
+      picks[analyser] = await page.waitForFunction((a) => __settings.get().analyser === a, analyser, { timeout: 5000 }).then(() => true, () => false)
+    }
+    await gateOpen(page)
+    await tap('Digit1')
+    await page.waitForTimeout(LAND_MS)
+    const muted = (await kick()).g
+    await tap('KeyL')
+    await page.waitForTimeout(LAND_MS)
+    const on = await page.evaluate(() => ({ open: __run.store.getSnapshot().editor, g: __reactions.r.kick.g }))
+    await page.evaluate(() => document.activeElement?.blur()) // the editor's rule ignores the key, not a focused field
+    await tap('Digit1')
+    await page.waitForTimeout(LAND_MS)
+    const key = await kick()
+    await tap('KeyL')
+    await page.waitForTimeout(LAND_MS)
+    const off = await page.evaluate(() => ({ open: __run.store.getSnapshot().editor, g: __reactions.r.kick.g }))
+    await tap('Backquote')
+    await page.waitForTimeout(LAND_MS)
+    return { falls, reset, picks, editor: { muted, open: on.open, on: on.g, key, closed: !off.open, back: off.g }, end: await all() }
+  }
+  const [r, xs] = await Promise.all([script(), sample(page, KEYS_S)])
+  const starts = startsOf(xs, true).filter((s) => s.who !== 'commit')
+  const { editor } = r
+  const caught = editor.open && editor.on === 0 // control: the editor opened and the muted reaction stayed muted
+  return {
+    renderer,
+    scene: SCENE,
+    track: basename(WAV),
+    keys,
+    mutant: replaced,
+    ...r,
+    frames: xs.length,
+    luma: r4(mean(xs)),
+    maxStepsPerS: maxSteps(xs),
+    g: gJson(starts, gateMeter(starts, xs.map(({ t, mix }) => ({ t, v: mix }))), xs[0].t),
+    frameMs: frameMs(xs),
+    checks: control
+      ? { editorCaught: caught }
+      : {
+          falls: Object.values(r.falls).every((x) => x.want === false && x.g === 0),
+          reset: r.reset.want.every((w) => w === true) && r.reset.g.every((g) => g === 1),
+          pickDonor: r.picks.donor,
+          pickVs3: r.picks.vs3,
+          pickOurs: r.picks.ours,
+          editorOpen: editor.open === true && editor.muted === 0,
+          editorOn: editor.on === 1,
+          editorKey: editor.key.want === false,
+          editorBack: editor.closed && editor.back === 0,
+          restored: r.end.every((x) => x.want === true && x.g === 1),
+        },
+  }
+}
+
+// S0.3: the row of CP0's contract that S4.2 did not build (plan_reaction_hotkeys _m2), BLOCKED until built: its S4.3 step
+// replaces this throw (and gives its ROWS entry `browser`), so the row never reads "no row" and never PASS before.
 const reactRow = (o, name) => {
-  throw blocked(`${name}: not built (plan S4.2–S4.3)`)
+  throw blocked(`${name}: not built (plan S4.3)`)
 }
 
 const ROWS = {
@@ -2212,8 +2402,8 @@ const ROWS = {
   'react-8hz-sum': { run: (o) => base8hz(o, WHITE, REACT['react-8hz-sum']), browser: true, control: true },
   'react-4pad': { run: (o) => base8hz(o, null, REACT['react-4pad']), browser: true },
   'react-8hz-level': { run: reactLevel, browser: true, control: true },
-  'react-reach': { run: (o) => reactRow(o, 'react-reach') },
-  'react-keys': { run: (o) => reactRow(o, 'react-keys') },
+  'react-reach': { run: reactReach, browser: true, control: true },
+  'react-keys': { run: reactKeys, browser: true, control: true },
   'analyser-8hz': { run: (o) => reactRow(o, 'analyser-8hz') },
 }
 
