@@ -15,7 +15,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Needs:** nothing. It changes no existing file.
 - **Changed during implementation:** (1) One extra test, D4: it checks the row names, `corner` first, and that only `card` and `cutout` are `'cut'`. T-OV4 depends on those rows. (2) G4 assumed continuous press times. On the 60/s grid, the window count of T-OV1 also kills the `GAP` .3 mutant (4 runs in one closed 1 s). The explicit spacing assertion (E4, literal 0.5) kills it alone too (0.383 s). (3) `stepSwitch` takes known look names only. S1.3's fallback must clean `vjw.camLook` before the value reaches `stepSwitch`. (4) No initial `Switch` is exported. S1.5 writes `{ k: 0, shown: <first row>, held: false, started: -Infinity, dir: 0 }`.
 
-### S1.2 [ ] The engine slot
+### S1.2 [x] The engine slot
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the stage pass can be handed to the overlay; with the slot null, `render()` is today's.
 - **Files:** `web/src/gl/engine.ts`, `web/src/gl/engine.test.ts` (new, with its snapshot).
@@ -29,6 +29,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES; RUN `pin` exits 0.
 - **Stop rule:** if the engine cannot be imported in a node test within ~15 min, the coder stops and reports. T-OFF1 is then UNKNOWN; it is not replaced silently.
 - **Needs:** S0.3 and the `overlay-base` tag.
+- **Changed during implementation:** (1) M13: T-OFF1 and its snapshot were committed alone (8173939) on the untouched engine, before the edit (33118ad). (2) The test also stubs `location` (the engine reads `location.search` at import). Programs show as their FS uniforms; shot targets get their names from the stub scenes (`from` draws into `a`, `to` into `b`). `setOutput(1366, 768, .75)` gives 1025 × 576 shots, so their aspect differs from the stage's and the `ratio` check of P-ON1 can fail. (3) Both fade calls go through one function, `transition(progress, uRes)`. The slot-null calls are unchanged: the snapshot holds. (4) The parameter of `setStageOverlay` is named `pass`, because `draw` is the engine's own draw function. (5) RUN `pin`: the first `pin --capture` on a cold worktree Vite cache gave `lumaRepeats` false (milk-geiss .221 vs .2347, dj-over-tunnel .1195 vs .1083). A second capture on the same tree passed, and its 5 STABLE hashes equal the CP0 base.
 
 ### S1.3 [ ] Shader chunks out of `native/camera` and `native/frame` (G5)
 Invoke the `ponytail` skill (full) before writing code.
