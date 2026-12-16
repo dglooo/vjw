@@ -3,11 +3,14 @@
 // plan's S2.2 edits: T-PT1, the control T-PT1c, plan-local P-N1 and P-GAP, T-PT5. Fake clocks on one time axis: frames
 // at 30 or 15 Hz, render ticks at 60 Hz. The bound's numbers are literals (0.2 s = 12 ticks, 0.5 s = 30 ticks), so a
 // knob mutant fails here too. S2.3: P-SL1 (hand → slot), P-EU1 (One Euro, restart, glide); `euro.test.ts` ported.
-// S2.4: T-PT11, P-SRC1 (the 15 sources), P-ANC1 (the anchor).
+// S2.4: T-PT11, P-SRC1 (the 15 sources), P-ANC1 (the anchor). S2.5: T-PT12 (pack, setEdges), P-RB1 (runBits).
+import { FaceLandmarker, HandLandmarker } from '@mediapipe/tasks-vision' // T-PT12's edge lists: test only (plan _o, 7)
 import { expect, test } from 'vitest'
 import type { Sources } from '../bind'
+import type { Profile } from '../quality'
 import { euro } from './euro'
-import { anchor, create, fill, GAP, ran, step, stop, tick, type PointsMsg, type PointsState } from './points'
+import { anchor, create, fill, GAP, pack, ran, runBits, setEdges, step, stop, tick, type PointsMsg, type PointsState } from './points'
+import { FACE as FACE_BIT, HANDS } from './users'
 import { coverFit } from './xf'
 
 /** The slots [handL, handR, face] that the frame at t (s) shows; both families run on every frame. */
@@ -362,4 +365,83 @@ test('P-ANC1: anchor() = the face box centre and height in camera uv (y down, no
     expect(src(s).face).toBe(s.face.on)
   }
   expect(s.face.on).toBe(0)
+})
+
+// S2.5 (P7 rev 2, _response_h "Textures"; design _g "Rate"): pack(), setEdges(), runBits(). The edge lists are the
+// package's own, flat pairs as the worker's `ready` sends them (PP6).
+const flat = (c: { start: number; end: number }[]) => Uint16Array.from(c.flatMap((e) => [e.start, e.end]))
+const HAND_E = flat(HandLandmarker.HAND_CONNECTIONS), FACE_E = flat(FaceLandmarker.FACE_LANDMARKS_TESSELATION)
+/** pack() into fresh zero-filled textures: `hands` 21 × 3, `face` 1024 × 4, RGBA floats. */
+function packed(s: PointsState) {
+  const hands = new Float32Array(21 * 3 * 4), face = new Float32Array(1024 * 4 * 4)
+  pack(s, hands, face)
+  return { hands, face }
+}
+/** The texel at column x, row y of a texture `w` texels wide: [r, g, b, a]. */
+const texel = (b: Float32Array, w: number, x: number, y: number) => [...b.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)]
+/** ptEdge's address (plan _k): edge e of the edge rows from `row` on, column e % 1024, row `row` + e / 1024. */
+const edge = (b: Float32Array, w: number, row: number, e: number) => texel(b, w, e % 1024, row + Math.floor(e / 1024))
+
+test('T-PT12: with the package’s lists (21 hand edges, 2556 face edges) every edge texel holds two point indices < 21 (hands row 2) or < 478 (face rows 1–3, 1024 per row) at ptEdge’s address; before setEdges() every texel is 0', () => {
+  expect([HAND_E.length / 2, FACE_E.length / 2]).toEqual([21, 2556])
+  const s = create(), before = packed(s)
+  expect([...before.hands, ...before.face].every((v) => v === 0)).toBe(true) // no edges yet, no point seen (a 0: off)
+  setEdges(s, HAND_E, FACE_E)
+  const { hands, face } = packed(s)
+  const H = Array.from({ length: 21 }, (_, e) => edge(hands, 21, 2, e)), F = Array.from({ length: 3 * 1024 }, (_, e) => edge(face, 1024, 1, e))
+  expect(H.flatMap(([a, b]) => [a, b])).toEqual([...HAND_E])
+  expect(F.slice(0, 2556).flatMap(([a, b]) => [a, b])).toEqual([...FACE_E])
+  const bad = (list: number[][], n: number) => list.filter(([a, b, z, w]) => ![a, b].every((i) => Number.isInteger(i) && i >= 0 && i < n) || z || w)
+  expect(bad(H, 21)).toEqual([])
+  expect(bad(F, 478)).toEqual([]) // the 516 texels past the list read edge 0 → 0, in range too
+  expect([...hands.subarray(0, 42 * 4), ...face.subarray(0, 1024 * 4)].every((v) => v === 0)).toBe(true) // the point rows: untouched
+})
+
+test('T-PT12: pack() gives each point its slot’s x, y, z and a = its on (left hand row 0, right row 1, face row 0); after the last message a follows on down to 0 on every render frame, and the points hold', () => {
+  const s = create(), face = Float32Array.from({ length: 478 * 3 }, (_, j) => (j % 3 === 2 ? -0.01 * (1 + (j % 7)) : 0.2 + (j % 601) / 1000))
+  const L = { hands: AT(0.3, 0.6), handed: Uint8Array.of(0), score: Float32Array.of(0.9) }
+  setEdges(s, HAND_E, FACE_E)
+  const check = () => {
+    const p = packed(s)
+    for (const [b, w, row, o] of [[p.hands, 21, 0, s.handL], [p.hands, 21, 1, s.handR], [p.face, 1024, 0, s.face]] as const) {
+      const pts = Array.from({ length: o.pts.length / 3 }, (_, i) => [...o.pts.subarray(3 * i, 3 * i + 3), Math.fround(o.on)])
+      expect(pts.map((_, i) => texel(b, w, i, row))).toEqual(pts)
+    }
+    expect(p.face.subarray(478 * 4, 1024 * 4).every((v) => v === 0)).toBe(true) // face row 0 past the 478 points
+    return p
+  }
+  feed(s, 0, 1, { ...L, face }) // the left hand and the face light; the right hand is never seen
+  expect([s.handL.on, s.handR.on, s.face.on]).toEqual([1, 0, 1])
+  expect(texel(check().hands, 21, 0, 0)).toEqual([Math.fround(0.3), Math.fround(0.6), 0, 1])
+  const fa: number[] = [], la: number[] = []
+  for (let n = 30; n < 60; n++) { // the face is lost, the hand still seen: the face's a falls alone
+    step(s, { type: 'points', id: n, ms: 0, ...L, face: new Float32Array(0) }, n / 30, W, H)
+    tick(s, n / 30)
+    fa.push(check().face[3])
+  }
+  stop(s) // the last message: the lane stops, only render frames follow
+  for (let k = 120; k < 180; k++) {
+    tick(s, k / 60)
+    la.push(check().hands[3])
+  }
+  for (const a of [fa, la]) expect([a.some((v) => v > 0 && v < 1), a.at(-1)]).toEqual([true, 0]) // a ramp, not a step, to 0
+  const off = check() // off: a 0 in every point texel; x, y, z hold
+  expect([texel(off.hands, 21, 0, 0), texel(off.face, 1024, 477, 0)]).toEqual([[Math.fround(0.3), Math.fround(0.6), 0, 0], [...face.subarray(1431), 0]])
+  step(s, { type: 'points', id: 60, ms: 0, face: FACE }, 2, W, H) // a short face (2 points): the rest of row 0 reads 0, never NaN
+  expect(packed(s).face.some((v) => Number.isNaN(v))).toBe(false)
+})
+
+test('P-RB1: runBits(), each cell of design _g "Rate", lane frames k 0 … 5: Full runs every needed family on every frame; Light too, but the face beside hands on every 2nd frame (even k)', () => {
+  const BOTH = HANDS | FACE_BIT, six = (v: number) => Array<number>(6).fill(v)
+  const TABLE: [Profile, number, number[]][] = [
+    ['full', 0, six(0)],
+    ['full', HANDS, six(HANDS)],
+    ['full', FACE_BIT, six(FACE_BIT)],
+    ['full', BOTH, six(BOTH)],
+    ['light', 0, six(0)],
+    ['light', HANDS, six(HANDS)],
+    ['light', FACE_BIT, six(FACE_BIT)], // the face alone: every frame
+    ['light', BOTH, [BOTH, HANDS, BOTH, HANDS, BOTH, HANDS]],
+  ]
+  for (const [profile, need, want] of TABLE) expect([0, 1, 2, 3, 4, 5].map((k) => runBits(need, profile, k)), `${profile}, need ${need}`).toEqual(want)
 })

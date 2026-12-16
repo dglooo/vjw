@@ -6,8 +6,11 @@
 // flashes/s; the app's cap is WCAG = 3, post.ts). A message (frame time) changes `want` only; tick (render clock)
 // moves `on`. S2.3 (rule P4): hands stick to slots by wrist position, One Euro per hand coordinate, hold-last-valid.
 // S2.4 (rule P6 rev 2, P9): fill() writes the 15 named sources, anchor() the face's place for the overlay.
+// S2.5 (P7 rev 2, design _g "Rate"): pack() the texel rows, setEdges() the package's edge lists, runBits() the rate.
 import type { Sources } from '../bind'
+import type { Profile } from '../quality'
 import { euro } from './euro'
+import { FACE, HANDS } from './users'
 
 /** The knobs ([R0] start values): RAMP and GAP real seconds, GRACE frame seconds, SEEN runs. GAP's floor is 0.39 s
  *  (3 × GAP > 1.16 s; P-GAP), with no runtime clamp. */
@@ -29,8 +32,8 @@ export type PointsMsg = { type: 'points'; id: number; ms: number; hands?: Float3
  *  pinch's and grip's. `dir`: the running ramp (0 = none), `at`: its start (render s). `seen` / `miss`: the family's
  *  runs in a row with / without the slot; `last`: its last seen frame time. `pinch`, `grip`: a hand's, filtered, held. */
 type Slot = { pts: Float32Array; f: ReturnType<typeof euro>[]; on: number; want: boolean; dir: -1 | 0 | 1; at: number; seen: number; miss: number; last: number; pinch: number; grip: number }
-/** `spread`: the last run's that saw both hands; `mouth`: the last face's `jawOpen`. */
-export type PointsState = { handL: Slot; handR: Slot; face: Slot; spread: number; mouth: number }
+/** `spread`: the last run's that saw both hands; `mouth`: the last face's `jawOpen`; `edges`: setEdges()'s lists. */
+export type PointsState = { handL: Slot; handR: Slot; face: Slot; spread: number; mouth: number; edges: { hand: ArrayLike<number>; face: ArrayLike<number> } }
 
 const HAND_N = 21 * 3, FACE_N = 478 * 3 // floats per hand, per face
 const slot = (n: number): Slot => ({ pts: new Float32Array(n), f: [], on: 0, want: false, dir: 0, at: -Infinity, seen: 0, miss: 0, last: -Infinity, pinch: 0, grip: 0 })
@@ -41,7 +44,7 @@ const slots = (s: PointsState) => [s.handL, s.handR, s.face]
 const live = (o: Slot) => o.on > 0 || o.seen > 0
 
 export function create(): PointsState {
-  return { handL: slot(HAND_N), handR: slot(HAND_N), face: slot(FACE_N), spread: 0, mouth: 0 }
+  return { handL: slot(HAND_N), handR: slot(HAND_N), face: slot(FACE_N), spread: 0, mouth: 0, edges: { hand: [], face: [] } }
 }
 
 /** One run of the slot's family (rule 1): `seen` = the run found the slot; `t` = frame time. Exported for the
@@ -181,4 +184,39 @@ export function fill(s: PointsState, xf: ArrayLike<number>, out: Sources) {
 export function anchor(s: PointsState) {
   const [x, y, size] = s.face.last > -Infinity ? box(s) : [.5, .5, 0]
   return { x, y, size, on: s.face.on }
+}
+
+/** PP6: the package's edge lists as flat index pairs (a0, b0, a1, b1, …), from the points worker's `ready`; the page
+ *  never imports tasks-vision. pack() writes them; before this call the edge rows stay 0, an index in range. */
+export function setEdges(s: PointsState, hand: ArrayLike<number>, face: ArrayLike<number>) {
+  s.edges = { hand, face }
+}
+
+/** n point texels of a slot from texel `at`: x, y (camera frame uv), z (the model's depth), a = the slot's `on`. A
+ *  missing or NaN coordinate writes 0: `a` × anything must vanish (NaN × 0 = NaN). */
+const put = (out: Float32Array, at: number, { pts, on }: Slot, n: number) => {
+  for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) out[4 * (at + i) + c] = c < 3 ? pts[3 * i + c] || 0 : on
+}
+/** Edge texels from texel `at`: x, y = one pair of the flat list (an edge row runs on into the next one). */
+const link = (out: Float32Array, at: number, list: ArrayLike<number>) => {
+  for (let j = 0; j < list.length; j++) out[4 * (at + Math.floor(j / 2)) + (j % 2)] = list[j]
+}
+
+/** P7 rev 2 (_response_h "Textures"): the texel rows, RGBA floats, into zero-filled `hands` (21 × 3: row 0 the left
+ *  hand, row 1 the right, row 2 the 21 edges) and `face` (1024 × 4: row 0 the 478 points, rows 1–3 the 2556 edges, 1024
+ *  per row, ptEdge's wrap). Call it when a message arrived or tick() returned true: after the last message `a` follows
+ *  `on` down to 0 ("off" = a 0 in every point texel) and the points hold. */
+export function pack(s: PointsState, hands: Float32Array, face: Float32Array) {
+  put(hands, 0, s.handL, 21)
+  put(hands, 21, s.handR, 21)
+  link(hands, 42, s.edges.hand)
+  put(face, 0, s.face, 478)
+  link(face, 1024, s.edges.face)
+}
+
+/** Design _g "Rate": the families (HANDS | FACE, users.ts) to run on lane frame `k`. Full: every needed family on every
+ *  frame. Light: the same, but the face beside hands on every 2nd frame only (even k, so frame 0 runs both). */
+// ponytail: [R0] start table (gap G1, S0.0 left S-R1 UNKNOWN); a failed S-R1 rung replaces it on every profile (S3.5)
+export function runBits(need: number, profile: Profile, k: number) {
+  return profile === 'light' && need === (HANDS | FACE) && k % 2 ? HANDS : need
 }
