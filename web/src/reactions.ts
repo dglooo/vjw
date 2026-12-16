@@ -1,10 +1,12 @@
-// Reaction hotkeys (plan_reaction_hotkeys S2.1, S2.2; design _b §B1, _f, _response_g, _response_k C10): Digit1–Digit4
+// Reaction hotkeys (plan_reaction_hotkeys S2.1–S2.3; design _b §B1, _f, _response_g, _response_k C10): Digit1–Digit4
 // mute and restore what a scene hears from the kick, the bass, the snare and the lead; Digit8/9/0 and key A pick the
 // analyser. Each reaction has a gain g (1 reacts, 0 muted) that moves only in whole ramps, and its runs and the analyser
-// commits share the light gate with the camera overlay and points (rule I-LG1, lightGate.ts).
+// commits share the light gate with the camera overlay and points (rule I-LG1, lightGate.ts). Two funnels, apply() on
+// the sources and vs3() on the vs3 core's signal, multiply what a scene reads by g.
 // Pure, real seconds (not the music clock). The one value import is toggleAnalysis, a pure function (plan _r choice 4).
 import { toggleAnalysis, type AudioSettings } from './audio/settings'
 import type { Vs3Out } from './audio/vs3'
+import type { Sources } from './bind'
 import type { LightGate } from './lightGate'
 
 export type Reaction = 'kick' | 'bass' | 'snare' | 'lead' // key order Digit1–Digit4
@@ -93,5 +95,28 @@ export function tick(s: ReactState, now: number, i: { editing: boolean; analyser
     }
   }
   s.rest = i.analyser === 'off' || all.every((o) => o.g === 1) // 5. Off: the ramps run on and the funnels scale nothing
+  return out
+}
+
+/** Funnel 1 (S2.3; R1, R7): each muted reaction's source ids × its g, in place, once per frame after every source is filled
+ *  and `gain()` ran, so the Sources-tab mute (a 0) and this one multiply: either alone silences. At `rest` it writes
+ *  nothing (R7), and it never creates a key: an id the frame did not fill stays absent. A reaction never writes
+ *  `settings.mute` or `sens`; this module has no access to them. */
+export function apply(s: ReactState, out: Sources): Sources {
+  if (!s.rest)
+    for (const k of KEYS) {
+      const { g } = s.r[k]
+      if (g !== 1) for (const id of REACT[k].src) if (Object.hasOwn(out, id)) out[id] *= g
+    }
+  return out
+}
+
+/** Funnel 2 (S2.3; R1, R7), the vs3 core's `v`: at `rest` `v` itself, else `out` = `v` with each row's fields × its g
+ *  (`bands` and `specHi` stay shared by reference, a raw spectrum: design _c C1). hear() and the host's signal() then
+ *  read the muted levels. */
+export function vs3(s: ReactState, v: Vs3Out, out: Vs3Out): Vs3Out {
+  if (s.rest) return v
+  Object.assign(out, v)
+  for (const k of KEYS) for (const f of REACT[k].vs3) out[f] *= s.r[k].g
   return out
 }

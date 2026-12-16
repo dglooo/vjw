@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S2.3 [ ] `reactions.ts`: the funnels `apply` and `vs3`
+### S2.3 [x] `reactions.ts`: the funnels `apply` and `vs3`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** R1 on ours, vs2 and vs3; R7 at rest; the two mutes multiply (design `_f`:28-31 and :40-41, `_c`:37-45, `_d`:11).
 - **Files:** `web/src/reactions.ts`, `web/src/reactions.test.ts`.
@@ -25,6 +25,11 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. Mutants named in the report: a row that zeroes another reaction's id; the `Object.hasOwn` guard removed; a `vs3` that copies at rest; a funnel that skips the mute (`hear()` reads the raw level).
 - **Depends:** S2.2 (rule 5 sets `rest`). **LOCK:** none.
 - **npm deps:** none. **Donor:** none.
+
+**Changed during implementation:**
+- G3 (matrix §4): `hear()` and `signal()` import in Vitest, so both halves of T-RK1e run and none is left to `react-reach`. `signal()` needs one stub: `vi.mock('./gl/engine', () => ({ fullscreenProgram: () => () => {} }))`, because `gl/engine` takes the page's canvas at import (`vs3/host.test.ts` stubs it the same way). `three/host` needs none.
+- T-RK8: `reset` takes no settings, so "leaves `mute` alone" is checked on frozen settings (a write throws) through `reset` and `keyA`, the only call that takes them.
+- T-RK1 and T-RK1e take their expected values from the test's own `B1` and `HEARD` tables, never from `REACT`: a table mutant (a row that zeroes another id) fails them, not only T-RK6.
 
 Notes:
 - If `signal()` or `hear()` does not import in Vitest, T-RK1e keeps its `boundStep` half, the report says which half is missing, and S4.2's row `react-reach` carries that check (matrix G3).

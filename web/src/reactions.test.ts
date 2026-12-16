@@ -1,13 +1,23 @@
-// plan_reaction_hotkeys S2.1, S2.2: the reactions core (reactions.ts) on a fake 60 fps clock; each test owns its LightGate.
+// plan_reaction_hotkeys S2.1–S2.3: the reactions core (reactions.ts) on a fake 60 fps clock; each test owns its LightGate.
 // Matrix T-RK6, T-RK6b (the table, design _b §B1), T-RK2, T-RK2b, T-RK2c (rule I-RK1 rev 2, _response_g), T-RK3 (the
 // default key), T-RK4, T-RK4b, T-RK4h (the analyser pick, key A C10, the HOLD), T-RK10 (rule 6, editing). The bound's
 // numbers are literals (0.2 s = 12 frames, 0.5 s = 30 frames, 1.3 s = 78 frames, floor 0.39 s): a knob mutant fails too.
-import { expect, test } from 'vitest'
+// S2.3, the funnels: T-RK1, T-RK1e (real boundStep, donorChain, hear(), signal()), T-RK7 (R7), T-RK8 (the two mutes),
+// T-RK9 (rule 5). Their expected values come from B1 and HEARD below, never from REACT: a table mutant fails them too.
+import { expect, test, vi } from 'vitest'
 import { parseSettings, type AudioSettings } from './audio/settings'
 import { rng } from './audio/synth'
-import { SOURCE_IDS } from './bind'
+import { hear, type Vs3Out } from './audio/vs3'
+import { gain, SOURCE_IDS, type Binding, type Sources } from './bind'
+import { donorChain } from './fx/syn'
+import { boundStep, type Chain } from './gl/post'
 import type { LightGate } from './lightGate'
-import { create, keyA, off, pick, REACT, reset, tick, toggle, type Reaction, type ReactState } from './reactions'
+import { apply, create, keyA, off, pick, REACT, reset, tick, toggle, vs3, type Reaction, type ReactState } from './reactions'
+import { signal, type Signal } from './vs3/host'
+
+// gl/engine takes the page's canvas + WebGL at import (as in vs3/host.test.ts), and vs3/host.ts imports it: the engine is
+// mocked, signal() is real.
+vi.mock('./gl/engine', () => ({ fullscreenProgram: () => () => {} }))
 
 const KEYS: Reaction[] = ['kick', 'bass', 'snare', 'lead'] // Digit1–Digit4
 type Analyser = AudioSettings['analyser']
@@ -224,4 +234,109 @@ test('T-RK10: while editing every muted reaction returns to g 1 through the gate
   expect(starts).toEqual([[0, -1], [30, 1], [90, -1]].flatMap(([n, dir]) => KEYS.map((r) => ({ r, n, dir }))))
   for (const r of KEYS) expect([g[r][29], g[r][89], g[r][90 + 13]]).toEqual([0, 1, 0]) // muted, on while editing, muted again
   expect(off(s)).toEqual(KEYS) // `want` never moved
+})
+
+// ---- S2.3: the funnels apply() and vs3()
+
+/** The reactions `rs` muted, their ramps whole (g 0, rest false): the public path, a toggle and two ticks. */
+function muted(...rs: Reaction[]) {
+  const s = create(), i: In = { editing: false, analyser: 'ours' }, gate = { last: -Infinity }
+  for (const r of rs) toggle(s, r)
+  tick(s, 0, i, gate) // the falls start
+  tick(s, 1, i, gate) // 1 s on, each ramp is whole
+  return s
+}
+/** Reaction `r` at gain `g`, as a ramp passes through it. */
+function at(r: Reaction, g: number) {
+  const s = create()
+  s.r[r].g = g
+  s.rest = g === 1
+  return s
+}
+/** `x` that counts every write to it, a write of the same value too. */
+function watched<T extends object>(x: T) {
+  const writes: PropertyKey[] = []
+  return { x: new Proxy(x, { set: (t, k, v) => { writes.push(k); return Reflect.set(t, k, v) } }), writes }
+}
+
+/** A frame's sources: every id the app fills, each at its own level (> 0), but one id of each row, which this frame did not fill. */
+const GONE = ['kickAccent', 'reese', 'syn_Hits', 'voice']
+const SRC: Sources = Object.fromEntries(SOURCE_IDS.filter((id) => !GONE.includes(id)).map((id, n) => [id, 0.05 + n / 1000]))
+/** The vs3 core's signal, each field at its own level. */
+const V: Vs3Out = { kick: 0.9, onKick: 0.8, onMid: 0.7, onHigh: 0.6, sub: 0.5, mids: 0.4, highs: 0.3, air: 0.2, energy: 0.1, bands: new Float32Array(8), specHi: new Float32Array(192) }
+/** The host's Signal fields that go quiet with each reaction (the kick's hit and its rise; onMid's rise feeds onHigh too). */
+const HEARD = { kick: ['kick', 'onKick'], bass: ['sub'], snare: ['onMid', 'onHigh'], lead: ['mids', 'highs', 'air'] } as const
+/** A bound input on the kick row as live.ts builds it: ours reads `kick`, its donor chain `syn_BassHits`. min .25 tells a floor from a 0. */
+const KICK_IN: Binding = { source: 'kick', amount: 1, attack: 0, release: 0, min: 0.25, max: 0.75 }
+/** One frame of that input through the real boundStep at mix `w`, each chain on its own fresh state. */
+function bound(src: Sources, w: number) {
+  const x: Chain & { donor: Chain } = { b: KICK_IN, state: { y: 0 }, donor: { b: donorChain('syn_BassHits', KICK_IN)!, state: { y: 0 } } }
+  return boundStep(x, src, w, [], 1 / 60, 0)
+}
+
+test.each(KEYS)('T-RK1: %s at g 0: its src ids and vs3 fields read 0, every other value is bit-equal, no key appears', (r) => {
+  const s = muted(r), out = { ...SRC }, o: Vs3Out = { ...V, kick: -1, energy: -1 } // o: last frame's copy, refilled
+  expect(apply(s, out)).toBe(out)
+  expect(out).toEqual({ ...SRC, ...Object.fromEntries(B1[r].src.filter((id) => id in SRC).map((id) => [id, 0])) })
+  expect(Object.keys(out)).toEqual(Object.keys(SRC)) // the id this frame did not fill stays absent (Object.hasOwn)
+  expect(vs3(s, V, o)).toBe(o)
+  expect(o).toEqual({ ...V, ...Object.fromEntries(B1[r].vs3.map((f) => [f, 0])) })
+  expect(o.bands).toBe(V.bands) // shared, not copied (design _c C1)
+  expect(o.specHi).toBe(V.specHi)
+})
+
+test.each([0, 0.5, 1])('T-RK1e: a kick-row binding through boundStep and its donorChain at mix w %s: g 0 reads its minimum, a falling g never raises it', (w) => {
+  const y = (g: number) => bound(apply(at('kick', g), { kick: 0.8, syn_BassHits: 0.6 }), w)
+  expect(y(0)).toBe(KICK_IN.min)
+  expect(y(1)).toBeGreaterThan(y(0.5)) // a ramp, not a switch
+  expect(y(0.5)).toBeGreaterThan(y(0))
+  let prev = y(1)
+  for (let n = 1; n <= 100; n++) {
+    const x = y(1 - n / 100)
+    expect(x).toBeLessThanOrEqual(prev)
+    prev = x
+  }
+})
+
+test.each(KEYS)('T-RK1e: %s at g 0: hear() on vs3()’s output and the host’s signal() read its level as 0, the rest as unmuted', (r) => {
+  const heard = (s: ReactState) => {
+    const v = vs3(s, V, { ...V }), h = hear(SRC, v, {})
+    return signal(SRC, h.kick, 0, {} as Signal, h.snare, 0, v) // the ⚡ hit and mid inputs, bound to hear()'s kick and snare
+  }
+  expect(heard(muted(r))).toEqual({ ...heard(create()), ...Object.fromEntries(HEARD[r].map((f) => [f, 0])) })
+})
+
+test('T-RK7: with no press apply writes nothing and vs3 returns v itself; boundStep reads the same sources bit for bit', () => {
+  const s = create(), a = watched({ ...SRC }), o = watched({ ...V })
+  expect(apply(s, a.x)).toBe(a.x)
+  expect(vs3(s, V, o.x)).toBe(V) // not a copy of it
+  expect([a.writes, o.writes]).toEqual([[], []])
+  for (const w of [0, 0.5, 1]) expect(bound(apply(s, { ...SRC }), w)).toBe(bound(SRC, w))
+})
+
+test('T-RK8: gain()’s mute and a reaction multiply: either one alone reads 0, both off the value; no call of the module writes the settings', () => {
+  const frozen = (mute: string[]) => {
+    const st = parseSettings({ v: 1, mute })
+    Object.freeze(st.mute) // a write to the settings throws
+    Object.freeze(st.sens)
+    return Object.freeze(st)
+  }
+  const [M, NO] = [frozen(['kick']), frozen([])]
+  const read = (st: AudioSettings, s: ReactState) => apply(s, gain({ kick: 0.8 }, st)).kick // gain() first, then the funnel
+  expect([read(M, muted('kick')), read(M, create()), read(NO, muted('kick')), read(NO, create())]).toEqual([0, 0, 0, 0.8])
+  const s = muted('kick', 'lead')
+  reset(s)
+  keyA(s, M)
+  expect(M.mute).toEqual(['kick'])
+})
+
+test('T-RK9: with the analyser Off a muted reaction scales nothing (rule 5), its g held at 0; back on, it scales again', () => {
+  const s = muted('kick', 'lead'), i: In = { editing: false, analyser: 'off' }, gate = { last: -Infinity }
+  tick(s, 2, i, gate)
+  expect([s.r.kick.g, s.r.lead.g, s.rest]).toEqual([0, 0, true]) // the gains held, only `rest` follows Off
+  expect(apply(s, { ...SRC })).toEqual(SRC) // every id identical
+  expect(vs3(s, V, { ...V })).toBe(V)
+  i.analyser = 'ours'
+  tick(s, 3, i, gate)
+  expect(apply(s, { ...SRC }).kick).toBe(0) // the control: the same state mutes with the analyser on
 })
