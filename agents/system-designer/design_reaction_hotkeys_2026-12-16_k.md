@@ -8,7 +8,8 @@ Part of `design_reaction_hotkeys_2026-12-16.md`.
 | seam | `src` after `gain()` + the vs3 copy | `settings.mute` + `gain()` | `boundStep` + `signal()` |
 | product files / modules | 3 / 1 | 4 / 2 | 6 / 3 |
 | reach: bindings in every scene | yes | yes | yes |
-| reach: clocks, SYN clocks, trail | yes | yes | **no** |
+| reach: clock bindings, the trail | yes | yes | **no** |
+| reach: SYN clocks | yes | yes | ⚠️ not verified |
 | reach: vs2 chains | yes (donor ids) | yes (donor ids) | yes (inherited) |
 | reach: vs3 kick, snare, levels | yes | yes | yes |
 | limit L1 | 5 names | 5 names | none |
@@ -20,7 +21,7 @@ Part of `design_reaction_hotkeys_2026-12-16.md`.
 | effort | M | M | L |
 
 ## Recommendation
-Pick **Variant A**. It meets R1–R7 with one new pure module and two edited files, and it changes no code on the binding path or the flash-gate path. It reaches more than C (clocks, SYN clocks, the trail). It keeps the Sources tab as the spec demands, which B does not. Its price is limit L1: five SYN names answer another key in ours mode. A test pins that list, and the cause is ours' SYN feed, not the layer. Take D5 and D6 with A: they close the Off return on pads, which the analyser keys would otherwise widen.
+Pick **Variant A**. It meets R1–R7 with one new pure module and two edited files, and it changes no code on the binding path or the flash-gate path. It reaches more than C (clock bindings, the trail). It keeps the Sources tab as the spec demands, which B does not. Its price is limit L1: five SYN names answer another key in ours mode. A test pins that list, and the cause is ours' SYN feed, not the layer. Take D5 and D6 with A: they close the Off return on pads, which the analyser keys would otherwise widen.
 
 ## Decision needed (the lead)
 | # | decision | recommended |
@@ -29,7 +30,7 @@ Pick **Variant A**. It meets R1–R7 with one new pure module and two edited fil
 | D2 | "lead" = the row of §B1 | yes. Alternatives: the melody ids only (a dead key on the built-ins), or lead + hats |
 | D3 | keys Digit1–4, Backquote, Digit8 / 9 / 0 | yes |
 | D4 | the natives' band levels through the `fs` seam | out now; one hardening line |
-| D5 | key A joins the I-RK1 gate | yes |
+| D5 | key A joins rule I-RK1 | yes |
 | D6 | the F-OFF root fix (`flash.prev = 0` while Off) | yes, as its own step, RED test first |
 | D7 | the indicator: a suffix on the audio chip | yes (+3 files) |
 | D8 | reactions read on while editing (rule 6) | yes |

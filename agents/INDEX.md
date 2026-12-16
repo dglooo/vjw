@@ -131,6 +131,7 @@
 - `agents/test-architect/coverage_camera_overlay_2026-12-16.md` — camera overlay S4 coverage (2026-12-16): GAPS 6 blocking + 13 minor, closed by lead edits in plan `_j`. Current.
 - `agents/test-architect/coverage_camera_overlay_2026-12-16_post.md` — camera overlay post-CP3 coverage (2026-12-16): 31 IDs, 24 mapped, 7 drifted, 0 missing; GAPS 6 closed by lead decisions in plan `_j`. Current.
 - `agents/system-designer/design_camera_tracking_2026-12-16.md` (+ `_b`…`_k`) — face + hand tracking S2 (2026-12-16): A same worker / B points lane (rec.) / C holistic, 15 sources, I-PT1, gaps G1–G13. Current.
+- `agents/system-designer/design_reaction_hotkeys_2026-12-16.md` + `_b`…`_k` — reaction hotkeys + MIDI design (2026-12-16): variants A (rec.) / B / C, rule I-RK1, lead mapping, F-OFF. Current.
 - `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16.md` (+ `_b`…`_e`) — face + hand tracking skeptic (2026-12-16): BLOCKED, HIGH C1–C3, MED C4–C7, LOW C8–C12; B over A; spike required. Current.
 - `agents/system-designer/design_camera_tracking_2026-12-16_response.md` (+ `_b`…`_k`) — face + hand tracking rev 2 (2026-12-16): C1–C12 accepted, I-PT1 rev 2, lane-pin guard, points off by default, spike M1–M9. Current.
 - `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16_recheck.md` (+ `_b`) — face + hand tracking recheck (2026-12-16): PASS with findings, new MED N1 (arbitrated: one ramp direction per gate opening). Current.

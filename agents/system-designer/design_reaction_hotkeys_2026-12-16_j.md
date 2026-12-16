@@ -13,7 +13,7 @@ flowchart LR
   EV --> RG["boundStep: min + (y − min) × g<br/>g by the input's reaction"]
   RX --> RG
   RG --> FG["flashGate"] --> SCN["scenes"]
-  SRC --> SIDE["clock bindings, SYN clocks, trail"] -.->|"not reached"| SCN
+  SRC --> SIDE["clock bindings, syn_LevelTrail"] -.->|"not reached"| SCN
   CORE["vs3 levels"] --> SIG["vs3/host.ts signal(): level × g"] --> SCN
   RX --> SIG
 ```
@@ -50,10 +50,11 @@ export function gainOf(s: ReactState, r: Reaction | undefined): number   // 1 fo
 | R7 | `g` 1 skips the branch | T-RK7 on `boundStep`, row `pin` |
 
 ## What it does not reach
-- Clock bindings: a clock's output is a position. Only its source can slow it.
-- The SYN clocks and `syn_LevelTrail` (`gl/live.ts:735-738`): they never pass `boundStep`.
+- Clock bindings: a clock's output is a position (`bind.ts:174-179`). Only its source can slow it, so the fade must skip a clock.
+- `syn_LevelTrail`: `pushTrail` evaluates its own bindings on `s` (`fx/syn.ts:137-143`). It never passes `boundStep`.
+- The SYN clocks read the node's uniforms (`synClock`, `gl/live.ts:735`). ⚠️ Not verified: whether every term of a clock is a bound input of that node.
 
-To reach them C needs funnel 1 of A as well. C then equals A plus three more files.
+To reach these C needs funnel 1 of A as well. C then equals A plus three more files.
 
 ## Roadmap, reuse, risks, effort
 - **Roadmap:** as A.
