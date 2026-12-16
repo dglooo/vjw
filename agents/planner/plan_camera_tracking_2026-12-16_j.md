@@ -50,3 +50,19 @@ Invoke the `ponytail` skill (full) before writing code.
   - `lossAlone`: the last off arm already released the points. The row sets `ptsFault` and then claims ("release, claim again"). "`camPts.hosts` rises by 1" is read as `lane-pin` throw30's `moreHosts`: from the faulty host's spawn to the respawn's first points. The check also requires `camPts.error` to be null before the fault.
   - `tracking()` writes no `tracking.segments.json`: no row reads it, and `SEGS` holds the same table. Only a missing `tracking.mjpeg` triggers a remake. Each missing clip is fetched from `CLIP_URL` into `scratchpad/tracking-clip/dl/` (`.part`, then rename). Verified: the fetched clips and the remade mjpeg are byte-identical (sha256) to the researcher's and the spike's files.
   - The XNNPACK INFO line is skipped by exact text in `inBrowser`'s console handler (all rows). `opt` reaches the row through `inBrowser`.
+
+### S3.4b [x] `points-rate`: each on arm against its two off neighbours
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** the row's verdict survives the slow drift of the mask fps in one page load (lead decision 2026-12-16, after the CP3 runs on 48db18f).
+- **Reason:** the mask fps drifts over minutes in one page load (the lead's runs, off / on / off: 17.85 / 19.98 / 23.59 with 60 s arms; 23.42 / 26.23 / 28.01 with 83.4 s arms). S3.4's `sr0` (the two off arms ≤ 1 fps apart) voided every run, while the on arm sat near the mean of its two off arms each time.
+- **Files:** `web/scripts/overlay-runner.mjs` only.
+- **Rule:**
+  - Arms off → on → off → on → off in one page load, after the 10 s warm-up. The `--arm` default is one loop of the tracking clip: `PTS_ARM` = 1251 frames / 30 fps = 41.7 s, summed from `SEGS`. Each arm sees every frame once.
+  - `srJudge(arms)`: each on arm against the mean m of its two neighbouring off arms, for mask fps and for picture fps.
+  - `sr0` (void → `blocked`, exit 2): an on arm's two neighbours differ by > 30 % of m (`PTS_VOID`), in mask or picture fps (S3.4's S-R0 read both). Gross noise only: a linear drift cancels in m.
+  - `sr1`: on ≥ m − max(1 fps, 5 % of m) (`PTS_TOL`), mask and picture. S-R1 holds when both on arms hold.
+  - Each on arm reports `mask` and `pic`: `delta` (on − m), `tol`, `spread` (the neighbours' difference / m), `void`, `holds`. Each arm keeps its `load`.
+  - `lossAlone` and `idleAfterStop` are unchanged, after the last arm.
+- **Tests:** `selftest` gains the check `srJudge`: a hold by the 5 % tolerance only (m 30, delta −1.2), a cost that fails (delta −11.5), a void (picture neighbours 31 / 12). Three mutants (tol = 1, void never, holds always) each fail it.
+- **Done:** GATES. RUN `selftest` exit 0. RUN `points-rate --port 5196` exit 0 or 1 (not 2).
+  - Coder run on 69c2cbe: PASS, exit 0. Mask fps per arm 29.9 / 29.25 / 23.26 / 22.1 / 18.39 (this time the fps fell over the page load). On-arm deltas +2.67 and +1.27, tolerances 1.33 and 1.04, spreads .25 and .23 (void at > .30).
