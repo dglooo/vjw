@@ -32,3 +32,4 @@
   - The plan commit was c93dad3 and the matrix commit was 7eaf099.
   - Every step brief names the dev SHA it starts from. The coder runs `git merge dev` first.
 - **G7, confirmed:** frame time is reported, never gated (user rule).
+- **K10 (lead 2026-12-17, closes the CP0 open item of part `_f2`): `analyser-8hz` on mandala.** The row stays on the CP0 vs3 scene `builtin:vs3-mandala` (largest switch swing, nMax 3). Its own light already reads 4 steps per closed 1 s with no switch (CP0 M-RG1), so `ruleA` as "≤ 3" would fail on the scene alone. The row first runs a no-press phase (10 s, same track position) and reads `own` = `maxSteps`. Pattern A's `ruleA` becomes `maxSteps ≤ max(3, own)`: the commits add no step beyond the scene's own light. Both numbers go in the JSON. `g1`, `reached` (HOLD: ≥ 1 commit per 2 s) and pattern B's `g3` stay as written. The control is judged on `gCaught` as written.
