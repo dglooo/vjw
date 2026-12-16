@@ -20,10 +20,14 @@ interface MidiIn { name: string | null; state: string; onmidimessage: ((e: MIDIM
 
 /** The pad actions, by hotkey (app.ts). No flash: a manual strobe pad would bypass the flash gate (I-FL1). The camera
  *  overlay's pad (C) is no strobe pad: a hit only flips the overlay's switch, and its light is k under I-OV1
- *  (camera/overlay.ts: whole ramps started ≥ GAP apart, so 8 hits/s start ≤ 2 per s; T-OV7b). */
+ *  (camera/overlay.ts: whole ramps started ≥ GAP apart, so 8 hits/s start ≤ 2 per s; T-OV7b). The eight reaction pads
+ *  (Digit1–4, Backquote, Digit8–0) are no strobe pads: a hit changes a `want` or a pick, and the light follows I-RK1 and
+ *  I-LG1 (reactions.ts, lightGate.ts). */
 export const KEYS: Readonly<Record<string, string>> = {
   ArrowLeft: 'scene ←', ArrowRight: 'scene →', ArrowUp: 'preset ↑', ArrowDown: 'preset ↓', KeyT: 'tap', BracketLeft: 'BPM ½', BracketRight: 'BPM ×2', KeyB: 'downbeat',
   KeyX: 'text on/off', KeyC: 'camera overlay on/off', KeyA: 'analysis on/off',
+  Digit1: 'kick reaction on/off', Digit2: 'bass reaction on/off', Digit3: 'snare reaction on/off', Digit4: 'lead (mids + highs) on/off',
+  Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
 }
 
 /** A message's control and value: a CC (0xBn), a note-on (0x9n) at velocity > 0. A note-off (0x8n, or 0x9n at 0) and

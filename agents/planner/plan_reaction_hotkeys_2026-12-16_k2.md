@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S3.2 [ ] The eight keys, funnel 1, the MIDI list: the thin slice
+### S3.2 [x] The eight keys, funnel 1, the MIDI list: the thin slice
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a key or a pad toggles a reaction as a ramp on ours and vs2 scenes; the analyser keys commit through the gate: R1 (ours, vs2), R2, R3, R4, R5 (design `_e`:49-54, `_c`:19-35, `_response_h`:32-36).
 - **Files:** `web/src/app.ts`, `web/src/midi.ts`, `web/src/midi.test.ts`.
@@ -36,6 +36,8 @@ Invoke the `ponytail` skill (full) before writing code.
   - The report gives one frame-time number.
 - **Depends:** S3.1, CP2. **LOCK:** tracking S4.4 (`app.ts`) merged. No tracking step edits `midi.ts`.
 - **npm deps:** none. **Donor:** none.
+
+**Changed during implementation:** `reactions.tick` is imported as `reactTick`: `app.ts` already has a module-level `let tick` (the 30 fps skip). `rx` and `reactFrame` sit with `keys` in the S3.1 light-gate block (the key switch only calls `toggle`, `reset`, `pick`; the block is evaluated before any key can fire, as `settings` is).
 
 Notes:
 - `midi.ts` changes in the same step as the key cases, so the learn list never shows a dead button (design `_response_l`:18).

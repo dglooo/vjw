@@ -35,7 +35,7 @@ import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
-import { RAMP } from './reactions'
+import { apply, create, pick, RAMP, reset, tick as reactTick, toggle } from './reactions'
 import { startRecording } from './recorder'
 import { restorePlan, type Lost } from './restore'
 import { BUILTIN } from './scenes/builtin'
@@ -334,6 +334,31 @@ addEventListener('keydown', (e) => {
     case 'KeyA': // the analysis off / back on (settings.ts toggleAnalysis)
       settings.patch(toggleAnalysis(settings.get()))
       break
+    // plan_reaction_hotkeys S3.2 (reactions.ts): a key changes a `want` or a pick; reactFrame moves the light, through the gate
+    case 'Digit1':
+      toggle(rx, 'kick')
+      break
+    case 'Digit2':
+      toggle(rx, 'bass')
+      break
+    case 'Digit3':
+      toggle(rx, 'snare')
+      break
+    case 'Digit4':
+      toggle(rx, 'lead')
+      break
+    case 'Backquote':
+      reset(rx)
+      break
+    case 'Digit8':
+      pick(rx, 'ours')
+      break
+    case 'Digit9':
+      pick(rx, 'donor')
+      break
+    case 'Digit0':
+      pick(rx, 'vs3')
+      break
     case 'KeyP': // the file transport (the overlay's buttons do the same)
       if (store.getSnapshot().source?.kind === 'file') togglePlay()
       break
@@ -416,10 +441,18 @@ const hits = { kick: 0, snare: 0, hats: 0 } // ?debug: hits drained per drum, pr
 // frame). camPoints is lightFrame's `points`, a function for the app's life: it reads the frame's rAF time from camNow
 // (set once per frame) so no closure is made per frame.
 const lightGate: LightGate = { last: -Infinity }
-const keys: Step[] = [camOverlayFrame]
+// S3.2: the reactions (reactions.ts). The keys above change `want` or a pick; reactFrame is their key step: it moves the ramps
+// and commits a pick through the gate (I-LG1), editing = the editor screens (rule 6). A commit is in force by the next frame.
+const rx = create()
+const reactFrame: Step = (t, gate) => {
+  const { editor, shader } = store.getSnapshot()
+  const analyser = reactTick(rx, t, { editing: editor || shader, analyser: settings.get().analyser }, gate)
+  if (analyser) settings.patch({ analyser })
+}
+const keys: Step[] = [reactFrame, camOverlayFrame]
 let camNow = 0
 const camPoints = () => camTick(camNow, lightGate)
-if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __lightGate: lightGate, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets, the light gate's record and the fades' transition, for DevTools and browser checks
+if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __lightGate: lightGate, __reactions: rx, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets, the light gate's record, the reactions' state and the fades' transition, for DevTools and browser checks
 if (DEBUG) console.info('caps', caps) // ?debug: what this GPU can do (gl/caps.ts, GPU engine 2.1)
 // plan_camera CP1 (S1.2b): the camera's harness hooks — mask users, SegmentWorker constructions, frames posted to a
 // host; also on the probe and bench pages (their harnesses read it; camGpuMs and camPlateMs fill under ?bench or ?camtimer)
@@ -701,6 +734,7 @@ function frame(now: number) {
   // clock while it plays: the overview); ⚡ as the previous render's budget left it
   history.frame(f.time, src, f.sync, arrangeOut, flashOnsets, store.getSnapshot().source?.kind === 'file' && !player.paused ? player : null)
   gain(src, st) // the Sources tab's gain and mute, on every source once all are in, before anything reads them; off: all 0
+  apply(rx, src) // S3.2 funnel 1 (reactions.ts): the muted reactions' sources × their g, after gain() so both multiply; at rest it writes nothing
   const styled = restyle(src, rmFrom, rmTo, rmW, styledOut) // after gain(): the built-ins read the muted sources too
   analysis.off = off // every binding bypassed: a bound input reads its stored value (live.ts)
   const fs = off ? Object.assign(idle, f, IDLE_FRAME) : f // what the scenes read
