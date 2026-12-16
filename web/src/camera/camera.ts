@@ -469,11 +469,12 @@ function uploadPts() {
 }
 
 /** Once per rAF in app.ts's frame, before render() (D1): the points' `on` ramps and their textures, both hosts' life,
- *  then the GL (the mask, the EMA pass at the gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
-export function tick(now: number) {
+ *  then the GL (the mask, the EMA pass at the gate's k, cam.ref). app.ts reads presence(camGate.area) after it. `gate`:
+ *  rule I-LG1's record (lightGate.ts), which the points' steps read and write; none = the slots' own gate. */
+export function tick(now: number, gate?: { last: number }) {
   // every render frame, real seconds (rule 5): the ramps run on after the lane stops, and the textures follow a reply
   // or a moved `on`, so their `a` reaches 0 after the lane stops (S4.3)
-  if (P.tick(pts, now / 1000) || ptsFresh) uploadPts()
+  if (P.tick(pts, now / 1000, gate) || ptsFresh) uploadPts()
   if (!cam.live && idle(mask) && idle(ptsLane) && !fresh && !imageFresh) return // no camera: one test per frame
   const t0 = performance.now()
   const gpu = fresh !== null || imageFresh

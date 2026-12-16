@@ -33,7 +33,9 @@ import { gl, gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTr
 import { builds, flashOnsets, live, panel, prepare, warm } from './gl/live'
 import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
+import { lightFrame, type LightGate, type Step } from './lightGate'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
+import { RAMP } from './reactions'
 import { startRecording } from './recorder'
 import { restorePlan, type Lost } from './restore'
 import { BUILTIN } from './scenes/builtin'
@@ -409,7 +411,15 @@ const mag2k = new Float32Array(analyser2k.frequencyBinCount) // its bins, dB
 const melody = createMelody(ctx.sampleRate, analyser4k.fftSize) // tonal, pitch, voice (dsp_genre_melodic §6), every mode
 const mag4k = new Float32Array(analyser4k.frequencyBinCount)
 const hits = { kick: 0, snare: 0, hats: 0 } // ?debug: hits drained per drum, printed by the overlay
-if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets and the fades' transition, for DevTools and browser checks
+// plan_reaction_hotkeys S3.1 (rule I-LG1, lightGate.ts): the ONE record of every switch that moves light, for the app's life.
+// lightFrame() runs the camera tick (its points write the record) and the key steps (N3: this one array, no literal per
+// frame). camPoints is lightFrame's `points`, a function for the app's life: it reads the frame's rAF time from camNow
+// (set once per frame) so no closure is made per frame.
+const lightGate: LightGate = { last: -Infinity }
+const keys: Step[] = [camOverlayFrame]
+let camNow = 0
+const camPoints = () => camTick(camNow, lightGate)
+if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __lightGate: lightGate, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets, the light gate's record and the fades' transition, for DevTools and browser checks
 if (DEBUG) console.info('caps', caps) // ?debug: what this GPU can do (gl/caps.ts, GPU engine 2.1)
 // plan_camera CP1 (S1.2b): the camera's harness hooks — mask users, SegmentWorker constructions, frames posted to a
 // host; also on the probe and bench pages (their harnesses read it; camGpuMs and camPlateMs fill under ?bench or ?camtimer)
@@ -646,13 +656,17 @@ function frame(now: number) {
   src.build = arrangeOut.build // S5.3: expose the arrangement as binding sources (the UI lists them in S6.3)
   src.drop = arrangeOut.drop
   src.energy = arrangeOut.energy // P2: the section level (dsp_formula_review_2026-11-17)
-  camTick(now) // plan_camera S1.2b (D1): the camera host's life + its GL (upload, EMA, ref), before render() and presence
-  camOverlayFrame(now / 1000) // the camera overlay's switch, mask handle and stage slot, on real seconds (not the music clock)
+  // plan_reaction_hotkeys S3.1 (I-LG1, N2): one light frame, on real seconds (not the music clock). The vs2 mix (last frame's
+  // value) against its target in force closes the gate first (rule 3); then the camera tick (plan_camera S1.2b D1: the host's
+  // life + its GL, and the points' steps and textures, before render() and presence), then the overlay's switch, mask handle
+  // and stage slot (keys).
+  const donorOn = (off ? st.resume : st.analyser) === 'donor' ? 1 : 0 // Off holds the mix it returns to
+  camNow = now
+  lightFrame(lightGate, now / 1000, donorMix, donorOn, RAMP, camPoints, keys)
   src.presence = presence(camGate.area) // S1.1 (design D3): the gate's held area — stable through flood/strobe; rests at 0 with no camera
   fill(pts, cam.xf, src) // tracking P6 (S4.4): the 15 point sources, after camTick's ramps; gain() idles them with the analysis off (C9)
   // S1.4 (donor mode): the core on this frame's grid, kick, arrangement, held peak and the instant silence test (G1, not
   // PAUSE's 1 s), then the mix; both on the unscaled dt. A turn to donor counts the core's beats on from our grid's.
-  const donorOn = (off ? st.resume : st.analyser) === 'donor' ? 1 : 0 // Off holds the mix it returns to
   if (donorOn > donorTarget) donor.seedBeat(Math.floor(f.sync.beat))
   donorTarget = donorOn
   donorIn.beat = f.sync.beat
