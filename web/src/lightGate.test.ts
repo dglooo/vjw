@@ -1,8 +1,10 @@
 // plan_reaction_hotkeys S1.1: rule I-LG1's record and its frame order (lightGate.ts) on a fake 60 fps clock, with the real
 // stepSwitch (camera/overlay.ts) and the real mixStep (audio/donor.ts). Matrix T-LG2, T-LG2b, T-LG2c, T-LG3, T-LG3b.
+// S1.2: T-LG4, the real points tick (camera/points.ts) on the same record.
 import { expect, test, vi } from 'vitest'
 import { mixStep } from './audio/donor'
 import { GAP, RAMP, stepSwitch, type Switch } from './camera/overlay'
+import * as P from './camera/points'
 import { lightFrame, turn, type LightGate, type Step } from './lightGate'
 
 // the engine takes the page's canvas + WebGL at import (overlay.test.ts mocks it the same way)
@@ -123,4 +125,30 @@ test('T-LG3b (N3): a NEW two-step array on every call: the keys still alternate;
     expect(starts[0]).toBeLessThanOrEqual(1 + 1e-9)
     expect(spaced(log)).toBe(true)
   }
+})
+
+/** The real points in lightFrame's `points` slot: the face slot wants a start at every opening (on while off, off while
+ *  on). A start = the slot's `at` moved to t; `waited` = t − gate.last just before the tick. */
+function points(log: Start[], waited: number[]): Step {
+  const s = P.create()
+  return (t, gate) => {
+    s.face.want = s.face.on === 0
+    const was = gate.last
+    P.tick(s, t, gate)
+    if (s.face.at !== t) return
+    log.push({ who: 'points', t })
+    waited.push(t - was)
+  }
+}
+
+test('T-LG4: the real points tick and the real stepSwitch on ONE record: (a) the points start ≥ GAP + YIELD after gate.last; (b) the overlay takes every opening where both wait', () => {
+  const log: Start[] = [], waited: number[] = []
+  const win = (t: number) => (t >= 2 && t < 4) || (t >= 6 && t < 8) // the overlay wants at every opening in these only
+  frames(clock(10), () => 0, [overlay(log, (t, k) => (win(t) ? k === 0 : k === 1))], fresh(), points(log, waited))
+  expect(spaced(log)).toBe(true) // rule 1 across the features: each start wrote gate.last
+  expect(waited.length).toBeGreaterThanOrEqual(8) // outside the windows the points start alone
+  expect(Math.min(...waited)).toBeGreaterThanOrEqual(P.GAP + P.YIELD - 1e-9) // (a)
+  const contested = log.filter((s) => win(s.t)) // in a window every opening is contested: the points always wait
+  expect(contested).toHaveLength(8) // 4 openings per 2 s window
+  expect(contested.every((s) => s.who === 'overlay')).toBe(true) // (b)
 })

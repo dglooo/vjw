@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S1.2 [ ] `points.ts`: the gate argument and YIELD
+### S1.2 [x] `points.ts`: the gate argument and YIELD
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the points read and write the shared record, and they yield to the key features (design `_response_c`:18, `_response_d`:11, :29, :47-48; D14).
 - **Files:** `web/src/camera/points.ts`, `web/src/lightGate.test.ts`.
