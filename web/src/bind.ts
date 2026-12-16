@@ -39,8 +39,9 @@ export const SOURCE_IDS: readonly string[] = ['bass', 'mid', 'treb', ...BANDS, '
 
 export interface SourceGroup { label: string; ids: readonly string[] }
 /** The Scene tab's source-select optgroups (S6.3), mirroring the Sources tab's meter groups: the fixed ones, the
- * custom bands (only when there are any), then `band` last. Covers every `SOURCE_IDS` entry exactly once. */
-export const sourceGroups = (custom: readonly { id: string; name: string }[] = []): readonly SourceGroup[] => {
+ * custom bands (only when there are any), then `band` last. Covers every `SOURCE_IDS` entry exactly once; `points`
+ * false (tracking L11: the points switch is off) leaves the `hands` and `face` groups out. */
+export const sourceGroups = (custom: readonly { id: string; name: string }[] = [], points = true): readonly SourceGroup[] => {
   const g: SourceGroup[] = [
     { label: 'levels', ids: ['bass', 'mid', 'treb'] },
     { label: 'drums', ids: ['kick', 'snare', 'hats', 'kickAccent'] }, // kickAccent last: the calibration row's hues stay
@@ -49,8 +50,7 @@ export const sourceGroups = (custom: readonly { id: string; name: string }[] = [
     { label: 'melody', ids: ['tonal', 'pitch', 'voice'] }, // dsp_genre_melodic §6: never in an Auto-style map
     { label: 'timing', ids: ['onset', 'beat', 'bar', 'lfo', 'confidence'] },
     { label: 'camera', ids: ['presence'] }, // S1.1: the camera's presence (never in an Auto-style map, D3)
-    { label: 'hands', ids: HAND_IDS }, // tracking P6: the camera points
-    { label: 'face', ids: FACE_IDS },
+    ...(points ? [{ label: 'hands', ids: HAND_IDS }, { label: 'face', ids: FACE_IDS }] : []), // tracking P6: the camera points
     ...DONOR_GROUPS, // the donor-mode analyser's sources (plan_audio_donor_mode S1.5)
   ]
   if (custom.length) g.push({ label: 'custom', ids: custom.map((c) => c.id) })

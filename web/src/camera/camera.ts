@@ -17,7 +17,7 @@ import { halfToU8 } from './metrics'
 import * as P from './points'
 import { FGF_EPS, FGF_R, gate } from './smooth'
 import type { Gate, MaskStats } from './smooth'
-import { count, FACE, HANDS, need } from './users'
+import { count, FACE, HANDS, need, setPoints } from './users'
 import { coverFit } from './xf'
 import SegmentWorker from './segment.worker.ts?worker' // classic (G1): see vite.config's worker.format
 import type { FromWorker, ModelId, PtsScript, ToWorker } from './segment.worker'
@@ -170,6 +170,17 @@ export function setVideo(on: boolean) {
   cam.video = on
   publish()
 }
+
+const PTS_KEY = 'vjw.camPoints'
+/** The points switch (tracking rev 2 §R5, D11; the Camera menu row, no key, no pad): the store, vjw.camPoints ('1', or
+ *  no key) and users.ts setPoints, which nothing else calls. Off → need() 0 → the lane retires → stop(pts). */
+export function setCamPoints(on: boolean) {
+  store.patch({ camPoints: on })
+  if (on) globalThis.localStorage?.setItem(PTS_KEY, '1')
+  else globalThis.localStorage?.removeItem(PTS_KEY)
+  setPoints(on)
+}
+if (globalThis.localStorage?.getItem(PTS_KEY) === '1') setCamPoints(true) // at import; a missing key = off, the default
 /** Upload path A/B (D1): &upload=frame|video, per-frame ms of the last ~10 s, cam.tex upload times (the probe's
  *  "the image holds"), rVFC captureTime presence (env). */
 export const camStat = { path: 'video', ms: [] as number[], at: [] as number[], captureTime: false }
@@ -198,7 +209,7 @@ export const camMask = {
  *  next spawn only (`dead` to every spawn). */
 export const camHost = { model: 'multiclass' as ModelId, delegate: 'GPU' as 'CPU' | 'GPU', base: import.meta.env.BASE_URL, recycleMs: RECYCLE_MS, fault: '', ptsScript: undefined as PtsScript | undefined, ptsFault: '' }
 /** The points lane for the probe (CP3): hosts spawned, frames posted, reply times (main clock), the model's ms (worker
- *  clock), its last failure (cam.error stays the mask's). */
+ *  clock), its last failure until the next good reply, as the store's ptsError (cam.error stays the mask's). */
 export const camPts = { hosts: 0, frames: 0, ts: [] as number[], ms: [] as number[], error: null as string | null }
 /** The points' slots (points.ts): onPoints steps them, tick() moves their `on`. */
 export const pts = P.create()
@@ -314,6 +325,7 @@ const ptsLane: Lane = {
   onStop: () => P.stop(pts),
   onFail: (why) => {
     camPts.error = why
+    store.patch({ ptsError: why }) // the Camera menu's line under the points switch
   },
 }
 
@@ -366,6 +378,8 @@ function onPoints(h: Host, m: P.PointsMsg) {
   // no frame size, so no step (a 0 size makes NaN points)
   if (h !== ptsLane.slot || !cam.w) return
   ptsLane.failAt = null // a good reply (K-1)
+  camPts.error = null
+  store.patch({ ptsError: null }) // a no-change patch is skipped
   P.step(pts, m, t, cam.w, cam.h)
   const gone = ~need()
   if (gone & HANDS) for (const o of [pts.handL, pts.handR]) P.ran(o, false, t)

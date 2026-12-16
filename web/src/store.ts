@@ -51,6 +51,10 @@ export interface UiSnapshot {
   // vjw.camOverlay and vjw.camLook; camera/overlay.ts reads both at import (setCamOverlay, setCamLook)
   camOverlay: boolean
   camLook: string
+  // The hand + face points switch (tracking rev 2 §R5, D11): one Camera menu row, kept in vjw.camPoints; camera.ts
+  // setCamPoints. ptsError: the points host's last failure, null after the next good points message
+  camPoints: boolean
+  ptsError: string | null
   armedSet: number | null // the set list's (ui/SetList.tsx): the armed set's index in library.sets(); null: the playlist plays
   cue: string // its cue on stage as the bar reads it (setlist.ts readout), 4×/s; '' unarmed
   browse: boolean // the preset browser (ui/Presets.tsx): key W or the bar picker's Browse; Esc, W or a pick closes it
@@ -67,7 +71,7 @@ let snap: UiSnapshot = {
   hold: false, recording: false, quality: '60-adaptive', scale: 1, drops: 0, compiling: null, debug: null, debugSync: null,
   panel: false, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
   editor: false, shader: false, cameras: [], camera: null, camLive: false, camVideo: true, camError: null, camFail: null,
-  clip: false, clipHint: false, muted: [], text: true, camOverlay: false, camLook: '', armedSet: null, cue: '', browse: false,
+  clip: false, clipHint: false, muted: [], text: true, camOverlay: false, camLook: '', camPoints: false, ptsError: null, armedSet: null, cue: '', browse: false,
   analysisView: false, autopilot: AUTOPILOT, due: Infinity, notice: null, profile: 'light', profilePicked: false,
 }
 const subs = new Set<() => void>()

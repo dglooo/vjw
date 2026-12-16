@@ -1,6 +1,6 @@
 # Plan: camera point tracking · part k: steps S4.1, S4.2 (CP4, the page contract 1 of 2)
 
-### S4.1 [ ] The points switch: `vjw.camPoints`, one Camera menu row
+### S4.1 [x] The points switch: `vjw.camPoints`, one Camera menu row
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rev 2 §R5 (D11): one app-wide switch, off by default, persisted. No key, no MIDI pad.
 - **Files:** `web/src/store.ts`, `web/src/camera/camera.ts`, `web/src/ui/Overlay.tsx`.
@@ -14,6 +14,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** none new in node. T-PT-SW (S2.1) pins the gate. Row `points-off` + `--control` (S5.3) pins the default and the key.
 - **Done:** GATES. One browser check on a fresh profile: the row reads off and the key is absent; with a claim held from the console (`usePoints(3)`), `__cam.pts().hosts` stays 0; a click → 1; a reload → still on; a click → `__cam.idle()[1]` true within 1 s.
 - **Depends:** S3.3 merged and CP3 passed. **npm deps:** none. **Donor:** none.
+- **L11 done (part `_o`, lead edit):** `sourceGroups(custom, points = true)` in `bind.ts` (test `L11` in `bind.test.ts`); `Panel.tsx` and `SourcesTab.tsx` pass the store's `camPoints`. Switch off: 13 groups in both, no `hands` / `face`; on: 15.
+- **Changed during implementation:** (1) At import only a `'1'` key is applied (`setCamPoints(true)`); a missing key keeps the default off and nothing is written at import, as `overlay.ts` (its test's `localStorage` stub has no `removeItem`). (2) The error line shows while `camPoints && camLive`, as `camLine` gates `camError` on `camLive`; text `Points stopped (<why>), retrying`, a `Model missing` message as is. (3) The Scene tab select keeps both point groups for a binding already on a point id (`pointBits(b.source) > 0`), so the select shows its real source and not the first option. (4) A good reply also clears `camPts.error` (part `_j`: deferred to S4.1).
 
 ### S4.2 [ ] Toy channel kinds `hands` / `face` + `fx/lib/points.glsl`
 Invoke the `ponytail` skill (full) before writing code.
