@@ -1,6 +1,6 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
-// overlay-8hz, overlay-8hz-off and overlay-survive (S1.6). From web/:
+// overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4). From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
 // (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
@@ -57,6 +57,13 @@ function steps(xs, h = STEP) {
  *  steps(), so these windows cover them all; maxSteps = the rule's count. */
 const windows = (xs, w = 1) => xs.map((a) => ({ t: a.t, n: steps(xs.filter((b) => b.t >= a.t && b.t <= a.t + w)) }))
 const maxSteps = (xs, w = 1) => Math.max(0, ...windows(xs, w).map((x) => x.n))
+
+/** T-FAIL1b's rule: of samples [{ t, y }], per whole second from the first, the samples whose luma differs from the one
+ *  before; the least of those counts (a stalled stage: 0). */
+function movesPerS(xs) {
+  const s = (x) => Math.floor(x.t - xs[0].t)
+  return Math.min(...Array.from({ length: Math.max(1, s(xs.at(-1))) }, (_, i) => xs.filter((x, j) => j && s(x) === i && x.y !== xs[j - 1].y).length))
+}
 
 /** A probe pixel: #ff00ff within 8 per channel (matrix §1). Self-contained: probeShare() runs its source in the page. */
 const isProbe = (r, g, b) => r >= 247 && g <= 8 && b >= 247
@@ -115,6 +122,10 @@ async function audio(server) {
  *  BLOCKED. Then Start, unless the audio context already runs. */
 async function open(page, port) {
   await page.goto(`http://localhost:${port}/?debug`)
+  await ready(page)
+}
+/** open() after the navigation (overlay-ctx: the app's own reload). */
+async function ready(page) {
   await page.waitForFunction(() => window.__cam, null, { timeout: 60_000 })
   const one = await page.evaluate(async () => {
     const before = window.__cam
@@ -266,6 +277,12 @@ const probeShare = (page, rect = { x: 0, y: 0, w: 1, h: 1 }) =>
       ),
     { rect, src: String(isProbe) },
   )
+/** probeShare() of the whole stage, again and again for `seconds`: one read per round trip, about every other frame. */
+async function probes(page, seconds) {
+  const out = []
+  for (const t0 = Date.now(); Date.now() - t0 < seconds * 1000; ) out.push(await probeShare(page))
+  return out
+}
 
 /** open() with the camera overlay on (plan S1.6): an init script stores vjw.camOverlay '1' and vjw.camLook `look` before
  *  the app reads them; then `patch` goes into the page's LOOKS[look] (plain objects, read every frame). */
@@ -299,7 +316,8 @@ function selftest() {
   const ramps = maxSteps(at(241, (t) => 0.2 + 0.4 * (Math.floor(t / 0.5) % 2 ? 1 - ramp(t) : ramp(t)))) // 4 s
   const dip = steps(at(31, (t) => 0.2 + t - (t > 0.25 && t < 0.3 ? t - 0.2 : 0))) // 0.2 → 0.7, a .05 dip at 0.25 s
   const probe = [isProbe(255, 0, 255), isProbe(247, 8, 247), !isProbe(246, 0, 255), !isProbe(255, 9, 255), !isProbe(255, 0, 246)]
-  return { square, ramps, dip, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean) } }
+  const moves = [movesPerS(at(121, (t) => (t < 1 ? 0.3 : t))), movesPerS(at(121, (t) => t))] // still in the first second; moving
+  return { square, ramps, dip, moves, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0 } }
 }
 
 const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
@@ -650,6 +668,141 @@ async function overlaySurvive({ page, port, mjpeg, control }) {
   }
 }
 
+// S2.4 rows: look card with the probe backdrop over SCENE, the fake camera live (card cuts the person: no picture, no plate).
+const PROBE = { backdrop: [1, 0, 1, 1] } // #ff00ff: isProbe
+const plateOn = (page, row) =>
+  page.waitForFunction(() => __run.overlay.camOverlayDrawn(), null, { timeout: 15_000 }).then(
+    () => page.waitForTimeout(700), // k = 1 settles (GAP + RAMP)
+    () => {
+      throw blocked(`${row}: no plate on stage in 15 s`)
+    },
+  )
+
+// T-OV5d: no overlay on the editor screens. The meter first (E3's no-press run): G_READ s of reads with no key, each must
+// hold the probe, else BLOCKED. Then KeyG (on a scene with no Shadertoy the editor cuts to a new draft, whose palette never
+// reaches #ff00ff), and from G_WAIT s after the press G_READ s of reads. PASS: no probe pixel in any.
+// --control (E3): the served overlay.ts never sees an editor screen, so the probe stays. Exit 0 = the control caught it
+// (the runner's --control rule); a crash or a timeout exits 1, never 0.
+const G_WAIT = 0.7 // s: GAP + RAMP, the longest a ramp down can wait and run
+const G_READ = 1
+const G_MUTANT = ['/src/camera/overlay.ts', 'editing: s.editor || s.shader', 'editing: false']
+async function overlayG({ page, port, mjpeg, control }) {
+  const served = control && (await mutant(page, ...G_MUTANT))
+  await overlayOn(page, port, 'card', PROBE)
+  const replaced = served ? served() : 0
+  const { label, fake } = await camera(page, mjpeg)
+  await hold(page, SCENE)
+  await plateOn(page, 'overlay-G')
+  const before = await probes(page, G_READ)
+  if (!before.every((x) => x > 0)) throw blocked(`overlay-G: no probe in a read with no key (${before.filter((x) => !(x > 0)).length} of ${before.length})`)
+  const t0 = Date.now()
+  await page.keyboard.press('KeyG')
+  await page.waitForFunction(() => __run.store.getSnapshot().shader, null, { timeout: 2000 }).catch(() => {
+    throw blocked('overlay-G: G opened no shader editor')
+  })
+  await page.waitForTimeout(Math.max(0, t0 + G_WAIT * 1000 - Date.now()))
+  const after = await probes(page, G_READ)
+  const { renderer, edited } = await page.evaluate(() => ({ renderer: __run.caps.renderer, edited: __run.store.getSnapshot().edited }))
+  const seen = after.filter((x) => x > 0)
+  return {
+    renderer,
+    label,
+    look: 'card',
+    scene: SCENE,
+    onG: edited, // the scene the editor shows
+    mutant: replaced,
+    before: { reads: before.length, min: r4(Math.min(...before)) }, // probe share of the stage, no key
+    after: { reads: after.length, withProbe: seen.length, max: r4(Math.max(0, ...after)) }, // from G_WAIT after G
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...(control ? { probeStays: seen.length > 0 } : { noProbe: !seen.length }) },
+  }
+}
+
+// T-CTX1: a lost context reloads the page (app.ts's webglcontextlost handler); the overlay is back on, in its look, from
+// vjw.camOverlay / vjw.camLook, which the app's own setters wrote here. The probe goes into the served overlay.ts (no tree
+// change), so the reloaded page draws it from its first frame. The reloaded app reopens the saved camera at Start (camera.ts
+// decision 7); headless Chrome runs the audio context at load, so Start needs no click here. PASS: a new document, the
+// overlay on in card, and a read with the probe and the slot set within BACK_S of the reload's navigation start.
+const PROBE_CARD = ['/src/camera/overlay.ts', 'export const RAMP', `Object.assign(LOOKS.card, ${JSON.stringify(PROBE)});\nexport const RAMP`]
+const BACK_S = 2
+async function overlayCtx({ page, port, mjpeg }) {
+  const served = await mutant(page, ...PROBE_CARD)
+  await open(page, port)
+  served()
+  const { label, fake } = await camera(page, mjpeg)
+  await hold(page, SCENE)
+  await page.evaluate(() => {
+    __run.overlay.setCamLook('card')
+    __run.overlay.setCamOverlay(true)
+  })
+  await plateOn(page, 'overlay-ctx')
+  const before = await probeShare(page)
+  if (!(before > 0)) throw blocked('overlay-ctx: no probe on the plate before the loss')
+  const load = page.waitForEvent('load', { timeout: 30_000 }).then(
+    () => true,
+    () => false,
+  )
+  const ext = await page.evaluate(() => {
+    window.__old = 1 // gone in a new document
+    const x = document.getElementById('stage').getContext('webgl2').getExtension('WEBGL_lose_context')
+    x?.loseContext()
+    return !!x
+  })
+  if (!ext) throw blocked('overlay-ctx: no WEBGL_lose_context')
+  const reloaded = (await load) && (await page.evaluate(() => window.__old === undefined))
+  if (reloaded) await ready(page) // the app's modules again, then Start
+  const readsFrom = reloaded ? await page.evaluate(() => performance.now()) : null // ms from the reload's navigation start
+  let backAt = null // the same clock: the first read with the plate, so an upper bound
+  for (const t0 = Date.now(); reloaded && backAt === null && Date.now() - t0 < 10_000; ) {
+    if ((await probeShare(page)) > 0 && (await page.evaluate(() => __run.overlay.camOverlayDrawn()))) backAt = await page.evaluate(() => performance.now())
+  }
+  const after = reloaded ? await page.evaluate(() => ({ renderer: __run.caps.renderer, on: __run.store.getSnapshot().camOverlay, look: __run.store.getSnapshot().camLook })) : {}
+  return {
+    renderer: after.renderer,
+    label,
+    scene: SCENE,
+    before: r4(before),
+    reloaded,
+    store: { camOverlay: after.on, camLook: after.look },
+    readsFrom: readsFrom && Math.round(readsFrom),
+    backAt: backAt && Math.round(backAt),
+    checks: { gpu: !!after.renderer && !SOFTWARE.test(after.renderer), fakeCamera: fake, reloaded, on: after.on === true, look: after.look === 'card', back: backAt !== null && backAt <= BACK_S * 1000 },
+  }
+}
+
+// T-FAIL1b (M4): a failed link (C7) leaves today's stage. The served overlay.ts carries a broken FS (never in the tree), so
+// program() answers null at import. SCENE with the fake camera and the overlay off: its luma must move in every second of
+// FAIL_S, else BLOCKED (a still scene can't show a stalled stage). Then the overlay on through the app's setters, look card
+// with the probe. PASS: over FAIL_S the luma moves in every second, no read holds the probe, the slot is never set.
+const FAIL_S = 2
+const FAIL_MUTANT = ['/src/camera/overlay.ts', 'outColor = vec4(mix(', 'outColor = vec4(mixx(']
+async function overlayFail({ page, port, mjpeg }) {
+  const served = await mutant(page, ...FAIL_MUTANT)
+  await open(page, port)
+  const replaced = served()
+  const { label, fake } = await camera(page, mjpeg)
+  await hold(page, SCENE)
+  const off = await sample(page, FAIL_S)
+  if (!(movesPerS(off) >= 1)) throw blocked(`overlay-fail: ${SCENE}'s luma is still with the overlay off (M4)`)
+  await page.evaluate((patch) => {
+    Object.assign(__run.overlay.LOOKS.card, patch)
+    __run.overlay.setCamLook('card')
+    __run.overlay.setCamOverlay(true)
+  }, PROBE)
+  const [xs, shares] = await Promise.all([sample(page, FAIL_S), probes(page, FAIL_S)])
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  return {
+    renderer,
+    label,
+    look: 'card',
+    scene: SCENE,
+    mutant: replaced,
+    off: { frames: off.length, movesPerS: movesPerS(off) },
+    on: { frames: xs.length, movesPerS: movesPerS(xs), slotSet: xs.filter((x) => x.on).length, probeReads: shares.length, probeMax: r4(Math.max(0, ...shares)) },
+    frameMs: frameMs(xs),
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, moves: movesPerS(xs) >= 1, noProbe: shares.every((x) => x === 0), noSlot: xs.every((x) => !x.on) },
+  }
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -658,6 +811,9 @@ const ROWS = {
   'overlay-8hz': { run: (o) => base8hz(o, WHITE), browser: true, control: true },
   'overlay-8hz-off': { run: (o) => base8hz(o, { ...WHITE, person: 'off' }), browser: true, control: true },
   'overlay-survive': { run: overlaySurvive, browser: true, control: true },
+  'overlay-G': { run: overlayG, browser: true, control: true },
+  'overlay-ctx': { run: overlayCtx, browser: true },
+  'overlay-fail': { run: overlayFail, browser: true },
 }
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
