@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "id": "points-toy",
+  "name": "Points toy",
+  "star": false,
+  "layers": [
+    {
+      "gen": {
+        "ref": "toy/points-toy",
+        "code": "// Points toy (camera tracking S5.2): the camera, dimmed, under its tracked points: the bones of both hands, the face\n// mesh, a line from each fingertip to its twin on the other hand, and a soft glow. Camera menu: Hand + face points on.\n// Every light is a colour × one presence `a` (0..1) or × two of them: no place, depth or sound sets a light level.\n// Credit: VeeJay Wizard, own work\n// @common\n#include <points>\nconst float DIM = 0.35; // the camera picture's share\nconst vec3 GLOW = vec3(0.25, 0.62, 0.65); // the glow at the frame's rim, both hands and the face on\nconst vec3 LEFT = vec3(1.0, 0.6, 0.1), RIGHT = vec3(1.0, 0.25, 0.7); // a hand's bones\nconst vec3 LINK = vec3(1.0), MESH = vec3(1.0, 0.95, 0.7); // fingertip to fingertip; the face mesh\n// @image\n// @channel0 camera\n// @channel1 hands\n// @channel2 face\n#include <camera>\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n    vec2 uv = fragCoord / iResolution.xy, p = uv - 0.5;\n    float a = (ptHand(iChannel1, 0, 0).a + ptHand(iChannel1, 1, 0).a + ptFace(iChannel2, 0).a) / 3.0;\n    vec3 cam = texture(iChannel0, camUV(iChannel0, uv)).rgb;\n    fragColor = vec4(DIM * cam + a * GLOW * min(1.0, 0.45 + 2.5 * dot(p, p)), 1.0); // the glow: the whole frame, most at its rim\n}\n// @lines 5206\n// @channel1 hands\n// @channel2 face\n// Line k = id / 2: 0..41 the 21 bones of the left hand, then of the right; 42..46 the fingertip links; 47..2602 the\n// face mesh's 2556 edges. `end`: which end of the line, 0 or 1.\nvoid mainLine(in int id, in int count, out vec3 pos, out float width, out vec4 color) {\n    int k = id / 2, end = id & 1;\n    vec4 t; // this end's point: xy its camera frame uv, a its light\n    if (k < 42) {\n        t = ptHand(iChannel1, k / 21, ptEdge(iChannel1, 2, k % 21)[end]);\n        color.rgb = k < 21 ? LEFT : RIGHT;\n        width = 5.0;\n    } else if (k < 47) {\n        int tip = 4 * (k - 41); // 4, 8, 12, 16, 20: thumb to pinky\n        t = ptHand(iChannel1, end, tip);\n        t.a = ptHand(iChannel1, 0, tip).a * ptHand(iChannel1, 1, tip).a; // lit by both hands\n        color.rgb = LINK;\n        width = 2.5;\n    } else {\n        t = ptFace(iChannel2, ptEdge(iChannel2, 1, k - 47)[end]);\n        t.a *= 0.3; // faint: the mesh is dense, and an inner edge is listed twice\n        color.rgb = MESH;\n        width = 1.5;\n    }\n    pos = vec3((2.0 * ptStage(t.xy) - 1.0) * vec2(iResolution.x / iResolution.y, 1.0), 0.0);\n    color.a = t.a;\n}",
+        "credit": "VeeJay Wizard, own work"
+      },
+      "fx": [],
+      "blend": "normal",
+      "opacity": 1,
+      "speed": 1,
+      "res": 1
+    }
+  ]
+}

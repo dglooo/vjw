@@ -3,7 +3,7 @@ import { SOURCE_IDS, type Binding } from './bind'
 import { parseScene, type LayerDoc, type NodeDoc, type SceneDoc } from './doc'
 import { docs, MUSIC_TIME, newShader, toyCode } from './edit'
 import { catalog } from './fx/catalog'
-import { DRAW_REF } from './fx/toy'
+import { DRAW_REF, readsPoints, splitToy } from './fx/toy'
 import { finish } from './gl/finish'
 import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
@@ -358,6 +358,16 @@ test('T-PT10 a points scene (a toy reading hands, a pinchL binding) sits out unl
 
 test('T-PT-LIB no built-in scene needs the camera points', () => {
   expect(BUILTIN.filter(needsPoints).map((d) => d.id)).toEqual([])
+})
+
+test('P-TOY1 scripts/points-toy.json (the runner\'s and the S7 check\'s scene): Import takes it; a points scene whose passes read the hands and the face', async () => {
+  const fsId = 'node:fs' // the app tsconfig has no node types (presets.test.ts)
+  const { readFileSync } = (await import(/* @vite-ignore */ fsId)) as { readFileSync(p: URL, enc: 'utf8'): string }
+  const lib = await loaded()
+  expect(await lib.importFile(file(readFileSync(new URL('../scripts/points-toy.json', import.meta.url), 'utf8')))).toBeNull() // parseLibrary + checkScene
+  const toy = lib.get('points-toy')!
+  expect(needsPoints(toy)).toBe(true)
+  expect(readsPoints(splitToy(toy.layers[0].gen.code!, new Map()).passes)).toBe(3) // users.ts HANDS | FACE
 })
 
 test('corrupt built-in stars in localStorage: the built-ins keep their own', async () => {
