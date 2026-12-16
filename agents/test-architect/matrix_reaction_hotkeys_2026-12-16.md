@@ -10,6 +10,7 @@
 ## Freshness
 - 2026-12-16, test-architect, matrix mode. Source commit `7eaf099` (branch `dev`).
 - Read: `thoughts/spec_reaction_hotkeys.md` (R1–R7); `STATE.md` HEAD line "LEAD PICK 2026-12-16: Variant A rev 2" (D13, D14, D15 yes; D4, D11 in; D12 dropped; GAP .5 s; N1–N5 binding); design `design_reaction_hotkeys_2026-12-16_g.md` (rev 1 IDs) and `_response_c/_d/_f/_g/_h/_i/_j/_k/_l/_m`; skeptic `skeptic_reaction_hotkeys_2026-12-16_recheck_b.md` (N1–N5); runner `web/scripts/overlay-runner.mjs` (`ROWS` at :1521, `steps` at :42, `press` at :311, `selftest` at :323); tests `web/src/camera/overlay.test.ts`, `web/src/midi.test.ts:165`, `web/src/audio/donor.test.ts:457`, `web/src/gl/post.test.ts`, `web/src/ui/bar.test.ts`, `web/src/camera/points.test.ts`.
+- **Amended 2026-12-16 by S4 coverage §5 A–H** (`coverage_reaction_hotkeys_2026-12-16.md`), binding through plan part `_s`: where a line here and §5 disagree, §5 wins.
 - Not yet existing (to be created by the coder): `web/src/reactions.ts`, `web/src/lightGate.ts` and their tests. Existing `tests` named here are verified by grep at this commit.
 
 ## §1 Strategy

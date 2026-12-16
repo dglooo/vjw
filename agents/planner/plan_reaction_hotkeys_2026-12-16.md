@@ -40,6 +40,7 @@ A pointer to part `_x` also covers its continuation `_x2`.
 | `_p` | matrix entry → home |
 | `_q` | dispatch order, tracking locks, `## Gate record` |
 | `_r`, `_r2` | plan choices, research gaps, checked facts; matrix notes, hardening lines |
+| `_s` | lead edits K1–K9 after S4 coverage (binding); coverage §5 A–H bind the matrix |
 
 ## Words used in every step
 - **GATES** = `cd web && npm run lint && npm run typecheck && npm test`.
