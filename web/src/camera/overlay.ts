@@ -11,7 +11,7 @@ import { draw, program, setStageOverlay, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
-import { cam } from './camera'
+import { cam, camPlateMs, timed } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { coverFit } from './xf'
 
@@ -207,7 +207,7 @@ store.patch({ camOverlay: globalThis.localStorage?.getItem(ON_KEY) === '1', camL
 
 let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
 let drawn = false // the engine's slot is set
-const plate = (uRes: number[], scene: WebGLTexture) => drawPlate(LOOKS[sw.shown], sw.k, uRes, scene)
+const plate = (uRes: number[], scene: WebGLTexture) => timed(camPlateMs, () => drawPlate(LOOKS[sw.shown], sw.k, uRes, scene)) // S3.2: a GL timer under ?camtimer
 
 /** One frame of the overlay (app.ts: after camTick, before render; `t` real seconds): the switch over the store and
  *  the camera picture (native/camera's `hidden` rule, inverted), the mask handle, and the stage slot, set when k leaves

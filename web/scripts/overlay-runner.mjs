@@ -1,14 +1,16 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
 // overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
-// overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1). From web/:
+// overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2).
+// From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
-// Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
-// (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
-// remade or fetched when missing. --root serves another tree's web/ (it needs its own node_modules and
-// public/mediapipe); fixtures, outputs and pin.base.json stay in this script's tree.
+// Exit 0 PASS, 1 FAIL, 2 BLOCKED, 3 UNKNOWN (a reported number is missing). The last stdout line is the row's JSON,
+// also in scratchpad/overlay-runner/<row>/ (<row>.json; <row>.control.json with --control); progress goes to stderr.
+// Fixtures in scratchpad/ (git-ignored) are remade or fetched when missing. --root serves another tree's web/ (it needs
+// its own node_modules and public/mediapipe); fixtures, outputs and pin.base.json stay in this script's tree.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { loadavg } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -119,10 +121,10 @@ async function audio(server) {
 
 // --- page helpers (later rows use them too) ---
 
-/** The app at /?debug; window.__run = its own module instances. Tripwire (plan _b "App access"): one app instance, or
+/** The app at /?debug (+ `flags`); window.__run = its own module instances. Tripwire (plan _b "App access"): one app instance, or
  *  BLOCKED. Then Start, unless the audio context already runs. */
-async function open(page, port) {
-  await page.goto(`http://localhost:${port}/?debug`)
+async function open(page, port, flags = '') {
+  await page.goto(`http://localhost:${port}/?debug${flags}`)
   await ready(page)
 }
 /** open() after the navigation (overlay-ctx: the app's own reload). */
@@ -1207,6 +1209,166 @@ async function overlayStill({ page, port, mjpeg, control, dir }) {
   }
 }
 
+// S3.2 rows: the numbers, reported, never gated (no ms value passes or fails). A missing number: verdict UNKNOWN (exit 3).
+const r2 = (x) => Math.round(x * 100) / 100
+const loadAvg = () => r2(loadavg()[0]) // the 1-min load average: another lane may load the machine
+/** p50 and p95 of ms samples (nearest rank), null without any. */
+const p50p95 = (xs) => (xs.length ? { p50: r4(pct(xs, 0.5)), p95: r4(pct(xs, 0.95)), n: xs.length } : null)
+/** BLOCKED on a software renderer (plan S3.2: exit 2); else the renderer string. */
+async function hardware(page, row) {
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  if (!renderer || SOFTWARE.test(renderer)) throw blocked(`${row}: software renderer (${renderer})`)
+  return renderer
+}
+
+// T-COST1 (_response_d §R4, C2): profile Light, look card off and on over COST_SCENES, COST_S s each arm, the track
+// looping, the fake camera live (off: the picture uploads, no worker, no plate). COST_SCENES: the 3 heaviest non-camera
+// built-ins by the engine's billed ms (gpuMs: the median of its last RING timer results), from a one-off scan on the M4
+// (2026-12-16: every non-camera built-in, 1.5 s each with the track, Light; COST_PICK). Per arm, after COST_WARM s (on:
+// once the plate is drawn and the mask is in): the governor reset (scale = Light's max, drops 0), then COST_S s. JSON
+// per arm: late frames (governor.drops), the camera GL ms around tick's camera GL (__cam.gpuMs) and the plate pass's
+// (__cam.plateMs), both p50 and p95, timed under ?camtimer (camera.ts), the scene's billed ms and the scale at the
+// arm's end, and `load` (loadAvg).
+const COST_SCENES = ['builtin:vs3-citadel', 'builtin:vs3-idol', 'builtin:vs3-pearl']
+const COST_PICK = 'scan 2026-12-16 of 242 non-camera built-ins, billed ms: vs3-citadel 22.3, vs3-idol 20.9, vs3-pearl 20.5 (next vs3-spiral 19.8; median 1.5)'
+const COST_S = 60
+const COST_WARM = 3
+async function overlayCost({ page, port, mjpeg }) {
+  await open(page, port, '&camtimer')
+  const renderer = await hardware(page, 'overlay-cost')
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  const profile = await page.evaluate(() => {
+    if (__run.store.getSnapshot().profile !== 'light') __run.app.switchProfile()
+    __run.overlay.setCamLook('card')
+    return __run.store.getSnapshot().profile
+  })
+  await loadTrack(page, WAV)
+  await page.evaluate(() => (__run.input.player.loop = true)) // the fixture is shorter than an arm
+  const { label, fake } = await camera(page, mjpeg)
+  const arms = []
+  for (const id of COST_SCENES) {
+    await hold(page, id)
+    for (const on of [false, true]) {
+      console.error(`overlay-cost: ${id}, card ${on ? 'on' : 'off'}`)
+      await page.evaluate((on) => __run.overlay.setCamOverlay(on), on)
+      if (on) {
+        await plateOn(page, 'overlay-cost')
+        await page.waitForFunction(() => __run.camera.cam.stats.area > 0, null, { timeout: 30_000 }).catch(() => {
+          throw blocked('overlay-cost: no mask in 30 s')
+        })
+      }
+      await page.waitForTimeout(COST_WARM * 1000)
+      const a = await page.evaluate(
+        async ({ id, wait }) => {
+          const { app, store, overlay } = __run
+          const engine = await import('/src/gl/engine.ts')
+          __cam.gpuMs.length = __cam.plateMs.length = 0
+          app.governor.reset()
+          await new Promise((ok) => setTimeout(ok, wait))
+          const held = store.getSnapshot().edited === id
+          return { late: app.governor.drops, gpu: [...__cam.gpuMs], plate: [...__cam.plateMs], scale: app.governor.scale, billed: engine.gpuMs.get(id) ?? null, held, drawn: overlay.camOverlayDrawn() }
+        },
+        { id, wait: COST_S * 1000 },
+      )
+      arms.push({ scene: id, card: on, late: a.late, gpuMs: p50p95(a.gpu), plateMs: p50p95(a.plate), billedMs: a.billed === null ? null : r4(a.billed), scale: r4(a.scale), load: loadAvg(), held: a.held, drawn: a.drawn })
+    }
+  }
+  await page.evaluate(() => __run.overlay.setCamOverlay(false))
+  // off: no plate is drawn, so plateMs is no number there
+  const unknown = arms.flatMap((a) => [['late', a.late], ['gpuMs', a.gpuMs], ...(a.card ? [['plateMs', a.plateMs]] : [])].filter(([, v]) => v === null || v === undefined).map(([k]) => `${a.scene} ${a.card ? 'on' : 'off'} ${k}`))
+  return {
+    renderer,
+    label,
+    profile,
+    look: 'card',
+    seconds: COST_S,
+    pick: COST_PICK,
+    arms,
+    unknown,
+    checks: { fakeCamera: fake, light: profile === 'light', held: arms.every((a) => a.held), drawn: arms.every((a) => a.drawn === a.card) },
+  }
+}
+
+// T-G1 (_response_b C10, decides D7): look card over STILL (no camera layer: the overlay is the only mask user). G1 =
+// the time from a KeyC press (overlay off → on) to the first frame whose mask mean (__cam.readMask, read in each frame
+// after the app's draw) is ≥ half the settled mean (the median of the last G1_SETTLE s of G1_S s after the press).
+// Three starts, each a KeyC press: cold (the page's first worker), after a visit to G (KeyC off and the worker gone,
+// then G opened and closed by Esc), after the camera off and on (KeyC off and the worker gone, then Off and the fake
+// camera again). The meter: each press finds no worker and a mask below half the settled mean, else BLOCKED.
+const G1_S = 10
+const G1_SETTLE = 2
+/** KeyC (the overlay off), then the worker gone: camera.ts retires it once the plate is off and zeroes the mask. */
+async function overlayOff(page) {
+  await page.keyboard.press('KeyC')
+  await page.waitForFunction(() => !__run.store.getSnapshot().camOverlay && !__run.overlay.camOverlayDrawn() && __run.camera.camMask.model === null, null, { timeout: 10_000 })
+}
+/** One start: the frame clock is set first, then KeyC (the overlay on). Its keydown time is t = 0 (the page's clock). */
+async function g1(page, start) {
+  if (await page.evaluate(() => __run.store.getSnapshot().camOverlay || __run.camera.camMask.model !== null)) throw blocked(`overlay-g1 ${start}: the overlay or a worker is on before the press`)
+  await page.evaluate((end) => {
+    window.__g1 = new Promise((done) => {
+      const xs = []
+      let t0 = null
+      addEventListener('keydown', (e) => e.code === 'KeyC' && (t0 ??= performance.now()), { capture: true })
+      const frame = () => {
+        const t = performance.now()
+        if (t0 !== null) {
+          const { data } = __cam.readMask()
+          let m = 0
+          for (const v of data) m += v
+          xs.push({ t: t - t0, m: m / (255 * data.length) })
+          if (t - t0 >= end) return done(xs)
+        }
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    })
+  }, G1_S * 1000)
+  await page.keyboard.press('KeyC')
+  const xs = await page.evaluate(() => window.__g1)
+  const settled = pct(xs.filter((x) => x.t >= (G1_S - G1_SETTLE) * 1000).map((x) => x.m), 0.5)
+  if (!(xs[0].m < settled / 2)) throw blocked(`overlay-g1 ${start}: the mask at the press (${r4(xs[0].m)}) is not below half the settled mean (${r4(settled)})`)
+  const first = xs.find((x) => x.m >= settled / 2)
+  return { start, ms: first ? Math.round(first.t) : null, settled: r4(settled), atPress: r4(xs[0].m), frames: xs.length }
+}
+async function overlayG1({ page, port, mjpeg }) {
+  await open(page, port)
+  const renderer = await hardware(page, 'overlay-g1')
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  await page.evaluate(() => __run.overlay.setCamLook('card'))
+  const { label, fake } = await camera(page, mjpeg)
+  await hold(page, STILL)
+  const starts = [await g1(page, 'cold')]
+  await overlayOff(page)
+  await page.keyboard.press('KeyG')
+  await page.waitForFunction(() => __run.store.getSnapshot().shader, null, { timeout: 5000 }).catch(() => {
+    throw blocked('overlay-g1: G opened no shader editor')
+  })
+  await page.waitForTimeout(1000)
+  await page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))) // the app's own handler
+  await page.waitForFunction(() => !__run.store.getSnapshot().shader)
+  await hold(page, STILL) // G cut to a draft
+  starts.push(await g1(page, 'after G'))
+  await overlayOff(page)
+  await page.evaluate(() => __run.camera.selectCamera('off'))
+  await page.waitForFunction(() => !__run.camera.cam.live)
+  const again = await camera(page, mjpeg)
+  starts.push(await g1(page, 'after camera off and on'))
+  await page.evaluate(() => __run.overlay.setCamOverlay(false))
+  const [cold, afterG, afterCamera] = starts.map((s) => s.ms)
+  return {
+    renderer,
+    label,
+    look: 'card',
+    scene: STILL,
+    g1: { cold, afterG, afterCamera }, // ms
+    starts,
+    load: loadAvg(),
+    unknown: starts.filter((s) => s.ms === null).map((s) => s.start),
+    checks: { fakeCamera: fake && again.fake },
+  }
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -1222,6 +1384,8 @@ const ROWS = {
   'overlay-rec': { run: overlayRec, browser: true, control: true },
   'overlay-rows': { run: overlayRows, browser: true, control: true },
   'overlay-still': { run: overlayStill, browser: true, control: true },
+  'overlay-cost': { run: overlayCost, browser: true },
+  'overlay-g1': { run: overlayG1, browser: true },
 }
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
@@ -1272,7 +1436,7 @@ try {
   if (opt.capture && (!r.capture || opt.control)) throw blocked(`${row} has no --capture${opt.control ? ' with --control' : ''}`)
   mkdirSync(dir, { recursive: true })
   report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control, capture: !!opt.capture, sha }) : await r.run()
-  verdict = Object.values(report.checks).every(Boolean) ? 'PASS' : 'FAIL'
+  verdict = !Object.values(report.checks).every(Boolean) ? 'FAIL' : report.unknown?.length ? 'UNKNOWN' : 'PASS'
 } catch (e) {
   verdict = e.blocked ? 'BLOCKED' : 'FAIL'
   report.error = e.message ?? String(e)
@@ -1280,4 +1444,4 @@ try {
 const line = JSON.stringify({ row, verdict, sha, renderer: report.renderer ?? null, control: !!opt.control, capture: !!opt.capture, ...report })
 if (existsSync(dir)) writeFileSync(join(dir, `${row}${opt.control ? '.control' : opt.capture ? '.capture' : ''}.json`), `${line}\n`)
 console.log(line)
-process.exit({ PASS: 0, FAIL: 1, BLOCKED: 2 }[verdict])
+process.exit({ PASS: 0, FAIL: 1, BLOCKED: 2, UNKNOWN: 3 }[verdict])
