@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S2.1 [ ] `reactions.ts`: the table, the state, the ramps
+### S2.1 [x] `reactions.ts`: the table, the state, the ramps
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the pure core of rule I-RK1 rev 2 on the shared record: R2, R3, R6 (design `_b` §B1, `_d`:6-8, `_f`:5-33, `_response_g`:5-11).
 - **Files:** `web/src/reactions.ts` (new), `web/src/reactions.test.ts` (new).
@@ -32,3 +32,10 @@ Invoke the `ponytail` skill (full) before writing code.
 Notes:
 - For the swing count of T-RK2c (c), reuse the counter that the overlay or points tests already use. Do not import the runner script into Vitest.
 - `pitch` stays out of the table: 0 would jump the hue, and `gain()` spares it too (design `_b`:24).
+
+**Changed during implementation:**
+1. T-RK2c (b) also presses a rise (bass back on) in the frame of the waiting fall. It asserts that the fall starts at the opening and the rise at the next one. No other test of this step reaches a frame where both kinds wait, so the Done line's mutant "a rise that starts before a waiting fall" needs it. T-RK2b (S2.2) keeps the seeded sweep.
+2. T-RK2c (b) measures the 0.5 s from the last start (the gate's own measure). The press one frame after that start waits 29 frames.
+3. T-RK2c (c): Digit1 at 0 is the clock's origin and is pressed before frame 0 in both orders. The frame order decides whether Digit4 at 0.5 lands before or after the tick of the gate's opening frame. This gives the two branches of `_response_g`:16 (the press takes the fall back; or the fall runs alone and both rises start at 1.0). Both read 2 swings; the chord mutant reads 4.
+4. The swing counter is a copy of `camera/points.test.ts`'s `runsOf` + `maxRuns`. CP2's command 2 keeps that file unedited, and an import of a test file runs its tests again.
+5. `tick`'s third parameter is named `_i` until S2.2 reads it (tsconfig `noUnusedParameters`). The type is the contract's.
