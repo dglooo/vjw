@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S3.1 [ ] `app.ts` + `camera.ts`: the one record and the frame order
+### S3.1 [x] `app.ts` + `camera.ts`: the one record and the frame order
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** I-LG1 is live. The overlay and the points run on one record, and the vs2 mix holds it (design `_response_c`:8-19, `_response_d`:12-14 and :34-35; N2, N3).
 - **Files:** `web/src/app.ts`, `web/src/camera/camera.ts`.
@@ -26,6 +26,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Depends:** CP1, S2.1 (`RAMP`).
 - **LOCK:** all merged before the dispatch: tracking S4.1 and S4.3 (`camera/camera.ts`), S4.4 (`app.ts`), and S3.5 rung 2 if it was dispatched.
 - **npm deps:** none. **Donor:** none.
+
+**Done (coder, 2026-12-17, Sonnet 5.5):** the camera tick is a module-level function, `camPoints = () => camTick(camNow, lightGate)`, with `camNow` (the frame's rAF ms) set once per frame in `frame()`: no closure per frame. Gates green (109 files, 1388 tests). RUN `smoke`, `overlay-8hz`, `overlay-8hz --control`, `pin`: each exit 0. Browser check on `/?debug`, fake camera: (1) `C` → the overlay drawn at k = 1, `__lightGate.last` = `camOverlaySwitch().started` = 5.1712. (2) analyser → vs2 + `C` in one task at T0: the mix rests at T0 + 2.006 s, the overlay starts at T0 + 2.306 s = 0.300 s after the mix rests; no start on any frame where the mix was off 1. Frame time (overlay up, 5 s): governor.jsMs median 0.70 ms, rAF interval p50 16.7 / p95 16.8 ms. Evidence: the coder's `scratchpad/hotkeys-s3.1/check.json`.
 
 Notes:
 - A lead edit for the tracking plan follows this merge (design `_response_l`:24): the only call form is `P.tick(pts, now / 1000, gate)`. A later tracking step on `camera.ts` or `points.ts` keeps it.
