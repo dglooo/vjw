@@ -26,7 +26,7 @@ Not in this step:
 - F-OFF's twin for a built scene that is cut back in (`gl/live.ts:621`): a hardening line (design `_response_m`:49).
 - The non-⚡ step at the turn to Off and back (design `_d`:27): the row `analyser-8hz` measures it.
 
-### S2.6 [ ] The chip text
+### S2.6 [x] The chip text
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the text half of D7 (design `_e`:35, `_response_h`:36): the audio chip names what the user muted.
 - **Files:** `web/src/ui/bar.ts`, `web/src/ui/bar.test.ts`.
