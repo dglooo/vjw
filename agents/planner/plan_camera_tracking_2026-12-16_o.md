@@ -54,3 +54,7 @@ Source: `agents/test-architect/coverage_camera_tracking_2026-12-16.md` §5 (G1�
 - **S-R1:** UNKNOWN does not block S0.1–S3.3; the CP3 and CP4 tags stay open until S0.0 gives PASS (or a ladder rung holds). S-R4 FAIL route (G8 note) = back to `system-designer`.
 - **Not added:** a 60 s autopilot late-frame run (frame time is reported, never gated).
 
+
+## Lead edits after S2.6 (2026-12-16)
+- **L11 (S4.1):** while `vjw.camPoints` is off, the `hands` and `face` groups are hidden in the Scene tab source picker (`Panel.tsx`) and the Sources tab (`SourcesTab.tsx`). A binding that already names one of the ids still loads and reads idle. Why: points ship OFF (user 2026-12-16); 15 dead meters are clutter. The calibration scene leaves both groups out always (S2.6 follow-up).
+- **L12 (S4.4):** on switch-off the 13 non-`on` ids hold their last value today (`stop()` keeps the points; S2.6 contract wording). S4.4 resets the slots to idle on switch-off (X/Y .5, the rest 0) so the contract rows can read "idle while the points switch is off"; T-PT9 gains the switch-off case.
