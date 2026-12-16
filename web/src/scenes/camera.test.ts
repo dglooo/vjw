@@ -16,9 +16,11 @@ test('U7: native/camera imports in node; cut none, limit 1, gain 1; no flash inp
 })
 
 test('P-FS1: the FS text of native/camera and native/frame, byte for byte', async () => {
-  const [{ camera }, { frame }] = await Promise.all([import('./camera'), import('./frame')])
+  const [{ camera, CAMERA_DIM_EDGE }, { frame, FRAME_REACH, FRAME_LINE }] = await Promise.all([import('./camera'), import('./frame')])
   fs.length = 0
   camera.create(null as never, [1, 1]) // a tile: no camera user (K-11)
   frame.create(null as never)
   expect(fs).toMatchSnapshot()
+  expect(fs[0]).toContain(CAMERA_DIM_EDGE) // each native runs the very chunks the overlay joins
+  expect(fs[1]).toContain(`${FRAME_REACH}\nvoid main() {\n${FRAME_LINE}`)
 })
