@@ -4,7 +4,7 @@
 // overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
 // lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's),
 // points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture);
-// m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report).
+// m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports).
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
 //     [--every <s>] [--limit <n>]
@@ -262,11 +262,12 @@ async function hold(page, id) {
   await page.waitForFunction((id) => __run.store.getSnapshot().edited === id && __run.store.getSnapshot().hold, id)
 }
 
-/** `seconds` of luma samples [{ t (s), y, on }] (plan _b): each animation frame, after the app's draw (still()'s rule,
- *  Shader.tsx), the stage into a 64×36 canvas; y = its mean Rec. 709 luma, 0..1; on = the overlay's slot is set. */
-const sample = (page, seconds) =>
+/** `seconds` of luma samples [{ t (s), y, on, a, v }] (plan _b): each animation frame, after the app's draw (still()'s
+ *  rule, Shader.tsx), the stage into a 64×36 canvas; y = its mean Rec. 709 luma, 0..1; on = the overlay's slot is set;
+ *  a = the track time (s); v = __src[key] (?debug), with a `key`. */
+const sample = (page, seconds, key) =>
   page.evaluate(
-    (ms) =>
+    ({ ms, key }) =>
       new Promise((done) => {
         const stage = document.getElementById('stage')
         const g = new OffscreenCanvas(64, 36).getContext('2d')
@@ -278,14 +279,14 @@ const sample = (page, seconds) =>
           const d = g.getImageData(0, 0, 64, 36).data
           let y = 0
           for (let i = 0; i < d.length; i += 4) y += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
-          out.push({ t: t / 1000, y: y / (255 * 64 * 36), on: __run.overlay.camOverlayDrawn() })
+          out.push({ t: t / 1000, y: y / (255 * 64 * 36), on: __run.overlay.camOverlayDrawn(), a: __run.input.player.currentTime, v: key && __src[key] })
           t0 ??= t
           if (t - t0 < ms) requestAnimationFrame(frame)
           else done(out)
         }
         requestAnimationFrame(frame)
       }),
-    seconds * 1000,
+    { ms: seconds * 1000, key },
   )
 
 /** `input` of the held scene's finish set to `a` and `b` in turn, one value every `ms` for `seconds`, through the panel's
@@ -1733,7 +1734,8 @@ async function pointsRate({ page, port, mjpeg, opt }) {
 
 const SETTLE_S = 2
 /** Per id: a cut to NEUTRAL (the scene is then built afresh), hold(), SETTLE_S s, then fn(id). One row per id,
- *  { id, ...fn's, s (wall s), load }; a scene that throws gives { id, error }, and the loop goes on. */
+ *  { id, ...fn's, s (wall s), load }; a scene that throws gives { id, error }, and the loop goes on with no mute and
+ *  analyser ours (the state each scene ends in). */
 async function eachScene(page, ids, fn) {
   const rows = []
   for (const id of ids) {
@@ -1746,10 +1748,52 @@ async function eachScene(page, ids, fn) {
       rows.push({ id, ...(await fn(id)), s: r2((Date.now() - t0) / 1000), load: loadAvg() })
     } catch (e) {
       rows.push({ id, error: e.message ?? String(e) })
+      await page.evaluate(() => __settings.patch({ mute: [], analyser: 'ours' })).catch(() => {})
     }
   }
   return rows
 }
+
+/** The app open (GPU only, the first compile done) with `file` looping: the rows outlast the track (45.6 s). */
+async function looping(page, port, row, file) {
+  await open(page, port)
+  const renderer = await hardware(page, row)
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling !== null, null, { timeout: 10_000 }).catch(() => {}) // done already
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  await loadTrack(page, file)
+  await page.evaluate(() => (__run.input.player.loop = true))
+  return renderer
+}
+
+// The track loops, so a phase would hear groove, breakdown or drop by chance (S0.1 drift 3): each measured phase
+// first seeks to DROP_S (lead fix 2026-12-16). WAV and WAV2: the breakdown 23.07–34.10 s, then the drop's 8 bars to
+// 45.14 s (synth.ts arrangement: 1 s + 24 bars of 240/174 s), so SEEK_S + a 10 s phase fit in the drop.
+const DROP_S = 34.2
+const SEEK_S = 0.5 // the levels' release after the jump
+async function seek(page) {
+  await page.evaluate((t) => (__run.input.player.currentTime = t), DROP_S)
+  await page.waitForFunction(() => !__run.input.player.seeking)
+  await page.waitForTimeout(SEEK_S * 1000)
+}
+
+/** Per built-in, in builtin.ts order: id, its bindings as [input, source] (layers, nodes, the finish), its library
+ *  groups (library.ts GROUPS) and `donor`: a binding that donorChain() changes (fx/syn.ts: the vs2 path). */
+const builtins = (page) =>
+  page.evaluate(async () => {
+    const [{ BUILTIN }, { GROUPS }, { donorChain }] = await Promise.all(['/src/scenes/builtin.ts', '/src/library.ts', '/src/fx/syn.ts'].map((u) => import(u)))
+    return BUILTIN.map((d) => {
+      const nodes = [...d.layers.flatMap((l) => [l.gen, ...l.fx]), ...(d.post ? [d.post] : [])]
+      const binds = [...d.layers.map((l) => l.bind), ...nodes.map((n) => n.bind)].flatMap((b) => Object.entries(b ?? {}))
+      return {
+        id: d.id,
+        binds: binds.map(([k, b]) => [k, b.source]),
+        donor: binds.some(([k, b]) => donorChain(k.split('.')[0], b)),
+        ...Object.fromEntries(['ours', 'vs2', 'vs3', 'camera'].map((g) => [g, GROUPS[g](d)])),
+      }
+    })
+  })
+/** The built-ins with ≥ 1 binding whose source is in `ids`. */
+const binders = async (page, ids) => (await builtins(page)).filter((d) => d.binds.some(([, s]) => ids.includes(s))).map((d) => d.id)
 
 /** `patches` through __settings.patch (app.ts ?debug) in turn, one every `ms` for `seconds` (jump()'s timer), then the
  *  first again. Returns the set times in s on sample()'s clock (the page's), the closing one left out. */
@@ -1784,7 +1828,7 @@ const vs3Ids = (page) =>
   })
 
 // M-RG1 (design _response_j:8-11, a report, never a gate): the analyser switch ours ↔ vs3 on each vs3 built-in, WAV2
-// looping (45.6 s, shorter than the run). own = the larger maxSteps of two RG1_S holds, analyser ours then vs3, each
+// looping, each phase from seek(). own = the larger maxSteps of two RG1_S holds, analyser ours then vs3, each
 // after a SETTLE_S settle (no switch inside); sw = maxSteps over RG1_S while the analyser alternates ours / vs3 every
 // --every s (0.5: the fastest the gate allows); n, nMax = the median and the largest steps() in the RG1_N s after each
 // switch; luma and frameMs of the sw run. verdict (plan _f2's table): 'none' when every sw ≤ 3, else 'hold'. It
@@ -1794,12 +1838,7 @@ const RG1_S = 10
 const RG1_N = 0.4
 async function mRg1({ page, port, opt }) {
   const every = Number(opt.every ?? 0.5)
-  await open(page, port)
-  const renderer = await hardware(page, 'm-rg1')
-  await page.waitForFunction(() => __run.store.getSnapshot().compiling !== null, null, { timeout: 10_000 }).catch(() => {}) // done already
-  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
-  await loadTrack(page, WAV2)
-  await page.evaluate(() => (__run.input.player.loop = true))
+  const renderer = await looping(page, port, 'm-rg1', WAV2)
   const ids = await vs3Ids(page)
   if (!ids.length) throw blocked('m-rg1: no vs3 built-in')
   const scenes = await eachScene(page, ids.slice(0, Number(opt.limit ?? ids.length)), async () => {
@@ -1807,8 +1846,10 @@ async function mRg1({ page, port, opt }) {
     for (const analyser of ['ours', 'vs3']) {
       await page.evaluate((analyser) => __settings.patch({ analyser }), analyser)
       await page.waitForTimeout(SETTLE_S * 1000)
+      await seek(page)
       own = Math.max(own, maxSteps(await sample(page, RG1_S)))
     }
+    await seek(page)
     const [xs, at] = await Promise.all([sample(page, RG1_S), alternate(page, [{ analyser: 'ours' }, { analyser: 'vs3' }], every * 1000, RG1_S)])
     const per = at.filter((a) => a + RG1_N <= xs.at(-1).t).map((a) => steps(xs.filter((x) => x.t >= a && x.t <= a + RG1_N)))
     return { own, sw: maxSteps(xs), n: pct(per, 0.5), nMax: Math.max(...per), luma: r4(mean(xs)), frameMs: frameMs(xs) }
@@ -1821,6 +1862,93 @@ async function mRg1({ page, port, opt }) {
     scenes,
     worst: done.reduce((w, r) => (w && w.sw >= r.sw ? w : r), null)?.id ?? null,
     verdict: done.some((r) => r.sw > 3) ? 'hold' : 'none',
+    unknown: scenes.filter((r) => !done.includes(r)).map((r) => r.id),
+    checks: {},
+  }
+}
+
+/** One measured phase under `analyser`: its patch, __src.donorMix at its end (1 donor, else 0), seek(), then
+ *  sample(page, seconds, key). */
+async function phase(page, analyser, seconds, key) {
+  await page.evaluate((analyser) => __settings.patch({ analyser }), analyser)
+  await page.waitForFunction((w) => __src.donorMix === w, +(analyser === 'donor'))
+  await seek(page)
+  return sample(page, seconds, key)
+}
+
+// M-RG5 (design _response_j:13-15, _response_i:36-40; a report): the bass key's level link on today's code, WAV
+// looping, analyser ours, each phase from seek(). Per built-in that binds a BASS_ROW id (RG5_FIRST first: RG7):
+// held = |mean luma of the muted seconds − of the others| while mute alternates [] / BASS_ROW every 1 s for RG5_HELD
+// s, each second read from RG5_SKIP s on; fast = maxSteps while it alternates every 0.125 s for RG1_S s (today's mute
+// steps: RAMP = GAP = 0, the control's condition). pick = the largest held of the scenes with held ≥ 0.15 and fast > 3,
+// else null. picks (matrix G4): ours = the first ours built-in (no camera) that binds kick; syn = the first vs2 port
+// that binds syn_BassHits or syn_OnBeat (live.ts bindInto binds only an input its code reads). Each stays null unless
+// its signal swings > 0.1 over RG5_PICK s (`check`): __src.kick in ours, __src.syn_BassHits in donor. Exit 0, or 3
+// when a number is missing (as m-rg1).
+const BASS_ROW = ['bass', 'sub', 'reese', 'wobble', 'wobbleDepth', 'reeseLevel', 'subBody', 'reeseBody', 'syn_BassLevel', 'syn_BassPresence'] // design _b §B1
+const RG5_FIRST = 'builtin:flythrough' // builtin.ts:123, own/flythrough: glow ← sub (the designer's first candidate)
+const RG5_HELD = 6
+const RG5_SKIP = 0.3
+const RG5_PICK = 4
+async function mRg5({ page, port, opt }) {
+  const renderer = await looping(page, port, 'm-rg5', WAV)
+  const ids = (await binders(page, BASS_ROW)).sort((a, b) => (b === RG5_FIRST) - (a === RG5_FIRST))
+  const mutes = [{ mute: [] }, { mute: BASS_ROW }]
+  const scenes = await eachScene(page, ids.slice(0, Number(opt.limit ?? ids.length)), async () => {
+    await seek(page)
+    const [xs, at] = await Promise.all([sample(page, RG5_HELD), alternate(page, mutes, 1000, RG5_HELD)])
+    const part = (k) => xs.filter((x) => at.some((a, i) => i % 2 === k && x.t >= a + RG5_SKIP && x.t < a + 1))
+    await seek(page)
+    const [ys] = await Promise.all([sample(page, RG1_S), alternate(page, mutes, 125, RG1_S)])
+    return { held: r4(Math.abs(mean(part(1)) - mean(part(0)))), fast: maxSteps(ys), frameMs: frameMs(ys) }
+  })
+  const all = await builtins(page)
+  const ours = all.find((d) => d.ours && !d.camera && d.binds.some(([, s]) => s === 'kick'))?.id
+  const syn = all.find((d) => d.vs2 && d.binds.some(([k]) => /^syn_(BassHits|OnBeat)$/.test(k)))?.id
+  const check = await eachScene(page, [ours, syn].filter(Boolean), async (id) => {
+    const [analyser, key] = id === ours ? ['ours', 'kick'] : ['donor', 'syn_BassHits']
+    const vs = (await phase(page, analyser, RG5_PICK, key)).map((x) => x.v)
+    await page.evaluate(() => __settings.patch({ analyser: 'ours' }))
+    return { key, swing: r4(Math.max(...vs) - Math.min(...vs)) }
+  })
+  const ok = (id) => (check.find((r) => r.id === id)?.swing > 0.1 ? id : null)
+  const done = scenes.filter((r) => [r.held, r.fast].every(Number.isFinite))
+  return {
+    renderer,
+    ids,
+    scenes,
+    pick: done.filter((r) => r.held >= 0.15 && r.fast > 3).reduce((p, r) => (p && p.held >= r.held ? p : r), null)?.id ?? null,
+    picks: { ours: ok(ours), syn: ok(syn), check },
+    unknown: [...scenes.filter((r) => !done.includes(r)), ...check.filter((r) => !Number.isFinite(r.swing))].map((r) => r.id),
+    checks: {},
+  }
+}
+
+// M-RG6 (N4, design _d:53; a report): ours vs vs2 stage luma on each vs2-capable built-in (a vs2 port, or a built-in
+// with a binding that donorChain() changes), WAV looping. Pass A in ours, pass B in donor once __src.donorMix reads 1,
+// each RG1_S s from seek(): the same track span. gap = the largest |yA − yB| over A's samples paired with B's nearest
+// in track time (≤ PAIR_S apart; `pairs` of them); meanGap = |mean yA − mean yB|. max = the largest gap; lever = max <
+// 0.67 (the mix line may go). Exit 0, or 3 when a number is missing (as m-rg1).
+const PAIR_S = 0.02
+async function mRg6({ page, port, opt }) {
+  const renderer = await looping(page, port, 'm-rg6', WAV)
+  const ids = (await builtins(page)).filter((d) => d.vs2 || d.donor).map((d) => d.id)
+  const scenes = await eachScene(page, ids.slice(0, Number(opt.limit ?? ids.length)), async () => {
+    const A = await phase(page, 'ours', RG1_S)
+    const B = await phase(page, 'donor', RG1_S)
+    await page.evaluate(() => __settings.patch({ analyser: 'ours' }))
+    const near = (a) => B.reduce((m, x) => (Math.abs(x.a - a) < Math.abs(m.a - a) ? x : m)) // ponytail: O(n²), ≈ 600 × 600 a scene
+    const d = A.map((x) => [x, near(x.a)]).filter(([x, y]) => Math.abs(x.a - y.a) <= PAIR_S).map(([x, y]) => Math.abs(x.y - y.y))
+    return { gap: r4(Math.max(...d)), meanGap: r4(Math.abs(mean(A) - mean(B))), pairs: d.length, frameMs: frameMs(A) }
+  })
+  const done = scenes.filter((r) => [r.gap, r.meanGap].every(Number.isFinite))
+  const max = done.length ? Math.max(...done.map((r) => r.gap)) : null
+  return {
+    renderer,
+    ids,
+    scenes,
+    max,
+    lever: max !== null && max < 0.67,
     unknown: scenes.filter((r) => !done.includes(r)).map((r) => r.id),
     checks: {},
   }
@@ -1846,6 +1974,8 @@ const ROWS = {
   'lane-pin': { run: lanePin, browser: true, control: true, capture: true },
   'points-rate': { run: pointsRate, browser: true, fixture: tracking },
   'm-rg1': { run: mRg1, browser: true },
+  'm-rg5': { run: mRg5, browser: true },
+  'm-rg6': { run: mRg6, browser: true },
 }
 
 // The points worker's wasm prints this on stderr and Chrome reports it as a console error (tracking S3.3): not counted.
