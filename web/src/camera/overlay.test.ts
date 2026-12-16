@@ -1,0 +1,150 @@
+// plan_camera_overlay S1.1: the switch and its flash bound (I-OV1, _response_c §R1; §R2, _response_e) and the one mask
+// handle on the real users.count(). Fake clock, 60 steps/s. Matrix T-OV1–T-OV5a, T-OV8; coverage edits E4–E6, M1, M2.
+import { afterEach, expect, test } from 'vitest'
+import { hold, LOOKS, stepSwitch, type Switch, type SwitchIn } from './overlay'
+import * as users from './users'
+
+const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
+const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
+const full = (shown: string): Switch => ({ k: 1, shown, held: false, started: -Infinity, dir: 0 })
+
+type Sample = { t: number; s: Switch; users: number }
+/** The switch at 60 steps/s for t = 0 … end s from `s`, `at(t)` its inputs; every step also drives hold(). */
+function run(at: (t: number) => SwitchIn, end: number, s: Switch): Sample[] {
+  const out: Sample[] = []
+  for (let n = 0; n <= end * 60; n++) {
+    const t = n / 60
+    s = stepSwitch(s, at(t), t)
+    hold(s.held)
+    out.push({ t, s, users: users.count() })
+  }
+  return out
+}
+const first = (out: Sample[], t: number) => out.find((o) => o.t >= t - 1e-9)!
+const firstT = (out: Sample[], p: (o: Sample) => boolean) => out.find(p)?.t ?? Infinity
+
+/** 16 presses at t = 0, 0.125, …, 1.875 s: true after an odd number of them. */
+const pressed = (t: number) => (Math.min(16, Math.floor(t / 0.125) + 1) % 2) === 1
+
+type Run = { t: number; from: number; to: number } // t: the last sample before k moves = the ramp's start
+/** The runs of k (maximal monotonic stretches) in the samples. */
+function runs(out: Sample[]): Run[] {
+  const r: Run[] = []
+  let dir = 0
+  for (let i = 1; i < out.length; i++) {
+    const d = Math.sign(out[i].s.k - out[i - 1].s.k)
+    if (!d) continue
+    if (d !== dir) r.push({ t: out[i - 1].t, from: out[i - 1].s.k, to: out[i].s.k })
+    else r[r.length - 1].to = out[i].s.k
+    dir = d
+  }
+  return r
+}
+
+/** _response_d's four T-OV1 assertions. */
+function expectBound(out: Sample[], end: number) {
+  const all = runs(out)
+  expect(all.length).toBeGreaterThan(2) // the input does move the switch
+  for (const w of out) {
+    const inside = runs(out.filter((o) => o.t >= w.t && o.t <= w.t + 1 + 1e-9))
+    expect(inside.filter((r) => Math.abs(r.to - r.from) >= 0.1).length).toBeLessThanOrEqual(3) // 1. per closed 1 s
+  }
+  for (let i = 1; i < all.length; i++) expect(all[i].t - all[i - 1].t).toBeGreaterThanOrEqual(0.5) // 2. E4: not GAP, so GAP .3 fails
+  for (const r of all) expect([r.from, r.to]).toEqual(r.from === 1 ? [1, 0] : [0, 1]) // 3. whole ramps only
+  expect(out.at(-1)!.s.k).toBe(end) // 4. k ends at the last press's value
+}
+
+afterEach(() => hold(false))
+
+test('D4: the rows, corner first (the fallback); only card and cutout need the mask', () => {
+  expect(Object.keys(LOOKS)).toEqual(['corner', 'card', 'window', 'half', 'cutout'])
+  expect(Object.keys(LOOKS).filter((n) => LOOKS[n].person === 'cut')).toEqual(['card', 'cutout'])
+})
+
+test('T-OV1: 16 presses 0.125 s apart: ≤ 3 runs per closed 1 s, starts ≥ 0.5 s apart, whole ramps, k ends at 0', () => {
+  expectBound(run((t) => ({ ...ON, on: pressed(t) }), 3, clear()), 0)
+})
+
+test.each([
+  ['editing', (p: boolean): SwitchIn => ({ ...ON, editing: p })],
+  ['picture', (p: boolean): SwitchIn => ({ ...ON, picture: !p })],
+  ['pick', (p: boolean): SwitchIn => ({ ...ON, pick: p ? 'card' : 'window' })],
+])('T-OV2: %s flipped every 0.125 s keeps the T-OV1 bound', (_, input) => {
+  expectBound(run((t) => input(pressed(t)), 3, full('window')), 1)
+})
+
+test('T-OV3: the picture gone at k = 1 ramps k to 0 (≤ 0.7 s) and keeps it; back, k returns to 1; a person-off look stays', () => {
+  const out = run((t) => ({ ...ON, picture: t < 0.2 || t >= 2 }), 3, clear())
+  expect(first(out, 0.2).s.k).toBe(1) // the picture goes at k = 1
+  const zero = firstT(out, (o) => o.t >= 0.2 && o.s.k === 0)
+  expect(zero).toBeLessThanOrEqual(0.2 + 0.7 + 1e-9)
+  expect(out.filter((o) => o.t >= zero && o.t < 2).every((o) => o.s.k === 0)).toBe(true)
+  expect(firstT(out, (o) => o.t >= 2 && o.s.k === 1)).toBeLessThanOrEqual(2 + 0.7 + 1e-9)
+
+  LOOKS.bare = { ...LOOKS.corner, person: 'off' }
+  try {
+    expect(run(() => ({ ...ON, pick: 'bare', picture: false }), 2, full('bare')).every((o) => o.s.k === 1)).toBe(true)
+  } finally {
+    delete LOOKS.bare
+  }
+})
+
+test('T-OV3b: hiding the picture moves k by ramp steps only (|Δk| ≤ 0.084 per 1/60 s), never one jump to 0', () => {
+  const ks = [1, ...run(() => ({ ...ON, picture: false }), 1, full('window')).map((o) => o.s.k)]
+  expect(ks.at(-1)).toBe(0)
+  for (let i = 1; i < ks.length; i++) expect(Math.abs(ks[i] - ks[i - 1])).toBeLessThanOrEqual(0.084)
+})
+
+test('T-OV4: one mask handle on the real users.count(): card, corner, card, cutout, off, then card on an editor screen', () => {
+  const pick = (t: number) => (t < 1 ? 'card' : t < 2 ? 'corner' : t < 3 ? 'card' : t < 5 ? 'cutout' : 'card')
+  const out = run((t) => ({ ...ON, pick: pick(t), on: t < 4 || t >= 5, editing: t >= 5 }), 6, clear())
+  for (const o of out) expect(o.users).toBe(o.s.held ? 1 : 0) // never 2, never a linger (D7)
+  expect(first(out, 0).users).toBe(1) // on with card: taken at once, k still 0
+  expect(first(out, 1.1)).toMatchObject({ users: 1, s: { shown: 'card' } }) // the card still ramps out
+  expect(first(out, 1.98)).toMatchObject({ users: 0, s: { shown: 'corner' } }) // corner alone needs no mask
+  expect(first(out, 2)).toMatchObject({ users: 1, s: { shown: 'corner' } }) // C4 (a): taken during the ramp down
+  expect(out.filter((o) => o.t >= 3 && o.t < 4).every((o) => o.users === 1)).toBe(true) // C4 (b): card → cutout
+  expect(first(out, 4.1).s.k).toBeGreaterThan(0)
+  expect(first(out, 4.1).users).toBe(1) // off: kept until k = 0
+  expect(first(out, 4.5)).toMatchObject({ users: 0, s: { k: 0 } })
+  expect(out.filter((o) => o.t >= 5).every((o) => o.users === 0)).toBe(true) // an editor screen: none
+})
+
+test('T-OV4b: scene users taken and released while held (teardown, prepare()): own handle 1 at every sample, count ≥ 1', () => {
+  let s = full('card')
+  let scene: (() => void) | null = null
+  for (let n = 0; n <= 180; n++) {
+    const t = n / 60
+    if (n % 30 === 10) {
+      scene?.() // prepare(): disposes the last scene's instance …
+      expect(users.count()).toBeGreaterThanOrEqual(1)
+      scene = users.use(true) // … and builds the next one, a camera scene
+    }
+    if (n % 30 === 25) {
+      scene?.() // a cut to a scene without the camera: its teardown (twice: idempotent)
+      scene?.()
+      scene = null
+    }
+    s = stepSwitch(s, { ...ON, pick: 'card' }, t)
+    hold(s.held)
+    expect(s.held).toBe(true)
+    expect(users.count() - (scene ? 1 : 0)).toBe(1)
+    expect(users.count()).toBeGreaterThanOrEqual(1)
+  }
+  scene?.()
+})
+
+test('T-OV5a: an editor screen ramps the overlay out (k = 0 ≤ 0.7 s), held false; leaving it brings k = 1 ≤ 1.2 s', () => {
+  const out = run((t) => ({ ...ON, pick: 'card', editing: t >= 0.1 && t < 1.5 }), 3, clear())
+  const zero = firstT(out, (o) => o.t >= 0.1 && o.s.k === 0)
+  expect(zero).toBeLessThanOrEqual(0.1 + 0.7 + 1e-9)
+  expect(out.filter((o) => o.t >= zero && o.t < 1.5).every((o) => o.s.k === 0 && !o.s.held && o.users === 0)).toBe(true)
+  expect(firstT(out, (o) => o.t >= 1.5 && o.s.k === 1)).toBeLessThanOrEqual(1.5 + 1.2 + 1e-9)
+})
+
+test('T-OV8: a pick while k = 1 (card → corner) keeps card until k = 0, then ramps corner in', () => {
+  const out = run(() => ({ ...ON, pick: 'corner' }), 1.5, full('card'))
+  const changes = out.filter((o, i) => o.s.shown !== (i ? out[i - 1].s.shown : 'card'))
+  expect(changes.map((o) => [o.s.shown, o.s.k])).toEqual([['corner', 0]]) // one look change, at k = 0
+  expect(out.at(-1)!.s).toMatchObject({ k: 1, shown: 'corner' })
+})
