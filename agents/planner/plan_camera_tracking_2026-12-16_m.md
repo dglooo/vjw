@@ -1,0 +1,41 @@
+# Plan: camera point tracking · part m: steps S5.1–S5.4 (CP5)
+
+### S5.1 [ ] `library.ts`: `needsPoints` + the playlist rule
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** C10: a points scene sits out unless the camera is live and the switch is on.
+- **Files:** `web/src/library.ts`, `web/src/library.test.ts`.
+- **Behaviour:** `needsPoints(d)` beside `needsCamera` (:67): a node of `[l.gen, ...l.fx]` whose toy `code` declares a `hands` / `face` channel (through `toy.ts`'s own parser; no second parser), or a binding of a layer, a node or the post with `pointBits(source)` not 0 (field names: `doc.ts`). The rule at :210 also asks `!needsPoints(d) || (camLive && ptsOn)`; `ptsOn` = the store's `camPoints`, read where `camLive` is read. A manual pick still opens the scene. No new group.
+- **Tests:** T-PT10 (a doc with a `hands` channel, and a doc with a `pinchL` binding: out with the switch off, out with the camera off, in with both on). T-PT-LIB (every built-in doc: `needsPoints(d)` is false).
+- **Done:** GATES. **Depends:** S4.1, S4.2, S2.6. **npm deps:** none. **Donor:** none.
+
+### S5.2 [ ] The test toy `web/scripts/points-toy.json`
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** gap G15 + D12: one standalone scene file for the runner and for the user's S7 check. The lead may send this step to the scene coder.
+- **Files:** `web/scripts/points-toy.json` (new), one test in `web/src/library.test.ts`.
+- **Behaviour:** one layer, one toy node, GLSL embedded (RG5). Channels `camera`, `hands`, `face`; `#include <points>`. It draws the camera picture, dimmed; `// @lines` passes for the two hand skeletons (the 21 edges), 5 lines that join the matching fingertips of the two hands (colour × both `a`) and the face mesh (2556 edges); a soft full-frame glow × (aL + aR + aFace) ÷ 3, strong enough for S5.3's guard. Light is linear in the `a` values or a product of two (N1). No light level from raw positions. No binding to a flash-class input.
+- **Tests:** P-TOY1: the file parses through the app's doc parser; `needsPoints(d)` is true; `readsPoints` of its passes is 3.
+- **Done:** GATES. One browser check: L → Import → the file, the switch on, `tracking.mjpeg`: skeletons on both hands, the mesh on the face. One frame-time number.
+- **Depends:** S4.3, S5.1. **npm deps:** none. **Donor:** none.
+
+### S5.3 [ ] Runner rows `points-sweep`, `points-off`, the selftest series
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** rule I-PT1 and the OFF rule as rows that can fail (rev 2 `_response_g`, `_response_i`).
+- **Files:** `web/scripts/overlay-runner.mjs` only. `open()`'s module list gains `/src/library.ts`.
+- **Behaviour:**
+  - `points-sweep`: `vjw.camPoints = '1'` set before the page loads; `camHost.ptsScript` = the pattern (synthetic arm, no model); the toy through `library.importFile(new File([text], 'points-toy.json'))` (`library.ts:396`), then `hold()`. Guard, else exit 2: the mean luma with every `a` = 1 and with every `a` = 0 lie ≥ 0.15 apart. Patterns 100/200, 70/130, 50/100, 62/62 ms, 10 s each, the slots at phase 0, ⅓, ⅔. Meter `maxSteps()`. PASS: ≤ 3 on every pattern.
+  - `points-sweep --control`: `mutant(page, '/src/camera/points.ts', 'GAP = .5', 'GAP = 0')`; pattern 100/200 must read > 3.
+  - `points-off`: default storage, the toy held, the fake camera live, 10 s: `__cam.pts().hosts` is 0. `--control`: the same with `vjw.camPoints = '1'` must count ≥ 1 host.
+  - `selftest`: one more series: a 3.3 Hz triangle of amplitude 0.15 with 0.15 s ramps must count > 3 steps in a second.
+- **Tests:** no Vitest test; each row has its control.
+- **Done:** GATES. RUN `selftest`, `smoke`, `points-sweep`, `points-sweep --control`, `points-off`, `points-off --control`: each exit 0.
+- **Depends:** S5.2. **npm deps:** none. **Donor:** none.
+
+### S5.4 [ ] OPTIONAL: lever L1, the lead of each hand point
+Dispatch only on the lead's word (PP14).
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** the lines stay on fast hands (the spike saw ≈ 150 px off).
+- **Files:** `web/src/camera/points.ts`, `points.test.ts`, `euro.ts` (it exposes its filtered speed).
+- **Behaviour:** `pack()` and `fill()` give each hand point as `p + speed × min(now − t, LEAD_MAX)`. `speed` = the One Euro filter's own derivative; `t` = the frame time of the slot's last run; `now` = the last `tick`'s. `LEAD_MAX` = 0.1 s. ⚠️ `[R0]` knob. A lost slot is not led. `on` and `want` never read the lead.
+- **Tests:** P-L1: a point at constant speed reads within 1 px of its true place; a still point does not move; the lead stops at `LEAD_MAX`. T-PT1 and P-N1 stay green.
+- **Done:** GATES. One browser check: the toy on the fast-hand segment of `tracking.mjpeg`. RUN `points-sweep` exit 0.
+- **Depends:** S5.3. **npm deps:** none. **Donor:** none.

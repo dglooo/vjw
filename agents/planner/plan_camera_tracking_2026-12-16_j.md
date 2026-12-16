@@ -1,0 +1,38 @@
+# Plan: camera point tracking · part j: steps S3.3, S3.4 (CP3, the points lane 2 of 2)
+
+Step S3.5 (conditional) is in part `_j2`.
+
+### S3.3 [ ] `camera.ts`: the second `Lane`
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** a points host takes a clone of each shown frame while `need() > 0 && cam.live` (design `_f`; rev 2 `_response_e`, `_response_h`).
+- **Files:** `web/src/camera/camera.ts`, `web/src/app.ts` (the `__cam` line, :416).
+- **Behaviour** (`P` = the module `points.ts`):
+  - `export const pts = P.create()`; `camPts` and the two `camHost` fields of the CP3 contract.
+  - A second record `ptsLane: Lane`: `wanted: () => need() > 0 && cam.live`; `spawn` = a `SegmentWorker` with `init { model: 'points', delegate: 'CPU', fam: HANDS | FACE, script: camHost.ptsScript, fault: camHost.ptsFault }`, counted in `camPts.hosts`; `onData: onPoints`; `onStop: () => P.stop(pts)`; `onFail: (why) => (camPts.error = why)`. `cam.error` stays the mask's.
+  - `ready` with `edges` → `P.setEdges(pts, …)`.
+  - `onPoints(h, m)`: read `h.sentAt` before it is cleared (:333, :351); `P.step(pts, m, sentAt / 1000, cam.w, cam.h)`; push `camPts.ts`, `camPts.ms`; mark the points fresh (S4.3 reads the mark).
+  - `upload()` (:486): the frame rule becomes `route(mask.slot, ptsLane.slot, ALIGN)`. "Any ready host" makes the `VideoFrame` exist. The points host gets `{ type: 'frame', frame: vf.clone(), run }` only when `route().points` and `run = P.runBits(need(), profile, k++)` is not 0. Each lane keeps today's RECYCLE rule for its incoming host (:499, :502).
+  - `tick()` (:406): `life()` for both lanes; `P.tick(pts, now / 1000, dt)` on every render frame, before the early return; the early return only when both lanes are `idle()`.
+  - `__cam` gains `pts` and `idle`.
+  - With the switch off none of this runs: `need()` = 0, so the lane is never wanted.
+- **Tests:** none new in node (T-LANE7–9 and the `points.ts` tests pin the logic).
+- **Done:** GATES. In the coder's worktree: RUN `lane-pin --capture` exit 0. One browser check on `?debug` with the fake camera: `u = await import('/src/camera/users.ts'); u.setPoints(true); u.usePoints(3)` → `__cam.pts().frames` rises, `__cam.pts().error` is null; `u.setPoints(false)` → `__cam.idle()[1]` is true within 1 s. The report gives the worker ms p50 / p95 and one frame-time number.
+- **Depends:** S2.5, S3.1, S3.2. **npm deps:** none. **Donor:** none.
+
+### S3.4 [ ] Runner row `points-rate`
+Invoke the `ponytail` skill (full) before writing code.
+- **Goal:** rule S-R1 as a permanent row on the product lane (rev 2 `_response_d` item 4).
+- **Files:** `web/scripts/overlay-runner.mjs` only.
+- **Behaviour:** one `ROWS` entry, fixture `tracking`. Scene `builtin:emerald-gate` held (a mask user: ALIGN applies). Profile Light; the governor's scale pinned (`--pin`, default .75). `open()`'s module list gains `/src/camera/users.ts`.
+  - Arms off → on → off in one page load, `--arm` seconds each (default 60), after a 10 s warm-up. On = `setPoints(true)` + `usePoints(3)`; the arm starts 3 s after the first points message. Mask fps from `camMask.ts`, picture fps from `camStat.at`.
+  - `sr0`: the two off arms differ by ≤ 1 fps (mask and picture). Void → BLOCKED (exit 2).
+  - `sr1`: mask fps (on) ≥ the mean of the off arms − 1; the same for picture fps.
+  - `lossAlone` (PP12): `camHost.ptsFault = 'glloss@30'`, release, claim again → `camPts.error` names the lost context; `camPts.hosts` rises by 1; `cam.error` stays null; `camMask.hosts` does not rise.
+  - `idleAfterStop` (last): a camera stop → both entries of `__cam.idle()` are true within 1 s.
+  - Reported: points fps, worker ms p50 / p95, the time from the claim to the first points, `uptime`.
+  - Shared helpers: `inBrowser` gains an optional `fixture` (default `person`); `parseArgs` gains `arm`, `pin`.
+  - `tracking()` remakes `scratchpad/cam/tracking.mjpeg` when it is missing. With `scratchpad/tracking-clip/dl/` empty it fetches the two CC0 clips first (the `person()` pattern; URLs: `agents/research/_adhoc/tracking_clip_2026-12-16.md`).
+- **Tests:** no Vitest test. `sr0` is the row's own void rule.
+- **Done:** GATES. RUN `selftest`, `smoke` exit 0. RUN `points-rate --arm 15` exit 0 or 2 in the coder's worktree (the rates are the lead's, at CP3).
+- **Depends:** S3.3. **npm deps:** none. **Donor:** none.
+- **Spike port:** `git show 18d7e99:web/scripts/overlay-runner.mjs`: `tracking()`, `SEGS`, `TRACK_LICENSE`, the arm math of `ptsRate`, `ptsLoss`. Not `PT_ROWS`, the raw log, `pts-look`, `pts-filter`, `pts-recycle`.

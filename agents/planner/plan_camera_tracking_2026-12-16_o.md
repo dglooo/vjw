@@ -1,0 +1,46 @@
+# Plan: camera point tracking · part o: gate record, order, assumptions
+
+## Gate record
+The lead fills this table. S2 and the S-R4 row are prefilled from recorded evidence, as the brief asks; the lead confirms them. UNKNOWN is never PASS.
+
+| stage | status | reviewer | evidence | waiver |
+|---|---|---|---|---|
+| S2 skeptic | PASS (with findings) | `architecture-skeptic` | `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16_recheck.md` + `_recheck_b.md`: C1–C12 closed, no open BLOCKER / HIGH. N1 (MED): lead arbitration in STATE HEAD :13, test P-N1 | none |
+| S3 spike, rule S-R4 | PASS | spike coder, lead | `agents/research/_adhoc/tracking_spike_2026-12-16.md` (M4, "Rules"); branch `worktree-agent-a32031db71243e1a4` 18d7e99, row `pts-loss` exit 0 | none |
+| S3 spike, rule S-R1 | UNKNOWN | lead | the spike voided 10 of 11 rows (S-R0). Closes with S0.0, then with `points-rate` at CP3 | |
+| S4 coverage | UNKNOWN | `test-architect` | | |
+| S6 gates + runner rows | UNKNOWN | lead | the CP5 commands (part `_d`) | |
+| S6 AV QA | UNKNOWN | `tester` | | |
+| S7 user | UNKNOWN | the user | his own check: the switch on + `web/scripts/points-toy.json` (CP5 demo). The build can close S6 without it | |
+
+There is no S3 user gate: this epic ships no scene (rev 2 `_response_k`).
+
+## Dispatch order
+```
+S0.0 (lead, alone) → S0.1 → CP0 → S1.1 → S1.2 → CP1
+                      S2.1 → S2.2 → S2.3 → S2.4 → S2.5 ; S2.6      (second lane, any time) → CP2
+S3.1 → S3.2 → S3.3 → S3.4 → CP3 [→ S3.5 if sr1 fails]
+S4.1 → S4.2 → S4.3 → S4.4 → CP4
+S5.1 → S5.2 → S5.3 → CP5 [→ S5.4 on the lead's word] → S6 tester → S7 the user
+```
+- CP3 starts after CP1 and CP2 both passed.
+- The spike branch and its worktree stay until S3.4 merges (S2.3, S3.1 and S3.4 copy from 18d7e99).
+
+## Assumptions, need confirmation
+1. ⚠️ PP2: the model files are downloaded at postinstall and stay out of git.
+2. ⚠️ PP3: falls start before rises at a shared gate opening.
+3. ⚠️ PP4: the `lane-pin` control mutates `RETRY_MS`.
+4. ⚠️ PP14: lever L1 is in this epic only on the lead's word.
+5. ⚠️ `RAMP`, `GAP`, `GRACE`, `SEEN`, the hysteresis .1, the pinch / grip map and `LEAD_MAX` are start values, judged by eye on the user's check (rev 2 D8).
+6. ⚠️ S3.1: the synthetic script runs on the frame's `timestamp`.
+7. ⚠️ S2.5: `@mediapipe/tasks-vision` imports in node for T-PT12's real lists. If it does not, that half of T-PT12 checks the counts 2556 and 21 from the worker's `ready` in S3.3's browser check.
+8. ⚠️ `points-rate` runs on profile Light with the governor's scale pinned at .75 (the spike's run 2).
+9. ⚠️ Every rate rule is relative and needs an idle M4 (rev 2 `_response_d` "Open").
+10. ⚠️ RG5: the toy's GLSL entry syntax and the standalone JSON shape are the app's; S4.3 and S5.2 take them from the app, not from this plan.
+11. ⚠️ Names inside `camera.ts` that the contracts do not freeze (the two `Lane` records, the fresh mark) are the coder's.
+
+## Open, no step (named so nobody builds them by accident)
+- Levers L2 (load by family), L5 (a lane per family), L6 (a half-size frame); the GPU delegate; `GestureRecognizer`; `headTurn` / `headTilt` (gap G5); a linger knob (the spike's init is 0.2–0.4 s, under the 1 s rule).
+- The overlay's follow (P9) and its `usePoints(FACE)` claim: a later change of the overlay epic.
+- D13: a toy's `camera` / `mask` channels in `needsCamera`: a hardening line, the lead's.
+- Gap G9: whether a landmark worker needs RECYCLE. It gets the same 30 min rule through the shared code.
