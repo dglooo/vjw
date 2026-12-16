@@ -984,8 +984,8 @@ async function overlayRec({ page, port, mjpeg, control }) {
 }
 
 // S3.1 rows: the looks by pixel over STILL, a built-in whose stage is constant at silence (no track). M3: two full stills
-// 1 s apart, overlay off, must be byte-equal and hold no probe pixel, else BLOCKED. Quality 60-full (pin's): the shots
-// stay at the stage's size, so the plate's identity sample gives back the scene's own bytes.
+// 1 s apart, overlay off, must be byte-equal and hold no probe pixel, else BLOCKED. Quality 60-full (pin's): no governor
+// step rescales the stage between two stills.
 const STILL = 'builtin:equirectangular' // a test tile on a sphere, black and white: syn_Media is not wired (fx/syn.ts)
 const EDGE = 2 // px: T-VIS2's tolerance per edge, T-VIS1's margin
 
@@ -1044,15 +1044,14 @@ async function png(page, name, rects, file) {
   writeFileSync(file, Buffer.from(b64, 'base64'))
 }
 
-/** STILL held, overlay off, checked (M3): still `off` 1 s after the cut, `off2` 1 s later; and the shots at the stage's
- *  size (T-VIS1's GLOW bound needs the scene's own bytes). */
+/** STILL held, overlay off, checked (M3): still `off` 1 s after the cut, `off2` 1 s later. */
 async function stillScene(page, row) {
   await hold(page, STILL)
   await page.waitForTimeout(1000)
   await grab(page, 'off')
   await page.waitForTimeout(1000)
   await grab(page, 'off2')
-  const r = await page.evaluate(async (src) => {
+  const r = await page.evaluate((src) => {
     const isProbe = new Function(`return ${src}`)()
     const [{ data: a, width, height }, { data: b }] = [__stills.off, __stills.off2]
     let [moved, probe] = [0, 0]
@@ -1060,11 +1059,10 @@ async function stillScene(page, row) {
       moved += a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] ? 1 : 0
       probe += isProbe(a[i], a[i + 1], a[i + 2]) ? 1 : 0
     }
-    return { moved, probe, stage: [width, height], shot: (await import('/src/gl/engine.ts')).shotSize() }
+    return { moved, probe, stage: [width, height] }
   }, String(isProbe))
   if (r.moved || r.probe) throw blocked(`${row}: ${STILL} is not a still, probe-free stage at silence (${r.moved} px moved in 1 s, ${r.probe} probe px)`)
-  if (r.shot.join() !== r.stage.join()) throw blocked(`${row}: shots ${r.shot.join('×')} ≠ stage ${r.stage.join('×')} (60-full not held)`)
-  return { scene: STILL, stage: r.stage, shot: r.shot }
+  return { scene: STILL, stage: r.stage }
 }
 
 // T-VIS2: each LOOKS row (read at run time) sits where its numbers say. The row is patched flat (backdrop #ff00ff, person
@@ -1128,17 +1126,15 @@ async function overlayRows({ page, port, control, dir }) {
 }
 
 // T-VIS1 (C9): no streak past the picture. Look card with popout (the person over the line, not clipped by the frame)
-// over STILL, the fake camera live, the mask in. Two regions may change, each + EDGE px: the picture's rectangle (camera
-// uv in [0,1]², from plateUniforms at k = 1 as drawPlate calls it) and the line's glow (the frame's box + the line's half
-// width + GLOW px). M3, GLOW in px: past it 2·glow·e^(−d/REACH) < 1/510, the glow's weight under half an 8-bit step, so
-// no byte of the scene (8-bit shots at the stage's size) can change: GLOW = REACH·H·ln(1020·glow). PASS: 0 px differ from
-// the overlay-off still outside both regions. --control (M3): the served overlay.ts draws one streak column just outside
-// the picture (camera u −.02 and 1.02: the clamped edge, any mask): must be caught; exit 0 (the runner's --control rule).
-// ponytail: the glow region is a box, and it hides a streak within GLOW of the frame (below the card: S3.1 finding);
-// measure with the glow at 0 (region = half the line) if T-VIS1 must see a streak there.
-const STREAK_MUTANT = ['/src/camera/overlay.ts', 'float(c == clamp(c, 0.0, 1.0));', 'float(c == clamp(c, 0.0, 1.0)) + float(abs(abs(c.x - 0.5) - 0.52) < 0.002);']
+// over STILL, the fake camera live, the mask in. Lead (S3.1 finding): the row's patch (never LOOKS' text) sets the glow
+// to 0, the line stays, and centres the card, so the picture's edges come on stage (none: BLOCKED) and a streak past one
+// can show. Two regions may change, each + EDGE px: the picture's rectangle (camera uv in [0,1]², from plateUniforms at
+// k = 1 as drawPlate calls it) and the line (the frame's box + half its width). PASS: 0 px differ from the overlay-off
+// still outside both. --control: the real C9 regression, the served overlay.ts without the inside test (the picture's
+// clamped edge rows and columns repeat past it): must be caught; exit 0 (the runner's --control rule).
+const C9_MUTANT = ['/src/camera/overlay.ts', 'float(c == clamp(c, 0.0, 1.0));', '1.0;']
 async function overlayStill({ page, port, mjpeg, control, dir }) {
-  const served = control && (await mutant(page, ...STREAK_MUTANT))
+  const served = control && (await mutant(page, ...C9_MUTANT))
   await page.addInitScript(() => localStorage.setItem('vjw.quality', '60-full'))
   await open(page, port)
   const replaced = served ? served() : 0
@@ -1146,7 +1142,8 @@ async function overlayStill({ page, port, mjpeg, control, dir }) {
   const still = await stillScene(page, 'overlay-still')
   await page.evaluate(() => {
     const { LOOKS, setCamLook, setCamOverlay } = __run.overlay
-    LOOKS.card.popout = true
+    const { frame, line } = LOOKS.card
+    Object.assign(LOOKS.card, { popout: true, frame: { ...frame, x: 0.5, y: 0.5 }, line: { ...line, glow: 0 } })
     setCamLook('card')
     setCamOverlay(true)
   })
@@ -1157,10 +1154,8 @@ async function overlayStill({ page, port, mjpeg, control, dir }) {
   await page.waitForTimeout(2000) // the mask's fade-in (pinCamera's wait)
   await grab(page, 'on')
   const r = await page.evaluate(
-    async ({ edge, src }) => {
+    ({ edge, src }) => {
       const frameBox = new Function(`return ${src}`)()
-      const { FRAME_REACH } = await import('/src/scenes/frame.ts')
-      const reach = Number(/REACH = ([\d.]+)/.exec(FRAME_REACH)[1])
       const { LOOKS, plateUniforms } = __run.overlay
       const { cam } = __run.camera
       const { line, frame } = LOOKS.card
@@ -1169,11 +1164,11 @@ async function overlayStill({ page, port, mjpeg, control, dir }) {
       const { uXf } = plateUniforms(LOOKS.card, 1, { w: W, h: H }, { w: cam.w, h: cam.h, mirror: cam.xf[0] < 0 })
       const span = (a, b) => [-b / a, (1 - b) / a].sort((p, q) => p - q) // the frag coords with a·fc + b in [0, 1]
       const [[px0, px1], [py0, py1]] = [span(uXf[0], uXf[2]), span(uXf[1], uXf[3])]
+      const onStage = [px0 > 0, py0 > 0, px1 < W, py1 < H].filter(Boolean).length // the picture's edges on the stage
       const pic = { x0: px0 - edge, x1: px1 + edge, y0: H - py1 - edge, y1: H - py0 + edge }
-      const glowPx = line.width > 0 && line.glow > 0 ? Math.max(0, reach * H * Math.log(1020 * line.glow)) : 0
       const f = frameBox(frame, W, H)
-      const m = (line.width / 2) * H + glowPx + edge
-      const glow = { x0: f.x0 - m, x1: f.x1 + m, y0: f.y0 - m, y1: f.y1 + m }
+      const m = (line.width / 2) * H + edge
+      const lineBox = { x0: f.x0 - m, x1: f.x1 + m, y0: f.y0 - m, y1: f.y1 + m }
       const inside = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1
       let [diff, out] = [0, 0]
       const first = []
@@ -1182,26 +1177,27 @@ async function overlayStill({ page, port, mjpeg, control, dir }) {
           const k = 4 * (j * W + i)
           if (on[k] === off[k] && on[k + 1] === off[k + 1] && on[k + 2] === off[k + 2]) continue
           diff++
-          if (inside(pic, i + 0.5, j + 0.5) || inside(glow, i + 0.5, j + 0.5)) continue
+          if (inside(pic, i + 0.5, j + 0.5) || inside(lineBox, i + 0.5, j + 0.5)) continue
           out++
           if (first.length < 5) first.push([i, j])
         }
-      return { pic, glow, glowPx, diff, out, first, area: cam.stats.area, mirror: cam.xf[0] < 0 }
+      return { pic, line: lineBox, onStage, diff, out, first, area: cam.stats.area, mirror: cam.xf[0] < 0 }
     },
     { edge: EDGE, src: String(frameBox) },
   )
-  await png(page, 'on', [['#0f0', r.pic], ['#ff0', r.glow]], join(dir, `card-popout${control ? '.control' : ''}.png`))
+  if (!r.onStage) throw blocked('overlay-still: no edge of the picture on the stage, so no streak could show')
+  await png(page, 'on', [['#0f0', r.pic], ['#ff0', r.line]], join(dir, `card-popout${control ? '.control' : ''}.png`))
   const renderer = await page.evaluate(() => __run.caps.renderer)
   const box = (b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, r4(v)]))
   return {
     renderer,
     label,
-    look: 'card + popout',
+    look: 'card + popout, glow 0, centred',
     ...still,
     mutant: replaced,
-    glowPx: r4(r.glowPx),
     picture: box(r.pic), // px, image rows, + EDGE
-    glow: box(r.glow), // px, image rows: the frame's box + half the line + glowPx + EDGE
+    line: box(r.line), // px, image rows: the frame's box + half the line + EDGE
+    edgesOnStage: r.onStage,
     mirror: r.mirror,
     maskArea: r4(r.area),
     diff: r.diff, // px that differ from the overlay-off still
