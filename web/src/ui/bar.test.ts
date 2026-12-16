@@ -17,6 +17,24 @@ test('audioSummary: analyser · genre · sensitivity, as the audio chip reads th
   expect(audioSummary({ ...s, analyser: 'off' }, 'dnb', 'psy')).toBe('analysis off')
 })
 
+// T-RK11 (reaction hotkeys S2.6, design _e:35): the chip names what the user muted, last: ` · `, then U+2212 (the
+// minus sign, not a hyphen) + the reaction, in key order (reactions.off gives it), one space between.
+test('T-RK11: audioSummary names each muted reaction as −kick −bass −snare −lead, and shows nothing at rest', () => {
+  const s = { analyser: 'ours', auto: true, pick: null, sensitivity: undefined } as const
+  expect(audioSummary(s, 'dnb', null, [])).toBe('ours · auto dnb · mid') // at rest: today's text, no suffix
+  expect(audioSummary(s, 'dnb', null, ['kick'])).toBe('ours · auto dnb · mid · −kick')
+  expect(audioSummary(s, 'dnb', null, ['bass'])).toBe('ours · auto dnb · mid · −bass')
+  expect(audioSummary(s, 'dnb', null, ['snare'])).toBe('ours · auto dnb · mid · −snare')
+  expect(audioSummary(s, 'dnb', null, ['lead'])).toBe('ours · auto dnb · mid · −lead')
+  expect(audioSummary(s, 'dnb', null, ['kick', 'lead'])).toBe('ours · auto dnb · mid · −kick −lead') // the design's example
+  expect(audioSummary(s, 'dnb', null, ['kick', 'bass', 'snare', 'lead'])).toBe('ours · auto dnb · mid · −kick −bass −snare −lead')
+  // each branch of the text keeps the suffix: a hand pick, the scene's genre, and analysis off (the mute outlives Off)
+  expect(audioSummary({ ...s, pick: 'house', sensitivity: 'high' }, 'dnb', 'psy', ['bass'])).toBe('ours · house · high · −bass')
+  expect(audioSummary(s, 'dnb', 'psy', ['snare'])).toBe('ours · scene: psy · mid · −snare')
+  expect(audioSummary({ ...s, analyser: 'off' }, 'dnb', 'psy', ['kick'])).toBe('analysis off · −kick')
+  expect(audioSummary({ ...s, analyser: 'off' }, 'dnb', 'psy', [])).toBe('analysis off') // Off at rest: unchanged
+})
+
 test("inputLabel: the device's label, the file's name, else the call to pick one", () => {
   const devices = [{ id: 'a', label: 'Scarlett 2i2 USB' }]
   expect(inputLabel({ source: { kind: 'device', id: 'a' }, devices })).toBe('Scarlett 2i2 USB')
