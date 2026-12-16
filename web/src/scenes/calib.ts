@@ -38,7 +38,7 @@ const [GOOD, WARNING, CRITICAL] = ['#0ca30c', '#fab219', '#d03b3b'] // the input
 export const FONT = 'ui-monospace, Menlo, monospace' // fixed-width: a changing value does not shift
 const NONE: Sources = {}
 
-const OURS = sourceGroups().filter((g) => g.label !== 'camera' && g.label !== 'band' && !DONOR_GROUPS.includes(g)).map((g) => g.ids)
+const OURS = sourceGroups().filter((g) => !['camera', 'hands', 'face', 'band'].includes(g.label) && !DONOR_GROUPS.includes(g)).map((g) => g.ids) // hands, face: the camera's points (tracking S2.6)
 const ALL = [...OURS, ...DONOR_GROUPS.map((g) => g.ids)]
 /** The tiles, a row per source group (bind.ts): every source but the camera's and the bands. The 5 donor rows follow
  *  only while the donor mix is above 0 (skeptic C8), so ours mode shows the tiles it always had. */
