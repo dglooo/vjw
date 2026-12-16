@@ -13,6 +13,12 @@ import * as users from '../camera/users'
 import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 
+/** The dim term and the mask edge at the camera uv `c`, as main's statements: `dim` from uRef and uLimit, `m` from
+ *  uMask. The camera overlay's shader joins it too, so both dim and cut alike. */
+export const CAMERA_DIM_EDGE = `  vec2 r = texelFetch(uRef, ivec2(0), 0).rg;
+  float dim = mix(1.0, min(1.0, r.r / max(r.g, 1e-4)), uLimit); // dims, never boosts; a black frame stays black
+  float m = smoothstep(0.35, 0.65, texture(uMask, c).r); // the global feather f .15 (D2), as live.ts's (S1.6)`
+
 // uv in xf.ts's space (x right, y down: the v flip is the frag coord's); the uploaded row 0 is the frame's top row and
 // the mask is in frame space too, so both sample at c (camprobe.ts's drawCutout).
 const FS = `#version 300 es
@@ -28,9 +34,7 @@ uniform float uGain;
 out vec4 outColor;
 void main() {
   vec2 c = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uXf.xy + uXf.zw;
-  vec2 r = texelFetch(uRef, ivec2(0), 0).rg;
-  float dim = mix(1.0, min(1.0, r.r / max(r.g, 1e-4)), uLimit); // dims, never boosts; a black frame stays black
-  float m = smoothstep(0.35, 0.65, texture(uMask, c).r); // the global feather f .15 (D2), as live.ts's (S1.6)
+${CAMERA_DIM_EDGE}
   float a = uCut == 0 ? 1.0 : uCut == 1 ? m : 1.0 - m;
   outColor = vec4(texture(uCam, c).rgb * uGain * dim * a, a);
 }`

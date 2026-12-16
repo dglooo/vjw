@@ -52,6 +52,15 @@ export function frameUniforms(v: Readonly<Record<string, Value>>, out: Float32Ar
   out.set([v.x as number, v.y as number, ((v.rotation as number) * Math.PI) / 180, Math.max(0.01, 1 + (v.pulse as number)), w, h, n === 1 ? (v.round as number) * Math.min(w, h) : 0, sides, n < 2 ? 0 : n === 2 ? 1 : 2, (v.width as number) / 2, 0, 0])
 }
 
+/** The line and the glow of FRAME_SDF's shape at the frag coord, from uRes, uColor, uGlow and uHot: the glow's knob (a
+ *  global) and main's statements `d`, `e`, `line`, `glow`. Two chunks, so this FS keeps its text (P-FS1); the camera
+ *  overlay's shader joins both too. */
+export const FRAME_REACH = `const float REACH = 0.02; // knob: the glow's e-fold distance from the line, of the target's height`
+export const FRAME_LINE = `  float d = frameD(gl_FragCoord.xy, uRes);
+  float e = abs(d) - uFrame[2].y; // from the line's edge (< 0 on the line)
+  float line = clamp(0.5 - e * uRes.y, 0.0, 1.0) * uColor.a;
+  float glow = (1.0 - exp(-2.0 * uGlow * (1.0 + 1.5 * uHot) * exp(-max(e, 0.0) / REACH))) * uColor.a; // a soft knee, no slab`
+
 const FS = `#version 300 es
 precision highp float;
 ${FRAME_SDF}
@@ -62,12 +71,9 @@ uniform float uGlow;
 uniform float uHot;    // ⚡ input hit, gated by live.ts (flashGate), its rise slewed (heatStep): the light
 uniform float uPremul; // 1: every blend but normal (N3)
 out vec4 outColor;
-const float REACH = 0.02; // knob: the glow's e-fold distance from the line, of the target's height
+${FRAME_REACH}
 void main() {
-  float d = frameD(gl_FragCoord.xy, uRes);
-  float e = abs(d) - uFrame[2].y; // from the line's edge (< 0 on the line)
-  float line = clamp(0.5 - e * uRes.y, 0.0, 1.0) * uColor.a;
-  float glow = (1.0 - exp(-2.0 * uGlow * (1.0 + 1.5 * uHot) * exp(-max(e, 0.0) / REACH))) * uColor.a; // a soft knee, no slab
+${FRAME_LINE}
   vec4 c = vec4(uFill.rgb, 1.0) * frameIn(gl_FragCoord.xy, uRes) * uFill.a;
   c = vec4(uColor.rgb, 1.0) * glow + c * (1.0 - glow);
   c = vec4(min(vec3(1.0), mix(uColor.rgb, vec3(1.0), 0.5) * (1.0 + 0.5 * uHot)), 1.0) * line + c * (1.0 - line); // a white-hot core

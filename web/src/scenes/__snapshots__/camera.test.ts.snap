@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`P-FS1: the FS text of native/camera and native/frame, byte for byte 1`] = `
+[
+  "#version 300 es
+precision highp float;
+uniform sampler2D uCam;
+uniform sampler2D uMask;
+uniform sampler2D uRef;
+uniform vec2 uRes;
+uniform vec4 uXf;
+uniform int uCut; // 0 none, 1 person, 2 background
+uniform float uLimit;
+uniform float uGain;
+out vec4 outColor;
+void main() {
+  vec2 c = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uXf.xy + uXf.zw;
+  vec2 r = texelFetch(uRef, ivec2(0), 0).rg;
+  float dim = mix(1.0, min(1.0, r.r / max(r.g, 1e-4)), uLimit); // dims, never boosts; a black frame stays black
+  float m = smoothstep(0.35, 0.65, texture(uMask, c).r); // the global feather f .15 (D2), as live.ts's (S1.6)
+  float a = uCut == 0 ? 1.0 : uCut == 1 ? m : 1.0 - m;
+  outColor = vec4(texture(uCam, c).rgb * uGain * dim * a, a);
+}",
+  "#version 300 es
+precision highp float;
+uniform vec4 uFrame[3]; // [x, y (of the target, y up), rotation (rad, ccw), scale], [half w, half h | radius, corner, sides], [kind 0 box 1 circle 2 polygon, line half width]
+float frameD(vec2 fc, vec2 res) {
+  vec4 g = uFrame[0], s = uFrame[1];
+  vec2 p = (fc - g.xy * res) / res.y;
+  float cs = cos(g.z), sn = sin(g.z);
+  p = mat2(cs, -sn, sn, cs) * p / g.w; // into the shape's frame, unscaled
+  float d;
+  if (uFrame[2].x > 1.5) { // a regular polygon, an edge at the bottom: fold into one sector, then its edge's distance
+    float an = 3.14159265 / s.w;
+    float b = mod(atan(p.x, 1e-9 - p.y) + an, 2.0 * an) - an; // atan(0, 0) is undefined
+    vec2 q = length(p) * vec2(cos(b), abs(sin(b))) - s.x * vec2(cos(an), sin(an));
+    q.y += clamp(-q.y, 0.0, s.x * sin(an));
+    d = length(q) * sign(q.x);
+  } else if (uFrame[2].x > 0.5) d = length(p) - s.x;
+  else {
+    vec2 q = abs(p) - s.xy + s.z;
+    d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - s.z;
+  }
+  return d * g.w; // the line keeps its width at any scale
+}
+// The inside of the line's inner edge, antialiased over a px of the target: what an "inside" clip keeps.
+float frameIn(vec2 fc, vec2 res) { return clamp(0.5 - (frameD(fc, res) + uFrame[2].y) * res.y, 0.0, 1.0); }
+uniform vec2 uRes;
+uniform vec4 uColor;   // the line and the glow
+uniform vec4 uFill;    // the inside; alpha 0: none
+uniform float uGlow;
+uniform float uHot;    // ⚡ input hit, gated by live.ts (flashGate), its rise slewed (heatStep): the light
+uniform float uPremul; // 1: every blend but normal (N3)
+out vec4 outColor;
+const float REACH = 0.02; // knob: the glow's e-fold distance from the line, of the target's height
+void main() {
+  float d = frameD(gl_FragCoord.xy, uRes);
+  float e = abs(d) - uFrame[2].y; // from the line's edge (< 0 on the line)
+  float line = clamp(0.5 - e * uRes.y, 0.0, 1.0) * uColor.a;
+  float glow = (1.0 - exp(-2.0 * uGlow * (1.0 + 1.5 * uHot) * exp(-max(e, 0.0) / REACH))) * uColor.a; // a soft knee, no slab
+  vec4 c = vec4(uFill.rgb, 1.0) * frameIn(gl_FragCoord.xy, uRes) * uFill.a;
+  c = vec4(uColor.rgb, 1.0) * glow + c * (1.0 - glow);
+  c = vec4(min(vec3(1.0), mix(uColor.rgb, vec3(1.0), 0.5) * (1.0 + 0.5 * uHot)), 1.0) * line + c * (1.0 - line); // a white-hot core
+  outColor = uPremul > 0.5 ? c : vec4(c.rgb / max(c.a, 1e-4), c.a);
+}",
+]
+`;
