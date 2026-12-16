@@ -1,8 +1,9 @@
-// Reaction hotkeys (plan_reaction_hotkeys S2.1; design _b §B1, _f, _response_g): Digit1–Digit4 mute and restore what a
-// scene hears from the kick, the bass, the snare and the lead. Each reaction has a gain g (1 reacts, 0 muted) that moves
-// only in whole ramps, and its runs share the light gate with the camera overlay and points (rule I-LG1, lightGate.ts).
-// Pure: type imports only, real seconds (not the music clock).
-import type { AudioSettings } from './audio/settings'
+// Reaction hotkeys (plan_reaction_hotkeys S2.1, S2.2; design _b §B1, _f, _response_g, _response_k C10): Digit1–Digit4
+// mute and restore what a scene hears from the kick, the bass, the snare and the lead; Digit8/9/0 and key A pick the
+// analyser. Each reaction has a gain g (1 reacts, 0 muted) that moves only in whole ramps, and its runs and the analyser
+// commits share the light gate with the camera overlay and points (rule I-LG1, lightGate.ts).
+// Pure, real seconds (not the music clock). The one value import is toggleAnalysis, a pure function (plan _r choice 4).
+import { toggleAnalysis, type AudioSettings } from './audio/settings'
 import type { Vs3Out } from './audio/vs3'
 import type { LightGate } from './lightGate'
 
@@ -21,6 +22,9 @@ export const REACT: Readonly<Record<Reaction, { src: readonly string[]; vs3: rea
 }
 /** I-RK1's two knobs, s of real time (D9): every ramp lasts RAMP; runs lie ≥ GAP apart (floor 0.39 s). */
 export const RAMP = 0.2, GAP = 0.5
+/** CP0 verdict HOLD (plan _f2; design _response_j:21): a commit that turns vs3 on or off holds the gate HOLD s more, so
+ *  the next start comes ≥ GAP + HOLD = 1.3 s later and a closed 1 s holds one vs3 switch. */
+export const HOLD = 0.8
 
 const KEYS = Object.keys(REACT) as Reaction[]
 
@@ -45,12 +49,23 @@ export function reset(s: ReactState) {
   for (const k of KEYS) s.r[k].want = true
 }
 
+/** An analyser key (R4) stores its pick, so the last press wins. tick() commits it, or clears a pick of the analyser in
+ *  force. */
+export function pick(s: ReactState, a: Analyser) {
+  s.pick = a
+}
+
+/** Key A (C10): Off, or back on, toggled against the pending pick, so two presses inside a closed gate cancel. */
+export function keyA(s: ReactState, st: AudioSettings) {
+  pick(s, toggleAnalysis({ ...st, analyser: s.pick ?? st.analyser, resume: st.analyser === 'off' ? st.resume : st.analyser }).analyser)
+}
+
 /** The reactions whose `want` is off, in key order (the chip, D7). */
 export const off = (s: ReactState): readonly Reaction[] => KEYS.filter((k) => !s.r[k].want)
 
-/** One rendered frame, rule I-RK1 rev 2; `now` = real seconds, `gate` = the shared record (I-LG1). Returns the analyser
- *  to commit now: none yet. S2.2 adds the pick, editing and Off, and reads `i` (`_i` until then: noUnusedParameters). */
-export function tick(s: ReactState, now: number, _i: { editing: boolean; analyser: Analyser }, gate: LightGate): Analyser | null {
+/** One rendered frame, rule I-RK1 rev 2; `now` = real seconds, `i` = the editor screen and the analyser in force, `gate` =
+ *  the shared record (I-LG1). Returns the analyser to commit now, else null: the caller commits it. */
+export function tick(s: ReactState, now: number, i: { editing: boolean; analyser: Analyser }, gate: LightGate): Analyser | null {
   const all = Object.values(s.r)
   for (const o of all)
     if (o.dir) { // 1. a running ramp is never stopped and never turned
@@ -58,16 +73,25 @@ export function tick(s: ReactState, now: number, _i: { editing: boolean; analyse
       o.g = o.dir > 0 ? f : 1 - f
       if (f === 1) o.dir = 0
     }
-  const waits = all.filter((o) => !o.dir && o.g !== (o.want ? 1 : 0)) // 2. `want` is read while g rests at 0 or 1
-  const fall = waits.some((o) => o.g === 1) // 3. the falls first: no rise starts while a fall waits
-  if (waits.length && now - gate.last >= GAP) { // 4. at an opening, every waiting ramp of that kind starts in this frame
-    for (const o of waits)
-      if (o.g === (fall ? 1 : 0)) {
-        o.dir = fall ? -1 : 1
-        o.at = now
-      }
-    gate.last = now
+  if (s.pick === i.analyser) s.pick = null // R4: a pick of the analyser in force spends no opening
+  // 2. `want` is read while g rests at 0 or 1. Rule 6: on the editor screens every reaction reads it on (`want` keeps).
+  const waits = all.filter((o) => !o.dir && o.g !== (o.want || i.editing ? 1 : 0))
+  const fall = waits.some((o) => o.g === 1) // 3. the falls, then the pick, then the rises: only the first kind that waits
+  let out: Analyser | null = null
+  if (now - gate.last >= GAP) { // 4. at an opening that kind starts, all of it in this frame; the start writes gate.last
+    if (!fall && s.pick) {
+      out = s.pick
+      s.pick = null
+      gate.last = now + (out === 'vs3' || i.analyser === 'vs3' ? HOLD : 0) // the commit turns vs3 on or off: HOLD
+    } else if (waits.length) {
+      for (const o of waits)
+        if (o.g === (fall ? 1 : 0)) {
+          o.dir = fall ? -1 : 1
+          o.at = now
+        }
+      gate.last = now
+    }
   }
-  s.rest = all.every((o) => o.g === 1) // 5.
-  return null
+  s.rest = i.analyser === 'off' || all.every((o) => o.g === 1) // 5. Off: the ramps run on and the funnels scale nothing
+  return out
 }
