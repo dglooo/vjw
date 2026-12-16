@@ -25,7 +25,7 @@ cd /Users/shaixee/Codered/Veejay-Wizard/.claude/worktrees/agent-a32031db71243e1a
 - **Depends:** nothing.
 - **Done 2026-12-16 (lead):** run 1 (no pin) all four rows SR0 VOID (both1 dMask +0.375, governor scale drifted .726 vs .75). Run 2 `--pin 0.75`: both1 VOID (dMask −1.09), both2 VOID (−2.51), **hands SR0 ok / SR1 HOLDS** (−0.28), handsGPU VOID (−0.16); off arms 16.7 / 27.4 / 29.2 / 30.0 / 20.0 fps (the first and last off arms sag). Two void runs → **S-R1 UNKNOWN**, the build goes on; CP3 `points-rate` is the hard gate. Evidence `scratchpad/tracking-spike/pts-rate/` (`pts-rate.json`, `pts-rate.pin.json`, `s00-run1.log`, `s00-run2-pin.log`).
 
-### S0.1 [ ] Runner row `lane-pin` + `--control`, on the unmoved `camera.ts`
+### S0.1 [x] Runner row `lane-pin` + `--control`, on the unmoved `camera.ts`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a browser row pins today's mask-lane life before the move (rev 2 `_response_d`).
 - **Files:** `web/scripts/overlay-runner.mjs` only. No product file.
@@ -47,3 +47,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. RUN `selftest`, `smoke`, `lane-pin --capture`, `lane-pin`, `lane-pin --control`: each exit 0. The report names the mask fps, the picture fps and the machine load.
 - **Depends:** the overlay step S2.4 is merged (it edits the same file).
 - **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** `throw30`'s gap window is the raw path, from the error to the respawned host's ready (`camMask.readyAt`). The first capture used error → clear and read 200.1 ms: ALIGN holds the image through the cold host's first inference. That hold is now reported as `firstMaskGapMs` (200–234 ms), with no check.
+- **Changed during implementation:** `dead` cuts to `builtin:tunnel` and back, as `throw30` does, because a fault reaches the next spawn only. "More hosts" counts the hosts after the cut back's own host (its respawns): 3 in every plain run, 75 under `--control`.
+- **Changed during implementation:** `--capture` writes `lane-pin.base.json` only when the five checks pass (as `pin --capture`). A software renderer, no fake camera or no mask in 20 s → BLOCKED.
+- **Changed during implementation:** (lead, GAP-2) `pin --control` now exits 0 when its mutant is caught and 1 when it is not. A crash under any `--control` row → BLOCKED (exit 2), at the runner's verdict map. Before, a crash exited 1 in every `--control` row, not only in `pin`.
