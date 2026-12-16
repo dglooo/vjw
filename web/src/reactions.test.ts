@@ -1,23 +1,31 @@
-// plan_reaction_hotkeys S2.1–S2.3: the reactions core (reactions.ts) on a fake 60 fps clock; each test owns its LightGate.
+// plan_reaction_hotkeys S2.1–S2.4: the reactions core (reactions.ts) on a fake 60 fps clock; each test owns its LightGate.
 // Matrix T-RK6, T-RK6b (the table, design _b §B1), T-RK2, T-RK2b, T-RK2c (rule I-RK1 rev 2, _response_g), T-RK3 (the
 // default key), T-RK4, T-RK4b, T-RK4h (the analyser pick, key A C10, the HOLD), T-RK10 (rule 6, editing). The bound's
 // numbers are literals (0.2 s = 12 frames, 0.5 s = 30 frames, 1.3 s = 78 frames, floor 0.39 s): a knob mutant fails too.
 // S2.3, the funnels: T-RK1, T-RK1e (real boundStep, donorChain, hear(), signal()), T-RK7 (R7), T-RK8 (the two mutes),
 // T-RK9 (rule 5). Their expected values come from B1 and HEARD below, never from REACT: a table mutant fails them too.
+// S2.4, frame() and the reach: T-RK12, T-RK12e (the real tunnel builder), T-RK1m (the real createMix(), milk-sync C8),
+// T-RK6c (limit L1 derived from SYN and REACT, C9).
 import { expect, test, vi } from 'vitest'
 import { parseSettings, type AudioSettings } from './audio/settings'
+import { ZERO_SYNC } from './audio/sync'
 import { rng } from './audio/synth'
 import { hear, type Vs3Out } from './audio/vs3'
 import { gain, SOURCE_IDS, type Binding, type Sources } from './bind'
-import { donorChain } from './fx/syn'
+import { defaults } from './doc'
+import { donorChain, SYN } from './fx/syn'
+import type { FrameInput } from './frame'
 import { boundStep, type Chain } from './gl/post'
 import type { LightGate } from './lightGate'
-import { apply, create, keyA, off, pick, REACT, reset, tick, toggle, vs3, type Reaction, type ReactState } from './reactions'
+import { createMix } from './milkdrop/levels'
+import { apply, create, frame, keyA, off, pick, REACT, reset, tick, toggle, vs3, type Reaction, type ReactState } from './reactions'
+import { tunnel } from './scenes/tunnel'
 import { signal, type Signal } from './vs3/host'
 
-// gl/engine takes the page's canvas + WebGL at import (as in vs3/host.test.ts), and vs3/host.ts imports it: the engine is
-// mocked, signal() is real.
-vi.mock('./gl/engine', () => ({ fullscreenProgram: () => () => {} }))
+// gl/engine takes the page's canvas + WebGL at import (as in vs3/host.test.ts), and vs3/host.ts and scenes/tunnel.ts import
+// it: the engine is mocked, signal() is real. A fullscreen program's draw records its uniforms (T-RK12e).
+const drawn = vi.hoisted(() => [] as Record<string, unknown>[])
+vi.mock('./gl/engine', () => ({ fullscreenProgram: () => (u: Record<string, unknown>) => { drawn.push(u) } }))
 
 const KEYS: Reaction[] = ['kick', 'bass', 'snare', 'lead'] // Digit1–Digit4
 type Analyser = AudioSettings['analyser']
@@ -339,4 +347,87 @@ test('T-RK9: with the analyser Off a muted reaction scales nothing (rule 5), its
   i.analyser = 'ours'
   tick(s, 3, i, gate)
   expect(apply(s, { ...SRC }).kick).toBe(0) // the control: the same state mutes with the analyser on
+})
+
+// ---- S2.4: frame() (D4) and the reach contracts
+
+/** A frame as app.ts's `f`: every level its own value (> 0), the shared things their own objects. */
+const F: FrameInput = {
+  energy: { bands: new Float32Array(32).fill(0.25), level: { bass: 1.7, mid: 1.3, treb: 0.9 }, att: { bass: 1.2, mid: 0.8, treb: 1.1 } },
+  onsets: [{ t: 1.5, strength: 0.6 }], lastOnset: { t: 1.5, strength: 0.6 }, audioNow: 2, sync: { bpm: 174, beat: 3.25, bar: 0.8, confidence: 0.9 },
+  time: 3, dt: 1 / 60, width: 1920, height: 1080,
+}
+/** The caller's own `out`: its own energy, level and att objects (-1: not yet written), kept across frames as app.ts keeps `heard`. */
+const own = (): FrameInput => ({ ...F, energy: { bands: F.energy.bands, level: { bass: -1, mid: -1, treb: -1 }, att: { bass: -1, mid: -1, treb: -1 } } })
+/** The band levels each key scales. The kick and the snare keys reach no native's level: the onset reads stay out. */
+const SCALED: Record<Reaction, readonly string[]> = { kick: [], bass: ['bass'], snare: [], lead: ['mid', 'treb'] }
+
+test.each(KEYS.flatMap((r) => [0, 0.5].map((g) => ({ r, g }))))('T-RK12: $r at g $g: its level and att scale, every other value is bit-equal, the shared things keep their reference, f is not written', ({ r, g }) => {
+  const f0 = structuredClone(F), out = own(), mine = [out, out.energy, out.energy.level, out.energy.att]
+  const got = frame(at(r, g), F, out)
+  expect([got, got.energy, got.energy.level, got.energy.att].map((x, n) => x === mine[n])).toEqual([true, true, true, true]) // the caller's objects, nothing allocated
+  for (const k of ['level', 'att'] as const)
+    for (const b of ['bass', 'mid', 'treb'] as const) expect(got.energy[k][b], `${k}.${b}`).toBe(SCALED[r].includes(b) ? F.energy[k][b] * g : F.energy[k][b])
+  expect([got.energy.bands === F.energy.bands, got.onsets === F.onsets, got.lastOnset === F.lastOnset, got.sync === F.sync]).toEqual([true, true, true, true]) // shared, not copied
+  expect({ ...got, energy: 0 }).toEqual({ ...F, energy: 0 }) // time, dt, width, height, audioNow
+  expect(F).toEqual(f0) // f stays as it was: `out` is where the muted levels live
+})
+
+test('T-RK12 (rest): with no press, or the analyser Off, frame() returns f itself and writes nothing (R7, rule 5)', () => {
+  const out = own()
+  expect(frame(create(), F, out)).toBe(F)
+  const s = muted('bass', 'lead'), i: In = { editing: false, analyser: 'off' }
+  tick(s, 2, i, { last: -Infinity })
+  expect([s.r.bass.g, s.rest]).toEqual([0, true]) // the gain held at 0, the funnels rest
+  expect(frame(s, F, out)).toBe(F)
+  expect(out).toEqual(own()) // not written
+  i.analyser = 'ours'
+  tick(s, 3, i, { last: -Infinity })
+  expect(frame(s, F, out)).toBe(out) // the control: the same state scales with the analyser on
+})
+
+test('T-RK12e: tunnel’s real uniforms from the scaled frame: uBass 0 at g(bass) 0, uTreb 0 at g(lead) 0, the raw frame reads both', () => {
+  const draw = tunnel.create({} as WebGL2RenderingContext).draw
+  const probe = (f: FrameInput) => {
+    drawn.length = 0
+    draw(f, defaults(tunnel))
+    return drawn[0]
+  }
+  expect(probe(F)).toMatchObject({ uBass: F.energy.att.bass, uTreb: F.energy.level.treb }) // the control: att.bass and level.treb, as the scene reads them
+  expect(probe(frame(muted('bass'), F, own()))).toMatchObject({ uBass: 0, uTreb: F.energy.level.treb })
+  expect(probe(frame(muted('lead'), F, own()))).toMatchObject({ uBass: F.energy.att.bass, uTreb: 0 })
+})
+
+/** The real createMix()'s `val` after one frame of `src` at sync 1: apply() lays it over zeros (Butterchurn's own levels, here nothing). */
+function milk(src: Sources) {
+  const m = createMix(), l = { val: new Float32Array(3), att: new Float32Array(3) }
+  m.frame(src, 1, 1 / 60, 0.5)
+  m.apply(l)
+  return l.val
+}
+/** A frame's sources, the five that levels.ts reads each at its own level (reese too: SRC leaves it out). HIT 1.9 and BODY 0.6 below are its knobs. */
+const MILK = { ...SRC, kick: 0.8, sub: 0.5, reese: 0.3, snare: 0.7, hats: 0.4 }
+
+test.each<{ r: Reaction; fall: number[] }>([
+  { r: 'kick', fall: [1.9 * 0.8, 0, 0] }, // val[0] ← HIT × kick
+  { r: 'bass', fall: [0.6 * 0.5, 0, 0] }, // val[0] ← BODY × max(sub, reese): the bass key mutes both, so the 0.5 of sub goes
+  { r: 'snare', fall: [0, 1.9 * 0.7, 0] }, // val[1] ← HIT × snare
+  { r: 'lead', fall: [0, 0, 0] }, // no preset level
+])('T-RK1m: the real createMix(): $r at g 0 lowers val by $fall, within 1e-6 (milk-sync, C8); val[2] (hats) answers no key', ({ r, fall }) => {
+  const was = milk(MILK), now = milk(apply(muted(r), { ...MILK }))
+  for (const i of [0, 1, 2]) expect(Math.abs(was[i] - now[i] - fall[i]), `val[${i}]`).toBeLessThanOrEqual(1e-6)
+})
+
+test('T-RK6c: limit L1, derived: the SYN names whose ours feed sits in another REACT row than the name are exactly the 6 of C9', () => {
+  const row = (id: string) => KEYS.find((k) => REACT[k].src.includes(id)) ?? 'none'
+  /** The ours feed of a SYN name: a binding's source, or the ids its raw reads from a Sources that records every read. */
+  const feeds = (m: (typeof SYN)[string]): string[] => {
+    if ('source' in m) return [m.source]
+    const read: string[] = []
+    if ('raw' in m) m.raw({ sync: ZERO_SYNC } as FrameInput, new Proxy<Sources>({}, { get: (_, k) => (typeof k === 'string' && read.push(k), 0) }))
+    return read
+  }
+  const L1 = ['syn_Level', 'syn_MidLevel', 'syn_MidPresence', 'syn_MidHighPresence', 'syn_HighPresence', 'syn_BassExpoCurve']
+  const differ = Object.entries(SYN).filter(([name, m]) => feeds(m).some((id) => row(id) !== row(name))).map(([name]) => name)
+  expect(differ.sort()).toEqual(L1.sort())
 })

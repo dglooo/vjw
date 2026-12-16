@@ -1,12 +1,14 @@
-// Reaction hotkeys (plan_reaction_hotkeys S2.1–S2.3; design _b §B1, _f, _response_g, _response_k C10): Digit1–Digit4
+// Reaction hotkeys (plan_reaction_hotkeys S2.1–S2.4; design _b §B1, _f, _response_g, _h, _k C10): Digit1–Digit4
 // mute and restore what a scene hears from the kick, the bass, the snare and the lead; Digit8/9/0 and key A pick the
 // analyser. Each reaction has a gain g (1 reacts, 0 muted) that moves only in whole ramps, and its runs and the analyser
-// commits share the light gate with the camera overlay and points (rule I-LG1, lightGate.ts). Two funnels, apply() on
-// the sources and vs3() on the vs3 core's signal, multiply what a scene reads by g.
+// commits share the light gate with the camera overlay and points (rule I-LG1, lightGate.ts). Three funnels, apply() on
+// the sources, vs3() on the vs3 core's signal and frame() on the natives' band levels, multiply what a scene reads by g.
 // Pure, real seconds (not the music clock). The one value import is toggleAnalysis, a pure function (plan _r choice 4).
+import type { Levels } from './audio/energy'
 import { toggleAnalysis, type AudioSettings } from './audio/settings'
 import type { Vs3Out } from './audio/vs3'
 import type { Sources } from './bind'
+import type { FrameInput } from './frame'
 import type { LightGate } from './lightGate'
 
 export type Reaction = 'kick' | 'bass' | 'snare' | 'lead' // key order Digit1–Digit4
@@ -118,5 +120,27 @@ export function vs3(s: ReactState, v: Vs3Out, out: Vs3Out): Vs3Out {
   if (s.rest) return v
   Object.assign(out, v)
   for (const k of KEYS) for (const f of REACT[k].vs3) out[f] *= s.r[k].g
+  return out
+}
+
+/** `to` = `from` with bass × `b`, mid and treb × `m`. */
+const scale = (to: Levels, from: Levels, b: number, m: number) => {
+  to.bass = from.bass * b
+  to.mid = from.mid * m
+  to.treb = from.treb * m
+}
+
+/** Funnel 3 (S2.4; D4, R1, R7), the frame the scenes read: the natives' own band levels. At `rest` `f` itself, else `out`
+ *  = `f`'s fields with `out`'s own `energy`, `level` and `att` (the caller's, so nothing is allocated per frame): bass ×
+ *  g(bass), mid and treb × g(lead). `bands`, `onsets`, `lastOnset` and `sync` stay shared. The onset reads stay out:
+ *  `Onset` has no kick or snare label, and a muted onset would vanish, a step and not a ramp (design _response_h). */
+export function frame(s: ReactState, f: FrameInput, out: FrameInput): FrameInput {
+  if (s.rest) return f
+  const e = out.energy
+  Object.assign(out, f)
+  out.energy = e
+  e.bands = f.energy.bands
+  scale(e.level, f.energy.level, s.r.bass.g, s.r.lead.g)
+  scale(e.att, f.energy.att, s.r.bass.g, s.r.lead.g)
   return out
 }
