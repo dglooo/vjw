@@ -35,7 +35,7 @@ import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
-import { apply, create, pick, RAMP, reset, tick as reactTick, toggle } from './reactions'
+import { apply, create, frame as reactBands, keyA, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
 import { restorePlan, type Lost } from './restore'
 import { BUILTIN } from './scenes/builtin'
@@ -331,8 +331,8 @@ addEventListener('keydown', (e) => {
     case 'KeyC': // the camera overlay on / off (camera/overlay.ts); the camera itself stays the Camera menu's: no prompt
       setCamOverlay(!store.getSnapshot().camOverlay)
       break
-    case 'KeyA': // the analysis off / back on (settings.ts toggleAnalysis)
-      settings.patch(toggleAnalysis(settings.get()))
+    case 'KeyA': // the analysis off / back on: a pick against the pending one, committed through the gate (reactions.ts keyA, C10)
+      keyA(rx, settings.get())
       break
     // plan_reaction_hotkeys S3.2 (reactions.ts): a key changes a `want` or a pick; reactFrame moves the light, through the gate
     case 'Digit1':
@@ -411,6 +411,9 @@ const IDLE_DB = Float32Array.from({ length: analyser.frequencyBinCount }, (_, k)
 const AVERAGE = { bass: 1, mid: 1, treb: 1 }
 const IDLE_FRAME = { energy: { bands: createEnergy(ctx.sampleRate, analyser.fftSize).update(IDLE_DB, 60).bands, level: AVERAGE, att: AVERAGE }, onsets: [], lastOnset: null, sync: ZERO_SYNC }
 const idle: FrameInput = { ...f }
+// S3.3 (reactions.ts frame(), D4): the frame the scenes read while a reaction is muted, with its own energy, level and att
+// objects that frame() writes in place: no frame allocates. At rest the scenes read `f` itself.
+const heardFrame: FrameInput = { ...f, energy: { bands: f.energy.bands, level: { ...AVERAGE }, att: { ...AVERAGE } } }
 const FLAT = new Float32Array(analyser.frequencyBinCount) // a waveform at 0
 const REST = { gain: 1, flash: 0 } // postFor at rest
 const features = createFeatures() // kick/snare/hats envelopes from the worklet's hits (S1.4)
@@ -432,6 +435,7 @@ const donorIn: DonorIn = { beat: 0, bpm: 0, confidence: 0, kick: false, fired: f
 let donorMix = settings.get().analyser === 'donor' ? 1 : 0 // a stored donor mode starts at full mix
 let donorTarget = donorMix // the previous frame's target: a 0 → 1 turn seeds the core's beat count
 const vs3 = createVs3(ctx.sampleRate, analyser2k.fftSize) // the vs3 core (audio/vs3.ts), warm in every mode like the donor's
+const vs3Heard = { ...vs3.out } // S3.3 (reactions.ts vs3(), funnel 2): the core's signal with the muted reactions' levels, written in place
 const mag2k = new Float32Array(analyser2k.frequencyBinCount) // its bins, dB
 const melody = createMelody(ctx.sampleRate, analyser4k.fftSize) // tonal, pitch, voice (dsp_genre_melodic §6), every mode
 const mag4k = new Float32Array(analyser4k.frequencyBinCount)
@@ -713,7 +717,7 @@ function frame(now: number) {
   donor.update(magDb, wave, f.dt, donorIn, src)
   analyser2k.getFloatFrequencyData(mag2k)
   vs3.update(mag2k, f.dt)
-  vs3Live.s = st.analyser === 'vs3' ? vs3.out : null // the vs3 scenes hear it (vs3/host.ts, gl/engine.ts); the rest as ours
+  vs3Live.s = st.analyser === 'vs3' ? reactVs3(rx, vs3.out, vs3Heard) : null // the vs3 scenes hear it (vs3/host.ts, gl/engine.ts), through funnel 2; the rest as ours
   analyser4k.getFloatFrequencyData(mag4k)
   const mel = melody.update(mag4k, f.dt, paused)
   src.tonal = mel.tonal
@@ -737,7 +741,7 @@ function frame(now: number) {
   apply(rx, src) // S3.2 funnel 1 (reactions.ts): the muted reactions' sources × their g, after gain() so both multiply; at rest it writes nothing
   const styled = restyle(src, rmFrom, rmTo, rmW, styledOut) // after gain(): the built-ins read the muted sources too
   analysis.off = off // every binding bypassed: a bound input reads its stored value (live.ts)
-  const fs = off ? Object.assign(idle, f, IDLE_FRAME) : f // what the scenes read
+  const fs = off ? Object.assign(idle, f, IDLE_FRAME) : reactBands(rx, f, heardFrame) // what the scenes read; D4: the natives' band levels through the reactions
   if (store.getSnapshot().editor) tiles.frame(fs, src) // the library's bake (2b S3.3), its GPU work ahead of this frame's
   const id = shot.to ?? shot.from // the incoming scene as soon as a fade starts: the name shown, the scene edited
   const { doc, errors } = live(id)
