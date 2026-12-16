@@ -9,7 +9,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. **Depends:** S4.1, S4.2, S2.6. **npm deps:** none. **Donor:** none.
 - **Changed during implementation:** `camLive` is read in `app.ts` (the director's playlist, `slot`, the frame() re-set) and `editor/Library.tsx:69` (the dimmed out-of-rotation rows), so `ptsOn` is read there too: `playlist(camLive = true, ptsOn = true)`, `slot(id, camLive = true, ptsOn = true)`, frame() re-sets the playlist when `camPoints` changes. The Files list named neither file. `needsPoints` checks a `toy/` ref before parsing, as gl/live.ts `toyOf` does. T-PT10 also covers G9 (`slot(id, false, false)` places the scene).
 
-### S5.2 [ ] The test toy `web/scripts/points-toy.json`
+### S5.2 [x] The test toy `web/scripts/points-toy.json`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** gap G15 + D12: one standalone scene file for the runner and for the user's S7 check. The lead may send this step to the scene coder.
 - **Files:** `web/scripts/points-toy.json` (new), one test in `web/src/library.test.ts`.
@@ -17,6 +17,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** P-TOY1: the file parses through the app's doc parser; `needsPoints(d)` is true; `readsPoints` of its passes is 3.
 - **Done:** GATES. One browser check: L → Import → the file, the switch on, `tracking.mjpeg`: skeletons on both hands, the mesh on the face. One frame-time number.
 - **Depends:** S4.3, S5.1. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) ONE `// @lines 5206` pass holds all 2603 lines (ids ÷ 2: 0–41 the two hands' bones, 42–46 the fingertip links, 47–2602 the mesh): `splitToy` refuses a second lines pass. (2) The glow is far above the 0.15 guard on purpose: mean luma 0.455 (every `a` 1) vs 0 (every `a` 0) with the camera picture hidden, 0.741 vs 0.258 with it shown; one slot alone moves it 0.147. A pre-flight of S5.3's pattern 100/200 (phases 0, ⅓, ⅔; scratch harness, `overlay-runner.mjs` untouched) showed why: each gate opening moves ONE slot, so the meter (step 0.1) sees a ramp only when one slot's share is ≥ 0.1. With the glow scaled to the guard's 0.15 the `GAP = 0` control reads 0–1 steps (not > 3) and the row reads 0–1 (vacuous); as shipped the row reads 2 and the control 4 (the control holds 4 down to 0.7 × the glow). **S5.3's guard should ask ≥ 0.36 (0.12 a slot), not 0.15.** (3) The glow is fixed in stage space, most at the frame's rim (0.45 of it at the centre), so the person and the lines stay readable. (4) P-TOY1 reads the file's text and brings it in through `library.importFile` (parseLibrary + checkScene), the call S5.3 makes. (5) Out of scope, seen on `tracking.mjpeg`: in the `face2` and `fast` segments (the face and two hands) the face slot never turns on, so no frame holds all three; the stills show the mesh with one hand, and two hands with their links.
 
 ### S5.3 [ ] Runner rows `points-sweep`, `points-off`, the selftest series
 Invoke the `ponytail` skill (full) before writing code.
