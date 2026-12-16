@@ -194,12 +194,15 @@ export const camMask = {
  *  worker falls back to the selfie on the CPU by itself); the probe sets it per arm, and its &fault= (S1.2b) goes to the
  *  next spawn only (`dead` to every spawn). */
 export const camHost = { model: 'multiclass' as ModelId, delegate: 'GPU' as 'CPU' | 'GPU', base: import.meta.env.BASE_URL, recycleMs: RECYCLE_MS, fault: '' }
-// ?bench (K-9): one GL timer query around tick's camera GL → camGpuMs (ms, one per frame with camera GL; the D6 budget
-// is scene + this). ponytail: no GPU_DISJOINT_EXT check (reading it clears it for the engine's poll); a power-state
+// ?bench or ?camtimer (K-9): one GL timer query around tick's camera GL → camGpuMs (ms, one per frame with camera GL;
+// the D6 budget is scene + this), one around the overlay's plate pass → camPlateMs (overlay S3.2, C2). ?camtimer: the
+// ?bench page drives the scenes itself, so the overlay runner times the app under ?debug&camtimer. Without either flag
+// no query is made. ponytail: no GPU_DISJOINT_EXT check (reading it clears it for the engine's poll); a power-state
 // change can leave one bad sample.
-const timer = DOM && location.search.includes('bench') ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null
-const flight: WebGLQuery[] = []
+const timer = DOM && /bench|camtimer/.test(location.search) ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null
+const flight: { q: WebGLQuery; into: number[] }[] = []
 export const camGpuMs: number[] = []
+export const camPlateMs: number[] = []
 /** ALIGN (design D2, host.ts shows()): on = a frame shows as it goes to the host, the mask trails the image by one mask
  *  period at most; off = every frame uploads at once, the mask trails by up to two. The probe flips it per arm (S0.3). */
 export const camAlign = { on: true }
@@ -409,7 +412,7 @@ export function tick(now: number) {
   const gpu = fresh !== null || imageFresh
   try {
     hostLife(now)
-    if (gpu) timed(() => camGl(now))
+    if (gpu) timed(camGpuMs, () => camGl(now))
   } catch (e) {
     console.error('cam: tick threw, the loop goes on (D7):', e)
   }
@@ -436,19 +439,20 @@ function camGl(now: number) {
   }
 }
 
-/** fn inside a timer query under ?bench (one TIME_ELAPSED query at a time: tick runs before the engine's). */
-function timed(fn: () => void) {
-  while (flight.length && gl.getQueryParameter(flight[0], gl.QUERY_RESULT_AVAILABLE)) {
-    const q = flight.shift()!
-    if (camGpuMs.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6) > 20000) camGpuMs.shift()
+/** fn inside a timer query under the flag, its ms into `into` (one TIME_ELAPSED query at a time: tick runs before the
+ *  engine's, the plate pass after its scenes). */
+export function timed(into: number[], fn: () => void) {
+  while (flight.length && gl.getQueryParameter(flight[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+    const { q, into: ms } = flight.shift()!
+    if (ms.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6) > 20000) ms.shift()
     gl.deleteQuery(q)
   }
-  if (!timer || flight.length >= 8) return fn() // results come frames late; 8 in flight at most, as the engine's RING
+  if (!timer || flight.length >= 16) return fn() // results come frames late; 16 in flight at most: the engine's RING per array
   const q = gl.createQuery()
   gl.beginQuery(timer.TIME_ELAPSED_EXT, q)
   fn()
   gl.endQuery(timer.TIME_ELAPSED_EXT)
-  flight.push(q)
+  flight.push({ q, into })
 }
 
 /** A muted inline <video> in the document, hidden but still decoding: the camera's, and each native/video clip's. */
