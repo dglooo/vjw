@@ -182,12 +182,14 @@ export function setVideo(on: boolean) {
 
 const PTS_KEY = 'vjw.camPoints'
 /** The points switch (tracking rev 2 §R5, D11; the Camera menu row, no key, no pad): the store, vjw.camPoints ('1', or
- *  no key) and users.ts setPoints, which nothing else calls. Off → need() 0 → the lane retires → stop(pts). */
+ *  no key) and users.ts setPoints, which nothing else calls. Off → need() 0 → the lane retires → stop(pts); the 13
+ *  values beside `hands` and `face` read idle at once (L12: reset; onPoints steps no reply while need() is 0). */
 export function setCamPoints(on: boolean) {
   store.patch({ camPoints: on })
   if (on) globalThis.localStorage?.setItem(PTS_KEY, '1')
   else globalThis.localStorage?.removeItem(PTS_KEY)
   setPoints(on)
+  if (!on) P.reset(pts)
 }
 if (globalThis.localStorage?.getItem(PTS_KEY) === '1') setCamPoints(true) // at import; a missing key = off, the default
 /** Upload path A/B (D1): &upload=frame|video, per-frame ms of the last ~10 s, cam.tex upload times (the probe's
@@ -385,8 +387,9 @@ function onPoints(h: Host, m: P.PointsMsg) {
   h.sentAt = null
   h.masked = true
   // RECYCLE's incoming: tick swaps it in, this first reply is dropped. No image (K-4, a reply after the stream stopped):
-  // no frame size, so no step (a 0 size makes NaN points)
-  if (h !== ptsLane.slot || !cam.w) return
+  // no frame size, so no step (a 0 size makes NaN points). need() 0 (the switch off, or no claim): the lane retires at
+  // the next tick, and a reply before it would undo L12's reset
+  if (h !== ptsLane.slot || !cam.w || !need()) return
   ptsLane.failAt = null // a good reply (K-1)
   camPts.error = null
   store.patch({ ptsError: null }) // a no-change patch is skipped

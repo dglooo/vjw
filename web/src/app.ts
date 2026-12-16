@@ -17,8 +17,9 @@ import { createStyle, styleIn, type StyleOut } from './audio/style'
 import { type Hit } from './audio/drums'
 import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
-import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
+import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
 import { camOverlayFrame, setCamOverlay } from './camera/overlay'
+import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
 import { createDirector, createIntro, type Shot } from './director'
@@ -648,6 +649,7 @@ function frame(now: number) {
   camTick(now) // plan_camera S1.2b (D1): the camera host's life + its GL (upload, EMA, ref), before render() and presence
   camOverlayFrame(now / 1000) // the camera overlay's switch, mask handle and stage slot, on real seconds (not the music clock)
   src.presence = presence(camGate.area) // S1.1 (design D3): the gate's held area — stable through flood/strobe; rests at 0 with no camera
+  fill(pts, cam.xf, src) // tracking P6 (S4.4): the 15 point sources, after camTick's ramps; gain() idles them with the analysis off (C9)
   // S1.4 (donor mode): the core on this frame's grid, kick, arrangement, held peak and the instant silence test (G1, not
   // PAUSE's 1 s), then the mix; both on the unscaled dt. A turn to donor counts the core's beats on from our grid's.
   const donorOn = (off ? st.resume : st.analyser) === 'donor' ? 1 : 0 // Off holds the mix it returns to
