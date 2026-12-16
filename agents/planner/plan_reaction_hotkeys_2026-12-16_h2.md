@@ -22,7 +22,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. Mutants named in the report: a pick that ignores the gate; the first pick wins; key A against the stored analyser; the editing term removed; a pick that starts beside a fall.
 - **Depends:** S2.1. **LOCK:** none. **npm deps:** none. **Donor:** none.
 
-### S2.2b [ ] T-LG1: the three real modules on one record
+### S2.2b [x] T-LG1: the three real modules on one record
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the falsifier of bound B1 on real code (design `_response_c`:22-32, `_response_f`:8). It closes the skeptic's HIGH C1 in node.
 - **Files:** `web/src/lightGate.test.ts` (test only).
