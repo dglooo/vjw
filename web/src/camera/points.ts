@@ -5,6 +5,8 @@
 // ≥ GAP apart. So any closed 1 s holds ≤ 3 runs of any weighted sum, product, min or max of the `on` values (≤ 1.5
 // flashes/s; the app's cap is WCAG = 3, post.ts). A message (frame time) changes `want` only; tick (render clock)
 // moves `on`. S2.3 (rule P4): hands stick to slots by wrist position, One Euro per hand coordinate, hold-last-valid.
+// S2.4 (rule P6 rev 2, P9): fill() writes the 15 named sources, anchor() the face's place for the overlay.
+import type { Sources } from '../bind'
 import { euro } from './euro'
 
 /** The knobs ([R0] start values): RAMP and GAP real seconds, GRACE frame seconds, SEEN runs. GAP's floor is 0.39 s
@@ -12,26 +14,34 @@ import { euro } from './euro'
 export const RAMP = .2, GAP = .5, GRACE = .1, SEEN = 2
 /** One Euro β per px/s, measured at 1280 × 720 (spike M6); fcmin 1 Hz and dcutoff 1 Hz are euro()'s defaults. */
 const BETA = .1
+/** [R0] pinch and grip (C11, world metres ÷ the hand size wrist → 9): pinch = 1 − the thumb-to-index tip gap ÷ size, the
+ *  spike's map (M8: an open palm read ≤ .39 on the turn clip); grip runs from 0 at a mean tip reach ÷ size of OPEN (an
+ *  open hand) to 1 at FIST. β per unit/s: a 0.2 s pinch crosses .5 one 30 Hz frame after the raw value. */
+// ponytail: linear maps, grip's ends from hand proportions (unmeasured); calibrate on a fist clip if the triggers misfire
+const OPEN = 1.7, FIST = .8, BETA_PG = 1
+const TIPS = [4, 8, 12, 16, 20] // RG4: the thumb, index, middle, ring and pinky tips (tasks-vision hand landmarks)
 
 /** One run of the points lane (design _b P3, _response_h): x, y in camera frame uv. An absent family did not run on
  *  this frame; length 0 = it ran and found nothing. */
 export type PointsMsg = { type: 'points'; id: number; ms: number; hands?: Float32Array; handed?: Uint8Array; score?: Float32Array; world?: Float32Array; face?: Float32Array; mouth?: number }
 
-/** `pts`: the last seen points (a hand's filtered), held while lost; `f`: a hand's One Euro filters, one per float.
- *  `dir`: the running ramp (0 = none), `at`: its start (render s). `seen` / `miss`: the family's runs in a row with /
- *  without the slot; `last`: its last seen frame time. */
-type Slot = { pts: Float32Array; f: ReturnType<typeof euro>[]; on: number; want: boolean; dir: -1 | 0 | 1; at: number; seen: number; miss: number; last: number }
-export type PointsState = { handL: Slot; handR: Slot; face: Slot }
+/** `pts`: the last seen points (a hand's filtered), held while lost; `f`: a hand's One Euro filters, one per float, then
+ *  pinch's and grip's. `dir`: the running ramp (0 = none), `at`: its start (render s). `seen` / `miss`: the family's
+ *  runs in a row with / without the slot; `last`: its last seen frame time. `pinch`, `grip`: a hand's, filtered, held. */
+type Slot = { pts: Float32Array; f: ReturnType<typeof euro>[]; on: number; want: boolean; dir: -1 | 0 | 1; at: number; seen: number; miss: number; last: number; pinch: number; grip: number }
+/** `spread`: the last run's that saw both hands; `mouth`: the last face's `jawOpen`. */
+export type PointsState = { handL: Slot; handR: Slot; face: Slot; spread: number; mouth: number }
 
 const HAND_N = 21 * 3, FACE_N = 478 * 3 // floats per hand, per face
-const slot = (n: number): Slot => ({ pts: new Float32Array(n), f: [], on: 0, want: false, dir: 0, at: -Infinity, seen: 0, miss: 0, last: -Infinity })
+const slot = (n: number): Slot => ({ pts: new Float32Array(n), f: [], on: 0, want: false, dir: 0, at: -Infinity, seen: 0, miss: 0, last: -Infinity, pinch: 0, grip: 0 })
+const clamp = (x: number) => (x > 0 ? Math.min(x, 1) : 0) // NaN → 0
 const slots = (s: PointsState) => [s.handL, s.handR, s.face]
 /** P4: a live slot holds a hand: its `on` > 0, or the family's previous run saw it (so the two runs of SEEN meet in
  *  one slot when the label flickers, _response_f). */
 const live = (o: Slot) => o.on > 0 || o.seen > 0
 
 export function create(): PointsState {
-  return { handL: slot(HAND_N), handR: slot(HAND_N), face: slot(FACE_N) }
+  return { handL: slot(HAND_N), handR: slot(HAND_N), face: slot(FACE_N), spread: 0, mouth: 0 }
 }
 
 /** One run of the slot's family (rule 1): `seen` = the run found the slot; `t` = frame time. Exported for the
@@ -47,14 +57,20 @@ export function ran(o: Slot, seen: boolean, t: number) {
   }
 }
 
-/** One Euro on each hand float, in frame px (x and z × w, y × h; spike M6); Δt = the time since the slot's last run.
- *  A hand in a slot that is not live is a new hand: the filter restarts at its place. A live slot's point glides. */
-function smooth(o: Slot, p: Float32Array, t: number, w: number, h: number) {
-  if (!live(o)) o.f = Array.from(p, () => euro(1, BETA))
+/** One Euro on each hand float, in frame px (x and z × w, y × h; spike M6), and on pinch and grip from the hand's world
+ *  points `q` (absent: they hold); Δt = the time since the slot's last run. A hand in a slot that is not live is a new
+ *  hand: the filters restart at its place. A live slot's values glide. */
+function smooth(o: Slot, p: Float32Array, q: Float32Array | undefined, t: number, w: number, h: number) {
+  if (!live(o)) o.f = Array.from({ length: p.length + 2 }, (_, j) => euro(1, j < p.length ? BETA : BETA_PG))
   for (let j = 0; j < p.length; j++) {
     const k = j % 3 === 1 ? h : w
     o.pts[j] = o.f[j](p[j] * k, t - o.last) / k
   }
+  if (!q?.length) return
+  const d = (a: number, b: number) => Math.hypot(q[a * 3] - q[b * 3], q[a * 3 + 1] - q[b * 3 + 1], q[a * 3 + 2] - q[b * 3 + 2])
+  const size = d(0, 9), reach = TIPS.reduce((r, i) => r + d(0, i), 0) / TIPS.length / size
+  o.pinch = o.f[p.length](clamp(1 - d(4, 8) / size), t - o.last)
+  o.grip = o.f[p.length + 1](clamp((OPEN - reach) / (OPEN - FIST)), t - o.last)
 }
 
 /** One message; `t` = the frame's send time (_response_h §R4); `w`, `h` = the camera frame's size (px). */
@@ -74,12 +90,17 @@ export function step(s: PointsState, m: PointsMsg, t: number, w: number, h: numb
       at[at[k] < 0 ? k : 1 - k] = i
     }
     two.forEach((o, k) => {
-      if (at[k] >= 0) smooth(o, got[at[k]], t, w, h)
+      if (at[k] >= 0) smooth(o, got[at[k]], m.world?.subarray(at[k] * HAND_N, (at[k] + 1) * HAND_N), t, w, h)
       ran(o, at[k] >= 0, t)
     })
+    // P6: the palm centres' (landmark 9) distance ÷ the frame diagonal, in frame px; it holds while a hand is lost
+    if (at[0] >= 0 && at[1] >= 0) s.spread = clamp(Math.hypot((s.handL.pts[27] - s.handR.pts[27]) * w, (s.handL.pts[28] - s.handR.pts[28]) * h) / Math.hypot(w, h))
   }
   if (face) {
-    if (face.length) s.face.pts = face // no page filter (spike M6); the message's buffers are fresh and transferred: a view is ours
+    if (face.length) {
+      s.face.pts = face // no page filter (spike M6); the message's buffers are fresh and transferred: a view is ours
+      s.mouth = m.mouth ?? s.mouth
+    }
     ran(s.face, face.length > 0, t)
   }
 }
@@ -116,4 +137,48 @@ export function tick(s: PointsState, now: number): boolean {
       o.at = now
     }
   return moved
+}
+
+/** The face points' box in camera uv (y down): its centre x, y and its height. */
+function box({ face: { pts } }: PointsState) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+  for (let j = 0; j < pts.length; j += 3) {
+    x0 = Math.min(x0, pts[j])
+    x1 = Math.max(x1, pts[j])
+    y0 = Math.min(y0, pts[j + 1])
+    y1 = Math.max(y1, pts[j + 1])
+  }
+  return [(x0 + x1) / 2, (y0 + y1) / 2, y1 - y0]
+}
+
+/** P6 (rev 2): the 15 named sources into `out`, each render frame after tick(). `xf` = cam.xf (xf.ts: camUv = stageUv ·
+ *  xf.xy + xf.zw, stage y down): a place on the stage as shown, x 0 left … 1 right, y 0 bottom … 1 top, mirror applied.
+ *  A slot never seen reads idle (X / Y .5, the rest 0); a lost one holds, as its points do; `hands` and `face` follow
+ *  `on`. Distances are in frame px (a turned hand reads the same), pinch and grip in world metres (C11). */
+export function fill(s: PointsState, xf: ArrayLike<number>, out: Sources) {
+  const { handL: L, handR: R, face: F } = s, [hx, hy, hs] = box(s)
+  const x = (o: Slot, u: number) => (o.last > -Infinity ? clamp((u - xf[2]) / xf[0]) : .5)
+  const y = (o: Slot, v: number) => (o.last > -Infinity ? clamp(1 - (v - xf[3]) / xf[1]) : .5)
+  out.hands = Math.min(1, L.on + R.on) // _response_f rule 7: monotone inside a shared ramp (rev 1 took the larger one)
+  out.handLX = x(L, L.pts[27]) // landmark 9, the palm centre
+  out.handLY = y(L, L.pts[28])
+  out.handRX = x(R, R.pts[27])
+  out.handRY = y(R, R.pts[28])
+  out.pinchL = L.pinch
+  out.pinchR = R.pinch
+  out.gripL = L.grip
+  out.gripR = R.grip
+  out.spread = s.spread
+  out.face = F.on
+  out.headX = x(F, hx)
+  out.headY = y(F, hy)
+  out.headSize = clamp(hs) // the box height ÷ the frame height (lean in = larger)
+  out.mouthOpen = s.mouth
+}
+
+/** P9: the face's box centre and height in camera frame uv (y down, not mirrored) and the face slot's `on`. It holds
+ *  the last face, as the face points do (.5, .5, 0 before any). No caller in this epic: the overlay's follow takes it. */
+export function anchor(s: PointsState) {
+  const [x, y, size] = s.face.last > -Infinity ? box(s) : [.5, .5, 0]
+  return { x, y, size, on: s.face.on }
 }

@@ -1,6 +1,6 @@
 # Plan: camera point tracking · part h: steps S2.4–S2.6 (CP2, the pure core 2 of 2)
 
-### S2.4 [ ] `points.ts`: the 15 sources and the anchor
+### S2.4 [x] `points.ts`: the 15 sources and the anchor
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rule P6 (rev 2 `_response_f` rule 7, `_response_h` C11) and `anchor()` (P9).
 - **Files:** `web/src/camera/points.ts`, `web/src/camera/points.test.ts`.
@@ -13,6 +13,7 @@ Invoke the `ponytail` skill (full) before writing code.
   - Fingertip indices: RG4.
 - **Tests:** T-PT11 (a synthetic open hand turned 0 → 70° keeps `pinch` < .4; a synthetic pinch reads > .6 at every turn). P-SRC1: the idle values; a mirrored `xf` flips `handLX`; `hands` is monotone inside a shared ramp; `spread`; `headSize`; hold on loss. P-ANC1: `anchor()` holds after a loss; its `on` is the face slot's.
 - **Done:** GATES. **Depends:** S2.3. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) The spike has a map for pinch only (`clamp(1 − gap ÷ size)`). Grip's map is new: 0 at a mean tip reach ÷ size of 1.7 (open hand), 1 at 0.8 (fist), from hand proportions, unmeasured. The One Euro β on the 4 scalars is 1 per unit/s (unmeasured). All are `[R0]` knobs with a `ponytail:` comment. (2) `fill()` has no frame size, so `step()` computes `spread`, on runs that see both hands only. It holds while either hand is lost, as P6 "on loss every value holds". (3) Positions and `headSize` are clamped to 0..1: a hand outside a cropped stage reads its edge. (4) `anchor()` returns `{ x, y, size, on }`, size = the box height in camera uv; before any face it returns .5, .5, 0. RG4 checked against the tasks-vision hand landmarker docs: tips 4, 8, 12, 16, 20.
 
 ### S2.5 [ ] `points.ts`: `pack`, `setEdges`, `runBits`
 Invoke the `ponytail` skill (full) before writing code.

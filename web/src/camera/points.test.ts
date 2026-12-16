@@ -3,9 +3,12 @@
 // plan's S2.2 edits: T-PT1, the control T-PT1c, plan-local P-N1 and P-GAP, T-PT5. Fake clocks on one time axis: frames
 // at 30 or 15 Hz, render ticks at 60 Hz. The bound's numbers are literals (0.2 s = 12 ticks, 0.5 s = 30 ticks), so a
 // knob mutant fails here too. S2.3: P-SL1 (hand → slot), P-EU1 (One Euro, restart, glide); `euro.test.ts` ported.
+// S2.4: T-PT11, P-SRC1 (the 15 sources), P-ANC1 (the anchor).
 import { expect, test } from 'vitest'
+import type { Sources } from '../bind'
 import { euro } from './euro'
-import { create, GAP, ran, step, stop, tick, type PointsState } from './points'
+import { anchor, create, fill, GAP, ran, step, stop, tick, type PointsMsg, type PointsState } from './points'
+import { coverFit } from './xf'
 
 /** The slots [handL, handR, face] that the frame at t (s) shows; both families run on every frame. */
 type Seen = (t: number) => boolean[]
@@ -240,4 +243,123 @@ test('P-EU1: Δt 33 and 66 ms mixed: every hand float follows One Euro (fcmin 1 
     expect(s.face.pts).toBe(face)
     prev = t
   }
+})
+
+// S2.4 (rule P6 rev 2, _response_f rule 7, _response_h C11; P9): the 15 named sources and the anchor. The stage is the
+// camera frame (plain or mirrored), or a square stage that crops its sides.
+const PLAIN = coverFit(W, H, W, H, false), MIRROR = coverFit(W, H, W, H, true), SQUARE = coverFit(H, H, W, H, false)
+/** fill() into a fresh object. */
+const src = (s: PointsState, xf: ArrayLike<number> = PLAIN) => {
+  const out: Sources = {}
+  fill(s, xf, out)
+  return out
+}
+/** One message's runs at 30 Hz from t0 (s) for `secs`, a render tick after each. */
+function feed(s: PointsState, t0: number, secs: number, m: Omit<PointsMsg, 'type' | 'id' | 'ms'>) {
+  for (let n = 0; n < secs * 30; n++) {
+    step(s, { type: 'points', id: n, ms: 0, ...m }, t0 + n / 30, W, H)
+    tick(s, t0 + n / 30)
+  }
+}
+const AT = (x: number, y: number) => Float32Array.from({ length: 63 }, (_, j) => [x, y, 0][j % 3]) // a hand's 21 points at one place (uv)
+const FACE = Float32Array.of(0.4, 0.3, 0, 0.6, 0.6, 0) // 2 points: the box x .4 … .6, y .3 … .6 (camera uv, y down)
+
+// T-PT11: hands in world metres (x right, y up the palm, z to the camera; the wrist at 0). Only the points that pinch
+// and grip read are set: 9 the middle finger's base, the tips 4 thumb, 8 index, 12 middle, 16 ring, 20 pinky.
+type Hand3 = Record<number, number[]>
+const OPEN: Hand3 = { 9: [0, 0.09, 0], 4: [-0.06, 0.1, 0.01], 8: [-0.03, 0.17, 0], 12: [0, 0.18, 0], 16: [0.025, 0.17, 0], 20: [0.045, 0.14, 0] } // pinch .15, reach 1.75
+const PINCH: Hand3 = { ...OPEN, 4: [-0.035, 0.115, 0.035], 8: [-0.03, 0.115, 0.04] } // pinch .92
+const FIST: Hand3 = { ...OPEN, 4: [-0.02, 0.08, 0.045], 8: [-0.02, 0.055, 0.025], 12: [0, 0.05, 0.025], 16: [0.02, 0.05, 0.025], 20: [0.035, 0.05, 0.02] } // reach .75
+/** The hand turned by `deg` about the vertical axis: 21 × 3 world floats. */
+const turned = (hand: Hand3, deg: number) => {
+  const c = Math.cos((deg * Math.PI) / 180), sn = Math.sin((deg * Math.PI) / 180)
+  return Float32Array.from(Array.from({ length: 21 }, (_, j) => hand[j] ?? [0, 0, 0]).flatMap(([x, y, z]) => [x * c + z * sn, y, z * c - x * sn]))
+}
+/** One left hand's run: its image points all at the frame's centre (a mutant that reads them gets 0 ÷ 0), `world` turned. */
+const handRun = (s: PointsState, t: number, hand: Hand3, deg = 0) =>
+  step(s, { type: 'points', id: 0, ms: 0, hands: AT(0.5, 0.5), handed: Uint8Array.of(0), score: Float32Array.of(0.9), world: turned(hand, deg) }, t, W, H)
+
+test('T-PT11: a hand turned 0 → 70° (world points): open reads pinch and grip < .4, a pinch reads pinch > .6, a fist grip > .6, at every turn; a live hand that pinches glides (One Euro)', () => {
+  const CASES: [string, Hand3, string, (v: number) => boolean][] = [
+    ['open', OPEN, 'pinchL', (v) => v < 0.4],
+    ['open', OPEN, 'gripL', (v) => v < 0.4],
+    ['pinch', PINCH, 'pinchL', (v) => v > 0.6],
+    ['fist', FIST, 'gripL', (v) => v > 0.6],
+  ]
+  for (const [name, hand, id, ok] of CASES) {
+    const s = create()
+    for (let n = 0; n <= 14; n++) { // 5° per run at 30 Hz
+      handRun(s, n / 30, hand, n * 5)
+      const v = src(s)[id]
+      expect(ok(v), `${name}: ${id} at ${n * 5}° = ${v}`).toBe(true)
+    }
+  }
+  const s = create()
+  handRun(s, 0, OPEN)
+  handRun(s, 1 / 30, OPEN)
+  handRun(s, 2 / 30, PINCH) // the slot is live: the filter goes on from .15 toward .92
+  expect(src(s).pinchL).toBeGreaterThan(0.2)
+  expect(src(s).pinchL).toBeLessThan(0.8)
+})
+
+test('P-SRC1: idle: the X / Y ids .5, the rest 0 (15 ids), plain or mirrored', () => {
+  const idle = { hands: 0, handLX: 0.5, handLY: 0.5, handRX: 0.5, handRY: 0.5, pinchL: 0, pinchR: 0, gripL: 0, gripR: 0, spread: 0, face: 0, headX: 0.5, headY: 0.5, headSize: 0, mouthOpen: 0 }
+  for (const xf of [PLAIN, MIRROR]) expect(src(create(), xf)).toEqual(idle)
+})
+
+test('P-SRC1: palm centres on the stage as shown: x 0 left … 1 right, y 0 bottom … 1 top; a mirrored xf flips handLX; a cropped hand reads the edge', () => {
+  const s = create()
+  hands(s, 0, [0.2, 0.3, 0, 0.9], [0.9, 0.6, 1, 0.9]) // L at uv (.2, .3), R at (.9, .6); y down
+  const xy = (xf: number[]) => ['handLX', 'handLY', 'handRX', 'handRY'].map((id) => src(s, xf)[id])
+  const near = (v: number[]) => v.map((x) => expect.closeTo(x, 6))
+  expect(xy(PLAIN)).toEqual(near([0.2, 0.7, 0.9, 0.4]))
+  expect(xy(MIRROR)).toEqual(near([0.8, 0.7, 0.1, 0.4]))
+  expect(xy(SQUARE)).toEqual(near([0, 0.7, 1, 0.4])) // the square stage shows camera x .22 … .78
+})
+
+test('P-SRC1: hands = min(1, on L + on R): two hands that come together rise in one shared ramp, monotone, at twice each on', () => {
+  const s = create(), v: number[] = [], want: number[] = []
+  for (let n = 0; n < 15; n++) {
+    hands(s, n / 30, [0.3, 0.5, 0, 0.9], [0.7, 0.5, 1, 0.9])
+    tick(s, n / 30)
+    expect(s.handL.on).toBe(s.handR.on) // one shared ramp
+    v.push(src(s).hands)
+    want.push(Math.min(1, 2 * s.handL.on))
+  }
+  expect(v).toEqual(want)
+  expect(v.every((x, i) => !i || x >= v[i - 1])).toBe(true)
+  expect(v.some((x) => x > 0 && x < 1)).toBe(true) // the ramp was seen
+})
+
+test('P-SRC1: spread = the palm centres’ distance ÷ the frame diagonal, in frame px; it holds while a hand is lost', () => {
+  const s = create(), spread = 640 / Math.hypot(W, H) // .436; in uv it would read .354
+  hands(s, 0, [0.25, 0.5, 0, 0.9], [0.75, 0.5, 1, 0.9])
+  expect(src(s).spread).toBeCloseTo(spread, 6)
+  hands(s, 1 / 30, [0.25, 0.2, 0, 0.9]) // R lost, L moves
+  expect(s.handL.pts[28]).toBeLessThan(0.45)
+  expect(src(s).spread).toBeCloseTo(spread, 6)
+})
+
+test('P-SRC1: on loss every value holds, hands and face follow on to 0; the head = its box centre on the stage, its height ÷ the frame height', () => {
+  const s = create()
+  feed(s, 0, 1, { hands: AT(0.3, 0.6), handed: Uint8Array.of(0), score: Float32Array.of(0.9), world: turned(PINCH, 0), face: FACE, mouth: 0.7 })
+  const lit = src(s)
+  expect(lit).toMatchObject({ hands: 1, face: 1, handLX: expect.closeTo(0.3, 6), handLY: expect.closeTo(0.4, 6), pinchL: expect.closeTo(0.92, 2), headX: expect.closeTo(0.5, 6), headY: expect.closeTo(0.55, 6), headSize: expect.closeTo(0.3, 6), mouthOpen: 0.7 })
+  feed(s, 1, 1, { hands: new Float32Array(0), face: new Float32Array(0) })
+  expect(src(s)).toEqual({ ...lit, hands: 0, face: 0 })
+})
+
+test('P-ANC1: anchor() = the face box centre and height in camera uv (y down, not mirrored) and the face slot’s on (as fill()’s `face`); it holds after a loss', () => {
+  const s = create()
+  expect(anchor(s)).toEqual({ x: 0.5, y: 0.5, size: 0, on: 0 }) // no face yet
+  feed(s, 0, 1, { face: FACE })
+  const lit = anchor(s)
+  expect(lit).toEqual({ x: expect.closeTo(0.5, 6), y: expect.closeTo(0.45, 6), size: expect.closeTo(0.3, 6), on: 1 })
+  for (let n = 30; n < 60; n++) {
+    step(s, { type: 'points', id: n, ms: 0, face: new Float32Array(0) }, n / 30, W, H)
+    tick(s, n / 30)
+    expect(anchor(s)).toEqual({ ...lit, on: s.face.on })
+    expect(src(s).face).toBe(s.face.on)
+  }
+  expect(s.face.on).toBe(0)
 })
