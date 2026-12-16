@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createMidi, mappingsOf, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
+import { createMidi, KEYS, mappingsOf, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
 import look from './vs3/look.json'
 
 const P: ParamTarget = { kind: 'param', scene: 's1', layer: 0, node: 'gen', input: 'zoom', lo: 0.5, hi: 2, label: 'zoom' }
@@ -165,6 +165,33 @@ test('storage: the mappings come back after a reload; a corrupt entry is left ou
 test('T-OV7: a pad on KeyC (the camera overlay on/off) is kept by mappingsOf', () => {
   const m: Mapping[] = [{ ctl: PAD36, target: { kind: 'key', code: 'KeyC' } }]
   expect(mappingsOf(m)).toEqual(m)
+})
+
+// plan_reaction_hotkeys S3.2: the eight reaction keys and their labels, exact (the learn list is the app's key list)
+const RK: Record<string, string> = {
+  Digit1: 'kick reaction on/off', Digit2: 'bass reaction on/off', Digit3: 'snare reaction on/off', Digit4: 'lead (mids + highs) on/off',
+  Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
+}
+
+test('T-RK5: each of the 8 reaction codes is in KEYS, kept by mappingsOf, and a pad mapped to it presses it once', async () => {
+  const codes = Object.keys(RK)
+  const maps: Mapping[] = codes.map((code, i) => ({ ctl: { kind: 'note', ch: 1, num: 36 + i }, target: { kind: 'key', code } }))
+  expect(codes.filter((c) => Object.hasOwn(KEYS, c))).toEqual(codes)
+  expect(mappingsOf(maps)).toEqual(maps)
+  const { midi, calls } = rig(maps)
+  const { a, send } = access('x')
+  await midi.start(async () => a)
+  codes.forEach((_, i) => send(0, 0x90, 36 + i, 100))
+  expect(calls.key).toEqual(codes)
+})
+
+test('T-RK5b: the lead label is exactly "lead (mids + highs) on/off"; KEYS holds 19 entries (11 + 8)', () => {
+  expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
+  expect(Object.keys(KEYS)).toHaveLength(19)
+})
+
+test("T-DOC1: the 8 labels of the learn list equal the plan's list exactly", () => {
+  expect(Object.fromEntries(Object.entries(KEYS).filter(([c]) => c in RK))).toEqual(RK)
 })
 
 describe("C7 '*': a look knob follows the vs3 scene on stage", () => {
