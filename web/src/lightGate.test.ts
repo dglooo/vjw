@@ -1,11 +1,15 @@
 // plan_reaction_hotkeys S1.1: rule I-LG1's record and its frame order (lightGate.ts) on a fake 60 fps clock, with the real
 // stepSwitch (camera/overlay.ts) and the real mixStep (audio/donor.ts). Matrix T-LG2, T-LG2b, T-LG2c, T-LG3, T-LG3b.
-// S1.2: T-LG4, the real points tick (camera/points.ts) on the same record.
+// S1.2: T-LG4, the real points tick (camera/points.ts) on the same record. S2.2b: T-LG1, bound B1's falsifier: the three
+// real modules (points.tick, reactions.tick, stepSwitch) on ONE record, seeded wants, random long frames (N2).
 import { expect, test, vi } from 'vitest'
 import { mixStep } from './audio/donor'
+import type { AudioSettings } from './audio/settings'
+import { rng } from './audio/synth'
 import { GAP, RAMP, stepSwitch, type Switch } from './camera/overlay'
 import * as P from './camera/points'
 import { lightFrame, turn, type LightGate, type Step } from './lightGate'
+import * as R from './reactions'
 
 // the engine takes the page's canvas + WebGL at import (overlay.test.ts mocks it the same way)
 vi.mock('./gl/engine', () => ({ VS: '', program: () => null, draw: () => {}, setStageOverlay: () => {} }))
@@ -127,15 +131,16 @@ test('T-LG3b (N3): a NEW two-step array on every call: the keys still alternate;
   }
 })
 
-/** The real points in lightFrame's `points` slot: the face slot wants a start at every opening (on while off, off while
- *  on). A start = the slot's `at` moved to t; `waited` = t − gate.last just before the tick. */
-function points(log: Start[], waited: number[]): Step {
+/** The real points in lightFrame's `points` slot; `drive` sets the slots' wants before the tick. The default: the face
+ *  slot wants a start at every opening (on while off, off while on). A start = a slot's `at` moved to t; `waited` =
+ *  t − gate.last just before the tick. */
+function points(log: Start[], waited: number[], drive: (s: P.PointsState, t: number) => void = (s) => { s.face.want = s.face.on === 0 }): Step {
   const s = P.create()
   return (t, gate) => {
-    s.face.want = s.face.on === 0
+    drive(s, t)
     const was = gate.last
     P.tick(s, t, gate)
-    if (s.face.at !== t) return
+    if (![s.handL, s.handR, s.face].some((o) => o.at === t)) return
     log.push({ who: 'points', t })
     waited.push(t - was)
   }
@@ -151,4 +156,51 @@ test('T-LG4: the real points tick and the real stepSwitch on ONE record: (a) the
   const contested = log.filter((s) => win(s.t)) // in a window every opening is contested: the points always wait
   expect(contested).toHaveLength(8) // 4 openings per 2 s window
   expect(contested.every((s) => s.who === 'overlay')).toBe(true) // (b)
+})
+
+type Analyser = AudioSettings['analyser']
+type Act = R.Reaction | 'reset' | Analyser
+const ACTS: readonly Act[] = ['kick', 'bass', 'snare', 'lead', 'reset', 'ours', 'donor', 'vs3'] // Digit1–4, Backquote, Digit8, 9, 0
+const act = (s: R.ReactState, a: Act) => (a === 'reset' ? R.reset(s) : a in R.REACT ? R.toggle(s, a as R.Reaction) : R.pick(s, a as Analyser))
+
+/** The real reactions as a key step; the caller's side as in app.ts: a returned analyser is committed. A start = a new
+ *  `Ramp.at` or a returned analyser. */
+function reactions(log: Start[], s: R.ReactState): Step {
+  const i = { editing: false, analyser: 'ours' as Analyser }
+  return (t, gate) => {
+    const a = R.tick(s, t, i, gate)
+    if (a) i.analyser = a
+    if (a || Object.values(s.r).some((o) => o.at === t)) log.push({ who: 'reactions', t })
+  }
+}
+
+test('T-LG1 (B1, N2): the real points.tick, reactions.tick and stepSwitch on ONE record, seeds 1–10, seeded wants on all three, 60 s with random frames up to 0.5 s: starts ≥ 0.5 s apart, never 4 within 1.16 s, never two in one frame; every GAP ≥ 0.39', () => {
+  expect(Math.min(GAP, P.GAP, R.GAP)).toBeGreaterThanOrEqual(0.39)
+  const n: Record<string, number> = { points: 0, reactions: 0, overlay: 0 } // starts per feature, all seeds
+  let worst = { gap: Infinity, at: '' }, most = 0, same = 0
+  for (let seed = 1; seed <= 10; seed++) {
+    const rand = rng(seed), gate = fresh(), log: Start[] = [], rs = R.create(), seen = [false, false, false]
+    let on = false // the store's camOverlay
+    const react = reactions(log, rs), cam = overlay(log, () => on)
+    const pts = points(log, [], (s, t) => [s.handL, s.handR, s.face].forEach((o, k) => {
+      if (rand() < 0.05) seen[k] = !seen[k] // a hand or the face enters or leaves the camera frame
+      P.ran(o, seen[k], t) // one run of its family (as points.test.ts drives the slots)
+    }))
+    for (let t = 0; t <= 60; t += rand() < 0.02 ? Math.max(1 / 60, 0.5 * rand()) : 1 / 60) { // 60 fps, 2 % long frames
+      while (rand() < 0.08) act(rs, ACTS[Math.floor(rand() * ACTS.length)])
+      if (rand() < 0.03) on = !on
+      lightFrame(gate, t, 0, 0, RAMP, () => pts(t, gate), [react, cam]) // the points step, then turn(), as in app.ts
+    }
+    for (const [k, x] of log.entries()) {
+      n[x.who]++
+      const gap = k ? x.t - log[k - 1].t : Infinity
+      if (gap === 0) same++
+      if (gap < worst.gap) worst = { gap, at: `seed ${seed}: ${log[k - 1].who} at ${log[k - 1].t.toFixed(3)} s, then ${x.who}` }
+      most = Math.max(most, log.filter((y) => y.t >= x.t && y.t - x.t <= 1.16).length)
+    }
+  }
+  expect(same).toBe(0) // no two features start in one frame
+  expect(worst.gap, worst.at).toBeGreaterThanOrEqual(0.5 - 1e-9) // B1
+  expect(most).toBeLessThanOrEqual(3) // no 4 starts within 1.16 s
+  expect(Math.min(n.points, n.reactions, n.overlay)).toBeGreaterThan(150) // all three really start (≈ 90 starts per 60 s)
 })
