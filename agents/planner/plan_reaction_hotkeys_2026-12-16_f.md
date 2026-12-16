@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S0.3 [ ] Meter G, the overlay's exact start time, the row skeleton
+### S0.3 [x] Meter G, the overlay's exact start time, the row skeleton
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** a meter that reads exact start times (N1; design `_response_i`:15-26), proven on today's overlay. The seven new rows exist and read BLOCKED.
 - **Files:** `web/scripts/overlay-runner.mjs`, `web/src/camera/overlay.ts` (one line).
@@ -24,5 +24,6 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. RUN `selftest`: exit 0. RUN `overlay-8hz`: exit 0 with `g.g1` true. RUN `overlay-8hz --control`: exit 0 with `gCaught` true. RUN `react-8hz`: exit 2. The report gives `g.minGap` of both overlay runs and one frame-time number.
 - **Depends:** S0.2. **LOCK:** tracking S3.4 and S5.3. S1.1 edits `overlay.ts` too: never open together with it.
 - **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) `press()` folded into `presses()`: its one caller (`base8hz`) passes one key; `presses` returns the press count, so `keys` in the JSON stays 80. (2) `startsOf`: "distinct" = one start per `who` and time (two sources starting in one frame stay two starts, so `g1` sees the 0 gap); each analyser change is its own commit. (3) `perS` counts the starts inside the mix's span (a row's frames), per 1 s of that span; with no mix, the starts' own span. (4) Selftest gains a `g3` check (a commit that begins a move passes; a start inside the move or ≤ 0.3 s after it fails). (5) The seven rows carry no `browser` flag: they throw at once, with no Chrome; their S4.x step adds `browser`/`control`. `--control` on them reads BLOCKED "has no --control".
 
 Why the control is caught on meter G: with `RAMP` and `GAP` at 0.001 (`OV_MUTANT`) each `KeyC` press starts a ramp, so the starts lie 0.125 s apart.

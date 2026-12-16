@@ -4,7 +4,9 @@
 // overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
 // lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's),
 // points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture);
-// m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports).
+// m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports);
+// plan_reaction_hotkeys S0.3 (plan _f): meter G (gateMeter: the runs' exact starts, in selftest and overlay-8hz) and the
+// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level, react-reach, react-keys, analyser-8hz (BLOCKED until S4.1–S4.3).
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
 //     [--every <s>] [--limit <n>]
@@ -91,6 +93,43 @@ const r4 = (x) => Math.round(x * 1e4) / 1e4
 const frameMs = (xs) => {
   const gaps = xs.slice(1).map((x, i) => (x.t - xs[i].t) * 1000)
   return { p50: r4(pct(gaps, 0.5)), p95: r4(pct(gaps, 0.95)) }
+}
+
+/** Meter G (plan_reaction_hotkeys S0.3, design _response_i:15-26) of exact run starts [{ t (s), who }] sorted by t and
+ *  samples [{ t, v }] of __src.donorMix. g1: every gap ≥ 0.499 s (float slack only: exact times need no frame
+ *  tolerance), minGap the least; g2: no 4 starts within 1.16 s; g3: no start while v moves and none ≤ 0.3 s after it
+ *  rests (a move runs from its first changed sample to its last, so the commit that begins it is not inside it);
+ *  perS: starts per 1 s of the mix's span (a row's frames; else the starts' own), in total and per `who`. */
+function gateMeter(starts, mix = []) {
+  const gaps = starts.slice(1).map((s, i) => s.t - starts[i].t)
+  const moves = [] // [t of the first changed sample, t of the last]
+  mix.forEach((x, i) => {
+    if (!i || x.v === mix[i - 1].v) return
+    if (moves.at(-1)?.[1] === mix[i - 1].t) moves.at(-1)[1] = x.t
+    else moves.push([x.t, x.t])
+  })
+  const [a, b] = mix.length ? [mix[0].t, mix.at(-1).t] : [starts[0]?.t, starts.at(-1)?.t]
+  const inside = starts.filter((s) => s.t >= a && s.t <= b)
+  const per = (who) => r4(inside.filter((s) => !who || s.who === who).length / (b - a))
+  return {
+    g1: gaps.every((d) => d >= 0.499),
+    minGap: r4(Math.min(...gaps)),
+    g2: starts.every((s, i) => i < 3 || s.t - starts[i - 3].t > 1.16),
+    g3: !starts.some((s) => moves.some(([m0, m1]) => s.t > m0 && s.t <= m1 + 0.3)),
+    perS: { total: per(), ...Object.fromEntries([...new Set(inside.map((s) => s.who))].map((w) => [w, per(w)])) },
+  }
+}
+
+/** Meter G's starts of samples (sample()), sorted by t: each distinct finite overlay `s` (who 'overlay') and reaction
+ *  `r[k]` (who k), and a commit (who 'commit') at `gate`, __lightGate.last, on each sample whose analyser `an` is new. */
+function startsOf(xs) {
+  const runs = new Map() // a run's start stays in the samples frame after frame: one entry per who and time
+  const commits = []
+  xs.forEach((x, i) => {
+    for (const [who, t] of [['overlay', x.s], ...Object.entries(x.r ?? {})]) if (Number.isFinite(t)) runs.set(`${who} ${t}`, { t, who })
+    if (i && x.an !== xs[i - 1].an && Number.isFinite(x.gate)) commits.push({ t: x.gate, who: 'commit' })
+  })
+  return [...runs.values(), ...commits].sort((a, b) => a.t - b.t)
 }
 
 // --- fixtures ---
@@ -262,9 +301,11 @@ async function hold(page, id) {
   await page.waitForFunction((id) => __run.store.getSnapshot().edited === id && __run.store.getSnapshot().hold, id)
 }
 
-/** `seconds` of luma samples [{ t (s), y, on, a, v }] (plan _b): each animation frame, after the app's draw (still()'s
- *  rule, Shader.tsx), the stage into a 64×36 canvas; y = its mean Rec. 709 luma, 0..1; on = the overlay's slot is set;
- *  a = the track time (s); v = __src[key] (?debug), with a `key`. */
+/** `seconds` of luma samples [{ t (s), y, on, a, v, s, r, gate, an, mix }] (plan _b): each animation frame, after the
+ *  app's draw (still()'s rule, Shader.tsx), the stage into a 64×36 canvas; y = its mean Rec. 709 luma, 0..1; on = the
+ *  overlay's slot is set; a = the track time (s); v = __src[key] (?debug), with a `key`. Meter G's reads (S0.3), on
+ *  rAF's clock as t: s = the overlay's last ramp start (camOverlaySwitch().started); when the page has them, r = { k:
+ *  __reactions.r[k].at }, gate = __lightGate.last, an = __settings.get().analyser, mix = __src.donorMix. */
 const sample = (page, seconds, key) =>
   page.evaluate(
     ({ ms, key }) =>
@@ -279,7 +320,12 @@ const sample = (page, seconds, key) =>
           const d = g.getImageData(0, 0, 64, 36).data
           let y = 0
           for (let i = 0; i < d.length; i += 4) y += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
-          out.push({ t: t / 1000, y: y / (255 * 64 * 36), on: __run.overlay.camOverlayDrawn(), a: __run.input.player.currentTime, v: key && __src[key] })
+          const rx = window.__reactions
+          out.push({
+            t: t / 1000, y: y / (255 * 64 * 36), on: __run.overlay.camOverlayDrawn(), a: __run.input.player.currentTime, v: key && __src[key],
+            s: __run.overlay.camOverlaySwitch().started, r: rx && Object.fromEntries(Object.entries(rx.r).map(([k, x]) => [k, x.at])),
+            gate: window.__lightGate?.last, an: window.__settings?.get().analyser, mix: window.__src?.donorMix,
+          })
           t0 ??= t
           if (t - t0 < ms) requestAnimationFrame(frame)
           else done(out)
@@ -386,16 +432,17 @@ async function overlayOn(page, port, look, patch) {
   await page.evaluate(([look, patch]) => Object.assign(__run.overlay.LOOKS[look], patch), [look, patch])
 }
 
-/** `key` through the keyboard every `ms` for `seconds`, each press on its own slot of Node's clock (no drift). Returns
- *  the presses. */
-async function press(page, key, ms, seconds) {
+/** Keys through the keyboard for `seconds`, all on one clock (Node's, no drift): each `key` every `ms` from `offset` ms,
+ *  each press on its own slot; keys in the same slot in the given order. Returns the presses. */
+async function presses(page, keys, seconds) {
+  const slots = keys.flatMap(({ key, ms, offset = 0 }) => Array.from({ length: Math.ceil((seconds * 1000 - offset) / ms) }, (_, n) => [offset + n * ms, key]))
+  slots.sort((a, b) => a[0] - b[0])
   const t0 = Date.now()
-  let n = 0
-  for (; n * ms < seconds * 1000; n++) {
-    await new Promise((r) => setTimeout(r, t0 + n * ms - Date.now()))
+  for (const [at, key] of slots) {
+    await new Promise((r) => setTimeout(r, t0 + at - Date.now()))
     await page.keyboard.press(key)
   }
-  return n
+  return slots.length
 }
 
 // --- rows ---
@@ -413,7 +460,16 @@ function selftest() {
   // picture neighbours 31 / 12 are void
   const sr = srJudge([['off', 29, 29], ['on', 28.8, 28.8], ['off', 31, 31], ['on', 17, 17], ['off', 26, 12]].map(([arm, maskFps, picFps]) => ({ arm, maskFps, picFps })))
   const srOk = sr[1].mask.holds && !sr[1].mask.void && !sr[3].mask.holds && !sr[3].mask.void && sr[3].pic.void
-  return { square, ramps, dip, moves, gap, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk } }
+  // T-MG1 (meter G, N1): an overlay rise at 0 (its slot set on the next frame, 80 ms late) and a reaction start at 0.5.
+  // The exact times pass g1; the rise read from the slot flip, with a 1/60 s tolerance, fails it.
+  const mg = [-1 / 60, 0, ...Array.from({ length: 60 }, (_, i) => 0.08 + i / 60)].map((t) => ({ t, on: t > 0, s: t < 0 ? -Infinity : 0, r: { kick: t < 0.5 ? -Infinity : 0.5 } }))
+  const exact = gateMeter(startsOf(mg))
+  const flipped = gateMeter([...mg.slice(1).filter((x, i) => x.on && !mg[i].on).map(({ t }) => ({ t, who: 'overlay' })), { t: 0.5, who: 'kick' }])
+  // g3: the mix rests to 1 s, moves 1.1–1.5 s, rests. A commit on its first change begins it; a start at 1.3 (moving)
+  // or 1.7 (≤ 0.3 s after the rest) fails, one at 2 s passes.
+  const mix = Array.from({ length: 31 }, (_, i) => ({ t: i / 10, v: Math.min(1, Math.max(0, i / 5 - 2)) }))
+  const g3 = [1.3, 1.7, 2].map((t) => gateMeter([{ t: mix[11].t, who: 'commit' }, { t, who: 'kick' }], mix).g3)
+  return { square, ramps, dip, moves, gap, minGap: { exact: exact.minGap, flips: flipped.minGap }, g3, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk, g1Exact: exact.g1, g1Flips: !(flipped.minGap >= 0.5 - 1 / 60), g3: g3.join() === 'false,false,true' } }
 }
 
 const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
@@ -471,17 +527,20 @@ async function base8hz({ page, port, mjpeg, control, dir }, overlay = null) { //
   if (overlay) await page.waitForFunction(() => __run.overlay.camOverlayDrawn(), null, { timeout: 15_000 }).catch(() => {
     throw blocked('overlay-8hz: no plate on stage in 15 s')
   })
-  const [xs, sets, seen, keys] = await Promise.all([sample(page, JUMP_S), jump(page, 'exposure', ...EXPOSURE, SWAP_MS, JUMP_S), flashes(page, JUMP_S), overlay && press(page, 'KeyC', SWAP_MS, JUMP_S)])
+  const [xs, sets, seen, keys] = await Promise.all([sample(page, JUMP_S), jump(page, 'exposure', ...EXPOSURE, SWAP_MS, JUMP_S), flashes(page, JUMP_S), overlay && presses(page, [{ key: 'KeyC', ms: SWAP_MS }], JUMP_S)])
   const renderer = await page.evaluate(() => __run.caps.renderer)
   const max = maxSteps(xs)
   const [t0, t1] = [xs[0].t, xs.at(-1).t]
   const fl = seen.filter((t) => t >= t0 && t <= t1)
   const ramps = xs.slice(1).filter((x, i) => x.on !== xs[i].on).length // I-OV1: every ramp is whole, so one slot flip each
+  const starts = overlay ? startsOf(xs) : []
+  const g = gateMeter(starts) // meter G (S0.3, N1): the overlay's exact ramp starts, no slot flips
   const over = windows(xs).filter((x) => x.n > 3) // rule (a)'s failing windows
   // The series beside the row's JSON, to read a failing window: [t (s from the first sample), luma, slot set 1/0]
   writeFileSync(join(dir, `samples${control ? '.control' : ''}.json`), JSON.stringify(xs.map((x) => [r4(x.t - t0), r4(x.y), x.on ? 1 : 0])))
   return {
-    ...(overlay ? { look: OV_LOOK, patch: overlay, keys, ramps, rampsPerS: r4(ramps / (t1 - t0)) } : {}),
+    // g.starts: [s from the first sample (the start before it: negative), who]
+    ...(overlay ? { look: OV_LOOK, patch: overlay, keys, ramps, rampsPerS: r4(ramps / (t1 - t0)), overlaySource: 'started', g: { starts: starts.map((x) => [r4(x.t - t0), x.who]), minGap: g.minGap, g1: g.g1, g2: g.g2 } } : {}),
     over: { windows: over.length, first: over.slice(0, 10).map((x) => [r4(x.t - t0), x.n]) }, // [start, s from the first sample; steps]
     renderer,
     label,
@@ -498,7 +557,7 @@ async function base8hz({ page, port, mjpeg, control, dir }, overlay = null) { //
     flash: { onsets: fl.length, perS: r4(fl.length / (t1 - t0)), max1s: Math.max(0, ...fl.map((a) => fl.filter((b) => b >= a && b <= a + 1).length)) },
     frameMs: frameMs(xs),
     // ramped: ≥ 1 ramp a second, so the presses reach the switch (else overlay-8hz passes on base-8hz alone)
-    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...(overlay ? { ramped: ramps >= JUMP_S } : {}), ...(control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 }) },
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, ...(overlay ? { ramped: ramps >= JUMP_S } : {}), ...(control ? { meterSees8Hz: max > 3 } : { ruleA: max <= 3 }), ...(overlay ? (control ? { gCaught: !g.g1 } : { g1: g.g1, g2: g.g2 }) : {}) },
   }
 }
 
@@ -1954,6 +2013,12 @@ async function mRg6({ page, port, opt }) {
   }
 }
 
+// S0.3: the seven rows of CP0's contract (plan_reaction_hotkeys _m, _m2), BLOCKED until built: each row's S4.x step
+// replaces this throw (and gives its ROWS entry `browser`), so the row never reads "no row" and never PASS before.
+const reactRow = (o, name) => {
+  throw blocked(`${name}: not built (plan S4.1–S4.3)`)
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -1976,6 +2041,13 @@ const ROWS = {
   'm-rg1': { run: mRg1, browser: true },
   'm-rg5': { run: mRg5, browser: true },
   'm-rg6': { run: mRg6, browser: true },
+  'react-8hz': { run: (o) => reactRow(o, 'react-8hz') },
+  'react-8hz-sum': { run: (o) => reactRow(o, 'react-8hz-sum') },
+  'react-4pad': { run: (o) => reactRow(o, 'react-4pad') },
+  'react-8hz-level': { run: (o) => reactRow(o, 'react-8hz-level') },
+  'react-reach': { run: (o) => reactRow(o, 'react-reach') },
+  'react-keys': { run: (o) => reactRow(o, 'react-keys') },
+  'analyser-8hz': { run: (o) => reactRow(o, 'analyser-8hz') },
 }
 
 // The points worker's wasm prints this on stderr and Chrome reports it as a console error (tracking S3.3): not counted.
