@@ -1,6 +1,6 @@
 # Plan: camera overlay · part f: steps S1.1–S1.3
 
-### S1.1 [ ] `stepSwitch`, `LOOKS`, the one mask handle (rule I-OV1 lands here)
+### S1.1 [x] `stepSwitch`, `LOOKS`, the one mask handle (rule I-OV1 lands here)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the pure switch with its flash bound, before any key or pad can reach it.
 - **Files:** `web/src/camera/overlay.ts` (new), `web/src/camera/overlay.test.ts` (new).
@@ -13,6 +13,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests (Vitest, fake clock, 60 steps/s):** T-OV1 (it also fails with `GAP` set to .3), T-OV2, T-OV3 (the `person: 'off'` case adds a test row to `LOOKS`), T-OV5a, T-OV8. T-OV4 and T-OV4b on the real `users.count()`. T-OV4b: a second user is taken and released, as a scene's teardown and `prepare()` do; the count stays ≥ 1 while `held`.
 - **Done:** GATES; `cd web && npm test -- src/camera/overlay.test.ts`.
 - **Needs:** nothing. It changes no existing file.
+- **Changed during implementation:** (1) One extra test, D4: it checks the row names, `corner` first, and that only `card` and `cutout` are `'cut'`. T-OV4 depends on those rows. (2) G4 assumed continuous press times. On the 60/s grid, the window count of T-OV1 also kills the `GAP` .3 mutant (4 runs in one closed 1 s). The explicit spacing assertion (E4, literal 0.5) kills it alone too (0.383 s). (3) `stepSwitch` takes known look names only. S1.3's fallback must clean `vjw.camLook` before the value reaches `stepSwitch`. (4) No initial `Switch` is exported. S1.5 writes `{ k: 0, shown: <first row>, held: false, started: -Infinity, dir: 0 }`.
 
 ### S1.2 [ ] The engine slot
 Invoke the `ponytail` skill (full) before writing code.
