@@ -1,0 +1,110 @@
+// plan_camera_overlay_2026-12-16_f S1.2: the stage pass on a recording GL. T-OFF1: render()'s call log with the
+// overlay slot null, snapshotted on the untouched engine (coverage M13: at the start of S1.2, before its edit). P-ON1
+// (plan-local): the slot set.
+import { expect, test, vi } from 'vitest'
+import type { Sources } from '../bind'
+import type { Shot } from '../director'
+import type { FrameInput } from '../frame'
+import type { ShaderDef } from '../fx/types'
+import { render, scenes, setOutput, setStageOverlay, setTransition, temps, type Post, type Target } from './engine'
+import type { Live } from './live'
+
+/** The log, a name per object it shows (targets, textures, programs), the target bound now. */
+const R = vi.hoisted(() => {
+  const names = new Map<unknown, string>()
+  const fmt = (x: unknown): string => names.get(x) ?? (Array.isArray(x) ? x.map(fmt).join() : x && typeof x === 'object' ? '?' : String(x))
+  const R = { log: [] as string[], names, fmt, bound: 'stage' }
+  // #stage's WebGL2: an enum reads as its name, getExtension as none (no timer queries), any other call is logged
+  const gl = new Proxy({}, {
+    get: (_, k) => typeof k !== 'string' ? undefined : /^[A-Z0-9_]+$/.test(k) ? k : k === 'getExtension' ? () => null
+      : (...a: unknown[]) => void R.log.push(`${R.bound}: gl.${k}(${a.map(fmt).join(', ')})`),
+  })
+  vi.stubGlobal('document', { getElementById: () => ({ width: 0, height: 0, getContext: () => gl }) })
+  vi.stubGlobal('location', { search: '' })
+  return R
+})
+vi.mock('twgl.js', () => {
+  const call = (fn: string) => (_gl: unknown, ...a: unknown[]) => void R.log.push(`${R.bound}: ${fn}(${a.map(R.fmt).join(', ')})`)
+  return {
+    createBufferInfoFromArrays: () => {
+      const b = {}
+      R.names.set(b, 'triangle')
+      return b
+    },
+    createProgramInfo: (_gl: unknown, [, fs]: string[]) => { // named by its uniforms
+      const info = { program: {} }
+      const n = `prog(${[...fs.matchAll(/uniform \w+ (\w+);/g)].map((m) => m[1]).join()})`
+      R.names.set(info, n).set(info.program, n)
+      return info
+    },
+    createFramebufferInfo: (_gl: unknown, _a: unknown, width: number, height: number) => ({ framebuffer: {}, attachments: [{}], width, height }),
+    resizeFramebufferInfo: (_gl: unknown, fb: object, _a: unknown, width: number, height: number) => Object.assign(fb, { width, height }),
+    createTexture: () => ({}),
+    bindFramebufferInfo: (_gl: unknown, fb?: object | null) => {
+      R.bound = fb ? R.fmt(fb) : 'stage'
+      R.log.push(`bind ${R.bound}`)
+    },
+    setBuffersAndAttributes: call('setBuffersAndAttributes'),
+    setUniforms: (info: object, u: Record<string, unknown>) =>
+      void R.log.push(`${R.bound}: setUniforms(${R.fmt(info)}, ${Object.entries(u).map(([k, v]) => `${k}=${R.fmt(v)}`).join(' ')})`),
+    drawBufferInfo: call('drawBufferInfo'),
+  }
+})
+vi.mock('../bind', () => ({ sourcesFor: (_id: string, src: Sources) => src }))
+vi.mock('../audio/vs3', () => ({ vs3Live: { s: null } }))
+
+const tag = (t: Target, n: string) => R.names.set(t, n).set(t.attachments[0], `${n}.tex`)
+temps.forEach((t, i) => tag(t, `temps[${i}]`))
+// A stub scene: shot.from draws into target a, shot.to into b (engine.ts: `shots`).
+scenes.live = ((id: string) => ({
+  render: (_f: FrameInput, _s: Sources, into: Target) => {
+    if (!R.names.has(into)) tag(into, id === 'from' ? 'a' : 'b')
+    R.log.push(`scene ${id} → ${R.fmt(into)}`)
+  },
+})) as unknown as (id: string) => Live
+const FADE: ShaderDef = {
+  id: 'fade', name: 'fade', kind: 'transition', credit: '', inputs: [{ name: 'smooth', type: 'float', default: 0.5 }],
+  glsl: 300, vs: '', fs: 'uniform sampler2D from;\nuniform sampler2D to;\nuniform float progress;', passes: [],
+}
+scenes.catalog = new Map([[FADE.id, FADE]])
+setTransition(FADE.id)
+setOutput(1366, 768, 0.75) // the shots and temps at 1025 × 576: their aspect is not the stage's
+
+const f = { onsets: [] } as unknown as FrameInput
+const REST: Post = { gain: 1, flash: 0 }
+const CASES: Record<string, [Shot, Post]> = {
+  rest: [{ from: 'from', to: null, mix: 0 }, REST],
+  fade: [{ from: 'from', to: 'to', mix: 0.25 }, REST],
+  heat: [{ from: 'from', to: null, mix: 0 }, { gain: 0.5, flash: 0.25 }], // the heat post with gain and flash
+}
+/** render()'s calls for one case. */
+const calls = ([shot, post]: [Shot, Post]) => {
+  R.log.length = 0
+  render(shot, f, {}, null, post)
+  return [...R.log]
+}
+
+test('T-OFF1 overlay off = today: render()\'s GL calls with the slot null, at rest, in a fade, under the heat post', () => {
+  expect(Object.fromEntries(Object.entries(CASES).map(([k, c]) => [k, calls(c)]))).toMatchSnapshot()
+})
+
+test('P-ON1 a slot set: no copy; it writes the stage from shot a, or from the fade drawn into temps[0] at shot size; the heat post after it', () => {
+  const rest = calls(CASES.rest)
+  const post = calls(CASES.heat).slice(rest.length) // the heat post's calls (T-OFF1: rest, then these)
+  setStageOverlay((uRes, scene) => void R.log.push(`stage: slot(${R.fmt(uRes)}, ${R.fmt(scene)})`))
+  try {
+    const on = ['scene from → a', 'bind stage', 'stage: slot(1366,768, a.tex)']
+    expect(calls(CASES.rest)).toEqual(on)
+    const fade = 'prog(from,to,progress)'
+    expect(calls(CASES.fade)).toEqual([
+      'scene from → a', 'scene to → b', 'bind temps[0]',
+      `temps[0]: gl.useProgram(${fade})`, `temps[0]: setBuffersAndAttributes(${fade}, triangle)`,
+      `temps[0]: setUniforms(${fade}, smooth=0.5 from=a.tex to=b.tex progress=0.25 ratio=${1025 / 576} uRes=1025,576)`,
+      'temps[0]: drawBufferInfo(triangle)', 'bind stage', 'stage: slot(1366,768, temps[0].tex)',
+    ])
+    expect(calls(CASES.heat)).toEqual([...on, ...post])
+  } finally {
+    setStageOverlay(null)
+  }
+  expect(calls(CASES.rest)).toEqual(rest) // null again: today's pass
+})

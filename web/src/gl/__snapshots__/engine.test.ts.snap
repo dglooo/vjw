@@ -1,0 +1,43 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`T-OFF1 overlay off = today: render()'s GL calls with the slot null, at rest, in a fade, under the heat post 1`] = `
+{
+  "fade": [
+    "scene from → a",
+    "scene to → b",
+    "bind stage",
+    "stage: gl.useProgram(prog(from,to,progress))",
+    "stage: setBuffersAndAttributes(prog(from,to,progress), triangle)",
+    "stage: setUniforms(prog(from,to,progress), smooth=0.5 from=a.tex to=b.tex progress=0.25 ratio=1.7786458333333333 uRes=1366,768)",
+    "stage: drawBufferInfo(triangle)",
+  ],
+  "heat": [
+    "scene from → a",
+    "bind stage",
+    "stage: gl.useProgram(prog(uSrc,uRes))",
+    "stage: setBuffersAndAttributes(prog(uSrc,uRes), triangle)",
+    "stage: setUniforms(prog(uSrc,uRes), uSrc=a.tex uRes=1366,768)",
+    "stage: drawBufferInfo(triangle)",
+    "stage: gl.enable(BLEND)",
+    "stage: gl.blendFunc(DST_COLOR, ONE)",
+    "stage: gl.useProgram(prog(uColor))",
+    "stage: setBuffersAndAttributes(prog(uColor), triangle)",
+    "stage: setUniforms(prog(uColor), uColor=-0.5,-0.5,-0.5,0)",
+    "stage: drawBufferInfo(triangle)",
+    "stage: gl.blendFunc(ONE, ONE_MINUS_SRC_ALPHA)",
+    "stage: gl.useProgram(prog(uColor))",
+    "stage: setBuffersAndAttributes(prog(uColor), triangle)",
+    "stage: setUniforms(prog(uColor), uColor=0.25,0.25,0.25,0.25)",
+    "stage: drawBufferInfo(triangle)",
+    "stage: gl.disable(BLEND)",
+  ],
+  "rest": [
+    "scene from → a",
+    "bind stage",
+    "stage: gl.useProgram(prog(uSrc,uRes))",
+    "stage: setBuffersAndAttributes(prog(uSrc,uRes), triangle)",
+    "stage: setUniforms(prog(uSrc,uRes), uSrc=a.tex uRes=1366,768)",
+    "stage: drawBufferInfo(triangle)",
+  ],
+}
+`;
