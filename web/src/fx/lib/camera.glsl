@@ -10,7 +10,10 @@
 // on the stage), through the app's own fit (iCamXf, as the app's camera layer): the frame covers the stage (the overflow
 // cut equally from both sides), upright, a webcam mirrored left to right as its preview, a clip as filmed (mirror false:
 // never mirrored). It holds with the Video switch off too. `cam` stays for the signature: the fit no longer reads its size.
+#ifndef VJW_CAM_XF
+#define VJW_CAM_XF
 uniform vec4 iCamXf; // the app's cam.xf (gl/live.ts, camera/xf.ts coverFit): camUv = stageUv · xy + zw, stage y down; x < 0 mirrored
+#endif
 vec2 camUV(sampler2D cam, vec2 uv, bool mirror) {
     vec2 c = vec2(uv.x, 1.0 - uv.y) * iCamXf.xy + iCamXf.zw;
     return mirror || iCamXf.x >= 0.0 ? c : vec2(1.0 - c.x, c.y);

@@ -50,3 +50,31 @@ float idHash(int id) {
     n = ((n >> ((n >> 28u) + 4u)) ^ n) * 277803737u;
     return float(((n >> 22u) ^ n) >> 8u) * (1.0 / 16777216.0);
 }
+// The camera's points (tracking P7 rev 2), for a pass that reads `// @channelN hands` and/or `// @channelN face`: float
+// textures read texel by texel (texelFetch, no filtering). A point's texel: xy its camera frame uv (camera.glsl's `c`:
+// y down, not mirrored), z the model's depth, a = its slot's `on` (0..1; 0 off or lost, so × a makes it vanish). With
+// the points off the point rows read 0 and the edge rows stay valid: every fetch is in range.
+// ptHand(hands, side, i): point i (0..20: 0 the wrist, 4 8 12 16 20 the tips) of hand `side` (0 left, 1 right).
+vec4 ptHand(sampler2D hands, int side, int i) {
+    return texelFetch(hands, ivec2(i, side), 0);
+}
+// ptFace(face, i): face point i (0..477).
+vec4 ptFace(sampler2D face, int i) {
+    return texelFetch(face, ivec2(i, 0), 0);
+}
+// ptEdge(tex, row, e): the two point indices of edge e. `row` = the first edge row: hands 2 (21 edges), face 1 (2556
+// edges, 1024 a row: column e % 1024, row 1 + e / 1024).
+ivec2 ptEdge(sampler2D tex, int row, int e) {
+    return ivec2(texelFetch(tex, ivec2(e % 1024, row + e / 1024), 0).xy);
+}
+// ptStage(c): the stage uv (0..1, y up) of a camera frame uv c: camUV's inverse (camera.glsl, mirror included), so a
+// point lands on the picture camUV draws. iCamXf reads 0 before the camera's first frame: then a finite place, never
+// NaN (NaN × 0 is NaN). The guard: camera.glsl declares iCamXf too, and a pass may include both.
+#ifndef VJW_CAM_XF
+#define VJW_CAM_XF
+uniform vec4 iCamXf;
+#endif
+vec2 ptStage(vec2 c) {
+    vec2 s = (c - iCamXf.zw) / mix(vec2(1.0), iCamXf.xy, notEqual(iCamXf.xy, vec2(0.0)));
+    return vec2(s.x, 1.0 - s.y);
+}
