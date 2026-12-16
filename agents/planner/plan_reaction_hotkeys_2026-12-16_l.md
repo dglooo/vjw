@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S3.3 [ ] Funnel 2, `frame()`, key A
+### S3.3 [x] Funnel 2, `frame()`, key A
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** R1 on vs3 scenes and on the natives' own band reads (D4); key A joins the rule (D5, C10) (design `_e`:51, `_response_h`:14, `_response_k`:32-36).
 - **Files:** `web/src/app.ts`.
@@ -19,6 +19,8 @@ Invoke the `ponytail` skill (full) before writing code.
   - The report gives one frame-time number.
 - **Depends:** S3.2. **LOCK:** tracking S4.4 (`app.ts`) merged.
 - **npm deps:** none. **Donor:** none.
+
+**Changed during implementation:** (a) the module-level frame is `heardFrame`, not `heard`: `app.ts` already has `const heard = () => heardAt(...)` (:231). (b) `frame` is `app.ts`'s own rAF function, so both functions come in renamed: `frame as reactBands`, `vs3 as reactVs3`; the scratch beside `vs3` is `vs3Heard = { ...vs3.out }`; `heardFrame` takes its `level` and `att` as copies of `AVERAGE`. (c) The plan's line numbers had moved: found by text. (d) Done line 3, "`A` twice within 0.3 s: the analyser does not change", holds when the first `A` lands in a closed gate (design `_response_k` C10; T-RK4b: "the gate is closed in all three cases"). At an open gate the first `A` commits Off at the next frame and the second returns at the next opening: measured off at +2 ms, ours again at +502 ms.
 
 ### S3.4 [ ] The chip shows the muted reactions (D7)
 Invoke the `ponytail` skill (full) before writing code.
