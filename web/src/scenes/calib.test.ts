@@ -2,7 +2,7 @@
 // Canvas2D drawing itself is the browser check.
 import { expect, test, vi } from 'vitest'
 import { DONOR_GROUPS } from '../audio/donor'
-import { SOURCE_IDS, sourceGroups } from '../bind'
+import { pointBits, SOURCE_IDS, sourceGroups } from '../bind'
 import { defaults } from '../doc'
 import { BUILTIN } from './builtin'
 import { calib, inputs, layout, rows, ticks } from './calib'
@@ -13,9 +13,9 @@ const IDS = rows(0).flat()
 const DONOR = DONOR_GROUPS.flatMap((g) => g.ids)
 
 test('T6a tiles: every source but the bands, the camera and the donor ids, each once, a row per source group', () => {
-  expect([...IDS].sort()).toEqual(SOURCE_IDS.filter((id) => !/^band\d+$/.test(id) && id !== 'presence' && !DONOR.includes(id)).sort())
+  expect([...IDS].sort()).toEqual(SOURCE_IDS.filter((id) => !/^band\d+$/.test(id) && id !== 'presence' && !pointBits(id) && !DONOR.includes(id)).sort())
   expect(new Set(IDS).size).toBe(IDS.length)
-  expect(rows(0)).toHaveLength(sourceGroups().length - 2 - DONOR_GROUPS.length) // all the groups but `camera`, `band` and the donor ones
+  expect(rows(0)).toHaveLength(sourceGroups().length - 4 - DONOR_GROUPS.length) // all the groups but `camera`, `hands`, `face`, `band` and the donor ones
   expect(IDS.filter((id) => DONOR.includes(id))).toEqual([]) // ours mode shows no donor tile (skeptic C8)
 })
 
