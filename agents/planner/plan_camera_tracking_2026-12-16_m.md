@@ -19,7 +19,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Depends:** S4.3, S5.1. **npm deps:** none. **Donor:** none.
 - **Changed during implementation:** (1) ONE `// @lines 5206` pass holds all 2603 lines (ids ÷ 2: 0–41 the two hands' bones, 42–46 the fingertip links, 47–2602 the mesh): `splitToy` refuses a second lines pass. (2) The glow is far above the 0.15 guard on purpose: mean luma 0.455 (every `a` 1) vs 0 (every `a` 0) with the camera picture hidden, 0.741 vs 0.258 with it shown; one slot alone moves it 0.147. A pre-flight of S5.3's pattern 100/200 (phases 0, ⅓, ⅔; scratch harness, `overlay-runner.mjs` untouched) showed why: each gate opening moves ONE slot, so the meter (step 0.1) sees a ramp only when one slot's share is ≥ 0.1. With the glow scaled to the guard's 0.15 the `GAP = 0` control reads 0–1 steps (not > 3) and the row reads 0–1 (vacuous); as shipped the row reads 2 and the control 4 (the control holds 4 down to 0.7 × the glow). **S5.3's guard should ask ≥ 0.36 (0.12 a slot), not 0.15.** (3) The glow is fixed in stage space, most at the frame's rim (0.45 of it at the centre), so the person and the lines stay readable. (4) P-TOY1 reads the file's text and brings it in through `library.importFile` (parseLibrary + checkScene), the call S5.3 makes. (5) Out of scope, seen on `tracking.mjpeg`: in the `face2` and `fast` segments (the face and two hands) the face slot never turns on, so no frame holds all three; the stills show the mesh with one hand, and two hands with their links.
 
-### S5.3 [ ] Runner rows `points-sweep`, `points-off`, the selftest series
+### S5.3 [x] Runner rows `points-sweep`, `points-off`, the selftest series
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rule I-PT1 and the OFF rule as rows that can fail (rev 2 `_response_g`, `_response_i`).
 - **Files:** `web/scripts/overlay-runner.mjs` only. `open()`'s module list gains `/src/library.ts`.
@@ -31,6 +31,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** no Vitest test; each row has its control.
 - **Done:** GATES. RUN `selftest`, `smoke`, `points-sweep`, `points-sweep --control`, `points-off`, `points-off --control`: each exit 0.
 - **Depends:** S5.2. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) The guard asks ≥ 0.36 (lead edit L14 in `_o`), not 0.15. (2) `points-sweep` hides the camera picture through the Video switch (`setVideo(false)`, L14's allowance), so the guard and the meter read the points' light alone: measured gap 0.455; the control reads 5 (the S5.2 pre-flight read 4 with the picture shown). (3) `ptsScript` is read at a host's spawn, so each pattern runs on a new host (the switch off → the script → the switch on), all in one page load after the guard; a pattern's samples go to `samples[.control].json`. (4) Both rows use the tracking fixture. `points-off` sets no `ptsScript`: its control's host is the real one.
 
 ### S5.4 [ ] OPTIONAL: lever L1, the lead of each hand point
 Dispatch only on the lead's word (PP14).

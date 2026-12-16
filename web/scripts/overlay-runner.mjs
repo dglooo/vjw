@@ -4,6 +4,7 @@
 // overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
 // lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's),
 // points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture);
+// points-sweep and points-off (plan_camera_tracking S5.3: rule I-PT1 and the OFF rule on scripts/points-toy.json);
 // m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports);
 // plan_reaction_hotkeys S0.3 (plan _f): meter G (gateMeter: the runs' exact starts, in selftest and overlay-8hz) and the
 // rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level, react-reach, react-keys, analyser-8hz (BLOCKED until S4.1–S4.3).
@@ -258,8 +259,8 @@ async function ready(page) {
   await page.waitForFunction(() => window.__cam, null, { timeout: 60_000 })
   const one = await page.evaluate(async () => {
     const before = window.__cam
-    const [camera, store, app, input, caps, overlay, users] = await Promise.all(['/src/camera/camera.ts', '/src/store.ts', '/src/app.ts', '/src/audio/input.ts', '/src/gl/caps.ts', '/src/camera/overlay.ts', '/src/camera/users.ts'].map((u) => import(u)))
-    window.__run = { camera, store: store.store, app, input, caps, overlay, users }
+    const [camera, store, app, input, caps, overlay, users, library] = await Promise.all(['/src/camera/camera.ts', '/src/store.ts', '/src/app.ts', '/src/audio/input.ts', '/src/gl/caps.ts', '/src/camera/overlay.ts', '/src/camera/users.ts', '/src/library.ts'].map((u) => import(u)))
+    window.__run = { camera, store: store.store, app, input, caps, overlay, users, library: library.library }
     return camera.cam === before.cam && window.__cam === before
   })
   if (!one) throw blocked('tripwire: the page imported a second app instance (HMR history?)')
@@ -452,6 +453,7 @@ function selftest() {
   const square = steps(at(61, (t) => (Math.floor(t * 16) % 2 ? 0.2 : 0.6))) // 8 Hz, 1 s
   const ramp = (t) => Math.min(1, (t % 0.5) / 0.2) // 0.2 s long, one every 0.5 s, alternating up and down
   const ramps = maxSteps(at(241, (t) => 0.2 + 0.4 * (Math.floor(t / 0.5) % 2 ? 1 - ramp(t) : ramp(t)))) // 4 s
+  const tri = maxSteps(at(121, (t) => 0.3 + 0.15 * Math.abs(((t * 3.3) % 1) * 2 - 1))) // S5.3: 3.3 Hz, .15 apart, .15 s ramps; 2 s
   const dip = steps(at(31, (t) => 0.2 + t - (t > 0.25 && t < 0.3 ? t - 0.2 : 0))) // 0.2 → 0.7, a .05 dip at 0.25 s
   const probe = [isProbe(255, 0, 255), isProbe(247, 8, 247), !isProbe(246, 0, 255), !isProbe(255, 9, 255), !isProbe(255, 0, 246)]
   const moves = [movesPerS(at(121, (t) => (t < 1 ? 0.3 : t))), movesPerS(at(121, (t) => t))] // still in the first second; moving
@@ -469,7 +471,7 @@ function selftest() {
   // or 1.7 (≤ 0.3 s after the rest) fails, one at 2 s passes.
   const mix = Array.from({ length: 31 }, (_, i) => ({ t: i / 10, v: Math.min(1, Math.max(0, i / 5 - 2)) }))
   const g3 = [1.3, 1.7, 2].map((t) => gateMeter([{ t: mix[11].t, who: 'commit' }, { t, who: 'kick' }], mix).g3)
-  return { square, ramps, dip, moves, gap, minGap: { exact: exact.minGap, flips: flipped.minGap }, g3, checks: { square: square > 3, ramps: ramps <= 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk, g1Exact: exact.g1, g1Flips: !(flipped.minGap >= 0.5 - 1 / 60), g3: g3.join() === 'false,false,true' } }
+  return { square, ramps, tri, dip, moves, gap, minGap: { exact: exact.minGap, flips: flipped.minGap }, g3, checks: { square: square > 3, ramps: ramps <= 3, tri: tri > 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk, g1Exact: exact.g1, g1Flips: !(flipped.minGap >= 0.5 - 1 / 60), g3: g3.join() === 'false,false,true' } }
 }
 
 const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
@@ -1789,6 +1791,88 @@ async function pointsRate({ page, port, mjpeg, opt }) {
   }
 }
 
+// Tracking S5.3 (plan_camera_tracking _m; design _response_g, _response_i; lead edit L14 in _o): the test toy
+// (scripts/points-toy.json) through library.importFile, held, the tracking fixture live.
+// points-sweep, rule I-PT1: vjw.camPoints '1' before the page loads, camHost.ptsScript's synthetic arm (no model), the
+// camera picture hidden (the Video switch; L14: the meter then reads the points' light alone). Guard, else BLOCKED: the
+// mean luma with every slot's a = 1 (always seen) and with every a = 0 (the switch off) lie ≥ SWEEP_GUARD apart. Then
+// each of SWEEP pattern [seen, lost] ms on a new host (the switch off, the script, the switch on), the slots at phase 0,
+// ⅓, ⅔ of its period: 2 s after its first points, SWEEP_S s of samples; PASS: maxSteps ≤ 3 on each. --control:
+// points.ts GAP = 0, pattern 100/200 must read > 3.
+// points-off, the OFF rule: default storage (the switch off), the toy held, the fake camera live, OFF_S s: no points
+// host (__cam.pts().hosts 0). --control: the same with vjw.camPoints '1' must count ≥ 1 host.
+const TOY = 'points-toy' // its id
+const SWEEP_GUARD = 0.36 // L14: ≈ .12 a slot; the gate opens one slot at a time and the meter steps at STEP
+const SWEEP = [[100, 200], [70, 130], [50, 100], [62, 62]]
+const SWEEP_S = 10
+const OFF_S = 10
+const SWEEP_MUTANT = ['/src/camera/points.ts', 'GAP = .5', 'GAP = 0']
+const PTS_ON = { handL: [1e9, 1], handR: [1e9, 1], face: [1e9, 1] } // every slot always seen
+/** The synthetic arm's script: each slot seen `on` ms, lost `off` ms, at phase 0, ⅓, ⅔ of the period. */
+const sweepScript = ([on, off]) => Object.fromEntries(['handL', 'handR', 'face'].map((k, i) => [k, [on, off, (i * (on + off)) / 3]]))
+/** Every slot's `on` (= every point texel's a) is `v`; null after `ms`. */
+const allOn = (page, v, ms) => until(page, (v) => ['handL', 'handR', 'face'].every((k) => __run.camera.pts[k].on === v), v, ms)
+/** The points switch off, then the points lane holds no worker. */
+async function ptsOff(page) {
+  await page.evaluate(() => __run.camera.setCamPoints(false))
+  if (!(await until(page, () => __cam.idle()[1], null, 5000))) throw blocked('points lane busy 5 s after the switch off')
+}
+/** The toy through the app's Import path, the fake camera live, the toy held. Returns the camera's label. */
+async function toyOn(page, mjpeg) {
+  const err = await page.evaluate((text) => __run.library.importFile(new File([text], 'points-toy.json')), readFileSync(join(HERE, 'points-toy.json'), 'utf8'))
+  if (err) throw new Error(`import points-toy.json: ${err}`)
+  const { label, fake } = await camera(page, mjpeg)
+  if (!fake) throw blocked(`no fake camera (${label})`)
+  await hold(page, TOY)
+  return label
+}
+async function pointsSweep({ page, port, mjpeg, control, dir }) {
+  const served = control && (await mutant(page, ...SWEEP_MUTANT))
+  await page.addInitScript(() => localStorage.setItem('vjw.camPoints', '1'))
+  await open(page, port)
+  const replaced = served ? served() : 0
+  const renderer = await hardware(page, 'points-sweep')
+  await page.evaluate((s) => (__run.camera.camHost.ptsScript = s), PTS_ON) // read at the host's spawn
+  const label = await toyOn(page, mjpeg)
+  await page.evaluate(() => __run.camera.setVideo(false))
+  if (!(await allOn(page, 1, 20_000))) throw blocked('guard: the three slots not all on in 20 s')
+  const a1 = mean(await sample(page, 1.5))
+  await ptsOff(page)
+  await page.waitForTimeout(400)
+  const a0 = mean(await sample(page, 1.5))
+  const guard = { a1: r4(a1), a0: r4(a0), gap: r4(a1 - a0), min: SWEEP_GUARD }
+  if (a1 - a0 < SWEEP_GUARD) throw blocked(`guard: luma ${guard.a1} (every a 1) − ${guard.a0} (every a 0) = ${guard.gap} < ${SWEEP_GUARD}`)
+  const runs = []
+  const series = {}
+  for (const p of control ? SWEEP.slice(0, 1) : SWEEP) {
+    console.error(`points-sweep: ${p.join('/')} ms`)
+    const t = await page.evaluate((s) => {
+      __run.camera.camHost.ptsScript = s
+      __run.camera.setCamPoints(true)
+      return performance.now()
+    }, sweepScript(p))
+    if (!(await until(page, (t) => __run.camera.camPts.ts.at(-1) > t, t, FIRST_MS))) throw blocked(`no points ${FIRST_MS} ms after the switch on`)
+    await page.waitForTimeout(2000)
+    const xs = await sample(page, SWEEP_S)
+    const ys = xs.map((x) => x.y)
+    runs.push({ ms: p, maxStepsPerS: maxSteps(xs), lumaMin: r4(Math.min(...ys)), lumaMax: r4(Math.max(...ys)), frames: xs.length })
+    series[p.join('/')] = xs.map((x) => [r4(x.t - xs[0].t), r4(x.y)])
+    await ptsOff(page)
+  }
+  writeFileSync(join(dir, `samples${control ? '.control' : ''}.json`), JSON.stringify(series)) // [s from the first sample, luma] per pattern
+  const max = Math.max(...runs.map((r) => r.maxStepsPerS))
+  return { renderer, label, scene: TOY, video: false, guard, mutant: replaced, runs, maxStepsPerS: max, checks: control ? { caught: max > 3 } : { ruleA: max <= 3 } }
+}
+async function pointsOff({ page, port, mjpeg, control }) {
+  if (control) await page.addInitScript(() => localStorage.setItem('vjw.camPoints', '1'))
+  await open(page, port)
+  const renderer = await hardware(page, 'points-off')
+  const label = await toyOn(page, mjpeg)
+  await page.waitForTimeout(OFF_S * 1000)
+  const s = await page.evaluate(() => ({ hosts: __cam.pts().hosts, camPoints: __run.store.getSnapshot().camPoints, camLive: __run.camera.cam.live, onStage: __run.store.getSnapshot().edited }))
+  return { renderer, label, scene: TOY, ...s, checks: { held: s.camLive && s.onStage === TOY, ...(control ? { caught: s.hosts >= 1 } : { noHost: s.hosts === 0 }) } }
+}
+
 // --- measurement helpers (plan_reaction_hotkeys S0.1; S0.2 reuses them) ---
 
 const SETTLE_S = 2
@@ -2038,6 +2122,8 @@ const ROWS = {
   'overlay-g1': { run: overlayG1, browser: true },
   'lane-pin': { run: lanePin, browser: true, control: true, capture: true },
   'points-rate': { run: pointsRate, browser: true, fixture: tracking },
+  'points-sweep': { run: pointsSweep, browser: true, control: true, fixture: tracking },
+  'points-off': { run: pointsOff, browser: true, control: true, fixture: tracking },
   'm-rg1': { run: mRg1, browser: true },
   'm-rg5': { run: mRg5, browser: true },
   'm-rg6': { run: mRg6, browser: true },
