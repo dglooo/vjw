@@ -26,6 +26,7 @@ import { flushSync } from 'react-dom'
 import { aidb, ring } from '../aidb'
 import { aiSave, HAND, handEdits, playWarnings, REWORK, saveTarget, scenePut, versionSave, type Saves } from '../aisave'
 import { aiPaused, director, governor, setShader } from '../app'
+import { camOverlayDrawn, whenOverlayOff } from '../camera/overlay'
 import { contract, sceneCheck } from '../contract'
 import type { SceneDoc, SceneId } from '../doc'
 import * as edit from '../edit'
@@ -88,11 +89,12 @@ const canvas = () => {
   const k = Math.min(1, STILL_W / stage.width)
   return Object.assign(document.createElement('canvas'), { width: Math.round(stage.width * k), height: Math.round(stage.height * k) })
 }
-/** The stage as a PNG data URL ≤ STILL_W wide, drawn in the next frame just after the app's draw: the stage keeps no
+/** The stage as a PNG data URL ≤ STILL_W wide, drawn just after the app's draw in the next frame without the camera
+ *  overlay (§R3 layer 2, _response_f: the AI never gets the overlay; shot()'s in3s ends the wait): the stage keeps no
  *  drawing buffer (preserveDrawingBuffer off), so outside that frame it reads blank. */
 const still = () =>
   new Promise<string>((done) =>
-    requestAnimationFrame(() => {
+    whenOverlayOff(camOverlayDrawn, requestAnimationFrame, () => {
       const c = canvas()
       c.getContext('2d')!.drawImage(stage, 0, 0, c.width, c.height)
       done(c.toDataURL('image/png'))
@@ -101,7 +103,7 @@ const still = () =>
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 /** `p`, or null when it takes over 3 s (the app draws no frame in a hidden or covered tab). */
 const in3s = <T,>(p: Promise<T>) => Promise.race([p, sleep(3000).then(() => null)])
-/** still(), or null when the app drew no frame in 3 s. */
+/** still(), or null when the app drew no frame without the overlay in 3 s. */
 const shot = () => in3s(still())
 /** Layer `n` alone, or its generator's buffer `pass`, as a PNG data URL like still()'s (Live.still: a private target,
  *  never the stage), or null when it drew nothing (in 3 s). */

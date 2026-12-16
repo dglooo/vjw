@@ -223,3 +223,11 @@ export function camOverlayFrame(t: number) {
 }
 /** Some part of the overlay is on the stage: the slot is set (the AI still waits for false, _response_f). */
 export const camOverlayDrawn = () => drawn
+/** `fn` inside the first animation frame in which `drawn()` is false; until then `raf` asks for the next one (§R3 layer
+ *  2, _response_f: Shader.tsx still() copies the stage in that callback, so the AI never gets the overlay; its in3s ends
+ *  the wait). ponytail: a wait in3s gave up on keeps one check per frame until the overlay is off, then copies once for
+ *  no one; give it a deadline if such waits ever pile up. */
+export function whenOverlayOff(drawn: () => boolean, raf: (cb: () => void) => void, fn: () => void) {
+  const frame = () => (drawn() ? raf(frame) : fn())
+  raf(frame)
+}
