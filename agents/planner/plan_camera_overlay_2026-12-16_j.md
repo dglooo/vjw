@@ -58,13 +58,14 @@ Per-CP runner evidence (the lead adds SHA, command, exit code):
 - **CP0 PASS** (lead, 669fe9f, tag `overlay-base`, M4 ANGLE Metal): GATES lint 0 / typecheck 0 / vitest 0 (1205/1205); RUN selftest 0; smoke 0; base-8hz 0; base-8hz --control 0; pin --capture 0 (5 STABLE + 4 luma-only, base `scratchpad/overlay-runner/pin.base.json`); pin 0; pin --control 1 (mutant caught, as E2 requires; note: pin's control exits 1 on a caught mutant, base-8hz's control exits 0 — the runner's two conventions).
 - **CP1 PASS** (lead, 05f67ad, tag `overlay-cp1`, M4): GATES lint 0 / typecheck 0 / vitest 0 (1230/1230); RUN overlay-8hz 0; --control 0; overlay-8hz-off 0; --control 0; overlay-survive 0; --control 0; pin 0 (CP0 base); smoke 0. R1 closed by design rev 3 (`_response2`, uK one mix); coder runs: overlay-8hz max 2 ×3, overlay-8hz-off max 3 ×3 (at the bound, I-OV1 allows it).
 - **CP2 PASS** (lead, d962bd3, tag `overlay-cp2`, M4): GATES lint 0 / typecheck 0 / vitest 0 (1234/1234); RUN overlay-G 0; overlay-G --control 0 (caught); overlay-ctx 0; overlay-fail 0; overlay-still-ai 0; overlay-still-ai --control 0 (caught); overlay-rec 0; overlay-rec --control 0; overlay-8hz 0; overlay-survive 0; pin 0. Runner rule: every --control exits 0 when it catches its mutant (E1/E3 wording superseded). AI channel works with HMR off.
+- **CP3 PASS** (lead, 1cc1216 code / 34abc57, tag `overlay-cp3`, M4 ANGLE Metal): GATES lint 0 / typecheck 0 / vitest 0 (1322/1322 on 1cc1216, 1325/1325 on 34abc57); RUN overlay-rows 0; --control 0 (caught); overlay-still 0; --control 0 (caught); overlay-g1 0 (reported, idle machine: cold 824 / after G 890 / after camera 737 ms); overlay-cost 0 (reported, idle machine, Light, card off → on, 60 s: vs3-citadel late 0 → 3, vs3-idol 0 → 18, vs3-pearl 1 → 26; camera GL p95 .55–.72 → 3.6–4.3 ms; plate p50 3.5–5.1 / p95 5.4–7.5 ms; scale .75 except pearl on → .6). Evidence `scratchpad/overlay-runner/cp3/`. **D7 (lead):** no linger stays; the ≈ .8 s from C to the picture is the worker cold start, told to the user at S7. **§R4 lever decision (lead):** late frames rise (≤ 26 / 60 s on the heaviest scenes), so the decision is opened and moved to the optimisation epic (frame time is reported, never gated): `agents/hardening.md` line 2026-12-16 overlay cost. The plate's 3.5–5 ms for one pass (S1.4 read ≈ .04 ms) is suspected to include a deferred camera / mask texture upload; that epic checks it first.
 
 | CP | status | evidence |
 |---|---|---|
 | CP0 | UNKNOWN | |
 | CP1 | UNKNOWN | |
 | CP2 | UNKNOWN | |
-| CP3 | UNKNOWN | |
+| CP3 | PASS | lead runner, see the CP3 line above (tag `overlay-cp3`) |
 
 ## Lead edits after S4 coverage (2026-12-16, binding on every step)
 Source: `agents/test-architect/coverage_camera_overlay_2026-12-16.md` §3. Each coder applies the edits that name its step; the edit text there is the rule.
