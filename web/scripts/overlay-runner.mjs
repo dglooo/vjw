@@ -1,7 +1,7 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
 // overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
-// overlay-still-ai and overlay-rec (S2.5). From web/:
+// overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1). From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
 // (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
@@ -983,6 +983,234 @@ async function overlayRec({ page, port, mjpeg, control }) {
   }
 }
 
+// S3.1 rows: the looks by pixel over STILL, a built-in whose stage is constant at silence (no track). M3: two full stills
+// 1 s apart, overlay off, must be byte-equal and hold no probe pixel, else BLOCKED. Quality 60-full (pin's): the shots
+// stay at the stage's size, so the plate's identity sample gives back the scene's own bytes.
+const STILL = 'builtin:equirectangular' // a test tile on a sphere, black and white: syn_Media is not wired (fx/syn.ts)
+const EDGE = 2 // px: T-VIS2's tolerance per edge, T-VIS1's margin
+
+/** The frame's box from a look's numbers: px, image rows (y down), not clipped. frame.ts's FRAME_SDF and frameUniforms
+ *  rewritten, so the check does not reuse the code it checks: a shape = its vertices ⊕ a disc of radius r (box: 4
+ *  corners, rounded; circle: the centre, r = size/2; polygon: n vertices at size/2, an edge at the bottom), turned by
+ *  `rotation` (deg, ccw). Self-contained: the page runs its source. */
+function frameBox({ shape, sides, round, size, aspect, x, y, rotation }, W, H) {
+  const h = size / 2
+  const w = shape < 2 ? h * aspect : h
+  const r = shape === 1 ? round * Math.min(w, h) : shape === 2 ? h : 0
+  const n = shape === 3 ? 6 : Math.min(12, Math.max(3, Math.round(sides)))
+  const at = (k) => -Math.PI / 2 + (Math.PI / n) * (2 * k + 1)
+  const vs = shape < 2 ? [[w - r, h - r], [r - w, h - r], [w - r, r - h], [r - w, r - h]] : shape === 2 ? [[0, 0]] : Array.from({ length: n }, (_, k) => [h * Math.cos(at(k)), h * Math.sin(at(k))])
+  const [c, s] = [Math.cos((rotation * Math.PI) / 180), Math.sin((rotation * Math.PI) / 180)]
+  const xs = vs.map(([u, v]) => x * W + (c * u - s * v) * H)
+  const ys = vs.map(([u, v]) => (1 - y) * H - (s * u + c * v) * H)
+  return { x0: Math.min(...xs) - r * H, x1: Math.max(...xs) + r * H, y0: Math.min(...ys) - r * H, y1: Math.max(...ys) + r * H }
+}
+
+/** The stage's full still into the page's window.__stills[name], after the app's draw (sample()'s rule). */
+const grab = (page, name) =>
+  page.evaluate(
+    (name) =>
+      new Promise((done) =>
+        requestAnimationFrame(() => {
+          const s = document.getElementById('stage')
+          const g = new OffscreenCanvas(s.width, s.height).getContext('2d')
+          g.drawImage(s, 0, 0)
+          ;(window.__stills ??= {})[name] = g.getImageData(0, 0, s.width, s.height)
+          done()
+        }),
+      ),
+    name,
+  )
+
+/** The page's still `name` 640 px wide, each [colour, rect] (px, image rows) outlined, as a PNG into `file`. */
+async function png(page, name, rects, file) {
+  const b64 = await page.evaluate(
+    async ({ name, rects }) => {
+      const im = __stills[name]
+      const k = 640 / im.width
+      const c = new OffscreenCanvas(640, Math.round(im.height * k))
+      const g = c.getContext('2d')
+      g.drawImage(await createImageBitmap(im), 0, 0, c.width, c.height)
+      for (const [colour, r] of rects) {
+        g.strokeStyle = colour
+        g.strokeRect(r.x0 * k, r.y0 * k, (r.x1 - r.x0) * k, (r.y1 - r.y0) * k)
+      }
+      let s = ''
+      for (const b of new Uint8Array(await (await c.convertToBlob()).arrayBuffer())) s += String.fromCharCode(b)
+      return btoa(s)
+    },
+    { name, rects },
+  )
+  writeFileSync(file, Buffer.from(b64, 'base64'))
+}
+
+/** STILL held, overlay off, checked (M3): still `off` 1 s after the cut, `off2` 1 s later; and the shots at the stage's
+ *  size (T-VIS1's GLOW bound needs the scene's own bytes). */
+async function stillScene(page, row) {
+  await hold(page, STILL)
+  await page.waitForTimeout(1000)
+  await grab(page, 'off')
+  await page.waitForTimeout(1000)
+  await grab(page, 'off2')
+  const r = await page.evaluate(async (src) => {
+    const isProbe = new Function(`return ${src}`)()
+    const [{ data: a, width, height }, { data: b }] = [__stills.off, __stills.off2]
+    let [moved, probe] = [0, 0]
+    for (let i = 0; i < a.length; i += 4) {
+      moved += a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] ? 1 : 0
+      probe += isProbe(a[i], a[i + 1], a[i + 2]) ? 1 : 0
+    }
+    return { moved, probe, stage: [width, height], shot: (await import('/src/gl/engine.ts')).shotSize() }
+  }, String(isProbe))
+  if (r.moved || r.probe) throw blocked(`${row}: ${STILL} is not a still, probe-free stage at silence (${r.moved} px moved in 1 s, ${r.probe} probe px)`)
+  if (r.shot.join() !== r.stage.join()) throw blocked(`${row}: shots ${r.shot.join('×')} ≠ stage ${r.stage.join('×')} (60-full not held)`)
+  return { scene: STILL, stage: r.stage, shot: r.shot }
+}
+
+// T-VIS2: each LOOKS row (read at run time) sits where its numbers say. The row is patched flat (backdrop #ff00ff, person
+// off, line width 0: no line, no glow), so its plate is the shape alone; the expected box comes from its frame numbers
+// (frameBox, clipped to the stage) before it goes on. On stage: the box of the probe pixels (side 'in'), or of the rest,
+// the window ('out'). PASS: every edge within EDGE px. One PNG per row, the expected box in green.
+// --control: the first row's frame.x + .05 after its box was computed: must fail; exit 0 (the runner's --control rule).
+async function overlayRows({ page, port, control, dir }) {
+  await page.addInitScript(() => localStorage.setItem('vjw.quality', '60-full'))
+  await open(page, port)
+  const still = await stillScene(page, 'overlay-rows')
+  const names = await page.evaluate(() => Object.keys(__run.overlay.LOOKS))
+  const rows = {}
+  for (const [i, name] of names.entries()) {
+    await page.evaluate(() => __run.overlay.setCamOverlay(false))
+    await page.waitForFunction(() => !__run.overlay.camOverlayDrawn())
+    const want = await page.evaluate(
+      ({ name, shift, src }) => {
+        const frameBox = new Function(`return ${src}`)()
+        const { LOOKS, setCamLook, setCamOverlay } = __run.overlay
+        const look = LOOKS[name]
+        const s = document.getElementById('stage')
+        const b = frameBox(look.frame, s.width, s.height)
+        Object.assign(look, { backdrop: [1, 0, 1, 1], person: 'off', line: { ...look.line, width: 0 } })
+        if (shift) look.frame.x += 0.05
+        setCamLook(name)
+        setCamOverlay(true)
+        return { side: look.side, x0: Math.max(0, b.x0), y0: Math.max(0, b.y0), x1: Math.min(s.width, b.x1), y1: Math.min(s.height, b.y1) }
+      },
+      { name, shift: control && i === 0, src: String(frameBox) },
+    )
+    await plateOn(page, 'overlay-rows')
+    await grab(page, name)
+    const got = await page.evaluate(
+      ({ name, side, src }) => {
+        const isProbe = new Function(`return ${src}`)()
+        const { data: d, width: W, height: H } = __stills[name]
+        let [x0, y0, x1, y1] = [W, H, -1, -1]
+        for (let j = 0; j < H; j++)
+          for (let i = 0; i < W; i++) {
+            const k = 4 * (j * W + i)
+            if (isProbe(d[k], d[k + 1], d[k + 2]) === (side === 'in')) [x0, y0, x1, y1] = [Math.min(x0, i), Math.min(y0, j), Math.max(x1, i + 1), Math.max(y1, j + 1)]
+          }
+        return x1 < 0 ? null : { x0, y0, x1, y1 }
+      },
+      { name, side: want.side, src: String(isProbe) },
+    )
+    const off = got ? Math.max(...['x0', 'y0', 'x1', 'y1'].map((e) => Math.abs(got[e] - want[e]))) : Infinity
+    await png(page, name, [['#0f0', want]], join(dir, `${name}${control ? '.control' : ''}.png`))
+    rows[name] = { side: want.side, want: Object.fromEntries(['x0', 'y0', 'x1', 'y1'].map((e) => [e, r4(want[e])])), got, off: r4(off), ok: off <= EDGE }
+  }
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  return {
+    renderer,
+    ...still,
+    edge: EDGE,
+    shifted: control ? names[0] : undefined,
+    rows,
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), ...(control ? { caught: !rows[names[0]].ok } : { rows: names.every((n) => rows[n].ok) }) },
+  }
+}
+
+// T-VIS1 (C9): no streak past the picture. Look card with popout (the person over the line, not clipped by the frame)
+// over STILL, the fake camera live, the mask in. Two regions may change, each + EDGE px: the picture's rectangle (camera
+// uv in [0,1]², from plateUniforms at k = 1 as drawPlate calls it) and the line's glow (the frame's box + the line's half
+// width + GLOW px). M3, GLOW in px: past it 2·glow·e^(−d/REACH) < 1/510, the glow's weight under half an 8-bit step, so
+// no byte of the scene (8-bit shots at the stage's size) can change: GLOW = REACH·H·ln(1020·glow). PASS: 0 px differ from
+// the overlay-off still outside both regions. --control (M3): the served overlay.ts draws one streak column just outside
+// the picture (camera u −.02 and 1.02: the clamped edge, any mask): must be caught; exit 0 (the runner's --control rule).
+// ponytail: the glow region is a box, and it hides a streak within GLOW of the frame (below the card: S3.1 finding);
+// measure with the glow at 0 (region = half the line) if T-VIS1 must see a streak there.
+const STREAK_MUTANT = ['/src/camera/overlay.ts', 'float(c == clamp(c, 0.0, 1.0));', 'float(c == clamp(c, 0.0, 1.0)) + float(abs(abs(c.x - 0.5) - 0.52) < 0.002);']
+async function overlayStill({ page, port, mjpeg, control, dir }) {
+  const served = control && (await mutant(page, ...STREAK_MUTANT))
+  await page.addInitScript(() => localStorage.setItem('vjw.quality', '60-full'))
+  await open(page, port)
+  const replaced = served ? served() : 0
+  const { label, fake } = await camera(page, mjpeg)
+  const still = await stillScene(page, 'overlay-still')
+  await page.evaluate(() => {
+    const { LOOKS, setCamLook, setCamOverlay } = __run.overlay
+    LOOKS.card.popout = true
+    setCamLook('card')
+    setCamOverlay(true)
+  })
+  await plateOn(page, 'overlay-still')
+  await page.waitForFunction(() => __run.camera.cam.stats.area > 0, null, { timeout: 20_000 }).catch(() => {
+    throw blocked('overlay-still: no person mask in 20 s')
+  })
+  await page.waitForTimeout(2000) // the mask's fade-in (pinCamera's wait)
+  await grab(page, 'on')
+  const r = await page.evaluate(
+    async ({ edge, src }) => {
+      const frameBox = new Function(`return ${src}`)()
+      const { FRAME_REACH } = await import('/src/scenes/frame.ts')
+      const reach = Number(/REACH = ([\d.]+)/.exec(FRAME_REACH)[1])
+      const { LOOKS, plateUniforms } = __run.overlay
+      const { cam } = __run.camera
+      const { line, frame } = LOOKS.card
+      const { data: on, width: W, height: H } = __stills.on
+      const off = __stills.off.data
+      const { uXf } = plateUniforms(LOOKS.card, 1, { w: W, h: H }, { w: cam.w, h: cam.h, mirror: cam.xf[0] < 0 })
+      const span = (a, b) => [-b / a, (1 - b) / a].sort((p, q) => p - q) // the frag coords with a·fc + b in [0, 1]
+      const [[px0, px1], [py0, py1]] = [span(uXf[0], uXf[2]), span(uXf[1], uXf[3])]
+      const pic = { x0: px0 - edge, x1: px1 + edge, y0: H - py1 - edge, y1: H - py0 + edge }
+      const glowPx = line.width > 0 && line.glow > 0 ? Math.max(0, reach * H * Math.log(1020 * line.glow)) : 0
+      const f = frameBox(frame, W, H)
+      const m = (line.width / 2) * H + glowPx + edge
+      const glow = { x0: f.x0 - m, x1: f.x1 + m, y0: f.y0 - m, y1: f.y1 + m }
+      const inside = (r, x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1
+      let [diff, out] = [0, 0]
+      const first = []
+      for (let j = 0; j < H; j++)
+        for (let i = 0; i < W; i++) {
+          const k = 4 * (j * W + i)
+          if (on[k] === off[k] && on[k + 1] === off[k + 1] && on[k + 2] === off[k + 2]) continue
+          diff++
+          if (inside(pic, i + 0.5, j + 0.5) || inside(glow, i + 0.5, j + 0.5)) continue
+          out++
+          if (first.length < 5) first.push([i, j])
+        }
+      return { pic, glow, glowPx, diff, out, first, area: cam.stats.area, mirror: cam.xf[0] < 0 }
+    },
+    { edge: EDGE, src: String(frameBox) },
+  )
+  await png(page, 'on', [['#0f0', r.pic], ['#ff0', r.glow]], join(dir, `card-popout${control ? '.control' : ''}.png`))
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  const box = (b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, r4(v)]))
+  return {
+    renderer,
+    label,
+    look: 'card + popout',
+    ...still,
+    mutant: replaced,
+    glowPx: r4(r.glowPx),
+    picture: box(r.pic), // px, image rows, + EDGE
+    glow: box(r.glow), // px, image rows: the frame's box + half the line + glowPx + EDGE
+    mirror: r.mirror,
+    maskArea: r4(r.area),
+    diff: r.diff, // px that differ from the overlay-off still
+    outside: r.out, // … outside both regions
+    firstOutside: r.first, // [x, y] px, image rows
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, drawn: r.diff > 0, ...(control ? { streakCaught: r.out > 0 } : { noStreak: r.out === 0 }) },
+  }
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -996,6 +1224,8 @@ const ROWS = {
   'overlay-fail': { run: overlayFail, browser: true },
   'overlay-still-ai': { run: overlayStillAi, browser: true, control: true },
   'overlay-rec': { run: overlayRec, browser: true, control: true },
+  'overlay-rows': { run: overlayRows, browser: true, control: true },
+  'overlay-still': { run: overlayStill, browser: true, control: true },
 }
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
