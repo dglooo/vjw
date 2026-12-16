@@ -1,13 +1,18 @@
-// plan_reaction_hotkeys S2.1: the reactions core (reactions.ts) on a fake 60 fps clock; each test owns its LightGate.
-// Matrix T-RK6, T-RK6b (the table, design _b §B1), T-RK2, T-RK2c (rule I-RK1 rev 2, _response_g), T-RK3 (the default
-// key). The bound's numbers are literals (0.2 s = 12 frames, 0.5 s = 30 frames, floor 0.39 s): a knob mutant fails too.
+// plan_reaction_hotkeys S2.1, S2.2: the reactions core (reactions.ts) on a fake 60 fps clock; each test owns its LightGate.
+// Matrix T-RK6, T-RK6b (the table, design _b §B1), T-RK2, T-RK2b, T-RK2c (rule I-RK1 rev 2, _response_g), T-RK3 (the
+// default key), T-RK4, T-RK4b, T-RK4h (the analyser pick, key A C10, the HOLD), T-RK10 (rule 6, editing). The bound's
+// numbers are literals (0.2 s = 12 frames, 0.5 s = 30 frames, 1.3 s = 78 frames, floor 0.39 s): a knob mutant fails too.
 import { expect, test } from 'vitest'
+import { parseSettings, type AudioSettings } from './audio/settings'
+import { rng } from './audio/synth'
 import { SOURCE_IDS } from './bind'
 import type { LightGate } from './lightGate'
-import { create, off, REACT, reset, tick, toggle, type Reaction, type ReactState } from './reactions'
+import { create, keyA, off, pick, REACT, reset, tick, toggle, type Reaction, type ReactState } from './reactions'
 
 const KEYS: Reaction[] = ['kick', 'bass', 'snare', 'lead'] // Digit1–Digit4
-const I = { editing: false, analyser: 'ours' as const }
+type Analyser = AudioSettings['analyser']
+/** The caller's side of tick: the editor screen, the analyser in force, the mode Off turned off (key A reads it). */
+type In = { editing: boolean; analyser: Analyser; resume?: AudioSettings['resume'] }
 
 /** Design _b §B1 typed out, row for row: the ours ids, then the donor-core ids; the vs3 fields. */
 const B1 = {
@@ -17,19 +22,31 @@ const B1 = {
   lead: { src: ['mid', 'treb', 'tonal', 'voice', 'band22', 'band27', 'syn_MidLevel', 'syn_MidHighLevel', 'syn_HighLevel', 'syn_MidPresence', 'syn_MidHighPresence', 'syn_HighPresence'], vs3: ['mids', 'highs', 'air'] },
 }
 
-type Key = Reaction | 'reset'
-type Start = { r: Reaction; n: number; dir: number } // n: the frame of the start (60 fps)
-/** Frames 0…end at 60 fps; `keys(n)`: the keys of frame n, handled before its tick (after it if `late`). Returns the
- *  starts and, per frame, each g and `rest`. */
-function play(end: number, keys: (n: number) => readonly Key[], late = false, s: ReactState = create(), gate: LightGate = { last: -Infinity }) {
+/** A key: Digit1–Digit4, Backquote ('reset'), Digit8/9/0 as their analyser, key A; or 'edit': the editor opens or closes. */
+type Key = Reaction | 'reset' | Analyser | 'A' | 'edit'
+type Start = { r: Reaction | Analyser; n: number; dir: number } // n: the frame of the start (60 fps); dir 0: a commit
+
+function press(s: ReactState, k: Key, i: In) {
+  if (k === 'reset') reset(s)
+  else if (k === 'A') keyA(s, parseSettings({ v: 1, ...i })) // app.ts passes settings.get()
+  else if (k === 'edit') i.editing = !i.editing
+  else if (k in REACT) toggle(s, k as Reaction)
+  else pick(s, k as Analyser)
+}
+
+/** Frames 0…end at 60 fps; `keys(n)`: the keys of frame n, pressed before its tick (after it if `late`). Plays the caller
+ *  too: a returned analyser is committed into `i`. Returns the starts (ramps and commits) and, per frame, each g and
+ *  `rest`. */
+function play(end: number, keys: (n: number) => readonly Key[], late = false, s: ReactState = create(), gate: LightGate = { last: -Infinity }, i: In = { editing: false, analyser: 'ours' }) {
   const starts: Start[] = [], rest: boolean[] = [], g = Object.fromEntries(KEYS.map((r) => [r, [] as number[]])) as Record<Reaction, number[]>
-  const press = (n: number) => keys(n).forEach((k) => (k === 'reset' ? reset(s) : toggle(s, k)))
   for (let n = 0; n <= end; n++) {
     const was = KEYS.map((r) => s.r[r].at)
-    if (!late) press(n)
-    tick(s, n / 60, I, gate)
-    if (late) press(n)
+    if (!late) for (const k of keys(n)) press(s, k, i)
+    const a = tick(s, n / 60, i, gate)
+    if (a) i.analyser = a // the caller commits it
+    if (late) for (const k of keys(n)) press(s, k, i)
     for (const [k, r] of KEYS.entries()) if (s.r[r].at !== was[k]) starts.push({ r, n, dir: s.r[r].dir })
+    if (a) starts.push({ r: a, n, dir: 0 })
     for (const r of KEYS) g[r].push(s.r[r].g)
     rest.push(s.rest)
   }
@@ -131,4 +148,80 @@ test('T-RK3: four muted reactions and one reset: four whole rises start in one f
   for (const r of KEYS) expect(runsOf(g[r]).map((x) => [x.from, x.to, x.j - x.i >= 12])).toEqual([[1, 0, true], [0, 1, true]])
   expect(rest.every((x, n) => x === KEYS.every((r) => g[r][n] === 1))).toBe(true) // rest = every g is 1
   expect([rest[20], rest[100]]).toEqual([false, true])
+})
+
+test('T-RK2b: seeds 1–20, 60 s each, random presses on all 8 keys: one kind per opening, the falls first, no two kinds in one frame', () => {
+  const ACTS: Key[] = [...KEYS, 'reset', 'ours', 'donor', 'vs3'] // Digit1–Digit4, Backquote, Digit8, Digit9, Digit0
+  /** A ramp of sense `dir` waits: g rests at its start and `want` asks for the other end (editing stays off here). */
+  const waits = (s: ReactState, dir: number) => KEYS.some((r) => !s.r[r].dir && s.r[r].g === (dir < 0 ? 1 : 0) && s.r[r].want === dir > 0)
+  const bad: string[] = []
+  let contested = 0 // starts with another kind still waiting after them: the order was really chosen
+  for (let seed = 1; seed <= 20; seed++) {
+    const rand = rng(seed), s = create(), gate = { last: -Infinity }, i: In = { editing: false, analyser: 'ours' }
+    let last = -Infinity // the frame of the last start
+    for (let n = 0; n <= 3600; n++) {
+      while (rand() < 0.08) press(s, ACTS[Math.floor(rand() * 8)], i)
+      const a = tick(s, n / 60, i, gate)
+      if (a) i.analyser = a
+      const fell = KEYS.some((r) => s.r[r].at === n / 60 && s.r[r].dir < 0), rose = KEYS.some((r) => s.r[r].at === n / 60 && s.r[r].dir > 0)
+      const kinds = [fell, a !== null, rose].filter(Boolean).length
+      if (!kinds) continue
+      if (kinds > 1) bad.push(`seed ${seed} frame ${n}: two kinds start`)
+      if (n - last < 30) bad.push(`seed ${seed} frame ${n}: a second start inside one opening`)
+      if ((a || rose) && waits(s, -1)) bad.push(`seed ${seed} frame ${n}: a fall still waits`)
+      if (rose && s.pick) bad.push(`seed ${seed} frame ${n}: the pick still waits`)
+      if ((fell && (waits(s, 1) || s.pick)) || (a && waits(s, 1))) contested++
+      last = n
+    }
+  }
+  expect(bad).toEqual([])
+  expect(contested).toBeGreaterThan(100)
+})
+
+test('T-RK4 (a): the last pick wins: Digit0 at 0, Digit9 at 0.1 s, the gate closed until 0.5 s: vs2 commits at the opening, alone', () => {
+  const keys: Record<number, Key[]> = { 0: ['vs3'], 6: ['donor'] }
+  expect(play(90, (n) => keys[n] ?? [], false, create(), { last: 0 }).starts).toEqual([{ r: 'donor', n: 30, dir: 0 }])
+})
+
+test('T-RK4 (b): a pick of the analyser in force spends no opening: Digit8 on ours at 0, Digit1 at the next frame starts at once', () => {
+  const keys: Record<number, Key[]> = { 0: ['ours'], 1: ['kick'] }
+  expect(play(10, (n) => keys[n] ?? []).starts).toEqual([{ r: 'kick', n: 1, dir: -1 }])
+})
+
+test('T-RK4 (c): Digit9, Digit0, Digit8 in turn every 125 ms for 10 s: each commit is the last pick, ≥ 0.5 s apart, ≤ 2 in any closed 1 s', () => {
+  const PRESS = Array.from({ length: 80 }, (_, k) => Math.ceil(k * 7.5)), A: Analyser[] = ['donor', 'vs3', 'ours']
+  const { starts } = play(660, (n) => (PRESS.includes(n) ? [A[PRESS.indexOf(n) % 3]] : []))
+  expect(starts.length).toBeGreaterThan(4) // the picks do commit
+  for (const [k, b] of starts.entries()) {
+    expect(b).toEqual({ r: A[PRESS.findLastIndex((f) => f <= b.n) % 3], n: b.n, dir: 0 }) // a commit, of the last pick
+    if (k) expect(b.n - starts[k - 1].n).toBeGreaterThanOrEqual(30)
+    expect(starts.filter((c) => c.n >= b.n && c.n <= b.n + 60).length).toBeLessThanOrEqual(2) // closed 1 s
+  }
+})
+
+test.each<{ name: string; i: Omit<In, 'editing'>; a: number[]; commits: Start[] }>([ // a: key A's frames; the gate is closed until 0.5 s
+  { name: '(1) ours in force, A at 0 and 0.1 s', i: { analyser: 'ours', resume: 'vs3' }, a: [0, 6], commits: [] }, // resume: an older Off's, stale
+  { name: '(2) ours in force, A once', i: { analyser: 'ours' }, a: [0], commits: [{ r: 'off', n: 30, dir: 0 }] },
+  { name: '(3) Off in force with resume vs2, A at 0 and 0.1 s', i: { analyser: 'off', resume: 'donor' }, a: [0, 6], commits: [] },
+])('T-RK4b: key A against the pending pick (C10), the real toggleAnalysis: $name', ({ i, a, commits }) => {
+  expect(play(90, (n) => (a.includes(n) ? ['A'] : []), false, create(), { last: 0 }, { editing: false, ...i }).starts).toEqual(commits)
+})
+
+test('T-RK4h: after a commit to or from vs3 the next start comes 1.3 s later (GAP + HOLD); after any other commit, GAP', () => {
+  const keys: Record<number, Key[]> = { 0: ['donor'], 1: ['vs3'], 31: ['ours'], 109: ['kick'] }
+  expect(play(240, (n) => keys[n] ?? []).starts).toEqual([
+    { r: 'donor', n: 0, dir: 0 }, // ours → vs2: GAP alone
+    { r: 'vs3', n: 30, dir: 0 }, // 0.5 s later; vs2 → vs3 turns vs3 on
+    { r: 'ours', n: 108, dir: 0 }, // 1.3 s later; vs3 → ours turns it off
+    { r: 'kick', n: 186, dir: -1 }, // 1.3 s later
+  ])
+})
+
+test('T-RK10: while editing every muted reaction returns to g 1 through the gate, want kept; after editing each is back at g 0 within RAMP + one frame', () => {
+  const s = create()
+  const keys: Record<number, Key[]> = { 0: KEYS, 20: ['edit'], 90: ['edit'] } // the editor opens at a closed gate, closes at an open one
+  const { starts, g } = play(120, (n) => keys[n] ?? [], false, s)
+  expect(starts).toEqual([[0, -1], [30, 1], [90, -1]].flatMap(([n, dir]) => KEYS.map((r) => ({ r, n, dir }))))
+  for (const r of KEYS) expect([g[r][29], g[r][89], g[r][90 + 13]]).toEqual([0, 1, 0]) // muted, on while editing, muted again
+  expect(off(s)).toEqual(KEYS) // `want` never moved
 })

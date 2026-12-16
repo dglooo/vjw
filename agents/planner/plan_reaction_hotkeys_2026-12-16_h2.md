@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S2.2 [ ] `reactions.ts`: the analyser pick, editing, Off, key A
+### S2.2 [x] `reactions.ts`: the analyser pick, editing, Off, key A
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** R4, rules 5 and 6 of I-RK1, and C10 (design `_d`:9-12, `_f`:25-27 and :38, `_response_g`:8-9, `_response_k`:32-40).
 - **Files:** `web/src/reactions.ts`, `web/src/reactions.test.ts`.
