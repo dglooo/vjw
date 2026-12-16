@@ -1,6 +1,6 @@
 # Plan: camera overlay · part g: steps S1.4–S1.6
 
-### S1.4 [ ] `plateUniforms`, the plate shader, the program
+### S1.4 [x] `plateUniforms`, the plate shader, the program
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the look value becomes uniforms and one opaque pass.
 - **Files:** `web/src/camera/overlay.ts`, `web/src/camera/overlay.test.ts`.
@@ -13,6 +13,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** T-OV6 (every row × `k` 0, .5, 1 × camera on and off, and a zero-size frame: every value finite). T-OV3b (`picture` turns false at `k = 1`: the picture term changes only as `k` ramps; no jump inside one step).
 - **Done:** GATES.
 - **Needs:** S1.1, S1.2, S1.3.
+- **Changed during implementation:** (1) The slot's draw function is `drawPlate(look, k, uRes, scene)` (exported). The switch state that gives the look and `k` is S1.5's (S1.1 note 4). S1.5 passes `(uRes, scene) => drawPlate(LOOKS[sw.shown], sw.k, uRes, scene)` to `setStageOverlay` and returns at once on a null program (`info`, module-local). (2) "The plate's box" = the frame's box clipped to the stage (`side: 'in'`), or the stage (`'out'`). Unclipped, `cutout` (aspect 4, size 1.2) would fit the person to 4.8 × 1.2 stage heights. Clipped, `half` fits the picture to the visible left half. The box ignores `rotation` (`shortcut:` comment; every row has 0). (3) `cam.x`, `cam.y` = the crop's centre in the shown picture, y up (the look's convention); `zoom` > 1 crops in. With a mirror, the shown left is the camera's right. The type comment says so. (4) Line width 0 sets `uColor.a` to 0: no line and no glow. native/frame's maths alone leaves a hairline of up to 0.5 coverage at width 0. (5) Guards for finite values: the box ≥ 1 px; a camera of size 0 fits with the box's own aspect. (6) T-OV3b stays in S1.1 (E6). Here P-UV1 asserts that the picture's share `uPic` is `k` itself. Plan-local checks: P-UV1 (k 0 = identity with no light, cutout/half fit, the mirror, the crop, the window's scene placement) and P-DRAW1 (`draw` gets `info`, the uniforms, `cam.tex`, `cam.mask`, `cam.ref`, the scene; the mirror from `cam.xf[0] < 0`). Mutants 11/11 killed (scratch `scratchpad/s14/mutants.mjs`). (7) Browser check (scratch `scratchpad/s14/plate-check.mjs`, fake camera, slot set by hand): the FS compiles and links on M4 ANGLE Metal, with 0 console errors. Probes on a flat scene: k 0 = the scene at every pixel; the card's backdrop probe exact (255,0,255); the line core (255,172,223); the window shows the scene inside and the picture outside. Stills of the 5 rows in `scratchpad/s14/`. (8) RUN `pin`: own base `pin --capture` on fd9f1ed exit 0 (5 STABLE). Compare on 9f27fbe exit 0: the 5 STABLE hashes equal the base.
 
 ### S1.5 [ ] Wiring: store, persistence, the per-frame call, key C
 Invoke the `ponytail` skill (full) before writing code.
