@@ -5,7 +5,7 @@ Part of `plan_reaction_hotkeys_2026-12-16.md` (the words GATES, RUN, LOCK there)
 ## Steps
 Status marks: `[ ]` open, `[x]` merged. One step = one coder dispatch (about 45 min) in its own worktree.
 
-### S0.1 [ ] Runner: the measurement helpers, row `m-rg1`, the stereo fixture
+### S0.1 [x] Runner: the measurement helpers, row `m-rg1`, the stereo fixture
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** M-RG1 on today's code (design `_response_j`:8-11; D15). No product file changes.
 - **Files:** `web/scripts/overlay-runner.mjs`; `web/scripts/make-fx.mjs` only if the stereo file is a smaller diff there.
@@ -27,3 +27,11 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. RUN `selftest` and RUN `smoke`: exit 0. RUN `m-rg1 --limit 2`: exit 0 with two filled rows. The report gives the list of vs3 ids, the seconds per scene and one frame-time number.
 - **Depends:** none. **LOCK:** tracking S3.4 and S5.3 (the runner file).
 - **npm deps:** none. **Donor:** none.
+
+**Changed during implementation:**
+1. `vs3Ids` uses `GROUPS.vs3` (`library.ts`): a `native/vs3-` node as the generator or as a filter. `gl/engine.ts` uses the same test to pick the scenes that hear the vs3 core. The list therefore holds `builtin:vs3-limitless` (generator `native/tunnel`, filter `native/vs3-limitless`): 38 ids.
+2. Each `own` hold starts with the analyser patch and then a 2 s settle (`SETTLE_S`), so no hold holds a switch (design: `own` = `maxSteps` with no switch). One scene takes 36 s.
+3. The track loops (`player.loop = true`, as `overlay-cost`): `WAV2` is 45.6 s long. Open point for the lead: the three 10 s phases of a scene, and the scenes among themselves, hear different parts of the arrangement (groove, breakdown, drop), so `sw` across scenes is not compared on the same music.
+4. The row's JSON `verdict` (`none` / `hold`) replaces the runner's PASS / UNKNOWN in the JSON line, because the runner spreads the row's fields after its own. The exit code keeps the runner verdict.
+5. Extra JSON fields: `ids` (every vs3 id, also with `--limit`), and per scene `s` (wall seconds) and `load`.
+6. The stereo file is made in `audio()` (every browser row, only when missing) with ffmpeg (`pan=stereo|c0=c0|c1=0.25*c0`), not in `make-fx.mjs`. Checked: left = `WAV` bit for bit, right = `WAV` × 0.25 within 0.5 LSB.

@@ -3,9 +3,11 @@
 // overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
 // overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
 // lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's),
-// points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture).
+// points-rate (plan_camera_tracking S3.4: rule S-R1 on the product lane, on the tracking fixture);
+// m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report).
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
+//     [--every <s>] [--limit <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED (also a row's `blocked`: its run is void, run it again), 3 UNKNOWN (a reported number is
 // missing); --control: 0 its mutant caught, 1 not
 // caught, 2 a crash or BLOCKED (the mutant text not served). The last stdout line is the row's JSON,
@@ -26,6 +28,7 @@ const PAD = join(HERE, '../../scratchpad')
 const OUT = join(PAD, 'overlay-runner')
 const CAM = join(PAD, 'cam')
 const WAV = join(PAD, 'fx_audio/dnb174-arr.wav')
+const WAV2 = join(PAD, 'ed/dnb174-arr-stereo.wav') // WAV in stereo: left = WAV, right = WAV × 0.25 (plan_td_wave2.md:158)
 const FFMPEG = '/opt/homebrew/bin/ffmpeg'
 const PERSON_URL = 'https://upload.wikimedia.org/wikipedia/commons/8/8b/Tobefree-gdi-klavierspiel-2018-03-01-forestdance-korobeiniki-prophecy-wansti.webm'
 const LICENSE = `person.mp4 and person.mjpeg: a test fixture of web/scripts/overlay-runner.mjs (git-ignored, never shipped).
@@ -184,12 +187,23 @@ function tracking() {
   return mjpeg
 }
 
-/** scratchpad/fx_audio/dnb174-arr.wav: make-fx.mjs through the runner's Vite server (Node 20 cannot strip types). */
+/** scratchpad/fx_audio/dnb174-arr.wav: make-fx.mjs through the runner's Vite server (Node 20 cannot strip types). Then
+ *  WAV2 from it by ffmpeg, written beside and renamed (person()'s rule). */
 async function audio(server) {
-  if (existsSync(WAV)) return
-  console.error(`fixture: make-fx.mjs -> ${dirname(WAV)}`)
-  await server.ssrLoadModule(join(HERE, 'make-fx.mjs')).catch((e) => console.error(e))
-  if (!existsSync(WAV)) throw blocked(`no ${WAV}: make-fx.mjs made nothing`)
+  if (!existsSync(WAV)) {
+    console.error(`fixture: make-fx.mjs -> ${dirname(WAV)}`)
+    await server.ssrLoadModule(join(HERE, 'make-fx.mjs')).catch((e) => console.error(e))
+    if (!existsSync(WAV)) throw blocked(`no ${WAV}: make-fx.mjs made nothing`)
+  }
+  if (existsSync(WAV2)) return
+  console.error(`fixture: ${WAV} -> ${WAV2}`)
+  try {
+    mkdirSync(dirname(WAV2), { recursive: true })
+    ffmpeg('-i', WAV, '-af', 'pan=stereo|c0=c0|c1=0.25*c0', '-c:a', 'pcm_s16le', '-f', 'wav', `${WAV2}.part`)
+    renameSync(`${WAV2}.part`, WAV2)
+  } catch (e) {
+    throw blocked(`no ${WAV2}: ${e.message}`)
+  }
 }
 
 // --- page helpers (later rows use them too) ---
@@ -1715,6 +1729,103 @@ async function pointsRate({ page, port, mjpeg, opt }) {
   }
 }
 
+// --- measurement helpers (plan_reaction_hotkeys S0.1; S0.2 reuses them) ---
+
+const SETTLE_S = 2
+/** Per id: a cut to NEUTRAL (the scene is then built afresh), hold(), SETTLE_S s, then fn(id). One row per id,
+ *  { id, ...fn's, s (wall s), load }; a scene that throws gives { id, error }, and the loop goes on. */
+async function eachScene(page, ids, fn) {
+  const rows = []
+  for (const id of ids) {
+    console.error(`scene ${rows.length + 1}/${ids.length}: ${id}`)
+    const t0 = Date.now()
+    try {
+      await hold(page, NEUTRAL)
+      await hold(page, id)
+      await page.waitForTimeout(SETTLE_S * 1000)
+      rows.push({ id, ...(await fn(id)), s: r2((Date.now() - t0) / 1000), load: loadAvg() })
+    } catch (e) {
+      rows.push({ id, error: e.message ?? String(e) })
+    }
+  }
+  return rows
+}
+
+/** `patches` through __settings.patch (app.ts ?debug) in turn, one every `ms` for `seconds` (jump()'s timer), then the
+ *  first again. Returns the set times in s on sample()'s clock (the page's), the closing one left out. */
+const alternate = (page, patches, ms, seconds) =>
+  page.evaluate(
+    ({ patches, ms, seconds }) => {
+      const at = []
+      let n = 0
+      const set = () => {
+        __settings.patch(patches[n++ % patches.length])
+        at.push(performance.now() / 1000)
+      }
+      set()
+      return new Promise((done) => {
+        const id = setInterval(() => {
+          if (n * ms < seconds * 1000) return set()
+          clearInterval(id)
+          __settings.patch(patches[0])
+          done(at)
+        }, ms)
+      })
+    },
+    { patches, ms, seconds },
+  )
+
+/** The built-ins of the vs3 group (library.ts GROUPS.vs3: a native/vs3- node, generator or filter, the same test as
+ *  gl/engine.ts's for who hears the vs3 core), in builtin.ts order. */
+const vs3Ids = (page) =>
+  page.evaluate(async () => {
+    const [{ BUILTIN }, { GROUPS }] = await Promise.all([import('/src/scenes/builtin.ts'), import('/src/library.ts')])
+    return BUILTIN.filter((d) => GROUPS.vs3(d)).map((d) => d.id)
+  })
+
+// M-RG1 (design _response_j:8-11, a report, never a gate): the analyser switch ours ↔ vs3 on each vs3 built-in, WAV2
+// looping (45.6 s, shorter than the run). own = the larger maxSteps of two RG1_S holds, analyser ours then vs3, each
+// after a SETTLE_S settle (no switch inside); sw = maxSteps over RG1_S while the analyser alternates ours / vs3 every
+// --every s (0.5: the fastest the gate allows); n, nMax = the median and the largest steps() in the RG1_N s after each
+// switch; luma and frameMs of the sw run. verdict (plan _f2's table): 'none' when every sw ≤ 3, else 'hold'. It
+// replaces the runner's PASS / UNKNOWN in the JSON line: that is the exit code (0 every scene has its numbers, 3 one
+// is missing). --limit n: the first n scenes.
+const RG1_S = 10
+const RG1_N = 0.4
+async function mRg1({ page, port, opt }) {
+  const every = Number(opt.every ?? 0.5)
+  await open(page, port)
+  const renderer = await hardware(page, 'm-rg1')
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling !== null, null, { timeout: 10_000 }).catch(() => {}) // done already
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  await loadTrack(page, WAV2)
+  await page.evaluate(() => (__run.input.player.loop = true))
+  const ids = await vs3Ids(page)
+  if (!ids.length) throw blocked('m-rg1: no vs3 built-in')
+  const scenes = await eachScene(page, ids.slice(0, Number(opt.limit ?? ids.length)), async () => {
+    let own = 0
+    for (const analyser of ['ours', 'vs3']) {
+      await page.evaluate((analyser) => __settings.patch({ analyser }), analyser)
+      await page.waitForTimeout(SETTLE_S * 1000)
+      own = Math.max(own, maxSteps(await sample(page, RG1_S)))
+    }
+    const [xs, at] = await Promise.all([sample(page, RG1_S), alternate(page, [{ analyser: 'ours' }, { analyser: 'vs3' }], every * 1000, RG1_S)])
+    const per = at.filter((a) => a + RG1_N <= xs.at(-1).t).map((a) => steps(xs.filter((x) => x.t >= a && x.t <= a + RG1_N)))
+    return { own, sw: maxSteps(xs), n: pct(per, 0.5), nMax: Math.max(...per), luma: r4(mean(xs)), frameMs: frameMs(xs) }
+  })
+  const done = scenes.filter((r) => [r.own, r.sw, r.n, r.nMax].every(Number.isFinite))
+  return {
+    renderer,
+    every,
+    ids,
+    scenes,
+    worst: done.reduce((w, r) => (w && w.sw >= r.sw ? w : r), null)?.id ?? null,
+    verdict: done.some((r) => r.sw > 3) ? 'hold' : 'none',
+    unknown: scenes.filter((r) => !done.includes(r)).map((r) => r.id),
+    checks: {},
+  }
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -1734,6 +1845,7 @@ const ROWS = {
   'overlay-g1': { run: overlayG1, browser: true },
   'lane-pin': { run: lanePin, browser: true, control: true, capture: true },
   'points-rate': { run: pointsRate, browser: true, fixture: tracking },
+  'm-rg1': { run: mRg1, browser: true },
 }
 
 // The points worker's wasm prints this on stderr and Chrome reports it as a console error (tracking S3.3): not counted.
@@ -1769,7 +1881,7 @@ async function inBrowser(run, { root, port, dir, control, capture, sha, fixture 
   }
 }
 
-const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { control: { type: 'boolean' }, capture: { type: 'boolean' }, root: { type: 'string' }, port: { type: 'string' }, arm: { type: 'string' }, pin: { type: 'string' } } })
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { control: { type: 'boolean' }, capture: { type: 'boolean' }, root: { type: 'string' }, port: { type: 'string' }, arm: { type: 'string' }, pin: { type: 'string' }, every: { type: 'string' }, limit: { type: 'string' } } })
 const row = positionals[0]
 const dir = join(OUT, String(row))
 const root = resolve(opt.root ?? join(HERE, '..'))
