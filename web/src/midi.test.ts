@@ -162,6 +162,11 @@ test('storage: the mappings come back after a reload; a corrupt entry is left ou
   for (const x of [null, 'x', {}, 5]) expect(mappingsOf(x)).toEqual([])
 })
 
+test('T-OV7: a pad on KeyC (the camera overlay on/off) is kept by mappingsOf', () => {
+  const m: Mapping[] = [{ ctl: PAD36, target: { kind: 'key', code: 'KeyC' } }]
+  expect(mappingsOf(m)).toEqual(m)
+})
+
 describe("C7 '*': a look knob follows the vs3 scene on stage", () => {
   const STAR: ParamTarget = { kind: 'param', scene: '*', layer: 0, node: 'gen', input: 'zoom', lo: 0.9, hi: 1.3, label: 'zoom · any vs3 scene' }
 

@@ -18,10 +18,12 @@ export interface MidiState { on: boolean; inputs: string[]; learn: boolean; arme
 export interface Access { inputs: { forEach(cb: (i: MidiIn) => void): void }; onstatechange: ((e: MIDIConnectionEvent) => void) | null }
 interface MidiIn { name: string | null; state: string; onmidimessage: ((e: MIDIMessageEvent) => void) | null; close?(): unknown }
 
-/** The pad actions, by hotkey (app.ts). No flash: a manual strobe pad would bypass the flash gate (I-FL1). */
+/** The pad actions, by hotkey (app.ts). No flash: a manual strobe pad would bypass the flash gate (I-FL1). The camera
+ *  overlay's pad (C) is no strobe pad: a hit only flips the overlay's switch, and its light is k under I-OV1
+ *  (camera/overlay.ts: whole ramps started ≥ GAP apart, so 8 hits/s start ≤ 2 per s; T-OV7b). */
 export const KEYS: Readonly<Record<string, string>> = {
   ArrowLeft: 'scene ←', ArrowRight: 'scene →', ArrowUp: 'preset ↑', ArrowDown: 'preset ↓', KeyT: 'tap', BracketLeft: 'BPM ½', BracketRight: 'BPM ×2', KeyB: 'downbeat',
-  KeyX: 'text on/off', KeyA: 'analysis on/off',
+  KeyX: 'text on/off', KeyC: 'camera overlay on/off', KeyA: 'analysis on/off',
 }
 
 /** A message's control and value: a CC (0xBn), a note-on (0x9n) at velocity > 0. A note-off (0x8n, or 0x9n at 0) and
