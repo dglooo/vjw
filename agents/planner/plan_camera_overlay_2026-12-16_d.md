@@ -24,7 +24,7 @@
 
 **Demo (user).** Nothing new on screen. The lead reads the PNGs and the numbers. The user's look by eye is S7.
 
-**The lead runs:** GATES; RUN `overlay-rows`; RUN `overlay-still`; RUN `overlay-cost`; RUN `overlay-g1`. The first two exit 0. The last two are reports: no ms value passes or fails; a missing number is UNKNOWN. The lead decides D7 (linger) from `overlay-g1`, and opens the Light lever decision only if late frames rise in `overlay-cost` (§R4).
+**The lead runs:** GATES; RUN `overlay-rows`, `overlay-rows --control`; RUN `overlay-still`, `overlay-still --control`; RUN `overlay-cost`; RUN `overlay-g1`. The first four exit 0 (a `--control` exits 0 when it catches its mutant; M6). The last two are reports: no ms value passes or fails; a missing number is UNKNOWN. The lead decides D7 (linger) from `overlay-g1`, and opens the Light lever decision only if late frames rise in `overlay-cost` (§R4).
 
 ### After CP3
 - **S4 coverage:** `test-architect` checks this plan against the matrix, with the drift table of part `_b`.

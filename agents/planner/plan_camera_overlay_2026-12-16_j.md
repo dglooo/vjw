@@ -14,7 +14,7 @@ The brief names no spec section. The acceptance list is the design's Constraint 
 | overlay off = today's frame | S0.3, S1.2 | T-PIN1, T-OFF1 |
 | D2 under the heat post | S1.2 | P-ON1 |
 | D3 key C (G9) | S1.5 | the step's browser check |
-| D4 the five rows | S1.1 | T-VIS2; the values: user stills review |
+| D4 the five rows | S1.1 (rows), S3.1 (T-VIS2; M11) | T-VIS2; the values: user stills review |
 | D5 the person twice | CP1 | the lead's note to the user |
 | D6 not on E/G; the AI still | S1.1, S2.1, S2.4, S2.5 | T-OV5a, T-OV5c, T-OV5d, T-OV5b |
 | D7 no linger | S1.1, S3.2 | T-G1 (reported) |
