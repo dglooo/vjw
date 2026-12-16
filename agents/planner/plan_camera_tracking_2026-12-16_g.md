@@ -8,7 +8,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** T-PT-SW (off + a live claim → 0; on → the claim's bits; off again → 0). P-US1: two claims OR; a second release counts nothing; `usePoints(0)` claims nothing.
 - **Done:** GATES. **Depends:** nothing. **npm deps:** none. **Donor:** none.
 
-### S2.2 [ ] `points.ts`: `want` + the `on` envelope (rule I-PT1 rev 2 + N1)
+### S2.2 [x] `points.ts`: `want` + the `on` envelope (rule I-PT1 rev 2 + N1)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the flash-safe envelope, before anything can draw it.
 - **Files:** `web/src/camera/points.ts` (new), `web/src/camera/points.test.ts` (new).
@@ -28,6 +28,7 @@ Invoke the `ponytail` skill (full) before writing code.
   - P-GAP: `GAP` ≥ .39.
 - **Done:** GATES. The report lists the mutants that T-PT1 and P-N1 kill (a ramp that turns, `GAP` 0, both directions at one opening).
 - **Depends:** nothing. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) `step(s, m, t)` without `w, h` and `tick(s, now)` without `dt`: tsc `noUnusedParameters` and eslint `no-unused-vars` reject an unused trailing parameter. S2.3 adds `w, h` with its filter (the tests call `step` in `play()` and at 3 more call sites). `dt` has no reader in rev 2: a ramp advances from `now` − its start, as I-OV1's `stepSwitch`. CP2 contract line: `tick(s, now): boolean`. (2) `stop()` also restarts the seen row, so the one frame in flight after a stop cannot re-light a slot (tested). (3) T-PT1's "the input moves" guard runs only where a slot shows on ≥ 2 frames in a row; the other listed patterns stay dark by `SEEN`, as designed. P-N1's antiphase rates (duty .5, 0.5–8 Hz) keep only those cases (30 Hz: ≤ 7 Hz, 15 Hz: ≤ 3 Hz). (4) One more test without an ID, "S2.2 step()": label → slot, an absent family, `GRACE` time, points held, `stop()`.
 
 ### S2.3 [ ] `points.ts`: slots, One Euro, hold
 Invoke the `ponytail` skill (full) before writing code.
