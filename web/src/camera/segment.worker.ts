@@ -10,17 +10,25 @@
 // init field stays (the PC fallback). VIDEO mode with a monotonic stamp; the result is area-downsampled to
 // ≤320×180 and quantized before posting.
 // The module closes every frame it is sent (design risk 2: an unclosed VideoFrame starves the buffer pool).
-import type { ImageSegmenter, MPMask, PoseLandmarker } from '@mediapipe/tasks-vision'
+// `points` (plan_camera_tracking S3.1, a second worker instance): Hand + Face landmarkers on the CPU, or a scripted
+// synthetic arm; the reply is a PointsMsg (points.ts).
+import type { FaceLandmarker, HandLandmarker, ImageSegmenter, MPMask, PoseLandmarker } from '@mediapipe/tasks-vision'
+import type { PointsMsg } from './points'
 import { downsample, person, quantize, stats } from './smooth'
 import type { MaskStats } from './smooth'
+import { FACE, HANDS } from './users'
 
-export type ModelId = 'synthetic' | 'multiclass' | 'selfie' | 'pose-lite'
-export type ToWorker = { type: 'init'; model: ModelId; delegate: 'CPU' | 'GPU'; base: string; fault?: string } // fault: probe-only (S1.2b)
-  | { type: 'frame'; id: number; frame: VideoFrame }
+export type ModelId = 'synthetic' | 'multiclass' | 'selfie' | 'pose-lite' | 'points'
+/** The points arm's synthetic script: per slot [seenMs, lostMs, phaseMs], on the frame's timestamp. */
+export type PtsScript = Partial<Record<'handL' | 'handR' | 'face', [seenMs: number, lostMs: number, phaseMs?: number]>>
+// fault: probe-only (S1.2b); fam (HANDS | FACE, users.ts), script and run: points only
+export type ToWorker = { type: 'init'; model: ModelId; delegate: 'CPU' | 'GPU'; base: string; fault?: string; fam?: number; script?: PtsScript }
+  | { type: 'frame'; id: number; frame: VideoFrame; run?: number }
   | { type: 'close' }
-export type FromWorker = { type: 'ready'; info: string } | { type: 'error'; msg: string }
+export type FromWorker = { type: 'ready'; info: string; edges?: { hand: Uint16Array; face: Uint16Array } } | { type: 'error'; msg: string }
   // data is a fresh buffer (quantize/downsample) — transferable, and a TexImageSource on the other side
   | { type: 'mask'; id: number; w: number; h: number; data: Uint8Array<ArrayBuffer>; ms: number; stats: MaskStats }
+  | PointsMsg
 type Post = (f: FromWorker, t?: Transferable[]) => void
 type Model = (frame: VideoFrame) => Promise<{ data: Uint8Array | Float32Array; w: number; h: number }>
 
@@ -36,6 +44,16 @@ let seen = 0 // frames since init: the fault's N
 let canvas: OffscreenCanvas | undefined // the GPU delegate's: MediaPipe's own context (glloss@N, lost())
 let base = '' // the init's: the fallback's model path
 let gpuDefault = false // multiclass on the GPU serves: a lost context or a throw hands over to fallback()
+// The points arm (S3.1): `fam` = its loaded families (HANDS | FACE), 0 in a mask worker. Each task has its own canvas
+// (gpuCanvas's rule; the library makes its context there at the task's first run, on the CPU too); `ran` = the tasks
+// that ran since init, so only their contexts are polled. `script`: the synthetic arm's (no model, no fetch).
+type Fam = keyof typeof PT_FILE
+let fam = 0
+let hand: HandLandmarker | null = null
+let face: FaceLandmarker | null = null
+const ptCanvas: Partial<Record<Fam, OffscreenCanvas>> = {}
+const ran = new Set<Fam>()
+let script: PtsScript | null = null
 
 /** The stand-in (plan CP0 TL;DR): an ellipse, area ≈ .12, whose centre drifts on a sine; every 90th frame
  *  is flooded and every 91st empty — the S1.1 gate must hold those (S0.2 shows them as flashes). */
@@ -68,7 +86,8 @@ const SELFIE = { file: 'selfie_segmenter_landscape.tflite', iw: 256, ih: 144 }
 // 456×256, downsampled to ≤320×180 below
 const MULTI = { file: 'selfie_multiclass_256x256.tflite', iw: 456, ih: 256 }
 const POSE_FILE = 'pose_landmarker_lite.task'
-const FILE: Record<Exclude<ModelId, 'synthetic'>, string> = { multiclass: MULTI.file, selfie: SELFIE.file, 'pose-lite': POSE_FILE }
+const PT_FILE = { hands: 'hand_landmarker.task', face: 'face_landmarker.task' }
+const FILE: Record<Exclude<ModelId, 'synthetic'>, string[]> = { multiclass: [MULTI.file], selfie: [SELFIE.file], 'pose-lite': [POSE_FILE], points: Object.values(PT_FILE) }
 
 const stampNow = () => (stamp = Math.max(performance.now(), stamp + 1))
 
@@ -124,13 +143,14 @@ async function fallback(why: string) {
 
 /** Probe-only faults (S1.2b; K-1 T1a–T1c, matrix B1–B5, B20): `throw@N` frame N throws once, `hang@N` no answer from
  *  frame N on, `dead` every frame throws, `crash@N` an uncaught throw (the page's onerror), `close@N` self.close() (no
- *  event), `glloss@N` the GPU delegate's context is lost at frame N. Returns true when the frame is swallowed. */
+ *  event), `glloss@N` the GPU delegate's context (a points worker: the hand task's) is lost at frame N. Returns true
+ *  when the frame is swallowed. */
 function faulty(frame: VideoFrame): boolean {
   const [kind, at] = fault.split('@')
   const i = ++seen
   const hit = kind === 'dead' || i === +at
   if (kind === 'glloss') {
-    if (hit) canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+    if (hit) (fam ? ptCanvas.hands : canvas)?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
     return false
   }
   if (!hit && !(kind === 'hang' && i > +at)) return false
@@ -164,6 +184,102 @@ async function makePose(base: string, delegate: 'CPU' | 'GPU', file: string) {
     numPoses: 1,
     outputSegmentationMasks: true,
   })
+}
+
+// --- The points arm (S3.1; design _f, rev 2 §R1; ported from spike D2 18d7e99 makePoints / ptCanvas / ptLost).
+type Run = Omit<PointsMsg, 'type' | 'id' | 'ms'>
+
+/** `init`: the tasks of `fam` (default HANDS | FACE) on the CPU, each with its own canvas as the top-level option; with
+ *  a script, no model and no fetch. `ready` carries the package's edge lists as flat index pairs (PP6). */
+async function initPoints(m: Extract<ToWorker, { type: 'init' }>): Promise<FromWorker> {
+  const mp = await import('@mediapipe/tasks-vision')
+  const bits = m.fam ?? (HANDS | FACE)
+  if (m.script) script = m.script
+  else {
+    const fileset = await mp.FilesetResolver.forVisionTasks(`${m.base}mediapipe`)
+    const opt = (k: Fam) => ({
+      baseOptions: { modelAssetPath: `${m.base}models/${PT_FILE[k]}`, delegate: 'CPU' as const },
+      canvas: (ptCanvas[k] = new OffscreenCanvas(1, 1)),
+      runningMode: 'VIDEO' as const,
+    })
+    if (bits & HANDS) hand = await mp.HandLandmarker.createFromOptions(fileset, { ...opt('hands'), numHands: 2 })
+    if (bits & FACE) face = await mp.FaceLandmarker.createFromOptions(fileset, { ...opt('face'), numFaces: 1, outputFaceBlendshapes: true })
+  }
+  fam = bits
+  const pairs = (c: { start: number; end: number }[]) => Uint16Array.from(c.flatMap((e) => [e.start, e.end]))
+  const edges = { hand: pairs(mp.HandLandmarker.HAND_CONNECTIONS), face: pairs(mp.FaceLandmarker.FACE_LANDMARKS_TESSELATION) }
+  return { type: 'ready', info: `points ${m.script ? 'synthetic' : 'CPU'}`, edges }
+}
+
+function closePoints() {
+  hand?.close()
+  face?.close()
+  hand = face = null
+  fam = 0
+  ran.clear()
+  script = null
+}
+
+/** One points run on the full frame: the families of `run`, one after the other. A family that did not run has no
+ *  field; length 0 = it ran and found nothing. Fresh buffers, transferred. Before it, the poll: a lost context of a task
+ *  that ran answers `error` (no rebuild in place; the page's lane fails the host). */
+function runPoints(f: VideoFrame, id: number, run: number, post: Post) {
+  const lostK = [...ran].find((k) => ptCanvas[k]!.getContext('webgl2')?.isContextLost())
+  if (lostK) return post({ type: 'error', msg: `points context lost: ${lostK}` })
+  const t0 = performance.now()
+  const r = script ? scripted(script, f.timestamp / 1000, run) : detect(f, run)
+  const bufs = [r.hands, r.handed, r.score, r.world, r.face].flatMap((a) => (a ? [a.buffer as ArrayBuffer] : [])) // fresh, never shared
+  post({ type: 'points', id, ms: performance.now() - t0, ...r }, bufs)
+}
+
+const xyz = (pts: { x: number; y: number; z: number }[][]) => Float32Array.from(pts.flat().flatMap((p) => [p.x, p.y, p.z]))
+
+function detect(f: VideoFrame, run: number): Run {
+  const r: Run = {}
+  if (run & HANDS && hand) {
+    const res = hand.detectForVideo(f, stampNow())
+    ran.add('hands')
+    r.hands = xyz(res.landmarks)
+    r.world = xyz(res.worldLandmarks)
+    r.handed = Uint8Array.from(res.handedness, (c) => (c[0]?.categoryName === 'Right' ? 1 : 0))
+    r.score = Float32Array.from(res.handedness, (c) => c[0]?.score ?? 0)
+  }
+  if (run & FACE && face) {
+    const res = face.detectForVideo(f, stampNow())
+    ran.add('face')
+    r.face = xyz(res.faceLandmarks)
+    r.mouth = res.faceBlendshapes[0]?.categories.find((c) => c.categoryName === 'jawOpen')?.score
+  }
+  return r
+}
+
+/** The synthetic arm at frame time `t` ms: a scripted slot is seen for seenMs, then lost for lostMs, periodic from
+ *  phaseMs; each period starts with a return and moves the slot's place. An unscripted slot is never seen. */
+function scripted(s: PtsScript, t: number, run: number): Run {
+  const at = (['handL', 'handR', 'face'] as const).map((k, i) => {
+    const [on, off, phase = 0] = s[k] ?? [0, 1]
+    const p = Math.floor((t - phase) / (on + off)) // the period
+    return t - phase - p * (on + off) < on ? [0.1 + 0.3 * i + 0.1 * (p & 1), 0.3 + 0.2 * (p & 1)] : null
+  })
+  const r: Run = {}
+  if (run & HANDS) {
+    const seen = [0, 1].filter((i) => at[i]) // handed 0 = handL
+    r.hands = Float32Array.from(seen.flatMap((i) => grid(21, at[i]!)))
+    r.world = Float32Array.from(seen.flatMap(() => grid(21, [0, 0])))
+    r.handed = Uint8Array.from(seen)
+    r.score = Float32Array.from(seen, () => 1)
+  }
+  if (run & FACE) {
+    r.face = Float32Array.from(at[2] ? grid(478, at[2]) : [])
+    if (at[2]) r.mouth = 0.5
+  }
+  return r
+}
+
+/** n synthetic points: a square grid .15 wide from (x, y), z 0. */
+function grid(n: number, [x, y]: number[]) {
+  const w = Math.ceil(Math.sqrt(n))
+  return Array.from({ length: n }, (_, i) => [x + (0.15 * (i % w)) / w, y + (0.15 * Math.floor(i / w)) / w, 0]).flat()
 }
 
 // Only the worker realm wires itself up below: the page imports types only (setting window.onmessage would clobber
@@ -216,6 +332,7 @@ export async function dispatch(m: ToWorker, post: Post): Promise<void> {
       seg = null
       pose?.close()
       pose = null
+      closePoints()
       base = m.base
       gpuDefault = false
       const v = m.model
@@ -236,15 +353,24 @@ export async function dispatch(m: ToWorker, post: Post): Promise<void> {
       } else if (v === 'pose-lite') {
         pose = await makePose(m.base, m.delegate, POSE_FILE)
         model = poseModel
-      } else throw new Error(`${v} is not a model`)
+      } else if (v === 'points') return post(await initPoints(m))
+      else throw new Error(`${v} is not a model`)
       post({ type: 'ready', info })
     } else if (m.type === 'frame') {
-      if (!model) {
+      if (!model && !fam) {
         m.frame.close()
         post({ type: 'error', msg: 'frame before init' })
         return
       }
       if (fault && faulty(m.frame)) return
+      if (fam) {
+        try {
+          runPoints(m.frame, m.id, (m.run ?? fam) & fam, post)
+        } finally {
+          m.frame.close()
+        }
+        return
+      }
       if (gpuDefault && lost()) post({ type: 'ready', info: await fallback('GPU context lost') })
       const t0 = performance.now()
       let r: Awaited<ReturnType<Model>>
@@ -272,12 +398,13 @@ export async function dispatch(m: ToWorker, post: Post): Promise<void> {
       pose?.close()
       pose = null
       model = null
+      closePoints()
     }
   } catch (err) {
     let msg = String(err instanceof Error ? err.stack ?? err.message : err)
-    if (m.type === 'init' && m.model !== 'synthetic') {
+    if (m.type === 'init' && m.model !== 'synthetic' && !m.script) {
       // K-1 rule 5 (K-12): a missing model is never silent; nor is the postinstall fileset (S1.4, B18): the same remedy
-      const files = [`${m.base}models/${FILE[m.model]}`, `${m.base}mediapipe/vision_wasm_internal.js`]
+      const files = [...FILE[m.model].map((f) => `${m.base}models/${f}`), `${m.base}mediapipe/vision_wasm_internal.js`]
       if (!(await Promise.all(files.map(served))).every(Boolean)) msg = 'Model missing: run `node scripts/models.mjs`'
     }
     post({ type: 'error', msg })
