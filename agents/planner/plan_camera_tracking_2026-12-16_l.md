@@ -1,6 +1,6 @@
 # Plan: camera point tracking · part l: steps S4.3, S4.4 (CP4, the page contract 2 of 2)
 
-### S4.3 [ ] The two textures, the channel link, the toy claim
+### S4.3 [x] The two textures, the channel link, the toy claim
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rule P7 (rev 2 `_response_h` "Textures") and P1 site 1 (the claim). This is the first visible slice.
 - **Files:** `web/src/camera/camera.ts`, `web/src/gl/live.ts`.
@@ -12,6 +12,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests:** none new in node (`pack` is T-PT12; the parse is P-CH1).
 - **Done:** GATES. One browser check with the switch on, on `tracking.mjpeg` or a real camera, in the shader editor (G): a toy with `// @channel1 hands` and `#include <points>` that adds, for each `side`, `t.a` × a small disc at `ptStage(t.xy)`, where `t = ptHand(<channel 1>, side, 8)`. The disc sits on each index fingertip, fades when the hand leaves and fades when the switch goes off. The report holds the toy's full text (the lead pastes it for the CP4 demo) and one frame-time number.
 - **Depends:** S4.1, S4.2. **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) The upload runs at the head of `tick()`, before its no-camera early return, not inside `camGl()`: `camGl()` runs only on a fresh mask or image, and after the camera stops the `a` texels must still follow `on` to 0. (2) `pack()`'s two arrays live at module level in `camera.ts` and are the zero-filled source of the two textures at creation. (3) The browser check put the toy into G's draft over the AI channel (`scene.put`, one toy layer), not by typing. (4) After the switch goes off, the second hand's disc can wait up to `GAP` (0.5 s) behind the first hand's ramp (I-PT1: one gate for the three slots), so both discs are dark within ≈ 0.7 s, not 0.2 s.
 
 ### S4.4 [ ] The sources go live: `fill()`, the binding claim, the trigger hysteresis
 Invoke the `ponytail` skill (full) before writing code.

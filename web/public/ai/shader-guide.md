@@ -150,7 +150,7 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 | `// @image` | the pass that draws the picture: one, and a code with buffers needs it (or a `// @points` / `// @lines` pass, § 8). `// @image alpha`: the picture keeps the alpha your code writes (straight, not premultiplied), so the layer shows the layers below where alpha < 1 (a cut-out, a matte); without it alpha is 1 |
 | `// @buffer A 256x256 f32` | a buffer of exact 32-bit floats (state: positions, velocities): RGBA32F, nearest filtering, always at its declared size (a resize never resamples it). Read it with `texelFetch(iChannelN, ivec2(x, y), 0)`. The size is required (`// @buffer A f32` stays a comment). A GPU without 32-bit float targets refuses the shader: "this GPU has no 32-bit float targets" |
 | `// @points N`, `// @lines N` | a pass of N points or N/2 lines in 3D (§ 8) |
-| `// @channel0` … `// @channel3` + a source | inside a pass: what its `iChannelN` reads. Default: 0 `audio`, 1–3 `noise`. Sources: `audio`, `noise`, `A`–`D`, and the links `below` (everything drawn under this layer; on the bottom layer, black), `input` (the effect before, for a shader in a layer's effects only) and `layer:<name>` (the last frame of the layer of that name below this one; names are 1–32 of `a–z 0–9 _ -`); the camera's `camera` and `mask` (§ 9) |
+| `// @channel0` … `// @channel3` + a source | inside a pass: what its `iChannelN` reads. Default: 0 `audio`, 1–3 `noise`. Sources: `audio`, `noise`, `A`–`D`, and the links `below` (everything drawn under this layer; on the bottom layer, black), `input` (the effect before, for a shader in a layer's effects only) and `layer:<name>` (the last frame of the layer of that name below this one; names are 1–32 of `a–z 0–9 _ -`); the camera's `camera`, `mask`, `hands` and `face` (§ 9) |
 
 - A pass that reads a buffer sees its own last frame, an earlier pass's new frame, or a later pass's last frame (Shadertoy's rule). Read it with `texture(iChannelN, fragCoord / iResolution.xy)` when the sizes match; its size is `textureSize(iChannelN, 0)` (`iChannelResolution` holds only the sound's and the noise's).
 - A buffer starts black and `iFrame` is 0 on the shader's first frame: set a start state with `if (iFrame == 0)`. A buffer keeps the alpha your code writes: four channels of state, `.a` included. The image's alpha is 1 unless `// @image alpha`.
@@ -171,7 +171,7 @@ A code without a section line is one pass, as in § 2. Section lines cut it into
 | `tone` | `PBRNeutralToneMapping(col)`: light above ~0.76 rolls off toward 1, hue kept (for a buffer's sums above 1) | Khronos PBR Neutral, Apache-2.0 |
 | `rot` | `rot2(a)` (mat2), `rotAxis(axis, a)` (mat3), `quat(axis, a)`, `qmul(a, b)`, `qrot(q, v)` | VeeJay Wizard |
 | `raymarch` | you write `float map(vec3 p)`; `raymarch(ro, rd)`: the hit distance or −1.0; `raymarchNormal(p)`. `#define MARCH_STEPS` (100) or `MARCH_FAR` (50.0) above the include to change them | VeeJay Wizard |
-| `points` | for § 8: `latticeUV(id, count)` (or `latticeUV(id, count, cols)`): the id's cell, u and v 0..1; layouts of a cell, centred on the origin: `sheetPoint(uv, size)` (z = 0 plane), `torusPoint(uv, R, r)`, `spherePoint(uv, r)`, `shellPoint(uv, r, lobes, depth)` (a sphere with `lobes` lobes); `morphPoints(a, b, mix, t)`: an index-stable morph (each point starts when `mix` passes its own `t`, all land at 1); `idHash(id)`: a fixed value 0..1 per id | VeeJay Wizard |
+| `points` | for § 8: `latticeUV(id, count)` (or `latticeUV(id, count, cols)`): the id's cell, u and v 0..1; layouts of a cell, centred on the origin: `sheetPoint(uv, size)` (z = 0 plane), `torusPoint(uv, R, r)`, `spherePoint(uv, r)`, `shellPoint(uv, r, lobes, depth)` (a sphere with `lobes` lobes); `morphPoints(a, b, mix, t)`: an index-stable morph (each point starts when `mix` passes its own `t`, all land at 1); `idHash(id)`: a fixed value 0..1 per id; for § 9.1: `ptHand`, `ptFace`, `ptEdge`, `ptStage` | VeeJay Wizard |
 | `camera` | for § 9: `camUV(cam, uv)` (or `camUV(cam, uv, mirror)`): a stage place → the camera frame's uv `c`; `camPerson(mask, c)`, `camSobel(cam, c)`, `camOutline(mask, c)` | VeeJay Wizard |
 
 ```glsl
@@ -247,6 +247,34 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec3 rgb = texture(iChannel0, c).rgb;
     float grey = 0.2 * dot(rgb, vec3(0.2126, 0.7152, 0.0722));
     fragColor = vec4(mix(vec3(grey), rgb, camPerson(iChannel1, c)), 1.0);
+}
+```
+
+### 9.1 Points: the hands and the face
+
+Two more sources bring the camera's tracked points: `// @channelN hands` (two hands) and `// @channelN face`. **The points ship off:** they move only while the user turns on "Hand + face points" in the Camera menu, with a camera picked. A shader that reads them plays either way; its points simply stay dark. `#include <points>` reads them, texel by texel (`texelFetch`, 32-bit floats):
+
+| Function | Gives |
+|---|---|
+| `ptHand(hands, side, i)` | point `i` (0 the wrist; 4, 8, 12, 16, 20 the thumb, index, middle, ring and pinky tips) of hand `side` (0 left, 1 right): texel (`i`, `side`) of the 21 × 3 `hands` texture |
+| `ptFace(face, i)` | face point `i` (0..477): texel (`i`, 0) of the 1024 × 4 `face` texture |
+| `ptEdge(tex, row, e)` | the two point indices (`ivec2`) of edge `e`, to draw a hand's bones or the face mesh: `row` 2 for the hands (21 edges), 1 for the face (2556 edges, 1024 a row on rows 1–3) |
+| `ptStage(c)` | the stage uv (0..1, y up) of a point's `xy`: `camUV`'s inverse, so the point lands on the camera picture |
+
+- A point's texel: `xy` its place in the camera frame (pass it to `ptStage`), `z` the model's depth, `a` 0..1, its hand's or face's presence. `a` fades in about 0.2 s when the hand or face appears and fades out when it leaves or the points go off; a lost one keeps its last place. Multiply the light by `a`.
+
+```glsl
+// Fingertips: a small disc on each index fingertip (Camera menu: Hand + face points on). Credit: own work.
+// @channel1 hands
+#include <points>
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec3 col = vec3(0.0);
+    for (int side = 0; side < 2; side++) {
+        vec4 t = ptHand(iChannel1, side, 8); // the index fingertip: xy its camera frame uv, a its hand's on (0..1)
+        float d = length(fragCoord - ptStage(t.xy) * iResolution.xy) / iResolution.y;
+        col += t.a * (1.0 - smoothstep(0.02, 0.025, d)) * (side == 0 ? vec3(0.2, 0.9, 1.0) : vec3(1.0, 0.4, 0.8));
+    }
+    fragColor = vec4(col, 1.0);
 }
 ```
 
