@@ -49,3 +49,10 @@
 ## Lead decisions
 - ISSUE-1 is confirmed: L1 was a binding lead edit on step S3.4 and the S3.4 / S3.4b dispatches did not carry it (the lead's miss). Fix step **S6.1** (one coder): `points-rate --control` (sr1 and lossAlone), the G3 fetch count in `points-off`, P-CL1 (G6), the G7 release check; G10 `overlay-ctx` with the switch on. Then the lead reruns the affected rows and asks the tester for a re-verdict.
 - ISSUE-5: recorded; no action.
+
+## Re-verdict after S6.1 (2026-12-17)
+- Verdict **PASS** for S6: 33 PASS, 0 FAIL, 1 UNKNOWN (S7, the user's check, by design). The 27 earlier PASS rows stand.
+- Evidence: lead runs on 2ce4981, `scratchpad/overlay-runner/tracking-s61-lead/`. HEAD ec156f6 differs from 2ce4981 only by `web/src/lightGate.test.ts`.
+- ISSUE-1 closed: `points-rate` sr1 recomputed (on arm 2: 28.87 vs mean 29.595, floor 28.115 → holds; on arm 4: 26.5 vs mean 25.755 → holds, spread 28.8 % just under the 30 % void line); `points-rate --control` sr1 fails on both on arms (14.75, 14.1) and lossAlone reads maskHosts 1 → both caught, mutant texts found.
+- ISSUE-2 closed: `points-off` models 0 / control models 2. ISSUE-3 closed: P-CL1 in `web/src/gl/live.test.ts`; 4 hand mutants of `live.ts` each fail it (tester's /tmp run). ISSUE-4 closed: G7 (dispose → `need()` 0) in P-CL1; G10 `overlay-ctx-points` exit 0 (the "points" check is the switch flag only, per plan).
+- Notes, no verdict change: sr1 rests on arm 2 alone when arm 4 is read against the minimum (33.7 %); one main `points-rate` run (a second run is advisable, not required).

@@ -147,4 +147,4 @@
 - `agents/planner/plan_camera_tracking_2026-12-16.md` (+ `_b`…`_o`, `_j2`) — face + hand tracking S4 plan (2026-12-16): 20 steps, CP0–CP5, S0.0 lead rerun, gate record `_o`. Current.
 - `agents/planner/plan_reaction_hotkeys_2026-12-16.md` (+25 parts) — S4 plan, reaction hotkeys + MIDI, Variant A rev 2: 19 steps + 1 deferred + 1 conditional, CP0–CP5. Current.
 - `agents/test-architect/coverage_camera_tracking_2026-12-16.md` — face + hand tracking S4 coverage (2026-12-16): GAPS 10, closed by lead edits in plan `_o`. Current.
-- `agents/tester/avqa_camera_tracking_2026-12-16.md` — face + hand tracking S6 AV QA (2026-12-16): UNKNOWN, 27 PASS / 7 UNKNOWN / 0 FAIL; HIGH: L1 points-rate --control never built → fix step S6.1. Current.
+- `agents/tester/avqa_camera_tracking_2026-12-16.md` — face + hand tracking S6 AV QA (2026-12-16, re-verdict 2026-12-17): PASS 33 / 0 FAIL / S7 UNKNOWN; first run UNKNOWN (L1 control missing) → fix S6.1. Current.
