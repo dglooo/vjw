@@ -1,6 +1,7 @@
 // The camera-overlay runner (plan_camera_overlay_2026-12-16 CP0, S0.1): one headless Chrome on the app's dev server,
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
-// overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4). From web/:
+// overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
+// overlay-still-ai and overlay-rec (S2.5). From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
 // (<row>.json; <row>.control.json with --control); progress goes to stderr. Fixtures in scratchpad/ (git-ignored) are
@@ -803,6 +804,185 @@ async function overlayFail({ page, port, mjpeg }) {
   }
 }
 
+// T-OV5b: the AI's still never holds the plate (_response_f §R3 layer 2). Look card with the probe, the fake camera live,
+// SCENE; G cuts it to a new draft (its palette never reaches the probe, S2.4). G closed, then opened again (no cut now) in
+// the frame the plate's ramp up starts back: I-OV1 holds the plate at k = 1 from RAMP to GAP after that start, G open, and
+// isProbe sees the plate only at k ≈ 1. ASK_AT after that frame the page POSTs `still` to the dev server's /__ai/call,
+// then scene.get and a scene.put of the draft, which answers with a still. The meter: the still asked with the plate on
+// and inside k = 1, else BLOCKED. PASS: no probe pixel in either PNG (beside the row's JSON).
+// --control (E1): the served Shader.tsx copies in the next frame, without whenOverlayOff: its still must hold the probe.
+// Exit 0 = the control caught it (the runner's --control rule).
+const ASK_AT = 300 // ms after the frame the ramp up starts: k = 1 from ≈ 200 to 500 ms
+const ASK_BY = 450 // ms: the latest ask whose copy still lands at k = 1
+const STILL_MUTANT = ['/src/editor/Shader.tsx', 'whenOverlayOff(camOverlayDrawn, requestAnimationFrame, ', 'requestAnimationFrame(']
+async function overlayStillAi({ page, port, mjpeg, control, dir }) {
+  const served = control && (await mutant(page, ...STILL_MUTANT))
+  await overlayOn(page, port, 'card', PROBE)
+  const replaced = served ? served() : 0
+  const { label, fake } = await camera(page, mjpeg)
+  await hold(page, SCENE)
+  await plateOn(page, 'overlay-still-ai')
+  await page.keyboard.press('KeyG')
+  await page.waitForFunction((from) => __run.store.getSnapshot().edited !== from && !__run.overlay.camOverlayDrawn(), SCENE, { timeout: 5000 }).catch(() => {
+    throw blocked('overlay-still-ai: G cut to no draft, or the plate stayed on')
+  })
+  await page.waitForTimeout(500) // the draft compiles, GAP passes
+  const r = await page.evaluate(
+    async ({ askAt, src }) => {
+      const isProbe = new Function(`return ${src}`)()
+      const { overlay, store } = window.__run
+      const call = (b) => fetch('/__ai/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((x) => x.json())
+      const key = (code) => dispatchEvent(new KeyboardEvent('keydown', { code })) // the app's own keydown handler
+      const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms))
+      key('Escape')
+      const t0 = await new Promise((done) => {
+        const f = (t) => (overlay.camOverlayDrawn() ? (key('KeyG'), done(t)) : requestAnimationFrame(f))
+        requestAnimationFrame(f)
+      })
+      const out = { draft: store.getSnapshot().edited, offAt: null }
+      const watch = (t) => (overlay.camOverlayDrawn() ? requestAnimationFrame(watch) : (out.offAt = t - t0))
+      requestAnimationFrame(watch)
+      while (out.reg === undefined && performance.now() - t0 < 3000) {
+        if ((await call({ what: 'state' })).ok) out.reg = performance.now() - t0
+        else await sleep(10)
+      }
+      await sleep(t0 + askAt - performance.now())
+      ;[out.asked, out.drawn] = [performance.now() - t0, overlay.camOverlayDrawn()]
+      const still = await call({ what: 'still' })
+      out.stillAt = performance.now() - t0
+      const get = await call({ what: 'scene.get' })
+      const put = await call({ what: 'scene.put', scene: get.scene, base: get.rev })
+      const px = async ({ ok, png, error }) => {
+        if (typeof png !== 'string') return { ok, error }
+        const b = await createImageBitmap(await (await fetch(png)).blob())
+        const g = new OffscreenCanvas(b.width, b.height).getContext('2d')
+        g.drawImage(b, 0, 0)
+        const d = g.getImageData(0, 0, b.width, b.height).data
+        let probe = 0
+        for (let i = 0; i < d.length; i += 4) probe += isProbe(d[i], d[i + 1], d[i + 2]) ? 1 : 0
+        return { ok, w: b.width, h: b.height, probe, png }
+      }
+      return { ...out, still: await px(still), put: { ...(await px(put)), warnings: put.warnings?.length, error: put.error } }
+    },
+    { askAt: ASK_AT, src: String(isProbe) },
+  )
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  for (const k of ['still', 'put']) {
+    if (r[k].png) writeFileSync(join(dir, `${k}${control ? '.control' : ''}.png`), Buffer.from(r[k].png.split(',')[1], 'base64'))
+    delete r[k].png
+  }
+  const ms = (x) => x && Math.round(x)
+  const timing = { reg: ms(r.reg), asked: ms(r.asked), offAt: ms(r.offAt), stillAt: ms(r.stillAt) } // ms after the ramp-up frame
+  if (!r.drawn || !(r.asked <= ASK_BY)) throw blocked(`overlay-still-ai: the still was asked ${timing.asked} ms after the ramp up (plate ${r.drawn ? 'on' : 'off'}), not inside k = 1 (≤ ${ASK_BY} ms)`)
+  const pngs = !!r.still.w && !!r.put.w
+  return {
+    renderer,
+    label,
+    look: 'card',
+    scene: SCENE,
+    draft: r.draft,
+    mutant: replaced,
+    timing,
+    still: r.still,
+    put: r.put,
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, pngs, ...(control ? { probeInStill: r.still.probe > 0 } : { noProbe: !r.still.probe && !r.put.probe }) },
+  }
+}
+
+// T-REC1: the recording holds the plate (REC = the stage's captureStream, recorder.ts). Look card with the probe over
+// SCENE, no track. M12 first: the card patched flat (no person; the frame and line of `cutout`: the whole stage, no line),
+// PRE_S s through the app's REC path, decoded in the page: each pixel within 8 per channel of #ff00ff (isProbe's
+// tolerance), else BLOCKED with the error (never a wider rule). Then the card back, the fake camera live and the mask in,
+// REC_S s the same way. PASS: ≥ 20 frames decoded, ≥ 90 % of them hold a probe pixel. --control: the second take with the
+// overlay off: 0 % of its frames hold one.
+const REC_S = 5
+const PRE_S = 1
+const REC_MIN = 20 // frames
+/** `seconds` of the stage through the app's REC path (KeyR twice: recorder.ts, its download), decoded in the page as it
+ *  plays: per frame (requestVideoFrameCallback), the probe pixels' share and the largest distance from #ff00ff per channel. */
+async function rec(page, seconds) {
+  const file = page.waitForEvent('download', { timeout: 30_000 })
+  await page.keyboard.press('KeyR')
+  await page.waitForTimeout(seconds * 1000)
+  await page.keyboard.press('KeyR')
+  const dl = await file
+  const name = dl.suggestedFilename()
+  await page.route(`**/__runner/${name}`, async (r) => r.fulfill({ path: await dl.path(), contentType: name.endsWith('.mp4') ? 'video/mp4' : 'video/webm' }))
+  return page.evaluate(
+    async ({ name, src }) => {
+      const isProbe = new Function(`return ${src}`)()
+      const blob = await (await fetch(`/__runner/${name}`)).blob()
+      const v = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(blob) })
+      v.style.cssText = 'position:fixed;left:0;top:0;width:64px' // in the page, so its frames are presented
+      document.body.append(v)
+      const frames = []
+      await new Promise((done, fail) => {
+        const t = setTimeout(() => fail(new Error(`video: no end in 30 s (${frames.length} frames)`)), 30_000)
+        v.onended = () => (clearTimeout(t), done())
+        v.onerror = () => (clearTimeout(t), fail(new Error(`video: ${v.error?.message}`)))
+        const frame = () => {
+          const [w, h] = [v.videoWidth, v.videoHeight]
+          const g = new OffscreenCanvas(w, h).getContext('2d')
+          g.drawImage(v, 0, 0)
+          const d = g.getImageData(0, 0, w, h).data
+          let [n, r, gr, b] = [0, 0, 0, 0]
+          for (let i = 0; i < d.length; i += 4) {
+            n += isProbe(d[i], d[i + 1], d[i + 2]) ? 1 : 0
+            r = Math.max(r, 255 - d[i])
+            gr = Math.max(gr, d[i + 1])
+            b = Math.max(b, 255 - d[i + 2])
+          }
+          frames.push({ share: n / (w * h), err: [r, gr, b] })
+          v.requestVideoFrameCallback(frame)
+        }
+        v.requestVideoFrameCallback(frame)
+        v.play().catch(fail)
+      })
+      v.remove()
+      URL.revokeObjectURL(v.src)
+      return { name, type: blob.type, bytes: blob.size, size: [v.videoWidth, v.videoHeight], frames }
+    },
+    { name, src: String(isProbe) },
+  )
+}
+async function overlayRec({ page, port, mjpeg, control }) {
+  await overlayOn(page, port, 'card', PROBE)
+  const card = await page.evaluate(() => {
+    const { card, cutout } = __run.overlay.LOOKS
+    const was = structuredClone(card)
+    Object.assign(card, { person: 'off', frame: cutout.frame, line: cutout.line })
+    return was
+  })
+  await hold(page, SCENE)
+  await plateOn(page, 'overlay-rec')
+  const pre = await rec(page, PRE_S)
+  const err = [0, 1, 2].map((c) => Math.max(...pre.frames.map((f) => f.err[c])))
+  if (!pre.frames.length || Math.max(...err) > 8) throw blocked(`overlay-rec (M12): a flat #ff00ff take (${pre.frames.length} frames, ${pre.type}) decodes up to ${err.join(' / ')} off per channel (r / g / b), over isProbe's 8`)
+  const { label, fake } = await camera(page, mjpeg)
+  await page.evaluate((was) => Object.assign(__run.overlay.LOOKS.card, was), card)
+  await page.waitForFunction(() => __run.camera.cam.stats.area > 0, null, { timeout: 20_000 }).catch(() => {
+    throw blocked('overlay-rec: no person mask in 20 s')
+  })
+  if (control) {
+    await page.evaluate(() => __run.overlay.setCamOverlay(false))
+    await page.waitForFunction(() => !__run.overlay.camOverlayDrawn(), null, { timeout: 5000 })
+  }
+  const drawn = await page.evaluate(() => __run.overlay.camOverlayDrawn())
+  const take = await rec(page, REC_S)
+  const renderer = await page.evaluate(() => __run.caps.renderer)
+  const xs = take.frames
+  const held = xs.filter((f) => f.share > 0).length
+  return {
+    renderer,
+    label,
+    look: 'card',
+    scene: SCENE,
+    m12: { frames: pre.frames.length, type: pre.type, size: pre.size, err }, // the flat take: max distance per channel
+    take: { name: take.name, type: take.type, bytes: take.bytes, size: take.size, frames: xs.length, held, heldShare: r4(held / (xs.length || 1)), share: { min: r4(Math.min(...xs.map((f) => f.share))), mean: r4(xs.reduce((s, f) => s + f.share, 0) / (xs.length || 1)) } },
+    checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, slot: drawn === !control, frames: xs.length >= REC_MIN, ...(control ? { noProbe: held === 0 } : { held: held >= 0.9 * xs.length }) },
+  }
+}
+
 const ROWS = {
   selftest: { run: selftest },
   smoke: { run: smoke, browser: true },
@@ -814,6 +994,8 @@ const ROWS = {
   'overlay-G': { run: overlayG, browser: true, control: true },
   'overlay-ctx': { run: overlayCtx, browser: true },
   'overlay-fail': { run: overlayFail, browser: true },
+  'overlay-still-ai': { run: overlayStillAi, browser: true, control: true },
+  'overlay-rec': { run: overlayRec, browser: true, control: true },
 }
 
 /** A browser row: the fixtures, the Vite server (HMR off: one app instance), Chrome with the fake camera; all closed after. */
