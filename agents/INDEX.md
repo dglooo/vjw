@@ -134,3 +134,4 @@
 - `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16_recheck.md` (+ `_b`) — face + hand tracking recheck (2026-12-16): PASS with findings, new MED N1 (arbitrated: one ramp direction per gate opening). Current.
 - `agents/research/_adhoc/tracking_clip_2026-12-16.md` — CC0 sign-language clips for the face + hand fake camera (2026-12-16). Fresh.
 - `agents/research/_adhoc/tracking_spike_2026-12-16.md` — face + hand D2 spike numbers M1–M9, S-R0–S-R4 (2026-12-16): S-R4 holds, S-R1 UNKNOWN (load), B holds. Current.
+- `agents/system-designer/design_camera_overlay_2026-12-16_response2.md` — camera overlay rev 3 (2026-12-16): R1 fix, one mix by k (uK), monotone ramps, T-OV9. Current.
