@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S1.1 [ ] `lightGate.ts`; the overlay takes the record (N2, N3, N5)
+### S1.1 [x] `lightGate.ts`; the overlay takes the record (N2, N3, N5)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** rule I-LG1's record and its frame order as tested code (design `_response_c`:5-19, `_response_d`:16-42). The overlay can take the record. With no record it behaves as today.
 - **Files:** `web/src/lightGate.ts` (new), `web/src/lightGate.test.ts` (new), `web/src/camera/overlay.ts`.

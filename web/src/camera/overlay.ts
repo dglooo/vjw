@@ -76,8 +76,9 @@ export type Switch = { k: number; shown: string; held: boolean; started: number;
 
 const cut = (look: string) => LOOKS[look].person === 'cut'
 
-/** One frame of the switch (§R1 rules 1–6, §R2 rules 1–4). Pure; `t` = real seconds, not the music clock. */
-export function stepSwitch(prev: Switch, i: SwitchIn, t: number): Switch {
+/** One frame of the switch (§R1 rules 1–6, §R2 rules 1–4); `t` = real seconds, not the music clock. A start also writes
+ *  `gate.last` (rule I-LG1, lightGate.ts). No gate = the switch's own last start: pure, as before (N5). */
+export function stepSwitch(prev: Switch, i: SwitchIn, t: number, gate: { last: number } = { last: prev.started }): Switch {
   let { k, shown, started, dir } = prev
   if (dir) { // a running ramp is never stopped and never turned
     const f = Math.min(1, (t - started) / RAMP)
@@ -86,8 +87,8 @@ export function stepSwitch(prev: Switch, i: SwitchIn, t: number): Switch {
   }
   if (k === 0) shown = i.pick // a look changes only while no part of it is drawn
   const want = i.on && !i.editing && shown === i.pick && (LOOKS[shown].person === 'off' || i.picture)
-  if (!dir && k !== (want ? 1 : 0) && t - started >= GAP) {
-    started = t
+  if (!dir && k !== (want ? 1 : 0) && t - gate.last >= GAP) {
+    started = gate.last = t
     dir = want ? 1 : -1
   }
   const held = (k > 0 || (i.on && !i.editing)) && (cut(shown) || cut(i.pick))
@@ -211,11 +212,12 @@ const plate = (uRes: number[], scene: WebGLTexture) => timed(camPlateMs, () => d
 
 /** One frame of the overlay (app.ts: after camTick, before render; `t` real seconds): the switch over the store and
  *  the camera picture (native/camera's `hidden` rule, inverted), the mask handle, and the stage slot, set when k leaves
- *  0 and cleared when it is back at 0 (§R2 rule 5). A failed link (C7): nothing, so the stage stays today's. */
-export function camOverlayFrame(t: number) {
+ *  0 and cleared when it is back at 0 (§R2 rule 5). A failed link (C7): nothing, so the stage stays today's. `gate`: rule
+ *  I-LG1's record (lightGate.ts turn() passes it); none = the switch's own gate, as before (N5). */
+export function camOverlayFrame(t: number, gate?: { last: number }) {
   if (!info) return
   const s = store.getSnapshot()
-  sw = stepSwitch(sw, { on: s.camOverlay, pick: s.camLook, editing: s.editor || s.shader, picture: cam.live && cam.video && cam.w > 0 }, t)
+  sw = stepSwitch(sw, { on: s.camOverlay, pick: s.camLook, editing: s.editor || s.shader, picture: cam.live && cam.video && cam.w > 0 }, t, gate)
   hold(sw.held)
   if (drawn === sw.k > 0) return
   drawn = !drawn
