@@ -136,6 +136,7 @@
 - `agents/system-designer/design_reaction_hotkeys_2026-12-16_response.md` + `_b`…`_m` — reaction hotkeys rev 2 (2026-12-16): skeptic response, shared light gate I-LG1, merge order. Current.
 - `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16.md` (+ `_b`…`_e`) — face + hand tracking skeptic (2026-12-16): BLOCKED, HIGH C1–C3, MED C4–C7, LOW C8–C12; B over A; spike required. Current.
 - `agents/architecture-skeptic/skeptic_reaction_hotkeys_2026-12-16.md` + `_b`–`_e` — reaction hotkeys skeptic (2026-12-16): BLOCKED on HIGH C1 (gates not summed), 5 MED, 5 LOW. Current.
+- `agents/architecture-skeptic/skeptic_reaction_hotkeys_2026-12-16_recheck.md` + `_b`, `_c` — reaction hotkeys recheck (2026-12-16): PASS with findings N1–N5. Current.
 - `agents/system-designer/design_camera_tracking_2026-12-16_response.md` (+ `_b`…`_k`) — face + hand tracking rev 2 (2026-12-16): C1–C12 accepted, I-PT1 rev 2, lane-pin guard, points off by default, spike M1–M9. Current.
 - `agents/architecture-skeptic/skeptic_camera_tracking_2026-12-16_recheck.md` (+ `_b`) — face + hand tracking recheck (2026-12-16): PASS with findings, new MED N1 (arbitrated: one ramp direction per gate opening). Current.
 - `agents/research/_adhoc/tracking_clip_2026-12-16.md` — CC0 sign-language clips for the face + hand fake camera (2026-12-16). Fresh.
