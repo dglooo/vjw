@@ -2,7 +2,7 @@
 // with the fake camera and the audio fixture. Rows: selftest (no browser), smoke, base-8hz (S0.2), pin (S0.3),
 // overlay-8hz, overlay-8hz-off and overlay-survive (S1.6), overlay-G, overlay-ctx and overlay-fail (S2.4),
 // overlay-still-ai and overlay-rec (S2.5), overlay-rows and overlay-still (S3.1), overlay-cost and overlay-g1 (S3.2);
-// lane-pin (plan_camera_tracking S0.1).
+// lane-pin (plan_camera_tracking S0.1; nearBase: steady's mask and picture fps each within ±15 % of lane-pin.base.json's).
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED, 3 UNKNOWN (a reported number is missing); --control: 0 its mutant caught, 1 not
@@ -1387,12 +1387,13 @@ async function overlayG1({ page, port, mjpeg }) {
 // throw30 (K-1), cutAway (K-4, K-6), recycle (D2's make-before-break), dead (N-3; last: `dead` stays on every spawn).
 // camStat.at = cam.tex uploads, camMask.ts = mask arrivals (page ms); fps = the stamps in a window ÷ its length. A fault
 // reaches the next spawn only, so throw30 and dead cut AWAY and back. --capture: the five, then LANE_BASE (only when
-// they pass). Plain: + nearBase (steady's fps within 1 of the base's). --control: RETRY_MS 5000 → 100 in the served
-// host.ts, then dead alone: exit 0 only when it fails (> 3 hosts).
+// they pass). Plain: + nearBase (steady's mask and picture fps each within NEAR = ±15 % of the base's). --control:
+// RETRY_MS 5000 → 100 in the served host.ts, then dead alone: exit 0 only when it fails (> 3 hosts).
 const LANE_BASE = join(OUT, 'lane-pin.base.json')
 const LANE_MUTANT = ['/src/camera/host.ts', 'RETRY_MS = 5e3', 'RETRY_MS = 100'] // the served text: Vite prints 5000 as 5e3
 const AWAY = 'builtin:tunnel' // no mask user
 const GAP_MS = 200
+const NEAR = 0.15 // nearBase (lead 2026-12-16): one tree read 22.95–26.25 mask fps run to run; a mask every 2nd frame (≈ 12) still fails
 const FIRST_MS = 15_000 // a host's first mask: INIT_MS (host.ts) + 5 s
 /** fn(arg)'s truthy value once it holds (a page function, polled each frame); null after `ms`. */
 const until = (page, fn, arg, ms) =>
@@ -1514,7 +1515,7 @@ async function lanePin({ page, port, mjpeg, control, capture, sha }) {
     return { ...out, base: LANE_BASE, checks }
   }
   const base = JSON.parse(readFileSync(LANE_BASE, 'utf8'))
-  return { ...out, base, checks: { ...checks, nearBase: Math.abs(steady.maskFps - base.maskFps) <= 1 && Math.abs(steady.picFps - base.picFps) <= 1 } }
+  return { ...out, base, checks: { ...checks, nearBase: ['maskFps', 'picFps'].every((k) => Math.abs(steady[k] - base[k]) <= NEAR * base[k]) } }
 }
 
 const ROWS = {
