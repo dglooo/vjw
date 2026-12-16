@@ -7,7 +7,8 @@
 // and the GL: the mask, the EMA pass at the gate's k, the FGF, the cam.ref pass (K-5). The host is the dedicated
 // segment.worker (the R0-Mac ruling). The upload rule is milkdrop/native.ts's copy(): texImage2D, then texSubImage2D
 // while the size holds. A second lane (plan_camera_tracking S3.3) runs a points host (Hand + Face) on a clone of each
-// shown frame while need() > 0 && cam.live; with the points switch off it is never wanted.
+// shown frame while need() > 0 && cam.live; with the points switch off it is never wanted. tick() uploads the points
+// into cam.hands / cam.face (S4.3).
 import { bindFramebufferInfo, createFramebufferInfo, createTexture, resizeFramebufferInfo } from 'twgl.js'
 import { fullscreenProgram, gl, stage } from '../gl/engine'
 import { store, type UiSnapshot } from '../store'
@@ -33,14 +34,18 @@ const REF_TAU = 1000 // ms: cam.ref's time constant (K-5, τ ≈ 1 s)
 const FGF_AB = DOM ? [{ internalFormat: gl.RG16F, format: gl.RG, type: gl.HALF_FLOAT }] : []
 const FGF_Q = DOM ? [{ internalFormat: gl.R8, format: gl.RED, type: gl.UNSIGNED_BYTE }] : []
 const LUM = 'float lum(vec2 uv) { return dot(texture(uCam, uv).rgb, vec3(0.2126, 0.7152, 0.0722)); }'
+// The points' texel rows (tracking P7 rev 2, points.ts pack()): cam.hands 21 × 3, cam.face 1024 × 4, RGBA floats
+const PH = new Float32Array(21 * 3 * 4), PF = new Float32Array(1024 * 4 * 4)
 
 /** The GL side, built once at import: cam.tex, the raw mask, two ping-pongs in one format (D2's mask EMA at mask res;
- *  K-5's cam.ref 1×1: R the slow EMA of the frame's mean luma, G this frame's mean) and their passes. */
+ *  K-5's cam.ref 1×1: R the slow EMA of the frame's mean luma, G this frame's mean) and their passes; the points'
+ *  textures at their full size (fx/lib/points.glsl reads them by texelFetch). */
 function glSide() {
   const float = !!gl.getExtension('EXT_color_buffer_float') // the engine's HALF rule: RG16F, RGBA8 (k ≥ .25) otherwise (D2)
   const attach = [float ? { internalFormat: gl.RG16F, format: gl.RG, type: gl.HALF_FLOAT } : { format: gl.RGBA, type: gl.UNSIGNED_BYTE }]
   const tex = () => createTexture(gl, { minMag: gl.LINEAR, wrap: gl.CLAMP_TO_EDGE, auto: false })
   const pair = () => [createFramebufferInfo(gl, attach, 1, 1), createFramebufferInfo(gl, attach, 1, 1)] // zero-filled
+  const f32 = (src: Float32Array, width: number, height: number) => createTexture(gl, { src, width, height, internalFormat: gl.RGBA32F, minMag: gl.NEAREST, wrap: gl.CLAMP_TO_EDGE, auto: false })
   return {
     float,
     attach,
@@ -48,6 +53,8 @@ function glSide() {
     raw: tex(),
     ema: pair(),
     ref: pair(),
+    hands: f32(PH, 21, 3), // zero-filled (PH, PF are all 0 at import)
+    face: f32(PF, 1024, 4),
     // `ema = mix(ema, tent(raw), k)`, one pass at mask res, only when a mask arrived (D2). The 3×3 tent (4 bilinear
     // taps on the texel corners) is for every mask reader: one tap of the near-binary mask, through the readers'
     // smoothstep, cuts a staircase of its texels (≈ 7 px at 1728 wide) and turns the model's unsure checker into blocks.
@@ -150,6 +157,8 @@ export const cam = {
   mask: G?.ema[0].attachments[0] as WebGLTexture, // every user's mask: the FGF's output (float GPUs) or the EMA's current target; never null, all-zero until a mask (N-2)
   xf: new Float32Array(4),
   ref: G?.ref[0].attachments[0] as WebGLTexture, // 1×1: R the slow EMA (τ ≈ 1 s) of the mean luma, G this frame's mean
+  hands: G?.hands, // the points (tracking S4.3): the toy channels `hands` and `face`, pack()'s rows, `a` = the slot's `on`
+  face: G?.face,
   stats: EMPTY, // the last good mask's
   live: false, // a source plays: a host may run (K-11)
   video: true, // the main-UI switch (Decision 1, S1.4): it hides the picture, the masks keep working
@@ -230,6 +239,7 @@ export const camGate: Gate = { area: 0, held: 0 } // S1.1: the gate's state — 
 
 let fresh: MaskMsg | null = null // a mask back, for the next tick
 let imageFresh = false // cam.tex changed since the last tick: the ref pass runs
+let ptsFresh = false // a points reply stepped since the last tick: the points' textures upload
 let refAt = 0
 let nextId = 0
 let acc = 0 // main-thread ms of the camera frame in progress: the rVFC callback + onMask + tick (K-9's mainMs)
@@ -384,6 +394,7 @@ function onPoints(h: Host, m: P.PointsMsg) {
   const gone = ~need()
   if (gone & HANDS) for (const o of [pts.handL, pts.handR]) P.ran(o, false, t)
   if (gone & FACE) P.ran(pts.face, false, t)
+  ptsFresh = true
   if (camPts.ts.push(performance.now()) > 20000) camPts.ts.shift()
   if (camPts.ms.push(m.ms) > 20000) camPts.ms.shift()
 }
@@ -444,10 +455,22 @@ function refPass(now: number) {
   cam.ref = G.ref[ri].attachments[0] as WebGLTexture
 }
 
-/** Once per rAF in app.ts's frame, before render() (D1): the points' `on` ramps, both hosts' life, then the GL (the
- *  mask, the EMA pass at the gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
+/** P7 rev 2 (S4.3): pack() into cam.hands and cam.face, whole. */
+function uploadPts() {
+  ptsFresh = false
+  P.pack(pts, PH, PF)
+  gl.bindTexture(gl.TEXTURE_2D, cam.hands)
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 21, 3, gl.RGBA, gl.FLOAT, PH)
+  gl.bindTexture(gl.TEXTURE_2D, cam.face)
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 4, gl.RGBA, gl.FLOAT, PF)
+}
+
+/** Once per rAF in app.ts's frame, before render() (D1): the points' `on` ramps and their textures, both hosts' life,
+ *  then the GL (the mask, the EMA pass at the gate's k, cam.ref). app.ts reads presence(camGate.area) after it. */
 export function tick(now: number) {
-  P.tick(pts, now / 1000) // every render frame, real seconds (rule 5): the ramps run on after the lane stops
+  // every render frame, real seconds (rule 5): the ramps run on after the lane stops, and the textures follow a reply
+  // or a moved `on`, so their `a` reaches 0 after the lane stops (S4.3)
+  if (P.tick(pts, now / 1000) || ptsFresh) uploadPts()
   if (!cam.live && idle(mask) && idle(ptsLane) && !fresh && !imageFresh) return // no camera: one test per frame
   const t0 = performance.now()
   const gpu = fresh !== null || imageFresh

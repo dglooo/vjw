@@ -21,7 +21,7 @@ import type { FrameInput } from '../frame'
 import { catalog, lib, toyDef, transitions } from '../fx/catalog'
 import { pairsByTarget, sizeExpr } from '../fx/isf'
 import { donorChain, pushTrail, SYN_BIND, synClock, synValue, TRAIL } from '../fx/syn'
-import { BUFFER_BYTES_MAX, bufferBytes, directive, readsCamera, resolveLink, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
+import { BUFFER_BYTES_MAX, bufferBytes, directive, readsCamera, readsPoints, resolveLink, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
 import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../fx/types'
 import { library } from '../library'
 import { factory, glideFrame, glideTo, presetOf, savable, type Glide } from '../presets'
@@ -94,7 +94,8 @@ export interface Live {
  *  program `info` where its `fs` differs from the def's, and binds `ch` to iChannel0-3. `toy`: a toy's passes
  *  (fx/toy.ts), for resize()'s byte cap; `over`: above it at the current size, so the node draws black. `links`: the
  *  `layer:<name>` sources its passes read (GPU engine 4.4); `told`: the link sources it warned about (once each).
- *  `release` (5.1): gives back the camera user of a toy that reads `camera` or `mask` (none on a tile), idempotent. */
+ *  `release` (5.1): gives back the camera user of a toy that reads `camera` or `mask` and the points claim of one that
+ *  reads `hands` or `face` (tracking S4.3; none on a tile), idempotent. */
 interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean; links?: readonly ChannelSrc[]; told?: Set<ChannelSrc>; release?: () => void }
 /** A built layer: its nodes (a null one blacks the layer out), its live opacity/speed and xf (bindable) and res, its
  *  clock, the reused FrameInput copy a native reads, its own target once `res` < 1, and the editor's mute (black too).
@@ -127,7 +128,8 @@ const PARALLEL = !!gl.getExtension('KHR_parallel_shader_compile') // warm() comp
 // A toy's fixed uniforms (design E5); iMouse stays 0 (GL zero-fills uniforms). iChannel0 is the audio (row 0 FFT, row 1
 // waveform); iChannel1–3 share one 256² RGBA noise texture, mipmapped and repeating as Shadertoy's. `_ps`: a `// @points`
 // pass's largest gl_PointSize (fx/glsl.ts pointMain), this GPU's. `iCamXf`: the app's camera fit, cam.xf (camera/xf.ts:
-// camUv = stageUv · xy + zw, stage y down), live; fx/lib/camera.glsl declares it, so only a code with that include reads it.
+// camUv = stageUv · xy + zw, stage y down), live; fx/lib/camera.glsl and fx/lib/points.glsl declare it (once: VJW_CAM_XF),
+// so only a code with either include reads it.
 const noise = createTexture(gl, { width: 256, height: 256, src: Uint8Array.from({ length: 256 * 256 * 4 }, () => Math.random() * 256) })
 const TOY = {
   iResolution: IRES, iDate: IDATE, iSampleRate: ctx.sampleRate, iChannel0: audioTex.toy, iChannel1: noise, iChannel2: noise, iChannel3: noise,
@@ -579,8 +581,11 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       def, info, u, events, w: 0, h: 0, frames: 0, images: [], lim: toy && !own ? limiter(held) : undefined, toy: tp,
       passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: prog(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
       links: [...new Set(passes.flatMap((p) => p.channels ?? []).filter((c) => c.startsWith('layer:')))],
-      release: users.use(!own && !!tp && readsCamera(tp)), // design L140: the native/camera rule (a tile takes none, K-11)
     }
+    // the claims last, once the node is built: design L140, the native/camera rule (a tile takes none, K-11); tracking
+    // P1 site 1, the points families it reads. One release frees both.
+    const mask = users.use(!own && !!tp && readsCamera(tp)), points = users.usePoints(!own && tp ? readsPoints(tp) : 0)
+    x.release = () => (mask(), points())
     // ponytail: each node loads its own copy, so a library tile bakes (1 frame) before its images land; share a cache
     // by URL if the tiles show it.
     for (const [name, src] of Object.entries(textures)) {
@@ -697,6 +702,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     // the picture also with the main UI's Video switch off (native/camera's hidden rule)
     if (c === 'camera') return cam.live && cam.video && cam.w ? cam.tex : black
     if (c === 'mask') return cam.live ? cam.mask : black
+    if (c === 'hands') return cam.hands // tracking P7: always at full size, so every texelFetch stays in range
+    if (c === 'face') return cam.face
     if (c === 'below' && below) return below
     const j = c === 'below' ? -1 : linkAt(cur, c)
     if (j >= 0) return layers[j].out ?? black // that layer drew nothing this frame (muted, failed, hidden)
