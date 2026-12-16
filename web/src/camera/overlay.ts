@@ -121,19 +121,20 @@ export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; 
   // The camera uv (xf.ts's space) from the frag coord: the box's uv through the fit, then the crop about the centre.
   const { x: cx, y: cy, zoom: z } = look.cam
   const uXf = [sx / bw / z, -sy / bh / z, (tx - (x0 / bw) * sx - 0.5) / z + 0.5 + Math.sign(sx) * (cx - 0.5), (ty + (y1 / bh) * sy - 0.5) / z + 1 - cy]
-  // The scene's placement, slewed by k from the identity: sceneUv = (uv − xy) / zoom + .5 = uv · uView.xy + uView.zw.
-  const X = 0.5 + (look.scene.x - 0.5) * k, Y = 0.5 + (look.scene.y - 0.5) * k, Z = 1 + (look.scene.zoom - 1) * k
-  const [r, g, b, a] = look.backdrop
+  // The scene's placement, the row's at every k: sceneUv = (uv − xy) / zoom + .5 = uv · uView.xy + uView.zw.
+  const { x: X, y: Y, zoom: Z } = look.scene
   return {
     uRes: [W, H], uFrame, uXf, uView: [1 / Z, 1 / Z, 0.5 - X / Z, 0.5 - Y / Z],
-    // k scales every light term: the backdrop, the picture, the line and the glow (width 0: no line)
-    uBack: [r, g, b, a * k], uColor: [...look.line.color, look.line.width > 0 ? k : 0], uGlow: look.line.glow,
-    uPic: look.person === 'off' ? 0 : k, uCut: look.person === 'cut' ? 1 : 0, uOut: look.side === 'out' ? 1 : 0, uPop: look.popout && look.person === 'cut' ? 1 : 0,
+    // §R1 rule 1 rev 3 (_response2): k is uK alone, the weight of one mix from T (the scene at the identity) to L (the
+    // look at full strength), so a ramp is one luma run. The rest is L's: the line and glow off only at width 0.
+    uK: k, uBack: look.backdrop, uColor: [...look.line.color, look.line.width > 0 ? 1 : 0], uGlow: look.line.glow,
+    uPic: look.person === 'off' ? 0 : 1, uCut: look.person === 'cut' ? 1 : 0, uOut: look.side === 'out' ? 1 : 0, uPop: look.popout && look.person === 'cut' ? 1 : 0,
   }
 }
 
-// The stage pass: the scene, then bottom to top the backdrop, the picture, the line and the glow; with popout the person
-// over the line, not clipped. Opaque, no blend state. The chunks' joins: S1.3's notes (plan _f).
+// The stage pass: L = the scene, then bottom to top the backdrop, the picture, the line and the glow; with popout the
+// person over the line, not clipped. Then T (the scene at the identity) to L by k, the one statement that reads k.
+// Opaque, no blend state. The chunks' joins: S1.3's notes (plan _f).
 const FS = `#version 300 es
 precision highp float;
 ${FRAME_SDF}
@@ -147,6 +148,7 @@ uniform vec4 uView;  // the scene's uv from the stage's: uv * uView.xy + uView.z
 uniform vec4 uBack;  // the backdrop, straight RGBA
 uniform vec4 uColor; // the line and the glow
 uniform float uGlow;
+uniform float uK;    // k: the last statement's weight, its one read
 uniform float uPic;  // the picture's share
 uniform float uCut;  // 1: the person only (the mask)
 uniform float uOut;  // 1: the plate outside the frame
@@ -169,7 +171,8 @@ ${CAMERA_DIM_EDGE}
   col = mix(col, person, pic * plate * (1.0 - uPop));
   col = mix(col, uColor.rgb, glow);
   col = mix(col, mix(uColor.rgb, vec3(1.0), 0.5), line); // native/frame's white-hot core, at rest
-  outColor = vec4(mix(col, person, pic * uPop), 1.0);
+  col = mix(col, person, pic * uPop); // L
+  outColor = vec4(mix(texture(uScene, gl_FragCoord.xy / uRes).rgb, col, uK), 1.0);
 }`
 
 const info = program(VS, FS) // C7: built at import, in the engine's cache; null (twgl logged why) keeps the slot null

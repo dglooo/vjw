@@ -2,13 +2,15 @@
 // handle on the real users.count(). Fake clock, 60 steps/s. Matrix T-OV1–T-OV5a, T-OV8; coverage edits E4–E6, M1, M2.
 // S1.4: the plate's uniforms (T-OV6, plan-local P-UV1) and the slot's draw call (P-DRAW1).
 // S1.5: the wiring on a fresh import (T-PER1, T-FAIL1, plan-local P-SLOT1; coverage M1's draw count).
+// S1.6b: design rev 3 (_response2), k as one mix weight uK (T-OV9).
 import { afterEach, expect, test, vi } from 'vitest'
 import { cam } from './camera'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
 
-const engine = vi.hoisted(() => ({ draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null }))
-vi.mock('../gl/engine', () => ({ VS: '', program: () => engine.info, draw: engine.draw, setStageOverlay: engine.setStageOverlay })) // takes the page's canvas + WebGL at import
+const engine = vi.hoisted(() => ({ draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
+// the engine takes the page's canvas + WebGL at import; program() records the FS it gets (T-OV9)
+vi.mock('../gl/engine', () => ({ VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, setStageOverlay: engine.setStageOverlay }))
 
 const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
 const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
@@ -173,10 +175,10 @@ test('T-OV6: every plate uniform is finite: each row × k 0, .5, 1 × camera on,
   expect(bad).toEqual([])
 })
 
-test('P-UV1: k 0 is the identity, no light; the picture fits the box on the stage (cutout, half), mirrored by the flag; the scene placed by its row; the picture share is k (N1)', () => {
+test('P-UV1: k 0 is uK 0 over the look at full strength (rev 3); the picture fits the box on the stage (cutout, half), mirrored by the flag; the scene placed by its row; the picture share 1 (N1: hiding goes through uK)', () => {
   const at = (xf: number[], x: number, y: number) => [x * xf[0] + xf[2], y * xf[1] + xf[3]]
   const close = (a: number[], b: number[]) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 3))
-  expect(plateUniforms(LOOKS.window, 0, STAGE, CAM)).toMatchObject({ uView: [1, 1, 0, 0], uBack: [0, 0, 0, 0], uColor: [1, 1, 1, 0], uPic: 0 })
+  expect(plateUniforms(LOOKS.window, 0, STAGE, CAM)).toMatchObject({ uK: 0, uBack: [0, 0, 0, 1], uColor: [1, 1, 1, 1], uPic: 1 }) // the FS shows T alone
   const cutout = plateUniforms(LOOKS.cutout, 1, STAGE, CAM).uXf // its frame is past the stage: the picture fits the stage
   close(at(cutout, 0, 720), [0, 0]) // the stage's top left = the picture's (xf.ts: y down)
   close(at(cutout, 1280, 0), [1, 1])
@@ -187,8 +189,23 @@ test('P-UV1: k 0 is the identity, no light; the picture fits the box on the stag
   close(at(plateUniforms(crop, 1, STAGE, CAM).uXf, 0, 720), [0, 0]) // zoom 2: half the picture each way
   close(at(plateUniforms(crop, 1, STAGE, { ...CAM, mirror: true }).uXf, 640, 360), [0.75, 0.25]) // the shown left = the camera's right
   close(at(plateUniforms(LOOKS.window, 1, STAGE, CAM).uView, 0.62, 0.6), [0.5, 0.5]) // the scene's centre at the row's x, y
-  expect(plateUniforms(LOOKS.card, 0.5, STAGE, CAM)).toMatchObject({ uPic: 0.5, uCut: 1, uBack: [0.1, 0.04, 0.22, 0.5] })
+  expect(plateUniforms(LOOKS.card, 0.5, STAGE, CAM)).toMatchObject({ uK: 0.5, uPic: 1, uCut: 1, uBack: [0.1, 0.04, 0.22, 1] })
   expect(plateUniforms(LOOKS.cutout, 1, STAGE, CAM).uColor[3]).toBe(0) // width 0: no line, no glow
+})
+
+test('T-OV9 (rev 3): k reaches the plate as uK only, each row × k 0, .1 … 1, the rest at k = 1; the FS reads uK once, as the last mix weight', () => {
+  for (const [name, look] of Object.entries(LOOKS)) {
+    const { uK: one, ...full } = plateUniforms(look, 1, STAGE, CAM)
+    expect(one).toBe(1)
+    for (let i = 0; i <= 10; i++) {
+      const { uK, ...u } = plateUniforms(look, i / 10, STAGE, CAM)
+      expect(uK).toBe(i / 10)
+      expect(u, `${name} at k ${i / 10}`).toEqual(full) // kills a · k in uBack, uPic = k, a slewed uView
+    }
+  }
+  expect(engine.fs.match(/\buK\b/g)).toEqual(['uK', 'uK']) // the declaration and the weight: no layer reads k
+  expect(engine.fs).toContain('uniform float uK;')
+  expect(engine.fs.slice(engine.fs.lastIndexOf('outColor'))).toMatch(/^outColor = vec4\(mix\(.+, uK\), 1\.0\);/) // the last statement: T to L by k
 })
 
 test('P-DRAW1: the slot draws the plate program with the uniforms, cam.tex, cam.mask, cam.ref and the scene; the mirror is cam.xf[0] < 0', () => {
@@ -252,7 +269,7 @@ test('P-SLOT1: the slot is set as k leaves 0, cleared at k = 0, once each (C, a 
   const after: Record<number, () => void> = { // each runs after its frame, as a key between two frames
     0: () => o.setCamOverlay(true), // key C; the ramp starts at frame 1
     7: () => {
-      expect(pass().uPic).toBeCloseTo(0.5, 6) // half in: the pass reads k
+      expect(pass().uK).toBeCloseTo(0.5, 6) // half in: the pass reads k
       expect([pass().uCut, o.users.count()]).toEqual([1, 1]) // card, with its mask handle
     },
     30: () => o.setCamLook('corner'),
