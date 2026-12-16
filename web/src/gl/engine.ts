@@ -46,7 +46,7 @@ const FFT_MIN_DB = -100
 const FFT_MAX_DB = -30
 const BINS = 512 // audio texture width: the analyser's 512 bins, and as many waveform samples
 
-const VS = `#version 300 es
+export const VS = `#version 300 es
 in vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }`
 const triangle = createBufferInfoFromArrays(gl, { position: { numComponents: 2, data: [-1, -1, 3, -1, -1, 3] } })
@@ -233,6 +233,18 @@ let frames = 0
 /** render()'s calls so far: a native not drawn on the previous one is back on stage (vs3/chain.ts clock(), N2). */
 export const engineFrame = () => frames
 
+let overlay: ((uRes: number[], scene: WebGLTexture) => void) | null = null // the camera overlay's stage pass
+/** Set: the overlay writes the stage from `scene` (shot a, or the transition result). null: today's stage pass. */
+export function setStageOverlay(pass: typeof overlay) {
+  overlay = pass
+}
+
+/** The fade's transition from shot a to shot b into the bound target, `uRes` px. */
+function transition(progress: number, uRes: number[]) {
+  const [a, b] = shots
+  draw(fade.info, Object.assign(fade.u, { from: a.attachments[0], to: b.attachments[0], progress, ratio: uRes[0] / uRes[1], uRes }))
+}
+
 /** `styled` (Auto-style's overlay, design C5) is what built-ins read; null = every scene reads `src`. `post` then
  *  multiplies the stage by `gain` and mixes it toward white by `flash`; at rest it draws nothing. */
 export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources | null, post: Post) {
@@ -249,10 +261,16 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   f.height = a.height
   drawScene(shot.from, f, src, styled, a) // each binds the targets it draws into
   if (shot.to) drawScene(shot.to, f, src, styled, b)
+  const [t] = temps // free once the scenes are drawn
+  if (overlay && shot.to) {
+    bindFramebufferInfo(gl, t) // the overlay reads the fade at shot size (design _f "Where it draws", _response_b G4)
+    transition(shot.mix, [t.width, t.height])
+  }
   bindFramebufferInfo(gl, null)
   const uRes = [stage.width, stage.height]
-  if (!shot.to) copy({ uSrc: a.attachments[0], uRes })
-  else draw(fade.info, Object.assign(fade.u, { from: a.attachments[0], to: b.attachments[0], progress: shot.mix, ratio: uRes[0] / uRes[1], uRes }))
+  if (overlay) overlay(uRes, (shot.to ? t : a).attachments[0])
+  else if (!shot.to) copy({ uSrc: a.attachments[0], uRes })
+  else transition(shot.mix, uRes)
   const g = post.gain - 1 // ≤ 1: a colour
   if (!g && !post.flash) return // at rest: the frame bit for bit
   gl.enable(gl.BLEND)

@@ -1,11 +1,12 @@
 // plan_camera_overlay_2026-12-16_f S1.2: the stage pass on a recording GL. T-OFF1: render()'s call log with the
-// overlay slot null, snapshotted on the untouched engine (coverage M13: at the start of S1.2, before its edit).
+// overlay slot null, snapshotted on the untouched engine (coverage M13: at the start of S1.2, before its edit). P-ON1
+// (plan-local): the slot set.
 import { expect, test, vi } from 'vitest'
 import type { Sources } from '../bind'
 import type { Shot } from '../director'
 import type { FrameInput } from '../frame'
 import type { ShaderDef } from '../fx/types'
-import { render, scenes, setOutput, setTransition, temps, type Post, type Target } from './engine'
+import { render, scenes, setOutput, setStageOverlay, setTransition, temps, type Post, type Target } from './engine'
 import type { Live } from './live'
 
 /** The log, a name per object it shows (targets, textures, programs), the target bound now. */
@@ -85,4 +86,25 @@ const calls = ([shot, post]: [Shot, Post]) => {
 
 test('T-OFF1 overlay off = today: render()\'s GL calls with the slot null, at rest, in a fade, under the heat post', () => {
   expect(Object.fromEntries(Object.entries(CASES).map(([k, c]) => [k, calls(c)]))).toMatchSnapshot()
+})
+
+test('P-ON1 a slot set: no copy; it writes the stage from shot a, or from the fade drawn into temps[0] at shot size; the heat post after it', () => {
+  const rest = calls(CASES.rest)
+  const post = calls(CASES.heat).slice(rest.length) // the heat post's calls (T-OFF1: rest, then these)
+  setStageOverlay((uRes, scene) => void R.log.push(`stage: slot(${R.fmt(uRes)}, ${R.fmt(scene)})`))
+  try {
+    const on = ['scene from → a', 'bind stage', 'stage: slot(1366,768, a.tex)']
+    expect(calls(CASES.rest)).toEqual(on)
+    const fade = 'prog(from,to,progress)'
+    expect(calls(CASES.fade)).toEqual([
+      'scene from → a', 'scene to → b', 'bind temps[0]',
+      `temps[0]: gl.useProgram(${fade})`, `temps[0]: setBuffersAndAttributes(${fade}, triangle)`,
+      `temps[0]: setUniforms(${fade}, smooth=0.5 from=a.tex to=b.tex progress=0.25 ratio=${1025 / 576} uRes=1025,576)`,
+      'temps[0]: drawBufferInfo(triangle)', 'bind stage', 'stage: slot(1366,768, temps[0].tex)',
+    ])
+    expect(calls(CASES.heat)).toEqual([...on, ...post])
+  } finally {
+    setStageOverlay(null)
+  }
+  expect(calls(CASES.rest)).toEqual(rest) // null again: today's pass
 })
