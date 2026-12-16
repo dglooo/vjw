@@ -58,3 +58,6 @@ Source: `agents/test-architect/coverage_camera_tracking_2026-12-16.md` §5 (G1�
 ## Lead edits after S2.6 (2026-12-16)
 - **L11 (S4.1):** while `vjw.camPoints` is off, the `hands` and `face` groups are hidden in the Scene tab source picker (`Panel.tsx`) and the Sources tab (`SourcesTab.tsx`). A binding that already names one of the ids still loads and reads idle. Why: points ship OFF (user 2026-12-16); 15 dead meters are clutter. The calibration scene leaves both groups out always (S2.6 follow-up).
 - **L12 (S4.4):** on switch-off the 13 non-`on` ids hold their last value today (`stop()` keeps the points; S2.6 contract wording). S4.4 resets the slots to idle on switch-off (X/Y .5, the rest 0) so the contract rows can read "idle while the points switch is off"; T-PT9 gains the switch-off case.
+
+## CP0 runner evidence
+- **CP0 PASS** (lead, 38dc1c8, tag `lane-base`, M4 ANGLE Metal, load 4.6–7.6 with an outside VM): S0.0 see part `_e`; GATES lint 0 / typecheck 0 / vitest 0 (1325/1325); RUN selftest 0; smoke 0; lane-pin --capture 0 (base mask = picture 29.19 fps); lane-pin 0 (29.50 fps, nearBase Δ +1.1 %); lane-pin --control 0 (caught). Evidence `scratchpad/overlay-runner/s6/`, base `scratchpad/overlay-runner/lane-pin.base.json`.
