@@ -4,7 +4,13 @@ import { chromium } from 'playwright-core'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
-// Run from web next to npm run dev -- --host 127.0.0.1 --port 5288 --strictPort
+if (process.argv[2] === 'storage') {
+  const { runStorage } = await import('./world3d-storage.mjs')
+  await runStorage()
+  process.exit(0)
+}
+
+// Run demo from web next to npm run dev -- --host 127.0.0.1 --port 5288 --strictPort
 assert.equal(process.argv[2], 'demo')
 const out = process.env.WORLD_OUT ?? '../scratchpad/world3d/s5/15'
 mkdirSync(out, { recursive: true })
