@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S6 AV QA T1–13 PASS on 9cf5bab. Lead web node scripts/world.mjs editor (fresh 5354), loss, storage and ../scratchpad/world3d/s5/34/preview.mjs exit 0. 5288 restarted after navigation timeout and ../scratchpad/world3d/s5/35/check.mjs exit 0 there. S7 sheet and muted 15.5s preview sent. Wait for user acceptance then commit gate and tag CP3. No deployment.
+- **World3D 2026-12-17** — S3.5 9cf5bab merged. RED confirmed missing finish, lead npm run lint && npm run typecheck && npm test 1488 exit 0. S6 sequential real modes running.
 - **World3D 2026-12-17** — S3.4 3456a03 web npm run lint && npm run typecheck && npm test 1487 + node scripts/world.mjs loss exit 0. One early concurrent null.map not reproduced. S3.5 finish parity then lead sequential S6.
 - **World3D 2026-12-17** — S3.4 G stills found clipped lighting vs approved CP1. Added S3.5 targeted correction preserving user post, then S6.
 - **World3D 2026-12-17** — S3.3 6999373 web npm run lint && npm run typecheck && npm test 1485, WORLD_URL=http://127.0.0.1:5288/ node ../scratchpad/world3d/s5/33/import.mjs exit 0 on retry after Vite navigation. Import/drop/relink/forced loss live. S3.4 next.

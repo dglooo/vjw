@@ -82,7 +82,7 @@ editor/World.tsx, ui/Overlay.tsx, gl/live.ts. Scoped picker and drop use one S1.
 Invoke the `ponytail` skill (full) before writing code.
 web/scripts/world.mjs, web/scripts/world3d-storage.mjs, world/world.test.ts. Replace demo-only inputs for acceptance with real G/L controls. Add Vitest for S3.1 revision and history behavior. Expose editor and loss modes. T1–T13 Chrome check all rows below. Loss mode forces context loss during replacement with a dirty capped World, two stage IDs and offstage flight. Restrict local storage to IDs, repeat with failed draft write, then fallback markers. Assert AI pause, quarantine, explicit matching edits and relink or truthful missing notice. Repeat reload/disposal.
 
-### [ ] S3.5 Night Shift finish parity
+### [x] S3.5 Night Shift finish parity
 Invoke the full ponytail skill before writing code. Fix the observed G vs CP1 highlight mismatch with a failing test first. Reuse the CP1 Night Shift finish when creating the demo. Preserve any existing user post and plain World defaults. Verify undo and recreation. Repeat S3.4 unmodified editor checks T3, T9, T10 and S7 capture.
 
 ## Acceptance mapping
@@ -108,5 +108,5 @@ Production metrics remain open. Use the existing billed metric and late-frame de
 | S2 skeptic | PASS | independent skeptic | agents/architecture-skeptic/skeptic_world3d.md | — |
 | S3 spike + user | PASS | lead, creative QA, user | scratchpad/world3d/spike/, lead-run.log, user decision in STATE | — |
 | S4 coverage | PASS | lead after independent gaps | agents/test-architect/coverage_world3d.md plus matrix §4 T12 and T13. All coverage subcases bind their respective steps. | — |
-| S6 gates + AV QA | UNKNOWN | lead, tester | scratchpad/world3d/s6/ | — |
-| S7 user | UNKNOWN | user | editor stills and travel pending | — |
+| S6 gates + AV QA | PASS | lead, tester | 9cf5bab, scratchpad/world3d/gates/35.log, scratchpad/world3d/s6/ editor2.log, storage.log, loss.log, agents/tester/avqa_world3d.md | — |
+| S7 user | UNKNOWN | user | sheet and travel sent from scratchpad/world3d/s6/editor, awaiting user | — |

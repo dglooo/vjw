@@ -162,3 +162,4 @@
 - `agents/research/research_world3d_integration.md` — World3D G/L runtime, storage, recovery seams.
 - `agents/planner/plan_world3d.md` — World3D B S4 steps and gate record.
 - `agents/test-architect/coverage_world3d.md` — S4 coverage and additional subcases.
+- `agents/tester/avqa_world3d.md` — World3D S6 AV QA, 9cf5bab T1–13 PASS. S7 user pending.
