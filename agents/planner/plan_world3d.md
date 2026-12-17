@@ -54,7 +54,7 @@ doc.ts, library.ts, world/portable.ts. Parse exactly one optional World layer wi
 Invoke the `ponytail` skill (full) before writing code.
 editor/Editor.tsx, ui/Panel.tsx, library.world.test.ts. Wire explicit local scene/library bundle actions, useful failures and unchanged legacy actions. Add S2.3 Vitest coverage T1/T4/T5. Chrome check picker rejects oversized input before reading and retains the library.
 
-### [ ] S2.5 Loss record
+### [x] S2.5 Loss record
 Invoke the `ponytail` skill (full) before writing code.
 restore.ts, app.ts, world/restore.test.ts. C1 synchronous abort, marker first then separate sessionStorage draft projected before serialization, counter independent, always reload. Cap marker at 4 KiB for two stage IDs, one flight and token. Fall back local → session → URL safe flag, oversized IDs use safe flag. Catch reads and cleanup. Preserve legacy draft, consume only matching snapshot and report absent draft. T6 test write/read failures, wrong token, no asset bytes, retained transforms, other edits and legacy. Chrome check blocked stores select safe boot.
 

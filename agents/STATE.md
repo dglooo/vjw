@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S2.5 078491f web npm run lint && npm run typecheck && npm test 1474 + node ../scratchpad/world3d/s5/25/loss.mjs exit 0. Blocked writes forced loss reload paused AI. S2.6 next.
 - **World3D 2026-12-17** — S2.4 11e9e0e web npm run lint && npm run typecheck && npm test 1464 + node ../scratchpad/world3d/s5/24/files.mjs exit 0. Downloads and file picker, World ref remains unregistered until S3.1. S2.5 next.
 - **World3D 2026-12-17** — S2.3 34e0585 web npm run lint && npm run typecheck && npm test 1464, node ../scratchpad/world3d/s5/23/portable.mjs exit 0. Dedup and restore, tamper abort. S2.4 next.
 - **World3D 2026-12-17** — S2.2 a63c40a web npm run lint && npm run typecheck && npm test 1460, node ../scratchpad/world3d/s5/22/storage.mjs exit 0 (use own fixture Vite, 5288 fetch failed). T5 upgrade/tab lease/quota rollback. S2.3 next.
