@@ -70,7 +70,7 @@ web/scripts/world.mjs, web/scripts/world3d-storage.mjs. Adapt preflight driver o
 Invoke the `ponytail` skill (full) before writing code.
 gl/live.ts, edit.ts, fx/catalog.ts. Give World creation its layer spec and scene owner. Use S2.6 attribution, S2.2 leases for live, undo and redo references. Handle outgoing, tile, cache disposal and switch history reset. Mirror scalar edits in place via coalesced inverses. Keep dirty if revision advanced during Save or Save As. T1/T5/T6/T13 Chrome check transition, no reparse on lens edits, edit during save, undo after replace and missing-asset partial playback. Supply pending draft assets to library.bundle and normal saves, including undo-only assets as needed.
 
-### [ ] S3.2 Shared controls
+### [x] S3.2 Shared controls
 Invoke the `ponytail` skill (full) before writing code.
 editor/World.tsx, editor/Shader.tsx, editor/Stack.tsx. G adds or edits a World including Night Shift. L mounts the same controls. Preserve shader actions. Select, duplicate, hide, remove, transform, choose clip, frame, orbit, adjust lens, store A/B, trigger manual or musical travel, edit key/fill colours and intensities and key direction. T1–T3 Chrome check G → L same edits and undo, active clip uninterrupted.
 
