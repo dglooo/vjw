@@ -50,7 +50,7 @@ library.ts, worldAssets.ts, library.world.test.ts. Adapt preflight storage to v1
 Invoke the `ponytail` skill (full) before writing code.
 doc.ts, library.ts, world/portable.ts. Parse exactly one optional World layer with S1.1. Validate before writes. Preserve legacy JSON. Adapt preflight off-thread portable codec, deduplicate embedded blobs, enforce 128 MiB before text read and on export with split remedy. Validate all scenes, decoded totals, hashes and bytes before one transaction. Refuse unresolved normal saves/exports. T1/T4/T5 cover missing keys, tampering, oversized file, last-row failure and clean round-trip in S2.4. Chrome check worker result and old file import.
 
-### [ ] S2.4 File actions and storage proof
+### [x] S2.4 File actions and storage proof
 Invoke the `ponytail` skill (full) before writing code.
 editor/Editor.tsx, ui/Panel.tsx, library.world.test.ts. Wire explicit local scene/library bundle actions, useful failures and unchanged legacy actions. Add S2.3 Vitest coverage T1/T4/T5. Chrome check picker rejects oversized input before reading and retains the library.
 
@@ -68,7 +68,7 @@ web/scripts/world.mjs, web/scripts/world3d-storage.mjs. Adapt preflight driver o
 
 ### [ ] S3.1 Install and edit World
 Invoke the `ponytail` skill (full) before writing code.
-gl/live.ts, edit.ts, fx/catalog.ts. Give World creation its layer spec and scene owner. Use S2.6 attribution, S2.2 leases for live, undo and redo references. Handle outgoing, tile, cache disposal and switch history reset. Mirror scalar edits in place via coalesced inverses. Keep dirty if revision advanced during Save or Save As. T1/T5/T6/T13 Chrome check transition, no reparse on lens edits, edit during save, undo after replace and missing-asset partial playback.
+gl/live.ts, edit.ts, fx/catalog.ts. Give World creation its layer spec and scene owner. Use S2.6 attribution, S2.2 leases for live, undo and redo references. Handle outgoing, tile, cache disposal and switch history reset. Mirror scalar edits in place via coalesced inverses. Keep dirty if revision advanced during Save or Save As. T1/T5/T6/T13 Chrome check transition, no reparse on lens edits, edit during save, undo after replace and missing-asset partial playback. Supply pending draft assets to library.bundle and normal saves, including undo-only assets as needed.
 
 ### [ ] S3.2 Shared controls
 Invoke the `ponytail` skill (full) before writing code.
