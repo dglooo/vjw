@@ -19,6 +19,7 @@ import { plexus } from '../scenes/plexus'
 import { scatter, swarm } from '../scenes/points'
 import { portal } from '../scenes/portal'
 import { scope } from '../scenes/scope'
+import { riptide } from '../scenes/riptide'
 import { serpent } from '../scenes/serpent'
 import { shatter } from '../scenes/shatter'
 import { spectrum } from '../scenes/spectrum'
@@ -38,7 +39,7 @@ import type { EffectDef, ShaderDef } from './types'
 
 const files = import.meta.glob(['./isf/*.fs', './own/*.fs'], { query: '?raw', import: 'default', eager: true })
 
-export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, wildform2, isobars, lasers, firstLight, serpent, shatter, wireform, vortex, orb, fluid, model, world, calib, text, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
+export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, wildform2, isobars, lasers, firstLight, serpent, riptide, shatter, wireform, vortex, orb, fluid, model, world, calib, text, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
 /** Every bundled `.fs` file's raw text by id: the editor library reads its `// Look: TD` header (parseIsf drops it). */
 export const rawFs = new Map<string, string>()
 for (const [path, src] of Object.entries(files)) {
