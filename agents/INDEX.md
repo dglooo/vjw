@@ -163,3 +163,9 @@
 - `agents/planner/plan_world3d.md` — World3D B S4 steps and gate record.
 - `agents/test-architect/coverage_world3d.md` — S4 coverage and additional subcases.
 - `agents/tester/avqa_world3d.md` — World3D S6 AV QA, 9cf5bab T1–13 PASS. S7 user pending.
+- `thoughts/spec_world_direction.md` — Advanced finishes and reflections followed by AI direction, R1–6, 2026-12-17.
+- `agents/research/research_donor_world_direction.md` — World finishes, reflections and AI direction reuse and seams, 2026-12-17.
+- `agents/creative-director/creative_world_direction.md` — Night Shift finishes and 16 s tracking cue sheet.
+- `agents/system-designer/design_world_direction.md` — World materials and camera direction A/B, 2026-12-17.
+- `agents/architecture-skeptic/skeptic_world_direction.md` — S2 review PASS with C1–6.
+- `agents/test-architect/matrix_world_direction.md` — R1–6 proof and integration coverage.

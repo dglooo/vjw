@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-17** — S2 matrix complete. S3.1 materials isolated on wd-finish. No merge before user reviews.
+- **2026-12-17** — S2 independent review no HIGH or BLOCKER. LEAD PICK Variant A, explicit planar draw, accept C1–6 recommendations, prefer half float when RGBA8 clips, verify. S3.1 finishes, then S3.2 local AI exchange and take on isolated branch. Matrix requested.
+- **2026-12-17** — S2 design recommends A explicit planar draw and ticketed camera exchange. Skeptic dispatched.
+- **2026-12-17** — S2 creative matched material A/C then 8-bar tracking to portrait. System design next.
+- **2026-12-17** — S1 6209e15 verified existing PMREM references, raw GL + renderer state requirements, light isolation, camera/cast coupling and restricted AI exchange. Creative direction dispatched.
+- **2026-12-17** — Tier 3 World direction follow-up. S0 both increments in user order with shared World acceptance and creative proof. S1 scan begins.
 - **2026-12-17** — Tier S Wildform a54b0e4 on feature/world3d. Lead web npm run lint && npm run typecheck && npm test 1491 + node ../scratchpad/wildform/run.mjs check exit 0. 40,960 points, Chrome M4 p95 16.8 ms, synthetic comparison 8741 changed pixels. 12 s GIF delivered. Next World materials, then AI direction.
 - **2026-12-17** — User order: Tier S merge point animals into one music-reactive 3D scene and send real GIF, then advanced materials/reflections, then AI 3D direction. Select Spirit + Chase + Abyss, leave originals. World3D S7 not explicitly confirmed. Dispatch Wildform.
 - **World3D status** — Reviewed b15e905 and restarted local Vite on 5288. S7 user visual approval still pending, then record acceptance and tag CP3.
