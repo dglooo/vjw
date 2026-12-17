@@ -38,7 +38,7 @@ scenes/world.ts, three/world.ts, scenes/world.test.ts. Adapt spike night without
 Invoke the `ponytail` skill (full) before writing code.
 world/night.ts, web/scripts/world.mjs, world/world.test.ts. Seed editable Wolf pair from bundled bytes using S1.2. Reuse spike staging, runner motion and held side view only for Night Shift. Keep authored base transforms editable and clear role-specific motion on replacement. Preserve plain two-shot travel for custom worlds. Feed existing signals per creative §3–5. Never drive light from audio. Demo mode uses real runtime and post limiter via Vite, no shipped alternate app. Retain S1.3 probes. T1–T3 verify reversal, cue progress, static light and gated output ≤3 flashes/s. Chrome CP1 captures A–D and silent replay for comparison with spike T9–T11.
 
-### [ ] S2.1 Refuse AI access first
+### [x] S2.1 Refuse AI access first
 Invoke the `ponytail` skill (full) before writing code.
 editor/Shader.tsx, shaderfile.ts, world/remote.test.ts. Adapt preflight C4 before constructing replies, serializing or mutating. Check addressed, current, incoming and version-restored World documents. Fixed refusal for get/open and all document writes including put/save/version/restore. T12 assert no mutation or dirty change, metadata-only list and ordinary shader control. Chrome check both transport handlers with tiny and capped sentinels, zero payload bytes.
 

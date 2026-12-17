@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S2.1 190a475 web npm run lint && npm run typecheck && npm test 1456 + node ../scratchpad/world3d/s5/21/remote.mjs exit 0, 44 refusals zero reads/bytes. S2.2 next.
+- **World3D 2026-12-17** — User resumed CP2 on feature/world3d. S2.1 dispatched. Preserve scenes/ and Claude configuration.
 - **World3D 2026-12-17** — CP1 completed on feature/world3d 27ca2de, tag world3d-cp1. Lead web npm run lint && npm run typecheck && npm test 1454 and WORLD_OUT=$PWD/../scratchpad/world3d/s5/15/lead node scripts/world.mjs demo exit 0. M4 Chrome 720p p95 16.7/16.8 ms zero late, 101 switches 16 resizes. Preview sent. Pause per 2026-12-16 dispatch proxy (7 coder calls incl. spikes, no actual 5h meter). Next S2.1 remote refusal adapt 63b3a56 on feature/world3d, then storage/recovery and G/L. No UI yet.
 - **World3D 2026-12-17** — S1.4 dd47cbf merged. Lead web npm run lint && npm run typecheck && npm test 1450, node ../scratchpad/world3d/s5/14/replace.mjs exit 0. Three replacements clean. S1.5 demo next.
 - **World3D 2026-12-17** — S1.3 395ca0f merged. Lead web npm run lint && npm run typecheck && npm test 1445, node ../scratchpad/world3d/s5/13/guard.mjs exit 0, 5 cases 146 fields clean. S1.4 next.
