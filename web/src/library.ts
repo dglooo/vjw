@@ -13,8 +13,14 @@ import type { Preset } from './presets'
 import { BUILTIN } from './scenes/builtin'
 import { parseSets, type SetList } from './setlist'
 import { safeName } from './shaderfile'
+import { createSceneDb, type WorldAssets } from './worldAssets'
 
-export interface Db { all(): Promise<unknown[]>; put(doc: SceneDoc): Promise<unknown>; del(id: SceneId): Promise<unknown> }
+export interface Db {
+  all(): Promise<unknown[]>
+  put(doc: SceneDoc, blobs?: WorldAssets): Promise<unknown>
+  commit?(docs: readonly SceneDoc[], blobs?: WorldAssets): Promise<unknown>
+  del(id: SceneId): Promise<unknown>
+}
 type Kv = Pick<Storage, 'getItem' | 'setItem'>
 /** Dev only (vite.config.ts): web/scene-marks.json. `read` resolves to its JSON, or null when there is none, and
  *  rejects when it cannot be read. */
@@ -230,16 +236,24 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     return opened((unmarked.length ? unmarked : last).map((d) => d.id))
   }
 
-  /** `d` into IndexedDB and the list. */
-  async function store(d: SceneDoc) {
-    await db.put(d)
-    user.set(d.id, d)
-    if (!kv.getItem(PERSISTED)) void globalThis.navigator?.storage?.persist().then((ok) => ok && kv.setItem(PERSISTED, '1'))
+  /** Publish the entire batch only after the database commits. */
+  async function store(batch: SceneDoc[], blobs?: WorldAssets) {
+    if (db.commit) await db.commit(batch, blobs)
+    else if (batch.length === 1) await db.put(batch[0], blobs)
+    else throw Error('This library does not support atomic imports')
+    for (const d of batch) user.set(d.id, d)
     notify()
+    try {
+      if (!kv.getItem(PERSISTED)) void globalThis.navigator?.storage?.persist().then((ok) => ok && kv.setItem(PERSISTED, '1')).catch(() => {})
+    } catch {
+      // Optional persistence may be unavailable even after a successful IndexedDB commit.
+    }
   }
   /** Every caller is a hand path (Save, Save as, Import; a star too), so the stored copy has no `ai` (design C5 rule 1).
    *  The relay's save has its own way in: putAi. */
-  const put = async (doc: SceneDoc) => store(own({ ...doc, ai: undefined, created: doc.created ?? user.get(doc.id)?.created ?? Date.now() }))
+  const putMany = async (batch: readonly SceneDoc[], blobs?: WorldAssets) =>
+    store(batch.map(doc => own({ ...doc, ai: undefined, created: doc.created ?? user.get(doc.id)?.created ?? Date.now() })), blobs)
+  const put = (doc: SceneDoc, blobs?: WorldAssets) => putMany([doc], blobs)
   function mark(m: Mark, id: SceneId, on: boolean) {
     const s = new Set(marks[m])
     if (on) s.add(id)
@@ -292,14 +306,14 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     /** The user scenes, oldest first. */
     all,
     /** Stores a user scene, new or over the one with its id. Rejects an invalid scene or a built-in's id. */
-    put,
+    put, putMany,
     /** The relay's save (design C5 rule 1, C10; plan 10.3): `doc` stored with `ai: true` and `star: false` (its `created`
      *  the stored copy's, or now), and the rework mark set, so it stays out of the rotation. Rejects an id a hand saved
      *  (a stored scene without `ai`) or a built-in's: no relay call changes a scene the user saved. */
     async putAi(doc: SceneDoc) {
       const was = user.get(doc.id)
       if (was && !was.ai) throw new Error(`${doc.id} "${was.name}" was saved by hand: an AI save never writes over it`)
-      await store(own({ ...doc, ai: true, star: false, created: was?.created ?? Date.now() }))
+      await store([own({ ...doc, ai: true, star: false, created: was?.created ?? Date.now() })])
       mark('rework', doc.id, true)
     },
     /** Deletes a user scene, then its AI versions (design §5.5). */
@@ -423,40 +437,6 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   }
 }
 
-/** IndexedDB `vjw`, one store `scenes` keyed by `id` (MDN, Using IndexedDB), opened on first use. A connection closed
- *  under us (DevTools deleting the database, another tab upgrading it) is let go, so the next call opens a new one. */
-function idb(): Db {
-  let conn: Promise<IDBDatabase> | null = null
-  const open = () =>
-    (conn ??= new Promise((ok, fail) => {
-      const r = indexedDB.open('vjw', 1)
-      r.onupgradeneeded = () => r.result.createObjectStore('scenes', { keyPath: 'id' })
-      r.onsuccess = () => {
-        const d = r.result
-        d.onclose = d.onversionchange = () => {
-          d.close()
-          conn = null
-        }
-        ok(d)
-      }
-      r.onerror = () => fail(r.error)
-    }))
-  /** One request in its own transaction, resolved once the transaction commits. */
-  async function run<T>(mode: IDBTransactionMode, req: (s: IDBObjectStore) => IDBRequest<T>) {
-    const tx = (await open()).transaction('scenes', mode)
-    const r = req(tx.objectStore('scenes'))
-    return new Promise<T>((ok, fail) => {
-      tx.oncomplete = () => ok(r.result)
-      tx.onabort = () => fail(tx.error)
-    })
-  }
-  return {
-    all: () => run('readonly', (s) => s.getAll()),
-    put: (d) => run('readwrite', (s) => s.put(d)),
-    del: (id) => run('readwrite', (s) => s.delete(id)),
-  }
-}
-
 /** A file into the downloads, the recorder's way (recorder.ts); also the shader editor's Export. */
 export function download(name: string, text: string, type = 'application/json') {
   const a = document.createElement('a')
@@ -477,4 +457,5 @@ const disk: Disk | undefined = import.meta.env.DEV
 /** The build's copy of web/scene-marks.json, or null without one (vite.config.ts `define`). Dev reads the file itself. */
 declare const __VJW_MARKS__: unknown
 
-export const library = createLibrary(idb(), globalThis.localStorage, download, disk, import.meta.env.DEV ? undefined : __VJW_MARKS__, appKnown, ring.drop)
+export const sceneDb = createSceneDb()
+export const library = createLibrary(sceneDb, globalThis.localStorage, download, disk, import.meta.env.DEV ? undefined : __VJW_MARKS__, appKnown, ring.drop)
