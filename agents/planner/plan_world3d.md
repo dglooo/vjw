@@ -30,7 +30,7 @@ three/worldAsset.ts, three/worldAsset.test.ts. Extend spike worldAsset checks be
 Invoke the `ponytail` skill (full) before writing code.
 three/host.ts, three/world.ts, world/hall.ts. Port spike host and hall selectively. Per runtime use one camera and scaled depth target, one clear, one shared draw. Parent grounding outside rigs, contact patches, fixed cool rim, static fill/key controls. Restore full KEYS in nested finally even on reset failure. Guard upload/compile/draw synchronously and reject uncovered sampler units. T3/T6 use spike scripts/world.mjs L100–128 probes adapted in scratch for now. Chrome check mapped skinned draw and injected post-bind throw, nonempty snapshots, zero diffs and identical next flat output vs clean control.
 
-### [ ] S1.4 Instance lifetime
+### [x] S1.4 Instance lifetime
 Invoke the `ponytail` skill (full) before writing code.
 scenes/world.ts, three/world.ts, scenes/world.test.ts. Adapt spike night without global state. Independent parses/mixers. One pending candidate per runtime, generation and ID checks, old kept through validated fit and successful staged draw, swap at frame boundary. First add frames, replacements keep camera. Composite like scenes/model.ts. Dispose owned actions, skeletons, geometry, materials, textures, bitmaps, URLs, unused scenes and targets once by identity on rollback, stale completion, removal and exit. Preserve host. T1/T3/T4/T6 simulate reorder, failed draw and late decode. Chrome check replacing one leaves the other running.
 
