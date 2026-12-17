@@ -37,11 +37,10 @@ import { lightFrame, type LightGate, type Step } from './lightGate'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
 import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
-import { restorePlan, type Lost } from './restore'
+import { readLoss, recordLoss, restorePlan } from './restore'
 import { BUILTIN } from './scenes/builtin'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
-import { countLoss } from './shaderfile'
 import { store } from './store'
 import { edits } from './undo'
 
@@ -73,18 +72,11 @@ setTransition(transition)
 // The handler records the scenes on stage, the user scene in flight and an unsaved draft among them (restore.ts Lost);
 // the start after it reads the record once: the view All, the show off those scenes, no compile-all, and once the
 // library is read their rework marks, the draft parked and the notice. G stays closed (nothing opens it at a start).
-const LOST = 'vjw.lost'
-const lost = ((): Lost | null => {
-  try {
-    const x = JSON.parse(localStorage.getItem(LOST) ?? 'null') as Lost | null
-    return Array.isArray(x?.stage) ? x : null
-  } catch {
-    return null // a corrupt record: a normal start
-  } finally {
-    localStorage.removeItem(LOST)
-  }
-})()
-if (lost) library.setView('all') // restorePlan's view, before the director's first pick: Rework would rotate the marks
+const lost = readLoss()
+if (lost) {
+  // setView and mark update memory before attempting to persist to the possibly full store.
+  try { library.setView('all') } catch (e) { console.warn('loss view', e) }
+}
 let paused = lost !== null // C3 rule 5: after a loss the AI's pushes are refused until the user confirms the notice
 /** Shader.tsx's AI channel (shaderfile.ts answerAsk): true after a GPU loss until resumeAi. */
 export const aiPaused = () => paused
@@ -103,16 +95,14 @@ const fly = (id: SceneId | undefined) => {
 const land = (was?: SceneId) => {
   if (!gl.isContextLost()) flight = was
 }
+let ended = false
 stage.addEventListener('webglcontextlost', () => {
+  ended = true
+  paused = true
   const ids = onStage ? [onStage.from, ...(onStage.to ? [onStage.to] : [])] : []
   const fl = flight ?? tiles.flight() // else an editor tile's scene (backlog L69)
   const d = [...ids, fl].find((id) => id !== undefined && dirty.has(id))
-  try {
-    localStorage.setItem(LOST, JSON.stringify({ stage: ids, flight: fl, draft: d === undefined ? undefined : docs.get(d) } satisfies Lost))
-    countLoss(localStorage) // U5, after the record: the record is the one that must land
-  } finally {
-    location.reload() // a full quota must not keep the page on a dead context
-  }
+  recordLoss(ids, fl, d === undefined ? undefined : docs.get(d))
 })
 // The playlist is the editor list's view in the list's order (library.ts playlist, user 2026-11-19), in step with the
 // library. It starts with the built-ins; the user's join once IndexedDB is read. With no camera playing, the scenes that
@@ -157,10 +147,15 @@ export function cutTo(scene: SceneId, preset: string) {
 }
 const loaded = library.load().catch((e: unknown) => console.error('library', e)) // no IndexedDB: the built-ins only
 if (lost)
-  void loaded.then(() => {
-    const plan = restorePlan(lost, library)
-    for (const id of plan.marks) library.mark('rework', id, true)
-    if (plan.park) aidb.park(plan.park).catch((e: unknown) => console.error('parked', e))
+  void loaded.then(async () => {
+    let plan = restorePlan(lost, library)
+    for (const id of plan.marks) {
+      try { library.mark('rework', id, true) } catch (e) { console.warn('loss mark', e) }
+    }
+    if (plan.park) {
+      try { await aidb.park(plan.park) }
+      catch { plan = restorePlan({ ...lost, draft: undefined, missingDraft: true }, library) }
+    }
     store.patch({ notice: plan.notice })
   })
 // Compile-all at Start (design E2): once the audio context runs (the Start click, or at load when autoplay is allowed)
@@ -549,6 +544,7 @@ function drain<T extends { t: number }>(q: T[]): T[] {
 }
 
 function frame(now: number) {
+  if (ended) return
   requestAnimationFrame(frame)
   if (out.everyOtherFrame && tick++ % 2) return // 30: every other rAF; a skipped one does no work
   const start = performance.now()
