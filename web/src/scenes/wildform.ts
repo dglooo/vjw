@@ -31,7 +31,7 @@ export function procession() {
   }
 }
 
-const VS = `#version 300 es
+export const wildVertex = `#version 300 es
 layout(location=0) in vec4 a;
 layout(location=1) in vec4 b;
 uniform mat4 uVP;
@@ -84,6 +84,8 @@ vec3 pigment(int form, vec4 samplePt) {
   return c * (.72 + fract(samplePt.w)*2.0);
 }
 
+`
+const VS = `${wildVertex}
 void main() {
   uint id = uint(gl_VertexID);
   float x = float(id)/uCount;
@@ -132,8 +134,42 @@ void main() {
   outColor = vec4(color*k*k,1.);
 }`
 
-const N = 40960
+export const N = 40960
 const cache = new Map<number, Float32Array[]>()
+
+export function wildGeometry(gl: WebGL2RenderingContext, size?: readonly [number, number], normals = false) {
+  const n = size ? N / 8 : N
+  const key = normals ? -n : n
+  if (!cache.has(key)) cache.set(key, bodies.map(body => wildPoints(body, n, normals)))
+  const buffers = cache.get(key)!.map(data => {
+    const buf = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+    return buf
+  })
+  const vao = gl.createVertexArray()
+  const pointAt = (index: number, body: number) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[body])
+    gl.enableVertexAttribArray(index)
+    gl.vertexAttribPointer(index, 4, gl.FLOAT, false, normals ? 28 : 0, 0)
+    if (normals) {
+      gl.enableVertexAttribArray(index + 2)
+      gl.vertexAttribPointer(index + 2, 3, gl.FLOAT, false, 28, 16)
+    }
+  }
+  return {
+    n,
+    bind(from: number, to: number) {
+      gl.bindVertexArray(vao)
+      pointAt(0, from)
+      pointAt(1, to)
+    },
+    dispose() {
+      gl.deleteVertexArray(vao)
+      for (const buffer of buffers) gl.deleteBuffer(buffer)
+    },
+  }
+}
 
 export const wildform: NativeDef = {
   id: 'native/wildform', name: 'Wildform', kind: 'generator', category: 'geometry',
@@ -152,21 +188,8 @@ export const wildform: NativeDef = {
     const composite = fullscreenProgram(COMPOSITE_FS)
     const linear = fullscreenProgram(LINEAR_FS)
     const trail = renderTarget(true, true)
-    const n = size ? N / 8 : N
-    if (!cache.has(n)) cache.set(n, bodies.map(body => wildPoints(body, n)))
-    const buffers = cache.get(n)!.map(data => {
-      const buf = gl.createBuffer()
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf)
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
-      return buf
-    })
-    const vao = gl.createVertexArray()
+    const { n, bind, dispose } = wildGeometry(gl, size)
     const step = procession()
-    const pointAt = (index: number, body: number) => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffers[body])
-      gl.enableVertexAttribArray(index)
-      gl.vertexAttribPointer(index, 4, gl.FLOAT, false, 0, 0)
-    }
     return {
       draw(f, v) {
         const dt = Math.min(f.dt, 0.1)
@@ -179,9 +202,7 @@ export const wildform: NativeDef = {
         gl.blendFunc(gl.ZERO, gl.SRC_ALPHA)
         tint({ uColor: [0, 0, 0, keep] })
         gl.blendFunc(gl.ONE, gl.ONE)
-        gl.bindVertexArray(vao)
-        pointAt(0, from)
-        pointAt(1, to)
+        bind(from, to)
         gl.useProgram(prog.program)
         const phase = f.time * Math.PI / 6, aspect = f.width / f.height
         setUniforms(prog, {
@@ -198,8 +219,7 @@ export const wildform: NativeDef = {
         ;(f.hdr ? linear : composite)({ uSrc: trail.attachments[0], uRes: [f.width, f.height] })
       },
       dispose() {
-        gl.deleteVertexArray(vao)
-        for (const buffer of buffers) gl.deleteBuffer(buffer)
+        dispose()
         gl.deleteFramebuffer(trail.framebuffer)
         gl.deleteTexture(trail.attachments[0])
       },

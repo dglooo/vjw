@@ -26,6 +26,7 @@ import { tunnel } from '../scenes/tunnel'
 import { video } from '../scenes/video'
 import { vortex } from '../scenes/vortex'
 import { wildform } from '../scenes/wildform'
+import { wildform2 } from '../scenes/wildform2'
 import { wireform } from '../scenes/wireform'
 import { VS3 } from '../vs3/host'
 import { world } from '../world/native'
@@ -36,7 +37,7 @@ import type { EffectDef, ShaderDef } from './types'
 
 const files = import.meta.glob(['./isf/*.fs', './own/*.fs'], { query: '?raw', import: 'default', eager: true })
 
-export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, isobars, lasers, serpent, shatter, wireform, vortex, orb, fluid, model, world, calib, text, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
+export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, wildform2, isobars, lasers, serpent, shatter, wireform, vortex, orb, fluid, model, world, calib, text, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
 /** Every bundled `.fs` file's raw text by id: the editor library reads its `// Look: TD` header (parseIsf drops it). */
 export const rawFs = new Map<string, string>()
 for (const [path, src] of Object.entries(files)) {

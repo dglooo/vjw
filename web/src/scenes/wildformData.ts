@@ -126,7 +126,7 @@ function section(a: Ring, b: Ring, c: Ring, d: Ring, t: number): Section {
   return { x: spline(0), y: spline(1), z: spline(2), width: Math.max(0, spline(3)), depth: Math.max(0, spline(4)) }
 }
 
-export function wildPoints(body: typeof wolf, count: number) {
+export function wildPoints(body: typeof wolf, count: number, normals = false) {
   let area = 0, seed = 8373
   const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
   const strips: { a: Section; b: Section; end: number; ink: number }[] = []
@@ -143,7 +143,8 @@ export function wildPoints(body: typeof wolf, count: number) {
     }
   })
 
-  const out = new Float32Array(4 * count)
+  const stride = normals ? 7 : 4
+  const out = new Float32Array(stride * count)
   let k = 0
   for (let i = 0; i < count; i++) {
     const at = area * (i + rand()) / count
@@ -159,21 +160,28 @@ export function wildPoints(body: typeof wolf, count: number) {
     const r = i % 5 === 0 ? Math.sqrt(rand()) : 0.98 + 0.04 * rand()
     const u = r * Math.cos(theta) * (a.width + t * (b.width - a.width))
     const v = r * Math.sin(theta) * (a.depth + t * (b.depth - a.depth))
-    out[i * 4] = (a.x + t * dx + nx * u - ny * dz / len * v) / 100
-    out[i * 4 + 1] = (a.y + t * dy + ny * u + nx * dz / len * v) / 100
-    out[i * 4 + 2] = (a.z + t * dz + xy / len * v) / 100
-    out[i * 4 + 3] = ink + 0.97 * r * Math.cos(theta) ** 8
+    out[i * stride] = (a.x + t * dx + nx * u - ny * dz / len * v) / 100
+    out[i * stride + 1] = (a.y + t * dy + ny * u + nx * dz / len * v) / 100
+    out[i * stride + 2] = (a.z + t * dz + xy / len * v) / 100
+    out[i * stride + 3] = ink + 0.97 * r * Math.cos(theta) ** 8
+    if (normals) {
+      // Radial direction in the moving cross-section frame, before the pose animation.
+      const c = Math.cos(theta), s = Math.sin(theta)
+      out[i * stride + 4] = nx * c - ny * dz / len * s
+      out[i * stride + 5] = ny * c + nx * dz / len * s
+      out[i * stride + 6] = xy / len * s
+    }
   }
   // Stable left-to-right mass quantiles. Nearby surface points travel together.
   const offsets = new Uint32Array(512)
   const bucket = (i: number) => Math.floor(256 + 128 * out[i])
-  for (let i = 0; i < out.length; i += 4) offsets[bucket(i) + 1] += 4
+  for (let i = 0; i < out.length; i += stride) offsets[bucket(i) + 1] += stride
   for (let i = 1; i < offsets.length; i++) offsets[i] += offsets[i - 1]
   const sorted = new Float32Array(out.length)
-  for (let i = 0; i < out.length; i += 4) {
+  for (let i = 0; i < out.length; i += stride) {
     const slot = bucket(i)
     let j = offsets[slot]
-    for (let k = 0; k < 4; k++) sorted[j++] = out[i + k]
+    for (let k = 0; k < stride; k++) sorted[j++] = out[i + k]
     offsets[slot] = j
   }
   return sorted
