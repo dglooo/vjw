@@ -26,7 +26,7 @@ world/spec.ts, world/travel.ts, world/world.test.ts. Include persisted Night Shi
 Invoke the `ponytail` skill (full) before writing code.
 three/worldAsset.ts, three/worldAsset.test.ts. Extend spike worldAsset checks before parse to all GLB v2 lengths, graphs, views, accessor/index ranges, expanded/animation budgets, PNG/JPEG dimensions and aggregate costs across instances. Use integration research §5 spike limits as starting ceilings. Reject sparse/unsupported data, extensions, URIs and external decoders. Permit only loader-created image blobs. Preserve mapped PBR, skin and transform clips. Ignore imported cameras/lights and forbid material animation. T4 corrupt and boundary fixtures, file/reason/remedy errors. Chrome check mapped clip loads, bad sidecar emits zero requests.
 
-### [ ] S1.3 One guarded stage
+### [x] S1.3 One guarded stage
 Invoke the `ponytail` skill (full) before writing code.
 three/host.ts, three/world.ts, world/hall.ts. Port spike host and hall selectively. Per runtime use one camera and scaled depth target, one clear, one shared draw. Parent grounding outside rigs, contact patches, fixed cool rim, static fill/key controls. Restore full KEYS in nested finally even on reset failure. Guard upload/compile/draw synchronously and reject uncovered sampler units. T3/T6 use spike scripts/world.mjs L100–128 probes adapted in scratch for now. Chrome check mapped skinned draw and injected post-bind throw, nonempty snapshots, zero diffs and identical next flat output vs clean control.
 

@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S1.3 395ca0f merged. Lead web npm run lint && npm run typecheck && npm test 1445, node ../scratchpad/world3d/s5/13/guard.mjs exit 0, 5 cases 146 fields clean. S1.4 next.
 - **World3D 2026-12-17** — S1.2 6b22f41 merged. Lead web npm run lint && npm run typecheck && npm test 1442, node ../scratchpad/world3d/s5/12/asset.mjs exit 0. Mapped Gallop, no external requests. S1.3 next.
 - **World3D 2026-12-17** — S1.1 d701bc5 merged. Lead web npm run lint && npm run typecheck && npm test 1433, node ../scratchpad/world3d/s5/11/camera.mjs exit 0 Chrome 361 samples. S1.2 next.
 - **World3D 2026-12-17** — Coverage gaps resolved by lead T12 remote and T13 history + binding subcases. S5 S1.1 starts.
