@@ -3,6 +3,25 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-17 · Active — Wildform**. The user refocused on the six point animals and asked for the GIF again. Resent scratchpad/wildform/Wildform.gif and Wildform-preview.mp4 via Telegram. Both 12 s, 240 frames, silent. Demo drives the real scene with synthetic 120 BPM input. Next take the user's Wildform feedback and route any visual fixes to the scene coder.
+- **Shipped locally** on feature/world3d, a54b0e4, tag wildform-1. L → All → Wildform on 5288. 40,960 points in wolf, eagle, panther, stag, shark and jellyfish. Spirit, Chase and Abyss remain available. Lead gates 1491 and Chrome check exit 0.
+- **World direction paused**. User liked Night Shift and explicitly set it aside. No more wolf work now. The materials and camera studies use Night Shift only. Neither is in Wildform or G/L. Do not infer a request for editor integration from the positive comment. Prior World3D S7 and CP3 administrative close remain pending.
+- **Isolated proof** wd-finish fd98f9c, wd-take b26c710. See thoughts/spec_world_direction.md, agents/creative-qa/critique_world_direction.md and scratchpad/world-direction/{lead-finish,lead-perf,lead-take,take}. If resumed, record creative scope before S4 plan and coverage. The chosen design is Variant A, half float mirror and constrained external Codex camera exchange. Do not merge spikes.
+- **Verification** fd98f9c web node scripts/world-study.mjs perf exit 0 on retry after restarting 5396. Wet at 720p on M4 gave 0 late in 3600 frames. Billed GPU p95 8.04 ms vs stock 8.05 and scaled 0.75× 5.09. T6 5 ms target missed. Check retained private Three render list after injected failure, live music timing and G/L persistence before acceptance.
+- **Verification** b26c710 web npm run lint && npm run typecheck && npm test 1491 and node scripts/world-replay.mjs proof, handoff, ui, timing, movie exit 0. 960 frames, zero late, p95 16.7 ms. The agent authored 9 keys. Camera preview and finish control on 5397/scripts/world-take.html. Stills and movie sent. No deployment.
+
+## TAIL
+
+### World direction S0–S3 and Wildform (demoted 2026-12-17)
+- **2026-12-17** — S3 creative QA recheck READY FOR USER. Sent take/sheet.jpg and take/night-shift.mp4 via Telegram. Lead b26c710 web npm run lint && npm run typecheck && npm test 1491 plus node scripts/world-replay.mjs proof, handoff, ui, timing, movie all exit 0. 960 frames, p95 16.7 ms, zero late. Exact match of 6 selected JPEGs. Simulated cues only.
+- **2026-12-17** — Additional 9.0–10.9 s paw crops and 12 s exit clarification sent to directionqa. Lead b26c710 checks in scratchpad/world-direction/lead-take.
+- **2026-12-17** — S3 creative QA READY FOR USER for the isolated proof. Verify contact close-ups, review exit annotation at 12 s, keep real music correlation open.
+- **2026-12-17** — S3.2 coder b26c710 returned isolated 16 s proof. Linked demo at http://127.0.0.1:5397/scripts/world-take.html with Play Codex take. Preview uses simulated timing, Night Shift calibrated cast only. Lead replays running, 5396 restarted after a refused connection.
+- **2026-12-17** — S3.2 wd-take b26c710 isolated. Opening staging refined with the same 9 keys, take/lead-movie.jpg and 16 s H264 reviewed. Independent directionqa active. Await confirmation on both looks before integration.
+- **2026-12-17** — Lead S3.1 fd98f9c web npm run lint && npm run typecheck && npm test 1491, node scripts/world-study.mjs guard and default exit 0. A/C/D restored PNGs byte-identical. S3.2 live response accepted, 10 rejected probes. Requested a clearer opening for runner.
+- **2026-12-17** — S3.2 independent creative author returned 9 phrase8 keys for live request, handed to take. Verify framing and floor clearance before user review. Lead repeat fd98f9c started.
+- **2026-12-17** — S3.1 wd-finish fd98f9c runner reported 1491 green, 720p wet 60 s zero late, billed p95 7.68 ms vs stock 7.82, 0.75× 4.87. One private render list retained on forced fault. S3.2 author dispatched on live request in scratchpad/world-direction/take.
+- **2026-12-17** — Isolated S3.1 fd98f9c on wd-finish. Two material comparisons sent, performance running. S3.2 AI take worktree from fd98f9c. No integration yet.
 - **2026-12-17** — S2 matrix complete. S3.1 materials isolated on wd-finish. No merge before user reviews.
 - **2026-12-17** — S2 independent review no HIGH or BLOCKER. LEAD PICK Variant A, explicit planar draw, accept C1–6 recommendations, prefer half float when RGBA8 clips, verify. S3.1 finishes, then S3.2 local AI exchange and take on isolated branch. Matrix requested.
 - **2026-12-17** — S2 design recommends A explicit planar draw and ticketed camera exchange. Skeptic dispatched.
@@ -32,7 +51,6 @@
 - **Pending user checks** — M-RK1, M-RK2, M-RK3, tracking S7 (points switch + points-toy.json), overlay S7.
 - **World3D 2026-12-17** — Lead pick B separate IndexedDB assets, approved Night Shift, plan agents/planner/plan_world3d.md. S2.2 active. Keep 128 MiB portable cap and 80 MiB test workload.
 
-## TAIL
 
 ### World3D intake through CP1 (demoted 2026-12-17)
 - **World3D 2026-12-17** — S1.4 dd47cbf merged. Lead web npm run lint && npm run typecheck && npm test 1450, node ../scratchpad/world3d/s5/14/replace.mjs exit 0. Three replacements clean. S1.5 demo next.

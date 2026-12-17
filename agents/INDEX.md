@@ -169,3 +169,4 @@
 - `agents/system-designer/design_world_direction.md` — World materials and camera direction A/B, 2026-12-17.
 - `agents/architecture-skeptic/skeptic_world_direction.md` — S2 review PASS with C1–6.
 - `agents/test-architect/matrix_world_direction.md` — R1–6 proof and integration coverage.
+- `agents/creative-qa/critique_world_direction.md` — S3 creative review of finishes and Codex camera take.
