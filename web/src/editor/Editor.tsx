@@ -3,8 +3,9 @@ import { director } from '../app'
 import type { SceneId } from '../doc'
 import { fitStage } from '../gl/engine'
 import { live, panel } from '../gl/live'
-import { library } from '../library'
+import { download, library } from '../library'
 import { BUILTIN } from '../scenes/builtin'
+import { safeName } from '../shaderfile'
 import { store } from '../store'
 import { Gpu, LibraryIo, SceneHead, type Say } from '../ui/Panel'
 import { edits } from '../undo'
@@ -26,6 +27,18 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
   useSyncExternalStore(library.onChange, () => libRev)
   const scenes = [...BUILTIN.map((b) => library.get(b.id)!), ...library.all()]
   if (!library.get(id)) scenes.push(live(id).doc) // New's draft, until it is saved
+  async function exportScene(bundle: boolean) {
+    const action = bundle ? 'Export scene bundle' : 'Export scene'
+    try {
+      const doc = live(id).doc
+      if (bundle) {
+        download(`${safeName(doc.name) || 'scene'}-bundle.json`, await library.bundle(doc))
+        say(null, action, 'Scene bundle downloaded')
+      } else library.exportScene(doc)
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e), action, '')
+    }
+  }
   return (
     <>
       <header>
@@ -42,8 +55,11 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
         <Gpu />
       </header>
       <SceneHead id={id} say={say}>
-        <button title="This scene as one JSON file: Import reads it back" onClick={() => library.exportScene(live(id).doc)}>
+        <button title="This scene as one JSON file: Import reads it back" onClick={() => void exportScene(false)}>
           Export scene
+        </button>
+        <button title="This scene and its local World models" onClick={() => void exportScene(true)}>
+          Export scene bundle
         </button>
         <LibraryIo say={say} />
       </SceneHead>

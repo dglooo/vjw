@@ -11,7 +11,7 @@ import { donorChain } from '../fx/syn'
 import type { Input, Kind, Value } from '../fx/types'
 import { finish } from '../gl/finish'
 import { live, panel, type NodePath } from '../gl/live'
-import { library } from '../library'
+import { download, library } from '../library'
 import { paramId } from '../midi'
 import { factory, presetOf } from '../presets'
 import { ClipRow } from './Clips'
@@ -691,13 +691,28 @@ export function SceneHead({ id, say, children }: { id: SceneId; say: Say; childr
   )
 }
 
-/** Export (every user scene, one file) and Import (a library file or one scene, through a hidden file input). */
+/** Export saved scenes with optional model bytes and import either JSON format through one picker. */
 export function LibraryIo({ say }: { say: Say }) {
   const file = useRef<HTMLInputElement>(null)
+  const empty = library.all().length === 0
+  async function exportLibrary(bundle: boolean) {
+    const action = bundle ? 'Export library bundle' : 'Export'
+    try {
+      if (bundle) {
+        download('veejay-library-bundle.json', await library.bundle())
+        say(null, action, 'Library bundle downloaded')
+      } else library.exportLibrary()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e), action, '')
+    }
+  }
   return (
     <>
-      <button disabled={!library.all().length} onClick={() => library.exportLibrary()}>
+      <button disabled={empty} onClick={() => void exportLibrary(false)}>
         Export
+      </button>
+      <button disabled={empty} title="Saved scenes and their local World models" onClick={() => void exportLibrary(true)}>
+        Export library bundle
       </button>
       <button onClick={() => file.current!.click()}>Import</button>
       <input
