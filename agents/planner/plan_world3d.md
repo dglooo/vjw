@@ -58,7 +58,7 @@ editor/Editor.tsx, ui/Panel.tsx, library.world.test.ts. Wire explicit local scen
 Invoke the `ponytail` skill (full) before writing code.
 restore.ts, app.ts, world/restore.test.ts. C1 synchronous abort, marker first then separate sessionStorage draft projected before serialization, counter independent, always reload. Cap marker at 4 KiB for two stage IDs, one flight and token. Fall back local → session → URL safe flag, oversized IDs use safe flag. Catch reads and cleanup. Preserve legacy draft, consume only matching snapshot and report absent draft. T6 test write/read failures, wrong token, no asset bytes, retained transforms, other edits and legacy. Chrome check blocked stores select safe boot.
 
-### [ ] S2.6 Quarantine and GPU ownership
+### [x] S2.6 Quarantine and GPU ownership
 Invoke the `ponytail` skill (full) before writing code.
 app.ts, gl/live.ts, restore.ts. Serialize synchronous GPU entries under one owner including delayed upload/compile/first draw, tiles and previews. Retain suspect on loss and invalidate pending generations. Exclude stage/flight from startup, playlist, preview and warm-up independently of Rework marks. Safe boot disables auto-pick and warm-up. Pause AI until acknowledgement. Keep draft parked for S3.3. T6 Chrome check forced offstage loss alongside two stage IDs. Confirm no automatic suspect before recovery.
 
