@@ -34,7 +34,7 @@ three/host.ts, three/world.ts, world/hall.ts. Port spike host and hall selective
 Invoke the `ponytail` skill (full) before writing code.
 scenes/world.ts, three/world.ts, scenes/world.test.ts. Adapt spike night without global state. Independent parses/mixers. One pending candidate per runtime, generation and ID checks, old kept through validated fit and successful staged draw, swap at frame boundary. First add frames, replacements keep camera. Composite like scenes/model.ts. Dispose owned actions, skeletons, geometry, materials, textures, bitmaps, URLs, unused scenes and targets once by identity on rollback, stale completion, removal and exit. Preserve host. T1/T3/T4/T6 simulate reorder, failed draw and late decode. Chrome check replacing one leaves the other running.
 
-### [ ] S1.5 Night Shift demo
+### [x] S1.5 Night Shift demo
 Invoke the `ponytail` skill (full) before writing code.
 world/night.ts, web/scripts/world.mjs, world/world.test.ts. Seed editable Wolf pair from bundled bytes using S1.2. Reuse spike staging, runner motion and held side view only for Night Shift. Keep authored base transforms editable and clear role-specific motion on replacement. Preserve plain two-shot travel for custom worlds. Feed existing signals per creative §3–5. Never drive light from audio. Demo mode uses real runtime and post limiter via Vite, no shipped alternate app. Retain S1.3 probes. T1–T3 verify reversal, cue progress, static light and gated output ≤3 flashes/s. Chrome CP1 captures A–D and silent replay for comparison with spike T9–T11.
 
