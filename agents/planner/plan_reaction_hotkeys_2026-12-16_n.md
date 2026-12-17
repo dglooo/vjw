@@ -2,7 +2,7 @@
 
 Part of `plan_reaction_hotkeys_2026-12-16.md`.
 
-### S5.1 [ ] DEFERRED: row `points-sum`
+### S5.1 [x] DEFERRED: row `points-sum`
 Dispatch only when tracking CP5 has passed and CP4 of this plan has passed.
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal:** the overlay, the points and the reactions on one record, measured on a stage (design `_response_f`:28-31, `_response_l`:20). The row gates the close of the lane that ends last.
@@ -17,6 +17,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Done:** GATES. RUN `points-sum` and its control: exit 0. The report gives the starts per feature and one frame-time number.
 - **Depends:** CP4; tracking S5.3 merged (the toy, the fixture, the runner file). **LOCK:** tracking S5.4 does not touch the runner; none.
 - **npm deps:** none. **Donor:** none.
+- **Changed during implementation:** (1) The control's from-text is `P.tick(pts, now / 1e3, gate)` → `P.tick(pts, now / 1e3)`: Vite prints `1000` as `1e3` in the served `camera.ts`. The first control run was BLOCKED by `mutant()` on the `1000` text, which is the rule of part `_m` doing its job. (2) The plan named neither the overlay's look nor the camera picture. The row uses look `window` with `WHITE` and `person: 'off'`, and hides the picture (`setVideo(false)`, as `points-sweep`, L14): the meter then reads the toy's points and the overlay, not the signer, and the overlay needs no picture or mask (as `overlay-8hz-off`). (3) The window is one whole loop of the fixture (`PTS_ARM`, 41.7 s), so every hand and face that comes and goes does so once in it; `reached` counts each feature's starts inside the window. (4) The points' starts are read in `sample()` as `pt` = `__run.camera.pts.{handL,handR,face}.at` (the camera module's state, the path `allOn` already uses); `startsOf()` gives them who `'points'` (distinct `at` = one run; additive, `-Infinity` slots are skipped, so the other rows read as before). Selftest check `pointsStarts`. (5) A `--control` with no points start in the window is BLOCKED: `gCaught` would pass over nothing. The row JSON adds `starts` (the count per feature inside the window) and `load`.
 
 Until this row passes: the points ship OFF, and T-LG1 and T-LG4 cover `points.ts` under the record.
 
