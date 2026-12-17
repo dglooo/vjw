@@ -8,8 +8,8 @@
 // points-sweep and points-off (plan_camera_tracking S5.3: rule I-PT1 and the OFF rule on scripts/points-toy.json);
 // m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports);
 // plan_reaction_hotkeys S0.3 (plan _f): meter G (gateMeter: the runs' exact starts, in selftest and overlay-8hz) and the
-// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level (S4.1, plan _m), react-reach and react-keys (S4.2, plan _m2);
-// analyser-8hz is BLOCKED until S4.3.
+// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level (S4.1, plan _m), react-reach and react-keys (S4.2, plan _m2),
+// analyser-8hz (S4.3, plan _m2; K10 of plan _s).
 // From web/:
 //   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
 //     [--every <s>] [--limit <n>]
@@ -125,13 +125,14 @@ function gateMeter(starts, mix = []) {
 
 /** Meter G's starts of samples (sample()), sorted by t: each distinct finite overlay `s` (who 'overlay') and reaction
  *  `r[k]` (who k; with `one`, who 'react': a run starts all its ramps in one frame, I-LG1 rule 1, so the keys that start
- *  together are one start), and a commit (who 'commit') at `gate`, __lightGate.last, on each sample whose analyser `an` is new. */
-function startsOf(xs, one = false) {
+ *  together are one start), and a commit (who 'commit') at `gate`, __lightGate.last, on each sample whose analyser `an` is new.
+ *  `hold`: a commit that turns vs3 on or off writes the gate that many s late (reactions.ts tick, HOLD), so its time is `gate − hold`. */
+function startsOf(xs, one = false, hold = 0) {
   const runs = new Map() // a run's start stays in the samples frame after frame: one entry per who and time
   const commits = []
   xs.forEach((x, i) => {
     for (const [who, t] of [['overlay', x.s], ...Object.entries(x.r ?? {}).map(([k, t]) => [one ? 'react' : k, t])]) if (Number.isFinite(t)) runs.set(`${who} ${t}`, { t, who })
-    if (i && x.an !== xs[i - 1].an && Number.isFinite(x.gate)) commits.push({ t: x.gate, who: 'commit' })
+    if (i && x.an !== xs[i - 1].an && Number.isFinite(x.gate)) commits.push({ t: x.gate - (x.an === 'vs3' || xs[i - 1].an === 'vs3' ? hold : 0), who: 'commit' })
   })
   return [...runs.values(), ...commits].sort((a, b) => a.t - b.t)
 }
@@ -484,7 +485,9 @@ function selftest() {
   // S4.1: one run starts all its ramps in one frame (react-4pad: four keys): `one` makes them one start, else four
   const four = [{ t: 0, r: { kick: 0.5, bass: 0.5, snare: 0.5, lead: 0.5 } }]
   const one = [startsOf(four, true).length, startsOf(four).length]
-  return { square, ramps, tri, dip, moves, gap, minGap: { exact: exact.minGap, flips: flipped.minGap }, g3, one, checks: { square: square > 3, ramps: ramps <= 3, tri: tri > 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk, g1Exact: exact.g1, g1Flips: !(flipped.minGap >= 0.5 - 1 / 60), g3: g3.join() === 'false,false,true', runOne: one.join() === '1,4' } }
+  // S4.3: a commit that turns vs3 on or off reads HOLD (0.8 s) late in the gate's record (reactions.ts); ours → vs3 at 5, vs3 → ours at 6.3, ours → donor at 7.9
+  const held = startsOf([['ours', -Infinity], ['vs3', 5.8], ['ours', 7.1], ['donor', 7.9]].map(([an, gate], t) => ({ t, an, gate })), false, 0.8).map((s) => r4(s.t))
+  return { square, ramps, tri, dip, moves, gap, minGap: { exact: exact.minGap, flips: flipped.minGap }, g3, one, held, checks: { square: square > 3, ramps: ramps <= 3, tri: tri > 3, dip: dip === 1, probe: probe.every(Boolean), moves: moves[0] === 0 && moves[1] > 0, gap: gap === 250, srJudge: srOk, g1Exact: exact.g1, g1Flips: !(flipped.minGap >= 0.5 - 1 / 60), g3: g3.join() === 'false,false,true', runOne: one.join() === '1,4', holdCommit: held.join() === '5,6.3,7.9' } }
 }
 
 const SCENE = 'builtin:cosmic-portal-hdr' // the HDR twin: a finish (post) with exposure, ⚡ hit on the kick, the camera
@@ -2198,10 +2201,11 @@ const gateOpen = (page) => page.waitForFunction((s) => performance.now() / 1000 
 // (quiet); Backquote, the rise, and each probe swings again (back). --control: funnel 2's factor removed in the served
 // reactions.ts; the vs3 class alone runs, and its quiet must fail (vs3Caught). Reported, never judged: the stage luma's
 // maxStepsPerS (the scene's own kicks mostly: no key presses at 8 Hz here), meter G over the class's reaction starts, frameMs.
+const MANDALA = 'builtin:vs3-mandala' // the CP0 record's vs3 scene (plan _f2): the largest switch swing; react-reach and analyser-8hz
 const REACH = [
   { name: 'ours', id: 'builtin:tunnel', analyser: 'ours', probes: ['kick', 'hit'] },
   { name: 'vs2', id: 'builtin:beats-in-4d', analyser: 'donor', probes: ['syn_BassHits'] },
-  { name: 'vs3', id: 'builtin:vs3-mandala', analyser: 'vs3', probes: ['vs3kick'] },
+  { name: 'vs3', id: MANDALA, analyser: 'vs3', probes: ['vs3kick'] },
 ]
 const VS3_MUTANT = ['/src/reactions.ts', 'out[f] *= s.r[k].g', 'out[f] *= 1'] // the served text: funnel 2's factor
 const EDIT_MUTANT = ['/src/reactions.ts', 'o.want || i.editing ? 1 : 0', 'o.want ? 1 : 0'] // the served text: tick's editing term (rule 6)
@@ -2367,10 +2371,75 @@ async function reactKeys({ page, port, control }) {
   }
 }
 
-// S0.3: the row of CP0's contract that S4.2 did not build (plan_reaction_hotkeys _m2), BLOCKED until built: its S4.3 step
-// replaces this throw (and gives its ROWS entry `browser`), so the row never reads "no row" and never PASS before.
-const reactRow = (o, name) => {
-  throw blocked(`${name}: not built (plan S4.3)`)
+// analyser-8hz (R4; S4.3, plan _m2 with K10 of plan _s; design _response_j:36). The analyser keys on the vs3 scene MANDALA, WAV2
+// looping, each phase from seek() (one track span). own: two no-press phases of JUMP_S s, the analyser ours, then vs3 (M-RG1's
+// own), the larger maxSteps: what the scene shows with no switch at all (CP0: 4 per closed 1 s). Pattern A: Digit8 and Digit0
+// (ours / vs3) in turn, a press every SWAP_MS for JUMP_S s. ruleA: maxSteps ≤ max(3, own) (the commits add no step beyond the
+// scene's own light). Meter G over the commits, each at __lightGate.last less HOLD (a commit that turns vs3 on or off writes the
+// gate HOLD late; HOLD is read from the app): g1, and reached (≥ 1 commit per 2 s, the CP0 record's HOLD line). Pattern B: Digit8
+// and Digit9 (ours / donor) for B_S s: g3 (no commit while the vs2 mix moves, none ≤ 0.3 s after it rests); BLOCKED when the mix
+// never moves, since g3 would pass over nothing. --control: tick's gate test bypassed for a pending pick in the served
+// reactions.ts, so each press commits at once; pattern A alone, judged on gCaught (g1 fails). Meter L is reported there.
+const GATE_MUTANT = ['/src/reactions.ts', 'now - gate.last >= GAP', 's.pick || now - gate.last >= GAP'] // the served text: tick's gate test
+const KEYS_A = [{ key: 'Digit8', ms: 2 * SWAP_MS }, { key: 'Digit0', ms: 2 * SWAP_MS, offset: SWAP_MS }] // ours, vs3: a press every SWAP_MS
+const KEYS_B = [{ key: 'Digit8', ms: 2 * SWAP_MS }, { key: 'Digit9', ms: 2 * SWAP_MS, offset: SWAP_MS }] // ours, donor
+const B_S = 12
+/** The scene at rest in `analyser` for the next phase: the last key's pick has committed or cleared, then the analyser is set
+ *  directly (no key, no gate), SETTLE_S s, and seek(). */
+async function rest(page, analyser) {
+  await page.waitForFunction(() => __reactions.pick === null, null, { timeout: 10_000 })
+  await page.evaluate((analyser) => __settings.patch({ analyser }), analyser)
+  await page.waitForTimeout(SETTLE_S * 1000)
+  await seek(page)
+}
+/** `keys` pressed for `seconds` from the analyser ours, the stage sampled meanwhile: the samples `xs`, the presses `n`, the
+ *  commits `starts` (meter G, each less `holdS`), the vs2 mix `mix` and meter G `g` over them. */
+async function pattern(page, keys, seconds, holdS) {
+  await rest(page, 'ours')
+  const [xs, n] = await Promise.all([sample(page, seconds), presses(page, keys, seconds)])
+  const starts = startsOf(xs, true, holdS)
+  const mix = xs.map(({ t, mix }) => ({ t, v: mix }))
+  return { xs, n, starts, mix, g: gateMeter(starts, mix) }
+}
+async function analyser8hz({ page, port, control, dir }) {
+  const served = control && (await mutant(page, ...GATE_MUTANT))
+  const renderer = await looping(page, port, 'analyser-8hz', WAV2)
+  const replaced = served ? served() : 0
+  const holdS = await page.evaluate(async () => (await import('/src/reactions.ts')).HOLD)
+  if (!(holdS > 0)) throw blocked('analyser-8hz: reactions.ts exports no HOLD (the CP0 verdict is HOLD, plan _f2)')
+  await hold(page, MANDALA)
+  await page.waitForFunction(() => __run.store.getSnapshot().compiling === null, null, { timeout: 120_000 })
+  const ownBy = {}
+  for (const a of control ? [] : ['ours', 'vs3']) {
+    await rest(page, a)
+    ownBy[a] = maxSteps(await sample(page, JUMP_S))
+  }
+  const own = control ? null : Math.max(...Object.values(ownBy))
+  const A = await pattern(page, KEYS_A, JUMP_S, holdS)
+  const B = control ? null : await pattern(page, KEYS_B, B_S, holdS)
+  if (B && !B.mix.some((x, i) => i && x.v !== B.mix[i - 1].v)) throw blocked('analyser-8hz: pattern B: the vs2 mix never moved, so g3 proves nothing')
+  const [t0, max] = [A.xs[0].t, maxSteps(A.xs)]
+  const over = windows(A.xs).filter((x) => x.n > Math.max(3, own)) // ruleA's failing windows
+  writeFileSync(join(dir, `samples${control ? '.control' : ''}.json`), JSON.stringify(A.xs.map((x) => [r4(x.t - t0), r4(x.y)]))) // pattern A, to read a failing window
+  if (B) writeFileSync(join(dir, 'samples.b.json'), JSON.stringify(B.xs.map((x) => [r4(x.t - B.xs[0].t), x.mix, x.an]))) // pattern B: the vs2 mix and the analyser
+  return {
+    renderer,
+    scene: MANDALA,
+    track: basename(WAV2),
+    hold: holdS,
+    keys: { A: A.n, B: B?.n },
+    mutant: replaced,
+    own,
+    ownBy,
+    frames: A.xs.length,
+    luma: r4(mean(A.xs)),
+    maxStepsPerS: max,
+    over: { windows: over.length, first: over.slice(0, 10).map((x) => [r4(x.t - t0), x.n]) },
+    g: gJson(A.starts, A.g, t0),
+    gB: B && gJson(B.starts, B.g, B.xs[0].t),
+    frameMs: frameMs(A.xs),
+    checks: control ? { gCaught: !A.g.g1 } : { ruleA: max <= Math.max(3, own), g1: A.g.g1, reached: A.g.perS.total >= 0.5, g3: B.g.g3 },
+  }
 }
 
 const ROWS = {
@@ -2404,7 +2473,7 @@ const ROWS = {
   'react-8hz-level': { run: reactLevel, browser: true, control: true },
   'react-reach': { run: reactReach, browser: true, control: true },
   'react-keys': { run: reactKeys, browser: true, control: true },
-  'analyser-8hz': { run: (o) => reactRow(o, 'analyser-8hz') },
+  'analyser-8hz': { run: analyser8hz, browser: true, control: true },
 }
 
 // The points worker's wasm prints this on stderr and Chrome reports it as a console error (tracking S3.3): not counted.
