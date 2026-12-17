@@ -77,7 +77,7 @@ export function Editor() {
 
 function Open() {
   const id = useSyncExternalStore(store.subscribe, () => store.getSnapshot().edited)
-  const [sel, select] = useState<Sel>({ layer: 0, fx: null })
+  const [sel, select] = useState<Sel>(() => ({ layer: id ? Math.max(0, live(id).doc.layers.findIndex(l => l.world)) : 0, fx: null }))
   // The header's last result. Here, not in the Stack: New, open and Save as re-key it, and the note outlives that.
   const [note, setNote] = useState<{ text: string; err: boolean }>()
   const say: Say = (err, what, done) => setNote(err ? { text: `${what}: ${err}`, err: true } : { text: done, err: false })
@@ -115,7 +115,7 @@ function Open() {
       onPointerUp={(e) => {
         // As the panel: mouse use leaves no focus behind, so L and these keys stay live and Space presses nothing again.
         const t = e.target
-        if (t instanceof HTMLButtonElement || (t instanceof HTMLInputElement && t.type !== 'color' && !typing(t))) t.blur()
+        if (t instanceof HTMLButtonElement || (t instanceof HTMLInputElement && t.type !== 'color' && t.type !== 'number' && !typing(t))) t.blur()
       }}
       onChange={(e) => {
         if (e.target instanceof HTMLSelectElement) e.target.blur() // a focused select picks by type-ahead

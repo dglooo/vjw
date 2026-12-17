@@ -28,7 +28,8 @@ import { aiSave, HAND, handEdits, playWarnings, REWORK, saveTarget, scenePut, ve
 import { aiPaused, director, governor, setShader } from '../app'
 import { camOverlayDrawn, whenOverlayOff } from '../camera/overlay'
 import { contract, sceneCheck } from '../contract'
-import type { SceneDoc, SceneId } from '../doc'
+import { World } from './World'
+import { LAYERS_MAX, type SceneDoc, type SceneId } from '../doc'
 import * as edit from '../edit'
 import { toyDef } from '../fx/catalog'
 import { toyErrors } from '../fx/glsl'
@@ -138,8 +139,13 @@ export function Shader() {
 }
 
 function Open({ id }: { id: SceneId }) {
+  useSyncExternalStore(store.subscribe, () => store.getSnapshot().editRev)
   const { doc } = live(id)
   const toys = toyLayers(doc)
+  const world = doc.layers.findIndex(l => l.world)
+  const [worldMode, showWorld] = useState(true)
+  const [starting, setStarting] = useState(false)
+  const inWorld = world >= 0 && (worldMode || !toys.length)
   const [layer, setLayer] = useState(() => toys[0] ?? 0) // the one it edits: the bottom one that plays a shader
   const code = edit.toyCode(doc, layer) // undefined: no Shadertoy on stage yet (the draft lands on the next frame)
   const [first] = useState(() => code ?? NEW) // the text it opens on: the draft plays NEW too
@@ -178,10 +184,10 @@ function Open({ id }: { id: SceneId }) {
   useLayoutEffect(() => void (ta.current!.value = first), [first])
   useEffect(() => {
     // A scene that plays no Shadertoy: a new draft on stage instead, once per opening (Strict Mode runs this twice).
-    if (code !== undefined || drafted.current) return
+    if (world >= 0 || code !== undefined || drafted.current) return
     drafted.current = true
     director.cut(edit.newShader(NEW).id)
-  }, [code])
+  }, [code, world])
   useEffect(() => () => clearTimeout(timer.current), [])
   // The eye on a buffer tab (7.3): that buffer is the layer's picture (Live.preview), through the layer's limiter. A new
   // scene or layer starts without it; closing G clears it.
@@ -495,7 +501,34 @@ function Open({ id }: { id: SceneId }) {
     if (timer.current) run() // what was typed last plays on, when it compiles
     setShader(false)
   }
+  async function addWorld(night: boolean) {
+    setStarting(true)
+    try {
+      const demo = night && await (await import('../world/night')).nightShift()
+      if (store.getSnapshot().edited !== id || !store.getSnapshot().shader) return
+      const ok = demo ? panel.addWorld(demo.spec, new Map([[demo.spec.assets[0], new Blob([demo.bytes])]])) : panel.addWorld()
+      if (!ok) return say('Remove a layer first.', 'Add World', '')
+      setEye(undefined)
+      showWorld(true)
+    } catch (e) {
+      say(String(e), 'Add World', '')
+    } finally {
+      setStarting(false)
+    }
+  }
+  useEffect(() => {
+    if (!inWorld) return
+    function undo(e: globalThis.KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || e.code !== 'KeyZ') return
+      e.preventDefault()
+      if (e.shiftKey) edits.redo()
+      else edits.undo()
+    }
+    addEventListener('keydown', undo)
+    return () => removeEventListener('keydown', undo)
+  }, [inWorld])
   const keys = (e: KeyboardEvent) => {
+    if (inWorld && e.key !== 'Escape') return
     e.stopPropagation() // never the app's shortcuts (app.ts), nor the editor's
     if (e.key === 'Escape') close()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) run()
@@ -517,12 +550,14 @@ function Open({ id }: { id: SceneId }) {
   const entry = (x: Issue) => (x.line || x.pass ? <button onClick={() => jump(x)}>{at(x) + x.msg}</button> : at(x) + x.msg)
   return (
     <div
-      className="shader"
+      className={inWorld ? 'shader world-open' : 'shader'}
+      onChange={e => { if (inWorld && e.target instanceof HTMLSelectElement) e.target.blur() }}
       onKeyDown={keys}
       onPointerUp={(e) => {
         if (e.target instanceof HTMLButtonElement) e.target.blur() // as the editor: G and Esc stay live after a click
       }}
       onDrop={(e) => {
+        if (inWorld) return
         const f = e.dataTransfer.files[0]
         if (!f || !/\.(glsl|frag|txt)$/i.test(f.name)) return // audio: the document's drop plays it
         e.preventDefault()
@@ -531,7 +566,24 @@ function Open({ id }: { id: SceneId }) {
       }}
     >
       <aside className="stack">
-        <header>
+        <header className="world-nav">
+          {world < 0 ? <>
+            <button disabled={starting || doc.layers.length >= LAYERS_MAX} onClick={() => addWorld(false)}>+ World</button>
+            <button disabled={starting || doc.layers.length >= LAYERS_MAX} onClick={() => addWorld(true)}>
+              {starting ? 'Loading…' : 'Night Shift'}
+            </button>
+          </> : <>
+            {toys.length ? <button aria-pressed={!inWorld} onClick={() => showWorld(false)}>Shader</button>
+              : <button onClick={() => director.cut(edit.newShader(NEW).id)}>New shader</button>}
+            <button aria-pressed={inWorld} onClick={() => { setEye(undefined); showWorld(true) }}>World</button>
+          </>}
+          {inWorld && <>
+            <button onClick={edits.undo}>Undo</button>
+            <button onClick={edits.redo}>Redo</button>
+            <button onClick={close}>Close</button>
+          </>}
+        </header>
+        <header className="shader-tools">
           <b title={doc.name}>Shader · {doc.name}</b>
           {toys.length > 0 && (
             <select className="target" aria-label="Layer" title="The layer whose shader this edits" value={layer} onChange={(e) => target(+e.target.value)}>
@@ -566,6 +618,7 @@ function Open({ id }: { id: SceneId }) {
           </button>
         </header>
         <SceneHead id={id} say={say}>
+          {!inWorld && <>
           <button title="Download the code as a .glsl file" onClick={() => exportFile()}>
             Export
           </button>
@@ -601,6 +654,7 @@ function Open({ id }: { id: SceneId }) {
               ))}
             </select>
           )}
+          </>}
         </SceneHead>
         {!import.meta.env.DEV && (
           <header className="remote" title={`Remote AI: ${LINK[shown]}`}>
@@ -633,6 +687,8 @@ function Open({ id }: { id: SceneId }) {
             {note.text}
           </p>
         )}
+        {inWorld && <World key={`world-${id}`} id={id} layer={world} />}
+        <div className="shader-tools">
         <div className="tabs">
           {field.tabs.map((t) => {
             const on = lit.includes(t), seen = peek === t.name
@@ -725,6 +781,7 @@ function Open({ id }: { id: SceneId }) {
             </span>
           ))}
         </pre>
+        </div>
         <Stats key={id} id={id} />
       </aside>
       <div ref={cell} />

@@ -66,6 +66,7 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
   const present = modelComposite()
   const night = spec.stage === 'night-shift' ? nightMotion() : undefined
   let view = spec.shots[0]
+  let destination = 0, traveling = false
   let manual = false
   let disposed = false
   // Request identity is the generation token, even when two loads target the same ID.
@@ -141,8 +142,8 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     })
   }
 
-  function frame(aspect: number) {
-    return fitShot(worldBounds(actors.values()), aspect, spec.shots[0])
+  function frame(aspect: number, shot = spec.shots[0]) {
+    return fitShot(worldBounds(actors.values()), aspect, shot)
   }
 
   function pose(instances: WorldInstance[], motion: ReturnType<ReturnType<typeof nightMotion>> | undefined) {
@@ -171,6 +172,8 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
 
   function drawFrame(f: FrameInput, bass: number, drop: number) {
     const step = travel(spec, f.time, f.sync, manual)
+    destination = step.to
+    traveling = step.progress < 1
     const motion = night?.(step, f.dt, bass, drop)
     const shot = motion?.shot ?? step.shot
     view = shot
@@ -255,5 +258,6 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     stage.dispose()
   }
   return { draw, dispose, load, edit, frame, cancel, clips: (id: string) => actors.get(id)?.clips,
+    get destination() { return destination }, get traveling() { return traveling },
     get view() { return view }, manual: () => { manual = true }, get spec() { return spec } }
 }

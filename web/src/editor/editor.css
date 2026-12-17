@@ -178,8 +178,20 @@
 .stack header + header {
   margin-top: 6px;
 }
-.stack .layer > .head > span {
+.editor .stack header + header,
+.stack .layer > .head {
+  flex-wrap: wrap;
   font-size: 12px;
+}
+.editor .stack header + header button {
+  flex-shrink: 0;
+}
+.stack .layer > .head > span {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.stack .layer > .head select {
+  flex: 1;
 }
 /* The selected layer (open) and effect: what Delete and Alt+↑/↓ act on. */
 .stack .layer {
@@ -354,4 +366,145 @@
   letter-spacing: 0.08em;
   text-align: center;
   color: #fff;
+}
+
+/* Keep shader text and its undo history mounted while the World inspector is open. */
+.shader div.shader-tools {
+  display: contents;
+}
+.shader.world-open .shader-tools {
+  display: none;
+}
+.shader.world-open {
+  grid-template-columns: clamp(320px, 29vw, 410px) minmax(0, 1fr);
+}
+.shader.world-open > aside {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff2e transparent;
+}
+.shader .world-nav {
+  flex-wrap: wrap;
+}
+.world-open .world-nav button:last-child {
+  margin-left: auto;
+}
+.world {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+  accent-color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.world-title,
+.world-actions,
+.world-line,
+.world-light {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.world-title {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 9px 0 2px;
+  margin-top: 4px;
+}
+.world-title strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.world-title span {
+  color: var(--accent);
+}
+.world-actions {
+  flex-wrap: wrap;
+}
+.world-line select,
+.world-actions > *,
+.world-light > div {
+  flex: 1 0 auto;
+}
+.world-line select,
+.world-light > div {
+  flex-basis: 0;
+  min-width: 0;
+}
+.world-actions button {
+  white-space: nowrap;
+}
+.stack :is(.world, .world-nav) button:enabled:hover {
+  background: var(--raise);
+  border-color: var(--ink-3);
+}
+.stack :is(.world, .world-nav) button[aria-pressed="true"],
+.stack .world .travel:enabled {
+  background: var(--accent-bg);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+.world fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.world fieldset:disabled {
+  opacity: .6;
+}
+.world-slider,
+.world-vector {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  grid-template-columns: 55px minmax(0, 1fr) 60px;
+}
+.world-vector {
+  grid-template-columns: 55px repeat(3, minmax(0, 1fr));
+}
+.world-vector label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink-3);
+}
+.world input[type="number"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #161616;
+  color: var(--ink);
+  font: inherit;
+  text-align: right;
+}
+.world input[type="number"]::-webkit-inner-spin-button {
+  display: none;
+}
+.world input[type="color"] {
+  padding: 0;
+  border: none;
+  background: none;
+  width: 32px;
+  cursor: pointer;
+}
+.world input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 3px;
+}
+@container (max-width: 255px) {
+  .world-vector {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .world-vector > span {
+    grid-column: 1 / -1;
+  }
 }

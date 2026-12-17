@@ -2,7 +2,7 @@ import { nightMotion } from './night'
 import { flashGate } from '../gl/post'
 import { describe, expect, it } from 'vitest'
 import { ZERO_SYNC } from '../audio/sync'
-import { parseWorld, type WorldSpec } from './spec'
+import { duplicateInstance, parseWorld, type WorldSpec } from './spec'
 import { createTravel, fitShot, shotClipping, shotPosition } from './travel'
 
 const digest = '1'.repeat(64)
@@ -23,6 +23,17 @@ const makeWorld = (): WorldSpec => ({
 })
 
 describe('T1 persisted World data', () => {
+  it('duplicates a hidden runner as a visible independent model with the same digest and clip', () => {
+    const world = makeWorld()
+    const item = world.instances[1]
+    const copy = duplicateInstance(item)
+    expect(copy.id).not.toBe(item.id)
+    expect(copy.role).toBeUndefined()
+    expect(copy).toMatchObject({ visible: true, digest, clip: 1, translation: [0, 0, 0] })
+    expect(item.translation).toEqual([-2, 0, 0])
+    expect(parseWorld({ ...world, instances: [item, copy] }).assets).toEqual([digest])
+  })
+
   it('round-trips the ordered cast, transforms, visibility, clip and Night Shift role', () => {
     const world = makeWorld()
     const persisted = JSON.parse(JSON.stringify(world))

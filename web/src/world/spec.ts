@@ -137,6 +137,16 @@ export function parseWorld(x: unknown, at = 'world'): WorldSpec {
   }
 }
 
+/** Share the GLB, never the stage choreography. Offset the copy towards the origin. */
+export function duplicateInstance(item: WorldInstance): WorldInstance {
+  const copy = structuredClone(item)
+  delete copy.role
+  copy.id = crypto.randomUUID()
+  copy.visible = true
+  copy.translation[0] += copy.translation[0] > 0 ? -2 : 2
+  return copy
+}
+
 export function emptyWorld(): WorldSpec {
   const shot: Shot = { target: [0, 1, 0], yaw: 0, pitch: 10, radius: 6, fov: 45 }
   return {

@@ -572,7 +572,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       // look (hot()) only while it is above its stock light, off (fade 1) until then (S3d)
       if (n.ref === 'native/world' && !gen?.world) return fail('Expected a World layer')
       const native = (def as NativeDef).create(gl, own?.size, gen?.world && {
-        id, gpu, spec: gen.world, notify: () => { if (!own && store.getSnapshot().edited === id) rerender() },
+        id, gpu, spec: gen.world, notify: () => { if (!own && store.getSnapshot().edited === id) refreshWorld() },
       })
       return { def, native, u, events, passes: [], w: 0, h: 0, frames: 0, images: null, lim: own ? undefined : native.hot ? limiter(held, 1) : def.id === 'native/video' ? limiter(held) : undefined }
     }
@@ -1137,6 +1137,7 @@ export function live(id: SceneId): Live {
 export const tile = (doc: SceneDoc, w: number, h: number): Live => gpu.run(doc.id, () => create(doc.id, { doc, size: [w, h] }))
 
 const edited = () => live(store.getSnapshot().edited)
+const refreshWorld = () => store.patch({ worldRev: store.getSnapshot().worldRev + 1 })
 const rerender = () => store.patch({ editRev: store.getSnapshot().editRev + 1 })
 /** A structural edit (design E6): the doc changes, `sync` mirrors that one op on the running scene, the panel
  *  re-renders once. Returns what the op returned (a removed node or layer, the old gen or blend); false: refused,
@@ -1239,7 +1240,7 @@ export const panel = {
       gpu.run(l.doc.id, () => l.world(layer)!.edit(spec))
       edit.setWorld(l.doc, layer, spec)
       trackDraft(l.doc.id, l.doc)
-      rerender()
+      refreshWorld()
     }
     try {
       apply(clean)

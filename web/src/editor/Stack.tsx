@@ -4,6 +4,7 @@ import { newLayer } from '../edit'
 import { live, panel } from '../gl/live'
 import { store } from '../store'
 import { Fx, FxOptions, LayerHead, LayerParams, LayerPick, Meters } from '../ui/Panel'
+import { World } from './World'
 import { adjustForSource, dragged, insertIndex, MIME } from './dnd'
 import { clampSel, muteMask, type Sel } from './layers'
 
@@ -142,7 +143,7 @@ export function Stack({ id, sel, select, tried, children }: { id: SceneId; sel: 
               <button
                 aria-label="Duplicate layer"
                 title="Duplicate"
-                disabled={layers.length >= LAYERS_MAX}
+                disabled={!!l.world || layers.length >= LAYERS_MAX}
                 onClick={() => panel.insertLayer(structuredClone(l), i + 1) && select({ layer: i + 1, fx: null })}
               >
                 ⧉
@@ -150,6 +151,7 @@ export function Stack({ id, sel, select, tried, children }: { id: SceneId; sel: 
             </LayerHead>
             {i === s.layer && (
               <>
+                {l.world && <World id={id} layer={i} />}
                 <LayerParams i={i} l={l} />
                 <Fx path={{ layer: i, node: 'gen' }} n={l.gen} />
                 {l.fx.map((n, k) => (

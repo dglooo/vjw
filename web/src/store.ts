@@ -26,6 +26,7 @@ export interface UiSnapshot {
   debugSync: { med: number; p95: number; toConfident: number | null; confidence: number; hits: Record<Drum, number>; bands: Record<string, number> } | null
   // The effects panel (design E6, contract CP5):
   panel: boolean // open (key E)
+  worldRev: number // World controls update without remounting the layer stack during a drag
   editRev: number // +1 per structural edit: the panel re-renders on it, never per frame
   edited: SceneId // the scene it edits: the current one, the incoming one during a fade
   sceneGenre: PresetId | null // that scene's genre profile (doc.ts `genre`), null: none; app.ts puts it in force under no hand pick
@@ -71,7 +72,7 @@ export interface UiSnapshot {
 let snap: UiSnapshot = {
   devices: [], source: null, needsStart: true, sceneName: '', bpm: 0, confident: false,
   hold: false, recording: false, quality: '60-adaptive', scale: 1, drops: 0, compiling: null, debug: null, debugSync: null,
-  panel: false, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
+  panel: false, worldRev: 0, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
   editor: false, shader: false, cameras: [], camera: null, camLive: false, camVideo: true, camError: null, camFail: null,
   clip: false, clipHint: false, muted: [], text: true, camOverlay: false, camLook: '', camPoints: false, ptsError: null, armedSet: null, cue: '', browse: false,
   analysisView: false, autopilot: AUTOPILOT, due: Infinity, notice: null, profile: 'light', profilePicked: false, reactOff: [],
