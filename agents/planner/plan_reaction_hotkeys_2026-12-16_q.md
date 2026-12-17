@@ -48,7 +48,8 @@ The lead fills this table. UNKNOWN is never PASS. A PASS needs runner evidence: 
 | S4.2b `react-keys` K1 + K2 | PASS | lead | 758cde4 (S4.2b = 66c110d, Sonnet): gates 1406/1406; `react-keys` exit 0 (11 checks incl. `chip`) + 4 controls via `--mutant` (editorOn, editorKey, editorBack, chip) exit 0, each caught (`scratchpad/overlay-runner/hotkeys-s42b-lead/`) | closes the built-coverage K1 + K2 gaps; editorBack mutant is a latch (drift note, part `_s` K1) |
 | CP5 `points-sum` | PASS | lead | 42bee04 (S5.1 = 404afe1, Sonnet): gates 1406/1406; `points-sum` ×3 exit 0 (maxSteps 3 = the 0.5 s gap bound, minGap .5, g1/g2/g3/reached true, 0 errors) + `--control` exit 0 (gCaught, minGap .017) (`scratchpad/overlay-runner/hotkeys-cp5/`); tag `hotkeys-cp5` | frame time reported only: p95 33.4 ms with points on (G7) |
 | S6 gates | PASS | lead | 758cde4: `npm run lint` 0, `tsc -b --force` 0, `vitest run --maxWorkers=4` 1406/1406 | |
-| S6 AV QA | UNKNOWN | tester | | |
+| S6 AV QA | PASS (automated scope) | tester | `agents/tester/avqa_reaction_hotkeys_2026-12-17.md` (14 PASS / 1 FAIL waived / 4 UNKNOWN; 1406/1406 re-run at 82a1303) | M-RG1 waived (CP0, hardening); T-RK2d bad input waived (flashGate unit tests + T-OFF1, hardening); matrix text I-3..I-6 accepted |
+| S7 user: M-RK1, M-RK2, M-RK3 | UNKNOWN | the user | | S5.2 (T-LG1b) only if M-RK1 says late |
 | S7 user (M-RK1, M-RK2, M-RK3; no stills) | UNKNOWN | the user | part `_d` | |
 
 With the record the lead also notes: `react-8hz-level` = built / no scene (M-RG5); D13 = stays / lever (M-RG6); M-RG1 = none / HOLD.

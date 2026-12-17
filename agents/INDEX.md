@@ -78,6 +78,7 @@
 - `agents/tester/avqa_rave_lasers.md` — RL S6 AV QA (2026-11-15): FAIL literal 16/10/6; dispositions in STATE. Current.
 - `agents/tester/avqa_camera_cp1.md` — camera CP1 AV QA (2026-11-15): FAIL on §4.1 literal → PASS after the GPU-idle re-run. Current.
 - `agents/tester/avqa_camera_overlay_2026-12-16.md` — camera overlay S6 AV QA (2026-12-16): 32 PASS / 0 FAIL / 2 UNKNOWN; lead: PASS with waivers. Current.
+- `agents/tester/avqa_reaction_hotkeys_2026-12-17.md` — reaction hotkeys S6 AV QA (2026-12-17): PASS on automated scope (14/1 waived/4 user); lead waivers M-RG1, T-RK2d. Current.
 - `agents/research/research_dnb_wave4.md` — DnB wave 4 S1 research (2026-11-15, 117 lines): Neuro Serpent (refs, tube techniques, cheap chrome, reuse; no depth buffer) + Amen Shatter (Amen rhythm, slicing techniques, history ring limit); signal gaps; reuse table + licences. Fresh.
 - `agents/research/_adhoc/scene_origins_2026-11-15.md` — editor library origin map (108 defs, 88 scenes → MilkDrop / TD / ISF donors / Ours / Camera) + the mechanical rule. Fresh.
 - `agents/planner/plan_editor_origins.md` — Tier-2 plan (2026-11-15): editor library grouped by origin (Mine · Ours · TouchDesigner · MilkDrop · ISF/Shadertoy · Camera), one coder step. Current.
