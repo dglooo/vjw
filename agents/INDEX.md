@@ -179,3 +179,4 @@
 - `agents/creative-director/probes_wildform_direction.md` — Independent AI visual preferences at .31, .54 and .68.
 - `agents/architecture-skeptic/challenge_wildform_direction.md` — S2 Wildform camera review, six S3 checks.
 - `agents/test-architect/tests_wildform_direction.md` — S3 Wildform camera evidence and falsifications.
+- `agents/creative-qa/critique_wildform_direction.md` — Camera framing and actual drop flash review, S3 bc0050f.
