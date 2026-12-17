@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-18** — First Light shipped locally on feature/world3d at 0cfb514, tag first-light-1. M4 Chrome 720p 16.8 ms p95, 0/480 late, GL error 0. Gates exit 0, 1504 tests. Sent preview GIF and final original 174 BPM FirstLight.mp4 via Telegram. See scratchpad/breakline/{main,approved,capture}.
+- **2026-12-18** — First Light merged as 0cfb514. Same coder preparing a scratch-only real file check. S1.2 native and library candidate at 8820b06. Both tasks retain isolated verification.
+- **2026-12-18** — Scene coder returned First Light f8befeb. Lead worktree gates passed 1498 tests. Rendered the final scene and preview track in scratchpad/breakline/approved. S1.2 integration coder active in wfdir-wire. Next land the new scene and check on main.
 - **2026-12-18** — S1.1 integrated e144db9. Main web npm run lint && npm run typecheck && npm test exit 0, 1502 tests. Chrome proof.mjs check exit 0. See scratchpad/wd-live/step1. S1.2 coder takes wfdir-wire for flight, library and operator proof.
 - **2026-12-18** — S1.1 coder returned e144db9 with frozen B controller interface, authored shots and independent unit tests. Lead verifying. Sent First-Light.gif to the user from scratchpad/breakline/capture, 8.28 s with controlled 174 BPM cues.
 - **2026-12-18** — S1.1 controller coder in wfdir-model. Reviewed 16 provisional First Light frames. Hero flight works. Refining the high-altitude water pattern and highlights on the sails and sun.
