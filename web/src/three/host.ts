@@ -130,19 +130,26 @@ function make(gl: WebGL2RenderingContext, S: Spike) {
     const full = S.diff ? glState(gl) : null
     const before = glState(gl, keys)
     S.entry++
+    let R = renderer
+    const skip = name === 'ctor' && S.skipCtorReset
     try {
       renderer?.resetState()
-      const r = fn()
-      const R = renderer ?? (r as InstanceType<typeof WebGLRenderer>)
-      if (name === 'ctor' && S.skipCtorReset) return r
-      R.resetState()
-      const left = full && diff(full, glState(gl))
-      restore(gl, before)
-      if (full) S.diffs.push({ name, needed: Object.keys(left!), d: Object.fromEntries(Object.entries(diff(full, glState(gl))).map(([k, v]) => [k, v.map(label)])) })
-      return r
+      const result = fn()
+      R ??= result as InstanceType<typeof WebGLRenderer>
+      return result
     } finally {
-      S.entry--
-      if (full && name === 'ctor' && S.skipCtorReset) S.diffs.push({ name, needed: [], d: Object.fromEntries(Object.entries(diff(full, glState(gl))).map(([k, v]) => [k, v.map(label)])) })
+      try {
+        let left: string[] = []
+        try {
+          if (!skip) R?.resetState()
+          if (full && !skip) left = Object.keys(diff(full, glState(gl)))
+        } finally {
+          if (!skip) restore(gl, before)
+        }
+        if (full) S.diffs.push({ name, needed: left, d: Object.fromEntries(Object.entries(diff(full, glState(gl))).map(([k, v]) => [k, v.map(label)])) })
+      } finally {
+        S.entry--
+      }
     }
   }
 
