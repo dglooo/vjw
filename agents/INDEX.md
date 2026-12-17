@@ -159,3 +159,6 @@
 - `agents/architecture-skeptic/skeptic_world3d.md` — World3D independent challenge and recheck.
 - `agents/test-architect/matrix_world3d.md` — World3D B T1–11 S3 and deferred checks.
 - `agents/creative-qa/qa_world3d.md` — Night Shift spike review.
+- `agents/research/research_world3d_integration.md` — World3D G/L runtime, storage, recovery seams.
+- `agents/planner/plan_world3d.md` — World3D B S4 steps and gate record.
+- `agents/test-architect/coverage_world3d.md` — S4 coverage and additional subcases.

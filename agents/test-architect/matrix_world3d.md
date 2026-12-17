@@ -30,3 +30,8 @@ S3: T1–T4, T7, T9–T11; capture A–D, SHA, command/exit, renderer, hardware,
 Deferred before S4/S5: T5 quota/reachability and portable bundle round-trip; T6 forced-loss quarantine/draft-marker fallback and remote World refusal; T8 one/ten capped scenes, 128 MiB import and 80 MiB library ceilings, memory/stall A/B. Also verify old document regression and repeated reload/disposal.
 
 Coverage verdict: COVERED (R1–R6; deferred checks are explicitly not S3 PASS criteria).
+
+## §4 Lead amendment 2026-12-17
+All step-specific subcases in coverage_world3d.md are binding. 80 MiB is the B workload, not a B library cap.
+- T12 R5 S2.1 and S3.4. Exercise both transports with tiny and capped sentinels for get/open/put/save/version/restore. Expect fixed refusal before reading bytes, no payload or edits, unchanged dirty/revision, metadata-only list. Check ordinary shader replies.
+- T13 R1/R5 S3.1–4. Create World in G, edit in L, check scalar updates without reparse, uninterrupted animation, shared leases, save race dirty retention, undo/redo and switch reset. Require all assertions in Chrome and history logic in Vitest.

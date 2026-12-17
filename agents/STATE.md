@@ -3,6 +3,14 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — Coverage gaps resolved by lead T12 remote and T13 history + binding subcases. S5 S1.1 starts.
+- **World3D 2026-12-17** — S4 plan 16 steps CP1 demo CP2 storage/recovery CP3 G/L. Independent coverage requested.
+- **World3D 2026-12-17** — Superseding preflight 63b3a56 fixed type shadowing. Lint, typecheck, lead npm test 1406 and browser command as above exit 0. 500/146ms, +498MiB, 14 fixed refusals. See scratchpad/world3d/preflight/findings.md.
+- **World3D 2026-12-17** — Preflight final 499958b node scripts/world3d-preflight.mjs /Users/shaixee/Codered/Veejay-Wizard/scratchpad/world3d/preflight exit 0. 517ms export 139ms import peak RSS 1.65 GB. Both C4 sizes 7 refusals no reads or mutation. 80 MiB B load fixture only, 128 MiB portable cap.
+- **World3D 2026-12-17** — B preflight a8a9f9a exit 0. 1/10 docs 1 ms cold, off-thread 10×8 MiB export 510ms import 143ms, p95 ≤16.8 ms. C4 sentinel absent. S4 planner starts.
+- **World3D 2026-12-17** — Integration research done. Lead decision G enters shared World controls also available via L. Keep existing shader path.
+- **World3D 2026-12-17** — Researcher mapping integration seams for S4 in parallel with independent preflight.
+- **World3D 2026-12-17** — S3 APPROVED by user «Выглядит заебись». Proceed B. Isolated preflight C3–4 dispatched before S4.
 - **World3D 2026-12-17** — S3 USER GATE pending. Lead 86fe759 node scripts/world.mjs exit 0 M4 720p p95 16.7 ms, GPU p95 9.59 ms, 101 switches, 16 resizes, no late intervals. scratchpad/world3d/lead-run.log. After approval close C3–4 preflight for B then S4 planning. No spike merge.
 - **World3D 2026-12-17** — S3 isolated 86fe759. Lead npm run lint && npm run typecheck && npm test exit 0 (1410/1410). QA recheck C4 accepted on raw traces. Sheet sent. Lead Chrome rerun in progress.
 - **World3D 2026-12-17** — QA C1–3 accepted, C4 recheck requested with travel.json. Spike harness 86fe759 node scripts/world.mjs exit 0, M4 Chrome 720p p95 16.8ms.
