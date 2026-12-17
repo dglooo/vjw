@@ -22,7 +22,7 @@ One fresh frontend-coder worktree per unchecked step in listed order. Each depen
 Invoke the `ponytail` skill (full) before writing code.
 world/spec.ts, world/travel.ts, world/world.test.ts. Include persisted Night Shift role metadata for S1.5. Validate v1 stable unique IDs, digest references, ≤2 instances, finite transforms, positive scale, visibility, clip, two bounded shots and lights. Adapt spike travel to fit aspect and near/far, shortest yaw and eased monotone interpolation. Start A, alternate manually or once per confident new 8-bar boundary. Latch 4 bars, 6 s manual unlocked. Finish on lost lock. Ignore busy, duplicate and missed cues. T1/T2 reject invalid data before mutation and replay deterministic streams incl. wrapping and silence. Chrome check compares start/end lens and mid-travel continuity.
 
-### [ ] S1.2 Embedded asset boundary
+### [x] S1.2 Embedded asset boundary
 Invoke the `ponytail` skill (full) before writing code.
 three/worldAsset.ts, three/worldAsset.test.ts. Extend spike worldAsset checks before parse to all GLB v2 lengths, graphs, views, accessor/index ranges, expanded/animation budgets, PNG/JPEG dimensions and aggregate costs across instances. Use integration research §5 spike limits as starting ceilings. Reject sparse/unsupported data, extensions, URIs and external decoders. Permit only loader-created image blobs. Preserve mapped PBR, skin and transform clips. Ignore imported cameras/lights and forbid material animation. T4 corrupt and boundary fixtures, file/reason/remedy errors. Chrome check mapped clip loads, bad sidecar emits zero requests.
 
