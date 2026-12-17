@@ -158,3 +158,4 @@
 - `agents/system-designer/design_world3d.md` — S2 A/B World layer.
 - `agents/architecture-skeptic/skeptic_world3d.md` — World3D independent challenge and recheck.
 - `agents/test-architect/matrix_world3d.md` — World3D B T1–11 S3 and deferred checks.
+- `agents/creative-qa/qa_world3d.md` — Night Shift spike review.

@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S3 USER GATE pending. Lead 86fe759 node scripts/world.mjs exit 0 M4 720p p95 16.7 ms, GPU p95 9.59 ms, 101 switches, 16 resizes, no late intervals. scratchpad/world3d/lead-run.log. After approval close C3–4 preflight for B then S4 planning. No spike merge.
+- **World3D 2026-12-17** — S3 isolated 86fe759. Lead npm run lint && npm run typecheck && npm test exit 0 (1410/1410). QA recheck C4 accepted on raw traces. Sheet sent. Lead Chrome rerun in progress.
+- **World3D 2026-12-17** — QA C1–3 accepted, C4 recheck requested with travel.json. Spike harness 86fe759 node scripts/world.mjs exit 0, M4 Chrome 720p p95 16.8ms.
+- **World3D 2026-12-17** — Spike 86fe759 on spike/world3d, unmerged. Night Shift stills and timing in scratchpad/world3d/spike. Independent visual review started.
 - **World3D 2026-12-17** — S2 matrix T1–T11 complete. S3 build isolated on spike/world3d. Next creative QA then user stills.
 - **World3D 2026-12-17** — Recheck cleared C1. LEAD PICK B, separate IndexedDB blobs by digest to avoid getAll playback and edit payload costs, explicit portable bundle. C2 S3, C3–4 pre-S4. Matrix next.
 - **World3D 2026-12-17** — Designer rev 2 covers C1–C4. Independent recheck requested. S3 GL restoration on mapped draws and throws.
