@@ -9,6 +9,7 @@ function fakeGl() {
   const impl: Record<string, (...a: never[]) => unknown> = {
     getParameter: (p: string) => (p.startsWith('TEXTURE_BINDING') || p === 'SAMPLER_BINDING' ? (st[unitKey(p)] ?? null) : (st[p] ?? 0)),
     getIndexedParameter: () => null,
+    isTexture: () => false,
     isEnabled: (c: string) => !!st[`en:${c}`],
     enable: (c: string) => (st[`en:${c}`] = true),
     disable: (c: string) => (st[`en:${c}`] = false),
@@ -52,6 +53,14 @@ describe('glstate (S1-T instrument 1)', () => {
     expect(gl.getParameter(gl.ACTIVE_TEXTURE)).toBe('TEXTURE05')
     restore(gl, a)
     expect(gl.getParameter(gl.ACTIVE_TEXTURE)).toBe('TEXTURE05')
+  })
+
+  it('T6 never rebinds a deleted history ring left in a Chrome array binding', () => {
+    const gl = fakeGl()
+    const key = 'unit1.TEXTURE_2D_ARRAY'
+    const snapshot = new Map([[key, {} as WebGLTexture]])
+    restore(gl, snapshot)
+    expect(glState(gl, [key]).get(key)).toBeNull()
   })
 
   it('labels GL objects by identity, values as they are', () => {

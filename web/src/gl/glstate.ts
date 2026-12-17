@@ -66,7 +66,12 @@ const FIELDS: Field[] = [
     ...TEX.map(([target, binding]): Field => ({
       key: `unit${u}.${target}`,
       get: (gl) => (gl.activeTexture(gl.TEXTURE0 + u), p(gl, binding)),
-      set: (gl, v) => (gl.activeTexture(gl.TEXTURE0 + u), gl.bindTexture(gl[target], v as WebGLTexture | null)),
+      set: (gl, v) => {
+        gl.activeTexture(gl.TEXTURE0 + u)
+        // Chrome can report Echo's deleted warm-up ring in TEXTURE_BINDING_2D_ARRAY.
+        const tex = v as WebGLTexture | null
+        gl.bindTexture(gl[target], target === 'TEXTURE_2D_ARRAY' && tex && !gl.isTexture(tex) ? null : tex)
+      },
     })),
     { key: `unit${u}.SAMPLER`, get: (gl) => (gl.activeTexture(gl.TEXTURE0 + u), p(gl, 'SAMPLER_BINDING')), set: (gl, v) => gl.bindSampler(u, v as WebGLSampler | null) } satisfies Field,
   ]).flat(),
