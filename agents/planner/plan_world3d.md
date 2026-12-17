@@ -18,7 +18,7 @@ Run `npm run dev` in web. Use a fresh Chrome profile on localhost.
 ## Steps
 One fresh frontend-coder worktree per unchecked step in listed order. Each depends on its predecessor. Paths relative to web/src unless prefixed web/. New filenames are proposals. Ask graphify first. Keep edits ≤5 KiB per write. Add named Vitest cases alongside logic. For each step the lead runs `npm run lint && npm run typecheck && npm test` from web plus its Chrome check before advancing. Record SHA, command, exit and path in scratchpad/world3d/s5/. Reuse the same runner between steps. Early checks can use Vite module fixtures until the UI lands.
 
-### [ ] S1.1 World data and travel
+### [x] S1.1 World data and travel
 Invoke the `ponytail` skill (full) before writing code.
 world/spec.ts, world/travel.ts, world/world.test.ts. Include persisted Night Shift role metadata for S1.5. Validate v1 stable unique IDs, digest references, ≤2 instances, finite transforms, positive scale, visibility, clip, two bounded shots and lights. Adapt spike travel to fit aspect and near/far, shortest yaw and eased monotone interpolation. Start A, alternate manually or once per confident new 8-bar boundary. Latch 4 bars, 6 s manual unlocked. Finish on lost lock. Ignore busy, duplicate and missed cues. T1/T2 reject invalid data before mutation and replay deterministic streams incl. wrapping and silence. Chrome check compares start/end lens and mid-travel continuity.
 

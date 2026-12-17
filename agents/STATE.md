@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S1.1 d701bc5 merged. Lead web npm run lint && npm run typecheck && npm test 1433, node ../scratchpad/world3d/s5/11/camera.mjs exit 0 Chrome 361 samples. S1.2 next.
 - **World3D 2026-12-17** — Coverage gaps resolved by lead T12 remote and T13 history + binding subcases. S5 S1.1 starts.
 - **World3D 2026-12-17** — S4 plan 16 steps CP1 demo CP2 storage/recovery CP3 G/L. Independent coverage requested.
 - **World3D 2026-12-17** — Superseding preflight 63b3a56 fixed type shadowing. Lint, typecheck, lead npm test 1406 and browser command as above exit 0. 500/146ms, +498MiB, 14 fixed refusals. See scratchpad/world3d/preflight/findings.md.
