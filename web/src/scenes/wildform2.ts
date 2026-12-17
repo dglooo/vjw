@@ -11,6 +11,7 @@ import { bodies } from './wildformData'
 
 export function flight() {
   let from = 0, to = 0, age = 0, duration = 0, slot = NaN, held = false
+  let dropFlight = false, pendingDrop = false
   return (dt: number, sync: Sync, drop: boolean, hold: number) => {
     age += dt
     const bar = Math.floor(sync.bar)
@@ -19,7 +20,11 @@ export function flight() {
     else if (!Number.isFinite(slot) || bar < slot) slot = bar
     const left = grid ? (slot + hold - sync.bar) * 240 / sync.bpm : 2.5 * hold - age
     const ready = age >= duration + 0.65
-    if (ready && ((drop && !held) || left <= 0)) {
+    // A one-frame drop outranks the timer. Finish a scheduled flight, then skip its resting hold.
+    if (drop && !held && (!dropFlight || ready)) pendingDrop = true
+    if ((pendingDrop && age >= duration) || (ready && left <= 0)) {
+      dropFlight = pendingDrop
+      pendingDrop = false
       from = to
       to = (to + 1) % bodies.length
       duration = grid ? Math.min(1.9, Math.max(1.22, 210 / sync.bpm)) : 1.75

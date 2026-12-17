@@ -38,3 +38,23 @@ test('silent playback cycles and seeking backwards resets the bar reference with
   expect(step(2, { ...grid, bar: 1 }, false, 2).to).toBe(0)
   expect(step(4, { ...grid, bar: 3 }, false, 2).to).toBe(1)
 })
+
+test('a real drop preempts the resting hold just after a scheduled landing at 174 BPM', () => {
+  const step = flight()
+  const at = (dt: number, bar: number, drop = false) =>
+    step(dt, { confidence: .98, bar, beat: 4 * bar, bpm: 174 }, drop, 2)
+  at(0, 18)
+  expect(at(2.76, 20.01)).toMatchObject({ from: 0, to: 1, progress: 0 })
+  expect(at(1.23, 20.7).progress).toBe(1)
+  // The app's 174 BPM fixture realigns its beat grid at the drop, 1.76 scene seconds after takeoff.
+  expect(at(.53, 20.227, true)).toMatchObject({ from: 1, to: 2, progress: 0 })
+})
+
+test('an airborne scheduled change lands before acting once on a brief drop', () => {
+  const step = flight()
+  const at = (dt: number, drop = false) => step(dt, ZERO_SYNC, drop, 2)
+  expect(at(5)).toMatchObject({ to: 1, progress: 0 })
+  expect(at(.875, true)).toMatchObject({ to: 1, progress: .5 })
+  expect(at(.875)).toMatchObject({ from: 1, to: 2, progress: 0 })
+  expect(at(2.5)).toMatchObject({ to: 2, progress: 1 })
+})
