@@ -1,6 +1,7 @@
 import type { Binding } from '../bind'
 import type { LayerDoc, SceneDoc } from '../doc'
 import { SYN_BIND } from '../fx/syn'
+import { firstLightBind } from './flight'
 import { wildBind } from './wildformData'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
 
@@ -986,6 +987,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
       },
       fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
     }],
+  },
+  {
+    v: 1, id: 'builtin:breakline', name: 'First Light', star: true,
+    layers: [{ gen: { ref: 'native/breakline', bind: firstLightBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   // Neuro Serpent (W4 S3 spike, design_neuro_serpent.md Variant A + the L223 fallback; creative_neuro_serpent.md): one
   // open chrome band-tube coiling in lit fog; the build winds it, the drop whips it. The binds repeat the def
