@@ -46,7 +46,7 @@ editor/Shader.tsx, shaderfile.ts, world/remote.test.ts. Adapt preflight C4 befor
 Invoke the `ponytail` skill (full) before writing code.
 library.ts, worldAssets.ts, library.world.test.ts. Adapt preflight storage to v1-preserving vjw upgrade, blocked message, close/reopen on version change. Keep scenes.getAll asset-free. Validate restored bytes and digest. Commit scenes and new blobs together, publish only after completion. Delete/prune only unreachable assets across saved revisions and live draft/history leases. Protect concurrent tabs, defer deletion on uncertain ownership. T5 test shared digest, undo-only lease, deletion, quota abort and unchanged revision. Chrome check upgrade and racing tabs against real IndexedDB.
 
-### [ ] S2.3 Document and portable boundary
+### [x] S2.3 Document and portable boundary
 Invoke the `ponytail` skill (full) before writing code.
 doc.ts, library.ts, world/portable.ts. Parse exactly one optional World layer with S1.1. Validate before writes. Preserve legacy JSON. Adapt preflight off-thread portable codec, deduplicate embedded blobs, enforce 128 MiB before text read and on export with split remedy. Validate all scenes, decoded totals, hashes and bytes before one transaction. Refuse unresolved normal saves/exports. T1/T4/T5 cover missing keys, tampering, oversized file, last-row failure and clean round-trip in S2.4. Chrome check worker result and old file import.
 
