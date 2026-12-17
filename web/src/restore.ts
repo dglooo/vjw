@@ -86,10 +86,38 @@ export function restorePlan(lost: Lost, lib: { get(id: SceneId): SceneDoc | unde
   const marks = [...new Set([...lost.stage, ...flight])].filter((id) => lib.get(id))
   const notice = [
     'Графика перезапустилась после сбоя видеокарты.',
-    lost.safe ? 'Безопасный запуск.' : '',
+    lost.safe ? 'Безопасный запуск. Выберите сцену вручную.' : '',
     lost.missingDraft ? 'Не удалось восстановить черновик.' : '',
     marks.length ? `На доработку: ${marks.map((id) => lib.get(id)!.name).join(', ')}.` : '',
     lost.draft ? `Черновик отложен: ${lost.draft.name}.` : '',
   ]
   return { marks, park: lost.draft, view: 'all', notice: notice.filter(Boolean).join(' ') }
+}
+
+/** One context, one synchronous owner. Async work re-enters after each await.
+ *  Loss can precede the DOM event, so freeze the owner before another scene gets a turn. */
+export function gpuOwner(contextLost: () => boolean) {
+  const controller = new AbortController()
+  let flight: SceneId | undefined
+  function end() {
+    controller.abort()
+  }
+  function ended() {
+    if (!controller.signal.aborted && contextLost()) end()
+    return controller.signal.aborted
+  }
+  return {
+    signal: controller.signal,
+    end,
+    ended,
+    get flight() { return flight },
+    run<T>(id: SceneId, work: () => T): T {
+      if (ended()) throw controller.signal.reason
+      const prior = flight
+      if (prior !== undefined && prior !== id) throw Error('Another scene owns the GPU')
+      flight = id
+      try { return work() }
+      finally { if (!ended()) flight = prior }
+    },
+  }
 }

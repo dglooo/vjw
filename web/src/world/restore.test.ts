@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { SceneDoc } from '../doc'
-import { readLoss, recordLoss, restorePlan } from '../restore'
+import { gpuOwner, readLoss, recordLoss, restorePlan } from '../restore'
 
 const digest = 'a'.repeat(64)
 const shot = { target: [0, 1, 0] as [number, number, number], yaw: 20, pitch: 10, radius: 7, fov: 48 }
@@ -113,4 +113,33 @@ test('T6 no dirty draft needs no token or snapshot', () => {
   recordLoss(['a'])
   expect(writes).toEqual(['local:vjw.lost', 'local:vjw.losses'])
   expect(readLoss()).toEqual({ stage: ['a'] })
+})
+
+test('T6 nested GPU calls cannot change the owner and a failed entry releases it', () => {
+  const gpu = gpuOwner(() => false)
+  expect(() => gpu.run('preview', () => {
+    expect(gpu.run('preview', () => gpu.flight)).toBe('preview')
+    expect(() => gpu.run('live', () => {})).toThrow('Another scene')
+    expect(gpu.flight).toBe('preview')
+    throw Error('draw failed')
+  })).toThrow('draw failed')
+  expect(gpu.flight).toBeUndefined()
+  expect(gpu.run('next', () => gpu.flight)).toBe('next')
+})
+
+test.each(['event', 'before-event'])('T6 loss %s freezes the delayed owner and aborts late GPU work', async mode => {
+  let lost = false
+  const gpu = gpuOwner(() => lost)
+  const cancelled = vi.fn(), upload = vi.fn()
+  gpu.signal.addEventListener('abort', cancelled)
+  const pending = Promise.resolve().then(() => gpu.run('late', upload))
+  gpu.run('offstage', () => {
+    if (mode === 'event') gpu.end()
+    else lost = true
+  })
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  gpu.end()
+  expect(gpu.flight).toBe('offstage')
+  expect(upload).not.toHaveBeenCalled()
+  expect(cancelled).toHaveBeenCalledOnce()
 })

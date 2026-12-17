@@ -29,8 +29,8 @@ import { tiles } from './editor/tiles'
 import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
 import { caps, renderer } from './gl/caps'
-import { gl, gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
-import { builds, flashOnsets, live, panel, prepare, warm } from './gl/live'
+import { gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
+import { builds, flashOnsets, gpu, live, panel, prepare, warm } from './gl/live'
 import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
@@ -38,7 +38,6 @@ import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfil
 import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
 import { readLoss, recordLoss, restorePlan } from './restore'
-import { BUILTIN } from './scenes/builtin'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
 import { store } from './store'
@@ -73,7 +72,12 @@ setTransition(transition)
 // the start after it reads the record once: the view All, the show off those scenes, no compile-all, and once the
 // library is read their rework marks, the draft parked and the notice. G stays closed (nothing opens it at a start).
 const lost = readLoss()
+export const safeStart = !!lost?.safe
+let waitingForPick = safeStart
 if (lost) {
+  for (const id of lost.stage) library.quarantine.add(id)
+  if (lost.flight !== undefined) library.quarantine.add(lost.flight)
+  tiles.allow = id => !safeStart && !library.quarantine.has(id)
   // setView and mark update memory before attempting to persist to the possibly full store.
   try { library.setView('all') } catch (e) { console.warn('loss view', e) }
 }
@@ -86,21 +90,11 @@ export function resumeAi() {
   store.patch({ notice: null })
 }
 let onStage: Shot | null = null // the director's shot as the last frame left it
-let flight: SceneId | undefined // C16: the user scene whose build or warm-up compile is under way
-/** Names `id` in flight while the context lives; a built-in never (a warm-up never marks a built-in def). */
-const fly = (id: SceneId | undefined) => {
-  if (id !== undefined && !isBuiltin(id) && !gl.isContextLost()) flight = id
-}
-/** The build is over: `was` in flight again, unless the context was lost meanwhile (then the handler names it). */
-const land = (was?: SceneId) => {
-  if (!gl.isContextLost()) flight = was
-}
-let ended = false
 stage.addEventListener('webglcontextlost', () => {
-  ended = true
+  gpu.end()
   paused = true
   const ids = onStage ? [onStage.from, ...(onStage.to ? [onStage.to] : [])] : []
-  const fl = flight ?? tiles.flight() // else an editor tile's scene (backlog L69)
+  const fl = gpu.flight ?? tiles.flight() // else an editor tile's scene (backlog L69)
   const d = [...ids, fl].find((id) => id !== undefined && dirty.has(id))
   recordLoss(ids, fl, d === undefined ? undefined : docs.get(d))
 })
@@ -110,12 +104,18 @@ stage.addEventListener('webglcontextlost', () => {
 // either changes. A scene opened off it goes on from its place in the list (slot).
 let playLive = cam.live, playPts = store.getSnapshot().camPoints // the camera and switch states the director's playlist was made for
 const playlist = () => library.playlist((playLive = cam.live), (playPts = store.getSnapshot().camPoints))
-// After a loss the show starts off the scenes then on stage (their marks land once the library is read); none left:
-// off the built-ins starred by default (library.ts playlist's last fallback).
-const safe = (ids: readonly SceneId[]) => ids.filter((id) => !lost?.stage.includes(id))
-const first = safe(playlist())
-// The preset autopilot (user 2026-12-16) steps the scene on stage as ↓ does: its glide, never a hard jump.
-const director = createDirector(first.length ? first : safe(BUILTIN.filter((d) => d.star).map((d) => d.id)), { confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive, playPts), auto: () => store.getSnapshot().autopilot, presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1) })
+const manual = { ...store.getSnapshot().autopilot, mode: 'off' as const, presets: 0 }
+const director = createDirector(playlist(), {
+  confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive, playPts),
+  auto: () => safeStart ? manual : store.getSnapshot().autopilot,
+  presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1),
+})
+/** A compact loss marker has no suspects. Only a hand pick may start rendering. */
+export function startSafeScene(id: SceneId) {
+  if (!waitingForPick || !library.get(id)) return
+  director.cut(id)
+  waitingForPick = false
+}
 library.onChange(() => director.setPlaylist(playlist()))
 // The set list (setlist.ts, user 2026-11-20): the armed set's cues play in place of the playlist (director.arm), each
 // fading in with its own transition, preset and switches (frame()); ←/→ step through them, a time-code cue starts at its
@@ -126,7 +126,7 @@ let armedCues: readonly Cue[] | null = null
 let presetDue: Pick<Cue, 'scene' | 'preset'> | null = null // the cue a fade just began (or cutTo's pick), whose preset goes on once its scene is the edited one
 function rearm() {
   const i = store.getSnapshot().armedSet
-  const cues = (i === null ? undefined : library.sets()[i])?.cues.filter((c) => docs.has(c.scene) || library.get(c.scene))
+  const cues = (i === null ? undefined : library.sets()[i])?.cues.filter((c) => !safeStart && !library.quarantine.has(c.scene) && (docs.has(c.scene) || library.get(c.scene)))
   armedCues = cues?.length ? cues : null
   director.arm(armedCues)
   if (!armedCues) store.patch({ armedSet: null, cue: '' })
@@ -170,9 +170,8 @@ const warmUp = () => {
       const ids = library.playlist()
       await warm(ids.filter(isBuiltin), (n, of) => store.patch({ compiling: `compiling ${n}/${of}` }))
       for (const id of ids.filter((id) => !isBuiltin(id))) {
-        fly(id)
+        if (gpu.ended()) break
         await warm([id])
-        land()
       }
     })
     .then(() => store.patch({ compiling: null }))
@@ -254,7 +253,7 @@ export function setShader(on: boolean) {
 // Physical keys (e.code), so they work in any layout. Modifier chords stay the browser's (Cmd+F = Find), and a focused
 // picker or text field keeps its own keys.
 addEventListener('keydown', (e) => {
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (waitingForPick || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return
   // Nothing cuts away from the edited scene (2b S1): on the editor screens only L, G and Esc
   const { editor, shader } = store.getSnapshot()
@@ -544,8 +543,9 @@ function drain<T extends { t: number }>(q: T[]): T[] {
 }
 
 function frame(now: number) {
-  if (ended) return
+  if (gpu.ended()) return
   requestAnimationFrame(frame)
+  if (waitingForPick) return
   if (out.everyOtherFrame && tick++ % 2) return // 30: every other rAF; a skipped one does no work
   const start = performance.now()
   const s = mode === '60-adaptive' ? governor.scale : 1
@@ -683,11 +683,9 @@ function frame(now: number) {
   // Between fades: the next scene built, the others freed (E2). The editor holds, so no next scene (a ring costs 62 MB).
   // A user scene built ahead is the one in flight (C16).
   if (!shot.to) {
-    const next = store.getSnapshot().editor ? undefined : director.peek()
-    const was = flight
-    fly(next)
+    const next = safeStart || store.getSnapshot().editor ? undefined : director.peek()
     prepare(next === undefined ? [shot.from] : [shot.from, next])
-    land(was)
+    if (gpu.ended()) return
   }
   // S4.3: Auto-style. The built-ins' bindings are remapped through the active preset's map with a 2 s crossfade;
   // Auto off (or Default) is a fade back to {} — their own sources.
@@ -732,7 +730,7 @@ function frame(now: number) {
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
   // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact); a fade begun on the
   // drop's line already shows its change (director.drop)
-  if (!armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.drop(kickAt)
+  if (!safeStart && !armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.drop(kickAt)
   // S5.3: the live heat post pass (postFor at rest = identity: the engine skips it).
   const post = off ? REST : postFor(arrangeOut.heat, dropAt > 0 ? f.time - dropAt : Infinity, f.sync.beat, f.sync.bpm, f.sync.confidence)
   sources(f, src)
@@ -745,6 +743,7 @@ function frame(now: number) {
   analysis.off = off // every binding bypassed: a bound input reads its stored value (live.ts)
   const fs = off ? Object.assign(idle, f, IDLE_FRAME) : reactBands(rx, f, heardFrame) // what the scenes read; D4: the natives' band levels through the reactions
   if (store.getSnapshot().editor) tiles.frame(fs, src) // the library's bake (2b S3.3), its GPU work ahead of this frame's
+  if (gpu.ended()) return
   const id = shot.to ?? shot.from // the incoming scene as soon as a fade starts: the name shown, the scene edited
   const { doc, errors } = live(id)
   const snap = store.getSnapshot()

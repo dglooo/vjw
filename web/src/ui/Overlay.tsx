@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { director, meter, resumeAi, setEditor, setShader, settings, switchProfile } from '../app'
+import { director, meter, resumeAi, safeStart, startSafeScene, setEditor, setShader, settings, switchProfile } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allowCameras, selectCamera, setCamPoints, setVideo } from '../camera/camera'
@@ -195,6 +195,15 @@ export function Overlay() {
       {s.notice} <button onClick={resumeAi}>OK, resume remote AI</button>
     </p>
   )
+  if (safeStart && !s.edited) return (
+    <>
+      {notice}
+      <select className="start" aria-label="Choose a scene manually" value="" onChange={e => startSafeScene(e.target.value)}>
+        <option value="" disabled>Choose a scene manually</option>
+        {library.listed('all', 'all').map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </select>
+    </>
+  )
   // The editor screens have the whole window (2b S1) but the file transport, docked under them (user 2026-11-20), and
   // the loss notice (backlog L71: G is where the AI's pause bites)
   if (s.editor || s.shader)
@@ -325,7 +334,7 @@ export function Overlay() {
           </button>
           <PresetChip browse={s.browse} />
           <i className="sep" />
-          <AutoChip />
+          {!safeStart && <AutoChip />}
           <button className="icon" aria-pressed={s.hold} aria-label="Hold the scene" title="Hold this scene: the autopilot waits · Space" onClick={() => press('Space')}>
             <Icon name="lock" />
           </button>
@@ -353,7 +362,7 @@ export function Overlay() {
         </div>
 
         <div className="group" role="group" aria-label="Tools">
-          <SetMenu />
+          {!safeStart && <SetMenu />}
           <Midi />
           <Tool icon="text" label="Text" k="X" className="tool text" aria-pressed={s.text} title="Every text layer on / off · X" onClick={() => showText(!s.text)} />
           <Tool icon="cam" label="Camera" k="C" aria-pressed={s.camOverlay} title="The camera overlay on / off (its look: the Camera menu) · C" onClick={() => setCamOverlay(!s.camOverlay)} />

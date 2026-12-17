@@ -236,6 +236,8 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     const shows = (d: SceneDoc) => (w === 'trash' ? trash.has(d.id) : !trash.has(d.id) && (w === 'all' || marks[w].has(d.id)))
     return [...builtin.values(), ...user.values()].filter((d) => shows(d) && (g === 'all' || GROUPS[g](d))).sort(byName)
   }
+  // Runtime exclusion survives mark edits, the Rework view and the last-resort playlist.
+  const quarantine = new Set<SceneId>()
   /** The autopilot's and ←/→'s order: the list of the view and the group (user 2026-11-19, 2026-11-20) less the scenes
    *  out of rotation. View All: in every group the starred scenes (a built-in starred off, the heavy and utility ones,
    *  stays out), in one group all its scenes; a mark's view: its scenes, starred or not; the trash's: All's. A scene
@@ -247,7 +249,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
    *  one remains (stage S: a suspect of a GPU loss stays out), else marked or not, as the director needs a non-empty
    *  playlist (plan S2.1). The OPENER, when in it, stands first (the show starts on it, → goes on by name). */
   function playlist(camLive = true, ptsOn = true): SceneId[] {
-    const on = (d: SceneDoc) => (camLive || !needsCamera(d)) && ((camLive && ptsOn) || !needsPoints(d))
+    const on = (d: SceneDoc) => !quarantine.has(d.id) && (camLive || !needsCamera(d)) && ((camLive && ptsOn) || !needsPoints(d))
     const rotation = (w: View, g: Group) =>
       listed(w, g)
         .filter((d) => on(d) && (w === 'rework' || !marks.rework.has(d.id)) && (w === 'all' ? g !== 'all' || d.star : w !== 'trash'))
@@ -417,6 +419,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       notify()
     },
     listed,
+    quarantine,
     playlist,
     /** Where `id` stands in `playlist(camLive, ptsOn)`, for director.cut: its index, or off the playlist the index of
      *  the first scene after it in the list (past the end: the first), so ←/→ go on from its place in the list.

@@ -10,7 +10,7 @@ import type { FrameInput } from '../frame'
 import { catalog, toyDef } from '../fx/catalog'
 import type { EffectDef, ShaderDef } from '../fx/types'
 import { gl, programAsync, renderTarget, type Target } from '../gl/engine'
-import { live, tile, type Live } from '../gl/live'
+import { gpu, live, tile, type Live } from '../gl/live'
 import type { NativeDef } from '../gl/scene'
 import { store } from '../store'
 
@@ -62,18 +62,18 @@ export function requeue(queue: Job[], id: string, doc: SceneDoc, cat: ReadonlyMa
   const j: Job = { id, doc, left: bakeFrames(doc, cat), ready: false, milk: hasMilk(doc) }
   queue.push(j)
   compile(doc).then(
-    () => (j.ready = true),
+    () => (j.ready = !gpu.ended()),
     () => queue.splice(queue.indexOf(j), 1), // ready never: the only remover of a job that never started
   )
 }
 
 const compile = (doc: SceneDoc) =>
-  Promise.all(
+  gpu.run(doc.id, () => Promise.all(
     nodes(doc)
       .map((n) => (n.ref.startsWith('toy/') ? toyDef(n) : catalog.get(n.ref)))
       .filter((d): d is ShaderDef => !!d && 'fs' in d)
       .map((d) => programAsync(d.vs, d.fs, d.id.startsWith('toy/'))), // a toy's: the bounded cache (engine.ts), where node() looks
-  )
+  ))
 
 const docs = new Map<string, SceneDoc>() // every block the library listed: what its tile renders
 const cache = new Map<string, ImageData>()
@@ -99,7 +99,7 @@ function park(j: Job) {
   if (j.waited) return void queue.splice(queue.indexOf(j), 1)
   j.ready = false
   j.waited = true
-  void Promise.all(nodes(j.doc).map((n) => (catalog.get(n.ref) as NativeDef | undefined)?.warm?.())).then(() => (j.ready = true))
+  void gpu.run(j.doc.id, () => Promise.all(nodes(j.doc).map((n) => (catalog.get(n.ref) as NativeDef | undefined)?.warm?.()))).then(() => (j.ready = !gpu.ended()))
 }
 
 /** acc's pixels into a pixel-pack buffer, then a fence: poll() reads them once the GPU got there (no stall). */
@@ -138,12 +138,14 @@ function poll() {
 
 /** The bake and the hovered tile (frozen contract CP3). */
 export const tiles = {
+  allow: (() => true) as (id: string) => boolean,
   /** Every rAF in the editor, right before the live render: reads back what the GPU finished, draws the hovered tile
    *  (every 3rd frame read back: 20 fps), then bakes this rAF's slice. A milk tile waits while the live scene has a
    *  milk layer: both would take turns resizing milkdrop's one copy() texture; a hovered one lets its instance go.
    *  ponytail: the 30 fps mode renders every other rAF, so its every frame reads as late and nothing bakes; compare to
    *  the mode's interval if the editor runs there. */
   frame(f: FrameInput, s: Sources) {
+    if (gpu.ended()) return
     poll()
     const dt = f.time - prev // rAF's, unscaled by heat
     prev = f.time
@@ -156,20 +158,24 @@ export const tiles = {
     } else if (hot) {
       hot.live ??= tile(hot.doc, W, H)
       hot.live.render(f, s, acc) // the live clock: f's dt
-      if (hot.n++ % 3 === 0 && !hot.live.hidden()) read(hot.id) // before the slice draws into acc; hidden: black (N7)
+      if (gpu.ended()) return
+      if (hot.n++ % 3 === 0 && !hot.live.hidden()) gpu.run(hot.id, () => read(hot!.id)) // before the slice draws into acc; hidden: black (N7)
     }
     const slice = nextSlice(milk ? queue.filter((j) => j.live || !j.milk) : queue, dt, visible)
     if (!slice.length) return
     Object.assign(tf, f).dt = DT
     for (const [j, n] of slice) {
+      if (gpu.ended()) return
       j.live ??= tile(j.doc, W, H)
+      if (gpu.ended()) return
       if (j.live.hidden()) {
         park(j)
         continue
       }
       for (let i = 0; i < n; i++) j.live.render(tf, s, acc)
+      if (gpu.ended()) return
       if ((j.left -= n)) continue
-      read(j.id)
+      gpu.run(j.doc.id, () => read(j.id))
       j.live.dispose() // the readback reads acc, ours
       queue.splice(queue.indexOf(j), 1)
     }
@@ -183,7 +189,7 @@ export const tiles = {
   /** Bakes `id` again from `doc` (a saved scene's stored doc: Library hands it over a render later), else from its
    *  latest doc, once however often called; its old still shows until then. */
   invalidate(id: string, doc = docs.get(id)) {
-    if (doc) requeue(queue, id, doc, catalog, compile)
+    if (doc && tiles.allow(id) && !gpu.ended()) requeue(queue, id, doc, catalog, compile)
   },
   onChange(cb: () => void) {
     subs.add(cb)
@@ -194,7 +200,7 @@ export const tiles = {
   hover(id: string | null) {
     if (hot?.id === id) return
     hot?.live?.dispose()
-    const doc = id === null ? undefined : docs.get(id)
+    const doc = id === null || !tiles.allow(id) || gpu.ended() ? undefined : docs.get(id)
     hot = doc && { id: id!, doc, milk: hasMilk(doc), n: 0 }
   },
   /** Library.tsx, as the editor closes: the hovered tile and a started bake let their instances go (a milk one holds a
@@ -211,6 +217,8 @@ export const tiles = {
   /** Library.tsx, per render: the blocks it lists (their docs kept current); a new one is queued. */
   want(blocks: readonly { id: string; scene: SceneDoc }[]) {
     for (const b of blocks) {
+      if (gpu.ended()) return
+      if (!tiles.allow(b.id)) continue
       const known = docs.has(b.id)
       docs.set(b.id, b.scene)
       if (!known) requeue(queue, b.id, b.scene, catalog, compile)

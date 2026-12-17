@@ -56,3 +56,23 @@ test('T-PARK1 a 6th parked draft drops the oldest', async () => {
   for (const i of [1, 2, 3, 4, 5, 6]) await ai.park(scene(`d${i}`))
   expect((await ai.parked()).map((d) => d.id)).toEqual(['d6', 'd5', 'd4', 'd3', 'd2'])
 })
+
+test('T6 stage and flight stay quarantined in Rework, after clearing marks and at fallback', async () => {
+  const l = lib()
+  const suspects = [OPENER, 'mine', BUILTIN.find(d => d.star && d.id !== OPENER)!.id]
+  await l.put(scene('mine', true))
+  for (const id of suspects) {
+    l.quarantine.add(id)
+    l.mark('rework', id, true)
+  }
+  l.setView('rework')
+  const checked = () => {
+    expect(l.playlist().length).toBeGreaterThan(0)
+    expect(l.playlist().filter(id => suspects.includes(id))).toEqual([])
+  }
+  checked()
+  for (const id of suspects) l.mark('rework', id, false)
+  checked()
+  for (const d of l.listed('all', 'all')) l.mark('trash', d.id, true)
+  checked()
+})

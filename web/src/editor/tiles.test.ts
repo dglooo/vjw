@@ -17,7 +17,7 @@ const gl = vi.hoisted(() => ({
 // The real engine takes the page's canvas + WebGL at import; the catalog's natives reach for WebGL and Butterchurn.
 vi.mock('../gl/engine', () => ({ gl, renderTarget: () => ({ fit() {} }) }))
 const hidden = vi.hoisted(() => new Set<string>()) // the docs (by id) whose tile instance reads hidden (N7)
-vi.mock('../gl/live', () => ({ tile: vi.fn((doc: SceneDoc) => ({ doc, render: vi.fn(), dispose: vi.fn(), hidden: () => hidden.has(doc.id) })) }))
+vi.mock('../gl/live', () => ({ gpu: { run: (_id: string, work: () => unknown) => work(), ended: () => false }, tile: vi.fn((doc: SceneDoc) => ({ doc, render: vi.fn(), dispose: vi.fn(), hidden: () => hidden.has(doc.id) })) }))
 vi.mock('../fx/catalog', () => ({ catalog: new Map() }))
 vi.mock('twgl.js', () => ({ bindFramebufferInfo() {} }))
 
@@ -193,4 +193,19 @@ test('flight (C16, backlog L69): the scene of a live tile instance, the hovered 
   tiles.hover(null)
   run(30) // the bake done: its instance let go
   expect(tiles.flight()).toBeUndefined()
+})
+
+test('T6 excluded previews cannot queue, re-bake or start on hover', async () => {
+  const id = 'suspect'
+  const doc = { ...scene('native/slow'), id }
+  const allow = tiles.allow
+  try {
+    tiles.allow = candidate => candidate !== id
+    tiles.want([{ id, scene: doc }])
+    tiles.invalidate(id, doc)
+    tiles.hover(id)
+    await flush()
+    run(2)
+    expect(vi.mocked(tile).mock.calls.some(([d]) => d.id === id)).toBe(false)
+  } finally { tiles.allow = allow }
 })

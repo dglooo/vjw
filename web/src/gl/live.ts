@@ -25,6 +25,7 @@ import { BUFFER_BYTES_MAX, bufferBytes, directive, readsCamera, readsPoints, res
 import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../fx/types'
 import { library } from '../library'
 import { factory, glideFrame, glideTo, presetOf, savable, type Glide } from '../presets'
+import { gpuOwner } from '../restore'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
 import { edits } from '../undo'
@@ -38,6 +39,8 @@ import { straight, type Native, type NativeDef } from './scene'
 import { orbitVP } from './view'
 
 export { docs, type NodePath } from '../edit'
+
+export const gpu = gpuOwner(() => gl.isContextLost())
 
 export interface Live {
   readonly doc: SceneDoc; readonly errors: readonly string[]; render(f: FrameInput, s: Sources, acc: Target): void; dispose(): void
@@ -141,13 +144,14 @@ const NONE: readonly ChannelSrc[] = [] // a node without links
 const black = createTexture(gl, { width: 1, height: 1, src: new Uint8Array(4) }) // a synScene's media stub, and its IMAGES until they load
 /** A synScene IMAGES file (fx/syn.ts) as a texture: decoded off the main thread, upright (ISF's), repeating, mipmapped
  *  (Shadertoy's defaults: ⚠️ the donor's are not on file). `url`: under public/, from the app's base (a sub-path build). */
-async function image(url: string) {
-  const r = await fetch(import.meta.env.BASE_URL + url.slice(1))
+async function image(url: string, id: SceneId, node: Node) {
+  const r = await fetch(import.meta.env.BASE_URL + url.slice(1), { signal: gpu.signal })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   const bmp = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none' }) // WebGL ignores UNPACK_* for a bitmap
-  const t = createTexture(gl, { src: bmp, wrap: gl.REPEAT, min: gl.LINEAR_MIPMAP_LINEAR })
-  bmp.close()
-  return t
+  try {
+    if (!node.images || gpu.ended()) return
+    return gpu.run(id, () => createTexture(gl, { src: bmp, wrap: gl.REPEAT, min: gl.LINEAR_MIPMAP_LINEAR }))
+  } finally { bmp.close() }
 }
 /** A pasted Shadertoy node's def, from its inline code (design E5); other refs are the catalog's. */
 const toyOf = (n: NodeDoc) => (n.ref.startsWith('toy/') ? toyDef(n) : undefined)
@@ -210,8 +214,10 @@ export async function checkToy(n: NodeDoc, gen: boolean) {
   const why = toyPasses(n, shotSize(), gen, false)
   if (typeof why === 'string') return why
   const def = toyDef(n)
-  await Promise.allSettled(def.passes.map((p) => programAsync(p.vs ?? def.vs, p.fs ?? def.fs, true)))
-  const log = toyPasses(n, shotSize(), gen)
+  const id = store.getSnapshot().edited
+  await gpu.run(id, () => Promise.allSettled(def.passes.map((p) => programAsync(p.vs ?? def.vs, p.fs ?? def.fs, true))))
+  if (gpu.ended()) return 'GPU context lost'
+  const log = gpu.run(id, () => toyPasses(n, shotSize(), gen))
   return typeof log === 'string' ? log : null
 }
 /** The shader editor's swaps (GPU engine 9.1): a lane per layer (newest.ts: a newer edit of that layer wins), and the
@@ -598,8 +604,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         x.images!.push((u[name] = x.trail.t))
       }
       if (src[0] !== '/') continue
-      image(src).then((t) => {
-        if (!x.images) return gl.deleteTexture(t) // freed while it loaded
+      image(src, id, x).then((t) => {
+        if (!t || gpu.ended()) return
+        if (!x.images) return gpu.run(id, () => gl.deleteTexture(t)) // freed while it loaded
         x.images.push(t)
         u[name] = t
       }, (e: Error) => fail(`${n.ref}: ${src}: ${e.message}`))
@@ -855,7 +862,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   if (own) for (const t of tmp) t.fit(...own.size)
   layers = doc().layers.map(buildLayer)
   bindAll()
-  return {
+  const running: Live = {
     get doc() {
       return doc()
     },
@@ -1066,12 +1073,15 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     },
     async still(layer, buffer, w, h) {
       grab?.done(false)
-      box.fit(w, h)
+      gpu.run(id, () => box.fit(w, h))
       if (!(await new Promise<boolean>((done) => (grab = { layer, buffer, done })))) return null
+      if (gpu.ended()) return null
       const px = new Uint8Array(4 * w * h), img = new ImageData(w, h)
-      bindFramebufferInfo(gl, box)
-      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
-      bindFramebufferInfo(gl, null) // the stage's, as engine.ts render() leaves it
+      gpu.run(id, () => {
+        bindFramebufferInfo(gl, box)
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
+        bindFramebufferInfo(gl, null)
+      }) // the stage's, as engine.ts render() leaves it
       for (let y = 0; y < h; y++) img.data.set(px.subarray(4 * w * (h - 1 - y), 4 * w * (h - y)), 4 * w * y) // GL's rows go bottom up
       return img
     },
@@ -1086,6 +1096,13 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       return held.n
     },
   }
+  // World candidates upload, compile and draw on the first render after decode.
+  const drawScene = running.render
+  running.render = (f, s, out) => {
+    if (!gpu.ended()) gpu.run(id, () => drawScene(f, s, out))
+  }
+  running.dispose = () => { if (!gpu.ended()) gpu.run(id, dispose) }
+  return running
 }
 
 const cache = new Map<SceneId, Live>()
@@ -1096,7 +1113,7 @@ export function live(id: SceneId): Live {
   let l = cache.get(id)
   if (!l) {
     if (!find(id)) throw new Error(`unknown scene ${id}`)
-    cache.set(id, (l = create(id)))
+    cache.set(id, (l = gpu.run(id, () => create(id))))
   }
   return l
 }
@@ -1105,7 +1122,7 @@ export function live(id: SceneId): Live {
  *  prepare() never frees it. Its own temps and flash budget; natives made for [w, h], so the heavy ones shrink (the
  *  ring, scatter's grid, the point counts); a `res` < 1 layer scales with it through its own `small`; a milk/* layer
  *  takes a pooled visualizer, sized to the tile at its draw. dispose() frees all of it. */
-export const tile = (doc: SceneDoc, w: number, h: number): Live => create(doc.id, { doc, size: [w, h] })
+export const tile = (doc: SceneDoc, w: number, h: number): Live => gpu.run(doc.id, () => create(doc.id, { doc, size: [w, h] }))
 
 const edited = () => live(store.getSnapshot().edited)
 const rerender = () => store.patch({ editRev: store.getSnapshot().editRev + 1 })
@@ -1116,7 +1133,7 @@ function restructure<T>(apply: (doc: SceneDoc) => T, sync: (l: Live) => void): T
   const l = edited()
   const r = apply(l.doc)
   if (r === false) return false
-  sync(l)
+  gpu.run(l.doc.id, () => sync(l))
   rerender()
   return r
 }
@@ -1288,7 +1305,7 @@ export const panel = {
   /** A pasted Shadertoy `mainImage` (spec §4.4, design E5) as a new top layer. Returns why not (too long, its compile
    *  log with the paste's line numbers, LAYERS_MAX layers), or null once the layer plays. */
   pasteToy(code: string, credit: string) {
-    const gen = toyNode(code, credit)
+    const gen = gpu.run(store.getSnapshot().edited, () => toyNode(code, credit))
     if (typeof gen === 'string') return gen
     return insertLayer(edit.newLayer(gen)) ? null : `The scene has ${LAYERS_MAX} layers: remove one first`
   },
@@ -1304,12 +1321,12 @@ export const panel = {
     const id = store.getSnapshot().edited, gen = toyNode(code, credit, false) // its checks, nothing compiled yet
     const def = typeof gen === 'string' ? undefined : toyDef(gen)
     const programs = def ? def.passes.map((p) => ({ vs: p.vs ?? def.vs, fs: p.fs ?? def.fs })) : []
-    const swap = (lanes[layer] ??= newest((vs, fs) => programAsync(vs, fs, true)))(programs, () => {
-      if (store.getSnapshot().edited !== id) return undefined
+    const swap = (lanes[layer] ??= newest((vs, fs) => gpu.run(store.getSnapshot().edited, () => programAsync(vs, fs, true))))(programs, () => {
+      if (gpu.ended() || store.getSnapshot().edited !== id) return undefined
       const old = edited().doc.layers[layer]?.gen
       if (!old?.ref.startsWith('toy/')) return layer ? 'That layer plays no shader' : 'No shader scene on stage yet'
       if (typeof gen === 'string') return gen
-      const why = toyPasses(gen, shotSize(), true) // each pass a cache hit by now; a failed one compiles again here, for its log
+      const why = gpu.run(id, () => toyPasses(gen, shotSize(), true)) // each pass a cache hit by now; a failed one compiles again here, for its log
       if (typeof why === 'string') return why
       if (old.code !== code || old.credit !== credit) panel.setGen(layer, gen)
       return null
@@ -1372,7 +1389,10 @@ export function prepare(keep: readonly SceneId[]) {
     l.dispose()
     cache.delete(id)
   }
-  for (const id of keep) live(id)
+  for (const id of keep) {
+    if (gpu.ended()) break
+    live(id)
+  }
 }
 
 const frame = () => new Promise(requestAnimationFrame)
@@ -1383,28 +1403,47 @@ const frame = () => new Promise(requestAnimationFrame)
  *  programs live inside its create(), so a throwaway instance compiles them into the engine's cache, one per frame. A
  *  native with warm() (milk/*: an async preset load) warms itself instead, awaited, one at a time. */
 export async function warm(ids: readonly SceneId[], onProgress?: (done: number, total: number) => void) {
-  const nodes = ids.flatMap((id) => find(id)?.layers.flatMap((l) => [l.gen, ...l.fx]) ?? [])
-  const post = ids.some((id) => find(id)?.post) && finish // a post scene's native/finish + bloom v2: not in the catalog
-  const defs = [...new Set([...nodes.map((n) => toyOf(n) ?? catalog.get(n.ref)), ...transitions.map((r) => catalog.get(r)), post])].filter((d): d is EffectDef => !!d) // live() reports bad refs
+  if (!ids.length || gpu.ended()) return
+  // Deduplicate the built-ins as before. Attribute a shared compile to its first requester.
+  const owners = new Map<EffectDef, SceneId>()
+  for (const id of ids) {
+    const doc = find(id)
+    if (!doc) continue
+    for (const layer of doc.layers) for (const n of [layer.gen, ...layer.fx]) {
+      const def = toyOf(n) ?? catalog.get(n.ref)
+      if (def && !owners.has(def)) owners.set(def, id)
+    }
+    if (doc.post && !owners.has(finish)) owners.set(finish, id)
+  }
+  for (const ref of transitions) {
+    const def = catalog.get(ref)
+    if (def && !owners.has(def)) owners.set(def, ids[0])
+  }
+  const defs = [...owners.keys()]
   const natives = defs.filter((d) => 'create' in d) as NativeDef[]
   const shaders = defs.filter((d) => !('create' in d)) as ShaderDef[]
   let done = 0
   const tick = () => onProgress?.(++done, defs.length)
   onProgress?.(0, defs.length)
   const jobs: Promise<unknown>[] = []
-  for (const [i, { id, vs, fs }] of shaders.entries()) {
+  for (const [i, shader] of shaders.entries()) {
+    if (gpu.ended()) return
+    const { id, vs, fs } = shader
+    const scene = owners.get(shader)!
     // A failed compile counts as done too: twgl logged it, and live() reports it when the scene is built.
     const toy = id.startsWith('toy/') // a Shadertoy code's: the bounded cache, where node() looks
-    if (PARALLEL) jobs.push(programAsync(vs, fs, toy).catch(() => {}).finally(tick))
+    if (PARALLEL) jobs.push(gpu.run(scene, () => programAsync(vs, fs, toy)).catch(() => {}).finally(tick))
     else {
-      program(vs, fs, toy)
+      gpu.run(scene, () => program(vs, fs, toy))
       tick()
       if (i % 4 === 3) await frame()
     }
   }
   for (const d of natives) {
-    if (d.warm) await d.warm()
-    else d.create(gl).dispose?.()
+    if (gpu.ended()) return
+    const id = owners.get(d)!
+    if (d.warm) await gpu.run(id, () => d.warm!())
+    else gpu.run(id, () => d.create(gl).dispose?.())
     tick()
     await frame()
   }
