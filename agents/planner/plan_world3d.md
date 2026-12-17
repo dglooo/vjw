@@ -74,7 +74,7 @@ gl/live.ts, edit.ts, fx/catalog.ts. Give World creation its layer spec and scene
 Invoke the `ponytail` skill (full) before writing code.
 editor/World.tsx, editor/Shader.tsx, editor/Stack.tsx. G adds or edits a World including Night Shift. L mounts the same controls. Preserve shader actions. Select, duplicate, hide, remove, transform, choose clip, frame, orbit, adjust lens, store A/B, trigger manual or musical travel, edit key/fill colours and intensities and key direction. T1–T3 Chrome check G → L same edits and undo, active clip uninterrupted.
 
-### [ ] S3.3 Local import and recovery
+### [x] S3.3 Local import and recovery
 Invoke the `ponytail` skill (full) before writing code.
 editor/World.tsx, ui/Overlay.tsx, gl/live.ts. Scoped picker and drop use one S1.2 path for add/replace/relink. Stop handled drops before audio, clip or shader handlers. Explicit recovery opens parked edits, resolves validated saved bytes and prompts for absent ones. Show precise failure/remedy. T4–T6 Chrome check bad replacement, missing digest, recovery and CP3 demo.
 
