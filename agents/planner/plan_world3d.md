@@ -42,7 +42,7 @@ world/night.ts, web/scripts/world.mjs, world/world.test.ts. Seed editable Wolf p
 Invoke the `ponytail` skill (full) before writing code.
 editor/Shader.tsx, shaderfile.ts, world/remote.test.ts. Adapt preflight C4 before constructing replies, serializing or mutating. Check addressed, current, incoming and version-restored World documents. Fixed refusal for get/open and all document writes including put/save/version/restore. T12 assert no mutation or dirty change, metadata-only list and ordinary shader control. Chrome check both transport handlers with tiny and capped sentinels, zero payload bytes.
 
-### [ ] S2.2 Asset transactions
+### [x] S2.2 Asset transactions
 Invoke the `ponytail` skill (full) before writing code.
 library.ts, worldAssets.ts, library.world.test.ts. Adapt preflight storage to v1-preserving vjw upgrade, blocked message, close/reopen on version change. Keep scenes.getAll asset-free. Validate restored bytes and digest. Commit scenes and new blobs together, publish only after completion. Delete/prune only unreachable assets across saved revisions and live draft/history leases. Protect concurrent tabs, defer deletion on uncertain ownership. T5 test shared digest, undo-only lease, deletion, quota abort and unchanged revision. Chrome check upgrade and racing tabs against real IndexedDB.
 

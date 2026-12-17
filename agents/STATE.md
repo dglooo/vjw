@@ -3,9 +3,16 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S2.2 a63c40a web npm run lint && npm run typecheck && npm test 1460, node ../scratchpad/world3d/s5/22/storage.mjs exit 0 (use own fixture Vite, 5288 fetch failed). T5 upgrade/tab lease/quota rollback. S2.3 next.
 - **World3D 2026-12-17** — S2.1 190a475 web npm run lint && npm run typecheck && npm test 1456 + node ../scratchpad/world3d/s5/21/remote.mjs exit 0, 44 refusals zero reads/bytes. S2.2 next.
 - **World3D 2026-12-17** — User resumed CP2 on feature/world3d. S2.1 dispatched. Preserve scenes/ and Claude configuration.
 - **World3D 2026-12-17** — CP1 completed on feature/world3d 27ca2de, tag world3d-cp1. Lead web npm run lint && npm run typecheck && npm test 1454 and WORLD_OUT=$PWD/../scratchpad/world3d/s5/15/lead node scripts/world.mjs demo exit 0. M4 Chrome 720p p95 16.7/16.8 ms zero late, 101 switches 16 resizes. Preview sent. Pause per 2026-12-16 dispatch proxy (7 coder calls incl. spikes, no actual 5h meter). Next S2.1 remote refusal adapt 63b3a56 on feature/world3d, then storage/recovery and G/L. No UI yet.
+- **Pending user checks** — M-RK1, M-RK2, M-RK3, tracking S7 (points switch + points-toy.json), overlay S7.
+- **World3D 2026-12-17** — Lead pick B separate IndexedDB assets, approved Night Shift, plan agents/planner/plan_world3d.md. S2.2 active. Keep 128 MiB portable cap and 80 MiB test workload.
+
+## TAIL
+
+### World3D intake through CP1 (demoted 2026-12-17)
 - **World3D 2026-12-17** — S1.4 dd47cbf merged. Lead web npm run lint && npm run typecheck && npm test 1450, node ../scratchpad/world3d/s5/14/replace.mjs exit 0. Three replacements clean. S1.5 demo next.
 - **World3D 2026-12-17** — S1.3 395ca0f merged. Lead web npm run lint && npm run typecheck && npm test 1445, node ../scratchpad/world3d/s5/13/guard.mjs exit 0, 5 cases 146 fields clean. S1.4 next.
 - **World3D 2026-12-17** — S1.2 6b22f41 merged. Lead web npm run lint && npm run typecheck && npm test 1442, node ../scratchpad/world3d/s5/12/asset.mjs exit 0. Mapped Gallop, no external requests. S1.3 next.
@@ -36,9 +43,7 @@
 - **World3D 2026-12-17** — User ordered shared world, camera, lighting and model import. Tier 3 S0 written. S1 donor and integration scan next.
 - **2026-12-17:** Generated a standalone cinematic night-port still in Telegram. Resume project work from the pending S7 checks below when requested.
 - **2026-12-17 Tier 1 complete** — Static 3D audit at dev 127645f in agents/research/_adhoc/scene_3d_gaps_2026-12-17.md. Model uses fixed assets and framing. Independent layers lack shared camera and depth. Next if requested, prototype one music-directed 3D scene via Tier S. No build started.
-- **Pending user checks** — M-RK1, M-RK2, M-RK3, tracking S7 (points switch + points-toy.json), overlay S7.
 
-## TAIL
 
 ### Previous HEAD archived 2026-12-17
 **Updated:** 2026-11-19 (session 18: vs3 37/38 scenes + shader editor merged; donor analyser closed by the user)
