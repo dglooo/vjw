@@ -1,6 +1,7 @@
 import type { Binding } from '../bind'
 import type { LayerDoc, SceneDoc } from '../doc'
 import { SYN_BIND } from '../fx/syn'
+import { wildBind } from './wildformData'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
 
 // own/bloom's VJW_BIND (plan_td_look.md S1.4), for the two scenes that end on it; ⚡ = VJW_FLASH, ≤3 onsets/s
@@ -711,6 +712,14 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
       ],
       blend: 'normal', opacity: 1, speed: 1, res: 1,
     }],
+  },
+  {
+    v: 1, id: 'builtin:wildform', name: 'Wildform', star: true,
+    layers: [{
+      gen: { ref: 'native/wildform', bind: wildBind },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+    }],
+    post: { ref: 'native/finish', values: { exposure: 1.4, bloom: 0.37, radius: 2.1, vignette: 0.22 } },
   },
   // Scene wave 3, S0.2 (CP0) + S1.0 (CP1, user: «ахуенно сделан, но для DnB нет динамики»): Spirit — DnB. 65k
   // glowing points hold a wolf in its 3D relief (depth .35 static); the picture orbits and drifts left–right on its
