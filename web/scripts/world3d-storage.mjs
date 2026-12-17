@@ -396,7 +396,7 @@ export async function runStorage(mode) {
         report.errors.push(`Blocked request: ${request.url()}`)
         return route.abort()
       })
-      const watch = page => page.on('pageerror', error => report.errors.push(error.message))
+      const watch = page => page.on('pageerror', error => report.errors.push(error.stack ?? error.message))
       browser.on('page', watch)
       const page = browser.pages()[0]
       watch(page)
@@ -566,6 +566,7 @@ async function remoteChecks(page, origin, { token, relayURL }) {
         const saved = library.get(id)
         const { ring } = await import('/src/aidb.ts')
         const get = ring.get
+        if (!library.get(doc.id)) await library.putAi(doc) // the editor now reads this draft’s version ring
         const version = await ring.save(doc.id, saved)
         const wasDirty = dirty.has(doc.id)
         const payload = marker.padEnd(bytes, 'W')
