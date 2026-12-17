@@ -28,7 +28,7 @@ Keep the approved cameraDirector closure and its structural travel input indepen
 Vitest T-R2, T-C4, T-F2 (invalid cases), T-C2 (pose). Adapt spike test L1–65 without flight import, engine mock or console dump. Verify digest, 96/96 replay, monotone sweep, ties ±1 tick, invalid data, .60 panther/stag/jellyfish A/P/M and .65 jellyfish B Descent vs reference A Mirror. Preserve blind comparison separately from fitting. Test independent controllers with explicit travel values, finite pose and eye above water. Defer the real flight rig to S1.2 because main lacks both flags.
 Done when npm run lint && npm run typecheck && npm test is green and the lead's stock Chrome smoke via node ../scratchpad/wfdir/proof.mjs check still responds to cues.
 
-### [ ] S1.2 Flight, generator and library
+### [x] S1.2 Flight, generator and library
 Invoke the `ponytail` skill (full) before writing code.
 
 Depends on green S1.1. Adapt bc0050f hunks in wildform2.ts, builtin.ts and wildform2.test.ts. Return latched only on the first accepted pending edge and dropFlight for the active transition. Preserve all durations, priority, hold and queue behaviour. Create one controller lazily per native instance including tiles. Feed stock, path, bound cameraEnergy and scatter, continue stepping through Off. Never-enabled stock bypasses the controller. Apply one translated view and corresponding eye to both passes as approved. Omit the entire window trace block and all debug globals.
@@ -58,5 +58,5 @@ S6 independent tester reviews runner outputs. S7 send matched downscaled stills 
 | S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_wildform_direction.md §3, no blocker or high finding | — |
 | S3 spike + user | PASS | creative-qa, lead, user | bc0050f · scratchpad/wfdir/lead, agents/creative-qa/critique_wildform_direction.md §3 · user explicitly requested integration of item 1 on 2026-12-18 | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_wildform_direction.md §3 · all 12 matrix entries mapped | — |
-| S6 gates + AV QA | UNKNOWN | lead, tester | pending integrated SHA, commands, exits and review | — |
-| S7 user | UNKNOWN | user | pending integrated stills and verdict | — |
+| S6 gates + AV QA | PASS | lead, tester | f3ad1bd · web/ npm run lint && npm run typecheck && npm test exit 0, 1509 tests. 18 focused checks passed. See scratchpad/wfdir/integrated/f3ad1bd/lead and commands.log per mode, scratchpad/wd-live/final/stock/commands.log and agents/tester/test_report_wildform_direction.md §1–4. All 12 IDs passed. | — |
+| S7 user | UNKNOWN | user | Sent scratchpad/wfdir/integrated/f3ad1bd/frames169/sheet.jpg via Telegram on 2026-12-18. Awaiting the visual verdict. | — |

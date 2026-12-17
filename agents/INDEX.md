@@ -182,3 +182,5 @@
 - `agents/creative-qa/critique_wildform_direction.md` — Camera framing and actual drop flash review, S3 bc0050f.
 - `thoughts/brief_first_light.md` — First Light, mainstream dancefloor DnB scene prompt and motion preview.
 - `agents/planner/plan_wildform_direction.md` — Director B integration, two steps and integrated evidence plan.
+- `thoughts/brief_riptide.md` — Storm wave, orca and local Full Send drop for the second scene.
+- `agents/tester/test_report_wildform_direction.md` — Wildform Director integration AV QA, 12 measured checks.
