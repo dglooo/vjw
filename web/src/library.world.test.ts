@@ -1,13 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import type { SceneDoc } from './doc'
+import type { Shot, WorldSpec } from './world/spec'
+import { parseScene, type SceneDoc } from './doc'
 import { dirty, docs, rev, setValue } from './edit'
 import { createLibrary } from './library'
 import { assetBytes, createSceneDb, worldKeys } from './worldAssets'
 import { MAX } from './three/worldAsset'
 
 const digest = 'a'.repeat(64)
-const shot = { target: [0, 1, 0], yaw: 0, pitch: 10, radius: 5, fov: 48 }
-const world = {
+const shot: Shot = { target: [0, 1, 0], yaw: 0, pitch: 10, radius: 5, fov: 48 }
+const world: WorldSpec = {
   v: 1, assets: [digest], trigger: 'phrase', shots: [shot, shot],
   instances: [{ id: 'lead', digest, translation: [0, 0, 0], rotation: [0, 0, 0], scale: 1, visible: true }],
   lights: { fill: { color: '#687688', intensity: 1 }, key: { color: '#ffb56d', intensity: 8, direction: [-4, 3, 1] } },
@@ -98,4 +99,77 @@ it('T5 publishes a batch once on commit, preserves the saved revision and dirty 
   expect(dirty.has('a')).toBe(true)
   expect(rev()).toBe(revision)
   expect(draft.layers[0].opacity).toBe(0.5)
+})
+
+it('T1 preserves one World alongside legacy Model and VS3 and rejects a mismatched or second World', () => {
+  const d: SceneDoc = structuredClone(scene('stage'))
+  Object.assign(d.layers[0].world!.instances[0], { translation: [1, 2, 3], scale: 2, visible: false })
+  for (const ref of ['native/model', 'native/vs3-ink']) d.layers.push({ ...flat('flat').layers[0], gen: { ref } })
+  expect(parseScene(JSON.parse(JSON.stringify(d)))).toStrictEqual(d)
+  const [layer] = d.layers
+  expect(() => parseScene({ ...d, layers: [layer, layer] })).toThrow(/at most one World/)
+  expect(() => parseScene({ ...d, layers: [{ ...layer, world: undefined }] })).toThrow(/world/)
+  expect(() => parseScene({ ...d, layers: [{ ...layer, gen: { ref: 'native/model' } }] })).toThrow(/native\/world/)
+})
+
+it('T5 rejects oversized files before reads and incomplete Worlds before export', async () => {
+  const lib = createLibrary({ ...createSceneDb(), blob: async () => undefined }, { getItem: () => null, setItem() {} }, vi.fn())
+  const file = new File([], 'large.json')
+  Object.defineProperty(file, 'size', { value: 128 * 1024 ** 2 + 1 })
+  const read = vi.spyOn(file, 'text')
+  expect(await lib.importFile(file)).toMatch(/128 MiB.*Split/)
+  expect(read).not.toHaveBeenCalled()
+  await expect(lib.bundle(scene('x'))).rejects.toThrow(/Relink/)
+  expect(() => lib.exportScene(scene('x'))).toThrow(/bundle/)
+})
+
+it('T4/T5 imports shared Wolf bytes in one transaction and rejects tampering or a bad last row', async () => {
+  const fsId = 'node:fs'
+  const { readFileSync } = await import(/* @vite-ignore */ fsId)
+  const bytes = new Uint8Array(readFileSync('public/models/Wolf.glb'))
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
+  const key = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+  const a = structuredClone(scene('a'))
+  a.layers[0].world.assets = [key]
+  a.layers[0].world.instances[0].digest = key
+  const saved = [a, { ...a, id: 'b' }]
+  const commit = vi.fn(async () => {})
+  const db = { ...createSceneDb(), all: async () => saved, blob: async () => new Blob([bytes]), commit }
+  const open = () => createLibrary(db, { getItem: () => '1', setItem() {} }, vi.fn(), undefined, undefined,
+    async () => ({ refs: new Map(), sources: [], size: [1280, 720] }))
+  const source = open(), target = open()
+  await source.load()
+  const file = await source.bundle()
+  const x = JSON.parse(await file.text())
+  expect(x.worldAssets).toHaveLength(1)
+  const read = (data: object) => target.importFile(new File([JSON.stringify(data)], 'world.json'))
+  expect(await read({ ...x, worldAssets: [] })).toMatch(/Relink/)
+  expect(await read({ ...x, worldAssets: [[key, 'AAAA']] })).toMatch(/SHA-256/)
+  expect(await read({ ...x, worldAssets: [...x.worldAssets, ...x.worldAssets] })).toMatch(/duplicate/)
+  expect(await read({ ...x, scenes: [...saved, flat('unknown')] })).toMatch(/scenes\[2\].*unknown ref/)
+  x.scenes[1].layers[0].world.instances[0].clip = 999
+  expect(await read(x)).toMatch(/animation/)
+  expect(commit).not.toHaveBeenCalled()
+  expect(target.all()).toHaveLength(0)
+  expect(await target.importFile(new File([file], 'world.json'))).toBeNull()
+  expect(commit).toHaveBeenCalledTimes(1)
+  expect(commit).toHaveBeenCalledWith(target.all(), new Map([[key, expect.any(Blob)]]))
+  expect(target.all()).toMatchObject(saved)
+})
+
+it('T5 refuses an export above 128 MiB including base64 expansion before reading GLBs', async () => {
+  const model = new Blob([new ArrayBuffer(MAX)])
+  const read = vi.spyOn(model, 'arrayBuffer')
+  const saved = Array.from({ length: 12 }, (_, i) => {
+    const d = structuredClone(scene(String(i)))
+    const key = i.toString(16).padStart(64, '0')
+    d.layers[0].world.assets = [key]
+    d.layers[0].world.instances[0].digest = key
+    return d
+  })
+  const db = { ...createSceneDb(), all: async () => saved, blob: async () => model }
+  const lib = createLibrary(db, { getItem: () => null, setItem() {} }, vi.fn())
+  await lib.load()
+  await expect(lib.bundle()).rejects.toThrow(/128 MiB.*Split/)
+  expect(read).not.toHaveBeenCalled()
 })

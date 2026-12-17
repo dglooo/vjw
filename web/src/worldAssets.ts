@@ -1,6 +1,6 @@
-import type { LayerDoc, SceneDoc } from './doc'
-import { inspect, MAX } from './three/worldAsset'
-import { parseWorld, type WorldSpec } from './world/spec'
+import type { SceneDoc } from './doc'
+import { inspectModel, checkCost, MAX } from './three/worldAsset'
+import { parseWorld } from './world/spec'
 
 export type WorldAssets = ReadonlyMap<string, Blob>
 
@@ -8,7 +8,7 @@ export function worldKeys(docs: readonly SceneDoc[]) {
   const keys = new Set<string>()
   for (const doc of docs) {
     for (const layer of doc.layers) {
-      const { world } = layer as LayerDoc & { world?: WorldSpec }
+      const { world } = layer
       if (layer.gen.ref !== 'native/world' && world === undefined) continue
       for (const key of parseWorld(world).assets) keys.add(key)
     }
@@ -18,15 +18,31 @@ export function worldKeys(docs: readonly SceneDoc[]) {
 
 const missing = (key: string) => Error(`World model ${key} is missing. Relink the original GLB.`)
 
-export async function assetBytes(key: string, blob: unknown) {
+async function verified(key: string, blob: unknown) {
   if (!(blob instanceof Blob)) throw missing(key)
   if (blob.size > MAX) throw Error(`World model ${key} exceeds 8 MiB. Relink the original GLB.`)
   const bytes = await blob.arrayBuffer()
   const hash = await crypto.subtle.digest('SHA-256', bytes)
   const digest = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
   if (digest !== key) throw Error(`World model ${key} has a different SHA-256 digest. Relink the original GLB.`)
-  inspect(bytes, key)
-  return bytes
+  return { bytes, model: inspectModel(bytes, key) }
+}
+
+export async function assetBytes(key: string, blob: unknown) {
+  return (await verified(key, blob)).bytes
+}
+
+export async function validateAssets(docs: readonly SceneDoc[], keys: Set<string>, read: (key: string) => Blob | undefined | Promise<Blob | undefined>) {
+  const models = new Map<string, ReturnType<typeof inspectModel>>()
+  for (const key of keys) models.set(key, (await verified(key, await read(key))).model)
+  for (const doc of docs) for (const { world } of doc.layers) {
+    if (!world) continue
+    for (const { digest, clip } of world.instances) {
+      if (clip !== undefined && clip >= models.get(digest)!.clips) throw Error('Unknown animation. Select a clip from this model.')
+    }
+    const [a, b] = world.instances
+    if (b) checkCost(models.get(a.digest)!.cost, models.get(b.digest)!.cost)
+  }
 }
 
 const lockName = (key: string) => 'vjw:world:' + key
@@ -70,7 +86,8 @@ export function createSceneDb() {
     })
   }
   const all = () => read('scenes', s => s.getAll())
-  const asset = async (key: string) => assetBytes(key, await read('assets', s => s.get(key)))
+  const blob = (key: string): Promise<Blob | undefined> => read('assets', s => s.get(key))
+  const asset = async (key: string) => assetBytes(key, await blob(key))
 
   async function write(run: (scenes: IDBObjectStore, assets: IDBObjectStore, abort: (e: unknown) => void) => void) {
     const tx = (await open()).transaction(['scenes', 'assets'], 'readwrite')
@@ -151,10 +168,7 @@ export function createSceneDb() {
     const keys = worldKeys(docs)
     const fresh = new Map(blobs)
     for (const key of fresh.keys()) if (!keys.has(key)) throw Error(`Unreferenced World model ${key}`)
-    for (const key of keys) {
-      if (fresh.has(key)) await assetBytes(key, fresh.get(key))
-      else await asset(key)
-    }
+    await validateAssets(docs, keys, key => fresh.has(key) ? fresh.get(key) : blob(key))
     await write((scenes, assets, abort) => {
       for (const key of keys) {
         if (fresh.has(key)) assets.put(fresh.get(key), key)
@@ -170,7 +184,7 @@ export function createSceneDb() {
   }
 
   return {
-    all, asset, lease, prune, commit,
+    all, asset, blob, lease, prune, commit,
     put: (d: SceneDoc, blobs?: WorldAssets) => commit([d], blobs),
     async del(id: string) {
       await write(scenes => scenes.delete(id))

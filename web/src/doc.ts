@@ -4,6 +4,7 @@
 import { PRESETS, type PresetId } from './audio/presets'
 import { PHASES, type Binding, type Shape } from './bind'
 import { LAYER_NAME } from './fx/toy'
+import { parseWorld, type WorldSpec } from './world/spec'
 import type { EffectDef, Input, InputType, Value } from './fx/types'
 
 export type SceneId = string // 'builtin:<slug>' | crypto.randomUUID()
@@ -15,7 +16,7 @@ export type Clip = 'inside' | 'outside' // the show composition: inside or outsi
 export interface Xf { x: number; y: number; scale: number; rot: number }
 export interface NodeDoc { ref: string; code?: string; credit?: string; values?: Record<string, Value>; bind?: Record<string, Binding> }
 // name: what a code's `// @channelN layer:<name>` link reads (design L860); xf: absent = the whole stage, as before
-export interface LayerDoc { gen: NodeDoc; fx: NodeDoc[]; blend: Blend; opacity: number; speed: number; res: number; mask?: MaskMode; clip?: Clip; name?: string; xf?: Xf; bind?: Partial<Record<'opacity' | 'speed' | 'x' | 'y' | 'scale' | 'rot', Binding>> }
+export interface LayerDoc { gen: NodeDoc; world?: WorldSpec; fx: NodeDoc[]; blend: Blend; opacity: number; speed: number; res: number; mask?: MaskMode; clip?: Clip; name?: string; xf?: Xf; bind?: Partial<Record<'opacity' | 'speed' | 'x' | 'y' | 'scale' | 'rot', Binding>> }
 // layers: 1..LAYERS_MAX, bottom first; created: ms since 1970, a user scene's (its place in the autopilot after the built-ins);
 // genre: the analyser's genre profile while the scene is on stage, under no hand pick (user 2026-11-21, app.ts frame()),
 // absent = the top bar's; post (GPU engine 2.4, design L134): the scene's finish, ref native/finish only: the layers
@@ -116,6 +117,8 @@ function layer(x: unknown, at: string): LayerDoc {
     l.bind = {}
     for (const k of ['opacity', 'speed', 'x', 'y', 'scale', 'rot'] as const) if (b[k] !== undefined) l.bind[k] = binding(b[k], `${at}.bind.${k}`)
   }
+  if (l.gen.ref === 'native/world') l.world = parseWorld(o.world, `${at}.world`)
+  else if (o.world !== undefined) fail(`${at}.world`, 'expected native/world generator')
   return l
 }
 
@@ -126,6 +129,7 @@ export function parseScene(x: unknown): SceneDoc {
   if (typeof o.star !== 'boolean') fail('star', 'not a boolean')
   if (!Array.isArray(o.layers) || o.layers.length < 1 || o.layers.length > LAYERS_MAX) fail('layers', `not an array of 1..${LAYERS_MAX} layers`)
   const d: SceneDoc = { v: 1, id: str(o.id, 'id'), name: str(o.name, 'name'), star: o.star, layers: o.layers.map((l, i) => layer(l, `layers[${i}]`)) }
+  if (d.layers.filter(l => l.world).length > 1) fail('layers', 'expected at most one World layer')
   if (o.created !== undefined) d.created = num(o.created, 'created')
   if (typeof o.genre === 'string' && Object.hasOwn(PRESETS, o.genre)) d.genre = o.genre as PresetId // another value is dropped: the scene follows the top bar
   if (o.post !== undefined && (d.post = node(o.post, 'post')).ref !== 'native/finish') fail('post.ref', 'not native/finish')

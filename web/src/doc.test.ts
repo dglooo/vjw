@@ -15,7 +15,7 @@ const B: Binding = { source: 'bass', amount: 1, attack: 0, release: 0.15, min: 0
  *  a type gains or loses a key; T-DOCPIN fails when doc.pin.json does not hold exactly these. */
 const CONTRACT = [
   { v: 0, id: 0, name: 0, star: 0, layers: 0, created: 0, genre: 0, post: 0, ai: 0 } satisfies Record<keyof SceneDoc, 0>,
-  { gen: 0, fx: 0, blend: 0, opacity: 0, speed: 0, res: 0, mask: 0, clip: 0, name: 0, xf: 0, bind: 0 } satisfies Record<keyof LayerDoc, 0>,
+  { gen: 0, fx: 0, blend: 0, opacity: 0, speed: 0, res: 0, mask: 0, clip: 0, name: 0, xf: 0, bind: 0, world: 0 } satisfies Record<keyof LayerDoc, 0>,
   { ref: 0, code: 0, credit: 0, values: 0, bind: 0 } satisfies Record<keyof NodeDoc, 0>,
   { source: 0, amount: 0, attack: 0, release: 0, min: 0, max: 0, shape: 0, rate: 0, clock: 0 } satisfies Record<keyof Binding, 0>,
   { base: 0, k: 0, wrap: 0 } satisfies Record<keyof Clocked, 0>,
@@ -154,11 +154,11 @@ describe('parseScene', () => {
 
   test('T-DOCPIN doc.pin.json holds every field of the document and round-trips byte-equal; an unknown key is dropped; its key list is the frozen contract', () => {
     const pin = JSON.parse(DOCPIN), [l] = pin.layers, bytes = JSON.stringify(pin)
-    const objects = [pin, l, l.gen, l.gen.bind.k, l.gen.bind.k.clock, l.xf, l.bind] // one of each type, as CONTRACT lists them
+    const objects = [pin, { ...l, ...pin.layers[1] }, l.gen, l.gen.bind.k, l.gen.bind.k.clock, l.xf, l.bind] // one of each type, as CONTRACT lists them
     expect(objects.map((o) => Object.keys(o))).toStrictEqual(CONTRACT)
     expect(JSON.stringify(parseScene(pin))).toBe(bytes)
     expect(parseScene({ ...pin, ai: 'yes' })).not.toHaveProperty('ai') // ai is true or absent
-    for (const o of [...objects, l.fx[0], pin.post]) o.junk = 1 // not into values or a node's bind: open maps by design
+    for (const o of [...objects, l, pin.layers[1], pin.layers[1].world, l.fx[0], pin.post]) o.junk = 1 // not into values or a node's bind: open maps by design
     expect(JSON.stringify(parseScene(pin))).toBe(bytes)
   })
 

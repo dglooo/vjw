@@ -31,6 +31,28 @@
         "scale": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 },
         "rot": { "source": "kick", "amount": 1, "attack": 0, "release": 0.15, "min": 0, "max": 1 }
       }
+    },
+    {
+      "gen": { "ref": "native/world" },
+      "fx": [],
+      "blend": "normal",
+      "opacity": 1,
+      "speed": 1,
+      "res": 1,
+      "world": {
+        "v": 1,
+        "assets": [],
+        "instances": [],
+        "trigger": "manual",
+        "shots": [
+          { "target": [0, 0, 0], "yaw": 0, "pitch": 10, "radius": 5, "fov": 48 },
+          { "target": [0, 1, 0], "yaw": 45, "pitch": 0, "radius": 3, "fov": 35 }
+        ],
+        "lights": {
+          "fill": { "color": "#687688", "intensity": 1 },
+          "key": { "color": "#ffb56d", "intensity": 8, "direction": [-4, 3, 1] }
+        }
+      }
     }
   ],
   "created": 1764950400000,

@@ -104,13 +104,22 @@ function unpack(data: ArrayBuffer) {
   return { doc, start, bytes }
 }
 
+function checkLimit(k: keyof AssetCost, value: number) {
+  check(value <= limits[k], 'World exceeds ' + limits[k] + ' ' + k + '. Simplify the models')
+}
+
+export function checkCost(cost: AssetCost, other: AssetCost) {
+  for (const k of Object.keys(limits) as (keyof AssetCost)[])
+    checkLimit(k, cost[k] + other[k])
+}
+
 function validate(data: ArrayBuffer, other?: AssetCost) {
   const { doc, start, bytes } = unpack(data)
   const { bufferViews, accessors, nodes, meshes, skins = [], materials = [], textures = [], scenes } = doc
   const cost: AssetCost = { nodes: 0, accessors: 0, views: 0, expanded: 0, draws: 0, indices: 0, pixels: 0, tracks: 0, keys: 0 }
   function add(k: keyof AssetCost, value: number) {
     cost[k] += value
-    check(cost[k] + (other?.[k] ?? 0) <= limits[k], 'World exceeds ' + limits[k] + ' ' + k + '. Simplify the models')
+    checkLimit(k, cost[k] + (other?.[k] ?? 0))
   }
   add('nodes', nodes.length)
   add('accessors', accessors.length)
@@ -303,11 +312,15 @@ function validate(data: ArrayBuffer, other?: AssetCost) {
       add('keys', ranges[input].count)
     }
   }
-  return cost
+  return { cost, clips: doc.animations?.length ?? 0 }
 }
 
 /** Charge the surviving instance even when both instances reference the same stored file. */
 export function inspect(data: ArrayBuffer, name = 'model.glb', other?: AssetCost): AssetCost {
+  return inspectModel(data, name, other).cost
+}
+
+export function inspectModel(data: ArrayBuffer, name: string, other?: AssetCost) {
   try {
     return validate(data, other)
   } catch (error) {

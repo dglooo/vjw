@@ -5,18 +5,20 @@
 import { ring } from './aidb'
 import { pointBits, SOURCE_IDS } from './bind'
 import { checkScene } from './check'
-import { inFile, parseLibrary, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
+import { inFile, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
 import { docs } from './edit'
 import { DRAW_REF, readsPoints, splitToy, type Issue } from './fx/toy'
 import type { Value } from './fx/types'
 import type { Preset } from './presets'
 import { BUILTIN } from './scenes/builtin'
 import { parseSets, type SetList } from './setlist'
-import { safeName } from './shaderfile'
-import { createSceneDb, type WorldAssets } from './worldAssets'
+import { hasWorld, safeName } from './shaderfile'
+import { checkSize, codec, encodedLength, type Bundle, type Imported } from './world/portable'
+import { createSceneDb, worldKeys, type WorldAssets } from './worldAssets'
 
 export interface Db {
   all(): Promise<unknown[]>
+  blob?(key: string): Promise<Blob | undefined>
   put(doc: SceneDoc, blobs?: WorldAssets): Promise<unknown>
   commit?(docs: readonly SceneDoc[], blobs?: WorldAssets): Promise<unknown>
   del(id: SceneId): Promise<unknown>
@@ -136,6 +138,30 @@ export async function appKnown(): Promise<Known> {
 }
 /** An issue as Import shows it: `<field path>: <problem>`, a code issue's pass and line (`B:12 `) before the problem. */
 const said = (x: Issue) => `${x.at ? `${x.at}: ` : ''}${x.pass ? `${x.pass}${x.line ? `:${x.line}` : ''} ` : x.line ? `line ${x.line}: ` : ''}${x.msg}`
+
+function portable(input: Blob): Promise<Imported>
+function portable(input: Bundle): Promise<Blob>
+async function portable(input: Blob | Bundle): Promise<Blob | Imported> {
+  if (typeof Worker === 'undefined') return codec(input) // Vitest
+  const worker = new Worker(new URL('./world/portable.worker.ts', import.meta.url), { type: 'module' })
+  try {
+    return await new Promise<Blob | Imported>((resolve, reject) => {
+      worker.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.result)
+      worker.onerror = e => reject(Error(e.message || 'Could not process the library file.'))
+      worker.onmessageerror = () => reject(Error('Could not read the library file.'))
+      worker.postMessage(input)
+    })
+  } finally {
+    worker.terminate()
+  }
+}
+
+function legacyJSON(data: SceneDoc | LibraryFile) {
+  if (('scenes' in data ? data.scenes : [data]).some(hasWorld)) throw Error('Use a World bundle to include the models.')
+  const text = JSON.stringify(data, null, 2)
+  checkSize(new Blob([text]).size)
+  return text
+}
 
 /** `baked`: the build's defaults, web/scene-marks.json's marks and stars (vite.config.ts __VJW_MARKS__, user 2026-11-20):
  *  what a visitor with empty storage starts from. A stored mark or star beats them; they beat a built-in's own star.
@@ -405,11 +431,24 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     /** Downloads every user scene as one `veejay-library-<local date>.json`. */
     exportLibrary() {
       const date = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
-      download(`veejay-library-${date}.json`, JSON.stringify({ v: 1, scenes: all() } satisfies LibraryFile, null, 2))
+      download(`veejay-library-${date}.json`, legacyJSON({ v: 1, scenes: all() }))
     },
     /** Downloads one scene as `<its name>.json` (plan 8.2); Import reads it back. */
     exportScene(doc: SceneDoc) {
-      download(`${safeName(doc.name) || 'scene'}.json`, JSON.stringify(doc, null, 2))
+      download(`${safeName(doc.name) || 'scene'}.json`, legacyJSON(doc))
+    },
+    /** Snapshot the draft before the first read. Unsaved models may override stored ones. */
+    async bundle(doc?: SceneDoc, draft?: WorldAssets) {
+      const scenes = (doc ? [doc] : all()).map(parseScene)
+      const blobs = new Map<string, Blob>()
+      let size = 0
+      for (const key of worldKeys(scenes)) {
+        const blob = draft?.get(key) ?? await db.blob?.(key)
+        if (!blob) throw Error(`World model ${key} is missing. Relink the original GLB.`)
+        checkSize(size += encodedLength(blob.size))
+        blobs.set(key, blob)
+      }
+      return portable({ scenes, blobs })
     },
     /** A library file or a single scene, each through checkScene (design §5.4 steps 1-5): the first error refuses the
      *  file before anything is stored, as `<field path>: <problem>`, in a library file after `scenes[i] "<name>": `; a
@@ -417,14 +456,20 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
      *  a built-in's id comes in as a new scene. Resolves to an error message, or null once imported. */
     async importFile(f: File) {
       try {
-        const x: unknown = JSON.parse(await f.text())
-        const scenes = parseLibrary(x) // the file's shape: today's messages
-        const k = await known()
+        checkSize(f.size)
+        const { scenes, blobs, multi } = await portable(f)
+        let k = await known()
+        if (!k.refs.has('native/world') && scenes.some(hasWorld)) {
+          // The local document contract precedes registration in the live catalog (S3.1).
+          const refs = new Map(k.refs)
+          refs.set('native/world', { id: 'native/world', name: 'World', kind: 'generator', inputs: [], credit: '' })
+          k = { ...k, refs }
+        }
         const checked = scenes.map((d) => checkScene(d, k))
         const i = checked.findIndex((c) => c.errors.length)
-        if (i >= 0) return (rec(x) && 'scenes' in x ? inFile(i, scenes[i]) : '') + said(checked[i].errors[0])
+        if (i >= 0) return (multi ? inFile(i, scenes[i]) : '') + said(checked[i].errors[0])
         for (const w of checked.flatMap((c) => c.warnings)) console.warn(`import: ${said(w)}`)
-        for (const d of scenes) await put(isBuiltin(d.id) ? { ...d, id: crypto.randomUUID() } : d)
+        if (scenes.length) await putMany(scenes.map(d => isBuiltin(d.id) ? { ...d, id: crypto.randomUUID() } : d), blobs)
         return null
       } catch (e) {
         return (e as Error).message
@@ -438,7 +483,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
 }
 
 /** A file into the downloads, the recorder's way (recorder.ts); also the shader editor's Export. */
-export function download(name: string, text: string, type = 'application/json') {
+export function download(name: string, text: string | Blob, type = 'application/json') {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type }))
   a.download = name

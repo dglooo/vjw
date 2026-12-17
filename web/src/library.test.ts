@@ -42,6 +42,7 @@ function browser(marks?: { text?: string; unreadable?: boolean }, baked?: unknow
   const db: Db = {
     all: async () => [...rows.values()].map((r) => structuredClone(r)),
     put: async (d) => rows.set(d.id, structuredClone(d)),
+    commit: async (batch) => { for (const d of batch) rows.set(d.id, structuredClone(d)) },
     del: async (id) => rows.delete(id),
   }
   const disk: Disk | undefined = marks && {
