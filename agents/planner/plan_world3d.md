@@ -62,7 +62,7 @@ restore.ts, app.ts, world/restore.test.ts. C1 synchronous abort, marker first th
 Invoke the `ponytail` skill (full) before writing code.
 app.ts, gl/live.ts, restore.ts. Serialize synchronous GPU entries under one owner including delayed upload/compile/first draw, tiles and previews. Retain suspect on loss and invalidate pending generations. Exclude stage/flight from startup, playlist, preview and warm-up independently of Rework marks. Safe boot disables auto-pick and warm-up. Pause AI until acknowledgement. Keep draft parked for S3.3. T6 Chrome check forced offstage loss alongside two stage IDs. Confirm no automatic suspect before recovery.
 
-### [ ] S2.7 Real storage checks
+### [x] S2.7 Real storage checks
 Invoke the `ponytail` skill (full) before writing code.
 web/scripts/world.mjs, web/scripts/world3d-storage.mjs. Adapt preflight driver only, exercise actual library and worker through Vite. T5/T6/T8 CP2 Chrome storage mode tests v1, missing Blob, quota, lease release, concurrent tabs and C4. Measure control/1/10 capped scenes on cold reopen, edit, save and portable export/import during playback with memory and longest stall. Retain runner for S6.
 
