@@ -3,19 +3,24 @@ import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { cpus, arch, totalmem } from 'node:os'
 
-if (process.argv[2] === 'storage') {
+const mode = process.argv[2]
+if (mode === 'storage' || mode === 'loss') {
   const { runStorage } = await import('./world3d-storage.mjs')
-  await runStorage()
+  await runStorage(mode)
   process.exit(0)
 }
 
-// Run demo from web next to npm run dev -- --host 127.0.0.1 --port 5288 --strictPort
-assert.equal(process.argv[2], 'demo')
-const out = process.env.WORLD_OUT ?? '../scratchpad/world3d/s5/15'
+// Run editor (or the historical demo) from web next to:
+// npm run dev -- --host 127.0.0.1 --port 5288 --strictPort
+// storage and loss launch their own isolated Vite servers. T9–11 still need human review.
+const editor = mode === 'editor'
+assert(editor || mode === 'demo', 'Expected editor, loss, storage or demo')
+const out = process.env.WORLD_OUT ?? (editor ? '../scratchpad/world3d/s6/editor' : '../scratchpad/world3d/s5/15')
 mkdirSync(out, { recursive: true })
 const save = (name, data) => writeFileSync(out + '/' + name + '.json', JSON.stringify(data, null, 2))
-const base = process.env.WORLD_URL ?? 'http://127.0.0.1:5288'
+const base = new URL(process.env.WORLD_URL ?? 'http://127.0.0.1:5288').origin
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 function mapped() {
   // Test-only variant of bundled CC0 Wolf with two PNG maps and UVs.
@@ -56,6 +61,16 @@ function mapped() {
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  await page.route(/^https?:/, route => {
+    const req = route.request(), url = new URL(req.url())
+    if (url.origin !== base) return route.abort()
+    if (url.pathname === '/__marks') return route.fulfill({contentType: 'application/json', body: 'null'})
+    return req.method() === 'GET' ? route.continue() : route.abort()
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem('vjw.quality', '60-full')
+    localStorage.setItem('vjw.profile', 'full')
+  })
   const fixture = base + '/world-stage-fixture'
   const errors = []
   page.on('pageerror', e => errors.push(String(e)))
@@ -180,61 +195,130 @@ try {
     assert.equal(result.readError,0)
   }
   save('guard', { sha, guard })
-  const report = await page.evaluate(async () => {
-    disposeGuard()
+  await page.evaluate(() => disposeGuard())
+  const checks = {}
+  if (editor) {
+    const { controls, history, imports, stage } = await import('./world3d-editor.mjs')
+    await page.setViewportSize({width:1440,height:900})
+    for (const [ids, run] of [['T1 T2 T3 T13',controls], ['T5 T6 T13',history], ['T4 T5 T6',imports]]) {
+      checks[ids] = await run(page, base, out, mapped())
+      console.log(ids, checks[ids])
+      save('controls', { sha, checks })
+      assert.deepEqual(errors, [])
+      await page.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
+    }
+    checks.firstDraw = await stage(page, base, out)
+  }
+  const report = await page.evaluate(async editor => {
     const { worldStage, createWorld, nightShift, gl, stage, render, setOutput, catalog, docs, prepare, flashOnsets,
       ZERO_SYNC, MODEL_SPIKE } = await import('/scripts/world-fixture.js')
     const { spec, bytes } = await nightShift()
+    const night = editor ? window.edited() : 'night'
+    setOutput(1280,720,1)
     const wait = () => new Promise(requestAnimationFrame)
     const level = { bass: 0, mid: 0, treb: 0 }
     const energy = { bands: new Float32Array(32), level, att: level }
     let clock = 0
     const draw = (dt, from = 'night', sync = ZERO_SYNC, src = {}) => {
       clock += dt
-      render({ from, to: null, mix: 0 }, {
+      render({ from: from === 'night' ? night : from, to: null, mix: 0 }, {
         time: clock, audioNow: clock, dt, width: stage.width, height: stage.height, sync, energy, onsets: [], lastOnset: null,
       }, src, null, { gain: 1, flash: 0 })
     }
-    const runtimes = new Map()
-    for (const id of ['night', 'tail']) {
-      const ref = 'native/' + id
-      catalog.set(ref, {
-        id: ref, kind: 'generator', name: 'Night Shift', credit: 'Wolf · Quaternius CC0', inputs: [],
-        create() {
-          const layer = worldStage(gl, MODEL_SPIKE, spec.stage)
-          const runtime = createWorld(layer, spec)
-          runtimes.set(id, { runtime, layer })
-          return runtime
-        },
-      })
-      const fx = id === 'tail' ? [{ ref: 'own/flash', bind: {
-        flash: { source: 'kick', amount: 1, attack: 0, release: 0, min: 0, max: .9 },
-      } }] : []
-      docs.set(id, {
-        id, v: 1, name: 'Night Shift', star: false,
-        layers: [{ gen: { ref }, fx, blend: 'normal', opacity: 1, speed: 1, res: 1 }],
-        post: { ref: 'native/finish', values: { bloom: .18, vignette: .43, saturation: 1.08, contrast: 1.07 } },
-      })
-    }
-    const ready = async (id, stale = false) => {
-      const { runtime } = runtimes.get(id)
-      for (const item of spec.instances) {
-        const superseded = stale && runtime.load(item, bytes)
-        let done = false
-        const result = runtime.load(item, bytes).finally(() => { done = true })
-        if (superseded && await superseded) throw Error('Stale decode won')
-        for (let frame = 0; !done && frame < 120; frame++) {
-          await wait()
-          draw(0, id)
-        }
-        if (!done || !await result) throw Error('Cast stalled')
+    let runtime, layer
+    const controls = {}
+    if (editor) {
+      const { live, three } = await import('/scripts/world-fixture.js')
+      runtime = window.ctrl().runtime
+      if (!runtime.clips('lead') || !runtime.clips('runner')) throw Error('Incomplete editor cast')
+      const { R } = three(gl, MODEL_SPIKE)
+      const original = R.render
+      R.render = function(scene, camera, ...args) {
+        layer ??= { scene, camera }
+        return original.call(this, scene, camera, ...args)
       }
-      draw(0, id)
+      draw(0)
+      R.render = original
+      controls.document = window.live().doc
+      const ids = {flat:'native/tunnel', model:'native/model', vs3:'native/vs3-mandala'}
+      for (const [id, ref] of Object.entries(ids)) {
+        await catalog.get(ref).warm?.()
+        docs.set(id, {id, v:1, name:id, star:false, layers:[
+          {gen:{ref},fx:[],blend:'normal',opacity:1,speed:1,res:1},
+        ]})
+        for (let i = 0; i < 180; i++) {
+          await wait()
+          draw(1/60, id)
+          if (!live(id).hidden()) break
+        }
+        if (live(id).hidden() || live(id).errors.length) throw Error('Legacy load: ' + ref)
+        const data = new Uint8Array(1280 * 720 * 4)
+        gl.readPixels(0, 0, 1280,720,gl.RGBA,gl.UNSIGNED_BYTE,data)
+        if (gl.getError() || !data.some((x,i) => i%4 !== 3 && x > 12)) throw Error('Legacy blank: ' + ref)
+        controls[id] = ref
+      }
+      const tail = structuredClone(window.live().doc)
+      tail.id = 'tail'
+      tail.layers[1].fx.push({ ref:'own/flash', bind: {
+        flash: { source: 'kick', amount: 1, attack: 0, release: 0, min: 0, max: .9 },
+      } })
+      docs.set('tail', tail)
+      prepare([night,'flat','tail','model','vs3'])
+      const other = live('tail').world(1)
+      for (let i = 0; other.pending && i < 180; i++) { await wait(); draw(0,'tail') }
+      if (other.pending || other.issues.size) throw Error('Flash tail failed to load')
+      const item = spec.instances[0]
+      const stale = other.runtime.load(item,bytes)
+      const startReplacement = performance.now()
+      const replacement = other.runtime.load(item,bytes)
+      if (await stale) throw Error('Stale decode won')
+      let done = false
+      replacement.then(() => { done = true })
+      for (let i = 0; !done && i < 180; i++) { await wait(); draw(0,'tail') }
+      if (!done || !await replacement) throw Error('Replacement stalled')
+      controls.replacementMs = performance.now() - startReplacement
+    } else {
+      const runtimes = new Map()
+      for (const id of ['night', 'tail']) {
+        const ref = 'native/' + id
+        catalog.set(ref, {
+          id: ref, kind: 'generator', name: 'Night Shift', credit: 'Wolf · Quaternius CC0', inputs: [],
+          create() {
+            const layer = worldStage(gl, MODEL_SPIKE, spec.stage)
+            const runtime = createWorld(layer, spec)
+            runtimes.set(id, { runtime, layer })
+            return runtime
+          },
+        })
+        const fx = id === 'tail' ? [{ ref: 'own/flash', bind: {
+          flash: { source: 'kick', amount: 1, attack: 0, release: 0, min: 0, max: .9 },
+        } }] : []
+        docs.set(id, {
+          id, v: 1, name: 'Night Shift', star: false,
+          layers: [{ gen: { ref }, fx, blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+          post: { ref: 'native/finish', values: { bloom: .18, vignette: .43, saturation: 1.08, contrast: 1.07 } },
+        })
+      }
+      const ready = async (id, stale = false) => {
+        const { runtime } = runtimes.get(id)
+        for (const item of spec.instances) {
+          const superseded = stale && runtime.load(item, bytes)
+          let done = false
+          const result = runtime.load(item, bytes).finally(() => { done = true })
+          if (superseded && await superseded) throw Error('Stale decode won')
+          for (let frame = 0; !done && frame < 120; frame++) {
+            await wait()
+            draw(0, id)
+          }
+          if (!done || !await result) throw Error('Cast stalled')
+        }
+        draw(0, id)
+      }
+      prepare(['night', 'flat', 'tail'])
+      await ready('night')
+      await ready('tail', true)
+      ;({ runtime, layer } = runtimes.get('night'))
     }
-    prepare(['night', 'flat', 'tail'])
-    await ready('night')
-    await ready('tail', true)
-    const { runtime, layer } = runtimes.get('night')
     const lights = () => layer.scene.children.filter(o => o.isLight)
       .map(o => [o.type, o.intensity, o.color.getHex(), ...o.position.toArray()])
     function sample() {
@@ -250,9 +334,13 @@ try {
     }
     Object.assign(window, { test: { gl, setOutput, wait, draw, runtime, sample, lights, prepare } })
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
-    return { renderer: gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), lights: lights(), rises }
-  })
-  Object.assign(report, { sha, chrome: browser.version(), tier: 'CP1 fixed 1x, single sample, full KEYS', viewport: [1280,720] })
+    return { renderer: gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER), lights: lights(), rises, controls,
+      canvas:[gl.drawingBufferWidth,gl.drawingBufferHeight], scale:1 }
+  }, editor)
+  Object.assign(report, { sha, chrome: browser.version(), checks, hardware:{cpu:cpus()[0].model,arch:arch(),bytes:totalmem()},
+    tier: (editor ? 'Editor' : 'CP1') + ' fixed 1x, single sample, full KEYS', viewport: [1280,720] })
+  assert.deepEqual(report.canvas,[1280,720])
+  report.tests = editor ? ['T1','T2','T3','T4','T5','T6','T7','T9','T10','T11','T13'] : ['demo']
   console.log(report)
   assert(report.rises.length >= 6 && report.rises.every((t,i,all) => i < 3 || t - all[i-3] > 1))
   const positions = { A: 0, B: .407, C: .655, D: 1 }
@@ -283,7 +371,7 @@ try {
     '-frames:v', '1', out + '/sheet.png',
   ])
   assert.deepEqual(errors, [])
-  save('demo', report)
+  save(mode, report)
   for (const [kind, seconds] of [['travel', 30], ['switch', 60]]) {
     const data = await page.evaluate(async ({kind, seconds}) => {
       const { gl, draw, setOutput, runtime, wait, lights, sample } = test
@@ -341,7 +429,7 @@ try {
     }
     const intervals = data.trace.map(r => r.dt)
     report[kind] = {
-      seconds, late: intervals.filter(x => x > 25).length, swaps: data.swaps, resizes: data.resizes,
+      seconds, dropped: intervals.reduce((n,dt) => n + Math.max(0, Math.round(dt * .06) - 1), 0), late: intervals.filter(x => x > 25).length, swaps: data.swaps, resizes: data.resizes,
       intervals: stats(intervals), cpuSubmit: stats(data.trace.map(r => r.cpu)), gpu: stats(data.gpu),
     }
     console.log(kind, report[kind])
@@ -353,6 +441,8 @@ try {
         const rows = data.trace.filter(x => x.cycle === k)
         assert.equal(rows[0].fov, k === 1 ? 48 : 30)
         assert.equal(rows.at(-1).fov, k === 1 ? 30 : 48)
+        const moving = rows.filter(r => r.fov > 30 && r.fov < 48)
+        assert(Math.abs(moving.at(-1).s - moving[0].s - (k === 1 ? 8 : 6)) < .1)
         assert(rows.every((r,i) => !i || (r.yaw - rows[i-1].yaw) * (k === 1 ? -1 : 1) >= -1e-6))
         assert(rows.every((r,i) => !i || Math.abs(r.yaw - rows[i-1].yaw) <= .04 * r.dt))
         assert.equal(rows.find(r => r.fov === 38).yaw, 0)
@@ -362,7 +452,14 @@ try {
     }
     assert.deepEqual(errors, [])
   }
-  await page.evaluate(() => test.prepare([]))
+  const disposed = await page.evaluate(() => {
+    const { prepare, runtime, gl } = test
+    prepare([])
+    prepare([])
+    return { clips: !!(runtime.clips('lead') || runtime.clips('runner')), glError: gl.getError() }
+  })
+  assert.deepEqual(disposed, { clips:false, glError:0 })
+  assert.deepEqual(errors, [])
   assert(report.switch.swaps >= 99 && report.switch.resizes >= 14)
   assert.equal(report.switch.late, 0, 'T7 late frames in 60s')
 } finally { await browser.close() }

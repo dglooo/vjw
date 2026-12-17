@@ -1,6 +1,6 @@
 import { nightMotion } from './night'
 import { flashGate } from '../gl/post'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ZERO_SYNC } from '../audio/sync'
 import { duplicateInstance, parseWorld, type WorldSpec } from './spec'
 import { createTravel, fitShot, shotClipping, shotPosition } from './travel'
@@ -218,4 +218,59 @@ describe('Night Shift', () => {
     expect(rises.length).toBe(9)
     expect(rises.every((f, i) => i < 3 || f - rises[i - 3] > 60)).toBe(true)
   })
+})
+
+// T13. Keep the real panel, edit revision, undo stack and save code. The renderer has no work in this test.
+vi.mock('twgl.js', () => ({ createTexture: vi.fn() }))
+vi.mock('../gl/engine', () => ({
+  gl: { isContextLost: () => false, getParameter: vi.fn(), getExtension: vi.fn() },
+  audioTex: {}, temps: [], renderTarget: vi.fn(), fullscreenProgram: vi.fn(),
+}))
+vi.mock('../gl/caps', () => ({ caps: { pointSize: [1, 64] } }))
+vi.mock('../gl/finish', () => ({}))
+vi.mock('../audio/input', () => ({ ctx: { sampleRate: 48000 } }))
+vi.mock('../camera/camera', () => ({ cam: {} }))
+vi.mock('../editor/tiles', () => ({ tiles: { invalidate: vi.fn() } }))
+vi.mock('../fx/catalog', () => ({ catalog: new Map([['native/world', {
+  id: 'native/world', inputs: [], create: () => ({ world: { edit: vi.fn() } }),
+}]]) }))
+vi.mock('../store', () => ({ store: { getSnapshot: vi.fn(), patch: vi.fn() } }))
+vi.mock('../library', () => ({ library: { put: vi.fn(), get: vi.fn() } }))
+
+it.each(['save', 'saveAs'] as const)('T13 %s preserves an edit during commit and coalesced undo history', async kind => {
+  const { panel, prepare } = await import('../gl/live')
+  const { newScene, dirty, docs, rev } = await import('../edit')
+  const { library } = await import('../library')
+  const { store } = await import('../store')
+  const { edits } = await import('../undo')
+  const doc = newScene({ ref: 'native/world' })
+  vi.mocked(store.getSnapshot).mockReturnValue({ edited: doc.id } as ReturnType<typeof store.getSnapshot>)
+  let commit!: () => void
+  vi.mocked(library.put).mockImplementationOnce(() => new Promise<void>(resolve => { commit = resolve }))
+  const lens = () => doc.layers[0].world!.shots[0].fov
+  const initial = lens()
+  const revision = rev()
+  const saving = kind === 'save' ? panel.save() : panel.saveAs('copy')
+  await vi.waitFor(() => expect(commit).toBeDefined())
+  for (const fov of [42, 43]) {
+    const next = structuredClone(doc.layers[0].world!)
+    next.shots[0].fov = fov
+    panel.setWorld(0, next, 'lens')
+  }
+  commit()
+  const result = await saving
+  if (kind === 'saveAs') expect(result).toMatch(/Newer edits/)
+  else expect(result).toBeNull()
+  expect(dirty.has(doc.id)).toBe(true)
+  expect(docs.get(doc.id)).toBe(doc)
+  expect(edits.undo()).toBe(true)
+  expect(lens()).toBe(initial)
+  expect(edits.undo()).toBe(false)
+  expect(edits.redo()).toBe(true)
+  expect(lens()).toBe(43)
+  expect(rev()).toBe(revision + 4)
+  edits.clear()
+  prepare([])
+  dirty.delete(doc.id)
+  docs.delete(doc.id)
 })

@@ -371,12 +371,12 @@ async function quota({ page, cdp }, origin) {
   }
 }
 
-export async function runStorage() {
-  const out = process.env.WORLD_OUT ?? '../scratchpad/world3d/s6/storage'
+export async function runStorage(mode) {
+  const out = process.env.WORLD_OUT ?? '../scratchpad/world3d/s6/' + mode
   mkdirSync(out, { recursive: true })
   const work = mkdtempSync(join(tmpdir(), 'world-storage-'))
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  const report = { sha, viewport, hardware: { cpu: cpus()[0]?.model, arch: arch(), ramBytes: totalmem() }, counts: [], errors: [] }
+  const report = { sha, viewport, tests: mode === 'loss' ? ['T6'] : ['T5','T6','T8','T12'], hardware: { cpu: cpus()[0]?.model, arch: arch(), ramBytes: totalmem() }, counts: [], errors: [] }
   const write = (name, data) => writeFileSync(join(out, name + '.json'), JSON.stringify(data, null, 2) + '\n')
   const wav = pulse()
   let server, relayServer
@@ -421,6 +421,15 @@ export async function runStorage() {
     })
     await server.listen()
     origin = 'http://127.0.0.1:' + server.httpServer.address().port
+    if (mode === 'loss') {
+      report.T6 = {}
+      for (const storage of ['local', 'fail', 'session', 'url']) {
+        report.T6[storage] = await withChrome(join(work, storage), ({page}) => checkLoss(page, origin, storage))
+        console.log('T6 forced replacement loss', storage, report.T6[storage])
+      }
+      assert.deepEqual(report.errors, [])
+      return
+    }
     const checks = join(work, 'checks')
     report.transactions = await withChrome(checks, chrome => transactions(chrome, origin))
     report.quota = await withChrome(checks, chrome => quota(chrome, origin))
@@ -540,11 +549,11 @@ async function remoteChecks(page, origin, { token, relayURL }) {
       return [JSON.parse(body), body]
     }
     const [control] = await ask('scene.get')
-    assert(control.ok, JSON.stringify(control))
+    assert(control.ok && control.scene.layers.some(({gen}) => gen.ref.startsWith('toy/')), JSON.stringify(control))
     for (const bytes of [32, 8 * MiB]) {
       const marker = 'WORLD-MODEL-' + bytes
       const id = transport + '-' + bytes
-      await page.evaluate(async ({ bytes, marker, id }) => {
+      const version = await page.evaluate(async ({ bytes, marker, id }) => {
         const { scene, blobs } = worldStorage
         const { library } = await import('/src/library.ts')
         const { live } = await import('/src/gl/live.ts')
@@ -555,22 +564,31 @@ async function remoteChecks(page, origin, { token, relayURL }) {
         const layer = scene(id).layers[0]
         await library.put(scene(id), blobs)
         const saved = library.get(id)
+        const { ring } = await import('/src/aidb.ts')
+        const get = ring.get
+        const version = await ring.save(doc.id, saved)
         const wasDirty = dirty.has(doc.id)
         const payload = marker.padEnd(bytes, 'W')
         let reads = 0
         const sentinel = { configurable: true, enumerable: true, get() { reads++; return payload } }
         Object.defineProperty(saved, 'fixtureAsset', sentinel)
+        ring.get = async (id, n) => {
+          const scene = await get(id, n)
+          return scene && Object.defineProperty(scene, 'fixtureAsset', sentinel)
+        }
         Object.assign(window, {
           remoteState: () => ({ id: current().id, sameDoc: current() === doc, sameSaved: library.get(id) === saved,
             hasWorld: doc.layers.at(-1) === layer, rev: rev(), dirty: dirty.has(doc.id), reads }),
           enterWorld() { doc.layers.push(layer); dirty.add(doc.id); Object.defineProperty(doc, 'fixtureAsset', sentinel) },
           leaveWorld() {
+            ring.get = get
             doc.layers.pop()
             if (!wasDirty) dirty.delete(doc.id)
             delete doc.fixtureAsset
             delete saved.fixtureAsset
           },
         })
+        return version
       }, { bytes, marker, id })
       const initial = await page.evaluate(() => window.remoteState())
       const refused = []
@@ -584,25 +602,38 @@ async function remoteChecks(page, origin, { token, relayURL }) {
       await refuse('scene.open', { sceneId: id })
       await refuse('scene.put', { scene: incoming })
       await refuse('scene.check', { scene: incoming })
+      await refuse('version.restore', { n:version })
+      assert.deepEqual(await page.evaluate(() => window.remoteState()), initial)
       await page.evaluate(() => window.enterWorld())
+      await refuse('scene.open', { sceneId:'builtin:tunnel' })
+      await refuse('scene.put', { scene:control.scene })
       for (const what of ['scene.get', 'scene.save', 'version.save', 'version.restore', 'push']) await refuse(what)
+      const [listed, body] = await ask('scene.list', { mine:true })
+      assert(listed.ok && !body.includes(marker))
+      const entry = listed.scenes.find(scene => scene.id === id)
+      assert.deepEqual(entry, {id, name:id, star:false, created:entry.created})
       const state = await page.evaluate(() => window.remoteState())
       assert.deepEqual(state, { ...initial, hasWorld: true, dirty: true, reads: 0 })
       await page.evaluate(() => window.leaveWorld())
       assert.deepEqual(await page.evaluate(() => window.remoteState()), initial)
-      results.push({ transport, bytes, refused, state })
+      results.push({ transport, bytes, refused, state, entry })
     }
   }
   console.log('C4', results.reduce((n, row) => n + row.refused.length, 0), 'refusals with zero sentinel bytes or reads')
   return results
 }
 
-async function checkLoss(page, origin) {
+async function checkLoss(page, origin, mode) {
   await page.addInitScript(() => {
-    window.marker = JSON.parse(localStorage.getItem('vjw.lost') ?? 'null')
+    const test = new URLSearchParams(location.search).get('case')
+    const marker = localStorage.getItem('vjw.lost') ?? sessionStorage.getItem('vjw.lost')
+    window.marker = JSON.parse(marker ?? 'null')
+    window.local = !!localStorage.getItem('vjw.lost')
+    window.safeFlag = new URLSearchParams(location.search).get('vjw-safe')
+    window.snapshot = JSON.parse(sessionStorage.getItem('vjw.lost.draft') ?? 'null')
     const set = Storage.prototype.setItem
     Storage.prototype.setItem = function(k, v) {
-      if (this === localStorage && k === 'vjw.lost' && v.length > 256)
+      if (k === 'vjw.lost' && (test === 'url' || (this === localStorage && (test === 'session' || v.length > 256))))
         throw new DOMException('Only IDs fit', 'QuotaExceededError')
       if (location.search.includes('fail') && k === 'vjw.lost.draft')
         throw new DOMException('No draft storage', 'QuotaExceededError')
@@ -610,55 +641,96 @@ async function checkLoss(page, origin) {
     }
   })
   const runs = []
-  for (const fail of [false, true]) {
-    await page.goto(origin + '/?case=' + (fail ? 'fail' : 'ok'))
-    const reloaded = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
+  for (const name of mode ? [mode] : ['local','fail']) {
+    const fail = name === 'fail'
+    await page.goto(origin + '/?case=' + name)
+    await fixture(page)
+    const reloaded = page.waitForEvent('framenavigated', frame => frame === page.mainFrame()).catch(() => null)
     await page.evaluate(async () => {
-      const { director, src } = await import('/src/app.ts')
+      const { director } = await import('/src/app.ts')
       const { library } = await import('/src/library.ts')
       const { store } = await import('/src/store.ts')
-      const { catalog } = await import('/src/fx/catalog.ts')
-      const { tiles } = await import('/src/editor/tiles.ts')
       const { dirty, docs, newLayer } = await import('/src/edit.ts')
-      const { gpu } = await import('/src/gl/live.ts')
-      const { gl } = await import('/src/gl/engine.ts')
+      const { gpu, tile } = await import('/src/gl/live.ts')
+      const { gl, renderTarget } = await import('/src/gl/engine.ts')
+      const { MODEL_SPIKE, three, ZERO_SYNC } = await import('/scripts/world-fixture.js')
       const ext = gl.getExtension('WEBGL_lose_context')
       if (!ext) throw Error('Cannot force loss')
-      const ids = ['stage-a', 'stage-b', 'offstage']
-      const scene = id => ({ id, v: 1, name: id, star: true, layers: [newLayer({ ref: 'native/tunnel' })] })
-      for (const id of ids) await library.put(scene(id))
-      const draft = scene(ids[2])
-      const digest = 'a'.repeat(64)
-      const shot = { target:[0,1,0],yaw:20,pitch:10,radius:7,fov:48 }
-      draft.layers.push({ ...newLayer({ref:'native/world'}),world:{
-        v:1, assets:[digest], trigger:'phrase', shots:[shot,{...shot,yaw:90}],
-        instances:[{id:'cat',digest,translation:[1,2,3],rotation:[-5,6,7],scale:.5,visible:false,clip:2}],
-        lights:{fill:{color:'#687688',intensity:.9},key:{color:'#ffb56d',intensity:8,direction:[-4,3,1]}}
-      }})
+      const ids = ['stage-a','stage-b','offstage']
+      const flat = id => ({ id, v:1, name:id, star:true, layers:[newLayer({ref:'native/tunnel'})] })
+      for (const id of ids.slice(0,2)) await library.put(flat(id))
+      const [key,blob] = await worldStorage.capped(1)
+      const [replacement,candidate] = await worldStorage.capped(2)
+      const draft = worldStorage.scene(ids[2], key)
+      draft.layers.unshift(newLayer({ref:'native/tunnel'}))
+      await library.put(structuredClone(draft), new Map([[key,blob]]))
+      const world = draft.layers[1].world
+      world.instances[0].translation = [1,2,3]
+      world.shots[0].fov = 53
       dirty.add(draft.id)
-      docs.set(draft.id,draft)
-      catalog.set('native/probe', {
-        id:'native/probe',kind:'generator',inputs:[],create: () => ({ draw() {
-          if (gpu.flight !== draft.id) throw Error('wrong GPU owner')
-          ext.loseContext()
-        } })
-      })
-      const probe = scene(draft.id)
-      probe.layers[0].gen.ref = 'native/probe'
-      tiles.want([{id:probe.id, scene:probe}])
-      tiles.hover(probe.id)
+      docs.set(draft.id, draft)
+      const off = tile(draft, 320,180), ctrl = off.world(1)
+      const out = renderTarget()
+      out.fit(320,180)
+      const draw = () => off.render({time:1,dt:1/60,sync:ZERO_SYNC,energy:{bands:new Float32Array(32),att:{bass:0},level:{treb:0}},width:320,height:180}, {}, out)
+      const wait = () => new Promise(requestAnimationFrame)
+      for (let i = 0; i < 180 && ctrl.pending; i++) { await wait(); draw() }
+      if (ctrl.pending || ctrl.issues.size || !ctrl.runtime.clips('lead')) throw Error('Offstage restore failed')
+      const { R } = three(gl, MODEL_SPIKE)
+      const original = R.render
+      let cast
+      R.render = function(scene, ...args) {
+        cast = new Set(scene.children)
+        return original.call(this, scene, ...args)
+      }
+      draw()
+      R.render = original
       director.setPlaylist(ids.slice(0,2))
       director.cut(ids[0])
       director.next()
+      for (let i = 0; i < 120 && store.getSnapshot().edited !== ids[1]; i++) await wait()
+      if (store.getSnapshot().edited !== ids[1]) throw Error('No two-scene transition')
+      // The first upload of a new actor, never an old frame while the replacement is decoding.
+      const item = { ...world.instances[0], digest:replacement }
+      void ctrl.load(item, candidate, 'replacement.glb')
+      gpu.signal.addEventListener('abort', () => sessionStorage.setItem('aborted',gpu.flight))
+      R.render = function(scene, ...args) {
+        const result = original.call(this, scene, ...args)
+        if (gpu.flight === draft.id && scene.children.some(o => o.isGroup && !cast.has(o))) {
+          R.render = original
+          sessionStorage.setItem('replacementBytes', String(candidate.size))
+          ext.loseContext()
+        }
+        return result
+      }
       const fire = () => {
-        if (store.getSnapshot().edited !== ids[1]) return requestAnimationFrame(fire)
-        tiles.frame({time:1,dt:1/60},src)
-        if (!gpu.ended() || gpu.flight !== draft.id) throw Error('lost owner')
+        draw()
+        if (!gpu.ended()) requestAnimationFrame(fire)
       }
       requestAnimationFrame(fire)
     })
-    await reloaded
-    await page.waitForFunction(() => window.marker?.flight === 'offstage')
+    assert(await reloaded, 'Expected reload during replacement')
+    await page.waitForFunction(() => window.marker || window.safeFlag)
+    const evidence = await page.evaluate(() => ({
+      local:window.local, flag:window.safeFlag, owner:sessionStorage.aborted, marker:window.marker,
+      replacementBytes:+sessionStorage.replacementBytes, draft:window.snapshot?.draft,
+      token:window.snapshot?.token,
+    }))
+    assert.equal(evidence.owner, 'offstage')
+    assert.equal(evidence.replacementBytes, 8 * MiB)
+    if (name === 'url') {
+      assert.equal(evidence.flag,'draft')
+      assert.equal(evidence.marker,null)
+      assert.equal(evidence.draft,undefined)
+      runs.push(evidence)
+      break
+    }
+    assert.equal(evidence.local,name !== 'session')
+    assert.ok(JSON.stringify(evidence.marker).length <= 256)
+    assert.deepEqual(Object.keys(evidence.marker).sort(),['flight','stage','token'])
+    if (fail) assert.equal(evidence.draft,undefined)
+    else assert.equal(evidence.token,evidence.marker.token)
+    assert.equal(evidence.marker.flight, 'offstage')
     await page.locator('.notice').waitFor({ state: 'attached' })
     const result = await page.evaluate(async () => {
       const { aiPaused, director } = await import('/src/app.ts')
@@ -689,18 +761,44 @@ async function checkLoss(page, origin) {
     assert.equal(result.marker.flight,ids[2])
     assert.deepEqual(result.marked,ids)
     assert.equal(result.paused,true)
-    assert.equal(result.parked,1)
-    assert.deepEqual(result.draft,[1,2,3])
+    assert.equal(result.parked,fail && mode ? 0 : 1)
+    if (!fail) {
+      assert.deepEqual(result.draft,[1,2,3])
+      await page.getByRole('button',{ name:'Recover World draft' }).click()
+      const recovered = await page.evaluate(async () => {
+        const { live } = await import('/src/gl/live.ts')
+        const { store } = await import('/src/store.ts')
+        const { aiPaused } = await import('/src/app.ts')
+        let id, layer
+        for (let i=0; i<240; i++) {
+          await new Promise(requestAnimationFrame)
+          id = store.getSnapshot().edited
+          layer = id && live(id).world(1)
+          if (layer && !layer.pending && layer.runtime) break
+        }
+        return {id, world:live(id).doc.layers[1].world, paused:aiPaused(), issues:[...layer.issues],
+          clips:['lead','runner'].map(key => layer.runtime?.clips(key)?.length)}
+      })
+      assert(!ids.includes(recovered.id) && recovered.paused && recovered.clips.every(n => n > 0))
+      assert.deepEqual(recovered.issues,[])
+      assert.deepEqual(recovered.world,evidence.draft.layers[1].world)
+      result.recovered = recovered
+    } else assert.equal(await page.getByRole('button',{ name:'Recover World draft' }).count(),0)
+    result.replacementBytes = evidence.replacementBytes
+    result.owner = evidence.owner
+    result.markerStore = evidence.local ? 'local' : 'session'
     assert.match(result.notice,fail ? /Не удалось восстановить черновик/ : /Черновик отложен/)
     assert.deepEqual(result.seen,[])
     assert.deepEqual(result.rotated,[])
     assert.ok(result.edited && !ids.includes(result.edited) && !ids.includes(result.next))
     assert.equal(result.compiling,null)
-    await page.locator('.notice button').evaluate(el => el.click())
+    await page.getByRole('button',{name:'OK, resume remote AI'}).click()
     assert.equal(await page.evaluate(async () => (await import('/src/app.ts')).aiPaused()),false)
     runs.push(result)
   }
-  await page.goto(origin + '/?vjw-safe=1')
+  if (mode && mode !== 'url') return runs[0]
+  if (!mode) await page.goto(origin + '/?vjw-safe=1')
+  else await page.locator('.notice').filter({ hasText:/Не удалось восстановить черновик/ }).waitFor()
   const choice = page.getByLabel('Choose a scene manually')
   await choice.waitFor()
   await page.locator('.notice').waitFor({ state:'attached' })
@@ -714,7 +812,8 @@ async function checkLoss(page, origin) {
   })
   assert.deepEqual(safe,{ edited:'', compiling:null, builds:0, paused:true })
   await choice.selectOption('stage-a')
-  await page.waitForFunction(async () => (await import('/src/store.ts')).store.getSnapshot().edited === 'stage-a')
+  await page.evaluate(async () => { window.safeStore = (await import('/src/store.ts')).store })
+  await page.waitForFunction(() => window.safeStore.getSnapshot().edited === 'stage-a')
   console.log('T6 quarantine and safe boot passed')
   return { runs, safe }
 }
