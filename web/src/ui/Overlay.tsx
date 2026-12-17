@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { director, meter, resumeAi, safeStart, startSafeScene, setEditor, setShader, settings, switchProfile } from '../app'
+import { director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setShader, settings, switchProfile } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allowCameras, selectCamera, setCamPoints, setVideo } from '../camera/camera'
@@ -192,7 +192,9 @@ export function Overlay() {
     // stage S (app.ts): the start after a GPU loss; it fades with the bar, so the projector shows it only briefly. Its
     // confirm also ends the AI's pause (C3 rule 5: pushes are refused until then)
     <p className="notice" role="status">
-      {s.notice} <button onClick={resumeAi}>OK, resume remote AI</button>
+      {s.notice}
+      {hasParkedWorld() && <button onClick={recoverWorld}>Recover World draft</button>}
+      <button onClick={resumeAi}>OK, resume remote AI</button>
     </p>
   )
   if (safeStart && !s.edited) return (

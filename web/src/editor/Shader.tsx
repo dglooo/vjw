@@ -25,7 +25,7 @@ import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState,
 import { flushSync } from 'react-dom'
 import { aidb, ring } from '../aidb'
 import { aiSave, HAND, handEdits, playWarnings, REWORK, saveTarget, scenePut, versionSave, type Saves } from '../aisave'
-import { aiPaused, director, governor, setShader } from '../app'
+import { aiPaused, director, governor, hasParkedWorld, recoverWorld, setShader } from '../app'
 import { camOverlayDrawn, whenOverlayOff } from '../camera/overlay'
 import { contract, sceneCheck } from '../contract'
 import { World } from './World'
@@ -143,6 +143,7 @@ function Open({ id }: { id: SceneId }) {
   const { doc } = live(id)
   const toys = toyLayers(doc)
   const world = doc.layers.findIndex(l => l.world)
+  const recover = useSyncExternalStore(store.subscribe, () => !store.getSnapshot().notice && hasParkedWorld())
   const [worldMode, showWorld] = useState(true)
   const [starting, setStarting] = useState(false)
   const inWorld = world >= 0 && (worldMode || !toys.length)
@@ -567,6 +568,7 @@ function Open({ id }: { id: SceneId }) {
     >
       <aside className="stack">
         <header className="world-nav">
+          {recover && <button onClick={recoverWorld}>Recover World draft</button>}
           {world < 0 ? <>
             <button disabled={starting || doc.layers.length >= LAYERS_MAX} onClick={() => addWorld(false)}>+ World</button>
             <button disabled={starting || doc.layers.length >= LAYERS_MAX} onClick={() => addWorld(true)}>

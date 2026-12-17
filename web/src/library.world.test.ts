@@ -3,7 +3,7 @@ import type { Shot, WorldSpec } from './world/spec'
 import { parseScene, type SceneDoc } from './doc'
 import { dirty, docs, rev, setValue } from './edit'
 import { createLibrary } from './library'
-import { assetBytes, createSceneDb, worldKeys } from './worldAssets'
+import { assetBytes, createSceneDb, localModel, worldKeys } from './worldAssets'
 import { MAX } from './three/worldAsset'
 
 const digest = 'a'.repeat(64)
@@ -61,6 +61,16 @@ it('T5 keeps the undo-only lease after releasing the draft and probes again afte
   await draft()
   await undo()
   expect(probes).toEqual([1, 0])
+})
+
+it('T4 snapshots the chosen GLB and requires the exact digest for a relink', async () => {
+  const file = new File(['abc'], 'model.glb')
+  const key = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  const chosen = await localModel(file, key)
+  expect(chosen.digest).toBe(key)
+  expect(await chosen.blob.text()).toBe('abc')
+  await expect(localModel(file, digest)).rejects.toThrow(/model.glb.*Relink the original GLB or use Replace/)
+  await expect(assetBytes(key, chosen.blob, file.name)).rejects.toThrow(/model.glb.*Re-export/)
 })
 
 it('T5 rejects missing, oversized, tampered and digest-matched malformed assets', async () => {

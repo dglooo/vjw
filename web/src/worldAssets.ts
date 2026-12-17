@@ -1,5 +1,5 @@
 import type { SceneDoc } from './doc'
-import { inspectModel, checkCost, MAX } from './three/worldAsset'
+import { inspectModel, checkCost, MAX, readAsset } from './three/worldAsset'
 import { parseWorld } from './world/spec'
 
 export type WorldAssets = ReadonlyMap<string, Blob>
@@ -18,18 +18,32 @@ export function worldKeys(docs: readonly SceneDoc[]) {
 
 const missing = (key: string) => Error(`World model ${key} is missing. Relink the original GLB.`)
 
-async function verified(key: string, blob: unknown) {
+async function modelDigest(bytes: ArrayBuffer) {
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Snapshot the file once. The path on disk can change while a draft or undo step holds it. */
+export async function localModel(file: File, expected?: string) {
+  const bytes = await readAsset(file)
+  const digest = await modelDigest(bytes)
+  if (expected && digest !== expected) {
+    throw Error(`${file.name} does not match ${expected}. Relink the original GLB or use Replace.`)
+  }
+  return { digest, blob: new Blob([bytes]) }
+}
+
+async function verified(key: string, blob: unknown, name = key) {
   if (!(blob instanceof Blob)) throw missing(key)
   if (blob.size > MAX) throw Error(`World model ${key} exceeds 8 MiB. Relink the original GLB.`)
   const bytes = await blob.arrayBuffer()
-  const hash = await crypto.subtle.digest('SHA-256', bytes)
-  const digest = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
+  const digest = await modelDigest(bytes)
   if (digest !== key) throw Error(`World model ${key} has a different SHA-256 digest. Relink the original GLB.`)
-  return { bytes, model: inspectModel(bytes, key) }
+  return { bytes, model: inspectModel(bytes, name) }
 }
 
-export async function assetBytes(key: string, blob: unknown) {
-  return (await verified(key, blob)).bytes
+export async function assetBytes(key: string, blob: unknown, name?: string) {
+  return (await verified(key, blob, name)).bytes
 }
 
 export async function validateAssets(docs: readonly SceneDoc[], keys: Set<string>, read: (key: string) => Blob | undefined | Promise<Blob | undefined>) {

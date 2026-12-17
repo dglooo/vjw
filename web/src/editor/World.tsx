@@ -1,10 +1,12 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
 import type { SceneId } from '../doc'
 import { stage } from '../gl/engine'
 import { live, panel } from '../gl/live'
 import { store } from '../store'
-import { duplicateInstance, type Vec3, type WorldSpec } from '../world/spec'
+import { duplicateInstance, type Vec3, type WorldInstance, type WorldSpec } from '../world/spec'
+import { localModel } from '../worldAssets'
 
+type Action = 'Add GLB' | 'Replace' | 'Relink'
 type Control = { label: string; value: number; min: number; max: number; step: number; change(n: number): void }
 
 function NumberBox({ label, value, min, max, step, change }: Control) {
@@ -57,10 +59,13 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
   const rt = control?.runtime
   const spec = live(id).doc.layers[layer].world!
   const { instances, lights, shots } = spec
+  const picker = useRef<HTMLInputElement>(null)
+  const action = useRef<Action>('Add GLB')
   const [selected, select] = useState('')
   const [error, fail] = useState('')
   const [loading, setLoading] = useState(false)
-  const index = Math.max(0, instances.findIndex(item => item.id === selected))
+  const chosen = instances.findIndex(item => item.id === selected)
+  const index = chosen >= 0 ? chosen : Math.max(0, instances.findIndex(i => control?.issues.has(i.id)))
   const item = instances[index]
   const clips = item && rt?.clips(item.id)
   const busy = control?.pending || loading
@@ -81,14 +86,31 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
     }
   }
 
-  async function duplicate() {
-    const copy = duplicateInstance(item)
+  async function load(mode: Action | 'Duplicate', file?: File) {
+    if (busy) return fail('Wait for the current model to finish loading.')
     setLoading(true)
+    fail('')
     try {
-      if (await panel.loadWorld(layer, copy)) {
-        select(copy.id)
-        fail('')
+      let model: WorldInstance
+      let blob: Blob | undefined
+      if (mode === 'Duplicate') model = duplicateInstance(item)
+      else {
+        if (!file) throw Error('Choose one self-contained GLB file.')
+        const local = await localModel(file, mode === 'Relink' ? item.digest : undefined)
+        // A layer move or undo during the file read must not target a different model.
+        if (store.getSnapshot().edited !== id || live(id).world(layer) !== control) return
+        const current = live(id).doc.layers[layer].world!
+        if (mode !== 'Add GLB' && !current.instances.some(i => i.id === item.id && i.digest === item.digest)) return
+        blob = local.blob
+        if (mode === 'Add GLB') {
+          model = { id: crypto.randomUUID(), digest: local.digest, visible: true, scale: 1,
+            translation: [current.instances.length * 2, 0, 0], rotation: [0, 0, 0] }
+        } else {
+          model = { ...item, digest: local.digest }
+          if (mode === 'Replace') delete model.clip
+        }
       }
+      if (await panel.loadWorld(layer, model, blob, file?.name)) select(model.id)
     } catch (e) {
       fail(String(e))
     } finally {
@@ -96,23 +118,57 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
     }
   }
 
+  function dropFile(e: DragEvent, mode: Action) {
+    if (!e.dataTransfer.files.length) return
+    e.preventDefault()
+    e.stopPropagation()
+    void load(mode, e.dataTransfer.files.length === 1 ? e.dataTransfer.files[0] : undefined)
+  }
+  const missing = item && control.issues.has(item.id)
+  const drop: Action = missing ? 'Relink' : instances.length === 2 ? 'Replace' : 'Add GLB'
+  const actions: Action[] = []
+  if (instances.length < 2) actions.push('Add GLB')
+  if (item) actions.push('Replace')
+  if (missing) actions.push('Relink')
   const name = spec.stage === 'night-shift' ? 'Night Shift' : 'World'
-  return <div className="world" aria-label="World controls" role="group">
+  return <div className="world" aria-label="World controls" role="group"
+    onDragOver={e => {
+      if (e.dataTransfer.types.includes('Files')) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }}
+    onDrop={e => dropFile(e, drop)}>
     <div className="world-title">
       <strong>{name}</strong>
       <span>{busy ? 'Loading…' : `${instances.length} / 2 models`}</span>
     </div>
+    <input type="file" hidden accept=".glb,model/gltf-binary" ref={picker}
+      onChange={e => {
+        const file = e.target.files?.[0]
+        e.target.value = ''
+        if (file) void load(action.current, file)
+      }} />
+    <div className="world-actions">
+      {actions.map(mode => <button key={mode} disabled={busy} onDrop={e => dropFile(e, mode)} onClick={() => {
+        action.current = mode
+        picker.current!.click()
+      }}>{mode}</button>)}
+    </div>
+    <span>Drop a GLB here to {drop === 'Add GLB' ? 'add a model' : drop.toLowerCase() + ' the selected model'} · 8 MiB max</span>
     {error && <div className="err" role="alert">{error}</div>}
-    {Array.from(control.issues, ([key, why]) => <div className="err" key={key}>{why}</div>)}
+    {control.issues.get('') && <div className="err">{control.issues.get('')}</div>}
+    {missing && <div className="err" role="alert">{control.issues.get(item.id)}</div>}
     {item && <>
       <div className="world-actions">
         {instances.map((model, i) => <button key={model.id} aria-pressed={index === i} onClick={() => select(model.id)}>
           {model.role === 'lead' ? 'Lead' : model.role === 'runner' ? 'Runner' : `Model ${i + 1}`}
+          {control.issues.has(model.id) && ' · missing'}
         </button>)}
         <button onClick={() => update(d => { d.instances[index].visible = !item.visible })}>
           {item.visible ? 'Hide' : 'Show'}
         </button>
-        <button disabled={busy || instances.length === 2 || !clips} onClick={duplicate}>Duplicate</button>
+        <button disabled={busy || instances.length === 2 || !clips} onClick={() => load('Duplicate')}>Duplicate</button>
         <button disabled={loading} onClick={() => update(d => {
           d.instances.splice(index, 1)
           d.assets = d.instances.map(i => i.digest)

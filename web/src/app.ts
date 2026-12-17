@@ -23,7 +23,7 @@ import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
 import { createDirector, createIntro, type Shot } from './director'
-import type { SceneId } from './doc'
+import type { SceneDoc, SceneId } from './doc'
 import { dirty, docs, nextScene } from './edit'
 import { tiles } from './editor/tiles'
 import { heardAt, type FrameInput } from './frame'
@@ -145,6 +145,27 @@ export function cutTo(scene: SceneId, preset: string) {
   director.cut(scene)
   presetDue = { scene, preset }
 }
+// Only the snapshot matched by readLoss can be offered. Never guess from the newest parked row.
+let parkedWorld: SceneDoc | undefined
+export const hasParkedWorld = () => !!parkedWorld
+export function recoverWorld() {
+  if (!parkedWorld) return
+  // A fresh draft keeps the suspect quarantined and cannot overwrite a saved scene.
+  const id = crypto.randomUUID()
+  docs.set(id, { ...parkedWorld, id, star: false })
+  dirty.add(id)
+  parkedWorld = undefined
+  setShader(false)
+  waitingForPick = false
+  director.cut(id)
+  // G on the outgoing scene could create its own shader draft before the cut lands.
+  const off = store.subscribe(() => {
+    if (store.getSnapshot().edited !== id) return
+    off()
+    setShader(true)
+  })
+}
+
 const loaded = library.load().catch((e: unknown) => console.error('library', e)) // no IndexedDB: the built-ins only
 if (lost)
   void loaded.then(async () => {
@@ -156,6 +177,7 @@ if (lost)
       try { await aidb.park(plan.park) }
       catch { plan = restorePlan({ ...lost, draft: undefined, missingDraft: true }, library) }
     }
+    if (plan.park?.layers.some(l => l.world)) parkedWorld = plan.park
     store.patch({ notice: plan.notice })
   })
 // Compile-all at Start (design E2): once the audio context runs (the Start click, or at load when autoplay is allowed)

@@ -399,6 +399,10 @@
   font-variant-numeric: tabular-nums;
   container-type: inline-size;
 }
+.world .err {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .world-title,
 .world-actions,
 .world-line,

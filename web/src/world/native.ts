@@ -3,7 +3,7 @@ import type { Native, NativeDef } from '../gl/scene'
 import type { gpuOwner } from '../restore'
 import { MODEL_SPIKE } from '../scenes/model'
 import type { createWorld } from '../scenes/world'
-import { assetBytes } from '../worldAssets'
+import { assetBytes, type WorldAssets } from '../worldAssets'
 import { readModel, retain } from './session'
 import type { WorldInstance, WorldSpec } from './spec'
 
@@ -70,12 +70,13 @@ function install(gl: WebGL2RenderingContext, { id, gpu, spec, notify }: Owner) {
   }
   void restore()
 
-  function edit(next: WorldSpec) {
+  function edit(next: WorldSpec, supplied?: WorldAssets) {
     const changed = spec.instances.length !== next.instances.length || spec.instances.some(a =>
       !next.instances.some(b => a.id === b.id && a.digest === b.digest))
     runtime?.edit(next, true)
     spec = next
-    if (changed) {
+    // One relink also restores a missing duplicate that shares the same GLB.
+    if (changed || next.instances.some(i => issues.has(i.id) && supplied?.has(i.digest))) {
       cancel()
       const old = release
       release = retain(next.assets)
@@ -88,7 +89,7 @@ function install(gl: WebGL2RenderingContext, { id, gpu, spec, notify }: Owner) {
     if (!runtime || pending || stopped()) throw Error('Wait for the World to finish loading.')
     cancel()
     const token = generation
-    const data = blob ? await assetBytes(item.digest, blob) : await readModel(item.digest)
+    const data = blob ? await assetBytes(item.digest, blob, name) : await readModel(item.digest)
     if (token !== generation || stopped()) return
     if (await gpu.run(id, () => runtime!.load(item, data, name)) && !stopped()) {
       issues.delete(item.id)

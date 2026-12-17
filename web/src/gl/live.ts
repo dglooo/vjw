@@ -1237,7 +1237,7 @@ export const panel = {
     const release = retain([...old.assets, ...clean.assets], assets)
     const apply = (spec: WorldSpec) => {
       const l = edited()
-      gpu.run(l.doc.id, () => l.world(layer)!.edit(spec))
+      gpu.run(l.doc.id, () => l.world(layer)!.edit(spec, assets))
       edit.setWorld(l.doc, layer, spec)
       trackDraft(l.doc.id, l.doc)
       refreshWorld()
