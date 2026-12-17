@@ -730,6 +730,17 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     }],
     post: { ref: 'native/finish', values: { exposure: 1.36, bloom: 0.43, radius: 2.1, vignette: 0.22 } },
   },
+  {
+    v: 1, id: 'builtin:wildform-director', name: 'Wildform Director', star: true,
+    layers: [{
+      gen: {
+        ref: 'native/wildform2', values: { directed: true },
+        bind: { ...wildBind, cameraEnergy: { source: 'energy', amount: 1, attack: 0, release: 0, min: 0, max: 1 } },
+      },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+    }],
+    post: { ref: 'native/finish', values: { exposure: 1.36, bloom: 0.43, radius: 2.1, vignette: 0.22 } },
+  },
   // Scene wave 3, S0.2 (CP0) + S1.0 (CP1, user: «ахуенно сделан, но для DnB нет динамики»): Spirit — DnB. 65k
   // glowing points hold a wolf in its 3D relief (depth .35 static); the picture orbits and drifts left–right on its
   // own lfo sines (yaw / pan), a build loosens it into a drifting cloud from the .15 floor, the drop slams the cloud
