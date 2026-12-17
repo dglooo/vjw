@@ -5,6 +5,7 @@ import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, program } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { firstLightBind, flight, smooth } from './flight'
+import { riptideCue } from './riptideCue'
 
 const VIEW = `#version 300 es
 precision highp float;
@@ -333,6 +334,7 @@ export const riptide: NativeDef = {
   bind: firstLightBind,
   create(gl, size) {
     const advance = flight()
+    const cue = riptideCue()
     const sky = fullscreenProgram(SKY), finish = fullscreenProgram(FINISH)
     const orca = program(WHALE, SKIN), sea = program(SEA, WATER), drops = program(DROPS, SPRAY)
     const bloom = createBloom(gl)
@@ -348,7 +350,8 @@ export const riptide: NativeDef = {
     const vao = gl.createVertexArray()
     return {
       draw(f, v) {
-        const { beat, age, wind, fold } = advance(f.dt, f.sync.bpm, f.sync.beat, +v.soar, +v.spray, +v.fold)
+        const launch = cue(f.dt, +v.fold, +v.buoyancy, +v.swell, +v.soar)
+        const { beat, age, wind, fold } = advance(f.dt, f.sync.bpm, f.sync.beat, launch, +v.spray, +v.fold)
         const { sin, cos, PI } = Math
         const phase = PI * beat / 6
         const air = 1 - smooth((age - 10.7) / 2)
