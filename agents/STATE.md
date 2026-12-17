@@ -3,6 +3,18 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-17** — S2 matrix returned 12 spike checks, including backward grid correction, toggles and M4 cadence. Start two independent S3 lanes. Bounded aim changes only for measured framing misses.
+- **2026-12-17** — S2 LEAD PICK B for S3. Nearest class mean fit locally on 96 independent Codex creative examples. One selection per accepted flight. Compare A and B on 72 blind preferences. Critic static PASS with 5 MEDIUM/1 LOW, adopt C1–6 including eye margin, late cue probe and fallback. No general AI runtime or Night Shift edits.
+- **2026-12-17** — S2 72 separate blind preferences delivered. Use only for comparing the two candidates. Do not fit on them.
+- **2026-12-17** — Fresh blind artist judging 72 unrevealed intermediate-energy probes while the architecture critic reviews selection and framing constraints.
+- **2026-12-17** — S2 designer recommends B, per-animal nearest centroid from 96 Codex decisions, compare to A. Skeptic reviewing. No approvals inferred.
+- **2026-12-17** — Independent camera operator returned 96 judgments over animal, energy, scheduled versus drop and estimated phrase. At .6 scheduled early panther moves, stag holds and jellyfish stays wide. Pending engineering verification.
+- **2026-12-17** — S2 creative spec accepted as the visual target. System design and independent AI photographic reference decisions for six animals proceed in parallel. Proposed three views per animal, 96 labeled musical examples.
+- **2026-12-17** — S1 local scan found independently editable camera fields, generator checkbox, per-instance flight and Space isolation. Prior wd-take was offline and fixed, no reusable local shot selection model.
+- **2026-12-17** — S2 creative-director preparing per-animal camera choices on the approved shots and S1 cue research. Independent S1 map finishing donor check.
+- **2026-12-17** — S1 audio findings. Select once per accepted flight, retain queued drop cause and original anchor. Treat phrases as an estimate. Lead baseline a8462a0 check and sheet exit 0, M4 p95 16.8 ms, 24 matched PNGs.
+- **2026-12-17** — S1 audio-dsp on 174 BPM timing and researcher on existing native camera, AI, operator and donor paths in parallel. No product edits yet.
+- **2026-12-17** — User approved moving to AI direction for Wildform and asked to parallelize. Tier 3 S0 scoped to point animals, optional direction, music-conditioned shot selection and handoff. S1 two independent investigations.
 - **2026-12-17 · Wildform 2.0 shipped** locally on feature/world3d at 267470a, tag wildform-2. L → All → Wildform 2.0, Space holds the selected scene through drops. The original remains selectable. Six metallic, glowing point animals with moving reflections, camera travel and a burst on incoming drops. No general AI director in this preset.
 - **Lead checks** at 267470a from web/. npm run lint && npm run typecheck && npm test passed 1496. node ../scratchpad/wildform2/run.mjs check and sheet exited 0. Chrome M4 720p p95 frame interval 16.8 ms, zero late of 270. WAV=dnb174-arr.wav LENGTH=44 file mode with Space exited 0. 2640 of 2640 active and locked. DnB detector fired at 34.46 s. Jellyfish to strands at 34.89 s to wolf at 36.42 s. See scratchpad/wildform2/final-locked/ and final/.
 - **Approved 2026-12-17**. The user liked the Wildform 2.0 preview and requested no changes. Keep wildform-2 as the reference. AI direction for the point animals is the next proposed step.

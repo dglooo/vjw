@@ -170,3 +170,12 @@
 - `agents/architecture-skeptic/skeptic_world_direction.md` — S2 review PASS with C1–6.
 - `agents/test-architect/matrix_world_direction.md` — R1–6 proof and integration coverage.
 - `agents/creative-qa/critique_world_direction.md` — S3 creative review of finishes and Codex camera take.
+- `thoughts/spec_wildform_direction.md` — Wildform point-animal direction to music, R1–5.
+- `agents/audio-dsp/audio_wildform_direction.md` — Musical cues, clock ownership and phrase limits for Wildform.
+- `agents/research/research_donor_wildform_direction.md` — Local camera hooks and AI authorship, donor scan and fixture paths.
+- `agents/creative-director/creative_wildform_direction.md` — Six animal shots, music handoff and matched C1–C5 checks.
+- `agents/creative-director/score_wildform_direction.md` — Codex camera operator references for six-body Wildform selection.
+- `agents/system-designer/design_wildform_direction.md` — Conditional score versus local nearest centroid with stable flight handoff.
+- `agents/creative-director/probes_wildform_direction.md` — Independent AI visual preferences at .31, .54 and .68.
+- `agents/architecture-skeptic/challenge_wildform_direction.md` — S2 Wildform camera review, six S3 checks.
+- `agents/test-architect/tests_wildform_direction.md` — S3 Wildform camera evidence and falsifications.
