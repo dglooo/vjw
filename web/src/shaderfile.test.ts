@@ -85,6 +85,7 @@ describe('answerAsk: the open editor answers the dev server and the remote relay
     const did: unknown[][] = []
     return {
       did,
+      worldAt: () => false,
       contract: async () => (did.push(['contract']), { ok: true, v: 1 }),
       get: () => (did.push(['scene.get']), { ok: true, rev: 7 }),
       check: async (scene: unknown) => (did.push(['scene.check', scene]), { ok: true, errors: [], warnings: [] }),

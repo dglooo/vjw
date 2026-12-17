@@ -87,10 +87,13 @@ export const STILL_TOO_LARGE = 'the still was too large to send'
 export const CALLS = ['contract', 'scene.get', 'scene.check', 'scene.put', 'scene.open', 'scene.save', 'scene.list', 'version.save', 'version.list', 'version.restore', 'stats', 'still', 'push', 'state', 'export'] as const
 /** The calls that change the draft or what is stored (plans 10.3, 10.4): each needs `base`, none runs while paused or busy. */
 const WRITES: readonly unknown[] = ['scene.put', 'scene.open', 'scene.save', 'version.save', 'version.restore']
+export const WORLD_REFUSAL = { ok: false, error: 'World scenes are unsupported on this channel' } as const
 
 type Reply = Record<string, unknown>
 /** What the open G editor does for the channel (Shader.tsx). */
 interface AskEditor {
+  /** Whether the addressed scene, or the current scene when omitted, has a World. */
+  worldAt(sceneId?: string): boolean
   /** contract.ts contract: the engine's limits, sources, blends, refs, library and caps, built now. */
   contract(): Promise<Reply>
   /** The draft: `scene`, `rev` (edit.ts), `saved` (no edit since its last save), `errors`. */
@@ -154,6 +157,7 @@ export function staleBase(base: unknown, rev: number) {
 /** Every toy code in a scene as sent, read loosely: its shape is checked later. */
 const list = (x: unknown) => (Array.isArray(x) ? (x as unknown[]) : [])
 const codesIn = (scene: unknown) => list(fields(scene)?.layers).flatMap((l) => [fields(l)?.gen, ...list(fields(l)?.fx)]).map((n) => fields(n)?.code)
+export const hasWorld = (scene: unknown) => list(fields(scene)?.layers).some((layer) => fields(fields(layer)?.gen)?.ref === 'native/world')
 
 /** One ask to the open editor, `{ id, what, … }`, from the dev server (its HMR socket) or the remote relay
  *  (deploy/ai-relay.mjs, its event stream), and the answer `{ …, id }`. Only a call of CALLS runs; its fields are checked
@@ -204,6 +208,9 @@ function contractOf(b: Record<string, unknown>, c: Reply): Reply {
 }
 
 async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
+  if ((b.what === 'scene.get' || b.what === 'push' || WRITES.includes(b.what)) && ed.worldAt()) return WORLD_REFUSAL
+  if (b.what === 'scene.open' && typeof b.sceneId === 'string' && ed.worldAt(b.sceneId)) return WORLD_REFUSAL
+  if ((b.what === 'scene.put' || b.what === 'scene.check') && hasWorld(b.scene)) return WORLD_REFUSAL
   const now = () => ({ stats: ed.stats(), rev: ed.rev() }) // push, state, export (plan 10.5)
   if (b.what === 'contract') return contractOf(b, await ed.contract())
   if (b.what === 'scene.get') return ed.get()
@@ -237,8 +244,10 @@ async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
       if (!Number.isInteger(b.n)) return { ok: false, error: 'n: a version number from version.list' }
       scene = await ed.version(b.n as number)
       if (scene === undefined) return { ok: false, error: `no version ${b.n as number} of this draft: take an n from version.list`, rev }
+      if (hasWorld(scene)) return WORLD_REFUSAL
     }
     const parked = await ed.parked()
+    if (ed.worldAt()) return WORLD_REFUSAL
     if (codesIn(scene).some((c) => typeof c === 'string' && parked.includes(c))) return { ok: false, error: PARKED_PUT, rev }
     return ed.put(scene, rev, b.still !== false)
   }
@@ -246,6 +255,7 @@ async function call(b: Record<string, unknown>, ed: AskEditor): Promise<Reply> {
     const p = checkPush(b)
     if (typeof p === 'string') return { ok: false, error: p }
     const held = ed.paused() ? PAUSED : (await ed.parked()).includes(p.code) ? PARKED : null
+    if (ed.worldAt()) return WORLD_REFUSAL
     if (held) return { ok: false, error: held }
     return { ...(await ed.push(p.code, p.name, p.layer, p.still !== false)), warnings: toyWarnings(p.code), ...now() }
   }

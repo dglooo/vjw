@@ -37,7 +37,7 @@ import { caps } from '../gl/caps'
 import { engineFrame, fitStage, gpuMs, stage } from '../gl/engine'
 import { checkToy, live, panel, type Live } from '../gl/live'
 import { appKnown, download, isBuiltin, library } from '../library'
-import { aiSettings, answerAsk, heldNote, losses, newRoom, readShader, renderStats, roomCode, safeName, toyWarnings, writeShader } from '../shaderfile'
+import { aiSettings, answerAsk, hasWorld, heldNote, losses, newRoom, readShader, renderStats, roomCode, safeName, toyWarnings, WORLD_REFUSAL, writeShader } from '../shaderfile'
 import { store } from '../store'
 import { SceneHead, type Say } from '../ui/Panel'
 import { edits } from '../undo'
@@ -318,6 +318,7 @@ function Open({ id }: { id: SceneId }) {
    *  last compile when G shows it; the last good one plays). */
   const getOf = (sid: SceneId) => {
     const l = live(sid)
+    if (hasWorld(l.doc)) return WORLD_REFUSAL
     return { ok: true, scene: l.doc, rev: edit.rev(), saved: !edit.dirty.has(sid), errors: [...l.errors.map((msg) => ({ msg })), ...(sid === id ? last.current : [])] }
   }
   // G follows the edited scene when its shader is not the field's (the AI's scene.open): the first toy layer's code.
@@ -334,6 +335,7 @@ function Open({ id }: { id: SceneId }) {
   // The AI channel's asks, the dev server's and the remote relay's, through one handler (shaderfile.ts answerAsk).
   const answer = useEffectEvent((m: unknown) =>
     answerAsk(m, {
+      worldAt: (sid = id) => hasWorld(edit.docs.get(sid)) || hasWorld(library.get(sid)),
       contract: async () => ({ ok: true, ...contract(await appKnown(), caps, store.getSnapshot().profile) }),
       get: () => getOf(id),
       check: async (scene) => {
@@ -390,7 +392,9 @@ function Open({ id }: { id: SceneId }) {
       // another scene (10.3's must-fix): the draft's scene goes back to its stored doc and the editor moves to the copy,
       // so a hand Save there later stores the user's scene, not the AI's work
       save: async (name, asNew) => {
-        const d = live(id).doc, to = await aiSave(d, name ?? d.name, asNew, saves)
+        const d = live(id).doc
+        if (!asNew && hasWorld(library.get(saveTarget(d, library, made)))) return WORLD_REFUSAL
+        const to = await aiSave(d, name ?? d.name, asNew, saves)
         let late = false
         if (to !== d.id) {
           panel.forget(d.id) // its live instance was built from the AI's draft
@@ -402,7 +406,11 @@ function Open({ id }: { id: SceneId }) {
         return { ok: true, sceneId: to, name: s.name, created: s.created, rotation: false, reason: REWORK, rev: aiRev, ...(late && { status: NO_FRAME }) }
       },
       // the versions (10.4): the ring of the draft's save target; a restore is scene.put's path (shaderfile.ts)
-      versionSave: async (note) => ({ ok: true, n: await versionSave(live(id).doc, saves, note), rev: edit.rev() }), // rev: unchanged, as every write answers it (10.8)
+      versionSave: async (note) => {
+        const d = live(id).doc
+        if (hasWorld(library.get(saveTarget(d, library, made)))) return WORLD_REFUSAL
+        return { ok: true, n: await versionSave(d, saves, note), rev: edit.rev() }
+      },
       versions: async () => ({ ok: true, versions: await ring.list(saveTarget(live(id).doc, library, made)) }),
       version: (n) => ring.get(saveTarget(live(id).doc, library, made), n),
       // `versions` (plan 10.5): an AI scene's ring size; only an AI save target holds a ring (aisave.ts saveTarget).
