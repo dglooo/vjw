@@ -8,15 +8,18 @@
 // points-sweep and points-off (plan_camera_tracking S5.3: rule I-PT1 and the OFF rule on scripts/points-toy.json);
 // m-rg1 (plan_reaction_hotkeys S0.1: M-RG1, a report); m-rg5 and m-rg6 (S0.2: M-RG5, M-RG6, reports);
 // plan_reaction_hotkeys S0.3 (plan _f): meter G (gateMeter: the runs' exact starts, in selftest and overlay-8hz) and the
-// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level (S4.1, plan _m), react-reach and react-keys (S4.2, plan _m2),
-// analyser-8hz (S4.3, plan _m2; K10 of plan _s); points-sum (S5.1, plan _n: the overlay, the points and the reactions on one record).
+// rows react-8hz, react-8hz-sum, react-4pad, react-8hz-level (S4.1, plan _m), react-reach and react-keys (S4.2, plan _m2; its four
+// controls S4.2b, K1 and K2 of plan _s), analyser-8hz (S4.3, plan _m2; K10 of plan _s); points-sum (S5.1, plan _n: the overlay,
+// the points and the reactions on one record).
 // From web/:
-//   node scripts/overlay-runner.mjs <row> [--control] [--capture] [--root <web dir>] [--port <n>] [--arm <s>] [--pin <scale>]
-//     [--every <s>] [--limit <n>]
+//   node scripts/overlay-runner.mjs <row> [--control [--mutant <name>]] [--capture] [--root <web dir>] [--port <n>] [--arm <s>]
+//     [--pin <scale>] [--every <s>] [--limit <n>]
 // Exit 0 PASS, 1 FAIL, 2 BLOCKED (also a row's `blocked`: its run is void, run it again), 3 UNKNOWN (a reported number is
 // missing); --control: 0 its mutant caught, 1 not
-// caught, 2 a crash or BLOCKED (the mutant text not served). The last stdout line is the row's JSON,
-// also in scratchpad/overlay-runner/<row>/ (<row>.json; <row>.control.json with --control); progress goes to stderr.
+// caught, 2 a crash or BLOCKED (the mutant text not served). A row with several controls (ROWS `mutants`: react-keys) runs ONE
+// mutant per run: --mutant <name>, default the row's first (react-keys: editorOn); --mutant without --control, an unknown name
+// or a row with no `mutants` is BLOCKED. The last stdout line is the row's JSON, also in scratchpad/overlay-runner/<row>/
+// (<row>.json; <row>.control.json with --control, <row>.control.<name>.json with --mutant); progress goes to stderr.
 // Fixtures in scratchpad/ (git-ignored) are remade or fetched when missing. --root serves another tree's web/ (it needs
 // its own node_modules and public/mediapipe); fixtures, outputs and pin.base.json stay in this script's tree.
 import { execFileSync } from 'node:child_process'
@@ -2213,7 +2216,6 @@ const REACH = [
   { name: 'vs3', id: MANDALA, analyser: 'vs3', probes: ['vs3kick'] },
 ]
 const VS3_MUTANT = ['/src/reactions.ts', 'out[f] *= s.r[k].g', 'out[f] *= 1'] // the served text: funnel 2's factor
-const EDIT_MUTANT = ['/src/reactions.ts', 'o.want || i.editing ? 1 : 0', 'o.want ? 1 : 0'] // the served text: tick's editing term (rule 6)
 /** window.__probe, which sample() reads as `p`: the probes `names`, each a number (undefined when the app has none). */
 const probeHook = (page, names) =>
   page.evaluate(
@@ -2287,17 +2289,33 @@ async function reactReach({ page, port, control }) {
   }
 }
 
-// react-keys (R3, R4, rule 6; the keys' state). SCENE on WAV looping; the state is read from __reactions and __settings. 1:
-// Digit1–Digit4, one at a time: its `want` reads false at the press and its `g` 0 after LAND_MS. 2: Backquote (R3): four
-// `want` true, four `g` 1 after LAND_MS. 3: Digit9, Digit0, Digit8, each once the gate is open: the analyser reads donor,
-// vs3, ours. 4: Digit1 (kick's g 0); KeyL: with the editor open kick's g reads 1 (editorOn, rule 6); a Digit1 there changes
-// no `want` (editorKey: the key handler's rule, app.ts, so no control sees it); KeyL: g returns to 0 (editorBack); Backquote.
-// --control: tick's editing term removed in the served reactions.ts; editorOn must fail (editorCaught: the editor was open and
-// g stayed 0). Reported: the stage luma's maxStepsPerS, meter G over the reaction starts only (a commit's time is the gate's
-// less HOLD for vs3: analyser-8hz's, S4.3), frameMs.
+// react-keys (R3, R4, rule 6; the keys' state; K1 and K2 of plan _s). SCENE on WAV looping; the state is read from __reactions
+// and __settings, the audio chip's text from the DOM. 1: Digit1–Digit4, one at a time: its `want` reads false at the press and
+// its `g` 0 after LAND_MS; right after Digit1 the chip's text holds `−kick` (chip: S3.4, it names `want` at the press). 2:
+// Backquote (R3): four `want` true, four `g` 1 after LAND_MS, and no `−kick` in the chip. 3: Digit9, Digit0, Digit8, each once
+// the gate is open: the analyser reads donor, vs3, ours. 4: Digit1 (kick's g 0); KeyL: with the editor open kick's g reads 1
+// (editorOn, rule 6); a Digit1 there changes no `want` (editorKey: the key handler's rule, app.ts); KeyL: g returns to 0
+// (editorBack); Backquote.
+// --control: ONE mutant per run, --mutant <name> (default editorOn); the mutants confound each other (a key mutant breaks
+// editorBack too), so each is judged on its own caught flag: true only when its own check fails and the step before it held.
+// editorOn (editorCaught): tick's editing term removed in the served reactions.ts; the editor was open and g stayed 0.
+// editorKey (editorKeyCaught): the key handler's editor rule in app.ts never holds; the editor was open and the Digit1 there
+// made kick's `want` true. editorBack (editorBackCaught): tick's editing term latches (the first editor makes it read on for
+// good); the editor closed and kick's g stayed 1. chip (chipCaught): Overlay.tsx's audioSummary call without s.reactOff; the
+// Digit1 made kick's `want` false and the chip did not say so. Reported: the stage luma's maxStepsPerS, meter G over the
+// reaction starts only (a commit's time is the gate's less HOLD for vs3: analyser-8hz's, S4.3), frameMs.
 const KEYS_S = 20 // the sample's span: the keys' script fits it (15 s on the M4)
-async function reactKeys({ page, port, control }) {
-  const served = control && (await mutant(page, ...EDIT_MUTANT))
+/** react-keys' controls (ROWS `mutants`), the served text of each mutant; the first is the default. */
+const KEY_MUTANTS = {
+  editorOn: ['/src/reactions.ts', 'o.want || i.editing ? 1 : 0', 'o.want ? 1 : 0'], // tick's editing term (rule 6) removed
+  editorKey: ['/src/app.ts', 'if ((editor || shader) && e.code !== "KeyL"', 'if (false && e.code !== "KeyL"'], // the key handler's editor rule never holds
+  editorBack: ['/src/reactions.ts', 'o.want || i.editing ? 1 : 0', '(s.edited ||= i.editing) || o.want ? 1 : 0'], // tick's editing term latches: no return after the editor
+  chip: ['/src/ui/Overlay.tsx', 's.sceneGenre, s.reactOff)', 's.sceneGenre)'], // the chip's wiring: audioSummary without the muted names
+}
+const KICK_OFF = '\u2212kick' // the chip's name for a muted kick (bar.ts audioSummary: U+2212, the design's minus sign)
+async function reactKeys({ page, port, control, opt }) {
+  const name = opt.mutant ?? 'editorOn' // main() checked it: with --control, a KEY_MUTANTS key
+  const served = control && (await mutant(page, ...KEY_MUTANTS[name]))
   const renderer = await looping(page, port, 'react-keys', WAV)
   const replaced = served ? served() : 0
   await hold(page, SCENE)
@@ -2306,17 +2324,26 @@ async function reactKeys({ page, port, control }) {
   const tap = tapper(page, keys)
   const kick = () => page.evaluate(() => ({ want: __reactions.r.kick.want, g: __reactions.r.kick.g }))
   const all = () => page.evaluate(() => Object.values(__reactions.r).map((x) => ({ want: x.want, g: x.g })))
+  /** The audio chip's text (Overlay.tsx: the `.name` span in the Audio group's button, bar.ts audioSummary); not in the DOM: BLOCKED. */
+  const chipText = async () => {
+    const t = await page.evaluate(() => document.querySelector('.group.audio > button .name')?.textContent)
+    if (t == null) throw blocked('react-keys: the audio chip (.group.audio .name) is not in the DOM')
+    return t
+  }
+  const chip = {}
   const script = async () => {
     const falls = {}
     for (const [i, k] of ['kick', 'bass', 'snare', 'lead'].entries()) {
       await gateOpen(page)
       await tap(`Digit${i + 1}`)
       const { want } = await page.evaluate((k) => ({ want: __reactions.r[k].want }), k)
+      if (!i) chip.press = await chipText() // S3.4: the chip names `want` at the press, before any ramp
       await page.waitForTimeout(LAND_MS)
       falls[k] = { want, g: await page.evaluate((k) => __reactions.r[k].g, k) }
     }
     await tap('Backquote')
     const wants = (await all()).map((x) => x.want)
+    chip.reset = await chipText()
     await page.waitForTimeout(LAND_MS)
     const reset = { want: wants, g: (await all()).map((x) => x.g) }
     const picks = {}
@@ -2341,12 +2368,18 @@ async function reactKeys({ page, port, control }) {
     const off = await page.evaluate(() => ({ open: __run.store.getSnapshot().editor, g: __reactions.r.kick.g }))
     await tap('Backquote')
     await page.waitForTimeout(LAND_MS)
-    return { falls, reset, picks, editor: { muted, open: on.open, on: on.g, key, closed: !off.open, back: off.g }, end: await all() }
+    return { falls, reset, picks, chip, editor: { muted, open: on.open, on: on.g, key, closed: !off.open, back: off.g }, end: await all() }
   }
   const [r, xs] = await Promise.all([script(), sample(page, KEYS_S)])
   const starts = startsOf(xs, true).filter((s) => s.who !== 'commit')
   const { editor } = r
-  const caught = editor.open && editor.on === 0 // control: the editor opened and the muted reaction stayed muted
+  // control: the mutant's own check failed, and the step before it held (the editor open or closed, the key pressed)
+  const caught = {
+    editorOn: editor.open && editor.on === 0, // the editor opened and the muted reaction stayed muted
+    editorKey: editor.open && editor.key.want === true, // the editor was open and the Digit1 there un-muted kick's `want`
+    editorBack: editor.closed && editor.back === 1, // the editor closed and kick's g never fell back
+    chip: r.falls.kick.want === false && !chip.press.includes(KICK_OFF), // kick's `want` is false and the chip does not name it
+  }[name]
   return {
     renderer,
     scene: SCENE,
@@ -2360,10 +2393,11 @@ async function reactKeys({ page, port, control }) {
     g: gJson(starts, gateMeter(starts, xs.map(({ t, mix }) => ({ t, v: mix }))), xs[0].t),
     frameMs: frameMs(xs),
     checks: control
-      ? { editorCaught: caught }
+      ? { [name === 'editorOn' ? 'editorCaught' : `${name}Caught`]: caught } // editorCaught: the name this control has always had
       : {
           falls: Object.values(r.falls).every((x) => x.want === false && x.g === 0),
           reset: r.reset.want.every((w) => w === true) && r.reset.g.every((g) => g === 1),
+          chip: chip.press.includes(KICK_OFF) && !chip.reset.includes(KICK_OFF),
           pickDonor: r.picks.donor,
           pickVs3: r.picks.vs3,
           pickOurs: r.picks.ours,
@@ -2534,7 +2568,7 @@ const ROWS = {
   'react-4pad': { run: (o) => base8hz(o, null, REACT['react-4pad']), browser: true },
   'react-8hz-level': { run: reactLevel, browser: true, control: true },
   'react-reach': { run: reactReach, browser: true, control: true },
-  'react-keys': { run: reactKeys, browser: true, control: true },
+  'react-keys': { run: reactKeys, browser: true, control: true, mutants: KEY_MUTANTS },
   'analyser-8hz': { run: analyser8hz, browser: true, control: true },
   'points-sum': { run: pointsSum, browser: true, control: true, fixture: tracking },
 }
@@ -2572,7 +2606,7 @@ async function inBrowser(run, { root, port, dir, control, capture, sha, fixture 
   }
 }
 
-const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { control: { type: 'boolean' }, capture: { type: 'boolean' }, root: { type: 'string' }, port: { type: 'string' }, arm: { type: 'string' }, pin: { type: 'string' }, every: { type: 'string' }, limit: { type: 'string' } } })
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { control: { type: 'boolean' }, mutant: { type: 'string' }, capture: { type: 'boolean' }, root: { type: 'string' }, port: { type: 'string' }, arm: { type: 'string' }, pin: { type: 'string' }, every: { type: 'string' }, limit: { type: 'string' } } })
 const row = positionals[0]
 const dir = join(OUT, String(row))
 const root = resolve(opt.root ?? join(HERE, '..'))
@@ -2587,6 +2621,8 @@ try {
   if (!r) throw blocked(`no row "${row}": ${Object.keys(ROWS).join(', ')}`)
   if (opt.control && !r.control) throw blocked(`${row} has no --control`)
   if (opt.capture && (!r.capture || opt.control)) throw blocked(`${row} has no --capture${opt.control ? ' with --control' : ''}`)
+  const named = Object.keys(r.mutants ?? {})
+  if (opt.mutant && !(opt.control && named.includes(opt.mutant))) throw blocked(`${row}: --mutant ${opt.mutant} needs --control and one of: ${named.join(', ') || '(none: this row has one control)'}`)
   mkdirSync(dir, { recursive: true })
   report = r.browser ? await inBrowser(r.run, { root, port, dir, control: !!opt.control, capture: !!opt.capture, sha, fixture: r.fixture, opt }) : await r.run()
   verdict = report.blocked ? 'BLOCKED' : !Object.values(report.checks).every(Boolean) ? 'FAIL' : report.unknown?.length ? 'UNKNOWN' : 'PASS'
@@ -2595,6 +2631,6 @@ try {
   report.error = e.message ?? String(e)
 }
 const line = JSON.stringify({ row, verdict, sha, renderer: report.renderer ?? null, control: !!opt.control, capture: !!opt.capture, ...report })
-if (existsSync(dir)) writeFileSync(join(dir, `${row}${opt.control ? '.control' : opt.capture ? '.capture' : ''}.json`), `${line}\n`)
+if (existsSync(dir)) writeFileSync(join(dir, `${row}${opt.control ? `.control${opt.mutant ? `.${opt.mutant}` : ''}` : opt.capture ? '.capture' : ''}.json`), `${line}\n`)
 console.log(line)
 process.exit({ PASS: 0, FAIL: 1, BLOCKED: 2, UNKNOWN: 3 }[verdict])
