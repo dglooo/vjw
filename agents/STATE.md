@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-17** — Tier S Wildform a54b0e4 on feature/world3d. Lead web npm run lint && npm run typecheck && npm test 1491 + node ../scratchpad/wildform/run.mjs check exit 0. 40,960 points, Chrome M4 p95 16.8 ms, synthetic comparison 8741 changed pixels. 12 s GIF delivered. Next World materials, then AI direction.
+- **2026-12-17** — User order: Tier S merge point animals into one music-reactive 3D scene and send real GIF, then advanced materials/reflections, then AI 3D direction. Select Spirit + Chase + Abyss, leave originals. World3D S7 not explicitly confirmed. Dispatch Wildform.
+- **World3D status** — Reviewed b15e905 and restarted local Vite on 5288. S7 user visual approval still pending, then record acceptance and tag CP3.
 - **World3D 2026-12-17** — S6 AV QA T1–13 PASS on 9cf5bab. Lead web node scripts/world.mjs editor (fresh 5354), loss, storage and ../scratchpad/world3d/s5/34/preview.mjs exit 0. 5288 restarted after navigation timeout and ../scratchpad/world3d/s5/35/check.mjs exit 0 there. S7 sheet and muted 15.5s preview sent. Wait for user acceptance then commit gate and tag CP3. No deployment.
 - **World3D 2026-12-17** — S3.5 9cf5bab merged. RED confirmed missing finish, lead npm run lint && npm run typecheck && npm test 1488 exit 0. S6 sequential real modes running.
 - **World3D 2026-12-17** — S3.4 3456a03 web npm run lint && npm run typecheck && npm test 1487 + node scripts/world.mjs loss exit 0. One early concurrent null.map not reproduced. S3.5 finish parity then lead sequential S6.
