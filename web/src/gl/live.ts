@@ -1226,8 +1226,17 @@ export const panel = {
   addWorld(spec?: WorldSpec, assets?: WorldAssets) {
     const layer = edit.newLayer({ ref: 'native/world' })
     if (spec) layer.world = parseWorld(spec)
-    const at = edited().doc.layers.length
-    return act(() => op.insertLayer(layer, at), () => op.removeLayer(at), layer.world!.assets, assets)
+    const doc = edited().doc
+    const at = doc.layers.length
+    const addFinish = layer.world?.stage === 'night-shift' && !doc.post
+    return act(() => {
+      if (!op.insertLayer(layer, at)) return false
+      if (addFinish) op.setPost({ ref: finish.id, values: { bloom: .18, vignette: .43, saturation: 1.08, contrast: 1.07 } })
+      return true
+    }, () => {
+      if (addFinish) op.setPost(undefined)
+      op.removeLayer(at)
+    }, layer.world!.assets, assets)
   },
   /** Pass a fresh spec and a stable field key for a drag. One inverse per drag. */
   setWorld(layer: number, next: WorldSpec, field?: string, assets?: WorldAssets) {

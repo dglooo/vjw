@@ -226,14 +226,15 @@ vi.mock('../gl/engine', () => ({
   gl: { isContextLost: () => false, getParameter: vi.fn(), getExtension: vi.fn() },
   audioTex: {}, temps: [], renderTarget: vi.fn(), fullscreenProgram: vi.fn(),
 }))
-vi.mock('../gl/caps', () => ({ caps: { pointSize: [1, 64] } }))
-vi.mock('../gl/finish', () => ({}))
+vi.mock('../gl/caps', () => ({ caps: { pointSize: [1, 64], half: true } }))
+vi.mock('../gl/finish', () => ({ finish: { id: 'native/finish', inputs: [], create: () => ({}) } }))
 vi.mock('../audio/input', () => ({ ctx: { sampleRate: 48000 } }))
 vi.mock('../camera/camera', () => ({ cam: {} }))
 vi.mock('../editor/tiles', () => ({ tiles: { invalidate: vi.fn() } }))
-vi.mock('../fx/catalog', () => ({ catalog: new Map([['native/world', {
-  id: 'native/world', inputs: [], create: () => ({ world: { edit: vi.fn() } }),
-}]]) }))
+vi.mock('../fx/catalog', () => ({ catalog: new Map([
+  ['native/flat', { id: 'native/flat', inputs: [], create: () => ({}) }],
+  ['native/world', { id: 'native/world', inputs: [], create: () => ({ world: { edit: vi.fn() } }) }],
+]) }))
 vi.mock('../store', () => ({ store: { getSnapshot: vi.fn(), patch: vi.fn() } }))
 vi.mock('../library', () => ({ library: { put: vi.fn(), get: vi.fn() } }))
 
@@ -269,6 +270,40 @@ it.each(['save', 'saveAs'] as const)('T13 %s preserves an edit during commit and
   expect(edits.redo()).toBe(true)
   expect(lens()).toBe(43)
   expect(rev()).toBe(revision + 4)
+  edits.clear()
+  prepare([])
+  dirty.delete(doc.id)
+  docs.delete(doc.id)
+})
+
+it('adds the Night Shift finish with its layer as one undo step only on an ungraded scene', async () => {
+  const { panel, prepare } = await import('../gl/live')
+  const { newScene, dirty, docs } = await import('../edit')
+  const { store } = await import('../store')
+  const { edits } = await import('../undo')
+  const doc = newScene({ ref: 'native/flat' })
+  vi.mocked(store.getSnapshot).mockReturnValue({ edited: doc.id } as ReturnType<typeof store.getSnapshot>)
+  const night = { ...makeWorld(), instances: [], assets: [] }
+  const finish = { ref: 'native/finish', values: { bloom: .18, vignette: .43, saturation: 1.08, contrast: 1.07 } }
+  expect(panel.addWorld(night)).toBe(true)
+  expect(doc.post).toEqual(finish)
+  edits.undo()
+  expect(doc.layers).toHaveLength(1)
+  expect(doc.post).toBeUndefined()
+  edits.redo()
+  expect(doc.layers).toHaveLength(2)
+  expect(doc.post).toEqual(finish)
+  edits.undo()
+  expect(panel.addWorld()).toBe(true)
+  expect(panel.addWorld(night)).toBe(false)
+  expect(doc.post).toBeUndefined()
+  edits.undo()
+  panel.setPost(true)
+  const authored = doc.post
+  expect(panel.addWorld(night)).toBe(true)
+  expect(doc.post).toBe(authored)
+  edits.undo()
+  expect(doc.post).toBe(authored)
   edits.clear()
   prepare([])
   dirty.delete(doc.id)
