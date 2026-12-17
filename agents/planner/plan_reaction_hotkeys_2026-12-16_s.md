@@ -13,9 +13,12 @@
   - Add a `--control` mutant for `editorKey`: remove the editing term from the key handler's editor rule at `app.ts:263`. The from-text is the served text, found by the coder.
   - Add a `--control` mutant for `editorBack`: drop the editing return.
   - Each control exits 0 only when its check fails.
+  - Built in S4.2b (66c110d): editorKey = `app.ts` `if ((editor || shader) && e.code !== "KeyL"` → `if (false && e.code !== "KeyL"`, `react-keys --control --mutant editorKey` exit 0; editorBack = `reactions.ts` `o.want || i.editing ? 1 : 0` → `(s.edited ||= i.editing) || o.want ? 1 : 0`, `--mutant editorBack` exit 0; the old control (`--control`, editorOn) exit 0 (`react-keys` itself exit 0).
+  - **Changed during implementation:** (1) CLI: `--mutant <name>` beside the boolean `--control` (default `editorOn`; a bad name, `--mutant` without `--control`, or a row with no `mutants` exits 2); a named run writes `react-keys.control.<name>.json`. (2) editorBack is a latch, not a deleted term: tick reads the same inputs before the editor and after it, so any constant or term edit that stops the return also stops the first fall (`falls` fails too); only a memory of the editor tells the two apart. (3) Each caught flag also needs the step before it to hold (editorKey: the editor open; editorBack: the editor closed; chip: kick's `want` false), so a vacuous failure is not a catch.
 - **K2 = M-B, the `react-keys` step.**
   - Add a check `chip`: after Digit1, the audio chip text holds `−kick`; after Backquote, it does not.
   - Its control strips the suffix in the chip wiring (S3.4's line). The control must be caught.
+  - Built in S4.2b (66c110d): `Overlay.tsx` `s.sceneGenre, s.reactOff)` → `s.sceneGenre)`, `react-keys --control --mutant chip` exit 0; `react-keys` exit 0 with `chip` true (the chip reads `ours · auto · mid · −kick` after Digit1, `ours · auto · mid` after Backquote; the chip is in the DOM: `.group.audio > button .name`).
 - **K3 = M-C, step S5.2 (conditional).**
   - The test ID is **T-LG1b**: reaction starts are ≥ 0.39 s apart, other features ≥ 0.5 s, and no 4 starts fall within 1.16 s.
   - Done reruns `react-8hz`, `react-8hz-sum` and `analyser-8hz` three times each, plus each control once.
