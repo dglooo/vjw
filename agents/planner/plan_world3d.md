@@ -78,9 +78,12 @@ editor/World.tsx, editor/Shader.tsx, editor/Stack.tsx. G adds or edits a World i
 Invoke the `ponytail` skill (full) before writing code.
 editor/World.tsx, ui/Overlay.tsx, gl/live.ts. Scoped picker and drop use one S1.2 path for add/replace/relink. Stop handled drops before audio, clip or shader handlers. Explicit recovery opens parked edits, resolves validated saved bytes and prompts for absent ones. Show precise failure/remedy. T4–T6 Chrome check bad replacement, missing digest, recovery and CP3 demo.
 
-### [ ] S3.4 Editor proof
+### [x] S3.4 Editor proof
 Invoke the `ponytail` skill (full) before writing code.
 web/scripts/world.mjs, web/scripts/world3d-storage.mjs, world/world.test.ts. Replace demo-only inputs for acceptance with real G/L controls. Add Vitest for S3.1 revision and history behavior. Expose editor and loss modes. T1–T13 Chrome check all rows below. Loss mode forces context loss during replacement with a dirty capped World, two stage IDs and offstage flight. Restrict local storage to IDs, repeat with failed draft write, then fallback markers. Assert AI pause, quarantine, explicit matching edits and relink or truthful missing notice. Repeat reload/disposal.
+
+### [ ] S3.5 Night Shift finish parity
+Invoke the full ponytail skill before writing code. Fix the observed G vs CP1 highlight mismatch with a failing test first. Reuse the CP1 Night Shift finish when creating the demo. Preserve any existing user post and plain World defaults. Verify undo and recreation. Repeat S3.4 unmodified editor checks T3, T9, T10 and S7 capture.
 
 ## Acceptance mapping
 Lead runs all modes from web with Vite using `node scripts/world.mjs <mode>`. This tracked script replaces the matrix scratchpad/ed/world3d.mjs placeholder. Archive raw evidence in scratchpad/world3d/s6/. Keep 86fe759 and 63b3a56 results as comparisons only.
