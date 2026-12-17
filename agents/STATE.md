@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **World3D 2026-12-17** — S3.1 1d782ed web npm run lint && npm run typecheck && npm test 1483 + node ../scratchpad/world3d/s5/31/live.mjs exit 0. World registration, save race, history, stale Echo binding fixed. S3.2 next.
 - **World3D 2026-12-17** — S2.7 2c77f07 web npm run lint && npm run typecheck && npm test 1479, WORLD_OUT=$PWD/../scratchpad/world3d/s5/27/lead node scripts/world.mjs storage exit 0. T5/6/8/C4 on Tunnel. CP2 done. User said keep going at S2.6. S3.1 G/L integration next.
 - **World3D 2026-12-17** — S2.6 9d29696 web npm run lint && npm run typecheck && npm test 1479 + node ../scratchpad/world3d/s5/26/quarantine.mjs exit 0. S3.1 use gpu.run(id, work) after await plus gpu.signal. S2.7 next.
 - **World3D 2026-12-17** — User confirmed continue through editor. Interactive spike relaunched on 127.0.0.1:5287/world.html. S2.6 in progress.

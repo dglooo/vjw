@@ -66,7 +66,7 @@ app.ts, gl/live.ts, restore.ts. Serialize synchronous GPU entries under one owne
 Invoke the `ponytail` skill (full) before writing code.
 web/scripts/world.mjs, web/scripts/world3d-storage.mjs. Adapt preflight driver only, exercise actual library and worker through Vite. T5/T6/T8 CP2 Chrome storage mode tests v1, missing Blob, quota, lease release, concurrent tabs and C4. Measure control/1/10 capped scenes on cold reopen, edit, save and portable export/import during playback with memory and longest stall. Retain runner for S6.
 
-### [ ] S3.1 Install and edit World
+### [x] S3.1 Install and edit World
 Invoke the `ponytail` skill (full) before writing code.
 gl/live.ts, edit.ts, fx/catalog.ts. Give World creation its layer spec and scene owner. Use S2.6 attribution, S2.2 leases for live, undo and redo references. Handle outgoing, tile, cache disposal and switch history reset. Mirror scalar edits in place via coalesced inverses. Keep dirty if revision advanced during Save or Save As. T1/T5/T6/T13 Chrome check transition, no reparse on lens edits, edit during save, undo after replace and missing-asset partial playback. Supply pending draft assets to library.bundle and normal saves, including undo-only assets as needed.
 
