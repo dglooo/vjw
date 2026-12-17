@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-18** — S1.1 integrated e144db9. Main web npm run lint && npm run typecheck && npm test exit 0, 1502 tests. Chrome proof.mjs check exit 0. See scratchpad/wd-live/step1. S1.2 coder takes wfdir-wire for flight, library and operator proof.
+- **2026-12-18** — S1.1 coder returned e144db9 with frozen B controller interface, authored shots and independent unit tests. Lead verifying. Sent First-Light.gif to the user from scratchpad/breakline/capture, 8.28 s with controlled 174 BPM cues.
+- **2026-12-18** — S1.1 controller coder in wfdir-model. Reviewed 16 provisional First Light frames. Hero flight works. Refining the high-altitude water pattern and highlights on the sails and sun.
 - **2026-12-18** — S4 coverage COVERED by independent test architect, all R1–5 and C1–5 mapped. Start S5 S1.1 in wfdir-model. Full integration evidence and S7 still pending.
 - **2026-12-18** — S4 independent test architect checking integration coverage, particularly live toggling, saved copies and unchanged originals. Two concurrent lanes including the scene.
 - **2026-12-18** — S4 planner returned one checkpoint and two steps. Model and per-instance camera first, native and library integration second. 12 matrix IDs. Baseline da9716d lint, typecheck, 1496 tests and 24 exact stock frames passed. Independent coverage next.

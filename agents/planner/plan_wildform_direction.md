@@ -18,7 +18,7 @@ Demo from web/ with npm run dev and a playing track. Toggle Space to hold, open 
 ## Steps
 One fresh worktree and commit per step, in order. Paths below are relative to web/src/scenes/. Lead runs every check from web/ and records SHA, command and exit. Preserve concurrent library entries.
 
-### [ ] S1.1 Local choices and pose controller
+### [x] S1.1 Local choices and pose controller
 Invoke the `ponytail` skill (full) before writing code.
 
 Depends on S4 coverage. Create wildformShots.ts, wildformDirection.ts and wildformDirection.test.ts from bc0050f. Use the complete approved shot keys, cast order, score digest and author. Fit B once to the 96 Codex examples. Keep A comparison in tests only. Use integer ten-thousandths, earliest authored tie and winning IDs, margin and reason. Reject malformed rows and invalid energy.
