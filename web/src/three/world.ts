@@ -123,5 +123,15 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
       floor?.dispose()
     })
   }
-  return { scene, camera, floor, draw, guard, dispose }
+  return { gl, scene, camera, floor, draw, guard, dispose }
+}
+
+export function worldBounds(actors: Iterable<ReturnType<typeof ground>>): Bounds {
+  const box = new T.Box3()
+  for (const { bounds, model } of actors) {
+    model.updateMatrix()
+    box.union(bounds.clone().applyMatrix4(model.matrix))
+  }
+  if (box.isEmpty()) return { min: [0, 0, 0], max: [0, 0, 0] }
+  return { min: box.min.toArray(), max: box.max.toArray() }
 }

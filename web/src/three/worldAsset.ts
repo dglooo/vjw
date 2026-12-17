@@ -1,3 +1,5 @@
+import type * as T from 'three'
+
 export const MAX = 8 * 1024 * 1024 // per file, also check File.size before reading
 
 const limits = {
@@ -350,9 +352,38 @@ export async function parse(data: ArrayBuffer, name = 'model.glb', other?: Asset
   try {
     const result = await loader.parseAsync(data, '')
     // GLTFLoader otherwise resolves broken texture maps as null.
-    if (failed) throw Error('Image decoding failed')
+    if (failed) {
+      releaseTrees(result.scenes)
+      throw Error('Image decoding failed')
+    }
     return Object.assign(result, { cost })
   } catch (cause) {
     throw Error(`${name}: ${failed ? 'Image' : 'Model'} decoding failed. Re-export with embedded PNG or JPEG maps.`, { cause })
   }
+}
+
+// A GLB can share materials, skeletons and even one bitmap across several textures and scenes.
+type Tree = InstanceType<typeof T.Object3D>
+type Texture = InstanceType<typeof T.Texture>
+export function releaseTrees(roots: Tree[]) {
+  const resources = new Set<{ dispose(): void }>()
+  const bitmaps = new Set<ImageBitmap>()
+  for (const root of roots) {
+    root.traverse((node: Tree) => {
+      if (node.geometry) resources.add(node.geometry)
+      if (node.skeleton) resources.add(node.skeleton)
+      if (!node.material) return
+      for (const material of [node.material].flat()) {
+        if (resources.has(material)) continue
+        resources.add(material)
+        for (const map of Object.values(material) as Texture[]) {
+          if (!map?.isTexture || typeof map.dispose !== 'function') continue
+          resources.add(map)
+          if (map.image?.close) bitmaps.add(map.image)
+        }
+      }
+    })
+  }
+  for (const resource of resources) resource.dispose()
+  for (const bitmap of bitmaps) bitmap.close()
 }

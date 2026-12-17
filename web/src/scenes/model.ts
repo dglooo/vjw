@@ -40,6 +40,10 @@ void main() {
   outColor = vec4(d * mix(1.0, c.a, uPremul), c.a);
 }`
 let composite: ReturnType<typeof fullscreenProgram> | undefined
+/** Shared display transform for Three's premultiplied linear targets. */
+export function modelComposite() {
+  return composite ??= fullscreenProgram(COMPOSITE)
+}
 /** `samples` (C4, M-U2): 4 = 4× MSAA, anything else 1 sample (3 -> 1, NaN -> 1). */
 export const modelSamples = (v: number): 1 | 4 => (v >= 4 ? 4 : 1)
 
@@ -55,7 +59,7 @@ export const model: NativeDef = {
   warm: () => load(stageGl).then(() => {}, () => {}), // Start waits for it; a failed load leaves the layer hidden
   create(gl) {
     void load(gl).catch(() => {}) // logged once in load()
-    composite ??= fullscreenProgram(COMPOSITE)
+    const present = modelComposite()
     let rt: ReturnType<Host['render']> | null = null
     let d = 0 // the clip's lead on the layer clock: what `speed` ≠ 1 integrated (three/host.ts pose())
     const u = { uSrc: null as WebGLTexture | null, uRes: [0, 0], uPremul: 0 }
@@ -69,7 +73,7 @@ export const model: NativeDef = {
         u.uSrc = host.texture(rt)
         u.uRes = [f.width, f.height]
         u.uPremul = blend && blend !== 'normal' ? 1 : 0
-        composite!(u)
+        present(u)
         MODEL_SPIKE.draws++
         if (MODEL_SPIKE.drawMs.push(performance.now() - t0) > 4096) MODEL_SPIKE.drawMs.shift()
       },
