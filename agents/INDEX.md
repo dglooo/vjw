@@ -180,3 +180,5 @@
 - `agents/architecture-skeptic/challenge_wildform_direction.md` — S2 Wildform camera review, six S3 checks.
 - `agents/test-architect/tests_wildform_direction.md` — S3 Wildform camera evidence and falsifications.
 - `agents/creative-qa/critique_wildform_direction.md` — Camera framing and actual drop flash review, S3 bc0050f.
+- `thoughts/brief_first_light.md` — First Light, mainstream dancefloor DnB scene prompt and motion preview.
+- `agents/planner/plan_wildform_direction.md` — Director B integration, two steps and integrated evidence plan.
