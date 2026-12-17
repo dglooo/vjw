@@ -28,8 +28,9 @@ export function ground(root: InstanceType<typeof T.Object3D>) {
   const model = new T.Group()
   const anchor = new T.Group()
   anchor.position.set(-center.x, -bounds.min.y, -center.z)
+  const offset = anchor.position.clone()
   anchor.add(root)
-  bounds.translate(anchor.position)
+  const grounded = bounds.clone().translate(offset)
 
   // Keep the contact patch out of the framing bounds.
   const patch = new T.Mesh(
@@ -50,6 +51,11 @@ export function ground(root: InstanceType<typeof T.Object3D>) {
   patch.scale.set(Math.max(size.x, size.y * .25), Math.max(size.z, size.y * .25), 1)
   model.add(anchor, patch)
   function apply(spec: WorldInstance) {
+    // The bundled cast uses authored paw contacts and its original rig pivot.
+    anchor.position.copy(offset).multiplyScalar(spec.role ? 0 : 1)
+    bounds.copy(grounded)
+    if (spec.role) bounds.translate(offset.clone().negate())
+    patch.visible = !spec.role
     model.position.fromArray(spec.translation)
     model.rotation.set(...spec.rotation.map(T.MathUtils.degToRad), 'XYZ')
     // Keep contact horizontal when the model tilts, and fade it as the object lifts.

@@ -1,5 +1,6 @@
 // Loaded lazily with Three. Each live layer (including outgoing scenes) owns one runtime.
 import * as T from 'three'
+import { nightMotion } from '../world/night'
 import type { FrameInput } from '../frame'
 import type { Native } from '../gl/scene'
 import { ground, worldBounds, type worldStage } from '../three/world'
@@ -14,6 +15,7 @@ type Rig = Awaited<ReturnType<typeof parse>>
 function actor(rig: Rig) {
   const base = ground(rig.scene)
   const mixer = new T.AnimationMixer(rig.scene)
+  const paws = ['FFL', 'FFR', 'FFBL', 'FFBR'].map(name => rig.scene.getObjectByName(name))
   let clip: number | undefined
   function check(instance: WorldInstance) {
     if (instance.clip !== undefined && !rig.animations[instance.clip]) {
@@ -32,7 +34,7 @@ function actor(rig: Rig) {
     mixer.uncacheRoot(rig.scene)
     releaseTrees([base.model, ...rig.scenes])
   }
-  return { ...base, mixer, apply, check, dispose, cost: rig.cost as AssetCost }
+  return { ...base, paws, mixer, apply, check, dispose, cost: rig.cost as AssetCost }
 }
 
 type Actor = ReturnType<typeof actor>
@@ -60,6 +62,7 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
   const actors = new Map<string, Actor>()
   const travel = createTravel()
   const present = modelComposite()
+  const night = spec.stage === 'night-shift' ? nightMotion() : undefined
   let manual = false
   let disposed = false
   // Request identity is the generation token, even when two loads target the same ID.
@@ -138,15 +141,43 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
     return fitShot(worldBounds(actors.values()), aspect, spec.shots[0])
   }
 
-  function render(f: FrameInput, shot: Shot) {
-    return stage.draw(f.width, f.height, shot, worldBounds(actors.values()), spec.lights)
+  function pose(instances: WorldInstance[], motion: ReturnType<ReturnType<typeof nightMotion>> | undefined) {
+    if (!motion || !stage.floor) return
+    stage.scene.fog.density = .037 + .113 * Math.max(0, (motion.t - .7) / .3) ** 2
+    for (const paw of stage.floor.paws) paw.y = 10
+    for (const contact of stage.floor.contacts) contact.w = 0
+    for (const item of instances) {
+      const a = actors.get(item.id)
+      if (!a || !item.role) continue
+      const runner = item.role === 'runner'
+      if (runner) {
+        a.model.position.fromArray(item.translation).add(motion.at)
+        a.model.rotation.y = T.MathUtils.degToRad(item.rotation[1]) + motion.facing
+      }
+      a.mixer.setTime(runner ? motion.gait : motion.idle)
+      if (item.visible) {
+        const { paws, contacts } = stage.floor
+        const { x, y, z } = a.model.position
+        const angle = a.model.rotation.y + (runner ? 0 : 1.24 + Math.PI / 2)
+        contacts[runner ? 1 : 0].set(x, z, angle, item.scale * Math.exp(-Math.abs(y) / item.scale))
+        a.paws.forEach((paw, j) => paw?.getWorldPosition(paws[(runner ? 4 : 0) + j]))
+      }
+    }
   }
 
-  function drawFrame(f: FrameInput) {
-    const { shot } = travel(spec, f.time, f.sync, manual)
+  function drawFrame(f: FrameInput, bass: number, drop: number) {
+    const step = travel(spec, f.time, f.sync, manual)
+    const motion = night?.(step, f.dt, bass, drop)
+    const shot = motion?.shot ?? step.shot
     manual = false
-    for (const a of actors.values()) a.mixer.update(f.dt)
-    if (!pending?.ready) return render(f, shot)
+    for (const item of spec.instances) {
+      if (!item.role) actors.get(item.id)?.mixer.update(f.dt)
+    }
+    function render(view: Shot, current = spec) {
+      pose(current.instances, motion)
+      return stage.draw(f.width, f.height, view, worldBounds(actors.values()), current.lights)
+    }
+    if (!pending?.ready) return render(shot)
 
     const { instance, ready, name } = pending
     pending = undefined
@@ -173,10 +204,10 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
       const view = firstAdd ? fitted : shot
       // Even a hidden replacement must pass a real upload and draw before retiring the old rig.
       candidate.model.visible = true
-      texture = render(f, view)
+      texture = render(view, updated)
       if (!next.visible) {
         candidate.model.visible = false
-        texture = render(f, view)
+        texture = render(view, updated)
       }
       spec = updated
     } catch (error) {
@@ -188,16 +219,16 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
       }
       release(candidate)
       ready.reject(failure(name, error))
-      return render(f, shot)
+      return render(shot)
     }
     if (old) release(old)
     ready.resolve(true)
     return texture
   }
 
-  const draw: Native['draw'] = (f, _v, _src, _s, blend) => {
+  const draw: Native['draw'] = (f, _v, _src, sources, blend) => {
     if (disposed) return
-    present({ uSrc: drawFrame(f), uRes: [f.width, f.height], uPremul: blend && blend !== 'normal' ? 1 : 0 })
+    present({ uNight: !!night, uSrc: drawFrame(f, sources?.bass ?? 0, sources?.drop ?? 0), uRes: [f.width, f.height], uPremul: blend && blend !== 'normal' ? 1 : 0 })
     // The composite has a single sampler. Don't let a later resize/dispose guard restore a deleted RT.
     stage.gl.bindTexture(stage.gl.TEXTURE_2D, null)
   }

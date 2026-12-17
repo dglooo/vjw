@@ -1,3 +1,5 @@
+import { nightMotion } from './night'
+import { flashGate } from '../gl/post'
 import { describe, expect, it } from 'vitest'
 import { ZERO_SYNC } from '../audio/sync'
 import { parseWorld, type WorldSpec } from './spec'
@@ -148,5 +150,61 @@ describe('T2 fit and travel', () => {
     world.trigger = 'phrase'
     expect(tick(world, 8, sync(7.99)).duration).toBe(0)
     expect(tick(world, 8.05, sync(8.01))).toMatchObject({ to: 0, progress: 0, duration: 8 })
+  })
+})
+
+describe('Night Shift', () => {
+  it('T1/T2 holds a shared lens for the reversal, preserves edits and returns to A in silence', () => {
+    const world = makeWorld()
+    world.shots[0].target[0] = 3
+    const travel = createTravel(), motion = nightMotion()
+    const tick = (time: number, manual = false) => motion(travel(world, time, ZERO_SYNC, manual), 1 / 60, 0, 0)
+    expect(tick(0, true).shot).toEqual(world.shots[0])
+    const back = tick(.175 + 5.575 * .407)
+    const front = tick(.175 + 5.575 * .655, true)
+    expect(back.shot).toEqual(front.shot)
+    expect(back.shot.yaw).toBe(0)
+    expect(back.at.z).toBeLessThan(-1.5)
+    expect(front.at.z).toBeGreaterThan(1.5)
+    expect(Math.sin(back.facing)).toBeGreaterThan(.9)
+    expect(Math.sin(front.facing)).toBeLessThan(-.9)
+    expect(tick(6).shot).toEqual(world.shots[1])
+    expect(tick(7, true).shot).toEqual(world.shots[1])
+    expect(Math.sin(tick(7 + .175 + 5.575 * .345).facing)).toBeGreaterThan(.9)
+    expect(tick(13).shot).toEqual(world.shots[0])
+  })
+
+  it('T2/T3 latches tempo, eases one drop forward and limits bass to gait without changing light', () => {
+    const world = makeWorld()
+    const lights = structuredClone(world.lights)
+    const travel = createTravel(), dry = nightMotion(), wet = nightMotion()
+    travel(world, -1 / 60, sync(7.99))
+    let previous = 0, ahead = 0
+    for (let i = 0; i <= 480; i++) {
+      const step = travel(world, i / 60, i === 0 ? sync(8) : ZERO_SYNC, i === 60)
+      const a = dry(step, 1 / 60, 0, 0)
+      const b = wet(step, 1 / 60, 1, i >= 70 && i <= 90 ? 1 : 0)
+      ahead = Math.max(ahead, b.t - a.t)
+      expect(b.t).toBeGreaterThanOrEqual(previous)
+      expect(b.t - a.t).toBeLessThanOrEqual(.06 * (1 - a.t))
+      if (i >= 110) expect(b.t).toBe(a.t)
+      if (i === 480) {
+        expect(b.t).toBe(1)
+        expect(b.gait - a.gait).toBeGreaterThan(.7)
+        expect(b.gait - a.gait).toBeLessThanOrEqual(.72)
+      }
+      previous = b.t
+    }
+    expect(ahead).toBeGreaterThan(.01)
+    expect(world.lights).toEqual(lights)
+  })
+
+  it('T3 caps a bound flash tail at three rises in every closed second', () => {
+    const state = { prev: 0, blocked: false }, budget: number[] = [], rises: number[] = []
+    for (let f = 0; f < 180; f++) {
+      if (flashGate(Number(f % 6 === 0), state, budget, f / 60)) rises.push(f)
+    }
+    expect(rises.length).toBe(9)
+    expect(rises.every((f, i) => i < 3 || f - rises[i - 3] > 60)).toBe(true)
   })
 })

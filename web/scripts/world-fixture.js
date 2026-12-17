@@ -1,0 +1,12 @@
+// One Vite module graph, including cache-busted URLs after hot updates.
+export { parse, releaseTrees } from '/src/three/worldAsset.ts'
+export { worldStage, ground } from '/src/three/world.ts'
+export { three } from '/src/three/host.ts'
+export { glState, diff, KEYS } from '/src/gl/glstate.ts'
+export { gl, stage, render, setOutput, scenes } from '/src/gl/engine.ts'
+export { catalog } from '/src/fx/catalog.ts'
+export { docs, live, prepare, flashOnsets } from '/src/gl/live.ts'
+export { ZERO_SYNC } from '/src/audio/sync.ts'
+export { MODEL_SPIKE } from '/src/scenes/model.ts'
+export { createWorld } from '/src/scenes/world.ts'
+export { nightShift } from '/src/world/night.ts'

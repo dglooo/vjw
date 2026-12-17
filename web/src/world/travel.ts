@@ -84,10 +84,10 @@ export function createTravel() {
       }
       to = next
     }
-    if (!flight) return { shot: world.shots[to], to, progress: 1, duration: 0 }
+    if (!flight) return { shot: world.shots[to], from: world.shots[to], end: world.shots[to], to, progress: 1, duration: 0 }
     const { from, end, start, duration } = flight
     const progress = Math.min(1, Math.max(0, (now - start) / duration))
     if (progress === 1) flight = undefined
-    return { shot: interpolateShot(from, end, progress), to, progress, duration }
+    return { shot: interpolateShot(from, end, progress), from, end, to, progress, duration }
   }
 }

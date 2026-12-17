@@ -203,3 +203,18 @@ it('T4/T6 keeps the original if a replacement cannot fit a persistable camera', 
   expect(world.spec.instances[0].digest).toBe(item('a').digest)
   world.dispose()
 })
+
+it('T1 preserves Night Shift edits and removes runner motion on replacement', async () => {
+  const runner = { ...item('r'), role: 'runner' as const }
+  const { world, add } = harness({
+    ...initial, stage: 'night-shift', instances: [runner], assets: [runner.digest],
+  })
+  await add(runner)
+  const edit = structuredClone(world.spec)
+  edit.instances[0].translation[0] = 3
+  world.edit(edit)
+  expect(world.spec.instances[0]).toEqual(edit.instances[0])
+  await add(item('r', 'b'))
+  expect(world.spec.instances[0].role).toBeUndefined()
+  expect(world.spec.instances[0].translation[0]).toBe(3)
+})

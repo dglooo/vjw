@@ -30,13 +30,15 @@ const COMPOSITE = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
 uniform vec2 uRes;
+uniform bool uNight;
 uniform float uPremul; // 1: every blend but normal (N3)
 out vec4 outColor;
 vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); } // Narkowicz 2015
 vec3 srgb(vec3 c) { return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 void main() {
   vec4 c = texture(uSrc, gl_FragCoord.xy / uRes); // premultiplied linear
-  vec3 d = srgb(aces(c.rgb / max(c.a, 1e-4)));      // straight display
+  vec3 linear = c.rgb / max(c.a, 1e-4);
+  vec3 d = uNight ? pow(max(linear, vec3(0.)), vec3(.48)) : srgb(aces(linear));
   outColor = vec4(d * mix(1.0, c.a, uPremul), c.a);
 }`
 let composite: ReturnType<typeof fullscreenProgram> | undefined
@@ -62,7 +64,7 @@ export const model: NativeDef = {
     const present = modelComposite()
     let rt: ReturnType<Host['render']> | null = null
     let d = 0 // the clip's lead on the layer clock: what `speed` ≠ 1 integrated (three/host.ts pose())
-    const u = { uSrc: null as WebGLTexture | null, uRes: [0, 0], uPremul: 0 }
+    const u = { uNight: false, uSrc: null as WebGLTexture | null, uRes: [0, 0], uPremul: 0 }
     return {
       hidden: () => !host,
       draw(f, v, _src, _s, blend?: Blend) {

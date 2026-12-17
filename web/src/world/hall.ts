@@ -22,6 +22,7 @@ float pool(vec2 v){return exp(-dot(v,v));}
 const floorShader = `
 varying vec3 v;
 uniform vec3 paws[8];
+uniform vec4 contacts[2];
 uniform vec3 key;
 ${noise}
 void main(){
@@ -49,6 +50,15 @@ void main(){
   c *= .5+.5*smoothstep(-.3,.32,rough-.3);
   c *= .32+.68*smoothstep(.038,.06,seam);
   c += warm*(.42+1.3*chip)*(.26+light)*(1.-smoothstep(.016,.027,abs(seam-.044)));
+  for (int i=0;i<2;i++){
+    vec4 body = contacts[i];
+    if (body.w <= 0.) continue;
+    vec2 r = (p-body.xy)/body.w;
+    vec2 axis = vec2(sin(body.z),cos(body.z));
+    vec2 q = vec2(dot(axis,r),dot(axis,vec2(-r.y,r.x)));
+    float sh = pool(i==0 ? (q-vec2(.36,-.15))/vec2(1.96,.62) : q/vec2(2.107,.627));
+    c *= pow(1.-.96*sh,2.);
+  }
   for (int i=0;i<8;i++){
     vec2 d = p-paws[i].xz;
     float a = .85*smoothstep(-.48,-.08,-paws[i].y);
@@ -82,6 +92,7 @@ void main(){
 
 export function hall(scene: InstanceType<typeof T.Scene>) {
   const paws = Array.from({ length: 8 }, () => new T.Vector3(0, 10, 0))
+  const contacts = [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)]
   const key = new T.Color()
   scene.add(
     new T.Mesh(
@@ -98,7 +109,7 @@ export function hall(scene: InstanceType<typeof T.Scene>) {
     new T.ShaderMaterial({
       vertexShader,
       fragmentShader: floorShader,
-      uniforms: { paws: { value: paws }, key: { value: key } },
+      uniforms: { contacts: { value: contacts }, paws: { value: paws }, key: { value: key } },
     }),
   )
   floor.rotation.x = -Math.PI / 2
@@ -170,5 +181,5 @@ export function hall(scene: InstanceType<typeof T.Scene>) {
     for (const resource of resources) resource.dispose()
     resources.clear()
   }
-  return { paws, key, dispose }
+  return { paws, contacts, key, dispose }
 }
