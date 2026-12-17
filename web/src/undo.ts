@@ -2,7 +2,7 @@
 // removed node), so undoing never rebuilds the scene. The caller clears `edits` when another scene is edited.
 
 /** `t`: ms, stamped by `record` when absent. `key`: steps with one key, each within 1 s of the last, are one step. */
-export interface Step { undo(): void; redo(): void; key?: string; t?: number }
+export interface Step { undo(): void; redo(): void; release?(): void; key?: string; t?: number }
 
 // ponytail: unbounded history (cleared per scene); cap it if a session's steps ever weigh in memory
 const done: Step[] = []
@@ -15,9 +15,11 @@ export const edits = {
     const top = done.at(-1)
     s.t ??= performance.now()
     if (top && s.key !== undefined && s.key === top.key && s.t - top.t! < 1000) {
+      s.release?.() // coalesced steps share their asset set
       top.redo = s.redo
       top.t = s.t
     } else done.push(s)
+    for (const step of undone) step.release?.()
     undone.length = 0
   },
   /** False: nothing to undo. */
@@ -37,6 +39,8 @@ export const edits = {
     return true
   },
   clear() {
+    for (const step of done) step.release?.()
+    for (const step of undone) step.release?.()
     done.length = undone.length = 0
   },
   /** The step Cmd+Z would undo: the editor's tried block is pending while its add is still this (2b S3.1). */

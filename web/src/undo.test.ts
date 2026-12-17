@@ -63,3 +63,22 @@ test('clear empties both undo and redo', () => {
   expect(edits.redo()).toBe(false)
   expect(v).toBe(1)
 })
+
+test('T5/T13 only discarded history releases its holds, including coalesced edits and abandoned redo', () => {
+  const released: number[] = []
+  const add = (n: number, key?: string) => edits.record({
+    undo() {}, redo() {}, t: n, key, release: () => { released.push(n) },
+  })
+  add(1, 'lens')
+  add(2, 'lens')
+  add(3)
+  edits.undo()
+  edits.redo()
+  expect(released).toEqual([2])
+  edits.undo()
+  add(4)
+  expect(released).toEqual([2, 3])
+  edits.undo()
+  edits.clear()
+  expect(released).toEqual([2, 3, 1, 4])
+})

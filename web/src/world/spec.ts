@@ -136,3 +136,15 @@ export function parseWorld(x: unknown, at = 'world'): WorldSpec {
     },
   }
 }
+
+export function emptyWorld(): WorldSpec {
+  const shot: Shot = { target: [0, 1, 0], yaw: 0, pitch: 10, radius: 6, fov: 45 }
+  return {
+    v: 1, instances: [], assets: [], trigger: 'manual',
+    shots: [shot, { ...structuredClone(shot), yaw: 65 }],
+    lights: {
+      fill: { color: '#91cdff', intensity: .9 },
+      key: { color: '#ffb56d', intensity: 8.5, direction: [-4, 3, 1.22] },
+    },
+  }
+}

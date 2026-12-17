@@ -17,7 +17,7 @@ const gl = vi.hoisted(() => ({
 // The real engine takes the page's canvas + WebGL at import; the catalog's natives reach for WebGL and Butterchurn.
 vi.mock('../gl/engine', () => ({ gl, renderTarget: () => ({ fit() {} }) }))
 const hidden = vi.hoisted(() => new Set<string>()) // the docs (by id) whose tile instance reads hidden (N7)
-vi.mock('../gl/live', () => ({ gpu: { run: (_id: string, work: () => unknown) => work(), ended: () => false }, tile: vi.fn((doc: SceneDoc) => ({ doc, render: vi.fn(), dispose: vi.fn(), hidden: () => hidden.has(doc.id) })) }))
+vi.mock('../gl/live', () => ({ gpu: { run: (_id: string, work: () => unknown) => work(), ended: () => false }, tile: vi.fn((doc: SceneDoc) => ({ doc, render: vi.fn(), dispose: vi.fn(), loadingWorld: () => false, hidden: () => hidden.has(doc.id) })) }))
 vi.mock('../fx/catalog', () => ({ catalog: new Map() }))
 vi.mock('twgl.js', () => ({ bindFramebufferInfo() {} }))
 

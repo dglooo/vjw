@@ -34,12 +34,14 @@ function actor(rig: Rig) {
     mixer.uncacheRoot(rig.scene)
     releaseTrees([base.model, ...rig.scenes])
   }
-  return { ...base, paws, mixer, apply, check, dispose, cost: rig.cost as AssetCost }
+  const clips = rig.animations.map((clip: InstanceType<typeof T.AnimationClip>) => clip.name) as string[]
+  return { ...base, clips, paws, mixer, apply, check, dispose, cost: rig.cost as AssetCost }
 }
 
 type Actor = ReturnType<typeof actor>
 type Request = {
   instance: WorldInstance
+  restoring: boolean
   name: string
   ready?: { actor: Actor; resolve(ok: boolean): void; reject(error: Error): void }
 }
@@ -57,12 +59,13 @@ function failure(name: string, cause: unknown) {
   return Error(`${name}: ${String(cause)}. Check the model or choose another GLB.`, { cause })
 }
 
-export function createWorld(stage: Stage, initial: WorldSpec) {
+export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work: () => void) => void = work => work()) {
   let spec = parseWorld(initial)
   const actors = new Map<string, Actor>()
   const travel = createTravel()
   const present = modelComposite()
   const night = spec.stage === 'night-shift' ? nightMotion() : undefined
+  let view = spec.shots[0]
   let manual = false
   let disposed = false
   // Request identity is the generation token, even when two loads target the same ID.
@@ -81,17 +84,18 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
   }
 
   // Scalar edits and reorders retain the mixer and any load still targeting this instance.
-  function edit(next: WorldSpec) {
+  function edit(next: WorldSpec, restoring = false) {
     const clean = parseWorld(next)
     if (disposed || clean.stage !== spec.stage) throw Error('Recreate the World stage.')
     for (const item of clean.instances) {
       if (!spec.instances.some(old => old.id === item.id && old.digest === item.digest)) {
+        if (restoring) continue
         throw Error('Use load to add or replace a model.')
       }
       actors.get(item.id)?.check(item)
     }
-    for (const { id } of spec.instances) {
-      if (clean.instances.some(item => item.id === id)) continue
+    for (const { id, digest } of spec.instances) {
+      if (clean.instances.some(item => item.id === id && item.digest === digest)) continue
       if (pending?.instance.id === id) cancel()
       const old = actors.get(id)
       if (old) {
@@ -105,11 +109,11 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
   }
 
   /** Resolves at a successful frame boundary, or false if superseded. Restore saved IDs sequentially. */
-  async function load(item: WorldInstance, bytes: ArrayBuffer, name = 'model.glb'): Promise<boolean> {
+  async function load(item: WorldInstance, bytes: ArrayBuffer, name = 'model.glb', restoring = false): Promise<boolean> {
     if (disposed) return false
     const instance = withInstance(spec, item).instances.find(i => i.id === item.id)!
     cancel()
-    const request: Request = { instance, name }
+    const request: Request = { instance, name, restoring }
     pending = request
     const other = spec.instances.find(i => i.id !== instance.id)
     let rig: Rig
@@ -121,7 +125,7 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
       throw error
     }
     if (pending !== request) {
-      stage.guard('world-stale', () => releaseTrees(rig.scenes))
+      afterDecode(() => stage.guard('world-stale', () => releaseTrees(rig.scenes)))
       return false
     }
     let candidate: Actor
@@ -129,7 +133,7 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
       candidate = actor(rig)
     } catch (error) {
       pending = undefined
-      stage.guard('world-invalid', () => releaseTrees(rig.scenes))
+      afterDecode(() => stage.guard('world-invalid', () => releaseTrees(rig.scenes)))
       throw failure(name, error)
     }
     return new Promise((resolve, reject) => {
@@ -169,6 +173,7 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
     const step = travel(spec, f.time, f.sync, manual)
     const motion = night?.(step, f.dt, bass, drop)
     const shot = motion?.shot ?? step.shot
+    view = shot
     manual = false
     for (const item of spec.instances) {
       if (!item.role) actors.get(item.id)?.mixer.update(f.dt)
@@ -179,7 +184,7 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
     }
     if (!pending?.ready) return render(shot)
 
-    const { instance, ready, name } = pending
+    const { instance, ready, name, restoring } = pending
     pending = undefined
     const { id } = instance
     const old = actors.get(id)
@@ -188,7 +193,7 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
     let texture: WebGLTexture
     try {
       // Keep transform edits made during decoding. A replacement drops Night Shift motion.
-      const next = current ? { ...current, digest: instance.digest, clip: instance.clip } : instance
+      const next = current ? { ...current, digest: instance.digest, clip: restoring ? current.clip : instance.clip } : instance
       if (old || (current && current.digest !== instance.digest)) delete next.role
       candidate.check(next)
       candidate.apply(next)
@@ -201,7 +206,7 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
       parseWorld({ ...updated, shots: [fitted, updated.shots[1]] })
       const firstAdd = spec.instances.length === 0
       if (firstAdd) updated.shots[0] = fitted
-      const view = firstAdd ? fitted : shot
+      view = firstAdd ? fitted : shot
       // Even a hidden replacement must pass a real upload and draw before retiring the old rig.
       candidate.model.visible = true
       texture = render(view, updated)
@@ -232,9 +237,15 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
     // The composite has a single sampler. Don't let a later resize/dispose guard restore a deleted RT.
     stage.gl.bindTexture(stage.gl.TEXTURE_2D, null)
   }
-  function dispose() {
+  function dispose(lost = false) {
     if (disposed) return
     disposed = true
+    if (lost) {
+      // No more GL guards on a lost context. The app reloads this page.
+      pending?.ready?.resolve(false)
+      pending = undefined
+      return
+    }
     cancel()
     for (const a of actors.values()) {
       stage.scene.remove(a.model)
@@ -243,5 +254,6 @@ export function createWorld(stage: Stage, initial: WorldSpec) {
     actors.clear()
     stage.dispose()
   }
-  return { draw, dispose, load, edit, frame, manual: () => { manual = true }, get spec() { return spec } }
+  return { draw, dispose, load, edit, frame, cancel, clips: (id: string) => actors.get(id)?.clips,
+    get view() { return view }, manual: () => { manual = true }, get spec() { return spec } }
 }

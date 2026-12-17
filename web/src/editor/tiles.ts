@@ -168,6 +168,11 @@ export const tiles = {
       if (gpu.ended()) return
       j.live ??= tile(j.doc, W, H)
       if (gpu.ended()) return
+      if (j.live.loadingWorld()) {
+        // Decoded candidates need a draw to finish. Keep the tile until every actor has settled.
+        j.live.render(tf, s, acc)
+        continue
+      }
       if (j.live.hidden()) {
         park(j)
         continue

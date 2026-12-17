@@ -29,6 +29,10 @@ import { gpuOwner } from '../restore'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
 import { edits } from '../undo'
+import type { WorldControl } from '../world/native'
+import { draftAssets, keysOf, retain, trackDraft } from '../world/session'
+import { parseWorld, type WorldSpec, type WorldInstance } from '../world/spec'
+import type { WorldAssets } from '../worldAssets'
 import { caps, sideLimit } from './caps'
 import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, holdToy, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
 import { finish } from './finish'
@@ -80,6 +84,8 @@ export interface Live {
   still(layer: number, buffer: string | undefined, w: number, h: number): Promise<ImageData | null>
   /** A bound input's last evaluated value (`key`: `name`, or `name.i` for one component); undefined when unbound. */
   read(p: edit.NodePath, key: string): number | undefined
+  world(layer: number): WorldControl | undefined
+  loadingWorld(): boolean
   /** GPU3D N7: every layer's generator is hidden (native/model loading, native/camera without a picture), so a render
    *  draws black. The tile bake waits on it. */
   hidden(): boolean
@@ -555,7 +561,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
   /** `fixed`: its def, not looked up (the post node: native/finish is not in the catalog). `gen`: a layer's generator
    *  (toyPasses: no `input`). */
-  function node(n: NodeDoc, fixed?: NativeDef, gen = false): Node | null {
+  function node(n: NodeDoc, fixed?: NativeDef, gen?: LayerDoc): Node | null {
     const toy = toyOf(n)
     const def = fixed ?? toy ?? catalog.get(n.ref)
     if (!def) return fail(`unknown ref ${n.ref}`)
@@ -564,11 +570,14 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     if ('create' in def) {
       // native/video: a user's clip carries its own light (a filmed strobe), so it runs under the toy limiter too; a vs3
       // look (hot()) only while it is above its stock light, off (fade 1) until then (S3d)
-      const native = (def as NativeDef).create(gl, own?.size)
+      if (n.ref === 'native/world' && !gen?.world) return fail('Expected a World layer')
+      const native = (def as NativeDef).create(gl, own?.size, gen?.world && {
+        id, gpu, spec: gen.world, notify: () => { if (!own && store.getSnapshot().edited === id) rerender() },
+      })
       return { def, native, u, events, passes: [], w: 0, h: 0, frames: 0, images: null, lim: own ? undefined : native.hot ? limiter(held, 1) : def.id === 'native/video' ? limiter(held) : undefined }
     }
     const { vs, fs, passes, inputs, textures = {} } = def as ShaderDef
-    const tp = toy && toyPasses(n, own?.size ?? shotSize(), gen)
+    const tp = toy && toyPasses(n, own?.size ?? shotSize(), !!gen)
     if (typeof tp === 'string') return fail(`${n.ref}: ${tp}`)
     const prog = (v: string, f: string) => (toy ? holdToy(program(v, f, true), 1) : program(v, f)) // a toy's: held (never evicted) until freeNode
     const info = prog(vs, fs) // null when it fails to compile; twgl logged why
@@ -806,7 +815,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
   // A masked layer holds one camera user (K-3); a tile's holds none (N-4), so a library bake or hover never spawns a host.
   const buildLayer = (l: LayerDoc): Layer => (built++, {
-    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen, undefined, true), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res, ...l.xf }, t: 0,
+    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen, undefined, l), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res, ...l.xf }, t: 0,
     f: {} as FrameInput, small: l.res < 1 ? renderTarget(!!post) : null, muted: false, keep: false, kept: null, out: null, // a post scene's is float (2.5)
   })
 
@@ -833,6 +842,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   function dispose() {
     claims.forEach((f) => f())
     claims = []
+    if (!own && edit.dirty.has(id) && layers.some(l => l.nodes[0]?.native?.world)) trackDraft(id, doc())
     layers.forEach(freeLayer)
     layers = []
     freeNode(post)
@@ -1020,7 +1030,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     setGen(layer) {
       const l = layers[layer]
       freeNode(l.nodes[0])
-      l.nodes[0] = node(doc().layers[layer].gen, undefined, true)
+      l.nodes[0] = node(doc().layers[layer].gen, undefined, doc().layers[layer])
       bindAll()
     },
     addLayer(at = doc().layers.length - 1) {
@@ -1091,6 +1101,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const u = p.node === 'layer' ? layers[p.layer].v : nodeAt(p)?.u
       return bound.find((x) => x.u === u && x.name === name && x.i === i)?.y
     },
+    world: layer => layers[layer]?.nodes[0]?.native?.world,
+    loadingWorld: () => layers.some(l => l.nodes[0]?.native?.world?.pending),
     hidden: () => layers.every((l) => !!l.nodes[0]?.native?.hidden?.()),
     get limited() {
       return held.n
@@ -1133,6 +1145,7 @@ function restructure<T>(apply: (doc: SceneDoc) => T, sync: (l: Live) => void): T
   const l = edited()
   const r = apply(l.doc)
   if (r === false) return false
+  trackDraft(l.doc.id, l.doc)
   gpu.run(l.doc.id, () => sync(l))
   rerender()
   return r
@@ -1145,7 +1158,7 @@ const op = {
   addFx: (layer: number, n: NodeDoc, at: number) => restructure((d) => edit.addFx(d, layer, n, at), (l) => l.addFx(layer, at)),
   removeFx: (layer: number, i: number) => restructure((d) => edit.removeFx(d, layer, i), (l) => l.removeFx(layer, i)),
   moveFx: (layer: number, from: number, to: number) => restructure((d) => edit.moveFx(d, layer, from, to), (l) => l.moveFx(layer, from, to)),
-  setGen: (layer: number, n: NodeDoc) => restructure((d) => edit.setGen(d, layer, n), (l) => l.setGen(layer)),
+  setGen: (layer: number, n: NodeDoc, world?: WorldSpec) => restructure((d) => edit.setGen(d, layer, n, world), (l) => l.setGen(layer)),
   insertLayer: (ld: LayerDoc, at: number) => restructure((d) => edit.insertLayer(d, ld, at), (l) => l.addLayer(at)),
   removeLayer: (i: number) => restructure((d) => edit.removeLayer(d, i), (l) => l.removeLayer(i)),
   moveLayer: (from: number, to: number) => restructure((d) => edit.moveLayer(d, from, to), (l) => l.moveLayer(from, to)),
@@ -1186,10 +1199,14 @@ const op = {
 
 /** Runs a structural op and records it with its inverse (design S3), made from what it returned; false: refused,
  *  nothing recorded. */
-function act<T>(run: () => T | false, undo: (r: T) => unknown) {
+function act<T>(run: () => T | false, undo: (r: T) => unknown, keys?: readonly string[], fresh?: WorldAssets) {
+  const release = keys?.length ? retain(keys, fresh) : undefined
   const r = run()
-  if (r === false) return false
-  edits.record({ undo: () => undo(r), redo: run })
+  if (r === false) {
+    release?.()
+    return false
+  }
+  edits.record({ undo: () => undo(r), redo: run, release })
   return true
 }
 /** A value or binding step: its undo and redo re-render the panel, which a drag never does. */
@@ -1198,13 +1215,56 @@ const shown = (f: () => unknown) => () => {
   rerender()
 }
 /** A layer at `at` (the top without); false at LAYERS_MAX layers. Duplicate = a structuredClone of one at i + 1. */
-const insertLayer = (ld: LayerDoc, at = edited().doc.layers.length) => act(() => op.insertLayer(ld, at), () => op.removeLayer(at))
+const insertLayer = (ld: LayerDoc, at = edited().doc.layers.length) => act(() => op.insertLayer(ld, at), () => op.removeLayer(at), ld.world?.assets)
 
 /** The panel's actions on the edited scene (design E6, contract CP5). Each records its inverse into `edits` (design S3)
  *  where it has the data: the old value, the removed node or layer. setValue and setBinding change the running scene
  *  in place and no store field: a dragged slider never re-renders React, and one drag is one step (by key). A
  *  structural one builds only what it added and frees only what it removed. Moving an fx across layers: not built. */
 export const panel = {
+  addWorld(spec?: WorldSpec, assets?: WorldAssets) {
+    const layer = edit.newLayer({ ref: 'native/world' })
+    if (spec) layer.world = parseWorld(spec)
+    const at = edited().doc.layers.length
+    return act(() => op.insertLayer(layer, at), () => op.removeLayer(at), layer.world!.assets, assets)
+  },
+  /** Pass a fresh spec and a stable field key for a drag. One inverse per drag. */
+  setWorld(layer: number, next: WorldSpec, field?: string, assets?: WorldAssets) {
+    const old = edited().doc.layers[layer].world!
+    const clean = parseWorld(next)
+    const key = field && !assets ? `world/${layer}/${field}` : undefined
+    const release = retain([...old.assets, ...clean.assets], assets)
+    const apply = (spec: WorldSpec) => {
+      const l = edited()
+      gpu.run(l.doc.id, () => l.world(layer)!.edit(spec))
+      edit.setWorld(l.doc, layer, spec)
+      trackDraft(l.doc.id, l.doc)
+      rerender()
+    }
+    try {
+      apply(clean)
+    } catch (error) {
+      release()
+      throw error
+    }
+    edits.record({ undo: () => apply(old), redo: () => apply(clean), key, release })
+  },
+  /** Duplicate from a leased digest, or add/replace with a verified local GLB.
+   *  Only a successful first draw enters the document and its history. */
+  async loadWorld(layer: number, item: WorldInstance, blob?: Blob, name?: string) {
+    const l = edited(), world = l.world(layer)!, id = l.doc.id
+    const off = store.subscribe(() => {
+      if (store.getSnapshot().edited !== id) world.cancel()
+    })
+    try {
+      const next = await world.load(item, blob, name)
+      if (!next || l !== edited()) return false
+      const at = l.doc.layers.findIndex((_, i) => l.world(i) === world)
+      if (at < 0) return false
+      panel.setWorld(at, next, undefined, blob && new Map([[item.digest, blob]]))
+      return true
+    } finally { off() }
+  },
   setValue(p: edit.NodePath, input: string, v: Value) {
     const old = op.setValue(p, input, v)
     edits.record({ undo: shown(() => op.setValue(p, input, old)), redo: shown(() => op.setValue(p, input, v)), key: `${p.layer}/${p.node}/${input}` })
@@ -1261,11 +1321,13 @@ export const panel = {
   /** `gen`: a catalog ref, or a node to copy (a library toy, 2b S3.1: its code is in the node). */
   setGen(layer: number, gen: string | NodeDoc) {
     const n = typeof gen === 'string' ? fresh(gen) : structuredClone(gen)
-    return act(() => op.setGen(layer, n), (old) => op.setGen(layer, old))
+    if (n.ref === 'native/world' && edited().doc.layers.some(l => l.world)) return false
+    const world = edited().doc.layers[layer].world
+    return act(() => op.setGen(layer, n), (old) => op.setGen(layer, old, world), world?.assets)
   },
   insertLayer,
   addLayer: (genRef: string) => insertLayer(edit.newLayer(fresh(genRef))),
-  removeLayer: (i: number) => act(() => op.removeLayer(i), (ld) => op.insertLayer(ld, i)),
+  removeLayer: (i: number) => act(() => op.removeLayer(i), (ld) => op.insertLayer(ld, i), edited().doc.layers[i].world?.assets),
   moveLayer: (from: number, to: number) => act(() => op.moveLayer(from, to), () => op.moveLayer(to, from)),
   setBlend: (layer: number, b: Blend) => act(() => op.setBlend(layer, b), (old) => op.setBlend(layer, old)),
   /** camera CP1: 'person' | 'background', undefined = none (S1.5's setMask). */
@@ -1292,13 +1354,14 @@ export const panel = {
     const id = store.getSnapshot().edited
     const swap = (d: SceneDoc) => {
       const old = edit.setDoc(live(id).doc, d)
+      trackDraft(id, d)
       cache.get(id)?.dispose()
       cache.delete(id)
       live(id)
       rerender()
       return old
     }
-    act(() => swap(doc), swap)
+    act(() => swap(doc), swap, [...keysOf(live(id).doc), ...keysOf(doc)])
   },
   /** Preview only (design S2): never saved, never undone. */
   mute: (layer: number, on: boolean) => edited().mute(layer, on),
@@ -1343,9 +1406,13 @@ export const panel = {
     await Promise.allSettled(swaps) // what the editor typed last first: a click on Save blurs its field, which runs setToy
     const { doc } = edited()
     try {
-      await library.put(doc)
+      const revision = edit.rev()
+      await library.put(doc, draftAssets(doc))
       tiles.invalidate(doc.id, library.get(doc.id)) // the stored copy: later edits don't reach the tile
-      edit.dirty.delete(doc.id)
+      if (revision === edit.rev()) {
+        edit.dirty.delete(doc.id)
+        trackDraft(doc.id)
+      }
       return null
     } catch (e) {
       return (e as Error).message
@@ -1358,12 +1425,15 @@ export const panel = {
   async saveAs(name: string, id: SceneId = crypto.randomUUID()) {
     await Promise.allSettled(swaps) // as save()
     const { doc } = edited()
+    const revision = edit.rev()
     try {
-      await library.put({ ...doc, id, name, star: false, created: Date.now() })
+      await library.put({ ...doc, id, name, star: false, created: Date.now() }, draftAssets(doc))
     } catch (e) {
       return (e as Error).message
     }
+    if (revision !== edit.rev()) return 'Saved a copy. Newer edits remain in the original draft.'
     if (library.get(doc.id)) edit.docs.delete(doc.id)
+    trackDraft(doc.id)
     edit.dirty.delete(doc.id)
     panel.forget(doc.id)
     return null

@@ -4,6 +4,7 @@
 import type { PresetId } from './audio/presets'
 import type { Binding } from './bind'
 import { LAYERS_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from './doc'
+import { emptyWorld, type WorldSpec } from './world/spec'
 import type { Value } from './fx/types'
 
 /** number: an fx index; 'post': the scene's finish (doc.post, GPU engine 2.8), whose `layer` is never read (POST's 0). */
@@ -188,22 +189,31 @@ export const moveFx = (doc: SceneDoc, layer: number, from: number, to: number) =
 export const moveLayer = (doc: SceneDoc, from: number, to: number) => move(editable(doc).layers, from, to)
 
 /** Replaces a layer's generator and returns the old one. */
-export function setGen(doc: SceneDoc, layer: number, n: NodeDoc) {
+export function setGen(doc: SceneDoc, layer: number, n: NodeDoc, world?: WorldSpec) {
   const l = editable(doc).layers[layer]
   const old = l.gen
   l.gen = n
+  if (n.ref === 'native/world') l.world = world ?? emptyWorld()
+  else delete l.world
+  return old
+}
+
+export function setWorld(doc: SceneDoc, layer: number, next: WorldSpec) {
+  const l = editable(doc).layers[layer]
+  const old = l.world!
+  l.world = next
   return old
 }
 
 /** Inserts a layer at `at` (0 = bottom), unless the scene has LAYERS_MAX already: false then, nothing changed. */
 export function insertLayer(doc: SceneDoc, l: LayerDoc, at: number) {
-  if (doc.layers.length >= LAYERS_MAX) return false
+  if (doc.layers.length >= LAYERS_MAX || (l.world && doc.layers.some(other => other.world))) return false
   editable(doc).layers.splice(at, 0, l)
   return true
 }
 
 /** A new layer at normal, opacity 1. */
-export const newLayer = (gen: NodeDoc): LayerDoc => ({ gen, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 })
+export const newLayer = (gen: NodeDoc): LayerDoc => ({ gen, ...(gen.ref === 'native/world' && { world: emptyWorld() }), fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 })
 
 /** A new top layer (insertLayer's limit). */
 export const addLayer = (doc: SceneDoc, gen: NodeDoc) => insertLayer(doc, newLayer(gen), doc.layers.length)

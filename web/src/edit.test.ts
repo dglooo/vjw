@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { Binding } from './bind'
 import { parseScene, type LayerDoc, type SceneDoc } from './doc'
-import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, POST, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setName, setPost, setValue, setValues, setXf, toyCode } from './edit'
+import { addFx, addLayer, dirty, docs, insertLayer, moveFx, moveLayer, newNode, newScene, POST, rev, setWorld, removeFx, removeLayer, setBinding, setBlend, setClip, setGen, setGenre, setMask, setName, setPost, setValue, setValues, setXf, toyCode } from './edit'
 
 const B: Binding = { source: 'bass', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 }
 const layer = (ref: string, over: Partial<LayerDoc> = {}): LayerDoc => ({ gen: { ref }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, ...over })
@@ -263,4 +263,22 @@ test('T-PATH1 the post path: a value lands in doc.post.values and its undo resto
   expect(parseScene(cur(plain))).toStrictEqual(cur(plain))
   expect(setPost(cur(plain), undefined)).toStrictEqual({ ref: 'native/finish' })
   expect(JSON.stringify(cur(plain))).toBe(was)
+})
+
+test('T13 a World edit and its inverse advance revision and only one World can be inserted', () => {
+  const draft = newScene({ ref: 'native/world' })
+  const first = draft.layers[0].world!
+  const revision = rev()
+  expect(addLayer(draft, { ref: 'native/world' })).toBe(false)
+  expect(rev()).toBe(revision)
+  const next = structuredClone(first)
+  next.shots[0].fov = 52
+  const old = setWorld(draft, 0, next)
+  expect(old).toBe(first)
+  setWorld(draft, 0, old)
+  expect(rev()).toBe(revision + 2)
+  const gen = setGen(draft, 0, { ref: 'native/tunnel' })
+  expect(draft.layers[0]).not.toHaveProperty('world')
+  setGen(draft, 0, gen, old)
+  expect(parseScene(draft).layers[0].world).toEqual(first)
 })

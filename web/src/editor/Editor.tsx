@@ -8,6 +8,7 @@ import { BUILTIN } from '../scenes/builtin'
 import { safeName } from '../shaderfile'
 import { store } from '../store'
 import { Gpu, LibraryIo, SceneHead, type Say } from '../ui/Panel'
+import { draftAssets } from '../world/session'
 import { edits } from '../undo'
 import { Library } from './Library'
 import { Stack } from './Stack'
@@ -32,7 +33,7 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
     try {
       const doc = live(id).doc
       if (bundle) {
-        download(`${safeName(doc.name) || 'scene'}-bundle.json`, await library.bundle(doc))
+        download(`${safeName(doc.name) || 'scene'}-bundle.json`, await library.bundle(doc, draftAssets(doc)))
         say(null, action, 'Scene bundle downloaded')
       } else library.exportScene(doc)
     } catch (e) {

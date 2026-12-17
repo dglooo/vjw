@@ -461,13 +461,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       try {
         checkSize(f.size)
         const { scenes, blobs, multi } = await portable(f)
-        let k = await known()
-        if (!k.refs.has('native/world') && scenes.some(hasWorld)) {
-          // The local document contract precedes registration in the live catalog (S3.1).
-          const refs = new Map(k.refs)
-          refs.set('native/world', { id: 'native/world', name: 'World', kind: 'generator', inputs: [], credit: '' })
-          k = { ...k, refs }
-        }
+        const k = await known()
         const checked = scenes.map((d) => checkScene(d, k))
         const i = checked.findIndex((c) => c.errors.length)
         if (i >= 0) return (multi ? inFile(i, scenes[i]) : '') + said(checked[i].errors[0])

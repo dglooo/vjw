@@ -144,7 +144,7 @@ it('T4/T5 imports shared Wolf bytes in one transaction and rejects tampering or 
   const commit = vi.fn(async () => {})
   const db = { ...createSceneDb(), all: async () => saved, blob: async () => new Blob([bytes]), commit }
   const open = () => createLibrary(db, { getItem: () => '1', setItem() {} }, vi.fn(), undefined, undefined,
-    async () => ({ refs: new Map(), sources: [], size: [1280, 720] }))
+    async () => ({ refs: new Map([['native/world', { id: 'native/world', name: 'World', kind: 'generator', inputs: [], credit: '' }]]), sources: [], size: [1280, 720] }))
   const source = open(), target = open()
   await source.load()
   const file = await source.bundle()
