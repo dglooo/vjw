@@ -1,5 +1,5 @@
 // Wildform 2.0 — two views of the same displaced beads, direct and through water.
-import { bindFramebufferInfo, setUniforms } from 'twgl.js'
+import { bindFramebufferInfo, m4, setUniforms } from 'twgl.js'
 import type { Sync } from '../audio/sync'
 import { fullscreenProgram, program, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
@@ -7,6 +7,7 @@ import { FOCAL, orbitVP } from '../gl/view'
 import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { trailKeep } from './scope'
 import { N, wildform, wildGeometry, wildVertex } from './wildform'
+import { cameraDirector } from './wildformDirection'
 import { bodies } from './wildformData'
 
 export function flight() {
@@ -21,7 +22,8 @@ export function flight() {
     const left = grid ? (slot + hold - sync.bar) * 240 / sync.bpm : 2.5 * hold - age
     const ready = age >= duration + 0.65
     // A one-frame drop outranks the timer. Finish a scheduled flight, then skip its resting hold.
-    if (drop && !held && (!dropFlight || ready)) pendingDrop = true
+    const latched = drop && !held && !pendingDrop && (!dropFlight || ready)
+    if (latched) pendingDrop = true
     if ((pendingDrop && age >= duration) || (ready && left <= 0)) {
       dropFlight = pendingDrop
       pendingDrop = false
@@ -33,7 +35,7 @@ export function flight() {
     }
     held = drop
     const progress = duration ? Math.min(1, age / duration) : 1
-    return { from, to, progress, windup: progress === 1 ? Math.max(0, 1 - Math.max(0, left)) : 0 }
+    return { from, to, progress, latched, dropFlight, windup: progress === 1 ? Math.max(0, 1 - Math.max(0, left)) : 0 }
   }
 }
 
@@ -177,6 +179,11 @@ void main() {
 export const wildform2: NativeDef = {
   ...wildform,
   id: 'native/wildform2', name: 'Wildform 2.0',
+  inputs: [
+    ...wildform.inputs,
+    { name: 'directed', label: 'AI camera', type: 'bool', default: false, bindable: false },
+    { name: 'cameraEnergy', label: 'Camera energy', type: 'float', min: 0, max: 1, default: 0 },
+  ],
   create(gl, size) {
     const prog = program(VS, FS)
     const composite = fullscreenProgram(COMPOSITE_FS)
@@ -184,11 +191,13 @@ export const wildform2: NativeDef = {
     const trail = renderTarget(true, true)
     const { n, bind, dispose } = wildGeometry(gl, size, true)
     const step = flight()
+    let direct: ReturnType<typeof cameraDirector> | undefined
     let build = 0
     return {
       draw(f, v) {
         const dt = Math.min(f.dt, 0.1)
-        const { from, to, progress, windup } = step(dt, f.sync, !!v.next, v.hold as number)
+        const path = step(dt, f.sync, !!v.next, v.hold as number)
+        const { from, to, progress, windup } = path
         build += (Math.max(v.scatter as number, windup) - build) * (1 - Math.exp(-dt * 6))
         const travel = Math.sin(Math.PI * progress)
         const keep = trailKeep(0.16 + 0.48 * travel, dt)
@@ -206,15 +215,26 @@ export const wildform2: NativeDef = {
         const camera = (id: number) =>
           [-0.13, 0, 0.14, 0, 0.13, 0][id] +
           [0.26, 0.16, 0.25, 0.105, 0.27, 0.46][id] * Math.sin(phase * 2 + id)
-        const yaw = camera(from) * (1 - blend) + camera(to) * blend + (to % 2 ? 0.55 : -0.55) * travel ** 2
-        const pitch = 0.066 + 0.045 * Math.cos(phase * 3) - 0.145 * travel ** 2
-        const fit = Math.min(0.94, aspect / 1.83) * (1 + 0.085 * build - 0.25 * travel)
+        const stock = {
+          x: 0, y: 0,
+          yaw: camera(from) * (1 - blend) + camera(to) * blend + (to % 2 ? 0.55 : -0.55) * travel ** 2,
+          pitch: 0.066 + 0.045 * Math.cos(phase * 3) - 0.145 * travel ** 2,
+          fit: Math.min(0.94, aspect / 1.83) * (1 + 0.085 * build - 0.25 * travel),
+        }
+        const directed = !!v.directed
+        if (directed) direct ??= cameraDirector()
+        const result = direct?.(f, dt, path, stock, directed, v.cameraEnergy as number, v.scatter as number)
+        const pose = result?.pose ?? stock
+        const { yaw, pitch, fit, x, y } = pose
         const r = FOCAL / fit
         const flat = r * Math.cos(pitch)
+        const eye = [flat * Math.sin(yaw) + x, r * Math.sin(pitch) + y, flat * Math.cos(yaw)]
+        const vp = orbitVP(yaw, pitch, aspect)
+        if (x || y) m4.translate(vp, [-x * fit, -y * fit, 0], vp)
         setUniforms(prog, {
           uFrom: from, uTo: to, uMix: progress, uCount: n, uTime: f.time,
-          uVP: orbitVP(yaw, pitch, aspect), uFit: fit, uFloor: -0.515, uBuild: build,
-          uEye: [flat * Math.sin(yaw), r * Math.sin(pitch), flat * Math.cos(yaw)],
+          uVP: vp, uFit: fit, uFloor: -0.515, uBuild: build,
+          uEye: eye,
           uPx: f.height / 1000, uGain: 1.65 * (1 - keep) * N / n * Math.min(1, aspect / 1.25),
           uRing: v.ring, uSurge: v.surge, uShimmer: v.shimmer, uScatter: v.scatter,
         })
