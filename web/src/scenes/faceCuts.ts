@@ -102,11 +102,12 @@ export const faceCuts: NativeDef = {
         const left = point(mirror ? 473 : 468, -.5, 0), right = point(mirror ? 468 : 473, .5, 0)
         const features = [left, right, point(1, 0, .45), point(13, 0, .84)]
         const span = Math.max(.055, Math.hypot((right[0] - left[0]) / dx, right[1] - left[1]))
-        // Leave room for off-center faces on a fixed webcam. A lock permits a tighter crop.
-        const zoom = Math.max(.6, +v.zoom) * mix(.56, .88, follow)
-        const scale = Math.min(1, 1 / Math.abs(aspect), span / (.73 * zoom))
+        // Frame the head and shoulders. Limit automatic enlargement before applying the operator's zoom.
+        const zoom = Math.max(.6, +v.zoom)
+        const portrait = Math.min(1.55, .23 / span)
+        const scale = Math.min(1, 1 / Math.abs(aspect), 1 / (portrait * zoom))
         const hero = [fit((left[0] + right[0]) / 2, Math.abs(aspect) * scale / 2),
-          fit((left[1] + right[1]) / 2 + .18 * scale, scale / 2), scale]
+          fit((left[1] + right[1]) / 2 + .135 * scale, scale / 2), scale]
 
         let i = 0
         for (const [rank, cx, cy, width, height, feature, u, w, lens, density] of cuts) {
@@ -128,7 +129,8 @@ export const faceCuts: NativeDef = {
           box[j + 3] = mix(tall ? h : h * (.8 + .2 * shutter), 1, join)
           // Fit the entire moving aperture before sampling, including during the join.
           const bw = box[j + 2] * Math.abs(aspect), bh = box[j + 3]
-          const z = Math.min(1 / bw, 1 / bh, span / (lens * zoom * (1 + shift * 2)))
+          const detail = Math.min(2, .44 * lens * (1 + shift * 2) / span)
+          const z = Math.min(1 / bw, 1 / bh, 1 / (detail * zoom))
           const pan = shift * (1 - .6 * follow) // keep a tracked feature inside its narrow slit
           crop[j] = fit(ax + (u + pan) * dx * span, bw * z / 2)
           crop[j + 1] = fit(ay + (w - pan) * span, bh * z / 2)
