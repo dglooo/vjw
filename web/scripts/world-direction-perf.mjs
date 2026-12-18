@@ -1,14 +1,18 @@
-// Run from web/ at the served SHA. Set WORLD_BASELINE to the archived 27ca2de bill-stock.json for compare.
+// From web/ at the served SHA. Compare WORLD_BASELINE (27ca2de bill-stock.json) and WORLD_CP1
+// (232492c bill-wet.json). WORLD_TAKE=.../take.json adds the saved direction to the Wet path.
+// Exit status covers capture integrity. Inspect late, fps and billedWithin5ms for the T6 gate.
 import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
-const { WORLD_URL, WORLD_OUT, WORLD_BASELINE, FRAMES = '3600' } = process.env
+const { WORLD_URL, WORLD_OUT, WORLD_BASELINE, WORLD_TAKE, WORLD_CP1, FRAMES = '3600' } = process.env
 const mode = process.argv[2] ?? 'compare'
 const count = Number(FRAMES)
 const looks = ['stock','reduced','wet']
+const take = WORLD_TAKE && JSON.parse(readFileSync(WORLD_TAKE,'utf8'))
+if (take) looks.push('directed')
 assert(WORLD_OUT && WORLD_URL && Number.isInteger(count) && count > 0)
 assert(mode==='compare' || looks.includes(mode))
 const url = new URL(WORLD_URL)
@@ -16,10 +20,18 @@ assert(['localhost','127.0.0.1','[::1]'].includes(url.hostname) && url.protocol 
 const sha = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
 mkdirSync(WORLD_OUT,{recursive:true})
 const summary = {}
-if (mode==='compare' && WORLD_BASELINE) {
-  const b = JSON.parse(readFileSync(WORLD_BASELINE,'utf8'))
-  assert(b.sha.startsWith('27ca2de') && b.look==='stock' && b.timing==='valid' && b.count===count && b.warm===90)
-  summary.baseline = {sha:b.sha,renderer:b.renderer,billed:b.billed,late:b.late,source:WORLD_BASELINE}
+if (mode==='compare') {
+  for (const [name,source,commit,look] of [['baseline',WORLD_BASELINE,'27ca2de','stock'],['cp1',WORLD_CP1,'232492c','wet']]) {
+    if (!source) {
+      summary[name]='UNKNOWN (missing archive)'
+      continue
+    }
+    const b = JSON.parse(readFileSync(source,'utf8'))
+    assert(b.sha.startsWith(commit) && b.look===look && b.timing==='valid' && b.count===count && b.warm===90)
+    assert.deepEqual(b.canvas,[1280,720])
+    const {sha,renderer,chrome,cpu,billed,gpu,intervals,cpuMs,late,droppedEstimate,fps,flashes} = b
+    summary[name]={sha,renderer,chrome,cpu,billed,gpu,intervals,cpuMs,late,droppedEstimate,fps,flashes,source}
+  }
 }
 const browser = await chromium.launch({channel:'chrome',headless:true})
 try {
@@ -37,17 +49,21 @@ try {
       return route.continue()
     })
     await page.goto(url.origin + '/wd-cost')
-    const data = await page.evaluate(measure,{count,look})
+    const data = await page.evaluate(measure,{count,look,take:look==='directed'?take:null})
     summary[look] = report(data,look,errors)
     await page.close()
   }
   if (mode==='compare') {
-    if (!summary.baseline) summary.baseline = 'UNKNOWN (supply WORLD_BASELINE)'
+    for (const key of ['baseline','cp1']) {
+      const archive=summary[key]
+      if (archive.renderer) archive.sameRenderer=looks.every(k=>summary[k].renderer===archive.renderer)
+    }
+    if (take) summary.take=WORLD_TAKE
     writeFileSync(WORLD_OUT+'/compare.json',JSON.stringify(summary,null,2))
   }
 } finally { await browser.close() }
 
-async function measure({count,look}) {
+async function measure({count,look,take}) {
   localStorage.setItem('vjw.quality','60-full')
   localStorage.setItem('vjw.profile','full')
   performance.setResourceTimingBufferSize(5000)
@@ -63,7 +79,8 @@ async function measure({count,look}) {
   const {spec,bytes} = await nightShift()
   if (look !== 'stock') {
     spec.instances[0].finish = {kind:'chrome',roughness:.12,strength:.62}
-    spec.ground = {mode:look,roughness:.23,strength:.87}
+    if (take) spec.direction=take
+    spec.ground = {mode:take?'wet':look,roughness:.23,strength:.87}
   }
   Object.assign(scenes,{catalog,live})
   setOutput(1280,720,1)
@@ -120,7 +137,7 @@ async function measure({count,look}) {
     alpha:'straight', // Include the native/world layer composite on both sides of the comparison.
     create(){
       layer = worldStage(gl,MODEL_SPIKE,spec.stage)
-      runtime = createWorld(layer,spec)
+      runtime = createWorld(layer,spec,undefined,take?()=>pose:undefined)
       return {...runtime,draw(f,...rest){ runtime.draw({...f,time:pose,dt:delta},...rest) }}
     }
   })
@@ -183,17 +200,22 @@ async function measure({count,look}) {
     rows[i][pass+'Calls'] += this.info.render.calls
   }
   for (let f=0;f<90;f++) { await wait(); draw(1/60) }
+  const owner=runtime.direction
+  if (take) owner.bind(()=>({scene:'night',layer:0,owner:0,generation:0}))
   let last = await wait()
   const before = memory(), rises = [], riseFrames = []
   for (i=0;i<count;i++) {
     const now = await wait(), row = rows[i]
     row.interval = now-last
     last = now
-    if (i%450===0) runtime.manual()
+    if (!take && i%450===0) runtime.manual()
     const t = performance.now()
+    // Explicit replays keep the directed path moving for a full minute. Include validation in submit.
+    if (take && (!i || owner.mode==='Held')) owner.preview('saved')
     fresh = 0
     draw(1/60,{kick:Number(i%6===0)})
     row.cpu = performance.now()-t
+    if (take) Object.assign(row,{mode:owner.mode,beat:owner.beat,starts:owner.starts,error:owner.error,view:runtime.view})
     row.bill = gpuMs.get('night')
     row.fresh = fresh
     if (flashOnsets.length && flashOnsets.at(-1)!==rises.at(-1)) {
@@ -222,7 +244,7 @@ function stats(values) {
 }
 
 function report({rows,...meta},look,errors) {
-  const info = {sha,mode,look,count,warm:90,url:url.origin,cpu:cpus()[0].model,chrome:browser.version(),errors,...meta,
+  const info = {sha,mode,look,WORLD_TAKE:look==='directed'?WORLD_TAKE:undefined,count,warm:90,url:url.origin,cpu:cpus()[0].model,chrome:browser.version(),errors,...meta,
     command:'node scripts/world-direction-perf.mjs '+mode,scale:1}
   const path = WORLD_OUT+'/bill-'+look
   writeFileSync(path+'-raw.json',JSON.stringify({...info,rows}))
@@ -241,6 +263,10 @@ function report({rows,...meta},look,errors) {
     flashes:meta.rises.length}
   summary.fps = 1000*count/rows.reduce((s,r)=>s+r.interval,0)
   summary.billedWithin5ms = timing==='valid' ? billed.p95<=5 : 'UNKNOWN'
+  if (look==='directed') {
+    summary.starts=rows.at(-1).starts
+    summary.movingFrames=rows.filter(r=>r.mode==='Take').length
+  }
   summary.fullSample = count===3600
   writeFileSync(path+'.json',JSON.stringify({...info,...summary},null,2))
   console.log({sha,mode,look,renderer:meta.renderer,bits:meta.bits,disjoint:meta.disjoint,
@@ -250,9 +276,13 @@ function report({rows,...meta},look,errors) {
   assert.deepEqual(meta.size,[1280,720])
   assert(!meta.contextLost && meta.glError===0)
   assert(rows.every(r=>r.beauty===1 && r.beautyCalls>0),'Beauty draw mismatch')
-  assert(rows.every(r=>look==='wet' ? r.mirror===1 && r.mirrorCalls>0 : r.mirror===0),'Mirror draw mismatch')
+  assert(rows.every(r=>['wet','directed'].includes(look) ? r.mirror===1 && r.mirrorCalls>0 : r.mirror===0),'Mirror draw mismatch')
   assert(meta.rises.length && meta.rises.every((t,i)=>i<3 || t-meta.rises[i-3]>1),'Flash pattern')
   assert.equal(timing,'valid','Incomplete or unresolved GPU timing. See raw evidence.')
+  if (look==='directed') {
+    assert(rows.every(r=>!r.error))
+    if (count===3600) assert(summary.starts>=3 && summary.movingFrames>2400)
+  }
   assert(!meta.status,meta.status)
-  return {sha,renderer:meta.renderer,...summary}
+  return {sha,renderer:meta.renderer,canvas:meta.canvas,chrome:info.chrome,cpu:info.cpu,...summary}
 }
