@@ -15,10 +15,10 @@ const cuts = [
   [ 1, .292, .500, .095, 1.00, 0,  .00,  .09, .59, 1],
   [11, .371, .272, .028, .355, 0,  .19,  .10, .52, .67],
   [ 3, .430, .735, .074, .286, 3,  .01,  .03, .75, .90],
-  [ 7, .440, .341, .056, .183, 1, -.09, -.25, .72, .76],
+  [ 7, .440, .341, .056, .183, 0,  .00,  .00, .72, .76],
   [ 8, .580, .577, .083,  .75, 2,  .04, -.07, .60, .96],
   [10, .688, .696, .046, .175, 3,  .36,  .08, .67, .68],
-  [ 2, .733, .296, .092, .408, 1,  .00,  .11, .52, 1],
+  [ 2, .733, .296, .092, .408, 1,  .00,  .05, .56, 1],
   [ 9, .845, .500, .077, 1.00, 3,  .32,  .82, .26, .80], // pull back below the mouth to include the shoulders
   [12, .900, .776, .024, .260, 3, -.24,  .19, .62, .75],
   [ 5, .943, .395, .057, .213, 1,  .29, -.26, .55, .82],
@@ -104,6 +104,8 @@ export const faceCuts: NativeDef = {
         const span = Math.max(.055, Math.hypot((right[0] - left[0]) / dx, right[1] - left[1]))
         // Frame the head and shoulders. Limit automatic enlargement before applying the operator's zoom.
         const zoom = Math.max(.6, +v.zoom)
+        // Only the two iris inserts use the extra source detail (3× at 720p, 4× at 1080p).
+        const eyeLimit = Math.min(4, Math.max(2, 1 + cam.h / 360))
         const portrait = Math.min(1.55, .23 / span)
         const scale = Math.min(1, 1 / Math.abs(aspect), 1 / (portrait * zoom))
         const hero = [fit((left[0] + right[0]) / 2, Math.abs(aspect) * scale / 2),
@@ -129,9 +131,10 @@ export const faceCuts: NativeDef = {
           box[j + 3] = mix(tall ? h : h * (.8 + .2 * shutter), 1, join)
           // Fit the entire moving aperture before sampling, including during the join.
           const bw = box[j + 2] * Math.abs(aspect), bh = box[j + 3]
-          const detail = Math.min(2, .44 * lens * (1 + shift * 2) / span)
+          const eye = rank === 2 || rank === 7
+          const detail = Math.min(eye ? eyeLimit : 2, (eye ? .88 : .44) * lens * (1 + shift * 2) / span)
           const z = Math.min(1 / bw, 1 / bh, 1 / (detail * zoom))
-          const pan = shift * (1 - .6 * follow) // keep a tracked feature inside its narrow slit
+          const pan = eye ? 0 : shift * (1 - .6 * follow) // keep each iris centered even on a cut
           crop[j] = fit(ax + (u + pan) * dx * span, bw * z / 2)
           crop[j + 1] = fit(ay + (w - pan) * span, bh * z / 2)
           crop[j + 2] = z
