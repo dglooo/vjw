@@ -188,3 +188,4 @@
 - `agents/research/_adhoc/mantis_audio_2026-12-18.md` — Mantis native music path, analyser switch, timed strokes and observed Bunker cues.
 - `agents/planner/plan_world_direction.md` — S4 approved World studies, finishes and reflections then music-cued Codex takes. 2026-12-18.
 - `agents/test-architect/coverage_world_direction.md` — S4 coverage of nine World integration steps and T1–T13. 2026-12-18.
+- `agents/research/_adhoc/world_gpu_cost_2026-12-18.md` — Night Shift and storage use different timed scenes. T6 baseline attribution and profiling checks.
