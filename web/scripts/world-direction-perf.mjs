@@ -352,12 +352,17 @@ async function measure({count,look,take,placesMode}) {
   // Drain without extra draws or touching the engine's median. Exclude all warm-up query origins.
   for (let n=0;pending.size && n<120;n++) { await wait(); poll() }
   const size = shotSize()
-  const replacementMs = await load(spec.instances[travel?1:0])
+  const replacement=spec.instances[travel?1:0]
+  const replacementMs = await load(replacement)
   const replaced=memory()
+  // The first replacement loses its Night Shift role and draws a new contact plane.
+  // Check steady-state retention against another replacement with the same role.
+  const repeatedMs=placesMode?await load(replacement):undefined
+  const repeated=memory()
   const status = runtime.status
   prepare([])
   return {riseFrames,firstUse,replacementMs,status,
-    ...(placesMode?{initial,replaced,place,targets,path}:{}),
+    ...(placesMode?{initial,replaced,repeatedMs,repeated,place,targets,path}:{}),
     size,canvas:[stage.width,stage.height],renderer,bits,disjoint,invalidated,pending:pending.size,
     prepMs,loads,firstCastFrame:{submit,sync},before,after,disposed:memory(),glError:gl.getError(),
     contextLost:gl.isContextLost(),spec,post,fx,rises,rows}
@@ -402,7 +407,7 @@ function report({rows,...meta},look,errors) {
       coverage:gpu.night.n/count,disjoint:meta.disjoint,invalidated:meta.invalidated,pending:meta.pending,sources}
     summary.lateFrames=rows.flatMap((r,i)=>r.interval>25?[i]:[])
     summary.resources={initial:meta.initial,before:meta.before,after:meta.after,replaced:meta.replaced,
-      disposed:meta.disposed,place:meta.place}
+      repeated:meta.repeated,disposed:meta.disposed,place:meta.place}
     summary.budget={fpsTarget:60,fpsDelta:summary.fps-60,zeroLate:!late,
       billedOver5ms:timing==='valid'?Math.max(0,billed.p95-5):'UNKNOWN'}
   }
@@ -438,7 +443,9 @@ function checkTravel(rows,meta,look,wet) {
   assert.deepEqual(targets.mirror,wet?[640,360]:undefined)
   assert(rows.every(r=>!r.unexpectedPass && r.beautyTriangles>0 && (!wet || r.mirrorTriangles>0)))
   assert.deepEqual(after,before,'Timed resource change')
-  for (const key of Object.keys(after)) assert(replaced[key]<=after[key],'Replacement growth '+key)
+  assert.equal(replaced.geometries,after.geometries+1,'Replacement contact plane')
+  assert(replaced.programs<=after.programs+1 && replaced.textures<=after.textures,'Replacement contact shader')
+  assert.deepEqual(meta.repeated,replaced,'Growth on matched replacement')
   assert.equal(disposed.geometries,initial.geometries)
   assert.equal(disposed.programs,initial.programs)
   assert(disposed.textures<=Math.max(1,initial.textures),'More retained textures than stock')
