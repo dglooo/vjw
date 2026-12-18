@@ -56,7 +56,8 @@ world/take.ts, world/travel.ts and scenes/world.ts. Connect design §4 ahead of 
 
 Bind the S2.1 exchange to ready runtime identity, scene/layer, edit generation, cast, viewport and owner epoch. Recheck at paste, preview, start and apply. Consume only on valid import to pending. Invalidate on reissue, edit including undo, replacement, switch, resize, abort and teardown. Invalid input never interrupts playback. Revalidate saved takes locally before replay. A cast mutation that removes an anchor must invalidate its dependent direction in the same edit, retaining undo and manual travel.
 
-### [ ] S2.4 Expose the local workflow in G/L
+### [x] S2.4 Expose the local workflow in G/L
+**Changed during implementation:** Saved playback stays with the live layer after closing the inspector. Transient drafts expire. Stack forwards mute state, editor CSS scopes textarea styling, binding exposes ticket lifetime. No network calls.
 Invoke the `ponytail` skill (full) before writing code.
 editor/World.tsx, editor/WorldDirection.tsx and world/native.ts. Bind the selected live control to the runtime checks from S2.3. Invalidate stale operations even if the user switches away and back, or resizes back to the same dimensions. Handle busy, missing and replaced casts with actionable messages. Explain that Codex runs outside the app and only the operator transfers text. Show the exact request for copying with the prompt, paste JSON, validate, preview now or arm, stop, revert, apply, replay and remove. Keep travel reachable while directed. Never serialize transient ownership. Apply a checked direction once through panel.setWorld. Undo and redo affect only committed values. Open saved takes idle. T3–5/T11 Chrome runs a real same-tab handoff, stale replay and history through G and L. Extend exchange Vitest for invalidation and no-op failures.
 
@@ -100,5 +101,8 @@ The lead updates the record with actual command, SHA, exit and evidence path. S7
 | S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/skeptic_world_direction.md §3, findings C1–6 tracked | — |
 | S3 spike + user | PASS | creative-qa, user | agents/creative-qa/critique_world_direction.md §3. User accepted the look and camera for integration on 2026-12-18. See STATE HEAD, scratchpad/world-direction/{lead-finish,take}. T6 remains open. | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_direction.md, nine steps mapped. Runtime evidence pending. | — |
+| S5 CP1 materials | PASS | lead | 232492c web/ npm run lint && npm run typecheck && npm test, node scripts/world-direction.mjs looks, recovery and editor (fresh 5357), exit 0. Context loss corrections at fe5beb4 and 32b5583. See integrated/232492c, fe5beb4 and 32b5583 under scratchpad/world-direction. | — |
+| S5 T6 budget | FAIL | lead | 2550f50 web/ node scripts/world-direction-perf.mjs compare, exit 0 for data capture. See integrated/2550f50/compare/compare.json. M4 stock, Reduced and Wet billed p95 8.276, 13.918 and 14.762 ms, 0 late per 3600 each. | — |
+| S5 T12 repeat | UNKNOWN | lead | 9d9cd59 web/ node scripts/world-direction.mjs recovery exit 1 with GL 1281. Same command eight times and 17 traced checks exit 0. See integrated/9d9cd59/{recovery,repeat-*,wdgl*,cold-*,gl-*}.log. Retain the first failure. | — |
 | S6 gates + AV QA | UNKNOWN | lead, tester | — | — |
 | S7 user | UNKNOWN | user | — | — |
