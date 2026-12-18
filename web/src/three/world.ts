@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { checkMaterial, finishStage, type StageInput } from './finish'
-import { hall } from '../world/hall'
+import { floorPlane, hall } from '../world/hall'
+import { worldMirror } from './mirror'
 import type { Shot, WorldInstance, WorldSpec } from '../world/spec'
 import { shotClipping, shotPosition, type Bounds } from '../world/travel'
 import { fit, three, type Spike } from './host'
@@ -86,25 +87,40 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera()
   const floor = stage === 'night-shift' ? hall(scene) : undefined
+  let groundPlane: ReturnType<typeof floorPlane> | undefined = floor
   const light = lighting(scene)
   const limit = guard('world-limits', () => Math.min(
     R.capabilities.maxTextures, gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)))
   const finishes = finishStage(R, limit)
+  const mirror = worldMirror(R, gl, scene, camera, limit)
   let target: ReturnType<typeof fit> | null = null
   let applied: WorldSpec | undefined
   let status: string | undefined
   let fault: Error | undefined
 
+  function releasePlane() {
+    if (floor || !groundPlane) return
+    const mesh = groundPlane.floor
+    scene.remove(mesh)
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+    groundPlane = undefined
+  }
   function draw(w: number, h: number, shot: Shot, bounds: Bounds, lights: WorldSpec['lights'], input?: StageInput) {
     if (fault) {
       if (input?.installing || !target) throw fault
       return texture(target)
     }
     const key = light(lights)
-    floor?.key.copy(key.color).multiplyScalar(key.intensity)
+    if (input?.spec.ground) groundPlane ??= floorPlane(scene)
+    const showGround = !!floor || !!input?.spec.ground
+    if (groundPlane) {
+      groundPlane.key.copy(key.color).multiplyScalar(key.intensity)
+      groundPlane.floor.visible = showGround
+    }
     const { near, far } = shotClipping(shot, bounds)
-    camera.near = floor ? Math.min(near, .06) : near
-    camera.far = floor ? Math.max(far, 110) : far
+    camera.near = showGround ? Math.min(near, .06) : near
+    camera.far = showGround ? Math.max(far, 110) : far
     camera.aspect = w / h
     camera.fov = shot.fov
     camera.position.fromArray(shotPosition(shot))
@@ -124,21 +140,30 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
         try {
           R.state.activeTexture(gl.TEXTURE0)
           R.setRenderTarget(next)
-          try {
-            // Validate hidden replacements and render the visible cast in the same transaction.
-            if (input?.hidden) {
+          function drawCast() {
+            if (shaderError) throw shaderError
+            try {
               R.render(scene, camera)
-              input.hidden.visible = false
+            } catch (error) {
+              // r187 can retain a private render list after an exception. Never re-enter this scene.
+              fault = Error('World draw stopped. Reload to recover. ' + String(error))
+              throw fault
             }
-            if (!shaderError) R.render(scene, camera)
-          } catch (error) {
-            // r187 can retain a private render list after an exception. Never re-enter this scene.
-            fault = Error('World draw stopped. Reload to recover. ' + String(error))
-            throw fault
+            if (shaderError) throw shaderError
           }
-          if (shaderError) throw shaderError
-          const result = texture(next)
-          if (!result || gl.isContextLost()) throw Error('World upload failed.')
+          // Validate hidden replacements before capturing the visible cast.
+          if (input?.hidden) {
+            drawCast()
+            input.hidden.visible = false
+          }
+          function beauty() {
+            drawCast()
+            const result = texture(next)
+            if (!result || gl.isContextLost()) throw Error('World upload failed.')
+            return result
+          }
+          const result = groundPlane ? mirror.draw(w, h, groundPlane.floor, input, beauty) : beauty()
+          if (!showGround) releasePlane()
           if (!reuse) target?.dispose()
           target = next
           return result
@@ -174,20 +199,23 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
   }
   function dispose(lost = false) {
     if (lost) {
+      mirror.dispose(true)
       finishes.dispose(true)
       target = null
       scene.clear()
       return
     }
     guard('world-dispose', () => {
+      mirror.dispose(false)
       finishes.dispose(false)
       target?.dispose()
       target = null
       floor?.dispose()
+      releasePlane()
     })
   }
   return { gl, scene, camera, floor, draw, guard, dispose, limit, release: finishes.release,
-    get status() { return fault?.message ?? status } }
+    get status() { return fault?.message ?? status ?? mirror.status } }
 }
 
 export function worldBounds(actors: Iterable<ReturnType<typeof ground>>): Bounds {

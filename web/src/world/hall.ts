@@ -24,6 +24,33 @@ varying vec3 v;
 uniform vec3 paws[8];
 uniform vec4 contacts[2];
 uniform vec3 key;
+uniform mat4 mirrorMatrix;
+uniform vec2 texel;
+uniform sampler2D mirror;
+uniform float wet, frost;
+uniform vec3 anchors[2];
+
+vec3 polish(vec3 base, float rough, float sheen) {
+  if (wet <= 0.) return base;
+  vec4 clip = mirrorMatrix * vec4(v, 1.);
+  if (clip.w <= 0.) return base;
+  vec2 uv = .5 + .5*clip.xy/clip.w;
+  vec2 margin = min(uv,1.-uv);
+  float fade = smoothstep(0.,.028,min(margin.x,margin.y));
+  if (fade <= 0.) return base;
+  float d = min(distance(anchors[0],v),distance(anchors[1],v));
+  for (int i=0;i<8;i++) d = min(d,distance(paws[i],v));
+  float spread = smoothstep(.04,2.8,d);
+  vec2 r = texel*(.3 + frost*(1.35+spread*7.));
+  uv += r*(vec2(rough,sheen)-.5)*.78;
+  vec3 reflected = texture2D(mirror,uv).rgb*.32;
+  reflected += .17*(texture2D(mirror,uv+vec2(r.x,0.)).rgb+texture2D(mirror,uv-vec2(r.x,0.)).rgb);
+  reflected += .17*(texture2D(mirror,uv+vec2(0.,r.y)).rgb+texture2D(mirror,uv-vec2(0.,r.y)).rgb);
+  float grazing = 1.-clamp(normalize(cameraPosition-v).y,0.,1.);
+  float k = wet*(.23+.61*pow(grazing,3.))*(1.-.68*frost)*(.55+.31*rough+.14*sheen);
+  return mix(base,reflected,fade*clamp(k,0.,1.));
+}
+
 ${noise}
 void main(){
   vec2 p = v.xz;
@@ -48,6 +75,7 @@ void main(){
   c *= (grit*.86+sheen*.24)*g;
   c += warm*.12*pool((p+vec2(1.55,.0))/vec2(2.8,1.65))*pow(chip,5.);
   c *= .5+.5*smoothstep(-.3,.32,rough-.3);
+  c = polish(c, rough, sheen);
   c *= .32+.68*smoothstep(.038,.06,seam);
   c += warm*(.42+1.3*chip)*(.26+light)*(1.-smoothstep(.016,.027,abs(seam-.044)));
   for (int i=0;i<2;i++){
@@ -90,10 +118,29 @@ void main(){
   gl_FragColor = vec4(c,1.);
 }`
 
-export function hall(scene: InstanceType<typeof T.Scene>) {
+export function floorPlane(scene: InstanceType<typeof T.Scene>) {
   const paws = Array.from({ length: 8 }, () => new T.Vector3(0, 10, 0))
   const contacts = [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)]
   const key = new T.Color()
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(100, 100),
+    new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader: floorShader,
+      uniforms: {
+        contacts: { value: contacts }, paws: { value: paws }, key: { value: key },
+        mirrorMatrix: { value: new T.Matrix4() }, texel: { value: new T.Vector2() },
+        wet: { value: 0 }, frost: { value: 0 }, mirror: { value: null },
+        anchors: { value: [new T.Vector3(), new T.Vector3()] },
+      },
+    }),
+  )
+  floor.rotation.x = -Math.PI / 2
+  scene.add(floor)
+  return { paws, contacts, key, floor }
+}
+
+export function hall(scene: InstanceType<typeof T.Scene>) {
   scene.add(
     new T.Mesh(
       new T.SphereGeometry(65, 48, 24),
@@ -104,16 +151,7 @@ export function hall(scene: InstanceType<typeof T.Scene>) {
       }),
     ),
   )
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(100, 100),
-    new T.ShaderMaterial({
-      vertexShader,
-      fragmentShader: floorShader,
-      uniforms: { contacts: { value: contacts }, paws: { value: paws }, key: { value: key } },
-    }),
-  )
-  floor.rotation.x = -Math.PI / 2
-  scene.add(floor)
+  const ground = floorPlane(scene)
   scene.fog = new T.FogExp2(0x375273, 0.037)
   const steel = new T.MeshStandardMaterial({ color: 0x0c192a, metalness: 0.42, roughness: 0.56 })
   const brass = new T.MeshBasicMaterial({ color: 0xb65d22 })
@@ -181,5 +219,5 @@ export function hall(scene: InstanceType<typeof T.Scene>) {
     for (const resource of resources) resource.dispose()
     resources.clear()
   }
-  return { paws, contacts, key, dispose }
+  return { ...ground, dispose }
 }

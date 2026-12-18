@@ -146,7 +146,9 @@ it('T1/T7 isolates shared material arrays, reuses clones, rolls back and retires
   const { finishStage } = await import('../three/finish')
   const renderer = {
     xr: { enabled: false }, getRenderTarget: () => null, getActiveCubeFace: () => 0,
-    getActiveMipmapLevel: () => 0, setRenderTarget: vi.fn(),
+    getActiveMipmapLevel: () => 0, setRenderTarget: vi.fn(), shadowMap: { autoUpdate: true },
+    getViewport: vi.fn(), getScissor: vi.fn(), getScissorTest: vi.fn(), getClearColor: vi.fn(),
+    getClearAlpha: vi.fn(), setClearColor: vi.fn(), setViewport: vi.fn(), setScissor: vi.fn(), setScissorTest: vi.fn(),
   }
   const env = { texture: new T.CubeTexture(), dispose: vi.fn() }
   const generate = vi.spyOn(T.PMREMGenerator.prototype, 'fromScene').mockReturnValue(env)
@@ -198,4 +200,45 @@ it('T1/T7 isolates shared material arrays, reuses clones, rolls back and retires
   } finally {
     generate.mockRestore()
   }
+})
+
+it('T2 mirrors an offset eye and lens and clips geometry below the actual plane', async () => {
+  const T = await import('three')
+  const { reflect } = await import('../three/mirror')
+  const camera = new T.PerspectiveCamera(51, 16 / 9, .1, 120)
+  const eye = new T.PerspectiveCamera()
+  const matrix = new T.Matrix4()
+  camera.position.set(2, 3, 6)
+  camera.lookAt(0, 1, 0)
+  const original = camera.projectionMatrix.clone()
+  expect(reflect(camera, eye, matrix, 1)).toBe(true)
+  expect(eye.position.toArray()).toEqual([2, -1, 6])
+  expect(eye.up.y).toBe(-1)
+  expect([eye.fov, eye.aspect]).toEqual([51, 16 / 9])
+  expect(camera.projectionMatrix.equals(original)).toBe(true)
+  const project = (y: number) => new T.Vector3(0, y, 0).applyMatrix4(matrix)
+  expect(project(1).toArray().every(Number.isFinite)).toBe(true)
+  expect(project(1).z).toBeCloseTo(-1)
+  expect(project(.98).z).toBeLessThan(-1)
+  expect(project(1.02).z).toBeGreaterThan(-1)
+  expect(project(1).x).toBeCloseTo(0)
+  expect(project(1).y).toBeCloseTo(0)
+})
+
+it('T2 rejects behind-plane, singular and non-finite projections', async () => {
+  const T = await import('three')
+  const { reflect } = await import('../three/mirror')
+  const camera = new T.PerspectiveCamera()
+  const eye = new T.PerspectiveCamera()
+  const matrix = new T.Matrix4()
+  for (const y of [-.7, 0, .00001, NaN]) {
+    camera.position.y = y
+    expect(reflect(camera, eye, matrix)).toBe(false)
+  }
+  camera.position.y = 1
+  camera.projectionMatrixInverse.multiplyScalar(0)
+  expect(reflect(camera, eye, matrix)).toBe(false)
+  camera.updateProjectionMatrix()
+  camera.projectionMatrix.elements[0] = Infinity
+  expect(reflect(camera, eye, matrix)).toBe(false)
 })

@@ -22,6 +22,30 @@ export function checkMaterial(material: Material, skinned: boolean, limit = guar
   }
 }
 
+// Three's resetState() only resets the binding cache and current target. Preserve the
+// renderer's own settings too, before the host restores the caller's raw GL state.
+export function auxiliaryPass<A>(R: Renderer, work: () => A): A {
+  const target = R.getRenderTarget(), face = R.getActiveCubeFace(), mip = R.getActiveMipmapLevel()
+  const viewport = R.getViewport(new T.Vector4()), scissor = R.getScissor(new T.Vector4())
+  const test = R.getScissorTest(), color = R.getClearColor(new T.Color()), alpha = R.getClearAlpha()
+  const { autoClear, autoClearColor, autoClearDepth, autoClearStencil, toneMapping } = R
+  const xr = R.xr.enabled, shadows = R.shadowMap.autoUpdate
+  try {
+    R.xr.enabled = R.shadowMap.autoUpdate = false
+    R.autoClear = R.autoClearColor = R.autoClearDepth = R.autoClearStencil = true
+    return work()
+  } finally {
+    Object.assign(R, { autoClear, autoClearColor, autoClearDepth, autoClearStencil, toneMapping })
+    R.xr.enabled = xr
+    R.shadowMap.autoUpdate = shadows
+    R.setClearColor(color, alpha)
+    R.setViewport(viewport)
+    R.setScissor(scissor)
+    R.setScissorTest(test)
+    R.setRenderTarget(target, face, mip)
+  }
+}
+
 // A thrown CubeCamera pass can leave an r187 render list on the shared renderer.
 const studioFaults = new WeakMap<Renderer, Error>()
 
@@ -48,11 +72,7 @@ function studio(R: Renderer) {
   card(-1, 1.2, -5, 8, .56, .76, 2.4, 4.65)
 
   const generator = new T.PMREMGenerator(R)
-  const { autoClear, autoClearColor, autoClearDepth, autoClearStencil } = R
-  const xr = R.xr.enabled
   const target = R.getRenderTarget()
-  const face = R.getActiveCubeFace()
-  const mip = R.getActiveMipmapLevel()
   try {
     return generator.fromScene(room, 0, .1, 20, { size: 128 })
   } catch (error) {
@@ -63,12 +83,9 @@ function studio(R: Renderer) {
     studioFaults.set(R, fault)
     throw fault
   } finally {
-    Object.assign(R, { autoClear, autoClearColor, autoClearDepth, autoClearStencil })
-    R.xr.enabled = xr
     generator.dispose()
     geometry.dispose()
     for (const panel of room.children) panel.material.dispose()
-    R.setRenderTarget(target, face, mip)
   }
 }
 
@@ -165,7 +182,7 @@ export function finishStage(R: Renderer, limit: number) {
         if (before?.kind === finish?.kind && before?.strength === finish?.strength &&
             before?.roughness === finish?.roughness) continue
         if (!old) firstUse = true
-        const layer = old?.coat ?? coat(root, (env ??= studio(R)).texture, limit)
+        const layer = old?.coat ?? coat(root, (env ??= auxiliaryPass(R, () => studio(R))).texture, limit)
         changes.push(commit => {
           if (!commit) {
             layer.set(before)
