@@ -462,6 +462,29 @@
 .world fieldset:disabled {
   opacity: .6;
 }
+.world-direction {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.world-direction textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px;
+  resize: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: #0006;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: 12px/1.4 ui-monospace, monospace;
+}
+.world-direction textarea:focus-visible {
+  outline: 1px solid var(--accent);
+}
 .world-slider,
 .world-vector {
   display: grid;

@@ -151,7 +151,7 @@ export function Stack({ id, sel, select, tried, children }: { id: SceneId; sel: 
             </LayerHead>
             {i === s.layer && (
               <>
-                {l.world && <World id={id} layer={i} />}
+                {l.world && <World id={id} layer={i} muted={mask[i]} />}
                 <LayerParams i={i} l={l} />
                 <Fx path={{ layer: i, node: 'gen' }} n={l.gen} />
                 {l.fx.map((n, k) => (

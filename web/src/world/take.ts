@@ -191,6 +191,7 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
   let take: ReturnType<typeof createTake> | undefined
   let binding: ReturnType<typeof snapshot> | undefined
   let mode: Mode = 'Manual', error = ''
+  let playingSaved = false
   let travel = createTravel(), cue = createPhraseCue()
   const staged = world().stage === 'night-shift'
   let night = staged ? nightMotion() : undefined
@@ -212,13 +213,20 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
 
   function revert() {
     if (saved && mode !== 'Return') glide('Return', saved)
+    playingSaved = false
     binding = take = run = undefined
   }
 
-  function invalidate() {
+  function dismiss() {
+    // Closing the inspector discards drafts. A committed take can stay on the clean stage.
     exchange.invalidate()
     pending = prepared = undefined
-    revert()
+    if (!playingSaved) revert()
+  }
+
+  function invalidate() {
+    playingSaved = false
+    dismiss()
   }
 
   function bind(read: Selection) {
@@ -264,6 +272,7 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
     const shot = sampler.sample(0)
     if (sampler.failed) throw Error('Camera start is no longer safe')
     if (source === 'pending') prepared = undefined
+    playingSaved = source === 'saved'
     saved ??= pose
     binding = live
     take = sampler
@@ -386,7 +395,8 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
   }
 
   const direction = {
-    bind, request, accept, preview, stop, revert, invalidate,
+    bind, request, accept, preview, stop, revert, invalidate, dismiss,
+    get ticket() { return exchange.ticket },
     playNow: () => { armed = false },
     apply: () => structuredClone(checked()),
     get pending() { return pending?.cue },

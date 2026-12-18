@@ -1,4 +1,6 @@
 import type { SceneId } from '../doc'
+import { rev } from '../edit'
+import { store } from '../store'
 import type { Native, NativeDef } from '../gl/scene'
 import type { gpuOwner } from '../restore'
 import { MODEL_SPIKE } from '../scenes/model'
@@ -20,6 +22,9 @@ function install(gl: WebGL2RenderingContext, { id, gpu, spec, notify }: Owner) {
   let release = retain(spec.assets)
   let runtime: ReturnType<typeof createWorld> | undefined
   let disposed = false, pending = true, generation = 0
+  let binding: { layer: number; release(): void } | undefined
+  let installing: number | undefined
+  const busy = () => pending || installing === generation
   const issues = new Map<string, string>()
   const stopped = () => disposed || gpu.signal.aborted
   const cancel = () => {
@@ -29,11 +34,46 @@ function install(gl: WebGL2RenderingContext, { id, gpu, spec, notify }: Owner) {
   function dispose() {
     if (disposed) return
     disposed = true
+    binding?.release()
     gpu.signal.removeEventListener('abort', dispose)
     release()
     runtime?.dispose(gpu.signal.aborted)
   }
   gpu.signal.addEventListener('abort', dispose, { once: true })
+
+  // Own the binding here so closing G/L need not tear down saved playback.
+  function inspect(layer: number, current: () => boolean) {
+    if (!runtime || stopped()) return
+    const d = runtime.direction
+    if (binding?.layer !== layer) {
+      binding?.release()
+      let owner = 0, revision = rev(), last = store.getSnapshot()
+      const unbind = d.bind(() => {
+        if (stopped() || busy() || store.getSnapshot().edited !== id || !current()) return null
+        // A scalar edit can precede its next store notification.
+        revision = rev()
+        return { scene: id, layer, owner, generation: revision }
+      })
+      const invalidate = () => {
+        owner++
+        d.invalidate()
+      }
+      const off = store.subscribe(() => {
+        const next = store.getSnapshot()
+        if (last.edited !== next.edited || revision !== rev()) invalidate()
+        else if (last.shader !== next.shader || last.editor !== next.editor) d.dismiss()
+        last = next
+        revision = rev()
+      })
+      window.addEventListener('resize', invalidate)
+      binding = { layer, release() {
+        window.removeEventListener('resize', invalidate)
+        off()
+        unbind()
+      } }
+    }
+    return d.dismiss
+  }
 
   async function restore() {
     const token = ++generation
@@ -89,17 +129,25 @@ function install(gl: WebGL2RenderingContext, { id, gpu, spec, notify }: Owner) {
     if (!runtime || pending || stopped()) throw Error('Wait for the World to finish loading.')
     cancel()
     const token = generation
-    const data = blob ? await assetBytes(item.digest, blob, name) : await readModel(item.digest)
-    if (token !== generation || stopped()) return
-    if (await gpu.run(id, () => runtime!.load(item, data, name)) && !stopped()) {
-      issues.delete(item.id)
-      return runtime.spec
+    installing = token
+    try {
+      const data = blob ? await assetBytes(item.digest, blob, name) : await readModel(item.digest)
+      if (token !== generation || stopped()) return
+      if (await gpu.run(id, () => runtime!.load(item, data, name)) && !stopped()) {
+        issues.delete(item.id)
+        return runtime.spec
+      }
+    } finally {
+      if (installing === token) {
+        installing = undefined
+        if (!stopped()) notify()
+      }
     }
   }
   const draw: Native['draw'] = (...args) => runtime?.draw(...args)
   return {
     dispose, hidden: () => !runtime, draw,
-    world: { edit, load, cancel, issues, get pending() { return pending }, get runtime() { return runtime } },
+    world: { edit, load, cancel, inspect, issues, notify, get pending() { return busy() }, get runtime() { return runtime } },
   }
 }
 

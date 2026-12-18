@@ -90,5 +90,5 @@ export function createDirectionExchange(current: () => DirectionBinding | null) 
     if (!take || bound().pending !== take) throw Error('Take expired. Request a new take')
   }
 
-  return { request, accept, check, invalidate }
+  return { request, accept, check, invalidate, get ticket() { return active?.ticket } }
 }

@@ -32,7 +32,7 @@ function setup() {
     scene: 'secret.glb', layer: 3, generation: 7, owner: 5, runtime: {}, spec: world(),
     width: 1280, height: 720, sizes: new Map<string, Vec3>([['first', [1.011, 2, 99]], ['second', [0, 1.5, 3]]]),
   }
-  return { live, ...createDirectionExchange(() => live) }
+  return Object.assign(createDirectionExchange(() => live), { live })
 }
 const reply = (ticket: string) => JSON.stringify({ v: 1, ticket, ...direction() })
 
@@ -167,6 +167,26 @@ describe('T5 local exchange', () => {
       expect(() => accept(JSON.stringify({ v: 1, ticket, ...take }), vi.fn())).toThrow(/reply.keys/)
     }
     expect(accept(JSON.stringify({ v: 1, ticket, cue: 'manual', keys: ten }), vi.fn()).keys).toEqual(ten)
+  })
+
+  it('keeps a failed reply editable and retires both phases on an owner change, even on return', () => {
+    const exchange = setup()
+    const path = vi.fn()
+    const first = exchange.request()
+    expect(exchange.ticket).toBe(first.ticket)
+    expect(() => exchange.accept('{', path)).toThrow(SyntaxError)
+    expect(exchange.ticket).toBe(first.ticket)
+    exchange.invalidate()
+    expect(exchange.ticket).toBeUndefined()
+    expect(() => exchange.accept(reply(first.ticket), path)).toThrow(/new take/)
+    const second = exchange.request()
+    expect(() => exchange.accept(reply(first.ticket), path)).toThrow(/expired/)
+    expect(path).not.toHaveBeenCalled()
+    const take = exchange.accept(reply(second.ticket), path)
+    expect(exchange.ticket).toBeUndefined()
+    exchange.invalidate()
+    expect(() => exchange.check(take)).toThrow(/new take/)
+    expect(path).toHaveBeenCalledTimes(1)
   })
 
   it('consumes only after successful path validation and expires the pending take on reissue', () => {

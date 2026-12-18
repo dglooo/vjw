@@ -5,6 +5,7 @@ import { live, panel } from '../gl/live'
 import { store } from '../store'
 import { duplicateInstance, type Vec3, type WorldFinish, type WorldInstance, type WorldSpec } from '../world/spec'
 import { localModel } from '../worldAssets'
+import { WorldDirection } from './WorldDirection'
 
 const finishes: WorldFinish[] = [
   { kind: 'chrome', roughness: .12, strength: .62 },
@@ -59,7 +60,7 @@ function Vector({ label, value, angle, change }: {
   </div>
 }
 
-export function World({ id, layer }: { id: SceneId; layer: number }) {
+export function World({ id, layer, muted = false }: { id: SceneId; layer: number; muted?: boolean }) {
   useSyncExternalStore(store.subscribe, () => store.getSnapshot().worldRev)
   const control = live(id).world(layer)
   const rt = control?.runtime
@@ -79,6 +80,8 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
   const status = useSyncExternalStore(store.subscribe, () => rt?.status)
   const active = useSyncExternalStore(store.subscribe, () => rt?.destination ?? 0)
   const moving = useSyncExternalStore(store.subscribe, () => rt?.traveling ?? false)
+  const mode = useSyncExternalStore(store.subscribe, () => rt?.direction.mode ?? 'Manual')
+  const directed = mode !== 'Manual' && mode !== 'Travel'
   if (!control) return <div className="err">World unavailable. Check the scene errors.</div>
   const shot = shots[active]
 
@@ -241,23 +244,26 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
 
     <div className="world-title">
       <strong>Camera</strong>
-      <span>{moving ? 'Travel to' : 'Editing shot'} {'AB'[active]}</span>
+      <span>{directed ? mode : (moving ? 'Travel to ' : 'Editing shot ') + 'AB'[active]}</span>
     </div>
     <div className="world-actions">
-      <button className="travel" disabled={moving || !rt} onClick={() => rt?.manual()}>
+      <button className="travel" disabled={(moving && !directed) || !rt || muted} onClick={() => {
+        if (!directed) rt?.direction.invalidate()
+        rt?.manual()
+      }}>
         Travel to {'AB'[1 - active]}
       </button>
-      <select aria-label="Travel trigger" value={spec.trigger} onChange={e => update(d => {
+      <select aria-label="Travel trigger" disabled={directed} value={spec.trigger} onChange={e => update(d => {
         d.trigger = e.target.value === 'phrase' ? 'phrase' : 'manual'
       })}>
         <option value="manual">Manual</option>
         <option value="phrase">Every 8 bars</option>
       </select>
-      <button disabled={!rt || busy || !item || moving} onClick={() => update(d => {
+      <button disabled={!rt || busy || !item || moving || directed} onClick={() => update(d => {
         d.shots[active] = rt!.frame(stage.width / stage.height, shot)
       })}>Frame</button>
     </div>
-    <fieldset disabled={moving}>
+    <fieldset disabled={moving || directed}>
       {([
         ['Orbit °', 'yaw', -180, 180, 1],
         ['Tilt °', 'pitch', -89, 89, 1],
@@ -271,9 +277,11 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
         update(d => { d.shots[active].target = v }, active + '/target/' + i)} />
     </fieldset>
     <div className="world-actions">
-      {shots.map((_, i) => <button key={i} disabled={!rt} title="Store the current camera view in this shot"
+      {shots.map((_, i) => <button key={i} disabled={!rt || directed} title="Store the current camera view in this shot"
         onClick={() => update(d => { d.shots[i] = moving ? rt!.view : shot })}>Store {'AB'[i]}</button>)}
     </div>
+
+    <WorldDirection id={id} layer={layer} control={control} spec={spec} busy={busy} muted={muted} />
 
     <div className="world-title"><strong>Lighting</strong></div>
     {(['key', 'fill'] as const).map(k => {
