@@ -127,3 +127,75 @@ describe('T3 World direction storage contract', () => {
     expect(lib.get(bad.id)).toBeUndefined()
   })
 })
+
+it('T3 counts shared maps, skin, environment and DFG against device and guard limits', async () => {
+  const T = await import('three')
+  const { checkMaterial } = await import('../three/finish')
+  const map = new T.Texture()
+  const mat = new T.MeshStandardMaterial({ map, roughnessMap: map, envMap: new T.CubeTexture() })
+  expect(() => checkMaterial(mat, true, 5)).not.toThrow()
+  expect(() => checkMaterial(mat, true, 4)).toThrow(/texture maps/)
+  expect(() => checkMaterial(mat, false, 4)).not.toThrow()
+  for (let i = 0; i < 12; i++) mat['slot' + i] = map
+  expect(() => checkMaterial(mat, false, 32)).not.toThrow()
+  expect(() => checkMaterial(mat, true, 32)).toThrow(/texture maps/)
+})
+
+it('T1/T7 isolates shared material arrays, reuses clones, rolls back and retires the last environment', async () => {
+  const T = await import('three')
+  const { finishStage } = await import('../three/finish')
+  const renderer = {
+    xr: { enabled: false }, getRenderTarget: () => null, getActiveCubeFace: () => 0,
+    getActiveMipmapLevel: () => 0, setRenderTarget: vi.fn(),
+  }
+  const env = { texture: new T.CubeTexture(), dispose: vi.fn() }
+  const generate = vi.spyOn(T.PMREMGenerator.prototype, 'fromScene').mockReturnValue(env)
+  try {
+    const stage = finishStage(renderer, 16)
+    const map = new T.Texture()
+    const source = new T.MeshStandardMaterial({ map, metalnessMap: map, roughnessMap: map, normalMap: map, opacity: .5 })
+    const array = [source, source]
+    const a = new T.Mesh(new T.BoxGeometry(), array)
+    const b = new T.Mesh(a.geometry, source)
+    const actors = new Map([['lead', { root: a, model: a }], ['runner', { root: b, model: b }]])
+    const spec = legacy()
+    const draw = (render = () => ({} as WebGLTexture)) => stage.draw({ actors, installing: false, spec }, render)
+    spec.instances[0].finish = chrome
+    spec.instances[1].finish = { ...chrome, kind: 'copper' }
+    draw()
+    const clone = a.material[0]
+    expect(a.material[1]).toBe(clone)
+    expect(clone).not.toBe(source)
+    expect(b.material).not.toBe(clone)
+    expect(clone.metalnessMap).toBeNull()
+    for (const key of ['map', 'roughnessMap', 'normalMap']) expect(clone[key]).toBe(map)
+    expect(clone.opacity).toBe(.5)
+    expect(clone.envMap).toBe(env.texture)
+    const disposed = vi.spyOn(clone, 'dispose')
+    spec.instances[0].finish = { ...chrome, strength: 1.2 }
+    delete spec.instances[1].finish
+    const second = b.material
+    expect(() => draw(() => {
+      expect(a.material[0].envMapIntensity).toBe(1.2)
+      expect(b.material).toBe(source)
+      throw Error('injected')
+    })).toThrow('injected')
+    expect(b.material).toBe(second)
+    expect(clone.envMapIntensity).toBe(0)
+    draw()
+    expect(a.material[0]).toBe(clone)
+    expect(clone.envMapIntensity).toBe(1.2)
+    expect(b.material).toBe(source)
+    expect(generate).toHaveBeenCalledOnce()
+    expect(env.dispose).not.toHaveBeenCalled()
+    delete spec.instances[0].finish
+    draw()
+    stage.dispose(false)
+    expect(a.material).toBe(array)
+    expect(source.metalnessMap).toBe(map)
+    expect(disposed).toHaveBeenCalledOnce()
+    expect(env.dispose).toHaveBeenCalledOnce()
+  } finally {
+    generate.mockRestore()
+  }
+})

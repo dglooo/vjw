@@ -12,8 +12,8 @@ import { modelComposite } from './model'
 type Stage = ReturnType<typeof worldStage>
 type Rig = Awaited<ReturnType<typeof parse>>
 
-function actor(rig: Rig) {
-  const base = ground(rig.scene)
+function actor(rig: Rig, stage: Stage) {
+  const base = ground(rig.scene, stage.limit)
   const mixer = new T.AnimationMixer(rig.scene)
   const paws = ['FFL', 'FFR', 'FFBL', 'FFBR'].map(name => rig.scene.getObjectByName(name))
   let clip: number | undefined
@@ -32,10 +32,11 @@ function actor(rig: Rig) {
   function dispose() {
     mixer.stopAllAction()
     mixer.uncacheRoot(rig.scene)
+    stage.release?.(rig.scene)
     releaseTrees([base.model, ...rig.scenes])
   }
   const clips = rig.animations.map((clip: InstanceType<typeof T.AnimationClip>) => clip.name) as string[]
-  return { ...base, clips, paws, mixer, apply, check, dispose, cost: rig.cost as AssetCost }
+  return { ...base, root: rig.scene, clips, paws, mixer, apply, check, dispose, cost: rig.cost as AssetCost }
 }
 
 type Actor = ReturnType<typeof actor>
@@ -131,7 +132,7 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     }
     let candidate: Actor
     try {
-      candidate = actor(rig)
+      candidate = actor(rig, stage)
     } catch (error) {
       pending = undefined
       afterDecode(() => stage.guard('world-invalid', () => releaseTrees(rig.scenes)))
@@ -181,9 +182,10 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     for (const item of spec.instances) {
       if (!item.role) actors.get(item.id)?.mixer.update(f.dt)
     }
-    function render(view: Shot, current = spec) {
+    function render(view: Shot, current = spec, hidden?: Actor) {
       pose(current.instances, motion)
-      return stage.draw(f.width, f.height, view, worldBounds(actors.values()), current.lights)
+      return stage.draw(f.width, f.height, view, worldBounds(actors.values()), current.lights,
+        { spec: current, actors, installing: current !== spec, hidden: hidden?.model })
     }
     if (!pending?.ready) return render(shot)
 
@@ -212,11 +214,7 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
       view = firstAdd ? fitted : shot
       // Even a hidden replacement must pass a real upload and draw before retiring the old rig.
       candidate.model.visible = true
-      texture = render(view, updated)
-      if (!next.visible) {
-        candidate.model.visible = false
-        texture = render(view, updated)
-      }
+      texture = render(view, updated, next.visible ? undefined : candidate)
       spec = updated
     } catch (error) {
       stage.scene.remove(candidate.model)
@@ -247,6 +245,8 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
       // No more GL guards on a lost context. The app reloads this page.
       pending?.ready?.resolve(false)
       pending = undefined
+      actors.clear()
+      stage.dispose(true)
       return
     }
     cancel()
@@ -258,6 +258,6 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     stage.dispose()
   }
   return { draw, dispose, load, edit, frame, cancel, clips: (id: string) => actors.get(id)?.clips,
-    get destination() { return destination }, get traveling() { return traveling },
+    get status() { return stage.status }, get destination() { return destination }, get traveling() { return traveling },
     get view() { return view }, manual: () => { manual = true }, get spec() { return spec } }
 }

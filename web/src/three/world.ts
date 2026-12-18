@@ -1,21 +1,16 @@
 import * as T from 'three'
-import { KEYS } from '../gl/glstate'
+import { checkMaterial, finishStage, type StageInput } from './finish'
 import { hall } from '../world/hall'
 import type { Shot, WorldInstance, WorldSpec } from '../world/spec'
 import { shotClipping, shotPosition, type Bounds } from '../world/travel'
 import { fit, three, type Spike } from './host'
 
-const units = KEYS.filter(k => k.endsWith('.SAMPLER')).length
-
 /** Only core glTF PBR reaches here. Each map consumes a sampler even when two maps share one image. */
-export function ground(root: InstanceType<typeof T.Object3D>) {
+export function ground(root: InstanceType<typeof T.Object3D>, limit?: number) {
   root.traverse((o: InstanceType<typeof T.Mesh>) => {
     if (!o.isMesh) return
     for (const material of [o.material].flat()) {
-      const maps = Object.values(material).filter((v) => v instanceof T.Texture)
-      if (!material.isMeshStandardMaterial || maps.length + Number(!!o.isSkinnedMesh) > units) {
-        throw Error('Unsupported World material. Reduce the texture maps and use core glTF PBR.')
-      }
+      checkMaterial(material, !!o.isSkinnedMesh, limit)
     }
     o.frustumCulled = false // Skinned bind-pose boxes can cull a moving character.
   })
@@ -92,9 +87,19 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
   const camera = new T.PerspectiveCamera()
   const floor = stage === 'night-shift' ? hall(scene) : undefined
   const light = lighting(scene)
+  const limit = guard('world-limits', () => Math.min(
+    R.capabilities.maxTextures, gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)))
+  const finishes = finishStage(R, limit)
   let target: ReturnType<typeof fit> | null = null
+  let applied: WorldSpec | undefined
+  let status: string | undefined
+  let fault: Error | undefined
 
-  function draw(w: number, h: number, shot: Shot, bounds: Bounds, lights: WorldSpec['lights']) {
+  function draw(w: number, h: number, shot: Shot, bounds: Bounds, lights: WorldSpec['lights'], input?: StageInput) {
+    if (fault) {
+      if (input?.installing || !target) throw fault
+      return texture(target)
+    }
     const key = light(lights)
     floor?.key.copy(key.color).multiplyScalar(key.intensity)
     const { near, far } = shotClipping(shot, bounds)
@@ -106,30 +111,83 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
     camera.lookAt(...shot.target)
     camera.updateProjectionMatrix()
     return guard('world', () => {
-      target = fit(target, w, h, 1)
-      // r187 otherwise allocates the target on MAX_COMBINED_TEXTURE_IMAGE_UNITS - 1.
-      R.state.activeTexture(gl.TEXTURE0)
-      R.setRenderTarget(target)
       const previous = R.debug.onShaderError
-      try {
-        R.debug.onShaderError = (_gl: WebGL2RenderingContext, program: WebGLProgram) => {
-          throw Error('World shader failed: ' + gl.getProgramInfoLog(program))
+      let shaderError: Error | undefined
+      R.debug.onShaderError = (_gl: WebGL2RenderingContext, program: WebGLProgram) => {
+        shaderError ??= Error('World shader failed: ' + gl.getProgramInfoLog(program))
+      }
+      function render(firstUse = false) {
+        if (shaderError) throw shaderError
+        // A failed candidate or resize must not erase the last good frame.
+        const reuse = target && !firstUse && !input?.installing && target.width === w && target.height === h
+        const next = reuse ? target : fit(null, w, h, 1)
+        try {
+          R.state.activeTexture(gl.TEXTURE0)
+          R.setRenderTarget(next)
+          try {
+            // Validate hidden replacements and render the visible cast in the same transaction.
+            if (input?.hidden) {
+              R.render(scene, camera)
+              input.hidden.visible = false
+            }
+            if (!shaderError) R.render(scene, camera)
+          } catch (error) {
+            // r187 can retain a private render list after an exception. Never re-enter this scene.
+            fault = Error('World draw stopped. Reload to recover. ' + String(error))
+            throw fault
+          }
+          if (shaderError) throw shaderError
+          const result = texture(next)
+          if (!result || gl.isContextLost()) throw Error('World upload failed.')
+          if (!reuse) target?.dispose()
+          target = next
+          return result
+        } catch (error) {
+          if (!reuse) next.dispose()
+          throw error
         }
-        R.render(scene, camera) // Includes first compile and upload, one automatic colour + depth clear.
-        return texture(target)
+      }
+      try {
+        if (!input || input.spec === applied) return render()
+        // r187 otherwise allocates PMREM on MAX_COMBINED_TEXTURE_IMAGE_UNITS - 1.
+        R.state.activeTexture(gl.TEXTURE0)
+        try {
+          const result = finishes.draw(input, render)
+          applied = input.spec
+          status = undefined
+          return result
+        } catch (error) {
+          if (input.installing || gl.isContextLost()) throw error
+          if (fault) {
+            if (target) return texture(target)
+            throw error
+          }
+          status = String(error)
+          applied = input.spec // Use the previous materials until another edit.
+          shaderError = undefined
+          return render()
+        }
       } finally {
         R.debug.onShaderError = previous
       }
     })
   }
-  function dispose() {
+  function dispose(lost = false) {
+    if (lost) {
+      finishes.dispose(true)
+      target = null
+      scene.clear()
+      return
+    }
     guard('world-dispose', () => {
+      finishes.dispose(false)
       target?.dispose()
       target = null
       floor?.dispose()
     })
   }
-  return { gl, scene, camera, floor, draw, guard, dispose }
+  return { gl, scene, camera, floor, draw, guard, dispose, limit, release: finishes.release,
+    get status() { return fault?.message ?? status } }
 }
 
 export function worldBounds(actors: Iterable<ReturnType<typeof ground>>): Bounds {
