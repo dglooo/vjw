@@ -1,7 +1,9 @@
 import { Box3, Matrix4, type Object3D, Quaternion, Vector3 } from 'three'
-import { directedCrossing, nightPhase } from './night'
+import type { FrameInput } from '../frame'
+import { createDirectionExchange, snapshot, type DirectionBinding } from './direction'
+import { crossing, directedCrossing, nightMotion, nightPhase } from './night'
 import { directionCast, parseDirection, type Direction, type DirectionKey, type Shot, type Vec3, type WorldSpec } from './spec'
-import { interpolateShot, shotClipping, shotPosition } from './travel'
+import { createPhraseCue, createTravel, interpolateShot, shotClipping, shotPosition } from './travel'
 
 type Rig = { bounds: InstanceType<typeof Box3>; model: InstanceType<typeof Object3D> }
 type Motion = { t: number; at: InstanceType<typeof Vector3>; facing: number }
@@ -134,4 +136,264 @@ export function createTake(spec: WorldSpec, ready: ReadonlyMap<string, Rig>, dir
     return last
   }
   return { staged, sample, get failed() { return failed } }
+}
+
+type Selection = () => Pick<DirectionBinding, 'scene' | 'layer' | 'generation' | 'owner'> | null
+type Cast = Motion & { gait: number; idle: number }
+type Pose = { shot: Shot; cast?: Cast; lane: number }
+type Glide = 'Preroll' | 'Return' | 'Travel'
+type Mode = 'Manual' | Glide | 'Armed' | 'Take' | 'Held'
+
+const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+const ease = (p: number) => p >= 1 ? 1 : p * p * (3 - 2 * p)
+
+// Move along the lane instead of cutting across the lead on the way back.
+function route(t: number, lane: number) {
+  const stock = crossing(t, false)
+  const pass = directedCrossing(t)
+  return { at: stock.at.lerp(pass.at, lane), facing: stock.facing + lane * (pass.facing - stock.facing) }
+}
+
+function blend(from: Pose, goal: Pose, prior: Pose, p: number, dt: number): Pose {
+  const u = ease(p)
+  const shot = interpolateShot(from.shot, goal.shot, p)
+  const lane = from.lane + (goal.lane - from.lane) * u
+  const a = from.cast, b = goal.cast, last = prior.cast
+  if (!a || !b || !last) return { shot, lane }
+  const t = a.t + (b.t - a.t) * u
+  const path = route(t, lane)
+  const reverse = b.t < a.t ? Math.PI : 0
+  const entry = turn(route(a.t, from.lane).facing + reverse, a.facing)
+  const exit = turn(route(b.t, goal.lane).facing + reverse, b.facing)
+  const facing = a.t === b.t ? a.facing + u * turn(a.facing, b.facing)
+    : path.facing + reverse + entry * (1 - ease(5 * p)) + exit * (1 - ease(5 * (1 - p)))
+  return { shot, lane, cast: { t, at: path.at, facing,
+    gait: last.gait + Math.abs(last.t - t) * 6, idle: last.idle + dt } }
+}
+
+/** One owner ahead of projection. The layer's scaled clock only drives stock travel. */
+export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string, Rig>,
+  available: () => boolean, clock = () => performance.now() / 1000) {
+  let selection: Selection | undefined
+  let width = 0, height = 0
+  function current() {
+    const context = selection?.()
+    if (!context || !available() || !width) return null
+    const sizes = new Map<string, Vec3>()
+    for (const [id, { bounds, model }] of ready) {
+      if (model.visible) sizes.set(id, bounds.getSize(new Vector3()).multiplyScalar(model.scale.y).toArray() as Vec3)
+    }
+    return { ...context, runtime: ready, width, height, spec: world(), sizes }
+  }
+  const exchange = createDirectionExchange(current)
+  let pending: Direction | undefined
+  let prepared: ReturnType<typeof createTake> | undefined
+  let take: ReturnType<typeof createTake> | undefined
+  let binding: ReturnType<typeof snapshot> | undefined
+  let mode: Mode = 'Manual', error = ''
+  let travel = createTravel(), cue = createPhraseCue()
+  const staged = world().stage === 'night-shift'
+  let night = staged ? nightMotion() : undefined
+  let run: ReturnType<typeof nightMotion> | undefined
+  let pose: Pose = { shot: world().shots[0], lane: 0 }
+  let saved: Pose | undefined, from = pose, goal = pose
+  let destination: 0 | 1 = 0, traveling = false, armed = false, fresh = false
+  let layerTime = 0, offset = 0, gaitOffset = 0, idleOffset = 0
+  let beat = 0, starts = 0, duration = 0, start = 0, now = 0
+
+  function glide(kind: Glide, end: Pose, seconds?: number) {
+    mode = kind
+    from = pose
+    goal = end
+    start = clock()
+    duration = seconds ?? Math.max(.8, 6 * Math.abs((from.cast?.t ?? 0) - (goal.cast?.t ?? 0)))
+    traveling = kind === 'Travel'
+  }
+
+  function revert() {
+    if (saved && mode !== 'Return') glide('Return', saved)
+    binding = take = run = undefined
+  }
+
+  function invalidate() {
+    exchange.invalidate()
+    pending = prepared = undefined
+    revert()
+  }
+
+  function bind(read: Selection) {
+    invalidate()
+    selection = read
+    return () => {
+      if (selection !== read) return
+      selection = undefined
+      invalidate()
+    }
+  }
+
+  function request() {
+    if (mode === 'Preroll' || mode === 'Armed') throw Error('Cancel the armed take first')
+    pending = prepared = undefined
+    return exchange.request()
+  }
+
+  function accept(text: string) {
+    pending = exchange.accept(text, d => { prepared = createTake(world(), ready, d) })
+    return pending.cue
+  }
+
+  function checked() {
+    if (!pending) throw Error('Validate a reply first')
+    try {
+      exchange.check(pending)
+      return pending
+    } catch (e) {
+      pending = prepared = undefined
+      throw e
+    }
+  }
+
+  function preview(source: 'pending' | 'saved', arm = false) {
+    if (mode !== 'Manual' && mode !== 'Held') throw Error('Stop or revert the running take')
+    const spec = world()
+    const direction = source === 'pending' ? checked() : spec.direction
+    if (!direction) throw Error('No saved direction')
+    if (arm && direction.cue !== 'phrase8') throw Error('This take is manual')
+    const live = snapshot(current())
+    const sampler = source === 'pending' && prepared ? prepared : createTake(spec, ready, direction)
+    const shot = sampler.sample(0)
+    if (sampler.failed) throw Error('Camera start is no longer safe')
+    if (source === 'pending') prepared = undefined
+    saved ??= pose
+    binding = live
+    take = sampler
+    armed = arm
+    error = ''
+    cue = createPhraseCue()
+    beat = 0
+    const cast = sampler.staged && pose.cast ? { ...pose.cast, ...directedCrossing(0), t: 0 } : pose.cast
+    glide('Preroll', { shot, cast, lane: sampler.staged ? 1 : pose.lane })
+  }
+
+  function begin(bpm: number, bass: number, drop: number) {
+    try {
+      const live = snapshot(current())
+      if (binding?.stamp !== live.stamp || binding.spec !== live.spec) throw Error('World changed. Preview again')
+    } catch (e) {
+      invalidate()
+      error = String(e)
+      return
+    }
+    start = now
+    mode = 'Take'
+    starts++
+    duration = 32 * 60 / bpm
+    run = take?.staged ? nightMotion(pose.cast) : undefined
+    // Latch a drop that landed on beat zero itself.
+    const [a, b] = world().shots
+    run?.({ from: a, end: b, shot: a, to: 1, progress: 0, duration }, 0, bass, drop, true)
+  }
+
+  function stop() {
+    if (mode === 'Preroll' || mode === 'Armed') revert()
+    else if (mode === 'Take') mode = 'Held'
+  }
+
+  function wait(dt: number) {
+    const cast = pose.cast
+    if (cast) pose = { ...pose, cast: { ...cast, gait: cast.gait + dt, idle: cast.idle + dt } }
+  }
+
+  function frame(f: Pick<FrameInput, 'time' | 'dt' | 'width' | 'height' | 'sync'>, bass: number, drop: number, manual: boolean) {
+    const spec = world()
+    if (width !== f.width || height !== f.height) {
+      invalidate()
+      width = f.width
+      height = f.height
+    }
+    const previous = now
+    now = Math.max(now, clock())
+    const dt = now - previous
+    if (manual && mode !== 'Manual') {
+      saved = undefined
+      invalidate()
+      destination = destination ? 0 : 1
+      const cast = pose.cast && { ...pose.cast, t: destination, ...crossing(destination, false) }
+      const { bpm, confidence } = f.sync
+      glide('Travel', { shot: spec.shots[destination], cast, lane: 0 },
+        confidence >= .3 && Number.isFinite(bpm) && bpm > 0 ? 16 * 60 / bpm : 6)
+      return pose
+    }
+    if (mode === 'Manual') {
+      layerTime = f.time - offset
+      const step = travel(spec, layerTime, f.sync, manual, fresh)
+      fresh = false
+      destination = step.to
+      traveling = step.progress < 1
+      const cast = night?.(step, f.dt, bass, drop)
+      if (cast) {
+        cast.gait += gaitOffset
+        cast.idle += idleOffset
+      }
+      pose = { shot: cast?.shot ?? step.shot, cast, lane: 0 }
+    } else if (mode === 'Held' || mode === 'Armed') {
+      wait(dt)
+      if (mode === 'Armed' && (!armed || cue(f.sync))) begin(armed ? f.sync.bpm : 120, bass, drop)
+    } else {
+      const p = Math.max(0, Math.min(1, (now - start + 1e-9) / duration))
+      if (mode === 'Take') {
+        const next = 32 * p
+        const [a, b] = spec.shots
+        const cast = run?.({ from: a, end: b, shot: a, to: 1, progress: p, duration }, dt, bass, drop, true)
+        const shot = take!.sample(next, cast)
+        if (take!.failed) {
+          error = 'Camera held at the last safe pose'
+          mode = 'Held'
+        } else {
+          beat = next
+          if (!cast) wait(dt)
+          pose = { shot, cast: cast ?? pose.cast, lane: pose.lane }
+          if (p === 1) mode = 'Held'
+        }
+      } else {
+        pose = blend(from, goal, pose, p, dt)
+        if (mode === 'Preroll') {
+          const crossed = armed && cue(f.sync)
+          if (p === 1) {
+            if (armed && !crossed) mode = 'Armed'
+            else begin(armed ? f.sync.bpm : 120, bass, drop)
+          }
+        } else if (p === 1) {
+          if (mode === 'Travel') {
+            travel = createTravel(destination)
+            night = staged ? nightMotion(pose.cast) : undefined
+            gaitOffset = idleOffset = 0
+          } else {
+            offset = f.time - layerTime
+            if (pose.cast && saved?.cast) {
+              gaitOffset += pose.cast.gait - saved.cast.gait
+              idleOffset += pose.cast.idle - saved.cast.idle
+            }
+          }
+          saved = undefined
+          traveling = false
+          fresh = true
+          mode = 'Manual'
+        }
+      }
+    }
+    return pose
+  }
+
+  const direction = {
+    bind, request, accept, preview, stop, revert, invalidate,
+    playNow: () => { armed = false },
+    apply: () => structuredClone(checked()),
+    get pending() { return pending?.cue },
+    get mode() { return mode },
+    get error() { return error },
+    get beat() { return beat },
+    get starts() { return starts },
+  }
+  return { direction, frame, get destination() { return destination }, get traveling() { return traveling } }
 }

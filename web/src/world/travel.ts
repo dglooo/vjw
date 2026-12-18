@@ -59,28 +59,38 @@ export function interpolateShot(a: Shot, b: Shot, progress: number): Shot {
   }
 }
 
-/** One director per runtime. Times are in seconds and manual is a one-frame press. */
-export function createTravel() {
-  let to: 0 | 1 = 0
-  let flight: { from: Shot; end: Shot; start: number; duration: number } | undefined
+const lockedTempo = (sync: Sync) => sync.confidence >= .3 && Number.isFinite(sync.bpm) && sync.bpm > 0
+
+/** Each owner arms against a fresh grid. Ignore duplicates on re-lock and discontinuous seeks. */
+export function createPhraseCue() {
   let previousBar = NaN
   let lastBoundary = -Infinity
-  return (world: Pick<WorldSpec, 'shots' | 'trigger'>, now: number, sync: Sync, manual = false) => {
-    const locked = sync.confidence >= 0.3 && Number.isFinite(sync.bpm) && sync.bpm > 0
-    const bar = locked && Number.isFinite(sync.bar) ? sync.bar : NaN
+  return (sync: Sync) => {
+    const bar = lockedTempo(sync) && Number.isFinite(sync.bar) ? sync.bar : NaN
     const boundary = Math.floor(bar / 8) * 8
     // A new grid starts at bar zero. Confidence dips on a continuing grid preserve duplicate suppression.
     if (sync.bpm === 0) lastBoundary = -Infinity
     const cue = previousBar < boundary && boundary > lastBoundary && bar - previousBar <= 0.25
     if (Number.isFinite(boundary)) lastBoundary = Math.max(lastBoundary, boundary)
     previousBar = bar
+    return cue
+  }
+}
+
+/** One director per runtime. Times are in seconds and manual is a one-frame press. */
+export function createTravel(to: 0 | 1 = 0) {
+  let flight: { from: Shot; end: Shot; start: number; duration: number } | undefined
+  let crossing = createPhraseCue()
+  return (world: Pick<WorldSpec, 'shots' | 'trigger'>, now: number, sync: Sync, manual = false, reset = false) => {
+    if (reset) crossing = createPhraseCue()
+    const cue = crossing(sync)
     if (!flight && (manual || (world.trigger === 'phrase' && cue))) {
       const next = to === 0 ? 1 : 0
       flight = {
         from: structuredClone(world.shots[to]),
         end: structuredClone(world.shots[next]),
         start: now,
-        duration: locked ? 4 * 4 * 60 / sync.bpm : 6,
+        duration: lockedTempo(sync) ? 4 * 4 * 60 / sync.bpm : 6,
       }
       to = next
     }

@@ -31,7 +31,7 @@ import { store } from '../store'
 import { edits } from '../undo'
 import type { WorldControl } from '../world/native'
 import { draftAssets, keysOf, retain, trackDraft } from '../world/session'
-import { parseWorld, type WorldSpec, type WorldInstance } from '../world/spec'
+import { parseWorld, parseWorldEdit, type WorldSpec, type WorldInstance } from '../world/spec'
 import type { WorldAssets } from '../worldAssets'
 import { caps, sideLimit } from './caps'
 import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, holdToy, program, programAsync, renderTarget, shotSize, temps, type Target } from './engine'
@@ -1243,7 +1243,7 @@ export const panel = {
   /** Pass a fresh spec and a stable field key for a drag. One inverse per drag. */
   setWorld(layer: number, next: WorldSpec, field?: string | symbol, assets?: WorldAssets) {
     const old = edited().doc.layers[layer].world!
-    const clean = parseWorld(next)
+    const clean = parseWorldEdit(old, next)
     const key = !field || assets ? undefined : typeof field === 'symbol' ? field : `world/${layer}/${field}`
     const release = retain([...old.assets, ...clean.assets], assets)
     const apply = (spec: WorldSpec) => {

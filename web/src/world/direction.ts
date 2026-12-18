@@ -21,7 +21,7 @@ export interface DirectionBinding {
   sizes: ReadonlyMap<string, Vec3>
 }
 
-function snapshot(binding: DirectionBinding | null) {
+export function snapshot(binding: DirectionBinding | null) {
   if (!binding) throw Error('Select a ready World')
   const { scene, layer, generation, owner, runtime, spec, width, height, sizes } = binding
   const aspect = width / height

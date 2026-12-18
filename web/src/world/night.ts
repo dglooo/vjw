@@ -75,8 +75,8 @@ export function nightPhase(progress: number, duration: number) {
 
 type Travel = ReturnType<ReturnType<typeof createTravel>>
 
-export function nightMotion() {
-  let bass = 0, dropAt = Infinity, lastDrop = 0, gait = .43, idle = 0, previous = 0
+export function nightMotion(seed?: { gait: number; idle: number; t: number }) {
+  let bass = 0, dropAt = Infinity, lastDrop = 0, gait = seed?.gait ?? .43, idle = seed?.idle ?? 0, previous = seed?.t ?? 0
   return (travel: Travel, dt: number, low: number, drop: number, directed = false) => {
     const { to, progress, duration, from, end } = travel
     const elapsed = progress * duration

@@ -189,6 +189,20 @@ export function parseDirection(x: unknown, anchors: readonly Anchor[], at = 'dir
   return { cue, keys: parsed }
 }
 
+/** Only an existing take can be retired by a cast edit. Imports still pass strict parseWorld. */
+export function parseWorldEdit(previous: WorldSpec, next: WorldSpec) {
+  if (previous.direction && JSON.stringify(previous.direction) === JSON.stringify(next.direction)) {
+    const before = directionCast(previous)
+    const after = directionCast(next)
+    const removed = previous.direction.keys.some(({ anchor }) =>
+      !after.anchors.includes(anchor) ||
+      (anchor !== 'runner' && before.actors[0]?.id !== after.actors[0]?.id) ||
+      ((anchor === 'pair' || anchor === 'runner') && before.actors[1]?.id !== after.actors[1]?.id))
+    if (removed) return parseWorld({ ...next, direction: undefined })
+  }
+  return parseWorld(next)
+}
+
 /** Validate persisted World data before any runtime or library mutation. */
 export function parseWorld(x: unknown, at = 'world'): WorldSpec {
   const o = obj(x, at)
