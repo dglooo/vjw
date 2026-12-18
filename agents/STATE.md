@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-19 · Selection pending** Delivered I01–I04, R01–R11 and X01. See `agents/research/_adhoc/rave_live_2026-12-19.md`. Exact antenna cue during Camo & Krooked remains unconfirmed. Await reference IDs or a timestamp. No app or camera changes.
+- **ivy_live complete** Five performance images and two film stills in `scratchpad/av-rave-dec19/ivy/`. Credits and shows in `agents/research/_adhoc/ivy_lab_live_2026-12-19.md`. User withdrew a misdirected UI message. Continue only the visual selection.
+- **2026-12-19 · New reference search** Park 04 + 06 without building. User wants strange Ivy Lab visuals and at least ten large rave references, especially Camo & Krooked at Let It Roll and electrical antenna imagery. ivy_live (Sol high) handles Ivy Lab. Lead checks rave recordings and stage sources.
 - **2026-12-19 · Waiting for scene selection** Sent seven concert references by number. The key is in `agents/research/_adhoc/live_dj_refs_2026-12-19.md` §1. Suggested 04 + 06 for drum and bass or 02 for Face Cuts. Next, use the user’s chosen numbers to define the next scene. No camera access or product edits.
 - **live_av_refs complete** Confirmed Joji, Arturs Skutelis and Nine Inch Nails live camera techniques. See `agents/research/_adhoc/live_vocals_refs_2026-12-19.md`. Lead selecting images and keeping proposed adaptations separate from performance facts.
 - **2026-12-19 · Visual research only** User wants real underground live/DJ visuals to choose future camera and stage scenes. live_av_refs (Sol high) is sourcing vocal-stage images while lead checks electronic/DnB. No changes to the player or camera.

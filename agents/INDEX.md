@@ -3,6 +3,8 @@
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
 - `thoughts/spec_veejay_wizard.md`: pilot spec (scope, roadmap, locked stack, licensing, acceptance). 2026-10-27. Current.
+- `agents/research/_adhoc/rave_live_2026-12-19.md` — I01–I04, R01–R11 and X01 selection key. Separates the Let It Roll set from the opening and independent lightning references. Fresh on 3d41921.
+- `agents/research/_adhoc/ivy_lab_live_2026-12-19.md` — Ivy Lab live photos, film frames, camera credits and recordings. Fresh on 3d41921.
 - `agents/research/_adhoc/live_dj_refs_2026-12-19.md` — selection key for seven numbered concert stills with camera and stage ideas. Fresh on 9421228.
 - `agents/research/_adhoc/live_vocals_refs_2026-12-19.md` — live vocal camera treatments from Joji, Arturs Skutelis and Nine Inch Nails with creator sources. Fresh on 9421228.
 - `agents/research/_adhoc/dj_audio_2026-12-18.md` — rekordbox, Mixxx, Audacity, deck signals and lead-run ADTOF vs VJW on 23 matched 44.1 kHz mixes. Fresh on 06fef3e.
