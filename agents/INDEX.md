@@ -196,3 +196,4 @@
 - `agents/architecture-skeptic/challenge_world_environment.md` — S2 PASS with 10 MEDIUM findings, isolated proof only, 2026-12-18.
 - `agents/test-architect/tests_world_environment.md` — S2 matrix for A. T3 atmosphere, T5 places, later integration tests. 2026-12-18.
 - `agents/tester/test_report_world_direction.md` — S6 independent evidence review at 85b180a. Functional evidence present, T6/T13 cost still open. 2026-12-18.
+- `agents/creative-qa/critique_world_air.md` — S3 atmosphere ready for user review at 43ed7a4. Travel framing, Reduced and integrated checks remain.
