@@ -1,6 +1,7 @@
 import type { Binding } from '../bind'
 import type { LayerDoc, SceneDoc } from '../doc'
 import { SYN_BIND } from '../fx/syn'
+import { deadSignalBind } from './deadSignalMotion'
 import { faceCutsBind } from './faceCutsMotion'
 import { firstLightBind } from './flight'
 import { galaxyBind } from './galaxyFlight'
@@ -1685,6 +1686,10 @@ const DJ: readonly SceneDoc[] = [
         blend: 'screen', opacity: 1, speed: 1, res: 1, bind: { opacity: PRESENCE },
       },
     ],
+  },
+  {
+    v: 1, id: 'builtin:dead-signal', name: 'Dead Signal', star: true,
+    layers: [{ gen: { ref: 'native/dead-signal', bind: deadSignalBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
 ]
 

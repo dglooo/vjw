@@ -92,7 +92,7 @@ export const GROUPS = {
   ours: (d: SceneDoc) => !vs2(d) && !vs3(d) && d.layers.some((l) => /^(native|own|isf|toy)\//.test(l.gen.ref)),
   vs2,
   vs3,
-  camera: needsCamera,
+  camera: (d: SceneDoc) => needsCamera(d) || d.layers.some(l => l.gen.ref === 'native/dead-signal'), // optional eye
   mine: (d: SceneDoc) => !isBuiltin(d.id),
 }
 /** What the list shows of the view: every group, or one group's scenes. */
