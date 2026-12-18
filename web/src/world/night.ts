@@ -39,7 +39,7 @@ const path = new CatmullRomCurve3([
 
 const smooth = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)
 
-function crossing(t: number, reverse: boolean) {
+export function crossing(t: number, reverse: boolean) {
   const u = Math.min(1, t * 1.13)
   const dir = path.getTangentAt(u)
   // Turn around off camera for the return run, then settle back onto the starting mark.
@@ -47,22 +47,44 @@ function crossing(t: number, reverse: boolean) {
   return { at: path.getPointAt(u), facing: Math.atan2(dir.x, dir.z) + turn }
 }
 
+// Only directed takes enter on the longer back lane. Join the stock path before the turn.
+const entry = new CatmullRomCurve3([
+  [4.1, -8.7], [5.1, -7], [5.85, -5.5], [4.4, -4.65], [.35, -4], [-3.6, -3.35], [-4.9, -2.1], [-2, -1.6],
+].map(([x, z]) => new Vector3(x, 0, z)).concat(crossing(.4, false).at))
+const lengths = entry.getLengths(400)
+const extraStride = 13 / 24 // one complete cycle of the bundled run clip
+
+export function directedCrossing(t: number) {
+  if (t >= .4) return { ...crossing(t, false), stride: extraStride }
+  const u = t / .4
+  const tangent = entry.getTangent(u)
+  const index = u * 400, i = Math.floor(index)
+  const distance = lengths[i] + (lengths[i + 1] - lengths[i]) * (index - i)
+  const stride = distance / lengths[400] * (2.4 + extraStride) - t * 6
+  return { at: entry.getPoint(u), facing: Math.atan2(tangent.x, tangent.z), stride }
+}
+
+export function nightPhase(progress: number, duration: number) {
+  const elapsed = progress * duration
+  const left = duration - elapsed
+  const distance = duration - .425
+  return duration <= .85 ? progress
+    : elapsed < .35 ? elapsed * elapsed / .7 / distance
+    : left < .5 ? 1 - left * left / distance : (elapsed - .175) / distance
+}
+
 type Travel = ReturnType<ReturnType<typeof createTravel>>
 
 export function nightMotion() {
   let bass = 0, dropAt = Infinity, lastDrop = 0, gait = .43, idle = 0, previous = 0
-  return (travel: Travel, dt: number, low: number, drop: number) => {
+  return (travel: Travel, dt: number, low: number, drop: number, directed = false) => {
     const { to, progress, duration, from, end } = travel
     const elapsed = progress * duration
     if (!duration || !progress) dropAt = Infinity
     if (duration && drop > lastDrop && dropAt === Infinity) dropAt = elapsed
     lastDrop = drop
     bass += (low - bass) * (1 - Math.exp(-dt / (low > bass ? .05 : .22)))
-    const left = duration - elapsed
-    const distance = duration - .425
-    const p = duration <= .85 ? progress
-      : elapsed < .35 ? elapsed * elapsed / .7 / distance
-      : left < .5 ? 1 - left * left / distance : (elapsed - .175) / distance
+    const p = nightPhase(progress, duration)
     const age = elapsed - dropAt
     const pull = Math.min(.06, .19 / duration) * smooth(age / .12) * (1 - smooth((age - .12) / .5))
     const advanced = p + (1 - p) * pull
@@ -73,6 +95,10 @@ export function nightMotion() {
     previous = to ? p : 1 - p
     gait += distanceRun * (1 + .12 * bass)
     idle += duration ? distanceRun : dt
+    if (directed) {
+      const { at, facing, stride } = directedCrossing(t)
+      return { t, shot, gait: gait + stride, idle, at, facing }
+    }
     return { t, shot, gait, idle, ...crossing(t, to === 0) }
   }
 }
