@@ -1,6 +1,8 @@
 // From web/ at the served SHA. Compare WORLD_BASELINE (27ca2de bill-stock.json) and WORLD_CP1
 // (232492c bill-wet.json). WORLD_TAKE=.../take.json adds the saved direction to the Wet path.
 // Exit status covers capture integrity. Inspect late, fps and billedWithin5ms for the T6 gate.
+// places runs stock, then the G/L travel fixture with Reduced and Wet. Repeat e.g. places-mountain-wet.
+// WORLD_PREPLACES points at the b726a9c bill-wet.json (historical context, different cast/material).
 import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -9,17 +11,31 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
 const { WORLD_URL, WORLD_OUT, WORLD_BASELINE, WORLD_TAKE, WORLD_CP1, FRAMES = '3600' } = process.env
 const mode = process.argv[2] ?? 'compare'
+const travelLooks = ['reduced','wet'].flatMap(ground=>
+  ['off','city','mountain','planet'].map(kind=>'places-'+kind+'-'+ground))
+const placesMode = mode==='places' || travelLooks.includes(mode)
 const count = Number(FRAMES)
 const looks = ['stock','reduced','wet']
 const take = WORLD_TAKE && JSON.parse(readFileSync(WORLD_TAKE,'utf8'))
 if (take) looks.push('directed')
 assert(WORLD_OUT && WORLD_URL && Number.isInteger(count) && count > 0)
-assert(mode==='compare' || looks.includes(mode))
+assert(mode==='compare' || looks.includes(mode) || placesMode)
 const url = new URL(WORLD_URL)
 assert(['localhost','127.0.0.1','[::1]'].includes(url.hostname) && url.protocol === 'http:')
 const sha = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
 mkdirSync(WORLD_OUT,{recursive:true})
 const summary = {}
+if (placesMode) {
+  const source=process.env.WORLD_PREPLACES
+  if (!source) summary.preIntegration='UNKNOWN (missing archive)'
+  else {
+    const b=JSON.parse(readFileSync(source,'utf8'))
+    assert(b.sha.startsWith('b726a9c') && b.look==='wet' && b.count===3600 && b.warm===90 && b.scale===1)
+    assert.deepEqual(b.canvas,[1280,720])
+    const {sha,renderer,chrome,cpu,timing,count,billed,gpu,intervals,cpuMs,late,droppedEstimate,fps,flashes}=b
+    summary.preIntegration={sha,renderer,chrome,cpu,timing,count,billed,gpu,intervals,cpuMs,late,droppedEstimate,fps,flashes,source}
+  }
+}
 if (mode==='compare') {
   for (const [name,source,commit,look] of [['baseline',WORLD_BASELINE,'27ca2de','stock'],['cp1',WORLD_CP1,'232492c','wet']]) {
     if (!source) {
@@ -35,7 +51,9 @@ if (mode==='compare') {
 }
 const browser = await chromium.launch({channel:'chrome',headless:true})
 try {
-  for (const look of mode==='compare' ? looks : [mode]) {
+  const cases=mode==='places' ? ['stock',...travelLooks] : mode==='compare' ? looks : [mode]
+  let reference
+  for (const look of cases) {
     const errors = []
     const page = await browser.newPage({viewport:{width:1280,height:720}})
     page.on('pageerror',e=>errors.push(String(e)))
@@ -46,12 +64,31 @@ try {
       if (u.pathname === '/wd-cost') return route.fulfill({contentType:'text/html',body:'<!doctype html><canvas id="stage"></canvas>'})
       if (u.pathname === '/__marks') return route.fulfill({contentType:'application/json',body:'null'})
       if (u.pathname === '/favicon.ico') return route.fulfill({status:204})
+      if (travelLooks.includes(look) && u.pathname==='/src/world/places.ts') {
+        const response=await route.fetch(), code=await response.text()
+        const end=/return\s*\{\s*group,\s*bounds,\s*dispose\s*\}/
+        assert(end.test(code),'Place observer missing')
+        return route.fulfill({response,body:code
+          .replace(/const group = [^;\n]*?new T\.Group\(\)/,'const started = performance.now(); $&')
+          .replace(end,'window.observePlace(group,performance.now()-started); $&')})
+      }
       return route.continue()
     })
     await page.goto(url.origin + '/wd-cost')
-    const data = await page.evaluate(measure,{count,look,take:look==='directed'?take:null})
+    const data = await page.evaluate(measure,{count,look,take:look==='directed'?take:null,placesMode})
     summary[look] = report(data,look,errors)
+    if (travelLooks.includes(look)) {
+      const poses=data.rows.map(({step,pose,gait,x,z,exposure})=>[step,pose,gait,x,z,exposure])
+      reference ??= poses
+      assert.deepEqual(poses,reference,'Travel mismatch '+look)
+    }
     await page.close()
+  }
+  if (placesMode) {
+    const archive=summary.preIntegration
+    if (archive.renderer) archive.sameRenderer=cases.every(k=>summary[k].renderer===archive.renderer)
+    writeFileSync(WORLD_OUT+'/'+mode+'.json',JSON.stringify(summary,null,2))
+    assert(cases.every(k=>summary[k].timing==='valid'),'Incomplete GPU timing. Inspect UNKNOWN cases.')
   }
   if (mode==='compare') {
     for (const key of ['baseline','cp1']) {
@@ -63,7 +100,7 @@ try {
   }
 } finally { await browser.close() }
 
-async function measure({count,look,take}) {
+async function measure({count,look,take,placesMode}) {
   localStorage.setItem('vjw.quality','60-full')
   localStorage.setItem('vjw.profile','full')
   performance.setResourceTimingBufferSize(5000)
@@ -77,7 +114,49 @@ async function measure({count,look,take}) {
   const renderer = gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
   const bits = timer && gl.getQuery(timer.TIME_ELAPSED_EXT,timer.QUERY_COUNTER_BITS_EXT)
   const {spec,bytes} = await nightShift()
-  if (look !== 'stock') {
+  const travel = look.startsWith('places-')
+  let path, shot
+  const place = {created:0,released:0,duplicate:0,builds:0,batches:0,triangles:0}
+  if (travel) {
+    const [,kind,mode]=look.split('-')
+    spec.instances[0].visible=false
+    Object.assign(spec.instances[1],{translation:[0,0,1.55],scale:1})
+    spec.lights.key.direction=[4,3,-2.8]
+    spec.ground={mode,roughness:.23,strength:.87}
+    if (kind!=='off') spec.place={kind,seed:0}
+    // Same 150 views as world-places.mjs capture(). The reverse leg retraces them.
+    const {interpolateShot}=await import(loaded('/src/world/travel.ts'))
+    const wide={target:[-.65,2.68,0],yaw:0,pitch:-3,radius:12.5,fov:40}
+    const crossing={...wide,target:[1.25,2.68,0]}
+    const close={target:[.63,1.45,0],yaw:10,pitch:2,radius:7.6,fov:37}
+    path=Array.from({length:150},(_,j)=>j<=88?interpolateShot(wide,crossing,j/88):interpolateShot(crossing,close,(j-88)/61))
+    shot=wide
+    window.observePlace=(group,buildMs)=>{
+      place.builds++
+      place.buildMs=buildMs
+      place.batches=group.children.length
+      for (const mesh of group.children) {
+        const triangles=mesh.geometry.index.count/3*(mesh.isInstancedMesh?mesh.count:1)
+        place.triangles+=triangles
+        // Count actual submissions. The oblique eye can cull a planet independently.
+        mesh.onAfterRender=(_renderer,_scene,camera)=>{
+          if (i<0) return
+          const eye=camera===layer.camera?'beauty':'mirror'
+          rows[i][eye+'PlaceCalls']++
+          rows[i][eye+'PlaceTriangles']+=triangles
+        }
+        for (const item of [mesh.geometry,mesh.material,...(mesh.isInstancedMesh?[mesh]:[])]) {
+          place.created++
+          let disposed=false
+          item.addEventListener('dispose',()=>{
+            if (disposed) place.duplicate++
+            disposed=true
+            place.released++
+          })
+        }
+      }
+    }
+  } else if (look !== 'stock') {
     spec.instances[0].finish = {kind:'chrome',roughness:.12,strength:.62}
     if (take) spec.direction=take
     spec.ground = {mode:take?'wet':look,roughness:.23,strength:.87}
@@ -87,9 +166,12 @@ async function measure({count,look,take}) {
   const {R} = three(gl,MODEL_SPIKE)
   const wait = ()=>new Promise(requestAnimationFrame)
   const memory = ()=>({...R.info.memory, programs:R.info.programs.length})
+  const initial=memory()
   let i = -1, disjoint = 0, invalidated = 0, fresh = 0
   const pending = new Map()
   const rows = Array.from({length:count},()=>({gpu:{},beauty:0,mirror:0,beautyCalls:0,mirrorCalls:0}))
+  if (placesMode) for (const row of rows) Object.assign(row,{beautyTriangles:0,mirrorTriangles:0,
+    beautyPlaceCalls:0,mirrorPlaceCalls:0,beautyPlaceTriangles:0,mirrorPlaceTriangles:0,queries:0,reads:0})
   const getParameter = gl.getParameter.bind(gl)
   const result = gl.getQueryParameter.bind(gl)
   function complete(q,ns) {
@@ -116,12 +198,18 @@ async function measure({count,look,take}) {
   if (timer) {
     const begin = gl.beginQuery.bind(gl)
     gl.beginQuery = (type,q)=>{
-      if (i>=0 && type===timer.TIME_ELAPSED_EXT) pending.set(q,{frame:i,part:'night'})
+      if (i>=0 && type===timer.TIME_ELAPSED_EXT) {
+        pending.set(q,{frame:i,part:'night'})
+        if (placesMode) rows[i].queries++
+      }
       begin(type,q)
     }
     gl.getQueryParameter = (q,p)=>{
       const value = result(q,p)
-      if (p===gl.QUERY_RESULT) complete(q,value)
+      if (p===gl.QUERY_RESULT) {
+        if (placesMode && i>=0) rows[i].reads++ // includes any remaining warm-up results
+        complete(q,value)
+      }
       return value
     }
     gl.getParameter = p=>{
@@ -137,6 +225,17 @@ async function measure({count,look,take}) {
     alpha:'straight', // Include the native/world layer composite on both sides of the comparison.
     create(){
       layer = worldStage(gl,MODEL_SPIKE,spec.stage)
+      if (travel) {
+        const paint=layer.draw
+        layer.draw=(w,h,_,bounds,lights,input)=>{
+          if (i>=0) {
+            const runner=input.actors.get('runner')
+            const {x,z}=runner.model.position
+            Object.assign(rows[i],{pose,gait:runner.mixer.time,x,z,exposure:R.toneMappingExposure})
+          }
+          return paint(w,h,shot,bounds,lights,input)
+        }
+      }
       runtime = createWorld(layer,spec,undefined,take?()=>pose:undefined)
       return {...runtime,draw(f,...rest){ runtime.draw({...f,time:pose,dt:delta},...rest) }}
     }
@@ -185,42 +284,67 @@ async function measure({count,look,take}) {
   }
   for (const item of spec.instances) loads.push(await load(item))
   const start = performance.now()
-  draw(1/60)
+  if (travel) runtime.manual()
+  draw(travel?0:1/60)
   const submit = performance.now()-start
   gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
   const sync = performance.now()-start
   Object.assign(gl,original)
 
   const render3 = R.render
+  const targets={}
   R.render = function(scene,camera) {
     if (i<0) return render3.call(this,scene,camera)
     const pass = camera===layer.camera ? 'beauty' : 'mirror'
+    if (placesMode) {
+      const target=this.getRenderTarget()
+      targets[pass]??=[target.width,target.height]
+      if (scene!==layer.scene || target.width!==targets[pass][0] || target.height!==targets[pass][1])
+        rows[i].unexpectedPass=true
+    }
     render3.call(this,scene,camera)
     rows[i][pass]++
     rows[i][pass+'Calls'] += this.info.render.calls
+    if (placesMode) rows[i][pass+'Triangles']+=this.info.render.triangles
   }
-  for (let f=0;f<90;f++) { await wait(); draw(1/60) }
+  for (let f=0;f<90;f++) { await wait(); draw(travel?1.74-pose:1/60) }
   const owner=runtime.direction
   if (take) owner.bind(()=>({scene:'night',layer:0,owner:0,generation:0}))
   let last = await wait()
   const before = memory(), rises = [], riseFrames = []
   for (i=0;i<count;i++) {
-    const now = await wait(), row = rows[i]
-    row.interval = now-last
-    last = now
-    if (!take && i%450===0) runtime.manual()
+    const row = rows[i]
+    if (!placesMode) {
+      const now=await wait()
+      row.interval=now-last
+      last=now
+    }
+    if (!travel && !take && i%450===0) runtime.manual()
     const t = performance.now()
     // Explicit replays keep the directed path moving for a full minute. Include validation in submit.
     if (take && (!i || owner.mode==='Held')) owner.preview('saved')
     fresh = 0
-    draw(1/60,{kick:Number(i%6===0)})
+    let dt=1/60
+    if (travel) {
+      row.step=Math.min(i%300,299-i%300)
+      shot=path[row.step]
+      dt=1.74+(row.step+1)*.92/149-pose
+    }
+    draw(dt,{kick:Number(i%6===0)})
     row.cpu = performance.now()-t
     if (take) Object.assign(row,{mode:owner.mode,beat:owner.beat,starts:owner.starts,error:owner.error,view:runtime.view})
     row.bill = gpuMs.get('night')
     row.fresh = fresh
+    if (placesMode) row.billSource=!Number.isFinite(row.bill)?'missing':
+      !row.reads?'reused':row.reads===fresh?'timed':fresh?'mixed':'warm'
     if (flashOnsets.length && flashOnsets.at(-1)!==rises.at(-1)) {
       rises.push(flashOnsets.at(-1))
       riseFrames.push(i)
+    }
+    if (placesMode) {
+      const next=await wait()
+      row.interval=next-last
+      last=next
     }
   }
   i = -1
@@ -228,10 +352,12 @@ async function measure({count,look,take}) {
   // Drain without extra draws or touching the engine's median. Exclude all warm-up query origins.
   for (let n=0;pending.size && n<120;n++) { await wait(); poll() }
   const size = shotSize()
-  const replacementMs = await load(spec.instances[0])
+  const replacementMs = await load(spec.instances[travel?1:0])
+  const replaced=memory()
   const status = runtime.status
   prepare([])
   return {riseFrames,firstUse,replacementMs,status,
+    ...(placesMode?{initial,replaced,place,targets,path}:{}),
     size,canvas:[stage.width,stage.height],renderer,bits,disjoint,invalidated,pending:pending.size,
     prepMs,loads,firstCastFrame:{submit,sync},before,after,disposed:memory(),glError:gl.getError(),
     contextLost:gl.isContextLost(),spec,post,fx,rises,rows}
@@ -250,7 +376,7 @@ function report({rows,...meta},look,errors) {
   writeFileSync(path+'-raw.json',JSON.stringify({...info,rows}))
   const gpu = {night:stats(rows.map(r=>r.gpu.night))}
   const billed = stats(rows.map(r=>r.bill))
-  const complete = gpu.night.n===count && billed.n===count
+  const complete = gpu.night.n===count && billed.n===count && (!placesMode || rows.every(r=>r.queries===1))
   const unresolved = Object.keys(gpu).filter(p=>gpu[p].p50===0 || gpu[p].p50===null)
   const timing = complete && meta.bits>0 && !meta.disjoint && !meta.pending && !unresolved.length &&
     !errors.length && !meta.glError && !meta.contextLost ? 'valid' : 'UNKNOWN'
@@ -263,6 +389,23 @@ function report({rows,...meta},look,errors) {
     flashes:meta.rises.length}
   summary.fps = 1000*count/rows.reduce((s,r)=>s+r.interval,0)
   summary.billedWithin5ms = timing==='valid' ? billed.p95<=5 : 'UNKNOWN'
+  if (placesMode) {
+    for (const eye of ['beauty','mirror']) {
+      for (const tag of ['Triangles','PlaceCalls','PlaceTriangles']) {
+        const key=eye+tag
+        draws[key]=rows.reduce((s,r)=>s+r[key],0)
+        draws[key+'Max']=Math.max(...rows.map(r=>r[key]))
+      }
+    }
+    const sources=Object.fromEntries(['warm','mixed','timed','reused','missing'].map(s=>[s,rows.filter(r=>r.billSource===s).length]))
+    summary.timers={bits:meta.bits,queries:rows.reduce((s,r)=>s+r.queries,0),resolved:gpu.night.n,
+      coverage:gpu.night.n/count,disjoint:meta.disjoint,invalidated:meta.invalidated,pending:meta.pending,sources}
+    summary.lateFrames=rows.flatMap((r,i)=>r.interval>25?[i]:[])
+    summary.resources={initial:meta.initial,before:meta.before,after:meta.after,replaced:meta.replaced,
+      disposed:meta.disposed,place:meta.place}
+    summary.budget={fpsTarget:60,fpsDelta:summary.fps-60,zeroLate:!late,
+      billedOver5ms:timing==='valid'?Math.max(0,billed.p95-5):'UNKNOWN'}
+  }
   if (look==='directed') {
     summary.starts=rows.at(-1).starts
     summary.movingFrames=rows.filter(r=>r.mode==='Take').length
@@ -276,13 +419,47 @@ function report({rows,...meta},look,errors) {
   assert.deepEqual(meta.size,[1280,720])
   assert(!meta.contextLost && meta.glError===0)
   assert(rows.every(r=>r.beauty===1 && r.beautyCalls>0),'Beauty draw mismatch')
-  assert(rows.every(r=>['wet','directed'].includes(look) ? r.mirror===1 && r.mirrorCalls>0 : r.mirror===0),'Mirror draw mismatch')
+  const wet=meta.spec.ground?.mode==='wet'
+  assert(rows.every(r=>wet ? r.mirror===1 && r.mirrorCalls>0 : r.mirror===0),'Mirror draw mismatch')
+  if (placesMode) checkTravel(rows,meta,look,wet)
   assert(meta.rises.length && meta.rises.every((t,i)=>i<3 || t-meta.rises[i-3]>1),'Flash pattern')
-  assert.equal(timing,'valid','Incomplete or unresolved GPU timing. See raw evidence.')
+  if (!placesMode) assert.equal(timing,'valid','Incomplete or unresolved GPU timing. See raw evidence.')
   if (look==='directed') {
     assert(rows.every(r=>!r.error))
     if (count===3600) assert(summary.starts>=3 && summary.movingFrames>2400)
   }
   assert(!meta.status,meta.status)
   return {sha,renderer:meta.renderer,canvas:meta.canvas,chrome:info.chrome,cpu:info.cpu,...summary}
+}
+
+function checkTravel(rows,meta,look,wet) {
+  const {place,targets,spec,initial,before,after,replaced,disposed}=meta
+  assert.deepEqual(targets.beauty,[1280,720])
+  assert.deepEqual(targets.mirror,wet?[640,360]:undefined)
+  assert(rows.every(r=>!r.unexpectedPass && r.beautyTriangles>0 && (!wet || r.mirrorTriangles>0)))
+  assert.deepEqual(after,before,'Timed resource change')
+  for (const key of Object.keys(after)) assert(replaced[key]<=after[key],'Replacement growth '+key)
+  assert.equal(disposed.geometries,initial.geometries)
+  assert.equal(disposed.programs,initial.programs)
+  assert(disposed.textures<=Math.max(1,initial.textures),'More retained textures than stock')
+  assert.equal(place.created,place.released)
+  assert.equal(place.duplicate,0)
+  assert.equal(place.builds,spec.place?1:0)
+  assert(place.batches<=8 && place.triangles<=16000)
+  if (spec.place) assert(place.created>0 && Number.isFinite(place.buildMs))
+  for (const eye of ['beauty','mirror']) {
+    const visible=spec.place && (eye==='beauty' || wet)
+    assert(rows.every(r=>{
+      const calls=r[eye+'PlaceCalls'],triangles=r[eye+'PlaceTriangles']
+      return visible ? calls>0 && calls<=Math.min(place.batches,r[eye+'Calls']) &&
+        triangles>0 && triangles<=Math.min(place.triangles,r[eye+'Triangles']) : !calls && !triangles
+    }),eye+' place counts')
+  }
+  if (look==='stock') return
+  assert.equal(spec.place?.kind??'off',look.split('-')[1])
+  assert.equal(spec.ground.mode,look.split('-')[2])
+  // First moving frame at 8cb3127, travel/{G,L}/off.json. On the return the mixer keeps advancing by distance.
+  assert(Math.abs(rows[0].gait-2.120950130917627)<1e-8 && Math.abs(rows[0].x+3.712441705322414)<1e-8)
+  assert(rows.every((r,i)=>r.step===Math.min(i%300,299-i%300) && r.exposure===1 &&
+    [r.pose,r.gait,r.x,r.z].every(Number.isFinite)),'Invalid travel')
 }
