@@ -32,6 +32,21 @@ export interface WorldInstance {
   finish?: WorldFinish
 }
 
+export type Anchor = 'lead' | 'runner' | 'pair' | 'eye'
+export interface DirectionKey {
+  beat: number
+  anchor: Anchor
+  yaw: number
+  lift: number
+  distance: number
+  fov: number
+}
+
+export interface Direction {
+  cue: 'manual' | 'phrase8'
+  keys: DirectionKey[]
+}
+
 export interface WorldSpec {
   v: 1
   stage?: 'night-shift'
@@ -44,6 +59,7 @@ export interface WorldSpec {
     key: { color: string; intensity: number; direction: Vec3 }
   }
   ground?: WorldGround
+  direction?: Direction
 }
 
 const MAX_INSTANCES = 2
@@ -126,6 +142,53 @@ function ground(x: unknown, at: string): WorldGround {
   }
 }
 
+// The portrait mark is calibrated only for public/models/Wolf.glb.
+const WOLF = '16ac96339d06f7def9af20d5d9b27622d61e53580dab43970c9edb1bffbe8f84'
+
+export function directionCast({ stage, instances }: Pick<WorldSpec, 'stage' | 'instances'>) {
+  const actors = instances.filter(item => item.visible)
+  const night = stage === 'night-shift'
+  if (night && (actors[1]?.role === 'lead' || actors[0]?.role === 'runner')) actors.reverse()
+  const [lead, runner] = actors
+  const anchors: Anchor[] = []
+  if (lead) anchors.push('lead')
+  if (runner) anchors.push('runner', 'pair')
+  if (night && lead?.role === 'lead' && lead.digest === WOLF) anchors.push('eye')
+  const staged = night && lead?.role === 'lead' && runner?.role === 'runner'
+  return { actors, anchors, staged }
+}
+
+export function parseDirection(x: unknown, anchors: readonly Anchor[], at = 'direction', ticket?: string): Direction {
+  const fields = ticket === undefined ? ['cue', 'keys'] : ['v', 'ticket', 'cue', 'keys']
+  const row = exactObj(x, at, fields)
+  if (ticket !== undefined) {
+    if (row.v !== 1) fail(at + '.v', 'unsupported reply version')
+    if (row.ticket !== ticket) fail(at + '.ticket', 'wrong or expired request')
+  }
+  const { cue, keys } = row
+  if (cue !== 'manual' && cue !== 'phrase8') fail(at + '.cue', 'expected manual or phrase8')
+  if (!Array.isArray(keys) || keys.length < 4 || keys.length > 10) fail(at + '.keys', 'expected 4 through 10 keys')
+  let previous = -1
+  const parsed = Array.from(keys, (key, i): DirectionKey => {
+    const path = `${at}.keys[${i}]`
+    const k = exactObj(key, path, ['beat', 'anchor', 'yaw', 'lift', 'distance', 'fov'])
+    const beat = num(k.beat, path + '.beat', 0, 32)
+    if (!Number.isInteger(beat) || beat <= previous || (!i && beat !== 0) || (i === keys.length - 1 && beat !== 32))
+      fail(path + '.beat', 'expected increasing whole beats from 0 to 32')
+    previous = beat
+    const anchor = anchors.find(a => a === k.anchor)
+    if (!anchor) fail(path + '.anchor', 'unavailable camera anchor')
+    return {
+      beat, anchor,
+      yaw: num(k.yaw, path + '.yaw', -60, 60),
+      lift: num(k.lift, path + '.lift', -.5, 1),
+      distance: num(k.distance, path + '.distance', .6, 12),
+      fov: num(k.fov, path + '.fov', 25, 65),
+    }
+  })
+  return { cue, keys: parsed }
+}
+
 /** Validate persisted World data before any runtime or library mutation. */
 export function parseWorld(x: unknown, at = 'world'): WorldSpec {
   const o = obj(x, at)
@@ -180,6 +243,9 @@ export function parseWorld(x: unknown, at = 'world'): WorldSpec {
       fill: light(lights.fill, `${at}.lights.fill`),
       key: { ...light(key, `${at}.lights.key`), direction },
     },
+    ...(o.direction === undefined ? {} : {
+      direction: parseDirection(o.direction, directionCast({ stage, instances }).anchors, at + '.direction'),
+    }),
     ...(o.ground === undefined ? {} : { ground: ground(o.ground, `${at}.ground`) }),
   }
 }
