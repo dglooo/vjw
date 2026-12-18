@@ -47,9 +47,15 @@ export interface Direction {
   keys: DirectionKey[]
 }
 
+export interface WorldPlace {
+  kind: 'city' | 'mountain' | 'planet'
+  seed: number
+}
+
 export interface WorldSpec {
   v: 1
   stage?: 'night-shift'
+  place?: WorldPlace
   assets: string[]
   instances: WorldInstance[]
   shots: [Shot, Shot]
@@ -130,6 +136,15 @@ function finish(x: unknown, at: string): WorldFinish {
     roughness: num(roughness, `${at}.roughness`, 0.04, 1),
     strength: num(strength, `${at}.strength`, 0, 2),
   }
+}
+
+function place(x: unknown, at: string): WorldPlace {
+  const { kind, seed } = exactObj(x, at, ['kind', 'seed'])
+  if (kind !== 'city' && kind !== 'mountain' && kind !== 'planet') fail(`${at}.kind`, 'expected city, mountain or planet')
+  if (typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+    fail(`${at}.seed`, 'expected an unsigned 32-bit integer')
+  }
+  return { kind, seed }
 }
 
 function ground(x: unknown, at: string): WorldGround {
@@ -261,6 +276,7 @@ export function parseWorld(x: unknown, at = 'world'): WorldSpec {
       direction: parseDirection(o.direction, directionCast({ stage, instances }).anchors, at + '.direction'),
     }),
     ...(o.ground === undefined ? {} : { ground: ground(o.ground, `${at}.ground`) }),
+    ...(o.place === undefined ? {} : { place: place(o.place, `${at}.place`) }),
   }
 }
 
