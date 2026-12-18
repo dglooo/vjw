@@ -120,14 +120,41 @@ void main(){
   p+=v*uDt;
   stateOut=vec4(p,v);
 
+  // Let the lens overtake the ambient dust and a band of older wake.
+  // Project a shorter depth range, keeping the simulation intact underneath.
+  float jet=0.;
+  if(uSurge>0.){
+    if(role>=.88){
+      jet=uSurge;
+      float depthScale=mix(1.,.19+.098*h,jet);
+      float fan=mix(1.,.43+.23*h,jet);
+      p=uEye+(p-uEye)*fan;
+      v*=fan;
+      z*=depthScale;
+      vz*=depthScale;
+    }else if(role>.69){
+      jet=uSurge*smoothstep(.055,.43,age);
+      vec2 ray=scatter*(.54+.77*age);
+      p+=jet*ray;
+      v+=jet*scatter*.77*(.129+uStep/max(.0001,uDt)/16.);
+      z*=1.-.43*jet;
+      vz-=.21*jet;
+    }
+  }
   float safeZ=max(.23,z);
   vec2 vel=spin(uRoll)*(v-(p-uEye)*(vz*uStep/max(uDt,.0001))/safeZ);
   float speed=length(vel)/safeZ;
   float scale=max(.62,uRes.y/720.);
   float stretch=min(4.4,speed*(.42+1.7*h)*(.6+uTrail));
   float size=1.36+.89*j+stretch;
-  brush=vec3(vel/max(.00001,length(vel)),size);
-  gl_PointSize=size*scale;
+  // The closest grains resolve into chunky, tapered sparks. Spread their
+  // energy over the growing footprint instead of pulsing the light.
+  float near=jet*min(2.,1.14/safeZ);
+  float mass=pow(hash(id+70001u),5.);
+  float width=1.+near*(.32+2.65*mass);
+  float lengthPx=size+near*(2.4+8.7*mass);
+  brush=vec3(vel/max(.00001,length(vel)),lengthPx/width);
+  gl_PointSize=lengthPx*scale;
   gl_Position=project(p,z);
   float fade=smoothstep(.0,.043,age)*(1.-smoothstep(.96,1.,age));
   fade*=smoothstep(.19,.43,z)/(1.+.056*z*z);
@@ -140,6 +167,7 @@ void main(){
   if(h>.953)ice=vec3(.8,1.22,1.6);
   if(k>.997)ice=vec3(1.35,.21,.038);
   light=ice*((shed ? .36 : .15)+1.27*pow(j,4.))*density*fade*2.2/size;
+  light*=sqrt(size/(lengthPx*width));
 }`
 const INK = `#version 300 es
 precision highp float;
