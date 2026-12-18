@@ -70,7 +70,7 @@ const favsOf = (x: unknown): Record<string, string[]> =>
           .filter(([, ns]) => ns.length),
       )
     : {}
-const CAMERA = new Set(['native/camera', 'native/outline'])
+const CAMERA = new Set(['native/camera', 'native/outline', 'native/face-cuts'])
 /** A camera node or a masked layer: with no camera its person layers fade out and it repeats its other layers. */
 const needsCamera = (d: SceneDoc) => d.layers.some((l) => l.mask || [l.gen, ...l.fx].some((n) => CAMERA.has(n.ref)))
 /** A points scene (tracking C10): a toy node whose code reads `hands` or `face` (gl/live.ts's own test), or a binding
