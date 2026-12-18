@@ -1,7 +1,7 @@
 ## TL;DR
 Add City, Mountain and Planet to the shared World editor. Keep existing documents unchanged until the operator picks a place.
 Build the seeded geometry once per change. Check it in a guarded draw before accepting an edit.
-Five serial steps deliver the live option, controls, integrated evidence and timing. Final creative and performance decisions remain open.
+Five planned steps and one horizon correction deliver the live option, controls, integrated evidence and timing. Final creative and performance decisions remain open.
 
 ## Freshness
 2026-12-18 · feature/world3d at b726a9c. Scope from thoughts/spec_world_environment.md §2–4 and thoughts/spec_veejay_wizard.md §5–6. Use agents/research/research_donor_world_environment.md §1, §3–4, agents/architecture-skeptic/challenge_world_environment.md §1 C10 and agents/tester/world_environment_s3_runs.md §3, §5–6. Test IDs below refer to agents/test-architect/tests_world_environment.md §2–3.
@@ -10,7 +10,7 @@ Five serial steps deliver the live option, controls, integrated evidence and tim
 Lead chose A in agents/system-designer/design_world_environment.md §1, §5–7. On 2026-12-18 the user approved chat 5 at 49f7f04 (“Го миры”, agents/STATE.md HEAD). This supersedes the order in the design and matrix. Integrate places independently. Hold chat 3, its rig, volume, light map and T3 tests. Preserve the existing light path and use place surface distance haze. S3 included extra lighting. Review the resulting difference at S7. No waiver for T5-R7 or prior T6/T13.
 
 ## Checkpoints
-**CP1 · S1.1–S1.3.** Freeze World v1 `place?: { kind: 'city' | 'mountain' | 'planet', seed: number }`, exact uint32 seed, omission for Off, v1 cell hash and ordered geometry. Existing G/L edits, portable format, camera ownership and output pipeline stay in place.
+**CP1 · S1.1–S1.4.** Freeze World v1 `place?: { kind: 'city' | 'mountain' | 'planet', seed: number }`, exact uint32 seed, omission for Off, v1 cell hash and ordered geometry. Existing G/L edits, portable format, camera ownership and output pipeline stay in place.
 Demo from web/ with `npm run dev`. Open an editable copy of Night Shift in G or L. Play a local track, choose World → Place → City, set seed 0 and travel A/B. The running cast retains its motion against three depths. Try Mountain and Planet, vary, undo, then select Off to recover the original hall. Repeat in the other editor.
 
 **CP2 · S2.1–S2.2.** Freeze the same document contract and the matched camera, seed, frame and timing fixtures below. Demo in the dev app. Export the edited World, reimport it, replay the same move with Wet and check the landmarks. Compare each place at phone size. Check Off over a contrasting layer in a plain World.
@@ -45,7 +45,7 @@ Modify src/editor/World.tsx and src/world/places.test.ts. Add a visible labeled 
 
 Vitest T-I1, T-I2. Exercise parseWorldEdit, legacy and library round trips plus real Wolf codec export/import with ground, finish and direction. Reject malformed place inside a bundle. Keep remote refusal tests green. Browser check CP1 in G and L, keyboard and pointer, 4294967295 → Vary → 0 → undo, invalid input then undo, no clipped digits, stale seed or direction loss.
 
-### [ ] S1.4 · Close the exposed place horizon · needs S1.3
+### [x] S1.4 · Close the exposed place horizon · needs S1.3
 Invoke the `ponytail` skill (full) before writing code.
 
 **Changed during implementation:** The S1.3 browser check on f7279d3 exposed floating tower bottoms in G and the underside of the orbital shelf in L. See probe/G-empty-city-max.png and probe/L-empty-planet-max.png under the evidence root. Refine the lower place shading in src/world/places.ts. Preserve the v1 geometry, registration, editable ground and existing clipping and safety paths. Do not add a floor to plain World. Retest T5-R5 and C10 with an empty cast, ground omitted, zero and max seeds, plus the same Night Shift Wet and Off views. Use the recorded reproducer first. Browser proof and existing geometry tests cover this shader-only fix.
@@ -89,6 +89,8 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
 | S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
 | S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |
+
+**S1.4 · bfd315f** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1608 tests. See scratchpad/world-environment/editor/bfd315f/. WORLD_URL=http://127.0.0.1:5288. places_14 fixed the cutoff. Lead web/ node ../.claude/worktrees/wpe-14/scratchpad/places/probe.mjs exited 0 on f76db04/red with a visual failure. 5d70bd2 first exited 1 on navigation then 0 at green2. 11b86fe/green reduced the planet stripe. bfd315f/green exit 0 after blending to starlight. Verified 19 views including pitched, Wet and Off. **Changed during implementation:** Used world-space mist below the scenery. Geometry and controls unchanged.
 
 **S1.3 · f7279d3** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1608 tests. See scratchpad/world-environment/editor/f7279d3/. WORLD_URL=http://127.0.0.1:5288. places_13 delivered. node ../.claude/worktrees/wpe-13/scratchpad/places/probe.mjs and node scripts/world-direction.mjs editor exit 0. Max seed, Vary, undo, stale draft, Off, real Wolf portable with finish, direction and ground. G city sent. Groundless visual gap routed to S1.4. At 1acaf7a node scripts/world.mjs editor exit 0, 101 swaps, 16 resizes and 0 late. **Changed during implementation:** Minimal editor.css sizing for the ten-digit seed.
 

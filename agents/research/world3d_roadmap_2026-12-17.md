@@ -59,7 +59,7 @@ Measure frame times on M4 in Chrome at a recorded resolution and scale. Target 6
 | 3 · Materials and reflections | Edit each model in G or L. Chrome, copper, obsidian, original materials and a live wet ground are available. Undo, save, portable reload and interrupted draws were checked in Chrome. | T6 and T13 exceed the 5 ms GPU target. Final visual review pending. |
 | 8 · Camera direction | World can validate a Codex reply, preview it, arm one eight-bar move, hand off to A/B and save a take. Bunker triggered a real Codex take exactly on bar 8. | Final visual review and T6/T13. Wildform Director remains specific to its preset. |
 | 4 · Atmosphere | Isolated study 43ed7a4 shows shafts cut by structure, mist, moving shadows and a Wet reflection. | User look decision, then G/L settings, recovery, cost and final checks. |
-| 7 · Procedural worlds | Isolated study 49f7f04 shows city, mountain and planet geometry with three depth ranges and repeatable seeds. | User look decision, then integration after atmosphere. Verify save and portable import. |
+| 7 · Procedural worlds | The approved 49f7f04 layouts now run in G and L. Change Place, set Seed, or use Vary. The same setting works on an empty cast and on an animated cast. | Check integrated images, recovery and performance. User S7 decision remains open. |
 | 6 · Physics | Deferred by user. | No work scheduled. |
 
 Night Shift keeps its original defaults. At 85b180a, M4 Chrome at 720p with a directed take measured 59.986 fps and one late interval in 3,600. Billed GPU p95 was 8.57 ms stock, 13.84 ms Reduced, 9.35 ms Wet and 9.14 ms directed. Values varied across runs. Each exceeds the 5 ms target. See agents/planner/plan_world_direction.md §2 and its gate record.
@@ -78,7 +78,7 @@ The chat numbers below refer to the five remaining features. The original eight 
 
 Chat item 4, physics, is deferred. New standalone scenes come later. The user approved the two §6 studies for World integration and delegated technical decisions.
 
-The earlier approval covered chat 1 and 2 at the study stage. Final review is still open. The lead supplied separate stills and short comparison clips for chat 3 and 5. See thoughts/spec_world_environment.md §1–4 and agents/tester/world_environment_s3_runs.md for measured results. Neither study changes the editor or shipped scenes.
+The earlier approval covered chat 1 and 2 at the study stage. Final review is still open. After seeing separate reviews for chat 3 and 5, the user selected places (“Го миры”). Integrate places independently. The separate light rig, volumetric pass and dynamic shadows remain in the atmosphere study. See thoughts/spec_world_environment.md §1–4, agents/tester/world_environment_s3_runs.md and agents/planner/plan_world_places.md.
 
 ## §8 Using the editor
 1. Open a World in G or L. Select an actor, change **Finish**, then tune its surface. **Original** restores the model's authored materials. **Ground → Wet** adds the reflected pass. **Reduced** skips it. Make all cast and view edits before requesting a take.
@@ -87,4 +87,10 @@ The earlier approval covered chat 1 and 2 at the study stage. Final review is st
 4. **Stop** holds the running shot. **Revert** returns to the operator's starting view. **Travel to A/B** takes over. Use **Apply take** when stopped or back in manual control. Save the scene to keep the take. A reopened scene starts idle.
 5. **Replay** and **Arm saved** use the saved path locally. The applied move can continue with the inspector closed on the same scene. Keep the scene held for live use. Editing, switching scene or resizing invalidates the current exchange. Preview drafts expire on closing the inspector.
 
-See thoughts/spec_world_direction.md §1–2 for exchange boundaries, scratchpad/world-direction/integrated/f7c4961/wd24-fresh/probe.json for the G/L checks and thoughts/spec_world_environment.md §1–4 for the next milestones.
+See thoughts/spec_world_direction.md §1–2 for exchange boundaries and scratchpad/world-direction/integrated/f7c4961/wd24-fresh/probe.json for the camera checks.
+
+## §9 Choosing a place
+1. Open G and choose **+ World** for an empty layer or **Night Shift** to start with both actors. In L, expand the World layer of the edited scene.
+2. Pick **City**, **Mountain** or **Planet** from **Place**. The first layout uses **Seed** 0. Changing the place keeps the number. **Vary** adds one and wraps after 4294967295. To recall a layout, enter the number and press Enter.
+3. Try **Ground → Wet** to reflect the setting and actors. Travel to the other camera to see the depth. The current model, finish, lighting and saved camera settings remain editable.
+4. Save the scene to keep the choice. **Place → Off** returns to the original backdrop and removes the place record. Undo restores the previous choice and its seed. No generated mesh data is stored in the document.
