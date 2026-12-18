@@ -184,3 +184,4 @@
 - `agents/planner/plan_wildform_direction.md` — Director B integration, two steps and integrated evidence plan.
 - `thoughts/brief_riptide.md` — Storm wave, orca and local Full Send drop for the second scene.
 - `agents/tester/test_report_wildform_direction.md` — Wildform Director integration AV QA, 12 measured checks.
+- `thoughts/brief_mantis.md` — Mechanical mantis, neurofunk movement and real file preview on Bunker.
