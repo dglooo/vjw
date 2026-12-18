@@ -1021,6 +1021,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     v: 1, id: 'builtin:galaxy-trip-v2', name: 'Galaxy Trip V2', star: true,
     layers: [{ gen: { ref: 'native/galaxy-trip-v2', bind: galaxyBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
+  {
+    v: 1, id: 'builtin:galaxy-trip-v3', name: 'Galaxy Trip V3', star: true,
+    layers: [{ gen: { ref: 'native/galaxy-trip-v3', bind: galaxyBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
   // Neuro Serpent (W4 S3 spike, design_neuro_serpent.md Variant A + the L223 fallback; creative_neuro_serpent.md): one
   // open chrome band-tube coiling in lit fog; the build winds it, the drop whips it. The binds repeat the def
   // (scenes/serpent.ts); `presence` stays bound to reeseLevel for the absence wind (flag OFF).
