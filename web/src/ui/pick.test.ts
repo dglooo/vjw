@@ -14,7 +14,7 @@ const ids = (cat: Cat, text = '') => pickList(catalog.values(), cat, text).map((
 test('every generator of the catalog sits in exactly one category, no filter or transition in any', () => {
   const seen = cats.flatMap((c) => ids(c))
   for (const d of catalog.values()) expect(seen.filter((id) => id === d.id), d.id).toHaveLength(d.kind === 'generator' ? 1 : 0)
-  expect(ids('camera')).toEqual(['native/camera', 'native/outline'])
+  expect(ids('camera')).toEqual(['native/camera', 'native/face-cuts', 'native/outline'])
   expect([ids('text'), ids('frame'), ids('video')]).toEqual([['native/text'], ['native/frame'], ['native/video']])
   expect(ids('background').length).toBeGreaterThan(150) // MilkDrop, ours, vs2, vs3
 })

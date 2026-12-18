@@ -1,6 +1,7 @@
 import type { Binding } from '../bind'
 import type { LayerDoc, SceneDoc } from '../doc'
 import { SYN_BIND } from '../fx/syn'
+import { faceCutsBind } from './faceCutsMotion'
 import { firstLightBind } from './flight'
 import { galaxyBind } from './galaxyFlight'
 import { mantisBind } from './mantisMotion'
@@ -1654,6 +1655,10 @@ const OUTLINE: LayerDoc = {
 // the flash gate fires at .5, so a level under it never rises (post.ts flashGate).
 const GHOST_BLOOM: Record<string, Binding> = { threshold: BLOOM.threshold, glow: BLOOM.glow, rampShift: BLOOM.rampShift }
 const DJ: readonly SceneDoc[] = [
+  {
+    v: 1, id: 'builtin:face-cuts', name: 'Face Cuts', star: true,
+    layers: [{ gen: { ref: 'native/face-cuts', bind: faceCutsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
   {
     v: 1, id: 'builtin:dj-over-tunnel', name: 'DJ over tunnel', star: true, // camera · Auto: reese (twirl; wobble under Dubstep)
     layers: [
