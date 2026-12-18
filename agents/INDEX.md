@@ -3,6 +3,7 @@
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
 - `thoughts/spec_veejay_wizard.md`: pilot spec (scope, roadmap, locked stack, licensing, acceptance). 2026-10-27. Current.
+- `agents/audio-dsp/audio_visual_detectors_2026-12-18.md` — live sound-to-scene audit. §1–2 Chrome and 19 full tracks, §3–9 signals and routing, §10–12 literature and experiments, §13–15 paired MDB Drums, parameter sweeps and reproduction. Fresh on f97c591 / 82623c9.
 - `agents/research/_adhoc/audio_capture_feasibility_2026-10-27.md`: macOS browser audio capture (getUserMedia, getDisplayMedia, DRM, streams, Electron/Tauri, latency). 2026-10-27. Fresh. Only §1 and §6 are relevant to the pilot scope.
 - `agents/research/research_render_stack.md`: WebGL2 libs, WebGPU status, rAF outside React, dynamic resolution, MediaRecorder, M4 thermals, Shadertoy license. 2026-10-27. Fresh.
 - `agents/audio-dsp/dsp_kick_snare_misses_2026-11-20.md` — kick/snare misses on 8 real-track windows (Demucs drums-stem reference): baseline R/P per mode (ours .65/.81 kick, .47/.69 snare), FLAC not the cause, root causes (snare flux under threshold, kick rise over the bass bed), rec = snare floor 30 + thr 1.3 + kick-only 40 ms follower, profiles = drum knobs in presets, BPM errors + manual-lock override list (§7), flash budget. Replay kit `scratchpad/dsp-misses/`. 2026-11-20. Current.
