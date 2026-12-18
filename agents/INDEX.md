@@ -189,3 +189,4 @@
 - `agents/planner/plan_world_direction.md` — S4 approved World studies, finishes and reflections then music-cued Codex takes. 2026-12-18.
 - `agents/test-architect/coverage_world_direction.md` — S4 coverage of nine World integration steps and T1–T13. 2026-12-18.
 - `agents/research/_adhoc/world_gpu_cost_2026-12-18.md` — Night Shift and storage use different timed scenes. T6 baseline attribution and profiling checks.
+- `thoughts/spec_world_environment.md` — User order 3 then 5, atmosphere before seeded worlds. R1–7, no physics. 2026-12-18.
