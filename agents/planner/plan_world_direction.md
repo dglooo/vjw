@@ -19,7 +19,7 @@ In web/ run `npm run dev` and open localhost in Chrome. Work in a new draft.
 ## Steps
 One fresh frontend-coder worktree per step, in order. Each depends on the previous step. Paths start at web/src/ unless marked web/. New file names are proposed. Query graphify first. Keep each write ≤5 KB. For every step the lead runs `npm run lint && npm run typecheck && npm test` in web/ plus the stated Chrome check on the branch and verifies the integrated revision. Record SHA, command, exit and raw evidence under scratchpad/world-direction/integrated/<sha>/. Use the existing Vite fixture web/scripts/world-fixture.js for early browser checks. Coders supply the probes. Use small ignored runner extensions until the checkpoint runner lands.
 
-### [ ] S1.1 Validate edit and storage data
+### [x] S1.1 Validate edit and storage data
 Invoke the `ponytail` skill (full) before writing code.
 world/spec.ts and world/world-direction.contract.test.ts. Extend parseWorld v1. Optional instance finish has exactly kind chrome/copper/obsidian, roughness 0.04–1, strength 0–2. Optional ground has exactly mode wet/reduced, roughness and strength 0–1. Absence restores original behavior. Reconstruct fields strictly, retain legacy parsing elsewhere. T3 Vitest covers extra and missing keys, wrong types, nonfinite and boundary values, copy isolation, legacy documents and invalid portable import before mutation via doc.ts and world/portable.ts. Chrome checks a stock Night Shift round-trip and an invalid edit leaving the live draft unchanged.
 

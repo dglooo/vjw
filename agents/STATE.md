@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S1.1 integrated** f76e3c1, 1544 tests passed. Revised wd11 probe ran from web as WORLD_URL=http://127.0.0.1:5288 WORLD_OUT=../scratchpad/world-direction/integrated/f76e3c1/wd11 node ../.claude/worktrees/wdi-11/scratchpad/wd11/probe.mjs exit 0. Live invalid edit left state intact. Saved, bundled and reopened stock World with one GLB. Next S1.2.
+- **S1.1 implementation** f76e3c1 fast-forwarded from wd11. web npm run lint && npm run typecheck && npm test exit 0, 1544 passed. Probe reports navigation and setup timeouts, wd11 correcting ignored harness only. Evidence scratchpad/world-direction/integrated/f76e3c1/.
+- **S5 S1.1** wd11 (Sol high), wdi-11 at 09b91d8. Finish and ground contract, T3, browser probe.
 - **S4 coverage complete** worldcoverage (Luna low) found all nine steps traceable to T1–13. T6, T12–13 pending integrated evidence. Start S5 step S1.1 next.
 - **S4 plan returned** agents/planner/plan_world_direction.md covers four CP1 and five CP2 steps. T6 and thrown-draw recovery remain open. Lead baseline 39a2995 web/ WORLD_OUT=../scratchpad/world-direction/integrated/39a2995/base WORLD_URL=http://127.0.0.1:5288 node scripts/world.mjs editor exited 0. Zero late frames during 30s travel and 60s switching.
 - **S4** worldplan (Astra high) dispatched for materials then AI direction against 39a2995. Independent coverage follows.
@@ -11,6 +14,15 @@
 - **2026-12-18 · World roadmap revisited.** The user asked to return to the plan before making more scenes. Updated agents/research/world3d_roadmap_2026-12-17.md §6 and INDEX. Proposed order is World finishes and wet reflections, then music-driven AI camera direction. No new scene commissioned. Night Shift stays unchanged.
 - **S3 evidence** Re-sent scratchpad/world-direction/{lead-finish/sheet.png,take/sheet.jpg} in Telegram. The two prior S7 reviews remain separate.
 - **Baseline** feature/world3d at 4b1a2da. Lead ran npm run lint && npm run typecheck && npm test in web/ with exit 0, 1514 passed. See scratchpad/world-direction/resume-4b1a2da/gates.log. Documentation only.
+- **Prior presets** No changes requested to Mantis, Riptide, First Light or Wildform. Wildform Director S6 passed at f3ad1bd, S7 still open. See TAIL. Preserve the user's untracked scenes/ directory.
+- **Scope** The earlier pause is superseded for World editor integration. Prior World3D S7 and CP3 administrative close remain pending.
+- **Isolated proof** wd-finish fd98f9c, wd-take b26c710. See thoughts/spec_world_direction.md, agents/creative-qa/critique_world_direction.md and scratchpad/world-direction/{lead-finish,lead-perf,lead-take,take}. If resumed, record creative scope before S4 plan and coverage. The chosen design is Variant A, half float mirror and constrained external Codex camera exchange. Do not merge spikes.
+- **Verification** fd98f9c web node scripts/world-study.mjs perf exit 0 on retry after restarting 5396. Wet at 720p on M4 gave 0 late in 3600 frames. Billed GPU p95 8.04 ms vs stock 8.05 and scaled 0.75× 5.09. T6 5 ms target missed. Check retained private Three render list after injected failure, live music timing and G/L persistence before acceptance.
+- **Verification** b26c710 web npm run lint && npm run typecheck && npm test 1491 and node scripts/world-replay.mjs proof, handoff, ui, timing, movie exit 0. 960 frames, zero late, p95 16.7 ms. The agent authored 9 keys. Camera preview and finish control on 5397/scripts/world-take.html. Stills and movie sent. No deployment.
+
+## TAIL
+
+### Previous scene delivery notes (demoted 2026-12-18)
 - **2026-12-18 · Mantis audio question answered** at e52d6c4. Researcher confirmed all three active modes use native sources. Each Bunker take had 8 timed patrols, 6 snare, 1 kick and 2 bass returns. Both global drops fell inside the cooldown in the shipped take. No runtime changes. Current user settings and line-in unverified. Lead lint/typecheck/1514 tests passed, scratchpad/mantis/diagnosis/gates.log. The user is comfortable with this explanation and has not viewed Mantis live yet. Leave the scene unchanged pending feedback after live playback.
 - **2026-12-18 · Mantis shipped locally** on feature/world3d at 36ae473, tag mantis-1. Open L → All → Mantis and hold via Space. Mechanical mantis, moving blades, wet deck reflection and sparks in a bunker. Agressor Bunx, Bunker, from the local collection. See thoughts/brief_mantis.md §1–3. No shared detector changes. Keep user scenes/ untouched.
 - **Lead checks** at 36ae473 from web/. npm run lint && npm run typecheck && npm test passed 1514. node ../scratchpad/mantis/run.mjs check and sheet, CLIP=1 node ../scratchpad/mantis/file.mjs all exit 0. Chrome M4 720p p95 16.7 ms, 0/480 >21 ms, GL error 0. Additional 4:3 still check. Evidence in scratchpad/mantis/{main,main-43,live}/.
@@ -29,12 +41,6 @@
 - **Approved 2026-12-17**. The user liked the Wildform 2.0 preview and requested no changes. Keep wildform-2 as the reference. AI direction for the point animals is the next proposed step.
 - **Delivered** scratchpad/wildform2/lead/Wildform2.gif at twice speed and Wildform2.mp4 at 120 BPM with sound over Telegram. Preview uses a composed beat and scheduled cues. All 24 preview stills matched after fixing the real drop hold.
 - **Shipped locally** on feature/world3d, a54b0e4, tag wildform-1. L → All → Wildform on 5288. 40,960 points in wolf, eagle, panther, stag, shark and jellyfish. Spirit, Chase and Abyss remain available. Lead gates 1491 and Chrome check exit 0.
-- **Scope** The earlier pause is superseded for World editor integration. Prior World3D S7 and CP3 administrative close remain pending.
-- **Isolated proof** wd-finish fd98f9c, wd-take b26c710. See thoughts/spec_world_direction.md, agents/creative-qa/critique_world_direction.md and scratchpad/world-direction/{lead-finish,lead-perf,lead-take,take}. If resumed, record creative scope before S4 plan and coverage. The chosen design is Variant A, half float mirror and constrained external Codex camera exchange. Do not merge spikes.
-- **Verification** fd98f9c web node scripts/world-study.mjs perf exit 0 on retry after restarting 5396. Wet at 720p on M4 gave 0 late in 3600 frames. Billed GPU p95 8.04 ms vs stock 8.05 and scaled 0.75× 5.09. T6 5 ms target missed. Check retained private Three render list after injected failure, live music timing and G/L persistence before acceptance.
-- **Verification** b26c710 web npm run lint && npm run typecheck && npm test 1491 and node scripts/world-replay.mjs proof, handoff, ui, timing, movie exit 0. 960 frames, zero late, p95 16.7 ms. The agent authored 9 keys. Camera preview and finish control on 5397/scripts/world-take.html. Stills and movie sent. No deployment.
-
-## TAIL
 
 ### Mantis scene and playback (2026-12-18)
 - **2026-12-18** — Mantis coder finished 8cc04f8. Lead worktree lint/typecheck/Vitest passed 1514. Chrome M4 720p p95 16.8 ms, no late frames in 480. The revised file take held 3239/3239 and triggered once at 44.162551 s, before the global accent. Lead integrating and verifying on main.
