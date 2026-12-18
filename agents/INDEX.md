@@ -203,3 +203,4 @@
 - `agents/planner/plan_world_places.md` — S4–S7 G/L places, portable replay, Bunker, measured cost at 81eee95 and rejected sky ordering experiment d90c3cc.
 - `agents/test-architect/coverage_world_places.md` — S4 coverage of R4–7, C5–6 and C9–10 across the five planned steps.
 - `agents/tester/test_report_world_places.md` — S6 chat 5 at 81eee95. Six technical passes, 5 ms GPU target missed in all modes and late frames on Mountain. Creative sign-off separate.
+- `agents/research/_adhoc/camera_overlay_hotkey_2026-12-18.md` — Camera source, picture visibility, physical C, toolbar, look picker and editor guards at 295d5dd. Current.
