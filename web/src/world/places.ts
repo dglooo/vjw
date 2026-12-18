@@ -24,7 +24,13 @@ float mist(vec2 p){
     mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
 }`
 
-function paint(body: string, key: InstanceType<typeof T.Vector3>, side = T.FrontSide) {
+const valley = {
+  city: 'vec3(.006,.012,.037),vec3(.18,.49,.85)',
+  mountain: 'vec3(.016,.011,.033),vec3(.52,.19,.16)',
+  planet: 'vec3(.002,.004,.016),vec3(.05,.16,.32)',
+}
+
+function paint(kind: WorldPlace['kind'], body: string, key: InstanceType<typeof T.Vector3>, side = T.FrontSide) {
   const sky = side === T.BackSide
   const vary = 'varying vec3 p,n,local,dimensions;'
   return new T.ShaderMaterial({
@@ -61,6 +67,17 @@ function paint(body: string, key: InstanceType<typeof T.Vector3>, side = T.Front
           float haze=smoothstep(10.,75.,distance(p,cameraPosition));
           c=mix(c,vec3(.113,.196,.294),haze*.135);
         `}
+        // Both the cut edges at y=-2 and everything behind them must see
+        // the same mist along a ray. Above the stage, keep both eyes clear.
+        float height=${sky ? 'cameraPosition.y+ray.y*(128.+length(cameraPosition))' : 'p.y'};
+        if(height<0.){
+          float reach=clamp((cameraPosition.y+1.2)/max(.012,-ray.y),0.,84.);
+          vec2 drift=(cameraPosition.xz+ray.xz*reach)*vec2(.19,.32);
+          float cloud=.68*mist(drift)+.32*mist(drift*3.6);
+          float glow=smoothstep(0.,50.,reach+6.*(cloud-.5));
+          vec3 bank=mix(${valley[kind]},glow)*(.55+.9*cloud);
+          c=mix(bank,c,smoothstep(-1.9,0.,height));
+        }
         gl_FragColor=vec4(c,1.);
       }`,
   })
@@ -228,18 +245,18 @@ export function buildPlace({ kind, seed }: WorldPlace, key: InstanceType<typeof 
     return ((x ^ (x >>> 16)) >>> 0) / 4294967296
   }
   function orb(x: number, y: number, z: number, radius: number, shader: string) {
-    const sphere = new T.Mesh(own(new T.SphereGeometry(radius, 64, 32)), own(paint(shader, key)))
+    const sphere = new T.Mesh(own(new T.SphereGeometry(radius, 64, 32)), own(paint(kind, shader, key)))
     sphere.position.set(x, y, z)
     group.add(sphere)
   }
 
   try {
-    const sky = new T.Mesh(own(new T.SphereGeometry(95, 32, 16)), own(paint(skies[kind], key, T.BackSide)))
+    const sky = new T.Mesh(own(new T.SphereGeometry(95, 32, 16)), own(paint(kind, skies[kind], key, T.BackSide)))
     sky.frustumCulled = false
     group.add(sky)
     if (kind === 'city') {
       const blocks = city(rand)
-      const towers = own(new T.InstancedMesh(own(new T.BoxGeometry()), own(paint(windows, key)), blocks.length))
+      const towers = own(new T.InstancedMesh(own(new T.BoxGeometry()), own(paint(kind, windows, key)), blocks.length))
       const transform = new T.Matrix4()
       blocks.forEach(([x,y,z,w,h,d], i) => towers.setMatrixAt(i, transform.makeScale(w,h,d).setPosition(x,y,z)))
       group.add(towers)
@@ -247,7 +264,7 @@ export function buildPlace({ kind, seed }: WorldPlace, key: InstanceType<typeof 
       const ledge = kind === 'planet'
       const geometry = own(new T.BufferGeometry())
       ridge(geometry, rand, ledge)
-      group.add(new T.Mesh(geometry, own(paint(ledge ? basalt : shale, key, T.DoubleSide))))
+      group.add(new T.Mesh(geometry, own(paint(kind, ledge ? basalt : shale, key, T.DoubleSide))))
       if (ledge) {
         orb(-12+rand(875)*4.5, 9.95+rand(861)*1.26, -19, 2.12+rand(834)*.55, moon)
         orb(7, -33.5, -49, 43.5, limb)
