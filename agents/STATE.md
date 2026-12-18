@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S5 S1.2** bdb3c00 lead web/ npm run lint && npm run typecheck && npm test exit 0, 1606 tests. places_12 delivered. web/ node scripts/world-direction.mjs looks exit 0 and cmp exit 0 for all 56 PNGs against b726a9c. Initial recovery and probe aborted in editor setup on reload/timeout. After a Vite restart node scripts/world-direction.mjs recovery and node ../.claude/worktrees/wpe-12/scratchpad/places/probe.mjs exited 0 at recovery3 and probe2. Six Wet pairs, malformed and rejected target kept the old World. Hall restored.
+- **S5 S1.2** places_12 (Astra high), d3178ae in wpe-12. Transactional guarded place changes before history. Stage lighting and both eyes, no UI yet.
 - **S5 S1.1** 19a8fa2 lead web/ npm run lint && npm run typecheck && npm test exit 0, 1602 tests. places_11 delivered. node ../.claude/worktrees/wpe-11/scratchpad/places/probe.mjs first exited 1 on a navigation, then 0 at probe2 with 12/12 matches to all 6 reference digests. Background controls at 281c13e node scripts/world-direction.mjs editor and recovery exit 0.
 - **S5 S1.1** places_11 (Astra high) at 281c13e in wpe-11 building the validated settings and bounded original geometry, no render path changes yet.
 - **S4 places_coverage** COVERED for all five steps, 0 mapping gaps. Lead b726a9c web/ npm run lint && npm run typecheck && npm test exit 0, 1592 tests. Proceed S1.1 in an isolated worktree.

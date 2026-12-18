@@ -27,7 +27,7 @@ Build a detached, disposable Three group and bounds in stage coordinates. Keep t
 
 Vitest T5-R4, T5-S3, T-I1. Test all invalid classes and legacy omission. For each kind rebuild 0 and 4294967295 twice, compare ordered vertex, index and transform bytes including instances, assert distinct alternate silhouette landmarks, fixed clearance, finite bounds, ≤8 batches and ≤16000 triangles per view. Check a spread of interior seeds. Browser check via Vite module import, build each twice and compare to the S3 digests in world_environment_s3_runs.md §3. Explain any intentional sky adjustment separately.
 
-### [ ] S1.2 · Draw and replace safely · needs S1.1
+### [x] S1.2 · Draw and replace safely · needs S1.1
 Invoke the `ponytail` skill (full) before writing code.
 
 Modify src/three/world.ts, src/scenes/world.ts and src/scenes/world.test.ts. Keep one current group per stage. Compare kind and seed by value. In createWorld.edit after validation and before releasing actors, invalidating direction or changing spec, exercise a changed place in a guarded first draw at the current pose. Use the existing installing/first-use fresh-target path so failure propagates synchronously through panel.setWorld before document, draft or inverse history writes. Do not step time or mixers for this check. Handle initial restore on first draw, including empty casts. Keep an initial failure visible in status with a usable base World and no repeated retries.
@@ -84,5 +84,7 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
 | S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
 | S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |
+
+**S1.2 · bdb3c00** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1606 tests. See scratchpad/world-environment/editor/bdb3c00/. WORLD_URL=http://127.0.0.1:5288. places_12 delivered. web/ node scripts/world-direction.mjs looks exit 0 and cmp exit 0 for all 56 PNGs against b726a9c. Initial recovery and probe aborted in editor setup on reload/timeout. After a Vite restart node scripts/world-direction.mjs recovery and node ../.claude/worktrees/wpe-12/scratchpad/places/probe.mjs exited 0 at recovery3 and probe2. Six Wet pairs, malformed and rejected target kept the old World. Hall restored. **Changed during implementation:** Added a small src/world/native.ts guard for place edits before the asynchronous runtime exists.
 
 **S1.1 · 19a8fa2** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1602 tests. See scratchpad/world-environment/editor/19a8fa2/. WORLD_URL=http://127.0.0.1:5288. places_11 delivered. node ../.claude/worktrees/wpe-11/scratchpad/places/probe.mjs first exited 1 on a navigation, then 0 at probe2 with 12/12 matches to all 6 reference digests. Background controls at 281c13e node scripts/world-direction.mjs editor and recovery exit 0. **Changed during implementation:** The sky uses rotation only at far clip depth to keep the authored shapes visible in both views. Distance tint stays in the place shaders.
