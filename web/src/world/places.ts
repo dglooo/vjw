@@ -27,7 +27,7 @@ float mist(vec2 p){
 const valley = {
   city: 'vec3(.006,.012,.037),vec3(.18,.49,.85)',
   mountain: 'vec3(.016,.011,.033),vec3(.52,.19,.16)',
-  planet: 'vec3(.002,.004,.016),vec3(.05,.16,.32)',
+  planet: 'vec3(.002,.004,.016),vec3(.008,.024,.068)',
 }
 
 function paint(kind: WorldPlace['kind'], body: string, key: InstanceType<typeof T.Vector3>, side = T.FrontSide) {
@@ -74,8 +74,10 @@ function paint(kind: WorldPlace['kind'], body: string, key: InstanceType<typeof 
           float reach=clamp((cameraPosition.y+1.2)/max(.012,-ray.y),0.,84.);
           vec2 drift=(cameraPosition.xz+ray.xz*reach)*vec2(.19,.32);
           float cloud=.68*mist(drift)+.32*mist(drift*3.6);
+          cloud=mix(cloud,.5,smoothstep(20.,48.,reach));
           float glow=smoothstep(0.,50.,reach+6.*(cloud-.5));
           vec3 bank=mix(${valley[kind]},glow)*(.55+.9*cloud);
+          ${kind === 'planet' ? 'bank*=1.-.93*smoothstep(36.,78.,reach);' : ''}
           c=mix(bank,c,smoothstep(-1.9,0.,height));
         }
         gl_FragColor=vec4(c,1.);
