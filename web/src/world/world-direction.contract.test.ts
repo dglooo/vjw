@@ -145,6 +145,7 @@ it('T1/T7 isolates shared material arrays, reuses clones, rolls back and retires
   const T = await import('three')
   const { finishStage } = await import('../three/finish')
   const renderer = {
+    getContext: () => ({ isContextLost: () => false }),
     xr: { enabled: false }, getRenderTarget: () => null, getActiveCubeFace: () => 0,
     getActiveMipmapLevel: () => 0, setRenderTarget: vi.fn(), shadowMap: { autoUpdate: true },
     getViewport: vi.fn(), getScissor: vi.fn(), getScissorTest: vi.fn(), getClearColor: vi.fn(),

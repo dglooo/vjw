@@ -423,7 +423,7 @@ export async function runStorage(mode) {
     origin = 'http://127.0.0.1:' + server.httpServer.address().port
     if (mode === 'loss') {
       report.T6 = {}
-      for (const storage of ['local', 'fail', 'session', 'url']) {
+      for (const storage of ['local', 'fail', 'session', 'url', 'wet']) {
         report.T6[storage] = await withChrome(join(work, storage), ({page}) => checkLoss(page, origin, storage))
         console.log('T6 forced replacement loss', storage, report.T6[storage])
       }
@@ -668,6 +668,11 @@ async function checkLoss(page, origin, mode) {
       const world = draft.layers[1].world
       world.instances[0].translation = [1,2,3]
       world.shots[0].fov = 53
+      const wet = new URLSearchParams(location.search).get('case') === 'wet'
+      if (wet) {
+        world.ground = {mode:'wet',strength:.8,roughness:.25}
+        world.instances[0].finish = {kind:'chrome',strength:1,roughness:.2}
+      }
       dirty.add(draft.id)
       docs.set(draft.id, draft)
       const off = tile(draft, 320,180), ctrl = off.world(1)
@@ -697,10 +702,24 @@ async function checkLoss(page, origin, mode) {
       gpu.signal.addEventListener('abort', () => sessionStorage.setItem('aborted',gpu.flight))
       R.render = function(scene, ...args) {
         const result = original.call(this, scene, ...args)
-        if (gpu.flight === draft.id && scene.children.some(o => o.isGroup && !cast.has(o))) {
+        const added = scene.children.find(o => o.isGroup && !cast.has(o))
+        if (gpu.flight === draft.id && added) {
           R.render = original
           sessionStorage.setItem('replacementBytes', String(candidate.size))
+          if (wet) {
+            let coated = false
+            added.traverse(o => { if ([o.material].flat().some(m => m?.envMap)) coated = true })
+            sessionStorage.setItem('coatedMirror', String(coated && args[0].position.y < 0))
+          }
           ext.loseContext()
+          // Record any GL work between forced loss and reload, including guard cleanup.
+          for (const [key, {value: method}] of Object.entries(Object.getOwnPropertyDescriptors(WebGL2RenderingContext.prototype))) {
+            if (key === 'constructor' || key === 'isContextLost' || typeof method !== 'function') continue
+            gl[key] = function(...args) {
+              sessionStorage.firstLostCall ??= key
+              return method.apply(this, args)
+            }
+          }
         }
         return result
       }
@@ -715,10 +734,17 @@ async function checkLoss(page, origin, mode) {
     const evidence = await page.evaluate(() => ({
       local:window.local, flag:window.safeFlag, owner:sessionStorage.aborted, marker:window.marker,
       replacementBytes:+sessionStorage.replacementBytes, draft:window.snapshot?.draft,
+      firstLostCall:sessionStorage.firstLostCall, coatedMirror:sessionStorage.coatedMirror,
       token:window.snapshot?.token,
     }))
     assert.equal(evidence.owner, 'offstage')
     assert.equal(evidence.replacementBytes, 8 * MiB)
+    assert.equal(evidence.firstLostCall, undefined)
+    if (name === 'wet') {
+      assert.equal(evidence.coatedMirror, 'true')
+      assert.equal(evidence.draft.layers[1].world.ground.mode, 'wet')
+      assert.equal(evidence.draft.layers[1].world.instances[0].finish.kind, 'chrome')
+    }
     if (name === 'url') {
       assert.equal(evidence.flag,'draft')
       assert.equal(evidence.marker,null)

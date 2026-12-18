@@ -754,6 +754,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.height = dst.height
       fl.hdr = !!post
       n.native.draw(fl, n.u as Record<string, Value>, src, s, l.blend) // a native filter reads src; null for a generator
+      if (n.native.world && gpu.ended()) return null // loss during upload, before the limiter or composite
       if (lim) limit(lim, (out = dst), f.dt, f.time, was === 1, lim.fade) // on from off: as drawn; a first frame: limit()'s gap rule (t starts at -∞)
     } else {
       if (n.w !== dst.width || n.h !== dst.height) resize(n, dst.width, dst.height)
@@ -936,6 +937,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           const end = k === l.nodes.length - 1
           const dst = direct && end ? acc : k === 0 && small ? small : kept && end ? kept : tmp[k % 2]
           src = run(l.nodes[k]!, l, f, dt, src, dst, s, w)
+          if (src === null) return
         }
         l.out = src // a kept layer's is its own: `kept`, its `small` (a lone generator) or its last pass's TARGET
         if (grab?.layer === i) take(grab.buffer ? l.nodes[0]?.u[grab.buffer] : src) // before acc gets the layers above

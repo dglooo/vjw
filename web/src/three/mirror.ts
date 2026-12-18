@@ -79,6 +79,7 @@ export function worldMirror(R: Renderer, gl: WebGL2RenderingContext, scene: Inst
         } finally {
           floor.visible = visible
         }
+        if (gl.isContextLost()) throw Error('World context lost.')
         if (!unsupported && !faults.has(R)) {
           const anchors = u.anchors.value
           for (let i = 0; i < anchors.length; i++) {
@@ -105,7 +106,7 @@ export function worldMirror(R: Renderer, gl: WebGL2RenderingContext, scene: Inst
         if (target !== next) target?.dispose()
         target = next
       } else {
-        if (target !== next) next?.dispose()
+        if (target !== next && !gl.isContextLost()) next?.dispose()
         if (success) dispose(false)
       }
     }

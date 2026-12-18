@@ -223,6 +223,11 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
         actors.set(id, old)
         stage.scene.add(old.model)
       }
+      // Loss can precede the owner's abort event. Skip release and the fallback draw.
+      if (stage.gl.isContextLost()) {
+        ready.resolve(false)
+        return
+      }
       release(candidate)
       ready.reject(failure(name, error))
       return render(shot)
@@ -234,7 +239,15 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
 
   const draw: Native['draw'] = (f, _v, _src, sources, blend) => {
     if (disposed) return
-    present({ uNight: !!night, uSrc: drawFrame(f, sources?.bass ?? 0, sources?.drop ?? 0), uRes: [f.width, f.height], uPremul: blend && blend !== 'normal' ? 1 : 0 })
+    let uSrc: WebGLTexture | undefined
+    try {
+      uSrc = drawFrame(f, sources?.bass ?? 0, sources?.drop ?? 0)
+    } catch (error) {
+      if (stage.gl.isContextLost()) return
+      throw error
+    }
+    if (!uSrc) return
+    present({ uNight: !!night, uSrc, uRes: [f.width, f.height], uPremul: blend && blend !== 'normal' ? 1 : 0 })
     // The composite has a single sampler. Don't let a later resize/dispose guard restore a deleted RT.
     stage.gl.bindTexture(stage.gl.TEXTURE_2D, null)
   }

@@ -131,7 +131,6 @@ function make(gl: WebGL2RenderingContext, S: Spike) {
     const before = glState(gl, keys)
     S.entry++
     let R = renderer
-    const skip = name === 'ctor' && S.skipCtorReset
     try {
       renderer?.resetState()
       const result = fn()
@@ -139,6 +138,7 @@ function make(gl: WebGL2RenderingContext, S: Spike) {
       return result
     } finally {
       try {
+        const skip = (name === 'ctor' && S.skipCtorReset) || gl.isContextLost()
         let left: string[] = []
         try {
           if (!skip) R?.resetState()

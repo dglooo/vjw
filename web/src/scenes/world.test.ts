@@ -50,7 +50,8 @@ function harness(spec = initial) {
   const draw = vi.fn(() => ({}))
   const dispose = vi.fn()
   const guard = vi.fn((_name: string, fn: () => void) => fn())
-  const world = createWorld({ gl: { bindTexture: vi.fn() }, scene, draw, guard, dispose } as unknown as ReturnType<typeof worldStage>, spec)
+  const gl = { bindTexture: vi.fn(), isContextLost: vi.fn(() => false) }
+  const world = createWorld({ gl, scene, draw, guard, dispose } as unknown as ReturnType<typeof worldStage>, spec)
   const parse = vi.spyOn(assets, 'parse')
   const tick = () => world.draw({ width: 640, height: 400, dt: .1, time: 0, sync: ZERO_SYNC } as FrameInput, {})
   async function add(instance: WorldInstance) {
@@ -62,7 +63,7 @@ function harness(spec = initial) {
     expect(await result).toBe(true)
     return { rig, released }
   }
-  return { world, scene, draw, parse, tick, add, dispose, guard }
+  return { world, scene, draw, parse, tick, add, dispose, guard, gl }
 }
 
 it('T1/T3 frames only the first add, preserves edits and the other mixer across reorder and replacement', async () => {
@@ -139,6 +140,41 @@ it('T4/T6 rolls back a failed candidate draw, invalid clip and invalid bounds wi
   expect(world.spec).toEqual(spec)
   a.released(0)
   world.dispose()
+})
+
+it('T12 cancels an interrupted upload without releasing GL resources, redrawing or committing the replacement', async () => {
+  const { world, add, parse, tick, draw, guard, gl, dispose, scene } = harness()
+  const previous = await add(item('a'))
+  const live = scene.children[0]
+  const candidate = fixture()
+  parse.mockResolvedValueOnce(candidate.rig)
+  const replacing = expect(world.load(item('a', 'b'), bytes)).resolves.toBe(false)
+  await Promise.resolve()
+  gl.bindTexture.mockClear()
+  draw.mockImplementationOnce(() => {
+    gl.isContextLost.mockReturnValue(true)
+    throw Error('World upload failed.')
+  })
+  tick()
+  await replacing
+  expect(world.spec.instances).toEqual([item('a')])
+  expect(scene.children).toEqual([live])
+  expect(draw).toHaveBeenCalledTimes(2)
+  expect(gl.bindTexture).not.toHaveBeenCalled()
+  expect(guard).not.toHaveBeenCalled()
+  world.dispose(true)
+  expect(dispose).toHaveBeenCalledWith(true)
+  previous.released(0)
+  candidate.released(0)
+})
+
+it('T12 stops playback on loss and propagates draw failures on a healthy context', () => {
+  const { tick, draw, gl } = harness()
+  draw.mockImplementation(() => { throw Error('draw failed') })
+  expect(tick).toThrow('draw failed')
+  gl.isContextLost.mockReturnValue(true)
+  expect(tick).not.toThrow()
+  expect(gl.bindTexture).not.toHaveBeenCalled()
 })
 
 it('T6 invalidates queued and decoding replacements on supersession, removal and exit', async () => {

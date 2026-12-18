@@ -38,11 +38,13 @@ export function auxiliaryPass<A>(R: Renderer, work: () => A): A {
     Object.assign(R, { autoClear, autoClearColor, autoClearDepth, autoClearStencil, toneMapping })
     R.xr.enabled = xr
     R.shadowMap.autoUpdate = shadows
-    R.setClearColor(color, alpha)
-    R.setViewport(viewport)
-    R.setScissor(scissor)
-    R.setScissorTest(test)
-    R.setRenderTarget(target, face, mip)
+    if (!R.getContext().isContextLost()) {
+      R.setClearColor(color, alpha)
+      R.setViewport(viewport)
+      R.setScissor(scissor)
+      R.setScissorTest(test)
+      R.setRenderTarget(target, face, mip)
+    }
   }
 }
 
@@ -199,8 +201,10 @@ export function finishStage(R: Renderer, limit: number) {
       success = true
       return texture
     } finally {
-      for (const settle of changes) settle(success)
-      retire()
+      if (success || !R.getContext().isContextLost()) {
+        for (const settle of changes) settle(success)
+        retire()
+      }
     }
   }
   function dispose(lost: boolean) {

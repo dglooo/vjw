@@ -149,6 +149,7 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
               fault = Error('World draw stopped. Reload to recover. ' + String(error))
               throw fault
             }
+            if (gl.isContextLost()) throw Error('World context lost.')
             if (shaderError) throw shaderError
           }
           // Validate hidden replacements before capturing the visible cast.
@@ -159,7 +160,7 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
           function beauty() {
             drawCast()
             const result = texture(next)
-            if (!result || gl.isContextLost()) throw Error('World upload failed.')
+            if (!result) throw Error('World upload failed.')
             return result
           }
           const result = groundPlane ? mirror.draw(w, h, groundPlane.floor, input, beauty) : beauty()
@@ -168,7 +169,7 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
           target = next
           return result
         } catch (error) {
-          if (!reuse) next.dispose()
+          if (!reuse && !gl.isContextLost()) next.dispose()
           throw error
         }
       }
