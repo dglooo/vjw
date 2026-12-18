@@ -27,3 +27,26 @@ test('kick and bass alone never break the glass, and a held drop cannot restart 
   for (let i = 0; i < 200; i++) expect(tick(1).trigger).toBe(false)
   expect(tick(1)).toMatchObject({ reveal: 0, glass: 1 })
 })
+
+test('a teaser above the track mean leaves the next quiet build and drop intact', () => {
+  const step = deadSignalMotion()
+  const tick = (build: number, bass: number, energy: number, drop = 0) => step(.05, 174, build, drop, energy, bass, 0, 0)
+  // Bound values from Bunker, rounded. The first return is still in a loud section.
+  for (let i = 0; i < 30; i++) tick(.315, .116, .597)
+  expect(tick(.317, .867, .578).trigger).toBe(false) // 38.66 s
+  for (let i = 0; i < 80; i++) tick(0, .69, .56)
+  for (let i = 0; i < 16; i++) tick(.045, .066, .456)
+  for (let i = 0; i < 13; i++) tick(.17, .78, .426)
+  expect(tick(.289, .847, .419).trigger).toBe(true) // 44.17 s
+  for (let i = 0; i < 6; i++) tick(.315, 1, .419)
+  expect(tick(.294, .929, .424, .585).trigger).toBe(false) // 44.50 s confirms the same shot
+})
+
+test('a new confirmed drop can launch as soon as the pane has returned', () => {
+  const step = deadSignalMotion()
+  const tick = (drop = 0) => step(.05, 150, 0, drop, .6, .6, 0, 0)
+  expect(tick(1).trigger).toBe(true)
+  for (let i = 0; i < 128; i++) tick()
+  expect(tick()).toMatchObject({ reveal: 0, glass: 1 })
+  expect(tick(1).trigger).toBe(true)
+})

@@ -15,8 +15,10 @@ export function deadSignalMotion() {
     time += dt * (.44 + .52 * energy + .47 * bass + .38 * hats)
     wave += beats * (.6 + bass + kick)
     age += beats
-    armed = build > .025 && bass < .32 && age >= 16 ? 2 : Math.max(0, armed - dt)
-    const trigger = age >= 18 && ((drop > .25 && !dropping) || (armed > 0 && bass > .84))
+    // Only arm below the arrangement's mean (features.knee(1)). A loud teaser
+    // can lose its bass too. Confirmed drops get priority once the pane is back.
+    armed = build > .025 && energy < .5 && bass < .32 && age >= 16 ? 2 : Math.max(0, armed - dt)
+    const trigger = drop > .25 ? !dropping && age >= 16 : age >= 18 && armed > 0 && bass > .84
     dropping = drop > .25
     if (trigger) age = armed = 0
     const reveal = smooth(age / 2.25) * (1 - smooth((age - 9) / 7))
