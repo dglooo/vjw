@@ -1,7 +1,7 @@
 ## TL;DR
 The World editor now shares depth, camera and lights across objects and supports local GLB import.
-The next two proposed editor features are per-model materials with wet reflections, followed by AI-directed camera shots set to music.
-The user wants to revisit the tools before commissioning more scenes. See §6 for the current status.
+The user approved materials with reflections, AI-directed shots, atmosphere and procedural worlds in that order. Physics is deferred.
+See §6 for progress and §7 for the sequence agreed on 18 December.
 Sections 1–5 preserve the original 17 December assessment. The 15–27 day estimate covered the first release only.
 
 ## Freshness
@@ -56,10 +56,22 @@ Measure frame times on M4 in Chrome at a recorded resolution and scale. Target 6
 | Direction from §2 | What the operator can use today | What remains |
 |---|---|---|
 | 1, 2, 4, 5 · Foundation | The G/L World layer supports shared depth, object controls, camera A/B travel, key and fill lights, local GLB animation and reload. | Final user review of the integrated editor. |
-| 3 · Materials and reflections | World preserves the original model. The separate study shows chrome, copper, obsidian and a moving reflection on a wet floor. | Confirm the look. Bring the controls, restore, save and export into World. Check GPU cost and cleanup after render failures. |
-| 8 · Camera direction | Wildform Director makes local, music-driven choices within that preset. A separate 16 s World study plays a Codex-authored shot sequence with a simulated drop. | Confirm the camera style. Connect shot timing to the existing music engine in World. Verify preview, stop, manual takeover and revert on a real track. |
-| 4, 6, 7 · Later options | The remaining ideas include volumetric light, fracture on a drop and procedural environments. | Choose these separately. They do not have to delay new scene work. |
+| 3 · Materials and reflections | World preserves the original model. The separate study shows chrome, copper, obsidian and a moving reflection on a wet floor. | Bring the approved look, controls, restore, save and export into World. Check GPU cost and cleanup after render failures. |
+| 8 · Camera direction | Wildform Director makes local, music-driven choices within that preset. A separate 16 s World study plays a Codex-authored shot sequence with a simulated drop. | Connect the approved camera motion to the existing music engine in World. Verify preview, stop, manual takeover and revert on a real track. |
+| 4, 6, 7 · Longer term | World already has basic lights. | Add atmosphere and procedural environments in turn. Defer physics. |
 
 The material and camera studies are isolated. Keep Night Shift unchanged. The wet-floor study held 60 fps at 720p on M4, with zero late frames in 3,600. Measured GPU p95 was 8.04 ms against a 5 ms target, with the baseline at 8.05 ms. This leaves a performance question for integration.
 
 The World review covers thoughts/spec_world3d.md §1 and agents/tester/avqa_world3d.md §1–4 at 9cf5bab. See thoughts/spec_world_direction.md §1–2, agents/creative-qa/critique_world_direction.md §1–3 and scratchpad/world-direction/lead-perf/ for the studies at fd98f9c and b26c710. See thoughts/spec_wildform_direction.md §1–2 and agents/tester/test_report_wildform_direction.md §1 at f3ad1bd for the separate preset. Both integrated features still await their final visual reviews.
+
+## §7 User order, 18 December
+The chat numbers below refer to the five remaining features. The original eight directions above retain their historical IDs.
+
+| Chat ID | Deliverable | Original direction |
+|---|---|---|
+| 1 | Materials and reflections in the shared World editor | 3 |
+| 2 | AI camera direction using the existing music signals | 8 |
+| 3 | Atmosphere including volumetric fog, light shafts and dynamic shadows | 4 |
+| 5 | Procedural worlds including cities, mountains and planets | 7 |
+
+Chat item 4, physics, is deferred. New standalone scenes come later. The user approved the two §6 studies for World integration and delegated technical decisions.

@@ -153,7 +153,7 @@
 - `agents/research/_adhoc/scene_3d_gaps_2026-12-17.md` — 3D scene capabilities, Model constraints, shared depth and camera gaps at 127645f. Current.
 - `thoughts/spec_world3d.md` — World3D scope and R1–R6, 2026-12-17.
 - `agents/research/research_donor_world3d.md` — World3D local reuse and persistence, 2026-12-17.
-- `agents/research/world3d_roadmap_2026-12-17.md` — Eight directions, original foundation estimate and scene ideas. §6 updated 2026-12-18 with integrated features, separate studies and remaining work.
+- `agents/research/world3d_roadmap_2026-12-17.md` — Eight directions, original foundation estimate and scene ideas. §6–7 status and 18 December order 1, 2, 3, 5. Defer physics.
 - `agents/creative-director/creative_world3d.md` — Night Shift S2, 2026-12-17.
 - `agents/system-designer/design_world3d.md` — S2 A/B World layer.
 - `agents/architecture-skeptic/skeptic_world3d.md` — World3D independent challenge and recheck.
@@ -186,3 +186,5 @@
 - `agents/tester/test_report_wildform_direction.md` — Wildform Director integration AV QA, 12 measured checks.
 - `thoughts/brief_mantis.md` — Mechanical mantis, neurofunk movement and real file preview on Bunker.
 - `agents/research/_adhoc/mantis_audio_2026-12-18.md` — Mantis native music path, analyser switch, timed strokes and observed Bunker cues.
+- `agents/planner/plan_world_direction.md` — S4 approved World studies, finishes and reflections then music-cued Codex takes. 2026-12-18.
+- `agents/test-architect/coverage_world_direction.md` — S4 coverage of nine World integration steps and T1–T13. 2026-12-18.
