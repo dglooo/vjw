@@ -2,7 +2,8 @@ import * as T from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ZERO_SYNC } from '../audio/sync'
 import type { FrameInput } from '../frame'
-import type { worldStage } from '../three/world'
+import * as host from '../three/host'
+import { worldStage } from '../three/world'
 import * as assets from '../three/worldAsset'
 import type { WorldInstance, WorldSpec } from '../world/spec'
 import { createWorld } from './world'
@@ -275,4 +276,114 @@ it('T13 restores a replacement from history while the other actor keeps playing'
   expect(world.clips('runner')).toBe(clips)
   expect(runner.rig.scene.position.x).toBeCloseTo(.3)
   world.dispose()
+})
+
+const city = { kind: 'city', seed: 0 } as const
+
+it('T-I1 rejects before releasing actors, advancing motion or changing the view', async () => {
+  const { world, add, tick, draw, scene } = harness()
+  const actor = await add(item('a'))
+  tick()
+  const before = world.spec, camera = world.view, model = scene.children[0]
+  draw.mockImplementationOnce(() => { throw Error('failed candidate') })
+  expect(() => world.edit({ ...initial, place: city })).toThrow('failed candidate')
+  expect(world.spec).toBe(before)
+  expect(world.view).toBe(camera)
+  expect(scene.children).toEqual([model])
+  actor.released(0)
+  world.edit({ ...before, place: city })
+  expect(actor.rig.scene.position.x).toBeCloseTo(.1)
+  tick()
+  expect(actor.rig.scene.position.x).toBeCloseTo(.2)
+  world.dispose()
+})
+
+function placeStage(spec: WorldSpec) {
+  const gl = {
+    getParameter: () => 16, bindTexture: vi.fn(), getProgramInfoLog: () => 'broken shader',
+    isContextLost: vi.fn(() => false), checkFramebufferStatus: vi.fn(() => 1), FRAMEBUFFER_COMPLETE: 1,
+  }
+  const debug = { onShaderError: undefined as undefined | (() => void) }
+  const render = vi.fn(), setRenderTarget = vi.fn()
+  const R = { debug, capabilities: { maxTextures: 16 }, state: { activeTexture() {} },
+    render, setRenderTarget, getContext: () => gl }
+  vi.spyOn(host, 'three').mockReturnValue({
+    R, guard: (_name: string, draw: () => unknown) => draw(),
+    texture: (rt: InstanceType<typeof T.WebGLRenderTarget>) => rt.texture,
+  } as unknown as ReturnType<typeof host.three>)
+  const stage = worldStage(gl as unknown as WebGL2RenderingContext, {} as host.Spike, spec.stage)
+  const world = createWorld(stage, spec)
+  const tick = () => world.draw({ width: 640, height: 400, dt: .1, time: 0, sync: ZERO_SYNC } as FrameInput, {})
+  const group = () => stage.scene.children.find((node: InstanceType<typeof T.Group>) => node.isGroup)
+  return { gl, debug, render, setRenderTarget, stage, world, tick, group }
+}
+
+it('T-I2/T5-R5 swaps only after a fresh render, restores the hall and releases each place once', () => {
+  const { stage, world, tick, group, render, debug, setRenderTarget } = placeStage({ ...initial, stage: 'night-shift' })
+  const sky = stage.scene.children[0], truss = stage.scene.children[2]
+  truss.visible = false
+  tick()
+  const clip = stage.camera.far
+  world.edit({ ...world.spec, place: city })
+  const live = group()
+  const dispose = vi.spyOn(live.children[0].geometry, 'dispose')
+  const target = setRenderTarget.mock.lastCall![0]
+  expect(sky.visible).toBe(false)
+  expect(stage.floor!.floor.visible).toBe(true)
+  expect(stage.camera.far).toBeGreaterThan(clip)
+  const projection = stage.camera.projectionMatrix.clone()
+  world.edit(structuredClone(world.spec))
+  expect(render).toHaveBeenCalledTimes(2)
+  const rejected = vi.fn()
+  render.mockImplementationOnce(() => {
+    const candidate = stage.scene.children.at(-1)
+    candidate.children[0].geometry.addEventListener('dispose', rejected)
+    debug.onShaderError!()
+  })
+  expect(() => world.edit({ ...world.spec, place: { kind: 'planet', seed: 1 } })).toThrow(/broken shader/)
+  expect(rejected).toHaveBeenCalledOnce()
+  expect(setRenderTarget.mock.lastCall![0]).not.toBe(target)
+  expect(stage.camera.projectionMatrix).toEqual(projection)
+  expect(group()).toBe(live)
+  expect(live.visible).toBe(true)
+  expect(dispose).not.toHaveBeenCalled()
+  tick()
+  expect(setRenderTarget.mock.lastCall![0]).toBe(target)
+  world.edit({ ...initial, stage: 'night-shift' })
+  expect(group()).toBeUndefined()
+  expect(stage.camera.far).toBe(clip)
+  expect(sky.visible).toBe(true)
+  expect(truss.visible).toBe(false)
+  world.dispose()
+  expect(dispose).toHaveBeenCalledOnce()
+})
+
+it('T-I2 leaves plain World usable after failed initial restore and retries only with a changed place', () => {
+  const { world, tick, gl, group, stage } = placeStage({ ...initial, place: city })
+  gl.checkFramebufferStatus.mockReturnValueOnce(0)
+  tick()
+  tick()
+  expect(group()).toBeUndefined()
+  expect(world.status).toMatch(/Place unavailable/)
+  expect(gl.checkFramebufferStatus).toHaveBeenCalledOnce()
+  world.edit({ ...initial, place: { ...city, seed: 1 } })
+  expect(group()).toBeDefined()
+  expect(stage.camera.near).toBeLessThanOrEqual(.06)
+  expect(world.status).toBeUndefined()
+  world.dispose()
+})
+
+it('T-I2 drops an interrupted first upload without GL cleanup or another draw', () => {
+  const { world, tick, gl, render, group } = placeStage({ ...initial, place: city })
+  const disposed = vi.fn()
+  render.mockImplementationOnce(() => {
+    group().children[0].geometry.addEventListener('dispose', disposed)
+    gl.isContextLost.mockReturnValue(true)
+  })
+  tick()
+  world.dispose(true)
+  expect(group()).toBeUndefined()
+  expect(disposed).not.toHaveBeenCalled()
+  expect(render).toHaveBeenCalledOnce()
+  expect(gl.bindTexture).not.toHaveBeenCalled()
 })

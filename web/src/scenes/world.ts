@@ -67,6 +67,9 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
   const present = modelComposite()
   const night = spec.stage === 'night-shift'
   let view = spec.shots[0]
+  let width = 0, height = 0
+  let restorePlace = !!spec.place
+  let placeError: string | undefined
   let manual = false
   let disposed = false
   // Request identity is the generation token, even when two loads target the same ID.
@@ -86,6 +89,14 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     }
   }
 
+  // Draw with the current cast and pose. Never advance camera time or mixers on an edit.
+  function installPlace(next: WorldSpec) {
+    stage.draw(width || stage.gl.drawingBufferWidth, height || stage.gl.drawingBufferHeight,
+      view, worldBounds(actors.values()), next.lights, { spec: next, actors, installing: true, replacePlace: true })
+    placeError = undefined
+    restorePlace = false
+  }
+
   // Scalar edits and reorders retain the mixer and any load still targeting this instance.
   function edit(next: WorldSpec, restoring = false) {
     const clean = parseWorldEdit(spec, next)
@@ -97,6 +108,7 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
       }
       actors.get(item.id)?.check(item)
     }
+    if (spec.place?.kind !== clean.place?.kind || spec.place?.seed !== clean.place?.seed) installPlace(clean)
     for (const { id, digest } of spec.instances) {
       if (clean.instances.some(item => item.id === id && item.digest === digest)) continue
       if (pending?.instance.id === id) cancel()
@@ -174,6 +186,18 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
   }
 
   function drawFrame(f: FrameInput, bass: number, drop: number) {
+    width = f.width
+    height = f.height
+    if (restorePlace) {
+      // Validate a saved place separately, even when the first actor is ready on frame one.
+      restorePlace = false
+      try {
+        installPlace(spec)
+      } catch (error) {
+        if (stage.gl.isContextLost()) throw error
+        placeError = 'Place unavailable. ' + String(error)
+      }
+    }
     const { shot, cast: motion } = camera.frame(f, bass, drop, manual)
     view = shot
     manual = false
@@ -270,6 +294,6 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     stage.dispose()
   }
   return { draw, dispose, load, edit, frame, cancel, direction: camera.direction, clips: (id: string) => actors.get(id)?.clips,
-    get status() { return stage.status }, get destination() { return camera.destination }, get traveling() { return camera.traveling },
+    get status() { return placeError ?? stage.status }, get destination() { return camera.destination }, get traveling() { return camera.traveling },
     get view() { return view }, manual: () => { manual = true }, get spec() { return spec } }
 }

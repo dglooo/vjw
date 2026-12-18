@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { checkMaterial, finishStage, type StageInput } from './finish'
 import { floorPlane, hall } from '../world/hall'
+import { buildPlace, type Place } from '../world/places'
 import { worldMirror } from './mirror'
 import type { Shot, WorldInstance, WorldSpec } from '../world/spec'
 import { shotClipping, shotPosition, type Bounds } from '../world/travel'
@@ -88,6 +89,11 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
   const camera = new T.PerspectiveCamera()
   const floor = stage === 'night-shift' ? hall(scene) : undefined
   let groundPlane: ReturnType<typeof floorPlane> | undefined = floor
+  const backdrop = (scene.children as InstanceType<typeof T.Object3D>[])
+    .filter(node => node !== floor?.floor && !node.isLight)
+    .map(node => ({ node, visible: node.visible }))
+  let place: Place | undefined
+  let reach = 0
   const light = lighting(scene)
   const limit = guard('world-limits', () => Math.min(
     R.capabilities.maxTextures, gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)))
@@ -106,27 +112,66 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
     mesh.material.dispose()
     groundPlane = undefined
   }
-  function draw(w: number, h: number, shot: Shot, bounds: Bounds, lights: WorldSpec['lights'], input?: StageInput) {
+  function replacePlace(settings: WorldSpec['place'], key: InstanceType<typeof T.Vector3>, paint: () => WebGLTexture) {
+    const previous = place
+    const previousReach = reach
+    const priorGround = groundPlane?.floor.visible
+    const saved = camera.clone()
+    const candidate = settings && buildPlace(settings, key)
+    if (previous) previous.group.visible = false
+    else for (const item of backdrop) item.visible = item.node.visible
+    for (const item of backdrop) item.node.visible = !candidate && item.visible
+    place = candidate
+    if (candidate) {
+      const sphere = candidate.bounds.getBoundingSphere(new T.Sphere())
+      reach = sphere.center.length() + sphere.radius
+      scene.add(candidate.group)
+    }
+    let result: WebGLTexture
+    try {
+      result = paint()
+    } catch (error) {
+      place = previous
+      reach = previousReach
+      if (priorGround !== undefined) groundPlane!.floor.visible = priorGround
+      else if (!gl.isContextLost()) releasePlane()
+      if (applied) light(applied.lights)
+      if (previous) previous.group.visible = true
+      for (const item of backdrop) item.node.visible = !previous && item.visible
+      camera.copy(saved)
+      candidate?.dispose(gl.isContextLost())
+      throw error
+    }
+    previous?.dispose()
+    return result
+  }
+  function draw(w: number, h: number, shot: Shot, bounds: Bounds, lights: WorldSpec['lights'],
+    input?: StageInput & { replacePlace?: boolean }) {
     if (fault) {
       if (input?.installing || !target) throw fault
       return texture(target)
     }
+    if (gl.isContextLost()) throw Error('World context lost.')
     const key = light(lights)
-    if (input?.spec.ground) groundPlane ??= floorPlane(scene)
-    const showGround = !!floor || !!input?.spec.ground
-    if (groundPlane) {
-      groundPlane.key.copy(key.color).multiplyScalar(key.intensity)
-      groundPlane.floor.visible = showGround
-    }
-    const { near, far } = shotClipping(shot, bounds)
-    camera.near = showGround ? Math.min(near, .06) : near
-    camera.far = showGround ? Math.max(far, 110) : far
-    camera.aspect = w / h
-    camera.fov = shot.fov
-    camera.position.fromArray(shotPosition(shot))
-    camera.lookAt(...shot.target)
-    camera.updateProjectionMatrix()
-    return guard('world', () => {
+    return guard('world', () => input?.replacePlace ? replacePlace(input.spec.place, key.position, paint) : paint())
+
+    function paint() {
+      if (input?.spec.ground) groundPlane ??= floorPlane(scene)
+      const showGround = !!floor || !!input?.spec.ground
+      if (groundPlane) {
+        groundPlane.key.copy(key.color).multiplyScalar(key.intensity)
+        groundPlane.floor.visible = showGround
+      }
+      const { near, far } = shotClipping(shot, bounds)
+      camera.near = showGround || place ? Math.min(near, .06) : near
+      camera.far = showGround ? Math.max(far, 110) : far
+      camera.aspect = w / h
+      camera.fov = shot.fov
+      camera.position.fromArray(shotPosition(shot))
+      // Both eyes are equidistant from the floor origin. The sky writes at infinity.
+      if (place) camera.far = Math.max(camera.far, camera.position.length() + reach + 1)
+      camera.lookAt(...shot.target)
+      camera.updateProjectionMatrix()
       const previous = R.debug.onShaderError
       let shaderError: Error | undefined
       R.debug.onShaderError = (_gl: WebGL2RenderingContext, program: WebGLProgram) => {
@@ -140,6 +185,9 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
         try {
           R.state.activeTexture(gl.TEXTURE0)
           R.setRenderTarget(next)
+          if (input?.replacePlace && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+            throw Error('World place target unavailable.')
+          }
           function drawCast() {
             if (shaderError) throw shaderError
             try {
@@ -196,10 +244,11 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
       } finally {
         R.debug.onShaderError = previous
       }
-    })
+    }
   }
   function dispose(lost = false) {
     if (lost) {
+      place?.dispose(true)
       mirror.dispose(true)
       finishes.dispose(true)
       target = null
@@ -207,6 +256,7 @@ export function worldStage(gl: WebGL2RenderingContext, spike: Spike, stage?: Wor
       return
     }
     guard('world-dispose', () => {
+      place?.dispose()
       mirror.dispose(false)
       finishes.dispose(false)
       target?.dispose()

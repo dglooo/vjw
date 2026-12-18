@@ -113,6 +113,9 @@ function install(gl: WebGL2RenderingContext, { id, gpu, spec, notify }: Owner) {
   function edit(next: WorldSpec, supplied?: WorldAssets) {
     const changed = spec.instances.length !== next.instances.length || spec.instances.some(a =>
       !next.instances.some(b => a.id === b.id && a.digest === b.digest))
+    if (!runtime && (spec.place?.kind !== next.place?.kind || spec.place?.seed !== next.place?.seed)) {
+      throw Error('Wait for the World to finish loading.')
+    }
     runtime?.edit(next, true)
     spec = next
     // One relink also restores a missing duplicate that shares the same GLB.
