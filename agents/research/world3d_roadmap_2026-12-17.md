@@ -5,7 +5,7 @@ See §6 for progress and §7 for the sequence agreed on 18 December.
 Sections 1–5 preserve the original 17 December assessment. The 15–27 day estimate covered the first release only.
 
 ## Freshness
-2026-12-18, lead status update for feature/world3d at 85b180a. See §6 for review status and §8 for the new controls.
+2026-12-18, lead status update for feature/world3d with editor evidence at 85b180a and isolated studies at 43ed7a4 and 49f7f04. See §6 for review status and §8 for the new controls.
 2026-12-17, original static review on dev 127645f. Sources include thoughts/spec_veejay_wizard.md §5, thoughts/spec_gpu3d.md, thoughts/spec_gpu_engine.md R1–R5, thoughts/spec_world3d.md §1–2 and agents/research/_adhoc/scene_3d_gaps_2026-12-17.md §1–3.
 
 ## §1 What exists
@@ -56,9 +56,11 @@ Measure frame times on M4 in Chrome at a recorded resolution and scale. Target 6
 | Direction from §2 | What the operator can use today | What remains |
 |---|---|---|
 | 1, 2, 4, 5 · Foundation | The G/L World layer supports shared depth, object controls, camera A/B travel, key and fill lights, local GLB animation and reload. | Final user review of the integrated editor. |
-| 3 · Materials and reflections | Edit each model in G or L. Chrome, copper, obsidian, original materials and a live wet ground are available. Undo, save and portable reload were checked in Chrome. | T6 exceeds the 5 ms GPU target. Retest interrupted draws and check the final look. |
-| 8 · Camera direction | World can validate a Codex reply, preview it, arm one eight-bar move, hand off to A/B and save a take. Bunker triggered a real Codex take exactly on bar 8. | Final visual review and T6. Wildform Director remains specific to its preset. |
-| 4, 6, 7 · Next | Shared lighting. Variant A selected for an isolated atmosphere study. | Test depth, light shafts and cast shadows. Then test procedural environments. Defer physics. |
+| 3 · Materials and reflections | Edit each model in G or L. Chrome, copper, obsidian, original materials and a live wet ground are available. Undo, save, portable reload and interrupted draws were checked in Chrome. | T6 and T13 exceed the 5 ms GPU target. Final visual review pending. |
+| 8 · Camera direction | World can validate a Codex reply, preview it, arm one eight-bar move, hand off to A/B and save a take. Bunker triggered a real Codex take exactly on bar 8. | Final visual review and T6/T13. Wildform Director remains specific to its preset. |
+| 4 · Atmosphere | Isolated study 43ed7a4 shows shafts cut by structure, mist, moving shadows and a Wet reflection. | User look decision, then G/L settings, recovery, cost and final checks. |
+| 7 · Procedural worlds | Isolated study 49f7f04 shows city, mountain and planet geometry with three depth ranges and repeatable seeds. | User look decision, then integration after atmosphere. Verify save and portable import. |
+| 6 · Physics | Deferred by user. | No work scheduled. |
 
 Night Shift keeps its original defaults. At 85b180a, M4 Chrome at 720p with a directed take measured 59.986 fps and one late interval in 3,600. Billed GPU p95 was 8.57 ms stock, 13.84 ms Reduced, 9.35 ms Wet and 9.14 ms directed. Values varied across runs. Each exceeds the 5 ms target. See agents/planner/plan_world_direction.md §2 and its gate record.
 
@@ -75,6 +77,8 @@ The chat numbers below refer to the five remaining features. The original eight 
 | 5 | Procedural worlds including cities, mountains and planets | 7 |
 
 Chat item 4, physics, is deferred. New standalone scenes come later. The user approved the two §6 studies for World integration and delegated technical decisions.
+
+The earlier approval covered chat 1 and 2 at the study stage. Final review is still open. The lead supplied separate stills and short comparison clips for chat 3 and 5. See thoughts/spec_world_environment.md §1–4 and agents/tester/world_environment_s3_runs.md for measured results. Neither study changes the editor or shipped scenes.
 
 ## §8 Using the editor
 1. Open a World in G or L. Select an actor, change **Finish**, then tune its surface. **Original** restores the model's authored materials. **Ground → Wet** adds the reflected pass. **Reduced** skips it. Make all cast and view edits before requesting a take.

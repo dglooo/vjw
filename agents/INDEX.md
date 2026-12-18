@@ -189,6 +189,7 @@
 - `agents/planner/plan_world_direction.md` — S4 approved World studies, finishes and reflections then music-cued Codex takes. 2026-12-18.
 - `agents/test-architect/coverage_world_direction.md` — S4 coverage of nine World integration steps and T1–T13. 2026-12-18.
 - `agents/research/_adhoc/world_gpu_cost_2026-12-18.md` — Night Shift and storage use different timed scenes. T6 baseline attribution and profiling checks.
+- `agents/research/_adhoc/world_shared_cost_2026-12-18.md` — Matched 1× tail2 results, timer scope and shared render path. T6/T13 open.
 - `thoughts/spec_world_environment.md` — User order 3 then 5, atmosphere before seeded worlds. R1–7, no physics. 2026-12-18.
 - `agents/research/research_donor_world_environment.md` — World rendering and donor references for atmosphere and seeded environments. Shared depth, shadow ordering, transparency and M4 evidence. 2026-12-18.
 - `agents/creative-director/creative_world_environment.md` — C1–6. Obstructed light, floor and block cast, matching travel for three different seeded horizons.
@@ -197,3 +198,5 @@
 - `agents/test-architect/tests_world_environment.md` — S2 matrix for A. T3 atmosphere, T5 places, later integration tests. 2026-12-18.
 - `agents/tester/test_report_world_direction.md` — S6 independent evidence review at 85b180a. Functional evidence present, T6/T13 cost still open. 2026-12-18.
 - `agents/creative-qa/critique_world_air.md` — S3 atmosphere ready for user review at 43ed7a4. Travel framing, Reduced and integrated checks remain.
+- `agents/creative-qa/critique_world_places.md` — S3 three settings at 49f7f04 ready for visual review. The orbital close-up has the least clearance.
+- `agents/tester/world_environment_s3_runs.md` — Lead runner evidence for air and seeded settings at 43ed7a4 and 49f7f04. Unmerged studies, 2026-12-18.
