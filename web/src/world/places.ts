@@ -78,6 +78,7 @@ function paint(kind: WorldPlace['kind'], body: string, key: InstanceType<typeof 
           float glow=smoothstep(0.,50.,reach+6.*(cloud-.5));
           vec3 bank=mix(${valley[kind]},glow)*(.55+.9*cloud);
           ${kind === 'planet' ? 'bank*=1.-.93*smoothstep(36.,78.,reach);' : ''}
+          ${kind === 'planet' && sky ? 'bank=mix(bank,c,smoothstep(30.,60.,reach));' : ''}
           c=mix(bank,c,smoothstep(-1.9,0.,height));
         }
         gl_FragColor=vec4(c,1.);
