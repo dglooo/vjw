@@ -36,3 +36,20 @@ test('overlap follows only the second accepted shutter and releases even on a he
   tick()
   expect(tick()).toBe(0)
 })
+
+test('tracked portraits need a lock, fade on loss and wait for a fresh accent on return', () => {
+  const step = faceCutsMotion()
+  const tick = (on: number, drop = 0, want = on === 1) => step(.05, 150, 0, 0, 0, drop, 0, { on, want })
+  expect(tick(0, 1).trigger).toBe('')
+  expect(tick(.75, 1, true).join).toBe(0)
+  expect(tick(1, 1).trigger).toBe('') // the missed drop is not replayed
+  tick(1)
+  expect(tick(1, 1, false).trigger).toBe('') // waiting to ramp down
+  tick(1)
+  expect(tick(1, 1).trigger).toBe('drop')
+  for (let i = 0; i < 12; i++) tick(1)
+  expect(tick(1).join).toBe(1)
+  expect(tick(.5).join).toBe(.5)
+  expect(tick(0).join).toBe(0)
+  expect(tick(1).join).toBe(0)
+})

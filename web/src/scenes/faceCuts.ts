@@ -1,6 +1,6 @@
 // Face Cuts · VeeJay Wizard. Top-down stage rectangles, each with a different lens
 // on the same live frame. No image history, including across a camera switch.
-import { cam, pts } from '../camera/camera'
+import { cam, camPts, pts } from '../camera/camera'
 import * as users from '../camera/users'
 import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
@@ -85,19 +85,19 @@ export const faceCuts: NativeDef = {
       hidden: () => !cam.live || !cam.video || !cam.w || !cam.h,
       dispose: release,
       draw(f, v) {
-        const { groups, time, join, overlap } = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass)
+        const lock = !size && (users.need() & users.FACE) && !camPts.error ? pts.face : undefined
+        const follow = lock && lock.last > -Infinity ? lock.on : 0
+        const { groups, time, join, overlap } = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, lock)
         const count = Math.min(cuts.length, Math.max(3, Math.round(+v.strips)))
         const mirror = cam.xf[0] < 0, dx = (mirror ? -1 : 1) * cam.h / cam.w
         const aspect = dx * f.width / f.height
         // Landmarks use raw camera UV. Convert horizontal distances from image
         // heights and swap the irises for a mirrored device (a clip is unmirrored).
-        const face = pts.face
-        const follow = !size && (users.need() & users.FACE) && face.last > -Infinity ? face.on : 0
         const x = mirror ? 1 - +v.eyeX : +v.eyeX, y = +v.eyeY
         const point = (index: number, u: number, w: number) => {
           const px = x + u * dx * +v.span, py = y + w * +v.span
-          if (!follow) return [px, py]
-          return [mix(px, face.pts[index * 3], follow), mix(py, face.pts[index * 3 + 1], follow)]
+          if (!lock || !follow) return [px, py]
+          return [mix(px, lock.pts[index * 3], follow), mix(py, lock.pts[index * 3 + 1], follow)]
         }
         const left = point(mirror ? 473 : 468, -.5, 0), right = point(mirror ? 468 : 473, .5, 0)
         const features = [left, right, point(1, 0, .45), point(13, 0, .84)]
@@ -133,7 +133,7 @@ export const faceCuts: NativeDef = {
           crop[j] = fit(ax + (u + pan) * dx * span, bw * z / 2)
           crop[j + 1] = fit(ay + (w - pan) * span, bh * z / 2)
           crop[j + 2] = z
-          crop[j + 3] = density * (.43 + .57 * shutter)
+          crop[j + 3] = density * (.43 + .57 * shutter) * (lock ? .08 + .92 * follow : 1)
           i++
         }
         out({ uCam: cam.tex, uRef: cam.ref, uRes: [f.width, f.height], uAspect: aspect,
