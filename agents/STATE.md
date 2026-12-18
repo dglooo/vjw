@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-19 · Stop request** User wanted drum_comparison stopped. It had already completed. No running subagents or remaining comparison processes. Both saved runs exited 0. Leave this task closed.
 - **2026-12-18 · DJ answer delivered** Two-page Russian handout `scratchpad/dj-analysis-dec18/VJW-DJ-analysis.pdf` and research in `agents/research/_adhoc/dj_audio_2026-12-18.md`. Lead 44.1 kHz control exit 0 at 06fef3e. On rock VJW 122/460 snare matches with 142 extras at 44.1 kHz versus 101/460 with 117 at 48 kHz. Offline ADTOF 389/460 with 20 extras. No application changes. Next on user go, distinguish known files or decks with phrase data from stereo input. Compare DnB hits on independent labels and hold Galaxy flight separately.
 - **drum_comparison complete** Lead-run scratch ADTOF at 06fef3e exit 0 on 23 mixed MDB Drums clips. Rock 11 snare 389/460 with 20 extra, kick 562/571 with 19 extra. See `scratchpad/dj-analysis-dec18/comparison.json`. No live or DnB claim.
 - **opensource_sound complete** `agents/research/_adhoc/opensource_sound_2026-12-18.md` reviews ADTOF, drum and section comparators, BeatNet and EssentiaTD. No confirmed all-in-one live browser model. Check DnB on fresh labels.
