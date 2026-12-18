@@ -2,7 +2,7 @@
 // final pass upscales them into the stage: a copy, or the transition during a fade (design E7), then the heat post
 // pass blends over it (design C6).
 import {
-  bindFramebufferInfo, createBufferInfoFromArrays, createFramebufferInfo, createProgramInfo, createProgramInfoAsync,
+  bindFramebufferInfo, createBufferInfoFromArrays, createFramebufferInfo, createProgramInfo, createProgramInfoFromProgram,
   createTexture, drawBufferInfo, resizeFramebufferInfo, setBuffersAndAttributes, setUniforms, type ProgramInfo,
 } from 'twgl.js'
 import { hear, vs3Live } from '../audio/vs3'
@@ -54,9 +54,48 @@ const triangle = createBufferInfoFromArrays(gl, { position: { numComponents: 2, 
 // Knob (GPU engine 9.2, design R11): the toy programs kept; past it, the least recently used one no live node draws goes.
 const TOY_PROGRAMS = 64
 const make = (vs: string, fs: string) => createProgramInfo(gl, [vs, fs])
-const makeAsync = (vs: string, fs: string) => createProgramInfoAsync(gl, [vs, fs])
+// TWGL's detached completion callback reads null shader lists after context loss.
+// Own the wait so an interrupted link rejects the cache's promise before any more GL work.
+async function makeAsync(vs: string, fs: string) {
+  if (gl.isContextLost()) throw new DOMException('GPU context lost', 'AbortError')
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const p = gl.createProgram()
+  if (!p) throw Error('Cannot allocate WebGL program')
+  try {
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const shader = gl.createShader(type)
+      if (!shader) throw Error('Cannot allocate WebGL shader')
+      gl.shaderSource(shader, src.replace(/^[ \t]*\n/, '')) // TWGL strips a leading blank line before #version.
+      gl.compileShader(shader)
+      gl.attachShader(p, shader)
+    }
+    gl.linkProgram(p)
+    let delay = 0
+    do {
+      await new Promise(resolve => setTimeout(resolve, delay))
+      if (gl.isContextLost()) throw new DOMException('GPU context lost', 'AbortError')
+      delay = 1000 / 60
+    } while (parallel && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const errors = ['Error in program linking: ' + gl.getProgramInfoLog(p)]
+      for (const shader of gl.getAttachedShaders(p) ?? []) {
+        if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) continue
+        const stage = gl.getShaderParameter(shader, gl.SHADER_TYPE) === gl.VERTEX_SHADER ? 'VERTEX_SHADER' : 'FRAGMENT_SHADER'
+        const source = gl.getShaderSource(shader)?.split('\n').map((line, i) => (i + 1) + ': ' + line).join('\n')
+        errors.push(source + '\nError compiling ' + stage + ': ' + gl.getShaderInfoLog(shader))
+      }
+      const log = errors.join('\n')
+      console.error(log)
+      throw Error(log)
+    }
+    return createProgramInfoFromProgram(gl, p)
+  } catch (error) {
+    if (!gl.isContextLost()) freeProgram({ program: p })
+    throw error
+  }
+}
 /** A program and its shaders (twgl leaves them attached to a linked one). */
-function freeProgram({ program: p }: ProgramInfo) {
+function freeProgram({ program: p }: Pick<ProgramInfo, 'program'>) {
   for (const s of gl.getAttachedShaders(p) ?? []) gl.deleteShader(s)
   gl.deleteProgram(p)
 }
@@ -67,7 +106,7 @@ const toys = programCache(TOY_PROGRAMS, make, makeAsync, freeProgram)
  *  (holdToy) while it lives. */
 export const program = (vs: string, fs: string, toy = false) => (toy ? toys : programs).get(vs, fs) as ProgramInfo
 /** program() off the main thread (KHR_parallel_shader_compile) into the same cache: the warm-up's path, the tiles' and
- *  the shader editor's (live.ts setToy). Rejects when it fails to compile or link (twgl logged why), caching nothing. A
+ *  the shader editor's (live.ts setToy). Rejects when it fails to compile or link (logs why), caching nothing. A
  *  second call while one compiles waits for that one (GPU engine 9.1: an edit typed on, Cmd+Enter twice). */
 export const programAsync = (vs: string, fs: string, toy = false) => (toy ? toys : programs).getAsync(vs, fs)
 /** A toy node's program, `d` 1 as the node is built with it, −1 as it is freed: never evicted while held. */
