@@ -37,14 +37,14 @@ void main(){
   color = vec4(vColor*streak,0.);
 }`
 
-const FINISH = VIEW + `
+const finishShader = (version: 1 | 2) => VIEW + `
 uniform sampler2D uSrc;
 uniform bool uHdr;
 out vec4 color;
 void main(){
   vec2 uv = gl_FragCoord.xy/uRes;
   vec2 d = uv-.5-uAim*vec2(uRes.y/uRes.x,1.);
-  vec2 stepUV = d*dot(d,d)*.036;
+  vec2 stepUV = d*dot(d,d)*${version === 1 ? '.0022' : '.036'};
   vec3 c = texture(uSrc,uv).rgb * .5;
   c += texture(uSrc,uv+stepUV).rgb*vec3(.36,.2,.04);
   c += texture(uSrc,uv-stepUV).rgb*vec3(.04,.2,.36);
@@ -66,7 +66,7 @@ export const galaxyTrip = (version: 1 | 2, { SHEET, ICE, STAR, NEBULA }: Shaders
   bind: galaxyBind,
   create(gl, size) {
     const advance = galaxyFlight()
-    const sky = fullscreenProgram(NEBULA), finish = fullscreenProgram(FINISH)
+    const sky = fullscreenProgram(NEBULA), finish = fullscreenProgram(finishShader(version))
     const sheet = program(SHEET, ICE), stars = program(STAR, TRAIL)
     const scene = renderTarget(true)
     const bloom = createBloom(gl)

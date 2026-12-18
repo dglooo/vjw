@@ -33,9 +33,12 @@ vec3 river(int i,float t,float v){
     a = bezier(vec2(-.29,.04),vec2(.06,.64),vec2(.54,.15),vec2(.98,-.23),t);
     b = bezier(vec2(-.32,-.04),vec2(.07,.57),vec2(.51,.03),vec2(.86,-.32),t);
   }else{
-    a = bezier(vec2(-.34,.27),vec2(.28,.77),vec2(.76,1.15),vec2(1.27,.01),t);
-    b = bezier(vec2(1.69,1.63),vec2(.24,.85),vec2(1.03,.53),vec2(1.44,.49),t);
-    z = .84+3.4*t;
+    a = bezier(vec2(-.48,.22),vec2(.25,.77),vec2(.72,1.09),vec2(1.27,.01),t);
+    vec2 left = bezier(vec2(-.58,1.59),vec2(.42,.65),vec2(.65,.85),vec2(1.37,.21),t);
+    vec2 right = bezier(vec2(2.15,1.87),vec2(.57,.91),vec2(.87,.52),vec2(1.44,.39),t);
+    float turn = smoothstep(.26,.92,v);
+    b = mix(left,right,turn);
+    z = .62+2.32*t;
   }
   float bend = 7.*t+1.85*v+float(i)*3.;
   vec2 q = mix(a,b,v)-vec2(.754,.355);
@@ -71,9 +74,11 @@ out vec4 color;
 void main(){
   float t = vArc.x, v = vArc.y;
   vec2 p = vec2(t*32.+uTravel*4.,v*11.+float(vId)*41.);
-  vec2 a = noiseAt(p*.25)+.48*noiseAt(p*.63)+.23*noiseAt(p*1.7);
+  // One full travel cycle shifts p.x by exactly one texture period.
+  vec2 drift = vec2(3.2*sin(uTravel*TAU/64.),.061*uTime);
+  vec2 a = noiseAt(vec2(8.*t,p.y*.25)+drift)+.48*noiseAt(p*vec2(1.,.63))+.23*noiseAt(p*vec2(2.,1.7));
   vec2 b = noiseAt(p*vec2(1.,2.)+a*.61)+.52*noiseAt(p*vec2(2.,6.));
-  float filaments = noiseAt(p*vec2(.8,15.)+b*.57).y+.62*noiseAt(p*vec2(1.7,41.)).x;
+  float filaments = noiseAt(p*vec2(1.,15.)+b*.57).y+.62*noiseAt(p*vec2(2.,41.)).x;
   float mist = max(.0,.46+a.x+.66*b.y+.56*filaments);
   float edge = abs(v-.048);
   float thin = exp(-edge*190.)+.31*exp(-edge*34.);
@@ -83,15 +88,19 @@ void main(){
   mask *= smoothstep(0.,.045,v)*(1.-smoothstep(.7,1.,v));
   vec3 c = vec3(.32,.54,.93)*(.009+.06*mist*mist+.047*rim+.033*crease);
   c += vec3(.52,.71,1.)*thin*mist*.61;
-  if(vId==0) c *= .25;
-  if(vId==1) c *= .53;
+  float silk = max(0.,filaments+.36*b.y);
+  float wisps = smoothstep(.21,.42,noiseAt(p*vec2(13.,9.)+a*.29).x);
+  c += vec3(.32,.53,.94)*(.51*silk*silk+.56*wisps)*(.35+rim);
+  if(vId==0) c *= .49;
+  if(vId==1) c *= .59;
+  if(vId==5) c *= .62+.62*exp(-abs(v-.44)*29.);
   if(vId==2){
-    float d = abs(v-.51-.35*a.x-.14*b.x);
+    float d = abs(v-.51-.45*a.x-.18*b.x);
     vec2 lava = noiseAt(p*vec2(3.,2.)+a*2.+b*.59)+.43*noiseAt(p*7.);
     float crack = abs(lava.x+.32*b.y);
     float glow = .46*exp(-8.*d)+exp(-d*28.);
     float sparks = exp(-crack*23.)+.15*exp(-abs(lava.y)*44.);
-    c = vec3(1.,.085,.007)*(glow*(.61+sparks*3.)+.053*sparks)*(.9+1.42*lava.y);
+    c = vec3(1.,.109,.007)*(glow*(.61+sparks*3.)+.053*sparks)*(.9+1.42*lava.y);
     c += vec3(1.,.49,.055)*glow*glow*sparks*1.7;
   }
   color = vec4(max(c,vec3(0.))*mask,mask*.72);
@@ -108,18 +117,21 @@ void main(){
   if(i>7) i = 5;
   else if(i>5) i = 1;
   float v = .04+.94*mix(n.x,n.x*n.x,.77);
-  if(i==0) v = n.x;
+  if(i==0 || i==5) v = n.x;
   float t = fract(n.z-uTravel*.125);
   float hero = pow(m.x,13.);
   float giant = pow(m.x,51.)*m.y*m.y;
   float y = float(gl_VertexID/2)/3.;
   float x = float(gl_VertexID%2)*2.-1.;
   float dt = (.00046+.002*n.y+.023*hero+.061*giant)*(uTrail+.29);
+  if(i==1) dt *= .63;
+  if(i==5) dt *= 1.8;
   float s = t+y*dt;
   vec3 p = river(i,s,v);
   vec2 axis = river(i,s+.001,v).xy-p.xy;
   axis /= max(.000001,length(axis));
-  float width = .98/uRes.y+(.0008+.005*hero+.024*giant)/p.z;
+  float width = 1.08/uRes.y+(.0007+.004*hero+.021*giant)/p.z;
+  if(i==5) width *= 1.+giant*2.1;
   vec2 q = p.xy+width*(vec2(-axis.y,axis.x)*x+axis*1.1*(2.*y-1.));
   gl_Position = vec4(2.*q*vec2(uRes.y/uRes.x,1.),0.,1.);
   vUv = vec2(x,y);
@@ -128,6 +140,8 @@ void main(){
   if(i==2) c = vec3(.68,.095,.008);
   float gain = (.09+2.3*m.y*m.y+4.1*hero)/(.56+.22*p.z*p.z);
   if(i==2) gain *= .34;
+  if(i==1) gain *= .68;
+  if(i==5) gain *= .76;
   vColor = c*gain*smoothstep(.0,.115,t)*(1.-smoothstep(.84,1.,t));
 }`
 
@@ -154,17 +168,18 @@ void main(){
   sky += vec3(.032,.051,.11)*exp(-cloud*12.)*veil*max(0.,.49+a.y+.46*b.y);
   sky += vec3(.32,.55,1.)*(field(r*48.+4.)*.22+field(r*113.)*(.041+.44*veil));
   // Foreshortened spiral arms, bulge and a ragged band of dust on the near side.
-  vec2 disk = p*vec2(5.6,89.);
+  vec2 disk = p*vec2(5.3,68.);
   vec2 f = noiseAt(disk*vec2(24.,5.))+.53*noiseAt(disk*vec2(61.,13.));
-  float radius = length(disk)+.046*f.x;
+  vec2 grain = noiseAt(disk*vec2(112.,11.))+.46*noiseAt(disk*vec2(213.,27.));
+  float radius = length(disk)+.033*f.x+.021*grain.y;
   float angle = atan(disk.y,disk.x+.0001)-.038*uTime;
   float arm = .5+.5*cos(3.*angle-17.*log(1.+2.*radius)+1.85*f.y);
-  float surface = (.22+arm*arm)*(1.-smoothstep(.12,1.1,radius))*max(0.,1.+1.32*f.x);
-  vec3 bulge = vec3(1.,.54,.29)*exp(-length(p*vec2(26.,109.)))*2.2;
-  bulge += vec3(1.,1.06,1.1)*exp(-length(p*vec2(64.,222.)))*6.;
-  float lane = abs(disk.y+.27-.068*f.x-.14*disk.x*disk.x);
-  float dust = .986*(1.-smoothstep(.036,.21,lane))*(1.-smoothstep(.21,.73,abs(disk.x)));
-  vec3 galaxy = mix(vec3(1.,.51,.28),vec3(.18,.37,.8),smoothstep(.08,.61,radius))*surface;
+  float surface = (.09+.86*arm*arm)*(1.-smoothstep(.31,1.09,radius))*max(0.,1.+1.32*f.x+1.63*grain.y);
+  vec3 bulge = vec3(1.,.54,.29)*exp(-length(p*vec2(32.,116.)))*1.84;
+  bulge += vec3(1.,1.06,1.1)*exp(-length(p*vec2(78.,267.)))*5.;
+  float lane = abs(disk.y+.24-.104*f.x-.14*disk.x*disk.x+.085*grain.y);
+  float dust = .986*(1.-smoothstep(.053,.171,lane))*(1.-smoothstep(.21,.73,abs(disk.x)));
+  vec3 galaxy = mix(vec3(1.,.51,.28),vec3(.12,.22,.49),smoothstep(.08,.61,radius))*surface;
   sky += (bulge+galaxy)*(1.-dust);
   color = vec4(sky,1.);
 }`
