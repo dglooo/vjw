@@ -1,6 +1,7 @@
 import type { Binding } from '../bind'
 import type { LayerDoc, SceneDoc } from '../doc'
 import { SYN_BIND } from '../fx/syn'
+import { echoSkinBind } from './echoSkinMotion'
 import { faceCutsBind } from './faceCutsMotion'
 import { firstLightBind } from './flight'
 import { galaxyBind } from './galaxyFlight'
@@ -1658,6 +1659,10 @@ const DJ: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:face-cuts', name: 'Face Cuts', star: true,
     layers: [{ gen: { ref: 'native/face-cuts', bind: faceCutsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:echo-skin', name: 'Echo Skin', star: true,
+    layers: [{ gen: { ref: 'native/echo-skin', bind: echoSkinBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:dj-over-tunnel', name: 'DJ over tunnel', star: true, // camera · Auto: reese (twirl; wobble under Dubstep)
