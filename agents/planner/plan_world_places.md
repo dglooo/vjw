@@ -50,6 +50,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 **Changed during implementation:** The S1.3 browser check on f7279d3 exposed floating tower bottoms in G and the underside of the orbital shelf in L. See probe/G-empty-city-max.png and probe/L-empty-planet-max.png under the evidence root. Refine the lower place shading in src/world/places.ts. Preserve the v1 geometry, registration, editable ground and existing clipping and safety paths. Do not add a floor to plain World. Retest T5-R5 and C10 with an empty cast, ground omitted, zero and max seeds, plus the same Night Shift Wet and Off views. Use the recorded reproducer first. Browser proof and existing geometry tests cover this shader-only fix.
 
+**Changed during implementation:** Re-opened S1.4 after the live phrase8 shot turned right beyond the study framing. Inspect both sides of the terrain and the mirrored skyline near +8.2 s in the real take. Slope the two outer flanks of the relief into the ground in the vertex shader. Keep the inner camera landmarks, scene bounds, serialized settings and generated geometry. A CPU ray near an outer ridge tests the original positions. Compare the rendered pixels separately.
+
 ### [ ] S2.1 · Prove editor recovery, parallax and portable replay · needs S1.4
 Invoke the `ponytail` skill (full) before writing code.
 
@@ -89,6 +91,8 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
 | S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
 | S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |
+
+**S1.4 return · af90fd7** Lead ran web/ npm run lint && npm run typecheck && npm test, exit 0, 1608 tests, and node ../.claude/worktrees/wpe-14/scratchpad/places/probe.mjs, exit 0. See scratchpad/world-environment/editor/af90fd7/edge-probe for 19 G/L views in Chrome 159.0.8154.108. Check bdb45ef/{mountain,planet}/edge.jpg against af90fd7/{mountain,planet}/edge.jpg and cross.jpg. Ground and reflected slopes follow each other through the turn. City does not use the ridge shader.
 
 **S1.4 · bfd315f** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1608 tests. See scratchpad/world-environment/editor/bfd315f/. WORLD_URL=http://127.0.0.1:5288. places_14 fixed the cutoff. Lead web/ node ../.claude/worktrees/wpe-14/scratchpad/places/probe.mjs exited 0 on f76db04/red with a visual failure. 5d70bd2 first exited 1 on navigation then 0 at green2. 11b86fe/green reduced the planet stripe. bfd315f/green exit 0 after blending to starlight. Verified 19 views including pitched, Wet and Off. **Changed during implementation:** Used world-space mist below the scenery. Geometry and controls unchanged.
 

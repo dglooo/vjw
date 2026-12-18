@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S5 S1.4 verified** Lead af90fd7 gates exit 0, 1608 passed. Probe exit 0 for 19 views. Music shots bdb45ef city, af90fd7 mountain and planet 9/9 flags, zero-frame cue offset. New silhouettes and reflections inspected at +8.2 s and opposite G camera. Sent af90fd7/worlds.mp4 to the user after the larger file timed out. Manually cut three takes. places_21 authored c3c4174 for integrated editor and travel checks.
+- **S5 S1.4** places_14 delivered af90fd7 on bdb45ef. The vertex shader lowers only the lateral ridge edges into mist. CPU raycast on the outer flanks remains conservative. Lead retesting motion, Wet and exposure at +8.2 s. Trial bdb45ef editor-trial3 exit 0, travel-trial tripped a probe error for the culled max-seed crescent.
+- **S5 S1.4 follow-up** places_14 at bdb45ef. Actual Bunker sweep +8.2 s reveals the outer cliff in mountain/cross.jpg and planet/edge.jpg. Resolve in places.ts while S2.1 instruments the editors independently.
+- **S5 S2.1** places_21 (Astra high) on bdb45ef in wpe-21 preparing real track capture option and production-path editor and travel evidence. Product tree is bfd315f.
 - **S5 S1.4** bfd315f lead web/ npm run lint && npm run typecheck && npm test exit 0, 1608 tests. places_14 fixed the cutoff. Lead web/ node ../.claude/worktrees/wpe-14/scratchpad/places/probe.mjs exited 0 on f76db04/red with a visual failure. 5d70bd2 first exited 1 on navigation then 0 at green2. 11b86fe/green reduced the planet stripe. bfd315f/green exit 0 after blending to starlight. Verified 19 views including pitched, Wet and Off.
 - **S1.4 runner** f76db04 red vs 5d70bd2 green2 and 11b86fe green via wpe-14/scratchpad/places/probe.mjs. Base edges gone, 1608 tests pass. Requested final blend to stars on the distant planet horizon after inspecting zoom.jpg.
 - **S5 S1.4** places_14 (Astra high) at f76db04 in wpe-14 focusing on the lower horizon. Test both seeds in plain World. Keep procedural geometry and the Wet path.
