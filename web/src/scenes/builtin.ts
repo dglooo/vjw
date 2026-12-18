@@ -1014,6 +1014,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     layers: [{ gen: { ref: 'native/mantis', bind: mantisBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:galaxy-trip-v1', name: 'Galaxy Trip V1', star: true,
+    layers: [{ gen: { ref: 'native/galaxy-trip-v1', bind: galaxyBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:galaxy-trip-v2', name: 'Galaxy Trip V2', star: true,
     layers: [{ gen: { ref: 'native/galaxy-trip-v2', bind: galaxyBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

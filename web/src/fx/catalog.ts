@@ -8,6 +8,7 @@ import { creatures } from '../scenes/creatures'
 import { echo } from '../scenes/echo'
 import { fluid } from '../scenes/fluid'
 import { frame } from '../scenes/frame'
+import { galaxyTripV1 } from '../scenes/galaxyTripV1'
 import { galaxyTripV2 } from '../scenes/galaxyTripV2'
 import { glitch } from '../scenes/glitch'
 import { isobars } from '../scenes/isobars'
@@ -41,7 +42,7 @@ import type { EffectDef, ShaderDef } from './types'
 
 const files = import.meta.glob(['./isf/*.fs', './own/*.fs'], { query: '?raw', import: 'default', eager: true })
 
-export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, wildform2, isobars, lasers, firstLight, serpent, riptide, mantis, galaxyTripV2, shatter, wireform, vortex, orb, fluid, model, world, calib, text, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
+export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, wildform2, isobars, lasers, firstLight, serpent, riptide, mantis, galaxyTripV1, galaxyTripV2, shatter, wireform, vortex, orb, fluid, model, world, calib, text, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
 /** Every bundled `.fs` file's raw text by id: the editor library reads its `// Look: TD` header (parseIsf drops it). */
 export const rawFs = new Map<string, string>()
 for (const [path, src] of Object.entries(files)) {
