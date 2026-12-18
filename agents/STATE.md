@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S5 S1.1** 19a8fa2 lead web/ npm run lint && npm run typecheck && npm test exit 0, 1602 tests. places_11 delivered. node ../.claude/worktrees/wpe-11/scratchpad/places/probe.mjs first exited 1 on a navigation, then 0 at probe2 with 12/12 matches to all 6 reference digests. Background controls at 281c13e node scripts/world-direction.mjs editor and recovery exit 0.
+- **S5 S1.1** places_11 (Astra high) at 281c13e in wpe-11 building the validated settings and bounded original geometry, no render path changes yet.
 - **S4 places_coverage** COVERED for all five steps, 0 mapping gaps. Lead b726a9c web/ npm run lint && npm run typecheck && npm test exit 0, 1592 tests. Proceed S1.1 in an isolated worktree.
 - **S4 review correction** places_coverage first described pending integration evidence. Asked for plan-to-test traceability before build. C9, C10 and S7 remain evidence obligations.
 - **S4 places_plan delivered** Five steps for independent places, editor, evidence including music and cost. places_coverage (Luna low) reviewing R4–7. Baseline b726a9c web/ node scripts/world-direction.mjs looks and FRAMES=3600 node scripts/world-direction-perf.mjs wet exit 0. 60.002 fps, zero late and billed p95 9.502 ms. Evidence scratchpad/world-environment/editor/b726a9c/{looks,wet}.

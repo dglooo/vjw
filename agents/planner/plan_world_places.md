@@ -18,7 +18,7 @@ Demo from web/ with `npm run dev`. Open an editable copy of Night Shift in G or 
 ## Steps
 One frontend-coder worktree per step, in order. Paths relative to web/. Each done-check includes lead-run `npm run lint && npm run typecheck && npm test` and the listed headless Chrome check on that SHA. Use a clean local Vite server. Record SHA, command, exit, browser and raw evidence in `scratchpad/world-environment/editor/<sha>/<case>/` outside web/. No npm additions, donor copies, preset or user scene edits, external assets, physics or study branch merges. No committed audio. Reuse current Three (MIT) and bundled Wolf.glb (Quaternius, CC0). The only study implementation authorized for adaptation is the project's own we/places 49f7f04 web/scripts/world-places.js L1–286. Keep probes and digests in tests/scripts.
 
-### [ ] S1.1 · Validate settings and build layouts · no dependencies
+### [x] S1.1 · Validate settings and build layouts · no dependencies
 Invoke the `ponytail` skill (full) before writing code.
 
 Modify src/world/spec.ts. Add src/world/places.ts and src/world/places.test.ts. Validate both fields strictly in parseWorld. Reject null, arrays, missing or extra keys, unknown kinds, numeric strings, fractions, nonfinite or out-of-range seeds before mutation. Preserve legacy tolerance outside the record. Return fresh settings only.
@@ -84,3 +84,5 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
 | S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
 | S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |
+
+**S1.1 · 19a8fa2** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1602 tests. See scratchpad/world-environment/editor/19a8fa2/. WORLD_URL=http://127.0.0.1:5288. places_11 delivered. node ../.claude/worktrees/wpe-11/scratchpad/places/probe.mjs first exited 1 on a navigation, then 0 at probe2 with 12/12 matches to all 6 reference digests. Background controls at 281c13e node scripts/world-direction.mjs editor and recovery exit 0. **Changed during implementation:** The sky uses rotation only at far clip depth to keep the authored shapes visible in both views. Distance tint stays in the place shaders.
