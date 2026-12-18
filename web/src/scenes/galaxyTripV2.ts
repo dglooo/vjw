@@ -45,11 +45,13 @@ void main(){
   float across = v-.48;
   radius += across*(.132+.098*sin(curl))+.036*sin(5.*v+w);
   z += .127*sin(curl)+.054*sin(w)+.157*n.y+across*(.23+.184*cos(w));
-  dir = spin(turn+.28*across+.049*n.y+.05*pulse*uPressure)*dir;
+  dir = spin(turn+.475*across+.049*n.y+.05*pulse*uPressure)*dir;
   vec2 p = radius*dir + vec2(.06*cos(turn),.059*sin(turn));
   vArc = vec3(s*12.,v,n.x);
   vDepth = z;
-  gl_Position = project(p,z);
+  // Spread the last turns out to the vanishing point without more geometry.
+  float farZ = max(0.,z-4.);
+  gl_Position = project(p,z+.29*farZ*farZ);
 }`
 
 const ICE = VIEW + `
@@ -62,14 +64,16 @@ void main(){
   vec2 flow = noiseAt(p)+.5*noiseAt(p*3.)+.25*noiseAt(p*7.);
   vec2 q = p*3.+flow*.69;
   vec2 f = noiseAt(q)+.53*noiseAt(q*2.)+.29*noiseAt(q*5.)+.18*noiseAt(q*12.);
-  float crack = abs(f.x+.45*f.y);
+  vec2 fractures = noiseAt(st*vec2(12.,2.4)+.38*f+.22*flow)+.37*f;
+  float crack = abs(fractures.x+.091*flow.y);
   float fine = abs(noiseAt(q*4.+f).y+.27*flow.x);
-  float cells = exp(-crack*34.)+.46*exp(-fine*36.);
-  float d = st.y-.5+.105*flow.x+.059*f.y;
+  float cells = exp(-crack*39.)+.32*exp(-fine*36.);
+  float branches = exp(-abs(fractures.y)*44.)*exp(-crack*4.);
+  float d = st.y-.5+.128*flow.x+.068*f.y+.042*fractures.y;
   float rim = abs(abs(d)-.309-.095*flow.y);
   float aa = clamp(fwidth(d),.009,.19);
   float edge = .012/(aa+rim*rim/aa);
-  float body = 1.-smoothstep(.25,.406,abs(d));
+  float body = 1.-smoothstep(.29,.45,abs(d));
   float flare = 1./(1.+2710.*rim*rim);
   float sparks = smoothstep(.30,.51,noiseAt(q*17.).x);
   float depth = (1.-smoothstep(7.,15.,vDepth))/(1.+.034*vDepth*vDepth);
@@ -77,7 +81,8 @@ void main(){
   float mask = smoothstep(.0,.101,min(st.y,1.-st.y));
   float hue = smoothstep(-.24,.34,flow.y-.75*vArc.z+.18*f.y);
   vec3 ice = mix(vec3(.245,.009,1.52),vec3(.002,.78,2.08),sqrt(hue));
-  vec3 web = ice*(.068+.37*sparks+.7*cells)+vec3(.39,.27,.42)*cells*cells;
+  vec3 web = ice*(.068+.36*sparks+.79*cells)+vec3(.43,.45,.69)*cells*cells;
+  web += (ice+vec3(.16,.44,.55))*branches;
   vec3 lip = ice*(1.5*flare+.18*exp(-rim*16.))+vec3(.94,1.14,1.1)*edge;
   color = vec4((web*body+lip)*max(.0,1.+1.77*f.x)*tears*mask*depth,0.);
 }`
@@ -109,7 +114,7 @@ void main(){
   float width = 1.02/uRes.y+(.00062+.006*hero+.069*giant)/head;
   float y = uv.y;
   vec2 q = mix(point.xy/point.w,end.xy/end.w,y);
-  q += 2.*width*vec2(uRes.y/uRes.x,1.)*(vec2(-axis.y,axis.x)*uv.x*(1.-.68*y)+.45*axis*(1.-2.*y));
+  q += 2.*width*vec2(uRes.y/uRes.x,1.)*(vec2(-axis.y,axis.x)*uv.x+.74*axis*(1.-2.*y));
   gl_Position = vec4(q,0.,1.);
   vUv = uv;
   vec3 tint = mix(vec3(.006,.32,1.),vec3(.36,.017,1.),smoothstep(.63,.92,m.z));
@@ -124,8 +129,9 @@ in vec2 vUv;
 in vec3 vColor;
 out vec4 color;
 void main(){
-  float x = abs(vUv.x), y = vUv.y;
-  float streak = (.18*exp(-x*3.)+exp(-x*x*58.))*smoothstep(0.,.17,y)*(1.-y*y);
+  float y = vUv.y;
+  float x = abs(vUv.x)/(.18+.92*smoothstep(.0,.2,y)*(1.-.75*y));
+  float streak = (.22*exp(-x*3.)+exp(-x*x*49.))*smoothstep(.0,.24,y)*(1.-smoothstep(.41,1.,y));
   color = vec4(vColor*streak,0.);
 }`
 
@@ -144,8 +150,8 @@ void main(){
   float filaments = noiseAt(dir*247.+b*.4).y+.5*noiseAt(dir*895.).r;
   float dust = smoothstep(-.15,.63,ripple+.27*filaments);
   vec3 cobalt = mix(vec3(.098,.012,.66),vec3(.005,.31,.91),smoothstep(-.21,.28,a.y+b.y));
-  vec3 nebula = vec3(.001,.002,.009)+cobalt*(dust*dust*1.25+.009)*smoothstep(.035,.16,r);
-  vec3 core = vec3(.034,.33,.68)*(.15*exp(-r*7.)+1.37*exp(-r*64.));
+  vec3 nebula = vec3(.001,.002,.009)+cobalt*(dust*dust*1.48+.011+.04*max(0.,filaments))*smoothstep(.035,.16,r);
+  vec3 core = vec3(.034,.33,.68)*(.15*exp(-r*7.)+1.31*exp(-r*53.));
   core += vec3(.9,1.8,2.8)*(.000024/(.000002+r*r));
   color = vec4(nebula+core,1.);
 }`
