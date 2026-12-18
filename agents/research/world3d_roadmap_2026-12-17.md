@@ -1,11 +1,11 @@
 ## TL;DR
 The World editor now shares depth, camera and lights across objects and supports local GLB import.
-The user approved materials with reflections, AI-directed shots, atmosphere and procedural worlds in that order. Physics is deferred.
-See §6 for progress and §7 for the sequence agreed on 18 December.
+The editor supports materials, reflections, music-cued camera takes and three seeded places. The user selected places before the separate atmosphere review. Physics is deferred.
+See §6 for progress, §7 for the sequence agreed on 18 December and §8–9 for controls.
 Sections 1–5 preserve the original 17 December assessment. The 15–27 day estimate covered the first release only.
 
 ## Freshness
-2026-12-18, lead status update for feature/world3d with editor evidence at 85b180a and isolated studies at 43ed7a4 and 49f7f04. See §6 for review status and §8 for the new controls.
+2026-12-18, lead status update for feature/world3d. Editor evidence at 85b180a and 8cb3127. Places timing at 81eee95. See thoughts/spec_world_environment.md §2–4 and agents/tester/test_report_world_places.md §1–4.
 2026-12-17, original static review on dev 127645f. Sources include thoughts/spec_veejay_wizard.md §5, thoughts/spec_gpu3d.md, thoughts/spec_gpu_engine.md R1–R5, thoughts/spec_world3d.md §1–2 and agents/research/_adhoc/scene_3d_gaps_2026-12-17.md §1–3.
 
 ## §1 What exists
@@ -59,7 +59,7 @@ Measure frame times on M4 in Chrome at a recorded resolution and scale. Target 6
 | 3 · Materials and reflections | Edit each model in G or L. Chrome, copper, obsidian, original materials and a live wet ground are available. Undo, save, portable reload and interrupted draws were checked in Chrome. | T6 and T13 exceed the 5 ms GPU target. Final visual review pending. |
 | 8 · Camera direction | World can validate a Codex reply, preview it, arm one eight-bar move, hand off to A/B and save a take. Bunker triggered a real Codex take exactly on bar 8. | Final visual review and T6/T13. Wildform Director remains specific to its preset. |
 | 4 · Atmosphere | Isolated study 43ed7a4 shows shafts cut by structure, mist, moving shadows and a Wet reflection. | User look decision, then G/L settings, recovery, cost and final checks. |
-| 7 · Procedural worlds | The approved 49f7f04 layouts now run in G and L. Change Place, set Seed, or use Vary. The same setting works on an empty cast and on an animated cast. | Check integrated images, recovery and performance. User S7 decision remains open. |
+| 7 · Procedural worlds | City, Mountain and Planet run in G and L, also with an empty cast. Verified undo, restore, replay, recovery and export/import for both seed limits. The Wet surface reflects the current setting. | T5-R7 exceeds the GPU target. Mountain has intermittent late frames. User review of the integrated visuals is pending. |
 | 6 · Physics | Deferred by user. | No work scheduled. |
 
 Night Shift keeps its original defaults. At 85b180a, M4 Chrome at 720p with a directed take measured 59.986 fps and one late interval in 3,600. Billed GPU p95 was 8.57 ms stock, 13.84 ms Reduced, 9.35 ms Wet and 9.14 ms directed. Values varied across runs. Each exceeds the 5 ms target. See agents/planner/plan_world_direction.md §2 and its gate record.
@@ -78,7 +78,7 @@ The chat numbers below refer to the five remaining features. The original eight 
 
 Chat item 4, physics, is deferred. New standalone scenes come later. The user approved the two §6 studies for World integration and delegated technical decisions.
 
-The earlier approval covered chat 1 and 2 at the study stage. Final review is still open. After seeing separate reviews for chat 3 and 5, the user selected places (“Го миры”). Integrate places independently. The separate light rig, volumetric pass and dynamic shadows remain in the atmosphere study. See thoughts/spec_world_environment.md §1–4, agents/tester/world_environment_s3_runs.md and agents/planner/plan_world_places.md.
+The earlier approval covered chat 1 and 2 at the study stage. Final review is still open. After seeing separate reviews for chat 3 and 5, the user selected places (“Го миры”). Places are now integrated independently. The separate light rig, volumetric pass and dynamic shadows remain in the atmosphere study. See thoughts/spec_world_environment.md §1–4, agents/tester/world_environment_s3_runs.md and agents/planner/plan_world_places.md.
 
 ## §8 Using the editor
 1. Open a World in G or L. Select an actor, change **Finish**, then tune its surface. **Original** restores the model's authored materials. **Ground → Wet** adds the reflected pass. **Reduced** skips it. Make all cast and view edits before requesting a take.
@@ -94,3 +94,7 @@ See thoughts/spec_world_direction.md §1–2 for exchange boundaries and scratch
 2. Pick **City**, **Mountain** or **Planet** from **Place**. The first layout uses **Seed** 0. Changing the place keeps the number. **Vary** adds one and wraps after 4294967295. To recall a layout, enter the number and press Enter.
 3. Try **Ground → Wet** to reflect the setting and actors. Travel to the other camera to see the depth. The current model, finish, lighting and saved camera settings remain editable.
 4. Save the scene to keep the choice. **Place → Off** returns to the original backdrop and removes the place record. Undo restores the previous choice and its seed. No generated mesh data is stored in the document.
+
+The operator selects the environment. The existing director can start the camera on a musical phrase. The 13-second Bunker demonstration combines three recordings with manual cuts. All three final runs started on the detected frame. Across cold starts the detector marked bar 8 between 14.866 and 15.215 seconds. See agents/hardening.md for the comparison.
+
+On an M4 with Chrome at 1280×720, each place ran at about 60 fps. In the main 3600-frame runs, City and Planet had zero intervals above 25 ms. Wet Mountain had three, then eight in a repeat. The three places had a billed GPU p95 of 8.90–14.12 ms. Off was 8.90 ms in Reduced and 15.23 ms in Wet. All exceed the 5 ms goal. See agents/planner/plan_world_places.md §Cost for the measurements.

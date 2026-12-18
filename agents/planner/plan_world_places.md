@@ -1,7 +1,7 @@
 ## TL;DR
 Add City, Mountain and Planet to the shared World editor. Keep existing documents unchanged until the operator picks a place.
 Build the seeded geometry once per change. Check it in a guarded draw before accepting an edit.
-Five planned steps and one horizon correction deliver the live option, controls, integrated evidence and timing. Final creative and performance decisions remain open.
+The editor, portable replay and the two views work together. The 5 ms budget remains open. The isolated sky ordering experiment stays out of the integration branch.
 
 ## Freshness
 2026-12-18 · feature/world3d at b726a9c. Scope from thoughts/spec_world_environment.md §2–4 and thoughts/spec_veejay_wizard.md §5–6. Use agents/research/research_donor_world_environment.md §1, §3–4, agents/architecture-skeptic/challenge_world_environment.md §1 C10 and agents/tester/world_environment_s3_runs.md §3, §5–6. Test IDs below refer to agents/test-architect/tests_world_environment.md §2–3.
@@ -72,6 +72,13 @@ On Chrome/M4 1280×720 at 1× measure 90 warm and 3600 timed frames per case. Ke
 
 Report renderer, dimensions, scale, first build/upload/compile, CPU, raw GPU and billed GPU p50/p95, timer coverage, reused results, disjoint events, outstanding queries, errors, fps and late intervals >25 ms. Tag place draws within beauty and mirror separately, record triangles, live resources and cleanup. No nested timers or inference of isolated GPU costs from bill differences. Keep flash limiting on, ≤3 onsets/s. Target 60 fps, zero late and billed p95 ≤5 ms. Report overruns per mode independently of capture success. Missing timers stay UNKNOWN. Send failures to lead and tester.
 
+### [x] S2.3 · Investigate mountain stalls · corrective step after S2.2
+Invoke the full `ponytail` skill before coding. Based on thoughts/_archive/creative-engineering-sdlc-v1.2.md §7. Keep this work isolated until the lead compares results.
+
+One hypothesis for web/src/world/places.ts only. The far-plane sky can shade pixels before the opaque mountain covers them. Test letting the depth buffer reject the mountain sky behind opaque geometry. Keep all shaders, materials, depth semantics, triangles, colors, camera, both views, mask, transparency, target size and limiter unchanged. Do not change other places. If that hypothesis does not apply, report the reason before proposing another.
+
+Lead runs 3600 matched Wet and Reduced frames under the same conditions and the same instrumentation as 81eee95. Compare p50/p95/p99, >25 ms events, resource lifetime and output. Check matched G/L travel and editor probes. Only keep a change with no visible regression and evidence of overall improvement. If inconclusive or worse, keep the measured integration and record an open cost issue. Do not waive a missed target.
+
 ## Acceptance mapping
 Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-director/creative_world_environment.md §5–8. R1–3 and C1–4 remain in chat 3. Shared safety and reflection regressions still block this slice.
 
@@ -89,8 +96,8 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_world_environment.md §1 C9–10, §3 | None |
 | S3 spike + user | PASS for appearance | creative-qa + user | agents/tester/world_environment_s3_runs.md §3, §5–6 at 49f7f04, user “Го миры” on 18 December. Budget remains open. | None |
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
-| S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
-| S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |
+| S6 gates + AV QA | FAIL on cost | lead + tester | 81eee95 gates exit 0 and 1608 tests. Six technical passes. T5-R7 failed GPU cost and late intervals. See §Cost and agents/tester/test_report_world_places.md §1–4. | None |
+| S7 user | UNKNOWN | user | Sent the integrated Bunker reel in af90fd7/worlds.mp4 and G/L comparison in 8cb3127/travel/worlds.jpg on 18 December. Waiting for a decision on the settings. | None |
 
 **S2.2 · 81eee95** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1608 tests. See scratchpad/world-environment/editor/81eee95/. WORLD_URL=http://127.0.0.1:5288. places_22 measured the shared travel path. Lead ran FRAMES=120 then FRAMES=3600 node scripts/world-direction-perf.mjs places, plus separate 3600 repeats places-mountain-reduced and places-mountain-wet, all exit 0. Full timing for each. T5-R7 fails 5 ms in all cases. Wet mountain 3 late then 8. See §Cost. Capture step complete, performance unresolved. **Changed during implementation:** 0b2e824 smoke failed to parse the route. d85e203 smoke and isolated failed the original replacement-count check. A generic replacement trades the named rig for a plane contact. 81eee95 checks this extra mesh and shader and exact counts on a second matching replacement.
 
@@ -107,3 +114,32 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 **S1.2 · bdb3c00** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1606 tests. See scratchpad/world-environment/editor/bdb3c00/. WORLD_URL=http://127.0.0.1:5288. places_12 delivered. web/ node scripts/world-direction.mjs looks exit 0 and cmp exit 0 for all 56 PNGs against b726a9c. Initial recovery and probe aborted in editor setup on reload/timeout. After a Vite restart node scripts/world-direction.mjs recovery and node ../.claude/worktrees/wpe-12/scratchpad/places/probe.mjs exited 0 at recovery3 and probe2. Six Wet pairs, malformed and rejected target kept the old World. Hall restored. **Changed during implementation:** Added a small src/world/native.ts guard for place edits before the asynchronous runtime exists.
 
 **S1.1 · 19a8fa2** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1602 tests. See scratchpad/world-environment/editor/19a8fa2/. WORLD_URL=http://127.0.0.1:5288. places_11 delivered. node ../.claude/worktrees/wpe-11/scratchpad/places/probe.mjs first exited 1 on a navigation, then 0 at probe2 with 12/12 matches to all 6 reference digests. Background controls at 281c13e node scripts/world-direction.mjs editor and recovery exit 0. **Changed during implementation:** The sky uses rotation only at far clip depth to keep the authored shapes visible in both views. Distance tint stays in the place shaders.
+
+## Cost
+Lead ran the measurements from web/ on 81eee95. Set WORLD_URL=http://127.0.0.1:5288, WORLD_TAKE to scratchpad/world-direction/integrated/85b180a/direction/take.json and WORLD_PREPLACES to the absolute path of scratchpad/world-environment/editor/b726a9c/wet/bill-wet.json. Set WORLD_OUT separately for each case under scratchpad/world-environment/editor/81eee95. Run FRAMES=3600 node scripts/world-direction-perf.mjs places (perf/), places-mountain-reduced (mountain-reduced-repeat/) and places-mountain-wet (mountain-wet-repeat/). All three exited 0 for capture integrity. See *.log, *.exit, bill-*.json and bill-*-raw.json.
+
+Apple M4, Chrome 159.0.8154.108, 1280×720 at 1×, Wet target 640×360. Each row has 90 warm-up frames and 3600 measured frames. A late interval exceeds 25 ms. Times in ms, rounded. Reused counts frames that reused a previous GPU result. Timers resolved 3600/3600 in each run, with zero pending queries and disjoints. The bill includes the other scene work. Comparing bills cannot isolate a shader's cost. The stock control uses the original scene, and matched Off keeps the test actor and camera. The historical two-actor Wet control at b726a9c reached p95 9.502 ms and zero late.
+
+| Scene | CPU median / p95 | Raw GPU median / p95 | Billed median / p95 | Reused | FPS | Late |
+|---|---:|---:|---:|---:|---:|---:|
+| Stock | 4.2 / 5.6 | 6.39 / 13.34 | 6.73 / 9.81 | 123 | 60.00 | 0 |
+| Off Reduced | 4.2 / 5.6 | 5.65 / 13.24 | 5.85 / 8.90 | 88 | 60.00 | 0 |
+| City Reduced | 4.2 / 5.7 | 6.38 / 12.50 | 6.53 / 8.90 | 116 | 60.00 | 0 |
+| Mountain Reduced | 4.3 / 5.7 | 6.65 / 14.76 | 6.85 / 10.85 | 106 | 60.00 | 0 |
+| Planet Reduced | 4.3 / 5.8 | 5.61 / 13.38 | 5.81 / 8.91 | 83 | 60.00 | 0 |
+| Off Wet | 4.1 / 5.5 | 6.32 / 17.89 | 6.41 / 15.23 | 105 | 60.00 | 0 |
+| City Wet | 4.2 / 5.6 | 6.51 / 18.57 | 6.75 / 14.12 | 141 | 60.00 | 0 |
+| Mountain Wet | 4.2 / 5.5 | 8.32 / 17.22 | 8.94 / 13.50 | 114 | 59.95 | 3 |
+| Planet Wet | 4.2 / 5.6 | 6.47 / 15.01 | 6.63 / 10.88 | 116 | 60.00 | 0 |
+| Mountain Reduced repeat | 4.2 / 5.7 | 6.39 / 15.44 | 6.57 / 11.56 | 119 | 59.99 | 1 |
+| Mountain Wet repeat | 4.2 / 5.8 | 5.76 / 17.00 | 6.14 / 13.93 | 148 | 59.82 | 8 |
+
+Per-eye peak batches and triangles were 2 and 1872 for City, 2 and 13248 for Mountain, 4 and 10624 for Planet. For these six place runs build cost was 1–2.2 ms. The script records submission time for first-use compile, link and upload calls separately from the first synchronized frame. Every place resource was released once. The app retained one texture, no geometries or programs after disposal, also seen in stock. Flash onset checks stayed enabled. GPU p95 exceeded 5 ms on every row. The three main Wet Mountain late intervals occurred at frames 656, 1458 and 2649 with CPU submissions of 37.1, 40.6 and 33.0 ms. The repeat reached 50.1 ms. No waiver.
+
+### S2.3 disposition
+Leave d90c3cc on world/places-23. The candidate sorted the mountain sky after opaque terrain. Lead in .claude/worktrees/wpe-23/web, WORLD_URL=http://127.0.0.1:5292. All paths below are under scratchpad/world-environment/editor/d90c3cc. The first npm run lint && npm run typecheck && npm test during browser capture exited 1 on the donor CPU p95 test and Shatter timeout. The same command alone exited 0 with 1608 tests (solo-gates.log). node scripts/world-places.mjs editor and travel each exited 0. Lead diff -qr against 8cb3127/travel/G and L returned 0 on both, including 900 motion frames.
+
+Lead ran FRAMES=3600 node scripts/world-direction-perf.mjs places-mountain-reduced and places-mountain-wet separately with the same archive and WORLD_TAKE. Both exited 0. Reduced billed p50/p95/p99 was 7.23/12.58/18.59 ms and 9 late. Wet was 7.28/12.28/17.31 ms and 6 late, with a maximum interval of 66.7 ms. In the preceding 81eee95 pair the corresponding distributions were 6.57/11.56/13.07 with 1 late and 6.14/13.93/17.97 with 8 late. Reduced regressed and the Wet result was mixed. The evidence does not support adoption. Preserve the accepted shader path. Profile frame submission and the common GPU bill on the same track and camera before another change.
+
+### Final integration check
+At 0aeeb72 the web tree is identical to 81eee95. Lead in web/ ran node scripts/world-places.mjs editor, npm run build, and npm run lint && npm run typecheck && npm test in sequence, each exit 0. See scratchpad/world-environment/editor/0aeeb72/{final-editor,build,gates}.log and .exit. All 1608 tests passed. Build warnings include the 2034.87 kB catalog and 743.74 kB Three module chunks. Static imports of src/fx/catalog.ts prevent the dynamic import in src/library.ts from creating a separate chunk. No dependencies or preset changes. No production service.

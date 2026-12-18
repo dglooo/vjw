@@ -200,5 +200,6 @@
 - `agents/creative-qa/critique_world_air.md` — S3 atmosphere ready for user review at 43ed7a4. Travel framing, Reduced and integrated checks remain.
 - `agents/creative-qa/critique_world_places.md` — S3 three settings at 49f7f04 ready for visual review. The orbital close-up has the least clearance.
 - `agents/tester/world_environment_s3_runs.md` — Lead runner evidence for air and seeded settings at 43ed7a4 and 49f7f04. Unmerged studies, 2026-12-18.
-- `agents/planner/plan_world_places.md` — S4 independent World places. Five G/L, recovery, music and measurement steps at b726a9c.
+- `agents/planner/plan_world_places.md` — S4–S7 G/L places, portable replay, Bunker, measured cost at 81eee95 and rejected sky ordering experiment d90c3cc.
 - `agents/test-architect/coverage_world_places.md` — S4 coverage of R4–7, C5–6 and C9–10 across the five planned steps.
+- `agents/tester/test_report_world_places.md` — S6 chat 5 at 81eee95. Six technical passes, 5 ms GPU target missed in all modes and late frames on Mountain. Creative sign-off separate.
