@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-19 · R05 and I03 previews delivered** Built-in ImageGen stills and exact prompts in `scratchpad/av-rave-dec19/concepts/`. R05 uses live and half-bar delayed portraits exchanging particles. I03 hides an XLR socket beneath fractured glass and an eye reflection. Wait for visual feedback before any implementation.
+- **2026-12-19 · R05 and I03 picked for stills** User requested one concept image first and a short description for each of the double portrait and the extreme close-up. Preview only. No scene build yet.
 - **2026-12-19 · Selection pending** Delivered I01–I04, R01–R11 and X01. See `agents/research/_adhoc/rave_live_2026-12-19.md`. Exact antenna cue during Camo & Krooked remains unconfirmed. Await reference IDs or a timestamp. No app or camera changes.
 - **ivy_live complete** Five performance images and two film stills in `scratchpad/av-rave-dec19/ivy/`. Credits and shows in `agents/research/_adhoc/ivy_lab_live_2026-12-19.md`. User withdrew a misdirected UI message. Continue only the visual selection.
 - **2026-12-19 · New reference search** Park 04 + 06 without building. User wants strange Ivy Lab visuals and at least ten large rave references, especially Camo & Krooked at Let It Roll and electrical antenna imagery. ivy_live (Sol high) handles Ivy Lab. Lead checks rave recordings and stage sources.
