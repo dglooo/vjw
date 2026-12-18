@@ -52,6 +52,11 @@ function paint(kind: WorldPlace['kind'], body: string, key: InstanceType<typeof 
           v=instanceMatrix*v;
           dimensions=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
         #endif
+        ${side === T.DoubleSide ? `
+          // Ease both ridge flanks into the same mist as the front and rear edges.
+          float flank=abs(v.x)/((12.5-v.z)*1.04);
+          v.y=mix(v.y,-2.,smoothstep(.63,.99,flank));
+        ` : ''}
         p=(modelMatrix*v).xyz;
         n=normal;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
