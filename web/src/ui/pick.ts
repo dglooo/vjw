@@ -6,7 +6,7 @@ import type { EffectDef } from '../fx/types'
 /** The categories, in the picker's order. */
 export const CATS = { background: 'Background', camera: 'Camera', text: 'Text', frame: 'Frame', video: 'Video' } as const
 export type Cat = keyof typeof CATS
-const BY_ID: Readonly<Record<string, Cat>> = { 'native/camera': 'camera', 'native/outline': 'camera', 'native/face-cuts': 'camera', 'native/echo-skin': 'camera', 'native/text': 'text', 'native/frame': 'frame', 'native/video': 'video' }
+const BY_ID: Readonly<Record<string, Cat>> = { 'native/camera': 'camera', 'native/outline': 'camera', 'native/face-cuts': 'camera', 'native/echo-skin': 'camera', 'native/dead-signal': 'camera', 'native/text': 'text', 'native/frame': 'frame', 'native/video': 'video' }
 /** A generator's category: the camera, text, frame and video natives by id; every other generator draws a background. */
 export const categoryOf = (d: Pick<EffectDef, 'id'>): Cat => BY_ID[d.id] ?? 'background'
 
