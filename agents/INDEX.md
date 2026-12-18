@@ -153,7 +153,7 @@
 - `agents/research/_adhoc/scene_3d_gaps_2026-12-17.md` — 3D scene capabilities, Model constraints, shared depth and camera gaps at 127645f. Current.
 - `thoughts/spec_world3d.md` — World3D scope and R1–R6, 2026-12-17.
 - `agents/research/research_donor_world3d.md` — World3D local reuse and persistence, 2026-12-17.
-- `agents/research/world3d_roadmap_2026-12-17.md` — Eight directions, estimate, six scene ideas. Deferred by user.
+- `agents/research/world3d_roadmap_2026-12-17.md` — Eight directions, original foundation estimate and scene ideas. §6 updated 2026-12-18 with integrated features, separate studies and remaining work.
 - `agents/creative-director/creative_world3d.md` — Night Shift S2, 2026-12-17.
 - `agents/system-designer/design_world3d.md` — S2 A/B World layer.
 - `agents/architecture-skeptic/skeptic_world3d.md` — World3D independent challenge and recheck.

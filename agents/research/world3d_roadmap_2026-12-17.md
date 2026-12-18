@@ -1,11 +1,12 @@
 ## TL;DR
-Backlog only. On 2026-12-17 the user deferred implementation.
-Start with one editable world, camera, shared lights and GLB import. Prove the look with a short shot before building the editor.
-Allow roughly 15–27 engineering days for the first usable version, including a 2–4 day prototype. Re-estimate after measuring it.
-Keep advanced materials, atmospheric effects, simulation, procedural worlds and AI direction as follow-up choices.
+The World editor now shares depth, camera and lights across objects and supports local GLB import.
+The next two proposed editor features are per-model materials with wet reflections, followed by AI-directed camera shots set to music.
+The user wants to revisit the tools before commissioning more scenes. See §6 for the current status.
+Sections 1–5 preserve the original 17 December assessment. The 15–27 day estimate covered the first release only.
 
 ## Freshness
-2026-12-17, static review on dev 127645f. No runtime benchmark. Sources include thoughts/spec_veejay_wizard.md §5, thoughts/spec_gpu3d.md, thoughts/spec_gpu_engine.md R1–R5, thoughts/spec_world3d.md §1–2 and agents/research/_adhoc/scene_3d_gaps_2026-12-17.md §1–3. The World3D spec is a draft. No architecture or schedule has been approved.
+2026-12-18, lead status update for feature/world3d at 4b1a2da. See §6 for the separate editor and prototype reviews.
+2026-12-17, original static review on dev 127645f. Sources include thoughts/spec_veejay_wizard.md §5, thoughts/spec_gpu3d.md, thoughts/spec_gpu_engine.md R1–R5, thoughts/spec_world3d.md §1–2 and agents/research/_adhoc/scene_3d_gaps_2026-12-17.md §1–3.
 
 ## §1 What exists
 - Reuse inventory in agents/research/research_donor_world3d.md §1–3. Wolf.glb is bundled under CC0. Existing scene documents use IndexedDB. Session-only dropped files cannot guarantee recovery after reload. Export needs a way to carry model bytes or relink them.
@@ -50,3 +51,15 @@ The largest uncertainties are GPU resource lifetime, model complexity and portab
 Refresh the donor and live integration findings against the active branch. Compare ways to contain a 3D world in G while preserving flat layers. Use the Tier 3 design and review process before the spike.
 Proposed visual test for CHROME BEAST uses an existing animal and a foreground structure. Show a wide shot, an occlusion reversal and a close-up under warm key and cool rim. Defer fracture. Check the camera on phrase boundaries and in silence.
 Measure frame times on M4 in Chrome at a recorded resolution and scale. Target 60 fps, report p50 and p95, and keep all light changes inside the existing flash rules. Show the user several frames before committing to the full build.
+
+## §6 Status on 2026-12-18
+| Direction from §2 | What the operator can use today | What remains |
+|---|---|---|
+| 1, 2, 4, 5 · Foundation | The G/L World layer supports shared depth, object controls, camera A/B travel, key and fill lights, local GLB animation and reload. | Final user review of the integrated editor. |
+| 3 · Materials and reflections | World preserves the original model. The separate study shows chrome, copper, obsidian and a moving reflection on a wet floor. | Confirm the look. Bring the controls, restore, save and export into World. Check GPU cost and cleanup after render failures. |
+| 8 · Camera direction | Wildform Director makes local, music-driven choices within that preset. A separate 16 s World study plays a Codex-authored shot sequence with a simulated drop. | Confirm the camera style. Connect shot timing to the existing music engine in World. Verify preview, stop, manual takeover and revert on a real track. |
+| 4, 6, 7 · Later options | The remaining ideas include volumetric light, fracture on a drop and procedural environments. | Choose these separately. They do not have to delay new scene work. |
+
+The material and camera studies are isolated. Keep Night Shift unchanged. The wet-floor study held 60 fps at 720p on M4, with zero late frames in 3,600. Measured GPU p95 was 8.04 ms against a 5 ms target, with the baseline at 8.05 ms. This leaves a performance question for integration.
+
+The World review covers thoughts/spec_world3d.md §1 and agents/tester/avqa_world3d.md §1–4 at 9cf5bab. See thoughts/spec_world_direction.md §1–2, agents/creative-qa/critique_world_direction.md §1–3 and scratchpad/world-direction/lead-perf/ for the studies at fd98f9c and b26c710. See thoughts/spec_wildform_direction.md §1–2 and agents/tester/test_report_wildform_direction.md §1 at f3ad1bd for the separate preset. Both integrated features still await their final visual reviews.
