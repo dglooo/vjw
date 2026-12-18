@@ -9,6 +9,9 @@ import {open} from './world3d-editor.mjs'
 const {WORLD_URL,WORLD_OUT:out,WORLD_TAKE,WAV} = process.env
 const url = new URL(WORLD_URL)
 assert(url.protocol==='http:' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname))
+const kind = process.env.WORLD_PLACE
+if (kind !== undefined) assert(['city','mountain','planet'].includes(kind),'Invalid WORLD_PLACE')
+const place = kind && {kind,seed:0}
 const clip = process.env.CLIP==='1'
 const take = JSON.parse(readFileSync(WORLD_TAKE,'utf8'))
 assert.equal(take.cue,'phrase8')
@@ -54,14 +57,15 @@ try {
   await page.waitForFunction(()=>window.ctrl()?.pending===false && window.ctrl().runtime?.clips('runner'))
   await field('Finish').selectOption('chrome')
   await field('Ground').selectOption('wet')
-  report.id = await page.evaluate(async direction=>{
-    window.panel.setWorld(1,{...window.world(),direction})
+  report.id = await page.evaluate(async ({direction,place})=>{
+    window.panel.setWorld(1,{...window.world(),direction,...(place && {place})})
     const error = await window.panel.save()
     if (error) throw Error(error)
     return window.edited()
-  },take)
+  },{direction:take,place})
   report.fixture = await state()
   assert.deepEqual(report.fixture.direction,take)
+  assert.deepEqual(report.fixture.place,place)
   await click('Arm saved')
   await click('Close')
   const hold = page.locator('button[aria-label="Hold the scene"]')
