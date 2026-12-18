@@ -52,7 +52,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 **Changed during implementation:** Re-opened S1.4 after the live phrase8 shot turned right beyond the study framing. Inspect both sides of the terrain and the mirrored skyline near +8.2 s in the real take. Slope the two outer flanks of the relief into the ground in the vertex shader. Keep the inner camera landmarks, scene bounds, serialized settings and generated geometry. A CPU ray near an outer ridge tests the original positions. Compare the rendered pixels separately.
 
-### [ ] S2.1 · Prove editor recovery, parallax and portable replay · needs S1.4
+### [x] S2.1 · Prove editor recovery, parallax and portable replay · needs S1.4
 Invoke the `ponytail` skill (full) before writing code.
 
 Add scripts/world-places.mjs using scripts/world3d-editor.mjs and scripts/world-direction.mjs patterns. No production diagnostics. Use WORLD_URL and a separate WORLD_OUT per mode. The lead runs `node scripts/world-places.mjs editor` and `node scripts/world-places.mjs travel`, plus existing `node scripts/world-direction.mjs editor` and `node scripts/world-direction.mjs recovery` separately with the accepted WORLD_TAKE. Assert in the harness. No new Vitest logic for capture.
@@ -91,6 +91,8 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
 | S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
 | S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |
+
+**S2.1 · 8cb3127** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1608 tests. See scratchpad/world-environment/editor/8cb3127/. WORLD_URL=http://127.0.0.1:5288. places_21 c3c4174 merged. Lead ran node scripts/world-places.mjs editor and travel, node scripts/world-direction.mjs editor and recovery, all exit 0. G and L each freed all 119 tracked objects and retained 12 geometries and 5 textures. Twelve portable cases, 150 frames per route, same pose, exposure and ordered shifts in main and Wet views. Real Bunker WAV and accepted 85b180a take via CLIP=1 WORLD_PLACE=<kind> node ../.claude/worktrees/wpe-21/web/scripts/world-direction-file.mjs at bdb45ef/city and af90fd7/{mountain,planet}, each exit 0 and deltaFrames=0. The 13 s reel af90fd7/worlds.mp4 uses edited cuts at frames 83, 166, 218 and 290. No automatic world switching. **Changed during implementation:** The first two travel trials exposed a valid frustum cull and cross-context rounding. Fixed the harness to record culled draws and cap output differences at one level in ≤0.1% of pixels. G had 63, 13, 33 changed pixels out of 921600 after reimport, L had zero. Geometry, shot, gait and pose comparisons remain exact.
 
 **S1.4 return · af90fd7** Lead ran web/ npm run lint && npm run typecheck && npm test, exit 0, 1608 tests, and node ../.claude/worktrees/wpe-14/scratchpad/places/probe.mjs, exit 0. See scratchpad/world-environment/editor/af90fd7/edge-probe for 19 G/L views in Chrome 159.0.8154.108. Check bdb45ef/{mountain,planet}/edge.jpg against af90fd7/{mountain,planet}/edge.jpg and cross.jpg. Ground and reflected slopes follow each other through the turn. City does not use the ridge shader.
 
