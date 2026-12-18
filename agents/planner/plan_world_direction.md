@@ -39,7 +39,7 @@ Restore visibility, uniforms, target, viewport/scissor, clear state, XR, shadows
 Invoke the `ponytail` skill (full) before writing code.
 editor/World.tsx, web/scripts/world-direction.mjs and web/scripts/world-direction-perf.mjs. Reuse Slider, NumberBox, update and panel.setWorld for G/L. Offer Original and three finishes on the selected actor, Original/Wet/Reduced per stage, bounded roughness and strength, visible fallback reason. Use creative §2 and study values for new selections. Omit original fields. Keep one inverse per gesture, separating consecutive drags even within the existing one-second coalescing window. No history for render fallback. T3 Vitest covers undo/redo, save, reload and portable values including omission. Reuse web/scripts/world3d-editor.mjs and wd-finish world-study.mjs patterns for the two runners. Lead executes §1 CP1 including T1–3, T6–8, T12–13. Archive CP1 for CP2 comparison.
 
-### [ ] S2.1 Freeze direction and exchange v1
+### [x] S2.1 Freeze direction and exchange v1
 Invoke the `ponytail` skill (full) before writing code.
 world/direction.ts, world/spec.ts and world/world-direction.exchange.test.ts. Implement design §3 with one strict parser shared by persisted optional direction {cue,keys} and exact reply {v:1,ticket,cue,keys}. Reject over 8192 UTF-8 bytes before parsing. Accept manual or phrase8, 4–10 exact {beat,anchor,yaw,lift,distance,fov} keys. Require ascending integer beats from 0 to 32 inclusive of both ends, offered anchors only, finite yaw −60..60°, lift −0.5..1, distance 0.6..12 lead heights and vertical FOV 25..65°. Reject impossible cast references on import. Never store ticket or preview.
 
