@@ -1,14 +1,38 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as T from 'three'
-import { emptyWorld, parseWorld, type WorldPlace } from './spec'
+import { parseLibrary, type SceneDoc } from '../doc'
+import { codec } from './portable'
+import { emptyWorld, parseWorld, parseWorldEdit, type WorldPlace, type WorldSpec } from './spec'
 import { buildPlace } from './places'
 
 const max = 0xffffffff
 const key = new T.Vector3(4, 3, -2.8)
 
+function scene(world: WorldSpec): SceneDoc {
+  return {
+    v: 1, id: 'place-example', name: 'Place example', star: false,
+    layers: [{ gen: { ref: 'native/world' }, world, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  }
+}
+
 describe('T-I1 World v1 place', () => {
   it('keeps legacy omission and tolerates unrelated outer fields', () => {
     expect(parseWorld({ ...emptyWorld(), future: true })).toStrictEqual(emptyWorld())
+  })
+
+  it('round-trips legacy and edited specs through the library', () => {
+    const legacy = scene(emptyWorld())
+    expect(parseLibrary(JSON.parse(JSON.stringify(legacy)))).toStrictEqual([legacy])
+    const before = legacy.layers[0].world!
+    const after = parseWorldEdit(before, { ...before, place: { kind: 'city', seed: max } })
+    expect(before).not.toHaveProperty('place')
+    const edited = scene(after)
+    expect(parseLibrary(JSON.parse(JSON.stringify({ v: 1, scenes: [edited, legacy] })))).toStrictEqual([edited, legacy])
+    const off = { ...after }
+    delete off.place
+    expect(parseWorldEdit(after, off)).toStrictEqual(before)
+    expect(() => parseWorldEdit(after, { ...after, place: { kind: 'city', seed: max + 1 } })).toThrow(/place.seed/)
+    expect(after.place).toStrictEqual({ kind: 'city', seed: max })
   })
 
   it('rejects malformed settings without editing the source', () => {
@@ -24,6 +48,42 @@ describe('T-I1 World v1 place', () => {
       expect(input.place).toBe(value)
     }
   })
+})
+
+it('T-I2 round-trips a real Wolf bundle with the place and existing World settings', async () => {
+  const fs = 'node:fs'
+  const { readFileSync } = await import(/* @vite-ignore */ fs)
+  const bytes = new Uint8Array(readFileSync('public/models/Wolf.glb'))
+  const wolf = '16ac96339d06f7def9af20d5d9b27622d61e53580dab43970c9edb1bffbe8f84'
+  const before: WorldSpec = {
+    ...emptyWorld(), stage: 'night-shift', assets: [wolf],
+    instances: [{
+      id: 'wolf', role: 'lead', digest: wolf, visible: true, scale: 1, clip: 11,
+      translation: [0, 0, 0], rotation: [0, 0, 0], finish: { kind: 'copper', roughness: .3, strength: .64 },
+    }],
+    ground: { mode: 'wet', roughness: .23, strength: .87 },
+    direction: {
+      cue: 'phrase8',
+      keys: [
+        { beat: 0, anchor: 'lead', yaw: -35, lift: 0, distance: 6, fov: 48 },
+        { beat: 8, anchor: 'lead', yaw: -18, lift: 0, distance: 5, fov: 45 },
+        { beat: 16, anchor: 'lead', yaw: 0, lift: .1, distance: 3, fov: 42 },
+        { beat: 32, anchor: 'eye', yaw: 31, lift: .035, distance: 1, fov: 30 },
+      ],
+    },
+  }
+  const input = { ...before, place: { kind: 'planet', seed: max } } satisfies WorldSpec
+  expect(parseWorldEdit(before, input)).toStrictEqual(input)
+  const file = await codec({ scenes: [scene(input)], blobs: new Map([[wolf, new Blob([bytes])]]) })
+  if (!(file instanceof Blob)) throw Error('Expected a portable file')
+  const imported = await codec(file)
+  if (imported instanceof Blob) throw Error('Expected imported scenes')
+  expect(imported.scenes).toStrictEqual([scene(input)])
+  expect(new Uint8Array(await imported.blobs.get(wolf)!.arrayBuffer())).toStrictEqual(bytes)
+
+  const data = JSON.parse(await file.text())
+  data.scenes[0].layers[0].world.place.seed = max + 1
+  await expect(codec(new Blob([JSON.stringify(data)]))).rejects.toThrow(/world.place.seed/)
 })
 
 // Order is part of the v1 layout, including instanced spires and the sky.

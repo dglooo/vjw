@@ -501,7 +501,8 @@
   gap: 3px;
   color: var(--ink-3);
 }
-.world input[type="number"] {
+.world input[type="number"],
+.world .world-seed {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -512,6 +513,9 @@
   color: var(--ink);
   font: inherit;
   text-align: right;
+}
+.world input.world-seed {
+  width: 12ch;
 }
 .world input[type="number"]::-webkit-inner-spin-button {
   display: none;

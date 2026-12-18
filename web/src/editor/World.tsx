@@ -1,11 +1,16 @@
 import { useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
 import type { SceneId } from '../doc'
+import { rev } from '../edit'
 import { stage } from '../gl/engine'
 import { live, panel } from '../gl/live'
 import { store } from '../store'
-import { duplicateInstance, type Vec3, type WorldFinish, type WorldInstance, type WorldSpec } from '../world/spec'
+import { edits } from '../undo'
+import { duplicateInstance, type Vec3, type WorldFinish, type WorldInstance, type WorldPlace, type WorldSpec } from '../world/spec'
 import { localModel } from '../worldAssets'
 import { WorldDirection } from './WorldDirection'
+
+const places = { city: 'City', mountain: 'Mountain', planet: 'Planet' } as const
+const maxSeed = 0xffffffff
 
 const finishes: WorldFinish[] = [
   { kind: 'chrome', roughness: .12, strength: .62 },
@@ -65,7 +70,7 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
   const control = live(id).world(layer)
   const rt = control?.runtime
   const spec = live(id).doc.layers[layer].world!
-  const { instances, lights, shots, ground } = spec
+  const { instances, lights, shots, ground, place } = spec
   const picker = useRef<HTMLInputElement>(null)
   const action = useRef<Action>('Add GLB')
   const [selected, select] = useState('')
@@ -76,6 +81,10 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
   const item = instances[index]
   const clips = item && rt?.clips(item.id)
   const busy = control?.pending || loading
+  const revision = useSyncExternalStore(store.subscribe, rev)
+  const [seedDraft, setSeedDraft] = useState<{ text: string; revision: number; control: typeof control; rt: typeof rt }>()
+  const seedText = seedDraft?.revision === revision && seedDraft.control === control && seedDraft.rt === rt
+    ? seedDraft.text : undefined
   const gesture = useRef<symbol | undefined>(undefined)
   const status = useSyncExternalStore(store.subscribe, () => rt?.status)
   const active = useSyncExternalStore(store.subscribe, () => rt?.destination ?? 0)
@@ -95,6 +104,19 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
     } catch (e) {
       fail(String(e))
     }
+  }
+
+  function placeReady() {
+    return !!rt && !busy && !control!.pending && rt === control!.runtime && rev() === revision &&
+      store.getSnapshot().edited === id && live(id).world(layer) === control
+  }
+
+  function changePlace(next?: WorldPlace) {
+    if (!placeReady() || (next?.kind === place?.kind && next?.seed === place?.seed)) return
+    update(d => {
+      if (next) d.place = next
+      else delete d.place
+    })
   }
 
   async function load(mode: Action | 'Duplicate', file?: File) {
@@ -176,6 +198,47 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
     {error && <div className="err" role="alert">{error}</div>}
     {control.issues.get('') && <div className="err">{control.issues.get('')}</div>}
     {missing && <div className="err" role="alert">{control.issues.get(item.id)}</div>}
+    <label className="world-line">Place
+      <select aria-label="Place" disabled={busy || !rt} value={place?.kind ?? ''} onChange={e => {
+        const kind = e.currentTarget.value as WorldPlace['kind'] | ''
+        changePlace(kind ? { kind, seed: place?.seed ?? 0 } : undefined)
+      }}>
+        <option value="">Off</option>
+        {Object.entries(places).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}
+      </select>
+    </label>
+    {place && <div className="world-actions">
+      <label className="world-line">Seed
+        <input className="world-seed" type="text" inputMode="numeric" disabled={busy || !rt}
+          value={seedText ?? place.seed}
+          onFocus={e => e.currentTarget.select()}
+          onChange={e => setSeedDraft({ text: e.currentTarget.value, revision, control, rt })}
+          onKeyDown={e => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
+              e.preventDefault()
+              e.stopPropagation()
+              setSeedDraft(undefined)
+              if (e.shiftKey) edits.redo()
+              else edits.undo()
+            }
+          }}
+          onBlur={e => {
+            setSeedDraft(undefined)
+            // The G navigation can switch owner or undo after the input loses focus.
+            if (seedText === undefined || !placeReady() ||
+              (e.relatedTarget instanceof Element && e.relatedTarget.closest('.world-nav'))) return
+            const seed = Number(seedText)
+            if (!/^\d+$/.test(seedText) || seed > maxSeed) {
+              fail('Seed must be a whole number from 0 to 4294967295.')
+              return
+            }
+            fail('')
+            changePlace({ ...place, seed })
+          }} />
+      </label>
+      <button disabled={busy || !rt} onClick={() => changePlace({ ...place, seed: (place.seed + 1) >>> 0 })}>Vary</button>
+    </div>}
     {item && <>
       <div className="world-actions">
         {instances.map((model, i) => <button key={model.id} aria-pressed={index === i} onClick={() => select(model.id)}>
