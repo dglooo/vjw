@@ -649,6 +649,18 @@ export async function startCamera() {
   if (id && !store.getSnapshot().camera) await selectCamera(id)
 }
 
+const OSMO_ACTION_6 = /\bosmo\s*action\s*6(?!\d)/i
+
+export function cameraConstraints(id: string, label = ''): MediaTrackConstraints {
+  const fullHD = OSMO_ACTION_6.test(label)
+  return {
+    deviceId: { exact: id },
+    width: { ideal: fullHD ? 1920 : 1280 },
+    height: { ideal: fullHD ? 1080 : 720 },
+    frameRate: { ideal: 30 },
+  }
+}
+
 let selGen = 0 // K-7: selectCamera's generation, as rvcGen is the rVFC chain's
 /** K-7: the last call wins. Each call begins with resetStream(); after each await a superseded call stops its own
  *  tracks and resolves, its errors (the AbortError of an interrupted play()) dropped. A failure never throws (D7): its
@@ -677,9 +689,14 @@ export async function selectCamera(sel: string | 'off' | File) {
       video.src = clipUrl
     } else {
       mirror = true
-      const ms = await navigator.mediaDevices.getUserMedia({
-        video: { deviceId: { exact: sel }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-      })
+      const media = navigator.mediaDevices
+      let label = store.getSnapshot().cameras.find((d) => d.id === sel)?.label
+      if (!label) {
+        const devices = await media.enumerateDevices().catch(() => [])
+        if (gen !== selGen) return
+        label = devices.find((d) => d.kind === 'videoinput' && d.deviceId === sel)?.label
+      }
+      const ms = await media.getUserMedia({ video: cameraConstraints(sel, label) })
       if (gen !== selGen) return ms.getTracks().forEach((t) => t.stop()) // superseded: its own tracks stop
       const t = ms.getVideoTracks()[0]
       t.onended = () => {
@@ -692,6 +709,12 @@ export async function selectCamera(sel: string | 'off' | File) {
       camSource.caps = t.getCapabilities()
       console.info('camera', camSource.settings) // as selectDevice logs its track's settings
       video.srcObject = ms
+      // Permission can hide the saved camera's label until its track opens. Keep playback independent of the upgrade.
+      if (!label && OSMO_ACTION_6.test(t.label) && (camSource.settings.width !== 1920 || camSource.settings.height !== 1080)) {
+        void t.applyConstraints(cameraConstraints(sel, t.label)).then(() => {
+          if (gen === selGen && video.srcObject === ms) camSource.settings = t.getSettings()
+        }).catch(() => undefined)
+      }
     }
     await video.play()
   } catch (e) {
