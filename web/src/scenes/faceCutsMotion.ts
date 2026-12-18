@@ -35,6 +35,9 @@ export function faceCutsMotion() {
     }
     // Move into a single portrait, hold it still, then separate the pieces again.
     const join = smooth(age / .52) * (1 - smooth((age - 1.06) / .72))
-    return { groups, time, trigger, join }
+    // On the second edit of each four, two windows briefly slide over their neighbours.
+    const t = time - groups[1].at
+    const overlap = smooth(t / .09) * (1 - smooth((t - .21) / .23))
+    return { groups, time, trigger, join, overlap }
   }
 }

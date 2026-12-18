@@ -11,15 +11,15 @@ import { smooth } from './flight'
 // rank, x, y, width, height, feature, offset from feature (eye spans), magnification, print density
 const cuts = [
   [ 4, .055, .592, .046, .184, 0, -.22,  .85, .54, .62],
-  [ 6, .163, .397, .071, .316, 0, -.28, -.21, .48, .81],
-  [ 1, .292, .472, .095, .657, 0,  .00,  .09, .59, 1],
+  [ 6, .163, .397, .071,  .75, 0, -.23, -.08, .48, .81],
+  [ 1, .292, .500, .095, 1.00, 0,  .00,  .09, .59, 1],
   [11, .371, .272, .028, .355, 0,  .19,  .10, .52, .67],
   [ 3, .430, .735, .074, .286, 3,  .01,  .03, .75, .90],
   [ 7, .440, .341, .056, .183, 1, -.09, -.25, .72, .76],
-  [ 8, .580, .577, .083, .523, 2,  .04, -.07, .60, .96],
+  [ 8, .580, .577, .083,  .75, 2,  .04, -.07, .60, .96],
   [10, .688, .696, .046, .175, 3,  .36,  .08, .67, .68],
   [ 2, .733, .296, .092, .408, 1,  .00,  .11, .52, 1],
-  [ 9, .845, .590, .077, .341, 1,  .15,  .77, .43, .80],
+  [ 9, .845, .500, .077, 1.00, 3,  .32,  .82, .26, .80], // pull back below the mouth to include the shoulders
   [12, .900, .776, .024, .260, 3, -.24,  .19, .62, .75],
   [ 5, .943, .395, .057, .213, 1,  .29, -.26, .55, .82],
 ]
@@ -85,7 +85,7 @@ export const faceCuts: NativeDef = {
       hidden: () => !cam.live || !cam.video || !cam.w || !cam.h,
       dispose: release,
       draw(f, v) {
-        const { groups, time, join } = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass)
+        const { groups, time, join, overlap } = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass)
         const count = Math.min(cuts.length, Math.max(3, Math.round(+v.strips)))
         const mirror = cam.xf[0] < 0, dx = (mirror ? -1 : 1) * cam.h / cam.w
         const aspect = dx * f.width / f.height
@@ -114,20 +114,24 @@ export const faceCuts: NativeDef = {
           const group = groups[(rank - 1) % groups.length]
           const shutter = smooth((time - group.at) / .16)
           const shift = [0, .082, -.063, .036][group.take] * (rank % 3 ? 1 : -1)
-          const h = Math.min(.98, height * +v.height * (1 - shift * 1.5))
+          // Tall prints keep their full aperture even at the bottom of a shutter dip.
+          const tall = height >= .75
+          const h = Math.min(1, height * +v.height * (tall ? 1 : 1 - shift * 1.5))
+          const slide = rank === 6 ? .071 : rank === 2 && count >= 9 ? .052 : 0
           const b = Math.min(width * +v.width, .72 * h * f.height / f.width)
           const cyNow = fit(cy + shift, h / 2)
           const [ax, ay] = features[feature]
           const j = 4 * i
-          box[j] = mix(cx, (i + .5) / count, join)
+          box[j] = mix(cx + slide * overlap, (i + .5) / count, join)
           box[j + 1] = mix(cyNow, .5, join)
           box[j + 2] = mix(b, 1 / count + 1 / f.width, join)
-          box[j + 3] = mix(h * (.8 + .2 * shutter), 1, join)
+          box[j + 3] = mix(tall ? h : h * (.8 + .2 * shutter), 1, join)
           // Fit the entire moving aperture before sampling, including during the join.
           const bw = box[j + 2] * Math.abs(aspect), bh = box[j + 3]
           const z = Math.min(1 / bw, 1 / bh, span / (lens * zoom * (1 + shift * 2)))
-          crop[j] = fit(ax + (u + shift) * dx * span, bw * z / 2)
-          crop[j + 1] = fit(ay + (w - shift) * span, bh * z / 2)
+          const pan = shift * (1 - .6 * follow) // keep a tracked feature inside its narrow slit
+          crop[j] = fit(ax + (u + pan) * dx * span, bw * z / 2)
+          crop[j + 1] = fit(ay + (w - pan) * span, bh * z / 2)
           crop[j + 2] = z
           crop[j + 3] = density * (.43 + .57 * shutter)
           i++

@@ -19,3 +19,20 @@ test('one shutter group per accent, no rolls on held drums or during a portrait'
   expect(tick(0, 0, 0, 1).trigger).toBe('drop')
   for (let i = 0; i < 80; i++) expect(tick(0, 0, 0, 1).trigger).toBe('')
 })
+
+test('overlap follows only the second accepted shutter and releases even on a held hit', () => {
+  const step = faceCutsMotion()
+  const tick = (cut = 0) => step(.05, 150, cut, 0, 0, 0, 0).overlap
+  expect(tick(1)).toBe(0)
+  tick()
+  expect(tick(1)).toBe(0) // too soon for a second edit
+  for (let i = 0; i < 6; i++) expect(tick()).toBe(0)
+  expect(tick(1)).toBe(0)
+  expect(tick(1)).toBeGreaterThan(0)
+  expect(tick(1)).toBe(1)
+  for (let i = 0; i < 8; i++) tick(1)
+  expect(tick()).toBe(0)
+  tick(1)
+  tick()
+  expect(tick()).toBe(0)
+})
