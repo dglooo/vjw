@@ -185,3 +185,4 @@
 - `thoughts/brief_riptide.md` — Storm wave, orca and local Full Send drop for the second scene.
 - `agents/tester/test_report_wildform_direction.md` — Wildform Director integration AV QA, 12 measured checks.
 - `thoughts/brief_mantis.md` — Mechanical mantis, neurofunk movement and real file preview on Bunker.
+- `agents/research/_adhoc/mantis_audio_2026-12-18.md` — Mantis native music path, analyser switch, timed strokes and observed Bunker cues.
