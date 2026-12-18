@@ -8,6 +8,18 @@ export interface Shot {
   fov: number
 }
 
+export interface WorldFinish {
+  kind: 'chrome' | 'copper' | 'obsidian'
+  roughness: number
+  strength: number
+}
+
+export interface WorldGround {
+  mode: 'wet' | 'reduced'
+  roughness: number
+  strength: number
+}
+
 export interface WorldInstance {
   id: string
   digest: string
@@ -17,6 +29,7 @@ export interface WorldInstance {
   visible: boolean
   clip?: number
   role?: 'lead' | 'runner'
+  finish?: WorldFinish
 }
 
 export interface WorldSpec {
@@ -30,6 +43,7 @@ export interface WorldSpec {
     fill: { color: string; intensity: number }
     key: { color: string; intensity: number; direction: Vec3 }
   }
+  ground?: WorldGround
 }
 
 const MAX_INSTANCES = 2
@@ -45,6 +59,17 @@ function fail(at: string, reason: string): never {
 function obj(x: unknown, at: string): Record<string, unknown> {
   if (x === null || typeof x !== 'object' || Array.isArray(x)) fail(at, 'expected an object')
   return x as Record<string, unknown>
+}
+
+function exactObj(x: unknown, at: string, keys: readonly string[]): Record<string, unknown> {
+  const o = obj(x, at)
+  for (const key of Reflect.ownKeys(o)) {
+    if (typeof key !== 'string' || !keys.includes(key)) fail(`${at}.${String(key)}`, 'unknown field')
+  }
+  for (const key of keys) {
+    if (!Object.hasOwn(o, key)) fail(`${at}.${key}`, 'required field')
+  }
+  return o
 }
 
 function num(x: unknown, at: string, min: number, max: number): number {
@@ -78,6 +103,26 @@ function light(x: unknown, at: string): WorldSpec['lights']['fill'] {
   return {
     color: str(o.color, `${at}.color`, COLOR, 'a #RRGGBB colour'),
     intensity: num(o.intensity, `${at}.intensity`, 0, 100),
+  }
+}
+
+function finish(x: unknown, at: string): WorldFinish {
+  const { kind, roughness, strength } = exactObj(x, at, ['kind', 'roughness', 'strength'])
+  if (kind !== 'chrome' && kind !== 'copper' && kind !== 'obsidian') fail(`${at}.kind`, 'expected chrome, copper or obsidian')
+  return {
+    kind,
+    roughness: num(roughness, `${at}.roughness`, 0.04, 1),
+    strength: num(strength, `${at}.strength`, 0, 2),
+  }
+}
+
+function ground(x: unknown, at: string): WorldGround {
+  const { mode, roughness, strength } = exactObj(x, at, ['mode', 'roughness', 'strength'])
+  if (mode !== 'wet' && mode !== 'reduced') fail(`${at}.mode`, 'expected wet or reduced')
+  return {
+    mode,
+    roughness: num(roughness, `${at}.roughness`, 0, 1),
+    strength: num(strength, `${at}.strength`, 0, 1),
   }
 }
 
@@ -119,6 +164,7 @@ export function parseWorld(x: unknown, at = 'world'): WorldSpec {
       roles.add(o.role)
       instance.role = o.role
     }
+    if (o.finish !== undefined) instance.finish = finish(o.finish, `${path}.finish`)
     return instance
   })
   if (!Array.isArray(o.shots) || o.shots.length !== 2) fail(`${at}.shots`, 'expected shot A and shot B')
@@ -134,6 +180,7 @@ export function parseWorld(x: unknown, at = 'world'): WorldSpec {
       fill: light(lights.fill, `${at}.lights.fill`),
       key: { ...light(key, `${at}.lights.key`), direction },
     },
+    ...(o.ground === undefined ? {} : { ground: ground(o.ground, `${at}.ground`) }),
   }
 }
 
