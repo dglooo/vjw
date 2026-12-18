@@ -58,7 +58,7 @@ try {
     const page = await browser.newPage({viewport:{width:1280,height:720}})
     page.on('pageerror',e=>errors.push(String(e)))
     page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()) })
-    await page.route(/^https?:/, route=>{
+    await page.route(/^https?:/, async route=>{
       const req = route.request(), u = new URL(req.url())
       if (u.origin !== url.origin || req.method() !== 'GET') return route.abort()
       if (u.pathname === '/wd-cost') return route.fulfill({contentType:'text/html',body:'<!doctype html><canvas id="stage"></canvas>'})
