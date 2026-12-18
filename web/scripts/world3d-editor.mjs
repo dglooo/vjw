@@ -2,7 +2,45 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
-async function open(page, origin, out) {
+import { readFileSync } from 'node:fs'
+
+export function mapped() {
+  // Test-only variant of bundled CC0 Wolf with two PNG maps and UVs.
+  const src = readFileSync('public/models/Wolf.glb')
+  const n = src.readUInt32LE(12),
+    json = JSON.parse(src.subarray(20, n + 20))
+  const parts = [src.subarray(n + 28)]
+  function add(bytes) {
+    const byteOffset = json.buffers[0].byteLength
+    const padding = Buffer.alloc((4 - (bytes.length % 4)) % 4)
+    parts.push(bytes, padding)
+    json.buffers[0].byteLength += bytes.length + padding.length
+    return json.bufferViews.push({ buffer: 0, byteOffset, byteLength: bytes.length }) - 1
+  }
+  const p = json.meshes[0].primitives[0],
+    count = json.accessors[p.attributes.POSITION].count
+  p.attributes.TEXCOORD_0 =
+    json.accessors.push({ bufferView: add(Buffer.alloc(8 * count)), componentType: 5126, count, type: 'VEC2' }) - 1
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAFElEQVR4nGP8+/cvAwywMCAB3BwAld4DBcDnDcoAAAAASUVORK5CYII=',
+    'base64',
+  )
+  json.images = [0, 1].map(() => ({ mimeType: 'image/png', bufferView: add(png) }))
+  json.textures = [{ source: 0 }, { source: 1 }]
+  const mat = json.materials[p.material].pbrMetallicRoughness
+  mat.baseColorTexture = { index: 0 }
+  mat.metallicRoughnessTexture = { index: 1 }
+  const raw = Buffer.from(JSON.stringify(json))
+  const text = Buffer.concat([raw, Buffer.alloc((4 - (raw.length % 4)) % 4, 32)])
+  const hd = Buffer.from(src.subarray(0, 20)),
+    bin = Buffer.from(src.subarray(n + 20, n + 28))
+  bin.writeUInt32LE(json.buffers[0].byteLength)
+  hd.writeUInt32LE(text.length, 12)
+  hd.writeUInt32LE(28 + text.length + json.buffers[0].byteLength, 8)
+  return Buffer.concat([hd, text, bin, ...parts])
+}
+
+export async function open(page, origin, out) {
   await page.goto(origin)
   page.setDefaultTimeout(15000)
   const snap = name => page.screenshot({ path: join(out, name + '.png') })
@@ -43,7 +81,7 @@ async function open(page, origin, out) {
   return { state, btn, field, click, snap, set, setup }
 }
 
-export async function imports(page, origin, out, mapped) {
+export async function imports(page, origin, out, mapped, withLook = false) {
   const { state, btn, field, click, snap, set, setup } = await open(page, origin, out)
   const glb = { name: 'Wolf.glb', mimeType: 'model/gltf-binary', buffer: mapped }
   await page.route('**/mapped.glb', r => r.fulfill({ body: mapped, contentType: glb.mimeType }))
@@ -79,6 +117,15 @@ export async function imports(page, origin, out, mapped) {
   const first = await state()
   assert.notEqual(first.shots[0].radius, 6)
   await field('Clip').selectOption('3')
+  if (withLook) {
+    await field('Finish').selectOption('obsidian')
+    await field('Ground').selectOption('wet')
+    await click('Close')
+    await page.keyboard.press('l')
+    await set('Ground roughness', .53)
+    await page.keyboard.press('g')
+    await field('Finish').waitFor()
+  }
   assert.equal(await page.evaluate(() => window.panel.save()), null)
   const sourceID = await page.evaluate(() => window.edited())
   await page.evaluate(() => {
@@ -92,6 +139,7 @@ export async function imports(page, origin, out, mapped) {
   await dropped('wolf')
   await page.waitForFunction(() => window.world()?.instances.length === 2)
   assert.equal((await state()).assets.length, 1)
+  if (withLook) await field('Finish').selectOption('copper')
   await set('Position X', 1.4)
   const second = await state()
   await picker('Replace', { name: 'broken.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from('not a GLB') })
@@ -109,6 +157,10 @@ export async function imports(page, origin, out, mapped) {
   await field('Clip').selectOption('11')
   await set('Lens °', 53)
   const draft = await state()
+  if (withLook) {
+    assert.deepEqual(draft.instances.map(i => i.finish?.kind), ['obsidian','copper'])
+    assert.deepEqual(draft.ground, {mode:'wet',roughness:.53,strength:.87})
+  }
   assert.equal(draft.instances[1].translation[0], 1.4)
   assert.equal(draft.instances[1].id, second.instances[1].id)
   assert(await page.evaluate(() => window.playing() && window.drops === 0 && !window.sourceName()))
@@ -171,7 +223,7 @@ export async function imports(page, origin, out, mapped) {
   assert(await page.evaluate(() => window.world().instances.every(i => window.ctrl().runtime.clips(i.id)?.length)))
   assert.deepEqual(await state(), pair)
   return {
-    replacementWallMs,
+    replacementWallMs, ...(withLook ? { draft, pair } : {}),
     picker: true,
     drop: true,
     rollback: true,

@@ -3,8 +3,14 @@ import type { SceneId } from '../doc'
 import { stage } from '../gl/engine'
 import { live, panel } from '../gl/live'
 import { store } from '../store'
-import { duplicateInstance, type Vec3, type WorldInstance, type WorldSpec } from '../world/spec'
+import { duplicateInstance, type Vec3, type WorldFinish, type WorldInstance, type WorldSpec } from '../world/spec'
 import { localModel } from '../worldAssets'
+
+const finishes: WorldFinish[] = [
+  { kind: 'chrome', roughness: .12, strength: .62 },
+  { kind: 'copper', roughness: .30, strength: .64 },
+  { kind: 'obsidian', roughness: .10, strength: 1.48 },
+]
 
 type Action = 'Add GLB' | 'Replace' | 'Relink'
 type Control = { label: string; value: number; min: number; max: number; step: number; change(n: number): void }
@@ -25,10 +31,10 @@ function NumberBox({ label, value, min, max, step, change }: Control) {
     }} />
 }
 
-function Slider(props: Control & { span?: number }) {
+function Slider(props: Control & { span?: number; caption?: string }) {
   const { label, min, max, step, value, change, span = max } = props
   return <div className="world-slider">
-    <span>{label}</span>
+    <span>{props.caption ?? label}</span>
     <input type="range" aria-label={label + ' slider'} min={min} max={Math.max(value, span)} step={step}
       value={value} onChange={e => change(e.target.valueAsNumber)} />
     <NumberBox {...props} />
@@ -58,7 +64,7 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
   const control = live(id).world(layer)
   const rt = control?.runtime
   const spec = live(id).doc.layers[layer].world!
-  const { instances, lights, shots } = spec
+  const { instances, lights, shots, ground } = spec
   const picker = useRef<HTMLInputElement>(null)
   const action = useRef<Action>('Add GLB')
   const [selected, select] = useState('')
@@ -69,6 +75,8 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
   const item = instances[index]
   const clips = item && rt?.clips(item.id)
   const busy = control?.pending || loading
+  const gesture = useRef<symbol | undefined>(undefined)
+  const status = useSyncExternalStore(store.subscribe, () => rt?.status)
   const active = useSyncExternalStore(store.subscribe, () => rt?.destination ?? 0)
   const moving = useSyncExternalStore(store.subscribe, () => rt?.traveling ?? false)
   if (!control) return <div className="err">World unavailable. Check the scene errors.</div>
@@ -79,7 +87,7 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
     try {
       const next = structuredClone(live(id).doc.layers[layer].world!)
       write(next)
-      panel.setWorld(layer, next, key)
+      panel.setWorld(layer, next, key && (gesture.current ?? key))
       fail('')
     } catch (e) {
       fail(String(e))
@@ -132,6 +140,11 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
   if (missing) actions.push('Relink')
   const name = spec.stage === 'night-shift' ? 'Night Shift' : 'World'
   return <div className="world" aria-label="World controls" role="group"
+    onFocusCapture={() => { gesture.current = Symbol() }}
+    onPointerDownCapture={() => { gesture.current = Symbol() }}
+    onKeyDownCapture={e => {
+      if (!e.repeat && e.target instanceof HTMLInputElement && e.target.type === 'range') gesture.current = Symbol()
+    }}
     onDragOver={e => {
       if (e.dataTransfer.types.includes('Files')) {
         e.preventDefault()
@@ -156,6 +169,7 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
       }}>{mode}</button>)}
     </div>
     <span>Drop a GLB here to {drop === 'Add GLB' ? 'add a model' : drop.toLowerCase() + ' the selected model'} · 8 MiB max</span>
+    {status && <div className="err" role="status">{status}</div>}
     {error && <div className="err" role="alert">{error}</div>}
     {control.issues.get('') && <div className="err">{control.issues.get('')}</div>}
     {missing && <div className="err" role="alert">{control.issues.get(item.id)}</div>}
@@ -183,12 +197,46 @@ export function World({ id, layer }: { id: SceneId; layer: number }) {
           {clips?.map((clip, i) => <option key={i} value={i}>{clip || `Clip ${i + 1}`}</option>)}
         </select>
       </label>
+      <label className="world-line">Finish
+        <select aria-label="Finish" value={item.finish?.kind ?? ''} onChange={e => update(d => {
+          const preset = finishes.find(f => f.kind === e.target.value)
+          if (preset) d.instances[index].finish = { ...preset }
+          else delete d.instances[index].finish
+        })}>
+          <option value="">Original</option>
+          {finishes.map(({ kind }) => <option key={kind} value={kind}>{kind[0].toUpperCase() + kind.slice(1)}</option>)}
+        </select>
+      </label>
+      {item.finish && <>
+        <Slider label="Finish roughness" caption="Roughness" min={.04} max={1} step={.01} value={item.finish.roughness}
+          change={n => update(d => { d.instances[index].finish!.roughness = n }, item.id + '/roughness')} />
+        <Slider label="Finish strength" caption="Strength" min={0} max={2} step={.01} value={item.finish.strength}
+          change={n => update(d => { d.instances[index].finish!.strength = n }, item.id + '/strength')} />
+      </>}
       <Vector label="Position" value={item.translation} change={(v, i) =>
         update(d => { d.instances[index].translation = v }, item.id + '/position/' + i)} />
       <Vector label="Rotate °" angle value={item.rotation} change={(v, i) =>
         update(d => { d.instances[index].rotation = v }, item.id + '/rotation/' + i)} />
       <Slider label="Scale" value={item.scale} min={.01} max={100} span={4} step={.01}
         change={n => update(d => { d.instances[index].scale = n }, item.id + '/scale')} />
+    </>}
+
+    <label className="world-line">Ground
+      <select aria-label="Ground" value={ground?.mode ?? ''} onChange={e => update(d => {
+        const mode = e.target.value
+        if (mode === 'wet' || mode === 'reduced') d.ground = { roughness: .23, strength: .87, ...ground, mode }
+        else delete d.ground
+      })}>
+        <option value="">Original</option>
+        <option value="wet">Wet</option>
+        <option value="reduced">Reduced</option>
+      </select>
+    </label>
+    {ground?.mode === 'wet' && <>
+      <Slider label="Ground roughness" caption="Roughness" min={0} max={1} step={.01} value={ground.roughness}
+        change={n => update(d => { d.ground!.roughness = n }, 'ground/roughness')} />
+      <Slider label="Ground strength" caption="Strength" min={0} max={1} step={.01} value={ground.strength}
+        change={n => update(d => { d.ground!.strength = n }, 'ground/strength')} />
     </>}
 
     <div className="world-title">

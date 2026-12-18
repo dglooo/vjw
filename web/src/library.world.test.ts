@@ -141,7 +141,7 @@ it('T5 rejects oversized files before reads and incomplete Worlds before export'
   expect(() => lib.exportScene(scene('x'))).toThrow(/bundle/)
 })
 
-it('T4/T5 imports shared Wolf bytes in one transaction and rejects tampering or a bad last row', async () => {
+it('T3/T4/T5 imports shared Wolf bytes in one transaction and rejects tampering or a bad last row', async () => {
   const fsId = 'node:fs'
   const { readFileSync } = await import(/* @vite-ignore */ fsId)
   const bytes = new Uint8Array(readFileSync('public/models/Wolf.glb'))
@@ -150,7 +150,10 @@ it('T4/T5 imports shared Wolf bytes in one transaction and rejects tampering or 
   const a = structuredClone(scene('a'))
   a.layers[0].world.assets = [key]
   a.layers[0].world.instances[0].digest = key
-  const saved = [a, { ...a, id: 'b' }]
+  const b = structuredClone({ ...a, id: 'b' })
+  b.layers[0].world.instances[0].finish = { kind: 'obsidian', roughness: .1, strength: 1.48 }
+  b.layers[0].world.ground = { mode: 'wet', roughness: .23, strength: .87 }
+  const saved = [a, b]
   const commit = vi.fn(async () => {})
   const db = { ...createSceneDb(), all: async () => saved, blob: async () => new Blob([bytes]), commit }
   const open = () => createLibrary(db, { getItem: () => '1', setItem() {} }, vi.fn(), undefined, undefined,
@@ -173,6 +176,10 @@ it('T4/T5 imports shared Wolf bytes in one transaction and rejects tampering or 
   expect(commit).toHaveBeenCalledTimes(1)
   expect(commit).toHaveBeenCalledWith(target.all(), new Map([[key, expect.any(Blob)]]))
   expect(target.all()).toMatchObject(saved)
+  for (const doc of saved) {
+    const reloaded = target.get(doc.id)!.layers[0].world
+    expect(reloaded).toStrictEqual(doc.layers[0].world)
+  }
 })
 
 it('T5 refuses an export above 128 MiB including base64 expansion before reading GLBs', async () => {

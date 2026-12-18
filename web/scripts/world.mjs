@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { chromium } from 'playwright-core'
 import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mapped } from './world3d-editor.mjs'
+import { writeFileSync, mkdirSync } from 'node:fs'
 import { cpus, arch, totalmem } from 'node:os'
 
 const mode = process.argv[2]
@@ -22,42 +23,6 @@ mkdirSync(out, { recursive: true })
 const save = (name, data) => writeFileSync(out + '/' + name + '.json', JSON.stringify(data, null, 2))
 const base = new URL(process.env.WORLD_URL ?? 'http://127.0.0.1:5288').origin
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-function mapped() {
-  // Test-only variant of bundled CC0 Wolf with two PNG maps and UVs.
-  const src = readFileSync('public/models/Wolf.glb')
-  const n = src.readUInt32LE(12),
-    json = JSON.parse(src.subarray(20, n + 20))
-  const parts = [src.subarray(n + 28)]
-  function add(bytes) {
-    const byteOffset = json.buffers[0].byteLength
-    const padding = Buffer.alloc((4 - (bytes.length % 4)) % 4)
-    parts.push(bytes, padding)
-    json.buffers[0].byteLength += bytes.length + padding.length
-    return json.bufferViews.push({ buffer: 0, byteOffset, byteLength: bytes.length }) - 1
-  }
-  const p = json.meshes[0].primitives[0],
-    count = json.accessors[p.attributes.POSITION].count
-  p.attributes.TEXCOORD_0 =
-    json.accessors.push({ bufferView: add(Buffer.alloc(8 * count)), componentType: 5126, count, type: 'VEC2' }) - 1
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAFElEQVR4nGP8+/cvAwywMCAB3BwAld4DBcDnDcoAAAAASUVORK5CYII=',
-    'base64',
-  )
-  json.images = [0, 1].map(() => ({ mimeType: 'image/png', bufferView: add(png) }))
-  json.textures = [{ source: 0 }, { source: 1 }]
-  const mat = json.materials[p.material].pbrMetallicRoughness
-  mat.baseColorTexture = { index: 0 }
-  mat.metallicRoughnessTexture = { index: 1 }
-  const raw = Buffer.from(JSON.stringify(json))
-  const text = Buffer.concat([raw, Buffer.alloc((4 - (raw.length % 4)) % 4, 32)])
-  const hd = Buffer.from(src.subarray(0, 20)),
-    bin = Buffer.from(src.subarray(n + 20, n + 28))
-  bin.writeUInt32LE(json.buffers[0].byteLength)
-  hd.writeUInt32LE(text.length, 12)
-  hd.writeUInt32LE(28 + text.length + json.buffers[0].byteLength, 8)
-  return Buffer.concat([hd, text, bin, ...parts])
-}
-
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })

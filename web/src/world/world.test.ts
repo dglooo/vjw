@@ -236,7 +236,7 @@ vi.mock('../fx/catalog', () => ({ catalog: new Map([
   ['native/world', { id: 'native/world', inputs: [], create: () => ({ world: { edit: vi.fn() } }) }],
 ]) }))
 vi.mock('../store', () => ({ store: { getSnapshot: vi.fn(), patch: vi.fn() } }))
-vi.mock('../library', () => ({ library: { put: vi.fn(), get: vi.fn() } }))
+vi.mock('../library', () => ({ sceneDb: { lease: async () => () => {} }, library: { put: vi.fn(), get: vi.fn() } }))
 
 it.each(['save', 'saveAs'] as const)('T13 %s preserves an edit during commit and coalesced undo history', async kind => {
   const { panel, prepare } = await import('../gl/live')
@@ -272,6 +272,43 @@ it.each(['save', 'saveAs'] as const)('T13 %s preserves an edit during commit and
   expect(rev()).toBe(revision + 4)
   edits.clear()
   prepare([])
+  dirty.delete(doc.id)
+  docs.delete(doc.id)
+})
+
+it('T3 keeps rapid successive gestures separate and restores omitted look fields on undo', async () => {
+  const { panel, prepare } = await import('../gl/live')
+  const { newScene, dirty, docs } = await import('../edit')
+  const { store } = await import('../store')
+  const { edits } = await import('../undo')
+  const { trackDraft } = await import('./session')
+  const doc = newScene({ ref: 'native/world' })
+  vi.mocked(store.getSnapshot).mockReturnValue({ edited: doc.id } as ReturnType<typeof store.getSnapshot>)
+  const world = () => doc.layers[0].world!
+  const original = parseWorld(makeWorld())
+  panel.setWorld(0, original)
+  edits.clear()
+  const look = structuredClone(original)
+  look.instances[1].finish = { kind: 'copper', roughness: .3, strength: .64 }
+  look.ground = { mode: 'wet', roughness: .23, strength: .87 }
+  panel.setWorld(0, look)
+  const first = Symbol(), second = Symbol()
+  for (const gesture of [first, second]) {
+    for (const strength of [.28, gesture === first ? .66 : .94]) {
+      panel.setWorld(0, { ...look, ground: { ...look.ground, strength } }, gesture)
+    }
+  }
+  edits.undo()
+  expect(world().ground?.strength).toBe(.66)
+  edits.undo()
+  expect(world()).toStrictEqual(look)
+  edits.undo()
+  expect(world()).toStrictEqual(original)
+  edits.redo()
+  expect(world()).toStrictEqual(look)
+  edits.clear()
+  prepare([])
+  trackDraft(doc.id)
   dirty.delete(doc.id)
   docs.delete(doc.id)
 })

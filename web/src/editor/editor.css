@@ -467,7 +467,7 @@
   display: grid;
   align-items: center;
   gap: 6px;
-  grid-template-columns: 55px minmax(0, 1fr) 60px;
+  grid-template-columns: 66px minmax(0, 1fr) 60px;
 }
 .world-vector {
   grid-template-columns: 55px repeat(3, minmax(0, 1fr));

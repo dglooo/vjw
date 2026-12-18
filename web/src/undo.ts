@@ -1,8 +1,8 @@
 // Undo/redo (design S3), pure: each edit records its own inverse as a Step where it has the data (the old value, the
 // removed node), so undoing never rebuilds the scene. The caller clears `edits` when another scene is edited.
 
-/** `t`: ms, stamped by `record` when absent. `key`: steps with one key, each within 1 s of the last, are one step. */
-export interface Step { undo(): void; redo(): void; release?(): void; key?: string; t?: number }
+/** `t`: ms, stamped by `record` when absent. `key`: steps with one key, each within 1 s of the last, are one step. A symbol identifies a single explicit gesture regardless of time. */
+export interface Step { undo(): void; redo(): void; release?(): void; key?: string | symbol; t?: number }
 
 // ponytail: unbounded history (cleared per scene); cap it if a session's steps ever weigh in memory
 const done: Step[] = []
@@ -14,7 +14,7 @@ export const edits = {
   record(s: Step) {
     const top = done.at(-1)
     s.t ??= performance.now()
-    if (top && s.key !== undefined && s.key === top.key && s.t - top.t! < 1000) {
+    if (top && s.key !== undefined && s.key === top.key && (typeof s.key === 'symbol' || s.t - top.t! < 1000)) {
       s.release?.() // coalesced steps share their asset set
       top.redo = s.redo
       top.t = s.t

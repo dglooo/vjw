@@ -1239,10 +1239,10 @@ export const panel = {
     }, layer.world!.assets, assets)
   },
   /** Pass a fresh spec and a stable field key for a drag. One inverse per drag. */
-  setWorld(layer: number, next: WorldSpec, field?: string, assets?: WorldAssets) {
+  setWorld(layer: number, next: WorldSpec, field?: string | symbol, assets?: WorldAssets) {
     const old = edited().doc.layers[layer].world!
     const clean = parseWorld(next)
-    const key = field && !assets ? `world/${layer}/${field}` : undefined
+    const key = !field || assets ? undefined : typeof field === 'symbol' ? field : `world/${layer}/${field}`
     const release = retain([...old.assets, ...clean.assets], assets)
     const apply = (spec: WorldSpec) => {
       const l = edited()
