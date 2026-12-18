@@ -23,7 +23,7 @@ One fresh frontend-coder worktree per step, in order. Each depends on the previo
 Invoke the `ponytail` skill (full) before writing code.
 world/spec.ts and world/world-direction.contract.test.ts. Extend parseWorld v1. Optional instance finish has exactly kind chrome/copper/obsidian, roughness 0.04–1, strength 0–2. Optional ground has exactly mode wet/reduced, roughness and strength 0–1. Absence restores original behavior. Reconstruct fields strictly, retain legacy parsing elsewhere. T3 Vitest covers extra and missing keys, wrong types, nonfinite and boundary values, copy isolation, legacy documents and invalid portable import before mutation via doc.ts and world/portable.ts. Chrome checks a stock Night Shift round-trip and an invalid edit leaving the live draft unchanged.
 
-### [ ] S1.2 Own finishes through the first successful draw
+### [x] S1.2 Own finishes through the first successful draw
 Invoke the `ponytail` skill (full) before writing code.
 three/finish.ts, three/world.ts and scenes/world.ts. Use wd-finish web/scripts/world-look.js L4–94 as optical reference. First finish lazily builds one cool two-panel and amber rim PMREM per stage. Release temporary objects immediately and the target after the final user. Isolate each actor's Standard-family clones by source including arrays. Preserve original references, skin, alpha, normals, base and roughness maps. Clear dark metalness maps on metal clones. Keep explicit envMap and intensity local. Reuse for scalar changes. Restore original references before disposing clones alone and before releaseTrees. Never restart a mixer for a finish.
 

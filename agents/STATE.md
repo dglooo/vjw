@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S1.2 integrated** 4e37cf6. Lead web/ npm run lint && npm run typecheck && npm test passed 1546. WORLD_URL=http://127.0.0.1:5288 WORLD_OUT=../scratchpad/world-direction/integrated/4e37cf6/wd12 node ../.claude/worktrees/wdi-12/scratchpad/wd12/probe.mjs exit 0. 11 checks, original vs restored cmp exit 0, no GL errors. Shader callback simulated. S1.3 next.
+- **Independent §7 measurement** costprobe (Astra high) writing an ignored baseline profiling probe in isolated wdi-cost at a447fd9. No product changes there. Lead owns execution and timing.
+- **worldcost result** Storage measures Tunnel. Night Shift already costs about 8 ms including post. Evidence under agents/research/_adhoc/world_gpu_cost_2026-12-18.md. Run a baseline diagnostic outside the feature worktrees.
+- **Independent diagnostic** worldcost (Sol high) checking S3 high baseline GPU timing and attribution at a447fd9. No code edits or measurements delegated. wd12 continues.
+- **S1.1 additional check** web WORLD_URL=http://127.0.0.1:5399 WORLD_OUT=../scratchpad/world-direction/integrated/f76e3c1/editor node scripts/world.mjs editor exit 0. 0/1801 and 0/3601 late. The editor stills vary with live animation phase. Use a fixed pose for exact restoration.
+- **S5 S1.2** wd12 (Astra high) building stage-owned finishes in wdi-12 at a447fd9.
 - **S1.1 integrated** f76e3c1, 1544 tests passed. Revised wd11 probe ran from web as WORLD_URL=http://127.0.0.1:5288 WORLD_OUT=../scratchpad/world-direction/integrated/f76e3c1/wd11 node ../.claude/worktrees/wdi-11/scratchpad/wd11/probe.mjs exit 0. Live invalid edit left state intact. Saved, bundled and reopened stock World with one GLB. Next S1.2.
 - **S1.1 implementation** f76e3c1 fast-forwarded from wd11. web npm run lint && npm run typecheck && npm test exit 0, 1544 passed. Probe reports navigation and setup timeouts, wd11 correcting ignored harness only. Evidence scratchpad/world-direction/integrated/f76e3c1/.
 - **S5 S1.1** wd11 (Sol high), wdi-11 at 09b91d8. Finish and ground contract, T3, browser probe.
