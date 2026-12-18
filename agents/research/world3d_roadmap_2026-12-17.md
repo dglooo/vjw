@@ -5,7 +5,7 @@ See §6 for progress and §7 for the sequence agreed on 18 December.
 Sections 1–5 preserve the original 17 December assessment. The 15–27 day estimate covered the first release only.
 
 ## Freshness
-2026-12-18, lead status update for feature/world3d at 4b1a2da. See §6 for the separate editor and prototype reviews.
+2026-12-18, lead status update for feature/world3d at 85b180a. See §6 for review status and §8 for the new controls.
 2026-12-17, original static review on dev 127645f. Sources include thoughts/spec_veejay_wizard.md §5, thoughts/spec_gpu3d.md, thoughts/spec_gpu_engine.md R1–R5, thoughts/spec_world3d.md §1–2 and agents/research/_adhoc/scene_3d_gaps_2026-12-17.md §1–3.
 
 ## §1 What exists
@@ -56,11 +56,11 @@ Measure frame times on M4 in Chrome at a recorded resolution and scale. Target 6
 | Direction from §2 | What the operator can use today | What remains |
 |---|---|---|
 | 1, 2, 4, 5 · Foundation | The G/L World layer supports shared depth, object controls, camera A/B travel, key and fill lights, local GLB animation and reload. | Final user review of the integrated editor. |
-| 3 · Materials and reflections | World preserves the original model. The separate study shows chrome, copper, obsidian and a moving reflection on a wet floor. | Bring the approved look, controls, restore, save and export into World. Check GPU cost and cleanup after render failures. |
-| 8 · Camera direction | Wildform Director makes local, music-driven choices within that preset. A separate 16 s World study plays a Codex-authored shot sequence with a simulated drop. | Connect the approved camera motion to the existing music engine in World. Verify preview, stop, manual takeover and revert on a real track. |
-| 4, 6, 7 · Longer term | World already has basic lights. | Add atmosphere and procedural environments in turn. Defer physics. |
+| 3 · Materials and reflections | Edit each model in G or L. Chrome, copper, obsidian, original materials and a live wet ground are available. Undo, save and portable reload were checked in Chrome. | T6 exceeds the 5 ms GPU target. Retest interrupted draws and check the final look. |
+| 8 · Camera direction | World can validate a Codex reply, preview it, arm one eight-bar move, hand off to A/B and save a take. Bunker triggered a real Codex take exactly on bar 8. | Final visual review and T6. Wildform Director remains specific to its preset. |
+| 4, 6, 7 · Next | Shared lighting. Variant A selected for an isolated atmosphere study. | Test depth, light shafts and cast shadows. Then test procedural environments. Defer physics. |
 
-The material and camera studies are isolated. Keep Night Shift unchanged. The wet-floor study held 60 fps at 720p on M4, with zero late frames in 3,600. Measured GPU p95 was 8.04 ms against a 5 ms target, with the baseline at 8.05 ms. This leaves a performance question for integration.
+Night Shift keeps its original defaults. At 85b180a, M4 Chrome at 720p with a directed take measured 59.986 fps and one late interval in 3,600. Billed GPU p95 was 8.57 ms stock, 13.84 ms Reduced, 9.35 ms Wet and 9.14 ms directed. Values varied across runs. Each exceeds the 5 ms target. See agents/planner/plan_world_direction.md §2 and its gate record.
 
 The World review covers thoughts/spec_world3d.md §1 and agents/tester/avqa_world3d.md §1–4 at 9cf5bab. See thoughts/spec_world_direction.md §1–2, agents/creative-qa/critique_world_direction.md §1–3 and scratchpad/world-direction/lead-perf/ for the studies at fd98f9c and b26c710. See thoughts/spec_wildform_direction.md §1–2 and agents/tester/test_report_wildform_direction.md §1 at f3ad1bd for the separate preset. Both integrated features still await their final visual reviews.
 
@@ -75,3 +75,12 @@ The chat numbers below refer to the five remaining features. The original eight 
 | 5 | Procedural worlds including cities, mountains and planets | 7 |
 
 Chat item 4, physics, is deferred. New standalone scenes come later. The user approved the two §6 studies for World integration and delegated technical decisions.
+
+## §8 Using the editor
+1. Open a World in G or L. Select an actor, change **Finish**, then tune its surface. **Original** restores the model's authored materials. **Ground → Wet** adds the reflected pass. **Reduced** skips it. Make all cast and view edits before requesting a take.
+2. Under **Camera direction**, choose **New request** and **Copy request**. Give the text to Codex outside the app. It contains a framing brief, the camera schema, a one-use ticket, available anchors, aspect, normalized dimensions and crossing timing where supported. The exchange sends no files or video.
+3. Keep the same editor and viewport. Paste the plain JSON reply and press **Validate reply**. **Preview now** plays a 16 s take after the approach. **Arm** waits for the next eligible eight-bar boundary. **Play now** starts without a lock.
+4. **Stop** holds the running shot. **Revert** returns to the operator's starting view. **Travel to A/B** takes over. Use **Apply take** when stopped or back in manual control. Save the scene to keep the take. A reopened scene starts idle.
+5. **Replay** and **Arm saved** use the saved path locally. The applied move can continue with the inspector closed on the same scene. Keep the scene held for live use. Editing, switching scene or resizing invalidates the current exchange. Preview drafts expire on closing the inspector.
+
+See thoughts/spec_world_direction.md §1–2 for exchange boundaries, scratchpad/world-direction/integrated/f7c4961/wd24-fresh/probe.json for the G/L checks and thoughts/spec_world_environment.md §1–4 for the next milestones.

@@ -190,3 +190,8 @@
 - `agents/test-architect/coverage_world_direction.md` — S4 coverage of nine World integration steps and T1–T13. 2026-12-18.
 - `agents/research/_adhoc/world_gpu_cost_2026-12-18.md` — Night Shift and storage use different timed scenes. T6 baseline attribution and profiling checks.
 - `thoughts/spec_world_environment.md` — User order 3 then 5, atmosphere before seeded worlds. R1–7, no physics. 2026-12-18.
+- `agents/research/research_donor_world_environment.md` — World rendering and donor references for atmosphere and seeded environments. Shared depth, shadow ordering, transparency and M4 evidence. 2026-12-18.
+- `agents/creative-director/creative_world_environment.md` — C1–6. Obstructed light, floor and block cast, matching travel for three different seeded horizons.
+- `agents/system-designer/design_world_environment.md` — A resolves shadowed air per view. B shades per surface. Later fixed-budget seeded settings. 2026-12-18.
+- `agents/architecture-skeptic/challenge_world_environment.md` — S2 PASS with 10 MEDIUM findings, isolated proof only, 2026-12-18.
+- `agents/test-architect/tests_world_environment.md` — S2 matrix for A. T3 atmosphere, T5 places, later integration tests. 2026-12-18.
