@@ -48,7 +48,7 @@ void main(){
   vec2 p=state.xy, v=state.zw;
   vec2 home;
   float z, vz, age, delta, pull, drift, density, tint;
-  if(role<.44){
+  if(role<.31){
     // Forward flight through a broken, folded sheet of interleaved strands.
     age=fract(born+uTravel*(3./64.));
     delta=uStep*(3./64.);
@@ -65,29 +65,34 @@ void main(){
     drift=.22+.57*j;
     density=.34+1.05*(1.-j);
     tint=.5+.48*sin(phase+1.3*arm);
-
-  }else if(role<.83){
-    // A comet curls back on itself. Follow different ages of the head's path
-    // at different depths, drawing up into two braided arcs during the build.
-    age=fract(born+.105*uTime+uTravel/16.);
-    delta=.105*uDt+uStep/16.;
-    float braid=step(.49,h)*2.-1.;
-    float lag=mix(8.6*age*age,TAU*age,uLoad);
-    float freq=2.4*lag+2.3*uTime;
-    float radius=.24+.56*age+.15*cos(freq);
-    float knot=1.-smoothstep(.02,.49,age);
-    float spread=(.038+.39*age+.28*j*j)*(1.-.74*uLoad);
-    vec2 head=river(1.7,0.,0.);
-    float twist=.14*sin(freq)+.12*braid*sin(freq*.56);
-    home=spin(-lag+twist*(1.-knot))*(head+unitAt(helm())*(radius-.44)*age);
-    home+=scatter*(spread+uSurge*(.24+1.31*h));
-    z=1.78-.97*age+.21*sin(lag+2.1*uTime)*age+.32*scatter.x;
-    z-=uSurge*(.42+.44*j);
-    vz=-.061;
-    pull=5.+10.*knot+3.*uLoad;
-    drift=.38+.91*age;
-    density=.22+.64*(1.-age);
-    tint=.58+.39*cos(4.*lag+.7*uTime+braid);
+  }else if(role<.88){
+    // The comet roams the dark channel between the veils. Its fresh spray
+    // stays at the bow while older cohorts divide and curl back into the wake.
+    age=fract(born+.129*uTime+uTravel/16.);
+    delta=.129*uDt+uStep/16.;
+    float wing=floor(3.*h)-1.;
+    float crest=.5+.5*cos(1.72*uTime);
+    float bow=helm()+1.33+.41*sin(1.13*uTime)+.19*cos(2.1*uTime);
+    float tail=smoothstep(.03,.88,age);
+    float lag=.49*age+age*age*mix(2.6+.84*crest,6.25,uLoad);
+    float twist=4.6*lag-1.75*uTime;
+    float fan=sin(age*3.46)*(.13+.11*crest);
+    vec2 axis=unitAt(bow-lag+.32*tail*sin(2.5*lag+.73*uTime));
+    float radius=.62+.19*sin(1.41*uTime-.8*lag)+.07*cos(.17*uWave);
+    radius+=tail*(.19+.19*cos(2.8*lag-uTime));
+    vec2 plume=axis*(radius+wing*fan*cos(twist));
+    plume+=normal(axis)*wing*fan*sin(.73*twist);
+    float stray=pow(j,4.);
+    float wind=(.024+.11*age+.33*stray)*(.56+.44*tail);
+    float burst=uSurge*age*(1.43+.93*j);
+    home=plume+scatter*(wind+burst);
+    z=1.85-.68*tail+.12*wing*sin(twist)*sin(age*3.14)+.15*scatter.x;
+    z-=uSurge*(.18+.81*age);
+    vz=-.043;
+    pull=15.-8.*tail;
+    drift=.155+.47*tail+.45*stray;
+    density=(1.87-.88*tail)*(1.-.88*stray);
+    tint=.94-.68*tail+.23*sin(twist+.76*wing);
   }else{
     age=fract(born+uTravel/8.);
     delta=uStep/8.;
@@ -126,9 +131,11 @@ void main(){
   float fade=smoothstep(.0,.043,age)*(1.-smoothstep(.96,1.,age));
   fade*=smoothstep(.19,.43,z)/(1.+.056*z*z);
   vec3 ice=mix(vec3(.287,.028,1.24),vec3(.014,.688,1.18),smoothstep(.14,.83,tint));
+  bool shed=role>=.31&&role<.88;
+  if(shed)ice=mix(vec3(.37,.009,1.38),vec3(.002,1.18,1.52),smoothstep(.31,.82,tint));
   if(h>.953)ice=vec3(.8,1.22,1.6);
   if(k>.997)ice=vec3(1.35,.21,.038);
-  light=ice*(.15+1.27*pow(j,4.))*density*fade*2.2/size;
+  light=ice*((shed?.28:.15)+1.27*pow(j,4.))*density*fade*2.2/size;
 }`
 const INK = `#version 300 es
 precision highp float;
@@ -153,14 +160,16 @@ void main(){
   float piece=float(gl_InstanceID/32)-1.;
   float s=float(gl_VertexID/2)/64.;
   float shift=s+.375*uTravel;
-  vec2 n=noiseAt(vec2(shift*32.,piece+across*1.5-.33*uTime)+arm*83.);
-  n+=.42*noiseAt(vec2(shift*128.,across*3.+.57*uTime));
+  float wave=TAU*shift+arm*3.2+across*.7;
+  vec2 n=.4*sin(wave*vec2(.75,1.125)+1.4*piece-.41*uTime);
+  n+=.19*sin(wave*vec2(2.5,1.75)+n.x*1.7+1.4*across);
+  n+=.076*cos(wave*vec2(4.75,4.)+n.y*4.+.86*uTime);
   float fold=sin(3.1*s+.76*uTime+piece)+.46*cos(7.5*s+1.68*arm-.87*uTime);
   float film=piece*.21+.14*fold+.072*n.y;
   float lane=film+across*(.13+.072*cos(4.*s+6.*piece+.28*uTime));
   lane*=1.-.55*uLoad;
-  float z=depth(s)+.182*lane+.149*fold+.17*n.x;
-  vec2 p=river(s,arm,lane)+.14*n+.076*across*normal(n);
+  float z=depth(s)+.182*lane+.149*fold+.129*n.x;
+  vec2 p=river(s,arm,lane)+.083*n+.061*across*normal(n);
   gl_Position=project(p,z);
   layer=vec3(shift,across,arm+piece*2.);
   distanceZ=z;
@@ -174,8 +183,8 @@ void main(){
   vec2 uv=vec2(layer.x*32.,layer.y*2.2+layer.z*31.-.48*uTime);
   vec2 n=noiseAt(uv)+.58*noiseAt(uv*2.+.6)+.31*noiseAt(uv*5.);
   vec2 fine=noiseAt(uv*vec2(5.,4.)+n*1.3)+.4*noiseAt(uv*vec2(23.,17.));
-  float band=layer.y+.24*n.x+.146*fine.y;
-  float edge=abs(abs(band)-.49-.26*n.y);
+  float band=layer.y+.13*n.x+.052*fine.y;
+  float edge=abs(abs(band)-.49-.119*n.y);
   float width=clamp(fwidth(band),.012,.28);
   float line=.019/(width+edge*edge/width);
   float veins=exp(-31.*abs(fine.x+.46*n.y));
@@ -183,9 +192,10 @@ void main(){
   float breakup=smoothstep(-.42,.46,n.y+.45*fine.x+.06);
   float fade=(1.-smoothstep(.64,1.,abs(layer.y)))*smoothstep(.24,.53,distanceZ)
     *(1.-smoothstep(9.,15.,distanceZ))/(1.+.063*distanceZ*distanceZ);
-  vec3 hue=mix(vec3(.247,.01,1.18),vec3(.005,.62,1.36),smoothstep(-.33,.64,n.x+.4*fine.y+.28));
-  vec3 dust=hue*(.04+.51*fibre+.47*line)+vec3(.92,.96,1.)*(line+.24*veins*veins);
-  color=vec4(dust*fade*breakup*(.52+.66*max(.0,1.+2.*fine.x)),0.);
+  float curl=cos(layer.x*TAU*.625+layer.z*2.1+.24*uTime);
+  vec3 hue=mix(vec3(.29,.013,1.19),vec3(.003,.53,1.4),smoothstep(-.58,.7,.31+curl+.45*n.x));
+  vec3 dust=hue*(.036+.53*fibre+.86*line)+vec3(.81,.96,1.)*(.52*line+.19*veins*veins);
+  color=vec4(dust*fade*breakup*(.34+.39*max(.0,1.+2.*fine.x)),0.);
 }`
 
 // Foreground skimmers have enough parallax to outgrow point sprites. Project
@@ -276,7 +286,7 @@ export const galaxyTripV3: NativeDef = {
     const sim = simulation ??= createProgramInfo(gl, [DUST, INK], { transformFeedbackVaryings: ['stateOut'] })
     const silk = program(VEIL, SILK), stars = program(RUSH, SPARK)
     if (!sim || !silk || !stars) return galaxyTripV2.create(gl, size)
-    const dust = tfPoints(gl, sim, size ? 6144 : 155648)
+    const dust = tfPoints(gl, sim, size ? 8192 : 212992)
     const sky = fullscreenProgram(SKY), finish = fullscreenProgram(FINISH)
     const scene = renderTarget(true), bloom = createBloom(gl)
     const vao = gl.createVertexArray()
