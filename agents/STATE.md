@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S3 atmosphere** we_air (Astra high) isolated we/air at 559daab. Only stage 3, no merge. Real depth, wet floor, moving shadow and blocked shafts before stage 5.
+- **S6 wd_qa** agents/tester/test_report_world_direction.md. FAIL T6/T13 budget HIGH with T6 actual file 2 late / 3239. R1–5 functionality evidenced. Sent the user sheet + material comparison + Bunker MP4. Asked for creative acceptance and separate performance disposition. No waiver, no acceptance or tag inferred.
 - **S2.5 integrated** Harness delivery 85b180a. All gates and CPU/GPU harnesses executed by the lead. See plan_world_direction.md §2 for commands, metrics and sources. T6 remains FAIL, AV QA and S7 unresolved. No tags.
 - **S6 CP2 runner completed at 85b180a** All 11 log/exit pairs in integrated/85b180a/ are 0. T6 FAIL, directed billed p95 9.138 ms, 1 late per 3600 at 59.986 fps. Existing stock 8.570 ms, 1 late. No waiver. wd_qa (Luna low) independently reviewing all 13 tests. Material sheet sent.
 - **S2 matrix delivered** we_matrix at 85b180a, T3-R1 to T3-R7 for the first study. T5 follows atmosphere review. No implementation or user approval implied. Main scripts/world.mjs editor/storage/loss exit 0, switch 101 and resize 16 with zero late, travel 1801 zero late. 44 remote refusals, 0 asset reads. M4 combined comparison in progress.

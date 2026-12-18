@@ -107,8 +107,8 @@ The lead updates the record with actual command, SHA, exit and evidence path. S7
 | S5 T12 repeat | UNKNOWN | lead | 9d9cd59 web/ node scripts/world-direction.mjs recovery exit 1 with GL 1281. Same command eight times and 17 traced checks exit 0. See integrated/9d9cd59/{recovery,repeat-*,wdgl*,cold-*,gl-*}.log. Retain the first failure. | — |
 | S6 gates | PASS | lead | 85b180a web/ npm run lint && npm run typecheck && npm test, exit 0. 125 files and 1592 tests. See scratchpad/world-direction/integrated/85b180a/gates.log. | — |
 | S6 T6 performance | FAIL | lead | 85b180a compare/compare.json. Chrome M4 at 1280×720 1×. Stock, Reduced, Wet, directed billed p95 8.570, 13.839, 9.354, 9.138 ms. Late intervals 1, 9, 0, 1 per 3600. The live file also recorded 2 late out of 3239. | — |
-| S6 AV QA | UNKNOWN | tester | Independent evidence review pending. | — |
-| S7 user | UNKNOWN | user | — | — |
+| S6 AV QA | FAIL | tester | agents/tester/test_report_world_direction.md §1–4. T6 and T13 missed performance targets. Functional evidence present. | — |
+| S7 user | UNKNOWN | user | Materials, six shot views and 13 s clip sent in Telegram. Visual decision and performance disposition requested separately. | — |
 
 ## §2 Integrated run at 85b180a
 The lead ran the following commands from web/ against a fresh loopback Vite on port 5356. Each mode ran separately. Evidence lives in scratchpad/world-direction/integrated/85b180a. WORLD_OUT selected the named subdirectory and WORLD_URL was http://127.0.0.1:5356. For CP2 checks WORLD_TAKE pointed to direction/take.json. Each process exited 0. Timing targets are judged separately.
