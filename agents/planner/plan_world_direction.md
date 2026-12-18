@@ -61,7 +61,8 @@ Bind the S2.1 exchange to ready runtime identity, scene/layer, edit generation, 
 Invoke the `ponytail` skill (full) before writing code.
 editor/World.tsx, editor/WorldDirection.tsx and world/native.ts. Bind the selected live control to the runtime checks from S2.3. Invalidate stale operations even if the user switches away and back, or resizes back to the same dimensions. Handle busy, missing and replaced casts with actionable messages. Explain that Codex runs outside the app and only the operator transfers text. Show the exact request for copying with the prompt, paste JSON, validate, preview now or arm, stop, revert, apply, replay and remove. Keep travel reachable while directed. Never serialize transient ownership. Apply a checked direction once through panel.setWorld. Undo and redo affect only committed values. Open saved takes idle. T3–5/T11 Chrome runs a real same-tab handoff, stale replay and history through G and L. Extend exchange Vitest for invalidation and no-op failures.
 
-### [ ] S2.5 Prove the take in playback
+### [x] S2.5 Prove the take in playback
+**Changed during implementation:** Separate replay, direction, file timing and CLIP=1 capture. The app preloads local Vite script modules independently. The runner records these by origin, method, resource type and path, retaining refusal of all other traffic. The file runner uses operator Hold.
 Invoke the `ponytail` skill (full) before writing code.
 web/scripts/world-direction.mjs, web/scripts/world-direction-perf.mjs and web/scripts/world-direction-file.mjs. Extend CP1 runners per §1. Use wd-take web/scripts/world-replay.mjs for trace and framing ideas and scratchpad/mantis/file.mjs for read-only app probes. No production debug endpoints. Lead executes §1 CP2, including a live request, unmodified file input, same-renderer control and recovery. Re-run all T1–13 and existing Vitest regressions. Keep assets and raw output ignored.
 
@@ -104,5 +105,23 @@ The lead updates the record with actual command, SHA, exit and evidence path. S7
 | S5 CP1 materials | PASS | lead | 232492c web/ npm run lint && npm run typecheck && npm test, node scripts/world-direction.mjs looks, recovery and editor (fresh 5357), exit 0. Context loss corrections at fe5beb4 and 32b5583. See integrated/232492c, fe5beb4 and 32b5583 under scratchpad/world-direction. | — |
 | S5 T6 budget | FAIL | lead | 2550f50 web/ node scripts/world-direction-perf.mjs compare, exit 0 for data capture. See integrated/2550f50/compare/compare.json. M4 stock, Reduced and Wet billed p95 8.276, 13.918 and 14.762 ms, 0 late per 3600 each. | — |
 | S5 T12 repeat | UNKNOWN | lead | 9d9cd59 web/ node scripts/world-direction.mjs recovery exit 1 with GL 1281. Same command eight times and 17 traced checks exit 0. See integrated/9d9cd59/{recovery,repeat-*,wdgl*,cold-*,gl-*}.log. Retain the first failure. | — |
-| S6 gates + AV QA | UNKNOWN | lead, tester | — | — |
+| S6 gates | PASS | lead | 85b180a web/ npm run lint && npm run typecheck && npm test, exit 0. 125 files and 1592 tests. See scratchpad/world-direction/integrated/85b180a/gates.log. | — |
+| S6 T6 performance | FAIL | lead | 85b180a compare/compare.json. Chrome M4 at 1280×720 1×. Stock, Reduced, Wet, directed billed p95 8.570, 13.839, 9.354, 9.138 ms. Late intervals 1, 9, 0, 1 per 3600. The live file also recorded 2 late out of 3239. | — |
+| S6 AV QA | UNKNOWN | tester | Independent evidence review pending. | — |
 | S7 user | UNKNOWN | user | — | — |
+
+## §2 Integrated run at 85b180a
+The lead ran the following commands from web/ against a fresh loopback Vite on port 5356. Each mode ran separately. Evidence lives in scratchpad/world-direction/integrated/85b180a. WORLD_OUT selected the named subdirectory and WORLD_URL was http://127.0.0.1:5356. For CP2 checks WORLD_TAKE pointed to direction/take.json. Each process exited 0. Timing targets are judged separately.
+
+| Command | Evidence and observation |
+| --- | --- |
+| node scripts/world-direction.mjs direction | direction/. An isolated author received request.json, schema.txt and prompt.txt. A new ticket reproduced the eight keys from preflight/wd25-ticket2. Replayed and malformed replies were rejected. Only same-origin module preloads were observed. |
+| node scripts/world-direction.mjs replay | replay/. The fixed 60 Hz camera study covers the 16 s silent fallback. See sheet.jpg and crossing-grid.jpg. Final head width 39.2%, minimum zoom margin 10.9%. |
+| node scripts/world-direction.mjs looks | looks/. See finishes.jpg and stride frames. A/C/D restoration, mirror, material and format checks succeeded. |
+| node scripts/world-direction.mjs editor | editor/. Reload, portable import, gestures, fallback and idle playback. Earlier G/L controls at f7c4961/wd24-fresh. |
+| node scripts/world-direction.mjs recovery | recovery/. GL error 0. Both forced losses during playback recovered the draft to Manual with zero starts. The prior 9d9cd59 single failure remains unexplained. |
+| WAV=../scratchpad/mantis/bunker.wav node scripts/world-direction-file.mjs | file/. Bar 8 at 14.8666 s, 174.046 BPM. One start in the same frame and a take of 11.0327 s. Beats 16–20 spanned 20.399–21.751 s. The drop came at 22.465 s. The cue is phrase-bound. Flash checks count gated onsets and post rises. |
+| node scripts/world.mjs loss, storage, editor | world-loss/, world-storage/, world-editor/. Recovery, 44 refusals with zero asset reads, 1801 travel and 3601 switch frames, zero late. |
+| node scripts/world-direction-perf.mjs compare | compare/. WORLD_BASELINE=../scratchpad/world-direction/integrated/27ca2de/cost/bill-stock.json and WORLD_CP1=../scratchpad/world-direction/integrated/232492c/compare/bill-wet.json. Three explicit replays exercised the directed path. See T6 failure above. |
+
+The phone clip in integrated/preflight/wd25-clip/stage.mp4 came from a separate CLIP=1 run at 943f124, before the scripts-only commit. Capture uses canvas frames with the source excerpt aligned by file time. No media is checked in.
