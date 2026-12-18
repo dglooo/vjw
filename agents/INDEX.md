@@ -200,3 +200,5 @@
 - `agents/creative-qa/critique_world_air.md` — S3 atmosphere ready for user review at 43ed7a4. Travel framing, Reduced and integrated checks remain.
 - `agents/creative-qa/critique_world_places.md` — S3 three settings at 49f7f04 ready for visual review. The orbital close-up has the least clearance.
 - `agents/tester/world_environment_s3_runs.md` — Lead runner evidence for air and seeded settings at 43ed7a4 and 49f7f04. Unmerged studies, 2026-12-18.
+- `agents/planner/plan_world_places.md` — S4 independent World places. Five G/L, recovery, music and measurement steps at b726a9c.
+- `agents/test-architect/coverage_world_places.md` — S4 coverage of R4–7, C5–6 and C9–10 across the five planned steps.

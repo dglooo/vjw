@@ -1,0 +1,86 @@
+## TL;DR
+Add City, Mountain and Planet to the shared World editor. Keep existing documents unchanged until the operator picks a place.
+Build the seeded geometry once per change. Check it in a guarded draw before accepting an edit.
+Five serial steps deliver the live option, controls, integrated evidence and timing. Final creative and performance decisions remain open.
+
+## Freshness
+2026-12-18 · feature/world3d at b726a9c. Scope from thoughts/spec_world_environment.md §2–4 and thoughts/spec_veejay_wizard.md §5–6. Use agents/research/research_donor_world_environment.md §1, §3–4, agents/architecture-skeptic/challenge_world_environment.md §1 C10 and agents/tester/world_environment_s3_runs.md §3, §5–6. Test IDs below refer to agents/test-architect/tests_world_environment.md §2–3.
+
+## Chosen variant
+Lead chose A in agents/system-designer/design_world_environment.md §1, §5–7. On 2026-12-18 the user approved chat 5 at 49f7f04 (“Го миры”, agents/STATE.md HEAD). This supersedes the order in the design and matrix. Integrate places independently. Hold chat 3, its rig, volume, light map and T3 tests. Preserve the existing light path and use place surface distance haze. S3 included extra lighting. Review the resulting difference at S7. No waiver for T5-R7 or prior T6/T13.
+
+## Checkpoints
+**CP1 · S1.1–S1.3.** Freeze World v1 `place?: { kind: 'city' | 'mountain' | 'planet', seed: number }`, exact uint32 seed, omission for Off, v1 cell hash and ordered geometry. Existing G/L edits, portable format, camera ownership and output pipeline stay in place.
+Demo from web/ with `npm run dev`. Open an editable copy of Night Shift in G or L. Play a local track, choose World → Place → City, set seed 0 and travel A/B. The running cast retains its motion against three depths. Try Mountain and Planet, vary, undo, then select Off to recover the original hall. Repeat in the other editor.
+
+**CP2 · S2.1–S2.2.** Freeze the same document contract and the matched camera, seed, frame and timing fixtures below. Demo in the dev app. Export the edited World, reimport it, replay the same move with Wet and check the landmarks. Compare each place at phone size. Check Off over a contrasting layer in a plain World.
+
+## Steps
+One frontend-coder worktree per step, in order. Paths relative to web/. Each done-check includes lead-run `npm run lint && npm run typecheck && npm test` and the listed headless Chrome check on that SHA. Use a clean local Vite server. Record SHA, command, exit, browser and raw evidence in `scratchpad/world-environment/editor/<sha>/<case>/` outside web/. No npm additions, donor copies, preset or user scene edits, external assets, physics or study branch merges. No committed audio. Reuse current Three (MIT) and bundled Wolf.glb (Quaternius, CC0). The only study implementation authorized for adaptation is the project's own we/places 49f7f04 web/scripts/world-places.js L1–286. Keep probes and digests in tests/scripts.
+
+### [ ] S1.1 · Validate settings and build layouts · no dependencies
+Invoke the `ponytail` skill (full) before writing code.
+
+Modify src/world/spec.ts. Add src/world/places.ts and src/world/places.test.ts. Validate both fields strictly in parseWorld. Reject null, arrays, missing or extra keys, unknown kinds, numeric strings, fractions, nonfinite or out-of-range seeds before mutation. Preserve legacy tolerance outside the record. Return fresh settings only.
+
+Build a detached, disposable Three group and bounds in stage coordinates. Keep the study hash, shapes, surface detail, procedural skies, depth and distance tint. Use the World key in both views. Preserve the open city lane and sparse lit strips (≤96 box instances), contiguous shelf, saddle and warm crest (≤96×64 indexed grid), basalt shelf, detached crescent and blue limb (two ≤64×32 spheres). No frame randomization, streaming or retries. Keep opaque surfaces beyond the actor corridor. Sky must remain behind scenery. Count it in the caps. Release partial builds too.
+
+Vitest T5-R4, T5-S3, T-I1. Test all invalid classes and legacy omission. For each kind rebuild 0 and 4294967295 twice, compare ordered vertex, index and transform bytes including instances, assert distinct alternate silhouette landmarks, fixed clearance, finite bounds, ≤8 batches and ≤16000 triangles per view. Check a spread of interior seeds. Browser check via Vite module import, build each twice and compare to the S3 digests in world_environment_s3_runs.md §3. Explain any intentional sky adjustment separately.
+
+### [ ] S1.2 · Draw and replace safely · needs S1.1
+Invoke the `ponytail` skill (full) before writing code.
+
+Modify src/three/world.ts, src/scenes/world.ts and src/scenes/world.test.ts. Keep one current group per stage. Compare kind and seed by value. In createWorld.edit after validation and before releasing actors, invalidating direction or changing spec, exercise a changed place in a guarded first draw at the current pose. Use the existing installing/first-use fresh-target path so failure propagates synchronously through panel.setWorld before document, draft or inverse history writes. Do not step time or mixers for this check. Handle initial restore on first draw, including empty casts. Keep an initial failure visible in status with a usable base World and no repeated retries.
+
+Retain prior group, target and exact visibility until success. For Night Shift capture only hall-owned backdrop, trusses and dust before actors attach. Suppress those while a place is present. Keep lights, contacts, floor, cast and motion. Preserve plain World ground choice and restore transparent holes on Off. Keep actor-only Frame, pose, lens and near precision. Extend clipping for actual place and sky extents in beauty and reflected eye. Keep the sky clear of the distant limb and the old radius-65 shell. Preserve Wet and its Reduced fallback, finishes, flash gate and subsequent layer.
+
+Restore state on failure, including camera, visibility, target, GL bindings and renderer caches. Dispose rejected or superseded resources once. Never re-enter a poisoned Three render list. Respect loss/abort, resize, replacement and switch ownership. No GL after loss. Reconstruct from validated settings on recovery.
+
+Vitest T-I1, T-I2, T5-R5. Simulate rejected candidate and interrupted restore, assert old spec, cast, motion and next healthy draw. Check unchanged settings avoid rebuild and removal frees once. Browser via existing panel.setWorld on an editable copy, switch through all three with Wet then Off. Compare current and mirrored frames, malformed edit rollback and exact hall restoration.
+
+### [ ] S1.3 · Offer Place in both editors · needs S1.2
+Invoke the `ponytail` skill (full) before writing code.
+
+Modify src/editor/World.tsx and src/world/places.test.ts. Add a visible labeled Place selector alongside existing World controls, available even without a selected actor. Offer Off, City, Mountain, Planet. First enable uses 0. Preserve seed between kinds. Off deletes the record. Provide a fully visible decimal Seed input and a Vary button that advances once modulo 2³². Commit valid input once on Enter or blur. Reject empty, fractional and overflow edits without clipping. Cancel stale drafts on switch or undo. Use update and panel.setWorld, one inverse per action, no duplicate commits or no-op history. Respect busy, runtime readiness, direction and stale-owner guards. Surface failures inline.
+
+Vitest T-I1, T-I2. Exercise parseWorldEdit, legacy and library round trips plus real Wolf codec export/import with ground, finish and direction. Reject malformed place inside a bundle. Keep remote refusal tests green. Browser check CP1 in G and L, keyboard and pointer, 4294967295 → Vary → 0 → undo, invalid input then undo, no clipped digits, stale seed or direction loss.
+
+### [ ] S2.1 · Prove editor recovery, parallax and portable replay · needs S1.3
+Invoke the `ponytail` skill (full) before writing code.
+
+Add scripts/world-places.mjs using scripts/world3d-editor.mjs and scripts/world-direction.mjs patterns. No production diagnostics. Use WORLD_URL and a separate WORLD_OUT per mode. The lead runs `node scripts/world-places.mjs editor` and `node scripts/world-places.mjs travel`, plus existing `node scripts/world-direction.mjs editor` and `node scripts/world-direction.mjs recovery` separately with the accepted WORLD_TAKE. Assert in the harness. No new Vitest logic for capture.
+
+- **editor · T-I1, T-I2.** In both G and L exercise the controls, undo/redo, Off, save, reload and actual portable export/import for each kind at both extremes. Compare settings and ordered geometry digests from live meshes, including transforms. Check legacy copy, asset leases, direction, invalid edits and malformed imports. Inject candidate allocation and shader failures. Check history, prior image and continued motion. Repeat switch, actor replacement, resize and loss during replacement. Record live counts before, during and after cycles, disposal once, no stale Wet, no GL after abort, no retained growth. Inspect the next layer and high texture bindings. Check plain Off over contrast including MASK and BLEND, and Reduced.
+- **travel · T5-R4, T5-R5, T5-S3, T-I3.** In G and L replay the same original-coat running wolf with Wet, fixed key, lens path, exposure and gait. Match study wide → crossing → close over 150 frames at 60 Hz. Hold hard cuts 16 frames and verify settled output with the limiter active. Compare Off and each seed-0 place, then each wide after reimport and at 4294967295. Save uncropped 360 px views, unlabeled grayscale wides and a representative motion clip. Check the same frame in both eyes, silhouettes against the actor, contacts, horizon, seams, edge exposure, close crescent crop and reflected stride. Check A/B and directed camera separately, including silent preview, stop and phrase8. Preserve existing cue behavior.
+- Record coordinates, lane width, depths, clip margins and actual visible landmarks in both eyes. At matched lateral endpoints remove rotation and require near > middle > far displacement. Distinguish projection from visible pixels. Mark occluded and cropped frames separately including city close-up. Log per-eye batches and triangles, rebuild time, frame IDs and GL errors. Compare to scratchpad/world-environment/places/49f7f04/{places.json,travel.jpg,journey.mp4}. Submit integrated results to independent AV QA and the user.
+
+- **Music clip · T-I3.** In scripts/world-direction-file.mjs L48–65 allow optional WORLD_PLACE=city, mountain or planet. Reject invalid kinds. When supplied, include the chosen place at seed 0 on the saved Wet test copy alongside the accepted direction. Verify it survived save. Leave the default fixture unchanged. Run `CLIP=1 WORLD_PLACE=city node scripts/world-direction-file.mjs` and repeat for mountain and planet with the same local WAV, WORLD_TAKE, WORLD_URL and separate WORLD_OUT directories. Keep the phrase8 music reel separate from the original-coat comparisons and from timing. Leave CLIP unset for timing and keep all normal limiter reads enabled.
+
+### [ ] S2.2 · Compare whole-frame cost · needs S2.1
+Invoke the `ponytail` skill (full) before writing code.
+
+Extend scripts/world-direction-perf.mjs with a separate places mode. Keep compare and archived baselines operational. Reuse the matched path from S2.1, repeated forward and back in 300 frames. Browser smoke with FRAMES=120, then lead runs `FRAMES=3600 node scripts/world-direction-perf.mjs places` with WORLD_URL and fresh WORLD_OUT. Harness assertions cover T5-R7 and T-I3. No new Vitest code for measurements.
+
+On Chrome/M4 1280×720 at 1× measure 90 warm and 3600 timed frames per case. Keep the stock control. Match travel, actors, direction, key, material and exposure for Off and each place, first with Reduced then with Wet. Compare one change at a time. Repeat the mountain pair if late frames cluster. Include the lead's saved pre-integration control. S3 lit and cheap cases had different passes and cannot isolate cost.
+
+Report renderer, dimensions, scale, first build/upload/compile, CPU, raw GPU and billed GPU p50/p95, timer coverage, reused results, disjoint events, outstanding queries, errors, fps and late intervals >25 ms. Tag place draws within beauty and mirror separately, record triangles, live resources and cleanup. No nested timers or inference of isolated GPU costs from bill differences. Keep flash limiting on, ≤3 onsets/s. Target 60 fps, zero late and billed p95 ≤5 ms. Report overruns per mode independently of capture success. Missing timers stay UNKNOWN. Send failures to lead and tester.
+
+## Acceptance mapping
+Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-director/creative_world_environment.md §5–8. R1–3 and C1–4 remain in chat 3. Shared safety and reflection regressions still block this slice.
+
+| Criterion | Steps | Evidence |
+|---|---|---|
+| R4 and C6 variation, repeatability, stage clearance | S1.1, S1.3, S2.1 | T5-R4, T5-S3, T-I2, repeated geometry and reimported wide views |
+| R5 and C5 parallax, recognizable silhouettes, stable clipping | S1.1–S1.2, S2.1 | T5-R5, T5-S3, T-I3, both projections and S7 stills/motion |
+| R6 shared controls, transactions and lifetime | S1.1–S1.3, S2.1 | T-I1, T-I2, G/L recovery and portable evidence |
+| R7 cost and protected output | S2.1–S2.2 | T5-R7, T-I3, matched bills and independent AV QA |
+| §4 creative proof | CP2 | T-I3 and user S7 in the actual editors |
+
+## Gate record
+| Stage | Status | Reviewer | Evidence | Waiver |
+|---|---|---|---|---|
+| S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_world_environment.md §1 C9–10, §3 | None |
+| S3 spike + user | PASS for appearance | creative-qa + user | agents/tester/world_environment_s3_runs.md §3, §5–6 at 49f7f04, user “Го миры” on 18 December. Budget remains open. | None |
+| S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
+| S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
+| S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |

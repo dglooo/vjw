@@ -3,6 +3,20 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S4 places_coverage** COVERED for all five steps, 0 mapping gaps. Lead b726a9c web/ npm run lint && npm run typecheck && npm test exit 0, 1592 tests. Proceed S1.1 in an isolated worktree.
+- **S4 review correction** places_coverage first described pending integration evidence. Asked for plan-to-test traceability before build. C9, C10 and S7 remain evidence obligations.
+- **S4 places_plan delivered** Five steps for independent places, editor, evidence including music and cost. places_coverage (Luna low) reviewing R4–7. Baseline b726a9c web/ node scripts/world-direction.mjs looks and FRAMES=3600 node scripts/world-direction-perf.mjs wet exit 0. 60.002 fps, zero late and billed p95 9.502 ms. Evidence scratchpad/world-environment/editor/b726a9c/{looks,wet}.
+- **S4 places** places_plan (Astra high) mapping independent setting, generator, real G/L controls and integration evidence. No changes to software until coverage.
+- **2026-12-18 · S3 places APPROVED** The user said “Го миры” after seeing city, mountain and planet in places.jpg and journey.mp4. Proceed with chat 5 now. This supersedes the prior ordering for integration. Apply the chosen design_world_environment.md §1, §5–6 independent place option on feature/world3d b726a9c. Keep the procedural skies, distance haze, actual lighting, depth and Wet. No inferred approval of separate stage 3 controls, prior performance or final S7. Keep 4 deferred.
+- **Prior reviews still open** 1 materials and 2 music-directed camera in feature/world3d at 85b180a. T6/T13 HIGH. S7 pending. No waiver. Stage 3 atmosphere at 43ed7a4 remains a separate prototype pending user decision. Stage 5 look approved separately. See agents/tester/world_environment_s3_runs.md and test_report_world_direction.md.
+- **CP1–CP2** Nine scheduled steps through 85b180a. Real Codex take at 174.046 BPM, start on bar 8, 11.033 s to Held. Gates green with 1592 tests. See agents/planner/plan_world_direction.md §2 for timing, recovery and cost. See TAIL for all branches.
+- **Environment S2** Lead picked variant A after independent review, 10 MEDIUM and no HIGH/BLOCKER. Preserve beauty shaders. Bound and test shared light depth, per-view air and then three settings. C1–6 and T3/T5 matrix indexed. S3 review required before each G/L integration.
+- **2026-12-18 · APPROVED World direction S3.** In response to the two study sheets the user said “закрывай 1 и 2, потом 3 и 5 делаем вот в такой последовательности”. Proceed autonomously in order 1 materials + reflections, 2 AI camera, 3 atmosphere, 5 procedural worlds. Defer physics (4) and new scenes. This is the current chat numbering.
+- **Prior scope** Leave the built-ins and user scenes/ alone. Earlier World3D and Wildform Director S7 reviews remain separate. Baseline 4b1a2da and earlier studies in TAIL.
+
+## TAIL
+
+### 18 Dec 2026 · Review state immediately before “Го миры”
 - **18 Dec 2026 · Review pending** Chat 1 and 2 are in feature/world3d. For final acceptance record the user's visual decision and resolve or obtain an explicit waiver for HIGH T6/T13. A new common-renderer performance effort would need matched, non-nested per-pass measurements first. Keep the flash guards. No answer or waiver inferred.
 - **Next step** The user received both separate S3 reviews and decision prompts. After atmosphere approval start S4 planner for 3 on variant A, then test coverage, then isolated integration steps. After 3 and the place approval do 5. Preserve existing presets. Hold any rejected look for revision. No physics.
 - **Lead checks** 347d293 web/ npm run lint && npm run typecheck && npm test exit 0, 1592 passed, unchanged web tree since 85b180a. See scratchpad/world-direction/integrated/347d293/gates.log. Local app on 5288 answered 200. Stopped the two dedicated test servers. All delegated work returned.
@@ -11,12 +25,6 @@
 - **Performance** Keep d410ac6 off the integration branch, editor switching regressed. wd_tail held-pose diagnostic at 347d293 matched the audited pixels. Even reusing the HDR result without the World draw billed 11.184 ms p95, 0 late / 900. wd_shared confirmed timer coverage. Per-pass costs unresolved. See agents/research/_adhoc/world_{gpu,shared}_cost_2026-12-18.md.
 - **3 S3** we/air 43ed7a4, study only. Reprojection error 0.098/0.379 px. we_airqa ready for user review with rim/Reduced caveats. Sent stills and slowed motion. Billed p95 12.214 ms with 5 late, cheaper 12.800 ms with 7 late. No integration.
 - **5 S3** we/places 49f7f04, study only. 6 identical rebuilds, ordered projections in both eyes, at most 4 place batches and 13248 triangles. we_placesqa ready for review, watch close crescent. Sent places.jpg and 7.5 s journey.mp4. Lit city / mountain / orbit late counts 3 / 27 / 21 per 3600. No integration.
-- **CP1–CP2** Nine scheduled steps through 85b180a. Real Codex take at 174.046 BPM, start on bar 8, 11.033 s to Held. Gates green with 1592 tests. See agents/planner/plan_world_direction.md §2 for timing, recovery and cost. See TAIL for all branches.
-- **Environment S2** Lead picked variant A after independent review, 10 MEDIUM and no HIGH/BLOCKER. Preserve beauty shaders. Bound and test shared light depth, per-view air and then three settings. C1–6 and T3/T5 matrix indexed. S3 review required before each G/L integration.
-- **2026-12-18 · APPROVED World direction S3.** In response to the two study sheets the user said “закрывай 1 и 2, потом 3 и 5 делаем вот в такой последовательности”. Proceed autonomously in order 1 materials + reflections, 2 AI camera, 3 atmosphere, 5 procedural worlds. Defer physics (4) and new scenes. This is the current chat numbering.
-- **Prior scope** Leave the built-ins and user scenes/ alone. Earlier World3D and Wildform Director S7 reviews remain separate. Baseline 4b1a2da and earlier studies in TAIL.
-
-## TAIL
 
 ### 18 Dec 2026 · World timing, settings study and visual review
 - **T6 shared bill review** wd_shared at 347d293, reports complete 1× timer coverage and correct raw vs billed distinction. Limiter telemetry uses nonblocking reads. Shared HDR/FX/composite timing still unisolated. No equivalent World-only shortcut or evidence of a timing bug. Keep HIGH open. See research/_adhoc/world_shared_cost_2026-12-18.md.
