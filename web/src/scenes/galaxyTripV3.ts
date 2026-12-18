@@ -75,24 +75,25 @@ void main(){
     float bow=helm()+1.33+.41*sin(1.13*uTime)+.19*cos(2.1*uTime);
     float tail=smoothstep(.03,.88,age);
     float lag=.49*age+age*age*mix(2.6+.84*crest,6.25,uLoad);
-    float twist=4.6*lag-1.75*uTime;
-    float fan=sin(age*3.46)*(.13+.11*crest);
+    float twist=3.4*lag+4.3*age-1.49*uTime+.39*wing;
+    float fan=smoothstep(.035,.24,age)*(.164+.064*crest)*(1.-.38*tail);
     vec2 axis=unitAt(bow-lag+.32*tail*sin(2.5*lag+.73*uTime));
     float radius=.62+.19*sin(1.41*uTime-.8*lag)+.07*cos(.17*uWave);
     radius+=tail*(.19+.19*cos(2.8*lag-uTime));
-    vec2 plume=axis*(radius+wing*fan*cos(twist));
-    plume+=normal(axis)*wing*fan*sin(.73*twist);
-    float stray=pow(j,4.);
-    float wind=(.024+.11*age+.33*stray)*(.56+.44*tail);
-    float burst=uSurge*age*(1.43+.93*j);
+    vec2 plume=axis*radius+spin(twist)*axis*wing*fan;
+    // Fine filaments stay on the coils. The outer spray carries its momentum
+    // away, tracing the curls with a wider veil of slower grains.
+    float stray=smoothstep(.43,1.,j);
+    float wind=.031+.045*age+(.147+.185*age)*stray;
+    float burst=uSurge*age*(1.17+.96*stray);
     home=plume+scatter*(wind+burst);
-    z=1.85-.68*tail+.12*wing*sin(twist)*sin(age*3.14)+.15*scatter.x;
+    z=1.85-.68*tail+.12*wing*sin(twist)*sin(age*3.14)+(.046+.14*stray)*scatter.x;
     z-=uSurge*(.18+.81*age);
     vz=-.043;
-    pull=15.-8.*tail;
-    drift=.155+.47*tail+.45*stray;
-    density=(1.87-.88*tail)*(1.-.88*stray);
-    tint=.94-.68*tail+.23*sin(twist+.76*wing);
+    pull=16.-6.*tail-3.*stray;
+    drift=.094+.18*tail+.47*stray;
+    density=(1.2-.59*tail)*(1.-.73*stray);
+    tint=.76-.52*tail+.24*sin(twist+.76*wing)-.21*wing;
   }else{
     age=fract(born+uTravel/8.);
     delta=uStep/8.;
@@ -132,10 +133,13 @@ void main(){
   fade*=smoothstep(.19,.43,z)/(1.+.056*z*z);
   vec3 ice=mix(vec3(.287,.028,1.24),vec3(.014,.688,1.18),smoothstep(.14,.83,tint));
   bool shed=role>=.31&&role<.88;
-  if(shed)ice=mix(vec3(.37,.009,1.38),vec3(.002,1.18,1.52),smoothstep(.31,.82,tint));
+  if(shed){
+    ice=mix(vec3(.33,.008,1.44),vec3(.004,1.04,1.46),smoothstep(.27,.81,tint));
+    ice=mix(ice,vec3(.61,1.17,1.39),1.-smoothstep(.026,.115,age));
+  }
   if(h>.953)ice=vec3(.8,1.22,1.6);
   if(k>.997)ice=vec3(1.35,.21,.038);
-  light=ice*((shed?.28:.15)+1.27*pow(j,4.))*density*fade*2.2/size;
+  light=ice*((shed ? .36 : .15)+1.27*pow(j,4.))*density*fade*2.2/size;
 }`
 const INK = `#version 300 es
 precision highp float;
