@@ -38,14 +38,19 @@ Restore state on failure, including camera, visibility, target, GL bindings and 
 
 Vitest T-I1, T-I2, T5-R5. Simulate rejected candidate and interrupted restore, assert old spec, cast, motion and next healthy draw. Check unchanged settings avoid rebuild and removal frees once. Browser via existing panel.setWorld on an editable copy, switch through all three with Wet then Off. Compare current and mirrored frames, malformed edit rollback and exact hall restoration.
 
-### [ ] S1.3 · Offer Place in both editors · needs S1.2
+### [x] S1.3 · Offer Place in both editors · needs S1.2
 Invoke the `ponytail` skill (full) before writing code.
 
 Modify src/editor/World.tsx and src/world/places.test.ts. Add a visible labeled Place selector alongside existing World controls, available even without a selected actor. Offer Off, City, Mountain, Planet. First enable uses 0. Preserve seed between kinds. Off deletes the record. Provide a fully visible decimal Seed input and a Vary button that advances once modulo 2³². Commit valid input once on Enter or blur. Reject empty, fractional and overflow edits without clipping. Cancel stale drafts on switch or undo. Use update and panel.setWorld, one inverse per action, no duplicate commits or no-op history. Respect busy, runtime readiness, direction and stale-owner guards. Surface failures inline.
 
 Vitest T-I1, T-I2. Exercise parseWorldEdit, legacy and library round trips plus real Wolf codec export/import with ground, finish and direction. Reject malformed place inside a bundle. Keep remote refusal tests green. Browser check CP1 in G and L, keyboard and pointer, 4294967295 → Vary → 0 → undo, invalid input then undo, no clipped digits, stale seed or direction loss.
 
-### [ ] S2.1 · Prove editor recovery, parallax and portable replay · needs S1.3
+### [ ] S1.4 · Close the exposed place horizon · needs S1.3
+Invoke the `ponytail` skill (full) before writing code.
+
+**Changed during implementation:** The S1.3 browser check on f7279d3 exposed floating tower bottoms in G and the underside of the orbital shelf in L. See probe/G-empty-city-max.png and probe/L-empty-planet-max.png under the evidence root. Refine the lower place shading in src/world/places.ts. Preserve the v1 geometry, registration, editable ground and existing clipping and safety paths. Do not add a floor to plain World. Retest T5-R5 and C10 with an empty cast, ground omitted, zero and max seeds, plus the same Night Shift Wet and Off views. Use the recorded reproducer first. Browser proof and existing geometry tests cover this shader-only fix.
+
+### [ ] S2.1 · Prove editor recovery, parallax and portable replay · needs S1.4
 Invoke the `ponytail` skill (full) before writing code.
 
 Add scripts/world-places.mjs using scripts/world3d-editor.mjs and scripts/world-direction.mjs patterns. No production diagnostics. Use WORLD_URL and a separate WORLD_OUT per mode. The lead runs `node scripts/world-places.mjs editor` and `node scripts/world-places.mjs travel`, plus existing `node scripts/world-direction.mjs editor` and `node scripts/world-direction.mjs recovery` separately with the accepted WORLD_TAKE. Assert in the harness. No new Vitest logic for capture.
@@ -71,7 +76,7 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | Criterion | Steps | Evidence |
 |---|---|---|
 | R4 and C6 variation, repeatability, stage clearance | S1.1, S1.3, S2.1 | T5-R4, T5-S3, T-I2, repeated geometry and reimported wide views |
-| R5 and C5 parallax, recognizable silhouettes, stable clipping | S1.1–S1.2, S2.1 | T5-R5, T5-S3, T-I3, both projections and S7 stills/motion |
+| R5 and C5 parallax, recognizable silhouettes, stable clipping | S1.1–S1.2, S1.4, S2.1 | T5-R5, T5-S3, T-I3, both projections and S7 stills/motion |
 | R6 shared controls, transactions and lifetime | S1.1–S1.3, S2.1 | T-I1, T-I2, G/L recovery and portable evidence |
 | R7 cost and protected output | S2.1–S2.2 | T5-R7, T-I3, matched bills and independent AV QA |
 | §4 creative proof | CP2 | T-I3 and user S7 in the actual editors |
@@ -84,6 +89,8 @@ Scope per thoughts/spec_world_environment.md §2–4 and agents/creative-directo
 | S4 coverage | PASS | test-architect | agents/test-architect/coverage_world_places.md §3 · all five steps mapped | None |
 | S6 gates + AV QA | UNKNOWN | lead + tester | Pending integrated SHA, commands, exit codes and evidence | None |
 | S7 user | UNKNOWN | user | Pending integrated sheets, motion and decision | None |
+
+**S1.3 · f7279d3** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1608 tests. See scratchpad/world-environment/editor/f7279d3/. WORLD_URL=http://127.0.0.1:5288. places_13 delivered. node ../.claude/worktrees/wpe-13/scratchpad/places/probe.mjs and node scripts/world-direction.mjs editor exit 0. Max seed, Vary, undo, stale draft, Off, real Wolf portable with finish, direction and ground. G city sent. Groundless visual gap routed to S1.4. At 1acaf7a node scripts/world.mjs editor exit 0, 101 swaps, 16 resizes and 0 late. **Changed during implementation:** Minimal editor.css sizing for the ten-digit seed.
 
 **S1.2 · bdb3c00** Lead in web/ ran npm run lint && npm run typecheck && npm test, exit 0, 1606 tests. See scratchpad/world-environment/editor/bdb3c00/. WORLD_URL=http://127.0.0.1:5288. places_12 delivered. web/ node scripts/world-direction.mjs looks exit 0 and cmp exit 0 for all 56 PNGs against b726a9c. Initial recovery and probe aborted in editor setup on reload/timeout. After a Vite restart node scripts/world-direction.mjs recovery and node ../.claude/worktrees/wpe-12/scratchpad/places/probe.mjs exited 0 at recovery3 and probe2. Six Wet pairs, malformed and rejected target kept the old World. Hall restored. **Changed during implementation:** Added a small src/world/native.ts guard for place edits before the asynchronous runtime exists.
 
