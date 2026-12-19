@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/creative-qa/critique_camera_frames.md` — S3 isolated clip-only camera editor review at bac635b with remaining edge artifacts, 2026-12-20.
+
 - `agents/test-architect/tests_camera_frames.md` — Frame editor matrix T1–T14 for variant A and S3 evidence, 2026-12-20.
 
 - `agents/research/_adhoc/vs2_typography_2026-12-20.md` — VS2 shape motion candidates and editable Text source, 2026-12-20.
