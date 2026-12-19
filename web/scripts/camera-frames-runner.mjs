@@ -383,9 +383,9 @@ async function performanceRow() {
   await page.evaluate(() => cf.app.switchProfile())
   const autopilot = page.locator('[popovertarget="pop-auto"]')
   await autopilot.click()
-  const seconds = page.locator('#pop-auto').getByRole('spinbutton', { name: 'Seconds' })
-  await seconds.fill('10')
-  await seconds.press('Enter')
+  const secondsField = page.locator('#pop-auto').getByRole('spinbutton', { name: 'Seconds' })
+  await secondsField.fill('10')
+  await secondsField.press('Enter')
   await page.keyboard.press('Escape')
   report.autopilot = await page.evaluate(() => {
     const { edited, autopilot, hold } = cf.store.getSnapshot()
