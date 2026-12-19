@@ -14,7 +14,7 @@ export function slitVisionMotion() {
     if (drop > .25 && !dropHigh && dropAge > 3) dropAge = 0
     dropHigh = drop > .25
     dropAge += dt
-    // The drop opens the blades and holds the print. The drums move only the blades.
+    // The drop opens every band together. Drum accents scroll only the circuits.
     const open = smooth(dropAge / .4) * (1 - smooth((dropAge - 1.35) / .8))
     const at = beat % 32
     const window = (start: number, end: number, ramp = 2) =>
@@ -24,8 +24,7 @@ export function slitVisionMotion() {
     const print = Math.max(open, window(2, 11, 3), window(14, 20))
     const macro = window(9, 20, 3) * (beat < 32 ? 1 : -1)
     const sweep = .62 * Math.sin(time * 1.06) + .38 * Math.sin(shift)
-    const tilt = (1 - .77 * window(11, 17)) * (1 - .5 * build)
-    return { time, open, tracks, wire, print, macro, sweep, tilt, breath: .025 * bass }
+    return { time, open, tracks, wire, print, macro, sweep, build, breath: .025 * bass }
   }
 }
 
@@ -34,8 +33,11 @@ export function slitVisionMotion() {
 export function eyeCrop(x: number, y: number, span: number, stage: number, aspect: number, height: number, zoom: number, macro: number) {
   const wide = Math.abs(aspect)
   const minHeight = (118 - 25 * Math.abs(macro)) / Math.max(360, height)
-  const pair = 1.68 * span / Math.max(.85, stage)
+  // At eye level (.455H) the two apertures centre on ±.30H. Leave each
+  // selected iris in its aperture as the whole print moves in for a close-up.
+  const offset = Math.min(.30, stage * .32)
+  const pair = .5 * span / offset
   const scale = Math.min(1, 1 / wide, Math.max(minHeight, pair * (1 - .57 * Math.abs(macro))) / zoom)
   const fit = (p: number, r: number) => Math.max(r, Math.min(1 - r, p))
-  return [fit(x, wide * scale / 2), fit(y + .045 * scale, scale / 2), scale * aspect, scale]
+  return [fit(x - macro * offset * scale * aspect / stage, wide * scale / 2), fit(y + .045 * scale, scale / 2), scale * aspect, scale]
 }

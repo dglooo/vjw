@@ -11,7 +11,9 @@ test('camera and FILE frame the same pair, preserve source detail and never samp
   }
   const pair = eyeCrop(.5, .4, .31, stage, -1, 1080, 1, 0)
   expect(pair[2]).toBeLessThan(0)
-  expect(pair[3] * stage / .31).toBeCloseTo(1.68)
+  expect(.31 / pair[3]).toBeCloseTo(.60)
+  const close = eyeCrop(.5, .4, .31, stage, -1, 1080, 1, 1)
+  expect((.5 - close[0]) / close[2] * stage).toBeCloseTo(.30)
   const far = eyeCrop(.5, .4, .05, stage, 1, 1080, 1, 1)
   expect(far[3] * 1080).toBeCloseTo(93)
 })

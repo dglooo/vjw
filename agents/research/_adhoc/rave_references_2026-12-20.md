@@ -1,6 +1,6 @@
 ## TL;DR
 The user ordered five separate scenes from four concert recordings on 2026-12-20.
-Prioritize the change from etched lines to actual eyes inside tall tapered openings.
+Prioritize the change from etched lines to actual eyes behind a rigid, repeating triangular mask.
 Follow with the pre-eye abstraction, lightning, woven tubes and outward motion through chevrons.
 Use the composition of the screen. Leave out the venue, the audience and the filmed lighting.
 
@@ -11,6 +11,8 @@ Local proof in scratchpad/liveframes/rave-refs/VeeJay-References.pdf (88 selecti
 ## §1 SLIT VISION · IMG_8690.MOV · pages 2–4
 15.770–17.005 upright bars reveal eyes. 19.253–21.755 thin green contours draw the lights, iris and eyelids. 22.008–25.523 full skin appears through black wedges.
 Preserve the gaze across the transition. Use an input clip or shared camera. The original operator's technique is unknown. See scratchpad/liveframes/eye-detail/8690-eyes-033x.mp4 at one third speed.
+The user clarified the geometry. At 10.767–11.000 in 8713 and 9.278 in 8714 the front view shows a symmetric central peak, parallel bands and inset triangle. Use stageChevron.glsl across the full width in §§1,4,5. The oblique view in 8690 distorts the geometry.
+For previews use real songs in tracks/ with several seconds before each impact. Exclude Bunker. Keep music, footage and previews out of version control.
 
 ## §2 GHOST CIRCUIT · IMG_8690.MOV · pages 1–2
 0.000–11.780 small luminous glyphs trace incomplete right-angle paths against deep black. At 13.015 the paths rise into a tall outlined grille.
