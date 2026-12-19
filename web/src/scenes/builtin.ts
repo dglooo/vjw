@@ -1662,6 +1662,10 @@ const DJ: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/face-cuts', bind: faceCutsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:slit-vision', name: 'SLIT VISION', star: true,
+    layers: [{ gen: { ref: 'native/slit-vision', bind: faceCutsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:echo-skin', name: 'Echo Skin', star: true,
     layers: [{ gen: { ref: 'native/echo-skin', bind: echoSkinBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
