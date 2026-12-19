@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **ACID WEAVE integrated** e532b32 + 940a27b full lint/typecheck/1,678 tests exit 0, scratchpad/liveframes/integration-acid. Sent Kanine – Feel The Vibration, trigger 44.662 s, 1,470/1,470 draws, p95 16.7ms, 2 late of 120. T13 cold timer resolved in 62a64f6, 27.14 pairs/s 0 invalid, two late remain. Control comparison next.
+- **CF S6 evidence** cf_cadence provided 62a64f6 and c93ec40, verification-only. Attribute a first-scene delayed GPU sample to its exact asynchronous result and keep unresolved samples blocking. Record a safe first draw time before legacy REC slot check. Stabilize the swatch margin for moving performers and remove debug from stills. **ACID WEAVE** 940a27b over 1c800d5 adds drop-only pearl highlights. Initial Kanine at 44.3 s triggered in Chrome at 44.681 s. Recheck final tip.
+- **S6 first full integration run e532b32** T1/T3/T4/T10/T11/T12 exit 0. T6 hit a performer covering the bottom of the magenta reference, no DOM in 27 decoded frames. T13 has one async raw GPU read before the new scene timer arrives and three late frames. cf_cadence tasked to match timer resolution without relaxing limits, improve A/D crops and T6 fixture, collect overlay-off control and preserve slot checks after actual readiness. Lead launching ACID WEAVE at 1c800d5.
+- **CF S6 measurement review** cf_cadence (Astra high) investigating e532b32 T13 results. 28.39 pairs/s, 3 late, billed GPU p95 0.319ms, 0 invalid lit, 1 null raw GPU sample at same scene switch in two recordings. No threshold changes. T1 and T3 exit 0, remaining checks running sequentially. ACID WEAVE WIP available.
 - **S3.1 integrated** 382025c + af664bd lint/typecheck/1,677 tests/build exit 0. Chunk-size and catalog import warnings. T1/T10/T12 exit 0 on af664bd. Evidence scratchpad/liveframes/{integration-cf-runner,cf3-T1,cf3-T10,cf3-T12}. Next S6 full integrated verification.
 - **ACID WEAVE** acid_weave (Astra high) at 382025c. Build 8713 entwined textured tubes behind the shared chevron, preview on Bad Company UK – Planet Dust (Latte Remix).
 - **SPLIT VOLTAGE integrated** 4a2819c + 14c2c80 lint/typecheck/1,677 tests exit 0 in scratchpad/liveframes/integration-voltage. Sent 1536×648 stage preview encoded to 1280×540. Next ACID WEAVE from 8713. **CF S3.1** cf_runner final tip af664bd. Worktree T10 and T12 exit 0. Lead to run remaining gates + S6 on main.
@@ -39,12 +43,16 @@
 - **18b96c9** PRIMITIV TYPE letter default integrated and tagged primitiv-type-letters. **CF-S1.1 contract for S2.1** clipStatus() exposes fresh raw and paired IDs/ages, paired.{tex,w,h} only for cutout, cam for raw. Preserve checkPicture order and matching lease when adding revisions.
 - **Tier S letters gate** 8996be2 isolated, lead npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1,650/1,650 in scratchpad/liveframes/letters-8996be2-gates. Letter edit and 11 second DnB capture exit 0. Integrate on local master.
 - **CF-S5 S1.1** cf_pairs (Astra high) in cf-live, production exact live pairs and switch veto at e6af690. No shared feed throttling. Sent the 13-letter PRIMITIV TYPE capture via Telegram.
-- **CF-S4 COVERED** cf_coverage mapped R1–7, C1–5, T1–14 and all steps. Lead proceeds to S1.1. Runner output directory for integration scratchpad/liveframes/<label> with sha, run.log, run.exit. **Letters** 8996be2 letter-edit Chrome exit 0 incl Ё, Й, Щ, blank, max and old modes, 16.6 ms median / 21.2 ms p95.
-- **Tier S PRIMITIV CHROMA** shape_chroma (Astra high) building independent geometric scene pt-chroma at 0fb0e6a, fixed per-shape hues. Type check: 8996be2 live 11 s at 174 bpm, 659 draws and 275 frames, observed А Т Л Е Т И К А З В У К А in order. No GL errors. scratchpad/liveframes/letters-8996be2.
-- **CF-S4 coverage** cf_coverage (Luna low) reviewing step mapping against T1–T14. **Tier S** type_letters returned 8996be2, mode 3 default with explicit legacy modes 0–2. Running Chrome and full gates.
-- **CF-S4 plan** cf_plan returned agents/planner/plan_camera_frames.md, three production steps and one Chrome runner. Live path keeps shared camera feed independent. **Letters** WIP unit 6/6, outdated expected default in draft browser probe flagged to author. **Camera baseline** 0fb0e6a overlay-survive exit 0, 172 visible draws, no missing picture. See scratchpad/liveframes/cf-before.
 
 ## TAIL
+
+- **CF-S4 COVERED** cf_coverage mapped R1–7, C1–5, T1–14 and all steps. Lead proceeds to S1.1. Runner output directory for integration scratchpad/liveframes/<label> with sha, run.log, run.exit. **Letters** 8996be2 letter-edit Chrome exit 0 incl Ё, Й, Щ, blank, max and old modes, 16.6 ms median / 21.2 ms p95.
+
+- **Tier S PRIMITIV CHROMA** shape_chroma (Astra high) building independent geometric scene pt-chroma at 0fb0e6a, fixed per-shape hues. Type check: 8996be2 live 11 s at 174 bpm, 659 draws and 275 frames, observed А Т Л Е Т И К А З В У К А in order. No GL errors. scratchpad/liveframes/letters-8996be2.
+
+- **CF-S4 coverage** cf_coverage (Luna low) reviewing step mapping against T1–T14. **Tier S** type_letters returned 8996be2, mode 3 default with explicit legacy modes 0–2. Running Chrome and full gates.
+
+- **CF-S4 plan** cf_plan returned agents/planner/plan_camera_frames.md, three production steps and one Chrome runner. Live path keeps shared camera feed independent. **Letters** WIP unit 6/6, outdated expected default in draft browser probe flagged to author. **Camera baseline** 0fb0e6a overlay-survive exit 0, 172 visible draws, no missing picture. See scratchpad/liveframes/cf-before.
 
 - **PRIMITIV TYPE** author WIP composes Ё/Й, skips whitespace, keeps repeated letters and old modes. Asked for a complete timed preview starting on А, preparing isolated motion check.
 

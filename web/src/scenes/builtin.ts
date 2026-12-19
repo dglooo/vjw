@@ -1,6 +1,7 @@
 import type { Binding } from '../bind'
 import type { LayerDoc, SceneDoc } from '../doc'
 import { SYN_BIND } from '../fx/syn'
+import { acidWeaveBind } from './acidWeaveMotion'
 import { deadSignalBind } from './deadSignalMotion'
 import { echoSkinBind } from './echoSkinMotion'
 import { faceCutsBind } from './faceCutsMotion'
@@ -1690,6 +1691,10 @@ const DJ: readonly SceneDoc[] = [
       },
       fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
     }],
+  },
+  {
+    v: 1, id: 'builtin:acid-weave', name: 'ACID WEAVE', star: true,
+    layers: [{ gen: { ref: 'native/acid-weave', bind: acidWeaveBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:echo-skin', name: 'Echo Skin', star: true,
