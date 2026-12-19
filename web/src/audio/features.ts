@@ -14,7 +14,7 @@ import type { Preset } from './presets'
 import type { AudioSettings } from './settings'
 
 const TAU: Record<Drum, number> = { kick: 0.12, snare: 0.12, hats: 0.06 } // knobs: decay per drum, s (C1 defaults)
-const DRUMS = Object.keys(TAU) as Drum[]
+export const DRUMS = Object.keys(TAU) as readonly Drum[]
 const FEAT_HOPS = 2 // hops per `feat` batch: analysis.ts's FEAT_HOPS
 const AVG = 4 // knob: s, the running average the sustained sources are read against (energy.ts's long average ≈ 4.2 s)
 const DEPTH = 1 // knob: s, wobbleDepth's EMA (C1)
@@ -32,6 +32,9 @@ export const knee = (r: number) => (r <= 1 ? r / 2 : 1 - 0.5 * Math.exp(1 - r))
 
 /** The preset's sens for `id` (missing = 1). The user's gain is bind.ts gain(), on every source after the fill. */
 const sens = (p: Preset, id: string) => p.sens[id] ?? 1
+
+export const drumEnvelope = (p: Preset, drum: Drum, age: number) =>
+  Math.min(1, sens(p, drum) * Math.exp(-age / TAU[drum]))
 
 /** x ÷ its running average. The average is the mean of every frame since the sound started, until an EMA with rate
  *  `k` is the slower: an EMA from 0 would read ≥ 2× for the first 0.7 AVG of every track. Digital silence (exactly 0,
@@ -121,7 +124,7 @@ export function createFeatures() {
      *  a hit is drained on reads its peak and an `event` input (≥ 0.5, live.ts) fires on it. */
     fill(out: Sources, dt: number, s: AudioSettings, p: Preset) {
       for (const d of DRUMS) {
-        out[d] = Math.min(1, sens(p, d) * Math.exp(-age[d] / TAU[d]))
+        out[d] = drumEnvelope(p, d, age[d])
         age[d] += dt
       }
       for (const id of SUSTAINED) out[id] = Math.min(1, sens(p, id) * v[id])
