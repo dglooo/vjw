@@ -20,7 +20,7 @@ export interface ArrangeIn {
 }
 export interface ArrangeOut {
   build: number // 0..1, the breakdown's tension
-  drop: number // the last drop's confidence, decaying τ 1 s (a source)
+  drop: number // visual source, including mixed returns, decaying τ 1 s
   heat: number // build smoothed τ 0.5 s; 0 within 1 s of a drop
   energy: number // 0..1, the section's level (P2): .5 = the track's mean, a drop's body above, a breakdown below
   sparse: boolean
@@ -103,8 +103,76 @@ export const shouldCut = (fired: number | null, hold: boolean) => fired !== null
  *  0.6 s before the fire at `at`, on the hits' clock; null: none. All 9 fires of the study's 6 tracks round to a downbeat. */
 export const dropKick = (hits: readonly { drum: string; t: number }[], at: number) => hits.find((h) => h.drum === 'kick' && h.t >= at - 0.6)?.t ?? null
 
+// A second deck can mask a breakdown. Give a sustained kick-backed lift a visual accent only:
+// even a weak fired value would realign the beat grid and hold the director.
+const MIX_CUE = true
+
+function createMixCue(o: ArrangeOpts) {
+  const history = new Float64Array(512 * 3) // time, RMS, treble. Skip if 1.5 s exceeds 512 frames
+  let head = 0
+  let count = 0
+  let at = -Infinity
+  let visible = false
+  const pending: { kick: number; rms: number; low: number; high: number; highs: number; a: number; b: number; na: number; nb: number; floor: number }[] = []
+
+  function reset() {
+    count = pending.length = 0
+    visible = false
+  }
+  function update(x: ArrangeIn, slow: number, g: number, rising: boolean) {
+    if (x.kick && x.now - at >= o.refractory && slow > 0 && x.now - (pending.at(-1)?.kick ?? -Infinity) >= 0.1) {
+      let sum = 0
+      let high = 0
+      for (let n = 1; n <= count; n++) {
+        const j = (head + history.length - 3 * n) % history.length
+        sum += history[j + 1]
+        high += history[j + 2]
+        if (x.now - history[j] >= 1.5) {
+          pending.push({ kick: x.now, rms: sum / n, low: slow, high: high / n, highs: 0, a: 0, b: 0, na: 0, nb: 0, floor: Infinity })
+          break
+        }
+      }
+    }
+    history[head] = x.now
+    history[head + 1] = x.total
+    history[head + 2] = x.high
+    head = (head + 3) % history.length
+    count = Math.min(count + 1, history.length / 3)
+
+    // At most six overlapping half-second trials. An early weak kick cannot swallow a later one.
+    for (const p of pending) {
+      const age = x.now - p.kick
+      if (age >= 0.4) p.floor = Math.min(p.floor, x.low)
+      if (age >= 0.5) {
+        const gain = (p.a + p.b) / (p.na + p.nb) / p.rms
+        // A gain jump lifts the treble too. Require a shift toward sustained bass.
+        const bass = p.floor >= Math.max(o.back * g, 3.5 * p.low, 1.5 * gain * p.low)
+        const body = gain >= 1.5 && Math.min(p.a / p.na, p.b / p.nb) >= 1.3 * p.rms
+        if (!rising && bass && body && p.highs / (p.na + p.nb) <= 0.9 * gain * p.high) {
+          at = x.now
+          visible = true
+          pending.length = 0
+          break
+        }
+      } else if (age >= 0.35) {
+        p.highs += x.high
+        p.b += x.total
+        p.nb++
+      } else if (age >= 0.2) {
+        p.highs += x.high
+        p.a += x.total
+        p.na++
+      }
+    }
+    while (pending.length && x.now - pending[0].kick >= 0.5) pending.shift()
+    return visible ? 0.56 * Math.exp((at - x.now) / RELEASE) : 0
+  }
+  return { reset, update }
+}
+
 export function createArrangement(opts?: Partial<ArrangeOpts>): { update(x: ArrangeIn): ArrangeOut; seek(now: number): void } {
   const o = { ...DEFAULTS, ...opts }
+  const cue = MIX_CUE ? createMixCue(o) : null
   const out: ArrangeOut = { build: 0, drop: 0, heat: 0, energy: 0, sparse: false, fired: null, confirmed: null } // update() returns this object
   let last = NaN // previous `now`
   let music = 0 // s with `total` above silence
@@ -125,12 +193,16 @@ export function createArrangement(opts?: Partial<ArrangeOpts>): { update(x: Arra
 
   return {
     seek(now) {
+      cue?.reset()
       seekUntil = now + SEEK
     },
     update(x) {
       out.fired = out.confirmed = null
-      const dt = Math.min(0.1, x.now - last) // ≤ 0.1: a hidden tab's gap doesn't count as a breakdown
+      const elapsed = x.now - last
+      const before = slow
+      const dt = Math.min(0.1, elapsed) // ≤ 0.1: a hidden tab's gap doesn't count as a breakdown
       last = x.now
+      if (dt < 0) cue?.reset()
       if (!(dt > 0)) return out
       const isMusic = x.total > o.silence
       // `slow` follows music only, as G does: a stopped deck is no cut for `ref` (it would fire a drop on play from the intro)
@@ -199,6 +271,12 @@ export function createArrangement(opts?: Partial<ArrangeOpts>): { update(x: Arra
       }
       const since = x.now - firedAt
       out.drop = conf * Math.exp(-since / RELEASE)
+      if (cue) {
+        const ready = isMusic && x.cuts && x.now >= seekUntil && music >= o.warmup && since >= o.refractory
+        const rising = (live || (intro && kickBeat !== null)) && riseKick && !Number.isNaN(rise)
+        if (ready && elapsed <= 0.1) out.drop = Math.max(out.drop, cue.update(x, before, g, rising))
+        else cue.reset()
+      }
       warm += (out.build - warm) * ema(dt, HEAT)
       out.heat = Math.max(warm, since < COOL ? heatAt * (1 - since / COOL) : 0) // a drop: a linear fall to 0 over COOL
       out.sparse = sparse

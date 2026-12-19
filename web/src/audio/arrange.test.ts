@@ -393,3 +393,63 @@ test('seek: no build from a jump in `high` (a scrub to the riser part of a break
   expect(peak(run(frames))).toBeGreaterThan(0.8) // played through, the jump reads as a riser
   expect(peak(runSeek(frames, 35))).toBeLessThan(0.2) // the fast EMA's last few % after SEEK
 })
+
+// The outgoing deck still carries bass. A short dip and one kick precede the incoming bass body.
+const dip = { s: 0.3, low: 0.2, total: 0.04 }
+const attack = { s: 0.2, low: 0.2, total: 0.1, kick: 1 }
+const body = { s: 1, low: 4, total: 0.18 }
+const mixed = [GROOVE, dip, attack, body]
+const pulses = (frames: ReturnType<typeof run>) => frames.filter((f, i) => f.drop > (frames[i - 1]?.drop ?? 0))
+
+test('mixed return: a single kick and sustained lift over a bass bed give one visual pulse, no cut or grid reset', () => {
+  for (const extra of [[], [30.35], [30.1, 30.2]]) {
+    const frames = song(...mixed).map((f) => ({ ...f, beat: null, kick: f.kick || extra.some((t) => Math.abs(f.now - t) < 0.001) }))
+    const r = run(frames)
+    expect(pulses(r)).toHaveLength(1)
+    const [p] = pulses(r)
+    expect(p.now).toBeCloseTo(30.8, 1)
+    expect(p.drop).toBe(0.56)
+    expect(r.at(-1)!.drop).toBeCloseTo(0.56 * Math.exp(p.now - r.at(-1)!.now), 6)
+    expect(r.some((f) => f.fired !== null || f.confirmed !== null)).toBe(false)
+  }
+})
+
+test('mixed return: reject gain jumps, treble washes, a brief fill, spikes, a steady groove and missing evidence', () => {
+  const cases: Part[][] = [
+    [GROOVE, { ...body, kick: 1, total: 0.4, high: 4 }],
+    [GROOVE, dip, attack, { ...body, high: 3 }],
+    [GROOVE, dip, attack, { ...body, s: 0.15 }, { s: 1 }],
+    [GROOVE, dip, attack, { ...body, s: 0.05, total: 1 }, { ...body, total: 0.08 }],
+    [GROOVE, { ...GROOVE, s: 5 }],
+    [GROOVE, dip, { ...attack, kick: 0 }, body],
+    [GROOVE, dip, attack, { ...body, low: 1 }],
+    [{ ...GROOVE, s: 15 }, dip, attack, body],
+  ]
+  for (const parts of cases) expect(pulses(run(song(...parts).map((f) => ({ ...f, beat: null }))))).toEqual([])
+})
+
+test('mixed return: silence, disabled cuts, seek and a frame gap discard a pending lift and its tail', () => {
+  const frames = song(...mixed).map((f) => ({ ...f, beat: null }))
+  for (const t of [30.6, 31]) {
+    const changed = (changes: Partial<ArrangeIn>) => run(frames.map((f) => Math.abs(f.now - t) < 0.001 ? { ...f, ...changes } : f))
+    const gap = run(frames.filter((f) => f.now < t || f.now >= t + 0.15))
+    for (const r of [gap, changed({ total: 0 }), changed({ cuts: false }), runSeek(frames, t)]) {
+      expect(r.filter((f) => f.now >= t).every((f) => f.drop === 0)).toBe(true)
+    }
+  }
+})
+
+test('mixed return: keep native fire and confirmation before or after a cue, and respect the cooldown', () => {
+  const lift = [dip, attack, body]
+  for (const first of [false, true]) {
+    const native = [BREAK, { ...DROP, s: 4 }]
+    const frames = song(GROOVE, ...(first ? native : []), ...lift, { s: 4 }, ...lift, ...(first ? [] : native))
+      .map((f) => ({ ...f, beat: null }))
+    const r = run(frames)
+    const reference = run(frames.map((f) => ({ ...f, total: 0.1 })))
+    const events = (out: typeof r) => out.filter((f) => f.fired !== null || f.confirmed !== null)
+    expect(events(r)).toHaveLength(2)
+    expect(events(r)).toEqual(events(reference))
+    expect(pulses(r)).toHaveLength(first ? 1 : 2)
+  }
+})
