@@ -17,7 +17,8 @@ Demo from web/ via npm run dev. Select Ours and drop a local drum track. Enable 
 ## Steps
 §3. Paths under web/. Each step uses a fresh worktree and commit. Ask graphify before reading code. No donor copies or additional dependencies beyond S1.1. Lead runs npm run lint && npm run typecheck && npm test and the listed check at every step before continuing. Keep browser fixtures and evidence under ignored scratchpad/.
 
-### §3.1 [ ] S1.1 · Complete table worker · C1 C2 · no dependencies
+### §3.1 [x] S1.1 · Complete table worker · C1 C2 · no dependencies
+Lead on 8b59c47. In web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exited 0, 1635 tests. From root node .claude/worktrees/adtof-worker/scratchpad/ort/run.mjs exited 0 in dev and subpath build. See scratchpad/av-v1/{8b59c47,worker-8b59c47}/.
 Invoke the `ponytail` skill (full) before writing code.
 - Add src/audio/adtof.worker.ts, adtofEvents.ts and adtofEvents.test.ts alongside it. Pin onnxruntime-web 1.31.1 (MIT, preserve notices) in package.json and lock. Allow only the two public/models/adtof/ assets in .gitignore. Copy adtof_frame_rnn.onnx and NOTICE.md from root scratchpad/dj-analysis-dec18/. Verify map §3 hash, author, revisions, conversion and CC BY-NC-SA 4.0.
 - Adapt spike/adtof-v1 85d0d8b scratchpad/ort/{main.js,probe.worker.js} from .claude/worktrees/adtof-probe. Follow design §1 for same-origin BASE_URL, bundled WASM glue, absolute wasmPaths.wasm, one thread and tensor disposal. Freeze window messages per §1 with startFrame at core start, totalFrames = ceil(samples/441). Return nextFrame or final sorted {frame,drum}[] or error with job.

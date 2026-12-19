@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S1.1 integrated** v1_worker 8b59c47. Lead gates exit 0 (1635) and Chrome worker dev/built exit 0. Complete count match on 80sRock and Britpop. Silence, partial file and missing WASM covered. T-R5-REPLAY AM 80sRock at 8b59c47 exit 0. Lead at 932b26a node scratchpad/adtof-eval/run.mjs exit 0, matches all 19 original controls.
+- **S5 at 932b26a** v1_worker (Astra high) implementing S1.1 on feat/adtof-worker. v1_replay (Sol high) preparing separate ignored T-R5-REPLAY runner in test/adtof-eval. Lead executes. No other product steps concurrent.
 - **S4 coverage** v1_matrix maps all five requirements. Lead assigned T-R5-REPLAY to the CP1 labelled run. Installed isolated-tested ORT 1.31.1 into ignored web/node_modules for worktrees, no manifest change yet. Next S1.1.
 - **S4 plan ready** v1_plan delivered CP1, S1.1–4. v1_matrix checking coverage against R1–5 and C1–4 at cfab007. First delivery step is worker plus pinned local assets.
 - **S4** v1_plan (Astra high) drafting implementation steps at cfab007 for A rev2. Lead runs gates and handles independent browser evidence. v1_clock completed adjusted trace.
@@ -41,10 +43,12 @@
 - **2026-12-18 · Audio research complete, awaiting user review.** User chose evidence first. No edits to detectors or Galaxy. Sent a seven-page Russian handout `scratchpad/detector-dec18/report/VeeJay-Wizard-Audio-Audit-RU.pdf`. Research and reproducible tables in `agents/audio-dsp/audio_visual_detectors_2026-12-18.md` §§1–15. Lead `cd web && npm run lint && npm run typecheck && npm test -- --maxWorkers=4` at 82623c9 exit 0, 129 files and 1619 tests (`scratchpad/detector-dec18/final-gates.log`).
 - **Paired controls** Lead `node .claude/worktrees/detector-replay/scratchpad/detector-review/mdb.mjs` on f97c591 under 82623c9, Mid, High and Low, all exit 0. Matched all 92 public file hashes. Rock subset of 11 pairs yielded 520/571 kicks and 101/460 snares in full mixes versus 352/460 snares on isolated drums. DnB hit-level accuracy and line-in lag still unmeasured.
 - **Next on user go** Start with a Galaxy V1–V3 sustain experiment. Preserve the fast impact, confirm once, time two 16-bar squares by audio beats, handle fills and release on persistent kick decline. Compare Bunker, Full Send and Elevate before touching global arming or bass contrast. Keep source routing bugs and per-instrument improvements separate.
-- **detector_research complete** GPT‑6.3 Astra max delivered `agents/audio-dsp/audio_visual_detectors_2026-12-18.md`, including source routing, published methods, timing traces and release options. Compare paired annotated attacks, keep section diagnostics separate from visual sustain. No analysis or scene changes authorized in this research step.
-- **signal_replay complete** Ignored `run.mjs`, `report.mjs`, `trace.mjs`, `mdb.mjs` at `.claude/worktrees/detector-replay/scratchpad/detector-review/` on f97c591. Lead trace exit 0 with all 19 event and frame statistics identical to baseline. Furthest gate on 17 misses was section arming 9, contrast 5, kick timing 1, intro grid 1, absolute floor 1. MDB 80sRock pilot exit 0, full pairs pending.
 
 ## TAIL
+
+- **detector_research complete** GPT‑6.3 Astra max delivered `agents/audio-dsp/audio_visual_detectors_2026-12-18.md`, including source routing, published methods, timing traces and release options. Compare paired annotated attacks, keep section diagnostics separate from visual sustain. No analysis or scene changes authorized in this research step.
+
+- **signal_replay complete** Ignored `run.mjs`, `report.mjs`, `trace.mjs`, `mdb.mjs` at `.claude/worktrees/detector-replay/scratchpad/detector-review/` on f97c591. Lead trace exit 0 with all 19 event and frame statistics identical to baseline. Furthest gate on 17 misses was section arming 9, contrast 5, kick timing 1, intro grid 1, absolute floor 1. MDB 80sRock pilot exit 0, full pairs pending.
 
 - **Reproduced in Chrome** Lead Galaxy V3 54 s Bunker f97c591 and 76 s each Full Send and Elevate 82623c9 (same web tree), all exit 0. Bunker launched 44.188 s from local bass, global .588 at 44.506, surge zero with kick .87 at 47.456. Full Send starts early on bass and Elevate has no launch. Six single-variable replays on 19 files exit 0, fixing BPM adds only Sili 65.9 s. Signal replay companion tracing all missed windows without source edits.
 
