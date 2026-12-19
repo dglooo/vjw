@@ -2,6 +2,12 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/research/research_donor_camera_frames.md` — Fresh camera editor delta, person fixtures, prior compositor and donor contracts at 6772aee.
+
+- `agents/creative-director/creative_camera_frames.md` — Camera frame inspector, live stage manipulation and visual acceptance C1–C5, 2026-12-20.
+
+- `thoughts/spec_camera_frames.md` — Live camera frame editor, current brief and acceptance R1–R7, 2026-12-20.
+
 - `agents/planner/plan_live_tuning.md` — Native live audio, mixed-drop cues, masked snares and Galaxy Trip sustain. §§4–6 contain the paired controls, Chrome runs and final checks at 42ab004, 2026-12-19.
 
 - `agents/audio-dsp/audio_live_tuning.md` — Native mixed-stream drops and snare signal proposals against the frozen live controls, 2026-12-19.
