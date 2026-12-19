@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { defaults, parseFrame, project, transform, validate } from './frameSettings'
+import { defaults, dragFrame, parseFrame, project, transform, validate } from './frameSettings'
 
 test('T2: a clipped portrait uses the full window for cover, zoom and pan', () => {
   for (const x of [0, .5, .99]) {
@@ -21,6 +21,24 @@ test.each(['circle', 'hex'] as const)('T2: %s shapes keep equal axes in pixels a
 test('T2: invalid settings fail closed, bounded edits keep a positive transition width', () => {
   expect(validate({ ...defaults, background: 'camera', width: NaN })).toEqual(defaults)
   expect(validate({ ...defaults, edge: 2, softness: 0 })).toMatchObject({ edge: 1, softness: .01 })
+})
+
+test('T2: drag uses displayed axes and anchors the opposite side or corner', () => {
+  const start = { ...defaults, x: .15, y: .4, width: .4, height: .6, zoom: 2 }
+  const drag = (dx: number, dy: number, handle = '', crop = false) =>
+    dragFrame(start, dx, dy, 16 / 9, 16 / 9, handle, crop)
+  expect(drag(.2, -.1).x).toBeCloseTo(.35)
+  expect(drag(.2, -.1).y).toBeCloseTo(.3)
+  expect(drag(.1, -.1, 'e')).toEqual({ x: .2, y: .4, width: .5, height: .6 })
+  const corner = { ...start, ...drag(-10, -10, 'ne') }
+  expect(corner.x).toBeCloseTo(0)
+  expect(corner.width / corner.height).toBeCloseTo(start.width / start.height)
+  expect(corner.x - corner.width / 2).toBeCloseTo(start.x - start.width / 2)
+  expect(corner.y - corner.height / 2).toBeCloseTo(start.y - start.height / 2)
+  const pan = drag(.1, -.15, '', true)
+  expect(pan.panX).toBeCloseTo(-.25)
+  expect(pan.panY).toBeCloseTo(.5)
+  expect(dragFrame({ ...start, shape: 'circle' }, .1, .1, 16 / 9, 16 / 9, 'ne', false).width).toBe(start.width)
 })
 
 test('T2: pan clamps in displayed axes and mirror changes only the final texture X', () => {
