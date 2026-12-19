@@ -40,9 +40,19 @@ const SHARE = 0.2
 // clap is flat noise there (≈ .4–.9), a wobble's saw edge falls ≈ 18 dB/oct (≈ .01–.02). A failed hop's ODF is 0 inside
 // the detector, so a vetoed spike arms no minGap and swallows no real snare after it.
 const TILT = 0.1
+const MASKED_SNARE = true
 
 export function createDrums(sampleRate: number, fftSize: number) {
   const hz = sampleRate / fftSize
+  const bodyLo = Math.ceil(150 / hz)
+  const bodyHi = Math.floor(350 / hz)
+  const historyHops = (sampleRate * 0.08) / (fftSize / 2) // 80 ms at 50% FFT overlap
+  const alpha = 1 - Math.exp(-1 / historyHops)
+  let age = 0
+  let meanLow = 0
+  let meanUp = 0
+  let meanBody = 0
+  let meanHats = 0
   const hits: Hit[] = [] // reused: 0–3 hits per hop
   let kick = { lo: 1, hi: 1 }
   let bands: { drum: 'snare' | 'hats'; lo: number; hi: number; d: ReturnType<typeof createDetector> }[] = []
@@ -62,6 +72,8 @@ export function createDrums(sampleRate: number, fftSize: number) {
       const lo = Math.min(Math.ceil(b[d][0] / hz), fftSize / 2)
       return { lo, hi: Math.min(Math.max(lo, Math.floor(b[d][1] / hz)), fftSize / 2) }
     }
+    age = 0
+    meanLow = meanUp = meanBody = meanHats = 0
     kick = bins('kick')
     bands = (['snare', 'hats'] as const).map((drum) => ({ drum, ...bins(drum), d: createDetector() }))
     bands.forEach(tune)
@@ -84,16 +96,33 @@ export function createDrums(sampleRate: number, fftSize: number) {
       let all = 0
       let up = 0 // the snare's bins above its band's midpoint
       let band = 0 // all the snare's bins
+      let body = 0
+      let hats = 0
       const sn = bands[0]
+      const hat = bands[1]
       for (let k = 1; k < mag.length; k++) {
         const p = mag[k] * mag[k]
         all += p
+        if (k >= bodyLo && k <= bodyHi) body += p
+        if (k >= hat.lo && k <= hat.hi) hats += p
         if (k >= kick.lo && k <= kick.hi) own += p
         if (k >= sn.lo && k <= sn.hi) {
           band += p
           if (2 * k >= sn.lo + sn.hi) up += p
         }
       }
+      // At Mid only, allow a weaker flux peak when both halves and the body rise over the preceding bed.
+      const low = band - up
+      const masked = MASKED_SNARE && age >= historyHops &&
+        knobs.floors.snare === KNOBS.floors.snare && knobs.snareThreshold === KNOBS.snareThreshold &&
+        meanLow > 0 && meanUp > 0 && meanBody > 0 &&
+        low >= 2 * meanLow && up >= 2 * meanUp && body >= 1.5 * meanBody && up >= 0.2 * band &&
+        (hats === 0 || band * meanHats > hats * (meanLow + meanUp))
+      age = all > 0 ? age + 1 : 0
+      meanLow += alpha * (low - meanLow)
+      meanUp += alpha * (up - meanUp)
+      meanBody += alpha * (body - meanBody)
+      meanHats += alpha * (hats - meanHats)
       // Crosstalk: a kick's click reaches 1–5 kHz and can lead its 40–150 Hz gate by a hop, so a snare within a hop of a
       // kick is dropped unless it is at least as strong. Strong = in tuned units, not the live floor: the snare's flux over
       // XT_SNARE (`strength` saturates at its cap in sparse bands, mean ≈ 0), the kick's ratio over TRANSIENT. So a
@@ -104,14 +133,17 @@ export function createDrums(sampleRate: number, fftSize: number) {
       // still rising: the next hop's ratio weighs it there, as when it posted at TRANSIENT (T2: without this its click
       // passed for a snare, techno pattern F1 .80 → .76).
       const xk = fire || rising ? xtRatio : 0
-      if (held && held.s >= xk / TRANSIENT) hits.push(held.hit)
+      if (held && held.s >= xk / TRANSIENT) {
+        sn.d.confirm()
+        hits.push(held.hit)
+      }
       held = null
       if (fire) {
         lastKick = t
         hits.push({ drum: 'kick', t, strength: Math.min(4, kickRatio) })
       }
       for (const { drum, lo, hi, d } of bands) {
-        const o = d.detect(mag.subarray(lo, hi + 1), t, drum !== 'snare' || up >= TILT * band)
+        const o = d.detect(mag.subarray(lo, hi + 1), t, drum !== 'snare' || up >= TILT * band, drum === 'snare' && masked ? 0.7 : 1)
         if (o && drum === 'hats') hits.push({ drum, ...o })
         else if (o && d.odf / XT_SNARE >= Math.max(xk, lastRatio) / TRANSIENT) held = { hit: { drum, ...o }, s: d.odf / XT_SNARE }
       }

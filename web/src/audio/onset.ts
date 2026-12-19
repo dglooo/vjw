@@ -27,6 +27,7 @@ export function createDetector(opts?: Partial<DetectorOpts>) {
   let prev: Float64Array | null = null // last hop's log-compressed magnitudes
   let odf = 0
   let lastOnset = -Infinity
+  let candidate = -Infinity
 
   return {
     /** The latest ODF value, for the (c) batch. */
@@ -47,10 +48,14 @@ export function createDetector(opts?: Partial<DetectorOpts>) {
     set threshold(v: number) {
       threshold = v
     },
+    /** A peak admitted only by a reduced cutoff starts its gap once it clears the kick veto. */
+    confirm() {
+      lastOnset = candidate
+    },
     /** `ok` false vetoes the hop (drums.ts: the snare's tilt): its ODF is 0, so it arms no minGap, wins no peak window
      *  and doesn't lift the mean, and the last hop that passed stays the reference (a snare right after a vetoed saw
      *  edge reads its flux against the hop before the edge). */
-    detect(mag: Float32Array, t: number, ok = true): Onset | null {
+    detect(mag: Float32Array, t: number, ok = true, scale = 1): Onset | null {
       prev ??= new Float64Array(mag.length)
       odf = 0
       if (ok)
@@ -66,8 +71,10 @@ export function createDetector(opts?: Partial<DetectorOpts>) {
       for (let i = 1; i <= PEAK_HOPS; i++) peak &&= odf >= hist[(pos - i + meanWindow) % meanWindow]
       hist[pos] = odf
       pos = (pos + 1) % meanWindow
-      if (!peak || odf <= mean * threshold + floor || t - lastOnset < minGap) return null
-      lastOnset = t
+      const cutoff = mean * threshold + floor
+      if (!peak || odf <= cutoff * scale || t - lastOnset < minGap) return null
+      candidate = t
+      if (odf > cutoff) lastOnset = t
       return { t, strength: Math.min(MAX_STRENGTH, odf / mean) } // odf > floor, so mean = 0 gives the cap, never NaN
     },
   }

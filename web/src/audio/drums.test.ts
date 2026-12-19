@@ -218,6 +218,41 @@ test('snare floor 30 + threshold 1.3 (dsp_kick_snare_misses §6): a backbeat at 
   expect(snare(bed, 72, { ...KNOBS, snareThreshold: 1.5 })).toBe(false) // a preset's threshold applies in place
 })
 
+// 43 bins at 0.1 → 0.2 give 29.59 flux, just below Mid's 30. Warm past the bed's initial hit.
+const bed = frame([], 0, 0.1)
+const warm = Array<Float32Array>(32).fill(bed)
+const masked = frame([[2, 3], [11, 53]], 0.2, 0.1)
+
+test('masked snare needs a rising body and broadband attack over the bed, without a dominant hat', () => {
+  const attack = (m: Float32Array) => fire([...warm, m]).at(-1)
+  expect(attack(frame([[11, 53]], 0.2, 0.1))).toEqual([])
+  expect(attack(masked.slice().fill(0.4, 75, 171))).toEqual(['hats'])
+  expect(fire([frame([]), frame([[2, 3], [11, 53]], Math.expm1(29 / 43) / 1000)])[1]).toEqual([])
+  expect(attack(masked)).toEqual(['snare'])
+})
+
+test('masked snare preserves the 50 ms roll gap and the original hit time', () => {
+  const roll = (gap: number) => fire([...warm, masked, ...warm.slice(0, gap - 1), masked]).slice(warm.length).flat()
+  expect(roll(9)).toEqual(['snare'])
+  expect(roll(10)).toEqual(['snare', 'snare'])
+})
+
+test('a rejected masked click on or just before a kick leaves room for the next snare', () => {
+  const onKick = (m: Float32Array) => m.slice().fill(10, 1, 2)
+  const strong = frame([[11, 53]], 10, 0.1)
+  expect(fire([...warm, onKick(masked), bed, strong]).slice(-3)).toEqual([['kick'], [], ['snare']])
+  expect(fire([...warm, masked, onKick(bed), strong]).slice(-3)).toEqual([[], ['kick'], ['snare']])
+})
+
+test('masked snare follows live knobs without a restart or a second sensitivity boost', () => {
+  const d = createDrums(SR, N)
+  warm.forEach((m, i) => d.detect(m, (i - warm.length) * HOP / SR, 1))
+  d.setKnobs({ ...KNOBS, floors: { ...KNOBS.floors, snare: 80 } })
+  expect(fire([masked], d)).toEqual([[]])
+  d.setKnobs(KNOBS)
+  expect(fire([...warm, masked], d).at(-1)).toEqual(['snare'])
+})
+
 /** A held 55 Hz sub (0.2) that 8 kicks tuned to it lift by +6 dB: a sin² rise over `rise` s, then a 60 ms decay. The
  *  kicks are 411.3 ms apart from 0.6 s, off the hop grid, so each sits at another hop phase. */
 function swell(rise: number) {
