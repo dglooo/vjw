@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **VECTOR RUSH integrated** lead Chrome in scratchpad/liveframes/vector-sand 9f61b57. 1,541/1,541 draws, 0 GL errors, median 16.7 ms, p95 16.8, 4 late of 120. Sandstorm (Dimension Remix) 92.4 s, triggered at 92.763 s. All five user-ordered scenes now integrated. Next camera runner evidence fixes and AV QA.
+- **Display request** Sent only display to sleep with pmset displaysleepnow at user request. macOS log confirmed display off at 02:16:28 MSK. No power settings changed. powerd delay renewed even between AV tests, so no conclusive Kaspersky or browser attribution. **VECTOR RUSH** 9f61b57 full lint/typecheck/1,679 tests and build exit 0 on combined tree, Chrome pending.
+- **User diagnostic** Mac screen staying on after installing Kaspersky. AC timeout 10m, battery 2m. On 2026-12-20 02:14 MSK Mi Mouse3C assertion expired, coreaudiod released assertions with tests, powerd reported 300s delayDisplayOff. No Kaspersky display assertion seen. Temporarily avoid new AV sessions to observe automatic shutoff. No settings changes.
+- **VECTOR RUSH** 9f61b57 ready, lead starting text-only gates. **CF** c93ec40 control zero late, overlay 29.21 pairs/s, 0.278ms billed p95, 0 missing after asynchronous completion, one 33.4 ms late interval on cold MilkDrop transition. S6 remains open.
+- **VECTOR RUSH** vector_rush (Astra high) started dc1bd94 for 8714. Preview on Sandstorm (Dimension Remix). Running warmed 60s FILE control and paired overlay measurements sequentially at c93ec40, same profile and autopilot.
 - **ACID WEAVE integrated** e532b32 + 940a27b full lint/typecheck/1,678 tests exit 0, scratchpad/liveframes/integration-acid. Sent Kanine – Feel The Vibration, trigger 44.662 s, 1,470/1,470 draws, p95 16.7ms, 2 late of 120. T13 cold timer resolved in 62a64f6, 27.14 pairs/s 0 invalid, two late remain. Control comparison next.
 - **CF S6 evidence** cf_cadence provided 62a64f6 and c93ec40, verification-only. Attribute a first-scene delayed GPU sample to its exact asynchronous result and keep unresolved samples blocking. Record a safe first draw time before legacy REC slot check. Stabilize the swatch margin for moving performers and remove debug from stills. **ACID WEAVE** 940a27b over 1c800d5 adds drop-only pearl highlights. Initial Kanine at 44.3 s triggered in Chrome at 44.681 s. Recheck final tip.
 - **S6 first full integration run e532b32** T1/T3/T4/T10/T11/T12 exit 0. T6 hit a performer covering the bottom of the magenta reference, no DOM in 27 decoded frames. T13 has one async raw GPU read before the new scene timer arrives and three late frames. cf_cadence tasked to match timer resolution without relaxing limits, improve A/D crops and T6 fixture, collect overlay-off control and preserve slot checks after actual readiness. Lead launching ACID WEAVE at 1c800d5.
@@ -38,13 +43,17 @@
 - **CF S1.1** cf_pairs delivered 85d0221. cf_probe supplied check.mjs. Lead sequential FILE before 18b96c9 exit 0, 26 replies/s, vs WIP exit 0 20.15 published pairs/s, zero invalid visible samples. Recheck clean commit. **CHROMA** shape_chroma resumed after cf_probe finished for ISF test fix.
 - **User approved look** keep PRIMITIV previews as sent. 3d1622e full Vitest exit 1: ISF-only assumption src/fx/isf.test.ts:155. Queued fix for shape_chroma then halted that dispatch immediately to stay within two active lanes. Resume on free slot. **CF S1.1 WIP** 32 tests/typecheck and Chrome overlay-survive exit 0, 58/58 visible, heavy host load. More tests pending.
 - **CF early browser checks** cf_probe (Sol high) preparing ignored CP1/plate smoke for S1.1/S2.1 in cf-check. **CHROMA 3d1622e** Chrome 359 draws, 150 unique frames, no GL errors.
-- **PRIMITIV CHROMA** shape_chroma completed 3d1622e using an own shader with five editable controls and reduced groove radius. Lead recapturing and running full gates. Peak builds can still reach the screen edges.
-- **18b96c9 master** full lint/typecheck/1,650 tests exit 0. **CHROMA** author delivered b86d3ae, WIP Chrome 358 draws in 6s, 150 unique frames, no GL error. Lead requested slightly more room for circle and diamond during groove before final capture.
-- **18b96c9** PRIMITIV TYPE letter default integrated and tagged primitiv-type-letters. **CF-S1.1 contract for S2.1** clipStatus() exposes fresh raw and paired IDs/ages, paired.{tex,w,h} only for cutout, cam for raw. Preserve checkPicture order and matching lease when adding revisions.
-- **Tier S letters gate** 8996be2 isolated, lead npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1,650/1,650 in scratchpad/liveframes/letters-8996be2-gates. Letter edit and 11 second DnB capture exit 0. Integrate on local master.
-- **CF-S5 S1.1** cf_pairs (Astra high) in cf-live, production exact live pairs and switch veto at e6af690. No shared feed throttling. Sent the 13-letter PRIMITIV TYPE capture via Telegram.
 
 ## TAIL
+
+- **PRIMITIV CHROMA** shape_chroma completed 3d1622e using an own shader with five editable controls and reduced groove radius. Lead recapturing and running full gates. Peak builds can still reach the screen edges.
+
+- **18b96c9 master** full lint/typecheck/1,650 tests exit 0. **CHROMA** author delivered b86d3ae, WIP Chrome 358 draws in 6s, 150 unique frames, no GL error. Lead requested slightly more room for circle and diamond during groove before final capture.
+
+- **18b96c9** PRIMITIV TYPE letter default integrated and tagged primitiv-type-letters. **CF-S1.1 contract for S2.1** clipStatus() exposes fresh raw and paired IDs/ages, paired.{tex,w,h} only for cutout, cam for raw. Preserve checkPicture order and matching lease when adding revisions.
+- **Tier S letters gate** 8996be2 isolated, lead npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1,650/1,650 in scratchpad/liveframes/letters-8996be2-gates. Letter edit and 11 second DnB capture exit 0. Integrate on local master.
+
+- **CF-S5 S1.1** cf_pairs (Astra high) in cf-live, production exact live pairs and switch veto at e6af690. No shared feed throttling. Sent the 13-letter PRIMITIV TYPE capture via Telegram.
 
 - **CF-S4 COVERED** cf_coverage mapped R1–7, C1–5, T1–14 and all steps. Lead proceeds to S1.1. Runner output directory for integration scratchpad/liveframes/<label> with sha, run.log, run.exit. **Letters** 8996be2 letter-edit Chrome exit 0 incl Ё, Й, Щ, blank, max and old modes, 16.6 ms median / 21.2 ms p95.
 
