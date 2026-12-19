@@ -5,7 +5,7 @@ import butterchurn, { type Visualizer } from 'butterchurn'
 import { createTexture } from 'twgl.js'
 import { analyser, ctx } from '../audio/input'
 import { analysis, idleDb } from '../bind'
-import { fullscreenProgram, gl } from '../gl/engine'
+import { fullscreenProgram, gl, shotSize } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { createMix } from './levels'
 import { PRESETS } from './presets'
@@ -79,10 +79,15 @@ function make() {
 
 /** `p` into `v`, then one throwaway render that links its programs off screen. A failed load or render is logged and
  *  resolves false (its native stays black), never rejects: Start's warm() awaits it. */
-function load(v: Visualizer, p: (typeof PRESETS)[number]) {
+function load(v: Visualizer, p: (typeof PRESETS)[number], stage = false) {
   return v.loadPreset(p.preset, 0)
     .then(() => {
       v.render({ audioLevels, elapsedTime: 1 / 60 })
+      // Pay the cold resize on prepare-ahead, after the same throwaway draw. Keep tiles and compile-only loads small.
+      if (stage && v.internalCanvas.width === 16 && v.internalCanvas.height === 16) {
+        const [w, h] = shotSize()
+        v.setRendererSize(w, h, PX)
+      }
       return true
     })
     .catch((e) => {
@@ -95,12 +100,12 @@ function load(v: Visualizer, p: (typeof PRESETS)[number]) {
 export const milkdrop: readonly NativeDef[] = PRESETS.map((p): NativeDef => ({
   id: `milk/${p.slug}`, name: p.name, kind: 'generator', category: 'feedback', credit: p.author,
   inputs: [{ name: 'sync', type: 'float', min: 0, max: 1, default: 0.75 }], // 0 = the preset's own levels, 1 = our kick/snare/hats/drop
-  create() {
+  create(_gl, size) {
     const v = free.pop() ?? make()
     const mix = createMix()
     let ready = false
     let settled = false
-    const loading = load(v, p)
+    const loading = load(v, p, !size)
       .then((ok) => (ready = ok)) // black until then
       .finally(() => (settled = true))
     return {

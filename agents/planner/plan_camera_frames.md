@@ -85,5 +85,5 @@ Lead owns status updates. Evidence below identifies sources to check.
 | S2 skeptic | PASS | architecture-skeptic | challenge_camera_frames.md §4 at bc5a765, C1–C5 closed in design | — |
 | S3 spike + user | PASS | creative-qa + user | bac635b, scratchpad/camera-frames/camera-review/{capture.json,D-details.png}, user approved 2026-12-20, visual gate only | — |
 | S4 coverage | PASS | test-architect | tests_camera_frames.md §4, COVERED | — |
-| S6 gates + AV QA | UNKNOWN | lead + tester | pending | — |
+| S6 gates + AV QA | FAIL | lead + tester | 9fb806f, test_report_camera_frames.md §1, scratchpad/liveframes/final-T* and integration-cadence. T13 recorded one 33.4 ms interval at the first royal-mashup-307 frame. Other 13 rows passed. | — |
 | S7 user | UNKNOWN | user | final A–D pending | — |
