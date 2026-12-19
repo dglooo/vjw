@@ -947,6 +947,14 @@ async function lifecycle() {
   })
   const hidden = await stagePng('device-hidden', { hidden: true })
   await page.waitForFunction(() => !cf.overlay.camOverlaySwitch().held, null, long)
+  const competingLease = await page.evaluate(async () => {
+    const { count } = await import('/src/camera/users.ts')
+    const stillClaimed = count()
+    cf.releaseExtra()
+    return [stillClaimed, count()]
+  })
+  assert.deepEqual(competingLease, [1, 0], 'Hiding the overlay released another client’s lease')
+  await page.waitForFunction(() => cf.camera.lanesIdle().every(Boolean), null, long)
   await page.evaluate(() => cf.camera.setVideo(true))
   await live()
   const zero = await page.evaluate(() => {
@@ -957,10 +965,7 @@ async function lifecycle() {
   assert(zero.w > 0 && zero.h > 0 && zero.nonzero === 0 && zero.glError === 0 && zero.s.maskReady && zero.s.pairId > 0, 'All-zero mask did not publish safely')
   await page.evaluate(() => { cf.zero = false })
   assert(!hidden.drawn && !hidden.videoReady)
-  await page.evaluate(async () => {
-    cf.releaseExtra()
-    await cf.camera.selectCamera('off')
-  })
+  await page.evaluate(() => cf.camera.selectCamera('off'))
   await page.waitForFunction(() => cf.camera.lanesIdle().every(Boolean) && cf.companions.size === 0, null, long)
   const finished = await page.evaluate(async () => {
     cf.measure = false
@@ -968,7 +973,7 @@ async function lifecycle() {
     return { retained: cf.retained, closed: cf.closed, liveCompanions: cf.companions.size, leases: count(),
       samples: cf.samples, events: cf.events, flash: [...cf.flashSeen].flatMap(([t, n]) => Array(n).fill(t)) }
   })
-  report.lifecycle = { lease, stalled, replay, uploadFailure, hidden, zero, ...finished }
+  report.lifecycle = { lease, competingLease, stalled, replay, uploadFailure, hidden, zero, ...finished }
   assert(finished.retained > 0 && finished.retained === finished.closed && finished.liveCompanions === 0 && finished.leases === 0)
   assert(finished.samples.filter(s => s.drawn).every(s => s.plate?.mode === 'cut' && s.ready && s.pairId > 0 && s.pairId === s.rgbId &&
     s.pairId === s.plate.stamp.pairId && s.ageMs < 250))
