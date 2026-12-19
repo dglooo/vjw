@@ -67,7 +67,13 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
       setBounds(measure())
     }
     const stop = fitStage(cell.current!, fitted)
-    const output = new MutationObserver(fitted)
+    let width = stage.width, height = stage.height
+    const output = new MutationObserver(() => {
+      if (stage.width === width && stage.height === height) return
+      width = stage.width
+      height = stage.height
+      fitted()
+    })
     output.observe(stage, { attributes: true, attributeFilter: ['width', 'height'] })
     return () => {
       output.disconnect()
