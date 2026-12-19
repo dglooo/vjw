@@ -1676,6 +1676,22 @@ const DJ: readonly SceneDoc[] = [
     }],
   },
   {
+    v: 1, id: 'builtin:split-voltage', name: 'SPLIT VOLTAGE', star: true,
+    layers: [{
+      gen: {
+        ref: 'own/split-voltage',
+        bind: {
+          surge: { source: 'drop', amount: 2, attack: 0, release: 4.5, min: 0, max: 1 },
+          ...KICK_HIT, snap: SYN_BIND.syn_Hits,
+          bass: SYN_BIND.syn_BassLevel, hats: SYN_BIND.syn_HighHits,
+          pressure: { source: 'build', amount: 1, attack: 0.4, release: 1.5, min: 0, max: 1 },
+          phrase: { source: 'bar', shape: 'sine', rate: 0.125, amount: 1, attack: 0.45, release: 0.45, min: 0, max: 1 },
+        },
+      },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+    }],
+  },
+  {
     v: 1, id: 'builtin:echo-skin', name: 'Echo Skin', star: true,
     layers: [{ gen: { ref: 'native/echo-skin', bind: echoSkinBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
