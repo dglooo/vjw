@@ -11,11 +11,19 @@ const unit = (x: number) => Math.min(1, Math.max(0, x))
 export function galaxyFlight() {
   let age = 20, armed = 0, dropping = false, clock = 0, travel = 0, wave = 0, roll = 0
   let pressure = 0
+  let confirmed = false, kicking = false, repeated = false, kickGap = 20
   const pose = {
     trigger: '', travel, wave, roll, clock, pressure, surge: 0, load: 0, speed: 0,
     trail: 0, lens: 0, x: 0, y: 0, aimX: 0, aimY: 0,
   }
   return (dt: number, bpm: number, bass: number, kick: number, hats: number, build: number, drop: number, camera: number) => {
+    if (dt < 0 || dt > .5) {
+      age = kickGap = 20
+      armed = pressure = 0
+      confirmed = repeated = false
+      dropping = drop > .25
+      kicking = kick > .45
+    }
     dt = Math.min(.08, Math.max(0, dt))
     const beats = dt * Math.min(200, Math.max(100, bpm || 174)) / 60
     bass = unit(bass)
@@ -29,7 +37,25 @@ export function galaxyFlight() {
     const returning = armed > 0 && bass > .84
     if (returning || edge) armed = 0
     pose.trigger = age > 5 && (returning || edge) ? edge ? 'drop' : 'bass return' : ''
-    if (pose.trigger) age = 0
+    // A drop inside the bass launch guard confirms the same flight.
+    confirmed = edge || (confirmed && age <= 5)
+    if (pose.trigger) {
+      age = 0
+      kickGap = 20
+      repeated = false
+    }
+
+    // Count fresh attacks on the bound kick envelope, never a held level.
+    kickGap += beats
+    if (!kicking && kick > .45 && bass > .4) {
+      repeated = kickGap <= 6
+      kickGap = 0
+    }
+    kicking = kick > (kicking ? .3 : .45)
+    // Coast through fills. Ease back to the crest if the groove resumes mid-glide.
+    if (confirmed && repeated && kickGap <= 4 && age > 2.6) {
+      age = Math.max(2.6, age - 2 * beats)
+    }
     const surge = smooth(age / .48) * (1 - smooth((age - 2.6) / 7.2))
     const load = unit(3 * build) * (1 - surge)
     const speed = .83 - .47 * load + .74 * bass + .89 * kick + 3.8 * surge
