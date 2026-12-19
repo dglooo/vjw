@@ -5,6 +5,17 @@ import { pagesFor, primitivType, sequence } from './primitivType'
 
 vi.mock('../gl/engine', () => ({ fullscreenProgram: () => () => {} }))
 
+test('PRIMITIV TYPE defaults to one letter per page, skipping whitespace and preserving repeats', () => {
+  expect(primitivType.inputs.find(i => i.name === 'mode')?.default).toBe(3)
+  expect(pagesFor('атлетика\n звука', 3)).toEqual([...'АТЛЕТИКАЗВУКА'])
+  expect(pagesFor('е\u0308и\u0306ЁЙ', 3)).toEqual(['Ё', 'Й', 'Ё', 'Й'])
+  expect(pagesFor('\t \n', 3)).toEqual([''])
+  const pages = pagesFor('а\u0301ах', 3)
+  const step = sequence()
+  expect([0, 1, 2, 3].map(t => pages[step(t, 0, 0, 2, pages.length)])).toEqual(['А', 'А', 'Х', 'А'])
+  expect(pagesFor('я', 3)).toEqual(['Я'])
+})
+
 test('PRIMITIV TYPE renders the entire title, then each word, and accepts blank edits', () => {
   const title = '  атлетика   звука  '
   expect(pagesFor(title, 0)).toEqual(['АТЛЕТИКА ЗВУКА', 'АТЛЕТИКА', 'ЗВУКА'])
