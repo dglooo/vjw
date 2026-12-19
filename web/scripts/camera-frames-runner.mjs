@@ -162,6 +162,11 @@ async function connect() {
       const drawn = c.overlay.camOverlayDrawn()
       const plate = c.plate?.t === f.time ? c.plate : null
       if (c.measure) {
+        if (c.flashSeen) {
+          const counts = new Map()
+          for (const stamp of window.__flash) counts.set(stamp, (counts.get(stamp) ?? 0) + 1)
+          for (const [stamp, n] of counts) c.flashSeen.set(stamp, Math.max(c.flashSeen.get(stamp) ?? 0, n))
+        }
         const { drops, scale, gpuCostMs } = c.app.governor
         c.samples.push({ t, cpu, gpu, gpuCostMs, drops, scale, shot: [shot.from, shot.to], dt: f.dt,
           bass: src.bass, mid: src.mid, treb: src.treb, onset: src.onset, clipTime: c.camera.video.currentTime,
@@ -520,6 +525,7 @@ async function creative() {
   if (row === 'T4') {
     await page.evaluate(() => cf.camera.setVideo(true))
     await pixelControl()
+    await rapidEdits()
   }
 }
 
@@ -865,6 +871,7 @@ async function fakeCamera() {
 async function lifecycle() {
   await page.evaluate(() => {
     cf.companions = new Set()
+    cf.flashSeen = new Map()
     cf.retained = cf.closed = 0
     window.__cfRetain = frame => {
       cf.companions.add(frame)
@@ -959,13 +966,14 @@ async function lifecycle() {
     cf.measure = false
     const { count } = await import('/src/camera/users.ts')
     return { retained: cf.retained, closed: cf.closed, liveCompanions: cf.companions.size, leases: count(),
-      samples: cf.samples, events: cf.events, flash: window.__flash }
+      samples: cf.samples, events: cf.events, flash: [...cf.flashSeen].flatMap(([t, n]) => Array(n).fill(t)) }
   })
   report.lifecycle = { lease, stalled, replay, uploadFailure, hidden, zero, ...finished }
   assert(finished.retained > 0 && finished.retained === finished.closed && finished.liveCompanions === 0 && finished.leases === 0)
   assert(finished.samples.filter(s => s.drawn).every(s => s.plate?.mode === 'cut' && s.ready && s.pairId > 0 && s.pairId === s.rgbId &&
     s.pairId === s.plate.stamp.pairId && s.ageMs < 250))
-  assert(Array.isArray(finished.flash) && finished.flash.every(a => finished.flash.filter(b => b >= a && b < a + 1).length <= 3))
+  assert(finished.flash.length > 0, 'Flash-bound scene produced no flash-budget samples')
+  assert(finished.flash.every(a => finished.flash.filter(b => b >= a && b <= a + 1).length <= 3), 'Flash budget exceeded')
   await contextRecovery()
 }
 
@@ -1005,6 +1013,16 @@ async function stress() {
     await vetoAt(.49)
   } else {
     await audioInput()
+    await chooseScene('builtin:vhs-tunnel')
+    await configure('custom', portrait())
+    await live()
+    await openEditor()
+    await shortcuts()
+    await closeEditor()
+    await chooseScene('builtin:vhs-tunnel')
+    // Start companion accounting with a new demand, before it creates the first retained frame.
+    await page.evaluate(() => cf.overlay.setCamOverlay(false))
+    await page.waitForFunction(() => !cf.overlay.camOverlaySwitch().held, null, long)
     await lifecycle()
   }
 }
