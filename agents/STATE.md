@@ -3,6 +3,14 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **CF-S4 COVERED** cf_coverage mapped R1–7, C1–5, T1–14 and all steps. Lead proceeds to S1.1. Runner output directory for integration scratchpad/liveframes/<label> with sha, run.log, run.exit. **Letters** 8996be2 letter-edit Chrome exit 0 incl Ё, Й, Щ, blank, max and old modes, 16.6 ms median / 21.2 ms p95.
+- **Tier S PRIMITIV CHROMA** shape_chroma (Astra high) building independent geometric scene pt-chroma at 0fb0e6a, fixed per-shape hues. Type check: 8996be2 live 11 s at 174 bpm, 659 draws and 275 frames, observed А Т Л Е Т И К А З В У К А in order. No GL errors. scratchpad/liveframes/letters-8996be2.
+- **CF-S4 coverage** cf_coverage (Luna low) reviewing step mapping against T1–T14. **Tier S** type_letters returned 8996be2, mode 3 default with explicit legacy modes 0–2. Running Chrome and full gates.
+- **CF-S4 plan** cf_plan returned agents/planner/plan_camera_frames.md, three production steps and one Chrome runner. Live path keeps shared camera feed independent. **Letters** WIP unit 6/6, outdated expected default in draft browser probe flagged to author. **Camera baseline** 0fb0e6a overlay-survive exit 0, 172 visible draws, no missing picture. See scratchpad/liveframes/cf-before.
+- **PRIMITIV TYPE** author WIP composes Ё/Й, skips whitespace, keeps repeated letters and old modes. Asked for a complete timed preview starting on А, preparing isolated motion check.
+- **Tier S correction** type_letters (Astra high) in pt-letters, previous primitiv_type unavailable. Single-letter default on existing PRIMITIV TYPE with prior explicit modes retained. Separate colour version planned next.
+- **CF-S4** cf_plan (Astra high) planning the approved A editor from isolated bac635b. Keep old source/device paths and no file-only restriction in the app.
+- **2026-12-20 · S3 approved by user** Build the camera frame editor, variant A, including actual live path and mask improvements. S4 planning next. User correction for PRIMITIV TYPE: exactly ONE letter on screen per step, no cumulative phrase. Separate new scene for shapes with distinct colours in PRIMITIV_logik style, keep original.
 - **2026-12-20 · CF-S3 waiting for user** frame_qa READY FOR USER with no HIGH. Lead sent A-editor.png, BC.jpg and D-details.png from scratchpad/camera-frames/camera-review via Telegram and requested the S3 creative choice. Keep bac635b isolated. After approval dispatch S4 planner for variant A, carry performance and matte spill into S5–6. If feedback requests visual revisions, return it to the same spike author.
 - **CF-S3 evidence** Lead from cf-spike/web at bac635b ran OUT=<camera-review> CLIP=<scratchpad/cam/person.mp4> node ../../cf-evidence/scratchpad/camera-preview/run.mjs, exit 0. Move/crop true, D true same scale, picture hidden k=0, 0 device requests. 298/298 lit draws at 1×, 20.35 pairs/s, 42.5 ms p95 interval. Three trials 17.87–21.46 pairs/s below the 24 target. Lid/seat remnants and rough finger edges persist. Not a live-camera or REC test.
 - **CF-S3 follow-up** Lead camera-verify at bac635b exit 0 with matching legacy/custom projection and hidden-stage.png after Hide picture. No picture, no mask, k=0 with overlay still enabled. FILE cadence 17.87/s on second run, no device access. Sent to QA. Master e50f963 Chrome edit on 6 inputs exit 0, 16.7/18.7 ms median/p95 over 150 draws.
@@ -35,16 +43,24 @@
 - **CF-S1 complete · S2 design** frame_map documented old look gates, mask lifetime, contain fit, crop drift and recording. frame_design (Astra high) comparing safe custom compositions in the existing plate. Baseline 6772aee targeted 35 tests and overlay selftest exit 0.
 - **CF-S2 art returned** Right inspector, stage handles and independent crop mode. Three backgrounds and separate frame and person softness. S3 will show portrait, band, free silhouette and edge detail on a repeatable clip.
 - **CF-S2 art** frame_art (Astra high) using fresh S1 and stage still for a right inspector. Preliminary CF-S1 confirms the frame and crop are separate, but the .35–.65 mask threshold is fixed. Current cover fit changes when the plate intersects the stage.
-- **CF-S1** frame_map (Sol high) checking camera controls, masks and donor/fixture reuse. Lead reviewing previous S1 and existing local stage evidence.
-- **2026-12-20 · Camera frames** User wants a side editor for camera framing, sizing, shapes, background and adjustable person cutout. Keep the original looks as streaming presets. Tier 3 visual feature on feature/camera-frames from 6772aee. S0 spec_camera_frames.md. Local video only for evidence. No changes to scenes/.
-- **Master release · 2026-12-19** All integrated product sources at 7f41502. Lead in web/ ran npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build, exit 0, 131 files and 1,644 tests. Evidence scratchpad/master-7f41502/. This state-only checkpoint is the master push target. Next product check is the continuous stereo USB mixer test.
-- **2026-12-19 · User requested master push** Local master fast-forwarded from a480344 to feature/world3d 7f41502. Verified origin/master 0dcd587 is an ancestor, 446 incoming commits. Scope is the integrated branch only. Keep the three standalone untracked scenes/ exports local. No forced updates, tags or other branches.
-- **Done · next** All three Galaxy Trip builds rendered Bunker at 1920×1080 in Chrome on 42ab004, exit 0. Surge ≥.5 on 652–653/662 frames over 32 beats vs 115/662 before in V3. Next validate the same continuous mix with a real stereo USB mixer input when available. Check clipped levels and the remaining 80sRock misses. Leave unrelated scenes/ untouched.
-- **2026-12-19 · 42ab004 live-audio-tuning** Integrated D1f, S1 and Galaxy Trip. Lead lint, typecheck, 1,644 tests and build exit 0. Full replays exit 0. Visual 32 → 35 / 49 with 21 unmatched and 4 → 8 / 9 on excerpts. Native fire, confirmation and cut events preserved. See plan_live_tuning.md §§4–6.
-- **Device measures** virtual stereo capture 1 → 2 / 3 twice on short, 1 → 3 / 3 warm, synthetic 174 BPM Mid snares 74 → 77 / 80. No monitored underruns. Native timing retained. At non-native gain or clipping extra off-mark signals remain. No microphone capture or actual console test.
-- **5826d5c** dj_drop committed D1f unchanged. Running the committed source through short/warm device tests, stress and checks, then integrate on feature/world3d.
 
 ## TAIL
+
+- **CF-S1** frame_map (Sol high) checking camera controls, masks and donor/fixture reuse. Lead reviewing previous S1 and existing local stage evidence.
+
+- **2026-12-20 · Camera frames** User wants a side editor for camera framing, sizing, shapes, background and adjustable person cutout. Keep the original looks as streaming presets. Tier 3 visual feature on feature/camera-frames from 6772aee. S0 spec_camera_frames.md. Local video only for evidence. No changes to scenes/.
+
+- **Master release · 2026-12-19** All integrated product sources at 7f41502. Lead in web/ ran npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build, exit 0, 131 files and 1,644 tests. Evidence scratchpad/master-7f41502/. This state-only checkpoint is the master push target. Next product check is the continuous stereo USB mixer test.
+
+- **2026-12-19 · User requested master push** Local master fast-forwarded from a480344 to feature/world3d 7f41502. Verified origin/master 0dcd587 is an ancestor, 446 incoming commits. Scope is the integrated branch only. Keep the three standalone untracked scenes/ exports local. No forced updates, tags or other branches.
+
+- **Done · next** All three Galaxy Trip builds rendered Bunker at 1920×1080 in Chrome on 42ab004, exit 0. Surge ≥.5 on 652–653/662 frames over 32 beats vs 115/662 before in V3. Next validate the same continuous mix with a real stereo USB mixer input when available. Check clipped levels and the remaining 80sRock misses. Leave unrelated scenes/ untouched.
+
+- **2026-12-19 · 42ab004 live-audio-tuning** Integrated D1f, S1 and Galaxy Trip. Lead lint, typecheck, 1,644 tests and build exit 0. Full replays exit 0. Visual 32 → 35 / 49 with 21 unmatched and 4 → 8 / 9 on excerpts. Native fire, confirmation and cut events preserved. See plan_live_tuning.md §§4–6.
+
+- **Device measures** virtual stereo capture 1 → 2 / 3 twice on short, 1 → 3 / 3 warm, synthetic 174 BPM Mid snares 74 → 77 / 80. No monitored underruns. Native timing retained. At non-native gain or clipping extra off-mark signals remain. No microphone capture or actual console test.
+
+- **5826d5c** dj_drop committed D1f unchanged. Running the committed source through short/warm device tests, stress and checks, then integrate on feature/world3d.
 
 - **D1f** dj_metrics built device-replay.mjs. 11,282 frames reproduced at 6e4b5da. dj_drop RED 32.25 vs 30.5 then 27 green, D1f adds 71.936531 s on short with equal fired/confirmed. Warm unchanged. Agent asked to commit. V2 Chrome 32200b1 Bunker 653/662 frames at surge ≥.5 in the 32 beats after 48.1 s.
 - **D1e live evidence** The short Chrome probe 6e4b5da showed a sustained but unconfirmed rise vetoing the balanced step on Elevate, kick at 71.4373 s. Warm probe got a native fire. dj_drop adding a bounded overlap test. dj_metrics preparing exact replay of the observed inputs. 32200b1 all 1,642 tests and build green.

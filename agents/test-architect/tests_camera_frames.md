@@ -139,3 +139,17 @@ Use deterministic pure/contract tests for normalized geometry, validation, revis
 
 ## §3 S3 priority and S5–S6 boundary
 S3 priority is T7, then the creative portions of T1–T4 and C1/C3 evidence in T8–T10 using the explicit clip only. Do not claim device, persistence, recording, source swap, worker stress or hotkey lifecycle from S3. S5–S6 must execute T1–T6 and T8–T14, with T9–T12 as the safety-critical checks; T13 and T14 are lead-run gates. Unknowns are live mask quality and operator acceptance, covered only by the user's stills review and recorded evidence.
+
+## §4 Coverage
+
+| Coverage target | Matrix / plan mapping | Check and owner | Verdict |
+|---|---|---|---|
+| R1–R7 | T1–T7, T8–T14; plan acceptance mapping and S1.1–S3.1 | Every requirement has at least one matrix ID, a stated threshold, and a named owner; T7 remains user-owned creative review | COVERED |
+| C1–C5 | T8–T12 plus A–D user review; plan skeptic and creative mappings | Each creative criterion has a visual or safety check and an explicit user-review boundary; C1/C5 also have lifecycle tests | COVERED |
+| S1.1 Live publication and veto | T9, T10, T12, T14; Chrome CP1 | Frontend-coder owns contract/safety tests; lead owns Chrome and gates | COVERED |
+| S2.1 Persisted Custom plate | T2, T5, T8, T10, T14; Chrome CP2 | Frontend-coder owns settings/revision tests; lead owns reload and gate evidence | COVERED |
+| S2.2 Inspector and manipulation | T2, T6, T11, T14; Chrome CP2 | Frontend-coder owns drag/commit logic; lead owns resize, recording, and shortcut checks | COVERED |
+| S3.1 Chrome evidence runner | T1–T7, T10–T14; plan S3.1 command and output contract | Frontend-coder supplies the runner; lead executes it and records evidence; user reviews A–D | COVERED |
+| Gate and residual unknowns | T13–T14 plus S6/S7 user review | Lead runs repository/performance gates; hardware cadence, rig latency, and soak remain explicitly UNKNOWN | COVERED |
+
+No actionable coverage gap was found. The plan maps every production step to a test owner and check, and maps R1–R7, C1–C5, and T1–T14 to matrix evidence or user review. Hardware and cadence claims remain S6 evidence, not S4 assumptions.
