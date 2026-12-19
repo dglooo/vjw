@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { settings, src } from '../app'
+import { adtof } from '../audio/input'
 import { pickToPatch } from '../audio/settings'
 import { PRESETS, type PresetId } from '../audio/presets'
 import { PHASES, sourceGroups } from '../bind'
@@ -81,6 +82,22 @@ export function AnalyserSelect() {
   )
 }
 
+const ADTOF_STATUS = { off: 'Off', 'needs-file': 'Needs a local file', 'needs-ours': 'Needs Ours', preparing: 'Preparing…', ready: 'Ready' }
+
+function AdtofControl() {
+  const enabled = useSyncExternalStore(settings.onChange, () => settings.get().adtofV1)
+  const { status, reason } = useSyncExternalStore(adtof.onChange, adtof.get)
+  return (
+    <div className="adtof" title="Adds kick, snare and hi-hat hits in Ours. Local files up to 10 min and 128 MiB.">
+      <label>
+        <input type="checkbox" aria-label="ADTOF V1" checked={enabled} onChange={(e) => settings.patch({ adtofV1: e.currentTarget.checked })} />
+        ADTOF V1 · local files · noncommercial
+      </label>
+      <div role="status">{status === 'fallback' ? `Native fallback · ${reason}` : ADTOF_STATUS[status]}</div>
+    </div>
+  )
+}
+
 /** The genre pick (`auto` or a preset id), from the top bar's audio popover and this tab's select: one write through
  *  pickToPatch, and both show `pick ?? 'auto'`, so the two stay in step (SourcesTab.test.ts). */
 const pickGenre = (value: string) => settings.patch(pickToPatch('picker', value, settings.get(), store.getSnapshot().style.detected))
@@ -114,6 +131,7 @@ export function AudioMenu() {
   return (
     <>
       <Seg label="Analyser" hint={ANALYSER_HINT} value={s.analyser} options={ANALYSERS} set={(analyser) => settings.patch({ analyser })} />
+      <AdtofControl />
       {s.analyser !== 'off' && (
         <>
           <Seg
@@ -195,6 +213,7 @@ export function SourcesTab() {
         <span>analyser</span>
         <AnalyserSelect />
       </label>
+      <AdtofControl />
       {groups.map((g) => {
         const all = g.ids.every((id) => s.mute.includes(id))
         const rows = g.ids.map((id) => {

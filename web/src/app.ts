@@ -1,12 +1,13 @@
 // The rAF loop (Variant A): read (a) → drain (b) → (c) phase → director → engine.render. Per-frame data never goes
 // through React: the store hears about scene and lock changes, and gets the badge and the BPM at most 4×/s.
+import { createAdtofFusion } from './audio/adtofFusion'
 import { createArrangement, dropKick, shouldCut, SILENT_RMS, type ArrangeOut } from './audio/arrange'
 import { createDonor, mixStep, type DonorIn } from './audio/donor'
 import { BAND_COUNT, createEnergy, rms } from './audio/energy'
 import { createFeatures } from './audio/features'
 import { createHistory } from './audio/history'
 import { meter } from './audio/meter' // the HUD's input meter (dsp_linein_2026-11-16 fix 5): fed here, read live by the overlay
-import { analyser, analyser2k, analyser4k, analyserL, analyserR, audioNow, configure, ctx, featQueue, hitQueue, inputLatency, odfQueue, onsetQueue, player, recDest, togglePlay } from './audio/input'
+import { adtof, analyser, analyser2k, analyser4k, analyserL, analyserR, audioNow, configure, ctx, featQueue, hitQueue, inputLatency, odfQueue, onsetQueue, player, recDest, togglePlay } from './audio/input'
 import { createMelody } from './audio/melody'
 import { cutsOn, PRESETS, snapOctave, type Band, type PresetId } from './audio/presets'
 import { activePreset, bandKey, createSettings, toggleAnalysis, workletBands } from './audio/settings'
@@ -244,7 +245,7 @@ watchDpr()
 /** Audio-clock time of what the room hears now (frame.ts heardAt): a file through our speakers (audioNow); line-in live at
  *  capture, so the context's time plus the capture path's latency. Never the output's: a Bluetooth output misreports it,
  *  and it reads 0 for the first ≈ 0.3 s (dsp_linein_2026-11-16 fix 4). */
-const heard = () => heardAt(store.getSnapshot().source?.kind === 'file', audioNow(), ctx.currentTime, inputLatency())
+const heard = (context = ctx.currentTime) => heardAt(store.getSnapshot().source?.kind === 'file', audioNow(), context, inputLatency())
 
 let holdBefore = false // the hold when the panel or the editor opened (never both: the editor closes the panel)
 /** The panel holds the autopilot while open, so the edited scene stays; closing restores the hold from before (E6). */
@@ -535,6 +536,47 @@ player.addEventListener('seeked', () => {
   intro.seek() // not from its start any more: no intro hold
   director.intro(null)
 })
+
+// Track transport even with ADTOF off: enabling while waiting must not arm a new playback epoch.
+const fusion = createAdtofFusion()
+let filePlaying = false
+let freshStart = true
+let fusionActive = false
+let fusionJob = adtof.get().job
+function syncFusion() {
+  const { job, status, table } = adtof.get()
+  fusionJob = job
+  if (player.paused) filePlaying = false // replacement invalidates the job before the pause event arrives
+  fusionActive = filePlaying && (status === 'preparing' || status === 'ready')
+  if (fusionActive) fusion.start(ctx.currentTime, freshStart ? null : player.currentTime, table)
+  else fusion.reset()
+}
+function suspendFusion(e: Event) {
+  filePlaying = false
+  if (e.type === 'ended' || e.type === 'emptied') freshStart = true
+  if (e.type === 'seeking' && player.currentTime > 0) freshStart = false
+  syncFusion()
+}
+function resumeFusion() {
+  if (filePlaying || player.paused || player.ended || player.seeking || player.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return
+  filePlaying = true
+  syncFusion()
+  freshStart = false
+}
+for (const event of ['pause', 'seeking', 'waiting', 'stalled', 'ended', 'emptied']) player.addEventListener(event, suspendFusion)
+player.addEventListener('play', resumeFusion)
+player.addEventListener('playing', resumeFusion)
+player.addEventListener('seeked', resumeFusion)
+adtof.onChange(() => {
+  if (adtof.get().job !== fusionJob) syncFusion() // ready on the same job keeps pairs seeded while preparing
+})
+function configureAdtof() {
+  const s = settings.get()
+  adtof.configure(s.adtofV1 === true, s.analyser)
+}
+configureAdtof()
+settings.onChange(configureAdtof)
+
 // energy.ts's 30 Hz–16 kHz log grid: the first band at/above 4 kHz; `high` = the sum of those bands (S5.3).
 const highStart = Math.ceil((BAND_COUNT * Math.log(4000 / 30)) / Math.log(16000 / 30))
 let styleOut: StyleOut = { detected: null, scores: { dnb: 0, dubstep: 0, techno: 0 }, confidence: 0 } // before the first update: __style reads it
@@ -593,11 +635,17 @@ function frame(now: number) {
   quietFor = frameRms <= SILENT_RMS ? quietFor + f.dt : 0
   const paused = quietFor >= PAUSE
   f.energy = energy.update(magDb, 1 / f.dt, paused) // first frame: dt 0 → fps ∞ → averages hold
-  f.audioNow = heard() // the onsets' clock: a line-in onset's age runs from its capture, not from the output's lag
+  const context = ctx.currentTime
+  f.audioNow = heard(context) // the onsets' clock: a line-in onset's age runs from its capture, not from the output's lag
+  const tt = store.getSnapshot().source?.kind === 'file' ? player.currentTime : -1
+  const drumClock = fusionActive && !player.paused && !player.seeking && !player.ended
+    ? { media: tt, context, audioNow: f.audioNow, rate: player.playbackRate, dt: f.dt } // before heat scaling
+    : null
   f.onsets = drain(onsetQueue)
   f.lastOnset = f.onsets.at(-1) ?? f.lastOnset
   let kickThisFrame = false
-  for (const h of drain(hitQueue)) {
+  const drainedHits = drain(hitQueue)
+  for (const h of drainedHits) {
     features.hit(h)
     history.hit(h.drum)
     if (DEBUG) hits[h.drum]++
@@ -685,7 +733,6 @@ function frame(now: number) {
   }
   if (cam.live !== playLive || store.getSnapshot().camPoints !== playPts) director.setPlaylist(playlist()) // the camera / points scenes join or leave the rotation
   // A time-code cue (setlist.ts `time`): the playing file crossing its track time (a seek forward too) starts it at once
-  const tt = store.getSnapshot().source?.kind === 'file' ? player.currentTime : -1
   const timed = tt > trackAt && armedCues?.findLast((c) => c.time !== undefined && trackAt < c.time && c.time <= tt)
   if (timed) director.jump(timed, true)
   trackAt = tt
@@ -759,6 +806,7 @@ function frame(now: number) {
   // the analysis screen's frame: the detectors as they read it, before the user's gain and mute and Off (a file's own
   // clock while it plays: the overview); ⚡ as the previous render's budget left it
   history.frame(f.time, src, f.sync, arrangeOut, flashOnsets, store.getSnapshot().source?.kind === 'file' && !player.paused ? player : null)
+  if (drumClock && fusionActive) Object.assign(src, fusion.frame(adtof.get().table, drumClock, drainedHits, PRESETS[active]))
   gain(src, st) // the Sources tab's gain and mute, on every source once all are in, before anything reads them; off: all 0
   apply(rx, src) // S3.2 funnel 1 (reactions.ts): the muted reactions' sources × their g, after gain() so both multiply; at rest it writes nothing
   const styled = restyle(src, rmFrom, rmTo, rmW, styledOut) // after gain(): the built-ins read the muted sources too

@@ -419,6 +419,27 @@
 .pop .bpm > span {
   flex-basis: 100%;
 }
+.adtof {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.adtof label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.adtof input[type='checkbox'] {
+  height: 14px;
+  width: 14px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.adtof [role='status'] {
+  margin-left: 20px;
+  color: var(--ink-2);
+}
 /* An option of a list (a device, a camera): the pick lit, its check shown */
 .pop .opt {
   width: 100%;
