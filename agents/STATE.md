@@ -3,6 +3,15 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **User reference** User asked to view IMG_8690.MOV in Photos. Located and exported that exact 26.08 s clip locally for analysis, untracked. Do not modify library or commit media. No order yet to create a scene from it.
+- **CHROMA integrated** Lead full lint/typecheck/1,651 tests exit 0 for 18b96c9 + 6fe0e84, scratchpad/liveframes/integration-chroma. **CF S1.1** no static defect confirmed, verify 250ms expiry if intermittent probe losses recur.
+- **CHROMA 6fe0e84** test-only registration fix, lead 85/85 targeted checks, running integrated gates. **CF S1.1** 85d0221 FILE 25.11 pairs/s vs 26 base, no invalid lit draws. overlay-survive lost 28/215 on first trial at .7167 s then 0/243 on second. cf_pairs triaging. Evidence scratchpad/liveframes/{pairs-85d0221,survive-85d0221,survive-85d0221-b}.
+- **CF S1.1** cf_pairs delivered 85d0221. cf_probe supplied check.mjs. Lead sequential FILE before 18b96c9 exit 0, 26 replies/s, vs WIP exit 0 20.15 published pairs/s, zero invalid visible samples. Recheck clean commit. **CHROMA** shape_chroma resumed after cf_probe finished for ISF test fix.
+- **User approved look** keep PRIMITIV previews as sent. 3d1622e full Vitest exit 1: ISF-only assumption src/fx/isf.test.ts:155. Queued fix for shape_chroma then halted that dispatch immediately to stay within two active lanes. Resume on free slot. **CF S1.1 WIP** 32 tests/typecheck and Chrome overlay-survive exit 0, 58/58 visible, heavy host load. More tests pending.
+- **CF early browser checks** cf_probe (Sol high) preparing ignored CP1/plate smoke for S1.1/S2.1 in cf-check. **CHROMA 3d1622e** Chrome 359 draws, 150 unique frames, no GL errors.
+- **PRIMITIV CHROMA** shape_chroma completed 3d1622e using an own shader with five editable controls and reduced groove radius. Lead recapturing and running full gates. Peak builds can still reach the screen edges.
+- **18b96c9 master** full lint/typecheck/1,650 tests exit 0. **CHROMA** author delivered b86d3ae, WIP Chrome 358 draws in 6s, 150 unique frames, no GL error. Lead requested slightly more room for circle and diamond during groove before final capture.
+- **18b96c9** PRIMITIV TYPE letter default integrated and tagged primitiv-type-letters. **CF-S1.1 contract for S2.1** clipStatus() exposes fresh raw and paired IDs/ages, paired.{tex,w,h} only for cutout, cam for raw. Preserve checkPicture order and matching lease when adding revisions.
 - **Tier S letters gate** 8996be2 isolated, lead npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1,650/1,650 in scratchpad/liveframes/letters-8996be2-gates. Letter edit and 11 second DnB capture exit 0. Integrate on local master.
 - **CF-S5 S1.1** cf_pairs (Astra high) in cf-live, production exact live pairs and switch veto at e6af690. No shared feed throttling. Sent the 13-letter PRIMITIV TYPE capture via Telegram.
 - **CF-S4 COVERED** cf_coverage mapped R1–7, C1–5, T1–14 and all steps. Lead proceeds to S1.1. Runner output directory for integration scratchpad/liveframes/<label> with sha, run.log, run.exit. **Letters** 8996be2 letter-edit Chrome exit 0 incl Ё, Й, Щ, blank, max and old modes, 16.6 ms median / 21.2 ms p95.
@@ -34,17 +43,25 @@
 - **CF-S2 picked A** frame_review closed C1–C5 at design level in §4. One requested record and a gated applied revision, no extra draft. File-only S3, exact RGB/mask pairs and expiry, no device or restore. Full lifecycle probes remain S6.
 - **VS2 preview** shape_motion supplied isolated capture script. Lead running real app for two references only. No product changes.
 - **VS2 source lookup** shape_lookup found Meebs' PRIMITIV_logik with a shape every two beats and the existing editable Text layer. Exact circle/square/diamond exchange unconfirmed. **CF review** frame_review rechecking design rev 2 after C1–C5 responses.
-- **VS2 preview** shape_motion (Sol high) adapting the internal clip recorder in an ignored, isolated scratch directory at cf-vs2-preview. Capture pre-existing built-ins only. No composition or font work before references.
-- **CF-S2 rev 2** Designer addresses C1–5 with gated revisions, immediate DOM feedback, per-frame identity and stale suppression. Pending recheck. **VS2** Research indicates PRIMITIV_logik for the central shape changes, Rearranged for the pulse grid. Lead will compare actual built-ins in motion.
-- **CF-S2 challenge** C1–C3 require revised safety criteria for edits, loss of input and mask skew. frame_design revising §5 for a clip-only S3 plus the full-build boundary. Keep existing iPhone camera connection untouched.
-- **2026-12-20 · User steering** First identify the VS2 plugin with circle, square and diamond trading places. shape_lookup (Sol high) mapping local presets. Future editable typography scene with «Атлетика звука». Wait for the user's additional references before authoring that scene.
-- **CF-S1 §5** Confirmed rVFC drops callback timestamps and host replies currently lack a source generation after reset. Worker watchdog does not cover an idle feed. The overlay retries its requested state each frame through the shared gate. Assessing these with the independent challenge.
-- **CF-S1 follow-up** frame_map looking up the current picture and mask clocks, reset generation and light gate semantics for design §5. No runtime edits.
-- **CF-S2 design** frame_design proposed A, one live requested record plus applied settings, or B, extra gesture draft. frame_review (Astra high) independently checking A before decision. Preserve the existing output and prevent room leakage on cutouts.
-- **Baseline 6772aee** Lead in web/ ran npm run lint && npm run typecheck && npm test -- --maxWorkers=4 and node scripts/overlay-runner.mjs overlay-survive --port 5672, exit 0. 1,644 tests, 266/266 frames with plate across scene changes, p95 16.7 ms. Evidence scratchpad/camera-frames/reference-live/.
-- **CF-S1 complete · S2 design** frame_map documented old look gates, mask lifetime, contain fit, crop drift and recording. frame_design (Astra high) comparing safe custom compositions in the existing plate. Baseline 6772aee targeted 35 tests and overlay selftest exit 0.
 
 ## TAIL
+
+- **VS2 preview** shape_motion (Sol high) adapting the internal clip recorder in an ignored, isolated scratch directory at cf-vs2-preview. Capture pre-existing built-ins only. No composition or font work before references.
+- **CF-S2 rev 2** Designer addresses C1–5 with gated revisions, immediate DOM feedback, per-frame identity and stale suppression. Pending recheck. **VS2** Research indicates PRIMITIV_logik for the central shape changes, Rearranged for the pulse grid. Lead will compare actual built-ins in motion.
+
+- **CF-S2 challenge** C1–C3 require revised safety criteria for edits, loss of input and mask skew. frame_design revising §5 for a clip-only S3 plus the full-build boundary. Keep existing iPhone camera connection untouched.
+
+- **2026-12-20 · User steering** First identify the VS2 plugin with circle, square and diamond trading places. shape_lookup (Sol high) mapping local presets. Future editable typography scene with «Атлетика звука». Wait for the user's additional references before authoring that scene.
+
+- **CF-S1 §5** Confirmed rVFC drops callback timestamps and host replies currently lack a source generation after reset. Worker watchdog does not cover an idle feed. The overlay retries its requested state each frame through the shared gate. Assessing these with the independent challenge.
+
+- **CF-S1 follow-up** frame_map looking up the current picture and mask clocks, reset generation and light gate semantics for design §5. No runtime edits.
+
+- **CF-S2 design** frame_design proposed A, one live requested record plus applied settings, or B, extra gesture draft. frame_review (Astra high) independently checking A before decision. Preserve the existing output and prevent room leakage on cutouts.
+
+- **Baseline 6772aee** Lead in web/ ran npm run lint && npm run typecheck && npm test -- --maxWorkers=4 and node scripts/overlay-runner.mjs overlay-survive --port 5672, exit 0. 1,644 tests, 266/266 frames with plate across scene changes, p95 16.7 ms. Evidence scratchpad/camera-frames/reference-live/.
+
+- **CF-S1 complete · S2 design** frame_map documented old look gates, mask lifetime, contain fit, crop drift and recording. frame_design (Astra high) comparing safe custom compositions in the existing plate. Baseline 6772aee targeted 35 tests and overlay selftest exit 0.
 
 - **CF-S2 art returned** Right inspector, stage handles and independent crop mode. Three backgrounds and separate frame and person softness. S3 will show portrait, band, free silhouette and edge detail on a repeatable clip.
 

@@ -2,6 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from '../bind'
 import { BUILTIN } from '../scenes/builtin'
 import { pairsByTarget, parseIsf, sizeExpr } from './isf'
+import { parseSyn } from './syn'
+import type { ShaderDef } from './types'
 
 vi.mock('../gl/engine', () => ({})) // scenes/camera's import takes the page's canvas + WebGL; the defs need neither
 
@@ -136,11 +138,17 @@ describe('parseIsf', () => {
   })
 
   test('our own files parse with a category and VJW_BIND on their inputs, the flash-keyed ones gated; built-in refs name a bundled file', () => {
-    const files = import.meta.glob(['./isf/*.fs', './own/*.fs'], { query: '?raw', import: 'default', eager: true })
-    const ids = Object.keys(files).map((p) => p.slice(2, -3))
+    const files = import.meta.glob(['./isf/*.fs', './own/*.fs', './own/*.glsl'], { query: '?raw', import: 'default', eager: true })
+    const id = (path: string) => path.slice(2, path.lastIndexOf('.'))
+    const ids = Object.keys(files).map(id)
+    const own = new Map<string, ShaderDef>()
     for (const [path, src] of Object.entries(files).filter(([p]) => p.startsWith('./own/'))) {
-      const d = parseIsf(src as string, path)
-      expect(d.category, path).toBeDefined()
+      const syn = path.endsWith('.glsl')
+      const d = (syn ? parseSyn : parseIsf)(src as string, id(path))
+      expect(own.has(d.id), path).toBe(false)
+      own.set(d.id, d)
+      if (syn) expect(d.tags?.length, path).toBeGreaterThan(0)
+      else expect(d.category, path).toBeDefined()
       expect(d.unsupported, path).toBeUndefined()
       for (const k of Object.keys(d.bind ?? {})) expect(d.inputs.map((i) => i.name), `${path} ${k}`).toContain(k)
     }
@@ -151,8 +159,12 @@ describe('parseIsf', () => {
       expect(d.flash, n).toEqual(f)
       for (const k of f) expect(d.bind?.[k]?.min, `${n} ${k}`).toBe(0)
     }
-    for (const x of BUILTIN.flatMap((s) => s.layers.flatMap((l) => [l.gen, ...l.fx])).filter((x) => x.ref.startsWith('own/')))
-      for (const k of parseIsf(files[`./${x.ref}.fs`] as string, x.ref).flash ?? []) if (x.bind?.[k]) expect(x.bind[k].min, `${x.ref} ${k}`).toBe(0)
+    for (const x of BUILTIN.flatMap((s) => s.layers.flatMap((l) => [l.gen, ...l.fx])).filter((x) => x.ref.startsWith('own/'))) {
+      const d = own.get(x.ref)!
+      expect(d, x.ref).toBeDefined()
+      for (const k of Object.keys(x.bind ?? {})) expect(d.inputs.map((i) => i.name), `${x.ref} ${k}`).toContain(k)
+      for (const k of d.flash ?? []) if (x.bind?.[k]) expect(x.bind[k].min, `${x.ref} ${k}`).toBe(0)
+    }
     const refs = BUILTIN.flatMap((s) => s.layers.flatMap((l) => [l.gen, ...l.fx])).map((n) => n.ref)
     for (const r of refs.filter((r) => !/^(native|toy|milk|syn)\//.test(r))) expect(ids, r).toContain(r) // a toy's code is inline; syn/: syn.test.ts
   })

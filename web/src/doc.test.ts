@@ -40,7 +40,7 @@ describe('parseScene', () => {
   })
 
   test('every built-in ref is a native or a file under fx/isf, fx/own or fx/syn', () => {
-    const files = Object.keys(import.meta.glob(['./fx/isf/*.fs', './fx/own/*.fs', './fx/syn/*.glsl'])).map((p) => p.slice('./fx/'.length).replace(/\.(fs|glsl)$/, ''))
+    const files = Object.keys(import.meta.glob(['./fx/isf/*.fs', './fx/own/*.fs', './fx/own/*.glsl', './fx/syn/*.glsl'])).map((p) => p.slice('./fx/'.length).replace(/\.(fs|glsl)$/, ''))
     const refs = BUILTIN.flatMap((d) => d.layers.flatMap((l) => [l.gen, ...l.fx].map((n) => n.ref)))
     expect(refs.filter((r) => !/^(native|toy|milk)\//.test(r) && !files.includes(r))).toEqual([])
   })
