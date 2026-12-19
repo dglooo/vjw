@@ -70,9 +70,13 @@ try {
         const upload = 'copyFrame(cam.tex, src, w, h, cam)'
         return hook(measured, upload, 'window.__cfBeforeUpload?.(); ' + upload)
       }
-      if (filename.endsWith('/src/camera/overlay.ts') && (row === 'T10' || row === 'T4')) {
+      if (filename.endsWith('/src/camera/overlay.ts') && row !== 'T13') {
+        const plate = 'if (!sw.k) return copy({ uSrc: scene, uRes })'
+        const measured = hook(code, plate, plate +
+          '; window.__cfPlate?.(drawTime, sw.shown, person(sw.shown, applied), clipStatus())')
+        if (row !== 'T10' && row !== 'T4') return measured
         const uniforms = 'uScene: scene, uCam: picture.tex, uMask: cam.mask, uRef: cam.ref,'
-        return hook(code, uniforms, 'uScene: scene, uCam: window.__cfRGB ?? picture.tex, uMask: window.__cfMatte ?? cam.mask, uRef: cam.ref,')
+        return hook(measured, uniforms, 'uScene: scene, uCam: window.__cfRGB ?? picture.tex, uMask: window.__cfMatte ?? cam.mask, uRef: cam.ref,')
       }
     } }],
   })
@@ -148,11 +152,15 @@ async function connect() {
     window.__cfEvent = (type, data) => {
       if (cf.measure) cf.events.push({ type, t: performance.now(), data })
     }
+    window.__cfPlate = (t, look, mode, stamp) => {
+      if (cf.measure || cf.job) cf.plate = { t, look, mode, stamp }
+    }
     window.__cfDraw = (t, shot, cpu, gpu, f, src) => {
       const c = cf
       if (!c.measure && !c.job) return
       const s = c.overlay.frameStatus()
       const drawn = c.overlay.camOverlayDrawn()
+      const plate = c.plate?.t === f.time ? c.plate : null
       if (c.measure) {
         const { drops, scale, gpuCostMs } = c.app.governor
         c.samples.push({ t, cpu, gpu, gpuCostMs, drops, scale, shot: [shot.from, shot.to], dt: f.dt,
@@ -161,11 +169,11 @@ async function connect() {
           revision: s.revision, appliedRevision: s.appliedRevision, applied: s.applied,
           start: c.overlay.camOverlaySwitch().started, dir: c.overlay.camOverlaySwitch().dir, gate: window.__lightGate?.last,
           reaction: window.__reactions ? Object.values(window.__reactions.r).map(r => r.at) : null,
-          generation: s.generation, epoch: s.epoch, mode: c.store.getSnapshot().quality })
+          generation: s.generation, epoch: s.epoch, mode: c.store.getSnapshot().quality, plate })
       }
-      if (c.job && !c.job.result && (!c.job.predicate || c.job.predicate(s, drawn, shot))) {
+      if (c.job && !c.job.result && (!c.job.predicate || c.job.predicate(s, drawn, shot, plate))) {
         const { stage } = c.engine
-        c.job.result = { ...s, drawn, t, cpu, shot, width: stage.width, height: stage.height,
+        c.job.result = { ...s, drawn, plate, t, cpu, shot, width: stage.width, height: stage.height,
           rate: c.camera.video.playbackRate, png: stage.toDataURL('image/png').split(',')[1] }
       }
     }
@@ -280,6 +288,7 @@ async function privacy() {
   const hidden = await status()
   assert(hidden.on && !hidden.videoReady && !hidden.maskReady && hidden.k === 0)
   assert(!await page.evaluate(() => cf.overlay.camOverlayDrawn()))
+  report.hiddenResetStage = await stagePng('hidden-before-reset', { hidden: true })
   await inspector().getByRole('button', { name: 'Reset custom' }).click()
   assert.deepEqual((await status()).requested, await page.evaluate(() => cf.frames.defaults))
   await closeEditor()
@@ -296,6 +305,7 @@ async function privacy() {
   assert(reloaded.on && !reloaded.videoReady && !reloaded.maskReady && reloaded.k === 0)
   assert.equal(await page.evaluate(() => cf.camera.camSource.kind), 'off')
   report.privacy = { initial, picks, hidden, reloaded }
+  report.privacy.hiddenStage = await stagePng('reloaded-hidden', { hidden: true })
 }
 
 async function performanceRow() {
@@ -359,16 +369,43 @@ async function performanceRow() {
     'Timed interval requires adaptive output and real-time clip movement')
   assert(t.missingGpu === 0 && t.late === 0 && t.billedGpuMs.p95 <= 5 && t.publishedHz >= 24,
     'T13 exceeded the late/billed budget or missed the 24 Hz publication floor')
+  const selectQuality = async mode => {
+    await page.keyboard.press('KeyQ')
+    await page.waitForFunction(mode => cf.store.getSnapshot().quality === mode, mode, long)
+  }
+  for (const mode of ['60-full', '30', '60-adaptive']) await selectQuality(mode)
+  await page.evaluate(() => cf.app.switchProfile())
+  report.profileSwitch = await page.evaluate(() => {
+    const { profile, profilePicked } = cf.store.getSnapshot()
+    return { profile, profilePicked }
+  })
+  assert(report.profileSwitch.profile !== report.defaults.profile && report.profileSwitch.profilePicked)
+  await page.evaluate(() => cf.app.switchProfile())
+  const autopilot = page.locator('[popovertarget="pop-auto"]')
+  await autopilot.click()
+  const seconds = page.locator('#pop-auto').getByRole('spinbutton', { name: 'Seconds' })
+  await seconds.fill('10')
+  await seconds.press('Enter')
+  await page.keyboard.press('Escape')
+  report.autopilot = await page.evaluate(() => {
+    const { edited, autopilot, hold } = cf.store.getSnapshot()
+    return { edited, autopilot, hold }
+  })
+  assert.equal(report.autopilot.autopilot.mode, 'seconds')
+  assert.equal(report.autopilot.autopilot.seconds, 10)
+  assert(!report.autopilot.hold)
+  await page.waitForFunction(id => cf.store.getSnapshot().edited !== id, report.autopilot.edited, { timeout: 20000 })
+  report.autopilot.after = await page.evaluate(() => cf.store.getSnapshot().edited)
 }
 
 async function stagePng(name, criteria) {
   await page.evaluate(criteria => {
     cf.job = {
-      predicate(s, drawn, shot) {
+      predicate(s, drawn, shot, plate) {
         const { video } = cf.camera
-        if (criteria.hidden) return !drawn && s.k === 0 && !s.maskReady
+        if (criteria.hidden) return !drawn && !plate && s.k === 0 && !s.maskReady
         if (criteria.scene && (shot.from !== criteria.scene || shot.to !== null)) return false
-        return drawn && s.k === 1 && s.look === s.shown && s.revision === s.appliedRevision && !video.seeking &&
+        return drawn && plate && s.k === 1 && s.look === s.shown && s.revision === s.appliedRevision && !video.seeking &&
           (s.needsMask ? s.maskReady && s.pairId === s.rgbId : s.videoReady) &&
           (criteria.time === undefined || Math.abs(s.mediaTime - criteria.time) <= criteria.tolerance)
       },
@@ -842,7 +879,7 @@ async function lifecycle() {
       if (msg.type !== 'mask') return false
       if (cf.zero) {
         msg.data.fill(0)
-        msg.stats = { area: 0, people: 0, x: 0, y: 0 }
+        msg.stats = { area: 0, cx: 0, cy: 0, box: [0, 0, 0, 0] }
       }
       if (!cf.holdReply) return false
       cf.delayed = { deliver, id: msg.id, callbacks: cf.events.filter(e => e.type === 'callback').length }
@@ -864,12 +901,15 @@ async function lifecycle() {
   await page.waitForFunction(() => !cf.overlay.camOverlayDrawn(), null, long)
   const stalled = await stagePng('stalled', { hidden: true })
   assert(!stalled.drawn && stalled.k === 0 && stalled.ageMs >= 250, 'Stall leaked an expired pair')
+  await page.evaluate(() => { cf.staleFileReply = cf.delayed })
   report.fake = await fakeCamera()
   const replay = await page.evaluate(() => {
     const before = cf.camera.clipStatus()
-    cf.delayed.deliver()
+    cf.staleFileReply.deliver()
     const after = cf.camera.clipStatus()
-    const id = cf.delayed.id
+    const id = cf.staleFileReply.id
+    cf.staleFileReply = null
+    cf.delayed?.deliver()
     cf.holdReply = false
     cf.delayed = null
     return { before, after, id }
@@ -892,8 +932,21 @@ async function lifecycle() {
     cf.delayed = null
   })
   await live()
-  await page.evaluate(() => cf.camera.setVideo(false))
+  await page.evaluate(() => {
+    cf.camera.setVideo(false)
+    cf.zero = true
+  })
   const hidden = await stagePng('device-hidden', { hidden: true })
+  await page.waitForFunction(() => !cf.overlay.camOverlaySwitch().held, null, long)
+  await page.evaluate(() => cf.camera.setVideo(true))
+  await live()
+  const zero = await page.evaluate(() => {
+    const { w, h, data } = cf.camera.readMask()
+    const s = cf.overlay.frameStatus()
+    return { w, h, nonzero: data.reduce((n, x) => n + (x !== 0), 0), s, glError: cf.engine.gl.getError() }
+  })
+  assert(zero.w > 0 && zero.h > 0 && zero.nonzero === 0 && zero.glError === 0 && zero.s.maskReady && zero.s.pairId > 0, 'All-zero mask did not publish safely')
+  await page.evaluate(() => { cf.zero = false })
   assert(!hidden.drawn && !hidden.videoReady)
   await page.evaluate(async () => {
     cf.releaseExtra()
@@ -906,9 +959,10 @@ async function lifecycle() {
     return { retained: cf.retained, closed: cf.closed, liveCompanions: cf.companions.size, leases: count(),
       samples: cf.samples, events: cf.events, flash: window.__flash }
   })
-  report.lifecycle = { lease, stalled, replay, uploadFailure, hidden, ...finished }
+  report.lifecycle = { lease, stalled, replay, uploadFailure, hidden, zero, ...finished }
   assert(finished.retained > 0 && finished.retained === finished.closed && finished.liveCompanions === 0 && finished.leases === 0)
-  assert(finished.samples.filter(s => s.drawn).every(s => s.ready && s.pairId > 0 && s.pairId === s.rgbId && s.ageMs < 250))
+  assert(finished.samples.filter(s => s.drawn).every(s => s.plate?.mode === 'cut' && s.ready && s.pairId > 0 && s.pairId === s.rgbId &&
+    s.pairId === s.plate.stamp.pairId && s.ageMs < 250))
   assert(Array.isArray(finished.flash) && finished.flash.every(a => finished.flash.filter(b => b >= a && b < a + 1).length <= 3))
   await contextRecovery()
 }
