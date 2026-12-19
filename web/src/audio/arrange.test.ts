@@ -453,3 +453,34 @@ test('mixed return: keep native fire and confirmation before or after a cue, and
     expect(pulses(r)).toHaveLength(first ? 1 : 2)
   }
 })
+
+test('mixed return: a strong sustained RMS step through partial bass needs less contrast, without adding a second pulse', () => {
+  const hit = { ...attack, low: 0.5, total: 0.2 }
+  const lift = { ...body, low: 2.5, total: 0.2, high: 1.1 }
+  const r = run(song(GROOVE, hit, lift))
+  expect(pulses(r).map((f) => f.now)).toEqual([30.5])
+  expect(r.some((f) => f.fired !== null || f.confirmed !== null)).toBe(false)
+  for (const parts of [
+    [{ ...hit, low: 0.02 }, lift], // a fill with a complete bass stop
+    [hit, { ...lift, high: 1.8 }], // a broad lift
+    [hit, { ...lift, total: 0.25, s: 0.15 }, { ...lift, total: 0.15 }], // strong first half only
+  ]) expect(pulses(run(song(GROOVE, ...parts)))).toEqual([])
+})
+
+test('mixed return: a low-confidence rise gets one visual edge even if the native fire arrives late', () => {
+  // An intro with a bass bed. An off-grid kick leaves the return below native confidence until the stronger bass note.
+  for (const mode of ['late', 'never', 'immediate']) {
+    const frames = song({ s: 28, low: 0.25 }, { s: 2 }, { ...attack, low: 0.45, total: 0.2 },
+      { s: 2.05, low: 2.25, total: 0.2 }, { s: 2, low: mode === 'late' ? 8 : 2.25, total: 0.2 })
+      .map((f) => ({ ...f, beat: mode === 'immediate' ? 0 : 0.325 }))
+    const r = run(frames)
+    const native = run(frames.map((f) => ({ ...f, total: 0.1 })))
+    const events = (out: typeof r) => out.filter((f) => f.fired !== null || f.confirmed !== null)
+    expect(events(r)).toEqual(events(native))
+    expect(fires(r)).toHaveLength(mode === 'never' ? 0 : 1)
+    if (mode === 'late') expect(fires(r)[0].now).toBeCloseTo(32.25)
+    const edges = r.filter((f, i) => f.drop >= 0.25 && r[i - 1].drop < 0.25)
+    expect(edges.map((f) => f.now)).toEqual([mode === 'immediate' ? fires(r)[0].now : 30.5])
+    expect(r.at(-1)!.drop).toBeLessThan(0.25)
+  }
+})
