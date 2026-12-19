@@ -10,6 +10,7 @@ import { finish } from '../gl/finish'
 import { boundStep } from '../gl/post'
 import { acidWeaveMotion } from './acidWeaveMotion'
 import { BUILTIN } from './builtin'
+import { vectorRushMotion } from './vectorRushMotion'
 
 // The natives and gl/finish take the page's canvas + WebGL at import (contract.test.ts's mocks)
 vi.mock('../gl/engine', () => ({ fullscreenProgram: () => () => {}, program: () => ({}), renderTarget: () => ({ fit() {} }), gl: {} }))
@@ -19,6 +20,26 @@ vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), 
 
 // catalog.ts's `lib` (the catalog imports the natives, which need the page's WebGL)
 const LIB = new Map(Object.entries(import.meta.glob('../fx/lib/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([p, s]) => [p.slice('../fx/lib/'.length, -'.glsl'.length), s]))
+
+test('VECTOR RUSH keeps the rails through the break and launches a four-bar pink to green sweep', () => {
+  const d = BUILTIN.find((x) => x.id === 'builtin:vector-rush')!
+  const { ref, bind } = d.layers[0].gen
+  expect([d.star, ref]).toEqual([true, 'native/vector-rush'])
+  expect(catalog.get(ref)?.flash).toEqual(['drop'])
+  expect(bind).toMatchObject({
+    drop: { source: 'drop' }, kick: { source: 'kick' }, snare: { source: 'snare' },
+    bass: { source: 'subBody' }, hats: { source: 'hats' },
+  })
+  const run = vectorRushMotion()
+  const idle = Array.from({ length: 80 }, () => run(.05, 120, 0, 0, 0, 0, 0, 1))
+  expect(idle[79].rest).toBe(1)
+  const drop = Array.from({ length: 165 }, () => run(.05, 120, 1, 0, 0, 0, 0, 1))
+  expect(drop[0]).toMatchObject({ rush: 1, pink: 1, rest: 0 })
+  expect(drop[70]).toMatchObject({ rush: 1, pink: 0, rest: 0 })
+  expect(drop[135].rush).toBe(1)
+  expect(drop[150].rush).toBeCloseTo(.5)
+  expect(drop[164].rush).toBe(0)
+})
 
 test('ACID WEAVE opens on a gated drop for four bars and visits the whole wall without a drop', () => {
   const d = BUILTIN.find((x) => x.id === 'builtin:acid-weave')!

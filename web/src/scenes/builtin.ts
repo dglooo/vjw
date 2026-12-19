@@ -1697,6 +1697,10 @@ const DJ: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/acid-weave', bind: acidWeaveBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:vector-rush', name: 'VECTOR RUSH', star: true,
+    layers: [{ gen: { ref: 'native/vector-rush', bind: acidWeaveBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:echo-skin', name: 'Echo Skin', star: true,
     layers: [{ gen: { ref: 'native/echo-skin', bind: echoSkinBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

@@ -9,6 +9,7 @@ import { echo } from '../scenes/echo'
 import { deadSignal } from '../scenes/deadSignal'
 import { echoSkin } from '../scenes/echoSkin'
 import { acidWeave } from '../scenes/acidWeave'
+import { vectorRush } from '../scenes/vectorRush'
 import { slitVision } from '../scenes/slitVision'
 import { faceCuts } from '../scenes/faceCuts'
 import { fluid } from '../scenes/fluid'
@@ -49,7 +50,7 @@ import type { EffectDef, ShaderDef } from './types'
 
 const files = import.meta.glob(['./isf/*.fs', './own/*.fs'], { query: '?raw', import: 'default', eager: true })
 
-export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, faceCuts, slitVision, acidWeave, echoSkin, deadSignal, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, wildform2, isobars, lasers, firstLight, serpent, riptide, mantis, galaxyTripV1, galaxyTripV2, galaxyTripV3, shatter, wireform, vortex, orb, fluid, model, world, calib, text, primitivType, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
+export const catalog = new Map<string, EffectDef>([tunnel, spectrum, particles, glitch, rgbaDelay, camera, outline, faceCuts, slitVision, acidWeave, vectorRush, echoSkin, deadSignal, timeMachine, slitScan, swarm, scatter, scope, plexus, creatures, wildform, wildform2, isobars, lasers, firstLight, serpent, riptide, mantis, galaxyTripV1, galaxyTripV2, galaxyTripV3, shatter, wireform, vortex, orb, fluid, model, world, calib, text, primitivType, frame, video, portal, echo, ...milkdrop, ...VS3].map((d) => [d.id, d] as const))
 /** Every bundled `.fs` file's raw text by id: the editor library reads its `// Look: TD` header (parseIsf drops it). */
 export const rawFs = new Map<string, string>()
 for (const [path, src] of Object.entries(files)) {
