@@ -2,7 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `agents/planner/plan_live_tuning.md` — Native detector tuning with independent drop and masked-snare gates, 2026-12-19.
+- `agents/planner/plan_live_tuning.md` — Native live audio, mixed-drop cues, masked snares and Galaxy Trip sustain. §§4–6 contain the paired controls, Chrome runs and final checks at 42ab004, 2026-12-19.
 
 - `agents/audio-dsp/audio_live_tuning.md` — Native mixed-stream drops and snare signal proposals against the frozen live controls, 2026-12-19.
 
