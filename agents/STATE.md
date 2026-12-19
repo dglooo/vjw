@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **Tier S integration** ca67b18 Chrome live capture on synthetic dnb174-arr.wav START=5 via cf-vs2-preview/scratchpad/shape-motion/run.mjs from web/, exit 0. 359 draws, 150 distinct frames, no GL errors or wrong scene, scratchpad/camera-frames/type-ca67b18-live. Original VS2 unchanged. New entry in L → Ours → PRIMITIV TYPE. Only this scene branch merges locally.
+- **CF-S3 WIP** Lead typecheck plus frame/overlay/bar 36/36 exit 0 with legacy defaults intact, scratchpad/camera-frames/spike-partial2. Author finishing geometry checks. **Tier S ca67b18** lint, typecheck, 1,649 tests, build all exit 0. Real panel six inputs and frame intervals 16.6 ms median, 20.7 ms p95 on 150 draws. See scratchpad/camera-frames/type-ca67b18{,-edit}.
+- **PRIMITIV TYPE ready for gates** primitiv_type delivered ca67b18 on scene/primitiv-type, text editing via E/Scene, phrase + words / words / phrase, intervals 2/4/8 beats. Sent type-2/PRIMITIV-TYPE-174.mp4 with matching synthetic DnB. WIP Chrome six inputs valid, p95 18.1 ms over 150 draws. Final checks in progress.
+- **CF-S3 capture** frame_capture (Sol high) preparing an ignored real Chrome clip harness in cf-evidence. frame_spike reports first UI and paired file pass ready, with original storage helpers preserved. No actual devices.
+- **CF-S3 WIP** Lead overlay/frame/bar suite, bc5a765 + WIP, exit 1 on 6 of 35 cases (T-OV9, P-DRAW1, T-PER1, P-SLOT1). Sent to frame_spike, including request to preserve legacy expectations and avoid disabled tests. **PRIMITIV TYPE** author reports WIP renderable. First capture started.
 - **PRIMITIV TYPE preview** Confirmed `builtin:primitiv-type`, separate custom geometry for glyphs. Lead to use the existing VS2 capture with synthetic audio plus a targeted edit check prepared by the author.
 - **CF-S3 fixture** Lead inspected scratchpad/camera-frames/clip-{poses,reach}/. The pianist is on the left facing right. Adapt creative §7 C to keep that direction and the FILE orientation. Aim for a held rest near 76.75s and reach near 71.7s. frame_spike confirmed the proposed frameStatus and clip-only workflow.
 - **CF-S3** frame_spike (Astra high) in spike/camera-frames at bc5a765. Build isolated clip-only inspector. Lead to run preview after handoff. **User decision** extra video to be placed in a folder, wait for path. Continue with confirmed PRIMITIV reference only.
@@ -38,13 +43,17 @@
 - **32200b1** merged Galaxy sustain onto 6e4b5da. dj_metrics opt-in diagnostic ready, lead probing short and warm. D1 partial bass case RED 04f7f43, [] vs [30.5]. S1 gain, hot, clip replays exit 0.
 - **S1 accepted** 6e4b5da, 1,636 tests, lint and typecheck exit 0. Chrome virtual 174 BPM snares 77/80 +5 vs 74/80 +5. Same hats and kicks. 80sRock still 2/35. dj_drop to try a fast bounded, balanced lift for Elevate after D1 review. Keep native-rise priority.
 - **Elevate investigation** dj_metrics adding opt-in Chrome diagnostics to the ignored test harness. S1 control a99a6f8 is a detached cherry-pick of 6e4b5da onto eadb6f5. No runtime flags or capture settings changed.
-- **6e4b5da S1 B** dj_snare committed selected Mid-only .70 qualifying threshold after 80 ms, 25/25 targeted, 823/1067 vs 815/1064, rock 106/118 vs 101/117, kick and hats identical. D1 Full Send 4/4 visual hits, Elevate absent in short repeat and warm. dj_drop reviewing traces for the miss.
-- **S1 A and Galaxy** 04f7f43 RED masked 3 failures, first version 25 tests green, 820 matches and 1065 extras vs 815/1064. Try a second cutoff on the same evidence. Galaxy 4c48e1d green lint, typecheck, Vitest 1634. D1 Chrome virtual mixer 2/3 short and 2/3 warm.
-- **S1** dj_snare (Astra high) test-first on feat/dj-snare from 04f7f43. Evaluate native timing, precision and count changes. Lead on separate Galaxy browser probe and D1 live checks.
-- **04f7f43 D1 integrated** web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1632 tests. Lead full original and DJ replay exit 0, motion 34/49 and 7/9 with no new unpaired pulses, equal fired/confirmed/cut. dj_metrics supplied separate visual edge clocks. Chrome device checks running.
-- **D1 candidate** dj_drop 04f7f43 all 25 arrangement tests green. Cached visual 34/49 (+21), 7/9 (+2), native fire unchanged. dj_metrics adapting device harness to count separate motion pulses. **Tier S candidate** dj_sustain 4c48e1d RED 6 failures then GREEN 8/8. Offline Bunker first 32 beats above half 17.5% to 98.6%.
 
 ## TAIL
+
+- **6e4b5da S1 B** dj_snare committed selected Mid-only .70 qualifying threshold after 80 ms, 25/25 targeted, 823/1067 vs 815/1064, rock 106/118 vs 101/117, kick and hats identical. D1 Full Send 4/4 visual hits, Elevate absent in short repeat and warm. dj_drop reviewing traces for the miss.
+
+- **S1 A and Galaxy** 04f7f43 RED masked 3 failures, first version 25 tests green, 820 matches and 1065 extras vs 815/1064. Try a second cutoff on the same evidence. Galaxy 4c48e1d green lint, typecheck, Vitest 1634. D1 Chrome virtual mixer 2/3 short and 2/3 warm.
+
+- **S1** dj_snare (Astra high) test-first on feat/dj-snare from 04f7f43. Evaluate native timing, precision and count changes. Lead on separate Galaxy browser probe and D1 live checks.
+- **04f7f43 D1 integrated** web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1632 tests. Lead full original and DJ replay exit 0, motion 34/49 and 7/9 with no new unpaired pulses, equal fired/confirmed/cut. dj_metrics supplied separate visual edge clocks. Chrome device checks running.
+
+- **D1 candidate** dj_drop 04f7f43 all 25 arrangement tests green. Cached visual 34/49 (+21), 7/9 (+2), native fire unchanged. dj_metrics adapting device harness to count separate motion pulses. **Tier S candidate** dj_sustain 4c48e1d RED 6 failures then GREEN 8/8. Offline Bunker first 32 beats above half 17.5% to 98.6%.
 
 - **Galaxy sustain** dj_sustain (Astra high) independent Tier S, feat/dj-sustain f8f3936. Shared Galaxy Trip V1–V3 motion only, controlled hold across repeated kicks and release on fading signal. Merge after audio validation.
 
