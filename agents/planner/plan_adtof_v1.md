@@ -38,7 +38,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - Enforce design §1 limits before reading bytes (128 MiB, matching URL metadata finite 0 < seconds ≤ 600). Serialize decode, latest pending only. Recheck duration, 44100 Hz and 1–2 channels. Yield while copying mono or averaging stereo. Transfer one fresh window per acknowledgement. Publish atomically and release PCM and worker.
 - Reject stale awaits/messages. On replacement, mode/option change, failure or disposal invalidate job, table and timers. Terminate worker. Keep decode slot until settled. Vitest 30 s inactivity/120 s total, limit boundaries, malformed and unsupported media, decode/worker errors, same-name replacement and disposal. Lead stresses rapid replacement during long decode and checks bounded transfers and fallback.
 
-### §3.4 [ ] S1.4 · Enable in Ours · C1–C4 · needs S1.1–3
+### §3.4 [x] S1.4 · Enable in Ours · C1–C4 · needs S1.1–3
+Lead on 1cb4109. In web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build exited 0, 1666 tests. Full Send enabled, Bunker enabled and forced model failure each exited 0. See §6.
 Invoke the `ponytail` skill (full) before writing code.
 - Edit src/audio/settings.ts and its tests, src/ui/SourcesTab.tsx and src/app.ts per map §§1–2. Persist only boolean adtofV1 independently. Vitest missing/invalid/false, round trip and mode independence. Show “ADTOF V1 · local files · noncommercial” with Off, needs file/Ours, preparing, ready or native fallback reason.
 - Wire job and transport lifetime per design §4. Sample clocks once. Reset pairs/tails on job change, pause, seeking, waiting/stall, ended, >100 ms render gap or media jump. Keep table across transport changes. Record epoch context on start, seek completion, resume and gap reset. Rebase seek/resume at actual player position even on tiny rewind. Skip gaps through heard time.
@@ -57,7 +58,7 @@ Report seam changes within ±200 ms, preparation and first-play coverage, memory
 | S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_adtof_v1.md at 85d0d8b, C1–4 accepted | — |
 | S3 technical | PASS | lead | 6ac501d, scratchpad/av-v1/{probe-20,clock-s3d}/run.log, exit 0 for both | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_adtof_v1.md §3 and T-R5-REPLAY assigned | — |
-| S6 gates and AV QA | UNKNOWN | lead and tester | pending | — |
+| S6 gates and AV QA | PASS for automated scope | lead and tester | 1cb4109, §6 and agents/tester/test_report_adtof_v1.md. Physical line-in unmeasured. | — |
 | S7 user | N/A | out of scope | nonvisual | — |
 
 ## §6 Runner evidence
@@ -75,3 +76,13 @@ Each path below is relative to scratchpad/av-v1/. Runner tests use isolated Chro
 - All 78,536 replay frames matched the accepted-hit reference envelopes. There were 4,179 duplicate suppressions and no collisions. B lost 8 previously matched labels (1 kick, 6 snare, 1 hat). On the 11 rock mixes A→B snare matches rose 122→390 of 460, extras 142→162. The model also retains false detections when combined. Preserve the opt-in.
 - The largest transfer was 4,939,200 bytes. The isolated browser worker prepared a track in a median of 1.03 s, maximum 3.01 s. First-play coverage started at 97.3% or higher. Near core joins (±200 ms) there were two peaks missing and one added against the original full Python run. The complete comparison includes changes away from the joins.
 - Pre-wiring Chrome baseline at a69b65c. In web/ run OUT=../scratchpad/av-v1/browser-native node ../.claude/worktrees/adtof-browser/scratchpad/adtof-browser/run.mjs. Exit 0 on Full Send, 48 kHz, Infernal Echo at 1080p, 1269 draws, p95 interval 16.7 ms. No reported underruns or model requests. Device switch uses a synthetic Chrome stream.
+
+### Final checks on 1cb4109
+The lead ran all commands below. Each exited 0. ROOT is the project root. OUT points to the absolute evidence directory under scratchpad/av-v1/.
+
+- In web/ run `npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build`. See 1cb4109/gates.log and gates.exit. All 1,666 tests passed.
+- In web/ run `ADTOF_MODE=$mode OUT=$OUT node ../.claude/worktrees/adtof-browser/scratchpad/adtof-browser/run.mjs` with native, enabled and failed. Each result is in its own <mode>-1cb4109/run.json. Repeat enabled with `WAV=$ROOT/tracks/9-Agressor-Bunx-Bunker-XJZZI2.flac` for bunker-1cb4109. Full Send and Bunker were ready after 5.70 s and 6.64 s. During resumed playback, the 1080p frame interval p95 was 16.8 and 16.7 ms. No reported audio underruns. The native run requested no model. Injected failure preserved native playback.
+- Both enabled trace.json files show a file replacement during playback followed by a switch during preparation. The tables cleared. All 53 and 39 frames with source=device had zero fusion decisions. The synthetic Chrome input verifies routing only.
+- In web/ run `OUT=$OUT node ../.claude/worktrees/adtof-browser/scratchpad/adtof-browser/cpu.mjs` for cpu-1cb4109/cpu.json. On M4 the renderer used 33.4% and 28.2% of a single CPU core over successive 4 s virtual-input samples with the option off and on. No model worker started on device. During Full Send preparation, renderer usage reached an average 117.7% over 5.70 s, then averaged 29.5% for 4 s at Ready. These short measurements include decoding and rendering. They do not isolate worker cost. Hardware GPU usage, worklet CPU, peak RSS, actual console output and photometric measurements remain unknown.
+- In web/ run `OUT=$OUT node ../.claude/worktrees/adtof-clock/scratchpad/adtof-clock/run.mjs` for clock-1cb4109. At 44.1 and 48 kHz before and after seek, worst group absolute p95 was 2.76 ms for adjusted clock projection and 20.02 ms or less for the first render crossing. This test measures browser timing with known attacks.
+- From root run `node scratchpad/adtof-eval/run.mjs` with the 48 kHz, 60 fps defaults. Compare the summary from scratchpad/adtof-eval/all-48000-60-auto-mid-auto to scratchpad/detector-dec18/evidence/detector-review/all-48000-60-auto-mid-auto using `jq -S 'del(.config.sha)'` and diff. All 19 native controls matched. See final-native-1cb4109/run.log.
