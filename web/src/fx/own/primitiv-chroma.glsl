@@ -12,7 +12,7 @@
     {"NAME": "Hexagon", "TYPE": "color", "DEFAULT": [1, 0.52, 0.012]},
     {"NAME": "Square", "TYPE": "color", "DEFAULT": [1, 0.025, 0.58]},
     {"NAME": "Diamond", "TYPE": "color", "DEFAULT": [0.46, 0.12, 1]},
-    {"NAME": "radius", "TYPE": "slider", "DEFAULT": 1.4, "MIN": 0.5, "MAX": 2},
+    {"NAME": "radius", "TYPE": "slider", "DEFAULT": 1.24, "MIN": 0.5, "MAX": 2},
     {"NAME": "bass", "TYPE": "slider", "DEFAULT": 0, "MIN": 0, "MAX": 1},
     {"NAME": "twitch", "TYPE": "slider", "DEFAULT": 0, "MIN": 0, "MAX": 1},
     {"NAME": "grain", "TYPE": "slider", "DEFAULT": 0, "MIN": 0, "MAX": 1}
@@ -23,7 +23,7 @@
 // The kick translates the entire plate. Hats scatter the grain along the radius.
 float outline(int figure) {
     vec2 p = _uvc * (1.0 + (_rand(_uv + TIME) - .5) * (.0405 + .09 * grain));
-    p += .10 * twitch * vec2(_statelessContinuousChaotic(.5*bassTime), _statelessContinuousChaotic(.7*bassTime));
+    p += .065 * twitch * vec2(_statelessContinuousChaotic(.5*bassTime), _statelessContinuousChaotic(.7*bassTime));
     float y = p.y;
     p = abs(p);
     float d;

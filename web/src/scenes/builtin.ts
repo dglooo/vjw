@@ -1743,7 +1743,7 @@ const PRIMITIV_CHROMA: SceneDoc = {
       ref: 'own/primitiv-chroma',
       bind: {
         twitch: SYN_BIND.syn_OnBeat, grain: SYN_BIND.syn_HighHits, bass: SYN_BIND.syn_BassLevel,
-        radius: { source: 'build', amount: 1, attack: 1, release: 2, min: 1.4, max: 1.9 },
+        radius: { source: 'build', amount: 1, attack: 1, release: 2, min: 1.24, max: 1.62 },
       },
     },
     fx: [], blend: 'normal', opacity: 1, speed: 1, res: 0.85,
