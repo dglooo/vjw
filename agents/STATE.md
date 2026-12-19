@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S2 PICK A** Complete worker table + drum overlay for local Ours only. Original engine default. v1_check accepts design, 3 MED 1 LOW. Apply C1–C4 including h.t, unscaled dt and reset epochs. Require S3 browser feasibility (WASM, seam, clock). Infernal Echo 730d7db browser lead same run in linked tree with OUT=$ROOT/scratchpad/infernal-detail/new exit 0, same p95, 240/240, GL 0.
+- **Design ready** v1_design recommends A, optional in Ours with completed file events, after native history. v1_check (Astra high) reviewing. Lead Infernal baseline 87f8ebc `cd web && OUT=../scratchpad/infernal-detail/base node ../.claude/worktrees/infernal-detail/scratchpad/infernal/run.mjs` exit 0, 1080p p95 16.7 ms, 240/240, no late or GL errors.
+- **S2** v1_design (Astra high) comparing local inference options and the visual drum output contract at 72e8df6. Next independent review.
 - **S1 ready** v1_map located the native clock, routing and same-origin browser assets, runtime parity open. 87f8ebc lead web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0 (1628). MDB_SRC=$PWD/scratchpad/detector-dec18/mdb RATE=44100 INPUT_ONLY=MIX node scratchpad/adtof-eval/mdb.mjs exit 0, both groups identical to our-44100.json. Evidence scratchpad/av-v1/87f8ebc.
 - **Infernal Echo** infernal_detail (Astra high) on scene/infernal-detail at 87f8ebc. Preserve look and camera history, compare with 1080p fixture. Unrelated to new Echo Skin.
 - **User clarified the target** Improve Infernal Echo only (builtin:infernal-echo). Leave Orb and Echo Skin untouched. v1_dsp S1 froze the paired mixes and onset protocol, proposed per-class 40 ms dedup in agents/audio-dsp/audio_adtof_v1.md. Validate against playback.
@@ -40,11 +43,14 @@
 - **2026-12-18 · Chat 5 in feature/world3d** World → Place is integrated. No physics or chat 3 atmosphere integration. The user received the Bunker video and 8cb3127/travel/worlds.jpg. S7 decision requested, still open. No waiver or tag.
 - **Next step** Record the user's S7 decision on City, Mountain and Planet. For T5-R7 profile the common GPU path and spike timestamps on 81eee95 before a new performance change. Retest with the same 3600-frame controls and preserve the regular flash limiter. See agents/hardening.md for cold audio lock variation.
 - **Lead verification** 0aeeb72 web/ node scripts/world-places.mjs editor, npm run build, npm run lint && npm run typecheck && npm test all exit 0 with 1608 tests. Build warned on chunk size and catalog import. Dev preview port 5288. Runtime identical to 81eee95.
-- **S2.3 rejected** places_23 d90c3cc in wpe-23 remains isolated. G/L editor and travel exit 0. 900 identical motion frames. Solo gates 1608 passed after a concurrent timeout and CPU test. Reduced 9 late, Wet 6. No consistent improvement. Keep 81eee95.
-- **S5–S6** places_22 delivered 81eee95 and places_av reviewed G/L evidence. Six technical passes. R7 HIGH exceeds 5 ms even in stock. Wet Mountain had 3/3600 then 8/3600 late intervals. Detailed runs in agents/planner/plan_world_places.md §Cost and agents/tester/test_report_world_places.md §1–4.
-- **Operator decision** Keep the Night Shift cast and Wolf rendering unchanged. No need to redesign the test scene. This leaves the settings review separate.
 
 ## TAIL
+
+- **S2.3 rejected** places_23 d90c3cc in wpe-23 remains isolated. G/L editor and travel exit 0. 900 identical motion frames. Solo gates 1608 passed after a concurrent timeout and CPU test. Reduced 9 late, Wet 6. No consistent improvement. Keep 81eee95.
+
+- **S5–S6** places_22 delivered 81eee95 and places_av reviewed G/L evidence. Six technical passes. R7 HIGH exceeds 5 ms even in stock. Wet Mountain had 3/3600 then 8/3600 late intervals. Detailed runs in agents/planner/plan_world_places.md §Cost and agents/tester/test_report_world_places.md §1–4.
+
+- **Operator decision** Keep the Night Shift cast and Wolf rendering unchanged. No need to redesign the test scene. This leaves the settings review separate.
 
 - **S4–S5 chat 5** Plan and coverage at b726a9c. Runtime through af90fd7, G/L checks at 8cb3127. Green gates with 1608 tests. Real Bunker clip with manual cuts in scratchpad/world-environment/editor/af90fd7/worlds.mp4 sent. Exact seeds, parallax and recovery verified. See agents/planner/plan_world_places.md for commands and measurements.
 

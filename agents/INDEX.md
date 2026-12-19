@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/architecture-skeptic/challenge_adtof_v1.md` — review of variant A, C1–4 and real worker feasibility probe. 2026-12-19.
+
+- `agents/system-designer/design_adtof_v1.md` — V1 complete or incremental model events, clocks and file eligibility. 2026-12-19.
+
 - `agents/research/research_donor_adtof_v1.md` — S1 file clocks, drum consumers, donor inventory and browser assets. 2026-12-19.
 
 - `agents/audio-dsp/audio_adtof_v1.md` — S1 ADTOF picker, labelled MDB controls and timing protocol. 2026-12-19.
