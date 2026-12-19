@@ -8,6 +8,7 @@ import { catalog } from '../fx/catalog'
 import { splitToy } from '../fx/toy'
 import { finish } from '../gl/finish'
 import { boundStep } from '../gl/post'
+import { acidWeaveMotion } from './acidWeaveMotion'
 import { BUILTIN } from './builtin'
 
 // The natives and gl/finish take the page's canvas + WebGL at import (contract.test.ts's mocks)
@@ -18,6 +19,26 @@ vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), 
 
 // catalog.ts's `lib` (the catalog imports the natives, which need the page's WebGL)
 const LIB = new Map(Object.entries(import.meta.glob('../fx/lib/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([p, s]) => [p.slice('../fx/lib/'.length, -'.glsl'.length), s]))
+
+test('ACID WEAVE opens on a gated drop for four bars and visits the whole wall without a drop', () => {
+  const d = BUILTIN.find((x) => x.id === 'builtin:acid-weave')!
+  const { ref, bind } = d.layers[0].gen
+  expect([d.star, ref]).toEqual([true, 'native/acid-weave'])
+  expect(catalog.get(ref)?.flash).toEqual(['drop'])
+  expect(bind).toMatchObject({
+    drop: { source: 'drop' }, kick: { source: 'kick' }, snare: { source: 'snare' },
+    bass: { source: 'subBody' }, hats: { source: 'hats' },
+  })
+  const run = acidWeaveMotion()
+  const idle = Array.from({ length: 195 }, () => run(.05, 0, 0, 0, 0, 0, 0))
+  expect(idle.some(m => m.contour === 1)).toBe(true)
+  expect(idle.some(m => m.wall === 1)).toBe(true)
+  const drop = Array.from({ length: 165 }, () => run(.05, 120, 1, 0, 0, 0, 0))
+  expect(drop[0]).toMatchObject({ open: 1, wall: 1, contour: 0 })
+  expect(drop[135].open).toBe(1)
+  expect(drop[150].open).toBeCloseTo(.5)
+  expect(drop[164].open).toBe(0)
+})
 
 test('GHOST CIRCUIT gates the kick and advances packets with bass and hats', () => {
   const d = BUILTIN.find((x) => x.id === 'builtin:ghost-circuit')!
