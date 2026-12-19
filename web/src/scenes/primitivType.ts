@@ -9,6 +9,8 @@ import { raster } from './primitivGlyphs'
 
 export function pagesFor(text: string, mode: number) {
   const phrase = text.slice(0, TEXT_MAX).trim().replace(/\s+/g, ' ').toUpperCase()
+  // Compose Ё and Й first. A stray combining mark must never get a beat of its own.
+  if (mode === 3) return phrase.normalize('NFC').match(/[^\s\p{M}]/gu) ?? ['']
   const words = phrase.split(' ')
   if (words.length === 1 || mode === 2) return [phrase]
   return mode === 1 ? words : [phrase, ...words]
@@ -81,7 +83,7 @@ export const primitivType: NativeDef = {
   id: 'native/primitiv-type', name: 'PRIMITIV TYPE', kind: 'generator', credit: 'VeeJay Wizard · inspired by Meebs',
   inputs: [
     { name: 'text', type: 'text', default: 'АТЛЕТИКА ЗВУКА', bindable: false },
-    { name: 'mode', type: 'long', values: [0, 1, 2], labels: ['phrase + words', 'words', 'phrase'], default: 0, bindable: false },
+    { name: 'mode', type: 'long', values: [0, 1, 2, 3], labels: ['phrase + words', 'words', 'phrase', 'letters'], default: 3, bindable: false },
     { name: 'beats', type: 'long', values: [2, 4, 8], labels: ['2 beats', '4 beats', '8 beats'], default: 2, bindable: false },
     { name: 'split', type: 'float', min: 0, max: 9, default: 5.5 },
     { name: 'hit', type: 'float', min: 0, max: 1, default: 0 },

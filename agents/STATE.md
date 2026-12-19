@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **Tier S letters gate** 8996be2 isolated, lead npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1,650/1,650 in scratchpad/liveframes/letters-8996be2-gates. Letter edit and 11 second DnB capture exit 0. Integrate on local master.
+- **CF-S5 S1.1** cf_pairs (Astra high) in cf-live, production exact live pairs and switch veto at e6af690. No shared feed throttling. Sent the 13-letter PRIMITIV TYPE capture via Telegram.
 - **CF-S4 COVERED** cf_coverage mapped R1–7, C1–5, T1–14 and all steps. Lead proceeds to S1.1. Runner output directory for integration scratchpad/liveframes/<label> with sha, run.log, run.exit. **Letters** 8996be2 letter-edit Chrome exit 0 incl Ё, Й, Щ, blank, max and old modes, 16.6 ms median / 21.2 ms p95.
 - **Tier S PRIMITIV CHROMA** shape_chroma (Astra high) building independent geometric scene pt-chroma at 0fb0e6a, fixed per-shape hues. Type check: 8996be2 live 11 s at 174 bpm, 659 draws and 275 frames, observed А Т Л Е Т И К А З В У К А in order. No GL errors. scratchpad/liveframes/letters-8996be2.
 - **CF-S4 coverage** cf_coverage (Luna low) reviewing step mapping against T1–T14. **Tier S** type_letters returned 8996be2, mode 3 default with explicit legacy modes 0–2. Running Chrome and full gates.
@@ -41,10 +43,12 @@
 - **CF-S2 design** frame_design proposed A, one live requested record plus applied settings, or B, extra gesture draft. frame_review (Astra high) independently checking A before decision. Preserve the existing output and prevent room leakage on cutouts.
 - **Baseline 6772aee** Lead in web/ ran npm run lint && npm run typecheck && npm test -- --maxWorkers=4 and node scripts/overlay-runner.mjs overlay-survive --port 5672, exit 0. 1,644 tests, 266/266 frames with plate across scene changes, p95 16.7 ms. Evidence scratchpad/camera-frames/reference-live/.
 - **CF-S1 complete · S2 design** frame_map documented old look gates, mask lifetime, contain fit, crop drift and recording. frame_design (Astra high) comparing safe custom compositions in the existing plate. Baseline 6772aee targeted 35 tests and overlay selftest exit 0.
-- **CF-S2 art returned** Right inspector, stage handles and independent crop mode. Three backgrounds and separate frame and person softness. S3 will show portrait, band, free silhouette and edge detail on a repeatable clip.
-- **CF-S2 art** frame_art (Astra high) using fresh S1 and stage still for a right inspector. Preliminary CF-S1 confirms the frame and crop are separate, but the .35–.65 mask threshold is fixed. Current cover fit changes when the plate intersects the stage.
 
 ## TAIL
+
+- **CF-S2 art returned** Right inspector, stage handles and independent crop mode. Three backgrounds and separate frame and person softness. S3 will show portrait, band, free silhouette and edge detail on a repeatable clip.
+
+- **CF-S2 art** frame_art (Astra high) using fresh S1 and stage still for a right inspector. Preliminary CF-S1 confirms the frame and crop are separate, but the .35–.65 mask threshold is fixed. Current cover fit changes when the plate intersects the stage.
 
 - **CF-S1** frame_map (Sol high) checking camera controls, masks and donor/fixture reuse. Lead reviewing previous S1 and existing local stage evidence.
 
