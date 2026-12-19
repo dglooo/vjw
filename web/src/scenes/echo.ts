@@ -71,15 +71,15 @@ const VN = `uniform sampler2D uNoise;
 vec4 vn(vec2 x) { vec2 f = fract(x); return textureLod(uNoise, (floor(x) + f * f * (3. - 2. * f) + .5) / 256., 0.); }
 `
 
-// The figure at stage uv, at the ring's size, mipmapped: R the sure mask (the 3×3 tent's .6–.9), G the camera picture's
-// luma, B the mask blurred wide (the last frame's mip 3: a ramp ≈ 16 texels across the contour), A the camera frame's
+// The figure at stage uv, at the ring's size: R the sure mask (the 3×3 tent's .6–.9), G the camera picture's
+// luma, B this pose's soft contour (RIM_FS), A the camera frame's
 // feather (a waist-up body fades out at the frame's edge instead of ending on a line). A ring slot is a copy; the stage
 // reads the live person from it too.
 // ponytail: the fixed .6–.9 window drops the model's haze (≈ .5 over furniture: every edge term lit it whole), and
 // thins a low-confidence limb with it. An edge gated by the mask's local contrast if that is missed.
 const FIG_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uMask, uCam, uPrev;
+uniform sampler2D uMask, uCam;
 uniform vec2 uRes;
 uniform vec4 uXf;
 uniform float uDetail;
@@ -88,7 +88,22 @@ void main() {
   vec2 c = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uXf.xy + uXf.zw, t = .5 / vec2(textureSize(uMask, 0));
   float m = smoothstep(.6, .9, .25 * (textureLod(uMask, c - t, 0.).r + textureLod(uMask, c + t, 0.).r + textureLod(uMask, c + vec2(t.x, -t.y), 0.).r + textureLod(uMask, c - vec2(t.x, -t.y), 0.).r));
   float fe = smoothstep(0., .08, c.x) * (1. - smoothstep(.92, 1., c.x)) * smoothstep(0., .03, c.y) * (1. - smoothstep(.9, 1., c.y));
-  outColor = vec4(m, dot(textureLod(uCam, c, 0.).rgb, vec3(.2126, .7152, .0722)) * uDetail, textureLod(uPrev, gl_FragCoord.xy / uRes, 3.).r, fe);
+  outColor = vec4(m, dot(textureLod(uCam, c, 0.).rgb, vec3(.2126, .7152, .0722)) * uDetail, 0., fe);
+}`
+
+// Pack the rim before stamping. A rotated cross over the current 4×4 mip avoids pulling last frame's
+// glow along with a moving hand. The finer centre keeps narrow features alive.
+const RIM_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uRaw;
+uniform vec2 uRes;
+out vec4 outColor;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes, a = vec2(3., 1.) / uRes, b = vec2(-1., 3.) / uRes;
+  vec4 f = texelFetch(uRaw, ivec2(gl_FragCoord.xy), 0);
+  f.b = .2 * (textureLod(uRaw, uv, 1.).r + textureLod(uRaw, uv + a, 2.).r + textureLod(uRaw, uv - a, 2.).r
+            + textureLod(uRaw, uv + b, 2.).r + textureLod(uRaw, uv - b, 2.).r);
+  outColor = f;
 }`
 
 // Half-float at the ring's size. R the threads: where the contour moved (the mask's frame difference on its soft
@@ -151,11 +166,11 @@ void main() {
 // The stage: the space, the copies over it, the live person, the threads. Scene units as above; lines take their px
 // widths from analytic gradients (no screen derivative: the floor and the body sit in branches).
 //  · the tunnel: log-polar about VP (the halo's centre), |x| (the walls mirror left to right), mirrored in the floor.
-//    Three reads of the noise: fibres along the depth, arcs around it, the patches that light them.
+//    Noise draws fibres along the depth, arcs around it, and the patches that light them.
 //  · the floor: under the horizon HZ; z = FH / (HZ − y) is its depth, 1 at the feet's circles (F: the lens).
 const STAGE_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uCam, uEcho, uTrail, uFig;
+uniform sampler2D uCam, uEcho, uTrail, uFig, uRaw;
 uniform vec2 uRes;
 uniform vec4 uXf;   // the person's cover (stand)
 uniform vec3 uA, uB, uWave; // primary, secondary; s since each of the last three hits
@@ -167,6 +182,19 @@ const vec2 VP = vec2(0., .15);
 // a line w px wide at d = 0 in a soft glow (g: |∇d| per px); the same at the integers of c, closing up when they crowd
 float lineAt(float d, float g, float w) { float x = abs(d) / g; return clamp(.5 * w + .5 - x, 0., 1.) + .2 * exp(-x / (3. * w)); }
 float lines(float c, float g) { return clamp(1. - abs(fract(c - .5) - .5) / g, 0., 1.) * (1. - smoothstep(.12, .4, g)); }
+// Each ember keeps its own colour, size and phase as it rises. Broaden its profile below one pixel.
+vec3 embers(vec2 p, float k, vec3 gold, float cover) {
+  vec2 q = 76. * p + vec2(.45 * sin(12. * p.y + uTime), 0.);
+  q.y -= uTime * (1.35 + .62 * sin(17. * floor(q.x)));
+  vec4 n = textureLod(uNoise, (floor(q) + .5) / 256., 0.);
+  vec2 d = (fract(q) - .5 + .62 * (n.rg - .5)) * (1080. / 76.);
+  d.y *= .76;
+  float r2 = dot(d, d), w = .35 + n.b * n.b, aa = .22 / (k * k);
+  float seed = fract(n.a * 7.), phase = .57 + .43 * sin(6.28 * n.a + uTime * (2. + 2. * seed));
+  float light = smoothstep(mix(.84, .35, cover) - .07 * uHigh, 1., seed);
+  float spark = exp(-r2 / (w + aa)) * w / (w + aa) + .08 * exp(-.32 * r2);
+  return mix(uB, gold, smoothstep(.3, .7, n.a)) * (2.1 * spark * phase * light);
+}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes, p = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
   float px = 1. / uRes.y, k = uRes.y / 1080.; // a px in scene units; the look's px at 1080 rows
@@ -175,20 +203,34 @@ void main() {
   vec2 e = vec2(abs(p.x), abs(below) + HZ) - VP;
   float r = length(e), a = atan(e.y, e.x) / PI, v = log(max(r, 1e-3));
   float fib = pow(texture(uNoise, vec2(.6 * a, .04 * v - .05 * uFlow)).g, 7.);
-  float arc = pow(texture(uNoise, vec2(.02 * a + .3, 1.2 * v - .3 * uFlow)).b, 6.);
+  // The narrow spokes need coverage after the power curve. Integrate across the radial pixel.
+  vec2 arcUv = vec2(.02 * a + .3, 1.2 * v - .3 * uFlow), du = vec2(0., .3 * px / max(.25, r));
+  float arc = .5 * (pow(texture(uNoise, arcUv - du).b, 6.) + pow(texture(uNoise, arcUv + du).b, 6.));
   float lit = smoothstep(.35, .7, texture(uNoise, vec2(.08 * a + .7, .025 * v - .02 * uFlow)).r);
-  float side = pow(max(cos(PI * a), 0.), 1.5) * smoothstep(.25, .85, r) * smoothstep(0., .12, abs(below)) * (.8 + .2 * sin(2.1 * gl_FragCoord.y)); // the frame's sides, dark toward the horizon; scanlines
-  vec3 col = (uB * 3. * fib + uA * 3.5 * arc + gold * 12. * arc * fib + uA * .12 * lit) * lit * side + uB * .05 * exp(-r / .45);
+  float side = pow(max(cos(PI * a), 0.), 1.5) * smoothstep(.25, .85, r) * smoothstep(0., .12, abs(below));
+  vec2 streak = texture(uNoise, vec2(1.8 * a, .07 * v - .07 * uFlow)).rg;
+  float ray = pow(streak.r, 6.) * (.12 + fib + .45 * lit);
+  vec3 col = ((uB * 2.8 * fib + uA * 3.2 * arc + gold * 11. * arc * fib + uA * .1 * lit) * lit
+    + mix(uB, gold, streak.g) * 2.6 * ray + uB * .09 * streak.r) * side + uB * .05 * exp(-r / .45);
   // the halo behind the head: bass swells it, a hit's wave leaves it (⚡ light)
   float rip = 0.;
-  for (int i = 0; i < 3; i++) rip += exp(-pow((r - .34 - .45 * uWave[i]) / .007, 2.) - 3. * uWave[i]);
+  for (int i = 0; i < 3; i++) {
+    float dr = (r - .34 - .45 * uWave[i]) / .007;
+    rip += exp(-dr * dr - 3. * uWave[i]);
+  }
+  float halo = r - .34 * rb;
+  vec2 plume = vn(vec2(43. * a + .55 * uTime, 11. * halo - .44 * uTime)).rg;
+  col += mix(uA, gold, plume.g) * (.28 * exp(-abs(halo) / (.009 + .035 * plume.r * plume.r))
+    + .48 * plume.r * lineAt(halo - .006 - .012 * plume.g, px * 1.2, k));
+  col += uB * (.035 + .1 * plume.r) * exp(-abs(r - .18 * rb) / .05);
   col += mix(uA, gold, .35) * (1.2 * lineAt(r - .34 * rb, px, 1.5 * k) * (.7 + .6 * texture(uNoise, vec2(.6 * a, .03 * uTime)).a) + 1.3 * uHit * rip)
     + uA * .6 * lineAt(r - .245 * (2. - rb), px, 1.2 * k) + mix(uA, uB, .5) * .45 * lineAt(r - .18 * rb, px, k);
   if (below > 0.) { // the floor: the space above mirrored in its gloss, a faint grid, the circles under the feet, the figure's glow
     float z = FH / below, zz = z * z / FH;
     vec2 f = vec2(p.x * z / F, z - 1.), u = f / max(length(f), 1e-4);
     float d = length(f), g = length(vec2(u.x * z / F, (u.x * p.x / F + u.y) * zz)) * px; // |∇d| per px
-    col = col * .3 * exp(-below / .25) * smoothstep(0., .05, below)
+    float gloss = vn(vec2(110. * below, 9. * p.x)).g;
+    col = col * (.38 + .24 * gloss) * exp(-below / .33) * smoothstep(0., .025, below)
       + uB * .22 * exp(-.5 * z) * (lines(f.x / .05, z / (.05 * F) * length(vec2(1., p.x * z / FH)) * px) + lines(8. * z, 8. * zz * px))
       + ((gold * (lineAt(d - .114 * rb, g, 2. * k) + .8 * lineAt(d - .19 * rb, g, 1.6 * k)) + uA * .7 * lineAt(d - .295 * rb, g, 1.4 * k)) * (1. + .5 * uHit)
         + uA * uHere * (.3 + .25 * uBass) * exp(-d / .09) * (.5 + vn(vec2(90. * p.x, 3.)).r)) * (1. - smoothstep(.03, .12, g));
@@ -199,11 +241,13 @@ void main() {
   // the live person: the picture dimmed, sparkling (the highs light more specks); then the ragged plasma edge: the px to
   // the wide mask's .5 line pushed about by the turbulence: a white-gold core, the primary, a violet outside
   vec3 tb = texture(uTrail, uv).rgb; // threads, turbulence, veins
-  vec4 fg = textureLod(uFig, uv, 0.), n = textureLod(uNoise, gl_FragCoord.xy / 256., 0.); // fg: the figure (FIG_FS)
-  float sk = n.a * textureLod(uNoise, .37 * gl_FragCoord.xy / 256. + uTime * vec2(.21, .13), 0.).r, cover = fg.r * fg.a;
+  vec4 fg = textureLod(uFig, uv, 0.);
+  float cover = fg.r * fg.a;
   if (cover > .003) { // explicit lods inside
     float l = dot(textureLod(uCam, vec2(uv.x, 1. - uv.y) * uXf.xy + uXf.zw, 0.).rgb, vec3(.2126, .7152, .0722)) * uDetail;
-    col = mix(col, vec3(.8, .74, 1.) * .36 * l * sqrt(l) + mix(gold, uB, step(.5, n.g)) * (.2 + l) * smoothstep(.6 - .15 * uHigh, .75, sk), cover);
+    float detail = textureLod(uRaw, uv, 2.).g;
+    l = clamp(l + .48 * (l - detail), 0., 1.);
+    col = mix(col, vec3(.8, .74, 1.) * .43 * l * sqrt(l), cover);
   }
   float lw = uLine * k, x = ((.5 - fg.b) * 32. + (tb.g - .5) * (4. + 14. * uWarp)) * k;
   float xi = x > 0. ? x : -2. * x, core = exp(-xi / (.7 * lw)), body = exp(-xi / (2.6 * lw));
@@ -211,7 +255,7 @@ void main() {
   col += ((gold * 1.4 + .8 * core) * core + uA * 1.2 * body + uB * .7 * outer) * smoothstep(0., .2, fg.b) * fg.a * (1. + .5 * uHigh + .3 * uHit);
   // the threads: violet where they thin out, the primary in their body, gold where they are fresh; the air's dust
   col += (mix(uB, uA, smoothstep(.1, .6, tb.r)) * 1.3 + gold * 1.2 * smoothstep(.7, 1.4, tb.r)) * tb.r
-    + mix(gold, uB, n.g) * .8 * smoothstep(.86, .93, sk * (1. + .1 * uHigh)) * (1. - cover);
+    + embers(p, k, gold, cover);
   outColor = vec4(col, 1.);
 }`
 
@@ -258,22 +302,20 @@ export const echo: NativeDef = {
   },
   create(gl, size) {
     const res = ringSize(size?.[0] ?? gl.drawingBufferWidth, size?.[1] ?? gl.drawingBufferHeight, DEPTH) // ring()'s own: ½ stage
-    const figure = fullscreenProgram(FIG_FS), trails = fullscreenProgram(TRAIL_FS), copies = fullscreenProgram(ECHO_FS)
+    const figure = fullscreenProgram(FIG_FS), rim = fullscreenProgram(RIM_FS)
+    const trails = fullscreenProgram(TRAIL_FS), copies = fullscreenProgram(ECHO_FS)
     const stage = fullscreenProgram(STAGE_FS), composite = fullscreenProgram(OUT_FS)
     const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
     const r = ring(gl, size, DEPTH) // 62 MB at 1728×1118, as every ring native
     const noise = createTexture(gl, { src: noiseBytes(), width: 256, height: 256, min: gl.LINEAR_MIPMAP_LINEAR, mag: gl.LINEAR, wrap: gl.REPEAT })
-    const fig = [0, 1].map(() => renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR })) // ping-pong pairs
+    const raw = renderTarget(false, false, { min: gl.LINEAR_MIPMAP_NEAREST })
+    const fig = [renderTarget(), renderTarget()] // ping-pong pairs
     const trail = [renderTarget(true), renderTarget(true)]
     const echoes = renderTarget(true), target = renderTarget(true), half = renderTarget(true)
-    const small = [...fig, ...trail, echoes]
+    const small = [raw, ...fig, ...trail, echoes]
     for (const t of small) t.fit(res[0], res[1]) // fixed, as the ring: a governor step keeps the history
-    const mips = (t: (typeof fig)[0]) => {
-      gl.bindTexture(gl.TEXTURE_2D, t.attachments[0])
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 3) // uPrev's lod 3 is the last one read
-      gl.generateMipmap(gl.TEXTURE_2D)
-    }
-    fig.forEach(mips) // complete before the first read
+    gl.bindTexture(gl.TEXTURE_2D, raw.attachments[0])
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2)
     const bloom = createBloom(gl)
     const release = users.use(!size) // a tile takes no camera user (K-11)
     const sims = Array.from({ length: DEPTH }, () => ID), born = new Array<number>(DEPTH).fill(0) // by ring slot
@@ -315,9 +357,12 @@ export const echo: NativeDef = {
         const now = fig[flip], plasma = trail[flip]
         flip = 1 - flip
         const detail = cam.live && cam.video && cam.w ? 1 : 0 // Video off hides the picture; the mask's silhouette stays
+        bindFramebufferInfo(gl, raw)
+        figure({ uMask: cam.mask, uCam: cam.tex, uRes: res, uXf: xf, uDetail: detail })
+        gl.bindTexture(gl.TEXTURE_2D, raw.attachments[0])
+        gl.generateMipmap(gl.TEXTURE_2D)
         bindFramebufferInfo(gl, now)
-        figure({ uMask: cam.mask, uCam: cam.tex, uPrev: fig[flip].attachments[0], uRes: res, uXf: xf, uDetail: detail })
-        mips(now)
+        rim({ uRaw: raw.attachments[0], uRes: res })
         if (Math.floor(clock) > was) { // a new copy: this frame's figure, already clock − ⌊clock⌋ on its way
           r.push(now.attachments[0])
           sims[r.head] = recede(ID, clock - Math.floor(clock), s, turn, c)
@@ -339,7 +384,7 @@ export const echo: NativeDef = {
         target.fit(w, h)
         bindFramebufferInfo(gl, target)
         stage({
-          uCam: cam.tex, uEcho: echoes.attachments[0], uTrail: plasma.attachments[0], uFig: now.attachments[0], uNoise: noise,
+          uCam: cam.tex, uEcho: echoes.attachments[0], uTrail: plasma.attachments[0], uFig: now.attachments[0], uRaw: raw.attachments[0], uNoise: noise,
           uRes: [w, h], uXf: xf, uA: A, uB: B, uWave: wave, uTime: f.time, uFlow: flow, uHere: here, uBass: bass, uHigh: high, uHit: hit,
           uLine: n('line'), uWarp: n('plasma'), uDetail: detail,
         })
