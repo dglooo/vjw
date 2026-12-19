@@ -7,6 +7,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createMidi } from '../midi'
 import { cam, paired } from './camera'
+import { defaults, transform } from './frameSettings'
 import { lightFrame } from '../lightGate'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
@@ -251,7 +252,7 @@ async function reload(kv: Map<string, string>, linked = true) {
   vi.spyOn(camera, 'clipStatus').mockImplementation(() => ({
     ...sample, videoReady: cam.video && sample.videoReady, maskReady: cam.video && sample.maskReady,
   }))
-  return { ...overlay, store, cam, users, sample }
+  return { ...overlay, store, cam, users, sample, paired: camera.paired }
 }
 
 test.each([
@@ -376,4 +377,144 @@ test.each(['visibility', 'generation', 'epoch'] as const)('T12: even an already 
   expect([gate.last, o.camOverlayDrawn()]).toEqual([.1, false])
   o.camOverlayFrame(.6, gate)
   expect(o.camOverlaySwitch().dir).toBe(1)
+})
+
+test('T5: a person-off plate survives missing input and source changes for overlay-rec', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]))
+  o.LOOKS.card.person = 'off'
+  o.cam.live = o.cam.video = false
+  o.camOverlayFrame(0)
+  o.sample.generation++
+  o.sample.visibility++
+  o.camOverlayFrame(.25)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 1, shown: 'card', held: false })
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1].uPic).toBe(0)
+})
+
+test('T2/T5: presets leave Custom intact, reload, center, crop and reset while hidden', async () => {
+  const kv = new Map<string, string>()
+  let o = await reload(kv)
+  const saved = { ...defaults, x: .1, y: .9, width: .4, height: .65, zoom: 2, panX: .3, panY: 1 }
+  o.setCamLook('custom')
+  o.setFrame(saved)
+  const before = structuredClone(o.LOOKS)
+  for (const name of Object.keys(o.LOOKS)) o.setCamLook(name)
+  o.setCamLook('custom')
+  expect(o.LOOKS).toEqual(before)
+  o = await reload(kv)
+  expect(o.frameStatus()).toMatchObject({ requested: saved, look: 'custom', on: false })
+  o.cam.video = false
+  o.setFrame({ x: .5, y: .5 })
+  expect(o.frameStatus().requested).toEqual({ ...saved, x: .5, y: .5 })
+  o.setFrame({ zoom: 1, panX: 0, panY: 0 })
+  expect(o.frameStatus().requested).toEqual({ ...defaults, width: .4, height: .65 })
+  o.setFrame(defaults)
+  expect([o.cam.video, o.frameStatus().on, o.frameStatus().requested]).toEqual([false, false, defaults])
+  kv.set('vjw.camFrame.v1', '{"background":"camera"}')
+  o = await reload(kv)
+  expect(o.frameStatus()).toMatchObject({ requested: defaults, look: 'custom', needsMask: true })
+})
+
+test('T5: denied storage reads and writes keep the editor usable in memory', async () => {
+  const kv = new Map<string, string>()
+  const deny = () => { throw new Error('denied') }
+  vi.spyOn(kv, 'get').mockImplementation(deny)
+  vi.spyOn(kv, 'set').mockImplementation(deny)
+  const o = await reload(kv)
+  expect(o.frameStatus().on).toBe(false)
+  o.setCamLook('custom')
+  o.setCamOverlay(true)
+  o.setFrame({ panX: .8 })
+  expect(o.frameStatus()).toMatchObject({ on: true, look: 'custom', requested: { panX: .8 } })
+})
+
+test('T8: blocked color then crop edits freeze the lit plate and swap together at zero', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]))
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 480 })
+  Object.assign(o.cam, { tex: 'raw', mask: 'mask' })
+  o.cam.xf[0] = -1
+  const pass = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  const gate = { last: -Infinity }
+  const tick = (t: number) => o.camOverlayFrame(t, gate)
+  tick(0)
+  tick(.25)
+  o.setCamLook('custom')
+  tick(.5)
+  tick(.6)
+  expect(pass().uCustom[0]).toBe(0)
+  tick(.75)
+  tick(1)
+  tick(1.125)
+  const initial = o.frameStatus().applied
+  expect(Object.isFrozen(initial)).toBe(true)
+  expect(pass()).toMatchObject({ uCam: 'matched', uMask: 'mask', uCut: 1, uCustom: [1, .5, .15, 0] })
+  o.setFrame({ background: 'color', swatch: '#FF0000', edge: -.09, softness: .01 })
+  tick(1.25)
+  expect(o.frameStatus().k).toBe(1)
+  o.setFrame({ zoom: 2, panX: .7, feather: .1 })
+  o.setFrame({ zoom: 2 })
+  o.setCamLook('custom')
+  gate.last = 1.5 // another switch won the opening
+  tick(1.75)
+  expect(o.frameStatus()).toMatchObject({ revision: 3, appliedRevision: 1, k: 1 })
+  tick(2)
+  tick(2.125)
+  expect(o.frameStatus().applied).toBe(initial)
+  expect(pass().uBack[3]).toBe(0)
+  expect(pass().uXf).toEqual(transform(defaults, 1280, 720, 4 / 3, true))
+  tick(2.25)
+  const latest = o.frameStatus().requested
+  expect(o.frameStatus()).toMatchObject({ k: 0, applied: latest, appliedRevision: 3 })
+  tick(2.5)
+  tick(2.75)
+  expect(pass()).toMatchObject({
+    uCam: 'matched', uCut: 1, uBack: [1, 0, 0, 1], uK: 1, uGlow: 0, uPop: 0,
+    uCustom: [1, .5 + .2 * .09, .01, 72], uXf: transform(latest, 1280, 720, 4 / 3, true),
+  })
+  o.setCamLook('corner')
+  tick(3)
+  tick(3.125)
+  expect([o.users.count(), pass().uCam]).toEqual([1, 'matched'])
+  tick(3.25)
+  expect([o.users.count(), o.frameStatus().shown]).toEqual([0, 'corner'])
+})
+
+test('T10: raw Custom to masked vetoes once, waits for a pair and retries after the shared gap', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'custom']]))
+  Object.assign(o.cam, { tex: 'raw' })
+  Object.assign(o.paired, { tex: 'matched', w: 1280, h: 720 })
+  Object.assign(o.sample, { maskReady: false, rawMediaTime: 8, mediaTime: 7 })
+  o.setFrame({ background: 'camera' })
+  const gate = { last: -Infinity }
+  const tick = (t: number) => o.camOverlayFrame(t, gate)
+  const pass = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  tick(0)
+  tick(.25)
+  expect([pass().uCam, o.frameStatus().mediaTime, o.users.count()]).toEqual(['raw', 8, 0])
+  o.setFrame({ background: 'scene' })
+  o.setFrame({ background: 'camera' })
+  o.checkPicture(.49, gate)
+  expect([o.camOverlayDrawn(), gate.last]).toEqual([false, .49])
+  o.setFrame({ background: 'color' })
+  tick(.5)
+  tick(.98)
+  expect([o.users.count(), o.camOverlayDrawn(), gate.last]).toEqual([1, false, .49])
+  tick(1)
+  expect(gate.last).toBe(.49)
+  o.sample.maskReady = true
+  tick(1.01)
+  tick(1.25)
+  expect([pass().uCam, o.frameStatus().mediaTime, gate.last]).toEqual(['matched', 7, 1.01])
+  o.sample.maskReady = false
+  engine.draw.mockClear()
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw).not.toHaveBeenCalled()
+  expect([o.camOverlayDrawn(), gate.last]).toEqual([false, 1.25])
 })
