@@ -1740,6 +1740,10 @@ const DEMOS: readonly SceneDoc[] = [
 // kick pulses the scale (motion); its light only through ⚡ hit (KICK_HIT), the snare glitches (motion).
 const TEXT: readonly SceneDoc[] = [
   {
+    v: 1, id: 'builtin:primitiv-type', name: 'PRIMITIV TYPE', star: false,
+    layers: [{ gen: { ref: 'native/primitiv-type', bind: KICK_HIT }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:text-title', name: 'Text title', star: false, // the playing file's title over the plexus web
     layers: [
       {
