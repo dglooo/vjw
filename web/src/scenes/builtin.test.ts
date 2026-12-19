@@ -18,6 +18,20 @@ vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), 
 // catalog.ts's `lib` (the catalog imports the natives, which need the page's WebGL)
 const LIB = new Map(Object.entries(import.meta.glob('../fx/lib/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([p, s]) => [p.slice('../fx/lib/'.length, -'.glsl'.length), s]))
 
+test('GHOST CIRCUIT gates the kick and advances packets with bass and hats', () => {
+  const d = BUILTIN.find((x) => x.id === 'builtin:ghost-circuit')!
+  const { ref, bind } = d.layers[0].gen
+  expect([d.star, ref]).toEqual([true, 'own/ghost-circuit'])
+  expect(bind).toMatchObject({ hit: { source: 'kick', min: 0 }, bass: { source: 'subBody' }, hats: { source: 'hats' } })
+  expect(catalog.get(ref)).toMatchObject({
+    flash: ['hit'],
+    clocks: [{ u: 'travel', rate: expect.arrayContaining([
+      expect.arrayContaining([['bass', -1]]), expect.arrayContaining([['hats', -1]]),
+    ]) }],
+    raws: [['syn_BeatTime', expect.any(Function)]],
+  })
+})
+
 test('PRIMITIV CHROMA has an independent palette and keeps the beat and bass clocks', () => {
   const d = BUILTIN.find((x) => x.id === 'builtin:primitiv-chroma')!
   const { ref } = d.layers[0].gen
