@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `thoughts/spec_adtof_v1.md` — Additive local-file drum recognition, original fast path, lifecycle and paired evaluation. 2026-12-19.
+
 - `thoughts/spec_veejay_wizard.md`: pilot spec (scope, roadmap, locked stack, licensing, acceptance). 2026-10-27. Current.
 - `agents/research/_adhoc/rave_live_2026-12-19.md` — I01–I04, R01–R11 and X01 selection key. Separates the Let It Roll set from the opening and independent lightning references. Fresh on 3d41921.
 - `agents/research/_adhoc/ivy_lab_live_2026-12-19.md` — Ivy Lab live photos, film frames, camera credits and recordings. Fresh on 3d41921.

@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-19 · User decision** Add ADTOF V1 while preserving native detectors. Tier 3 nonvisual, thoughts/spec_adtof_v1.md §§1–2. Improve Echo Skin rendering separately, check the ambiguous sphere name with the user. Work on feature/world3d.
 - **2026-12-19 · Audio status** At 9fc1409, git diff --quiet 82623c9 -- web/src/audio web/src/app.ts web/package.json web/package-lock.json exited 0. ADTOF remains an offline comparison. Dead Signal changed its own drop response only. Galaxy sustain remains pending.
 - **2026-12-19 · Both presets shipped locally** Echo Skin and Dead Signal on feature/world3d f4f0578, Camera and Ours. Optional Camera → Hand + face points uses a clip or webcam. Sent both silent Bunker previews and an eye-tracked fixture clip. Await visual notes, especially Osmo framing. Physical camera not opened. Keep the two scenes independent.
 - **Lead checks** f4f0578 web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build exit 0. 131 files, 1628 tests, existing bundle warnings. Both Chrome run.mjs probes 1920×1080 exit 0, p95 interval 16.7 ms, 200/200 Echo locked with exact two-beat delay at 120 BPM and 660/660 Dead locked, 2 late intervals, GL 0. See scratchpad/r05-i03/f4f0578-main/ logs for commands.
@@ -42,12 +43,13 @@
 - **Scope** Only G and L World scenes use Place, Seed and Vary. Keep all shipped presets unchanged. Off restores the prior stage. Final user look and cost decisions separate.
 - **2026-12-18 · S3 places APPROVED** The user said “Го миры” after seeing city, mountain and planet in places.jpg and journey.mp4. Proceed with chat 5 now. This supersedes the prior ordering for integration. Apply the chosen design_world_environment.md §1, §5–6 independent place option on feature/world3d b726a9c. Keep the procedural skies, distance haze, actual lighting, depth and Wet. No inferred approval of separate stage 3 controls, prior performance or final S7. Keep 4 deferred.
 - **Prior reviews still open** 1 materials and 2 music-directed camera in feature/world3d at 85b180a. T6/T13 HIGH. S7 pending. No waiver. Stage 3 atmosphere at 43ed7a4 remains a separate prototype pending user decision. Stage 5 look approved separately. See agents/tester/world_environment_s3_runs.md and test_report_world_direction.md.
+
+## TAIL
+
 - **CP1–CP2** Nine scheduled steps through 85b180a. Real Codex take at 174.046 BPM, start on bar 8, 11.033 s to Held. Gates green with 1592 tests. See agents/planner/plan_world_direction.md §2 for timing, recovery and cost. See TAIL for all branches.
 - **Environment S2** Lead picked variant A after independent review, 10 MEDIUM and no HIGH/BLOCKER. Preserve beauty shaders. Bound and test shared light depth, per-view air and then three settings. C1–6 and T3/T5 matrix indexed. S3 review required before each G/L integration.
 - **2026-12-18 · APPROVED World direction S3.** In response to the two study sheets the user said “закрывай 1 и 2, потом 3 и 5 делаем вот в такой последовательности”. Proceed autonomously in order 1 materials + reflections, 2 AI camera, 3 atmosphere, 5 procedural worlds. Defer physics (4) and new scenes. This is the current chat numbering.
 - **Prior scope** Leave the built-ins and user scenes/ alone. Earlier World3D and Wildform Director S7 reviews remain separate. Baseline 4b1a2da and earlier studies in TAIL.
-
-## TAIL
 
 - **2026-12-19 · R05 and I03 previews delivered** Built-in ImageGen stills and exact prompts in `scratchpad/av-rave-dec19/concepts/`. R05 uses live and half-bar delayed portraits exchanging particles. I03 hides an XLR socket beneath fractured glass and an eye reflection. Wait for visual feedback before any implementation.
 - **2026-12-19 · R05 and I03 picked for stills** User requested one concept image first and a short description for each of the double portrait and the extreme close-up. Preview only. No scene build yet.
