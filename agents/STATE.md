@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **PRIMITIV TYPE preview** Confirmed `builtin:primitiv-type`, separate custom geometry for glyphs. Lead to use the existing VS2 capture with synthetic audio plus a targeted edit check prepared by the author.
+- **CF-S3 fixture** Lead inspected scratchpad/camera-frames/clip-{poses,reach}/. The pianist is on the left facing right. Adapt creative §7 C to keep that direction and the FILE orientation. Aim for a held rest near 76.75s and reach near 71.7s. frame_spike confirmed the proposed frameStatus and clip-only workflow.
+- **CF-S3** frame_spike (Astra high) in spike/camera-frames at bc5a765. Build isolated clip-only inspector. Lead to run preview after handoff. **User decision** extra video to be placed in a folder, wait for path. Continue with confirmed PRIMITIV reference only.
+- **Tier S · PRIMITIV TYPE** primitiv_type (Astra high) in scene/primitiv-type at 6772aee, new editable text scene based on user-confirmed VS2. Preserve Meebs original. Extra Telegram clip absent, no assumptions about its contents.
 - **2026-12-20 · User confirmed PRIMITIV_logik** after both dev captures sent. Lead ran SCENE=primitiv-logik and SCENE=rearranged via cf-vs2-preview/scratchpad/shape-motion/run.mjs, 150 distinct frames each, no wrong scene or GL errors. See scratchpad/camera-frames/vs2-*/{sha,run.exit,run.log}. Build a distinct Tier S text version with editable Cyrillic in this style, preserve original. Extra Telegram video has not arrived.
 - **CF-S2-T ready** frame_matrix mapped 14 cases, A selected with S3 clip-only boundary. Next isolated editor spike before full implementation.
 - **CF-S2-T** frame_matrix (Luna low) mapping R1–R7 and C1–5 to separate S3 clip evidence and S6 tests.
@@ -39,12 +43,16 @@
 - **S1** dj_snare (Astra high) test-first on feat/dj-snare from 04f7f43. Evaluate native timing, precision and count changes. Lead on separate Galaxy browser probe and D1 live checks.
 - **04f7f43 D1 integrated** web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1632 tests. Lead full original and DJ replay exit 0, motion 34/49 and 7/9 with no new unpaired pulses, equal fired/confirmed/cut. dj_metrics supplied separate visual edge clocks. Chrome device checks running.
 - **D1 candidate** dj_drop 04f7f43 all 25 arrangement tests green. Cached visual 34/49 (+21), 7/9 (+2), native fire unchanged. dj_metrics adapting device harness to count separate motion pulses. **Tier S candidate** dj_sustain 4c48e1d RED 6 failures then GREEN 8/8. Offline Bunker first 32 beats above half 17.5% to 98.6%.
-- **Galaxy sustain** dj_sustain (Astra high) independent Tier S, feat/dj-sustain f8f3936. Shared Galaxy Trip V1–V3 motion only, controlled hold across repeated kicks and release on fading signal. Merge after audio validation.
-- **Reference controls** dj_metrics delivered scratchpad/dj-metrics, incl visual rising edges, per-quantum benchmark and gate traces. Measured test-only D1 at f8f3936 exit 1, expected one mixed-return pulse, got zero. Choose a motion-only drop envelope to avoid a director hold or sync reset on weak evidence.
-- **D1** dj_drop (Astra high) on feat/dj-drop from f8f3936, test-first return cue. Lead owns RED, cached triage, full replays and live Chrome. dj_metrics supplied per-block timing and drop trace. Original 32/49 with 21 unpaired, 29 cut matches. Offline DJ 4/9 incl two over 1 s late.
-- **D1/S1 ready** dj_plan completed plan_live_tuning.md. Select bounded new evidence with existing contract. Prefer distinct raw detection if collision-safe. Otherwise use an isolated motion cue and report marker and cue metrics separately. No extra automatic cuts. Baseline 19/23 and 5 excerpts at eadb6f5 exit 0.
 
 ## TAIL
+
+- **Galaxy sustain** dj_sustain (Astra high) independent Tier S, feat/dj-sustain f8f3936. Shared Galaxy Trip V1–V3 motion only, controlled hold across repeated kicks and release on fading signal. Merge after audio validation.
+
+- **Reference controls** dj_metrics delivered scratchpad/dj-metrics, incl visual rising edges, per-quantum benchmark and gate traces. Measured test-only D1 at f8f3936 exit 1, expected one mixed-return pulse, got zero. Choose a motion-only drop envelope to avoid a director hold or sync reset on weak evidence.
+
+- **D1** dj_drop (Astra high) on feat/dj-drop from f8f3936, test-first return cue. Lead owns RED, cached triage, full replays and live Chrome. dj_metrics supplied per-block timing and drop trace. Original 32/49 with 21 unpaired, 29 cut matches. Offline DJ 4/9 incl two over 1 s late.
+
+- **D1/S1 ready** dj_plan completed plan_live_tuning.md. Select bounded new evidence with existing contract. Prefer distinct raw detection if collision-safe. Otherwise use an isolated motion cue and report marker and cue metrics separately. No extra automatic cuts. Baseline 19/23 and 5 excerpts at eadb6f5 exit 0.
 
 - **D1/S1 plan** dj_plan (Astra high) preparing atomic steps and checking the event contract. Lead Galaxy V3 reference at eadb6f5 exit 0, 3,584 frames. Baseline 23 annotated mixes and prepared DJ set exit 0. Lead regenerating cached arrange input for isolated comparisons.
 - **Pick 30f5ee3** DSP recommends a bounded kick-backed increase in held bass and recent RMS, plus a conditional broadband snare relaxation. Select independent, replay-gated native variants within the existing event contracts. No new automatic cuts or mutes. Galaxy sustain remains scene-local. Metrics baseline at eadb6f5 pending original controls.
