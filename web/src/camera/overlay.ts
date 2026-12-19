@@ -7,11 +7,11 @@
 // which joins the shared chunks of native/frame and native/camera (G5) and reads the mixed scene.
 // S1.5: the wiring. The store's switch and look (kept in localStorage), and camOverlayFrame: app.ts calls it every frame
 // before render(); it steps the switch, keeps the mask handle and sets the engine's stage slot while k > 0.
-import { draw, program, setStageOverlay, VS } from '../gl/engine'
+import { copy, draw, program, setStageOverlay, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
-import { cam, camPlateMs, timed } from './camera'
+import { cam, camPlateMs, clipStatus, demandPair, paired, timed } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { coverFit } from './xf'
 
@@ -100,6 +100,7 @@ let release: (() => void) | null = null
 /** The overlay's ONE mask handle (§R2 rule 4): taken when `held` turns true, released when it turns false (no linger,
  *  D7). camera.ts keeps the worker while any handle is held, so a scene's teardown or prepare() cannot retire it. */
 export function hold(held: boolean) {
+  demandPair(held)
   if (held) release ??= users.use(true)
   else {
     release?.()
@@ -181,8 +182,9 @@ const info = program(VS, FS) // C7: built at import, in the engine's cache; null
 /** The slot's pass (setStageOverlay; S1.5 hands it the shown look and k): the plate over `scene` into the bound stage,
  *  `uRes` px. */
 export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: WebGLTexture) {
-  const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: cam.w, h: cam.h, mirror: cam.xf[0] < 0 })
-  draw(info, { ...u, uScene: scene, uCam: cam.tex, uMask: cam.mask, uRef: cam.ref })
+  const source = look.person === 'cut' ? paired : cam
+  const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: source.w, h: source.h, mirror: cam.xf[0] < 0 })
+  draw(info, { ...u, uScene: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
 }
 
 const ON_KEY = 'vjw.camOverlay'
@@ -201,6 +203,7 @@ export function setCamOverlay(on: boolean) {
 /** The look to show: the store and vjw.camLook. It takes over at the next k = 0 (stepSwitch). */
 export function setCamLook(name: string) {
   const camLook = known(name)
+  if (cut(camLook) && !cut(sw.shown)) veto = true
   store.patch({ camLook })
   globalThis.localStorage?.setItem(LOOK_KEY, camLook)
 }
@@ -208,19 +211,54 @@ store.patch({ camOverlay: globalThis.localStorage?.getItem(ON_KEY) === '1', camL
 
 let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
 let drawn = false // the engine's slot is set
-const plate = (uRes: number[], scene: WebGLTexture) => timed(camPlateMs, () => drawPlate(LOOKS[sw.shown], sw.k, uRes, scene)) // S3.2: a GL timer under ?camtimer
+let veto = false
+let drawTime = 0, drawGate = { last: -Infinity }
+let appliedSource = clipStatus()
+const ready = (name: string, s: ReturnType<typeof clipStatus>) => cut(name) ? s.maskReady : s.videoReady
 
-/** One frame of the overlay (app.ts: after camTick, before render; `t` real seconds): the switch over the store and
- *  the camera picture (native/camera's `hidden` rule, inverted), the mask handle, and the stage slot, set when k leaves
- *  0 and cleared when it is back at 0 (§R2 rule 5). A failed link (C7): nothing, so the stage stays today's. `gate`: rule
- *  I-LG1's record (lightGate.ts turn() passes it); none = the switch's own gate, as before (N5). */
-export function camOverlayFrame(t: number, gate?: { last: number }) {
+/** Charge once, even if a hidden picture or a lost source is back before the next render. */
+export function checkPicture(t: number, gate = { last: sw.started }) {
+  if (!sw.k && !sw.dir) {
+    veto = false
+    return
+  }
+  const s = clipStatus()
+  const changed = s.generation !== appliedSource.generation || s.visibility !== appliedSource.visibility ||
+    (cut(sw.shown) && s.epoch !== appliedSource.epoch)
+  if (veto || changed || !ready(sw.shown, s)) {
+    sw = { ...sw, k: 0, dir: 0, started: Math.max(t, sw.started) }
+    gate.last = Math.max(t, gate.last)
+    if (drawn) setStageOverlay(null)
+    drawn = false
+  }
+  veto = false
+}
+
+function plate(uRes: number[], scene: WebGLTexture) {
+  checkPicture(drawTime, drawGate)
+  if (!sw.k) return copy({ uSrc: scene, uRes })
+  timed(camPlateMs, () => drawPlate(LOOKS[sw.shown], sw.k, uRes, scene))
+}
+
+/** Demand segmentation before testing readiness. Keep the old lease until its last lit frame. */
+export function camOverlayFrame(t: number, gate = { last: sw.started }) {
   if (!info) return
+  checkPicture(t, gate)
   const s = store.getSnapshot()
-  sw = stepSwitch(sw, { on: s.camOverlay, pick: s.camLook, editing: s.editor || s.shader, picture: cam.live && cam.video && cam.w > 0 }, t, gate)
-  hold(sw.held)
-  if (drawn === sw.k > 0) return
-  drawn = !drawn
+  const input = { on: s.camOverlay, pick: s.camLook, editing: s.editor || s.shader }
+  const need = () => cam.live && cam.video && ((input.on && !input.editing && cut(input.pick)) ||
+    ((sw.k > 0 || sw.dir !== 0) && cut(sw.shown)))
+  const held = need()
+  hold(held)
+  const status = clipStatus()
+  if (!sw.k && !sw.dir) appliedSource = status
+  sw = stepSwitch(sw, { ...input, picture: ready(s.camLook, status) }, t, gate)
+  sw.held = need()
+  if (held !== sw.held) hold(sw.held)
+  drawTime = t
+  drawGate = gate
+  if (drawn === (sw.k > 0)) return
+  drawn = sw.k > 0
   setStageOverlay(drawn ? plate : null)
 }
 /** Some part of the overlay is on the stage: the slot is set (the AI still waits for false, _response_f). */
