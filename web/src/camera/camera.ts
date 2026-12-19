@@ -184,18 +184,35 @@ export function setVideo(on: boolean) {
   publish()
 }
 
+// Restricted profiles can deny even the localStorage getter at module load.
+export function readCameraSetting(key: string) {
+  try {
+    return globalThis.localStorage?.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function saveCameraSetting(key: string, value: string | null) {
+  try {
+    if (value === null) globalThis.localStorage?.removeItem(key)
+    else globalThis.localStorage?.setItem(key, value)
+  } catch {
+    // The in-memory setting remains in force.
+  }
+}
+
 const PTS_KEY = 'vjw.camPoints'
 /** The points switch (tracking rev 2 §R5, D11; the Camera menu row, no key, no pad): the store, vjw.camPoints ('1', or
  *  no key) and users.ts setPoints, which nothing else calls. Off → need() 0 → the lane retires → stop(pts); the 13
  *  values beside `hands` and `face` read idle at once (L12: reset; onPoints steps no reply while need() is 0). */
 export function setCamPoints(on: boolean) {
   store.patch({ camPoints: on })
-  if (on) globalThis.localStorage?.setItem(PTS_KEY, '1')
-  else globalThis.localStorage?.removeItem(PTS_KEY)
+  saveCameraSetting(PTS_KEY, on ? '1' : null)
   setPoints(on)
   if (!on) P.reset(pts)
 }
-if (globalThis.localStorage?.getItem(PTS_KEY) === '1') setCamPoints(true) // at import; a missing key = off, the default
+if (readCameraSetting(PTS_KEY) === '1') setCamPoints(true) // at import; a missing key = off, the default
 /** Upload path A/B (D1): &upload=frame|video, per-frame ms of the last ~10 s, cam.tex upload times (the probe's
  *  "the image holds"), rVFC captureTime presence (env). */
 export const camStat = { path: 'video', ms: [] as number[], at: [] as number[], captureTime: false }
@@ -272,7 +289,7 @@ export function clipStatus() {
     videoReady: shown && rawChecked && raw?.gen === rvcGen && rawAgeMs < 250,
     maskReady: shown && pair?.gen === rvcGen && pair.epoch === epoch && pair.id === refinedId && ageMs < 250,
     rawId: raw?.id ?? 0, rgbId: pair?.id ?? 0, pairId: pair ? refinedId : 0,
-    rawAgeMs, ageMs, mediaTime: pair?.mediaTime ?? -1, generation: rvcGen, epoch, visibility,
+    rawAgeMs, ageMs, rawMediaTime: raw?.mediaTime ?? -1, mediaTime: pair?.mediaTime ?? -1, generation: rvcGen, epoch, visibility,
   }
 }
 

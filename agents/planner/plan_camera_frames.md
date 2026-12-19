@@ -28,7 +28,7 @@ Modify camera/{camera,overlay}.ts and app.ts plus adjacent tests. Port only samp
 - Acquire one overlay mask lease for enabled, unsuppressed, shown live cutout before readiness. Retain through its lit fade. Preserve other leases. Latch raw-to-masked requests even through intervening commits. After publication, before points and keys, and again before draw, force dark on unsafe transitions including hidden picture. Cancel the ramp and charge both shared and overlay clocks once. Never delay fresh starts by repeatedly charging darkness.
 - Vitest camera.test.ts and overlay.test.ts T9/T10/T12 with fake clocks, seven-frame delay, reset replay, host replacement, zero mask, failed refinement, expiry, companion counts and veto at .10/.49 s against competitors. Assert zero skew, no starts before .99 after .49. Preserve existing assertions. Chrome CP1 via overlay-runner.mjs overlay-survive with local fixtures only. Log a 1× cutout baseline.
 
-### [ ] S2.1 Persisted Custom plate · depends on S1.1
+### [x] S2.1 Persisted Custom plate · depends on S1.1
 Invoke the `ponytail` skill (full) before writing code.
 
 Port camera/frameSettings.ts and Custom portions of camera/overlay.ts with frameSettings.test.ts and overlay.test.ts. Preserve the five LOOKS, their UVs, thresholds, vjw.camLook and vjw.camOverlay. Resolve custom separately. Strictly parse vjw.camFrame.v1 against D §4 including own keys, types, ranges and swatch. Reject the entire malformed record to Scene defaults. Catch storage access and write failures. Keep valid edits in memory.

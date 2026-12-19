@@ -11,8 +11,9 @@ import { copy, draw, program, setStageOverlay, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
-import { cam, camPlateMs, clipStatus, demandPair, paired, timed } from './camera'
+import { cam, camPlateMs, clipStatus, demandPair, paired, readCameraSetting, saveCameraSetting, timed } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
+import { parseFrame, project, sameFrame, shapes, transform, validate, type FrameSettings } from './frameSettings'
 import { coverFit } from './xf'
 
 /** One look: the whole plate as data (design _b). `frame` and `line` take native/frame's names, units and shape
@@ -74,7 +75,7 @@ export type SwitchIn = { on: boolean; pick: string; editing: boolean; picture: b
  *  running ramp, 0 = none. */
 export type Switch = { k: number; shown: string; held: boolean; started: number; dir: -1 | 0 | 1 }
 
-const cut = (look: string) => LOOKS[look].person === 'cut'
+const cut = (look: string) => LOOKS[look]?.person === 'cut'
 
 /** One frame of the switch (§R1 rules 1–6, §R2 rules 1–4); `t` = real seconds, not the music clock. A start also writes
  *  `gate.last` (rule I-LG1, lightGate.ts). No gate = the switch's own last start: pure, as before (N5). */
@@ -85,8 +86,8 @@ export function stepSwitch(prev: Switch, i: SwitchIn, t: number, gate: { last: n
     k = dir > 0 ? f : 1 - f
     if (f === 1) dir = 0
   }
-  if (k === 0) shown = i.pick // a look changes only while no part of it is drawn
-  const want = i.on && !i.editing && shown === i.pick && (LOOKS[shown].person === 'off' || i.picture)
+  if (k === 0 && !dir) shown = i.pick // a look changes only while no part of it is drawn
+  const want = i.on && !i.editing && shown === i.pick && (LOOKS[shown]?.person === 'off' || i.picture)
   if (!dir && k !== (want ? 1 : 0) && t - gate.last >= GAP) {
     started = gate.last = t
     dir = want ? 1 : -1
@@ -129,7 +130,7 @@ export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; 
     uRes: [W, H], uFrame, uXf, uView: [1 / Z, 1 / Z, 0.5 - X / Z, 0.5 - Y / Z],
     // §R1 rule 1 rev 3 (_response2): k is uK alone, the weight of one mix from T (the scene at the identity) to L (the
     // look at full strength), so a ramp is one luma run. The rest is L's: the line and glow off only at width 0.
-    uK: k, uBack: look.backdrop, uColor: [...look.line.color, look.line.width > 0 ? 1 : 0], uGlow: look.line.glow,
+    uCustom: [0, 0, 0, 0], uK: k, uBack: look.backdrop, uColor: [...look.line.color, look.line.width > 0 ? 1 : 0], uGlow: look.line.glow,
     uPic: look.person === 'off' ? 0 : 1, uCut: look.person === 'cut' ? 1 : 0, uOut: look.side === 'out' ? 1 : 0, uPop: look.popout && look.person === 'cut' ? 1 : 0,
   }
 }
@@ -150,6 +151,7 @@ uniform vec4 uView;  // the scene's uv from the stage's: uv * uView.xy + uView.z
 uniform vec4 uBack;  // the backdrop, straight RGBA
 uniform vec4 uColor; // the line and the glow
 uniform float uGlow;
+uniform vec4 uCustom; // custom, mask threshold, half-width, inward feather in pixels
 uniform float uK;    // k: the last statement's weight, its one read
 uniform float uPic;  // the picture's share
 uniform float uCut;  // 1: the person only (the mask)
@@ -165,15 +167,22 @@ ${FRAME_LINE}
   vec3 col = texture(uScene, s).rgb * float(s == clamp(s, 0.0, 1.0)); // black outside the scene
   vec2 c = gl_FragCoord.xy * uXf.xy + uXf.zw;
 ${CAMERA_DIM_EDGE}
+  if (uCustom.x > .5) m = smoothstep(uCustom.y - uCustom.z, uCustom.y + uCustom.z, texture(uMask, c).r);
   float pic = uPic * mix(1.0, m, uCut) * float(c == clamp(c, 0.0, 1.0)); // C9: none past the picture's edge (no streak)
   vec3 person = texture(uCam, c).rgb * dim;
   float f = frameIn(gl_FragCoord.xy, uRes);
-  float plate = mix(f, 1.0 - f, uOut);
-  col = mix(col, uBack.rgb, uBack.a * plate);
-  col = mix(col, person, pic * plate * (1.0 - uPop));
-  col = mix(col, uColor.rgb, glow);
-  col = mix(col, mix(uColor.rgb, vec3(1.0), 0.5), line); // native/frame's white-hot core, at rest
-  col = mix(col, person, pic * uPop); // L
+  if (uCustom.x > .5) {
+    float coverage = uCustom.w > 0.0 ? smoothstep(-.5, .5 + uCustom.w, -d * uRes.y) : f;
+    vec3 base = mix(col, uBack.rgb, uBack.a);
+    col = mix(col, mix(base, person, pic), coverage);
+  } else {
+    float plate = mix(f, 1.0 - f, uOut);
+    col = mix(col, uBack.rgb, uBack.a * plate);
+    col = mix(col, person, pic * plate * (1.0 - uPop));
+    col = mix(col, uColor.rgb, glow);
+    col = mix(col, mix(uColor.rgb, vec3(1.0), 0.5), line); // native/frame's white-hot core, at rest
+    col = mix(col, person, pic * uPop); // L
+  }
   outColor = vec4(mix(texture(uScene, gl_FragCoord.xy / uRes).rgb, col, uK), 1.0);
 }`
 
@@ -187,34 +196,76 @@ export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: W
   draw(info, { ...u, uScene: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
 }
 
+function drawCustom(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture) {
+  const picture = f.background === 'camera' ? cam : paired
+  const source = picture.w / picture.h
+  const { box, width } = project(f, W / H, source)
+  const shape = Object.keys(shapes).indexOf(f.shape)
+  const frame = { ...LOOKS.cutout.frame, shape, size: f.height, x: f.x, y: f.y, aspect: box, round: f.radius * 2 }
+  const u = plateUniforms({ ...LOOKS.cutout, frame }, k, { w: W, h: H }, { w: picture.w, h: picture.h, mirror: false })
+  const color = [1, 3, 5].map(i => parseInt(f.swatch.slice(i, i + 2), 16) / 255)
+  draw(info, {
+    ...u, uScene: scene, uCam: picture.tex, uMask: cam.mask, uRef: cam.ref,
+    uXf: transform(f, W, H, source, cam.xf[0] < 0),
+    uBack: [...color, Number(f.background === 'color')],
+    uCut: Number(f.background !== 'camera'),
+    uCustom: [1, .5 - .2 * f.edge, f.softness, f.feather * Math.min(width * W, f.height * H)],
+  })
+}
+
 const ON_KEY = 'vjw.camOverlay'
 const LOOK_KEY = 'vjw.camLook'
+const FRAME_KEY = 'vjw.camFrame.v1'
 const FIRST = Object.keys(LOOKS)[0]
-/** A stored or picked name as a LOOKS key: an unknown one (a renamed row; `toString` is no row) = the first row, so
- *  stepSwitch only ever sees a row. */
-const known = (name: string | null | undefined) => (name && Object.hasOwn(LOOKS, name) ? name : FIRST)
+const known = (name: string | null | undefined) => name && (name === 'custom' || Object.hasOwn(LOOKS, name)) ? name : FIRST
+const person = (name: string, f: FrameSettings) => name === 'custom' ? (f.background === 'camera' ? 'full' : 'cut') : LOOKS[name].person
 
-/** The overlay on / off (key C; later the bar and a pad): the store and vjw.camOverlay. It never opens the camera,
- *  that stays the Camera menu's: without a picture a camera look stays at k = 0. */
+let requested = parseFrame(readCameraSetting(FRAME_KEY)), applied = requested
+let revision = 0, appliedRevision = 0
+store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
+
+export function frameStatus() {
+  const s = store.getSnapshot()
+  const clip = clipStatus()
+  const mediaTime = person(sw.shown, applied) === 'full' ? clip.rawMediaTime : clip.mediaTime
+  return { requested, applied, look: s.camLook, shown: sw.shown, on: s.camOverlay, k: sw.k,
+    revision, appliedRevision, ...clip, mediaTime, needsMask: person(s.camLook, requested) === 'cut' }
+}
+
 export function setCamOverlay(on: boolean) {
   store.patch({ camOverlay: on })
-  globalThis.localStorage?.setItem(ON_KEY, on ? '1' : '0')
+  saveCameraSetting(ON_KEY, on ? '1' : '0')
 }
-/** The look to show: the store and vjw.camLook. It takes over at the next k = 0 (stepSwitch). */
+
+// Latch unsafe changes even if the operator requests raw again before the next tick.
+function revise(name: string) {
+  if (person(name, requested) === 'cut' && person(sw.shown, applied) === 'full') veto = true
+  revision++
+}
+
 export function setCamLook(name: string) {
   const camLook = known(name)
-  if (cut(camLook) && !cut(sw.shown)) veto = true
+  if (camLook === store.getSnapshot().camLook) return
+  revise(camLook)
   store.patch({ camLook })
-  globalThis.localStorage?.setItem(LOOK_KEY, camLook)
+  saveCameraSetting(LOOK_KEY, camLook)
 }
-store.patch({ camOverlay: globalThis.localStorage?.getItem(ON_KEY) === '1', camLook: known(globalThis.localStorage?.getItem(LOOK_KEY)) }) // default off
+
+export function setFrame(patch: Partial<FrameSettings>) {
+  const next = validate({ ...requested, ...patch })
+  if (sameFrame(next, requested)) return
+  requested = next
+  if (store.getSnapshot().camLook === 'custom') revise('custom')
+  saveCameraSetting(FRAME_KEY, JSON.stringify(next))
+}
 
 let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
 let drawn = false // the engine's slot is set
 let veto = false
 let drawTime = 0, drawGate = { last: -Infinity }
 let appliedSource = clipStatus()
-const ready = (name: string, s: ReturnType<typeof clipStatus>) => cut(name) ? s.maskReady : s.videoReady
+const ready = (mode: OverlayLook['person'], s: ReturnType<typeof clipStatus>) =>
+  mode === 'off' || (mode === 'cut' ? s.maskReady : s.videoReady)
 
 /** Charge once, even if a hidden picture or a lost source is back before the next render. */
 export function checkPicture(t: number, gate = { last: sw.started }) {
@@ -223,9 +274,10 @@ export function checkPicture(t: number, gate = { last: sw.started }) {
     return
   }
   const s = clipStatus()
-  const changed = s.generation !== appliedSource.generation || s.visibility !== appliedSource.visibility ||
-    (cut(sw.shown) && s.epoch !== appliedSource.epoch)
-  if (veto || changed || !ready(sw.shown, s)) {
+  const mode = person(sw.shown, applied)
+  const changed = mode !== 'off' && (s.generation !== appliedSource.generation || s.visibility !== appliedSource.visibility ||
+    (mode === 'cut' && s.epoch !== appliedSource.epoch))
+  if (veto || changed || !ready(mode, s)) {
     sw = { ...sw, k: 0, dir: 0, started: Math.max(t, sw.started) }
     gate.last = Math.max(t, gate.last)
     if (drawn) setStageOverlay(null)
@@ -237,7 +289,10 @@ export function checkPicture(t: number, gate = { last: sw.started }) {
 function plate(uRes: number[], scene: WebGLTexture) {
   checkPicture(drawTime, drawGate)
   if (!sw.k) return copy({ uSrc: scene, uRes })
-  timed(camPlateMs, () => drawPlate(LOOKS[sw.shown], sw.k, uRes, scene))
+  timed(camPlateMs, () => {
+    if (sw.shown === 'custom') drawCustom(applied, sw.k, uRes, scene)
+    else drawPlate(LOOKS[sw.shown], sw.k, uRes, scene)
+  })
 }
 
 /** Demand segmentation before testing readiness. Keep the old lease until its last lit frame. */
@@ -245,14 +300,24 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }) {
   if (!info) return
   checkPicture(t, gate)
   const s = store.getSnapshot()
-  const input = { on: s.camOverlay, pick: s.camLook, editing: s.editor || s.shader }
-  const need = () => cam.live && cam.video && ((input.on && !input.editing && cut(input.pick)) ||
-    ((sw.k > 0 || sw.dir !== 0) && cut(sw.shown)))
+  const on = s.camOverlay && !s.editor && !s.shader
+  const mode = person(s.camLook, requested)
+  const need = () => cam.live && cam.video && ((on && mode === 'cut') ||
+    ((sw.k > 0 || sw.dir !== 0) && person(sw.shown, applied) === 'cut'))
   const held = need()
   hold(held)
   const status = clipStatus()
-  if (!sw.k && !sw.dir) appliedSource = status
-  sw = stepSwitch(sw, { ...input, picture: ready(s.camLook, status) }, t, gate)
+  // A new revision forces the same complete fall as a preset change, even Custom → Custom.
+  const dark = !sw.k && !sw.dir
+  sw = stepSwitch(sw, {
+    on: on && (dark || revision === appliedRevision),
+    pick: s.camLook, editing: false, picture: ready(mode, status),
+  }, t, gate)
+  if (dark || (!sw.k && !sw.dir)) {
+    appliedSource = status
+    applied = requested
+    appliedRevision = revision
+  }
   sw.held = need()
   if (held !== sw.held) hold(sw.held)
   drawTime = t

@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S2.1 integrated** 1d26c30 + 3026d2e full lint/typecheck/1,672 tests exit 0. Chrome custom FILE reset and recall/no acquisition + legacy overlay-rec exit 0 (128/131). Evidence scratchpad/liveframes/{integration-plate,plate-3026d2e,plate-rec}. Matched-scale trim/softness still needs T4. User liked the slow eye reveal. Four donor films sampled locally, 88 selects on 11 pages in scratchpad/liveframes/rave-refs/VeeJay-References.pdf.
+- **SLIT VISION** Tier S slit_vision (Astra high) on 1d26c30 for new camera/FILE builtin from 8690, no edits to Face Cuts. 8713 arrived, all four reference files available. S2.1 3026d2e root camera 199/199, typecheck + lint exit 0 in worktree.
+- **User order** Separate scene from IMG_8690.MOV. Huge eyes shift from fine contour lines to filled portrait through black angular slits, plus abstract patterns. Watch remaining user clips IMG_8709, IMG_8714 and one still expected. User received extra timed stills from 8690. Continue camera editor independently.
+- **CF S2.1** cf_plate delivered 3026d2e, persisted Custom, gated revisions, paired drawing and person-off fix. Verify on final commit, then UI S2.2. Earlier WIP typecheck had unused import.
+- **CP1 post-check at 1d26c30** Two more overlay-survive runs exit 0, no loss in 240 and 255 captured frames respectively. Legacy overlay-rec exit 2 (no plate at the synthetic person-off calibration). Sent to cf_plate for S2.1 ready/veto compatibility and regression coverage. Removed own temporary redundant Photos export after inspecting donor/IMG_8690.MOV, keeping user originals intact.
+- **CF-S5 S2.1** cf_plate (Astra high) in cf-plate from 1d26c30 for production Custom settings, shader and revision timing. Preserve paired texture path, lease and emergency veto. Keep actual device sources and prior looks.
 - **S1.1 integrated** Lead lint, typecheck and 1,661 tests exit 0 for 0870ee8 + 85d0221 in scratchpad/liveframes/integration-pairs. FILE 25.11 pairs/s, 0 invalid visible draws. Overlay-survive retry 0/243 lost, earlier loss remains an S6 stress case, cause unproven. **User reference** Looked at donor/IMG_8690.MOV, same clip. 0–12s circuit glyphs, 15–17s eyes in upright bars, 19–25s angled masks alternating outline and filled eyes. Sent six-frame strip. No new build order for this clip.
 - **User reference** User asked to view IMG_8690.MOV in Photos. Located and exported that exact 26.08 s clip locally for analysis, untracked. Do not modify library or commit media. No order yet to create a scene from it.
 - **CHROMA integrated** Lead full lint/typecheck/1,651 tests exit 0 for 18b96c9 + 6fe0e84, scratchpad/liveframes/integration-chroma. **CF S1.1** no static defect confirmed, verify 250ms expiry if intermittent probe losses recur.
@@ -37,14 +43,19 @@
 - **PRIMITIV TYPE preview** Confirmed `builtin:primitiv-type`, separate custom geometry for glyphs. Lead to use the existing VS2 capture with synthetic audio plus a targeted edit check prepared by the author.
 - **CF-S3 fixture** Lead inspected scratchpad/camera-frames/clip-{poses,reach}/. The pianist is on the left facing right. Adapt creative §7 C to keep that direction and the FILE orientation. Aim for a held rest near 76.75s and reach near 71.7s. frame_spike confirmed the proposed frameStatus and clip-only workflow.
 - **CF-S3** frame_spike (Astra high) in spike/camera-frames at bc5a765. Build isolated clip-only inspector. Lead to run preview after handoff. **User decision** extra video to be placed in a folder, wait for path. Continue with confirmed PRIMITIV reference only.
-- **Tier S · PRIMITIV TYPE** primitiv_type (Astra high) in scene/primitiv-type at 6772aee, new editable text scene based on user-confirmed VS2. Preserve Meebs original. Extra Telegram clip absent, no assumptions about its contents.
-- **2026-12-20 · User confirmed PRIMITIV_logik** after both dev captures sent. Lead ran SCENE=primitiv-logik and SCENE=rearranged via cf-vs2-preview/scratchpad/shape-motion/run.mjs, 150 distinct frames each, no wrong scene or GL errors. See scratchpad/camera-frames/vs2-*/{sha,run.exit,run.log}. Build a distinct Tier S text version with editable Cyrillic in this style, preserve original. Extra Telegram video has not arrived.
-- **CF-S2-T ready** frame_matrix mapped 14 cases, A selected with S3 clip-only boundary. Next isolated editor spike before full implementation.
-- **CF-S2-T** frame_matrix (Luna low) mapping R1–R7 and C1–5 to separate S3 clip evidence and S6 tests.
-- **CF-S2 picked A** frame_review closed C1–C5 at design level in §4. One requested record and a gated applied revision, no extra draft. File-only S3, exact RGB/mask pairs and expiry, no device or restore. Full lifecycle probes remain S6.
-- **VS2 preview** shape_motion supplied isolated capture script. Lead running real app for two references only. No product changes.
 
 ## TAIL
+
+- **Tier S · PRIMITIV TYPE** primitiv_type (Astra high) in scene/primitiv-type at 6772aee, new editable text scene based on user-confirmed VS2. Preserve Meebs original. Extra Telegram clip absent, no assumptions about its contents.
+
+- **2026-12-20 · User confirmed PRIMITIV_logik** after both dev captures sent. Lead ran SCENE=primitiv-logik and SCENE=rearranged via cf-vs2-preview/scratchpad/shape-motion/run.mjs, 150 distinct frames each, no wrong scene or GL errors. See scratchpad/camera-frames/vs2-*/{sha,run.exit,run.log}. Build a distinct Tier S text version with editable Cyrillic in this style, preserve original. Extra Telegram video has not arrived.
+
+- **CF-S2-T ready** frame_matrix mapped 14 cases, A selected with S3 clip-only boundary. Next isolated editor spike before full implementation.
+- **CF-S2-T** frame_matrix (Luna low) mapping R1–R7 and C1–5 to separate S3 clip evidence and S6 tests.
+
+- **CF-S2 picked A** frame_review closed C1–C5 at design level in §4. One requested record and a gated applied revision, no extra draft. File-only S3, exact RGB/mask pairs and expiry, no device or restore. Full lifecycle probes remain S6.
+
+- **VS2 preview** shape_motion supplied isolated capture script. Lead running real app for two references only. No product changes.
 
 - **VS2 source lookup** shape_lookup found Meebs' PRIMITIV_logik with a shape every two beats and the existing editable Text layer. Exact circle/square/diamond exchange unconfirmed. **CF review** frame_review rechecking design rev 2 after C1–C5 responses.
 
