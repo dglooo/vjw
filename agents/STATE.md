@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-19 · Audio status** At 9fc1409, git diff --quiet 82623c9 -- web/src/audio web/src/app.ts web/package.json web/package-lock.json exited 0. ADTOF remains an offline comparison. Dead Signal changed its own drop response only. Galaxy sustain remains pending.
 - **2026-12-19 · Both presets shipped locally** Echo Skin and Dead Signal on feature/world3d f4f0578, Camera and Ours. Optional Camera → Hand + face points uses a clip or webcam. Sent both silent Bunker previews and an eye-tracked fixture clip. Await visual notes, especially Osmo framing. Physical camera not opened. Keep the two scenes independent.
 - **Lead checks** f4f0578 web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build exit 0. 131 files, 1628 tests, existing bundle warnings. Both Chrome run.mjs probes 1920×1080 exit 0, p95 interval 16.7 ms, 200/200 Echo locked with exact two-beat delay at 120 BPM and 660/660 Dead locked, 2 late intervals, GL 0. See scratchpad/r05-i03/f4f0578-main/ logs for commands.
 - **Real DnB** Lead web/ SCENE=<id> CLIP=1 WIDTH=1280 node ../.claude/worktrees/echo-skin/scratchpad/echo-skin/file.mjs, Bunker, exit 0. 2a0007f Echo 2948/2948 draws. f4f0578 Dead 3001/3001, XLR stays intact on approach and opens on the 44 s return. Logs and videos in scratchpad/r05-i03/{2a0007f/echo-skin,f4f0578/dead-signal}/bunker/.
