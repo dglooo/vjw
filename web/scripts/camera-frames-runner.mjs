@@ -917,12 +917,14 @@ async function lifecycle() {
   assert.equal(replay.after.pairId, 0, 'A delayed FILE reply survived the fake-device generation change')
   await live()
   await page.evaluate(() => {
-    cf.holdReply = true
     window.__cfBeforeUpload = () => {
       delete window.__cfBeforeUpload
+      cf.injectionAt = performance.now()
+      cf.holdReply = true
       throw new Error('CF injected RGB upload failure')
     }
   })
+  await page.waitForFunction(() => Number.isFinite(cf.injectionAt), null, long)
   const uploadFailure = await stagePng('upload-failure', { hidden: true })
   assert.equal(report.uploadErrors, 1, 'Injected RGB failure did not reach upload recovery')
   assert(!uploadFailure.drawn && uploadFailure.k === 0)
