@@ -4,7 +4,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform vec4 uCrop, uInk;
 uniform sampler2D uCam, uRef;
-uniform float uTime, uSlits, uContour, uSweep, uTilt, uOpen, uPrint, uWire, uTracks, uFollow;
+uniform float uTime, uSlits, uContour, uSweep, uBuild, uOpen, uPrint, uWire, uTracks, uFollow;
 out vec4 outColor;
 
 float luma(vec2 uv) {
@@ -45,23 +45,7 @@ float portrait(vec2 p) {
   return dim * mix(skin, plate, min(1., 1.19 * uContour));
 }
 
-// A blade has two independently moving edges and either a pointed or a flat foot.
-float blade(vec2 p, float x, float rake, float w, float taper) {
-  float halfWidth = w * uSlits * (1. - .76 * uOpen) * (1. - .22 * uPrint);
-  float width = halfWidth * (1. + (p.y - .5) * 2. * taper * uTilt);
-  return abs(p.x - x - rake * (p.y - .5) * uTilt) - width;
-}
-float cutters(vec2 p) {
-  float r = uSweep;
-  float d = blade(p, .024 + .039*r, -.073, .049,  .97);
-  d = min(d, blade(p, .105 + .045*r,-.069, .012, -.89));
-  d = min(d, blade(p, .375 + .054*r, .099, .045,  .98));
-  d = min(d, blade(p, .455 + .038*r, .109, .013, -.91));
-  d = min(d, blade(p, .621 + .067*r,-.129, .052, -.96));
-  d = min(d, blade(p, .862 - .036*r, .087, .024,  .85));
-  d = min(d, blade(p, .963 - .029*r, .168, .061, -.98));
-  return d * uRes.x;
-}
+// STAGE_CHEVRON
 
 float hash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(.1031, .1099, .0973));
@@ -100,7 +84,8 @@ float circuit(vec2 p, float scale) {
 void main() {
   vec2 p = gl_FragCoord.xy / uRes;
   p.y = 1. - p.y;
-  float d = cutters(p);
+  float width = uSlits * (1. + .055 * uBuild - .72 * uOpen);
+  float d = stageChevron(p, uRes, width);
   float edge = 1. - smoothstep(.55, 1.71, abs(d));
   float line = edge + .39 * exp(-abs(d) * .23);
   float mask = mix(1., smoothstep(-.8, .8, d), smoothstep(0., .045, uSlits));
@@ -111,7 +96,7 @@ void main() {
   if (tracks > 0.) {
     vec2 uv = (p - .5) * vec2(uRes.x / uRes.y, 1.);
     float code = circuit(uv, 2.8) + .66 * circuit(uv.yx + .76, 1.3);
-    value = mix(value, code * mix(1., mask, wire), tracks);
+    value = mix(value, code * mask, tracks);
   }
   value = mix(value, line, wire * smoothstep(0., .04, uSlits));
   vec3 ink = uInk.rgb * value + smoothstep(.84, 1.4, value) * .55;

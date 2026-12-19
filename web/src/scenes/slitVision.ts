@@ -1,10 +1,11 @@
-// SLIT VISION · VeeJay Wizard. A single registered print under travelling cutters.
+// SLIT VISION · VeeJay Wizard. One continuous print under the full-height stage mask.
 import { cam, camPts, pts } from '../camera/camera'
 import * as users from '../camera/users'
 import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { faceCutsBind } from './faceCutsMotion'
 import fs from './slitVision.frag?raw'
+import stageChevron from './stageChevron.glsl?raw'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 export const slitVision: NativeDef = {
@@ -22,7 +23,7 @@ export const slitVision: NativeDef = {
   ],
   flash: ['cut', 'reply'], bind: faceCutsBind,
   create(_gl, size) {
-    const out = fullscreenProgram(fs)
+    const out = fullscreenProgram(fs.replace('// STAGE_CHEVRON', stageChevron))
     const release = users.usePoints(size ? 0 : users.FACE)
     const motion = slitVisionMotion()
     return {
@@ -47,7 +48,7 @@ export const slitVision: NativeDef = {
         out({
           uCam: cam.tex, uRef: cam.ref, uRes: [f.width, f.height], uCrop: crop,
           uInk: v.ink, uSlits: +v.slits, uContour: +v.contour,
-          uTime: m.time, uSweep: m.sweep, uTilt: m.tilt, uOpen: m.open,
+          uTime: m.time, uSweep: m.sweep, uBuild: m.build, uOpen: m.open,
           uPrint: m.print, uWire: m.wire, uTracks: m.tracks, uFollow: follow,
         })
       },
