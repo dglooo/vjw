@@ -113,13 +113,15 @@ function createMixCue(o: ArrangeOpts) {
   let count = 0
   let at = -Infinity
   let visible = false
-  const pending: { kick: number; rms: number; low: number; high: number; highs: number; a: number; b: number; na: number; nb: number; floor: number }[] = []
+  let sharedRise = NaN
+  let extension = 0
+  const pending: { kick: number; rms: number; low: number; bed: boolean; high: number; highs: number; a: number; b: number; na: number; nb: number; floor: number }[] = []
 
   function reset() {
     count = pending.length = 0
     visible = false
   }
-  function update(x: ArrangeIn, slow: number, g: number, rising: boolean) {
+  function update(x: ArrangeIn, slow: number, g: number, rise: number, hit: boolean) {
     if (x.kick && x.now - at >= o.refractory && slow > 0 && x.now - (pending.at(-1)?.kick ?? -Infinity) >= 0.1) {
       let sum = 0
       let high = 0
@@ -128,7 +130,8 @@ function createMixCue(o: ArrangeOpts) {
         sum += history[j + 1]
         high += history[j + 2]
         if (x.now - history[j] >= 1.5) {
-          pending.push({ kick: x.now, rms: sum / n, low: slow, high: high / n, highs: 0, a: 0, b: 0, na: 0, nb: 0, floor: Infinity })
+          const bed = x.low >= 0.25 * slow && x.low <= slow
+          pending.push({ kick: x.now, rms: sum / n, low: slow, bed, high: high / n, highs: 0, a: 0, b: 0, na: 0, nb: 0, floor: Infinity })
           break
         }
       }
@@ -147,8 +150,16 @@ function createMixCue(o: ArrangeOpts) {
         const gain = (p.a + p.b) / (p.na + p.nb) / p.rms
         // A gain jump lifts the treble too. Require a shift toward sustained bass.
         const bass = p.floor >= Math.max(o.back * g, 3.5 * p.low, 1.5 * gain * p.low)
-        const body = gain >= 1.5 && Math.min(p.a / p.na, p.b / p.nb) >= 1.3 * p.rms
-        if (!rising && bass && body && p.highs / (p.na + p.nb) <= 0.9 * gain * p.high) {
+        const weakerHalf = Math.min(p.a / p.na, p.b / p.nb)
+        const high = p.highs / (p.na + p.nb)
+        const contrast = bass && gain >= 1.5 && weakerHalf >= 1.3 * p.rms && high <= 0.9 * gain * p.high
+        // A continuous bass bed limits contrast. Accept a stronger, balanced step with little treble lift.
+        const mixed = p.bed && gain >= 1.9 && weakerHalf >= 1.8 * p.rms && p.high > 0 && high <= 1.25 * p.high &&
+          p.floor >= Math.max(o.back * g, 2 * p.low)
+        // A sustained hit that still lacks confidence can share a mixed cue with the eventual native fire.
+        if ((Number.isNaN(rise) && (contrast || mixed)) || (hit && mixed)) {
+          sharedRise = rise
+          extension = 0
           at = x.now
           visible = true
           pending.length = 0
@@ -165,7 +176,11 @@ function createMixCue(o: ArrangeOpts) {
       }
     }
     while (pending.length && x.now - pending[0].kick >= 0.5) pending.shift()
-    return visible ? 0.56 * Math.exp((at - x.now) / RELEASE) : 0
+    if (!visible) return 0
+    // Slow this shared decay for at most 2 s. Resume normal decay continuously when that rise ends.
+    if (sharedRise === rise) extension = 0.6 * Math.min(2, x.now - at)
+    else sharedRise = NaN
+    return 0.56 * Math.exp((at + extension - x.now) / RELEASE)
   }
   return { reset, update }
 }
@@ -273,8 +288,8 @@ export function createArrangement(opts?: Partial<ArrangeOpts>): { update(x: Arra
       out.drop = conf * Math.exp(-since / RELEASE)
       if (cue) {
         const ready = isMusic && x.cuts && x.now >= seekUntil && music >= o.warmup && since >= o.refractory
-        const rising = (live || (intro && kickBeat !== null)) && riseKick && !Number.isNaN(rise)
-        if (ready && elapsed <= 0.1) out.drop = Math.max(out.drop, cue.update(x, before, g, rising))
+        const pendingRise = (live || (intro && kickBeat !== null)) && riseKick ? rise : NaN
+        if (ready && elapsed <= 0.1) out.drop = Math.max(out.drop, cue.update(x, before, g, pendingRise, hit))
         else cue.reset()
       }
       warm += (out.build - warm) * ema(dt, HEAT)
