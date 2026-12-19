@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **SLIT VISION integrated** 041fb6b + 1f6cadf lint/typecheck/1,674 tests exit 0, scratchpad/liveframes/integration-slit. Starred under Camera and Ours. Enable Points for automatic eye framing. Next GHOST CIRCUIT.
+- **SLIT VISION** 1f6cadf (Astra high) in scene/slit-vision delivered revised blades and contrast. Lead FILE Chrome exit 0, 783/783 draws with points, no requests, median and p95 intervals 16.7 ms, 3 late of 120. No drop in the short sample. scratchpad/liveframes/slit-1f6cadf. Running integration-slit.
+- **Reference index** User approved all five scenes. See rave_references_2026-12-20.md §§1–5. SLIT VISION WIP 707/707 tracked, 0 device requests. Rechecking 1f6cadf after iris framing change. S2.2 initial A–D exit 0, shot A caught a transient flat panel. Recapture on final build.
+- **User order confirmed** Build all five original scenes autonomously with music previews. SLIT VISION first, then 8690 pre-eye digit circuits into grille, 8709 storm bolts, 8713 stippled weave, 8714 radial streaming Vs. Sent user 88-frame PDF + slowed 8690 eye segment. No extra device acquisition or production. **CF S2.2** cf_editor (Sol high) porting approved frame inspector from spike at 041fb6b. Two active lanes maximum.
 - **S2.1 integrated** 1d26c30 + 3026d2e full lint/typecheck/1,672 tests exit 0. Chrome custom FILE reset and recall/no acquisition + legacy overlay-rec exit 0 (128/131). Evidence scratchpad/liveframes/{integration-plate,plate-3026d2e,plate-rec}. Matched-scale trim/softness still needs T4. User liked the slow eye reveal. Four donor films sampled locally, 88 selects on 11 pages in scratchpad/liveframes/rave-refs/VeeJay-References.pdf.
 - **SLIT VISION** Tier S slit_vision (Astra high) on 1d26c30 for new camera/FILE builtin from 8690, no edits to Face Cuts. 8713 arrived, all four reference files available. S2.1 3026d2e root camera 199/199, typecheck + lint exit 0 in worktree.
 - **User order** Separate scene from IMG_8690.MOV. Huge eyes shift from fine contour lines to filled portrait through black angular slits, plus abstract patterns. Watch remaining user clips IMG_8709, IMG_8714 and one still expected. User received extra timed stills from 8690. Continue camera editor independently.
@@ -39,12 +43,16 @@
 - **CF-S3 WIP** Lead typecheck plus frame/overlay/bar 36/36 exit 0 with legacy defaults intact, scratchpad/camera-frames/spike-partial2. Author finishing geometry checks. **Tier S ca67b18** lint, typecheck, 1,649 tests, build all exit 0. Real panel six inputs and frame intervals 16.6 ms median, 20.7 ms p95 on 150 draws. See scratchpad/camera-frames/type-ca67b18{,-edit}.
 - **PRIMITIV TYPE ready for gates** primitiv_type delivered ca67b18 on scene/primitiv-type, text editing via E/Scene, phrase + words / words / phrase, intervals 2/4/8 beats. Sent type-2/PRIMITIV-TYPE-174.mp4 with matching synthetic DnB. WIP Chrome six inputs valid, p95 18.1 ms over 150 draws. Final checks in progress.
 - **CF-S3 capture** frame_capture (Sol high) preparing an ignored real Chrome clip harness in cf-evidence. frame_spike reports first UI and paired file pass ready, with original storage helpers preserved. No actual devices.
-- **CF-S3 WIP** Lead overlay/frame/bar suite, bc5a765 + WIP, exit 1 on 6 of 35 cases (T-OV9, P-DRAW1, T-PER1, P-SLOT1). Sent to frame_spike, including request to preserve legacy expectations and avoid disabled tests. **PRIMITIV TYPE** author reports WIP renderable. First capture started.
-- **PRIMITIV TYPE preview** Confirmed `builtin:primitiv-type`, separate custom geometry for glyphs. Lead to use the existing VS2 capture with synthetic audio plus a targeted edit check prepared by the author.
-- **CF-S3 fixture** Lead inspected scratchpad/camera-frames/clip-{poses,reach}/. The pianist is on the left facing right. Adapt creative §7 C to keep that direction and the FILE orientation. Aim for a held rest near 76.75s and reach near 71.7s. frame_spike confirmed the proposed frameStatus and clip-only workflow.
-- **CF-S3** frame_spike (Astra high) in spike/camera-frames at bc5a765. Build isolated clip-only inspector. Lead to run preview after handoff. **User decision** extra video to be placed in a folder, wait for path. Continue with confirmed PRIMITIV reference only.
 
 ## TAIL
+
+- **CF-S3 WIP** Lead overlay/frame/bar suite, bc5a765 + WIP, exit 1 on 6 of 35 cases (T-OV9, P-DRAW1, T-PER1, P-SLOT1). Sent to frame_spike, including request to preserve legacy expectations and avoid disabled tests. **PRIMITIV TYPE** author reports WIP renderable. First capture started.
+
+- **PRIMITIV TYPE preview** Confirmed `builtin:primitiv-type`, separate custom geometry for glyphs. Lead to use the existing VS2 capture with synthetic audio plus a targeted edit check prepared by the author.
+
+- **CF-S3 fixture** Lead inspected scratchpad/camera-frames/clip-{poses,reach}/. The pianist is on the left facing right. Adapt creative §7 C to keep that direction and the FILE orientation. Aim for a held rest near 76.75s and reach near 71.7s. frame_spike confirmed the proposed frameStatus and clip-only workflow.
+
+- **CF-S3** frame_spike (Astra high) in spike/camera-frames at bc5a765. Build isolated clip-only inspector. Lead to run preview after handoff. **User decision** extra video to be placed in a folder, wait for path. Continue with confirmed PRIMITIV reference only.
 
 - **Tier S · PRIMITIV TYPE** primitiv_type (Astra high) in scene/primitiv-type at 6772aee, new editable text scene based on user-confirmed VS2. Preserve Meebs original. Extra Telegram clip absent, no assumptions about its contents.
 

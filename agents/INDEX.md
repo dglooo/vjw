@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/research/_adhoc/rave_references_2026-12-20.md` — User concert films, 88 timecoded frames and five ordered scenes, 2026-12-20.
+
 - `agents/planner/plan_camera_frames.md` — Approved camera inspector implementation, Chrome checks and gate record, 2026-12-20.
 
 - `agents/creative-qa/critique_camera_frames.md` — S3 isolated clip-only camera editor review at bac635b with remaining edge artifacts, 2026-12-20.

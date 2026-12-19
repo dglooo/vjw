@@ -1,0 +1,56 @@
+// SLIT VISION · VeeJay Wizard. A single registered print under travelling cutters.
+import { cam, camPts, pts } from '../camera/camera'
+import * as users from '../camera/users'
+import { fullscreenProgram } from '../gl/engine'
+import type { NativeDef } from '../gl/scene'
+import { faceCutsBind } from './faceCutsMotion'
+import fs from './slitVision.frag?raw'
+import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
+
+export const slitVision: NativeDef = {
+  id: 'native/slit-vision', name: 'SLIT VISION', kind: 'generator', credit: 'VeeJay Wizard',
+  tags: ['DJ', 'camera', 'eyes', 'contours'],
+  inputs: [
+    { name: 'ink', label: 'colour', type: 'color', default: [.01, 1, .49, 1] },
+    { name: 'zoom', label: 'eye zoom', type: 'float', min: .55, max: 1.8, default: 1 },
+    { name: 'contour', type: 'float', min: 0, max: 1, default: .84 },
+    { name: 'slits', label: 'slit width', type: 'float', min: 0, max: 1.55, default: 1 },
+    { name: 'eyeX', label: 'eye center X', type: 'float', group: 'manual framing', min: 0, max: 1, default: .5 },
+    { name: 'eyeY', label: 'eye line Y', type: 'float', group: 'manual framing', min: 0, max: 1, default: .445 },
+    { name: 'span', label: 'eye spacing', type: 'float', group: 'manual framing', min: .06, max: .45, default: .2 },
+    ...Object.keys(faceCutsBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
+  ],
+  flash: ['cut', 'reply'], bind: faceCutsBind,
+  create(_gl, size) {
+    const out = fullscreenProgram(fs)
+    const release = users.usePoints(size ? 0 : users.FACE)
+    const motion = slitVisionMotion()
+    return {
+      dispose: release,
+      draw(f, v) {
+        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass)
+        const live = !size && cam.live && cam.video && cam.h > 0 && cam.w > 0
+        const mirror = cam.xf[0] < 0
+        const dx = live ? (mirror ? -1 : 1) * cam.h / cam.w : 1
+        const lock = live && (users.need() & users.FACE) && !camPts.error ? pts.face : undefined
+        const follow = lock ? Number.isFinite(lock.last) ? lock.on : 0 : Number(live)
+        let x = mirror ? 1 - +v.eyeX : +v.eyeX, y = +v.eyeY, span = +v.span
+        if (lock && follow) {
+          const a = 468 * 3, b = 473 * 3
+          const p = lock.pts, weight = .5 + .5 * m.macro * (mirror ? -1 : 1)
+          x = p[a] + weight * (p[b] - p[a])
+          y = p[a + 1] + weight * (p[b + 1] - p[a + 1])
+          span = Math.max(.05, Math.hypot((p[b] - p[a]) / dx, p[b + 1] - p[a + 1]))
+        } else x += .5 * dx * span * m.macro
+        const stage = f.width / f.height
+        const crop = eyeCrop(x, y, span, stage, dx * stage, cam.h, +v.zoom + m.breath, m.macro)
+        out({
+          uCam: cam.tex, uRef: cam.ref, uRes: [f.width, f.height], uCrop: crop,
+          uInk: v.ink, uSlits: +v.slits, uContour: +v.contour,
+          uTime: m.time, uSweep: m.sweep, uTilt: m.tilt, uOpen: m.open,
+          uPrint: m.print, uWire: m.wire, uTracks: m.tracks, uFollow: follow,
+        })
+      },
+    }
+  },
+}
