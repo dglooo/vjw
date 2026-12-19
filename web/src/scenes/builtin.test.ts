@@ -7,6 +7,7 @@ import { parseScene } from '../doc'
 import { catalog } from '../fx/catalog'
 import { splitToy } from '../fx/toy'
 import { finish } from '../gl/finish'
+import { boundStep } from '../gl/post'
 import { BUILTIN } from './builtin'
 
 // The natives and gl/finish take the page's canvas + WebGL at import (contract.test.ts's mocks)
@@ -30,6 +31,24 @@ test('GHOST CIRCUIT gates the kick and advances packets with bass and hats', () 
     ]) }],
     raws: [['syn_BeatTime', expect.any(Function)]],
   })
+})
+
+test('SPLIT VOLTAGE gates the drums and holds the drop through the following bars', () => {
+  const d = BUILTIN.find((x) => x.id === 'builtin:split-voltage')!
+  const { ref, bind } = d.layers[0].gen
+  expect([d.star, ref]).toEqual([true, 'own/split-voltage'])
+  expect(bind).toMatchObject({
+    surge: { source: 'drop' }, pressure: { source: 'build' }, phrase: { source: 'bar' },
+    hit: { source: 'kick' }, snap: { source: 'snare' }, bass: { source: 'subBody' }, hats: { source: 'hats' },
+  })
+  expect(catalog.get(ref)?.flash).toEqual(['surge', 'hit', 'snap'])
+  const chain = { b: bind!.surge, state: { y: 0 }, flash: { prev: 0, blocked: false } }
+  const onsets: number[] = []
+  const step = (drop: number, dt: number, t: number) => boundStep(chain, { drop }, 0, onsets, dt, t)
+  expect(step(0.56, 1 / 60, 0)).toBe(1)
+  expect(step(0, 4, 4)).toBeGreaterThan(0.35)
+  expect(step(0, 5, 9)).toBeLessThan(0.19)
+  expect(onsets).toEqual([0])
 })
 
 test('PRIMITIV CHROMA has an independent palette and keeps the beat and bass clocks', () => {

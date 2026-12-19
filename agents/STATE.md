@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **SPLIT VOLTAGE integrated** 4a2819c + 14c2c80 lint/typecheck/1,677 tests exit 0 in scratchpad/liveframes/integration-voltage. Sent 1536×648 stage preview encoded to 1280×540. Next ACID WEAVE from 8713. **CF S3.1** cf_runner final tip af664bd. Worktree T10 and T12 exit 0. Lead to run remaining gates + S6 on main.
+- **SPLIT VOLTAGE** split_voltage committed 14c2c80, visuals unchanged from the lead’s capture at scratchpad/liveframes/split-pirapus. Full Send (Pirapus), cue 155.9 s. Triggered at 156.217 s. p95 16.7 ms, 0 late of 120, 1,530/1,530 draws. **Wide check** SLIT VISION at 1920×540 passed framing, 1,475/1,475 face-followed, no shared trigger on repeat. **CF** T12 and T10 passed on af664bd in cf3-T*. Preflight T6/T4 passed on earlier revisions.
+- **SPLIT VOLTAGE** split_voltage (Astra high) on 4a2819c. New 8709 plasma bolt cutouts, star in Ours. Target Full Send (Pirapus Remix) at 155.9. **CF** checking T10, T12, T4, T6 sequentially at c3179cc.
 - **SLIT VISION mask integrated** ff4a572 + 7cd36b5 lint/typecheck/1,676 tests exit 0, scratchpad/liveframes/integration-chevron. Use stageChevron(uvTopLeft,res,1.) signed horizontal pixels, repeated every 1.84H. Next SPLIT VOLTAGE.
 - **User cues and mask** slit_vision delivered 7cd36b5. Lead sent SLIT VISION with Andy C, 1,466/1,466 followed, 58 open, p95 16.8 ms, drop detected at 47.244 s for 46.9 s impact. GHOST CIRCUIT sent with Sub Focus Elevate (SOTA remix). Bass, hats and kick responded, no shared drop on this excerpt. See scratchpad/liveframes/{slit-andy,ghost-elevate,drops}.
 - **CF S3.1 early** cf_runner committed c3179cc. T1, T11 --record exit 0 on WIP. T13 WIP 28.72 pairs/s, 0.47 ms billed p95, 2 late frames near 37.99 s, 34.6ms CPU one frame on MilkDrop. Rerun on clean code. Evidence scratchpad/liveframes/cf-T*-wip.
@@ -40,11 +43,14 @@
 - **CF-S4 plan** cf_plan returned agents/planner/plan_camera_frames.md, three production steps and one Chrome runner. Live path keeps shared camera feed independent. **Letters** WIP unit 6/6, outdated expected default in draft browser probe flagged to author. **Camera baseline** 0fb0e6a overlay-survive exit 0, 172 visible draws, no missing picture. See scratchpad/liveframes/cf-before.
 - **PRIMITIV TYPE** author WIP composes Ё/Й, skips whitespace, keeps repeated letters and old modes. Asked for a complete timed preview starting on А, preparing isolated motion check.
 - **Tier S correction** type_letters (Astra high) in pt-letters, previous primitiv_type unavailable. Single-letter default on existing PRIMITIV TYPE with prior explicit modes retained. Separate colour version planned next.
-- **CF-S4** cf_plan (Astra high) planning the approved A editor from isolated bac635b. Keep old source/device paths and no file-only restriction in the app.
-- **2026-12-20 · S3 approved by user** Build the camera frame editor, variant A, including actual live path and mask improvements. S4 planning next. User correction for PRIMITIV TYPE: exactly ONE letter on screen per step, no cumulative phrase. Separate new scene for shapes with distinct colours in PRIMITIV_logik style, keep original.
-- **2026-12-20 · CF-S3 waiting for user** frame_qa READY FOR USER with no HIGH. Lead sent A-editor.png, BC.jpg and D-details.png from scratchpad/camera-frames/camera-review via Telegram and requested the S3 creative choice. Keep bac635b isolated. After approval dispatch S4 planner for variant A, carry performance and matte spill into S5–6. If feedback requests visual revisions, return it to the same spike author.
 
 ## TAIL
+
+- **CF-S4** cf_plan (Astra high) planning the approved A editor from isolated bac635b. Keep old source/device paths and no file-only restriction in the app.
+
+- **2026-12-20 · S3 approved by user** Build the camera frame editor, variant A, including actual live path and mask improvements. S4 planning next. User correction for PRIMITIV TYPE: exactly ONE letter on screen per step, no cumulative phrase. Separate new scene for shapes with distinct colours in PRIMITIV_logik style, keep original.
+
+- **2026-12-20 · CF-S3 waiting for user** frame_qa READY FOR USER with no HIGH. Lead sent A-editor.png, BC.jpg and D-details.png from scratchpad/camera-frames/camera-review via Telegram and requested the S3 creative choice. Keep bac635b isolated. After approval dispatch S4 planner for variant A, carry performance and matte spill into S5–6. If feedback requests visual revisions, return it to the same spike author.
 
 - **CF-S3 evidence** Lead from cf-spike/web at bac635b ran OUT=<camera-review> CLIP=<scratchpad/cam/person.mp4> node ../../cf-evidence/scratchpad/camera-preview/run.mjs, exit 0. Move/crop true, D true same scale, picture hidden k=0, 0 device requests. 298/298 lit draws at 1×, 20.35 pairs/s, 42.5 ms p95 interval. Three trials 17.87–21.46 pairs/s below the 24 target. Lid/seat remnants and rough finger edges persist. Not a live-camera or REC test.
 
