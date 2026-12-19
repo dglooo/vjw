@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_adtof_v1.md` — CP1 optional local ADTOF V1, worker, fusion, source jobs and Ours wiring. 2026-12-19.
+
 - `agents/test-architect/tests_adtof_v1.md` — R1–5 tests covering ADTOF V1, checkpoints C1–4. 2026-12-19.
 
 - `agents/architecture-skeptic/challenge_adtof_v1.md` — review of variant A, C1–4 and real worker feasibility probe. 2026-12-19.

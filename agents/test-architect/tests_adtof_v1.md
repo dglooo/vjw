@@ -21,3 +21,15 @@ Runtime performance and first-play coverage remain UNKNOWN until the S3 probe.
 - **C2:** worker bootstrap and inference; cold dev plus built subpath, zero external requests, full/partial windows, seams versus full PCM, finite shape, limits, repeated replacement, broken WASM, silence, and long-file boundedness.
 - **C3:** fusion and envelope; native/model order, ±40/41 ms, ties, rolls, simultaneous classes, duplicate suppression, h.t boundary tolerance, sensitivity/heat parity, and flash cap.
 - **C4:** transport and replay; pause/resume, seek, stall, replay, source/device switch, disable, failure, disposal, stale callback, 44.1/48 kHz clock trace, local DnB playback, and native-only parity.
+
+## §3 Coverage
+
+| Requirement | Plan steps / test IDs | Coverage verdict |
+|---|---|---|
+| R1 | S1.1/C1 (`adtofEvents.test.ts` provenance/assets); S1.3/C1 (status, eligibility, job lifecycle); S1.4/C1 (settings/UI tests) | Covered. |
+| R2 | S1.1/C2 (worker shape, seams, DSP and browser probe); S1.3/C2 (limits, decode/worker errors, bounded replacement); S1.4/C2 (failed-load fallback) | Covered; browser memory and first-play coverage remain lead-measured UNKNOWN. |
+| R3 | S1.2/C3 (`adtofFusion` pure tests: order, 40/41 ms, ties, rolls, decay); S1.4/C3 (binding location, parity, flash cap) | Covered. |
+| R4 | S1.2/C4 (epoch, clocks, stale hit, cursor boundaries); S1.3/C4 (invalidation, disposal, replacement); S1.4/C4 (source switch and playback checks) | Covered. |
+| R5 | Lead CP1 replay across C2–C4, not a coder test: A/M/B on 23 mixes plus 11-rock subset, native/model counts, delivered-frame metrics and timing distributions | Covered by acceptance mapping; no material gap. |
+
+Material gap: plan coverage names the required lead replay metrics but does not assign a dedicated evidence/test ID. Lead should record it as **T-R5-REPLAY** with the matrix §1 R5 fields, commands, exits, and scratchpad evidence. No other material gap found.
