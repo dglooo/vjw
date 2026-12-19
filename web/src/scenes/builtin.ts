@@ -1666,6 +1666,16 @@ const DJ: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/slit-vision', bind: faceCutsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:ghost-circuit', name: 'GHOST CIRCUIT', star: true,
+    layers: [{
+      gen: {
+        ref: 'own/ghost-circuit',
+        bind: { ...KICK_HIT, bass: SYN_BIND.syn_BassLevel, hats: SYN_BIND.syn_HighHits },
+      },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+    }],
+  },
+  {
     v: 1, id: 'builtin:echo-skin', name: 'Echo Skin', star: true,
     layers: [{ gen: { ref: 'native/echo-skin', bind: echoSkinBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
