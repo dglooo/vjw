@@ -18,7 +18,7 @@ import { type Hit } from './audio/drums'
 import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
-import { camOverlayFrame, setCamOverlay } from './camera/overlay'
+import { camOverlayFrame, checkPicture, setCamOverlay } from './camera/overlay'
 import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
@@ -477,7 +477,7 @@ const reactFrame: Step = (t, gate) => {
 }
 const keys: Step[] = [reactFrame, camOverlayFrame]
 let camNow = 0
-const camPoints = () => camTick(camNow, lightGate)
+const camPoints = () => camTick(camNow, lightGate, checkPicture)
 if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __lightGate: lightGate, __reactions: rx, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets, the light gate's record, the reactions' state and the fades' transition, for DevTools and browser checks
 if (DEBUG) console.info('caps', caps) // ?debug: what this GPU can do (gl/caps.ts, GPU engine 2.1)
 // plan_camera CP1 (S1.2b): the camera's harness hooks — mask users, SegmentWorker constructions, frames posted to a

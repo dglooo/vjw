@@ -6,13 +6,14 @@
 // S2.3: a KeyC pad train through the midi path (T-OV7b, D9).
 import { afterEach, expect, test, vi } from 'vitest'
 import { createMidi } from '../midi'
-import { cam } from './camera'
+import { cam, paired } from './camera'
+import { lightFrame } from '../lightGate'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
 
-const engine = vi.hoisted(() => ({ draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
+const engine = vi.hoisted(() => ({ copy: vi.fn(), draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
 // the engine takes the page's canvas + WebGL at import; program() records the FS it gets (T-OV9)
-vi.mock('../gl/engine', () => ({ VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, setStageOverlay: engine.setStageOverlay }))
+vi.mock('../gl/engine', () => ({ VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, copy: engine.copy, setStageOverlay: engine.setStageOverlay }))
 
 const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
 const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
@@ -66,6 +67,7 @@ function expectBound(out: Sample[], end: number) {
 
 afterEach(() => {
   hold(false)
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -228,6 +230,7 @@ test('T-OV9 (rev 3): k reaches the plate as uK only, each row × k 0, .1 … 1, 
 
 test('P-DRAW1: the slot draws the plate program with the uniforms, cam.tex, cam.mask, cam.ref and the scene; the mirror is cam.xf[0] < 0', () => {
   Object.assign(cam, { tex: 'tex', mask: 'mask', ref: 'ref', w: 1280, h: 720 })
+  Object.assign(paired, { tex: 'tex', w: 1280, h: 720 })
   cam.xf[0] = -1 // a mirrored webcam (camera.ts uploadTex)
   drawPlate(LOOKS.card, 1, [1280, 720], 'scene' as never)
   const u = plateUniforms(LOOKS.card, 1, STAGE, { ...CAM, mirror: true })
@@ -243,7 +246,12 @@ async function reload(kv: Map<string, string>, linked = true) {
   engine.setStageOverlay.mockClear()
   const [overlay, { store }, { cam }, users] = await Promise.all([import('./overlay'), import('../store'), import('./camera'), import('./users')])
   Object.assign(cam, { live: true, video: true, w: 1280, h: 720 }) // the camera picture is there
-  return { ...overlay, store, cam, users }
+  const camera = await import('./camera')
+  const sample = { ...camera.clipStatus(), maskReady: true, videoReady: true }
+  vi.spyOn(camera, 'clipStatus').mockImplementation(() => ({
+    ...sample, videoReady: cam.video && sample.videoReady, maskReady: cam.video && sample.maskReady,
+  }))
+  return { ...overlay, store, cam, users, sample }
 }
 
 test.each([
@@ -306,4 +314,66 @@ test('P-SLOT1: the slot is set as k leaves 0, cleared at k = 0, once each (C, a 
   }
   expect(engine.setStageOverlay.mock.calls.map(([p]) => p !== null)).toEqual([true, false, true, false, true, false])
   expect([drawn[100], drawn[170], drawn[235], drawn[290], drawn[360]]).toEqual([true, false, false, true, false])
+})
+
+test.each([.10, .49])('T10: a raw → cut → raw request at %s vetoes once before points and keys', async t => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  o.camOverlayFrame(0, gate)
+  o.camOverlayFrame(.05, gate)
+  expect(o.camOverlayDrawn()).toBe(true)
+  o.setCamLook('cutout')
+  o.setCamLook('corner')
+  const starts: number[] = []
+  const compete = (now: number) => {
+    if (now - gate.last >= .5) starts.push(gate.last = now)
+  }
+  const step = (now: number) => lightFrame(gate, now, 0, 0, .2, () => {
+    o.checkPicture(now, gate)
+    compete(now)
+  }, [compete, o.camOverlayFrame])
+  step(t)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 0, started: t, dir: 0 })
+  step(t + .499)
+  expect([gate.last, ...starts]).toEqual([t])
+  o.camOverlayFrame(t + .5, gate)
+  expect(o.camOverlaySwitch()).toMatchObject({ dir: 1, started: t + .5 })
+})
+
+test('T12: one lease while waiting and fading, no raw fallback, expiry checked at the actual draw', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'cutout']]))
+  const gate = { last: -Infinity }
+  const release = o.users.use(true)
+  o.sample.maskReady = false
+  o.camOverlayFrame(0, gate)
+  expect([o.users.count(), o.camOverlayDrawn(), gate.last]).toEqual([2, false, -Infinity])
+  o.sample.maskReady = true
+  o.camOverlayFrame(.1, gate)
+  o.camOverlayFrame(.3, gate)
+  o.setCamOverlay(false)
+  o.camOverlayFrame(.7, gate)
+  expect(o.users.count()).toBe(2)
+  o.sample.maskReady = false
+  engine.draw.mockClear()
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw).not.toHaveBeenCalled()
+  expect(engine.copy).toHaveBeenCalledWith({ uSrc: 'scene', uRes: [1280, 720] })
+  expect([gate.last, o.camOverlayDrawn()]).toEqual([.7, false])
+  o.camOverlayFrame(.8, gate)
+  expect(o.users.count()).toBe(1)
+  release()
+})
+
+test.each(['visibility', 'generation', 'epoch'] as const)('T12: even an already recovered %s change cancels an in-progress cutout', async key => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]))
+  const gate = { last: -Infinity }
+  o.camOverlayFrame(0, gate)
+  o.camOverlayFrame(.05, gate)
+  o.sample[key]++
+  o.checkPicture(.1, gate)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 0, dir: 0, started: .1 })
+  o.camOverlayFrame(.59, gate)
+  expect([gate.last, o.camOverlayDrawn()]).toEqual([.1, false])
+  o.camOverlayFrame(.6, gate)
+  expect(o.camOverlaySwitch().dir).toBe(1)
 })

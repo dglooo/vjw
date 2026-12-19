@@ -19,7 +19,7 @@ Run `npm run dev` from web/ with local music and Video file… for each demo.
 ## Steps
 Each ID is one frontend-coder worktree from the preceding green integration. Graphify first. Paths below are under web/src/ unless specified. No new dependencies, donor copies or scene edits. For every step the lead runs T14 from web/ (`npm run lint && npm run typecheck && npm test`) and the stated Chrome check. Record SHA, command, exit and outputs in scratchpad/camera-frames/<sha>/. Return failures to that coder. Withhold a failed merge or revert the isolated step and dependent changes in reverse order. Never clear operator storage to recover.
 
-### [ ] S1.1 Live publication and veto · depends on S4 coverage
+### [x] S1.1 Live publication and veto · depends on S4 coverage
 Invoke the `ponytail` skill (full) before writing code.
 
 Modify camera/{camera,overlay}.ts and app.ts plus adjacent tests. Port only sample, lease and safety logic. Keep production Start, selection, saved device, Off, track end, FILE loop, device mirror, route/show, alignment, points, reference and recycling intact.

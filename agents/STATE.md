@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S1.1 integrated** Lead lint, typecheck and 1,661 tests exit 0 for 0870ee8 + 85d0221 in scratchpad/liveframes/integration-pairs. FILE 25.11 pairs/s, 0 invalid visible draws. Overlay-survive retry 0/243 lost, earlier loss remains an S6 stress case, cause unproven. **User reference** Looked at donor/IMG_8690.MOV, same clip. 0–12s circuit glyphs, 15–17s eyes in upright bars, 19–25s angled masks alternating outline and filled eyes. Sent six-frame strip. No new build order for this clip.
 - **User reference** User asked to view IMG_8690.MOV in Photos. Located and exported that exact 26.08 s clip locally for analysis, untracked. Do not modify library or commit media. No order yet to create a scene from it.
 - **CHROMA integrated** Lead full lint/typecheck/1,651 tests exit 0 for 18b96c9 + 6fe0e84, scratchpad/liveframes/integration-chroma. **CF S1.1** no static defect confirmed, verify 250ms expiry if intermittent probe losses recur.
 - **CHROMA 6fe0e84** test-only registration fix, lead 85/85 targeted checks, running integrated gates. **CF S1.1** 85d0221 FILE 25.11 pairs/s vs 26 base, no invalid lit draws. overlay-survive lost 28/215 on first trial at .7167 s then 0/243 on second. cf_pairs triaging. Evidence scratchpad/liveframes/{pairs-85d0221,survive-85d0221,survive-85d0221-b}.
@@ -42,9 +43,10 @@
 - **CF-S2-T** frame_matrix (Luna low) mapping R1–R7 and C1–5 to separate S3 clip evidence and S6 tests.
 - **CF-S2 picked A** frame_review closed C1–C5 at design level in §4. One requested record and a gated applied revision, no extra draft. File-only S3, exact RGB/mask pairs and expiry, no device or restore. Full lifecycle probes remain S6.
 - **VS2 preview** shape_motion supplied isolated capture script. Lead running real app for two references only. No product changes.
-- **VS2 source lookup** shape_lookup found Meebs' PRIMITIV_logik with a shape every two beats and the existing editable Text layer. Exact circle/square/diamond exchange unconfirmed. **CF review** frame_review rechecking design rev 2 after C1–C5 responses.
 
 ## TAIL
+
+- **VS2 source lookup** shape_lookup found Meebs' PRIMITIV_logik with a shape every two beats and the existing editable Text layer. Exact circle/square/diamond exchange unconfirmed. **CF review** frame_review rechecking design rev 2 after C1–C5 responses.
 
 - **VS2 preview** shape_motion (Sol high) adapting the internal clip recorder in an ignored, isolated scratch directory at cf-vs2-preview. Capture pre-existing built-ins only. No composition or font work before references.
 - **CF-S2 rev 2** Designer addresses C1–5 with gated revisions, immediate DOM feedback, per-frame identity and stale suppression. Pending recheck. **VS2** Research indicates PRIMITIV_logik for the central shape changes, Rearranged for the pulse grid. Lead will compare actual built-ins in motion.

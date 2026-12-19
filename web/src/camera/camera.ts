@@ -176,6 +176,10 @@ function publish(p: Partial<UiSnapshot> = {}) {
 
 /** The main UI's "Video" switch (Decision 1): off hides the picture, the masks keep working. Session-only. */
 export function setVideo(on: boolean) {
+  if (!on && cam.video) {
+    visibility++
+    demandPair(false)
+  }
   cam.video = on
   publish()
 }
@@ -239,7 +243,56 @@ export const camPlateMs: number[] = []
 export const camAlign = { on: true }
 export const camGate: Gate = { area: 0, held: 0 } // S1.1: the gate's state — the EMA's k (D2); presence reads its area (D3)
 
-let fresh: MaskMsg | null = null // a mask back, for the next tick
+// An rVFC stamp identifies a decoded image across looping clips, worker retries and source changes.
+type Stamp = { id: number; gen: number; epoch: number; at: number; mediaTime: number }
+type Request = { host: Host; request: number; stamp: Stamp; rgb?: VideoFrame }
+let sent: Request | null = null
+let fresh: (Request & { mask: MaskMsg }) | null = null
+let raw: Stamp | null = null, pair: Stamp | null = null
+let frameId = 0, epoch = 0, visibility = 0, refinedId = 0
+let pairing = false, rawChecked = false
+const expires = (s: Stamp) => performance.now() - s.at >= 250
+const current = (r: Request) => r.host === mask.slot && r.stamp.gen === rvcGen && r.stamp.epoch === epoch &&
+  r.stamp.id > refinedId && !expires(r.stamp)
+
+// A completed pair pins the texture until the next publication. The next raw upload uses the spare.
+export const paired = { tex: cam.tex, w: 0, h: 0 }
+let spare: typeof paired | null = null
+function otherTexture() {
+  spare ??= { tex: createTexture(gl, { minMag: gl.LINEAR, wrap: gl.CLAMP_TO_EDGE, auto: false }), w: 0, h: 0 }
+  return spare
+}
+
+export function clipStatus() {
+  const now = performance.now()
+  const rawAgeMs = raw ? now - raw.at : Infinity
+  const ageMs = pair ? now - pair.at : Infinity
+  const shown = cam.live && cam.video
+  return {
+    videoReady: shown && rawChecked && raw?.gen === rvcGen && rawAgeMs < 250,
+    maskReady: shown && pair?.gen === rvcGen && pair.epoch === epoch && pair.id === refinedId && ageMs < 250,
+    rawId: raw?.id ?? 0, rgbId: pair?.id ?? 0, pairId: pair ? refinedId : 0,
+    rawAgeMs, ageMs, mediaTime: pair?.mediaTime ?? -1, generation: rvcGen, epoch, visibility,
+  }
+}
+
+function closeCompanion(r: Request | null) {
+  r?.rgb?.close()
+  if (r) r.rgb = undefined
+}
+
+export function demandPair(on: boolean) {
+  if (on === pairing) return
+  pairing = on
+  if (on) return
+  closeCompanion(sent)
+  closeCompanion(fresh)
+  pair = null
+  if (spare) {
+    gl.deleteTexture(spare.tex)
+    spare = null
+  }
+}
 let imageFresh = false // cam.tex changed since the last tick: the ref pass runs
 let ptsFresh = false // a points reply stepped since the last tick: the points' textures upload
 let refAt = 0
@@ -293,6 +346,7 @@ const mask: Lane = {
   recycleMs: () => camHost.recycleMs,
   spawn,
   onSwap: (now) => {
+    dropRequests()
     camMask.recycleCount++
     console.info(`cam: recycle ${camMask.recycleCount} — ${camHost.model} ${camHost.delegate} is live after ${Math.round(now - mask.slot!.born)} ms, the old host retired`)
   },
@@ -303,6 +357,7 @@ const mask: Lane = {
     resetMask()
   },
   onFail: (why) => {
+    resetMask()
     cam.error = why
     publish()
     camMask.model = camMask.ready = camMask.readyAt = null
@@ -344,12 +399,20 @@ const ptsLane: Lane = {
 /** __cam.idle(): the mask lane, the points lane hold no worker. */
 export const lanesIdle = (): [boolean, boolean] => [idle(mask), idle(ptsLane)]
 
+function dropRequests() {
+  closeCompanion(sent)
+  closeCompanion(fresh)
+  sent = fresh = null
+}
+
 /** K-4 + N-2: no mask. The gate's area and held 0 (presence 0), empty stats, and BOTH EMA targets cleared: cam.mask
  *  stays a valid all-zero texture (a kept target would show the old silhouette for HOLD masks on re-entry). */
 function resetMask() {
+  epoch++
+  pair = null
+  dropRequests()
   camGate.area = camGate.held = 0
   cam.stats = EMPTY
-  fresh = null
   for (const fb of G.fgf ? [...G.ema, G.fgf.out] : G.ema) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb.framebuffer)
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]) // leaves the engine's clearColor alone
@@ -364,10 +427,15 @@ function onMask(h: Host, m: MaskMsg) {
   h.sentAt = null
   h.masked = true
   if (h !== mask.slot) return // RECYCLE's incoming: tick swaps it in; this first mask is dropped
+  const r = sent
+  if (!r || r.request !== m.id || r.host !== h) return
+  sent = null
+  if (!current(r) || (fresh && fresh.stamp.id >= r.stamp.id)) return closeCompanion(r)
+  closeCompanion(fresh)
+  fresh = { ...r, mask: m }
   cam.error = null // a good mask (K-1)
   publish()
   mask.failAt = null
-  fresh = m // two masks inside one rAF: the newer wins
   camMask.workerMs.push(m.ms)
   camMask.ts.push(t0)
   // both keep the whole probe window (60 s × 60 fps + a 3 min soak): 20 000 — the 600 cap of S0.3 truncated the
@@ -407,7 +475,14 @@ function send(h: Host, f: VideoFrame, run?: number) {
   h.inFlight = ++nextId
   h.sentAt = performance.now()
   ;(run === undefined ? camMask : camPts).frames++
-  h.w.postMessage({ type: 'frame', id: h.inFlight, frame: f, run } satisfies ToWorker, [f])
+  try {
+    h.w.postMessage({ type: 'frame', id: h.inFlight, frame: f, run } satisfies ToWorker, [f])
+  } catch (e) {
+    f.close() // transfer failed, so the worker cannot release this clone
+    h.inFlight = 0
+    h.sentAt = null
+    throw e
+  }
 }
 
 function uploadMask(w: number, h: number, data: Uint8Array<ArrayBuffer>) {
@@ -433,18 +508,18 @@ function emaPass(area: number) {
 }
 
 /** The FGF (glSide): cam.mask becomes the EMA mask refined against cam.tex, at cam.tex's size. */
-function fgfPass() {
+function fgfPass(guide: typeof paired) {
   const f = G.fgf
-  if (!f || !cam.w) return
+  if (!f || !guide.w) return
   const res = [camMask.w, camMask.h]
   if (f.ab.width !== camMask.w || f.ab.height !== camMask.h) for (const fb of [f.ab, f.box]) resizeFramebufferInfo(gl, fb, FGF_AB, camMask.w, camMask.h)
-  if (f.out.width !== cam.w || f.out.height !== cam.h) resizeFramebufferInfo(gl, f.out, FGF_Q, cam.w, cam.h)
+  if (f.out.width !== guide.w || f.out.height !== guide.h) resizeFramebufferInfo(gl, f.out, FGF_Q, guide.w, guide.h)
   bindFramebufferInfo(gl, f.ab)
-  G.fgfAB({ uCam: G.tex, uMask: G.ema[ei].attachments[0], uRes: res, uEps: FGF_EPS })
+  G.fgfAB({ uCam: guide.tex, uMask: G.ema[ei].attachments[0], uRes: res, uEps: FGF_EPS })
   bindFramebufferInfo(gl, f.box)
   G.fgfBox({ uAB: f.ab.attachments[0], uRes: res })
   bindFramebufferInfo(gl, f.out)
-  G.fgfOut({ uCam: G.tex, uAB: f.box.attachments[0], uRes: [cam.w, cam.h] })
+  G.fgfOut({ uCam: guide.tex, uAB: f.box.attachments[0], uRes: [guide.w, guide.h] })
   cam.mask = f.out.attachments[0] as WebGLTexture
 }
 
@@ -454,7 +529,7 @@ function refPass(now: number) {
   const src = G.ref[ri]
   ri ^= 1
   bindFramebufferInfo(gl, G.ref[ri])
-  G.refPass({ uCam: G.tex, uRef: src.attachments[0], uK: G.float ? k0 : Math.max(k0, 0.25) }) // 8-bit: the D2 floor
+  G.refPass({ uCam: cam.tex, uRef: src.attachments[0], uK: G.float ? k0 : Math.max(k0, 0.25) }) // 8-bit: the D2 floor
   cam.ref = G.ref[ri].attachments[0] as WebGLTexture
 }
 
@@ -468,13 +543,15 @@ function uploadPts() {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 4, gl.RGBA, gl.FLOAT, PF)
 }
 
-/** Once per rAF in app.ts's frame, before render() (D1): the points' `on` ramps and their textures, both hosts' life,
- *  then the GL (the mask, the EMA pass at the gate's k, cam.ref). app.ts reads presence(camGate.area) after it. `gate`:
- *  rule I-LG1's record (lightGate.ts), which the points' steps read and write; none = the slots' own gate. */
-export function tick(now: number, gate?: { last: number }) {
-  // every render frame, real seconds (rule 5): the ramps run on after the lane stops, and the textures follow a reply
-  // or a moved `on`, so their `a` reaches 0 after the lane stops (S4.3)
+/** Publish before checking the picture, so GL failure takes priority over points and key starts. */
+export function tick(now: number, gate?: { last: number }, beforePoints?: (t: number, gate?: { last: number }) => void) {
+  publishCamera(now)
+  beforePoints?.(now / 1000, gate)
   if (P.tick(pts, now / 1000, gate) || ptsFresh) uploadPts()
+}
+
+function publishCamera(now: number) {
+  if (sent && expires(sent.stamp)) closeCompanion(sent)
   if (!cam.live && idle(mask) && idle(ptsLane) && !fresh && !imageFresh) return // no camera: one test per frame
   const t0 = performance.now()
   const gpu = fresh !== null || imageFresh
@@ -483,6 +560,7 @@ export function tick(now: number, gate?: { last: number }) {
     life(ptsLane, now)
     if (gpu) timed(camGpuMs, () => camGl(now))
   } catch (e) {
+    invalidateUpload()
     console.error('cam: tick threw, the loop goes on (D7):', e)
   }
   acc += performance.now() - t0
@@ -492,19 +570,53 @@ export function tick(now: number, gate?: { last: number }) {
   }
 }
 
-/** tick's GL: the mask, the EMA pass, the FGF, then cam.ref when the image changed. */
+function invalidateUpload() {
+  imageFresh = false
+  raw = null
+  cam.w = cam.h = camMask.w = camMask.h = 0 // force reallocation after a failed resize
+  demandPair(false)
+  resetMask()
+}
+
+/** One GL error check covers both uploads and refinement. With a cutout we can wait for its reply. */
 function camGl(now: number) {
-  if (fresh) {
-    const m = fresh
-    fresh = null
-    uploadMask(m.w, m.h, m.data)
-    emaPass(m.stats.area)
-    fgfPass()
-    cam.stats = m.stats
-  }
-  if (imageFresh) {
-    imageFresh = false
-    refPass(now)
+  const r = fresh
+  fresh = null
+  try {
+    let guide: typeof paired = cam
+    const valid = r && current(r)
+    if (valid) {
+      const m = r.mask
+      if (r.rgb && raw?.id !== r.stamp.id) {
+        guide = otherTexture()
+        copyFrame(guide.tex, r.rgb, r.rgb.displayWidth, r.rgb.displayHeight, guide)
+      }
+      pair = null // this pass replaces the shared mask
+      uploadMask(m.w, m.h, m.data)
+      emaPass(m.stats.area)
+      fgfPass(guide)
+    }
+    if (imageFresh) {
+      imageFresh = false
+      refPass(now)
+    }
+    if (valid || !pairing) {
+      const error = gl.getError()
+      if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error('Camera GL failure ' + error)
+      rawChecked = true
+    }
+    if (valid && current(r)) {
+      refinedId = r.stamp.id
+      cam.stats = r.mask.stats
+      if (r.rgb && pairing) {
+        paired.tex = guide.tex
+        paired.w = guide.w
+        paired.h = guide.h
+        pair = r.stamp
+      }
+    }
+  } finally {
+    closeCompanion(r)
   }
 }
 
@@ -519,9 +631,12 @@ export function timed(into: number[], fn: () => void) {
   if (!timer || flight.length >= 16) return fn() // results come frames late; 16 in flight at most: the engine's RING per array
   const q = gl.createQuery()
   gl.beginQuery(timer.TIME_ELAPSED_EXT, q)
-  fn()
-  gl.endQuery(timer.TIME_ELAPSED_EXT)
-  flight.push({ q, into })
+  try {
+    fn()
+  } finally {
+    gl.endQuery(timer.TIME_ELAPSED_EXT)
+    flight.push({ q, into })
+  }
 }
 
 /** A muted inline <video> in the document, hidden but still decoding: the camera's, and each native/video clip's. */
@@ -548,34 +663,50 @@ export function copyFrame(tex: WebGLTexture, src: TexImageSource, w: number, h: 
 }
 
 /** cam.tex by the copy rule, then the xf's refresh. */
-function uploadTex(src: TexImageSource, w: number, h: number) {
+function uploadTex(src: TexImageSource, w: number, h: number, stamp: Stamp) {
+  if (pair && paired.tex === cam.tex) {
+    const next = otherTexture()
+    spare = { tex: cam.tex, w: cam.w, h: cam.h }
+    Object.assign(cam, next)
+  }
   copyFrame(cam.tex, src, w, h, cam)
   cam.xf.set(coverFit(stage.clientWidth, stage.clientHeight, cam.w, cam.h, mirror))
+  rawChecked = false
+  raw = stamp
   imageFresh = true
   if (camStat.at.push(performance.now()) > 20000) camStat.at.shift()
 }
 
 /** The rVFC callback: the raw upload, or the frame's clones to the idle hosts and into cam.tex by route(). */
-function upload() {
+function upload(stamp: Stamp) {
   const t0 = performance.now()
   const r = route(mask.slot, ptsLane.slot, camAlign.on)
   if (!mask.slot?.ready && !ptsLane.slot?.ready) {
     // no host ready (none wanted, or still initialising): the image runs at video rate, no mask
     if (camStat.path === 'frame') {
       const vf = new VideoFrame(video) // the A arm: a copy out of the element, then the upload
-      uploadTex(vf, vf.displayWidth, vf.displayHeight) // the lib types VideoFrame without width/height; these are the same values
-      vf.close()
-    } else uploadTex(video, video.videoWidth, video.videoHeight)
+      try {
+        uploadTex(vf, vf.displayWidth, vf.displayHeight, stamp)
+      } finally {
+        vf.close()
+      }
+    } else uploadTex(video, video.videoWidth, video.videoHeight, stamp)
   } else {
     // With a host the frame is a VideoFrame, so the &upload= A/B applies only to the base arms (S0.3).
     const vf = new VideoFrame(video)
-    if (r.mask) send(mask.slot!, vf.clone())
-    const run = r.points && P.runBits(need(), store.getSnapshot().profile, ptsK++) // only a shown frame (route)
-    if (run) send(ptsLane.slot!, vf.clone(), run)
-    // RECYCLE's incoming builds its first reply at video rate, beside its lane's ready slot
-    for (const l of [mask, ptsLane]) if (l.slot?.ready && l.next?.ready && !l.next.inFlight) send(l.next, vf.clone(), l === ptsLane ? need() : undefined)
-    if (r.show) uploadTex(vf, vf.displayWidth, vf.displayHeight)
-    vf.close()
+    try {
+      if (r.mask && mask.slot) {
+        send(mask.slot, vf.clone())
+        sent = { host: mask.slot, request: mask.slot.inFlight, stamp, rgb: pairing ? vf.clone() : undefined }
+      }
+      const run = r.points && P.runBits(need(), store.getSnapshot().profile, ptsK++) // only a shown frame (route)
+      if (run) send(ptsLane.slot!, vf.clone(), run)
+      // RECYCLE's incoming builds its first reply at video rate, beside its lane's ready slot
+      for (const l of [mask, ptsLane]) if (l.slot?.ready && l.next?.ready && !l.next.inFlight) send(l.next, vf.clone(), l === ptsLane ? need() : undefined)
+      if (r.show) uploadTex(vf, vf.displayWidth, vf.displayHeight, stamp)
+    } finally {
+      vf.close()
+    }
   }
   const ms = performance.now() - t0
   acc += ms
@@ -585,6 +716,10 @@ function upload() {
 /** K-4: no source. resetMask() + every track stopped + srcObject null + cam.live false (the host retires at the next
  *  tick) + no image (cam.w 0). Callers: selectCamera (its start, a failed pick) and track onended (unplugged). */
 function resetStream() {
+  ++rvcGen
+  imageFresh = false
+  raw = null
+  demandPair(false)
   resetMask()
   ;(video.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop())
   video.srcObject = null
@@ -600,13 +735,14 @@ function resetStream() {
 // frame (mask rate up to 2× video rate).
 let rvcGen = 0
 function arm() {
-  const gen = ++rvcGen
+  const gen = rvcGen
   const cb = (_t: number, meta: VideoFrameCallbackMetadata) => {
     if (gen !== rvcGen) return
     camStat.captureTime ||= typeof meta.captureTime === 'number'
     try {
-      upload()
+      upload({ id: ++frameId, gen, epoch, at: performance.now(), mediaTime: meta.mediaTime })
     } catch (e) {
+      invalidateUpload()
       // one bad frame (a VideoFrame op threw) must not kill the feed: log, drop the frame, keep the chain
       console.error('cam: upload threw — frame dropped, chain alive:', e)
     }
@@ -733,6 +869,7 @@ export async function selectCamera(sel: string | 'off' | File) {
 }
 
 if (DOM) {
+  window.addEventListener('pagehide', () => demandPair(false))
   navigator.mediaDevices.addEventListener('devicechange', listCameras) // the picker follows plugs (S1.4)
   void listCameras()
 }
@@ -742,15 +879,11 @@ if (DOM) {
  *  cannot race the engine. */
 export function readCam(): { data: Uint8Array; w: number; h: number } | null {
   if (!cam.w || !cam.h) return null
-  if (!camFbo) {
-    camFbo = gl.createFramebuffer()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, camFbo)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cam.tex, 0)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-  }
+  camFbo ??= gl.createFramebuffer()
   const { w, h } = cam
   const data = new Uint8Array(w * h * 4)
   gl.bindFramebuffer(gl.FRAMEBUFFER, camFbo)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cam.tex, 0)
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   return { data, w, h }
