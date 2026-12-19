@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **9d49e09 green** Lead web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build exit 0. 131 files, 1628 tests. Tag infernal-echo-detail. v1_clock (Sol high) measuring 44.1 and 48 kHz projection around seek separately, with synthetic attacks. Evidence scratchpad/av-v1/9d49e09.
+- **Matrix and S3** v1_matrix (Luna low) delivered R1–5 plus C1–4. v1_probe (Astra high) prototyping actual local WASM execution in spike/adtof-v1 at 85d0d8b. Onnxruntime-web 1.31.1 isolated under scratchpad/av-v1/probe-deps only.
+- **Infernal merged** infernal_detail 730d7db → 9d49e09. `cd web && npm run lint && npm run typecheck && npm test -- --maxWorkers=4` on 730d7db exit 0 (1628). Sent 1080p move frame from test clip. v1_matrix (Luna low) defining R1–5 checks. No physical camera run.
 - **S2 PICK A** Complete worker table + drum overlay for local Ours only. Original engine default. v1_check accepts design, 3 MED 1 LOW. Apply C1–C4 including h.t, unscaled dt and reset epochs. Require S3 browser feasibility (WASM, seam, clock). Infernal Echo 730d7db browser lead same run in linked tree with OUT=$ROOT/scratchpad/infernal-detail/new exit 0, same p95, 240/240, GL 0.
 - **Design ready** v1_design recommends A, optional in Ours with completed file events, after native history. v1_check (Astra high) reviewing. Lead Infernal baseline 87f8ebc `cd web && OUT=../scratchpad/infernal-detail/base node ../.claude/worktrees/infernal-detail/scratchpad/infernal/run.mjs` exit 0, 1080p p95 16.7 ms, 240/240, no late or GL errors.
 - **S2** v1_design (Astra high) comparing local inference options and the visual drum output contract at 72e8df6. Next independent review.
@@ -40,11 +43,14 @@
 - **Galaxy Trip V3 shipped locally** at 3570f8c on feature/world3d, tag galaxy-trip-v3 at this checkpoint. Uses the V2 warp and moving Wisp-inspired knot and wakes. More near-camera spray on surges. All three presets retained. V1/V2 code and stars unchanged by user request. The user received the brief and both Bunker previews.
 - **V3 checks** 3570f8c linked and main web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0, 1610 tests. Linked web/ WIDTH=1280 node ../scratchpad/galaxy-trip/run.mjs check and CLIP=1 node ../scratchpad/galaxy-trip/file.mjs exit 0, 3236/3236 active draws. Main VERSION=3 WIDTH=1920 node ../.claude/worktrees/galaxy-trip-v3/scratchpad/galaxy-trip/run.mjs check exit 0. M4 Chrome p95 16.7 ms at both sizes, 0/480 late each. See scratchpad/galaxy-trip/3570f8c/.
 - **Camera hotkey** Physical C or Camera on the top bar, independent of source and look selection. L and G editors temporarily hide the overlay. See agents/research/_adhoc/camera_overlay_hotkey_2026-12-18.md. Mask and frame adjustments requested as feedback. No global overlay changes in Face Cuts.
-- **2026-12-18 · Chat 5 in feature/world3d** World → Place is integrated. No physics or chat 3 atmosphere integration. The user received the Bunker video and 8cb3127/travel/worlds.jpg. S7 decision requested, still open. No waiver or tag.
-- **Next step** Record the user's S7 decision on City, Mountain and Planet. For T5-R7 profile the common GPU path and spike timestamps on 81eee95 before a new performance change. Retest with the same 3600-frame controls and preserve the regular flash limiter. See agents/hardening.md for cold audio lock variation.
-- **Lead verification** 0aeeb72 web/ node scripts/world-places.mjs editor, npm run build, npm run lint && npm run typecheck && npm test all exit 0 with 1608 tests. Build warned on chunk size and catalog import. Dev preview port 5288. Runtime identical to 81eee95.
 
 ## TAIL
+
+- **2026-12-18 · Chat 5 in feature/world3d** World → Place is integrated. No physics or chat 3 atmosphere integration. The user received the Bunker video and 8cb3127/travel/worlds.jpg. S7 decision requested, still open. No waiver or tag.
+
+- **Next step** Record the user's S7 decision on City, Mountain and Planet. For T5-R7 profile the common GPU path and spike timestamps on 81eee95 before a new performance change. Retest with the same 3600-frame controls and preserve the regular flash limiter. See agents/hardening.md for cold audio lock variation.
+
+- **Lead verification** 0aeeb72 web/ node scripts/world-places.mjs editor, npm run build, npm run lint && npm run typecheck && npm test all exit 0 with 1608 tests. Build warned on chunk size and catalog import. Dev preview port 5288. Runtime identical to 81eee95.
 
 - **S2.3 rejected** places_23 d90c3cc in wpe-23 remains isolated. G/L editor and travel exit 0. 900 identical motion frames. Solo gates 1608 passed after a concurrent timeout and CPU test. Reduced 9 late, Wet 6. No consistent improvement. Keep 81eee95.
 

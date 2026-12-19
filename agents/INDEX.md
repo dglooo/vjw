@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/test-architect/tests_adtof_v1.md` — R1–5 tests covering ADTOF V1, checkpoints C1–4. 2026-12-19.
+
 - `agents/architecture-skeptic/challenge_adtof_v1.md` — review of variant A, C1–4 and real worker feasibility probe. 2026-12-19.
 
 - `agents/system-designer/design_adtof_v1.md` — V1 complete or incremental model events, clocks and file eligibility. 2026-12-19.
