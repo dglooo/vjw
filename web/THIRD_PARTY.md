@@ -12,24 +12,10 @@ Bundled into the app.
 | @mediapipe/tasks-vision | 1.2.2 | Apache-2.0 |
 | butterchurn | 3.0.0-beta.5 | MIT |
 | fft.js | 4.0.4 | MIT |
-| onnxruntime-web | 1.31.1 | MIT |
 | react | 19.3.1 | MIT |
 | react-dom | 19.3.1 | MIT |
 | three | 0.187.0 | MIT |
 | twgl.js | 7.0.0 | MIT |
-
-**ADTOF V1**
-
-[ONNX Runtime Web 1.31.1](https://github.com/microsoft/onnxruntime/tree/v1.31.1/js/web) runs in a dedicated worker with its bundled glue and same-origin WASM binary.
-Copyright (c) Microsoft Corporation. All rights reserved. [MIT licence](https://github.com/microsoft/onnxruntime/blob/v1.31.1/LICENSE).
-
-The unchanged [ONNX conversion by thebluescreen](https://huggingface.co/thebluescreen/adtof-drums-onnx/tree/d0e809bb1c1b6fe8a4a00c576852117a0636ab5a)
-includes madmom features and uses opset 17. The original checkpoint is [Frame_RNN_adtofAll_0](https://github.com/MZehren/ADTOF/tree/b3968fb332f69b65ee07c089fc62f436503755db)
-by M. Zehren, M. Alunno and P. Bientinesi. See the [original notice](public/models/adtof/NOTICE.md) for attribution and conversion details.
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) requires attribution, noncommercial use and the same licence for adaptations.
-
-- `public/models/adtof/adtof_frame_rnn.onnx` (2,171,762 bytes)
-- SHA-256 `189ca3c2bc7339a5f0fdc0bb11069d4bcc4fafabd142e945228c368c379b6227`
 
 @mediapipe/tasks-vision: the camera's segmentation runtime (the R0-Mac ruling, plan_camera S1.2a; licence from its `package.json`, the package ships no LICENSE file). The page self-hosts it so the browser touches localhost only (design D7): `postinstall` (`scripts/models.mjs`) copies the package's `wasm/` to the git-ignored `public/mediapipe/`. The package's built-in usage logger (a POST to `https://odml.pa.googleapis.com/v1/log` once a minute) is refused in `src/camera/segment.worker.ts`. Its models:
 

@@ -35,7 +35,3 @@ public/models/*
 !public/models/selfie_multiclass_256x256.tflite
 !public/models/Wolf.glb
 !public/models/manifest.json
-!public/models/adtof/
-public/models/adtof/*
-!public/models/adtof/adtof_frame_rnn.onnx
-!public/models/adtof/NOTICE.md

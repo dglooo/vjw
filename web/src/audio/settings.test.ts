@@ -7,7 +7,7 @@ import { PRESETS, type Band, type Genre, type PresetId } from './presets'
 import { activePreset, bandKey, createSettings, parseSettings, toggleAnalysis, workletBands, type AudioSettings, type CustomBand } from './settings'
 
 const KEY = 'vjw.audio'
-const DEFAULTS: AudioSettings = { v: 1, auto: true, pick: null, sens: {}, mute: [], custom: [], analyser: 'ours', adtofV1: false }
+const DEFAULTS: AudioSettings = { v: 1, auto: true, pick: null, sens: {}, mute: [], custom: [], analyser: 'ours' }
 type NewBand = Omit<CustomBand, 'id'>
 const BAND: NewBand = { name: 'sub', lo: 40, hi: 60, gain: 1, gate: 0.2, attack: 0.01, release: 0.2 }
 const stored = (i = 0, over: Partial<CustomBand> = {}): CustomBand => ({ ...BAND, id: `u:00000${i}`, ...over })
@@ -61,31 +61,14 @@ test('parseSettings: anything but version 1 settings gives the defaults', () => 
 
 test('parseSettings: an invalid field falls back alone, the valid ones stay', () => {
   const x = { v: 1, auto: 'yes', pick: 'techno', sens: { kick: 5, snare: -1, hats: 0.5, sub: 'x', reese: NaN, wobble: null }, custom: 'no' }
-  expect(parseSettings(x)).toEqual({ v: 1, auto: true, pick: 'techno', sens: { kick: 2, snare: 0, hats: 0.5 }, mute: [], custom: [], analyser: 'ours', adtofV1: false })
+  expect(parseSettings(x)).toEqual({ v: 1, auto: true, pick: 'techno', sens: { kick: 2, snare: 0, hats: 0.5 }, mute: [], custom: [], analyser: 'ours' })
   expect(parseSettings({ v: 1, auto: false, pick: 'jazz', sens: [1, 2] })).toEqual({ ...DEFAULTS, auto: false })
 })
 
 test('T4a: parseSettings: an analyser missing, foo or 2 reads ours; the other stored fields stay, v is 1', () => {
   const x = { v: 1, auto: false, pick: 'dnb', sens: { kick: 1.5 }, mute: ['bass'], custom: [stored(1)] }
-  for (const r of [x, { ...x, analyser: 'foo' }, { ...x, analyser: 2 }]) expect(parseSettings(r), JSON.stringify(r)).toEqual({ ...x, analyser: 'ours', adtofV1: false })
-  expect(parseSettings({ ...x, analyser: 'donor' })).toEqual({ ...x, analyser: 'donor', adtofV1: false })
-})
-
-test('ADTOF V1 requires explicit opt-in and persists independently of the analyser and worklet settings', () => {
-  expect(parseSettings({ v: 1 }).adtofV1).toBe(false)
-  for (const adtofV1 of [false, 'true', 1, null, {}]) expect(parseSettings({ v: 1, adtofV1 })).toEqual(DEFAULTS)
-  const { kv } = storage()
-  const s = createSettings(kv)
-  s.patch({ adtofV1: true })
-  expect(createSettings(kv).get()).toEqual({ ...DEFAULTS, adtofV1: true })
-  expect(workletBands(s.get(), 'dnb')).toEqual(workletBands(DEFAULTS, 'dnb'))
-  s.patch({ analyser: 'donor' })
-  s.patch(toggleAnalysis(s.get()))
-  const restored = createSettings(kv)
-  expect(restored.get()).toMatchObject({ analyser: 'off', resume: 'donor', adtofV1: true })
-  restored.patch({ adtofV1: false })
-  restored.patch(toggleAnalysis(restored.get()))
-  expect(createSettings(kv).get()).toMatchObject({ analyser: 'donor', adtofV1: false })
+  for (const r of [x, { ...x, analyser: 'foo' }, { ...x, analyser: 2 }]) expect(parseSettings(r), JSON.stringify(r)).toEqual({ ...x, analyser: 'ours' })
+  expect(parseSettings({ ...x, analyser: 'donor' })).toEqual({ ...x, analyser: 'donor' })
 })
 
 test('vs3: patch({ analyser: vs3 }) comes back after a reload; a stored vs3 parses as vs3', () => {
@@ -220,7 +203,6 @@ test('round trip: every field comes back after a reload, as JSON under vjw.audio
       { name: 'air', lo: 8000, hi: 12000, gain: 4, gate: 1, attack: 2, release: 0, id: b1.id },
     ],
     analyser: 'ours',
-    adtofV1: false,
   })
   expect(JSON.parse(m.get(KEY) ?? 'null')).toEqual(a.get())
 })
@@ -250,7 +232,7 @@ test('patch: changes the named fields, re-checks them, replaces sens as a whole,
   s.addBand(BAND)
   const bands = s.get().custom
   s.patch({ pick: 'dnb', sens: { kick: 9, hats: NaN } })
-  expect(s.get()).toEqual({ v: 1, auto: true, pick: 'dnb', sens: { kick: 2 }, mute: [], custom: bands, analyser: 'ours', adtofV1: false }) // clamped, NaN dropped
+  expect(s.get()).toEqual({ v: 1, auto: true, pick: 'dnb', sens: { kick: 2 }, mute: [], custom: bands, analyser: 'ours' }) // clamped, NaN dropped
   s.patch({ sens: { snare: 0.5 } })
   expect(s.get().sens).toEqual({ snare: 0.5 }) // not merged: the caller spreads get().sens
   s.patch({ pick: null, auto: false })

@@ -2,7 +2,6 @@
 // Module-level singletons, never created in Effects (design S1).
 import { isClip } from '../clips'
 import { pickSaved, store, type UiSnapshot } from '../store'
-import { createAdtof } from './adtof'
 import type { Hit } from './drums'
 import { rms } from './energy'
 import type { Onset } from './onset'
@@ -75,26 +74,15 @@ ctx.audioWorklet.addModule(onsetWorklet).then(
 
 /** One reusable file player, not in the DOM. The overlay's transport drives it; app.ts hears its seeks and resumes. */
 export const player = new Audio()
-export const adtof = createAdtof(player)
 const playerNode = ctx.createMediaElementSource(player)
 playerNode.connect(ctx.destination) // files are heard; line-in is not monitored (design S2)
-function playFile() {
-  const url = player.src
-  void player.play().catch(error => {
-    // A pause or replacement may interrupt play() before the browser starts the file.
-    if (error.name === 'AbortError' && (player.paused || player.src !== url)) return
-    console.error('File playback failed', error)
-  })
-}
-
 /** Play / pause. Callers check that the source is a file: on line-in the player holds the last file, still audible. */
-export const togglePlay = () => (player.paused ? playFile() : player.pause())
+export const togglePlay = () => (player.paused ? void player.play() : player.pause())
 
 let node: AudioNode | null = null
 let stream: MediaStream | null = null
 
 function setSource(next: AudioNode, source: UiSnapshot['source'], nextStream: MediaStream | null = null) {
-  adtof.select(null)
   stream?.getTracks().forEach((t) => t.stop())
   player.pause()
   node?.disconnect(hub)
@@ -163,8 +151,7 @@ document.addEventListener('drop', (e) => {
   setSource(playerNode, { kind: 'file', name: file.name })
   URL.revokeObjectURL(player.src)
   player.src = URL.createObjectURL(file)
-  adtof.select(file)
-  playFile()
+  void player.play()
 })
 
 // ?debug: L/R meters for the spec §2.1 channel check: the always-on analyserL/R (S0.2), rms over the first 512

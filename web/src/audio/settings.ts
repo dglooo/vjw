@@ -15,7 +15,7 @@ export interface CustomBand { id: string; name: string; lo: number; hi: number; 
 // IDLE, post.ts boundStep); resume: the mode Off turned off, which toggleAnalysis turns back on; bpm: the manual BPM lock
 // (sync.ts setManual, user 2026-11-20), missing = auto; sensitivity: the kick/snare detectors' Low or High (user
 // 2026-11-21, workletBands SENSITIVITY), missing = Mid: the preset's knobs as tuned
-export interface AudioSettings { v: 1; auto: boolean; pick: PresetId | null; sens: Record<string, number>; mute: string[]; custom: CustomBand[]; analyser: Mode | 'off'; adtofV1?: boolean; resume?: Mode; bpm?: number; sensitivity?: 'low' | 'high' }
+export interface AudioSettings { v: 1; auto: boolean; pick: PresetId | null; sens: Record<string, number>; mute: string[]; custom: CustomBand[]; analyser: Mode | 'off'; resume?: Mode; bpm?: number; sensitivity?: 'low' | 'high' }
 type Mode = 'ours' | 'donor' | 'vs3'
 type Kv = Pick<Storage, 'getItem' | 'setItem'>
 type Obj = Record<string, unknown>
@@ -34,7 +34,7 @@ const MAX_RATE = 96_000
 // gain, gate (the UI says threshold), attack and release run from 0 up to their max
 const LIMITS = [['gain', 'gain', 4], ['gate', 'threshold', 1], ['attack', 'attack (s)', 2], ['release', 'release (s)', 2]] as const
 
-const defaults = (): AudioSettings => ({ v: 1, auto: true, pick: null, sens: {}, mute: [], custom: [], analyser: 'ours', adtofV1: false })
+const defaults = (): AudioSettings => ({ v: 1, auto: true, pick: null, sens: {}, mute: [], custom: [], analyser: 'ours' })
 const isMode = (x: unknown): x is Mode => x === 'ours' || x === 'donor' || x === 'vs3'
 const isAnalyser = (x: unknown): x is AudioSettings['analyser'] => isMode(x) || x === 'off'
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -64,7 +64,6 @@ export function parseSettings(x: unknown): AudioSettings {
   if (isObj(x.sens)) for (const [k, v] of Object.entries(x.sens)) if (finite(v)) s.sens[k] = Math.min(2, Math.max(0, v))
   if (Array.isArray(x.mute)) s.mute = [...new Set(x.mute.filter((k): k is string => typeof k === 'string'))]
   if (isAnalyser(x.analyser)) s.analyser = x.analyser
-  s.adtofV1 = x.adtofV1 === true
   if (isMode(x.resume)) s.resume = x.resume
   if (finite(x.bpm) && x.bpm > 0) s.bpm = Math.min(BPM_RANGE[1], Math.max(BPM_RANGE[0], x.bpm))
   if (x.sensitivity === 'low' || x.sensitivity === 'high') s.sensitivity = x.sensitivity // 'mid' or junk: Mid, no field
@@ -102,7 +101,7 @@ export function createSettings(kv: Kv, sampleRate = RATE) {
     /** Changes the named fields (`sens` and `mute` are replaced as a whole) and re-checks the result, so a slider's NaN or a
      *  bad pick is repaired. An invalid `analyser` keeps the mode in force (plan S1.4 T4c), not the default. A turn to
      *  'off' keeps the mode it turns off as `resume`. */
-    patch: (p: Partial<Pick<AudioSettings, 'auto' | 'pick' | 'sens' | 'mute' | 'analyser' | 'adtofV1' | 'bpm' | 'sensitivity'>>) => {
+    patch: (p: Partial<Pick<AudioSettings, 'auto' | 'pick' | 'sens' | 'mute' | 'analyser' | 'bpm' | 'sensitivity'>>) => {
       const analyser = isAnalyser(p.analyser) ? p.analyser : state.analyser
       commit(parseSettings({ ...state, ...p, analyser, resume: isMode(state.analyser) && analyser === 'off' ? state.analyser : state.resume }))
     },
