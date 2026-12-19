@@ -2,21 +2,16 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `agents/tester/test_report_adtof_v1.md` — Independent ADTOF V1 transport and labelled replay review on 1cb4109, 2026-12-19.
+> ADTOF V1 was retired on 2026-12-19 in c9b3238. The following eight records describe the file-only experiment at tag adtof-v1.
 
-- `agents/planner/plan_adtof_v1.md` — CP1 optional local ADTOF V1, worker, fusion, source jobs and Ours wiring. 2026-12-19.
-
-- `agents/test-architect/tests_adtof_v1.md` — R1–5 tests covering ADTOF V1, checkpoints C1–4. 2026-12-19.
-
-- `agents/architecture-skeptic/challenge_adtof_v1.md` — review of variant A, C1–4 and real worker feasibility probe. 2026-12-19.
-
-- `agents/system-designer/design_adtof_v1.md` — V1 complete or incremental model events, clocks and file eligibility. 2026-12-19.
-
-- `agents/research/research_donor_adtof_v1.md` — S1 file clocks, drum consumers, donor inventory and browser assets. 2026-12-19.
-
-- `agents/audio-dsp/audio_adtof_v1.md` — S1 ADTOF picker, labelled MDB controls and timing protocol. 2026-12-19.
-
-- `thoughts/spec_adtof_v1.md` — Additive local-file drum recognition, original fast path, lifecycle and paired evaluation. 2026-12-19.
+- [Historical] `agents/tester/test_report_adtof_v1.md` — Independent ADTOF V1 transport and labelled replay review on 1cb4109, 2026-12-19.
+- [Historical] `agents/planner/plan_adtof_v1.md` — CP1 optional local ADTOF V1, worker, fusion, source jobs and Ours wiring. 2026-12-19.
+- [Historical] `agents/test-architect/tests_adtof_v1.md` — R1–5 tests covering ADTOF V1, checkpoints C1–4. 2026-12-19.
+- [Historical] `agents/architecture-skeptic/challenge_adtof_v1.md` — review of variant A, C1–4 and real worker feasibility probe. 2026-12-19.
+- [Historical] `agents/system-designer/design_adtof_v1.md` — V1 complete or incremental model events, clocks and file eligibility. 2026-12-19.
+- [Historical] `agents/research/research_donor_adtof_v1.md` — S1 file clocks, drum consumers, donor inventory and browser assets. 2026-12-19.
+- [Historical] `agents/audio-dsp/audio_adtof_v1.md` — S1 ADTOF picker, labelled MDB controls and timing protocol. 2026-12-19.
+- [Historical] `thoughts/spec_adtof_v1.md` — Additive local-file drum recognition, original fast path, lifecycle and paired evaluation. 2026-12-19.
 
 - `thoughts/spec_veejay_wizard.md`: pilot spec (scope, roadmap, locked stack, licensing, acceptance). 2026-10-27. Current.
 - `agents/research/_adhoc/rave_live_2026-12-19.md` — I01–I04, R01–R11 and X01 selection key. Separates the Let It Roll set from the opening and independent lightning references. Fresh on 3d41921.
