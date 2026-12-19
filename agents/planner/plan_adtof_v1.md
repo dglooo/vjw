@@ -31,7 +31,8 @@ Invoke the `ponytail` skill (full) before writing code.
 - Design §4 governs projection, cursor and resets. Use t = media − (context − audioNow) × rate and native time t − (audioNow − h.t) × rate. Filter pairing by epoch only. Seed native pairs while preparing. Hold backward jitter, arm zero once on ready start/replay, skip elapsed events on late readiness, seek, resume or gap.
 - Native first per class. One restart per frame. Suppress opposite stream within 40 ms + 1 ns of last accepted hit without extending. Model owns tail until accepted native or reset. Sample before aging. Vitest both orders 1.000 vs 1.040/1.041, ties, rolls, simultaneous classes, suppressed tails, 120/120/60 ms sensitivity parity at heat 0/1, stale hit draining 10 ms after seek and cursor boundaries. Lead checks 44.1/48 kHz anchor projection against S3.
 
-### §3.3 [ ] S1.3 · File jobs · C1 C2 C4 · needs S1.1–2
+### §3.3 [x] S1.3 · File jobs · C1 C2 C4 · needs S1.1–2
+Lead on b059f46. In web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build exited 0, 1665 tests. From root node .claude/worktrees/adtof-jobs/scratchpad/jobs/run.mjs exited 0, including rapid replacement and missing WASM. Bunker 6.38 s and Full Send 5.42 s, no observed underruns. Evidence scratchpad/av-v1/{b059f46,jobs-b059f46}/. **Changed during implementation:** Pre-bundle the WASM import for cold Vite and handle play cancellations during rapid replacement. The original probe reloaded on a missing fft.js pre-bundle and logged two uncaught AbortErrors at 451c1a7.
 Invoke the `ponytail` skill (full) before writing code.
 - Edit src/audio/input.ts per map §1. Add src/audio/adtof.ts and adjacent test. Invalidate before shared source transitions. Retain only selected File after blob assignment. Expose option/mode updates, transient status subscription, complete table with job identity and disposal. Never await preparation to play.
 - Enforce design §1 limits before reading bytes (128 MiB, matching URL metadata finite 0 < seconds ≤ 600). Serialize decode, latest pending only. Recheck duration, 44100 Hz and 1–2 channels. Yield while copying mono or averaging stereo. Transfer one fresh window per acknowledgement. Publish atomically and release PCM and worker.
@@ -58,3 +59,19 @@ Report seam changes within ±200 ms, preparation and first-play coverage, memory
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_adtof_v1.md §3 and T-R5-REPLAY assigned | — |
 | S6 gates and AV QA | UNKNOWN | lead and tester | pending | — |
 | S7 user | N/A | out of scope | nonvisual | — |
+
+## §6 Runner evidence
+Each path below is relative to scratchpad/av-v1/. Runner tests use isolated Chrome, local files and loopback Vite.
+- S3 at 6ac501d. From the root run CORE=2000 CONTEXT=400 node .claude/worktrees/adtof-probe/scratchpad/ort/run.mjs for 80sRock and repeat with WAV=$PWD/scratchpad/detector-dec18/mdb/MusicDelta_Britpop_MIX.wav. In web/ run OUT=../scratchpad/av-v1/clock-s3d node ../.claude/worktrees/adtof-clock/scratchpad/adtof-clock/run.mjs. Both probes exited 0. The first measures browser kernels and seams. The second measures playback delay from PCM through a seek.
+- T-R5-REPLAY at a69b65c. In web/ run MODE=AMB SEAMS=1 OUT=../scratchpad/av-v1/amb-a69b65c node ../.claude/worktrees/adtof-eval/scratchpad/adtof-eval/runner.mjs. Exit 0. The report in amb-a69b65c/summary.json contains pooled, subset and per-clip counts. Per-clip JSON includes raw event timelines, first-frame timings, misses, extras and suppressions. Worker peak RSS and physical audio continuity remain unknown.
+- The comparison uses 23 complete MDB mixtures at 44.1 kHz and 60 fps. Match hits one to one within ±50 ms inclusive. M uses the raw event time. A and B compare delivery frames assuming a ready table. The first play initially uses A. Labels measure attacks only. No DnB class or drop accuracy follows from this dataset.
+
+| All mixes | Matches / 6832 | Extra | Missed | Precision | Recall | F1 | Signed median ms | Absolute p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A · native | 4156 | 4048 | 2676 | .507 | .608 | .553 | 11.04 | 31.13 |
+| M · model events | 5193 | 976 | 1639 | .842 | .760 | .799 | −10 | 20 |
+| B · combined | 5654 | 4540 | 1178 | .555 | .828 | .664 | 0 | 22.84 |
+
+- All 78,536 replay frames matched the accepted-hit reference envelopes. There were 4,179 duplicate suppressions and no collisions. B lost 8 previously matched labels (1 kick, 6 snare, 1 hat). On the 11 rock mixes A→B snare matches rose 122→390 of 460, extras 142→162. The model also retains false detections when combined. Preserve the opt-in.
+- The largest transfer was 4,939,200 bytes. The isolated browser worker prepared a track in a median of 1.03 s, maximum 3.01 s. First-play coverage started at 97.3% or higher. Near core joins (±200 ms) there were two peaks missing and one added against the original full Python run. The complete comparison includes changes away from the joins.
+- Pre-wiring Chrome baseline at a69b65c. In web/ run OUT=../scratchpad/av-v1/browser-native node ../.claude/worktrees/adtof-browser/scratchpad/adtof-browser/run.mjs. Exit 0 on Full Send, 48 kHz, Infernal Echo at 1080p, 1269 draws, p95 interval 16.7 ms. No reported underruns or model requests. Device switch uses a synthetic Chrome stream.

@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S1.3 integrated** v1_jobs b059f46. Lead gates + build exit 0 (1665). Chrome replacement, fallback and transfer checks exit 0 after first probe reload. Bunker 6.38 s, Full Send 5.42 s, one decode and one transferred window, no external requests or underruns. Next S1.4.
+- **T-R5-REPLAY a69b65c** AMB exit 0 on 23 clips and 78,536 frames, no envelope disagreement. Hits 4,156→5,654 of 6,832, extras 4,048→4,540. Native Full Send 48 kHz Chrome exit 0 (1269 Infernal frames at 1080p, p95 16.7 ms, no late frames/underruns, fake input). v1_browser adding enabled/failure checks. Evidence scratchpad/av-v1/{amb-a69b65c,browser-native}/.
+- **S1.3** v1_jobs (Astra high) preparing file job lifetime on feat/adtof-jobs at a69b65c. v1_replay supplied production B adapter. Lead running T-R5-REPLAY in AMB mode. Native real playback probe from v1_browser ready.
 - **S1.2 integrated** 70943a0 gates exit 0 (1649 tests), repeated 44.1/48 kHz probe exit 0, max group p95 2.60 ms corrected projection. See plan §3.2. Next S1.3 file job and transport lifecycle.
 - **S1.2 code** v1_fusion 70943a0 implements compensated file-time windows and shares native envelope math. v1_replay extending T-R5-REPLAY to B. Lead AM at 58fc5ca, SEAMS=1, exit 0 (scratchpad/av-v1/am-58fc5ca/), 23 clips, 389/460 rock snares raw model with 20 extra. Median preparation 1.022 s on controls.
 - **Browser validation** v1_browser (Sol high) building a separate ignored native playback test on test/adtof-browser at 58fc5ca for DnB and Infernal Echo. v1_fusion settled the frame, start and reset API.
@@ -40,11 +43,14 @@
 - **2026-12-19 · Stop request** User wanted drum_comparison stopped. It had already completed. No running subagents or remaining comparison processes. Both saved runs exited 0. Leave this task closed.
 - **2026-12-18 · DJ answer delivered** Two-page Russian handout `scratchpad/dj-analysis-dec18/VJW-DJ-analysis.pdf` and research in `agents/research/_adhoc/dj_audio_2026-12-18.md`. Lead 44.1 kHz control exit 0 at 06fef3e. On rock VJW 122/460 snare matches with 142 extras at 44.1 kHz versus 101/460 with 117 at 48 kHz. Offline ADTOF 389/460 with 20 extras. No application changes. Next on user go, distinguish known files or decks with phrase data from stereo input. Compare DnB hits on independent labels and hold Galaxy flight separately.
 - **drum_comparison complete** Lead-run scratch ADTOF at 06fef3e exit 0 on 23 mixed MDB Drums clips. Rock 11 snare 389/460 with 20 extra, kick 562/571 with 19 extra. See `scratchpad/dj-analysis-dec18/comparison.json`. No live or DnB claim.
-- **opensource_sound complete** `agents/research/_adhoc/opensource_sound_2026-12-18.md` reviews ADTOF, drum and section comparators, BeatNet and EssentiaTD. No confirmed all-in-one live browser model. Check DnB on fresh labels.
-- **DJ control** drum_comparison (Astra max) preparing a scratch-only comparison of ADTOF and the production-derived drum baseline on 23 public mixed excerpts in .claude/worktrees/dj-analysis-audit, no user audio or web app changes.
-- **2026-12-18 · DJ analysis follow-up** User wants to understand rekordbox, Audacity and open alternatives for waveform, drum and drop detection. Research only. opensource_sound on GPT-6.3 Astra max checks transcribers and DnB sections. Lead checks official software, open implementations and availability of DJ data.
 
 ## TAIL
+
+- **opensource_sound complete** `agents/research/_adhoc/opensource_sound_2026-12-18.md` reviews ADTOF, drum and section comparators, BeatNet and EssentiaTD. No confirmed all-in-one live browser model. Check DnB on fresh labels.
+
+- **DJ control** drum_comparison (Astra max) preparing a scratch-only comparison of ADTOF and the production-derived drum baseline on 23 public mixed excerpts in .claude/worktrees/dj-analysis-audit, no user audio or web app changes.
+
+- **2026-12-18 · DJ analysis follow-up** User wants to understand rekordbox, Audacity and open alternatives for waveform, drum and drop detection. Research only. opensource_sound on GPT-6.3 Astra max checks transcribers and DnB sections. Lead checks official software, open implementations and availability of DJ data.
 
 - **2026-12-18 · Codex skill check** All three entries in `donor/must-have-ai-skills.md` are installed. Verified 304 nonempty manifests in `~/.codex/skills`. All 301 MengTo directories match the local library, both shader skills match their local copies and `vjw-shader` matches `deploy/skill/vjw-shader`. No install or configuration changes. Use relevant skills on demand. Audio report review remains next.
 
