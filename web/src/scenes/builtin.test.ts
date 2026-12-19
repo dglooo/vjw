@@ -18,6 +18,17 @@ vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), 
 // catalog.ts's `lib` (the catalog imports the natives, which need the page's WebGL)
 const LIB = new Map(Object.entries(import.meta.glob('../fx/lib/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>).map(([p, s]) => [p.slice('../fx/lib/'.length, -'.glsl'.length), s]))
 
+test('PRIMITIV CHROMA has an independent palette and keeps the beat and bass clocks', () => {
+  const d = BUILTIN.find((x) => x.id === 'builtin:primitiv-chroma')!
+  const { ref } = d.layers[0].gen
+  expect([d.star, ref]).toEqual([false, 'own/primitiv-chroma'])
+  const shader = catalog.get(ref)!
+  const colors = shader.inputs.filter((i) => i.type === 'color')
+  expect(colors.map((i) => i.label)).toEqual(['Circle', 'Triangle', 'Hexagon', 'Square', 'Diamond'])
+  expect(new Set(colors.map((i) => String(i.default))).size).toBe(5)
+  expect(shader).toMatchObject({ clocks: [{ u: 'bassTime' }], raws: [['syn_BeatTime', expect.any(Function)]] })
+})
+
 test('T-BI1 the points built-in parses, its code splits with 0 issues; unstarred, with the finish, after Cosmic Portal HDR', () => {
   const at = (id: string) => BUILTIN.findIndex((x) => x.id === id)
   const d = BUILTIN[at('builtin:emerald-drift')]

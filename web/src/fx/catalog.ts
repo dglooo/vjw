@@ -60,8 +60,8 @@ for (const [path, src] of Object.entries(files)) {
   }
 }
 
-// Donor synScenes (fx/syn.ts): `syn/<stem>`, the preamble excluded.
-const synFiles = import.meta.glob(['./syn/*.glsl', '!./syn/preamble.glsl'], { query: '?raw', import: 'default', eager: true })
+// The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
+const synFiles = import.meta.glob(['./syn/*.glsl', './own/*.glsl', '!./syn/preamble.glsl'], { query: '?raw', import: 'default', eager: true })
 for (const [path, src] of Object.entries(synFiles)) {
   const id = path.slice('./'.length, -'.glsl'.length)
   try {

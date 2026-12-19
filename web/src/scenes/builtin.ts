@@ -1736,6 +1736,20 @@ const DEMOS: readonly SceneDoc[] = [
   },
 ]
 
+const PRIMITIV_CHROMA: SceneDoc = {
+  v: 1, id: 'builtin:primitiv-chroma', name: 'PRIMITIV CHROMA', star: false,
+  layers: [{
+    gen: {
+      ref: 'own/primitiv-chroma',
+      bind: {
+        twitch: SYN_BIND.syn_OnBeat, grain: SYN_BIND.syn_HighHits, bass: SYN_BIND.syn_BassLevel,
+        radius: { source: 'build', amount: 1, attack: 1, release: 2, min: 1.4, max: 1.9 },
+      },
+    },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 0.85,
+  }],
+}
+
 // The text layer (backlog 6, scenes/text.ts) over a dark generator: unstarred, after the spread like the demos. The
 // kick pulses the scale (motion); its light only through ⚡ hit (KICK_HIT), the snare glitches (motion).
 const TEXT: readonly SceneDoc[] = [
@@ -2569,4 +2583,4 @@ const EMERALD_GATE: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, CALIBRATION]
