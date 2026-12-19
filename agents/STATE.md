@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S2.2 integrated** 19e6d5f + cfcec10 full lint/typecheck/1,675 tests exit 0. Lead reran A–D at cfcec10 exit 0 including Live editor, crop and drag. Piano edge near hair remains visible. Evidence scratchpad/liveframes/{editor-cfcec10,integration-editor}. SLIT VISION demo delivered. Next dedicated Chrome runner S3.1.
+- **GHOST CIRCUIT** ghost_circuit (Astra high) began on 19e6d5f for 8690 glyphs and grille. **CF S2.2** cf_editor (Sol high) returned 34d1f1a + cfcec10 for side controls, anchors, resized output and drag math T2, lead checking FILE and gates.
 - **SLIT VISION integrated** 041fb6b + 1f6cadf lint/typecheck/1,674 tests exit 0, scratchpad/liveframes/integration-slit. Starred under Camera and Ours. Enable Points for automatic eye framing. Next GHOST CIRCUIT.
 - **SLIT VISION** 1f6cadf (Astra high) in scene/slit-vision delivered revised blades and contrast. Lead FILE Chrome exit 0, 783/783 draws with points, no requests, median and p95 intervals 16.7 ms, 3 late of 120. No drop in the short sample. scratchpad/liveframes/slit-1f6cadf. Running integration-slit.
 - **Reference index** User approved all five scenes. See rave_references_2026-12-20.md §§1–5. SLIT VISION WIP 707/707 tracked, 0 device requests. Rechecking 1f6cadf after iris framing change. S2.2 initial A–D exit 0, shot A caught a transient flat panel. Recapture on final build.
@@ -41,10 +43,12 @@
 - **CF-S3 isolated bac635b** frame_spike delivered working clip-only editor in cf-spike, four shapes, three backgrounds, paired RGB/mask with 250ms expiry and original five looks. No merge. Next lead final gates and A–D captures.
 - **Tier S integration** ca67b18 Chrome live capture on synthetic dnb174-arr.wav START=5 via cf-vs2-preview/scratchpad/shape-motion/run.mjs from web/, exit 0. 359 draws, 150 distinct frames, no GL errors or wrong scene, scratchpad/camera-frames/type-ca67b18-live. Original VS2 unchanged. New entry in L → Ours → PRIMITIV TYPE. Only this scene branch merges locally.
 - **CF-S3 WIP** Lead typecheck plus frame/overlay/bar 36/36 exit 0 with legacy defaults intact, scratchpad/camera-frames/spike-partial2. Author finishing geometry checks. **Tier S ca67b18** lint, typecheck, 1,649 tests, build all exit 0. Real panel six inputs and frame intervals 16.6 ms median, 20.7 ms p95 on 150 draws. See scratchpad/camera-frames/type-ca67b18{,-edit}.
-- **PRIMITIV TYPE ready for gates** primitiv_type delivered ca67b18 on scene/primitiv-type, text editing via E/Scene, phrase + words / words / phrase, intervals 2/4/8 beats. Sent type-2/PRIMITIV-TYPE-174.mp4 with matching synthetic DnB. WIP Chrome six inputs valid, p95 18.1 ms over 150 draws. Final checks in progress.
-- **CF-S3 capture** frame_capture (Sol high) preparing an ignored real Chrome clip harness in cf-evidence. frame_spike reports first UI and paired file pass ready, with original storage helpers preserved. No actual devices.
 
 ## TAIL
+
+- **PRIMITIV TYPE ready for gates** primitiv_type delivered ca67b18 on scene/primitiv-type, text editing via E/Scene, phrase + words / words / phrase, intervals 2/4/8 beats. Sent type-2/PRIMITIV-TYPE-174.mp4 with matching synthetic DnB. WIP Chrome six inputs valid, p95 18.1 ms over 150 draws. Final checks in progress.
+
+- **CF-S3 capture** frame_capture (Sol high) preparing an ignored real Chrome clip harness in cf-evidence. frame_spike reports first UI and paired file pass ready, with original storage helpers preserved. No actual devices.
 
 - **CF-S3 WIP** Lead overlay/frame/bar suite, bc5a765 + WIP, exit 1 on 6 of 35 cases (T-OV9, P-DRAW1, T-PER1, P-SLOT1). Sent to frame_spike, including request to preserve legacy expectations and avoid disabled tests. **PRIMITIV TYPE** author reports WIP renderable. First capture started.
 

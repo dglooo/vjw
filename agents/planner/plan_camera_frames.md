@@ -36,7 +36,7 @@ Port camera/frameSettings.ts and Custom portions of camera/overlay.ts with frame
 - Freeze every applied field. Commit a complete requested revision only on a change. Finish ordinary .2 s ramps, coalesce requests, gate the fall and swap only at zero. Retry each frame, starting eligible rises after ≥.5 s shared gap. S1.1 veto takes priority.
 - Vitest T2/T5/T8/T10 covers offstage crop invariance, round dimensions, pan bounds, reset isolation, malformed and denied storage, reload, five looks, combined color then crop during a blocked gate, same-key and preset transitions. Chrome via dev module calls to setCamLook/setFrame on FILE, verify compile, nonblank Color, hidden reset and reload.
 
-### [ ] S2.2 Inspector and direct manipulation · depends on S2.1
+### [x] S2.2 Inspector and direct manipulation · depends on S2.1
 Invoke the `ponytail` skill (full) before writing code.
 
 Port ui/{CameraFrame.tsx,cameraFrame.css,Overlay.tsx} with the small gl/engine.ts fitStage callback and app.ts panel export. Keep the existing camera menu and permission actions. Follow creative §2 and D §6 for Frame and Edit frame…, pinned 304 px inspector, fixed visibility/close, scroll, quick picks, saved background, reset, waiting/hidden/Pending states and multiple-person warning.

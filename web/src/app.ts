@@ -248,7 +248,7 @@ const heard = () => heardAt(store.getSnapshot().source?.kind === 'file', audioNo
 
 let holdBefore = false // the hold when the panel or the editor opened (never both: the editor closes the panel)
 /** The panel holds the autopilot while open, so the edited scene stays; closing restores the hold from before (E6). */
-function setPanel(open: boolean) {
+export function setPanel(open: boolean) {
   const s = store.getSnapshot()
   if (open === s.panel) return
   if (open) holdBefore = s.hold

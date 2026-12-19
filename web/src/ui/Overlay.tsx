@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setShader, settings, switchProfile } from '../app'
+import { director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allowCameras, selectCamera, setCamPoints, setVideo } from '../camera/camera'
@@ -13,6 +13,7 @@ import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
 import { AutoChip } from './Autopilot'
 import { audioSummary, inputLabel, press } from './bar'
+import { CameraFrame } from './CameraFrame'
 import { Bpm } from './Bpm'
 import { AllowClips, ClipsFolder } from './Clips'
 import { Midi } from './Midi'
@@ -167,6 +168,13 @@ export function Overlay() {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const a = useSyncExternalStore(settings.onChange, settings.get)
   const [shown, setShown] = useState(true)
+  const [frame, setFrame] = useState(false)
+  if (frame && (s.editor || s.shader || s.panel)) setFrame(false)
+  const editFrame = () => {
+    document.querySelector<HTMLElement>('#pop-input:popover-open')?.hidePopover()
+    setPanel(false)
+    setFrame(!frame)
+  }
   const file = useRef<HTMLInputElement>(null) // "Video file…": the camera source from a clip
   const line = camLine(s)
   const d = s.debug
@@ -224,7 +232,8 @@ export function Overlay() {
   const bpm = a.bpm ?? s.bpm
   return (
     <>
-      <div className={shown ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
+      {frame && <CameraFrame recording={s.recording} close={() => setFrame(false)} />}
+      <div className={shown || frame ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
         <div className="group src" role="group" aria-label="Input">
           <Pop
             id="pop-input"
@@ -289,6 +298,7 @@ export function Overlay() {
             )}
             {/* plan_camera_overlay S2.2: the overlay's look (the Camera button and C switch it on); no key steps them */}
             <h3>Camera overlay</h3>
+            <button onClick={editFrame}>Edit frame…</button>
             {Object.keys(LOOKS).map((n) => (
               <button key={n} className="opt" aria-pressed={n === s.camLook} onClick={() => setCamLook(n)}>
                 <Icon name="check" />
@@ -368,6 +378,10 @@ export function Overlay() {
           <Midi />
           <Tool icon="text" label="Text" k="X" className="tool text" aria-pressed={s.text} title="Every text layer on / off · X" onClick={() => showText(!s.text)} />
           <Tool icon="cam" label="Camera" k="C" aria-pressed={s.camOverlay} title="The camera overlay on / off (its look: the Camera menu) · C" onClick={() => setCamOverlay(!s.camOverlay)} />
+          <button className="tool" aria-label="Edit camera frame" title="Edit camera frame" aria-pressed={frame} onClick={editFrame}>
+            <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4M5 5h6v6H5z" /></svg>
+            <span className="label">Frame</span>
+          </button>
           <Tool icon="chart" label="Analysis" k="Y" aria-pressed={s.analysisView} title="What the analyser heard over the last 30 s · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
           <Tool icon="layers" label="Editor" k="L" title="The scene editor · L" onClick={() => setEditor(true)} />
           <Tool icon="code" label="Shader" k="G" title="The shader editor · G" onClick={() => setShader(true)} />
@@ -390,7 +404,7 @@ export function Overlay() {
       </div>
       {s.source?.kind === 'file' && (
         // a second bar at the bottom, fading with the top one: hidden, it neither shows nor takes the pointer
-        <div className={shown ? 'bar transport' : 'bar transport hidden'} onPointerUp={release}>
+        <div className={shown || frame ? 'bar transport' : 'bar transport hidden'} onPointerUp={release}>
           <Transport />
         </div>
       )}
