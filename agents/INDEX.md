@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_live_tuning.md` — Native detector tuning with independent drop and masked-snare gates, 2026-12-19.
+
+- `agents/audio-dsp/audio_live_tuning.md` — Native mixed-stream drops and snare signal proposals against the frozen live controls, 2026-12-19.
+
 - `agents/audio-dsp/audio_live_line_2026-12-19.md` — DJ input gain and clipping, snare gate diagnosis and controlled browser replays with native audio at ae3e09b, 2026-12-19.
 
 > ADTOF V1 was retired on 2026-12-19 in c9b3238. The following eight records describe the file-only experiment at tag adtof-v1.
