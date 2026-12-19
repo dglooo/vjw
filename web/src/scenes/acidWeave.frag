@@ -23,7 +23,8 @@ Strand curl(vec2 p, vec2 dir, float pitch, float h, float rise, float radius,
   vec2 crossDir = vec2(-dir.y, dir.x);
   vec2 q = vec2(dot(p, dir), dot(p, crossDir));
   float lane = floor(q.y / pitch + .5);
-  float id = seed + lane * 37.77;
+  float id = seed + lane * 2.37;
+  h *= 1. + .125 * sin(2.17 * id);
   q.y -= pitch * lane;
   q.x += phase + .64 * sin(id);
   float offset = .5 * (h * h / rise - rise);
@@ -90,9 +91,9 @@ vec3 surface(Strand s, float ao, float pixel) {
   float pink = smoothstep(.54, .79, shadeMix + .6 * uWall + .16 * uOpen);
   vec3 dye = mix(vec3(.012,1.,.41), vec3(1.,.025,.61), pink);
   vec3 pearl = mix(vec3(.78,1.,.95), vec3(1.,.83,.98), pink);
-  float spark = .21 + .55 * back + 1.45 * pow(glint, 8.);
-  vec3 c = dye * (.035 + 1.53 * tile.x) * foil
-         + pearl * (tile.y * spark + .14 * tile.x * back) * (foil + .13);
+  float spark = .23 + .59 * back + 1.63 * pow(glint, 8.);
+  vec3 c = dye * (.035 + 1.58 * tile.x) * foil
+         + pearl * (tile.y * spark + .19 * tile.x * back + uOpen * (.45 * tile.y + .62 * tile.x * glint)) * (foil + .13);
   float line = 1. - smoothstep(.001, .004, abs(s.gap));
   return mix(c, dye * (line + tile.y * .37), uContour) * shade;
 }
