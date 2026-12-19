@@ -10,7 +10,7 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
 const { positionals: [row], values } = parseArgs({ allowPositionals: true, options: {
-  record: { type: 'boolean' }, duration: { type: 'string', default: '60' },
+  record: { type: 'boolean' }, duration: { type: 'string', default: '60' }, control: { type: 'boolean' },
 } })
 const { OUT: out, CLIP: clip, MJPEG: mjpeg, WAV: wav } = process.env
 const duration = Number(values.duration)
@@ -20,6 +20,7 @@ const report = { row, status: 'UNKNOWN', sha: execFileSync('git', ['rev-parse', 
   dirty: !!execFileSync('git', ['status', '--porcelain', '--', 'scripts/camera-frames-runner.mjs'], { encoding: 'utf8' }).trim(),
   viewport, fixtures: { clip, mjpeg, wav }, errors: [] }
 const fake = row === 'T12'
+const control = row === 'T13' && values.control
 const long = { timeout: 45000 }
 const quantiles = xs => {
   const sorted = [...xs].sort((a, b) => a - b)
@@ -41,6 +42,7 @@ try {
   mkdirSync(out, { recursive: true })
   assert(['T1', 'T3', 'T4', 'T6', 'T10', 'T11', 'T12', 'T13'].includes(row), 'Choose a Chrome row T1, T3, T4, T6, T10, T11, T12 or T13')
   assert(Number.isFinite(duration) && duration > 0, 'Duration must be a positive number')
+  assert(!values.control || control, '--control is a T13 diagnostic only')
   for (const [key, file] of [['CLIP', clip], ['WAV', wav], ...(fake ? [['MJPEG', mjpeg]] : [])]) {
     assert(file && isAbsolute(file) && statSync(file).isFile(), `Set an absolute path for ${key}`)
   }
@@ -55,6 +57,21 @@ try {
         if (row !== 'T10' && row !== 'T12' && row !== 'T4') return measured
         const light = 'lightFrame(lightGate, now / 1000, donorMix, donorOn, RAMP, camPoints, keys)'
         return hook(measured, light, 'window.__cfBeforeLight?.(now / 1000); ' + light)
+      }
+      if (row === 'T13' && filename.endsWith('/src/gl/engine.ts')) {
+        // poll() precedes drawScene(). Track the exact first query before a scene has a rolling median.
+        const submitted = hook(code, 't.flight.push(q)', `t.flight.push(q)
+          if (window.cf?.measure && !gpuMs.has(id)) {
+            window.cf.pending.set(q, { id, index: window.cf.samples.length })
+          }`)
+        const polled = hook(submitted, 'if (disjoint) continue', `const pending = window.cf?.pending.get(q)
+          window.cf?.pending.delete(q)
+          if (disjoint) continue`)
+        return hook(polled, 'read = true', `read = true
+          if (pending && pending.id === id) {
+            const s = window.cf.samples[pending.index]
+            if (s && (s.shot[1] ?? s.shot[0]) === id && s.gpu === undefined) s.resolvedGpu = t.ms.at(-1)
+          }`)
       }
       if (filename.endsWith('/src/camera/camera.ts')) {
         const callback = 'camStat.captureTime ||= typeof meta.captureTime'
@@ -119,7 +136,7 @@ try {
     if (path === '/__audio.wav') return route.fulfill({ path: wav, contentType: 'audio/wav' })
     return route.continue()
   })
-  await page.goto(url + (row === 'T13' ? '' : '?debug'))
+  await page.goto(url + (row === 'T13' || row === 'T3' ? '' : '?debug'))
   await connect()
   if (row === 'T1') await privacy()
   else if (row === 'T13') await performanceRow()
@@ -129,14 +146,14 @@ try {
   report.deviceRequests = await page.evaluate(() => deviceRequests)
   if (!fake) assert.deepEqual(report.deviceRequests, [])
   assert.deepEqual(report.errors, [])
-  report.status = 'PASS'
+  report.status = control ? 'CONTROL' : 'PASS'
 } catch (error) {
   report.failure = error.stack ?? String(error)
   report.status = 'FAIL'
   console.error(report.failure)
   process.exitCode = 1
 } finally {
-  if (out && isAbsolute(out)) writeFileSync(join(out, `${row}.json`), JSON.stringify(report, null, 2) + '\n')
+  if (out && isAbsolute(out)) writeFileSync(join(out, control ? 'T13-control.json' : `${row}.json`), JSON.stringify(report, null, 2) + '\n')
   try { await browser?.close() } finally {
     try { await vite?.close() } finally { if (cacheDir) rmSync(cacheDir, { recursive: true, force: true }) }
   }
@@ -148,7 +165,7 @@ async function connect() {
       ['/src/camera/camera.ts', '/src/camera/overlay.ts', '/src/store.ts', '/src/app.ts',
         '/src/gl/engine.ts', '/src/camera/frameSettings.ts', '/src/audio/input.ts'].map(path => import(path)),
     )
-    window.cf = { camera, overlay, store, app, engine, frames, audio, samples: [], events: [] }
+    window.cf = { camera, overlay, store, app, engine, frames, audio, samples: [], events: [], pending: new Map() }
     window.__cfEvent = (type, data) => {
       if (cf.measure) cf.events.push({ type, t: performance.now(), data })
     }
@@ -167,8 +184,8 @@ async function connect() {
           for (const stamp of window.__flash) counts.set(stamp, (counts.get(stamp) ?? 0) + 1)
           for (const [stamp, n] of counts) c.flashSeen.set(stamp, Math.max(c.flashSeen.get(stamp) ?? 0, n))
         }
-        const { drops, scale, gpuCostMs } = c.app.governor
-        c.samples.push({ t, cpu, gpu, gpuCostMs, drops, scale, shot: [shot.from, shot.to], dt: f.dt,
+        const { drops, scale, gpuCostMs, webgpuMs } = c.app.governor
+        c.samples.push({ t, cpu, gpu, gpuCostMs, webgpuMs, drops, scale, shot: [shot.from, shot.to], dt: f.dt,
           bass: src.bass, mid: src.mid, treb: src.treb, onset: src.onset, clipTime: c.camera.video.currentTime,
           k: s.k, drawn, pairId: s.pairId, rgbId: s.rgbId, ageMs: s.ageMs, ready: s.maskReady,
           revision: s.revision, appliedRevision: s.appliedRevision, applied: s.applied,
@@ -317,8 +334,14 @@ async function performanceRow() {
   assert.equal(duration, 60, 'T13 requires a 60-second sample')
   await audioInput()
   await fileInput(4)
-  await configure('custom', portrait())
-  await live()
+  // Keep FILE and the identical live-camera playlist. Only the masked overlay is absent in the diagnostic arm.
+  if (control) {
+    report.control = 'FILE, no overlay'
+    assert(!(await status()).on && !await inspector().count())
+  } else {
+    await configure('custom', portrait())
+    await live()
+  }
   await page.waitForFunction(() => cf.camera.video.currentTime >= 8 && !cf.camera.video.seeking, null, long)
   report.defaults = await page.evaluate(() => {
     const s = cf.store.getSnapshot()
@@ -335,10 +358,11 @@ async function performanceRow() {
   })
   await page.waitForFunction(ms => cf.samples.length > 1 && cf.samples.at(-1).t - cf.samples[0].t >= ms,
     duration * 1000, { timeout: (duration + 15) * 1000, polling: 250 })
-  const data = await page.evaluate(() => {
+  const data = await page.evaluate(async () => {
     cf.measure = false
-    return { samples: cf.samples, events: cf.events, replies: cf.camera.camMask.ts,
-      posted: cf.camera.camMask.frames - cf.postedBefore }
+    const posted = cf.camera.camMask.frames - cf.postedBefore
+    for (let i = 0; i < 16 && cf.pending.size; i++) await new Promise(requestAnimationFrame)
+    return { samples: cf.samples, events: cf.events, replies: cf.camera.camMask.ts, posted }
   })
   const { samples, events, replies, posted } = data
   const from = samples[0].t, to = samples.at(-1).t
@@ -349,11 +373,15 @@ async function performanceRow() {
   const lit = samples.filter(s => s.drawn && s.k > 0)
   const displayed = new Set(lit.map(s => s.pairId))
   const incoming = samples.map(s => s.shot[1] || s.shot[0])
+  // Retain the governor's real-time reading. Replace only its no-median GL zero with that draw's resolved query.
+  const billed = samples.map(s => s.gpu == null ? s.resolvedGpu + s.webgpuMs : s.gpuCostMs)
   report.timing = { seconds, posted, callback: events.filter(e => e.type === 'callback' && inside(e.t)).length,
     replies: replies.filter(inside).length, publications: distinct.size, publishedHz: distinct.size / seconds,
     displayed: displayed.size, displayedHz: displayed.size / seconds, draws: samples.length,
     intervalMs: quantiles(gaps(samples.map(s => s.t))), cpuMs: quantiles(samples.map(s => s.cpu)),
-    billedGpuMs: quantiles(samples.map(s => s.gpuCostMs)), missingGpu: samples.filter(s => !Number.isFinite(s.gpu)).length,
+    governorGpuMs: quantiles(samples.map(s => s.gpuCostMs)), missingGpu: samples.filter(s => !Number.isFinite(s.gpu)).length,
+    billedGpuMs: quantiles(billed), unresolvedGpu: billed.filter((ms, i) =>
+      !Number.isFinite(ms) || !Number.isFinite(samples[i].gpuCostMs) || !Number.isFinite(samples[i].gpu ?? samples[i].resolvedGpu)).length,
     late: samples.at(-1).drops - samples[0].drops,
     lateEvents: samples.flatMap((s, i) => i > 0 && s.drops > samples[i - 1].drops ?
       [{ t: s.t, sinceStartMs: s.t - from, intervalMs: s.t - samples[i - 1].t, shot: s.shot }] : []),
@@ -367,12 +395,17 @@ async function performanceRow() {
   report.samples = samples
   report.events = events
   const t = report.timing
-  assert(t.callback > 0 && t.posted > 0 && t.replies > 0 && t.publications > 0 && t.displayed > 0, 'Missing camera probe activity')
+  assert(t.callback > 0, 'Missing FILE callbacks')
   assert(t.invalidLit === 0 && t.scenes.length > 0 && t.onsetDraws > 0 &&
     Object.values(t.bandRanges).every(v => v > 0), 'Pairing, autopilot or audio probe failed')
   assert(samples.every(s => s.mode === '60-adaptive') && samples.at(-1).clipTime - samples[0].clipTime >= duration - 1,
     'Timed interval requires adaptive output and real-time clip movement')
-  assert(t.missingGpu === 0 && t.late === 0 && t.billedGpuMs.p95 <= 5 && t.publishedHz >= 24,
+  if (control) {
+    assert(!t.lit && !t.publications && !t.unresolvedGpu && samples.every(s => !s.drawn && s.k === 0))
+    return
+  }
+  assert(t.posted > 0 && t.replies > 0 && t.publications > 0 && t.displayed > 0, 'Missing camera probe activity')
+  assert(t.unresolvedGpu === 0 && t.late === 0 && t.billedGpuMs.p95 <= 5 && t.publishedHz >= 24,
     'T13 exceeded the late/billed budget or missed the 24 Hz publication floor')
   const selectQuality = async mode => {
     await page.keyboard.press('KeyQ')
@@ -467,7 +500,8 @@ async function creative() {
   await live()
   await captureAt('A-stage', 2.5)
   await inspector().getByText('Live', { exact: true }).waitFor()
-  await page.screenshot({ path: join(out, 'A-editor.png') })
+  // T4 needs the debug light probes later. Omit their meters only for the editor still.
+  await page.screenshot({ path: join(out, 'A-editor.png'), style: '.debug { display: none !important }' })
   assert.equal(await inspector().getByRole('status').textContent(), 'Live')
   await closeEditor()
   await configure('custom', band)
@@ -494,15 +528,20 @@ async function creative() {
   sheet(frames, frames.map((_, i) => `[${i}:v]scale=576:324[v${i}]`).join(';') + ';' +
     frames.map((_, i) => `[v${i}]`).join('') + `xstack=inputs=6:layout=${positions.join('|')}`, 'D-contact')
   // Five matching 1:1 samples per pose. Keep the full stills to inspect outside the sample regions.
-  for (const [pose, hair, hand] of [['rest', .035, .12], ['reach', .075, .44], ['travel', .07, .32]]) {
-    const points = [['hair-piano', hair, 0], ['nose', hair + .09, .12], ['shoulder', hair + .06, .22],
-      ['sleeve', hand - .04, .30], ['fingertips', hand, pose === 'rest' ? .34 : .45]]
+  // Centers in the matched 1152×648 stage images, in detailRows order.
+  for (const [pose, points] of [
+    ['rest', [[192, 96], [278, 214], [250, 350], [260, 498], [302, 332]]],
+    ['reach', [[196, 104], [364, 228], [328, 328], [588, 484], [770, 446]]],
+    ['travel', [[176, 96], [350, 214], [310, 314], [520, 474], [672, 428]]],
+  ]) {
+    const { width, height } = report.captures[`D-${pose}-custom`]
+    assert.deepEqual([width, height], [1152, 648])
     const filters = [0, 1].map(i => `[${i}:v]split=5` + points.map((_, j) => `[p${i}-${j}]`).join(''))
     const inputs = [], layout = []
-    for (const [j, [, x, y]] of points.entries()) {
+    for (const [j, [x, y]] of points.entries()) {
       for (const i of [0, 1]) {
         const tag = `[c${i}-${j}]`
-        filters.push(`[p${i}-${j}]crop=256:192:iw*${x}:ih*${y}${tag}`)
+        filters.push(`[p${i}-${j}]crop=256:192:${x - 128}:${y - 96}${tag}`)
         inputs.push(tag)
         layout.push(`${256 * i}_${192 * j}`)
       }
@@ -685,7 +724,16 @@ function pixelBounds(rgb, test) {
 
 async function recording() {
   await audioInput()
-  await page.evaluate(frame => cf.overlay.setFrame(frame), { ...portrait(), swatch: '#ff00ff' })
+  // Wide piano shot with a full-height swatch margin beyond the performer's reach.
+  await page.evaluate(frame => cf.overlay.setFrame(frame), {
+    ...portrait(), x: .4, width: .64, shape: 'rect', panX: -1, swatch: '#ff00ff',
+  })
+  await live()
+  await page.evaluate(() => { cf.camera.video.currentTime = 71 })
+  await page.waitForFunction(() => {
+    const s = cf.overlay.frameStatus()
+    return !cf.camera.video.seeking && s.maskReady && s.mediaTime >= 71 && s.mediaTime < 72
+  }, null, long)
   await live()
   await page.evaluate(() => {
     document.activeElement.blur()

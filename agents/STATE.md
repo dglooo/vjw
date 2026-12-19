@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **CF evidence scripts integrated** 4c72766 + c93ec40 full lint/typecheck/1,679 tests/build exit 0 in scratchpad/liveframes/integration-cadence. Retain existing bundle warnings. Sent VECTOR RUSH, fifth of five actual track clips. Monitor remained off after headless stage preview. Next run S6 at integrated SHA, AV QA, then visual decision.
 - **VECTOR RUSH integrated** lead Chrome in scratchpad/liveframes/vector-sand 9f61b57. 1,541/1,541 draws, 0 GL errors, median 16.7 ms, p95 16.8, 4 late of 120. Sandstorm (Dimension Remix) 92.4 s, triggered at 92.763 s. All five user-ordered scenes now integrated. Next camera runner evidence fixes and AV QA.
 - **Display request** Sent only display to sleep with pmset displaysleepnow at user request. macOS log confirmed display off at 02:16:28 MSK. No power settings changed. powerd delay renewed even between AV tests, so no conclusive Kaspersky or browser attribution. **VECTOR RUSH** 9f61b57 full lint/typecheck/1,679 tests and build exit 0 on combined tree, Chrome pending.
 - **User diagnostic** Mac screen staying on after installing Kaspersky. AC timeout 10m, battery 2m. On 2026-12-20 02:14 MSK Mi Mouse3C assertion expired, coreaudiod released assertions with tests, powerd reported 300s delayDisplayOff. No Kaspersky display assertion seen. Temporarily avoid new AV sessions to observe automatic shutoff. No settings changes.
@@ -42,9 +43,10 @@
 - **CHROMA 6fe0e84** test-only registration fix, lead 85/85 targeted checks, running integrated gates. **CF S1.1** 85d0221 FILE 25.11 pairs/s vs 26 base, no invalid lit draws. overlay-survive lost 28/215 on first trial at .7167 s then 0/243 on second. cf_pairs triaging. Evidence scratchpad/liveframes/{pairs-85d0221,survive-85d0221,survive-85d0221-b}.
 - **CF S1.1** cf_pairs delivered 85d0221. cf_probe supplied check.mjs. Lead sequential FILE before 18b96c9 exit 0, 26 replies/s, vs WIP exit 0 20.15 published pairs/s, zero invalid visible samples. Recheck clean commit. **CHROMA** shape_chroma resumed after cf_probe finished for ISF test fix.
 - **User approved look** keep PRIMITIV previews as sent. 3d1622e full Vitest exit 1: ISF-only assumption src/fx/isf.test.ts:155. Queued fix for shape_chroma then halted that dispatch immediately to stay within two active lanes. Resume on free slot. **CF S1.1 WIP** 32 tests/typecheck and Chrome overlay-survive exit 0, 58/58 visible, heavy host load. More tests pending.
-- **CF early browser checks** cf_probe (Sol high) preparing ignored CP1/plate smoke for S1.1/S2.1 in cf-check. **CHROMA 3d1622e** Chrome 359 draws, 150 unique frames, no GL errors.
 
 ## TAIL
+
+- **CF early browser checks** cf_probe (Sol high) preparing ignored CP1/plate smoke for S1.1/S2.1 in cf-check. **CHROMA 3d1622e** Chrome 359 draws, 150 unique frames, no GL errors.
 
 - **PRIMITIV CHROMA** shape_chroma completed 3d1622e using an own shader with five editable controls and reduced groove radius. Lead recapturing and running full gates. Peak builds can still reach the screen edges.
 

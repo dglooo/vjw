@@ -1170,10 +1170,21 @@ async function overlayRec({ page, port, mjpeg, control }) {
   const err = [0, 1, 2].map((c) => Math.max(...pre.frames.map((f) => f.err[c])))
   if (!pre.frames.length || Math.max(...err) > 8) throw blocked(`overlay-rec (M12): a flat #ff00ff take (${pre.frames.length} frames, ${pre.type}) decodes up to ${err.join(' / ')} off per channel (r / g / b), over isProbe's 8`)
   const { label, fake } = await camera(page, mjpeg)
-  await page.evaluate((was) => Object.assign(__run.overlay.LOOKS.card, was), card)
-  await page.waitForFunction(() => __run.camera.cam.stats.area > 0, null, { timeout: 20_000 }).catch(() => {
-    throw blocked('overlay-rec: no person mask in 20 s')
+  const restored = await page.evaluate((was) => {
+    Object.assign(__run.overlay.LOOKS.card, was)
+    return performance.now()
+  }, card)
+  // The first mask can arrive while the shared light gate still holds the restored plate dark.
+  const first = await page.waitForFunction((start) => {
+    const s = __run.overlay.frameStatus()
+    if (__run.camera.cam.stats.area > 0 && s.maskReady && s.pairId === s.rgbId && __run.overlay.camOverlayDrawn()) {
+      return { msFromRestore: performance.now() - start, k: s.k, pairId: s.pairId }
+    }
+  }, restored, { timeout: 20_000 }).catch(() => {
+    throw blocked('overlay-rec: no safe masked plate in 20 s')
   })
+  const firstDraw = await first.jsonValue()
+  await plateOn(page, 'overlay-rec')
   if (control) {
     await page.evaluate(() => __run.overlay.setCamOverlay(false))
     await page.waitForFunction(() => !__run.overlay.camOverlayDrawn(), null, { timeout: 5000 })
@@ -1189,6 +1200,7 @@ async function overlayRec({ page, port, mjpeg, control }) {
     look: 'card',
     scene: SCENE,
     m12: { frames: pre.frames.length, type: pre.type, size: pre.size, err }, // the flat take: max distance per channel
+    firstDraw,
     take: { name: take.name, type: take.type, bytes: take.bytes, size: take.size, frames: xs.length, held, heldShare: r4(held / (xs.length || 1)), share: { min: r4(Math.min(...xs.map((f) => f.share))), mean: r4(xs.reduce((s, f) => s + f.share, 0) / (xs.length || 1)) } },
     checks: { gpu: !!renderer && !SOFTWARE.test(renderer), fakeCamera: fake, slot: drawn === !control, frames: xs.length >= REC_MIN, ...(control ? { noProbe: held === 0 } : { held: held >= 0.9 * xs.length }) },
   }
