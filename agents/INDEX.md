@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/audio-dsp/audio_live_line_2026-12-19.md` — DJ input gain and clipping, snare gate diagnosis and controlled browser replays with native audio at ae3e09b, 2026-12-19.
+
 > ADTOF V1 was retired on 2026-12-19 in c9b3238. The following eight records describe the file-only experiment at tag adtof-v1.
 
 - [Historical] `agents/tester/test_report_adtof_v1.md` — Independent ADTOF V1 transport and labelled replay review on 1cb4109, 2026-12-19.
