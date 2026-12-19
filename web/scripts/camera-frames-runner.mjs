@@ -869,6 +869,7 @@ async function fakeCamera() {
 }
 
 async function lifecycle() {
+  report.lifecycle = {}
   await page.evaluate(() => {
     cf.companions = new Set()
     cf.flashSeen = new Map()
@@ -902,11 +903,13 @@ async function lifecycle() {
     cf.releaseExtra = users.use(true)
     return [before, users.count()]
   })
+  report.lifecycle.lease = lease
   assert.deepEqual(lease, [1, 2], 'Overlay should hold exactly one mask lease')
   await page.evaluate(() => { cf.holdReply = true })
   await page.waitForFunction(() => cf.delayed && cf.events.filter(e => e.type === 'callback').length - cf.delayed.callbacks >= 7, null, long)
   await page.waitForFunction(() => !cf.overlay.camOverlayDrawn(), null, long)
   const stalled = await stagePng('stalled', { hidden: true })
+  report.lifecycle.stalled = stalled
   assert(!stalled.drawn && stalled.k === 0 && stalled.ageMs >= 250, 'Stall leaked an expired pair')
   await page.evaluate(() => { cf.staleFileReply = cf.delayed })
   report.fake = await fakeCamera()
@@ -921,7 +924,9 @@ async function lifecycle() {
     cf.delayed = null
     return { before, after, id }
   })
-  assert.equal(replay.after.pairId, 0, 'A delayed FILE reply survived the fake-device generation change')
+  report.lifecycle.replay = replay
+  assert(replay.after.generation > stalled.generation && replay.after.pairId === 0,
+    'A delayed FILE reply survived the fake-device generation change')
   await live()
   await page.evaluate(() => {
     window.__cfBeforeUpload = () => {
@@ -933,6 +938,7 @@ async function lifecycle() {
   })
   await page.waitForFunction(() => Number.isFinite(cf.injectionAt), null, long)
   const uploadFailure = await stagePng('upload-failure', { hidden: true })
+  report.lifecycle.uploadFailure = uploadFailure
   assert.equal(report.uploadErrors, 1, 'Injected RGB failure did not reach upload recovery')
   assert(!uploadFailure.drawn && uploadFailure.k === 0)
   await page.evaluate(() => {
@@ -946,6 +952,7 @@ async function lifecycle() {
     cf.zero = true
   })
   const hidden = await stagePng('device-hidden', { hidden: true })
+  report.lifecycle.hidden = hidden
   await page.waitForFunction(() => !cf.overlay.camOverlaySwitch().held, null, long)
   const competingLease = await page.evaluate(async () => {
     const { count } = await import('/src/camera/users.ts')
@@ -953,6 +960,7 @@ async function lifecycle() {
     cf.releaseExtra()
     return [stillClaimed, count()]
   })
+  report.lifecycle.competingLease = competingLease
   assert.deepEqual(competingLease, [1, 0], 'Hiding the overlay released another client’s lease')
   await page.waitForFunction(() => cf.camera.lanesIdle().every(Boolean), null, long)
   await page.evaluate(() => cf.camera.setVideo(true))
@@ -962,7 +970,9 @@ async function lifecycle() {
     const s = cf.overlay.frameStatus()
     return { w, h, nonzero: data.reduce((n, x) => n + (x !== 0), 0), s, glError: cf.engine.gl.getError() }
   })
-  assert(zero.w > 0 && zero.h > 0 && zero.nonzero === 0 && zero.glError === 0 && zero.s.maskReady && zero.s.pairId > 0, 'All-zero mask did not publish safely')
+  report.lifecycle.zero = zero
+  assert(zero.w > 0 && zero.h > 0 && zero.nonzero === 0 && zero.glError === 0 && zero.s.maskReady && zero.s.pairId > 0,
+    'All-zero mask did not publish safely')
   await page.evaluate(() => { cf.zero = false })
   assert(!hidden.drawn && !hidden.videoReady)
   await page.evaluate(() => cf.camera.selectCamera('off'))
@@ -973,7 +983,7 @@ async function lifecycle() {
     return { retained: cf.retained, closed: cf.closed, liveCompanions: cf.companions.size, leases: count(),
       samples: cf.samples, events: cf.events, flash: [...cf.flashSeen].flatMap(([t, n]) => Array(n).fill(t)) }
   })
-  report.lifecycle = { lease, competingLease, stalled, replay, uploadFailure, hidden, zero, ...finished }
+  Object.assign(report.lifecycle, finished)
   assert(finished.retained > 0 && finished.retained === finished.closed && finished.liveCompanions === 0 && finished.leases === 0)
   assert(finished.samples.filter(s => s.drawn).every(s => s.plate?.mode === 'cut' && s.ready && s.pairId > 0 && s.pairId === s.rgbId &&
     s.pairId === s.plate.stamp.pairId && s.ageMs < 250))
