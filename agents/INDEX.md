@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/research/research_donor_adtof_v1.md` — S1 file clocks, drum consumers, donor inventory and browser assets. 2026-12-19.
+
+- `agents/audio-dsp/audio_adtof_v1.md` — S1 ADTOF picker, labelled MDB controls and timing protocol. 2026-12-19.
+
 - `thoughts/spec_adtof_v1.md` — Additive local-file drum recognition, original fast path, lifecycle and paired evaluation. 2026-12-19.
 
 - `thoughts/spec_veejay_wizard.md`: pilot spec (scope, roadmap, locked stack, licensing, acceptance). 2026-10-27. Current.

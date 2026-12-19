@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S1 ready** v1_map located the native clock, routing and same-origin browser assets, runtime parity open. 87f8ebc lead web/ npm run lint && npm run typecheck && npm test -- --maxWorkers=4 exit 0 (1628). MDB_SRC=$PWD/scratchpad/detector-dec18/mdb RATE=44100 INPUT_ONLY=MIX node scratchpad/adtof-eval/mdb.mjs exit 0, both groups identical to our-44100.json. Evidence scratchpad/av-v1/87f8ebc.
+- **Infernal Echo** infernal_detail (Astra high) on scene/infernal-detail at 87f8ebc. Preserve look and camera history, compare with 1080p fixture. Unrelated to new Echo Skin.
+- **User clarified the target** Improve Infernal Echo only (builtin:infernal-echo). Leave Orb and Echo Skin untouched. v1_dsp S1 froze the paired mixes and onset protocol, proposed per-class 40 ms dedup in agents/audio-dsp/audio_adtof_v1.md. Validate against playback.
+- **S1 at 87f8ebc** v1_dsp (Astra high) checking same-data drum comparison and dedup rules. v1_map (Sol high) mapping file time, existing analyser consumers and donor reuse. Lead prepares baseline and render comparison.
 - **2026-12-19 · User decision** Add ADTOF V1 while preserving native detectors. Tier 3 nonvisual, thoughts/spec_adtof_v1.md §§1–2. Improve Echo Skin rendering separately, check the ambiguous sphere name with the user. Work on feature/world3d.
 - **2026-12-19 · Audio status** At 9fc1409, git diff --quiet 82623c9 -- web/src/audio web/src/app.ts web/package.json web/package-lock.json exited 0. ADTOF remains an offline comparison. Dead Signal changed its own drop response only. Galaxy sustain remains pending.
 - **2026-12-19 · Both presets shipped locally** Echo Skin and Dead Signal on feature/world3d f4f0578, Camera and Ours. Optional Camera → Hand + face points uses a clip or webcam. Sent both silent Bunker previews and an eye-tracked fixture clip. Await visual notes, especially Osmo framing. Physical camera not opened. Keep the two scenes independent.
@@ -39,12 +43,16 @@
 - **S2.3 rejected** places_23 d90c3cc in wpe-23 remains isolated. G/L editor and travel exit 0. 900 identical motion frames. Solo gates 1608 passed after a concurrent timeout and CPU test. Reduced 9 late, Wet 6. No consistent improvement. Keep 81eee95.
 - **S5–S6** places_22 delivered 81eee95 and places_av reviewed G/L evidence. Six technical passes. R7 HIGH exceeds 5 ms even in stock. Wet Mountain had 3/3600 then 8/3600 late intervals. Detailed runs in agents/planner/plan_world_places.md §Cost and agents/tester/test_report_world_places.md §1–4.
 - **Operator decision** Keep the Night Shift cast and Wolf rendering unchanged. No need to redesign the test scene. This leaves the settings review separate.
-- **S4–S5 chat 5** Plan and coverage at b726a9c. Runtime through af90fd7, G/L checks at 8cb3127. Green gates with 1608 tests. Real Bunker clip with manual cuts in scratchpad/world-environment/editor/af90fd7/worlds.mp4 sent. Exact seeds, parallax and recovery verified. See agents/planner/plan_world_places.md for commands and measurements.
-- **Scope** Only G and L World scenes use Place, Seed and Vary. Keep all shipped presets unchanged. Off restores the prior stage. Final user look and cost decisions separate.
-- **2026-12-18 · S3 places APPROVED** The user said “Го миры” after seeing city, mountain and planet in places.jpg and journey.mp4. Proceed with chat 5 now. This supersedes the prior ordering for integration. Apply the chosen design_world_environment.md §1, §5–6 independent place option on feature/world3d b726a9c. Keep the procedural skies, distance haze, actual lighting, depth and Wet. No inferred approval of separate stage 3 controls, prior performance or final S7. Keep 4 deferred.
-- **Prior reviews still open** 1 materials and 2 music-directed camera in feature/world3d at 85b180a. T6/T13 HIGH. S7 pending. No waiver. Stage 3 atmosphere at 43ed7a4 remains a separate prototype pending user decision. Stage 5 look approved separately. See agents/tester/world_environment_s3_runs.md and test_report_world_direction.md.
 
 ## TAIL
+
+- **S4–S5 chat 5** Plan and coverage at b726a9c. Runtime through af90fd7, G/L checks at 8cb3127. Green gates with 1608 tests. Real Bunker clip with manual cuts in scratchpad/world-environment/editor/af90fd7/worlds.mp4 sent. Exact seeds, parallax and recovery verified. See agents/planner/plan_world_places.md for commands and measurements.
+
+- **Scope** Only G and L World scenes use Place, Seed and Vary. Keep all shipped presets unchanged. Off restores the prior stage. Final user look and cost decisions separate.
+
+- **2026-12-18 · S3 places APPROVED** The user said “Го миры” after seeing city, mountain and planet in places.jpg and journey.mp4. Proceed with chat 5 now. This supersedes the prior ordering for integration. Apply the chosen design_world_environment.md §1, §5–6 independent place option on feature/world3d b726a9c. Keep the procedural skies, distance haze, actual lighting, depth and Wet. No inferred approval of separate stage 3 controls, prior performance or final S7. Keep 4 deferred.
+
+- **Prior reviews still open** 1 materials and 2 music-directed camera in feature/world3d at 85b180a. T6/T13 HIGH. S7 pending. No waiver. Stage 3 atmosphere at 43ed7a4 remains a separate prototype pending user decision. Stage 5 look approved separately. See agents/tester/world_environment_s3_runs.md and test_report_world_direction.md.
 
 - **CP1–CP2** Nine scheduled steps through 85b180a. Real Codex take at 174.046 BPM, start on bar 8, 11.033 s to Held. Gates green with 1592 tests. See agents/planner/plan_world_direction.md §2 for timing, recovery and cost. See TAIL for all branches.
 - **Environment S2** Lead picked variant A after independent review, 10 MEDIUM and no HIGH/BLOCKER. Preserve beauty shaders. Bound and test shared light depth, per-view air and then three settings. C1–6 and T3/T5 matrix indexed. S3 review required before each G/L integration.
