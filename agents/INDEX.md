@@ -2,6 +2,14 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/test-architect/tests_camera_frames.md` — Frame editor matrix T1–T14 for variant A and S3 evidence, 2026-12-20.
+
+- `agents/research/_adhoc/vs2_typography_2026-12-20.md` — VS2 shape motion candidates and editable Text source, 2026-12-20.
+
+- `agents/architecture-skeptic/challenge_camera_frames.md` — Camera editor review C1–C5 and S3 scope, 2026-12-20.
+
+- `agents/system-designer/design_camera_frames.md` — Live frame inspector and placement contracts A/B, 2026-12-20.
+
 - `agents/research/research_donor_camera_frames.md` — Fresh camera editor delta, person fixtures, prior compositor and donor contracts at 6772aee.
 
 - `agents/creative-director/creative_camera_frames.md` — Camera frame inspector, live stage manipulation and visual acceptance C1–C5, 2026-12-20.
