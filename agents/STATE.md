@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **S3.1 integrated** 382025c + af664bd lint/typecheck/1,677 tests/build exit 0. Chunk-size and catalog import warnings. T1/T10/T12 exit 0 on af664bd. Evidence scratchpad/liveframes/{integration-cf-runner,cf3-T1,cf3-T10,cf3-T12}. Next S6 full integrated verification.
+- **ACID WEAVE** acid_weave (Astra high) at 382025c. Build 8713 entwined textured tubes behind the shared chevron, preview on Bad Company UK – Planet Dust (Latte Remix).
 - **SPLIT VOLTAGE integrated** 4a2819c + 14c2c80 lint/typecheck/1,677 tests exit 0 in scratchpad/liveframes/integration-voltage. Sent 1536×648 stage preview encoded to 1280×540. Next ACID WEAVE from 8713. **CF S3.1** cf_runner final tip af664bd. Worktree T10 and T12 exit 0. Lead to run remaining gates + S6 on main.
 - **SPLIT VOLTAGE** split_voltage committed 14c2c80, visuals unchanged from the lead’s capture at scratchpad/liveframes/split-pirapus. Full Send (Pirapus), cue 155.9 s. Triggered at 156.217 s. p95 16.7 ms, 0 late of 120, 1,530/1,530 draws. **Wide check** SLIT VISION at 1920×540 passed framing, 1,475/1,475 face-followed, no shared trigger on repeat. **CF** T12 and T10 passed on af664bd in cf3-T*. Preflight T6/T4 passed on earlier revisions.
 - **SPLIT VOLTAGE** split_voltage (Astra high) on 4a2819c. New 8709 plasma bolt cutouts, star in Ours. Target Full Send (Pirapus Remix) at 155.9. **CF** checking T10, T12, T4, T6 sequentially at c3179cc.
@@ -41,10 +43,12 @@
 - **Tier S PRIMITIV CHROMA** shape_chroma (Astra high) building independent geometric scene pt-chroma at 0fb0e6a, fixed per-shape hues. Type check: 8996be2 live 11 s at 174 bpm, 659 draws and 275 frames, observed А Т Л Е Т И К А З В У К А in order. No GL errors. scratchpad/liveframes/letters-8996be2.
 - **CF-S4 coverage** cf_coverage (Luna low) reviewing step mapping against T1–T14. **Tier S** type_letters returned 8996be2, mode 3 default with explicit legacy modes 0–2. Running Chrome and full gates.
 - **CF-S4 plan** cf_plan returned agents/planner/plan_camera_frames.md, three production steps and one Chrome runner. Live path keeps shared camera feed independent. **Letters** WIP unit 6/6, outdated expected default in draft browser probe flagged to author. **Camera baseline** 0fb0e6a overlay-survive exit 0, 172 visible draws, no missing picture. See scratchpad/liveframes/cf-before.
-- **PRIMITIV TYPE** author WIP composes Ё/Й, skips whitespace, keeps repeated letters and old modes. Asked for a complete timed preview starting on А, preparing isolated motion check.
-- **Tier S correction** type_letters (Astra high) in pt-letters, previous primitiv_type unavailable. Single-letter default on existing PRIMITIV TYPE with prior explicit modes retained. Separate colour version planned next.
 
 ## TAIL
+
+- **PRIMITIV TYPE** author WIP composes Ё/Й, skips whitespace, keeps repeated letters and old modes. Asked for a complete timed preview starting on А, preparing isolated motion check.
+
+- **Tier S correction** type_letters (Astra high) in pt-letters, previous primitiv_type unavailable. Single-letter default on existing PRIMITIV TYPE with prior explicit modes retained. Separate colour version planned next.
 
 - **CF-S4** cf_plan (Astra high) planning the approved A editor from isolated bac635b. Keep old source/device paths and no file-only restriction in the app.
 

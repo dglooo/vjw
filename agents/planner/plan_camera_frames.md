@@ -44,7 +44,7 @@ Port ui/{CameraFrame.tsx,cameraFrame.css,Overlay.tsx} with the small gl/engine.t
 - Only DOM previews move during edits. Commit once on release, Enter, valid blur or choice. Cancel on lost capture, Escape, close, mode or layout change. Guard shortcuts and focus, suppress idle fade, release fit before E/L/G, add no autopilot hold. Opening never acquires a source or changes visibility.
 - Extend T2 in frameSettings.test.ts for drag math shared with UI. Chrome CP2 plus T1/T6/T11 smoke for off/hidden, focus and resized stage. Keep controls outside captureStream.
 
-### [ ] S3.1 Chrome evidence · depends on S2.2
+### [x] S3.1 Chrome evidence · depends on S2.2
 Invoke the `ponytail` skill (full) before writing code.
 
 Add only web/scripts/camera-frames-runner.mjs. Adapt .claude/worktrees/cf-evidence/scratchpad/camera-preview/run.mjs and web/scripts/overlay-runner.mjs. No runtime test switches. Use clean profiles, local person.mp4 and fake device person.mjpeg (T. Frei, CC BY-SA 4.0), synthetic audio and fake MIDI only. Fail on absent fixtures, missing probes, page errors or broken assertions. Never fetch fixtures or capture physical devices. Keep media untracked.
