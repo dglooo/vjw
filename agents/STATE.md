@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework plus** ad07713 Seven receding glyphs on a ripple field and snare-gated strokes. scratchpad/studio/rw-out-plus warm billed p95 2.96 ms at 960×540. rw-check-plus lint, types and 1848 tests green.
+- **2026-12-21 RW PLUS / Shrouded** rw_plus returned ad07713 with seven inset plates and gated contour. Running gates. rw_shrouded (Astra high) rebalances the mirrored feedback.
 - **2026-12-21 Rework vortex** ec05413 Braided particle arms with persistent open center, bounded camera. All four main views nonblank. scratchpad/studio/rw-out-vortex warm billed p95 3.62 ms at 960×540. rw-check-vortex lint, types and 1848 tests green.
 - **2026-12-21 RW Vortex and Logik** rw_vortex ec05413 ready with three particle arms. Checking in Chrome. rw_logik (Astra high) treating PRIMITIV_logik as a layered optical sculpture without modifying Type or Chroma.
 - **2026-12-21 Rework wireform** 41f8374 Seven shapes retained, dimensional framing and pearl ribs on travelling mesh. Higher vertex size (16 vs 11 floats). scratchpad/studio/rw-out-wireform warm billed p95 3.29 ms at 960×540. rw-check-wireform lint, types and 1848 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 AP1.3** points_runtime (Astra high) at 61d59b6 implementing the shared local selectors, epoch-guarded drum sampling, frame ownership and reported status. Next integrated checks for playback, timing and restoration.
 - **2026-12-20 AP1.2 passed** 733215b + 7dc1f63. ap-draw-7dc1f63 lint/types/1838 and ap-render-1 5195 exit 0, real shader at simulated 30/60, alpha .051, admissions ≤3/s in probe. Next AP1.3 live wiring.
 - **2026-12-20 AP1.1 passed** points_data 0aa7079. ap-data-0aa7079 lint/types/1837, ap-data-1 Chrome exit 0. points_draw 7dc1f63 passed AP-T9 and ap-render-preflight on its own branch. ap-render-early expected ROOT to match cwd. Next serial AP1.2 integration.
-- **2026-12-20 AP1.1 RED** Lead ran npm test -- src/composition.test.ts src/setlist.test.ts -t AP-T1 at 97151d0 plus two tests. Both failed as expected on shared nested points and unchanged recipeKey, scratchpad/studio/ap-t1-red. Coder proceeding.
-- **2026-12-20 S5 AP1.1–2** points_matrix covered all steps. points_data + points_draw (Astra high) implementing disjoint §1 and §2 on 97151d0. Lead kept the optional linked drop loop separate in §4 after verifying the mix replay targets its five rows. New default Builder and example stay all color.
 
 ## TAIL
+
+- **2026-12-20 AP1.1 RED** Lead ran npm test -- src/composition.test.ts src/setlist.test.ts -t AP-T1 at 97151d0 plus two tests. Both failed as expected on shared nested points and unchanged recipeKey, scratchpad/studio/ap-t1-red. Coder proceeding.
+
+- **2026-12-20 S5 AP1.1–2** points_matrix covered all steps. points_data + points_draw (Astra high) implementing disjoint §1 and §2 on 97151d0. Lead kept the optional linked drop loop separate in §4 after verifying the mix replay targets its five rows. New default Builder and example stay all color.
 
 - **2026-12-20 AP-L complete** points_plan mapped AP-T1–12 to four product steps and an ignored recorder. points_matrix rechecking coverage. Disjoint AP1.1 data and AP1.2 renderer worktrees ready at 97151d0.
 
