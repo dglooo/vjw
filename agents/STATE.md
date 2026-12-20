@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework emerald-gate** 10a55f8 Jade and brass passage, six layers and 262144 points preserved. Off versus 15.22 before, camera synthetic second. Expensive, still library only. scratchpad/studio/rw-out-emerald-gate warm billed p95 12.01/12.51 ms at 960×540. rw-check-emerald-gate lint, types and 1849 tests green.
+- **2026-12-21 RW Riptide / Emerald checks** rw_riptide (Astra high) refining orca, sea and contact. Emerald in serial validation on top of Mantis.
 - **2026-12-21 Rework mantis** b98ee2c Steadier orbit, amber lenses, heavier scythes and controlled chamber contrast. scratchpad/studio/rw-out-mantis warm billed p95 6.3 ms at 960×540. rw-check-mantis lint, types and 1849 tests green.
 - **2026-12-21 RW Mantis / Emerald / Chase** rw_mantis b98ee2c sharpened eyes, blades and matte chamber, validating. rw_emerald 10a55f8 has new shell and reflection logic, queued for gates. rw_chase (Astra high) builds on set-specific volumes after Abyss. All marks, MIDI and Sets match.
 - **2026-12-21 Rework abyss** 1f13920 Set 2 uses existing Wild Form volumes, independent sonar shading. Geometry test covers both animals, stage probe shows shark. scratchpad/studio/rw-out-abyss warm billed p95 4.43 ms at 960×540. rw-check-abyss lint, types and 1849 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 RW Amen candidate** rw_amen committed 82cca74, isolated changed shader. Lead checking physical details, gates and frame time before local merge.
 - **2026-12-21 RW 01–02** Isolated rw_amen and rw_circuit (Astra high) on 3be6e58. Turn Amen into a cut obsidian record and Circuit into a dark PCB corridor. Preserve gated light and user marks. Lead runs same track before/after plus serial gates.
 - **2026-12-21 AP review recorded / Rework starts** points_qa corrected T12 to PASS. 11/12 technical checks pass. S6 explicitly FAIL due to AP-T10 only, not waived. Track timing in hardening. Artifacts delivered, no physical test. Rework first two independent favourites after inspecting 11 baseline renders in scratchpad/studio/rw-base1 and rw-fav. Other originals running on isolated a7d8cf4.
-- **2026-12-21 AP S6 evidence correction** points_qa found T10 late intervals and used superseded ap-sb-ui-1 for T12. Returned for review of ap-sb-ui-2 exit 0, all 9 prior cases. rw-base1 measured both baseline presets in Chrome.
-- **2026-12-21 AP S6** a7d8cf4 ap-perf-final T10 FAIL. p95 60 Hz 2.3/2.3ms, 0/0 late. 30 Hz 2.6/2.8ms, 13/7 late, all zero leaks/invalid. points_qa (Luna low) auditing all captured evidence. Lead measuring baseline only for Amen and Circuit.
 
 ## TAIL
+
+- **2026-12-21 AP S6 evidence correction** points_qa found T10 late intervals and used superseded ap-sb-ui-1 for T12. Returned for review of ap-sb-ui-2 exit 0, all 9 prior cases. rw-base1 measured both baseline presets in Chrome.
+
+- **2026-12-21 AP S6** a7d8cf4 ap-perf-final T10 FAIL. p95 60 Hz 2.3/2.3ms, 0/0 late. 30 Hz 2.6/2.8ms, 13/7 late, all zero leaks/invalid. points_qa (Luna low) auditing all captured evidence. Lead measuring baseline only for Amen and Circuit.
 
 - **2026-12-21 AP2.2 handoff** a7d8cf4 ap-capture-3 exited 0. 3472/3472 decoded color frames, 6 cue visits including restart. Studio-64.json and updated PDF sent with actual recording. Final perf 5196 running. rework_proof delivered ignored probe with four JPEGs, synthetic cam optional, lead will run after perf.
 
