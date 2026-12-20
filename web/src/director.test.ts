@@ -1193,3 +1193,24 @@ describe('Studio T9 document-only preset checks', () => {
     expect(d.peek()).toBe('spectrum')
   })
 })
+
+test('Studio T11 private rehearsal ignores manual cuts, file jumps, steps and preset cycling until Return', () => {
+  let presets = 0
+  const d = createDirector(playlist, { ...auto({ presets: 8 }), cueBpm: 240,
+    presetCount: () => 2, stepPreset: () => presets++ })
+  const cue: Cue = { scene: playlist[0], bars: 'hold' }
+  d.arm([cue], [cue], () => true, 'rehearsal')
+  d.update(0, ZERO_SYNC)
+  d.next()
+  d.cut(playlist[2])
+  d.jump(cue, true)
+  expect(d.pending()).toBe(false)
+  expect(d.update(8, ZERO_SYNC, true).from).toBe(playlist[0])
+  d.prev()
+  d.update(16, ZERO_SYNC)
+  expect(d.switches()).toBe(1)
+  expect(presets).toBe(0)
+  d.arm(null)
+  d.update(24, ZERO_SYNC)
+  expect(presets).toBe(1)
+})

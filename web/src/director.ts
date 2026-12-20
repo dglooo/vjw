@@ -64,7 +64,7 @@ export interface Director {
   intro(at: number | null): void
   /** A set's cues in place of the playlist, faded to from the first at the next update; the armed set again (an edit:
    *  the same cue objects) keeps the cue on stage. Null or none: back to the playlist, the scene on stage playing on. */
-  arm(cues: readonly Cue[] | null, authored?: readonly Cue[], beforeEntry?: () => boolean): void
+  arm(cues: readonly Cue[] | null, authored?: readonly Cue[], beforeEntry?: () => boolean, mode?: 'rehearsal'): void
   /** A manual Take by playable object identity. Null accepts it for the next update. Check again before entry. */
   take(of: Cue, check?: () => boolean): 'missing' | 'pending' | 'active' | 'invalid' | null
   pending(): boolean
@@ -149,6 +149,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   const shot: Shot = { from: playlist[0], to: null, mix: 0 }
   let cur = 0 // playlist index of the current scene (the incoming one during a fade), or the slot it left (setPlaylist)
   let hold = false
+  let rehearsal = false // private arm blocks navigation and automation independently of the operator’s Hold
   let step = 0 // ←/→ presses, applied on the next update
   let last: { now: number; bar: number } | null = null // the previous update
   let switchedAt = 0 // time of the last switch (the time rule) …
@@ -319,7 +320,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
             else begin(j, (now - at) / o.fallbackTransition, at, line, jumpNow ? 'timecode' : 'jump')
           }
         }
-      } else if (!shot.to && !hold) {
+      } else if (!shot.to && !hold && !rehearsal) {
         const a = o.auto()
         const timed = !cues && a.mode === 'seconds' // the playlist on the clock
         const n = length()
@@ -356,7 +357,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       if (!rejected && !automated && n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
         const len = sure ? 240 / sync.bpm : barS // s: a bar
         const near = !cues && mode === 'seconds' ? seconds - (now - switchedAt) <= len : length() - p <= 1
-        if (!shot.to && !hold && !(introEnd !== null && !cues && now < introEnd) && !near && now - firedAt > len && o.presetCount() > 1) o.stepPreset()
+        if (!shot.to && !hold && !rehearsal && !(introEnd !== null && !cues && now < introEnd) && !near && now - firedAt > len && o.presetCount() > 1) o.stepPreset()
       }
       presetQ = q
       last.now = now
@@ -364,10 +365,12 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       return shot
     },
     next() {
+      if (rehearsal) return
       take = null
       step++
     },
     prev() {
+      if (rehearsal) return
       take = null
       step--
     },
@@ -382,6 +385,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       return playlist[away(1)]
     },
     cut(id, at) {
+      if (rehearsal) return
       shot.from = id
       shot.to = null
       shot.mix = 0
@@ -399,7 +403,8 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     intro(at) {
       introEnd = at === null ? null : at + INTRO_BARS * barS
     },
-    arm(next, authored, beforeEntry) {
+    arm(next, authored, beforeEntry, mode) {
+      rehearsal = mode === 'rehearsal'
       if (!next?.length || !cues) {
         step = 0
         take = jumpTo = null
@@ -441,6 +446,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       playlist = next.map((c) => c.scene)
     },
     jump(of, now = false) {
+      if (rehearsal) return
       if (take) return // app still consumes this frame's file crossing
       jumpTo = of
       jumpNow = now
@@ -470,7 +476,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const queued = take ? cues.indexOf(take.of) : jumpTo ? cues.indexOf(jumpTo) : -1
       const timecode = waitsForTime() ? target((cur + 1) % cues.length) : null
       return {
-        phase: enter ? 'starting' : queued >= 0 ? 'queued' : timecode ? 'timecode' : hold ? 'hold' : shot.to ? 'fade' : 'ready',
+        phase: enter ? 'starting' : queued >= 0 ? 'queued' : timecode ? 'timecode' : hold || rehearsal ? 'hold' : shot.to ? 'fade' : 'ready',
         next: target(away(1)), timecode, queued: queued < 0 ? null : target(queued),
         drop: drop >= 0 ? target(drop) : cues[cur].onDrop ? 'unavailable' : null,
         skipped,

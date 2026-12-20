@@ -38,7 +38,7 @@ const fields = ['scene', 'bars', 'preset', 'transition', 'text', 'analysis', 'ti
 /** Canonical even after a save changes key order. Only called on arm or library notifications. */
 export const recipeKey = (authored: readonly Cue[], rows: number[]) => JSON.stringify([authored, rows], [...fields, 'cueId'])
 
-function wrong(x: unknown, has?: (id: SceneId) => unknown) {
+export function cueError(x: unknown, has?: (id: SceneId) => unknown) {
   if (!rec(x)) return 'not a cue'
   if (typeof x.scene !== 'string' || !x.scene) return 'no scene id'
   if (has && !has(x.scene)) return `scene ${x.scene}: not in the library`
@@ -73,7 +73,7 @@ export function parseSets(x: unknown, has: (id: SceneId) => unknown = () => true
     const cues: Cue[] = []
     const reject = (k: number, why: string) => dropped.push(`set "${s.name}", cue ${k + 1}: ${why}`)
     for (const [k, c] of (s.cues as Cue[]).entries()) {
-      const why = wrong(c, linked ? undefined : has)
+      const why = cueError(c, linked ? undefined : has)
       if (why) {
         reject(k, why)
         if (linked) return []

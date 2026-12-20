@@ -65,6 +65,8 @@ export interface UiSnapshot {
   camPoints: boolean
   ptsError: string | null
   armedSet: number | null // the set list's (ui/SetList.tsx): the armed set's index in library.sets(); null: the playlist plays
+  rehearsal: boolean // private Studio arm, including pending entry
+  rehearsalText?: boolean
   setWarning: string
   setMask: string // effective cue mask or pending release, sampled with the cue badge
   cue: string // its cue on stage as the bar reads it (setlist.ts readout), 4×/s; '' unarmed
@@ -85,7 +87,7 @@ let snap: UiSnapshot = {
   hold: false, recording: false, quality: '60-adaptive', scale: 1, drops: 0, compiling: null, debug: null, debugSync: null,
   panel: false, worldRev: 0, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
   editor: false, shader: false, cameras: [], camera: null, camLive: false, camVideo: true, camError: null, camFail: null,
-  clip: false, clipHint: false, muted: [], text: true, camOverlay: false, camLook: '', camPoints: false, ptsError: null, armedSet: null, setWarning: '', setMask: '', cue: '', browse: false,
+  clip: false, clipHint: false, muted: [], text: true, camOverlay: false, camLook: '', camPoints: false, ptsError: null, armedSet: null, rehearsal: false, setWarning: '', setMask: '', cue: '', browse: false,
   analysisView: false, autopilot: AUTOPILOT, due: Infinity, notice: null, profile: 'light', profilePicked: false, reactOff: [],
 }
 const subs = new Set<() => void>()
