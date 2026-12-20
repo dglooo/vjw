@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_scene_automation.md` — Frozen AP contracts, four software steps, capture probe and gate record, 2026-12-20.
+
 - `agents/creative-qa/qa_scene_automation.md` — Isolated existing eye orbit and texture evidence review, 2026-12-20.
 - `docs/VeeJay-Return-RU.pdf` — Two-page Russian mix diagnosis with four timed misses and level checks, 2026-12-20.
 

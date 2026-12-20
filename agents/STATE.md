@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 S5 AP1.1–2** points_matrix covered all steps. points_data + points_draw (Astra high) implementing disjoint §1 and §2 on 97151d0. Lead kept the optional linked drop loop separate in §4 after verifying the mix replay targets its five rows. New default Builder and example stay all color.
+- **2026-12-20 AP-L complete** points_plan mapped AP-T1–12 to four product steps and an ignored recorder. points_matrix rechecking coverage. Disjoint AP1.1 data and AP1.2 renderer worktrees ready at 97151d0.
+- **2026-12-20 AP-L** points_plan (Astra high) preparing the minimal staged integration, with isolated regression and capture probes. Source 97151d0. No change to 5173 or personal data.
 - **2026-12-20 AP-PQA** points_spikeqa passed the bounded technical spike. Retain C1–4 for integrated trials, Phaser texture changes are subtle. S3 creative user gate N/A for programmable controls on existing artwork as SB. Sent docs/VeeJay-Return-RU.pdf recording detector evidence. Next step S4 plan.
 - **2026-12-20 AP-P repeat** points_spike fixed 1×1 framebuffer read. ap-spike-2 at 00a4b71 exit 0, 480×270 simulated 30/60 Hz. Max axis step .05, mixed alpha .051, max three admissions, combined large steps zero, visible color and orbit. C1/C4 modeling only. points_spikeqa (Luna low) reviewing.
 - **2026-12-20 LC-WHY closed** points_signals traced all four remaining misses to post-kick rules. ap-why diagnostics on 00a4b71 exit 0. Hot and clip both detected a hat at 65.883 s in bin 5/4. No change to audio.
@@ -40,11 +43,14 @@
 - **2026-12-20 SB1.1 verified** 1390448 + builder_data 9475990. Lint/types/1804 and sb-data-1 exit 0. Per-composition storage preserves queued Take and four Sets, blocks invalid shared writes. profile-a1 A/B/A editor render p95 11.1/8.3/11.3ms and 2/0/5 late. Next integrated profile fix then parallel disjoint SB1.2 and SB1.3.
 - **2026-12-20 S2.3 profile** 1390448 verified 1794 + build and D1 after Learn exit. studio_draft investigating T16 in isolated work/studio-profile, disjoint from SB1.1. Baseline repeat 10s warm open 14/587 late vs 0/601 closed.
 - **2026-12-20 ST-C31 fix** studio_pads T13 followup 3cccd72. At 5640389 pads-toolbar-red proved Learn stayed active after popover close. pads-ui-2 now exits Learn and selects 49. studio-record-1 H264/AAC 1280×720, 219 synthetic camera frames, 213 decoded video frames, pending Next stopped. New T16 issue after enabling full inspector requires profile.
-- **2026-12-20 SB1.1** builder_data (Astra high) implementing one-cue composition snapshots and storage, isolated from MIDI at 5640389. Lead exercising studio-record-1 and performance follow-up.
-- **2026-12-20 SB-TC and ST-C31** Matrix coverage confirmed. c43a57e integrates banked MIDI with 1794 tests and build exit 0, pads-ui-1 verified synthetic Learn, 1/16/17/64 and blocked actions. Prior VS3 expectation corrected to distinguish exclusive Learn and all normal CC writes. Next SB1.1, recording and performance tests.
-- **2026-12-20 SB-P → SB-TC** builder_plan five steps with SB1.1 storage independent, SB1.2 and SB1.3 disjoint, then integrated rendering and UI. builder_matrix rechecking coverage. 906667e failed old VS3 CC test at midi.test.ts:272. Lead returned to studio_pads.
 
 ## TAIL
+
+- **2026-12-20 SB1.1** builder_data (Astra high) implementing one-cue composition snapshots and storage, isolated from MIDI at 5640389. Lead exercising studio-record-1 and performance follow-up.
+
+- **2026-12-20 SB-TC and ST-C31** Matrix coverage confirmed. c43a57e integrates banked MIDI with 1794 tests and build exit 0, pads-ui-1 verified synthetic Learn, 1/16/17/64 and blocked actions. Prior VS3 expectation corrected to distinguish exclusive Learn and all normal CC writes. Next SB1.1, recording and performance tests.
+
+- **2026-12-20 SB-P → SB-TC** builder_plan five steps with SB1.1 storage independent, SB1.2 and SB1.3 disjoint, then integrated rendering and UI. builder_matrix rechecking coverage. 906667e failed old VS3 CC test at midi.test.ts:272. Lead returned to studio_pads.
 
 - **2026-12-20 SB-T → SB-P** builder_matrix supplied 12 checks. builder_plan (Astra high) planning ST-D2 A integration and independent storage/render seams. Correct SB-T1 acceptance wording during coverage.
 

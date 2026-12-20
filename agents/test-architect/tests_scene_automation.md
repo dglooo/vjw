@@ -144,3 +144,23 @@ All proposed spike/integration probes are named but not yet implemented. Hardwar
 
 STATE entry: AP-T matrix written for picked A: 12 focused IDs, including C1–C4 and separate spike/integration probes.
 STATE entry: No tests executed; lead should review AP-T1–T12, then dispatch S3 spike with `ap-spike.mjs`.
+
+## §4 Coverage (S4)
+
+Compared with `agents/planner/plan_scene_automation.md` §§1–6, `AP-T1–T12` covers every planned step and acceptance mapping:
+
+| Plan step | Required evidence / checks | Matrix coverage | Verdict |
+|---|---|---|---|
+| AP1.1 Data and copies | bounds, allowlists, atomic rejects, deep copies, parser compatibility | AP-T1, AP-T5–6; implementation path `web/src/automation.ts`, `composition.ts`, `setlist.ts` | COVERED |
+| AP1.2 Native and stage controls | native defaults, C2 release, C3 luminance, flash budget | AP-T9; technical path `web/src/frame.ts`, `scenes/slitVision.ts`, `scenes/slitGaze.frag`, `scenes/stageMask.ts`, probe `ap-render.mjs` | COVERED |
+| AP1.3 Real playback | C1 epoch, held/missing input, C4 phase, cleanup, traces, perf | AP-T2–4, AP-T6, AP-T10; path `director.ts`, `programFrame.ts`, `app.ts`, `gl/live.ts`, probe `ap-runtime.mjs` | COVERED |
+| AP2.1 Studio and starters | editable points, rulers, labels, starter, audition, narrow UI | AP-T7–8, AP-T12; path `ui/SceneBuilder.tsx`, `ui/studio.css`, `composition.ts`, `setlist.ts`, `ui/SetList.tsx`, probe `ap-ui.mjs` | COVERED |
+| AP2.2 Delivery and regression | recording, export/import, old SB behavior, Russian handoff | AP-T11–12; probes `ap-capture.mjs`, `regress/sb-render.mjs`, `regress/sb-builder.mjs` | COVERED |
+| Lead checks | lint, typecheck, Vitest, build, exact ports/evidence, final reruns | AP-T12 and plan §6; all AP-T IDs remain unexecuted | COVERED (pending execution) |
+
+Acceptance mapping check: A1 → AP-T11–12; A2 → AP-T2–4,7–8,10; A3 → AP-T5,9; A4 → AP-T1,6,8,12; A5 → AP-T3–4,7,9–12; C1 → AP-T3; C2 → AP-T9; C3 → AP-T9,11; C4 → AP-T10,11. No missing acceptance was found. The plan supersedes the illustrative commands in §2: use its named paths, especially `ap-render.mjs` and `regress/*`.
+
+Verdict: **COVERED (no execution evidence yet; UNKNOWN until lead runs S4/S6 checks).**
+
+STATE entry: AP-T S4 coverage reviewed against AP-L §§1–6; all steps and A1–A5/C1–C4 map to existing IDs.
+STATE entry: No missing acceptance found; plan probe paths supersede illustrative matrix commands.
