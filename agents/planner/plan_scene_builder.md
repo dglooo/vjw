@@ -117,7 +117,7 @@ Lead fills statuses with actual evidence paths, SHA, commands and exit codes whe
 | S4 coverage | PASS | test-architect | tests_scene_builder.md §3 | — |
 | S5 CP1 | PASS | lead | §§1–4, sb-render-2, sb-capture-1 | — |
 | S5 CP2 | PASS | lead | §5, builder-f047f31, sb-builder-full3, pads-f047f31 | — |
-| S6 gates and AV QA | UNKNOWN | lead, tester | §6 | — |
+| S6 gates and AV QA | PASS | lead, tester | agents/tester/test_report_studio_builder.md §2 at 8b65afc, SB-T1–12. scratchpad/studio/builder-f047f31, lint, types, 1831 tests and build exit 0. ST-T16 remains open separately. | — |
 | S7 user | N/A | lead | Software scope and Tier S updates to existing controls, share real screenshots | — |
 
 ### §6a · Isolated playback recording

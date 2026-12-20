@@ -3,6 +3,15 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 AP-D ready** points_map confirmed the sole scoped stage FX and independent warp control. points_design recommends A, independent track per visual parameter. points_review (Astra high) challenging before pick.
+- **2026-12-20 Mix repeat** 8b65afc, scratchpad/studio/ap-mix-current, 60 Hz Auto/Mid trial.mjs + compare.mjs exit 0. Native 8/20, opt-in Return 16/20 at ±350 ms, first 0→3, five unmarked, median +247 ms. Automatic calibration labels. T16 closed as failed strict target, tracked in hardening. SB 12/12.
+- **2026-12-20 Studio S6** studio_av corrected 12/12 SB, 16 ST plus ST-T16 UNKNOWN. perf-final now complete, strict zero late fails closed 60/30 and cold 30. points_map checking AP-D stage and orbit limits. User asks what mix replay improved and why.
+- **2026-12-20 AP-R → AP-D** points_map found the existing colored path, reusable stage FX, shallow repeat copy and nested identity hazards. points_design (Astra high) comparing minimal mapping variants.
+- **2026-12-20 AP-A complete** points_signals identified hats/kick/snare after gain and apply(rx,src), mute and stale-tail risk. studio_av correcting previous report at 8b65afc with named tests and CP2.
+- **2026-12-20 A priority** User narrowed focus to mapping existing recognized audio elements to visual elements. Reuse stock engine, detectors, bindings, timeline. No new AI API or time system.
+- **2026-12-20 AP-R and AP-A** points_map (Sol high) scanning reuse in the current Studio and donor references. points_signals (Astra high) checking live detector output semantics, reset and non-light response. No detector changes.
+- **2026-12-20 A clarification** User means visual programming of the scene itself, within existing Studio. Persistence is just existing save. No separate programming product or mandatory file editing. Future AI authors the same automation points.
+- **2026-12-20 NEW A1–5** User supersedes photo-first example. Continuous colored SLIT II, automate eye rotation on hats then kick at timeline points including seconds, reuse for effects and structured future AI programs. No AI connection yet. Preserve old authored documents. Tier 3 software delta, own scene effect Tier S. Baseline 8b65afc on port 5173, perf-final in progress.
 - **2026-12-20 SB2.1 verified** builder_ui f05264a + f047f31. 1831 + build green. sb-builder-retain-red found a stale destination after replacement, sb-builder-full3 fixed, pads-f047f31 passed through D16. Shared finished UI, seven-page Russian PDF, sample 64 and video. Next final minute checks + S6 evidence correction.
 - **2026-12-20 ST-S6 initial** studio_av preliminary report is unaccepted. It missed perf-profile-long, mismatched ST-T5–14 evidence and miscounted pending IDs. Request exact ID review after final UI evidence with verbose gates. SB2.1 preflight test setup corrected to select the row before editing, 37 passed.
 - **2026-12-20 S6 Studio AV** studio_av (Luna low) reviewing Studio Set workflow and Builder CP1 evidence. cp1-draft-full repeats drops 18.352/44.880 and timers, prior 3 Sets intact. UI allows rehearsal and replacement independently of name collision. SB2.1 focused edit helpers in composition.ts approved.
@@ -34,17 +43,25 @@
 - **2026-12-20 S2.3 + SB-D2** studio_draft delivered 918ce5f after 390px and queue fixes, integrated a378661 gates green and full replay pending. builder_design responding to early SB-SK clock, preset validation, live photo and camera veto findings while review completes.
 - **2026-12-20 SB-D → SB-SK** builder_design recommends A, one embedded row and transient treatment, Director clock and 32-bar eyes example. builder_challenge (Astra high) reviewing §§2,4–8 before pick.
 - **2026-12-20 Studio evidence** 94026f3 perf-base-full 6×60s p95 1.4–2.2ms, 0 late closed, 1 per open run. Cold SLIT II 32.1ms, warm outlier 42.2ms. S2.3 1ef0ff9 desktop works but at 390 a warning moved the stage without resizing. bda5ebd in retest.
-- **2026-12-20 SB-R → SB-D** builder_map found VS3 banks, standalone VS2/MilkDrop generator scope, an idle/driven Clean Drop boundary and no literal Grid. Spec §3 requires explicit photo + timed Phaser and Grid. builder_design (Astra high) weighing one embedded compound cue vs expansion, preserving MIDI and transient camera.
-- **2026-12-20 SB-R** builder_map (Sol high) mapping B1–3 on 94026f3 including per-source presets, camera, clean mode and safe clip reuse. Scope supersedes prior deferral.
-- **2026-12-20 User expansion** Keep Studio, ALSO build an individual named scene from consecutive timed fragments, for example SLIT VISION eyes → Phaser and grid. Investigate common masks, effects and camera on VS2/VS3/MilkDrop. Prior deferral superseded. Separate second display still future.
-- **2026-12-20 S2.3** studio_draft (Astra high) implementing Set creation, detached draft and live controls at 94026f3 with Hold for new Studio rows. Separate Scene Builder research in parallel.
-- **2026-12-20 User confirmation** Considered authoring short fragments separately, then explicitly kept the Studio direction. Build a VJ Set from catalog scenes, launch and switch Back/Forward/exact position. Keep one-screen setup, clean second-screen output and separate nested composition editor out of this pass.
-- **2026-12-20 S2.2 verified** studio_workspace 9dc71f3 1786 tests + build and workspace-ui-2 green incl corrected labels. perf-smoke-1 passed safety checks, cold p95 2.0/2.5 ms, spike 26.9 ms, one late REC frame. Full T16 pending.
-- **2026-12-20 S2.2 interim** 4987278 lint/types/1786/build exit 0. workspace-ui-1 4 widths, one canvas, 8 stills and zero devices. Sent 1280. Visual review found crushed labels at 390 and unmarked active catalog at 1024. studio_workspace correcting before merge.
-- **2026-12-20 S2.2** studio_workspace (Astra high) implementing the dedicated operator workspace, program fitting, catalog, still scheduler and Chrome/perf probes from dbe2f9e. Next actual 1440/1280/1024/390 check, then draft editing.
-- **2026-12-20 S2.1 verified** studio_program 38ca69a, gates passed 1783 tests. program-ui-1 Chrome observed rehearsal, return, launch, Take, Stop, reload on fixture with zero persisted switch changes. Studio must call program.returnToPlaylist on exit, use store.rehearsal and exact saved references.
 
 ## TAIL
+
+- **2026-12-20 SB-R → SB-D** builder_map found VS3 banks, standalone VS2/MilkDrop generator scope, an idle/driven Clean Drop boundary and no literal Grid. Spec §3 requires explicit photo + timed Phaser and Grid. builder_design (Astra high) weighing one embedded compound cue vs expansion, preserving MIDI and transient camera.
+- **2026-12-20 SB-R** builder_map (Sol high) mapping B1–3 on 94026f3 including per-source presets, camera, clean mode and safe clip reuse. Scope supersedes prior deferral.
+
+- **2026-12-20 User expansion** Keep Studio, ALSO build an individual named scene from consecutive timed fragments, for example SLIT VISION eyes → Phaser and grid. Investigate common masks, effects and camera on VS2/VS3/MilkDrop. Prior deferral superseded. Separate second display still future.
+
+- **2026-12-20 S2.3** studio_draft (Astra high) implementing Set creation, detached draft and live controls at 94026f3 with Hold for new Studio rows. Separate Scene Builder research in parallel.
+
+- **2026-12-20 User confirmation** Considered authoring short fragments separately, then explicitly kept the Studio direction. Build a VJ Set from catalog scenes, launch and switch Back/Forward/exact position. Keep one-screen setup, clean second-screen output and separate nested composition editor out of this pass.
+
+- **2026-12-20 S2.2 verified** studio_workspace 9dc71f3 1786 tests + build and workspace-ui-2 green incl corrected labels. perf-smoke-1 passed safety checks, cold p95 2.0/2.5 ms, spike 26.9 ms, one late REC frame. Full T16 pending.
+
+- **2026-12-20 S2.2 interim** 4987278 lint/types/1786/build exit 0. workspace-ui-1 4 widths, one canvas, 8 stills and zero devices. Sent 1280. Visual review found crushed labels at 390 and unmarked active catalog at 1024. studio_workspace correcting before merge.
+
+- **2026-12-20 S2.2** studio_workspace (Astra high) implementing the dedicated operator workspace, program fitting, catalog, still scheduler and Chrome/perf probes from dbe2f9e. Next actual 1440/1280/1024/390 check, then draft editing.
+
+- **2026-12-20 S2.1 verified** studio_program 38ca69a, gates passed 1783 tests. program-ui-1 Chrome observed rehearsal, return, launch, Take, Stop, reload on fixture with zero persisted switch changes. Studio must call program.returnToPlaylist on exit, use store.rehearsal and exact saved references.
 
 - **2026-12-20 CP1 quick replay** 7d7097d. Legacy set.mjs exit 0, 429 frames p95 billed 1.1 ms, p95 interval 16.8 ms and two WAV drop switches at 18.331/44.898 s (cp1-quick). S2.1 proposes app.program, nullable Russian action errors, store.rehearsal.
 

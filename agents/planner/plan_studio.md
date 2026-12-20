@@ -129,7 +129,7 @@ Pilot §7.1–3 use file, analysis, playlist and control checks above. §7.4 use
 | S3 spike + user | N/A | lead | ST-PICK, operator controls only, no technical spike requested | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_studio.md §3 all six steps covered | — |
 | S6 gates | PASS | lead | scratchpad/studio/builder-f047f31, lint, tsc, 1831 Vitest + build exit 0 | — |
-| S6 AV QA | UNKNOWN | tester | pending | — |
+| S6 AV QA | FAIL | tester, lead | agents/tester/test_report_studio_builder.md §3, scratchpad/studio/perf-final/studio-perf.json at 8b65afc. T16 strict late-frame threshold missed. T1–15 and T17 passed. | — |
 | S7 user | N/A | lead | ST-PICK, no new scene art. T17 operator evidence reviewed separately | — |
 
 ### §8 S2.3 follow-up · T16 regression

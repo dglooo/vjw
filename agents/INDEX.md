@@ -2,10 +2,18 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/system-designer/design_scene_automation.md` — Scene mapping variants, parameter-specific response, score and time ownership, 2026-12-20.
+
+- `agents/research/research_donor_scene_automation.md` — Mapping surfaces in live program, SLIT II portrait and Studio transfer, 2026-12-20.
+
+- `agents/audio-dsp/dsp_scene_automation.md` — Existing drum signals, mute and seek semantics for visual mappings, 2026-12-20.
+
+- `thoughts/spec_scene_automation.md` — Sound-driven timeline points and all-color eyes example, 2026-12-20.
+
 - `docs/VeeJay-Studio-RU.pdf` — Illustrated Studio, Scene Builder, Set playback and MIDI guide in Russian with the VS3 factory bank list, 2026-12-20.
 - `docs/Studio-64.json` — Two independent 32-bar compositions for SLIT VISION II and VS3 Wisp, validated imported and captured at 174 BPM, 2026-12-20.
 
-- `agents/tester/test_report_studio_builder.md` — Studio and Scene Builder S6 evidence review, CP1 preliminary, update pending after SB2.1.
+- `agents/tester/test_report_studio_builder.md` — Studio and Scene Builder S6 at 8b65afc. SB-T1–12 pass. ST-T16 missed the zero-late target, 2026-12-20.
 
 - `agents/planner/plan_scene_builder.md` — Single-scene composition checkpoints, interfaces, evidence and gate record, 2026-12-20.
 
