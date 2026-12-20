@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework filter-blown** cc9ad26 Folded rails with a gated vermilion accent. Media-only branch uses direct blend, media is disabled by the current preamble. scratchpad/studio/rw-out-filter-blown warm billed p95 3 ms at 960×540. rw-check-filter-blown lint, types and 1848 tests green.
+- **2026-12-21 RW Filter / Abyss** rw_filter cc9ad26 uses folded slats, direct media mix when available. rw_abyss (Astra high) sculpts the aquatic pair without altering Wild Form. Keep Chase separate.
 - **2026-12-21 Rework beamers** d8b9a03 Three laser fans in moving haze, warm billed p95 down from 4.61 ms on this clip. scratchpad/studio/rw-out-beamers warm billed p95 2.92 ms at 960×540. rw-check-beamers lint, types and 1848 tests green.
 - **2026-12-21 RW milestone 11/29** All eleven Rework favourites locally merged, including DJ Inside fallback and synthetic. Original marks untouched. rw_beamers d8b9a03 received. rw_isobars (Astra high) working on dimensional contours. Next 18 marked scenes, retain all four trash flags.
 - **2026-12-21 Rework dj-inside** 225dae3 Vault geometry and refracted floor. Existing TD knobs adapted, history replaced. Fallback/synthetic, no late draws. scratchpad/studio/rw-out-dj-inside warm billed p95 5.91/6.9 ms at 960×540. rw-check-dj-inside lint, types and 1848 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 AP2.2 signal snapshots** points_capture fixed sampling, confirmed 9/9 older Builder runs. Requested bounded observation of natural kicks on hold as the file loops into a quiet lead-in. Updated Russian PDF delivered.
 - **2026-12-21 AP2.2 capture probe** ap-sb-ui-2 exited 0. Capture kept mutable signals and reported only the final level for every point. points_capture now reads per-draw cloned programStatus, with same assertions and track. Lead reviewed 8-page guide.
 - **2026-12-21 AP2.2 regression** points_capture completed sidebar label corrections. Legacy UI retest running. Capture #2 switched at 4.0165 s but kick hit assertion failed. Same agent auditing recorded hits and fixture before next lead run.
-- **2026-12-21 New commission after AP** User orders Rework presets with delegated artistic decisions. GET localhost:5173/__marks and web/scene-marks.json list 29 IDs, including four also trashed and eleven also favourites. Retain all flags. Stage work after AP. AP2.2 capture retry at 5197 after text timing fix, builder probe selector correction underway.
-- **2026-12-21 AP2.1 verified** 59e8f20 + 3bea3f2. 1848 tests lint/types/build and paired 5193/4 UI probes exit 0. Both layouts confirmed. Keep tiny portrait preview limitation visible. Next real recording and final AP+SB checks.
 
 ## TAIL
+
+- **2026-12-21 New commission after AP** User orders Rework presets with delegated artistic decisions. GET localhost:5173/__marks and web/scene-marks.json list 29 IDs, including four also trashed and eleven also favourites. Retain all flags. Stage work after AP. AP2.2 capture retry at 5197 after text timing fix, builder probe selector correction underway.
+
+- **2026-12-21 AP2.1 verified** 59e8f20 + 3bea3f2. 1848 tests lint/types/build and paired 5193/4 UI probes exit 0. Both layouts confirmed. Keep tiny portrait preview limitation visible. Next real recording and final AP+SB checks.
 
 - **2026-12-21 AP2.1 UI** points_ui fixed TS/lint, live reading and narrow reach. Both editing and playback passed dual viewport on 5a1dd10. Final adjustment 3bea3f2 shifts phone source readout, rightmost labels and Escape. Running ap-ui-4 and next ap-edit-4.
 
