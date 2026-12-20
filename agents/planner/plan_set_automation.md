@@ -16,7 +16,7 @@ Basis in `thoughts/spec_set_automation.md` §§1–3, `thoughts/spec_veejay_wiza
 ## Steps
 §3. One fresh frontend-coder worktree per step, serial integration after green gates. Paths below relative to web/src. Each step includes its colocated tests and necessary wiring. Ask graphify before code reads. For every step the lead runs `npm run lint && npm run typecheck && npm test -- --maxWorkers=4` from web/ and the listed Chrome check. Record SHA, command, exit, counts and evidence. No new packages or donor copies.
 
-### §3.1 [ ] S1.1 · Set model and Director · no dependency
+### §3.1 [x] S1.1 · Set model and Director · no dependency
 Invoke the `ponytail` skill (full) before writing code.
 
 - Modify setlist.ts, library.ts and director.ts. Preserve legacy parsing and store optional id, onDrop, mask and stageFx through copies. Omission means no link, session mask and untreated output. Validate existing concrete modes, scanlines/vignette, next or a single cueId reference. Reject present nulls. Check authored links before availability. Reject a malformed linked Set as a unit with Set, row and field. Preserve other Sets and legacy dropped-row diagnostics.
@@ -78,5 +78,6 @@ For R6 show a local Video file with overlay, custom centered full rectangle, sof
 | S3 spike + user | N/A | lead | Playback extension. No technical spike indicated in §4. The separate Tier S looks are in 0a24bb2 | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_set_automation.md §5 covered T1–T12. Execution pending | — |
 | S5 per-step gates | UNKNOWN | lead | — | — |
+| S1.1 | PASS | lead | 1c7aa87 + db8be03. See scratchpad/liveframes/integration-set-playback and set-s11-legacy. Lint, types, 1,721 tests and legacy reload, arm, Next exited 0. | — |
 | S6 gates + AV QA | UNKNOWN | lead, tester | — | — |
 | S7 user | N/A | lead | Playback controls in the existing Set UI. See thoughts/spec_set_automation.md §3 | — |

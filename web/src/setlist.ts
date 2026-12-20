@@ -8,31 +8,46 @@
 import type { SceneId } from './doc'
 import { move } from './edit'
 import { adjustForSource } from './editor/dnd'
+import { maskModes } from './scenes/stageMask'
 
-export interface Cue { scene: SceneId; preset?: string; bars: number | 'hold'; transition?: string; text?: boolean; analysis?: boolean; time?: number }
+export interface Cue {
+  scene: SceneId; preset?: string; bars: number | 'hold'; transition?: string; text?: boolean; analysis?: boolean; time?: number
+  id?: string
+  onDrop?: 'next' | { cueId: string }
+  mask?: typeof maskModes[number]
+  stageFx?: 'scanlines' | 'vignette'
+}
 export interface SetList { name: string; cues: Cue[] }
 /** The lengths the Set menu offers, in bars (a file may hold any whole number). */
 export const BARS = [1, 2, 4, 8, 16, 32, 64]
 
 const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const name = (x: unknown) => x === undefined || (typeof x === 'string' && x !== '')
+const validId = (x: unknown) => typeof x === 'string' && x.trim() !== ''
+const fields = ['scene', 'bars', 'preset', 'transition', 'text', 'analysis', 'time', 'id', 'onDrop', 'mask', 'stageFx'] as const
 
-/** Why `x` is no cue (`has`: whether its scene is there); null: it is one. */
-function wrong(x: unknown, has: (id: SceneId) => unknown) {
+/** Canonical even after a save changes key order. Only called on arm or library notifications. */
+export const recipeKey = (authored: readonly Cue[], rows: number[]) => JSON.stringify([authored, rows], [...fields, 'cueId'])
+
+function wrong(x: unknown, has?: (id: SceneId) => unknown) {
   if (!rec(x)) return 'not a cue'
   if (typeof x.scene !== 'string' || !x.scene) return 'no scene id'
-  if (!has(x.scene)) return `scene ${x.scene}: not in the library`
+  if (has && !has(x.scene)) return `scene ${x.scene}: not in the library`
   if (x.bars !== 'hold' && !(Number.isInteger(x.bars) && (x.bars as number) >= 1)) return `bars ${JSON.stringify(x.bars)}: a whole number ≥ 1 or "hold"`
   if (!name(x.preset)) return 'preset: not a name'
   if (!name(x.transition)) return 'transition: not an id'
   for (const k of ['text', 'analysis']) if (x[k] !== undefined && typeof x[k] !== 'boolean') return `${k} ${JSON.stringify(x[k])}: true, false or absent`
   if (x.time !== undefined && !(typeof x.time === 'number' && x.time >= 0 && x.time < Infinity)) return `time ${JSON.stringify(x.time)}: seconds ≥ 0 or absent`
+  if ('id' in x && !validId(x.id)) return 'id: expected a nonempty string'
+  const action = x.onDrop
+  if ('onDrop' in x && action !== 'next' && !(rec(action) && Object.keys(action).length === 1 && validId(action.cueId))) return 'onDrop: expected next or { cueId }'
+  if ('mask' in x && !maskModes.some((m) => m === x.mask)) return 'mask: unknown mode'
+  if ('stageFx' in x && x.stageFx !== 'scanlines' && x.stageFx !== 'vignette') return 'stageFx: expected scanlines or vignette'
   return null
 }
 
-/** The sets of a stored, filed or baked value (the trust boundary). A set with no name or no cue list is left out, and
- *  so is a bad cue (one on a scene `has` says no to too: library.ts load), each with its reason in `dropped`. A cue
- *  keeps its own keys only. */
+/** Linked recipes are atomic. Keep missing scenes for rearm and resolve their links at playback only.
+ *  Legacy lists still drop individual bad or absent rows. */
 export function parseSets(x: unknown, has: (id: SceneId) => unknown = () => true): { sets: SetList[]; dropped: string[] } {
   const dropped: string[] = []
   const sets = (Array.isArray(x) ? x : []).flatMap((s: unknown, i): SetList[] => {
@@ -44,15 +59,35 @@ export function parseSets(x: unknown, has: (id: SceneId) => unknown = () => true
       dropped.push(`set "${s.name}": no cue list`)
       return []
     }
-    const cues = s.cues.flatMap((c: unknown, k): Cue[] => {
-      const why = wrong(c, has)
+    const linked = s.cues.some((c: unknown) => rec(c) && ('id' in c || 'onDrop' in c))
+    const ids = new Set<string>()
+    const cues: Cue[] = []
+    const reject = (k: number, why: string) => dropped.push(`set "${s.name}", cue ${k + 1}: ${why}`)
+    for (const [k, c] of (s.cues as Cue[]).entries()) {
+      const why = wrong(c, linked ? undefined : has)
       if (why) {
-        dropped.push(`set "${s.name}", cue ${k + 1}: ${why}`)
+        reject(k, why)
+        if (linked) return []
+        continue
+      }
+      if (c.id) {
+        if (ids.has(c.id)) {
+          reject(k, 'id: duplicate')
+          return []
+        }
+        ids.add(c.id)
+      }
+      const cue: Cue = { scene: c.scene, bars: c.bars }
+      for (const f of fields) if (c[f] !== undefined) Object.assign(cue, { [f]: c[f] })
+      cues.push(cue)
+    }
+    if (linked) for (const [k, c] of cues.entries()) {
+      const dest = c.onDrop
+      if (typeof dest === 'object' && (c.id === dest.cueId || !ids.has(dest.cueId))) {
+        reject(k, c.id === dest.cueId ? 'onDrop: self reference' : 'onDrop: missing cueId')
         return []
       }
-      const { scene, preset, bars, transition, text, analysis, time } = c as Cue
-      return [{ scene, bars, ...(preset && { preset }), ...(transition && { transition }), ...(text !== undefined && { text }), ...(analysis !== undefined && { analysis }), ...(time !== undefined && { time }) }]
-    })
+    }
     return [{ name: s.name, cues }]
   })
   return { sets, dropped }
@@ -96,6 +131,45 @@ export function reorder(cues: readonly Cue[], from: number, at: number) {
   const out = [...cues]
   move(out, from, adjustForSource(at, from))
   return out
+}
+
+function freshId(cues: readonly Cue[]) {
+  const taken = new Set(cues.map((c) => c.id))
+  let n = 1
+  while (taken.has(String(n))) n++
+  return String(n)
+}
+
+/** Row indices are authored, zero-based. Off removes the field. */
+export function targetDrop(cues: readonly Cue[], from: number, to: number | 'next' | null) {
+  const out = [...cues]
+  const cue = { ...out[from] }
+  if (to === null) delete cue.onDrop
+  else if (to === 'next') cue.onDrop = to
+  else {
+    if (from === to || !out[to]) throw new RangeError('Invalid drop destination')
+    if (!out[to].id) out[to] = { ...out[to], id: freshId(cues) }
+    cue.onDrop = { cueId: out[to].id! }
+  }
+  out[from] = cue
+  return out
+}
+
+export function duplicateCue(cues: readonly Cue[], index: number) {
+  return cues.toSpliced(index + 1, 0, { ...cues[index], id: freshId(cues) })
+}
+
+export function deleteCue(cues: readonly Cue[], index: number) {
+  const { id } = cues[index]
+  let cleared = 0
+  const rest = cues.toSpliced(index, 1).map((c) => {
+    if (typeof c.onDrop !== 'object' || c.onDrop.cueId !== id) return c
+    const copy = { ...c }
+    delete copy.onDrop
+    cleared++
+    return copy
+  })
+  return { cues: rest, cleared }
 }
 
 /** The bar's line for the armed set's cue `i` (from 0) of `n`: `cue 3 / 12 · 7 bars left`, `left` Infinity: a hold;
