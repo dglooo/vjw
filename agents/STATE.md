@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework wireform** 41f8374 Seven shapes retained, dimensional framing and pearl ribs on travelling mesh. Higher vertex size (16 vs 11 floats). scratchpad/studio/rw-out-wireform warm billed p95 3.29 ms at 960×540. rw-check-wireform lint, types and 1848 tests green.
+- **2026-12-21 RW Wireform and PLUS** rw_wire finished 41f8374. Testing its new perspective and morph. rw_plus (Astra high) working independently on kinetic type from PLUS signs. No shared file.
+- **2026-12-21 RW Vortex** rw_vortex (Astra high) addressing edge-on collapse while preserving particle dynamics. First two before/after pairs ready as rw-review/01-Cuts.jpg.
 - **2026-12-21 Rework circuit-bending** 30db898 PCB corridor, opening octagonal gate and high-band copper trace motion. scratchpad/studio/rw-out-circuit-bending-2 warm billed p95 2.73 ms at 960×540. rw-check-circuit-bending-2 lint, types and 1848 tests green.
 - **2026-12-21 RW Circuit high band** rw_circuit 30db898 restores syn_HighLevel to trace bends with no test changes. Lead rerunning. Baseline all 29 confirmed, Stars effectively black (1–13 of 3600 lit samples), Emerald Gate high GPU estimate.
 - **2026-12-21 RW Circuit correction** 1846/1848 passed, both failures in bound syn_HighLevel contract. Merge aborted on 2ee7f56. rw_circuit restoring the high response in shader.
@@ -40,11 +43,14 @@
 - **2026-12-20 S5 AP1.1–2** points_matrix covered all steps. points_data + points_draw (Astra high) implementing disjoint §1 and §2 on 97151d0. Lead kept the optional linked drop loop separate in §4 after verifying the mix replay targets its five rows. New default Builder and example stay all color.
 - **2026-12-20 AP-L complete** points_plan mapped AP-T1–12 to four product steps and an ignored recorder. points_matrix rechecking coverage. Disjoint AP1.1 data and AP1.2 renderer worktrees ready at 97151d0.
 - **2026-12-20 AP-L** points_plan (Astra high) preparing the minimal staged integration, with isolated regression and capture probes. Source 97151d0. No change to 5173 or personal data.
-- **2026-12-20 AP-PQA** points_spikeqa passed the bounded technical spike. Retain C1–4 for integrated trials, Phaser texture changes are subtle. S3 creative user gate N/A for programmable controls on existing artwork as SB. Sent docs/VeeJay-Return-RU.pdf recording detector evidence. Next step S4 plan.
-- **2026-12-20 AP-P repeat** points_spike fixed 1×1 framebuffer read. ap-spike-2 at 00a4b71 exit 0, 480×270 simulated 30/60 Hz. Max axis step .05, mixed alpha .051, max three admissions, combined large steps zero, visible color and orbit. C1/C4 modeling only. points_spikeqa (Luna low) reviewing.
-- **2026-12-20 LC-WHY closed** points_signals traced all four remaining misses to post-kick rules. ap-why diagnostics on 00a4b71 exit 0. Hot and clip both detected a hat at 65.883 s in bin 5/4. No change to audio.
 
 ## TAIL
+
+- **2026-12-20 AP-PQA** points_spikeqa passed the bounded technical spike. Retain C1–4 for integrated trials, Phaser texture changes are subtle. S3 creative user gate N/A for programmable controls on existing artwork as SB. Sent docs/VeeJay-Return-RU.pdf recording detector evidence. Next step S4 plan.
+
+- **2026-12-20 AP-P repeat** points_spike fixed 1×1 framebuffer read. ap-spike-2 at 00a4b71 exit 0, 480×270 simulated 30/60 Hz. Max axis step .05, mixed alpha .051, max three admissions, combined large steps zero, visible color and orbit. C1/C4 modeling only. points_spikeqa (Luna low) reviewing.
+
+- **2026-12-20 LC-WHY closed** points_signals traced all four remaining misses to post-kick rules. ap-why diagnostics on 00a4b71 exit 0. Hot and clip both detected a hat at 65.883 s in bin 5/4. No change to audio.
 
 - **2026-12-20 AP-P RED** points_spike delivered isolated real shader and modeled epoch/fade probe. Lead ran ap-spike-1 at 00a4b71. Both rates reported zero movement. Same agent investigating probe. AP-WHY diagnostics traced an additional hat in both +6 dB runs.
 
