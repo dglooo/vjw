@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { SceneId } from '../doc'
 import { live, panel } from '../gl/live'
 import { store } from '../store'
+import { directionModeLabel } from '../ui/editorLabels'
 import { directionInstructions } from '../world/direction'
 import type { WorldControl } from '../world/native'
 import type { WorldSpec } from '../world/spec'
@@ -16,11 +17,6 @@ function prompt(request: { anchors: string[]; crossing: number[] | null }) {
     : 'Open wide and low. Track sideways, then push in for a close shot of the lead. Keep the subject in frame.'
   return [move, 'Use phrase8 for one eight-bar take in 4/4.', directionInstructions, JSON.stringify(request)].join('\n')
 }
-
-export const directionModeLabel = {
-  Manual: 'Вручную', Preroll: 'Подготовка', Armed: 'Ожидание старта', Take: 'Дубль',
-  Held: 'Остановлено', Return: 'Возврат', Travel: 'Переход',
-} as const
 
 type Props = { id: SceneId; layer: number; control: WorldControl; spec: WorldSpec; busy: boolean; muted: boolean }
 

@@ -46,3 +46,8 @@ export function paramLabel(label: string) {
   const key = label.toLowerCase()
   return Object.hasOwn(paramsRu, key) ? paramsRu[key] : label
 }
+
+export const directionModeLabel = {
+  Manual: 'Вручную', Preroll: 'Подготовка', Armed: 'Ожидание старта', Take: 'Дубль',
+  Held: 'Остановлено', Return: 'Возврат', Travel: 'Переход',
+} as const

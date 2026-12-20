@@ -5,9 +5,10 @@ import { stage } from '../gl/engine'
 import { live, panel } from '../gl/live'
 import { store } from '../store'
 import { edits } from '../undo'
+import { directionModeLabel } from '../ui/editorLabels'
 import { duplicateInstance, type Vec3, type WorldFinish, type WorldInstance, type WorldPlace, type WorldSpec } from '../world/spec'
 import { localModel } from '../worldAssets'
-import { directionModeLabel, WorldDirection } from './WorldDirection'
+import { WorldDirection } from './WorldDirection'
 
 const places = { city: 'Город', mountain: 'Горы', planet: 'Планета' } as const
 const finishLabels: Record<WorldFinish['kind'], string> = { chrome: 'Хром', copper: 'Медь', obsidian: 'Обсидиан' }
