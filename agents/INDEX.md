@@ -4,7 +4,7 @@
 
 - `agents/tester/test_report_camera_frames.md` — Camera frame editor, S6 independent AV evidence and release decision, 2026-12-20.
 
-- `agents/research/_adhoc/rave_references_2026-12-20.md` — User concert films, 88 timecoded frames and five ordered scenes, 2026-12-20.
+- `agents/research/_adhoc/rave_references_2026-12-20.md` — User concert films, 88 timecoded frames and five ordered scenes, 2026-12-20. See the local `scratchpad/liveframes/VeeJay-Showcase/README.md` for clips 01–10, the shared mask, SLIT VISION presets and the Gaze portrait prompt.
 
 - `agents/planner/plan_camera_frames.md` — Approved camera inspector implementation, Chrome checks and gate record, 2026-12-20.
 
