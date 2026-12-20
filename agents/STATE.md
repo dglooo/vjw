@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework vortex** ec05413 Braided particle arms with persistent open center, bounded camera. All four main views nonblank. scratchpad/studio/rw-out-vortex warm billed p95 3.62 ms at 960×540. rw-check-vortex lint, types and 1848 tests green.
+- **2026-12-21 RW Vortex and Logik** rw_vortex ec05413 ready with three particle arms. Checking in Chrome. rw_logik (Astra high) treating PRIMITIV_logik as a layered optical sculpture without modifying Type or Chroma.
 - **2026-12-21 Rework wireform** 41f8374 Seven shapes retained, dimensional framing and pearl ribs on travelling mesh. Higher vertex size (16 vs 11 floats). scratchpad/studio/rw-out-wireform warm billed p95 3.29 ms at 960×540. rw-check-wireform lint, types and 1848 tests green.
 - **2026-12-21 RW Wireform and PLUS** rw_wire finished 41f8374. Testing its new perspective and morph. rw_plus (Astra high) working independently on kinetic type from PLUS signs. No shared file.
 - **2026-12-21 RW Vortex** rw_vortex (Astra high) addressing edge-on collapse while preserving particle dynamics. First two before/after pairs ready as rw-review/01-Cuts.jpg.
@@ -41,10 +43,12 @@
 - **2026-12-20 AP1.1 passed** points_data 0aa7079. ap-data-0aa7079 lint/types/1837, ap-data-1 Chrome exit 0. points_draw 7dc1f63 passed AP-T9 and ap-render-preflight on its own branch. ap-render-early expected ROOT to match cwd. Next serial AP1.2 integration.
 - **2026-12-20 AP1.1 RED** Lead ran npm test -- src/composition.test.ts src/setlist.test.ts -t AP-T1 at 97151d0 plus two tests. Both failed as expected on shared nested points and unchanged recipeKey, scratchpad/studio/ap-t1-red. Coder proceeding.
 - **2026-12-20 S5 AP1.1–2** points_matrix covered all steps. points_data + points_draw (Astra high) implementing disjoint §1 and §2 on 97151d0. Lead kept the optional linked drop loop separate in §4 after verifying the mix replay targets its five rows. New default Builder and example stay all color.
-- **2026-12-20 AP-L complete** points_plan mapped AP-T1–12 to four product steps and an ignored recorder. points_matrix rechecking coverage. Disjoint AP1.1 data and AP1.2 renderer worktrees ready at 97151d0.
-- **2026-12-20 AP-L** points_plan (Astra high) preparing the minimal staged integration, with isolated regression and capture probes. Source 97151d0. No change to 5173 or personal data.
 
 ## TAIL
+
+- **2026-12-20 AP-L complete** points_plan mapped AP-T1–12 to four product steps and an ignored recorder. points_matrix rechecking coverage. Disjoint AP1.1 data and AP1.2 renderer worktrees ready at 97151d0.
+
+- **2026-12-20 AP-L** points_plan (Astra high) preparing the minimal staged integration, with isolated regression and capture probes. Source 97151d0. No change to 5173 or personal data.
 
 - **2026-12-20 AP-PQA** points_spikeqa passed the bounded technical spike. Retain C1–4 for integrated trials, Phaser texture changes are subtle. S3 creative user gate N/A for programmable controls on existing artwork as SB. Sent docs/VeeJay-Return-RU.pdf recording detector evidence. Next step S4 plan.
 

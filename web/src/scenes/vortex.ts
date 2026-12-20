@@ -1,45 +1,25 @@
-// Vortex (plan_scenes_wave3.md S3.2, CP3): TD's force look — 32k GPU points as a tilted 3D disc (the plan's
-// 65536 billed over the 5 ms gate on dubstep; the step's lever). Each
-// point's state (tfPoints, the swarm's) is its position and velocity in the disc plane; the velocity
-// relaxes toward the force field: a tangential spin with the 1/√r (Keplerian) falloff, an inward pull
-// scaled by the drop's novaPull envelope (negative: the blast out; > 1: the re-accretion; 1: settled),
-// and a curl noise ∝ spin (the reese stirs the wells into vortices); the kick's burst is a radial push.
-// A point consumed by the core (or flung past the rim) respawns on the rim — the zero-state "new" trick:
-// a fresh point is seeded inside the disc, so a tile's still is the settled disc. Render only:
-// z = per-point hash × a thickness that thins with r, through gl/view.ts's orbitVP (pitch .17 turns, the
-// yaw's saw orbits). The draw is the swarm's: additive sprites into a persistent half-float trail
-// (trailKeep), the shared bloom, particles' tone map. No input brightens the frame on a hit: the burst
-// and the nova move points, the sparkle is zero-mean, the deposit is ÷ size.
+// Vortex (plan_scenes_wave3.md S3.2, CP3). The transform feedback pass follows points along
+// three braided streams. Their inner ends curl into a faster ring around an open throat.
+// The tilted disc orbits in XZ so the camera always sees into the well. Burst and nova deform
+// the flow without adding light. Additive trails, bloom and tone map are the swarm's.
 // Look: TD SN/POP forcePOP ex1 + forceradialPOP ex1–2 (radial + spiral forces with falloff: "gravitational
 // wells to chaotic vortexes"), particlePOP ex1, trailPOP ex1 (studied, rewritten). No third-party code
-// beyond points.ts's NOISE/HASH (webgl-noise, MIT) and twgl's m4.
+// beyond points.ts's HASH (webgl-noise, MIT) and twgl's m4.
 import { bindFramebufferInfo, createProgramInfo, type ProgramInfo } from 'twgl.js'
 import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { FOCAL, orbitVP } from '../gl/view'
 import { COMPOSITE_FS, LINEAR_FS } from './particles'
-import { HASH, NOISE, tfPoints } from './points'
+import { HASH, tfPoints } from './points'
 import { trailKeep } from './scope'
 
-const N = 32768 // knob: point count: the plan's 65536 billed 4.98 dnb / 5.19 dub (+flash) — over the 5 ms gate on
-// dubstep, so the step's lever fired (N 32768; the snoise-per-point TF pass is the cost)
+const N = 32768 // CP3 budget after the original 65536-point pass exceeded 5 ms on dubstep
 /** The point count: N on the stage, N/16 for a `size` (a tile, the swarm's 4096-of-65536 ratio). */
 export const vortexN = (size?: readonly [number, number]) => (size ? 2048 : N)
-const CORE = 0.18 // knob: r inside this the point is consumed by the well and respawns on the rim
-const RIM = 1.0 // knob: the respawn radius, scene units: the disc's outer rim (1.5 bled every yaw; 1.15 let the
-//   perspective stretch the near side into a hot band at the spin-up — the disc stays in frame at every orbit phase)
-const TS = 0.5 // knob: the spin's gain: v_t = spin·TS/√r — at spin .4 the rim orbits in ≈ 30 s, at 2.5 in ≈ 5 s
-const PR = 0.25 // knob: the pull's gain: the rest infall = pull·PR scene units/s (rim → core in ≈ 5.5 s)
-const CURL = 0.3 // knob: the curl-noise share of the field, ∝ spin: the reese stirs the wells
-const RELAX = 2 // knob: 1/s — the velocity's relaxation toward the field (stable at any frame time)
-const BURST_K = 0.5 // knob: the kick's radial push, u/s² per unit of burst (the kick period is shorter than the
-//   relaxation, so the push is a force, not an impulse: the mean swell = BURST_K·burst·duty/RELAX — kept ≈ the infall)
-const TH = 0.35 // knob: the disc's central half-thickness, thinning to 0 at the rim
-const SIZE = 2.2 // knob: px on a REF_H stage (wireform's corners' class; no `size` input in the contract)
-const GAIN = 0.48 // knob: one point's deposit ÷ its size (× 65536/32768 of 0.32: the halved count keeps the settled
-// disc's trail coverage; the drop's spin-up + long trails must stay mid-range, not crush)
-const GLOW = 3 // knob: the bloom strength (the swarm's / creatures')
+const SIZE = 3.6 // sprite diameter at REF_H
+const GAIN = 0.21 // deposit at the default 60 Hz trail
+const GLOW = 2.2
 const REF_H = 1117 // the point size's reference height (creatures')
 const TAU = Math.PI * 2
 
@@ -58,61 +38,65 @@ export function novaPull(age: number): number {
   return 1 - BLAST * (1 - ss(0, 0.35, u)) + REGAIN * ss(0.35, 0.8, u) * (1 - ss(0.8, 1, u))
 }
 
-// Scene units, the disc plane (the camera orbits it): y −1..1, x by the aspect. One pass integrates
-// (transform feedback) and draws, as the swarm's.
 const VS = `#version 300 es
-in vec4 state; // pos.xy, vel.xy — the disc plane
+in vec4 state; // stream progress, radial speed, spin angle, elastic displacement
 out vec4 stateOut;
 out vec3 vColor;
 uniform mat4 uVP;
-uniform float uDt, uTime, uPx, uSize, uSpin, uPull, uNova, uBurst, uHue, uSparkle;
-${NOISE}${HASH}
+uniform float uDt, uTime, uPx, uSize, uSpin, uPull, uNova, uBurst, uHue, uSparkle, uDeposit, uFit;
+${HASH}
 const float FOCAL = ${FOCAL.toFixed(9)};
-const float CORE = ${CORE.toFixed(2)}, RIM = ${RIM.toFixed(2)};
 vec3 hsv(float h, float s) { return mix(vec3(1.0), clamp(abs(fract(h + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0), s); }
 void main() {
   uint id = uint(gl_VertexID);
-  float r1 = hash(id), r2 = hash(id + 0x9e3779b9u);
-  uint seed = mixu(id + floatBitsToUint(uTime)); // a respawn's angle varies per frame: no stripes in a nova blast
-  vec2 p = state.xy, v = state.zw;
-  float r = length(p);
-  if (state == vec4(0.0)) {
-    float a = 6.2831853 * hash(seed); // new: inside the disc (uniform in area), at rest — a tile's still is the settled disc
-    p = vec2(cos(a), sin(a)) * mix(CORE + 0.1, RIM - 0.08, sqrt(hash(seed + 1u)));
-    v = vec2(0.0);
-    r = length(p);
-  } else if (r < CORE || r > RIM) {
-    float a = 6.2831853 * hash(seed + 7u); // consumed by the well (or flung past the rim): back on the rim, at rest
-    p = vec2(cos(a), sin(a)) * RIM * (0.9 + 0.1 * r2); // a band, not a hairline: the respawns of one frame do not bunch
-    v = vec2(0.0);
-    r = length(p);
+  float seed = hash(id + 1u);
+  float grain = hash(id + 0x9e3779b9u);
+  float side = 2.0 * hash(id + 0x632be5abu) - 1.0;
+  float lift = 2.0 * hash(id + 0x7feb352du) - 1.0;
+  bool lip = id % 9u == 0u;
+  bool dust = grain < 0.23;
+
+  // Smooth the impulse in space too. The inner braid responds before the outer veil.
+  float target = 0.13 * uBurst - 0.31 * uPull * uNova;
+  float velocity = mix(state.y, target, 1.0 - exp(-6.0 * uDt));
+  float travel = fract(state.x + velocity * uDt * (0.78 + 0.44 * grain));
+  float spin = mod(state.z + uDt * uSpin * (lip ? 1.9 : 0.48), 6.2831853);
+  float push = mix(state.w, 0.075 * uBurst + 0.052 * (1.0 - uNova), 1.0 - exp(-17.0 * uDt));
+  stateOut = vec4(travel, velocity, spin, push);
+
+  float t = fract(seed + travel);
+  float inward = 1.0 - t;
+  float arm = float((id / 9u) % 3u) * 2.0943951;
+  float lane = float((id / 27u) % 5u) - 2.0;
+  float braid = 9.0 * t + 1.256637 * lane + arm - spin;
+  float twist = inward * (1.9 + 3.75 * inward);
+  float a = spin + arm + twist + 0.17 * lane + 0.18 * sin(braid);
+  a += side * (dust ? 1.03 : 0.064) + 2.8 * push * inward;
+  float r = 0.36 + t * (0.76 + 0.075 * cos(arm + spin)) + push * (0.58 + 0.41 * sin(3.14 * t));
+  float h = (0.03 + 0.1 * t) * (cos(braid) + lift * (dust ? 1.35 : 0.19));
+  float fade = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.8, 1.0, t));
+
+  // A continuous folded inner edge anchors the silhouette even when infall reverses.
+  if (lip) {
+    a = spin + seed * 6.2831853;
+    r = 0.328 + 0.57 * push + 0.053 * side * side + 0.009 * sin(a * 4.0 - spin);
+    h = 0.022 * side + 0.011 * lift;
+    fade = 0.54;
   }
-  vec2 rhat = p / max(r, 1e-3);
-  // The field: the tangential spin, the 1/√r falloff (the inner points orbit faster, as a Keplerian disc);
-  // the inward pull × the drop's nova envelope (negative: the blast out); the curl of a wide noise field,
-  // ∝ spin: the reese stirs the wells into vortices.
-  vec3 g;
-  snoise(vec3(p * 1.1, uTime * 0.1), g);
-  vec2 vf = vec2(-rhat.y, rhat.x) * uSpin * ${TS.toFixed(2)} / sqrt(max(r, CORE))
-          - rhat * uPull * uNova * ${PR.toFixed(2)}
-          + vec2(g.y, -g.x) * uSpin * ${CURL.toFixed(2)};
-  v += (vf - v) * (1.0 - exp(-${RELAX.toFixed(1)} * uDt)); // the relaxation: stable at any frame time
-  v += rhat * uBurst * ${BURST_K.toFixed(1)} * uDt; // the kick's radial push (a force: the field pulls it back)
-  p += v * uDt;
-  stateOut = vec4(p, v);
-  // The disc, render only: the per-point hash × a thickness that thins with r (a bulge at the well).
-  float z = (2.0 * r1 - 1.0) * ${TH.toFixed(2)} * (1.0 - r / RIM);
-  vec4 pos = uVP * vec4(p, z, 1.0);
-  float near = FOCAL / max(pos.w, FOCAL / 1.5); // the 3D cue: near is bigger and brighter (≤ 1.5×: the inner rim's
-  //   1/√r speed trap must not band the near side at the spin-up, no flash)
-  float heat = clamp(length(v) * 0.45, 0.0, 1.0); // fast = hot: whiter (sub-linear in speed: the spin-up on the reese must not white the frame out)
-  float twinkle = 1.0 + uSparkle * (4.0 * hash(id ^ mixu(floatBitsToUint(uTime))) - 2.0); // hats: zero-mean, per point
-  vec3 c = hsv(uHue + 0.15 * r / RIM, 0.85);
-  float s = uSize * uPx * (0.6 + 0.8 * r1) * near, ps = max(s, 1.0);
-  // The lum is near-flat in the speed: the spin-up on the reese maxes heat over the whole disc at once, so a
-  // linear lum would white the frame out — faster points spread their light over longer trails instead, and only
-  // a quadratic heat lift + the whiteness carry the motion.
-  vColor = mix(c, vec3(1.0), heat * heat * 0.6) * (0.5 + 0.5 * heat * heat) * twinkle * near * ${GAIN.toFixed(2)} / uSize * (s * s) / (ps * ps); // ÷ size
+  vec2 disc = r * vec2(cos(a), sin(a));
+  vec3 world = vec3(0.974 * disc.x - 0.225 * h, 0.225 * disc.x + 0.974 * h, disc.y);
+  // Compress perspective at the near edge without changing the focal plane.
+  vec4 pos = uVP * vec4(world * 0.55, 1.0);
+  pos.xy *= uFit / 0.55;
+  pos.y += 0.06 * uFit * pos.w;
+  float depth = FOCAL - pos.w;
+  float edge = lip ? 1.0 : (1.0 - abs(side)) * inward;
+  float hue = uHue + 0.09 + (lip ? 0.0 : 0.16 * t + 0.026 * lane);
+  vec3 c = hsv(hue, 0.94 - 0.48 * edge);
+  float twinkle = 1.0 + uSparkle * (4.0 * hash(id ^ mixu(floatBitsToUint(uTime))) - 2.0);
+  float s = uSize * uPx * (0.68 + 0.65 * grain) * (1.0 + 0.29 * depth);
+  float ps = max(s, 1.0);
+  vColor = c * uDeposit * twinkle * fade * (1.0 + 0.93 * depth) * (s * s) / (ps * ps);
   gl_PointSize = ps;
   gl_Position = pos;
 }`
@@ -137,14 +121,14 @@ let program: ProgramInfo | undefined // as the swarm's tfProgram: compiled once 
  *  a hit: the burst and the nova move points, the sparkle is zero-mean. */
 export const vortex: NativeDef = {
   id: 'native/vortex', name: 'Vortex', kind: 'generator', category: 'geometry', tags: ['particles', 'vortex', '3d'], credit: 'VeeJay Wizard', inputs: [
-    { name: 'spin', type: 'float', min: 0, max: 3, default: 0.4 }, // the tangential field, the 1/√r falloff: 2.5 spins the rim up to ≈ 5 s/orbit
+    { name: 'spin', type: 'float', min: 0, max: 3, default: 0.4 }, // orbital speed
     { name: 'pull', type: 'float', min: 0, max: 1, default: 0.6 }, // the inward field × novaPull: the accretion rate
     { name: 'burst', type: 'float', min: 0, max: 1.5, default: 0 }, // the kick's radial push
     { name: 'hue', type: 'float', min: 0, max: 1, default: 0.6 }, // the base hue, turns
     { name: 'sparkle', type: 'float', min: 0, max: 0.5, default: 0 }, // per-point twinkle, zero-mean
     { name: 'trail', type: 'float', min: 0, max: 0.99, default: 0.88 }, // what one 60 Hz frame keeps of the last
     { name: 'yaw', type: 'float', min: 0, max: 1, default: 0 }, // the camera's orbit about the disc's normal, turns
-    { name: 'pitch', type: 'float', min: 0, max: 0.5, default: 0.17 }, // the camera's elevation above the disc, turns
+    { name: 'pitch', type: 'float', min: 0, max: 0.5, default: 0.17 }, // camera elevation within the useful viewing arc
     { name: 'nova', type: 'event' }, // the drop: the blast out and the re-form (novaPull's envelope)
   ],
   bind: {
@@ -176,7 +160,7 @@ export const vortex: NativeDef = {
         age = novaT === null ? Infinity : f.time - novaT
         nova = novaPull(age)
         const dt = Math.min(f.dt, 0.05)
-        const keep = trailKeep(v.trail as number, dt)
+        const keep = trailKeep(v.trail as number, dt || 1 / 60)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
         trail.fit(f.width, f.height)
         bindFramebufferInfo(gl, trail)
@@ -187,9 +171,12 @@ export const vortex: NativeDef = {
         gl.blendFunc(gl.ONE, gl.ONE)
         pts.run({
           uDt: dt, uTime: f.time,
-          uVP: orbitVP((v.yaw as number) * TAU, (v.pitch as number) * TAU, f.width / f.height),
+          uVP: orbitVP((v.yaw as number) * TAU, 0.55 + 0.7 * (v.pitch as number), f.width / f.height),
+          uFit: Math.min(1, 0.8 * f.width / f.height),
+          // Keep long trails from washing out the strands. A still or paused frame still deposits.
+          uDeposit: GAIN * Math.min(1.7, (1 - keep) / 0.12),
           uSpin: v.spin, uPull: v.pull, uNova: nova, uBurst: v.burst, uHue: v.hue, uSparkle: v.sparkle,
-          uPx: f.height / REF_H, uSize: SIZE,
+          uPx: f.height / REF_H, uSize: SIZE * (size ? 4 : 1), // 1/16 as many points on a tile
         })
         gl.disable(gl.BLEND)
         const lit = f.hdr ? trail.attachments[0] : bloom.apply(trail.attachments[0], f.width, f.height, GLOW)
