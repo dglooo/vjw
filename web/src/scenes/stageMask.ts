@@ -130,7 +130,7 @@ function track() {
         return current = target
       }
       const next = reveal ? -1 : 1
-      if (direction !== next || (next === 1 && !same(start, to))) {
+      if (direction !== next || (next === 1 && !same(from, to))) {
         start = from
         elapsed = 0
         direction = next
