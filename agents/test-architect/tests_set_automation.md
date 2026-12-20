@@ -30,14 +30,7 @@ Inputs: `thoughts/spec_set_automation.md` §§1–3; `thoughts/spec_veejay_wizar
 
 The UI coder must write the ignored harness `scratchpad/set-show/run.mjs`, based on `.claude/worktrees/slit-phase/scratchpad/slit-phase/clean.mjs`. It must expose controls for Set creation/arm, preset/mask/FX selection, Next, Hold, Lock, disarm, seek, REC and evidence capture. It must use local files only, emit structured JSON with source time, frame time, row, preset, mode, reason, switch count, draw count, errors and frame timings, and save raw captures under `scratchpad/set-show/`. No device permission is requested.
 
-Run commands from the repository root. Start the integrated localhost dev server first and pass its port. The harness controls are environment variables:
-
-```sh
-cd web && npm run lint && npm run typecheck && npm test -- --maxWorkers=4 && npm run build
-ROOT="$PWD/.." OUT="$ROOT/scratchpad/set-show/pair" WAV="$ROOT/scratchpad/liveframes/slit-dual-drop-check/two.wav" PORT="$PORT" FROM=0 DURATION=53.8 CASE=pair node "$WT/scratchpad/set-show/run.mjs"
-ROOT="$PWD/.." OUT="$ROOT/scratchpad/set-show/replay" WAV="$ROOT/scratchpad/liveframes/slit-dual-drop-check/two.wav" PORT="$PORT" FROM=25.9 DURATION=27.9 CASE=replay node "$WT/scratchpad/set-show/run.mjs"
-ROOT="$PWD/.." OUT="$ROOT/scratchpad/set-show/voltage" WAV="$ROOT/scratchpad/liveframes/drops/voltage.wav" PORT="$PORT" FROM=0 DURATION=28 CASE=voltage node "$WT/scratchpad/set-show/run.mjs"
-```
+Run the commands in `agents/planner/plan_set_automation.md` §§3–4 from web/. Supply a free local port. Each browser run starts its own isolated dev server. See §7 in the plan for the measured runs and the additional cold-start probe.
 
 The lead records SHA, command, exit code, test count, browser duration, actual fire times, and evidence paths. A short file run cannot certify the pilot's 30-minute target or hardware input. `two.wav` is the lead-owned Voltage + Andy C mix; do not substitute Bunker. The pair window covers the measured 18.34 s and 44.90 s events; replay starts at +25.9 s; Voltage is the short R5 example. The separate ignored camera-only script `.claude/worktrees/slit-camera-check/scratchpad/cam-mask/run.mjs` covers file-REC and R6, and is not a substitute for T12. Resolve all three II presets before T10.
 
@@ -45,18 +38,16 @@ The lead records SHA, command, exit code, test count, browser duration, actual f
 
 R1: T1–T2. R2: T3–T5. R3: T6–T8 and T12. R4: T9. R5: T10–T11. R6: T9–T12. C1: T2; C2: T6; C3: T4; C4: T4; C5: T5; C6: T10–T11; C7: T9–T10.
 
-## §5 Coverage and verdict
-
-T1–T2 cover persistence, rejection, unavailable targets and preservation (R1). T3–T5 cover deterministic arbitration, clocks, cuts, seek and the F/F+1 analysis boundary (R2). T6–T8 cover shared admission, Auto credit, attenuation, ramps and flash safety (R3). T9 covers the exact II starter and unchanged legacy scene (R4). T10–T11 cover real file playback, measured fires, timing guards and recording (R5). T12 plus the camera-only harness covers stage-before-REC behavior, matched pixels and runtime evidence (R6).
-
-**Verdict: PASS for S4 coverage, execution pending.** The 12 tests match planner steps S1.1–S1.3 and CP1 commands. No measured result is claimed. A missing detector event is reported as a source/detector observation, not converted into an automation pass.
-
 ## §4 Gate record
 
 | Stage | Status | Reviewer | Evidence |
 |---|---|---|---|
-| S2 test matrix | PENDING | test-architect | this artifact |
-| S4 coverage review | PENDING | planner/test-architect | planner artifact |
-| S6 execution | PENDING | lead | command log and scratchpad evidence |
+| S2 test matrix | Complete | test-architect | §§1–3 |
+| S4 coverage review | PASS | test-architect | §5 and agents/planner/plan_set_automation.md §6 |
+| S6 execution | PASS for gates, conditional AV acceptance | lead, tester | agents/planner/plan_set_automation.md §7 and agents/tester/test_report_set_automation.md §§3–4 |
 
-STATE entry: SET-TA2 aligned 12 tests with the plan, clarified malformed linked-Set rejection versus missing-scene preservation, and matched CP1 timing/env commands. No tests or code were run or changed.
+## §5 Coverage and verdict
+
+T1–T2 cover persistence, rejection, unavailable targets and preservation (R1). T3–T5 cover deterministic arbitration, clocks, cuts, seek and the F/F+1 analysis boundary (R2). T6–T8 cover shared admission, Auto credit, attenuation, ramps and flash safety (R3). T9 covers the exact II starter and unchanged legacy scene (R4). T10–T11 cover real file playback, measured fires, timing guards and recording (R5). T12 plus the camera-only harness covers stage-before-REC behavior, matched pixels and runtime evidence (R6).
+
+**S4 coverage passed.** The 12 tests match planner steps S1.1–S1.3 and CP1 commands. Each measured navigation result requires an actual detector event. Report any missing event separately.

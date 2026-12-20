@@ -39,13 +39,13 @@ Invoke the `ponytail` skill (full) before writing code.
 - Enable “Add SLIT VISION II loop” only with builtin:slit-vision-ii and all three exact presets. Create a uniquely named editable copy of design §7, no auto-arm or replacement. Vitest the five-row table, identities, name collision, unavailable guard, links #3/#3/#4/#3/#3, 64 bars and persistence. **T9–T12** in isolated Chrome per §4. Check fit with panel open and badge after closing. Verify original Journey/Eyes/Gaze, V controls, legacy playlist and shortcuts.
 
 ### §4 Runner evidence for CP1
-UI coder writes ignored `scratchpad/set-show/run.mjs` in its worktree using the main checkout's `.claude/worktrees/slit-phase/scratchpad/slit-phase/clean.mjs` as reference. Report absolute path. Lead runs against integrated localhost dev server from web/ with ROOT pointing to main checkout, WT to UI worktree and PORT to server port. Keep music and captures ignored. No devices or Bunker.
+The UI coder supplied the ignored `scratchpad/set-show/run.mjs` in the set-editor worktree. The lead runs it from web/ with ROOT pointing to the main checkout, WT to the absolute UI worktree and PORT to a free local port. The script starts an isolated Vite server. Keep music and captures ignored. No devices or Bunker.
 
 ```sh
 npm run build
 OUT="$ROOT/scratchpad/set-show/pair" WAV="$ROOT/scratchpad/liveframes/slit-dual-drop-check/two.wav" PORT="$PORT" FROM=0 DURATION=53.8 CASE=pair node "$WT/scratchpad/set-show/run.mjs"
 OUT="$ROOT/scratchpad/set-show/replay" WAV="$ROOT/scratchpad/liveframes/slit-dual-drop-check/two.wav" PORT="$PORT" FROM=25.9 DURATION=27.9 CASE=replay node "$WT/scratchpad/set-show/run.mjs"
-OUT="$ROOT/scratchpad/set-show/voltage" WAV="$ROOT/scratchpad/liveframes/drops/voltage.wav" PORT="$PORT" FROM=0 DURATION=28 CASE=voltage node "$WT/scratchpad/set-show/run.mjs"
+OUT="$ROOT/scratchpad/set-show/voltage" WAV="$ROOT/scratchpad/liveframes/drops/voltage.wav" PORT="$PORT" FROM=0 DURATION=27.5 CASE=voltage node "$WT/scratchpad/set-show/run.mjs"
 ```
 
 - **T9–T10 pair**. Verify creation, arm, reload, duplicate import and explicit restart. Warm the plate. Trace actual fires around 18.34/44.90 s in the 54.55 s mix. Log frame and source time, switches, row, reason, preset, mode, source rise above .25, beat zero and displacement after half a beat. Judge each destination from its outgoing row including intervening timers. Separate missed detections from missed actions.
@@ -76,12 +76,13 @@ For R6 show a local Video file with overlay, custom centered full rectangle, sof
 |---|---|---|---|---|
 | S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_set_automation.md §4 closed C1–C7 for rev 2 | — |
 | S3 spike + user | N/A | lead | Playback extension. No technical spike indicated in §4. The separate Tier S looks are in 0a24bb2 | — |
-| S4 coverage | PASS | test-architect | agents/test-architect/tests_set_automation.md §5 covered T1–T12. Execution pending | — |
+| S4 coverage | PASS | test-architect | agents/test-architect/tests_set_automation.md §5 covered T1–T12 | — |
 | S5 per-step gates | PASS | lead | Runner evidence for all three worktrees below | — |
 | S1.3 | PASS | lead | 0a12a23 + 6b34ab5, integrated tree 57d2193. Lint, types, 1,727 tests and build exited 0. See §7. | — |
 | S1.2 | PASS | lead | 92ba761 + a97a047. See scratchpad/liveframes/integration-set-stage, set-stage-measured, camera-mask-stage. Lint, types, 1,726 tests, real drop, pixel and REC probes exited 0. | — |
 | S1.1 | PASS | lead | 1c7aa87 + db8be03. See scratchpad/liveframes/integration-set-playback and set-s11-legacy. Lint, types, 1,721 tests and legacy reload, arm, Next exited 0. | — |
-| S6 gates + AV QA | UNKNOWN | lead, tester | — | — |
+| S6 gates | PASS | lead | integration-set-editor-r3 exit 0 at 0a12a23 + 6b34ab5. Lint, typecheck, 1,727 tests and build. The web tree matches 462d494. | — |
+| S6 AV QA | CONDITIONAL PASS | tester | agents/tester/test_report_set_automation.md §§3–4. All tested automation cases passed. One missed detector event after seek and short capture duration limit the evidence. | — |
 | S7 user | N/A | lead | Playback controls in the existing Set UI. See thoughts/spec_set_automation.md §3 | — |
 
 ## §7 CP1 runner record
@@ -94,3 +95,5 @@ The ignored scripts run from web, start an isolated Vite server on PORT, and wri
 - Replay. set-replay-ui2 observed a delayed mask and failed an immediate-visibility assertion. The updated probe checks the actual shared safety window on all frames up to admission. set-replay-guard observed no source event after a seek and reported a miss. set-replay-solo passed the same seek. It logged a fire at 44.909 s and mask release 699.9 ms later at the first permitted frame. This measures the existing detector and does not guarantee detection.
 - Additional authoring. CASE=custom, FROM=0, DURATION=53.8. set-custom edited the loop through real controls, changed #3 to 32 bars and #4 to Vertical, exported Double-Drop.json and captured REC. The two real fires at 18.332 and 44.875 s reached #3 and #4. The first mask change was immediate. The second waited 716.7 ms while the flash budget was full. Both gaze reactions started at beat zero.
 - T12 and R6. camera-mask-r2, camera-mask-stage and camera-mask-editor compare FILE/REC on the same performer clip and Voltage WAV before and after stage integration. See slit-camera-check/scratchpad/cam-mask/run.mjs. No sensor calls. Median and p95 intervals are short-run browser observations. A few intervals exceeded 21 ms during capture. No live hardware or 30-minute performance certification.
+- T11 replay at 462d494. set-replay-master used the §4 replay command. The detector fired at 44.881333 s. Cue #3 and the eye trigger started at beat zero on that frame. The mask changed on the first eligible frame after 716.7 ms of wall time. The probe checked prior onsets for all 43 delayed frames. Exit 0. Separately, set-miss-inspection checked 1,673 frames in set-replay-guard. There were no fires, the peak source was zero and the timer advanced at 36.972 s. Detector behavior is unchanged.
+- T11 cold start at 462d494. The lead ran `OUT="$ROOT/scratchpad/liveframes/set-cold-master" PORT=5543 node "$WT/scratchpad/set-show/cold.mjs"` from web/. Exit 0, 552 draws. A synthetic edge triggered once on a black frame while the portrait loaded. The score continued after decode. A held signal, a preset switch, a new rise during the score and its expiry at beat 16 caused no duplicate trigger. Disarm restored Fine slits and cleared the effects.

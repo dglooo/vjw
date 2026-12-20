@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/tester/test_report_set_automation.md` — Set automation QA, T1–T12, 2026-12-20.
+
 - `agents/planner/plan_set_automation.md` — Three serial Set steps, tests, fixture plan and gate record, 2026-12-20.
 
 - `agents/test-architect/tests_set_automation.md` — T1–T12 for stable actions, stage scope and Chrome verification at 0a24bb2, 2026-12-20.
