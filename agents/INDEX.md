@@ -2,6 +2,13 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/creative-qa/qa_scene_automation.md` — Isolated existing eye orbit and texture evidence review, 2026-12-20.
+- `docs/VeeJay-Return-RU.pdf` — Two-page Russian mix diagnosis with four timed misses and level checks, 2026-12-20.
+
+- `agents/audio-dsp/audio_return_misses.md` — Four residual misses on donor mixes and +6 dB extra hat diagnosis, 2026-12-20.
+
+- `agents/test-architect/tests_scene_automation.md` — AP-T1–12 mapping data, renderer, transport, editing and recording checks, 2026-12-20.
+
 - `agents/architecture-skeptic/challenge_scene_automation.md` — AP-SK audio epochs, mixed stage release, displacement luminance, entrance pose, 2026-12-20.
 
 - `agents/system-designer/design_scene_automation.md` — Scene mapping variants, parameter-specific response, score and time ownership, 2026-12-20.

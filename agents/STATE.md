@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 AP-PQA** points_spikeqa passed the bounded technical spike. Retain C1–4 for integrated trials, Phaser texture changes are subtle. S3 creative user gate N/A for programmable controls on existing artwork as SB. Sent docs/VeeJay-Return-RU.pdf recording detector evidence. Next step S4 plan.
+- **2026-12-20 AP-P repeat** points_spike fixed 1×1 framebuffer read. ap-spike-2 at 00a4b71 exit 0, 480×270 simulated 30/60 Hz. Max axis step .05, mixed alpha .051, max three admissions, combined large steps zero, visible color and orbit. C1/C4 modeling only. points_spikeqa (Luna low) reviewing.
+- **2026-12-20 LC-WHY closed** points_signals traced all four remaining misses to post-kick rules. ap-why diagnostics on 00a4b71 exit 0. Hot and clip both detected a hat at 65.883 s in bin 5/4. No change to audio.
+- **2026-12-20 AP-P RED** points_spike delivered isolated real shader and modeled epoch/fade probe. Lead ran ap-spike-1 at 00a4b71. Both rates reported zero movement. Same agent investigating probe. AP-WHY diagnostics traced an additional hat in both +6 dB runs.
+- **2026-12-20 LC-WHY** points_signals (Astra high) independent static check of four remaining proxy misses and the lost +6 dB first return. No tuning or change to the running mapping scope.
+- **2026-12-20 AP-T to S3** points_matrix wrote 12 IDs, no execution. points_spike (Astra high) building a disposable technical check in studio-ap-spike at 00a4b71 on existing artwork, no product merge. Next lead measures C1–C4 and AP-T9.
 - **2026-12-20 Level repeat** 9715362, scratchpad/studio/ap-levels. trial.mjs + compare.mjs at 60 Hz exit 0. Low gain 16/20, hot and clipped 15/20 with same missed micron2 66.01 s and five unmatched. Personal Sets and MIDI unchanged.
 - **2026-12-20 AP-T** points_matrix (Luna low) mapping A1–5 and C1–4 to independent checks. Updated docs/Studio.md with the Return mode, conditions and mix evidence. Sent actual control to user.
 - **2026-12-20 LEAD PICK A** points_review AP-SK no high or blocker. Fragment.maps per-target local ms or ticks. Adopt C1 worklet epoch, C2 mixed FX release bound, C3 luminance test and C4 frozen entrance phase. Technical spike for controls on existing art. No AI connection. Next AP-T matrix then S3.
@@ -37,14 +43,19 @@
 - **2026-12-20 SB1.1** builder_data (Astra high) implementing one-cue composition snapshots and storage, isolated from MIDI at 5640389. Lead exercising studio-record-1 and performance follow-up.
 - **2026-12-20 SB-TC and ST-C31** Matrix coverage confirmed. c43a57e integrates banked MIDI with 1794 tests and build exit 0, pads-ui-1 verified synthetic Learn, 1/16/17/64 and blocked actions. Prior VS3 expectation corrected to distinguish exclusive Learn and all normal CC writes. Next SB1.1, recording and performance tests.
 - **2026-12-20 SB-P → SB-TC** builder_plan five steps with SB1.1 storage independent, SB1.2 and SB1.3 disjoint, then integrated rendering and UI. builder_matrix rechecking coverage. 906667e failed old VS3 CC test at midi.test.ts:272. Lead returned to studio_pads.
-- **2026-12-20 SB-T → SB-P** builder_matrix supplied 12 checks. builder_plan (Astra high) planning ST-D2 A integration and independent storage/render seams. Correct SB-T1 acceptance wording during coverage.
-- **2026-12-20 SB-T** builder_matrix (Luna low) preparing independent coverage of SB-D2 A and B1–3 with C1–9. studio_pads continuing separately.
-- **2026-12-20 SB-PICK** SB-SK2 cleared C1–9 at design level, no spike. Lead PICKS SB-D2 variant A. One compound row, one pad, copy on insert, existing stage, transient adjustments, camera follows global switch or hides. Software workflow around existing art, Grid/portrait modes are Tier S user-requested adjustments. Keep runtime verification. Sent updated Studio editing screen.
-- **2026-12-20 ST-C31 + SB-SK2** studio_pads (Astra high) implementing 4×16 MIDI from 612d5c5. SB-D2 addressed all 9 findings with monotone transport, camera inherit/hide and protected photo. builder_challenge rechecking responses.
-- **2026-12-20 CP2 verified** Draft 918ce5f lint, typecheck, 1788 tests, build, draft-ui-4 passed. Studio-8.json sent to user. WAV switches, copy and 186 bars at draft-ui-3. Next pads and final isolated rehearsal. Temporary screen send timed out, use newer screenshot.
-- **2026-12-20 SB-SK, Studio replay** challenge_scene_builder.md six HIGH C1–6, C7–9 medium. Response in progress. draft-ui-3 on a378661 verified Studio-8 import + 3 legacy Sets and live copy identity. two.wav drop switches at 18.352, 44.880s with timer steps between. Rechecking final label CSS.
 
 ## TAIL
+
+- **2026-12-20 SB-T → SB-P** builder_matrix supplied 12 checks. builder_plan (Astra high) planning ST-D2 A integration and independent storage/render seams. Correct SB-T1 acceptance wording during coverage.
+
+- **2026-12-20 SB-T** builder_matrix (Luna low) preparing independent coverage of SB-D2 A and B1–3 with C1–9. studio_pads continuing separately.
+- **2026-12-20 SB-PICK** SB-SK2 cleared C1–9 at design level, no spike. Lead PICKS SB-D2 variant A. One compound row, one pad, copy on insert, existing stage, transient adjustments, camera follows global switch or hides. Software workflow around existing art, Grid/portrait modes are Tier S user-requested adjustments. Keep runtime verification. Sent updated Studio editing screen.
+
+- **2026-12-20 ST-C31 + SB-SK2** studio_pads (Astra high) implementing 4×16 MIDI from 612d5c5. SB-D2 addressed all 9 findings with monotone transport, camera inherit/hide and protected photo. builder_challenge rechecking responses.
+
+- **2026-12-20 CP2 verified** Draft 918ce5f lint, typecheck, 1788 tests, build, draft-ui-4 passed. Studio-8.json sent to user. WAV switches, copy and 186 bars at draft-ui-3. Next pads and final isolated rehearsal. Temporary screen send timed out, use newer screenshot.
+
+- **2026-12-20 SB-SK, Studio replay** challenge_scene_builder.md six HIGH C1–6, C7–9 medium. Response in progress. draft-ui-3 on a378661 verified Studio-8 import + 3 legacy Sets and live copy identity. two.wav drop switches at 18.352, 44.880s with timer steps between. Rechecking final label CSS.
 
 - **2026-12-20 S2.3 + SB-D2** studio_draft delivered 918ce5f after 390px and queue fixes, integrated a378661 gates green and full replay pending. builder_design responding to early SB-SK clock, preset validation, live photo and camera veto findings while review completes.
 
