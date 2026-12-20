@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
 import { armSet, director, setEditor, setPanel, setShader, settings } from '../app'
-import { FALLBACK_BPM, type EntryReason } from '../director'
+import { FALLBACK_BPM } from '../director'
 import { docs } from '../edit'
 import { adjustForSource, insertIndex } from '../editor/dnd'
 import { transitions } from '../fx/catalog'
@@ -9,7 +9,7 @@ import { download, library } from '../library'
 import { maskModes, stageMask } from '../scenes/stageMask'
 import { BARS, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from '../setlist'
 import { clock, store } from '../store'
-import { maskModeName, press } from './bar'
+import { maskModeName, press, REASONS } from './bar'
 import { BarLength } from './BarLength'
 import { Icon, Pop } from './Pop'
 import './setList.css'
@@ -34,9 +34,6 @@ const mid = (el: Element, across: boolean) => {
 }
 const length = (bars: Cue['bars']) => bars === 'hold' ? 'Удержание' : `${bars} такт.`
 const estimate = (bars: number, bpm: number) => `≈ ${Math.round(bars * 240 / bpm)} с при ${bpm} BPM`
-const REASONS: Record<EntryReason, string> = {
-  arm: 'Запуск', manual: 'Вручную', jump: 'По сетке', timecode: 'По метке файла', timer: 'По таймеру', drop: 'По дропу',
-}
 const describeTarget = ({ of, row, restart }: { of: Cue; row: number; restart: boolean }) =>
   `${cueLabel(of, row)}${restart ? ' · повтор' : ''}`
 /** A cue's switches (setlist.ts): the select's label and title. */

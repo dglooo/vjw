@@ -75,7 +75,8 @@ const targetText = (t: Target) => t.kind === 'key' ? keyLabels[t.code] ?? KEYS[t
 /** The top bar's MIDI menu (a popover): on / off (the permission prompt, on the first on only), the inputs, learn with
  *  the pad actions, and the mappings (delete, clear all). Its button names the armed target, so the menu can close
  *  while a slider in E or L is learnt (a click there closes it). */
-export function Midi() {
+export function Midi({ studio }: { studio: boolean }) {
+  useEffect(() => { if (studio) midi.setLearn(false) }, [studio])
   const s = useSyncExternalStore(midi.onChange, midi.get)
   const status = useSyncExternalStore(library.onChange, library.status)
   const ready = status === 'ready'

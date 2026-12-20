@@ -8,7 +8,7 @@ import { catalog } from '../fx/catalog'
 import type { EffectDef, ShaderDef } from '../fx/types'
 import { tile, type Live } from '../gl/live'
 import type { NativeDef } from '../gl/scene'
-import { bakeFrames, nextSlice, requeue, SLICE, tiles, type Job } from './tiles'
+import { bakeFrames, nextSlice, requeue, SLICE, tiles, visible, type Job } from './tiles'
 
 const gl = vi.hoisted(() => ({
   PIXEL_PACK_BUFFER: 0, STREAM_READ: 0, RGBA: 0, UNSIGNED_BYTE: 0, SYNC_GPU_COMMANDS_COMPLETE: 0, TIMEOUT_EXPIRED: 1,
@@ -208,4 +208,59 @@ test('T6 excluded previews cannot queue, re-bake or start on hover', async () =>
     run(2)
     expect(vi.mocked(tile).mock.calls.some(([d]) => d.id === id)).toBe(false)
   } finally { tiles.allow = allow }
+})
+
+test('Studio T15 disposes started and hovered MilkDrop jobs and leaves them for the editor', async () => {
+  const milk = (id: string) => ({ ...scene('milk/one', 'native/slow'), id })
+  const docs = [milk('milk-a'), milk('milk-b')]
+  tiles.want(docs.map(scene => ({ id: scene.id, scene })))
+  await flush()
+  tiles.hover('milk-a')
+  run(1)
+  const started = vi.mocked(tile).mock.results.slice(-2).map(r => r.value)
+  const count = vi.mocked(tile).mock.calls.length
+  tiles.studio(milk)
+  try {
+    started.forEach(l => expect(l.dispose).toHaveBeenCalledOnce())
+    tiles.selected = 'milk-new'
+    visible.add('milk-a')
+    visible.add('milk-b')
+    run(50)
+    expect(tile).toHaveBeenCalledTimes(count)
+  } finally { tiles.studio(null) }
+  run(40)
+  expect(vi.mocked(tile).mock.calls.slice(count).map(([d]) => d.id)).toEqual(['milk-a', 'milk-b'])
+})
+
+test.each([false, true])('Studio T16 selected then visible, no blocked admission or draws, half=%s', async half => {
+  const get = vi.fn((id: string) => ({ ...scene('native/slow'), id }))
+  const first = 'selected-' + half
+  const second = 'visible-' + half
+  const frame = (dt = (half ? 2 : 1) / 60, blocked = false) => tiles.frame(at(now += dt), S, dt, half, blocked)
+  tiles.studio(get)
+  try {
+    visible.add(second)
+    tiles.selected = first
+    frame(undefined, true)
+    frame(half ? 0.041 : 0.021)
+    expect(get).not.toHaveBeenCalled()
+    frame()
+    expect(get.mock.calls).toEqual([[first]])
+    await flush()
+    frame()
+    expect(get.mock.calls).toEqual([[first], [second]])
+    expect(tiles.flight()).toBe(first)
+    const draw = vi.mocked(tile).mock.results.at(-1)!.value.render
+    const calls = draw.mock.calls.length
+    frame(undefined, true)
+    frame(0.05)
+    expect(draw).toHaveBeenCalledTimes(calls)
+    visible.clear()
+    await flush()
+    const before = reads()
+    for (let i = 0; i < 90; i++) frame()
+    expect(reads() - before).toBe(1)
+    expect(tiles.flight()).toBeUndefined()
+  } finally { tiles.studio(null) }
+  run(40)
 })

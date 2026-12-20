@@ -1,6 +1,6 @@
 import type { Genre, PresetId } from '../audio/presets'
 import type { AudioSettings } from '../audio/settings'
-import type { Autopilot } from '../director'
+import type { Autopilot, EntryReason } from '../director'
 import type { Reaction } from '../reactions'
 import type { UiSnapshot } from '../store'
 
@@ -41,3 +41,7 @@ export function autoTitle(a: Autopilot, s: Pick<UiSnapshot, 'hold' | 'due' | 'co
 
 /** A hotkey pressed from the bar, as a MIDI pad presses one (ui/Midi.tsx): app.ts's handler does what the key does. */
 export const press = (code: string) => dispatchEvent(new KeyboardEvent('keydown', { code }))
+
+export const REASONS: Record<EntryReason, string> = {
+  arm: 'Запуск', manual: 'Вручную', jump: 'По сетке', timecode: 'По метке файла', timer: 'По таймеру', drop: 'По дропу',
+}

@@ -30,17 +30,18 @@ const io = new IntersectionObserver((es) => {
 })
 
 /** A tile's baked still (S3.3), once it lands; transparent over the name placeholder until then. Rows come bottom-up. */
-function Still({ id }: { id: string }) {
+export function Still({ id, observe = true }: { id: string; observe?: boolean }) {
   const img = useSyncExternalStore(tiles.onChange, () => tiles.get(id))
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
+    if (!observe) return
     const c = ref.current!
     io.observe(c)
     return () => {
       io.unobserve(c)
       visible.delete(id)
     }
-  }, [id])
+  }, [id, observe])
   useEffect(() => {
     if (img) ref.current!.getContext('2d')!.putImageData(img, 0, 0)
   }, [img])

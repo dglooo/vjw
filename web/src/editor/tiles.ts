@@ -26,7 +26,7 @@ const DT = 1 / 60
 export interface Job { id: string; doc: SceneDoc; left: number; ready: boolean; milk: boolean; live?: Live; waited?: boolean }
 
 const nodes = (doc: SceneDoc) => doc.layers.flatMap((l) => [l.gen, ...l.fx])
-const hasMilk = (doc: SceneDoc) => nodes(doc).some((n) => n.ref.startsWith('milk/'))
+export const hasMilk = (doc: SceneDoc) => nodes(doc).some((n) => n.ref.startsWith('milk/'))
 
 /** K (design S6): 1 frame when no node is a native or has a persistent pass, else 90 (trails and rings need their
  *  history). A toy (not in the catalog) is one plain pass. */
@@ -63,7 +63,7 @@ export function requeue(queue: Job[], id: string, doc: SceneDoc, cat: ReadonlyMa
   queue.push(j)
   compile(doc).then(
     () => (j.ready = !gpu.ended()),
-    () => queue.splice(queue.indexOf(j), 1), // ready never: the only remover of a job that never started
+    () => { if (queue.includes(j)) queue.splice(queue.indexOf(j), 1) },
   )
 }
 
@@ -85,6 +85,7 @@ const subs = new Set<() => void>()
 export const visible = new Set<string>()
 const tf = {} as FrameInput // the tile frames' input: the live one at dt 1/60
 let acc: Target | undefined // the W×H target the bake and the hovered tile draw into, made at the first frame
+let lookup: ((id: string) => SceneDoc | undefined) | null = null
 let prev = 0 // the last frame's time, s
 /** The hovered tile (S3.4): `n` its frames so far, `live` its tile() instance once it drew. */
 let hot: { id: string; doc: SceneDoc; milk: boolean; n: number; live?: Live } | undefined
@@ -139,30 +140,56 @@ function poll() {
 /** The bake and the hovered tile (frozen contract CP3). */
 export const tiles = {
   allow: (() => true) as (id: string) => boolean,
-  /** Every rAF in the editor, right before the live render: reads back what the GPU finished, draws the hovered tile
-   *  (every 3rd frame read back: 20 fps), then bakes this rAF's slice. A milk tile waits while the live scene has a
-   *  milk layer: both would take turns resizing milkdrop's one copy() texture; a hovered one lets its instance go.
-   *  ponytail: the 30 fps mode renders every other rAF, so its every frame reads as late and nothing bakes; compare to
-   *  the mode's interval if the editor runs there. */
-  frame(f: FrameInput, s: Sources) {
+  selected: '',
+  inStudio: () => !!lookup,
+  studio(get: typeof lookup) {
+    tiles.pause()
+    visible.clear()
+    tiles.selected = ''
+    lookup = get
+  },
+  /** Studio only admits work inside an eligible program draw. Inherited editor jobs stay
+   *  queued, even across a MilkDrop fade. Only one active instance, including after a scroll. */
+  frame(f: FrameInput, s: Sources, interval = f.time - prev, half = false, blocked = false) {
     if (gpu.ended()) return
-    poll()
-    const dt = f.time - prev // rAF's, unscaled by heat
     prev = f.time
-    const id = store.getSnapshot().edited
-    const milk = !!id && hasMilk(live(id).doc)
-    if (!acc) (acc = renderTarget()).fit(W, H)
-    if (hot?.milk && milk) {
-      hot.live?.dispose() // its pooled visualizer back; a fresh instance once the live scene has no milk layer
-      hot.live = undefined
-    } else if (hot) {
-      hot.live ??= tile(hot.doc, W, H)
-      hot.live.render(f, s, acc) // the live clock: f's dt
-      if (gpu.ended()) return
-      if (hot.n++ % 3 === 0 && !hot.live.hidden()) gpu.run(hot.id, () => read(hot!.id)) // before the slice draws into acc; hidden: black (N7)
+    poll()
+    let slice: [Job, number][]
+    if (lookup) {
+      if (blocked || interval > (half ? 2 : 1) * LATE) return
+      const ids = [tiles.selected, ...visible]
+      for (const id of ids) {
+        if (!id || docs.has(id) || !tiles.allow(id)) continue
+        const scene = lookup(id)
+        if (!scene || hasMilk(scene)) continue
+        tiles.want([{ id, scene }])
+        break
+      }
+      const active = queue.find(j => j.live)
+      const eligible = (j: Job) => j.ready && !j.milk && tiles.allow(j.id)
+      const chosen = queue.find(j => j.id === tiles.selected && eligible(j))
+        ?? (active && visible.has(active.id) && eligible(active) ? active : queue.find(j => visible.has(j.id) && eligible(j)))
+      if (active && active !== chosen) tiles.pause()
+      if (!chosen) return
+      slice = [[chosen, Math.min(3, chosen.left)]]
+    } else {
+      const id = store.getSnapshot().edited
+      const milk = !!id && hasMilk(live(id).doc)
+      slice = nextSlice(milk ? queue.filter(j => j.live || !j.milk) : queue, half ? interval / 2 : interval, visible)
+      if (hot?.milk && milk) {
+        hot.live?.dispose()
+        hot.live = undefined
+      }
+      if (!acc) (acc = renderTarget()).fit(W, H)
+      if (hot && !(hot.milk && milk)) {
+        hot.live ??= tile(hot.doc, W, H)
+        hot.live.render(f, s, acc)
+        if (gpu.ended()) return
+        if (hot.n++ % 3 === 0 && !hot.live.hidden()) gpu.run(hot.id, () => read(hot!.id))
+      }
     }
-    const slice = nextSlice(milk ? queue.filter((j) => j.live || !j.milk) : queue, dt, visible)
     if (!slice.length) return
+    if (!acc) (acc = renderTarget()).fit(W, H)
     Object.assign(tf, f).dt = DT
     for (const [j, n] of slice) {
       if (gpu.ended()) return
@@ -194,6 +221,14 @@ export const tiles = {
   /** Bakes `id` again from `doc` (a saved scene's stored doc: Library hands it over a render later), else from its
    *  latest doc, once however often called; its old still shows until then. */
   invalidate(id: string, doc = docs.get(id)) {
+    if (lookup) {
+      for (const j of queue.filter(j => j.id === id)) {
+        j.live?.dispose()
+        queue.splice(queue.indexOf(j), 1)
+      }
+      docs.delete(id) // admit the saved revision only on an eligible frame
+      return
+    }
     if (doc && tiles.allow(id) && !gpu.ended()) requeue(queue, id, doc, catalog, compile)
   },
   onChange(cb: () => void) {
@@ -205,7 +240,7 @@ export const tiles = {
   hover(id: string | null) {
     if (hot?.id === id) return
     hot?.live?.dispose()
-    const doc = id === null || !tiles.allow(id) || gpu.ended() ? undefined : docs.get(id)
+    const doc = lookup || id === null || !tiles.allow(id) || gpu.ended() ? undefined : docs.get(id)
     hot = doc && { id: id!, doc, milk: hasMilk(doc), n: 0 }
   },
   /** Library.tsx, as the editor closes: the hovered tile and a started bake let their instances go (a milk one holds a
