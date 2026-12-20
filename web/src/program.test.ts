@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { ZERO_SYNC } from './audio/sync'
-import { eyesExample } from './composition'
+import { legacyEyes } from './legacyEyes.fixture'
 import { createDirector } from './director'
 import { nextScene } from './edit'
 import { createProgram } from './program'
@@ -11,7 +11,7 @@ const initial = store.getSnapshot()
 afterEach(() => store.patch({ ...initial, rehearsalText: undefined }))
 
 function setup() {
-  const row: Cue = { ...compositionCue(eyesExample()), id: 'inbound', time: 4 }
+  const row: Cue = { ...compositionCue(legacyEyes()), id: 'inbound', time: 4 }
   const plain: Cue = { scene: row.scene, bars: 'hold' }
   const saved: SetList = { name: 'Test', cues: [plain, { scene: 'missing', bars: 1 }, row] }
   const d = createDirector([row.scene], { cueBpm: 240 })

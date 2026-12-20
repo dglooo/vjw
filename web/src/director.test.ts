@@ -1,10 +1,11 @@
+import { legacyEyes } from './legacyEyes.fixture'
 import { describe, expect, test } from 'vitest'
 import { createSettings, toggleAnalysis } from './audio/settings'
 import { gain } from './bind'
 import { ZERO_SYNC, type Sync } from './audio/sync'
 import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type DirectorOpts, type Shot } from './director'
 import { compositionCue, readBars, type Cue } from './setlist'
-import { eyesExample, span } from './composition'
+import { span } from './composition'
 import { presetGuard, presetNode } from './presetNode'
 import type { SceneDoc } from './doc'
 import type { EffectDef } from './fx/types'
@@ -1268,7 +1269,7 @@ describe('Scene Builder · compound clock', () => {
   })
 
   test('SB-T6 SB-T10 offset corrections never replay a span and one late frame wraps once', () => {
-    const row = compositionCue(eyesExample())
+    const row = compositionCue(legacyEyes())
     const d = createDirector([row.scene], opts)
     d.arm([row])
     const samples = [0, 15.99, 16.02, 15.77, 16.03, 25]

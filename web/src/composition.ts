@@ -21,11 +21,16 @@ export const SLIT_LOOP_SCENE = 'builtin:slit-vision-ii'
 export function eyesExample(): SourceScore {
   return {
     scene: SLIT_LOOP_SCENE, name: 'Глаза · 32 такта',
-    fragments: [
-      { bars: 16, portrait: 'photo', mask: 'Off', camera: 'hide' },
-      { bars: 8, portrait: 'phrase', preset: 'Phaser', mask: 'Grid', camera: 'hide' },
-      { bars: 8, portrait: 'photo', mask: 'Off', camera: 'hide' },
-    ],
+    fragments: [{
+      bars: 32, portrait: 'phrase', preset: 'Phaser', mask: 'Off', camera: 'hide',
+      maps: {
+        eyeOrbit: { unit: 'ms', points: [
+          { at: 0, source: 'hats', amount: 1, speed: 1.5 },
+          { at: 4000, source: 'kick', amount: .9, speed: 1.2 },
+        ] },
+        phaserDepth: { unit: 'tick', points: [{ at: 0, source: 'fixed', amount: .65 }] },
+      },
+    }],
   }
 }
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { eyesExample } from './composition'
-import { appendComposition, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
+import { legacyEyes } from './legacyEyes.fixture'
+import { appendComposition, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -196,7 +196,7 @@ test('Studio T6 detached draft replaces by identity only, tolerates legacy dupli
 })
 
 test('SB-T1 atomic Set round trip preserves missing positions and every nested recipe field', () => {
-  const cue = compositionCue(eyesExample())
+  const cue = compositionCue(legacyEyes())
   const set = { name: 'A', cues: [{ scene: 'missing', bars: 8 }, cue] }
   const parsed = parseSets([set], () => false)
   expect(parsed).toEqual({ sets: [set], dropped: [] })
@@ -220,7 +220,7 @@ test('SB-T1 atomic Set round trip preserves missing positions and every nested r
 })
 
 test('SB-T12 duplicate and move nested copies without arming legacy autopilot, target explicitly', () => {
-  const source = eyesExample()
+  const source = legacyEyes()
   const dirty = appendScene(openDraft([], null), 'untouched')
   const draft = appendComposition(dirty, source)
   const row = draft.value.cues[1]
@@ -240,7 +240,7 @@ test('SB-T12 duplicate and move nested copies without arming legacy autopilot, t
 })
 
 test('SB-T7 explicit stopped replacement keeps the row key, inbound links and timing, rejects a stale target', () => {
-  const original = { ...compositionCue(eyesExample()), transition: 'fade', text: false, analysis: true, time: 1, id: 'id' }
+  const original = { ...compositionCue(legacyEyes()), transition: 'fade', text: false, analysis: true, time: 1, id: 'id' }
   const base = { name: 'A', cues: [original] }
   const draft = openDraft([base], base)
   const expected = draft.value.cues[0], key = draft.keys[0]
@@ -256,7 +256,7 @@ test('SB-T7 explicit stopped replacement keeps the row key, inbound links and ti
 })
 
 test('SB-T7 SB-T12 switch Set or edit its target before replacement, preserve other dirty rows', () => {
-  const original = eyesExample()
+  const original = legacyEyes()
   const first = appendScene(openDraft([], null), 'x')
   const a = appendComposition(first, original)
   const b = appendComposition(a, original)
@@ -277,7 +277,7 @@ test('AP-T1 recipe identity includes every mapping field in canonical order', ()
   const depth = { unit: 'tick' as const, points: [{ at: 1, source: 'off' as const, amount: 0 }] }
   const maps = { eyeOrbit: track, phaserDepth: depth, vignette: depth }
   const fragment = { bars: 1, portrait: 'phrase' as const, preset: 'Phaser', stageFx: 'vignette' as const, maps }
-  const cue = compositionCue({ ...eyesExample(), fragments: [fragment] })
+  const cue = compositionCue({ ...legacyEyes(), fragments: [fragment] })
   const key = recipeKey([cue], [0])
   for (const target of ['eyeOrbit', 'phaserDepth', 'vignette'] as const) {
     const changed = structuredClone(cue)
@@ -328,4 +328,26 @@ test('AP-T1 mapped Set transfers are deep and preserve plain rows through export
     expect(result.sets).toEqual([])
     expect(result.dropped[0]).toMatch(/cue 2/)
   }
+})
+
+test('AP-T12 the primary eyes starter is one fresh colored phrase and needs only stock Phaser', () => {
+  expect(eyesStarter([], 'native/slit-vision', ['Phaser'])).toBeUndefined()
+  expect(eyesStarter([], SLIT_LOOP_NODE, ['Original'])).toBeUndefined()
+  const set = eyesStarter([], SLIT_LOOP_NODE, ['Phaser'])!
+  expect(set.cues).toEqual([{
+    scene: SLIT_LOOP_SCENE, bars: 32, composition: { name: set.name, fragments: [{
+      bars: 32, mask: 'Off', camera: 'hide', preset: 'Phaser', portrait: 'phrase',
+      maps: {
+        eyeOrbit: { unit: 'ms', points: [
+          { at: 0, source: 'hats', amount: 1, speed: 1.5 },
+          { at: 4000, source: 'kick', amount: .9, speed: 1.2 },
+        ] },
+        phaserDepth: { unit: 'tick', points: [{ at: 0, source: 'fixed', amount: .65 }] },
+      },
+    }] },
+  }])
+  const copy = eyesStarter([set], SLIT_LOOP_NODE, ['Phaser'])!
+  expect(copy.name).toBe(set.name + ' (2)')
+  expect(copy.cues[0].composition?.fragments[0].maps?.eyeOrbit?.points[0])
+    .not.toBe(set.cues[0].composition?.fragments[0].maps?.eyeOrbit?.points[0])
 })

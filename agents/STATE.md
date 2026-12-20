@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 AP2.1 verified** 59e8f20 + 3bea3f2. 1848 tests lint/types/build and paired 5193/4 UI probes exit 0. Both layouts confirmed. Keep tiny portrait preview limitation visible. Next real recording and final AP+SB checks.
+- **2026-12-21 AP2.1 UI** points_ui fixed TS/lint, live reading and narrow reach. Both editing and playback passed dual viewport on 5a1dd10. Final adjustment 3bea3f2 shifts phone source readout, rightmost labels and Escape. Running ap-ui-4 and next ap-edit-4.
+- **2026-12-21 AP2.1 second pass** 36e45c1 lint/types/1848 + build green, ap-ui-2 passed normal 1280×720 and 390×680. points_ui improving point visibility and fixing the edit probe label. points_capture finished AP2.2 scripts using 14.35 s lead-in for alignment, awaiting CP2.
+- **2026-12-21 AP2.1 first check** 28ab743 lint and type errors routed to UI owner, ap-ui-tests-28 202 passed. ap-perf-quiet on same CP1 code 60 Hz 0/0 late p95 1.9/2.0 and 30 Hz 2/2 late 2.8/2.8, no leaks. Absolute T10 still open.
 - **2026-12-21 Reference handoff** Both six-frame MOV sheets delivered via Telegram after retries. Lead documented the timed source observations and future options. No separate scene implementation requested. Local originals remain in ignored scratchpad/ref-6181-6177/exports.
 - **2026-12-21 AP2.1 / AP2.2** points_ui (Sol high) building Russian editor and starter on 5fbdd60. points_capture (Sol high) preparing independent ignored delivery + legacy probes until CP2. No product overlap. Lead selected six stage frames per reference. Telegram timed out on both first attempts. 6181 retry delivered.
 - **2026-12-21 CP1 functional** points_runtime repaired the outgoing portrait pairing in the probe. 0fcc32a ap-runtime-2 1877 frames passed. Both source switches at 4.0165 s. ap-perf-cp1b 60 Hz zero late both, 30 Hz three late both. Strict timing open pending quiet repeat. AP2.2 ignored scaffolding independent after frozen CP1. Next AP2.1 and AP2.2 prep only.
@@ -39,12 +43,16 @@
 - **2026-12-20 SB2.1 verified** builder_ui f05264a + f047f31. 1831 + build green. sb-builder-retain-red found a stale destination after replacement, sb-builder-full3 fixed, pads-f047f31 passed through D16. Shared finished UI, seven-page Russian PDF, sample 64 and video. Next final minute checks + S6 evidence correction.
 - **2026-12-20 ST-S6 initial** studio_av preliminary report is unaccepted. It missed perf-profile-long, mismatched ST-T5–14 evidence and miscounted pending IDs. Request exact ID review after final UI evidence with verbose gates. SB2.1 preflight test setup corrected to select the row before editing, 37 passed.
 - **2026-12-20 S6 Studio AV** studio_av (Luna low) reviewing Studio Set workflow and Builder CP1 evidence. cp1-draft-full repeats drops 18.352/44.880 and timers, prior 3 Sets intact. UI allows rehearsal and replacement independently of name collision. SB2.1 focused edit helpers in composition.ts approved.
-- **2026-12-20 Performance control** builder_capture added PLAIN=1. sb-wisp-plain and sb-wisp-1 exit 0 with 80.5/74.8ms first renders vs 1.9–3.5ms on repeat. 83.3ms first interval both. Record separate Wisp issue in hardening.md. cp1-record smoke 219 synthetic camera frames + AAC/video and no late switch.
-- **2026-12-20 Wisp timing** builder_capture corrected outdated workspace probe selector for extra Add buttons. cp1-workspace-b and cp1-pads pass. sb-wisp-1 exit 0 at a252594. First render costs 74.8 vs 3.3/1.9 ms at later entries, native ready before all. Request plain-row control to attribute latency. Sent docs/Studio-64.json.
-- **2026-12-20 SB2.1** builder_ui (Astra high) implementing the separate Studio timeline and Set workflow at a252594, including draft protection and one-pad copies. CP1 ready. Lead repeats legacy checks and looks into cold Wisp.
-- **2026-12-20 CP1 verified** builder_render 771a8a5 + 94873ec, 1828 tests + build. sb-render-2 exit 0 over 4744 samples including 2 drops and 4 additional sources, no photo drift, warm p95 1.9ms, controlled overlay and manual veto. Earlier TS duplicate and probe-only hoist corrected. Next SB2.1.
 
 ## TAIL
+
+- **2026-12-20 Performance control** builder_capture added PLAIN=1. sb-wisp-plain and sb-wisp-1 exit 0 with 80.5/74.8ms first renders vs 1.9–3.5ms on repeat. 83.3ms first interval both. Record separate Wisp issue in hardening.md. cp1-record smoke 219 synthetic camera frames + AAC/video and no late switch.
+
+- **2026-12-20 Wisp timing** builder_capture corrected outdated workspace probe selector for extra Add buttons. cp1-workspace-b and cp1-pads pass. sb-wisp-1 exit 0 at a252594. First render costs 74.8 vs 3.3/1.9 ms at later entries, native ready before all. Request plain-row control to attribute latency. Sent docs/Studio-64.json.
+
+- **2026-12-20 SB2.1** builder_ui (Astra high) implementing the separate Studio timeline and Set workflow at a252594, including draft protection and one-pad copies. CP1 ready. Lead repeats legacy checks and looks into cold Wisp.
+
+- **2026-12-20 CP1 verified** builder_render 771a8a5 + 94873ec, 1828 tests + build. sb-render-2 exit 0 over 4744 samples including 2 drops and 4 additional sources, no photo drift, warm p95 1.9ms, controlled overlay and manual veto. Earlier TS duplicate and probe-only hoist corrected. Next SB2.1.
 
 - **2026-12-20 SB-CAP verified** sb-capture-1 imported docs/Studio-64.json and recorded H264/AAC, eyes at 0/22.016/32.999 and Wisp at 43.965s. Shared MP4 excerpt. builder_capture investigating first Wisp 89/147ms PTS gaps using ignored probe only.
 

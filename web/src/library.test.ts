@@ -1,3 +1,4 @@
+import { legacyEyes } from './legacyEyes.fixture'
 import { afterEach, expect, test, vi } from 'vitest'
 import { SOURCE_IDS, type Binding } from './bind'
 import { parseScene, type LayerDoc, type NodeDoc, type SceneDoc } from './doc'
@@ -8,7 +9,7 @@ import { finish } from './gl/finish'
 import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
-import { eyesExample, type Composition } from './composition'
+import { type Composition } from './composition'
 import { compositionCue, type Cue, duplicateCue, importSets, setFile } from './setlist'
 import { chainState, frame, type LookValues } from './vs3/chain'
 import type { Signal } from './vs3/host'
@@ -960,7 +961,7 @@ test('SB-T1 Studio validates nested Set data by value and refuses lossy saves', 
   const lib = await loaded()
   const cues: Cue[] = [
     { scene: 'builtin:tunnel', bars: 8, onDrop: { cueId: 'dest' } },
-    { ...compositionCue(eyesExample()), id: 'dest' },
+    { ...compositionCue(legacyEyes()), id: 'dest' },
   ]
   expect(lib.validateSet({ name: 'A', cues })).toBeNull()
   const changed = structuredClone(cues)
@@ -974,7 +975,7 @@ test('SB-T12 readiness, isolated saves, stale identity, quota rejection and retr
   const disk = { text: JSON.stringify({ stars: {} }) }
   const b = browser(disk)
   const lib = b.open()
-  const draft = eyesExample()
+  const draft = legacyEyes()
   expect(typeof lib.saveComposition(draft, null)).toBe('string')
   await lib.load()
   const generic = vi.fn(), specific = vi.fn()
@@ -1007,7 +1008,7 @@ test('SB-T12 readiness, isolated saves, stale identity, quota rejection and retr
 })
 
 test('SB-T12 corrupt sibling, invalid JSON and wrong shape block every POST but allow local marks and Sets', async () => {
-  const item = { ...eyesExample(), id: 'first' }
+  const item = { ...legacyEyes(), id: 'first' }
   const invalid = [item, { ...item, id: 'second', fragments: [{}] }]
   for (const key of ['local', 'json', 'null', 'mirror', 'bake'] as const) {
     const disk = { text: JSON.stringify({ compositions: key === 'mirror' ? invalid : [] }) }
@@ -1030,7 +1031,7 @@ test('SB-T12 corrupt sibling, invalid JSON and wrong shape block every POST but 
 })
 
 test('SB-T12 a missing field keeps local compositions, explicit empty clears them over baked defaults', async () => {
-  const item = { ...eyesExample(), id: 'saved' }
+  const item = { ...legacyEyes(), id: 'saved' }
   const disk = { text: JSON.stringify({ stars: {} }) }
   const b = browser(disk, { compositions: [item] })
   b.kv.set('vjw.compositions', JSON.stringify([{ ...item, name: 'Local' }]))

@@ -52,7 +52,9 @@ Own director.ts:185–204,310–325,383–385,510–516, programFrame.ts:9–42,
 
 Vitest AP-T2–4 in programFrame.test.ts (new), AP-T3 in director.test.ts. Cover exact boundaries, siblings, held/missing levels, skips, resets, C1 old kick 9.95 vs epoch 10 with heard 9.85, fresh hat then kick, rapid pause/play and C4 paired entry poses. Lead runs `ap-runtime.mjs` for AP-T5–6,9–10. Export a valid Set fixture for CP1. Verify collision-safe import, detached copy/save/reopen/export, malformed input and originals. Trace real worklet hit → heard level → point → resolved value → final uniforms/weights using seeded isolated hats, silence, kick, two.wav, ordinary stage FX and concurrent tracks. Include muted, seek, held, switch, guard failure, reset and C1–4 integrated cases from §§2–3. Compare first fully incoming fixed pose against same-source repeat. Check cleanup and cold plate. Run `--perf` separately per §6.
 
-### §4 [ ] AP2.1 · Studio and starters
+### §4 [x] AP2.1 · Studio and starters
+Lead verified 59e8f20 + 3bea3f2. ap-ui-28ab743 lint fail, ap-ui-types-28 fail. 36e45c1 fixed types. ap-ui-1 and ap-edit-1 exposed test variable order, ap-edit-2 nested select selector. ap-ui-5a1dd10, ap-ui-3bea3f2 lint, types, 1848 tests and build each exit 0. ap-ui-4, ap-edit-4 §6 5193/4 exit 0, 1280×720 and 390×680. Checked live source switch and visible editor.
+
 Invoke the `ponytail` skill (full) before writing code.
 
 Own ui/SceneBuilder.tsx:19,37–123,175–188,249–368, ui/studio.css and point controls/helper as needed. Change composition.ts:19–27 and ui/SetList.tsx:83–84,309–312 together. Use one fresh eyesExample for Builder and the primary generated eyes starter via compositionCue. One 32-bar SLIT II phrase, factory Phaser, mask Off, camera hide, AP-D §4 maps (hats 100% 1.5 turns/s → kick 90% 1.2 at 4 s, fixed distortion 65% tick 0). Require only relevant stock preset, keep collision naming, clear stale menu text and select first fragment. Never rewrite stored material.

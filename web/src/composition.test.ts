@@ -1,12 +1,13 @@
+import { legacyEyes } from './legacyEyes.fixture'
 import { expect, test } from 'vitest'
 import { lastPoint } from './automation'
-import { eyesExample, openScore, prepareScore, reviseClip, parseCompositions, scoreError, span } from './composition'
+import { openScore, prepareScore, reviseClip, parseCompositions, scoreError, span } from './composition'
 
-const eyes = { ...eyesExample(), id: 'one' }
+const eyes = { ...legacyEyes(), id: 'one' }
 
 test('SB-T1 one editable 32-bar score, half-open spans and a clamped final hold', () => {
   expect(parseCompositions([eyes])).toEqual([eyes])
-  expect(eyesExample().fragments[1]).not.toBe(eyes.fragments[1])
+  expect(legacyEyes().fragments[1]).not.toBe(eyes.fragments[1])
   expect(span(eyes, 15.75)).toEqual({ total: 32, ordinal: 0, start: 0, end: 16, local: 15.75 })
   expect(span(eyes, 16)).toEqual({ total: 32, ordinal: 1, start: 16, end: 24, local: 0 })
   expect(span(eyes, 24.25)).toEqual({ total: 32, ordinal: 2, start: 24, end: 32, local: .25 })
@@ -48,7 +49,7 @@ test('SB-T1 independent clip keys retain selection through insert, move and dele
   expect(c.keys[0]).toBe(b.selected)
   const d = reviseClip(c, c.selected, 'delete')
   expect(d.selected).toBe(a.keys[0])
-  expect(d.value).toEqual(eyesExample())
+  expect(d.value).toEqual(legacyEyes())
   expect(reviseClip(d, b.selected, 'add')).toBe(d)
   expect(a.dirty).toBe(false)
 })
@@ -59,11 +60,11 @@ test('SB-T2 stale scene after switching, invalid totals and colliding copies pre
   expect(reviseClip(other, a.selected, 'copy')).toBe(other)
   expect(prepareScore(a, [{ ...eyes }])).toMatch(/заново/)
   expect(prepareScore(a, [eyes], ' ' + eyes.name)).toMatch(/уже есть/)
-  expect(prepareScore(openScore(eyes), [eyes], undefined, true)).toEqual(eyesExample())
+  expect(prepareScore(openScore(eyes), [eyes], undefined, true)).toEqual(legacyEyes())
   expect(prepareScore(a, [], ' New ')).toMatchObject({ name: 'New' })
   const tooLong = reviseClip(a, a.selected, { bars: Math.floor(Number.MAX_SAFE_INTEGER / 4) })
   expect(prepareScore(tooLong, [eyes])).toMatch(/слишком много/)
-  expect(eyes.fragments).toEqual(eyesExample().fragments)
+  expect(eyes.fragments).toEqual(legacyEyes().fragments)
 })
 
 const orbit = {
