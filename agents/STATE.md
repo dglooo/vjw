@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework circuit-bending** 30db898 PCB corridor, opening octagonal gate and high-band copper trace motion. scratchpad/studio/rw-out-circuit-bending-2 warm billed p95 2.73 ms at 960×540. rw-check-circuit-bending-2 lint, types and 1848 tests green.
+- **2026-12-21 RW Circuit high band** rw_circuit 30db898 restores syn_HighLevel to trace bends with no test changes. Lead rerunning. Baseline all 29 confirmed, Stars effectively black (1–13 of 3600 lit samples), Emerald Gate high GPU estimate.
+- **2026-12-21 RW Circuit correction** 1846/1848 passed, both failures in bound syn_HighLevel contract. Merge aborted on 2ee7f56. rw_circuit restoring the high response in shader.
+- **2026-12-21 RW Wireform** rw_wire (Astra high) reworks the receding mesh and beat deformation at 2ee7f56, while lead validates Circuit.
 - **2026-12-21 Rework amen-shatter** 82cca74 Slanted grooved pressing with rotating ember label. Existing slice core and flash inputs retained. scratchpad/studio/rw-out-amen-shatter warm billed p95 3.64 ms at 960×540. rw-check-amen-shatter lint, types and 1848 tests green.
 - **2026-12-21 RW Circuit candidate** rw_circuit b89a5c1 implements graphite walls, copper routes and an expanding aperture. Checking after 01. All 29 before captures complete.
 - **2026-12-21 RW Amen candidate** rw_amen committed 82cca74, isolated changed shader. Lead checking physical details, gates and frame time before local merge.
@@ -39,12 +43,16 @@
 - **2026-12-20 AP-PQA** points_spikeqa passed the bounded technical spike. Retain C1–4 for integrated trials, Phaser texture changes are subtle. S3 creative user gate N/A for programmable controls on existing artwork as SB. Sent docs/VeeJay-Return-RU.pdf recording detector evidence. Next step S4 plan.
 - **2026-12-20 AP-P repeat** points_spike fixed 1×1 framebuffer read. ap-spike-2 at 00a4b71 exit 0, 480×270 simulated 30/60 Hz. Max axis step .05, mixed alpha .051, max three admissions, combined large steps zero, visible color and orbit. C1/C4 modeling only. points_spikeqa (Luna low) reviewing.
 - **2026-12-20 LC-WHY closed** points_signals traced all four remaining misses to post-kick rules. ap-why diagnostics on 00a4b71 exit 0. Hot and clip both detected a hat at 65.883 s in bin 5/4. No change to audio.
-- **2026-12-20 AP-P RED** points_spike delivered isolated real shader and modeled epoch/fade probe. Lead ran ap-spike-1 at 00a4b71. Both rates reported zero movement. Same agent investigating probe. AP-WHY diagnostics traced an additional hat in both +6 dB runs.
-- **2026-12-20 LC-WHY** points_signals (Astra high) independent static check of four remaining proxy misses and the lost +6 dB first return. No tuning or change to the running mapping scope.
-- **2026-12-20 AP-T to S3** points_matrix wrote 12 IDs, no execution. points_spike (Astra high) building a disposable technical check in studio-ap-spike at 00a4b71 on existing artwork, no product merge. Next lead measures C1–C4 and AP-T9.
-- **2026-12-20 Level repeat** 9715362, scratchpad/studio/ap-levels. trial.mjs + compare.mjs at 60 Hz exit 0. Low gain 16/20, hot and clipped 15/20 with same missed micron2 66.01 s and five unmatched. Personal Sets and MIDI unchanged.
 
 ## TAIL
+
+- **2026-12-20 AP-P RED** points_spike delivered isolated real shader and modeled epoch/fade probe. Lead ran ap-spike-1 at 00a4b71. Both rates reported zero movement. Same agent investigating probe. AP-WHY diagnostics traced an additional hat in both +6 dB runs.
+
+- **2026-12-20 LC-WHY** points_signals (Astra high) independent static check of four remaining proxy misses and the lost +6 dB first return. No tuning or change to the running mapping scope.
+
+- **2026-12-20 AP-T to S3** points_matrix wrote 12 IDs, no execution. points_spike (Astra high) building a disposable technical check in studio-ap-spike at 00a4b71 on existing artwork, no product merge. Next lead measures C1–C4 and AP-T9.
+
+- **2026-12-20 Level repeat** 9715362, scratchpad/studio/ap-levels. trial.mjs + compare.mjs at 60 Hz exit 0. Low gain 16/20, hot and clipped 15/20 with same missed micron2 66.01 s and five unmatched. Personal Sets and MIDI unchanged.
 
 - **2026-12-20 AP-T** points_matrix (Luna low) mapping A1–5 and C1–4 to independent checks. Updated docs/Studio.md with the Return mode, conditions and mix evidence. Sent actual control to user.
 
