@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework 29/29 delivered** Local master fc49289. Every marked ID has its own rw-<slug>-1 tag, verified web tree, green gates and four Chrome stills on music. Final lint, typecheck, 1,850 tests and build passed in scratchpad/studio/rw-check-fluid-2. Library flags, sets and MIDI match. 25 in Rework, 4 also trashed. Shared generator users inherit updated visuals.
+- **Delivery / next** Sent nine before-and-after sheets and scratchpad/studio/rw-reel-final/Rework-DnB.mp4. Six scheduled four-bar cuts on two.wav with real audio response, first switch +12 ms. rw-reel-1 logged 1,987 draws, flash max 3, zero device requests or GL errors. Next review with L → Rework and rehearse real camera input, Emerald Gate and AP-T10 pacing per agents/hardening.md. Keep marks until owner review.
 - **2026-12-21 Rework fluid** 745df1e Analytic glints and two moving liquid-metal folds. Real ES1 retry passed. Final integration includes build. scratchpad/studio/rw-out-fluid-2 warm billed p95 2.68 ms at 960×540. rw-check-fluid-2 lint, types and 1850 tests green.
 - **2026-12-21 RW reel ready** rework_proof delivered the ignored studio-rw-proof/scratchpad/rw/reel.mjs recorder. Fluid isolated Chrome rerun passed (rw-fluid-fix). Lead to check the combined build, record six scenes and verify the music and cuts.
 - **2026-12-21 Rework deeper** af7c85b Steel rotor assembly and bounded highlights. Second sample is unmodified V2 as reference. scratchpad/studio/rw-out-deeper warm billed p95 3.13/9.41 ms at 960×540. rw-check-deeper lint, types and 1850 tests green.
@@ -41,10 +43,11 @@
 - **2026-12-21 RW Isobars / Emerald Gate** rw_isobars 8455531 relief contours in validation. rw_emerald (Astra high) optimizing triangular stage with 15.22 ms baseline. Keep clips and camera.
 - **2026-12-21 Rework filter-blown** cc9ad26 Folded rails with a gated vermilion accent. Media-only branch uses direct blend, media is disabled by the current preamble. scratchpad/studio/rw-out-filter-blown warm billed p95 3 ms at 960×540. rw-check-filter-blown lint, types and 1848 tests green.
 - **2026-12-21 RW Filter / Abyss** rw_filter cc9ad26 uses folded slats, direct media mix when available. rw_abyss (Astra high) sculpts the aquatic pair without altering Wild Form. Keep Chase separate.
-- **2026-12-21 Rework beamers** d8b9a03 Three laser fans in moving haze, warm billed p95 down from 4.61 ms on this clip. scratchpad/studio/rw-out-beamers warm billed p95 2.92 ms at 960×540. rw-check-beamers lint, types and 1848 tests green.
-- **2026-12-21 RW milestone 11/29** All eleven Rework favourites locally merged, including DJ Inside fallback and synthetic. Original marks untouched. rw_beamers d8b9a03 received. rw_isobars (Astra high) working on dimensional contours. Next 18 marked scenes, retain all four trash flags.
 
 ## TAIL
+
+- **2026-12-21 Rework beamers** d8b9a03 Three laser fans in moving haze, warm billed p95 down from 4.61 ms on this clip. scratchpad/studio/rw-out-beamers warm billed p95 2.92 ms at 960×540. rw-check-beamers lint, types and 1848 tests green.
+- **2026-12-21 RW milestone 11/29** All eleven Rework favourites locally merged, including DJ Inside fallback and synthetic. Original marks untouched. rw_beamers d8b9a03 received. rw_isobars (Astra high) working on dimensional contours. Next 18 marked scenes, retain all four trash flags.
 
 - **2026-12-21 Rework dj-inside** 225dae3 Vault geometry and refracted floor. Existing TD knobs adapted, history replaced. Fallback/synthetic, no late draws. scratchpad/studio/rw-out-dj-inside warm billed p95 5.91/6.9 ms at 960×540. rw-check-dj-inside lint, types and 1848 tests green.
 
