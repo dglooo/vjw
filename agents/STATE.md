@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 CP4** fx_pace 12fb484 had prefer-const and duplicate elapsed. Fixed in 60024c0 / be4de74. Lead targeted 36 tests, full gates exit 0 (1,753) live-motion-be4de74. Separate FX speed, mask pacing, intrinsic pattern locks. Rerun geometry, then motion. Next CP5.
 - **2026-12-20 CP3 Chrome** live_cue delivered isolated cue.mjs. At d881fb2 live-cue-ui-1 passed on 73 ms simulated line and actual WAV, no device calls. S6 to correct the existing top bar overlap at 1280/1024 and space cue readout. Demo Start-4.json added to docs.
 - **2026-12-20 CP3** live_cue a1a9f47 introduced the downbeat marker in transport. Heard-time, generation, seek and fractional Set counter logic. 108 targeted + 1,746 integrated tests, lint and tsc exit 0 in live-cue-a1a9f47. Isolated Chrome pending.
 - **2026-12-20 CP2 Chrome** launch probe live-set-2 at 0ecac10 passed via isolated Chrome. Copied Set 1 armed (64 bars), Start-4 advanced at 5.53 s and separate two-drop test advanced at 18.352 and 44.885 s. Demo file and active screenshot sent. CP3/4 in progress.
@@ -42,9 +43,10 @@
 - **2026-12-20 S1.2 done** set_stage a97a047, lead integrated 92ba761 + a97a047. Web npm run lint, npm run typecheck and npm test -- --maxWorkers=4 exit 0, 1,726 tests. Isolated Chrome set-stage-measured 1,382 frames, live edge 18.355 s entered Phaser at beat 0, Off on F+1, Fine slits restored, all 24 pixel cases pass. Camera FILE/REC regression camera-mask-stage 886 draw samples, p95 16.7 ms, no device calls. Separate slit-ii-two-real-drops confirms alternating dart paths. Next editor and CP1 verification.
 - **2026-12-20 S1.2 started** set_stage (Astra high) wiring 92ba761 playback to the actual fired event and the final stage mask in scene/set-stage. Include credits for simultaneous Chevron Auto, pending latest request and restoration, plus two static FX. Next app probe and full gates.
 - **2026-12-20 S1.1 done** set_playback db8be03. Precommit probe interrupted test writing, retested final branch 134/134. Lead integration 1c7aa87 + db8be03, web npm run lint, npm run typecheck and npm test -- --maxWorkers=4 exit 0, 1,721 tests. Isolated legacy reload, arm and manual → repeated-ID smoke exit 0, zero devices. scratchpad/liveframes/{integration-set-playback,set-s11-legacy}. Next S1.2 stage and live event wiring.
-- **2026-12-20 R6 baseline verified** camera_evidence fixed the in-memory marks mock. Lead ran cam-mask/run.mjs at 0a24bb2 on performer-1080.mp4 + Voltage. camera-mask-r2 exit 0. 885 recorded draw samples, frame interval p95 16.8 ms, 14.72 s audio, stage and REC mask pixels pass, no device calls. Sent clip 14. Mask covers the whole output. Rerun after new effects.
 
 ## TAIL
+
+- **2026-12-20 R6 baseline verified** camera_evidence fixed the in-memory marks mock. Lead ran cam-mask/run.mjs at 0a24bb2 on performer-1080.mp4 + Voltage. camera-mask-r2 exit 0. 885 recorded draw samples, frame interval p95 16.8 ms, 14.72 s audio, stage and REC mask pixels pass, no device calls. Sent clip 14. Mask covers the whole output. Rerun after new effects.
 
 - **2026-12-20 Camera probe** camera_evidence delivered ignored FILE/REC test. Baseline at 0a24bb2 wrote 14.74 s H.264/AAC, then rejected an intercepted marks write. The mock prevented disk persistence. Requested targeted harness correction, no product edit. Playback coder confirms arm(playable, authored), update(now,sync,eligibleFire).
 

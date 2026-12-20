@@ -79,3 +79,15 @@ test.each([-1, 30])('a %i s clock jump clears warp without moving the camera acr
   expect(pose.surge).toBe(0)
   expect(pose.travel - travel).toBeCloseTo(dt < 0 ? 0 : .08 * .83)
 })
+
+test('LC-T2 Galaxy changes travel speed without retiming the recurring kick guard', () => {
+  const a = galaxyFlight(), b = galaxyFlight()
+  for (let i = 0; i < 180; i++) {
+    const drop = +(i % 65 === 0), kick = +(i % 40 === 0)
+    const normal = a(.025, 120, .9, kick, 0, 0, drop, 1)
+    const fast = b(.05, 120, .9, kick, 0, 0, drop, 1, .025)
+    expect(fast.clock).toBe(normal.clock * 2)
+    expect(fast.surge).toBe(normal.surge)
+    expect(fast.trigger).toBe(normal.trigger)
+  }
+})

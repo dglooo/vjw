@@ -12,6 +12,7 @@ import { defaults, type SceneId } from '../doc'
 import type { FrameInput } from '../frame'
 import type { EffectDef, ShaderDef } from '../fx/types'
 import stageChevron from '../scenes/stageChevron.glsl?raw'
+import { motion } from '../scenes/liveMotion'
 import { masks, slitPatterns, stageMask } from '../scenes/stageMask'
 import type { Live } from './live'
 import { programCache } from './programs'
@@ -324,6 +325,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   f.width = a.width // scenes draw at the internal size
   f.height = a.height
   function branch(id: string, target: Target) {
+    motion.drawing = undefined
     masks.begin(id)
     drawScene(id, f, src, styled, target)
     const replacement = masks.end()
@@ -337,7 +339,9 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
     gl.disable(gl.BLEND)
   }
   branch(shot.from, a)
+  const outgoing = motion.drawing
   if (shot.to) branch(shot.to, b)
+  motion.present(outgoing, shot.to ? motion.drawing : undefined, !!shot.to && shot.mix >= .5)
   masks.present(shot.from, shot.to, shot.mix)
   const [t] = temps // free once the scenes are drawn
   if (overlay && shot.to) {

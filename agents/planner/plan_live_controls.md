@@ -77,6 +77,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ## §8 Lead record
 
+- S4.1 on 36ad04c + be4de74. Initial live-motion-12fb484 lint failed prefer-const. motion-target-12fb484 found the duplicate elapsed in the slit effect. After 60024c0 and be4de74 the same five files passed 36 tests in motion-target-be4de74. live-motion-be4de74 passed lint, tsc and 1,753 tests.
+
 - live-cue-ui-1 at d881fb2 exited 0. A simulated line with a 73 ms offset and a real file covered unknown tempo, 120 BPM, back/forward seeks, a ten-second pause, tap, clear, replacement, end and manual navigation. Zero actual device requests. Billed time p95 1.4/1.1 ms, interval p95 50/16.7 ms respectively. The top controls overlapped in the busy 1280 screenshot. Check again after S6.1.
 
 - S3.1 at 0ecac10 + a1a9f47. Two targeted files passed 108 tests in cue-target-a1a9f47. Full lint, tsc and Vitest 1,746 tests exited 0 in live-cue-a1a9f47.

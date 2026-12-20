@@ -50,3 +50,16 @@ test('a new confirmed drop can launch as soon as the pane has returned', () => {
   expect(tick()).toMatchObject({ reveal: 0, glass: 1 })
   expect(tick(1).trigger).toBe(true)
 })
+
+test('LC-T2 slow glass returns before the next launch. Faster FX cannot admit a drop early', () => {
+  const slow = deadSignalMotion(), fast = deadSignalMotion()
+  for (let i = 0; i <= 257; i++) {
+    const drop = +(i % 128 === 0)
+    const a = slow(.00625, 150, 0, drop, .6, .6, 0, 0, .025)
+    const b = fast(.05, 150, 0, drop, .6, .6, 0, 0, .025)
+    expect(a.trigger).toBe(i % 256 === 0)
+    expect(b.trigger).toBe(a.trigger)
+    if (i === 128) expect(a.reveal).toBeGreaterThan(b.reveal)
+    if (i === 255) expect(a.glass).toBeGreaterThan(.95)
+  }
+})

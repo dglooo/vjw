@@ -31,14 +31,14 @@ export function facePose(p: Float32Array, aspect: number, mirror: boolean, jaw: 
 export function echoMotion() {
   const ring: { beat: number, pose: number[] }[] = []
   let last = -Infinity, source: string | null, sampled = -Infinity, i = 0, beat = 0
-  let travel = 0, age = 99, high = false, swap = false
-  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0) => {
+  let travel = 0, age = 99, progress = 99, high = false, swap = false
+  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time) => {
     if (input !== source || time < last || time - last > .5) {
       source = input
       last = time
       ring.length = i = beat = 0
       sampled = -Infinity
-      age = 99
+      progress = age = 99
       travel = 0
       high = swap = false
     }
@@ -47,14 +47,15 @@ export function echoMotion() {
     const beats = dt * Math.min(240, Math.max(60, bpm || 150)) / 60
     beat += beats
     age += beats
+    progress += beats * pace
     if (drop >= .5 && !high && age > 6) {
-      age = 0
+      progress = age = 0
       swap = !swap
     }
     high = drop >= .5
     const sin = Math.sin
-    const live = [.65 * sin(.94*time), .55 * sin(1.33*time), .1 + .09 * sin(2.4*time), 0, 0, 0,
-      .32 * sin(.71*time), .42 * sin(.87*time)]
+    const live = [.65 * sin(.94*fxTime), .55 * sin(1.33*fxTime), .1 + .09 * sin(2.4*fxTime), 0, 0, 0,
+      .32 * sin(.71*fxTime), .42 * sin(.87*fxTime)]
     const prev = ring[(i + 255) % 256]
     if (tracking && follow > 0) {
       const k = prev ? 1 - Math.exp(-dt * 18) : 1
@@ -79,9 +80,9 @@ export function echoMotion() {
       const k = (beat - 2 - ring[a].beat) / (ring[b].beat - ring[a].beat)
       for (let j = 0; j < echo.length; j++) echo[j] += k * (ring[b].pose[j] - echo[j])
     }
-    const exchange = smooth((age - .5) / 2.5)
+    const exchange = smooth((Math.max(progress, age - 3) - .5) / 2.5)
     const surge = smooth(age / .65) * (1 - smooth((age - 2) / 2))
-    travel = (travel + dt*(.26 + .43*surge)) % 1
+    travel = (travel + dt*pace*(.26 + .43*surge)) % 1
     return { live, echo, swap: swap ? exchange : 1 - exchange, surge, travel }
   }
 }

@@ -14,14 +14,16 @@ export function stepGaze(step: 1 | -1 | 'drop') {
 // timed in seconds on a real drop, in beats during the unprompted phrase.
 export function slitGazeMotion() {
   let beat = 0, age = 10, high = false, side = -1
-  let maskBeat = 0, maskAge = 10
-  let before = { macro: 0, print: 0, open: 0, mask: 'fine', look: 0 }
+  let maskBeat = 0, maskAge = 10, busy = 10
+  const before = { macro: 0, print: 0, open: 0, mask: 'fine', look: 0 }
   return (dt: number, bpm: number, drop: number, maskDt = dt, duration = 1) => {
     dt = Math.max(0, Math.min(.08, dt))
-    const trigger = !high && drop > .25 && age > 3
+    const trigger = !high && drop > .25 && busy > 3
     high = drop > .25
-    if (trigger) maskAge = age = 0
-    const delta = Math.max(0, Math.min(.08, maskDt)) / duration
+    if (trigger) busy = maskAge = age = 0
+    const elapsed = Math.max(0, Math.min(.08, maskDt))
+    busy += elapsed
+    const delta = elapsed / duration
     maskAge += delta
     if (maskAge < 2.25) maskBeat = 14
     else maskBeat = (maskBeat + delta * Math.min(200, Math.max(100, bpm || 155)) / 60) % 32
@@ -50,7 +52,15 @@ export function slitGazeMotion() {
       print: before.print + (print - before.print) * smooth(age / .46),
       macro: before.macro + (macro - before.macro) * smooth(age / .4),
     }
-    if (age >= .46) before = state
+    if (age >= .46) {
+      before.look = state.look
+      before.macro = state.macro
+      before.print = state.print
+    }
+    if (maskAge >= .46) {
+      before.mask = state.mask
+      before.open = state.open
+    }
     return { ...state, trigger, age, beat }
   }
 }
@@ -64,9 +74,9 @@ const paths = [
 ]
 
 export function slitPhaserMotion() {
-  let maskBeat = 16, heard = 0
+  let maskBeat = 16, heard = 0, offset = 0
   let beat = 16, high = false, path = 1, rate = 1, start = 0
-  return (audioNow: number, bpm: number, drop: number, enabled: boolean, duration = 1) => {
+  return (audioNow: number, bpm: number, drop: number, enabled: boolean, duration = 1, pace = 1) => {
     // Observe the detector even outside Phaser so a preset change cannot replay a held drop.
     const trigger = enabled && !high && drop > .25 && beat >= 16
     high = drop > .25
@@ -75,25 +85,32 @@ export function slitPhaserMotion() {
       return
     }
     if (trigger) {
+      offset = 0
       heard = start = audioNow
       maskBeat = beat = 0
       path = 1 - path
       rate = Math.min(200, Math.max(100, bpm || 155)) / 60
     }
     // Both layer clocks accelerate with heat. Use the heard beat, ignoring tiny timestamp regressions.
+    const previous = beat
     beat = Math.min(16, Math.max(beat, (audioNow - start) * rate))
+    offset += (beat - previous) * (pace - 1)
+    const dart = beat + offset
+    const atBeat = dart % 16
     maskBeat = Math.min(16, maskBeat + Math.max(0, audioNow - heard) * rate / duration)
     heard = Math.max(heard, audioNow)
     let look = 0, pitch = 0
     for (const [at, x, y] of paths[path]) {
-      if (beat === 16 || beat <= at) break
-      const dart = smooth((beat - at) / (rate * (at === 14 ? .24 : .105)))
-      look += (x - look) * dart
-      pitch += (y - pitch) * dart
+      if (beat >= 15 || atBeat <= at) break
+      const mix = smooth((atBeat - at) / (rate * (at === 14 ? .24 : .105)))
+      look += (x - look) * mix
+      pitch += (y - pitch) * mix
     }
     const open = smooth(beat / .5) * smooth(16 - beat)
     const wave = smooth(beat / 1.25) * smooth((16 - beat) / 2)
-    return { trigger, beat, look, pitch, wave, macro: 0, print: .66 + .34 * open, mask: 'chevron', open, shutter: smooth(maskBeat / .5) * smooth(16 - maskBeat) }
+    // Keep fixations inside the authored Clean dissolve, even mid-glance.
+    const visible = offset ? smooth((beat - .5) / .25) * smooth((15 - beat) / .5) : 1
+    return { trigger, beat, dart, look: look * visible, pitch: pitch * visible, wave, macro: 0, print: .66 + .34 * open, mask: 'chevron', open, shutter: smooth(maskBeat / .5) * smooth(16 - maskBeat) }
   }
 }
 

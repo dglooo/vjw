@@ -8,6 +8,7 @@ import { FACE, HANDS, need, setPoints } from '../camera/users'
 import type { SceneDoc } from '../doc'
 import type { FrameInput } from '../frame'
 import type { Target } from './engine'
+import { beatClock, motion, Pattern } from '../scenes/liveMotion'
 import { liveMasks, wall } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
 import { docs, live } from './live'
@@ -91,4 +92,60 @@ test('LC-T1 a pin stops only geometry. A longer dwell keeps both glances and pri
   }
   expect(different).toBeGreaterThan(100)
   expect(looks.has(-1) && looks.has(1)).toBe(true)
+})
+
+test('LC-T2 FX rate integrates the next layer delta. Wall, grid and authored layer speed stay intact', () => {
+  const doc: SceneDoc = { v: 1, id: 'u:motion', name: 'motion', star: false, layers: [{ gen: { ref: 't/gate' }, fx: [], blend: 'normal', opacity: 1, speed: 2, res: 1 }] }
+  docs.set(doc.id, doc)
+  const l = live(doc.id)
+  const f = { time: 88, dt: 1 / 64, sync: { beat: 9 }, onsets: [] } as unknown as FrameInput
+  try {
+    let expected = 0
+    for (const rate of [1, 2, .25, .5, 1]) {
+      motion.rate = rate
+      R.u.length = 0
+      l.render(f, {}, { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+      expected += rate / 32
+      expect(R.u.find(u => 'on' in u)).toMatchObject({ TIME: expected, TIMEDELTA: rate / 32 })
+      expect(f).toEqual({ time: 88, dt: 1 / 64, sync: { beat: 9 }, onsets: [] })
+      expect(doc.layers[0].speed).toBe(2)
+    }
+  } finally {
+    motion.rate = 1
+    l.dispose()
+    docs.delete(doc.id)
+  }
+})
+
+test('LC-T1/2 only a visible look offers a pattern. Tiles cannot take over. Exit forgets the pin', () => {
+  const p = new Pattern('Фигура'), b = new Pattern('Решётка')
+  const advance = beatClock()
+  try {
+    p.step(.05, 4, 1)
+    b.step(0, 0, 1, true)
+    expect(motion.drawing).toBe(p)
+    motion.present(p, b, false)
+    motion.toggle()
+    expect(advance(4, 1)).toBe(4)
+    for (let i = 1; i <= 16; i++) {
+      p.step(.05, 4 + i / 4, 2)
+      expect(advance(4 + i / 4, 2)).toBe(4 + i / 2)
+      expect(p).toMatchObject({ time: .05, beat: 4 })
+    }
+    expect(advance(120, .25)).toBe(12)
+    expect(advance(121, .25)).toBe(12.25)
+    motion.toggle()
+    p.step(.05, 8.25, 2)
+    expect(p.beat).toBe(4.125)
+    expect(p.time).toBeCloseTo(.075)
+    motion.toggle()
+    motion.present(p, b, true)
+    expect(motion.active).toBe(b)
+    expect(motion.pinned).toBe(p)
+    motion.present(b, undefined, false)
+    expect(motion.pinned).toBeUndefined()
+  } finally {
+    motion.present(undefined, undefined, false)
+    motion.drawing = undefined
+  }
 })

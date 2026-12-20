@@ -16,6 +16,8 @@
   "VJW_CLOCK": {"travel": [[0.55,"velocity"], [0.85,"velocity","bass"], [2.4,"velocity","hats"]]}
 }*/
 
+uniform vec4 vjShape; // grille clock, bass and height, independent of trace travel
+
 float noise1d(float x) {
     x = fract(.1031 * x);
     x *= x + 33.33;
@@ -113,7 +115,7 @@ float pipes(vec2 p, float rise) {
     float x = abs(dx);
     float key = noise1d(column * 7.4 + 23.);
     float valley = 32. * exp(-.18 * (column - 7.) * (column - 7.));
-    float roof = valley + 36. * key + 4. * sin(2. * TIME + column) - 19. - 8. * bass;
+    float roof = valley + 36. * key + 4. * sin(2. * vjShape.x + column) - 19. - 8. * vjShape.y;
     float height = mix(109., roof, smoothstep(.0, .70 + .30 * key, rise));
     float y = height - p.y;
     float outer = abs(max(x - 5.46 - .8 * key, y));
@@ -132,11 +134,11 @@ float pipes(vec2 p, float rise) {
 }
 
 vec4 renderMain() {
-    float t = mod(TIME, 12.);
+    float t = mod(vjShape.x, 12.);
     float rise = smoothstep(5.2, 7.8, t) * (1. - smoothstep(8.8, 11.15, t));
-    rise *= grille;
+    rise *= vjShape.z;
     // Rewire in the shadow of the grille. A new bank of ciphers arrives every two bars.
-    float bank = floor((TIME + 3.85) / 12.);
+    float bank = floor((vjShape.x + 3.85) / 12.);
     epoch = floor(syn_BeatTime / 8.) * 37. + bank * 8.;
     vec2 p = vec2(_uv.x, 1. - _uv.y) * vec2(160., 90.);
     px = 90. / RENDERSIZE.y;

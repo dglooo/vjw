@@ -1,7 +1,7 @@
 import { smooth } from './flight'
 
 export function slitVisionMotion() {
-  let time = 0, beat = 0, shift = 0, target = 0, dropAge = 10, maskAge = 10
+  let time = 0, beat = 0, shift = 0, target = 0, dropAge = 10, maskAge = 10, busy = 10
   let drum = false, dropHigh = false
   return (dt: number, bpm: number, cut: number, reply: number, build: number, drop: number, bass: number, layerTime = 0, passage = 0, maskDt = dt, duration = 1) => {
     dt = Math.min(.08, Math.max(0, dt))
@@ -11,10 +11,12 @@ export function slitVisionMotion() {
     if (accent && !drum) target += reply >= .5 ? -1.54 : 1.07
     drum = accent
     shift += (target - shift) * (1 - Math.exp(-13 * dt))
-    if (drop > .25 && !dropHigh && dropAge > 3) maskAge = dropAge = 0
+    if (drop > .25 && !dropHigh && busy > 3) busy = maskAge = dropAge = 0
     dropHigh = drop > .25
     dropAge += dt
-    maskAge += Math.min(.08, Math.max(0, maskDt)) / duration
+    const entryDt = Math.min(.08, Math.max(0, maskDt))
+    busy += entryDt
+    maskAge += entryDt / duration
     // The drop opens every band together. Drum accents scroll only the circuits.
     const open = smooth(dropAge / .4) * (1 - smooth((dropAge - 1.35) / .8))
     const at = beat % 32

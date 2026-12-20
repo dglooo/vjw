@@ -16,8 +16,8 @@ export function galaxyFlight() {
     trigger: '', travel, wave, roll, clock, pressure, surge: 0, load: 0, speed: 0,
     trail: 0, lens: 0, x: 0, y: 0, aimX: 0, aimY: 0,
   }
-  return (dt: number, bpm: number, bass: number, kick: number, hats: number, build: number, drop: number, camera: number) => {
-    if (dt < 0 || dt > .5) {
+  return (dt: number, bpm: number, bass: number, kick: number, hats: number, build: number, drop: number, camera: number, elapsed = dt) => {
+    if (elapsed < 0 || elapsed > .5) {
       age = kickGap = 20
       armed = pressure = 0
       confirmed = repeated = false
@@ -25,13 +25,15 @@ export function galaxyFlight() {
       kicking = kick > .45
     }
     dt = Math.min(.08, Math.max(0, dt))
-    const beats = dt * Math.min(200, Math.max(100, bpm || 174)) / 60
+    elapsed = Math.min(.08, Math.max(0, elapsed))
+    const tempo = Math.min(200, Math.max(100, bpm || 174))
+    const beats = elapsed * tempo / 60
     bass = unit(bass)
     kick = unit(kick)
     camera = unit(camera)
     clock += dt
     age += beats
-    armed = build > .025 && bass < .32 ? 2 : Math.max(0, armed - dt)
+    armed = build > .025 && bass < .32 ? 2 : Math.max(0, armed - elapsed)
     const edge = drop > .25 && !dropping
     dropping = drop > .25
     const returning = armed > 0 && bass > .84
@@ -60,8 +62,8 @@ export function galaxyFlight() {
     const load = unit(3 * build) * (1 - surge)
     const speed = .83 - .47 * load + .74 * bass + .89 * kick + 3.8 * surge
     travel = (travel + dt * speed) % 64
-    pressure += (bass - pressure) * (1 - Math.exp(-dt * 12))
-    wave += beats * (1.38 + 1.85 * pressure)
+    pressure += (bass - pressure) * (1 - Math.exp(-elapsed * 12))
+    wave += dt * tempo / 60 * (1.38 + 1.85 * pressure)
     roll += dt * (.16 + .46 * surge + .24 * Math.cos(clock * .61))
     pose.roll = camera * (.48 * Math.sin(roll) + .19 * Math.sin(.72 * clock))
     pose.x = camera * .11 * Math.sin(.57 * clock)

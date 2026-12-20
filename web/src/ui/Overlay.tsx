@@ -8,6 +8,7 @@ import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
 import { library } from '../library'
 import { badge, profileWord } from '../quality'
+import { motion } from '../scenes/liveMotion'
 import { maskModes, masks, stageMask } from '../scenes/stageMask'
 import { gazeFaces, stepGaze } from '../scenes/slitGazeMotion'
 import { showText } from '../scenes/text'
@@ -469,6 +470,7 @@ const modeName = { Scene: 'По сцене', 'Chevron Auto': 'Шевроны в 
 function MaskControls() {
   const [, refresh] = useReducer(n => n + 1, 0)
   const { frame, hold, pinned, pending } = masks
+  const fixed = !!motion.active && motion.active === motion.pinned
   const pin = pinned ? 'Вернуть авто' : 'Закрепить сетку'
   const scope = frame.kind === 'stage' ? 'Весь экран с камерой' : 'Сцена без камеры'
   const status = frame.opacity ? shapes[frame.shape] : 'Сейчас открыто'
@@ -503,7 +505,14 @@ function MaskControls() {
       <div className="seg" role="group" aria-label="Плавность"><span>Плавность открытия и закрытия</span>
         {[0, .2, .6, 1.2].map(n => <button key={n} aria-pressed={masks.seconds === n} onClick={() => { masks.seconds = n; refresh() }}>{n ? n.toLocaleString('ru') + ' с' : 'Авто'}</button>)}
       </div>
-      <button onClick={() => { masks.duration = 1; masks.seconds = 0; refresh() }}>Сбросить темп и плавность</button>
+      <div className="seg" role="group" aria-label="Темп эффектов"><span>Темп эффектов</span>
+        {[.25, .5, 1, 2].map(n => <button key={n} id={`fx-rate-${n * 100}`} aria-pressed={motion.rate === n} onClick={() => { motion.rate = n; refresh() }}>{n === .25 ? '¼' : n === .5 ? '½' : n}×</button>)}
+      </div>
+      {motion.active && <div className="seg">
+        <span>{motion.active.label} · только в этой сцене</span>
+        <button id="pattern-pin" aria-pressed={fixed} onClick={() => { motion.toggle(); refresh() }}>{fixed ? 'Отпустить рисунок' : 'Закрепить рисунок'}</button>
+      </div>}
+      <button id="motion-reset" onClick={() => { masks.duration = 1; masks.seconds = 0; motion.rate = 1; refresh() }}>Сбросить темп и плавность</button>
       <label>Авто вне команд сета
         <select value={stageMask.manual} onChange={e => {
           const mode = maskModes.find(m => m === e.target.value)

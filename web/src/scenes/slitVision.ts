@@ -12,6 +12,7 @@ import gazeFS from './slitGaze.frag?raw'
 import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
+import { motion as fx } from './liveMotion'
 import { smooth } from './flight'
 import { masks, slitPatterns, type MaskFrame, type Shape } from './stageMask'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
@@ -57,11 +58,12 @@ export const slitVision: NativeDef = {
       draw(f, v, _src, s, blend) {
         const generated = v.gaze ?? true // II has no camera switch
         const passage = !generated && blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
+        if (!size && !passage) fx.drawing = undefined // Eyes and Gaze fully cover the circuit layer
         const duration = size ? 1 : masks.duration
         const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage, f.maskDt, duration)
         const slits = +v.slits
         const clean = v.gazeMode === 3
-        const phase = phaser(f.audioNow, f.sync.bpm, s?.drop ?? 0, !!generated && (v.gazeMode === 2 || clean), duration)
+        const phase = phaser(f.audioNow, f.sync.bpm, s?.drop ?? 0, !!generated && (v.gazeMode === 2 || clean), duration, f.fxRate)
         const photo = clean && phase ? cleanPlateMix(phase.beat) : -1
         if (generated) {
           release?.()
@@ -90,7 +92,7 @@ export const slitVision: NativeDef = {
             portrait({
               uPlate: plate, uMan: plate === plates[1], uRes: [f.width, f.height], uInk: v.ink,
               uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + (phase ? 0 : m.breath),
-              uPhase: phase ? [phase.pitch, phase.beat, phase.wave] : [0, 0, 0],
+              uPhase: phase ? [phase.pitch, phase.dart, phase.wave] : [0, 0, 0],
               uPhoto: photo, uPrint: clean ? 1 : gaze.print, uContour: +v.contour, uGap: mask.gap, uStrength: mask.opacity, uPattern: slitPatterns[mask.shape], uBass: +v.bass,
             })
             return
