@@ -23,6 +23,9 @@ export interface FrameInput {
   dropTarget?: string | null // undefined in ordinary mode, null without a live score start
   portrait?: 'photo' | 'phrase' // program draw of the stock SLIT II generator only
   portraitBars?: number // fractional bars since fragment entry
+  portraitLook?: number // timed phrase yaw, -1…1
+  portraitPitch?: number // timed phrase pitch, -0.92…0.92
+  phaserDepth?: number // engraving displacement only, 0…1
   maskPaid?: boolean // this native's drop binding crossed the shared gate on this draw
 }
 

@@ -27,7 +27,9 @@ Own automation.ts (new), composition.ts:6–12,44–135, setlist.ts:39–50 and 
 
 Vitest AP-T1 in composition.test.ts and setlist.test.ts covers AP-D example, every bound, holes, extra fields, unknowns, speed only and required on orbit, speed .05–2, dense 1–128 strictly ordered points, integer ms 0–3599999, safe ticks 0 ≤ at < bars×16, amount 0–1, shrink/mode conflicts, parent sums and atomic rejects. Mutate each copied descendant, compare keys after single-field edits and property reorder. AP-T5 `ap-data.mjs` checks compatible and invalid combinations via both browser parsers, blocked writes and unchanged plain rows. Rerun at CP1 alongside actual draw assertions in §3.
 
-### §2 [ ] AP1.2 · Native and stage controls
+### §2 [x] AP1.2 · Native and stage controls
+Lead verified 733215b + 7dc1f63. scratchpad/studio/ap-draw-7dc1f63 lint, types, 1838 tests exit 0. ap-render-1 §6 at 5195 exit 0, mixed alpha delta .051, three admissions, zero large steps in all sampled windows at simulated 30/60. Input levels still modeled.
+
 Invoke the `ponytail` skill (full) before writing code.
 
 Own frame.ts:24–25, scenes/slitVision.ts:72–113, scenes/slitGaze.frag:116–133, scenes/stageMask.ts:49–65 and stageMask.test.ts. Freeze optional FrameInput fields `portraitLook`, `portraitPitch`, `phaserDepth` (numbers) and final optional `stageMask.step` argument `strength` (default 1). No dependency on maps or app. Timed phrase alone accepts resolved pose instead of scripted yaw/pitch. Set warp multiplier every draw, default 1, only on .37 × ripple.x. Preserve color, crest, blink, shutter, photo and tiles. Scale the selected stage target only, retain common ramp, geometry and shared admission. No new post path.

@@ -8,6 +8,7 @@ uniform vec4 uInk;
 uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uStrength, uBass;
 uniform vec2 uPattern;
 uniform float uPhoto;
+uniform float uPhaserDepth;
 uniform vec3 uPhase; // pitch, beats since impact, wave envelope
 out vec4 outColor;
 
@@ -117,7 +118,7 @@ void main() {
   float z = face.y * (4. + 5. * uContour) + .12 * sin(1.6 * uTime);
   vec2 ripple = vec2(0.);
   if (uPhase.z > 0.) ripple = ripples(p, face.y) * uContour;
-  z += .37 * ripple.x;
+  z += .37 * ripple.x * uPhaserDepth;
   float slope = max(.001, fwidth(z));
   float lines = abs(fract(z) - .5) / slope;
   float rim = smoothstep(.055, .38, slope);

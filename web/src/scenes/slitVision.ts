@@ -74,7 +74,8 @@ export const slitVision: NativeDef = {
         const clean = still || (!treatment && v.gazeMode === 3)
         const enabled = !treatment && !!generated && (v.gazeMode === 2 || clean)
         const legacy = phaser(f.audioNow, f.sync.bpm, treatment ? s?.drop ?? 0 : raw, enabled, duration, f.fxRate)
-        const phase = treatment === 'phrase' ? timedPhaser(f.portraitBars ?? 0, f.sync.bpm) : legacy
+        const phrase = treatment === 'phrase' ? f : undefined
+        const phase = phrase ? timedPhaser(phrase.portraitBars ?? 0, f.sync.bpm) : legacy
         const photo = still ? 1 : clean && phase ? cleanPlateMix(phase.beat) : -1
         if (generated) {
           release?.()
@@ -102,8 +103,9 @@ export const slitVision: NativeDef = {
             const mask = size || clean ? frame : masks.draw(frame)
             portrait({
               uPlate: plate, uMan: plate === plates[1], uRes: [f.width, f.height], uInk: v.ink,
-              uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: still ? 1 : +v.zoom + (phase ? 0 : m.breath),
-              uPhase: phase ? [phase.pitch, phase.dart, phase.wave] : [0, 0, 0],
+              uTime: m.time, uLook: phrase?.portraitLook ?? gaze.look, uMacro: gaze.macro, uZoom: still ? 1 : +v.zoom + (phase ? 0 : m.breath),
+              uPhase: phase ? [phrase?.portraitPitch ?? phase.pitch, phase.dart, phase.wave] : [0, 0, 0],
+              uPhaserDepth: phrase?.phaserDepth ?? 1,
               uPhoto: photo, uPrint: clean ? 1 : gaze.print, uContour: +v.contour, uGap: mask.gap, uStrength: mask.opacity, uPattern: slitPatterns[mask.shape], uBass: +v.bass,
             })
             return

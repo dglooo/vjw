@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 AP1.2 passed** 733215b + 7dc1f63. ap-draw-7dc1f63 lint/types/1838 and ap-render-1 5195 exit 0, real shader at simulated 30/60, alpha .051, admissions ≤3/s in probe. Next AP1.3 live wiring.
 - **2026-12-20 AP1.1 passed** points_data 0aa7079. ap-data-0aa7079 lint/types/1837, ap-data-1 Chrome exit 0. points_draw 7dc1f63 passed AP-T9 and ap-render-preflight on its own branch. ap-render-early expected ROOT to match cwd. Next serial AP1.2 integration.
 - **2026-12-20 AP1.1 RED** Lead ran npm test -- src/composition.test.ts src/setlist.test.ts -t AP-T1 at 97151d0 plus two tests. Both failed as expected on shared nested points and unchanged recipeKey, scratchpad/studio/ap-t1-red. Coder proceeding.
 - **2026-12-20 S5 AP1.1–2** points_matrix covered all steps. points_data + points_draw (Astra high) implementing disjoint §1 and §2 on 97151d0. Lead kept the optional linked drop loop separate in §4 after verifying the mix replay targets its five rows. New default Builder and example stay all color.
@@ -42,9 +43,10 @@
 - **2026-12-20 SB1.3 preflight** builder_looks 7c85c99, typecheck + 28 tests and sb-looks-early passed. 72px grid and pixel-identical photo return. studio_draft resumed ignored profile fix. Next integrate SB1.3, then SB1.4.
 - **2026-12-20 Studio refresh** profile 17f85d9, perf-fixed-10s exit 0 with 0 late at both rates, draft-profile queue, copy and 390–1440 passed. Editor probe followup and full final minutes pending. Original sets + MIDI signatures unchanged.
 - **2026-12-20 SB1.2 + SB1.3** builder_clock and builder_looks on separate Director and portrait/Grid primitives at 82b9bcb. Studio profile 17f85d9 integrated gates and 1804 + build exit 0. profile-a2 failed fixed variable in probe. Paused its follow-up immediately to keep two lanes. Running perf-fixed-10s independently.
-- **2026-12-20 SB1.1 verified** 1390448 + builder_data 9475990. Lint/types/1804 and sb-data-1 exit 0. Per-composition storage preserves queued Take and four Sets, blocks invalid shared writes. profile-a1 A/B/A editor render p95 11.1/8.3/11.3ms and 2/0/5 late. Next integrated profile fix then parallel disjoint SB1.2 and SB1.3.
 
 ## TAIL
+
+- **2026-12-20 SB1.1 verified** 1390448 + builder_data 9475990. Lint/types/1804 and sb-data-1 exit 0. Per-composition storage preserves queued Take and four Sets, blocks invalid shared writes. profile-a1 A/B/A editor render p95 11.1/8.3/11.3ms and 2/0/5 late. Next integrated profile fix then parallel disjoint SB1.2 and SB1.3.
 
 - **2026-12-20 S2.3 profile** 1390448 verified 1794 + build and D1 after Learn exit. studio_draft investigating T16 in isolated work/studio-profile, disjoint from SB1.1. Baseline repeat 10s warm open 14/587 late vs 0/601 closed.
 
