@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework milk-mig-049** 1b89ba1 Two-color moving apertures and controlled fading afterimages, credits retained. scratchpad/studio/rw-out-milk-mig-049 warm billed p95 3.29 ms at 960×540. rw-check-milk-mig-049 lint, types and 1850 tests green.
+- **2026-12-21 RW Stars / Mig 049** Mig in validation. rw_stars (Astra high) addressing near-black field. User trash state preserved. All synthetic-only camera work disclosed.
 - **2026-12-21 Rework dj-ghost** 2471e43 Separate gray camera and offset exposures. Removed secondary bloom lowering synthetic p95 7.90 to 6.27 ms, original 5.03. Portrait remains full detail. scratchpad/studio/rw-out-dj-ghost-3 warm billed p95 3.54/6.27 ms at 960×540. rw-check-dj-ghost-3 lint, types and 1850 tests green.
 - **2026-12-21 RW Ghost final / MilkDrops** rw_ghost 2471e43 replaces secondary bloom with local blur. Verifying after 36c4614. rw_mig85 6af23a6 ready. rw_flover (Astra high) working in the third MilkDrop JSON.
 - **2026-12-21 Rework dj-over-tunnel** ff89653 Sixteen backlit teal vanes and a narrow rim. Natural camera colors. Fallback and synthetic runs clean. scratchpad/studio/rw-out-dj-over-tunnel warm billed p95 4.33/5.09 ms at 960×540. rw-check-dj-over-tunnel lint, types and 1850 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 RW Shrouded / Echo Skin** rw_shrouded 459785b ink fold candidate, checking. rw_echo (Astra high) improving portrait depth and transfer. Off and synthetic camera proof planned.
 - **2026-12-21 Rework primitiv-logik** b146b8d Staggered chrome silhouettes now hold most of four beats with free-running fallback. scratchpad/studio/rw-out-primitiv-logik warm billed p95 3.28 ms at 960×540. rw-check-primitiv-logik lint, types and 1848 tests green.
 - **2026-12-21 RW Logik / Swarm** rw_logik b146b8d has four-beat steel outlines. Validate shader, builtin comment cleanup later. rw_swarm (Astra high) separates the overexposed filaments. DJ Inside depends on it, defer that scene until Swarm merges.
-- **2026-12-21 Rework plus** ad07713 Seven receding glyphs on a ripple field and snare-gated strokes. scratchpad/studio/rw-out-plus warm billed p95 2.96 ms at 960×540. rw-check-plus lint, types and 1848 tests green.
-- **2026-12-21 RW PLUS / Shrouded** rw_plus returned ad07713 with seven inset plates and gated contour. Running gates. rw_shrouded (Astra high) rebalances the mirrored feedback.
 
 ## TAIL
+
+- **2026-12-21 Rework plus** ad07713 Seven receding glyphs on a ripple field and snare-gated strokes. scratchpad/studio/rw-out-plus warm billed p95 2.96 ms at 960×540. rw-check-plus lint, types and 1848 tests green.
+
+- **2026-12-21 RW PLUS / Shrouded** rw_plus returned ad07713 with seven inset plates and gated contour. Running gates. rw_shrouded (Astra high) rebalances the mirrored feedback.
 
 - **2026-12-21 Rework vortex** ec05413 Braided particle arms with persistent open center, bounded camera. All four main views nonblank. scratchpad/studio/rw-out-vortex warm billed p95 3.62 ms at 960×540. rw-check-vortex lint, types and 1848 tests green.
 

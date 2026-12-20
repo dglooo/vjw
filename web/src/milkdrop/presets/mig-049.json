@@ -11,17 +11,17 @@
       "decay": 1,
       "echo_zoom": 1,
       "wave_brighten": 0,
-      "darken": 1,
-      "wave_a": 0.001,
+      "darken": 0,
+      "wave_a": 0,
       "wave_scale": 0.535239,
       "wave_smoothing": 0,
       "wave_mystery": -0.48,
       "modwavealphastart": 1,
       "modwavealphaend": 1.1,
       "warpscale": 3.138,
-      "fshader": 1,
-      "zoom": 1.023,
-      "warp": 0.122616,
+      "fshader": 0,
+      "zoom": 1.039,
+      "warp": 0,
       "wave_g": 0.65,
       "wave_b": 0,
       "mv_x": 6.4,
@@ -38,75 +38,72 @@
       {
         "baseVals": {
           "enabled": 1,
-          "thickoutline": 1,
-          "textured": 1,
-          "rad": 0.746302,
-          "tex_zoom": 0.942039,
-          "g": 1,
-          "b": 1,
+          "sides": 4,
+          "r": 1,
+          "g": 0,
+          "b": 0,
+          "a": 1,
           "r2": 1,
+          "g2": 0,
           "b2": 1,
           "a2": 1,
-          "border_r": 0,
-          "border_g": 0,
-          "border_b": 0,
           "border_a": 0
         },
         "init_eqs_eel": "",
-        "frame_eqs_eel": "ang=sin(time)*.5+.5;\nval=3;\na2=val*.33;\na=val*.33;\nrad=cos(time*.3)*.4+0.65;\nx=sin(time*.25)*.25+.5;\ny=cos(time*.45)*.25+.5;\n\n\n"
+        "frame_eqs_eel": "x=.155+.06*cos(time*.49);\ny=.5+.247*cos(time*.42);\nrad=.205+.044*sin(time*.63);\nang=q8;\ng=.76;\ng2=g;"
       },
       {
         "baseVals": {
           "enabled": 1,
-          "thickoutline": 1,
-          "textured": 1,
-          "rad": 0.746302,
-          "tex_zoom": 0.942039,
-          "g": 1,
-          "b": 1,
+          "sides": 4,
+          "r": 1,
+          "g": 0,
+          "b": 0,
+          "a": 1,
           "r2": 1,
+          "g2": 0,
           "b2": 1,
           "a2": 1,
-          "border_r": 0,
-          "border_g": 0,
-          "border_b": 0,
           "border_a": 0
         },
         "init_eqs_eel": "",
-        "frame_eqs_eel": "ang=cos(time*.3)*.5+.5;\nval=3;\na2=val*.33;\na=val*.33;\nrad=sin(time*.3)*.4+0.65;\nx=cos(time*.25)*.25+.5;\ny=sin(time*.45)*.25+.5;\n\n\n"
+        "frame_eqs_eel": "x=.842+.054*sin(time*.49);\ny=.5-.24*cos(time*.42);\nrad=.153+.052*cos(time*.63);\nang=q4;\ng=.31;\ng2=g;"
       },
       {
         "baseVals": {
           "enabled": 1,
-          "thickoutline": 1,
-          "rad": 0.364564,
-          "r": 0,
+          "sides": 4,
+          "r": 1,
+          "g": 0,
+          "b": 0,
+          "a": 1,
+          "r2": 1,
           "g2": 0,
+          "b2": 1,
           "a2": 1,
-          "border_r": 0,
-          "border_g": 0,
-          "border_b": 0,
-          "border_a": 0
-        },
-        "init_eqs_eel": "",
-        "frame_eqs_eel": "\nh2=h2+(above(treb,1.32)*0.8)*.9;\nvr=sin(h2*.8)*.5+.5;\nvg=sin(h2*.5)*.5+.5;\nvb=sin(h2*.1)*.5+.5;\n\ng=vg;\nr=vr;\nb=vb;\ng2=g;\nr2=r;\nb2=b;\ndist=(frame%100)*.01;\nmaat=maat+(above(bass_att,1.5));\nmaat=below(maat,16)*maat;\nx=if(below(maat,8),if(below(maat,4),dist,1-dist),x);\ny=if(above(maat,8),if(above(maat,4),dist,1-dist),y);"
-      },
-      {
-        "baseVals": {
-          "thickoutline": 1,
-          "textured": 1,
-          "rad": 0.364564,
-          "r": 0,
-          "g2": 0,
-          "a2": 1,
-          "border_r": 0,
-          "border_g": 0,
-          "border_b": 0,
           "border_a": 0,
-          "enabled": 0
+          "num_inst": 4
         },
         "init_eqs_eel": "",
-        "frame_eqs_eel": "\nh2=h2+(above(treb,1.32)*0.8)*.9;\nvr=sin(h2*.8)*.5+.5;\nvg=sin(h2*.5)*.5+.5;\nvb=sin(h2*.1)*.5+.5;\n\ng=vg;\nr=vr;\nb=vb;\ng2=g;\nr2=r;\nb2=b;\ndist=(frame%100)*.01;\nmaat=maat+(above(bass_att,1.5));\nmaat=below(maat,16)*maat;\ny=if(below(maat,8),if(below(maat,4),dist,1-dist),y);\nx=if(above(maat,8),if(above(maat,4),dist,1-dist),x);"
+        "frame_eqs_eel": "depth=pow(.51,instance);\nx=q1+.044*(1-depth)*cos(time*.61);\ny=q2+.055*(1-depth)*sin(time*.49);\nrad=q3*depth;\nang=q4+instance*.154*sin(time*.79);\ng=.104*instance;\ng2=g;"
+      },
+      {
+        "baseVals": {
+          "enabled": 1,
+          "sides": 4,
+          "r": 1,
+          "g": 0,
+          "b": 0,
+          "a": 1,
+          "r2": 1,
+          "g2": 0,
+          "b2": 1,
+          "a2": 1,
+          "border_a": 0,
+          "num_inst": 3
+        },
+        "init_eqs_eel": "",
+        "frame_eqs_eel": "depth=pow(.5,instance);\nx=q5-.024*(1-depth)*sin(time*.61);\ny=q6+.039*(1-depth)*cos(time*.49);\nrad=q7*depth;\nang=q8-instance*.19*cos(time*.79);\ng=1-.121*instance;\ng2=g;"
       }
     ],
     "waves": [
@@ -144,9 +141,9 @@
       }
     ],
     "init_eqs_eel": "",
-    "frame_eqs_eel": "wave_r = 1;//0.85 + 0.35*sin(0.437*time+1) + 0.55*sin(0.197*time+4);\nwave_g = 0;//0.85 + 0.35*sin(0.544*time+2) + 0.55*sin(0.143*time+5);\nwave_b = 0;//0.85 + 0.35*sin(0.751*time+3) + 0.55*sin(0.117*time+6);\nwave_r = sqrt(wave_r);\nwave_g = sqrt(wave_g);\nwave_b = sqrt(wave_b);\nrot = rot + 0.010*( 0.60*sin(0.381*time) + 0.40*sin(0.579*time) );\ncx = cx + 0.210*( 0.60*sin(0.374*time) + 0.40*sin(0.294*time) );\ncy = cy + 0.210*( 0.60*sin(0.393*time) + 0.40*sin(0.223*time) );\ndx = dx + 0.003*( 0.60*sin(0.234*time) + 0.40*sin(0.277*time) );\ndy = dy + 0.003*( 0.60*sin(0.284*time) + 0.40*sin(0.247*time) );\ndecay = decay - 0.01*equal(frame%6,0);\ndx = dx + dx_residual;\ndy = dy + dy_residual;\nbass_thresh = above(bass_att,bass_thresh)*2 + (1-above(bass_att,bass_thresh))*((bass_thresh-1.3)*0.96+1.3);\ndx_residual = equal(bass_thresh,2.13)*0.016*sin(time*7) + (1-equal(bass_thresh,2.13))*dx_residual;\ndy_residual = equal(bass_thresh,2.13)*0.012*sin(time*9) + (1-equal(bass_thresh,2.13))*dy_residual;\nwave_x = wave_x - dx_residual*7;\nwave_y = wave_y - dy_residual*7;\nwave_mystery = time*0.03;",
+    "frame_eqs_eel": "kick=kick*.78+.22*min(1,max(0,(bass-.68*bass_att)*1.42));\nsnap=snap*.85+.15*min(1,max(0,(mid-.73*mid_att)*1.65));\nq1=.385+.052*sin(time*.49)-.04*kick;\nq2=.5+.089*sin(time*.61);\nq3=.76+.055*cos(time*.42)+.105*kick;\nq4=.28*sin(time*.37)+.17*kick;\nq5=.633+.045*cos(time*.49)+.026*kick;\nq6=.5+.143*cos(time*.61)-.062*snap;\nq7=.46+.057*sin(time*.67)+.058*snap;\nq8=-.4*cos(time*.37)-.27*snap;\nrot=.008*sin(time*.381)+.004*sin(time*.579);\ndx=.004*sin(time*.234);\ndy=.003*cos(time*.284);",
     "pixel_eqs_eel": "",
-    "warp": " shader_body { \n  vec4 tmpvar_1;\n  tmpvar_1.w = 1.0;\n  tmpvar_1.xyz = (texture (sampler_main, (uv + (\n    (texture (sampler_main, (uv + texsize.zw)).xy - 0.37)\n   * 0.03))).xyz - 0.004);\n  ret = tmpvar_1.xyz;\n }",
-    "comp": " shader_body { \n  vec2 uv_1;\n  vec3 ret_2;\n  uv_1 = (0.05 + (0.9 * uv));\n  ret_2 = (abs((\n    ((texture (sampler_blur1, uv_1).xyz * scale1) + bias1)\n   - texture (sampler_main, uv_1).xyz)) * 6.0);\n  ret_2 = (ret_2 * 1.333);\n  vec4 tmpvar_3;\n  tmpvar_3.w = 1.0;\n  tmpvar_3.xyz = ret_2;\n  ret = tmpvar_3.xyz;\n }"
+    "warp": " shader_body {\n  vec3 ink = texture(sampler_main, uv).rgb;\n  ret = ink * max(0.0, 0.939 - 0.004 / max(ink.r, 0.004));\n}",
+    "comp": " shader_body {\n  // Square fans encode freshness, plate colour and centre-to-edge distance.\n  vec3 ink = texture(sampler_main, uv).rgb;\n  vec2 plate = clamp(ink.gb / max(ink.r, 0.04), 0.0, 1.0);\n  float d = plate.y;\n  float depthFade = 1.0 - 2.0 * min(plate.x, 1.0 - plate.x);\n  vec3 paint = mix(vec3(0.97, 0.94, 0.84), vec3(1.0, 0.18, 0.052), smoothstep(0.38, 0.62, plate.x));\n  vec2 lightDir = vec2(texsize.y / texsize.x, -0.67) * 0.006;\n  vec3 side = texture(sampler_main, uv + lightDir).rgb;\n  float slope = clamp((side.b / max(side.r, 0.04) - d) * 23.0, -1.0, 1.0);\n  float wall = smoothstep(0.48, 0.77, d) * (0.205 + 0.156 * slope);\n  float face = smoothstep(0.763, 0.778, d);\n  float score = smoothstep(0.004, 0.013, abs(d - 0.936));\n  float cut = mix(wall, (0.92 + 0.078 * slope) * (0.17 + 0.83 * score), face);\n  float rings = min(abs(ink.r - 0.76), min(abs(ink.r - 0.515), abs(ink.r - 0.305)));\n  float relief = 0.13 + 0.075 * slope + 0.31 * (1.0 - smoothstep(0.008, 0.043, rings));\n  float echo = mix(relief, 1.0, smoothstep(0.943, 0.994, ink.r));\n  vec3 ground = vec3(0.052, 0.059, 0.068) * (1.0 - 1.55 * dot(uv - 0.5, uv - 0.5));\n  ret = ground + paint * (ink.r * depthFade * cut * echo);\n}"
   }
 }
