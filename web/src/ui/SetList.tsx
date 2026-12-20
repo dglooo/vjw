@@ -129,8 +129,8 @@ export function SetMenu() {
   }
   function create() {
     let n = sets.length + 1
-    while (sets.some((s) => s.name === `Set ${n}`)) n++
-    library.setSets([...sets, { name: `Set ${n}`, cues: [] }])
+    while (sets.some((s) => s.name === `Сет ${n}`)) n++
+    library.setSets([...sets, { name: `Сет ${n}`, cues: [] }])
     choose(sets.length)
   }
   function remove() {
@@ -279,7 +279,7 @@ export function SetMenu() {
           </>}
           <strong className="set-condition">{nextCondition}</strong>
           {snap.hold && status.phase !== 'hold' && <span>Автосмена приостановлена · {lock.reason}.</span>}
-          {current.of.mask && !current.suspended && <span>Маска сцены · {stageMask.mode}{stageMask.mode !== current.of.mask && ` → ${current.of.mask}`}</span>}
+          {current.of.mask && !current.suspended && <span>Маска сцены · {maskModeName[stageMask.mode]}{stageMask.mode !== current.of.mask && ` → ${maskModeName[current.of.mask]}`}</span>}
           {current.suspended && <span>Ручная сцена · оформление строки вернётся при следующем входе.</span>}
           {status.skipped.length > 0 && <span>Пропуск недоступных строк · {status.skipped.map((row) => `#${row + 1}`).join(', ')}</span>}
           {status.drop === 'unavailable' ? <span>Цель дропа недоступна. Переход по дропу пропускается.</span>

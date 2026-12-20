@@ -272,7 +272,7 @@ export function Overlay() {
                 {CLIPPING}
               </p>
             )}
-            <p className="hint">{s.source?.kind === 'file' ? `Файл играет · ${s.source.name}` : 'Или перетащите аудиофайл на окно.'}</p>
+            <p className="hint">{s.source?.kind === 'file' ? `Файл · ${s.source.name}` : 'Или перетащите аудиофайл на окно.'}</p>
             <h3>Камера</h3>
             {!s.cameras.length && <button onClick={() => void allowCameras()}>Разрешить камеру…</button>}
             {[{ id: 'off', label: 'Выключить' }, ...s.cameras].map((x) => {
