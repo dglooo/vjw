@@ -291,10 +291,11 @@ function Workspace({ close }: { close(): void }) {
     mark(-1)
   }
   function queue() {
-    if (!saved || saved !== program.running() || !library.ready()) return report(staleConflict)
+    if (!draft || !saved || saved !== program.running() || !library.ready()) return report(staleConflict)
     const cue = saved.cues[row]
     if (!cue || !program.playable(cue) || !cuePresetGuard(cue)()) return report('Проверьте сцену и пресет.')
     director.jump(cue)
+    update({ ...draft }) // Show the queued row before the next program sample.
     report(null)
   }
   const warning = library.loadError() || error || (stale && staleConflict) || (replaceBlocked && dirty && liveConflict)
