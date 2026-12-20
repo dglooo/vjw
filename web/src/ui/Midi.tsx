@@ -17,7 +17,7 @@ function stage() {
  *  presses its hotkey (app.ts), so it does what the key does, on the editor screens too. A look knob (a vs3 native's
  *  group 'look') is learnt as '*': it follows the vs3 scene on stage (midi.ts). */
 const midi = createMidi(
-  { load: library.midi, save: library.setMidi },
+  { load: library.midi, save: library.setMidi, ready: library.ready },
   {
     scene: () => store.getSnapshot().edited,
     layers: stage,
@@ -31,7 +31,7 @@ const midi = createMidi(
     key: (code) => dispatchEvent(new KeyboardEvent('keydown', { code })),
   },
 )
-library.onChange(midi.load) // the dev mirror's mappings come back after a browser data wipe (library.load)
+library.onMidiLoad(midi.load) // the dev mirror's mappings come back after a browser data wipe (library.load)
 
 // Learn mode: a click on a slider Panel.tsx tagged (data-midi, in E and L) arms it instead of moving it; Esc ends learn.
 addEventListener(
@@ -77,6 +77,8 @@ const targetText = (t: Target) => t.kind === 'key' ? keyLabels[t.code] ?? KEYS[t
  *  while a slider in E or L is learnt (a click there closes it). */
 export function Midi() {
   const s = useSyncExternalStore(midi.onChange, midi.get)
+  const status = useSyncExternalStore(library.onChange, library.status)
+  const ready = status === 'ready'
   useEffect(() => void document.documentElement.classList.toggle('midi-learn', s.learn), [s.learn])
   const label = !s.on ? 'MIDI' : s.learn ? (s.armed ? `MIDI: ${targetText(s.armed)}…` : 'Настройка MIDI') : `MIDI · ${s.inputs.join(', ') || 'нет устройства'}`
   return (
@@ -95,11 +97,13 @@ export function Midi() {
         <button aria-pressed={s.on} onClick={() => (s.on ? midi.stop() : void midi.start(() => navigator.requestMIDIAccess()))}>
           {s.on ? 'MIDI включён' : 'MIDI выключен'}
         </button>
-        <button aria-pressed={s.learn} disabled={!s.on} onClick={() => midi.setLearn(!s.learn)}>
+        <button aria-pressed={s.learn} disabled={!s.on || !ready} onClick={() => midi.setLearn(!s.learn)}>
           Назначить
         </button>
       </span>
-      {s.error && <p className="err">{s.error === 'MIDI blocked: allow it in the address bar' ? 'Разрешите доступ к MIDI в адресной строке' : 'Браузер не поддерживает Web MIDI'}</p>}
+      {status === 'loading' && <p className="hint">Библиотека загружается…</p>}
+      {status === 'failed' && <p className="err" role="alert">{library.loadError()} <button onClick={() => location.reload()}>Перезагрузить</button></p>}
+      {s.error && <p className="err">{s.error === 'MIDI blocked: allow it in the address bar' ? 'Разрешите доступ к MIDI в адресной строке' : s.error === 'no Web MIDI in this browser' ? 'Браузер не поддерживает Web MIDI' : s.error}</p>}
       {s.learn && (
         <>
           <p className="hint">{s.armed ? (s.armed.kind === 'param' ? 'Поверните ручку или сдвиньте фейдер' : 'Нажмите пэд') : 'Выберите ползунок в редакторе (E или L) или действие ниже. Esc завершает настройку'}</p>
@@ -115,12 +119,12 @@ export function Midi() {
       {s.maps.map((m, i) => (
         <span key={i} className="line map">
           {ctlText(m.ctl)} → {targetText(m.target)}
-          <button aria-label="Удалить назначение" onClick={() => midi.remove(i)}>
+          <button disabled={!ready} aria-label="Удалить назначение" onClick={() => midi.remove(i)}>
             ×
           </button>
         </span>
       ))}
-      {s.maps.length > 0 && <button onClick={() => midi.clear()}>Удалить все назначения</button>}
+      {s.maps.length > 0 && <button disabled={!ready} onClick={() => midi.clear()}>Удалить все назначения</button>}
     </Pop>
   )
 }

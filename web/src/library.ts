@@ -172,6 +172,22 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   const user = new Map<SceneId, SceneDoc>()
   const subs = new Set<() => void>()
   const notify = () => subs.forEach((cb) => cb())
+  let status: 'loading' | 'ready' | 'failed' = 'loading'
+  let loadError: string | null = null
+  let reloadMidi: (() => void) | undefined
+  const ready = () => status === 'ready'
+  const reason = (e: unknown) => e instanceof Error ? e.message : String(e)
+  function persist(key: string, candidate: unknown): string | null {
+    if (!ready()) return loadError ?? 'Библиотека загружается.'
+    try {
+      const text = JSON.stringify(candidate)
+      if (text === undefined) return 'Некорректные данные.'
+      kv.setItem(key, text)
+      return null
+    } catch (e) {
+      return `Не удалось сохранить в браузере. ${reason(e)}`
+    }
+  }
   let stars: Record<string, unknown> = {}
   try {
     stars = { ...JSON.parse(kv.getItem(STARS) ?? '{}') }
@@ -181,8 +197,9 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   const stored = (key: string): unknown => {
     try {
       return JSON.parse(kv.getItem(key) ?? 'null')
-    } catch {
-      return null // no localStorage, or a corrupt value
+    } catch (e) {
+      if (key === SETS || key === MIDI) loadError = `Не удалось прочитать ${key}. ${reason(e)}`
+      return null
     }
   }
   let marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(stored(MARKS[m]) ?? base[m])])) as Record<Mark, ReadonlySet<string>>
@@ -206,8 +223,10 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     return `${JSON.stringify(f, null, 2)}\n`
   }
   /** Dev: load() reads the file first, as it wins; a change before that is not written, so a hand edit survives. */
-  let read = false
-  const save = () => read && disk?.write(file())
+  const save = () => {
+    if (!ready() || !disk) return
+    try { disk.write(file()) } catch (e) { console.error('marks', e) }
+  }
   const keepPresets = (next: Record<string, Preset[]>) => {
     presets = next
     kv.setItem(PRESETS, JSON.stringify(presets))
@@ -293,40 +312,64 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   }
 
   return {
-    /** Reads every stored scene; a corrupt one is skipped with a console error. Dev: the marks file wins, its stars too,
-     *  as it outlives a browser data wipe; with none yet, ours start it, and one from before the stars gets ours; one that
-     *  cannot be read is left alone. */
+    status: () => status,
+    ready,
+    loadError: () => loadError,
+    onMidiLoad(cb: () => void) { reloadMidi = cb },
+    /** First run (no mirror) is valid. A failed read must never be overwritten by a later change. */
     async load() {
-      const f = await disk?.read().catch(() => undefined)
-      read = true
-      if (rec(f)) {
-        marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(f[m])])) as typeof marks
-        MARK_IDS.forEach(keep)
-        if (rec(f.stars)) {
-          stars = { ...f.stars }
-          kv.setItem(STARS, JSON.stringify(stars))
-          restar()
+      let f: unknown
+      try {
+        f = await disk?.read()
+        if (disk && f !== null && !rec(f)) throw Error('Неверный формат файла библиотеки.')
+        if (rec(f) && !loadError) {
+          marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(f[m])])) as typeof marks
+          MARK_IDS.forEach(keep)
+          if (rec(f.stars)) {
+            stars = { ...f.stars }
+            kv.setItem(STARS, JSON.stringify(stars))
+            restar()
+          }
+          if (rec(f.presets)) {
+            presets = presetsOf(f.presets)
+            kv.setItem(PRESETS, JSON.stringify(presets))
+          }
+          if (Array.isArray(f.midi)) {
+            kv.setItem(MIDI, JSON.stringify(f.midi))
+            midi = f.midi
+          }
+          if (Array.isArray(f.sets)) {
+            const restored = setsOf(f.sets)
+            kv.setItem(SETS, JSON.stringify(restored))
+            sets = restored
+          }
+          if (rec(f.presetFavs)) kv.setItem(PRESET_FAVS, JSON.stringify((presetFavs = favsOf(f.presetFavs))))
         }
-        if (rec(f.presets)) {
-          presets = presetsOf(f.presets)
-          kv.setItem(PRESETS, JSON.stringify(presets))
-        }
-        if (Array.isArray(f.midi)) kv.setItem(MIDI, JSON.stringify((midi = f.midi)))
-        if (Array.isArray(f.sets)) kv.setItem(SETS, JSON.stringify((sets = setsOf(f.sets))))
-        if (rec(f.presetFavs)) kv.setItem(PRESET_FAVS, JSON.stringify((presetFavs = favsOf(f.presetFavs))))
+      } catch (e) {
+        loadError = reason(e)
       }
-      if (f === null || (rec(f) && !rec(f.stars))) disk!.write(file())
-      for (const x of await db.all()) {
-        try {
-          const d = own(x)
-          const gone = d.layers.flatMap((l) => [l.gen, ...l.fx]).find((n) => GONE.has(n.ref))
-          if (gone) throw new Error(`${d.id} "${d.name}": ${gone.ref} was deleted with the trash scenes`)
-          user.set(d.id, d)
-        } catch (e) {
-          console.error(`library: a stored scene skipped: ${(e as Error).message}`)
+      // Ordinary playback can still use the user's scenes when the dev mirror fails.
+      try {
+        for (const x of await db.all()) {
+          try {
+            const d = own(x)
+            const gone = d.layers.flatMap((l) => [l.gen, ...l.fx]).find((n) => GONE.has(n.ref))
+            if (gone) throw new Error(`${d.id} "${d.name}": ${gone.ref} was deleted with the trash scenes`)
+            user.set(d.id, d)
+          } catch (e) {
+            console.error(`library: a stored scene skipped: ${(e as Error).message}`)
+          }
         }
+        sets = setsOf(sets, get) // only legacy unlinked lists drop missing scenes. Linked lists keep their authored targets.
+        if (loadError !== null) throw Error(loadError)
+        reloadMidi?.()
+        status = 'ready'
+        if (f === null || (rec(f) && !rec(f.stars))) save()
+      } catch (e) {
+        status = 'failed'
+        loadError = `Не удалось загрузить библиотеку. ${reason(e)}`
+        console.error('library', e)
       }
-      sets = setsOf(sets, get) // only legacy unlinked lists drop missing scenes. Linked lists keep their authored targets.
       notify()
     },
     /** A user scene, or a built-in with the user's star. */
@@ -393,16 +436,40 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     /** The MIDI mappings as stored, else the build's (midi.ts checks them). */
     midi: () => midi,
     setMidi(m: unknown) {
-      kv.setItem(MIDI, JSON.stringify((midi = m)))
+      const error = persist(MIDI, m)
+      if (error) return error
+      midi = m
       save()
+      return null
     },
     /** The set lists (setlist.ts), in the Set menu's order; a new array per change. */
     sets: (): readonly SetList[] => sets,
-    setSets(next: readonly SetList[]) {
-      sets = [...next]
-      kv.setItem(SETS, JSON.stringify(sets))
+    /** Studio checks a draft alone. Quick edits can still reference the stage's unsaved scene. */
+    validateSet(candidate: SetList): string | null {
+      const { sets: parsed, dropped } = parseSets([candidate], get)
+      if (dropped.length) {
+        const row = /^, cue (\d+): ([\s\S]*)$/.exec(dropped[0].slice(`set "${candidate.name}"`.length))
+        if (!row) return 'Введите название сета и проверьте список строк.'
+        const why = row[2].endsWith(': not in the library') ? `сцена ${candidate.cues[+row[1] - 1].scene} недоступна` : row[2]
+        return `Строка ${row[1]} · ${why}`
+      }
+      for (const [i, cue] of candidate.cues.entries()) {
+        const copy = parsed[0].cues[i]
+        for (const [key, value] of Object.entries(cue)) {
+          if (value !== undefined && value !== copy[key as keyof typeof copy]) return `Строка ${i + 1} · поле ${key} не сохранится.`
+        }
+      }
+      return null
+    },
+    setSets(next: readonly SetList[], beforeNotify?: () => void) {
+      const candidate = [...next]
+      const error = persist(SETS, candidate)
+      if (error) return error
+      sets = candidate
+      beforeNotify?.() // quick deletion adjusts the armed index before subscribers rearm
       save()
       notify()
+      return null
     },
     /** The list's view, kept over a reload; the playlist follows it. */
     view: () => view,

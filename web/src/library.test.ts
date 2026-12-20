@@ -55,7 +55,7 @@ function browser(marks?: { text?: string; unreadable?: boolean }, baked?: unknow
   }
   const open = () =>
     createLibrary(db, { getItem: (k) => kv.get(k) ?? null, setItem: (k, v) => void kv.set(k, v) }, (name, text) => void files.push({ name, text }), disk, baked, async () => KNOWN)
-  return { rows, kv, files, open }
+  return { rows, kv, files, open, db, disk }
 }
 async function loaded(b = browser()) {
   const lib = b.open()
@@ -852,4 +852,105 @@ test('LC-T7 exact durations survive import, duplicate, export and reload', async
   expect(edited.cues.map((cue) => cue.bars)).toEqual([128, 186, 186, 256])
   lib.setSets(importSets([], setFile([edited])).sets)
   expect((await loaded(b)).sets()).toEqual([edited])
+})
+
+test('ST-T6 Studio validation uses boot availability without changing authored identity', async () => {
+  const lib = await loaded()
+  await lib.put(scene('gone'))
+  const draft = { name: 'Show', cues: [{ scene: 'builtin:tunnel', bars: 8 }, { scene: 'gone', bars: 186 }] }
+  const row = draft.cues[1]
+  expect(lib.validateSet(draft)).toBeNull()
+  await lib.del('gone')
+  const before = lib.sets()
+  expect(lib.validateSet(draft)).toMatch(/Строка 2.*gone/)
+  expect(lib.sets()).toBe(before)
+  expect(draft.cues[1]).toBe(row)
+  expect(row).not.toHaveProperty('id')
+  const linked = { ...draft, cues: [{ ...draft.cues[0], onDrop: { cueId: 'dest' } }, { ...row, id: 'dest' }] }
+  expect(lib.validateSet(linked)).toBeNull()
+  expect(lib.validateSet({ ...draft, cues: linked.cues.slice(0, 1) })).toMatch(/Строка 1/)
+  expect(lib.validateSet({ ...draft, cues: [{ ...draft.cues[0], bars: 0 }] })).toMatch(/Строка 1/)
+  const extra = { ...draft.cues[0], futureField: 1 }
+  expect(lib.validateSet({ ...draft, cues: [extra] })).toMatch(/Строка 1.*futureField/)
+})
+
+test('ST-T7 rejected writes leave references, armed index and later mirror alone until retry', async () => {
+  const old = { name: 'Show', cues: [] }
+  const disk = { text: JSON.stringify({ stars: {}, sets: [old], midi: [{ old: true }] }) }
+  const b = browser(disk)
+  const lib = await loaded(b)
+  const sets = lib.sets(), midi = lib.midi(), prev = disk.text
+  const notify = vi.fn()
+  lib.onChange(notify)
+  let index: number | null = 0
+  const remove = () => lib.setSets([], () => { index = null })
+  const bad = { ...old, toJSON() { throw Error('json') } }
+  expect(lib.setSets([bad])).toContain('json')
+  expect(lib.setMidi([bad])).toContain('json')
+  const quota = vi.spyOn(b.kv, 'set').mockImplementation(() => { throw Error('quota') })
+  expect(remove()).toContain('quota')
+  expect(lib.setMidi([])).toContain('quota')
+  expect(lib.sets()).toBe(sets)
+  expect(lib.midi()).toBe(midi)
+  expect(index).toBe(0)
+  expect(notify).not.toHaveBeenCalled()
+  expect(disk.text).toBe(prev)
+  quota.mockRestore()
+  lib.mark('trash', 'u', true)
+  expect(JSON.parse(disk.text)).toMatchObject({ sets, midi })
+  expect(remove()).toBeNull()
+  expect(index).toBeNull()
+  expect(lib.setMidi([])).toBeNull()
+  expect(lib.midi()).toEqual([])
+  expect(lib.sets()).toEqual([])
+})
+
+test('ST-T8 ready follows mirror, database, availability filtering and MIDI reload, with no replay', async () => {
+  const local = [{ name: 'Local', cues: [] }]
+  const b = browser({}, { sets: local })
+  let mirror!: (x: unknown) => void, rows!: (x: unknown[]) => void
+  b.disk!.read = () => new Promise((resolve) => { mirror = resolve })
+  b.db.all = () => new Promise((resolve) => { rows = resolve })
+  const lib = b.open()
+  const events: string[] = []
+  lib.onMidiLoad(() => events.push(`${lib.status()}:${lib.midi()}:${lib.sets()[0].cues.length}`))
+  lib.onChange(() => events.push(lib.status()))
+  const pending = lib.load()
+  function blocked() {
+    expect(lib.status()).toBe('loading')
+    expect(lib.setSets([])).toBeTruthy()
+    expect(lib.setMidi([])).toBeTruthy()
+    expect(events).toEqual([])
+  }
+  blocked()
+  expect(lib.sets()).toEqual(local)
+  expect(b.kv.size).toBe(0)
+  const set = { name: 'Mirror', cues: [{ scene: 'user', bars: 4 }] }
+  mirror({ stars: {}, midi: ['pad'], sets: [{ ...set, cues: [...set.cues, { scene: 'absent', bars: 8 }] }] })
+  await vi.waitFor(() => expect(rows).toBeTypeOf('function'))
+  blocked()
+  rows([scene('user')])
+  await pending
+  expect(events).toEqual(['loading:pad:1', 'ready'])
+  expect(lib.sets()).toEqual([set])
+  expect(lib.midi()).toEqual(['pad'])
+})
+
+test('ST-T8 first run opens, failed sources stay closed even on later changes', async () => {
+  expect((await loaded(browser({}))).status()).toBe('ready')
+  for (const source of ['mirror', 'db', 'midi', 'storage']) {
+    const disk = { unreadable: source === 'mirror', text: undefined as string | undefined }
+    const b = browser(disk)
+    if (source === 'db') b.db.all = async () => { throw Error('db') }
+    if (source === 'storage') b.kv.get = () => { throw Error('storage') }
+    const lib = b.open()
+    if (source === 'midi') lib.onMidiLoad(() => { throw Error('midi') })
+    await lib.load()
+    expect(lib.status()).toBe('failed')
+    expect(lib.loadError()).toBeTruthy()
+    expect(lib.setMidi([])).toBeTruthy()
+    expect(lib.setSets([])).toBeTruthy()
+    lib.mark('trash', 'u', true)
+    expect(disk.text).toBeUndefined()
+  }
 })

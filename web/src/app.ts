@@ -142,6 +142,7 @@ function rearm() {
 /** Arms set `i` of library.sets() (its first cue fades in at once, another set armed or not), or disarms (null): the
  *  autopilot plays on from the scene on stage. */
 export function armSet(i: number | null) {
+  if (i !== null && !library.ready()) return
   director.arm(null) // armed afresh, not as an edit of the set armed before
   store.patch({ armedSet: i, cue: '', setWarning: '' })
   rearm()

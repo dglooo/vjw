@@ -55,7 +55,10 @@ const SWITCHES = {
  *  each cue's switches: the text layers and the analysis on, off or as they are as it starts (app.ts frame), and its
  *  track time, m:ss: a playing file starts it there, the cue before holding until then. */
 export function SetMenu() {
+  const hydration = useSyncExternalStore(library.onChange, library.status)
+  const hydrated = hydration === 'ready'
   const sets = useSyncExternalStore(library.onChange, library.sets)
+  const [writeError, setWriteError] = useState<string | null>(null)
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const { armedSet: armed, setWarning: warning } = snap
   const [expanded, setExpanded] = useState(-1)
@@ -71,7 +74,7 @@ export function SetMenu() {
   const head = useRef<HTMLElement>(null)
   const [note, setNote] = useState<{ text: string; dropped: string[] } | null>(null) // the last import's report
   const i = Math.min(pick, sets.length - 1) // -1: no set yet
-  const set = sets[i] as SetList | undefined
+  const set = hydrated ? sets[i] : undefined
   const running = armed === null ? undefined : sets[armed]
   const current = running ? director.cue() : null
   const status = current && director.cueStatus()
@@ -118,9 +121,15 @@ export function SetMenu() {
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
   }, [open, armed, i, set])
-  const save = (next: SetList) => library.setSets(sets.with(i, next))
+  function write(next: readonly SetList[], beforeNotify?: () => void) {
+    const error = library.setSets(next, beforeNotify)
+    setWriteError(error)
+    return !error
+  }
+  const save = (next: SetList) => write(sets.with(i, next))
   const edit = (k: number, c: Cue) => save({ ...set!, cues: set!.cues.with(k, c) })
   const choose = (k: number) => {
+    setWriteError(null)
     setPick(k)
     setExpanded(-1)
     setNote(null)
@@ -130,14 +139,14 @@ export function SetMenu() {
   function create() {
     let n = sets.length + 1
     while (sets.some((s) => s.name === `Сет ${n}`)) n++
-    library.setSets([...sets, { name: `Сет ${n}`, cues: [] }])
-    choose(sets.length)
+    if (write([...sets, { name: `Сет ${n}`, cues: [] }])) choose(sets.length)
   }
   function remove() {
     const a = store.getSnapshot().armedSet
-    if (a !== null && a >= i) store.patch({ armedSet: a > i ? a - 1 : null }) // before the change, which re-arms by index
-    library.setSets(sets.toSpliced(i, 1))
-    choose(Math.max(0, i - 1))
+    const deleted = write(sets.toSpliced(i, 1), () => {
+      if (a !== null && a >= i) store.patch({ armedSet: a > i ? a - 1 : null })
+    })
+    if (deleted) choose(Math.max(0, i - 1))
   }
   function add() {
     const { edited } = store.getSnapshot()
@@ -147,11 +156,12 @@ export function SetMenu() {
   /** A set file's sets after the user's, the first picked (setlist.ts importSets: a taken name gets a suffix), and the
    *  report: what came in, each left-out set or cue with its reason. */
   async function load(f: File) {
+    if (!library.ready()) return
     const text = await f.text()
     const have = library.sets()
     const { sets: got, dropped } = importSets(have, text)
     if (got.length) {
-      library.setSets([...have, ...got])
+      if (!write([...have, ...got])) return
       choose(have.length)
     }
     setNote({ text: got.length ? `Импортировано: ${got.map((s) => `«${s.name}»`).join(', ')}` : `В файле ${f.name} нет доступных для импорта сетов.`, dropped })
@@ -178,8 +188,7 @@ export function SetMenu() {
     end()
     if (at === null || from === null || adjustForSource(at, from) === from) return
     const cues = reorder(set!.cues, from, at)
-    setExpanded(cues.indexOf(set!.cues[expanded]))
-    save({ ...set!, cues })
+    if (save({ ...set!, cues })) setExpanded(cues.indexOf(set!.cues[expanded]))
   }
   const dragStart = (e: DragEvent<HTMLElement>, k: number) => {
     e.dataTransfer.effectAllowed = 'move'
@@ -215,6 +224,9 @@ export function SetMenu() {
           if (e.newState !== 'open') setNote(null)
         }}
       >
+        {hydration === 'loading' && <p className="hint">Библиотека загружается…</p>}
+        {hydration === 'failed' && <p className="err" role="alert">{library.loadError()} <button onClick={() => location.reload()}>Перезагрузить</button></p>}
+        {writeError && <p className="err" role="alert">{writeError}</p>}
         {naming && set ? (
           // Not a prompt(): it blocks the main thread and the picture freezes (PresetSelect's naming). app.ts skips keys typed here.
           <form
@@ -227,8 +239,7 @@ export function SetMenu() {
             onSubmit={(e) => {
               e.preventDefault()
               const name = String(new FormData(e.currentTarget).get('name')).trim()
-              if (name) save({ ...set, name })
-              setNaming(false)
+              if (name && save({ ...set, name })) setNaming(false)
             }}
           >
             <input name="name" aria-label="Название сета" defaultValue={set.name} required autoFocus autoComplete="off" spellCheck={false} />
@@ -259,7 +270,7 @@ export function SetMenu() {
               title={first ? 'Поставить первую доступную сцену выбранного сета' : 'Добавьте доступную сцену в выбранный сет'}
               onClick={() => armSet(i)}><Icon name="play" />Запустить сет</button>}
             {set && !first && open && <p className="hint">{set.cues.length ? 'Сцены этого сета недоступны. Добавьте сцену или выберите другой сет.' : 'Добавьте сцену в сет, чтобы запустить его.'}</p>}
-            {!set && <p className="hint">Создайте сет или импортируйте файл сета.</p>}
+            {hydrated && !set && <p className="hint">Создайте сет или импортируйте файл сета.</p>}
             {armed !== i && first && <p className="hint" data-control="set-preview">Старт · {cueLabel(first, set!.cues.indexOf(first))} · {length(first.bars)}{typeof first.bars === 'number' && ` · ${estimate(first.bars, FALLBACK_BPM)}`}</p>}
           </div>
         )}
@@ -294,13 +305,12 @@ export function SetMenu() {
           </div>
         </section>}
         <div className="line set-manage">
-          <button onClick={create}>Новый сет</button>
+          <button disabled={!hydrated} onClick={create}>Новый сет</button>
           {set && !naming && <button onClick={() => setNaming(true)}>Переименовать</button>}
           {set && !naming && <button onClick={() => (sure ? remove() : setSure(true))}>{sure ? 'Да, удалить сет' : 'Удалить сет'}</button>}
-          <button disabled={!starter} title={starter ? 'Создать редактируемую копию сета' : 'Нужна сцена SLIT VISION II с пресетами Clean Drop, Original и Phaser'} onClick={() => {
+          <button disabled={!hydrated || !starter} title={starter ? 'Создать редактируемую копию сета' : 'Нужна сцена SLIT VISION II с пресетами Clean Drop, Original и Phaser'} onClick={() => {
             if (!starter) return
-            library.setSets([...sets, starter])
-            choose(sets.length)
+            if (write([...sets, starter])) choose(sets.length)
           }}>Добавить цикл SLIT VISION II</button>
         </div>
         {set && (
@@ -422,21 +432,20 @@ export function SetMenu() {
                           onBlur={(e) => {
                             const v = e.currentTarget.value.trim()
                             const t = v ? seconds(v) : undefined
-                            if (t === null) e.currentTarget.value = c.time === undefined ? '' : clock(c.time)
-                            else if (t !== c.time) edit(k, { ...c, time: t })
+                            if (t === null || (t !== c.time && !edit(k, { ...c, time: t }))) e.currentTarget.value = c.time === undefined ? '' : clock(c.time)
                           }}
                         />
                       </label>
                       <p className="hint cue-note">Переход применяется между разными сценами.</p>
                       <div className="line cue-actions">
                         <button onClick={() => {
-                          save({ ...set, cues: duplicateCue(set.cues, k) })
+                          if (!save({ ...set, cues: duplicateCue(set.cues, k) })) return
                           setExpanded(k + 1)
                           setNote(null)
                         }}>Копировать строку</button>
                         <button onClick={() => {
                           const { cues, cleared } = deleteCue(set.cues, k)
-                          save({ ...set, cues })
+                          if (!save({ ...set, cues })) return
                           setExpanded(-1)
                           setNote(cleared ? { text: `Удалено переходов по дропу на эту строку: ${cleared}.`, dropped: [] } : null)
                         }}>Удалить строку</button>
@@ -457,12 +466,12 @@ export function SetMenu() {
               Экспорт сета
             </button>
           )}
-          {sets.length > 1 && (
+          {hydrated && sets.length > 1 && (
             <button title="Скачать все сеты в один .json" onClick={() => download('veejay-sets.json', setFile(sets))}>
               Экспорт всех
             </button>
           )}
-          <button title="Выберите .json или перетащите файл в меню" onClick={() => file.current!.click()}>
+          <button disabled={!hydrated} title="Выберите .json или перетащите файл в меню" onClick={() => file.current!.click()}>
             Импорт…
           </button>
           <input
