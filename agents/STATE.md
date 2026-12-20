@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework fluid** 745df1e Analytic glints and two moving liquid-metal folds. Real ES1 retry passed. Final integration includes build. scratchpad/studio/rw-out-fluid-2 warm billed p95 2.68 ms at 960×540. rw-check-fluid-2 lint, types and 1850 tests green.
+- **2026-12-21 RW reel ready** rework_proof delivered the ignored studio-rw-proof/scratchpad/rw/reel.mjs recorder. Fluid isolated Chrome rerun passed (rw-fluid-fix). Lead to check the combined build, record six scenes and verify the music and cuts.
 - **2026-12-21 Rework deeper** af7c85b Steel rotor assembly and bounded highlights. Second sample is unmodified V2 as reference. scratchpad/studio/rw-out-deeper warm billed p95 3.13/9.41 ms at 960×540. rw-check-deeper lint, types and 1850 tests green.
 - **2026-12-21 RW Fluid fix** rw_fluid 745df1e replaces ES 1.00-incompatible derivatives with analytic smoothing. Lead will run isolated Chrome before merge. Deeper in validation.
 - **2026-12-21 Rework flythrough** 790b39e Suspended towers and bridges with distant haze. Chrome stage visually verified, still trashed at user request. scratchpad/studio/rw-out-flythrough warm billed p95 2.85 ms at 960×540. rw-check-flythrough lint, types and 1850 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 RW Filter / Abyss** rw_filter cc9ad26 uses folded slats, direct media mix when available. rw_abyss (Astra high) sculpts the aquatic pair without altering Wild Form. Keep Chase separate.
 - **2026-12-21 Rework beamers** d8b9a03 Three laser fans in moving haze, warm billed p95 down from 4.61 ms on this clip. scratchpad/studio/rw-out-beamers warm billed p95 2.92 ms at 960×540. rw-check-beamers lint, types and 1848 tests green.
 - **2026-12-21 RW milestone 11/29** All eleven Rework favourites locally merged, including DJ Inside fallback and synthetic. Original marks untouched. rw_beamers d8b9a03 received. rw_isobars (Astra high) working on dimensional contours. Next 18 marked scenes, retain all four trash flags.
-- **2026-12-21 Rework dj-inside** 225dae3 Vault geometry and refracted floor. Existing TD knobs adapted, history replaced. Fallback/synthetic, no late draws. scratchpad/studio/rw-out-dj-inside warm billed p95 5.91/6.9 ms at 960×540. rw-check-dj-inside lint, types and 1848 tests green.
-- **2026-12-21 RW DJ Inside / Filter Blown** rw_inside 225dae3 uses a vaulted hall, adapted TD controls without feedback history and silver rim. Checking both camera modes. rw_filter (Astra high) sculpting interleaving diagonal ribbons.
 
 ## TAIL
+
+- **2026-12-21 Rework dj-inside** 225dae3 Vault geometry and refracted floor. Existing TD knobs adapted, history replaced. Fallback/synthetic, no late draws. scratchpad/studio/rw-out-dj-inside warm billed p95 5.91/6.9 ms at 960×540. rw-check-dj-inside lint, types and 1848 tests green.
+
+- **2026-12-21 RW DJ Inside / Filter Blown** rw_inside 225dae3 uses a vaulted hall, adapted TD controls without feedback history and silver rim. Checking both camera modes. rw_filter (Astra high) sculpting interleaving diagonal ribbons.
 
 - **2026-12-21 Rework cosmic-portal-hdr** af79e55 HDR-only eclipse and refraction. Custom Portal plus Finish also inherits this. HDR off-cam / synthetic (1 late) / classic. scratchpad/studio/rw-out-cosmic-portal-hdr warm billed p95 6.17/5.79/5.04 ms at 960×540. rw-check-cosmic-portal-hdr lint, types and 1848 tests green.
 
