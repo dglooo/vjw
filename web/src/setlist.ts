@@ -6,7 +6,7 @@
 // on the bar lines in place of the playlist (director.ts arm). The sets are kept beside the marks (library.ts: vjw.sets, the
 // dev mirror, the build's bake) and travel as set files (setFile / importSets). Pure.
 import { mapFields } from './automation'
-import { fragmentFields, scoreError, scoreFields, SLIT_LOOP_SCENE, span, validBars, type Score, type SourceScore } from './composition'
+import { eyesExample, fragmentFields, scoreError, scoreFields, SLIT_LOOP_SCENE, span, validBars, type Score, type SourceScore } from './composition'
 import type { SceneId } from './doc'
 import { move } from './edit'
 import { adjustForSource } from './editor/dnd'
@@ -241,6 +241,12 @@ export function openDraft(sets: readonly SetList[], base: SetList | null, row = 
   const value = base ? structuredClone(base) : { name: suggestName(sets), cues: [] }
   const keys = value.cues.map(() => ++serial)
   return { base, value, keys, selected: keys[row] ?? keys[0] ?? null, dirty: false }
+}
+
+export function eyesStarter(have: readonly SetList[], ref: string | undefined, presets: readonly string[]): SetList | undefined {
+  if (ref !== SLIT_LOOP_NODE || !presets.includes('Phaser')) return
+  const source = eyesExample()
+  return { name: suggestName(have, source.name), cues: [compositionCue(source)] }
 }
 
 export function compositionCue(source: SourceScore): Cue {

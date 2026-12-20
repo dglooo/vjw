@@ -1,5 +1,6 @@
+import { legacyEyes } from './legacyEyes.fixture'
 import { expect, test, vi } from 'vitest'
-import { eyesExample, SLIT_LOOP_SCENE } from './composition'
+import { SLIT_LOOP_SCENE } from './composition'
 import type { SceneDoc } from './doc'
 import { catalog } from './fx/catalog'
 import type { EffectDef, Value } from './fx/types'
@@ -46,7 +47,7 @@ test('SB-T11 portrait requires stock output and bindings on saved and working co
     (d: SceneDoc) => d.layers[0].gen.values = { zoom: Infinity },
   ]) for (const side of [0, 1]) {
     const docs = [0, 1].map(() => structuredClone(builtin(SLIT_LOOP_SCENE)))
-    const example = eyesExample()
+    const example = legacyEyes()
     const cue = compositionCue({ ...example, fragments: example.fragments.slice(0, 1) })
     const check = presetGuard(cue, () => docs[0], () => docs[1], resolve)
     expect(check()).toBe(true)
@@ -54,7 +55,7 @@ test('SB-T11 portrait requires stock output and bindings on saved and working co
     expect(check()).toBe(false)
   }
   const eyes = builtin(SLIT_LOOP_SCENE)
-  const check = presetGuard(compositionCue(eyesExample()), () => eyes, () => eyes, resolve)
+  const check = presetGuard(compositionCue(legacyEyes()), () => eyes, () => eyes, resolve)
   expect(check()).toBe(true)
   expect(check.target!.clips.map(v => v.gazeMode)).toEqual([3, 2, 3])
   expect(check.target!.clips[0]).not.toHaveProperty('cut')

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
+import { mapsError } from '../automation'
 import { director, program, programStatus } from '../app'
 import { setCamOverlay } from '../camera/overlay'
 import { eyesExample, openScore, prepareScore, reviseClip, SLIT_LOOP_SCENE, span, type Fragment, type ScoreDraft } from '../composition'
@@ -10,13 +11,14 @@ import { fragmentPresets } from '../presetNode'
 import { maskModes } from '../scenes/stageMask'
 import { appendComposition, compositionCue, readBars, recipeKey, replaceComposition, staleConflict, type Cue, type Draft } from '../setlist'
 import { store } from '../store'
+import { SceneAutomation } from './SceneAutomation'
 import { maskModeName } from './bar'
 
 type Target = { key: number; cue: Cue }
 type Session = ScoreDraft & { target?: Target; pending?: string }
 type Prompt = { open: Session } | { copy: string } | 'delete'
 let retained: Session | undefined
-const example = () => openScore(eyesExample(), null, 1)
+const example = () => openScore(eyesExample())
 const mime = 'application/x-vjw-clip'
 const num = (n: number) => String(n + 1).padStart(2, '0')
 const look = (f: Fragment) => f.portrait === 'photo' ? 'Фото' : f.portrait ? 'Phaser' : f.preset ?? 'Исходный вид'
@@ -174,13 +176,15 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
   }
   function revise(action: Parameters<typeof reviseClip>[2], key = selected) {
     if (locked) return
+    if (typeof action === 'object' && action.maps && mapsError({ ...action }, action.bars))
+      return warn('Сначала перенесите или удалите точки, которым не подходит новый вид, эффект или длина.')
     update({ ...reviseClip(draft, key, action), target, pending: undefined })
     warn(null)
     report(null)
   }
   function pick(j: number) {
     update({ ...draft, selected: keys[j] })
-    if (compact) view('inspector')
+    if (compact && fragments.length > 1) view('inspector')
   }
   function play(index?: number) {
     if (audition || typeof source === 'string') return
@@ -246,7 +250,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
     {catalog(scene, id => {
       if (id !== scene) choose(openScore({ scene: id, name: library.get(id)?.name ?? 'Новая сцена', fragments: [{ bars: 8 }] }))
     }, blocked, controls)}
-    <section className="st-rows sb-timeline" aria-label="Шкала тактов">
+    <section className="st-rows sb-timeline" aria-label="Шкала тактов" data-mapped={!!f.maps}>
       <div className="st-flex sb-summary">
         <strong className="st-clip" title={value.name}>{value.name || 'Без названия'}</strong>
         <b>{total} такт.</b>
@@ -292,10 +296,18 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
         </select>
         <button disabled={blocked} onClick={() => revise('add')}>+ Фрагмент</button>
       </div>
+      <SceneAutomation key={selected} fragment={f} locked={blocked} live={live === i} revise={revise} />
     </section>
     <aside className="st-inspector sb-settings" aria-label="Настройки фрагмента">
       <div className="st-flex"><strong>Фрагмент {num(i)}</strong><span>Такты {range(i)}</span></div>
       <h2 className="st-clip" title={library.get(scene)?.name}>{library.get(scene)?.name ?? scene}</h2>
+      <div className="sb-audition">
+        <strong>Репетиция</strong>
+        <p>{running ? 'Сначала остановите сет.' : recording ? 'Сначала остановите запись.' : rehearsal ?
+          'После последнего такта показ продолжится на последнем фрагменте.' : 'Обе кнопки меняют эфир. Возврат к автопилоту — под монитором.'}</p>
+        <button disabled={audition} onClick={() => play(i)}>В эфир — фрагмент</button>
+        <button disabled={audition} onClick={() => play()}>В эфир — вся сцена</button>
+      </div>
       <fieldset className="st-order" disabled={blocked}>
         <button aria-label="Переместить влево" disabled={!i} onClick={() => revise(i - 1)}>←</button>
         <button aria-label="Переместить вправо" disabled={i === fragments.length - 1} onClick={() => revise(i + 1)}>→</button>
@@ -360,13 +372,6 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
         </select></label>
       </fieldset>
       <p>Слой виден, только если камера уже включена в шоу.</p>
-      <div className="sb-audition">
-        <strong>Репетиция</strong>
-        <p>{running ? 'Сначала остановите сет.' : recording ? 'Сначала остановите запись.' : rehearsal ?
-          'После последнего такта показ продолжится на последнем фрагменте.' : 'Обе кнопки меняют эфир. Возврат к автопилоту — под монитором.'}</p>
-        <button disabled={audition} onClick={() => play(i)}>В эфир — фрагмент</button>
-        <button disabled={audition} onClick={() => play()}>В эфир — вся сцена</button>
-      </div>
     </aside>
     {warning && !prompt && <div className="st-warning" role="alert">{warning}</div>}
     <dialog ref={dialog} className="sb-prompt" onCancel={() => { ask(null); warn(null) }}>

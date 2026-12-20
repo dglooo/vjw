@@ -8,7 +8,7 @@ import { transitions } from '../fx/catalog'
 import { panel } from '../gl/live'
 import { download, library } from '../library'
 import { maskModes, stageMask } from '../scenes/stageMask'
-import { BARS, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from '../setlist'
+import { BARS, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from '../setlist'
 import { clock, store } from '../store'
 import { maskModeName, press, REASONS } from './bar'
 import { BarLength } from './BarLength'
@@ -82,6 +82,7 @@ export function SetMenu() {
   const analyser = useSyncExternalStore(settings.onChange, () => settings.get().analyser)
   const starterNode = open && available(SLIT_LOOP_SCENE) ? presetsFor(SLIT_LOOP_SCENE) : undefined
   const starter = open && slitLoop(sets, starterNode?.ref, starterNode?.list.map((p) => p.name) ?? [])
+  const eyes = open && eyesStarter(sets, starterNode?.ref, starterNode?.list.map((p) => p.name) ?? [])
   const lock = snap.panel ? { label: 'Закрыть эффекты', action: () => setPanel(false), reason: 'открыта панель эффектов' }
     : snap.editor ? { label: 'Закрыть редактор', action: () => setEditor(false), reason: 'открыт редактор' }
     : snap.shader ? { label: 'Закрыть редактор шейдера', action: () => setShader(false), reason: 'открыт редактор шейдера' }
@@ -306,6 +307,9 @@ export function SetMenu() {
           <button disabled={!hydrated} onClick={create}>Новый сет</button>
           {set && !naming && <button onClick={() => setNaming(true)}>Переименовать</button>}
           {set && !naming && <button data-confirm={sure || undefined} onClick={() => (sure ? remove() : setSure(true))}>{sure ? 'Да, удалить сет' : 'Удалить сет'}</button>}
+          <button className="set-start" disabled={!hydrated || !eyes} title="Создать редактируемый сет: хэты → бочка" onClick={() => {
+            if (eyes && write([...sets, eyes])) choose(sets.length)
+          }}>Добавить «Глаза · 32 такта»</button>
           <button disabled={!hydrated || !starter} title={starter ? 'Создать редактируемую копию сета' : 'Нужна сцена SLIT VISION II с пресетами Clean Drop, Original и Phaser'} onClick={() => {
             if (!starter) return
             if (write([...sets, starter])) choose(sets.length)
