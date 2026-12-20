@@ -21,11 +21,14 @@ const LOOKS: Preset[] = [
   { name: 'Dream', values: { bloom: 0.6, radius: 3, aber: 0.8, vignette: 0.35, grain: 0, contrast: 0.8, saturation: 1.15, tint: [1, 0.8, 1, 0.5] } },
 ]
 // Leave manual eye placement and the rhythm bindings alone when changing the score.
-const EYES = { gaze: false, ink: [.01, 1, .49, 1], zoom: 1, contour: .84, slits: 1 }
+const EYES = { gaze: false, gazeMode: 0, ink: [.01, 1, .49, 1], zoom: 1, contour: .84, slits: 1 }
+const GAZE = { ...EYES, passage: 0, gaze: true }
 const SLIT: Preset[] = [
   { name: 'Journey', thumb: 'slit-journey.jpg', values: { ...EYES, passage: 1 } },
   { name: 'Eyes', thumb: 'slit-eyes.jpg', values: { ...EYES, passage: 0 } },
-  { name: 'Gaze', thumb: 'slit-gaze.jpg', values: { ...EYES, passage: 0, gaze: true } },
+  { name: 'Gaze', thumb: 'slit-gaze.jpg', values: GAZE },
+  { name: 'Original', thumb: 'slit-gaze.jpg', values: { ...GAZE, gazeMode: 1 } },
+  { name: 'Phaser', thumb: 'slit-phaser.jpg', values: { ...GAZE, gazeMode: 2 } },
 ]
 const ALL = { ...FACTORY, 'native/finish': LOOKS, 'native/slit-vision': SLIT } as Record<string, Preset[] | undefined>
 /** A ref's factory presets. */
