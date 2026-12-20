@@ -38,7 +38,7 @@ import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfil
 import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
 import { readLoss, recordLoss, restorePlan } from './restore'
-import { stageMask } from './scenes/stageMask'
+import { masks, stageMask } from './scenes/stageMask'
 import { stepGaze } from './scenes/slitGazeMotion'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
@@ -350,6 +350,9 @@ addEventListener('keydown', (e) => {
       break
     case 'KeyB':
       sync.downbeat(heard())
+      break
+    case 'KeyM':
+      masks.toggle()
       break
     case 'KeyX': // every native/text layer on / off (scenes/text.ts)
       showText(!store.getSnapshot().text)
@@ -813,7 +816,7 @@ function frame(now: number) {
   }
   const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze && !l.gen.values.gazeMode)
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
-  stageMask.step(wallDt, fs.sync.bpm, src.drop, fs.time, flashOnsets, currentCue?.suspended ? undefined : currentCue?.of)
+  stageMask.step(wallDt, fs.sync.bpm, src.drop, f.time, flashOnsets, currentCue?.suspended ? undefined : currentCue?.of)
   render(shot, fs, src, styled, post) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {

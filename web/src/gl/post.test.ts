@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { liveMasks, wall } from '../scenes/stageMask'
 import { evaluate, type Binding, type Sources } from '../bind'
 import { donorChain, SYN_BIND } from '../fx/syn'
 import { create, tick, toggle } from '../reactions'
@@ -408,4 +409,28 @@ describe('toyLimit (the toy / shader-editor flash limiter, live.ts)', () => {
     expect([h2(raws.slice(FPS)), h2(m.slice(FPS))]).toEqual([2, 1]) // the fade: the stock scene's own .15 steps, mid-fade at .53 of their size
     expect(vs3(raws, () => false).every((x, i) => x.mean === raws[i] && x.fade === 1)).toBe(true) // stock: the raw frames, no pass
   })
+})
+
+test('LC-T10 only the binding that paid for this opening may share its wall-clock credit', () => {
+  const m = liveMasks(), times = [10, 10]
+  const draw = (id: string, opacity: number, paid = false) => {
+    m.begin(id)
+    const out = m.draw(wall(opacity), paid)
+    m.end()
+    return out.opacity
+  }
+  m.step(.05, 10, times, 'Scene', 0, false)
+  draw('acid', 1)
+  draw('vector', 1)
+  const paid = flashGate(1, { prev: 0, blocked: false }, times, 10)
+  expect(draw('acid', .8, !!paid)).toBe(.8)
+  expect(draw('vector', .8)).toBe(1)
+  for (const t of [10.1, 11]) {
+    m.step(.05, t, times, 'Scene', 0, false)
+    expect(draw('vector', .4)).toBe(1)
+    expect(times).toEqual([10, 10, 10])
+  }
+  m.step(.05, 11.001, times, 'Scene', 0, false)
+  expect(draw('vector', .4)).toBeLessThan(1)
+  expect(times).toEqual([11.001])
 })

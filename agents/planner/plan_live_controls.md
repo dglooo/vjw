@@ -77,5 +77,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ## §8 Lead record
 
+- S1.1 at d0c57a4 + 5053b51. Initial 63a23e6 failed LC-T2 at frame eight. The second shape compared its start sample again and restarted the fade. 5053b51 fixed the comparison. The unchanged test passed in mask-target-5053b51 (43 tests), then lint, tsc and 1,738 tests exited 0 in live-mask-5053b51.
+
 - S2.1 integrated first as an independent step. 9ccd53c + 3285a3c lint, tsc and 1,733 tests exited 0 in live-launch-3285a3c. While the coder was editing, live-launch-early caught duplicate drop identifiers. The resulting commit passed the targeted 116 tests in launch-preflight.
 Evidence folders are relative to scratchpad/liveframes. Each runner saves its source commit, log and exit code. Integrated runs also store the second parent and tested tree. All web gate runs use §7 with Vitest --maxWorkers=4. The baseline at 5ad87f9 passed lint, typecheck and 1,727 tests (live-controls-baseline). Isolated quiet playback via set-editor/scratchpad/set-show/run.mjs CASE=quiet exited 0 in live-before-quiet with 1,014 draws and a 16.8 ms p95 interval. Two quiet wraps and no fired event. Baseline and prototype comparison methods are in thoughts/spec_live_controls.md §4 and agents/audio-dsp/audio_mixes_trial.md §§1–3. The lead repeated the prototype at both cadences in live-a60 and live-a30.

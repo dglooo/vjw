@@ -5,7 +5,7 @@ uniform sampler2D uPlate;
 uniform bool uMan;
 uniform vec2 uRes;
 uniform vec4 uInk;
-uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uBass;
+uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uStrength, uBass;
 uniform vec2 uPattern;
 uniform float uPhoto;
 uniform vec3 uPhase; // pitch, beats since impact, wave envelope
@@ -138,7 +138,7 @@ void main() {
   }
   float d = uPattern.x > 0. ? stageVertical(screen, uRes, uPattern.x, min(.89, uGap * uPattern.y))
                             : stageChevron(screen, uRes, uGap);
-  float strength = smoothstep(0., .08, uGap);
+  float strength = uStrength;
   float mask = mix(1., smoothstep(-.7, .7, d), strength);
   float seam = exp(-abs(d) * .95) * (.11 + .36 * (1. - uPrint)) * strength;
   outColor = vec4((colour * mask + seam * uInk.rgb) * uInk.a, 1.);

@@ -8,13 +8,17 @@ export const acidWeaveBind = {
 
 export function acidWeaveMotion() {
   let beat = 0, age = 20, high = false, travel = 0, spin = 0, gear = 0, step = 0
+  let maskBeat = 0, maskAge = 20
   let kickOn = false, snareOn = false
-  return (dt: number, bpm: number, drop: number, kick: number, snare: number, bass: number, hats: number) => {
+  return (dt: number, bpm: number, drop: number, kick: number, snare: number, bass: number, hats: number, maskDt = dt, duration = 1) => {
     dt = Math.min(.08, Math.max(0, dt))
     const delta = dt * Math.min(200, Math.max(100, bpm || 158)) / 60
     beat = (beat + delta) % 20
     age += delta
-    if (drop >= .5 && !high) age = 0
+    const stepMask = Math.min(.08, Math.max(0, maskDt)) * Math.min(200, Math.max(100, bpm || 158)) / 60 / duration
+    maskBeat = (maskBeat + stepMask) % 20
+    maskAge += stepMask
+    if (drop >= .5 && !high) maskAge = age = 0
     high = drop >= .5
     const open = 1 - smooth((age - 14) / 2)
     // The drums only turn the weave. Save the shared flash budget for the drop.
@@ -27,6 +31,7 @@ export function acidWeaveMotion() {
     spin += dt * (.36 + 2.6 * hats)
     const contour = smooth((beat - 3) / 1.25) * smooth((6 - beat) / 1.25) * (1 - open)
     const wall = Math.max(open, smooth((beat - 9) / 2) * smooth((17 - beat) / 2))
-    return { open, contour, wall, travel, spin, gear }
+    const shutter = Math.max(1 - smooth((maskAge - 14) / 2), smooth((maskBeat - 9) / 2) * smooth((17 - maskBeat) / 2))
+    return { open, contour, wall, shutter, travel, spin, gear }
   }
 }

@@ -8,6 +8,8 @@ import { FACE, HANDS, need, setPoints } from '../camera/users'
 import type { SceneDoc } from '../doc'
 import type { FrameInput } from '../frame'
 import type { Target } from './engine'
+import { liveMasks, wall } from '../scenes/stageMask'
+import { slitGazeMotion } from '../scenes/slitGazeMotion'
 import { docs, live } from './live'
 
 /** A stub WebGL2 (an enum reads 0, a call does nothing); R.u: the uniforms of each twgl setUniforms since the last reset. */
@@ -68,4 +70,25 @@ test('P-CL1: an owner claims the OR of its bindings; a rebind claims the new bit
   expect(need()).toBe(0)
   docs.delete(doc.id)
   setPoints(false)
+})
+
+test('LC-T1 a pin stops only geometry. A longer dwell keeps both glances and print on the authored clock', () => {
+  const a = slitGazeMotion(), b = slitGazeMotion(), m = liveMasks()
+  let different = 0
+  const looks = new Set<number>()
+  for (let i = 0; i < 320; i++) {
+    const normal = a(.05, 120, 0), slow = b(.05, 120, 0, .05, 2)
+    if (slow.mask !== normal.mask) different++
+    expect([slow.look, slow.macro, slow.print]).toEqual([normal.look, normal.macro, normal.print])
+    m.step(.05, i * .05, [], 'Scene', 0, false)
+    m.begin('duo')
+    const shutter = m.draw({ ...wall(1 - slow.open), kind: 'gaze', shape: slow.mask as 'bars' | 'fine' | 'chevron' })
+    expect(m.end()).toBeUndefined()
+    m.present('duo', null, 0)
+    if (!i) m.toggle()
+    expect(shutter).toEqual(m.hold)
+    looks.add(slow.look)
+  }
+  expect(different).toBeGreaterThan(100)
+  expect(looks.has(-1) && looks.has(1)).toBe(true)
 })
