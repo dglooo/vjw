@@ -92,8 +92,8 @@ const same = (a: MaskFrame, b: MaskFrame) => a.kind === b.kind && a.shape === b.
 
 // One track per presented shot, plus the final stage pass. Reversals start at
 // the last rendered sample. A change of aperture family passes through clear.
-function track() {
-  let current = clear, start = clear, elapsed = 0, direction = 0, revision = 0
+function track(revision = 0) {
+  let current = clear, start = clear, elapsed = 0, direction = 0
   let opening = false, first = true
   return {
     get frame() { return current },
@@ -198,7 +198,7 @@ export function liveMasks() {
       native = mode === 'Scene' && !visible(global)
     },
     begin(id: string) {
-      shot = shots.get(id) ?? track()
+      shot = shots.get(id) ?? track(revision)
       shots.set(id, shot)
       this.replacement = undefined
       this.drawn = false
