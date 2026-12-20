@@ -1664,6 +1664,52 @@ const GHOST_CIRCUIT: LayerDoc = {
   },
   fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
 }
+// DJ over tunnel (VeeJay Wizard, own). The native tunnel supplies moving reflections and gated kick light.
+const TUNNEL_VANES = `// @image
+// @channel1 input
+uniform float radius;  // = 0.75
+uniform float twirl;   // = -4.0
+uniform float centerX; // = 0.5
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 p = (fragCoord - vec2(centerX, 0.5) * iResolution.xy) / iResolution.y;
+    float r = max(length(p), 0.001);
+    float a = atan(p.y, p.x + 0.00001);
+    float t = iTime;
+    float mouth = 0.048 + 0.13 * radius;
+    float depth = log2(r / mouth);
+    float bend = 0.26 + 0.044 * twirl + 0.085 * sin(t * 0.47);
+    float phase = a + bend * depth - 0.14 * t;
+    float sector = phase * (16.0 / 6.2831853);
+    float u = fract(sector);
+    float lane = floor(sector);
+    // Stagger the cut ends on adjacent blades. The joints spread apart as they approach.
+    float z = 1.26 / (r + 0.12) + 0.67 * t + 0.5 * mod(lane, 2.0) - 0.42 * u;
+    float v = fract(z);
+    float aa = min(0.12, 2.8 / (r * iResolution.y));
+    float end = smoothstep(0.01, 0.09, v) * (1.0 - smoothstep(0.94, 1.0, v));
+    float blade = smoothstep(0.05, 0.08 + aa, u) * (1.0 - smoothstep(0.85, 0.9 + aa, u)) * end;
+    float ridge = abs(u - 0.24);
+    float bevel = 1.0 - smoothstep(0.0, 0.15, ridge);
+    float face = (1.0 - u) * (0.23 + 0.77 * v);
+    float beam = 0.5 + 0.5 * cos(1.5707963 * lane - 0.94 * t + 0.74 * depth);
+    float key = beam * beam * beam;
+    float slot = (1.0 - smoothstep(0.039, 0.063 + aa, ridge)) * smoothstep(0.13, 0.20, v);
+    float lip = (1.0 - smoothstep(0.01, 0.036 + aa, abs(v - 0.88))) * smoothstep(0.24, 0.42, u);
+
+    vec3 source = texture(iChannel1, 0.5 + p * vec2(iResolution.y / iResolution.x, 1.0)).rgb;
+    float gleam = max(source.r, max(source.g, source.b));
+    vec3 jade = vec3(0.05, 0.84, 0.76);
+    vec3 ice = vec3(0.90, 1.0, 0.97);
+    vec3 metal = vec3(0.19, 0.35, 0.43) * (face + 0.62 * bevel) * (0.35 + 0.68 * gleam);
+    vec3 light = mix(jade, ice, key) * (0.18 + 0.88 * key + 0.24 * gleam);
+    vec3 wall = blade * (metal + light * (slot + 0.38 * lip));
+    wall += jade * key * (0.13 * bevel + 0.065 * end);
+    // A dark aperture against the backlight, visible even without the camera.
+    vec3 col = vec3(0.006, 0.012, 0.022);
+    col += smoothstep(-0.03, 0.28, depth) * (wall + jade * exp(-1.6 * depth) * (0.38 + 0.35 * gleam));
+    col += ice * exp(-68.0 * abs(r - mouth)) * (0.54 + 0.32 * gleam);
+    fragColor = vec4(col, 1.0);
+}`
 // DJ inside (VeeJay Wizard, own). Keep the TD controls, but project the arches analytically, without a feedback buffer.
 const INSIDE_VAULT = `uniform float zoom;     // = 1.012
 uniform float hueStep;  // = 8.0
@@ -1760,9 +1806,25 @@ const DJ: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:dj-over-tunnel', name: 'DJ over tunnel', star: true, // camera · Auto: reese (twirl; wobble under Dubstep)
     layers: [
-      td('builtin:light-tunnel'),
+      {
+        ...td('builtin:light-tunnel'),
+        fx: [
+          {
+            ref: 'toy/tunnel-vanes', credit: 'VeeJay Wizard', code: TUNNEL_VANES,
+            bind: td('builtin:light-tunnel').fx[0].bind, values: { radius: 0.3, twirl: 0 },
+          },
+          { ...td('builtin:light-tunnel').fx[1], values: { dryWet: 0.21 } },
+        ],
+      },
       { gen: { ref: 'native/camera' }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1, mask: 'person', bind: { opacity: PRESENCE } }, // cut none: the mask cuts (D4)
-      OUTLINE,
+      {
+        ...OUTLINE,
+        gen: { ...OUTLINE.gen, bind: {
+          ...OUTLINE.gen.bind,
+          width: { source: 'sub', amount: 1, attack: 0.05, release: 0.4, min: 1.1, max: 1.8 },
+        } },
+        fx: [...OUTLINE.fx, { ref: 'isf/Color Monochrome', values: { color: [0.12, 0.66, 0.59, 1], intensity: 0.95 } }],
+      },
     ],
   },
   {

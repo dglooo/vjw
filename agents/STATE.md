@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework dj-over-tunnel** ff89653 Sixteen backlit teal vanes and a narrow rim. Natural camera colors. Fallback and synthetic runs clean. scratchpad/studio/rw-out-dj-over-tunnel warm billed p95 4.33/5.09 ms at 960×540. rw-check-dj-over-tunnel lint, types and 1850 tests green.
+- **2026-12-21 RW DJ Ghost A/B, Tunnel, Mig** 466f65e secondary scaling alone gave 7.87 vs 7.90 ms, requested one pass reducing redundant processing from rw_ghost. rw_mig49 1b89ba1 ready for checks. DJ over tunnel integration next.
+- **2026-12-21 RW 20/29 + Ghost / Mig 085** rw_ghost 466f65e at 0.5× secondary camera, portrait at 1×. A/B against c197c5f. rw_mig85 (Astra high) sculpting continuous silk trails in second MilkDrop. Earlier AP S6 strict 30 Hz remains open. Remaining after these include DJ over tunnel, two MilkDrops and four also in trash.
 - **2026-12-21 Rework galaxy-trip-v1** 3731e11 Recentered lensed disk, six stellar streams. Vertex fix passed standalone and integrated. No changes to V2/V3. scratchpad/studio/rw-out-galaxy-trip-v1-2 warm billed p95 4.99 ms at 960×540. rw-check-galaxy-trip-v1-2 lint, types and 1850 tests green.
 - **2026-12-21 RW Galaxy fixed and Ghost tuning** rw-v1-fix Chrome passed 3731e11 before reintegration. rw_ghost requested trail-only reduction after 7.9 ms synthetic vs 5.03 before on c197c5f. rw_tunnel ff89653 backlit vanes ready for serial gates. 19 committed, four more in review.
 - **2026-12-21 RW Galaxy fix and Mig 049** rw_galaxy 3731e11 restores STAR outputs to TRAIL, retest its isolated checkout. rw_mig49 (Astra high) tuning the first marked MilkDrop JSON only.
@@ -40,11 +43,14 @@
 - **2026-12-21 RW PLUS / Shrouded** rw_plus returned ad07713 with seven inset plates and gated contour. Running gates. rw_shrouded (Astra high) rebalances the mirrored feedback.
 - **2026-12-21 Rework vortex** ec05413 Braided particle arms with persistent open center, bounded camera. All four main views nonblank. scratchpad/studio/rw-out-vortex warm billed p95 3.62 ms at 960×540. rw-check-vortex lint, types and 1848 tests green.
 - **2026-12-21 RW Vortex and Logik** rw_vortex ec05413 ready with three particle arms. Checking in Chrome. rw_logik (Astra high) treating PRIMITIV_logik as a layered optical sculpture without modifying Type or Chroma.
-- **2026-12-21 Rework wireform** 41f8374 Seven shapes retained, dimensional framing and pearl ribs on travelling mesh. Higher vertex size (16 vs 11 floats). scratchpad/studio/rw-out-wireform warm billed p95 3.29 ms at 960×540. rw-check-wireform lint, types and 1848 tests green.
-- **2026-12-21 RW Wireform and PLUS** rw_wire finished 41f8374. Testing its new perspective and morph. rw_plus (Astra high) working independently on kinetic type from PLUS signs. No shared file.
-- **2026-12-21 RW Vortex** rw_vortex (Astra high) addressing edge-on collapse while preserving particle dynamics. First two before/after pairs ready as rw-review/01-Cuts.jpg.
 
 ## TAIL
+
+- **2026-12-21 Rework wireform** 41f8374 Seven shapes retained, dimensional framing and pearl ribs on travelling mesh. Higher vertex size (16 vs 11 floats). scratchpad/studio/rw-out-wireform warm billed p95 3.29 ms at 960×540. rw-check-wireform lint, types and 1848 tests green.
+
+- **2026-12-21 RW Wireform and PLUS** rw_wire finished 41f8374. Testing its new perspective and morph. rw_plus (Astra high) working independently on kinetic type from PLUS signs. No shared file.
+
+- **2026-12-21 RW Vortex** rw_vortex (Astra high) addressing edge-on collapse while preserving particle dynamics. First two before/after pairs ready as rw-review/01-Cuts.jpg.
 
 - **2026-12-21 Rework circuit-bending** 30db898 PCB corridor, opening octagonal gate and high-band copper trace motion. scratchpad/studio/rw-out-circuit-bending-2 warm billed p95 2.73 ms at 960×540. rw-check-circuit-bending-2 lint, types and 1848 tests green.
 
