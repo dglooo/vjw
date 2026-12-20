@@ -22,38 +22,6 @@
     {"NAME": "color_palette", "TYPE": "slider", "DEFAULT": 0, "MIN": 0, "MAX": 9}
   ]
 }*/
-vec3 hash3( vec2 p )
-{
-    vec3 q = vec3( dot(p,vec2(127.1,311.7)), 
-           dot(p,vec2(269.5,183.3)), 
-           dot(p,vec2(419.2,371.9)) );
-  return fract(sin(q)*43758.5453);
-}
-
-float iqnoise(vec2 x, float u, float v )
-{
-  vec2 p = floor(x);
-  vec2 f = fract(x);
-    
-  float k = 1.0+63.0*pow(1.0-v,4.0);
-  
-  float va = 0.0;
-  float wt = 0.0;
-  for( int j=-2; j<=2; j++ )
-  for( int i=-2; i<=2; i++ )
-  {
-    vec2 g = vec2( float(i),float(j) );
-    vec3 o = hash3( p + g )*vec3(u,u,1.0);
-    vec2 r = g - f + o.xy;
-    float d = dot(r,r);
-    float ww = pow( 1.0-smoothstep(0.0,1.414,sqrt(d)), k );
-    va += o.z*ww;
-    wt += ww;
-  }
-
-  return va/wt;
-}
-
 vec3 colorPaletteChooser(float colReg, float var){
   vec3 paletteCol = vec3(0.5);
   if (colReg < 1.0){
@@ -80,190 +48,88 @@ vec3 colorPaletteChooser(float colReg, float var){
   return paletteCol;
 }
 
-float rand(vec2 co){
-    return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);
-}
-
-bool is_point_above_line(vec2 pt, float slope, float intercept) {
-  bool returnMe = false;
-  float y = slope * pt.x + intercept;
-  if (y < pt.y)
-    returnMe = true;
-  return returnMe;
-}
-
-//  returns two values – distrance from the line and the percentage of the way on the line
-float distance_from_point_to_line(vec2 pt, vec2 l1, vec2 l2){
-  float returnMe = 0.0;
-  float a = (l2.y - l1.y);
-  float b = (l2.x - l1.x);
-  float c = 0.0;
-  
-  //  if b is zero, this is a vertical line!
-  //  in which case distance is based on x distance alone
-  if (b == 0.0) {
-    float minY = min(l1.y, l2.y);
-    float maxY = max(l1.y, l2.y);
-    
-    //  if we're between the two points distrance is straight up x diff
-    if ((pt.y > minY) && (pt.y < maxY)) {
-      returnMe = abs(pt.x-l1.x);
-    }
-    else  {
-      //returnMe = min(distance(pt, l1), distance(pt, l2));
-      returnMe = -1.0;
-    }
-  }
-  //  if a is zero, this is a horizontal line
-  else if (a == 0.0)  {
-    float minX = min(l1.x, l2.x);
-    float maxX = max(l1.x, l2.x);
-    
-    //  if we're between the two points distrance is straight up y diff
-    if ((pt.x > minX) && (pt.x < maxX)) {
-      returnMe = abs(pt.y - l1.y);
-    }
-    else  {
-      //returnMe = min(distance(pt, l1), distance(pt, l2));
-      returnMe = -1.0;
-    }
-  }
-  //  if b isn't 0.0, solve for c now that we know a, b, and either l1 or l2
-  else  {   
-    //  here's the tricky bit-
-    //  if pt is beyond l1 and l2, we should switch to distance from those points
-    //  in order to determine this we need to use the perpendicular lines to the segment l1|l2 that pass through l1 & l2
-    //  the slope of the perp line will be -1.0 / slope of original line
-    float m = a / b;
-    float perpm = -b / a;
-    vec2 left_line_pt = l1;
-    vec2 right_line_pt = l2;
-    if (l1.x > l2.x)  {
-      left_line_pt = l2;
-      right_line_pt = l1;
-    }
-    
-    float perp_intercept1 = left_line_pt.y - perpm * left_line_pt.x;
-    float perp_intercept2 = right_line_pt.y - perpm * right_line_pt.x;
-    
-    if (m > 0.0)  {
-      returnMe = abs(a * pt.x - b * pt.y + l2.x * l1.y - l2.y * l1.x) / sqrt(a*a + b*b);
-    }
-    else  {
-      returnMe = abs(a * pt.x - b * pt.y + l2.x * l1.y - l2.y * l1.x) / sqrt(a*a + b*b);
-    }
-  }
-   
-    return returnMe;
-}
-
+// Rework: project the nearest blade from each of three moving heads.
+// The outer heads rake across the stage while the upstage fan opens on bass.
 vec4 renderMain() {
-  if (PASSINDEX == 0.0){
-  vec4 out_FragColor = vec4(0.0);
-  float   maxWidth = 3.0;
-  float   minWidth = 0.01;
-  
-  vec4    result = vec4(0.0);
-  vec2    thisPoint = _uvc*10.0;
-  vec3    colorHSL;
-  vec2    pt1, pt2;
-  float   baseHue = rand(vec2(floor(num_beams), 1.0));
-  
-  vec2 wobbleVector = vec2(0.0);
-  
-  float width = maxWidth;
-  float timeVar = syn_Time;
-  float j = floor(timeVar);
+  if (PASSINDEX == 1) return texture(limitSize, _uv);
 
-  float bigNoise = iqnoise(500.0*_uvc, 1.0, 0.0);
-  // float medNoise = iqnoise(1000.0*_uvc, 1.0, 0.0);
-  // float smlNoise = iqnoise(10000.0*_uvc, 1.0, 1.0);
+  float t = 0.26 * TIME + 0.61 * syn_Time;
+  float swing = sin(t + 0.58 * syn_BassTime);
+  float roll = 0.085 * sin(0.84 * t) + 0.045 * sin(1.6 * syn_HighTime);
+  float spread = 0.85 + 0.009 * separation;
+  float width = 0.0022 + 0.014 * beam_width;
+  float radial = mix(spiral, 1.0, direct_shot);
+  float count = max(1.0, floor(num_beams + 0.5));
 
-  float currentRegime = floor(j/num_beams);
+  // Fold the lower fifth back into the beams for a broken, foreshortened reflection.
+  vec2 p = _uvc;
+  float extent = min(1.0, RENDERSIZE.x / RENDERSIZE.y * 0.5);
+  float floorY = -0.278;
+  float depth = max(0.0, floorY - p.y) * (1.0 - radial);
+  float ripple = _noise(p * vec2(12.0, 305.0) + t * 0.31);
+  p.y += depth * (3.9 + 0.22 * ripple);
+  p.x += depth * 0.25 * (ripple - 0.5);
 
-  for (float i = 0.0; i < 60.0; ++i)  {
-    float currentRank = mod(i+j,num_beams)/num_beams + (1.0/num_beams)*fract(timeVar);
-    float lineSeed = i+floor((i+j)/num_beams)*3.0;
-    float red = 0.0;
-    // if (mod(i+j, lineCount) == 0.0){
-    //   lineSeed += floor(timeVar/lineCount);
-    //   red = 1.0;
-    // }
-
-    if (i >= num_beams - 1.0)
-      break;
-
-    vec2 pt1Rand = vec2(-0.5+rand(vec2(lineSeed+1.123,floor(num_beams)+1.321)),-0.5+rand(vec2((1.0+lineSeed)*floor(num_beams)+2.123,lineSeed+1.325)));
-    vec2 pt2Rand = vec2(-0.5+rand(vec2(lineSeed*floor(num_beams)+3.573,lineSeed+6.273)),-0.5+rand(vec2(lineSeed+9.253,lineSeed+7.782)));
-      
-    vec2 pt1Direct = vec2(sin(TIME + 2.0*PI*i/num_beams), cos(TIME + 2.0*PI*i/num_beams));
-    vec2 pt2Direct = vec2(sin(TIME + 2.0*PI*i/num_beams + PI), cos(TIME+ + 2.0*PI*i/num_beams + PI));
-    
-    vec2 pt1Spiral = vec2(sin(TIME + 2.0*PI*i/num_beams), cos(TIME + 2.0*PI*i/num_beams));
-    vec2 pt2Spiral = vec2(sin(TIME + 2.0*PI*i/num_beams + (2.0-syn_Presence)*PI/2.0), cos(TIME+ 2.0*PI*i/num_beams + (2.0-syn_Presence)*PI/2.0));
-
-    vec2 pt1Dancing = vec2(sin(TIME*0.15+syn_Time*0.075), cos(TIME*0.15+syn_Time*0.075 + 2.0*PI*i/num_beams + syn_HighTime)+syn_BassPresence);
-    vec2 pt2Dancing = vec2(sin(TIME*0.15+syn_Time*0.075 + 2.0*PI*i/num_beams + PI/2.0 + syn_Presence), cos(TIME*0.15+syn_Time*0.075+ + 2.0*PI*i/num_beams + PI/2.0 + syn_Presence)+syn_BassPresence);
-
-
-    pt1 = mix(pt1Dancing, pt1Rand, random);
-    pt2 = mix(pt2Dancing, pt2Rand, random);
-
-    pt1 = mix(pt1, pt1Spiral, spiral);
-    pt2 = mix(pt2, pt2Spiral, spiral);
-
-    pt1 = mix(pt1, pt1Direct, direct_shot);
-    pt2 = mix(pt2, pt2Direct, direct_shot);
-
-  
-    pt1 *= (1.0+pow(currentRank,2.0)*separation);
-    pt2 *= (1.0+pow(currentRank,2.0)*separation);
-
-    
-    if (wobble_on > 0.0) {
-      wobbleVector = (syn_BassHits*1.5+syn_BassLevel*0.3)*wobble_on*currentRank * vec2(rand(vec2(i*floor(num_beams)+syn_BassTime*3.123,i*floor(num_beams)+syn_BassTime*3.239)),rand(vec2(i*floor(num_beams)+syn_BassTime*3.321,i*floor(num_beams)+syn_BassTime*2.131))) - vec2(wobble_on / 2.0);
-      pt1 = pt1 + wobbleVector;
-      wobbleVector = (syn_BassHits*1.5+syn_BassLevel*0.3)*wobble_on*currentRank * vec2(rand(vec2(i*floor(num_beams)+syn_BassTime*3.573,i+6.273)),rand(vec2(i+syn_BassTime*9.253,i+syn_BassTime*7.782))) - vec2(wobble_on / 2.0);
-      pt2 = pt2 + wobbleVector;
+  vec2 air = p * vec2(3.7, 5.6) + vec2(-0.27, 0.08) * t;
+  float fog = _fbm(air + 0.8 * _noise(air * 0.86 + 0.45 * t), 4.0);
+  float density = 0.41 + 1.55 * fog * fog;
+  vec3 light = vec3(0.0);
+  for (int bank = 0; bank < 3; ++bank) {
+    float n = ceil((count - float(bank)) / 3.0);
+    if (n < 1.0) continue;
+    float side = bank == 0 ? 0.0 : (bank == 1 ? -1.0 : 1.0);
+    float wing = abs(side);
+    vec2 head = vec2(side * extent * (0.76 + 0.048 * swing), floorY);
+    head.x += 0.043 * sin(t * 0.65) * (1.0 - 0.6 * wing);
+    vec2 q = p - head * (1.0 - radial);
+    float radius = length(q);
+    float angle = atan(q.x, q.y + 0.000001);
+    float aim = -side * (atan(2.0 * extent) + 0.121 * swing + 0.044 * syn_HighLevel);
+    aim += roll + random * 0.32 * sin((1.4 + 0.37 * side) * t + 9.1 * side);
+    float wobble = wobble_on * (0.42 * syn_BassHits + 0.19 * syn_BassLevel) * sin(4.7 * t + side * 2.0);
+    float fan = mix(0.48 + 0.23 * syn_BassPresence + 0.12 * syn_BassLevel + 0.09 * swing,
+                    0.25 + 0.072 * syn_Presence + 0.055 * cos(t), wing);
+    float stepAngle = fan * spread * 2.0 / max(n - 1.0, 1.0);
+    float offset = angle - aim - wobble;
+    float edge = 0.5 * (n - 1.0);
+    float ray = clamp(floor(offset / stepAngle + edge + 0.5), 0.0, n - 1.0) - edge;
+    float error = abs(offset - ray * stepAngle);
+    if (radial > 0.0) {
+      // Share one axis in direct and spiral mode. Interleave the three combs.
+      float twist = (1.0 - direct_shot) * radius * (1.4 + syn_Presence) * spread;
+      float pitch = PI / n;
+      float phase = (angle + twist - t * 0.42 - wobble) / pitch + side / 3.0;
+      error = mix(error, abs(fract(phase + 0.5) - 0.5) * pitch, radial);
     }
 
-    float diffWidth = (maxWidth-minWidth);
-    width = minWidth + diffWidth*currentRank;
+    float d = radius * error;
+    float w = width * (0.74 + 1.21 * radius) + 0.8 / RENDERSIZE.y + depth * 0.05;
+    float shaft = d / w;
+    float core = 1.0 / (1.0 + shaft * shaft);
+    float halo = 1.0 / (1.0 + 0.036 * shaft * shaft);
+    float curtain = 1.0 - smoothstep(fan * spread, fan * spread + 0.19, abs(offset));
+    float scatter = mix(curtain, 1.0, radial);
+    float reach = 1.0 / (1.0 + (1.45 - wing) * radius * radius);
 
-    float focus = 1.0-2.0*abs(currentRank-0.5);
-    if (false){
-      focus = 1.0-focus;
-    } else {
-      focus = pow(focus, 4.0);
+    float hue = mix(0.96, 0.214 + side * 0.042, wing) + 0.043 * sin(0.7 * t + side);
+    vec3 tint = abs(colorPaletteChooser(mod(color_palette, 10.0), hue));
+    vec3 hot = mix(tint, vec3(1.0), 0.48);
+    if (monochrome > 0.5) {
+      tint = monochrome_color;
+      hot = monochrome_color;
     }
-    // focus = 1.0;
+    float profile = 0.83 + 0.24 * cos(12.0 * angle + 0.57 * TIME);
+    vec3 blade = profile * (1.84 * hot * core + tint * 0.64 * halo) + tint * 0.106 * scatter;
+    light += blade * density * reach;
+    light += tint * (0.009 + 0.019 * fog) * fog;
 
-    
-    float disty = distance_from_point_to_line(thisPoint, pt1, pt2);
-    float id = i/num_beams;
-
-    vec3 color;
-
-    if (monochrome<0.5){
-      color = colorPaletteChooser(mod(color_palette,10.0), id);
-    } else {
-      color = monochrome_color;
-    }
-
-    result.rgb = result.rgb + color * pow(clamp((1.0-disty/width)+beam_width,0.0,1.0),5.0)*mix(0.5, _rand(disty), currentRank);
-    // result.rgb = result.rgb + color_in * pow(clamp((1.0-disty/width),0.0,1.0),1.0+focus*5.0);
-
-
-  }
-  
-  if (_isMediaActive()){
-    result.rgb *= _loadMedia().rgb;
+    // A hot aperture, with a narrow streak grazing the stage.
+    vec2 streak = q * vec2(9.0, 235.0);
+    light += hot * (3.1 / (1.0 + 7100.0 * dot(q,q)) + 0.47 / (1.0 + dot(streak,streak)));
   }
 
-  out_FragColor = vec4(result.rgb, 1.0);
-  return out_FragColor;
-
-  } else if (PASSINDEX == 1.0){
-    return texture(limitSize, _uv);
-  }
+  light *= mix(1.0, (0.11 + 0.35 * ripple) / (1.0 + 9.0 * depth), smoothstep(0.0, 0.018, depth));
+  vec3 color = 1.23 * light / (1.0 + light);
+  if (_isMediaActive()) color *= _loadMedia().rgb;
+  return vec4(color, 1.0);
 }
