@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `thoughts/brief_next_stage_refs.md` — IMG_6181 Original Sin geometric fill and IMG_6177 electric core with silhouette, timecoded Photos originals, 2026-12-21.
+
 - `agents/planner/plan_scene_automation.md` — Frozen AP contracts, four software steps, capture probe and gate record, 2026-12-20.
 
 - `agents/creative-qa/qa_scene_automation.md` — Isolated existing eye orbit and texture evidence review, 2026-12-20.

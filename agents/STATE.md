@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Reference handoff** Both six-frame MOV sheets delivered via Telegram after retries. Lead documented the timed source observations and future options. No separate scene implementation requested. Local originals remain in ignored scratchpad/ref-6181-6177/exports.
+- **2026-12-21 AP2.1 / AP2.2** points_ui (Sol high) building Russian editor and starter on 5fbdd60. points_capture (Sol high) preparing independent ignored delivery + legacy probes until CP2. No product overlap. Lead selected six stage frames per reference. Telegram timed out on both first attempts. 6181 retry delivered.
 - **2026-12-21 CP1 functional** points_runtime repaired the outgoing portrait pairing in the probe. 0fcc32a ap-runtime-2 1877 frames passed. Both source switches at 4.0165 s. ap-perf-cp1b 60 Hz zero late both, 30 Hz three late both. Strict timing open pending quiet repeat. AP2.2 ignored scaffolding independent after frozen CP1. Next AP2.1 and AP2.2 prep only.
 - **2026-12-21 Reference sources ready** Photos original export exit 0, both full MOVs byte-verified against Photos using cmp. Original files only in ignored scratchpad/ref-6181-6177/exports. HEVC HDR, rotated 4K. No changes to media. Extract stage-only references locally.
 - **2026-12-21 Photos refs** photos_refs supplied the two-ID/filename checked export command. Lead invoked via 14561. Reviewed ten cached frames each, 6181 Original Sin white headline with triangle breaks, 6177 red central ring with lateral electric lines. File-only scope. ap-perf-cp1b 60 Hz plain and mapped completed before Photos invocation.
@@ -41,10 +43,12 @@
 - **2026-12-20 Wisp timing** builder_capture corrected outdated workspace probe selector for extra Add buttons. cp1-workspace-b and cp1-pads pass. sb-wisp-1 exit 0 at a252594. First render costs 74.8 vs 3.3/1.9 ms at later entries, native ready before all. Request plain-row control to attribute latency. Sent docs/Studio-64.json.
 - **2026-12-20 SB2.1** builder_ui (Astra high) implementing the separate Studio timeline and Set workflow at a252594, including draft protection and one-pad copies. CP1 ready. Lead repeats legacy checks and looks into cold Wisp.
 - **2026-12-20 CP1 verified** builder_render 771a8a5 + 94873ec, 1828 tests + build. sb-render-2 exit 0 over 4744 samples including 2 drops and 4 additional sources, no photo drift, warm p95 1.9ms, controlled overlay and manual veto. Earlier TS duplicate and probe-only hoist corrected. Next SB2.1.
-- **2026-12-20 SB-CAP verified** sb-capture-1 imported docs/Studio-64.json and recorded H264/AAC, eyes at 0/22.016/32.999 and Wisp at 43.965s. Shared MP4 excerpt. builder_capture investigating first Wisp 89/147ms PTS gaps using ignored probe only.
-- **2026-12-20 SB-CAP probe** Prepared capture and observer-compatible copies under work/studio-capture/scratchpad/studio-check/regress. Await SB1.4 for actual recording and legacy replays. SB1.4 pure helpers programFrame.ts and type-only Treatment.check approved. No per-frame revalidation.
 
 ## TAIL
+
+- **2026-12-20 SB-CAP verified** sb-capture-1 imported docs/Studio-64.json and recorded H264/AAC, eyes at 0/22.016/32.999 and Wisp at 43.965s. Shared MP4 excerpt. builder_capture investigating first Wisp 89/147ms PTS gaps using ignored probe only.
+
+- **2026-12-20 SB-CAP probe** Prepared capture and observer-compatible copies under work/studio-capture/scratchpad/studio-check/regress. Await SB1.4 for actual recording and legacy replays. SB1.4 pure helpers programFrame.ts and type-only Treatment.check approved. No per-frame revalidation.
 
 - **2026-12-20 SB-CAP** builder_capture (Sol high), isolated ignored playback and export probe §6a. Example 32 bars SLIT II and 32 Wisp. No content writes on user machine. Lead to run on integrated tree.
 
