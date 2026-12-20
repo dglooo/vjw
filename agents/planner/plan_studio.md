@@ -131,3 +131,9 @@ Pilot §7.1–3 use file, analysis, playlist and control checks above. §7.4 use
 | S6 gates | UNKNOWN | lead | §7 pending | — |
 | S6 AV QA | UNKNOWN | tester | pending | — |
 | S7 user | N/A | lead | ST-PICK, no new scene art. T17 operator evidence reviewed separately | — |
+
+### §8 S2.3 follow-up · T16 regression
+Invoke the `ponytail` skill (full) before writing code. The existing program clock and editor must share a frame budget. In scratchpad/studio/perf-draft-10s at a3a0b9a (same web as 612d5c5), the 60 Hz rehearsal recorded 14 late intervals in 10 seconds with the warm editor vs zero closed. Investigate 4 Hz Studio work, compare the same users' flows with real controls and fix the measured bottleneck. Preserve immediate operator feedback and the complete editor. Lead runs probes and gates. Only Studio UI changes and a narrow ignored profiler are permitted in this correction.
+
+### S3.1 completion
+Lead recorded studio-record-1 at 5640389. studio.mjs exit 0, recording fixed at 1280×720 with synthetic overlay and decoded audio and video, four scene changes and a cancelled pending command. pads-toolbar-red demonstrated Learn suppression remaining after popover close. 3cccd72 corrects this and passes 1794 tests and build plus pads-ui-2 (after-close bank D pad 1 selected position 49).
