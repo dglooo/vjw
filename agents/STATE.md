@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework cosmic-portal-hdr** af79e55 HDR-only eclipse and refraction. Custom Portal plus Finish also inherits this. HDR off-cam / synthetic (1 late) / classic. scratchpad/studio/rw-out-cosmic-portal-hdr warm billed p95 6.17/5.79/5.04 ms at 960×540. rw-check-cosmic-portal-hdr lint, types and 1848 tests green.
+- **2026-12-21 RW Portal and Beamers** rw_portal af79e55 uses f.hdr. User Portal copies with Finish also inherit it. Verify original, HDR and synthetic. rw_beamers (Astra high) building clearer fan geometry.
 - **2026-12-21 Rework echo-skin** b9d1d96 Reworked features with 123 meridians and a bass braid. Off/synthetic costs, no late draws. Track physical verification separately. scratchpad/studio/rw-out-echo-skin warm billed p95 5.11/6.05 ms at 960×540. rw-check-echo-skin lint, types and 1848 tests green.
 - **2026-12-21 RW Echo and DJ Inside** rw_echo b9d1d96 returns 123 meridians and new sculpted features. Measure camera off and synthetic. rw_inside (Astra high) reworks the background after the Swarm merge c6f6422.
 - **2026-12-21 Rework swarm** eab751d Counterflow bounded particles. Second metric with DJ Inside synthetic camera, before its dedicated pass. scratchpad/studio/rw-out-swarm warm billed p95 3.92/7.72 ms at 960×540. rw-check-swarm lint, types and 1848 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 AP2.1 second pass** 36e45c1 lint/types/1848 + build green, ap-ui-2 passed normal 1280×720 and 390×680. points_ui improving point visibility and fixing the edit probe label. points_capture finished AP2.2 scripts using 14.35 s lead-in for alignment, awaiting CP2.
 - **2026-12-21 AP2.1 first check** 28ab743 lint and type errors routed to UI owner, ap-ui-tests-28 202 passed. ap-perf-quiet on same CP1 code 60 Hz 0/0 late p95 1.9/2.0 and 30 Hz 2/2 late 2.8/2.8, no leaks. Absolute T10 still open.
 - **2026-12-21 Reference handoff** Both six-frame MOV sheets delivered via Telegram after retries. Lead documented the timed source observations and future options. No separate scene implementation requested. Local originals remain in ignored scratchpad/ref-6181-6177/exports.
-- **2026-12-21 AP2.1 / AP2.2** points_ui (Sol high) building Russian editor and starter on 5fbdd60. points_capture (Sol high) preparing independent ignored delivery + legacy probes until CP2. No product overlap. Lead selected six stage frames per reference. Telegram timed out on both first attempts. 6181 retry delivered.
-- **2026-12-21 CP1 functional** points_runtime repaired the outgoing portrait pairing in the probe. 0fcc32a ap-runtime-2 1877 frames passed. Both source switches at 4.0165 s. ap-perf-cp1b 60 Hz zero late both, 30 Hz three late both. Strict timing open pending quiet repeat. AP2.2 ignored scaffolding independent after frozen CP1. Next AP2.1 and AP2.2 prep only.
 
 ## TAIL
+
+- **2026-12-21 AP2.1 / AP2.2** points_ui (Sol high) building Russian editor and starter on 5fbdd60. points_capture (Sol high) preparing independent ignored delivery + legacy probes until CP2. No product overlap. Lead selected six stage frames per reference. Telegram timed out on both first attempts. 6181 retry delivered.
+
+- **2026-12-21 CP1 functional** points_runtime repaired the outgoing portrait pairing in the probe. 0fcc32a ap-runtime-2 1877 frames passed. Both source switches at 4.0165 s. ap-perf-cp1b 60 Hz zero late both, 30 Hz three late both. Strict timing open pending quiet repeat. AP2.2 ignored scaffolding independent after frozen CP1. Next AP2.1 and AP2.2 prep only.
 
 - **2026-12-21 Reference sources ready** Photos original export exit 0, both full MOVs byte-verified against Photos using cmp. Original files only in ignored scratchpad/ref-6181-6177/exports. HEVC HDR, rotated 4K. No changes to media. Extract stage-only references locally.
 
