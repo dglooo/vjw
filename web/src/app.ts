@@ -38,6 +38,7 @@ import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfil
 import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
 import { readLoss, recordLoss, restorePlan } from './restore'
+import { stageMask } from './scenes/stageMask'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
 import { store } from './store'
@@ -747,6 +748,7 @@ function frame(now: number) {
   if (!off) src.pitch = mel.pitch // Off holds the key colour where it was (gain() leaves it)
   src.donorMix = donorMix = mixStep(donorMix, donorOn, f.dt)
   if (donorMix > 0) setDonorSpectrum(donor.spectrum) // S3.2: syn_Spectrum's donor half at this frame's mix; ours uploads nothing
+  const wallDt = f.dt // the stage mask follows the beat before heat speeds the layers
   if (!off) f.dt *= 1 + 0.5 * arrangeOut.heat // heat speeds the frame; fill and remap above used the unscaled dt (recomputed next frame)
   if (arrangeOut.fired !== null) dropAt = f.time
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
@@ -785,6 +787,7 @@ function frame(now: number) {
     if (t && p) panel.setValues(t.path, p.values, id === snap.edited)
     presetDue = null
   }
+  stageMask.step(wallDt, fs.sync.bpm, src.drop, fs.time, flashOnsets)
   render(shot, fs, src, styled, post) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {

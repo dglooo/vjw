@@ -11,6 +11,8 @@ import type { Shot } from '../director'
 import { defaults, type SceneId } from '../doc'
 import type { FrameInput } from '../frame'
 import type { EffectDef, ShaderDef } from '../fx/types'
+import stageChevron from '../scenes/stageChevron.glsl?raw'
+import { stageMask } from '../scenes/stageMask'
 import type { Live } from './live'
 import { programCache } from './programs'
 
@@ -271,6 +273,19 @@ uniform vec4 uColor;
 out vec4 outColor;
 void main() { outColor = uColor; }`)
 
+// Black over the final picture, including camera, transitions and heat. No extra target.
+const chevron = fullscreenProgram(`#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uOpacity;
+out vec4 outColor;
+${stageChevron}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float d = stageChevron(vec2(uv.x, 1. - uv.y), uRes, 1.);
+  outColor = vec4(0., 0., 0., uOpacity * (1. - smoothstep(-.8, .8, d)));
+}`)
+
 let frames = 0
 /** render()'s calls so far: a native not drawn on the previous one is back on stage (vs3/chain.ts clock(), N2). */
 export const engineFrame = () => frames
@@ -314,7 +329,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   else if (!shot.to) copy({ uSrc: a.attachments[0], uRes })
   else transition(shot.mix, uRes)
   const g = post.gain - 1 // ≤ 1: a colour
-  if (!g && !post.flash) return // at rest: the frame bit for bit
+  if (!g && !post.flash && !stageMask.opacity) return // at rest: the frame bit for bit
   gl.enable(gl.BLEND)
   if (g) {
     gl.blendFunc(gl.DST_COLOR, gl.ONE) // dst·g + dst = dst·gain
@@ -323,6 +338,10 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   if (post.flash) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) // white·flash + dst·(1 − flash)
     tint({ uColor: [post.flash, post.flash, post.flash, post.flash] })
+  }
+  if (stageMask.opacity) {
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    chevron({ uRes, uOpacity: stageMask.opacity })
   }
   gl.disable(gl.BLEND)
 }
