@@ -521,41 +521,113 @@
 /* The Set menu (SetList.tsx). Its cues drag into order by their names, the insert line above the row a drop lands
    before (the add button: the end). */
 .pop-set {
-  width: 380px;
+  width: min(488px, 100vw - 24px);
+  min-width: 0;
   max-width: none;
+  padding: 10px;
 }
-.pop-set .cue.on > span {
+.pop-set .set-starter {
+  align-self: flex-start;
+  margin: 3px 0;
+}
+.pop-set .set-live {
+  display: grid;
+  gap: 2px;
+  padding: 7px 9px;
+  margin: 4px 0;
+  border: 1px solid var(--accent-line);
+  border-radius: 6px;
+  color: var(--ink-2);
+}
+.pop-set .set-live strong {
   color: var(--accent);
 }
 .pop-set .cue {
-  flex-wrap: wrap; /* its switches on a second line */
+  border-bottom: 1px solid var(--line);
 }
-.pop-set .cue .at {
-  display: flex;
-  flex-basis: 100%;
-  gap: 6px;
-  padding-left: 1.4em;
+.pop-set .cue-summary {
+  display: grid;
+  grid-template-columns: 2.3ch minmax(0, 1fr) minmax(0, auto) auto;
+  width: 100%;
+  height: 34px;
+  text-align: left;
+  border-color: transparent;
+  background: transparent;
 }
-.pop-set .cue .at :is(select, input) {
-  max-width: none;
-  opacity: 0.8;
+.pop-set .cue-summary:is(:hover, [aria-expanded='true']) {
+  background: var(--raise);
 }
-.pop-set .cue .at input {
-  width: 7ch;
+.pop-set .cue.active .cue-summary {
+  color: var(--accent);
 }
-.pop-set .cue > span {
-  flex: 1;
+.pop-set .cue-number,
+.pop-set .cue-detail {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pop-set .cue-summary :is(.cue-name, .cue-detail) {
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: grab;
+  text-overflow: ellipsis;
 }
-.pop-set .cue.gone > span {
-  text-decoration: line-through; /* its scene is gone: the cue sits out */
-  opacity: 0.55;
+.pop-set .cue-detail {
+  max-width: 32vw;
+  font-size: 11px;
 }
-.pop-set .cue select {
-  max-width: 11ch;
+.pop-set .cue-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #ffffff08;
+}
+.pop-set .cue-fields label {
+  display: grid;
+  gap: 3px;
+  color: var(--ink-2);
+}
+.pop-set .cue-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+.pop-set :is(.cue-note, .cue-actions) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.pop-set .cue-actions {
+  padding-bottom: 2px;
+}
+.pop-set .cue + button {
+  margin-top: 8px;
+}
+.set-badge,
+.set-badge-compact {
+  font-variant-numeric: tabular-nums;
+}
+.set-badge-compact {
+  display: none;
+}
+@media (width < 560px) {
+  .set-badge {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .set-badge-compact {
+    display: inline;
+  }
+  .pop-set {
+    position-area: none;
+    inset: 50px auto auto 12px;
+    margin: 0;
+  }
+  .pop-set .cue-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .pop-set .ins {
   box-shadow: 0 -3px 0 #f2c14e;
@@ -571,7 +643,9 @@
   overflow-x: auto;
 }
 .pop-set .strip button {
+  display: block;
   min-width: 22px;
+  text-overflow: ellipsis;
   padding: 4px 5px;
   overflow: hidden;
   white-space: nowrap;

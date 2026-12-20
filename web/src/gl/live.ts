@@ -1292,9 +1292,9 @@ export const panel = {
   /** The edited scene's node with presets: the first one with any, layer by layer, a generator before its effects (vs3
    *  limitless is a filter); its list: the factory's, then the user's from `factory` on. `now`: the one its values
    *  match, undefined: custom. Undefined before Start, or with none. */
-  presetNode() {
-    if (!store.getSnapshot().edited) return undefined
-    for (const [layer, { gen, fx }] of edited().doc.layers.entries())
+  presetNode(doc?: SceneDoc) {
+    if (!doc && !store.getSnapshot().edited) return undefined
+    for (const [layer, { gen, fx }] of (doc ?? edited().doc).layers.entries())
       for (const [k, n] of [gen, ...fx].entries()) {
         const def = catalog.get(n.ref), own = factory(n.ref)
         const list = [...own, ...library.presets(n.ref)]

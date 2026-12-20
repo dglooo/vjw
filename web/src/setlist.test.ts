@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, targetDrop, type Cue, type SetList } from './setlist'
+import { SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -119,4 +119,30 @@ test.each([
   const result = importSets([], JSON.stringify([bad, good]))
   expect(result.sets).toEqual([good])
   expect(result.dropped).toEqual([expect.stringContaining('set "broken", cue 2: ' + field)])
+})
+
+test('SLIT VISION II starter is five linked, editable cues and exactly 64 bars', () => {
+  const presets = ['Clean Drop', 'Original', 'Phaser']
+  const set = slitLoop([], SLIT_LOOP_NODE, presets)!
+  expect(SLIT_LOOP_SCENE).toBe('builtin:slit-vision-ii')
+  expect(SLIT_LOOP_NODE).toBe('native/slit-vision-ii')
+  expect(set.name).toBe('SLIT VISION II loop')
+  expect(set.cues.every((c) => c.scene === SLIT_LOOP_SCENE)).toBe(true)
+  expect(set.cues.map((c) => [c.id, c.preset, c.bars, c.mask, c.stageFx ?? 'Live', c.onDrop])).toEqual([
+    ['1', 'Clean Drop', 8, 'Scene', 'Live', { cueId: '3' }],
+    ['2', 'Original', 16, 'Fine slits', 'scanlines', { cueId: '3' }],
+    ['3', 'Phaser', 16, 'Scene', 'Live', { cueId: '4' }],
+    ['4', 'Clean Drop', 16, 'Scene', 'vignette', { cueId: '3' }],
+    ['5', 'Original', 8, 'Vertical', 'Live', { cueId: '3' }],
+  ])
+  expect(set.cues.reduce((n, c) => n + Number(c.bars), 0)).toBe(64)
+  expect(parseSets(JSON.parse(JSON.stringify([set])))).toEqual({ sets: [set], dropped: [] })
+  const copy = slitLoop([set, { ...set, name: 'SLIT VISION II loop (2)' }], SLIT_LOOP_NODE, presets)!
+  expect(copy.name).toBe('SLIT VISION II loop (3)')
+  copy.cues[0].bars = 'hold'
+  expect(set.cues[0].bars).toBe(8)
+  expect(importSets([set], setFile([set]))).toEqual({ sets: [{ ...set, name: 'SLIT VISION II loop (2)' }], dropped: [] })
+  expect(slitLoop([], undefined, presets)).toBeUndefined()
+  expect(slitLoop([], 'native/slit-vision', presets)).toBeUndefined()
+  expect(slitLoop([], SLIT_LOOP_NODE, ['Clean Drop', 'Original', 'phaser'])).toBeUndefined()
 })

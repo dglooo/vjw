@@ -172,6 +172,29 @@ export function deleteCue(cues: readonly Cue[], index: number) {
   return { cues: rest, cleared }
 }
 
+export const SLIT_LOOP_SCENE = 'builtin:slit-vision-ii'
+export const SLIT_LOOP_NODE = 'native/slit-vision-ii'
+const slitLoopName = 'SLIT VISION II loop'
+const slitRows = [
+  { preset: 'Clean Drop', bars: 8, mask: 'Scene', target: 3 },
+  { preset: 'Original', bars: 16, mask: 'Fine slits', stageFx: 'scanlines', target: 3 },
+  { preset: 'Phaser', bars: 16, mask: 'Scene', target: 4 },
+  { preset: 'Clean Drop', bars: 16, mask: 'Scene', stageFx: 'vignette', target: 3 },
+  { preset: 'Original', bars: 8, mask: 'Vertical', target: 3 },
+] as const satisfies readonly (Omit<Cue, 'scene'> & { target: number })[]
+
+export function slitLoop(have: readonly SetList[], ref: string | undefined, presets: readonly string[]): SetList | undefined {
+  if (ref !== SLIT_LOOP_NODE || !slitRows.every(({ preset }) => presets.includes(preset))) return
+  let name = slitLoopName
+  for (let n = 2; have.some((s) => s.name === name); n++) name = `${slitLoopName} (${n})`
+  return {
+    name,
+    cues: slitRows.map(({ target, ...row }, i) => ({
+      ...row, scene: SLIT_LOOP_SCENE, id: String(i + 1), onDrop: { cueId: String(target) },
+    })),
+  }
+}
+
 /** The bar's line for the armed set's cue `i` (from 0) of `n`: `cue 3 / 12 · 7 bars left`, `left` Infinity: a hold;
  *  not `sure`: timed, not on the bar lines (director.ts cueBpm). */
 export const readout = (i: number, n: number, left: number, sure: boolean) =>

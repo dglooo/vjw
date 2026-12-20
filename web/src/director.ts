@@ -62,7 +62,7 @@ export interface Director {
    *  armed. */
   cue(): {
     index: number; of: Cue; left: number; at: number; sure: boolean; jump: Cue | null
-    authoredIndex: number; authoredCount: number; reason: EntryReason | null; suspended: boolean; automated: boolean
+    authoredIndex: number; authoredCount: number; reason: EntryReason | null; suspended: boolean; automated: boolean; waitsForTime: boolean
   } | null
   /** The switches so far (←/→, a cue, a jump, the autopilot; not a cut): each a fade, or none to the scene on stage.
    *  A new count is a new cue (app.ts: its preset and switches). */
@@ -375,7 +375,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       if (!cues) return null
       const at = played()
       return { index: cur, of: cues[cur], left: left(length(), at), at, sure, jump: jumpTo,
-        authoredIndex: rows[cur], authoredCount, reason, suspended, automated }
+        authoredIndex: rows[cur], authoredCount, reason, suspended, automated, waitsForTime: !!waitsForTime() }
     },
     switches() {
       return switches

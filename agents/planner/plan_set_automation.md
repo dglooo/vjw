@@ -32,7 +32,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - Freeze two weights starting at zero. Target Live (0,0), Scanlines (1,0), Vignette (0,1). Move by a common fraction limiting either delta to elapsed seconds capped at .05, including interrupted release. In the final black mask draw combine alpha as 1−(1−m)(1−s). Weight .42 on two of four integer framebuffer rows and .60 × smoothstep(.45,1.20,r) for radius in independently centered ±1 axes. Keep idle skip and full black gaps. FX alone needs one draw. Keep tint unchanged.
 - Vitest **T5–T8**. Verify outgoing source boundary, shared debit at oldest+1 and just after, Auto competition, rapid retarget, disarm while pending, menu/row edits, stand-in, native suppression, interrupted fades, idle and FX-only draws. Assert ≤3 admitted onsets per rolling second. Chrome check using an imported same-scene fixture. Verify mask release and first-draw mode. Finish T7 real pixels with T12.
 
-### §3.3 [ ] S1.3 · Editor, starter and evidence · requires S1.2
+### §3.3 [x] S1.3 · Editor, starter and evidence · requires S1.2
 Invoke the `ponytail` skill (full) before writing code.
 
 - Modify ui/SetList.tsx, ui/Overlay.tsx and setlist.ts with minimal app badge wiring. Preserve quick Add and existing controls. Expand one numbered row at a time with preset including Keep current, duration, On drop Off/Next/numbered destination, Mask and Stage FX. Retain unavailable values. Explain skipped preset/target, cleared actions, cross-scene transitions, panel lock, waiting timecode, muted source and disabled analysis as applicable. Show active authored row, actual reason, next condition including Hold/Manual, effective mask versus live default and accessible Next.
@@ -77,8 +77,20 @@ For R6 show a local Video file with overlay, custom centered full rectangle, sof
 | S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_set_automation.md §4 closed C1–C7 for rev 2 | — |
 | S3 spike + user | N/A | lead | Playback extension. No technical spike indicated in §4. The separate Tier S looks are in 0a24bb2 | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_set_automation.md §5 covered T1–T12. Execution pending | — |
-| S5 per-step gates | UNKNOWN | lead | — | — |
+| S5 per-step gates | PASS | lead | Runner evidence for all three worktrees below | — |
+| S1.3 | PASS | lead | 0a12a23 + 6b34ab5, integrated tree 57d2193. Lint, types, 1,727 tests and build exited 0. See §7. | — |
 | S1.2 | PASS | lead | 92ba761 + a97a047. See scratchpad/liveframes/integration-set-stage, set-stage-measured, camera-mask-stage. Lint, types, 1,726 tests, real drop, pixel and REC probes exited 0. | — |
 | S1.1 | PASS | lead | 1c7aa87 + db8be03. See scratchpad/liveframes/integration-set-playback and set-s11-legacy. Lint, types, 1,721 tests and legacy reload, arm, Next exited 0. | — |
 | S6 gates + AV QA | UNKNOWN | lead, tester | — | — |
 | S7 user | N/A | lead | Playback controls in the existing Set UI. See thoughts/spec_set_automation.md §3 | — |
+
+## §7 CP1 runner record
+All paths below are relative to scratchpad/liveframes. Each run has sha, run.exit and run.log. Integration runs also pin merge_head, tree and integration. Lead ran the commands from §3 and npm run build in web for the final integrated tree. See integration-set-editor-r3. The first draft failed lint on an extra brace. Commit 9af73ca corrected it. Final changes 6b34ab5 are confined to Set labels and layout.
+
+The ignored scripts run from web, start an isolated Vite server on PORT, and write to absolute OUT. No user devices or persisted user preferences. Use the respective worktree's scratchpad/ directory for each script. Use the environment in §4 with DURATION=27.5 for the 28 s Voltage fixture. All logs below represent actual runs.
+
+- T1–8. set-cp1-units records 192 focused tests at 9af73ca. set-editor-legacy and set-editor-stage at the same SHA exercised legacy reload, arrows, the analysis boundary, release and 24 GL pixel combinations at scales 1 and .65. See set-playback/check.mjs and set-stage/check.mjs.
+- T9–11. set-editor/scratchpad/set-show/run.mjs at 6b34ab5. set-pair-ui2 passed creation, 1280 and 390 px views, rename, export, reload, two imports and two real drops. set-quiet-ui2 exercised two timed wraps with shortened rows, Hold, lock, manual Next, switching, edits and disarm. set-voltage-ui2 recorded the 64-bar preset on Voltage with audio.
+- Replay. set-replay-ui2 observed a delayed mask and failed an immediate-visibility assertion. The updated probe checks the actual shared safety window on all frames up to admission. set-replay-guard observed no source event after a seek and reported a miss. set-replay-solo passed the same seek. It logged a fire at 44.909 s and mask release 699.9 ms later at the first permitted frame. This measures the existing detector and does not guarantee detection.
+- Additional authoring. CASE=custom, FROM=0, DURATION=53.8. set-custom edited the loop through real controls, changed #3 to 32 bars and #4 to Vertical, exported Double-Drop.json and captured REC. The two real fires at 18.332 and 44.875 s reached #3 and #4. The first mask change was immediate. The second waited 716.7 ms while the flash budget was full. Both gaze reactions started at beat zero.
+- T12 and R6. camera-mask-r2, camera-mask-stage and camera-mask-editor compare FILE/REC on the same performer clip and Voltage WAV before and after stage integration. See slit-camera-check/scratchpad/cam-mask/run.mjs. No sensor calls. Median and p95 intervals are short-run browser observations. A few intervals exceeded 21 ms during capture. No live hardware or 30-minute performance certification.

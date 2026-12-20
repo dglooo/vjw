@@ -829,7 +829,10 @@ function frame(now: number) {
       style: { detected: styleOut.detected, confidence: styleOut.confidence }, // S4.3: the badge reads it at 4×/s
       clip: meter.clip, // the input meter's CLIP light and hint (latched 1.5 s, so 4×/s never misses one)
       clipHint: meter.hint,
-      cue: c ? readout(c.authoredIndex, c.authoredCount, c.left, c.sure) : '',
+      cue: c ? `${readout(c.authoredIndex, c.authoredCount, c.left, c.sure)}${c.reason ? ` · ${c.reason}` : ''}` : '',
+      setMask: c && !c.suspended && c.of.mask
+        ? (c.of.mask === stageMask.mode ? `Cue mask · ${stageMask.mode}` : `Stage mask · ${stageMask.mode} → ${c.of.mask}`)
+        : stageMask.mode === stageMask.manual ? '' : `Stage mask · ${stageMask.mode} → ${stageMask.manual}`,
       due: director.due(), // the ⟳ chip's countdown (ui/Autopilot.tsx)
     })
     if (DEBUG) {
