@@ -81,6 +81,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ## §8 Lead record
 
+- Additional S6.0 readability changes 307146a integrated against de7113c. live-editor-307146a lint, tsc, 1,760 tests and Vite build exit 0. live-cue-ui-2 at de7113c exit 0, 881 real file draws at p95 16.8 ms, no collisions in 1024/1280 views. Simulated line 117 frames included compilation with p95 49.9 ms. The first guide run stopped at a synchronous DOM assertion after M.
+
 - S6.1 live-ru-partial-13a40c4 passed the 7 targeted bar/source tests and tsc after the obsolete expectation failed. The integrated 434d245 + 6818476 shares the source labels with the binding editor. live-russian-6818476 lint, tsc, all 1,760 tests and Vite build exited 0. The build warns about chunk size and imports which already load statically.
 
 - S6.0 at e7b4125 + c1bfcce. First live-editor-3914fd1 failed ESLint on a non-component refresh export. After acde90a moved labels and c1bfcce adjusted the selector and empty video hints, live-editor-c1bfcce ran lint, tsc and all 1,760 tests, exit 0. The early isolated editor probe on c1bfcce passed E/L/G, World, preset, clips and mock MIDI at two widths. Follow-up for short selector text and labels. In parallel, S6.1 live-russian-271763a found one old English expectation in bar.test.ts.

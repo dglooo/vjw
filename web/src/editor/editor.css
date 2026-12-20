@@ -154,7 +154,7 @@
   min-height: 30px;
 }
 .stack .bind {
-  grid-template-columns: 72px 1fr;
+  grid-template-columns: 93px minmax(0, 1fr);
   gap: 4px 10px;
 }
 .stack input[type='range'] {
@@ -178,7 +178,7 @@
 .stack header + header {
   margin-top: 6px;
 }
-.editor .stack header + header,
+.editor .stack header,
 .stack .layer > .head {
   flex-wrap: wrap;
   font-size: 12px;
@@ -190,8 +190,14 @@
   flex-basis: 100%;
   font-size: 12px;
 }
-.stack .layer > .head select {
-  flex: 1;
+.editor .stack > header:first-child > select {
+  order: 1;
+  flex-basis: 100%;
+}
+@media (width < 1100px) {
+  .editor .layer-pickers {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* The selected layer (open) and effect: what Delete and Alt+↑/↓ act on. */
 .stack .layer {
@@ -546,4 +552,8 @@
 
 .shader > .stack > header > b {
   min-width: 0;
+}
+
+.shader > .stack > header > .examples {
+  flex-basis: 100px;
 }
