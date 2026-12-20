@@ -9,7 +9,7 @@ import { faceCutsBind } from './faceCutsMotion'
 import plateURL from './slitGaze.png'
 import manURL from './slitGazeMan.png'
 import gazeFS from './slitGaze.frag?raw'
-import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
+import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze, timedPhaser } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
 import { motion as fx } from './liveMotion'
@@ -19,6 +19,10 @@ import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 // Start the decode in the engine's warm-up create(). Textures remain per instance.
 let woman: HTMLImageElement | undefined
+export function portraitStatus() {
+  return !woman?.complete ? 'loading' : woman.naturalWidth ? 'ready' : 'failed'
+}
+
 function loadPlate(url: string) {
   const image = new Image()
   image.src = url
@@ -65,14 +69,18 @@ export const slitVision: NativeDef = {
         const raw = f.dropTarget === null ? 0 : s?.drop ?? 0
         const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, drop, +v.bass, f.time, passage, f.maskDt, duration)
         const slits = +v.slits
-        const clean = v.gazeMode === 3
-        const phase = phaser(f.audioNow, f.sync.bpm, raw, !!generated && (v.gazeMode === 2 || clean), duration, f.fxRate)
-        const photo = clean && phase ? cleanPlateMix(phase.beat) : -1
+        const treatment = size || v.gaze !== undefined ? undefined : f.portrait
+        const still = treatment === 'photo'
+        const clean = still || (!treatment && v.gazeMode === 3)
+        const enabled = !treatment && !!generated && (v.gazeMode === 2 || clean)
+        const legacy = phaser(f.audioNow, f.sync.bpm, treatment ? s?.drop ?? 0 : raw, enabled, duration, f.fxRate)
+        const phase = treatment === 'phrase' ? timedPhaser(f.portraitBars ?? 0, f.sync.bpm) : legacy
+        const photo = still ? 1 : clean && phase ? cleanPlateMix(phase.beat) : -1
         if (generated) {
           release?.()
           release = undefined
           // Only draw can upload. A late decode after disposal owns no GL resource.
-          if (!clean) male ??= loadPlate(manURL)
+          if (!clean && !treatment) male ??= loadPlate(manURL)
           if (!plates.length || (!clean && plates.length < 2)) {
             const images = male ? [female, male] : [female]
             for (let i = plates.length; i < images.length && images[i].complete; i++) {
@@ -85,22 +93,22 @@ export const slitVision: NativeDef = {
           const normal = glance(f.dt, f.sync.bpm, drop, f.maskDt, duration)
           const gaze = phase ?? normal
           // A tile or an edited binding alone cannot advance the stage portrait.
-          if (!size && !v.gazeMode && gaze.trigger && raw > .25) stepGaze('drop')
-          const face = size || v.gazeMode ? 0 : store.getSnapshot().gazeFace
-          const plate = v.gazeMode ? plates[0] : plates[face] ?? plates[0] ?? plates[1]
+          if (!size && !treatment && !v.gazeMode && gaze.trigger && raw > .25) stepGaze('drop')
+          const face = size || treatment || v.gazeMode ? 0 : store.getSnapshot().gazeFace
+          const plate = treatment || v.gazeMode ? plates[0] : plates[face] ?? plates[0] ?? plates[1]
           if (plate) {
             const gap = clean ? 0 : slits * (1 - (phase?.shutter ?? gaze.open)) * (1 + .08 * m.build)
             const frame: MaskFrame = { kind: 'gaze', shape: gaze.mask as Shape, gap, opacity: smooth(gap / .08) }
             const mask = size || clean ? frame : masks.draw(frame)
             portrait({
               uPlate: plate, uMan: plate === plates[1], uRes: [f.width, f.height], uInk: v.ink,
-              uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + (phase ? 0 : m.breath),
+              uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: still ? 1 : +v.zoom + (phase ? 0 : m.breath),
               uPhase: phase ? [phase.pitch, phase.dart, phase.wave] : [0, 0, 0],
               uPhoto: photo, uPrint: clean ? 1 : gaze.print, uContour: +v.contour, uGap: mask.gap, uStrength: mask.opacity, uPattern: slitPatterns[mask.shape], uBass: +v.bass,
             })
             return
           }
-          if (clean) {
+          if (clean || treatment) {
             gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1])
             return
           }

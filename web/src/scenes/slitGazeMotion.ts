@@ -89,29 +89,40 @@ export function slitPhaserMotion() {
       heard = start = audioNow
       maskBeat = beat = 0
       path = 1 - path
-      rate = Math.min(200, Math.max(100, bpm || 155)) / 60
+      rate = phaserRate(bpm)
     }
     // Both layer clocks accelerate with heat. Use the heard beat, ignoring tiny timestamp regressions.
     const previous = beat
     beat = Math.min(16, Math.max(beat, (audioNow - start) * rate))
     offset += (beat - previous) * (pace - 1)
-    const dart = beat + offset
-    const atBeat = dart % 16
     maskBeat = Math.min(16, maskBeat + Math.max(0, audioNow - heard) * rate / duration)
     heard = Math.max(heard, audioNow)
-    let look = 0, pitch = 0
-    for (const [at, x, y] of paths[path]) {
-      if (beat >= 15 || atBeat <= at) break
-      const mix = smooth((atBeat - at) / (rate * (at === 14 ? .24 : .105)))
-      look += (x - look) * mix
-      pitch += (y - pitch) * mix
-    }
-    const open = smooth(beat / .5) * smooth(16 - beat)
-    const wave = smooth(beat / 1.25) * smooth((16 - beat) / 2)
-    // Keep fixations inside the authored Clean dissolve, even mid-glance.
-    const visible = offset ? smooth((beat - .5) / .25) * smooth((15 - beat) / .5) : 1
-    return { trigger, beat, dart, look: look * visible, pitch: pitch * visible, wave, macro: 0, print: .66 + .34 * open, mask: 'chevron', open, shutter: smooth(maskBeat / .5) * smooth(16 - maskBeat) }
+    return phaserSample(path, beat, offset, maskBeat, rate, trigger)
   }
+}
+
+export function timedPhaser(bars: number, bpm: number) {
+  const beat = (bars % 4) * 4
+  return phaserSample(Math.floor(bars / 4) % 2, beat, 0, beat, phaserRate(bpm), false)
+}
+
+const phaserRate = (bpm: number) => Math.min(200, Math.max(100, bpm || 155)) / 60
+
+function phaserSample(path: number, beat: number, offset: number, maskBeat: number, rate: number, trigger: boolean) {
+  const dart = beat + offset
+  const atBeat = dart % 16
+  let look = 0, pitch = 0
+  for (const [at, x, y] of paths[path]) {
+    if (beat >= 15 || atBeat <= at) break
+    const mix = smooth((atBeat - at) / (rate * (at === 14 ? .24 : .105)))
+    look += (x - look) * mix
+    pitch += (y - pitch) * mix
+  }
+  const open = smooth(beat / .5) * smooth(16 - beat)
+  const wave = smooth(beat / 1.25) * smooth((16 - beat) / 2)
+  // Keep fixations inside the authored Clean dissolve, even mid-glance.
+  const visible = offset ? smooth((beat - .5) / .25) * smooth((15 - beat) / .5) : 1
+  return { trigger, beat, dart, look: look * visible, pitch: pitch * visible, wave, macro: 0, print: .66 + .34 * open, mask: 'chevron', open, shutter: smooth(maskBeat / .5) * smooth(16 - maskBeat) }
 }
 
 // Complete the dissolve before the first dart at .5, after the final fixation at 15.

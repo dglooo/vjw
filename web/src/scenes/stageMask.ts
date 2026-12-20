@@ -2,11 +2,13 @@ import type { Cue } from '../setlist'
 import { admitOnset, flashGate } from '../gl/post'
 import { smooth } from './flight'
 
-export const maskModes = ['Scene', 'Chevron Auto', 'Chevron On', 'Vertical', 'Fine slits', 'Off'] as const
+export const maskModes = ['Scene', 'Chevron Auto', 'Chevron On', 'Vertical', 'Fine slits', 'Grid', 'Off'] as const
 type Mode = typeof maskModes[number]
 
 // Pitch in stage heights and gap as a fraction of pitch. Zero pitch selects the chevron.
-export const slitPatterns = { bars: [.218, .40], fine: [.048, .65], chevron: [0, 0] }
+export const slitPatterns = { bars: [.218, .40], fine: [.048, .65], chevron: [0, 0], grid: [.1, .055] }
+const stageShape = (mode: Mode): Shape =>
+  mode === 'Vertical' ? 'bars' : mode === 'Fine slits' ? 'fine' : mode === 'Grid' ? 'grid' : 'chevron'
 
 // A quiet phrase opens the wall once, after VECTOR's bare rails. A gated drop
 // takes over immediately, with a short dissolve in and two beats to close.
@@ -26,26 +28,28 @@ export function chevronMotion() {
 }
 
 // Hold the admitted geometry through a blocked release. The menu remains independent.
-let admitted: Mode = 'Scene'
+let admitted: Mode = 'Scene', requested: Mode = 'Scene'
 let scoped = false
 let auto: ReturnType<typeof chevronMotion> | undefined
 const gate = { prev: 0, blocked: false }
 export const stageMask = {
   manual: 'Scene' as Mode,
+  get requested() { return requested },
+  get pending() { return requested !== admitted || masks.pending },
   get mode() { return admitted },
   set mode(mode: Mode) {
     this.manual = mode
-    if (!scoped) admitted = mode
+    if (!scoped) requested = admitted = mode
   },
   weights: [0, 0],
   opacity: 0,
   get pattern() {
-    return this.mode === 'Vertical' ? slitPatterns.bars : this.mode === 'Fine slits' ? slitPatterns.fine : slitPatterns.chevron
+    return slitPatterns[stageShape(this.mode)]
   },
   step(dt: number, bpm: number, drop: number, time: number, onsets: number[], cue?: Pick<Cue, 'mask' | 'stageFx'>) {
-    const target = cue?.mask ?? this.manual
-    const changed = target !== admitted && (!!masks.hold || admitOnset(onsets, time))
-    if (changed) admitted = target
+    requested = cue?.mask ?? this.manual
+    const changed = requested !== admitted && (!!masks.hold || admitOnset(onsets, time))
+    if (changed) admitted = requested
     scoped = cue?.mask !== undefined || admitted !== this.manual
 
     // A common fraction preserves the mix and limits both slopes through a retarget.
@@ -186,7 +190,7 @@ export function liveMasks() {
       dt = Math.min(.08, Math.max(delta, 0))
       time = now
       onsets = budget
-      const shape = mode === 'Vertical' ? 'bars' : mode === 'Fine slits' ? 'fine' : 'chevron'
+      const shape = stageShape(mode)
       const base: MaskFrame = { kind: 'stage', shape, opacity, gap: 1 }
       let target = hold ? hold.kind === 'stage' ? hold : clear : base
       // Finish opening every scene shutter before closing a stage shutter.

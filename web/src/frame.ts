@@ -21,6 +21,8 @@ export interface FrameInput {
   fxRate?: number
   maskDt?: number // layer delta before the live effects rate
   dropTarget?: string | null // undefined in ordinary mode, null without a live score start
+  portrait?: 'photo' | 'phrase' // program draw of the stock SLIT II generator only
+  portraitBars?: number // fractional bars since fragment entry
   maskPaid?: boolean // this native's drop binding crossed the shared gate on this draw
 }
 

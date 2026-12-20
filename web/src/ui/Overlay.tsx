@@ -493,17 +493,17 @@ export function Overlay() {
   )
 }
 
-const shapes = { chevron: 'Шевроны', bars: 'Полосы', fine: 'Частые щели' }
+const shapes = { chevron: 'Шевроны', bars: 'Полосы', fine: 'Частые щели', grid: 'Сетка' }
 
 function MaskControls() {
   const [, refresh] = useReducer(n => n + 1, 0)
-  const { frame, hold, pinned, pending } = masks
+  const { frame, hold, pinned } = masks
   const fixed = !!motion.active && motion.active === motion.pinned
   const pin = pinned ? 'Вернуть авто' : 'Закрепить сетку'
   const scope = frame.kind === 'stage' ? 'Весь экран с камерой' : 'Сцена без камеры'
   const status = frame.opacity ? shapes[frame.shape] : 'Сейчас открыто'
-  const target = hold ? hold.opacity ? shapes[hold.shape] : 'Открыть' : maskModeName[stageMask.mode]
-  const title = `${pinned ? 'Закреплено' : hold ? 'Вручную' : 'Авто'} · ${status}${pending ? ' → ' + target : ''}`
+  const target = hold ? hold.opacity ? shapes[hold.shape] : 'Открыть' : maskModeName[stageMask.requested]
+  const title = `${pinned ? 'Закреплено' : hold ? 'Вручную' : 'Авто'} · ${status}${stageMask.pending ? ' → ' + target : ''}`
   const toggle = () => { masks.toggle(); refresh() }
   const open = () => { masks.select(); refresh() }
   return <>
@@ -524,7 +524,7 @@ function MaskControls() {
         {hold && !pinned && <button onClick={() => { masks.release(); refresh() }}>Вернуть авто</button>}
       </div>
       <div className="seg"><span>На весь экран с камерой</span>
-        {(['chevron', 'bars', 'fine'] as const).map(shape =>
+        {(['chevron', 'bars', 'fine', 'grid'] as const).map(shape =>
           <button key={shape} id={`mask-${shape}`} aria-pressed={hold?.kind === 'stage' && hold.shape === shape} onClick={() => { masks.select(shape); refresh() }}>{shapes[shape]}</button>)}
       </div>
       <div className="seg" role="group" aria-label="Длительность фигуры"><span>Длительность фигуры</span>

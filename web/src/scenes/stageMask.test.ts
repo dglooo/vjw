@@ -171,3 +171,42 @@ test('LC-T1 a later scene enters at authored strength after a completed release'
   expect(m.pending).toBe(false)
   expect(branch(m, 'next', fine).native).toEqual(fine)
 })
+
+test('SB-T11 Grid holds at a full budget and reports a pending return until admission', () => {
+  const budget = [0, .1]
+  mask.step(.05, 120, 0, .2, budget, { mask: 'Grid' })
+  expect(mask.mode).toBe('Grid')
+  expect(mask.pattern).toBe(slitPatterns.grid)
+  expect(mask.pending).toBe(false)
+  mask.step(.05, 120, 0, 1, budget, { mask: 'Off' })
+  expect(mask.requested).toBe('Off')
+  expect(mask.mode).toBe('Grid')
+  expect(mask.pending).toBe(true)
+  expect(budget).toEqual([0, .1, .2])
+  mask.step(.05, 120, 0, 1.01, budget, { mask: 'Off' })
+  expect(mask.mode).toBe('Off')
+  expect(mask.pending).toBe(false)
+  expect(budget).toEqual([.1, .2, 1.01])
+})
+
+test('SB-T4 a pinned Grid survives the Photo cut and clears before the vertical shutter', () => {
+  const m = liveMasks()
+  const budget: number[] = []
+  function frame(i: number, mode: 'Grid' | 'Vertical' | 'Off') {
+    m.step(.05, i * .05, budget, mode, Number(mode !== 'Off'), false)
+    branch(m, 'portrait')
+    m.present('portrait', null, 0)
+    return m.frame
+  }
+  expect(frame(0, 'Grid')).toMatchObject({ kind: 'stage', shape: 'grid', opacity: 1 })
+  m.toggle()
+  expect(frame(1, 'Off')).toMatchObject({ kind: 'stage', shape: 'grid', opacity: 1 })
+  m.seconds = .2
+  m.release()
+  const frames = Array.from({ length: 8 }, (_, i) => frame(i + 2, 'Vertical'))
+  expect(frames[0].shape).toBe('grid')
+  expect(frames[3].opacity).toBe(0)
+  expect(frames[7]).toMatchObject({ kind: 'stage', shape: 'bars', opacity: 1 })
+  expect(m.pending).toBe(false)
+  expect(budget).toEqual([.1])
+})
