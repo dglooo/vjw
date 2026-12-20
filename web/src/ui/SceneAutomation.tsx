@@ -24,7 +24,10 @@ function NumberEdit({ label, value, step, min, max, change }: {
       input.value = String(value)
     }}
     onKeyDown={e => {
-      if (e.key === 'Escape') e.currentTarget.value = String(value)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.currentTarget.value = String(value)
+      }
       if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
     }} /></label>
 }
@@ -132,7 +135,7 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
             {fragment.maps?.[row]?.points.map(p => {
               const label = position(u, p.at) + ' · ' + sourceName[p.source]
               return <button key={p.at} data-ap-point={p.at} title={label} aria-label={mapName[row] + ' · ' + label}
-                className="ap-point" aria-pressed={row === target && p.at === point?.at}
+                className="ap-point" data-ap-end={p.at / width(u) > .8} aria-pressed={row === target && p.at === point?.at}
                 aria-current={active?.signals[row]?.point.at === p.at}
                 style={{ '--position': Math.min(99, p.at / width(u) * 100) + '%' } as CSSProperties}
                 onClick={e => { if (e.detail === 0 || !moved.current) inspect(row, p.at) }}
