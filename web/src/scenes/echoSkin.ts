@@ -24,6 +24,7 @@ uniform float uTime,uAspect,uPicture,uMirror,uBass,uSpark,uSurge,uSwap,uTile;
 uniform float uTravel,uZoom,uSpace,uSize;
 uniform int uCount;
 out vec3 ink;
+out float footprint;
 ${HASH}
 mat2 rot(float a) { float c=cos(a),s=sin(a); return mat2(c,s,-s,c); }
 float bell(float x) { return exp(-x*x); }
@@ -36,8 +37,8 @@ vec3 tint(float cool,float front) {
 vec2 place(vec3 p, vec3 n, int side, float neck, out vec3 normal) {
   vec4 a=uPose[side*2], b=uPose[side*2+1];
   float e=float(side), s=1.-2.*e;
-  float turn=.2+.24*a.x;
-  float tilt=mix(.305,-.172,e)+a.y*.16;
+  float turn=.418+.246*a.x;
+  float tilt=mix(.262,-.145,e)+a.y*.16;
   float joint=mix(1.,smoothstep(-.89,-.18,p.y),neck);
   mat2 yaw=rot(turn), nod=rot(tilt*joint);
   p.xz=yaw*p.xz;
@@ -45,9 +46,9 @@ vec2 place(vec3 p, vec3 n, int side, float neck, out vec3 normal) {
   n.xz=yaw*n.xz;
   n.xy=nod*n.xy;
   normal=n;
-  float scale=mix(.53,.605,e);
+  float scale=mix(.538,.578,e);
   p.y*=mix(.932,1.,neck);
-  vec2 center=vec2(-.44*uSpace+.036*b.z,.034+.111*e+.038*b.w);
+  vec2 center=vec2(-.44*uSpace+.036*b.z,.021+.091*e+.038*b.w);
   return vec2(s,1.)*(center + scale*p.xy*(1.+.086*p.z));
 }
 void main() {
@@ -59,34 +60,35 @@ void main() {
   float px=max(.66,min(uRes.x/1672.,uRes.y/941.));
   vec2 uv;
   vec3 n;
+  footprint=1.;
   if(gl_VertexID<uCount) {
     vec3 p=pos.xyz;
     float neck=1.-smoothstep(-.69,-.325,p.y);
-    float front=smoothstep(-.54,.445,p.x);
+    float front=smoothstep(-.145,.383,p.x);
     vec3 normal=normalize(norm.xyz);
-    float jaw=smoothstep(.12,.39,p.x)*(1.-smoothstep(-.28,-.247,p.y));
-    p.y-=jaw*(.084*pose.z+.032*pose.w);
+    float jaw=smoothstep(.12,.39,p.x)*(1.-smoothstep(-.266,-.243,p.y));
+    p.y-=jaw*(.084*pose.z+.032*pose.w+.015*uBass);
     p.z*=1.+.22*face.x*bell((p.y+.252)/.066)*front;
-    p.y+=.014*face.y*bell((p.y-.036)/.027)*front;
-    float crown=smoothstep(.33,.56,p.y);
+    p.y+=.014*face.y*bell((p.y-.029)/.027)*front;
+    float crown=smoothstep(.365,.602,p.y);
     float shoulder=neck*bell((p.y+.756)/.089);
     float rim=crown+.46*shoulder;
     float wave=sin(19.*p.y+11.*p.z+3.*p.x-5.*t);
-    p+=normal*(.0035*wave+uBass*(.016+.022*wave)+.013*uSurge*sin(p.x*33.+t*7.));
+    p+=normal*(.0035*wave+uBass*(.016+.022*wave)+.013*uSurge*sin(p.x*33.+t*7.))*(1.-.73*front);
     // Keep some grains suspended above the surface, the rest on their curves.
     float spark=step(.955,h)*uSpark;
     float dust=pow(r,12.);
-    p+=vec3(h-.5,k-.5,r-.5)*(.0025+.025*rim+.011*dust);
-    p+=normal*(.043*rim*dust+spark*(.074+.14*r));
+    p+=vec3(h-.5,k-.5,r-.5)*(.002+.022*rim+.008*dust);
+    p+=normal*(.036*rim*dust+spark*(.045+.115*r));
     uv=place(p,normal,side,neck,n);
-    float visible=smoothstep(-.15,.12,n.z);
-    float lit=max(0.,dot(n,normalize(vec3(.46,1.,.15))));
+    float visible=smoothstep(-.12,.16,n.z);
+    float lit=max(0.,dot(n,normalize(vec3(.64,1.,.14))));
     float facing=max(n.z,0.);
     float grazing=pow(1.-min(facing,1.),2.);
-    float cheek=bell((p.y+.069)/.055)*bell((p.x-.266)/.12);
-    float light=.76+.94*lit+.36*grazing+.68*cheek+rim*(1.7+1.6*lit);
-    light*=1.-.32*bell((p.y+.44)/.067)*(1.-facing);
-    light+=.9*bell((p.x-.39)/.113)*bell((p.y+.151)/.193);
+    float glint=pow(max(0.,dot(n,normalize(vec3(.64,.76,.88)))),12.);
+    float light=(.34+1.16*lit+1.08*glint)*(.55+.62*front);
+    light+=.79*grazing+.32*rim+.39*shoulder;
+    light*=1.-.57*bell((pos.y+.458)/.072);
     if(uPicture>0. && pos.w==0.) {
       // Project the current video onto the curved face in the two-iris basis.
       vec2 q=vec2(uMirror*pos.z,.025-pos.y)/.306;
@@ -94,34 +96,38 @@ void main() {
       float luma=dot(textureLod(uCam,clamp(c,0.,1.),0.).rgb,vec3(.25,.65,.1));
       light*=1.+uPicture*(luma-.55)*.65*front;
     }
-    float grain=.58+1.26*r+.71*pow(h,8.);
+    float grain=.68+.74*r+.57*pow(h,8.);
     float waveColor=smoothstep(.38*(1.-front),1.-.38*front,uSwap);
-    ink=tint(mix(e,1.-e,waveColor),front)*visible*norm.w*grain*light;
+    vec3 dye=tint(mix(e,1.-e,waveColor),front);
+    ink=mix(dye,vec3(1.,.85,.77),.27*glint*front)*visible*norm.w*grain*light;
     ink+=visible*spark*vec3(3.,1.6,1.2);
-    gl_PointSize=max(1.3,px*(2.35+1.44*k+rim*1.48+spark*1.9));
+    footprint+=1.54*front*(1.-rim)*(1.-uTile);
+    gl_PointSize=max(1.3,px*(2.42+1.14*k+.53*front+.52*rim+spark*1.9));
   } else {
-    // Twin strands peel off the ears, meet at the lips and cross the gap.
-    float u=fract(h+uTravel);
+    // Each voice sends a denser knot along its strand. Bass opens the braid.
+    float u=fract(h+2.*uTravel-.11*sin(6.28318*h));
     float bundle=floor(k*3.);
-    float spread=.006+.086*uSurge;
-    float curl=u*12.+t*2.2+bundle*.75;
+    float spread=.011+.019*uBass+.079*uSurge;
+    float curl=u*12.-t*3.1+bundle*2.094;
     float edge=sin(3.14159*u);
-    vec2 from=place(vec3(.466,-.243-.033*pose.z,.04),vec3(1.),side,0.,n);
-    vec2 to=place(vec3(.466,-.243-.033*uPose[2-2*side].z,.04),vec3(1.),1-side,0.,n);
-    if(r<.38){
+    float lip=-.251-.008*uBass;
+    vec2 from=place(vec3(.456,lip-.039*pose.z,.012),vec3(1.),side,0.,n);
+    vec2 to=place(vec3(.456,lip-.039*uPose[2-2*side].z,.012),vec3(1.),1-side,0.,n);
+    if(r<.16){
       vec2 ear=place(vec3(-.09,-.03,.38),vec3(1.),side,0.,n);
       uv=mix(from,ear,u);
       cool=1.-cool;
       uv.y+=edge*(.019*sin(8.*u+t)+spread*.36*cos(curl));
     } else {
       uv=mix(from,to,u);
-      uv.y+=edge*(.023*sin(9.*u+e*3.14+t)+.065*s*uSurge+spread*sin(curl)*(.5+.38*k));
+      uv.y+=edge*(s*(.019+.047*uBass+.065*uSurge)*sin(7.*u-t*2.6)
+        +spread*sin(curl)*(.5+.38*k));
     }
     float fog=hash(id+81u);
     vec2 jitter=vec2(hash(id+33u),hash(id+15u))-.5;
     uv+=jitter*(.006+pow(fog,6.)*(.043+.23*uSurge));
     float seed=hash(id+777u);
-    float power=1.-smoothstep(.018+.46*uSurge,.044+.46*uSurge,seed);
+    float power=1.-smoothstep(.054+.42*uSurge,.087+.42*uSurge,seed);
     ink=tint(cool,.93)*power*(.54+2.35*fog);
     gl_PointSize=px*(2.06+1.94*k+1.4*uSpark);
     if(seed>.993) {
@@ -130,7 +136,7 @@ void main() {
       ink=tint(cool,.35)*(.04+.53*pow(r,8.));
     }
   }
-  gl_PointSize=max(1.3,gl_PointSize*uSize);
+  gl_PointSize=max(1.3,gl_PointSize*uSize)*footprint;
   ink*=mix(1.,.43,uTile);
   vec2 scale=min(uRes.y,uRes.x/1.64)/uRes;
   gl_Position=vec4(2.*uv*scale*uZoom,0.,1.);
@@ -138,11 +144,14 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec3 ink;
+in float footprint;
 out vec4 color;
 void main() {
   vec2 d=gl_PointCoord*2.-1.;
-  float alpha=max(0.,1.-dot(d,d));
-  color=vec4(ink*alpha*alpha,1.);
+  float r=dot(d,d);
+  float core=max(0.,1.-r*footprint*footprint);
+  float skin=max(0.,1.-r);
+  color=vec4(ink*(core*core+.085*(footprint-1.)*skin*skin),1.);
 }`
 
 const STATE = [...PASS_LIST, 'BLEND', 'VERTEX_ARRAY_BINDING']
