@@ -81,6 +81,11 @@ test('SLIT VISION opens on Journey above the original GHOST CIRCUIT and defaults
   expect(presetOf(presets, now)?.name).toBe('Journey')
   expect(presetOf(presets, solo)?.name).toBe('Eyes')
   expect({ ...now, ...presets[1].values }).toEqual(solo)
+  const gaze = { ...now, ...presets[2].values }
+  expect(gaze).toEqual({ ...solo, gaze: true })
+  expect(presetOf(presets, gaze)?.name).toBe('Gaze')
+  expect({ ...gaze, ...presets[0].values }).toEqual(now)
+  expect({ ...gaze, ...presets[1].values }).toEqual(solo)
   expect(presets[0].values).not.toHaveProperty('eyeX')
   const mine = { name: 'mine', values: savable(def, { ...now, contour: .2 }) }
   expect(presetOf([...presets, mine], { ...now, ...mine.values })).toBe(mine)

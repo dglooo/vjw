@@ -10,3 +10,10 @@ float stageChevron(vec2 uv, vec2 res, float slitWidth) {
   float phase = (fold - .34 * uv.y - centre) / pitch;
   return (centre - abs(fract(phase + .5) - .5) * pitch) * res.y;
 }
+
+// Centre an aperture on the wall. Pitch in stage heights, gap as a share of pitch.
+float stageVertical(vec2 uv, vec2 res, float pitch, float gap) {
+  float period = res.y * pitch;
+  float phase = (uv.x - .5) * res.x / period;
+  return (.5 * (1. - gap) - abs(fract(phase + .5) - .5)) * period;
+}
