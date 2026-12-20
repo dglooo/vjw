@@ -28,3 +28,20 @@ SB-SK, 2026-12-20. Static review against 55b8cabaf6ce3a142947839425565bd32b4746b
 
 ## §3 Verdict
 BLOCKED pending design disposition of C1–C6. Zero BLOCKER, six HIGH and three MEDIUM. Address C7–C9 in the design or execution plan. Recheck before the lead picks. Keep actual visual, flash, timing and restoration verification with the lead under SB-D §7.
+
+## §4 Recheck
+SB-SK2, 2026-12-20. Reviewed SB-D2 §§4–6 and Skeptic response against thoughts/spec_scene_builder.md §§1–3. Engine references use 55b8cab. Confirmed the Studio changes at 612d5c5 and checked the two copy paths there.
+
+| ID | Design disposition | Basis |
+| --- | --- | --- |
+| C1 | Closed | §5 starts at zero and holds it through the first fully incoming frame. Director distinguishes same-source entry at director.ts:196–207 and completes the fade at 284–293. The previous partial bar no longer consumes the opener. |
+| C2 | Closed | §5 uses monotone beat displacement and one fractional completion threshold. audio/sync.ts:198–201,230–234 confirms a downbeat changes the offset independently of beat. Carrying elapsed across resets and replacing the compound timer test at director.ts:342–345 removes both counterexamples. |
+| C3 | Closed | §§4,6 permit only inheritance or suppression. The manual switch remains necessary at camera/overlay.ts:303, ahead of demand and readiness at 305–322. Studio exposes manual off and actual status. |
+| C4 | Closed | §6 expires dropAt every Photo frame. Its only program use is the post calculation at app.ts:854–860. The expired sentinel feeds Infinity to postFor and prevents a delayed white tail. |
+| C5 | Closed | §6 limits keys and validates typed shapes against fx/types.ts:10–19 before patching. This excludes impulses and prevents scalar writes to indexed inputs at gl/live.ts:924–932. Detached scratch and finally restoration protect cached values. |
+| C6 | Closed | §§5–6 check both documents and the full stock output path even without a named preset. scenes/builtin.ts:1679–1685 matches the specified layer. The restrictions exclude live processing at gl/live.ts:959–967,1029–1034 that could alter the plate. |
+| C7 | Closed | §5 suspends the retained position when identity disappears at director.ts:434–445. Same-position Take already permits suspension at 305–307,454–460. |
+| C8 | Closed | §4 specifies a deep copy without inbound ID in both editors. At 612d5c5 the applicable callers are setlist.ts:250–253 and ui/SetList.tsx:364. Omitting the ID avoids triggering director.ts:430. |
+| C9 | Closed | §4 quarantines invalid hydration before replacement and blocks shared POSTs at library.ts:225–229. A separate composition notification avoids the rearm subscriber at app.ts:133. |
+
+**Design verdict**. No open findings. Variant A is clear for lead selection and test planning. No technical spike required. Keep §1 falsification cases in the matrix, using manual on plus inheritance in place of forced Show for C3. No tests or device checks were run during this review.

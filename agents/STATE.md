@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 SB-PICK** SB-SK2 cleared C1–9 at design level, no spike. Lead PICKS SB-D2 variant A. One compound row, one pad, copy on insert, existing stage, transient adjustments, camera follows global switch or hides. Software workflow around existing art, Grid/portrait modes are Tier S user-requested adjustments. Keep runtime verification. Sent updated Studio editing screen.
+- **2026-12-20 ST-C31 + SB-SK2** studio_pads (Astra high) implementing 4×16 MIDI from 612d5c5. SB-D2 addressed all 9 findings with monotone transport, camera inherit/hide and protected photo. builder_challenge rechecking responses.
 - **2026-12-20 CP2 verified** Draft 918ce5f lint, typecheck, 1788 tests, build, draft-ui-4 passed. Studio-8.json sent to user. WAV switches, copy and 186 bars at draft-ui-3. Next pads and final isolated rehearsal. Temporary screen send timed out, use newer screenshot.
 - **2026-12-20 SB-SK, Studio replay** challenge_scene_builder.md six HIGH C1–6, C7–9 medium. Response in progress. draft-ui-3 on a378661 verified Studio-8 import + 3 legacy Sets and live copy identity. two.wav drop switches at 18.352, 44.880s with timer steps between. Rechecking final label CSS.
 - **2026-12-20 S2.3 + SB-D2** studio_draft delivered 918ce5f after 390px and queue fixes, integrated a378661 gates green and full replay pending. builder_design responding to early SB-SK clock, preset validation, live photo and camera veto findings while review completes.
@@ -41,10 +43,12 @@
 - **2026-12-20 Studio S1** studio_map (Sol high) mapping code and donors for R1–4, including preview and banked actions. Lead checking existing Set rehearsal, dev server, baseline and data safety.
 - **2026-12-20 Studio S0** User approved standalone Studio. R1–4 include scene selection, sequence authoring, explicit rehearsal, Set launch and 4×16 MIDI positions. Preserve current user data, no hardware calls in QA. Tier 3 software only. Baseline 86aec0d.
 - **2026-12-20 CLOSED — Live controls at d1202d7** local master tag live-controls-1. Stored operator records unchanged. Delivered M pin clip, Start-4, guide and analysis. lead harnesses and independent QA complete. Next when requested: separate Studio for arranging and auditioning scenes, then per-bank MIDI launches. Rehearse optional Return on a physical desk before wider use. Dev server localhost:5173. No remote push.
-- **2026-12-20 S6 PASS (local)** live_acceptance reviewed LC-T1–12 at d1202d7. No local blocker. LC-I1 gain/phase sensitivity and LC-I2 delayed native confirmations remain. live_russian guide rehearsal + print-only polish live-book-1 delivered after review of 10 pages. Stored both Russian PDFs and demo Set. Cold start and individual entry frames in hardening ledger.
-- **2026-12-20 S6** live_acceptance (Luna low) reviewing LC-T1–12 against recorded evidence. live-guide-5 passed at d1202d7 with 390/1024/1280 layout, warmup, mode reset, timer, actual drops and 10 pages. 2,687 draws p95 billed 1.9 ms, isolated transition frames 25.5/29.1 ms. Print-only polish next.
 
 ## TAIL
+
+- **2026-12-20 S6 PASS (local)** live_acceptance reviewed LC-T1–12 at d1202d7. No local blocker. LC-I1 gain/phase sensitivity and LC-I2 delayed native confirmations remain. live_russian guide rehearsal + print-only polish live-book-1 delivered after review of 10 pages. Stored both Russian PDFs and demo Set. Cold start and individual entry frames in hardening ledger.
+
+- **2026-12-20 S6** live_acceptance (Luna low) reviewing LC-T1–12 against recorded evidence. live-guide-5 passed at d1202d7 with 390/1024/1280 layout, warmup, mode reset, timer, actual drops and 10 pages. 2,687 draws p95 billed 1.9 ms, isolated transition frames 25.5/29.1 ms. Print-only polish next.
 
 - **2026-12-20 final checks** d1202d7 web. Unchanged live-set-4 passed small-screen bounds, 186 and two actual transitions. Guide 4 screenshots reprinted with corrected margins, live-proof 10 pages. Full fresh run live-guide-5 and independent S6 QA next.
 
