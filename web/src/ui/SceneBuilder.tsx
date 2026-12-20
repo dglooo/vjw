@@ -28,6 +28,12 @@ function unload(e: BeforeUnloadEvent) {
   e.returnValue = true
 }
 
+function retain(draft: Session) {
+  retained = draft
+  if (draft.dirty || draft.pending != null) window.addEventListener('beforeunload', unload)
+  else window.removeEventListener('beforeunload', unload)
+}
+
 export function CompositionStatus({ solo }: { solo?: number }) {
   const { active, fading, portrait, camera, mask } = programStatus()
   const cue = director.cue()
@@ -120,11 +126,9 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
     || (typeof source === 'string' && source) || unavailable || (destStale && staleConflict)
   const audition = blocked || !!running || recording || !!unavailable || typeof source === 'string'
   useLayoutEffect(() => {
-    retained = draft
-    if (dirty || pending != null) window.addEventListener('beforeunload', unload)
-    else window.removeEventListener('beforeunload', unload)
+    retain(draft)
     tiles.selected = scene
-  }, [draft, dirty, pending, scene])
+  }, [draft, scene])
   useLayoutEffect(() => {
     if (prompt) dialog.current!.showModal()
     else dialog.current!.close()
@@ -163,7 +167,8 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
     if (replace && target) {
       const changed = replaceComposition(destination, target.key, target.cue, next, program.running())
       if (typeof changed === 'string') return warn(changed)
-      update({ ...draft, target: undefined })
+      // accept unmounts this view before a state update could reach the retention effect.
+      retain({ ...draft, target: undefined, dirty: !!base && dirty })
       accept(changed)
     } else if (base && !dirty) accept(appendComposition(destination, base))
   }
@@ -383,7 +388,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
         <button onClick={() => reset(prompt.open)}>Не сохранять</button>
       </>)}
       <button onClick={() => { ask(null); warn(null) }}>Отмена</button>
-      {error && <p role="alert">{error}</p>}
+      {prompt && error && <p role="alert">{error}</p>}
     </dialog>
   </>
 }

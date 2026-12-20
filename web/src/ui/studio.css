@@ -390,7 +390,7 @@
   .sb .sb-summary button { padding-inline: 7px }
   .sb .sb-track button { height: 72px }
   .sb-track button > * { padding-inline: 4px }
-  .sb-track b { font-size: 12px }
+  .sb-track b { font-size: 11px; letter-spacing: -.15px }
   .sb-dest { order: 1; margin-left: 0; width: 100% }
   .sb-title { order: -1 }
   .sb-output { padding-inline: 8px; gap: 5px; flex-wrap: wrap }
