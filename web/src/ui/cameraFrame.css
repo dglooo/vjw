@@ -101,7 +101,6 @@
   .cf-stage { right: 12px; bottom: 55%; }
   #ui:has(> .bar.transport) > .cf-stage { bottom: 55%; }
   .cf { inset: calc(45% + 8px) 12px 12px; width: auto; }
-  #ui:has(> .cf) > .bar.top { overflow-x: auto; }
 }
 @media (height <= 680px) {
   .cf header { padding-block: 6px; min-height: 46px; }

@@ -9,7 +9,7 @@ import { download, library } from '../library'
 import { maskModes, stageMask } from '../scenes/stageMask'
 import { BARS, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from '../setlist'
 import { clock, store } from '../store'
-import { press } from './bar'
+import { maskModeName, press } from './bar'
 import { BarLength } from './BarLength'
 import { Icon, Pop } from './Pop'
 import './setList.css'
@@ -21,7 +21,7 @@ const presetsFor = (id: string) => {
   const doc = sceneDoc(id)
   return doc && panel.presetNode(doc)
 }
-const fxNames = { scanlines: 'Scanlines', vignette: 'Vignette' } as const
+const fxNames = { scanlines: 'Строки развёртки', vignette: 'Виньетка' } as const
 const cueLabel = (c: Cue, i: number) => `#${i + 1} ${c.preset ?? sceneName(c.scene) ?? c.scene}`
 function destination(c: Cue, cues: readonly Cue[]) {
   const action = c.onDrop
@@ -129,8 +129,8 @@ export function SetMenu() {
   }
   function create() {
     let n = sets.length + 1
-    while (sets.some((s) => s.name === `Set ${n}`)) n++
-    library.setSets([...sets, { name: `Set ${n}`, cues: [] }])
+    while (sets.some((s) => s.name === `Сет ${n}`)) n++
+    library.setSets([...sets, { name: `Сет ${n}`, cues: [] }])
     choose(sets.length)
   }
   function remove() {
@@ -199,6 +199,7 @@ export function SetMenu() {
     >
       <Pop
         id="pop-set"
+        aria-label={badge ? `Сет · ${badge}` : 'Сет'}
         className={armed === null ? 'tool set-tool' : 'tool set-tool on'}
         title={badge ? `Сет · ${badge} · ${nextCondition}` : 'Сет · выбор, запуск и управление'}
         label={
@@ -278,7 +279,7 @@ export function SetMenu() {
           </>}
           <strong className="set-condition">{nextCondition}</strong>
           {snap.hold && status.phase !== 'hold' && <span>Автосмена приостановлена · {lock.reason}.</span>}
-          {current.of.mask && !current.suspended && <span>Маска сцены · {stageMask.mode}{stageMask.mode !== current.of.mask && ` → ${current.of.mask}`}</span>}
+          {current.of.mask && !current.suspended && <span>Маска сцены · {maskModeName[stageMask.mode]}{stageMask.mode !== current.of.mask && ` → ${maskModeName[current.of.mask]}`}</span>}
           {current.suspended && <span>Ручная сцена · оформление строки вернётся при следующем входе.</span>}
           {status.skipped.length > 0 && <span>Пропуск недоступных строк · {status.skipped.map((row) => `#${row + 1}`).join(', ')}</span>}
           {status.drop === 'unavailable' ? <span>Цель дропа недоступна. Переход по дропу пропускается.</span>
@@ -344,7 +345,7 @@ export function SetMenu() {
                       draggable
                       onDragStart={(e) => dragStart(e, k)}
                       onClick={() => setExpanded(expandedHere ? -1 : k)}
-                      title={`${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска ${c.mask ?? 'текущая'} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
+                      title={`${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска · ${c.mask ? maskModeName[c.mask] : 'текущая'} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
                     >
                       <span className="cue-number">#{k + 1}</span>
                       <span className="cue-name">{c.preset ?? sceneName(c.scene) ?? c.scene}{!available(c.scene) && ' · недоступна'}</span>
@@ -381,7 +382,7 @@ export function SetMenu() {
                         edit(k, next)
                       }}>
                         <option value="">Текущая маска</option>
-                        {maskModes.map((mode) => <option key={mode}>{mode}</option>)}
+                        {maskModes.map((mode) => <option key={mode} value={mode}>{maskModeName[mode]}</option>)}
                       </select></label>
                       <label>Эффект сцены<select value={c.stageFx ?? ''} onChange={(e) => {
                         const next = { ...c }

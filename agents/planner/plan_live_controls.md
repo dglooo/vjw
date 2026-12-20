@@ -81,6 +81,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ## §8 Lead record
 
+- S6.1 live-ru-partial-13a40c4 passed the 7 targeted bar/source tests and tsc after the obsolete expectation failed. The integrated 434d245 + 6818476 shares the source labels with the binding editor. live-russian-6818476 lint, tsc, all 1,760 tests and Vite build exited 0. The build warns about chunk size and imports which already load statically.
+
 - S6.0 at e7b4125 + c1bfcce. First live-editor-3914fd1 failed ESLint on a non-component refresh export. After acde90a moved labels and c1bfcce adjusted the selector and empty video hints, live-editor-c1bfcce ran lint, tsc and all 1,760 tests, exit 0. The early isolated editor probe on c1bfcce passed E/L/G, World, preset, clips and mock MIDI at two widths. Follow-up for short selector text and labels. In parallel, S6.1 live-russian-271763a found one old English expectation in bar.test.ts.
 
 - At e7b4125 live-return-ui-1 ran all three real Chrome cases with exit 0. Original micron3 prefix, first 78 s. The trial advanced the Set at 70.820862 s, 200 ms after the candidate kick, and started Clean Drop in that frame. Outgoing Gaze did not restart. Native raw was null. Ordinary had zero advances on the same prefix. Billed p95 1.40 ms in both, interval p95 16.8/16.7 ms, 4,561/4,556 measured draws. The two-drop rollback run advanced at 18.333333 s with the trial on and 44.885333 s with it off, zero underruns across all three. The pilot stays optional and resets on reload. No desk or ADC was tested.

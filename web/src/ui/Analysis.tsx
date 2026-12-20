@@ -1,3 +1,4 @@
+import { analyserNames, sensitivityNames } from './bar'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { history, settings } from '../app'
 import { BUILD, L, range, xAt } from '../audio/history'
@@ -16,7 +17,7 @@ import { clock, store } from '../store'
 // Colours: the calibration view's validated dark palette (dataviz reference), in slot order per strip; text in ink.
 const SPAN = 30 // s on the timeline
 const FPS = 30 // draws per s, at most
-const GUTTER = 120 // px: each row's label and live value
+const GUTTER = 146 // px: each row's label and live value
 const PAD = 8
 const GAP = 10 // px between two strips
 const AXIS = 16 // px over the rows: the time labels
@@ -27,18 +28,18 @@ const [C1, C2, C3, C4] = PALETTE.map(([r, g, b]) => `rgb(${r} ${g} ${b})`)
 type Kind = 'tick' | 'level' | 'pitch' | 'grid' | 'arrange'
 /** `strip`: a new strip starts here (a gap above). `h`: its share of the height. */
 const ROWS: readonly { label: string; lane: number; kind: Kind; h: number; color: string; strip?: true }[] = [
-  { label: 'kick', lane: L.kick, kind: 'tick', h: 18, color: C1 },
-  { label: 'snare', lane: L.snare, kind: 'tick', h: 18, color: C2 },
-  { label: 'hats', lane: L.hats, kind: 'tick', h: 18, color: C3 },
-  { label: '⚡ flash', lane: L.flash, kind: 'tick', h: 14, color: C4 },
-  { label: 'sub', lane: L.sub, kind: 'level', h: 30, color: C1, strip: true },
-  { label: 'reese', lane: L.reese, kind: 'level', h: 30, color: C2 },
-  { label: 'energy', lane: L.energy, kind: 'level', h: 30, color: C3 },
-  { label: 'tonal', lane: L.tonal, kind: 'level', h: 26, color: C1, strip: true },
-  { label: 'pitch', lane: L.pitch, kind: 'pitch', h: 20, color: INK },
-  { label: 'voice', lane: L.voice, kind: 'level', h: 26, color: C2 },
-  { label: 'grid', lane: L.confidence, kind: 'grid', h: 40, color: C1, strip: true },
-  { label: 'arrange', lane: L.build, kind: 'arrange', h: 40, color: C1, strip: true },
+  { label: 'Бочка', lane: L.kick, kind: 'tick', h: 18, color: C1 },
+  { label: 'Малый', lane: L.snare, kind: 'tick', h: 18, color: C2 },
+  { label: 'Хэты', lane: L.hats, kind: 'tick', h: 18, color: C3 },
+  { label: '⚡ Вспышки', lane: L.flash, kind: 'tick', h: 14, color: C4 },
+  { label: 'Саб', lane: L.sub, kind: 'level', h: 30, color: C1, strip: true },
+  { label: 'Риз', lane: L.reese, kind: 'level', h: 30, color: C2 },
+  { label: 'Энергия', lane: L.energy, kind: 'level', h: 30, color: C3 },
+  { label: 'Тональность', lane: L.tonal, kind: 'level', h: 26, color: C1, strip: true },
+  { label: 'Нота', lane: L.pitch, kind: 'pitch', h: 20, color: INK },
+  { label: 'Голос', lane: L.voice, kind: 'level', h: 26, color: C2 },
+  { label: 'Сетка', lane: L.confidence, kind: 'grid', h: 40, color: C1, strip: true },
+  { label: 'Структура', lane: L.build, kind: 'arrange', h: 40, color: C1, strip: true },
 ]
 const UNITS = ROWS.reduce((a, r) => a + r.h, 0)
 const STRIPS = ROWS.filter((r) => r.strip).length
@@ -60,7 +61,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = INK2
   for (let s = 0; s <= SPAN; s += 5) {
     c.textAlign = s ? (s < SPAN ? 'center' : 'left') : 'right'
-    c.fillText(s ? `−${s} s` : 'now', GUTTER + tw * (1 - s / SPAN), AXIS / 2)
+    c.fillText(s ? `−${s} с` : 'Сейчас', GUTTER + tw * (1 - s / SPAN), AXIS / 2)
   }
   let y = AXIS
   const rows = ROWS.map((r) => {
@@ -160,7 +161,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number) {
           c.fillRect(x0, r.y, x1 - x0, r.h)
           c.globalAlpha = 1
           c.fillStyle = INK2
-          c.fillText(sec === BUILD ? 'build' : 'drop', x0 + 4, r.y + 8)
+          c.fillText(sec === BUILD ? 'Разгон' : 'Дроп', x0 + 4, r.y + 8)
         }
         for (let i = i0; i <= i1; i++) {
           const s = b.get(i, L.section)
@@ -169,7 +170,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number) {
           ;[x0, sec] = [X(i), s]
         }
         band(GUTTER + tw)
-        value = sec ? (sec === BUILD ? 'build' : 'drop') : '—'
+        value = sec ? (sec === BUILD ? 'Разгон' : 'Дроп') : '—'
       }
       // a level (the grid row: its confidence) as a line over a faint area, the newest at the right edge
       const line = new Path2D()
@@ -207,7 +208,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number) {
           if (b.get(i, L.confirmed) > 0) c.fillRect(X(i) - 4, r.y, 8, 4)
         }
         c.fillStyle = INK2
-        for (let i = i0; i <= i1; i++) if (b.get(i, L.fired) > 0) c.fillText(`drop ${b.get(i, L.fired).toFixed(2)}`, X(i) + 4, base - 8)
+        for (let i = i0; i <= i1; i++) if (b.get(i, L.fired) > 0) c.fillText(`Дроп ${b.get(i, L.fired).toFixed(2)}`, X(i) + 4, base - 8)
       }
     }
     // The gutter: the row's name, its live value (the grid: BPM over its confidence and lock); a swatch for identity.
@@ -216,7 +217,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number) {
     if (r.kind === 'grid') {
       const bpm = b.get(i1, L.bpm) || 0
       const conf = b.get(i1, L.confidence) || 0
-      const lock = settings.get().bpm ? 'manual' : !bpm ? 'no grid' : store.getSnapshot().confident ? 'locked' : 'unsure'
+      const lock = settings.get().bpm ? 'вручную' : !bpm ? 'без сетки' : store.getSnapshot().confident ? 'уверенно' : 'неуверенно'
       c.fillStyle = INK
       c.fillText(bpm ? `${bpm.toFixed(1)} BPM` : '— BPM', PAD, r.y + r.h * 0.3)
       c.fillStyle = INK2
@@ -275,7 +276,7 @@ function draw(c: CanvasRenderingContext2D, w: number, h: number) {
     c.fillStyle = INK
     c.fillText(`${clock(player.currentTime)} / ${clock(d)}`, PAD, oy + oh * 0.3)
     c.fillStyle = INK2
-    c.fillText('click to seek', PAD, oy + oh * 0.72)
+    c.fillText('Нажмите для перехода', PAD, oy + oh * 0.72)
   }
 }
 
@@ -332,27 +333,27 @@ function Open() {
     download(`analysis ${name?.replace(/\.[^.]*$/, '') ?? 'line-in'}.json`, JSON.stringify(history.report(name)))
   }
   return (
-    <div className="analysis" role="dialog" aria-label="Analysis" onPointerUp={(e) => e.target instanceof HTMLButtonElement && e.target.blur()}>
+    <div className="analysis" role="dialog" aria-label="Анализ звука" onPointerUp={(e) => e.target instanceof HTMLButtonElement && e.target.blur()}>
       <header>
-        <span className="name">Analysis</span>
-        <span>detected {detected ? `${PRESETS[detected].name} ${conf.toFixed(2)}` : '—'}</span>
+        <span className="name">Анализ</span>
+        <span>Жанр {detected ? `${PRESETS[detected].name} ${conf.toFixed(2)}` : '—'}</span>
         <span>
-          preset {PRESETS[activePreset(s, detected)].name} ({s.pick ? 'picked' : s.auto ? 'auto' : 'auto off'})
+          Профиль {PRESETS[activePreset(s, detected)].name} ({s.pick ? 'вручную' : s.auto ? 'авто' : 'авто выкл.'})
         </span>
-        <span>sens {s.sensitivity ?? 'mid'}</span>
-        <span>analyser {s.analyser === 'donor' ? 'vs2' : s.analyser}</span>
-        <button title="The history as JSON: the last 30 s at 60 per s, a file's whole length at 2 per s" onClick={save}>
-          Export JSON
+        <span>Чувствительность · {sensitivityNames[s.sensitivity ?? 'mid']}</span>
+        <span>Анализатор · {analyserNames[s.analyser]}</span>
+        <button title="История в JSON. Последние 30 с по 60 отсчётов в секунду, весь файл по 2 отсчёта в секунду." onClick={save}>
+          Экспорт JSON
         </button>
-        <button aria-label="Close" title="Close · Esc / Y" onClick={close}>
+        <button aria-label="Закрыть" title="Закрыть · Esc / Y" onClick={close}>
           ×
         </button>
       </header>
       {s.analyser === 'off' ? (
         <p className="off">
-          Analysis off · A turns it back on
+          Анализ выключен · A включает его снова
           <br />
-          every scene plays its own look on a steady idle signal
+          Сцены движутся на постоянном сигнале.
         </p>
       ) : (
         <Timeline />

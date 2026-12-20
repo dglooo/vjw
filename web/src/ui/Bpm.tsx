@@ -5,7 +5,7 @@ import { press } from './bar'
 import { Icon } from './Pop'
 import './cue.css'
 
-const HINT = 'Type a BPM to hold the tempo there, with no auto-fill (a DJ mix holds a static BPM). T ×4 retaps it, [ ] halve / double it. Unlock: back to the detected BPM.'
+const HINT = 'Введите BPM и нажмите Enter, чтобы зафиксировать темп. Четыре нажатия T задают темп на слух. Клавиши [ и ] делят или удваивают BPM.'
 
 /** The manual BPM lock (user 2026-11-20), in the top bar's audio popover: a typed BPM holds the tempo (sync.ts
  *  setManual) until Unlock clears it; Lock holds the BPM shown. Unlocked, the field shows the live auto BPM, dim while
@@ -51,15 +51,15 @@ export function Bpm() {
           setText(null)
         }}
       />
-      <button type="button" title="Halve the BPM · [" onClick={() => press('BracketLeft')}>
+      <button type="button" title="Разделить BPM пополам · [" onClick={() => press('BracketLeft')}>
         ½
       </button>
-      <button type="button" title="Double the BPM · ]" onClick={() => press('BracketRight')}>
+      <button type="button" title="Удвоить BPM · ]" onClick={() => press('BracketRight')}>
         ×2
       </button>
-      <button type="button" aria-pressed={!!held} disabled={!held && !shown} title={held ? 'Back to the detected BPM' : 'Hold the tempo at the BPM shown'} onClick={() => settings.patch({ bpm: held ? undefined : Number(shown) })}>
+      <button type="button" aria-pressed={!!held} disabled={!held && !shown} title={held ? 'Вернуться к автоопределению BPM' : 'Зафиксировать показанный BPM'} onClick={() => settings.patch({ bpm: held ? undefined : Number(shown) })}>
         <Icon name="lock" />
-        {held ? 'Unlock' : 'Lock'}
+        {held ? 'Авто BPM' : 'Зафиксировать'}
       </button>
     </form>
   )

@@ -198,7 +198,7 @@ const warmUp = () => {
   void loaded
     .then(async () => {
       const ids = library.playlist()
-      await warm(ids.filter(isBuiltin), (n, of) => store.patch({ compiling: `compiling ${n}/${of}` }))
+      await warm(ids.filter(isBuiltin), (n, of) => store.patch({ compiling: `Подготовка ${n}/${of}` }))
       for (const id of ids.filter((id) => !isBuiltin(id))) {
         if (gpu.ended()) break
         await warm([id])

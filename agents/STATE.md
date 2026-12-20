@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 CP6.1** live_russian 13a40c4 corrected the muted names in display and tests, 7 targeted tests passed. 6818476 shares source labels with the editor. live-russian-6818476 lint, tsc, 1,760 tests and build exit 0. Next integrated browser rechecks and guide proof.
 - **2026-12-20 CP6** live_editor 3914fd1 lint failure fixed at acde90a, c1bfcce full gates and 1,760 tests exit 0. E/L/G, World, clip and simulated MIDI passed on 1280/1024 in live-editor-ui-early. Improving narrow layer selector readability next. live_russian 271763a had 1 old English bar test on muted names, addressing with translated suffixes after 55a7c30.
 - **2026-12-20 CP5 real-time** Chrome browser trial at e7b4125 passed. On micron3 first segment new event at 70.821 s vs ordinary no advance. Both billed p95 1.40 ms, one incoming start and no underruns, two-drop rollback passed. CP6a live_editor E 51a4e7a plus L/G 3914fd1 now in integrated gates.
 - **2026-12-20 S6.1** live_return completed e4fb9bb and the real A/B harness launched on e7b4125. live_russian (Sol high, work/live-russian at e7b4125) now owns the live bar, camera and audio labels and illustrated guide, independent of live_editor. §6a excludes those files.
@@ -42,9 +43,10 @@
 - **2026-12-20 Set CP1 handoff** Local master 462d494, tag set-automation-1. Set → Add SLIT VISION II loop → arm runs 64 bars. Sent Godzilla, the editor, and Double-Drop.json with the two-drop 80-bar preview. Dev localhost:5173 HTTP 200. All gates green, conditional AV limits in agents/tester/test_report_set_automation.md. Next rehearsal on DJ line-in with Double-Drop.json. Separately reproduce the seek miss before any detector work. No real devices used or remote pushes.
 - **2026-12-20 S6 judgment** set_acceptance independently confirmed T11 navigation and first eligible mask at +716.7 ms. T1–T12 passed in scope. Conditional AV acceptance retains a detector miss after seek and bounded capture timing. No scheduler blocker or waiver. Lead closing the local checkpoint.
 - **2026-12-20 S6 T11 recheck** set-cold-master passed with 552 Chrome draws at 462d494. Synthetic edge triggered at beat zero with the portrait held back, then continued through decode, held signal, busy rise and 16-beat expiry. Sent fresh evidence to set_acceptance for independent review.
-- **2026-12-20 S6 cold probe** Set editor coder delivered ignored `set-show/cold.mjs` after syntax checks. Lead running Chrome against merged 462d494 with delayed portrait decode and synthetic edges.
 
 ## TAIL
+
+- **2026-12-20 S6 cold probe** Set editor coder delivered ignored `set-show/cold.mjs` after syntax checks. Lead running Chrome against merged 462d494 with delayed portrait decode and synthetic edges.
 
 - **2026-12-20 S6 review** set_acceptance finds T1–10 and T12 supported, asks for T11 replay evidence due to one detector miss and one initial assertion ignoring the flash guard. Isolated repeat at merged 462d494 set-replay-master fired at 44.881, admitted in 716.7 ms on first eligible frame, exit 0. set_editor preparing separate cold image and held-high probe for T11. Verified localhost:5173 serves the dev UI.
 
