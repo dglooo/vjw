@@ -4,7 +4,8 @@ precision highp float;
 uniform sampler2D uPlate;
 uniform vec2 uRes;
 uniform vec4 uInk;
-uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uPitch, uBass;
+uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uBass;
+uniform vec2 uPattern;
 out vec4 outColor;
 
 // STAGE_CHEVRON
@@ -81,8 +82,8 @@ void main() {
   tone *= smoothstep(0., 38., min(border.x, border.y));
   vec3 colour = uInk.rgb * tone + vec3(.7, 1., .9) * shine * .48;
 
-  float d = uPitch > 0. ? stageVertical(screen, uRes, uPitch, min(.89, uGap * (uPitch < .1 ? .65 : .4)))
-                        : stageChevron(screen, uRes, uGap);
+  float d = uPattern.x > 0. ? stageVertical(screen, uRes, uPattern.x, min(.89, uGap * uPattern.y))
+                            : stageChevron(screen, uRes, uGap);
   float strength = smoothstep(0., .08, uGap);
   float mask = mix(1., smoothstep(-.7, .7, d), strength);
   float seam = exp(-abs(d) * .95) * (.11 + .36 * (1. - uPrint)) * strength;

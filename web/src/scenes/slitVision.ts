@@ -10,7 +10,7 @@ import gazeFS from './slitGaze.frag?raw'
 import { slitGazeMotion } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
-import { stageMask } from './stageMask'
+import { slitPatterns, stageMask } from './stageMask'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 export const slitVision: NativeDef = {
@@ -57,12 +57,12 @@ export const slitVision: NativeDef = {
           }
           const gaze = glance(f.dt, f.sync.bpm, +v.drop)
           if (plate) {
-            const pitch = gaze.mask === 'fine' ? .048 : gaze.mask === 'bars' ? .218 : 0
+            const pattern = gaze.mask === 'fine' ? slitPatterns.fine : gaze.mask === 'bars' ? slitPatterns.bars : slitPatterns.chevron
             const gap = slits * (1 - gaze.open) * (1 + .08 * m.build)
             portrait({
               uPlate: plate, uRes: [f.width, f.height], uInk: v.ink,
               uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + m.breath,
-              uPrint: gaze.print, uContour: +v.contour, uGap: gap, uPitch: pitch, uBass: +v.bass,
+              uPrint: gaze.print, uContour: +v.contour, uGap: gap, uPattern: pattern, uBass: +v.bass,
             })
             return
           }
