@@ -1706,6 +1706,70 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     col *= 1.0 - 0.8 * smoothstep(0.0, 0.19, water);
     fragColor = vec4(mix(ink, col, dryWet), 1.0);
 }`
+// DJ ghost (VeeJay Wizard, own). The old feedback rings reflect in a turning silver hoop.
+const GHOST_HALO = `// @image
+// @channel1 input
+uniform float sway; // = 0.0
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = fragCoord / iResolution.xy;
+    vec2 p = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;
+    float t = iTime * 0.43;
+    float tilt = 0.28 * sin(t * 0.73) - 0.24;
+    p = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * p;
+    p.x *= 0.71 + 0.13 * sin(t);
+    float a = atan(p.y, p.x + 0.00001);
+    float r = length(p);
+    float wave = sin(3.0 * a - t) + 0.5 * sin(5.0 * a + 2.0 * t);
+    float d = r - 0.34 - 0.035 * sway - (0.022 + 0.009 * sway) * wave;
+    float key = 0.5 + 0.5 * cos(2.0 * a + t + 0.72 * wave);
+    float aa = clamp(fwidth(d), 0.0016, 0.006);
+    float patina = dot(texture(iChannel1, uv).rgb, vec3(0.24, 0.56, 0.2));
+    float w = 0.052 + 0.022 * sin(2.0 * a - t);
+    float u = d / w;
+    float body = 1.0 - smoothstep(0.89, 1.0, abs(u));
+    float grooves = 0.5 + 0.5 * cos(41.0 * u + wave) * (1.0 - smoothstep(0.05, 0.1, fwidth(u)));
+    float sheen = 0.5 + 0.5 * cos(4.8 * u + 3.0 * wave + t);
+    float silver = body * (0.05 + (0.14 + 0.41 * key) * sheen * sheen + 0.09 * grooves);
+    float lip = 1.0 - smoothstep(0.0, 2.4 * aa, abs(abs(d) - w));
+    float orbit = 1.0 - smoothstep(0.0, 1.7 * aa, abs(d + 0.105 - 0.026 * wave));
+    silver += (0.21 + 0.58 * key) * (lip + 0.64 * orbit);
+    silver += (0.08 + 0.29 * patina) * exp(-10.0 * abs(d)) + 0.09 * patina;
+    float seam = 1.0 - smoothstep(0.001, 0.003 + aa, abs(d - w - 0.014 - 0.012 * key));
+    vec3 col = vec3(0.012, 0.016, 0.022) + vec3(0.78, 0.87, 0.96) * silver;
+    fragColor = vec4(col + vec3(0.64, 0.022, 0.062) * seam * (1.0 - key), 1.0);
+}`
+// Each channel carries a different instant. Separate the exposures even on a stationary performer.
+const GHOST_PRINT = `// @image
+// @channel1 input
+uniform float offset; // = 0.06
+vec3 exposureAt(vec2 uv) {
+    vec2 border = min(uv, 1.0 - uv);
+    return texture(iChannel1, uv).rgb * smoothstep(0.0, 0.012, min(border.x, border.y));
+}
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = fragCoord / iResolution.xy;
+    vec2 dx = vec2(iResolution.y / iResolution.x, 0.1) * offset;
+    float left = exposureAt(uv + dx).r;
+    float mid = exposureAt(uv - 0.65 * dx).g;
+    float right = exposureAt(uv - 1.6 * dx).b;
+    float density = 0.38 * left + 0.34 * mid + 0.23 * right;
+    fragColor = vec4(vec3(0.65, 0.8, 0.96) * density, 1.0);
+}`
+// Camera writes premultiplied RGB. Recover straight luma for the normal composite, keeping its exact cut.
+const GHOST_PORTRAIT = `// @image alpha
+// @channel1 input
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = fragCoord / iResolution.xy;
+    vec4 c = texture(iChannel1, uv);
+    float y = clamp(dot(c.rgb, vec3(0.27, 0.63, 0.1)) / max(c.a, 0.001), 0.0, 1.0);
+    float printY = 0.018 + 0.58 * y + 0.34 * smoothstep(0.0, 0.85, y);
+    vec2 dx = vec2(0.006 * iResolution.y / iResolution.x, 0.0);
+    float rim = texture(iChannel1, uv - dx).a - texture(iChannel1, uv + dx).a;
+    vec3 col = vec3(0.97, 0.99, 1.0) * printY;
+    col = mix(col, vec3(0.84, 0.9, 0.98), max(-rim, 0.0));
+    col = mix(col, vec3(0.82, 0.028, 0.091), max(rim, 0.0));
+    fragColor = vec4(col, c.a);
+}`
 const DJ: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:face-cuts', name: 'Face Cuts', star: true,
@@ -1806,11 +1870,29 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   {
     v: 1, id: 'builtin:dj-ghost', name: 'DJ ghost', star: true, // camera · Auto: reese (edge, spread; wobble under Dubstep)
     layers: [
-      { ...td('builtin:edge-rings'), opacity: 0.6 }, // the rings dimmed: the screened ghost reads over them, not white
-      { // negative before rgba-delay: the ring writes alpha 1, so a − rgb after it would turn the black outside white
+      {
+        ...td('builtin:edge-rings'),
+        fx: [...td('builtin:edge-rings').fx, {
+          ref: 'toy/ghost-halo', credit: 'VeeJay Wizard', code: GHOST_HALO,
+          bind: { sway: { source: 'sub', amount: 1, attack: 0.07, release: 0.45, min: 0, max: 1 } },
+        }],
+      },
+      { // Keep the gated negative before the opaque delay and off the live portrait.
         gen: { ref: 'native/camera', values: { cut: 1 } },
-        fx: [{ ref: 'own/negative', bind: { amount: { source: 'snare', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 } } }, td('builtin:rgba-delay').fx[0], { ref: 'own/bloom', bind: GHOST_BLOOM }],
+        fx: [
+          { ref: 'own/negative', bind: { amount: { source: 'snare', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 } } },
+          td('builtin:rgba-delay').fx[0], { ref: 'own/bloom', bind: GHOST_BLOOM },
+          {
+            ref: 'toy/ghost-print', credit: 'VeeJay Wizard', code: GHOST_PRINT,
+            bind: { offset: { source: 'reese', amount: 1, attack: 0.06, release: 0.42, min: 0.035, max: 0.12 } },
+          },
+        ],
         blend: 'screen', opacity: 1, speed: 1, res: 1, bind: { opacity: PRESENCE },
+      },
+      {
+        gen: { ref: 'native/camera', values: { cut: 1 } },
+        fx: [{ ref: 'toy/ghost-portrait', credit: 'VeeJay Wizard', code: GHOST_PORTRAIT }],
+        blend: 'normal', opacity: 1, speed: 1, res: 1, bind: { opacity: PRESENCE },
       },
     ],
   },
