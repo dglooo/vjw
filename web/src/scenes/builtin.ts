@@ -1654,9 +1654,6 @@ const OUTLINE: LayerDoc = {
   } },
   fx: [{ ref: 'own/bloom', bind: BLOOM }], blend: 'add', opacity: 1, speed: 1, res: 1, bind: { opacity: PRESENCE },
 }
-// dj-ghost's bloom without level ⚡ ← drop: on the whole bright figure it floods white (S2.3 fix 1). Not a lower max:
-// the flash gate fires at .5, so a level under it never rises (post.ts flashGate).
-const GHOST_BLOOM: Record<string, Binding> = { threshold: BLOOM.threshold, glow: BLOOM.glow, rampShift: BLOOM.rampShift }
 const GHOST_CIRCUIT: LayerDoc = {
   gen: {
     ref: 'own/ghost-circuit',
@@ -1742,18 +1739,29 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 const GHOST_PRINT = `// @image
 // @channel1 input
 uniform float offset; // = 0.06
-vec3 exposureAt(vec2 uv) {
+uniform float threshold; // = 0.35
+uniform float glow; // = 0.0
+uniform float level; // = 0.0
+uniform float rampShift; // = 0.0
+vec3 exposureAt(vec2 uv, vec2 blur) {
     vec2 border = min(uv, 1.0 - uv);
-    return texture(iChannel1, uv).rgb * smoothstep(0.0, 0.012, min(border.x, border.y));
+    vec3 soft = 0.5 * texture(iChannel1, uv).rgb
+              + 0.25 * (texture(iChannel1, uv + blur).rgb + texture(iChannel1, uv - blur).rgb);
+    return soft * smoothstep(0.0, 0.012, min(border.x, border.y));
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 uv = fragCoord / iResolution.xy;
-    vec2 dx = vec2(iResolution.y / iResolution.x, 0.1) * offset;
-    float left = exposureAt(uv + dx).r;
-    float mid = exposureAt(uv - 0.65 * dx).g;
-    float right = exposureAt(uv - 1.6 * dx).b;
+    vec2 axis = vec2(iResolution.y / iResolution.x, 0.1);
+    vec2 dx = axis * offset;
+    // Kick widens the print, with constant kernel weight. No new light on a hit.
+    vec2 blur = axis * (0.003 + 0.009 * glow);
+    float left = exposureAt(uv + dx, blur).r;
+    float mid = exposureAt(uv - 0.65 * dx, blur).g;
+    float right = exposureAt(uv - 1.6 * dx, blur).b;
     float density = 0.38 * left + 0.34 * mid + 0.23 * right;
-    fragColor = vec4(vec3(0.65, 0.8, 0.96) * density, 1.0);
+    density += (1.0 - density) * max(0.0, density - threshold) * (0.58 + level);
+    vec3 tone = vec3(0.65, 0.8, 0.96) + vec3(0.04, 0.0, -0.02) * sin(6.28318 * rampShift);
+    fragColor = vec4(tone * density, 1.0);
 }`
 // Camera writes premultiplied RGB. Recover straight luma for the normal composite, keeping its exact cut.
 const GHOST_PORTRAIT = `// @image alpha
@@ -1881,10 +1889,13 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         gen: { ref: 'native/camera', values: { cut: 1 } },
         fx: [
           { ref: 'own/negative', bind: { amount: { source: 'snare', amount: 1, attack: 0, release: 0.15, min: 0, max: 1 } } },
-          td('builtin:rgba-delay').fx[0], { ref: 'own/bloom', bind: GHOST_BLOOM },
+          td('builtin:rgba-delay').fx[0],
           {
             ref: 'toy/ghost-print', credit: 'VeeJay Wizard', code: GHOST_PRINT,
-            bind: { offset: { source: 'reese', amount: 1, attack: 0.06, release: 0.42, min: 0.035, max: 0.12 } },
+            bind: {
+              threshold: BLOOM.threshold, glow: BLOOM.glow, rampShift: BLOOM.rampShift,
+              offset: { source: 'reese', amount: 1, attack: 0.06, release: 0.42, min: 0.035, max: 0.12 },
+            },
           },
         ],
         blend: 'screen', opacity: 1, speed: 1, res: 0.5, bind: { opacity: PRESENCE }, // half-size camera for the blurred exposures only
