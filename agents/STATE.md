@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 SB-R** builder_map (Sol high) mapping B1–3 on 94026f3 including per-source presets, camera, clean mode and safe clip reuse. Scope supersedes prior deferral.
+- **2026-12-20 User expansion** Keep Studio, ALSO build an individual named scene from consecutive timed fragments, for example SLIT VISION eyes → Phaser and grid. Investigate common masks, effects and camera on VS2/VS3/MilkDrop. Prior deferral superseded. Separate second display still future.
+- **2026-12-20 S2.3** studio_draft (Astra high) implementing Set creation, detached draft and live controls at 94026f3 with Hold for new Studio rows. Separate Scene Builder research in parallel.
 - **2026-12-20 User confirmation** Considered authoring short fragments separately, then explicitly kept the Studio direction. Build a VJ Set from catalog scenes, launch and switch Back/Forward/exact position. Keep one-screen setup, clean second-screen output and separate nested composition editor out of this pass.
 - **2026-12-20 S2.2 verified** studio_workspace 9dc71f3 1786 tests + build and workspace-ui-2 green incl corrected labels. perf-smoke-1 passed safety checks, cold p95 2.0/2.5 ms, spike 26.9 ms, one late REC frame. Full T16 pending.
 - **2026-12-20 S2.2 interim** 4987278 lint/types/1786/build exit 0. workspace-ui-1 4 widths, one canvas, 8 stills and zero devices. Sent 1280. Visual review found crushed labels at 390 and unmarked active catalog at 1024. studio_workspace correcting before merge.
@@ -40,11 +43,13 @@
 - **2026-12-20 CP6 frame badge** 65c404a passes full gates + build. live-guide-2 passed M, source and Set, then wrapped toolbar intercepted camera panel Close. live_russian correcting stacking and original warning producer/consumer (ba6c384).
 - **2026-12-20 S6.0 done** live_editor chrome probe live-editor-ui-2 at 6d2a264 passed 1280/1024 after readable dropdown adjustments and native parameter display labels. GLSL specifics and external metadata stay original. Fixing frame counter wording and guide capture timing.
 - **2026-12-20 UI follow-up** live_editor widened and translated layer selectors (307146a), full lint, tsc, 1,760 tests and Vite build passed. live-cue-ui-2 passed with clear groups at 1024/1280. live_russian changed the ambiguous late-frame badge at 65c404a and is handling the guide M assertion. Awaiting Chrome editor recheck.
-- **2026-12-20 CP6.1** live_russian 13a40c4 corrected the muted names in display and tests, 7 targeted tests passed. 6818476 shares source labels with the editor. live-russian-6818476 lint, tsc, 1,760 tests and build exit 0. Next integrated browser rechecks and guide proof.
-- **2026-12-20 CP6** live_editor 3914fd1 lint failure fixed at acde90a, c1bfcce full gates and 1,760 tests exit 0. E/L/G, World, clip and simulated MIDI passed on 1280/1024 in live-editor-ui-early. Improving narrow layer selector readability next. live_russian 271763a had 1 old English bar test on muted names, addressing with translated suffixes after 55a7c30.
-- **2026-12-20 CP5 real-time** Chrome browser trial at e7b4125 passed. On micron3 first segment new event at 70.821 s vs ordinary no advance. Both billed p95 1.40 ms, one incoming start and no underruns, two-drop rollback passed. CP6a live_editor E 51a4e7a plus L/G 3914fd1 now in integrated gates.
 
 ## TAIL
+
+- **2026-12-20 CP6.1** live_russian 13a40c4 corrected the muted names in display and tests, 7 targeted tests passed. 6818476 shares source labels with the editor. live-russian-6818476 lint, tsc, 1,760 tests and build exit 0. Next integrated browser rechecks and guide proof.
+
+- **2026-12-20 CP6** live_editor 3914fd1 lint failure fixed at acde90a, c1bfcce full gates and 1,760 tests exit 0. E/L/G, World, clip and simulated MIDI passed on 1280/1024 in live-editor-ui-early. Improving narrow layer selector readability next. live_russian 271763a had 1 old English bar test on muted names, addressing with translated suffixes after 55a7c30.
+- **2026-12-20 CP5 real-time** Chrome browser trial at e7b4125 passed. On micron3 first segment new event at 70.821 s vs ordinary no advance. Both billed p95 1.40 ms, one incoming start and no underruns, two-drop rollback passed. CP6a live_editor E 51a4e7a plus L/G 3914fd1 now in integrated gates.
 
 - **2026-12-20 S6.1** live_return completed e4fb9bb and the real A/B harness launched on e7b4125. live_russian (Sol high, work/live-russian at e7b4125) now owns the live bar, camera and audio labels and illustrated guide, independent of live_editor. §6a excludes those files.
 - **2026-12-20 CP5/6** live_editor found additional L and G screens and world controls. Include visible editor chrome in S6.0. LC-C5 e7b4125 pilot matches at all native label identities, original and wider windows. Browser accumulation next.

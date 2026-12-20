@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `thoughts/spec_scene_builder.md` — Single-scene authoring, timed fragments, preview, source compatibility and reuse in Studio, 2026-12-20.
+
 - `agents/planner/plan_studio.md` — Studio checkpoints, evidence requirements and gate record for S1.1–S3.1, 2026-12-20.
 
 - `agents/test-architect/tests_studio.md` — Studio test strategy, cases T1–17 and coverage, 2026-12-20.
