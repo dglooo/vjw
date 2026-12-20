@@ -9,6 +9,7 @@ import { panel } from '../gl/live'
 import { library } from '../library'
 import { badge, profileWord } from '../quality'
 import { maskModes, stageMask } from '../scenes/stageMask'
+import { gazeFaces, stepGaze } from '../scenes/slitGazeMotion'
 import { showText } from '../scenes/text'
 import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
@@ -423,10 +424,20 @@ export function Overlay() {
           <span>{badge(s)}</span>
         </div>
       </div>
-      {s.source?.kind === 'file' && (
-        // a second bar at the bottom, fading with the top one: hidden, it neither shows nor takes the pointer
-        <div className={shown || frame ? 'bar transport' : 'bar transport hidden'} onPointerUp={release}>
-          <Transport />
+      {(s.gazeActive || s.source?.kind === 'file') && (
+        <div className={shown || frame ? 'bar transport' : 'bar transport hidden'} onPointerUp={release} onKeyDown={own}>
+          {s.gazeActive && (
+            <div className="group gaze" role="group" aria-label="Gaze">
+              <button title="Change eyes · Hold V and press + or −" onClick={() => stepGaze(1)}>
+                Eyes · {gazeFaces[s.gazeFace]} <span>V ±</span>
+              </button>
+              <i className="sep" />
+              <button aria-label="Auto on drop" aria-pressed={s.gazeAuto} onClick={() => store.patch({ gazeAuto: !s.gazeAuto })}>
+                Auto on drop · {s.gazeAuto ? 'On' : 'Off'}
+              </button>
+            </div>
+          )}
+          {s.source?.kind === 'file' && <Transport />}
         </div>
       )}
       {d && (

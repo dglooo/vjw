@@ -39,6 +39,7 @@ import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, 
 import { startRecording } from './recorder'
 import { readLoss, recordLoss, restorePlan } from './restore'
 import { stageMask } from './scenes/stageMask'
+import { stepGaze } from './scenes/slitGazeMotion'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
 import { store } from './store'
@@ -275,8 +276,12 @@ export function setShader(on: boolean) {
 
 // Physical keys (e.code), so they work in any layout. Modifier chords stay the browser's (Cmd+F = Find), and a focused
 // picker or text field keeps its own keys.
+let vHeld = false
+addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
+addEventListener('blur', () => { vHeld = false })
 addEventListener('keydown', (e) => {
   if (waitingForPick || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.isComposing || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return
   // Nothing cuts away from the edited scene (2b S1): on the editor screens only L, G and Esc
   const { editor, shader } = store.getSnapshot()
@@ -385,9 +390,19 @@ addEventListener('keydown', (e) => {
     case 'KeyP': // the file transport (the overlay's buttons do the same)
       if (store.getSnapshot().source?.kind === 'file') togglePlay()
       break
+    case 'KeyV':
+      vHeld = true
+      break
+    case 'NumpadAdd':
+    case 'NumpadSubtract':
     case 'Minus':
     case 'Equal':
-      if (store.getSnapshot().source?.kind === 'file') player.currentTime += e.code === 'Equal' ? SKIP : -SKIP // the element clamps to the track
+      if (vHeld) {
+        e.preventDefault()
+        stepGaze(e.code === 'Equal' || e.code === 'NumpadAdd' ? 1 : -1)
+      } else if ((e.code === 'Minus' || e.code === 'Equal') && store.getSnapshot().source?.kind === 'file') {
+        player.currentTime += e.code === 'Equal' ? SKIP : -SKIP
+      }
       break
     case 'KeyF':
       if (DEBUG) {
@@ -787,6 +802,8 @@ function frame(now: number) {
     if (t && p) panel.setValues(t.path, p.values, id === snap.edited)
     presetDue = null
   }
+  const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze)
+  if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
   stageMask.step(wallDt, fs.sync.bpm, src.drop, fs.time, flashOnsets)
   render(shot, fs, src, styled, post) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
