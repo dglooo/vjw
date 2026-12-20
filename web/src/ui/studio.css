@@ -51,7 +51,7 @@
 .studio aside strong { color: var(--ink); font-size: 15px }
 .studio .st-catalog { grid-area: catalog; border-right: var(--edge) }
 .st-catalog input { background: #101215; color: var(--ink); flex: none }
-.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 8px; align-content: start; overflow-y: auto }
+.st-grid { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 8px; align-content: start; overflow-y: auto }
 .st-grid p { grid-column: 1/-1 }
 .studio .st-grid button { display: block; padding: 0; background: none; border: 0; color: #d3d7dc; text-align: left; font-size: 12px }
 .st-grid .st-clip { padding: 5px 4px }

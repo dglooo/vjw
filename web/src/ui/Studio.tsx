@@ -11,6 +11,12 @@ import { Icon } from './Pop'
 import { REASONS } from './bar'
 import './studio.css'
 
+const tablet = matchMedia('(850px <= width < 1200px)')
+const onTabletChange = (notify: () => void) => {
+  tablet.addEventListener('change', notify)
+  return () => tablet.removeEventListener('change', notify)
+}
+
 let catalog: SceneDoc[] | undefined
 library.onChange(() => { catalog = undefined })
 const catalogSnapshot = () => catalog ??= library.listed('all', 'all')
@@ -134,6 +140,8 @@ export function Studio({ close }: { close(): void }) {
   const [row, selectRow] = useState(0)
   const [scene, browse] = useState('')
   const [pane, view] = useState('rows')
+  const compact = useSyncExternalStore(onTabletChange, () => tablet.matches)
+  const tab = compact && pane === 'rows' ? 'catalog' : pane
   const [error, report] = useState<string | null>(null)
   const cell = useRef<HTMLDivElement>(null)
   const exit = useRef<HTMLButtonElement>(null)
@@ -185,7 +193,7 @@ export function Studio({ close }: { close(): void }) {
     {warning && <div className="st-warning" role="alert">{warning}</div>}
     <nav aria-label="Рабочая область">
       {Object.entries({ rows: 'Сет', catalog: 'Сцены', inspector: 'Выбрано' }).map(([key, label]) =>
-        <button key={key} aria-pressed={key === pane} onClick={() => view(key)}>{label}</button>)}
+        <button key={key} aria-pressed={key === tab} onClick={() => view(key)}>{label}</button>)}
     </nav>
     <Catalog scenes={scenes} set={set} selected={id} select={browse} />
     <div className="st-screen" ref={cell} />
