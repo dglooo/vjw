@@ -20,6 +20,7 @@ export interface FrameInput {
   layerTime?: number // accumulated before the live effects rate (gesture history and safety)
   fxRate?: number
   maskDt?: number // layer delta before the live effects rate
+  dropTarget?: string | null // undefined in ordinary mode, null without a live score start
   maskPaid?: boolean // this native's drop binding crossed the shared gate on this draw
 }
 

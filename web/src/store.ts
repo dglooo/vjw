@@ -11,6 +11,7 @@ export interface UiSnapshot {
   source: { kind: 'device'; id: string } | { kind: 'file'; name: string } | null
   needsStart: boolean
   sceneName: string
+  liveReturn: boolean // experimental, session only
   gazeActive: boolean
   gazeFace: number
   gazeAuto: boolean
@@ -80,7 +81,7 @@ export interface UiSnapshot {
 let snap: UiSnapshot = {
   devices: [], source: null, needsStart: true, sceneName: '', bpm: 0, confident: false,
   cueDisabled: 'Выберите вход или файл', cuePosition: null, cueBeat: null,
-  gazeActive: false, gazeFace: 0, gazeAuto: false,
+  liveReturn: false, gazeActive: false, gazeFace: 0, gazeAuto: false,
   hold: false, recording: false, quality: '60-adaptive', scale: 1, drops: 0, compiling: null, debug: null, debugSync: null,
   panel: false, worldRev: 0, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
   editor: false, shader: false, cameras: [], camera: null, camLive: false, camVideo: true, camError: null, camFail: null,

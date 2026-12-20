@@ -77,3 +77,31 @@ export function createLiveReturn() {
   }
   return { reset, update }
 }
+
+// One owner across scene, preset and Set changes. The frame spends the permit,
+// including when no eligible layer draws. Only an accepted event can navigate.
+export function createLiveRoute() {
+  const detector = createLiveReturn()
+  const frame = { event: null as 'native' | 'return' | null, permit: false, level: 0 }
+  let accent = -Infinity, lastPermit = -Infinity, above = true
+
+  function reset() {
+    detector.reset()
+    accent = lastPermit = -Infinity
+    above = true // enabling on a held native envelope must not replay its attack
+  }
+
+  function update(t: number, kick: boolean, otherHit: boolean, fftLow: number, rms: number,
+    high: number, nativeFire: boolean, drop: number) {
+    const edge = detector.update(t, kick, otherHit, fftLow, rms, high, nativeFire)
+    frame.event = edge ? nativeFire ? 'native' : 'return' : null
+    if (frame.event === 'return') accent = t
+    frame.level = Math.max(drop, .56 * Math.exp(accent - t))
+    const visual = !above && frame.level > .25 && !nativeFire
+    above = frame.level > .25
+    frame.permit = (edge || visual) && t - lastPermit >= 2
+    if (frame.permit) lastPermit = t
+    return frame
+  }
+  return { reset, update }
+}
