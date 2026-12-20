@@ -159,8 +159,17 @@ export function Studio({ close }: { close(): void }) {
   return <Workspace key={status} close={close} />
 }
 
-function Workspace({ close }: { close(): void }) {
-  const s = useSyncExternalStore(store.subscribe, store.getSnapshot)
+function StudioRate() {
+  const bpm = useSyncExternalStore(store.subscribe, () => Math.round(store.getSnapshot().bpm))
+  const quality = useSyncExternalStore(store.subscribe, () => store.getSnapshot().quality)
+  return <span className="st-tech">{bpm > 0 && bpm + ' BPM · '}{quality === '30' ? '30' : '60'} кадр/с</span>
+}
+
+// Monitor owns elapsed time. Keep the editor idle until its controls or live row markers change.
+const Workspace = memo(function Workspace({ close }: { close(): void }) {
+  const rehearsal = useSyncExternalStore(store.subscribe, () => store.getSnapshot().rehearsal)
+  const recording = useSyncExternalStore(store.subscribe, () => store.getSnapshot().recording)
+  const setWarning = useSyncExternalStore(store.subscribe, () => store.getSnapshot().setWarning)
   const scenes = useSyncExternalStore(library.onChange, catalogSnapshot)
   const sets = library.sets()
   const [draft, update] = useState(() => library.ready() ?
@@ -191,13 +200,17 @@ function Workspace({ close }: { close(): void }) {
   const selected = !scene ? set?.cues[row] : undefined
   const id = scene || selected?.scene || ''
   const doc = library.get(id)
-  const running = program.running()
-  const current = director.cue()
-  const status = director.cueStatus()
+  const running = useSyncExternalStore(store.subscribe, program.running)
+  const current = useSyncExternalStore(store.subscribe, () => {
+    const cue = director.cue()
+    return cue && !cue.suspended ? cue.of : null
+  })
+  const starting = useSyncExternalStore(store.subscribe, () => director.cueStatus()?.phase === 'starting')
+  const queuedCue = useSyncExternalStore(store.subscribe, () => director.cueStatus()?.queued?.of)
   const playable = selected && program.playable(selected)
   const pending = bars !== null || time !== null
   const dirty = draft?.dirty || pending
-  const locked = !draft || s.rehearsal || !!question
+  const locked = !draft || rehearsal || !!question
   const frozen = locked || stale
   const saved = !dirty && !stale ? base : null
   const replaceBlocked = !!base && base === running
@@ -301,7 +314,7 @@ function Workspace({ close }: { close(): void }) {
     report(null)
   }
   const warning = library.loadError() || error || (stale && staleConflict) || (replaceBlocked && dirty && liveConflict)
-    || (pending && 'Завершите ввод в настройках строки или нажмите «Отмена».') || s.setWarning
+    || (pending && 'Завершите ввод в настройках строки или нажмите «Отмена».') || setWarning
   return <main className="studio" data-pane={pads ? 'pads' : pane} aria-label="Студия">
     <header className="st-flex">
       <h1>Студия</h1>
@@ -326,8 +339,8 @@ function Workspace({ close }: { close(): void }) {
         }}>Сохранить копию</button>
         {dirty && !stale && <button disabled={locked || pending} onClick={() => choose(draft.base)}>Сбросить</button>}
       </>}
-      {s.recording && <strong>● REC</strong>}
-      <span className="st-tech">{s.bpm > 0 && Math.round(s.bpm) + ' BPM · '}{s.quality === '30' ? '30' : '60'} кадр/с</span>
+      {recording && <strong>● REC</strong>}
+      <StudioRate />
       <button aria-pressed={pads} disabled={locked || pending} onClick={() => { setPads(!pads); report(null) }}>
         <Icon name={pads ? 'list' : 'grid'} /> {pads ? 'К сету' : 'Пэды'}
       </button>
@@ -371,8 +384,8 @@ function Workspace({ close }: { close(): void }) {
       {draft && set?.cues.map((c, i) => {
         const key = draft.keys[i]
         const live = saved && saved === running && saved.cues[i]
-        const on = !!live && live === current?.of && !current.suspended && status?.phase !== 'starting'
-        const queued = live && live === status?.queued?.of
+        const on = !!live && live === current && !starting
+        const queued = live && live === queuedCue
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
         return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
           aria-current={on} disabled={locked || pending}
@@ -402,14 +415,14 @@ function Workspace({ close }: { close(): void }) {
       {selected && draft && set && <>
         {!playable && <p role="alert">Строка недоступна</p>}
         {running && base === running && <>
-          <button className="st-primary" disabled={!saved || locked || !playable || (current?.of === running.cues[row] && !current.suspended)}
+          <button className="st-primary" disabled={!saved || locked || !playable || current === running.cues[row]}
             onClick={() => report(program.take(running, running.cues[row]))}>В эфир сейчас</button>
-          <button disabled={!saved || locked || !playable || (current?.of === running.cues[row] && !current.suspended)}
+          <button disabled={!saved || locked || !playable || current === running.cues[row]}
             onClick={queue}>Со следующего такта</button>
         </>}
-        {!running && !s.rehearsal && <>
-          <p>{s.recording ? 'Сначала остановите запись.' : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
-          <button disabled={frozen || pending || !playable || s.recording} onClick={() => report(program.rehearse(selected))}>Репетировать в эфире</button>
+        {!running && !rehearsal && <>
+          <p>{recording ? 'Сначала остановите запись.' : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
+          <button disabled={frozen || pending || !playable || recording} onClick={() => report(program.rehearse(selected))}>Репетировать в эфире</button>
         </>}
         <fieldset className="st-order" disabled={frozen || pending}>
           <button aria-label="Поднять строку" title="Поднять строку" disabled={!row} onClick={() => revise(draft.keys[row], row - 1)}>↑</button>
@@ -433,4 +446,4 @@ function Workspace({ close }: { close(): void }) {
     </aside>
     </>}
   </main>
-}
+})

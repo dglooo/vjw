@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
 import { director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
@@ -187,11 +187,11 @@ export function Overlay() {
   const [shown, setShown] = useState(true)
   const [studio, setStudio] = useState(false)
   const studioButton = useRef<HTMLButtonElement>(null)
-  const closeStudio = () => {
+  const closeStudio = useCallback(() => {
     setShown(true)
     setStudio(false)
     requestAnimationFrame(() => studioButton.current?.focus())
-  }
+  }, [])
   const [frame, setFrame] = useState(false)
   if (frame && (s.editor || s.shader || s.panel)) setFrame(false)
   const editFrame = () => {
