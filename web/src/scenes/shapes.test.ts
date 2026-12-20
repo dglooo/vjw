@@ -78,6 +78,16 @@ test('animals: every set id is an animal with a path to draw; the first set is s
   }
 })
 
+test('Chase: extended panther, pigmented eyes and paired high antler tips', () => {
+  const [cat, stag] = SETS[1].ids.map(id => creaturePoints(id, 4096))
+  expect(cat.some((x, i) => i % 4 === 0 && x < -1.2)).toBe(true)
+  expect(cat.some((x, i) => i % 4 === 0 && x > 1 && cat[i + 1] < -.4)).toBe(true)
+  expect(cat.some((ink, i) => i % 4 === 3 && ink >= 2)).toBe(true)
+  for (const side of [-1, 1]) {
+    expect(stag.some((x, i) => i % 4 === 0 && side * x > .6 && stag[i + 1] > .7 && stag[i + 3] >= 1)).toBe(true)
+  }
+})
+
 test('Abyss: full-width shark with eye pigment, deep jellyfish with trailing strands', () => {
   const [shark, jelly] = SETS[2].ids.map(id => creaturePoints(id, 4096))
   const channel = (points: Float32Array, k: number) => points.filter((_, i) => i % 4 === k)
