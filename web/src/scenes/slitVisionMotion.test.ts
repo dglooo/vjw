@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { store } from '../store'
-import { slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
+import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 test('Journey follows the grille clock through etched eyes, skin, alternating close-ups and back', () => {
@@ -141,4 +141,13 @@ test('Phaser locks the drop tempo on the audio clock across missed frames and te
   expect(phase(10.99, 180, 0, true)?.beat).toBe(2)
   expect(phase(17, 180, 0, true)?.beat).toBe(14)
   expect(phase(18, 180, 0, true)?.beat).toBe(16)
+})
+
+test('Clean Drop shows the unmodified photo until the drop, and the whole Phaser score between dissolves', () => {
+  expect(cleanPlateMix(0)).toBe(1)
+  expect(cleanPlateMix(.225)).toBeCloseTo(.5)
+  expect(cleanPlateMix(.5)).toBe(0)
+  expect(cleanPlateMix(15)).toBe(0)
+  expect(cleanPlateMix(15.775)).toBeCloseTo(.5)
+  expect(cleanPlateMix(16)).toBe(1)
 })

@@ -7,6 +7,7 @@ uniform vec2 uRes;
 uniform vec4 uInk;
 uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uBass;
 uniform vec2 uPattern;
+uniform float uPhoto;
 uniform vec3 uPhase; // pitch, beats since impact, wave envelope
 out vec4 outColor;
 
@@ -97,6 +98,16 @@ void main() {
   vec2 centre = vec2(981. + uMacro * (526. - .29 * extent.y), 380. + .035 * extent.y);
   centre = clamp(centre, .5 * min(size, extent), size - .5 * min(size, extent));
   vec2 p = centre + (screen - .5) * extent;
+  vec3 original = vec3(0.);
+  if (uPhoto >= 0.) {
+    float cover = min(size.x, size.y * aspect) / max(1., uZoom);
+    p = .5 * size + (screen - .5) * vec2(cover, cover / aspect);
+    original = texture(uPlate, p / size).rgb;
+    if (uPhoto == 1.) {
+      outColor = vec4(original, 1.);
+      return;
+    }
+  }
   float inward = p.x < 981. ? 1. : -1.;
   vec2 origin = vec2(981. - inward * 526., 380.);
   vec2 face = eye(p, origin, inward, vec2(photo(p, .26), photo(p, 2.96)));
@@ -121,6 +132,10 @@ void main() {
   tone *= smoothstep(0., 38., min(border.x, border.y));
   vec3 colour = uInk.rgb * tone + vec3(.7, 1., .9) * shine * .48;
 
+  if (uPhoto >= 0.) {
+    outColor = vec4(mix(colour * uInk.a, original, uPhoto), 1.);
+    return;
+  }
   float d = uPattern.x > 0. ? stageVertical(screen, uRes, uPattern.x, min(.89, uGap * uPattern.y))
                             : stageChevron(screen, uRes, uGap);
   float strength = smoothstep(0., .08, uGap);
