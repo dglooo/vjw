@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework chase** 6ebf8dc Set 1 with gait, stag tracer and regression. Browser sampled panther plus comparison with Abyss. scratchpad/studio/rw-out-chase warm billed p95 4.09/4.49 ms at 960×540. rw-check-chase lint, types and 1850 tests green.
+- **2026-12-21 RW Chase / Galaxy V1** rw_chase 6ebf8dc set 1 strides and trails ready. Verify Abyss remains intact too. rw_galaxy (Astra high) updating V1 shader only. Preserve V2 and V3.
 - **2026-12-21 Rework emerald-gate** 10a55f8 Jade and brass passage, six layers and 262144 points preserved. Off versus 15.22 before, camera synthetic second. Expensive, still library only. scratchpad/studio/rw-out-emerald-gate warm billed p95 12.01/12.51 ms at 960×540. rw-check-emerald-gate lint, types and 1849 tests green.
 - **2026-12-21 RW Riptide / Emerald checks** rw_riptide (Astra high) refining orca, sea and contact. Emerald in serial validation on top of Mantis.
 - **2026-12-21 Rework mantis** b98ee2c Steadier orbit, amber lenses, heavier scythes and controlled chamber contrast. scratchpad/studio/rw-out-mantis warm billed p95 6.3 ms at 960×540. rw-check-mantis lint, types and 1849 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 Rework amen-shatter** 82cca74 Slanted grooved pressing with rotating ember label. Existing slice core and flash inputs retained. scratchpad/studio/rw-out-amen-shatter warm billed p95 3.64 ms at 960×540. rw-check-amen-shatter lint, types and 1848 tests green.
 - **2026-12-21 RW Circuit candidate** rw_circuit b89a5c1 implements graphite walls, copper routes and an expanding aperture. Checking after 01. All 29 before captures complete.
 - **2026-12-21 RW Amen candidate** rw_amen committed 82cca74, isolated changed shader. Lead checking physical details, gates and frame time before local merge.
-- **2026-12-21 RW 01–02** Isolated rw_amen and rw_circuit (Astra high) on 3be6e58. Turn Amen into a cut obsidian record and Circuit into a dark PCB corridor. Preserve gated light and user marks. Lead runs same track before/after plus serial gates.
-- **2026-12-21 AP review recorded / Rework starts** points_qa corrected T12 to PASS. 11/12 technical checks pass. S6 explicitly FAIL due to AP-T10 only, not waived. Track timing in hardening. Artifacts delivered, no physical test. Rework first two independent favourites after inspecting 11 baseline renders in scratchpad/studio/rw-base1 and rw-fav. Other originals running on isolated a7d8cf4.
 
 ## TAIL
+
+- **2026-12-21 RW 01–02** Isolated rw_amen and rw_circuit (Astra high) on 3be6e58. Turn Amen into a cut obsidian record and Circuit into a dark PCB corridor. Preserve gated light and user marks. Lead runs same track before/after plus serial gates.
+
+- **2026-12-21 AP review recorded / Rework starts** points_qa corrected T12 to PASS. 11/12 technical checks pass. S6 explicitly FAIL due to AP-T10 only, not waived. Track timing in hardening. Artifacts delivered, no physical test. Rework first two independent favourites after inspecting 11 baseline renders in scratchpad/studio/rw-base1 and rw-fav. Other originals running on isolated a7d8cf4.
 
 - **2026-12-21 AP S6 evidence correction** points_qa found T10 late intervals and used superseded ap-sb-ui-1 for T12. Returned for review of ap-sb-ui-2 exit 0, all 9 prior cases. rw-base1 measured both baseline presets in Chrome.
 

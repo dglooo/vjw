@@ -53,8 +53,8 @@ out vec4 stateOut;
 out vec3 vColor;
 uniform sampler2D uA, uB; // the animal morphed from / to, a texel per point: home.xy, relief z (× uDepth), edge
 uniform mat4 uVP; // gl/view.ts's orbit camera: at yaw 0 the z = 0 plane is the 2D scene
-uniform float uSeaFit;
-uniform bool uBellA, uBellB;
+uniform float uSeaFit, uChaseFit;
+uniform bool uBellA, uBellB, uStagA, uStagB;
 uniform float uN, uMix, uDt, uTime, uPx, uGain, uSize, uScatter, uSwirl, uPulse, uHue, uSat, uSparkle, uDepth, uPan, uWisp;
 ${NOISE}${HASH}
 const float FOCAL = ${FOCAL.toFixed(9)};
@@ -62,11 +62,47 @@ vec3 hsv(float h, float s) { return mix(vec3(1.0), clamp(abs(fract(h + vec3(0.0,
 void main() {
   uint id = uint(gl_VertexID);
   ivec2 at = ivec2(gl_VertexID % ${COLS}, gl_VertexID / ${COLS});
-  float u = float(gl_VertexID) / uN; // mass quantile, top to bottom (Abyss: left to right)
+  float u = float(gl_VertexID) / uN; // mass quantile, top to bottom (Chase and Abyss: left to right)
   float r1 = hash(id), r2 = hash(id + 0x9e3779b9u), r3 = hash(id + 0x7f4a7c15u), r4 = hash(id + 0x2545f491u);
   vec4 shape = u < uMix ? texelFetch(uB, at, 0) : texelFetch(uA, at, 0); // the staggered switch; the spring eases it
   float hue = uHue + 0.15 * u - 0.03 * shape.w;
   float drift = uScatter;
+  bool stag = u < uMix ? uStagB : uStagA;
+  if (uChaseFit > 0.) {
+    float ink = floor(shape.w), rim = fract(shape.w);
+    float front = smoothstep(-.12, .19, shape.z);
+    if (stag) {
+      // Blue-black mask under a crown of warm tines. Keep the far neck in shadow.
+      hue = uHue + (ink > .5 ? -.046 : .49 + .045 * rim);
+      shape.w = mix(-.41, .07 + .89 * rim, front);
+      if (ink > .5) shape.w = .61 + 1.4 * rim;
+      shape.y += .026 * sin(2.25 * uTime) + shape.z * .12 * sin(1.6 * uTime);
+      shape.xyz *= vec3(1.12, .87, 1.7);
+    } else {
+      float x = shape.x, y = shape.y;
+      float gait = 8.6 * uTime + .85 * uSwirl;
+      // Phase the near and far legs separately. Collect under the belly, then reach outward.
+      float side = smoothstep(-.075, .075, shape.z);
+      float leg = clamp((-y - .075) / .405, 0., 1.) * smoothstep(.09, .21, abs(x));
+      float phase = gait + 1.45 * (1. - side) + .47 * sign(x);
+      float reach = cos(phase);
+      shape.x += sign(x) * leg * (.08 + .46 * (1. - side) - .43 * (1. - reach));
+      shape.y += leg * leg * (.125 + .115 * reach + .09 * sin(phase));
+      float tail = smoothstep(.65, 1.33, -x) * smoothstep(.0, .22, y);
+      shape.y += .053 * cos(gait + x) - .055 * cos(gait) * (1. - smoothstep(.0, .54, abs(x)));
+      shape.y += tail * .15 * sin(5. * x + .65 * gait) - .052;
+      shape.x += .10;
+      // A hot grazing edge over the shoulders and a darker, copper underbelly.
+      hue = uHue - .092 + .087 * rim + .048 * y;
+      shape.w = -.24 + .50 * front + 1.94 * rim;
+      shape.xyz *= vec3(1.09, 1.15, 2.1);
+    }
+    if (ink > 1.5) {
+      hue = uHue + .41;
+      shape.w = stag ? 5. : mix(-.39, 8., front);
+    }
+    shape.xyz *= uChaseFit;
+  }
   if (uSeaFit > 0.0) {
     bool bell = u < uMix ? uBellB : uBellA;
     float ink = floor(shape.w), rim = fract(shape.w);
@@ -110,7 +146,8 @@ void main() {
   // The swirl: the curl of a wide, faster field (along its level sets), so the shape stirs without tearing. Wisp
   // lifts a few % of the points (hash cubed) up to 8x the gain: they stray far along the field and stream off the body.
   snoise(vec3(home * ${W_SCALE.toFixed(2)} + 5.0, uTime * ${W_DRIFT.toFixed(2)}), g);
-  target += vec2(g.y, -g.x) * uSwirl * ${W_CURL.toFixed(2)} * mix(1.0, 8.0 * r4 * r4 * r4, uWisp);
+  float curl = uChaseFit > 0. ? .27 * uSwirl : uSwirl;
+  target += vec2(g.y, -g.x) * curl * ${W_CURL.toFixed(2)} * mix(1.0, 8.0 * r4 * r4 * r4, uWisp);
   // scatter's damped spring, backward Euler: stable at any ω and frame time.
   float w = ${SPRING.toFixed(1)} * (0.7 + 0.6 * r2), k = w * w, c = 2.0 * ${DAMP.toFixed(2)} * w;
   v = (v + uDt * k * (target - p)) / (1.0 + uDt * c + uDt * uDt * k);
@@ -128,9 +165,26 @@ void main() {
   // The points bunch on its front and thin behind it: a crest of light, the frame no brighter.
   float d = length(p), band = (d - (1.0 - uPulse) * ${RING.toFixed(2)}) / ${RING_W.toFixed(2)};
   p += p / max(d, 1e-4) * exp(-band * band) * smoothstep(0.0, 0.15, uPulse) * smoothstep(0.0, 0.25, d) * ${PUSH.toFixed(2)}; // no hole punched at the centre
+  if (uChaseFit > 0. && r4 < .115) {
+    // Reserve some dust for fast tracer strokes. Wrap them outside the action, after the spring.
+    uint lane = id % 56u;
+    float h = hash(lane + 731u), speed = hash(lane + 911u);
+    float age = fract(hash(lane + 13u) + uTime * (.45 + .58 * speed));
+    float along = age * 3.5 - r2 * (.12 + .33 * speed + .31 * uSwirl);
+    if (stag) {
+      p = vec2((.5 + h) * (lane % 2u == 0u ? -1. : 1.), along - 1.4);
+    } else {
+      p = vec2(.55 - along, (h - .5) * 1.44 + .047 * along);
+    }
+    p *= uChaseFit;
+    z = uDepth * (speed - .5);
+    hue = uHue - .095 + .08 * speed;
+    lum = 4.5 * (1. - r2) * smoothstep(0., .19, along) * (1. - smoothstep(2.1, 2.9, along));
+  }
   vec4 pos = uVP * vec4(p, z, 1.0);
   // Counter the perspective shift of the near fin as the camera orbits the longer body.
   float pan = uSeaFit > 0. ? (uPan + .26 * uVP[0][3]) * uSeaFit : uPan;
+  if (uChaseFit > 0.) pan = (.59 * uPan + .32 * uVP[0][3]) * uChaseFit;
   pos.x += pan * pos.w;
   gl_Position = pos;
   float near = FOCAL / max(gl_Position.w, FOCAL / 3.0); // the perspective: 1 on the z = 0 plane; a point nearer the eye is bigger and brighter (≤ 3×: a fly-by is no flash)
@@ -151,8 +205,10 @@ void main() {
 
 let program: ProgramInfo | undefined // as the swarm's tfProgram: compiled once and shared
 const texes = new Map<string, WebGLTexture>() // an animal's points at a count, for the page's life: every instance shares them
-// Only Creatures draws the full Abyss volumes. Plexus still samples the two flat emblems.
+// Only Creatures draws the Chase and Abyss volumes. Plexus still samples the flat emblems.
 export function creaturePoints(id: string, n: number) {
+  if (id === 'panther') return wildPoints(bodies[2], n)
+  if (id === 'stag') return wildPoints(bodies[3], n)
   if (id === 'shark') return wildPoints(bodies[4], n)
   if (id === 'jellyfish') return wildPoints(bodies[5], n)
   return shapePoints(id, n)
@@ -226,7 +282,8 @@ export const creatures: NativeDef = {
         const { name, ids } = SETS[v.set as number] ?? SETS[0]
         // A loose cloud pauses the bar clock (hold 0): a calm morph nobody sees would turn the drop's animal back.
         morph = morphStep(morph, ids.length, next, f.sync.bar, (v.scatter as number) > LOOSE ? 0 : (v.hold as number), dt)
-        const keep = trailKeep(v.trail as number, dt)
+        // Shorten Chase's exposure so successive paw placements stay separate.
+        const keep = trailKeep(v.trail as number, name === 'chase' ? dt * 4 : dt)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
         trail.fit(f.width, f.height)
         bindFramebufferInfo(gl, trail)
@@ -240,6 +297,8 @@ export const creatures: NativeDef = {
           uA: shapeTex(gl, from, n), uB: shapeTex(gl, to, n), uN: n, uMix: morph.mix,
           uSeaFit: name === 'abyss' ? Math.min(1, f.width / (1.72 * f.height)) : 0,
           uBellA: from === 'jellyfish', uBellB: to === 'jellyfish',
+          uChaseFit: name === 'chase' ? Math.min(1, f.width / (1.74 * f.height)) : 0,
+          uStagA: from === 'stag', uStagB: to === 'stag',
           uDt: dt, uTime: f.time, uVP: orbitVP((v.yaw as number) * 2 * Math.PI, 0, f.width / f.height), uPx: f.height / REF_H,
           uGain: (GAIN * (1 - keep) * REF_N) / n, // × (1 − keep): a point at rest is as bright at any `trail`, a moving one smears
           uSize: v.size, uScatter: v.scatter, uSwirl: v.swirl, uPulse: v.pulse, uHue: v.hue, uSat: v.sat, uSparkle: v.sparkle, uDepth: v.depth,
