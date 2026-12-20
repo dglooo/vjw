@@ -130,7 +130,8 @@ export function Midi({ studio }: { studio: boolean }) {
       id="pop-midi"
       onToggle={e => {
         const active = midi.get()
-        if (e.newState === 'closed' && active.learn && active.armed?.kind === 'key') midi.setLearn(false)
+        // A slider click outside the popover arms the slider first. Preserve that explicit handoff.
+        if (e.newState === 'closed' && active.learn && active.armed?.kind !== 'param') midi.setLearn(false)
       }}
       className={s.on ? 'tool on' : 'tool'}
       title={label}
