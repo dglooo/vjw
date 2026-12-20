@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 S4 covered / CP2** LC-TA3 confirms planned coverage R1–6/C1–6. set_launch (Sol high) building S2.1 in work/live-launch at a0d05da, disjoint from S1.1. Lead verifies custom durations, saved Set 1 copy and tutorial Set, never original data.
+- **2026-12-20 CP1** live_plan finished six steps. LC-TA2 checked CP1/2, live_matrix finishing §3 for remaining steps. hold_grid (Astra high) started S1.1 in work/live-mask at a0d05da. Lead to run geometry.mjs and gates.
+- **2026-12-20 LC-TA2** live_plan drafted independent step boundaries S1.1/S2.1. live_matrix reviewing coverage while remaining dependencies are recorded. Secondary prototype 30 Hz live-a30 exit 0. 16/20 and all 3 first returns, median delay +251.7 ms.
+- **2026-12-20 LC-D3** mix_native finalized opt-in bounded live detector reference (4 occupied bins) and ignored trial/archive CLIs. Lead confirmed 16/20 Set matches and all 3 first at 60 Hz on trial. Agent stress found +6 dB or bin origin can miss one. Next verify integrated TS and Chrome. Created separate live-mask and live-launch worktrees at a0d05da.
+- **2026-12-20 S4 start** live_matrix produced LC-T1–12. live_plan (Astra high) preparing steps against A rev 2. 82 s original prefix of micron3 at native format ready for integrated replay.
 - **2026-12-20 S2 tests** live_matrix (Luna low) owns independent matrix only. Baseline controls gates at 5ad87f9 exited 0. Lead will rehearse Start-4 in isolated Chrome before sending.
 - **2026-12-20 S2 PICK A rev 2** LC-SK2 closed C1–C6 at 5ad87f9. Extend current owners for control and playback hardening. No visual content or new scene, no new architecture spike. No user data overwrite. Conditional experiment R5 remains default-off. Lead live-a60 trial logged 21 Set entries, 16/20 ±350 ms. Next independent matrix and plan.
 - **2026-12-20 A revision** live_design added explicit dominant-branch, gate, replay, progress and pause decisions C1–C6. live_challenge independently rechecking. Trial CLI replay underway at 5ad87f9.
@@ -38,13 +43,18 @@
 - **2026-12-20 Set matrix done** SET-TA1 defines T1–T12 across R1–R6 for pick A rev 2. Correct actual harness lengths and validation distinction at coverage. No runs claimed. Next planning.
 - **2026-12-20 Set matrix** set_matrix (Luna low) specifying R1–R6 and actual browser evidence at integrated 0a24bb2. Starter dependency now available. 13 sent on Telegram. No device access.
 - **2026-12-20 Set S2 pick A rev 2** set_challenge §4 closed C1–C7, no spike. Pick A for explicit stable drop destinations, timers, Scanlines and Vignette. Existing controls and Set UI. Next independent matrix then plan and integration. No scene or audio processor changes by the builder.
-- **2026-12-20 SLIT VISION II** slit_phase delivered 3d06642. Lead integration b912184 + 3d06642 npm run lint, npm run typecheck, npm test -- --maxWorkers=4 and npm run build in web exit 0 (1,692 tests). Isolated Chrome clean.mjs slit-ii-godzilla-r2 verified both separate preset banks, V/Auto recall, six masks, true drop 18.328 s and clean return. 1,650 draws, warm p95 16.8 ms. First probe launched during harness edit, corrected and reran. Sent clip 13. Evidence integration-slit-ii.
-- **2026-12-20 Set S2 rev 2** set_design updated C1–C7 and template. set_challenge rechecking. Lead recorded two source triggers at 18.337 and 44.904 s in scratchpad/liveframes/slit-dual-drop-check/two.wav (Voltage + Andy C). Use alongside the Godzilla single for timing evidence.
-- **2026-12-20 Set S2 review** set_challenge found three HIGH items C1–C3 on absent targets, mask admission and manual cuts. No technical spike indicated. set_design revising the contract and II starter, then independent recheck. slit_phase 3d06642 ready for lead gates.
-- **2026-12-20 user reaffirmed builder** Restore SLIT VISION to Journey / Eyes / Gaze with V ± and Auto for woman/man. slit_phase separating the new Clean Drop / Original / Phaser choices on builtin:slit-vision-ii. Only II is used for the Set starter, per updated spec. Continue with the programmable builder.
-- **2026-12-20 Set S2** set_design recommends A with cue destinations, Scanlines and Vignette and a 64-bar loop. set_challenge (Astra high) reviewing §2, §§4–8 against b912184, including stage alpha, flash safety and preservation of manual controls. Use non-Bunker audio only. First 53 s trial mix triggered once for two musical drops.
 
 ## TAIL
+
+- **2026-12-20 SLIT VISION II** slit_phase delivered 3d06642. Lead integration b912184 + 3d06642 npm run lint, npm run typecheck, npm test -- --maxWorkers=4 and npm run build in web exit 0 (1,692 tests). Isolated Chrome clean.mjs slit-ii-godzilla-r2 verified both separate preset banks, V/Auto recall, six masks, true drop 18.328 s and clean return. 1,650 draws, warm p95 16.8 ms. First probe launched during harness edit, corrected and reran. Sent clip 13. Evidence integration-slit-ii.
+
+- **2026-12-20 Set S2 rev 2** set_design updated C1–C7 and template. set_challenge rechecking. Lead recorded two source triggers at 18.337 and 44.904 s in scratchpad/liveframes/slit-dual-drop-check/two.wav (Voltage + Andy C). Use alongside the Godzilla single for timing evidence.
+
+- **2026-12-20 Set S2 review** set_challenge found three HIGH items C1–C3 on absent targets, mask admission and manual cuts. No technical spike indicated. set_design revising the contract and II starter, then independent recheck. slit_phase 3d06642 ready for lead gates.
+
+- **2026-12-20 user reaffirmed builder** Restore SLIT VISION to Journey / Eyes / Gaze with V ± and Auto for woman/man. slit_phase separating the new Clean Drop / Original / Phaser choices on builtin:slit-vision-ii. Only II is used for the Set starter, per updated spec. Continue with the programmable builder.
+
+- **2026-12-20 Set S2** set_design recommends A with cue destinations, Scanlines and Vignette and a 64-bar loop. set_challenge (Astra high) reviewing §2, §§4–8 against b912184, including stage alpha, flash safety and preservation of manual controls. Use non-Bunker audio only. First 53 s trial mix triggered once for two musical drops.
 
 - **2026-12-20 new user decision** User likes Phaser darts, wants a separate clean-photo version with the effect only on the drop and a Voltage — Godzilla preview. Reopened slit_phase after b912184. Build SLIT VISION II with a new library identity. Original, Phaser, Duo and other looks stay. Prioritize its clip over Set work.
 

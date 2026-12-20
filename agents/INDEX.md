@@ -2,6 +2,12 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_live_controls.md` — Six delivery checkpoints, isolated harnesses, acceptance and evidence record, 2026-12-20.
+
+- `agents/audio-dsp/audio_mixes_trial.md` — Calibrated optional recovery detector, stress and replay instructions, 2026-12-20.
+
+- `agents/test-architect/tests_live_controls.md` — LC-T1–12 stream, grid, mask and UI checks, 2026-12-20.
+
 - `agents/architecture-skeptic/challenge_live_controls.md` — Six checks on timing, branch ownership, mask safety and cue state, 2026-12-20.
 
 - `agents/system-designer/design_live_controls.md` — Live override priority, eligible stream events, transport and manual CUE, 2026-12-20.

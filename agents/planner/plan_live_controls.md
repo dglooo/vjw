@@ -1,0 +1,79 @@
+## TL;DR
+Ship the visible shutter latch and runnable Set as independent first increments. Keep the portrait moving.
+Add heard-time CUE and independent effect timing. Evaluate experimental Return separately with native as default.
+Finish the Russian live surface and illustrated rehearsal guide against the integrated app.
+
+## Freshness
+LC-P · 2026-12-20 · a0d05da. Contract from thoughts/spec_live_controls.md §§1–4 and thoughts/spec_veejay_wizard.md §§1–2,5–7. See agents/research/research_live_controls.md §§1–5, agents/test-architect/tests_live_controls.md §§1–2 and agents/architecture-skeptic/challenge_live_controls.md §4.
+
+## Chosen variant
+Lead picked A rev 2 in STATE on 2026-12-20. Follow agents/system-designer/design_live_controls.md §§2–6 and Skeptic response. Extend current owners. No new dependency, donor copy, Studio, MIDI changes, device access, deployment, audio commit or edits to operator data.
+
+## Checkpoints
+Each row is a separate local commit and merge. In web run `npm run dev` with isolated storage and play a local file for each demo.
+| CP | Frozen contract | Operator demo |
+|---|---|---|
+| 1 | Presented MaskFrame, latch priority and shared wall gate | Pin Gaze mid-pattern, watch eyes move, open and restore Auto. |
+| 2 | Playable Director status and safe integer bars | Import Start-4, launch, observe row changes, enter 186 and stop. |
+| 3 | Heard CuePoint and atomic progress rebase | Seek, mark beat one, nudge, pause and resume. |
+| 4 | Local selector and independent FX phase | Hold CHROMA triangle and change motion speed. |
+| 5 | Native default and conditional LiveEvent permit | Rehearse two drops, compare eligible mode and rollback. |
+| 6 | Russian names and matching PDF paths | Follow the illustrated guide through a blocked row and recovery. |
+
+## Steps
+One frontend-coder per step on a fresh worktree. Paths relative to web/src. S1.1 and S2.1 can start together. Merge singly, rerun §7 per merge. Keep edits to named owners and direct type, test or shader seams. Every step includes its own ignored browser probe (§7). Reproduce defects before fixing them.
+
+### §1 [ ] S1.1 · Presented geometry · independent · LC-T1,2,10
+Invoke the `ponytail` skill (full) before writing code.
+- Own scenes/stageMask.ts, gl/engine.ts, app.ts mask path and ui/Overlay.tsx mask controls. Wire gl/live.ts and native slitVision, slitGazeMotion, slitVisionMotion, acidWeave and vectorRush shutter paths per design §3. Preserve tiles, art and exact defaults. Split mask intervals from unscaled motion now.
+- Capture only presented frames. Visible stage wins, else outgoing below 50%, incoming from 50%, sole branch fallback. Apply one scene shutter per branch before camera even on Clean, stage after post including REC. Pin opacity, aperture and pattern across changes. Keep clocks running. Offer explicit shapes, open, return to current Auto, adjustable reversible ramps and ½–8× duration. Show scope and pending target.
+- Vitest gl/{live,post}.test.ts and scenes/stageMask.test.ts cover 1%/50%, open introduction, stale release, swap through open, strict 10→11 s boundary, one paid opening and latest retry. Use one wall clock even under heat. Run geometry.mjs for actual pixels, movement, fade, camera FILE and REC, ≤3 onsets/s, unchanged 1×. Repeat LC-T2 with §4.
+
+### §2 [ ] S2.1 · Launch and custom bars · independent · LC-T3,7,12
+Invoke the `ponytail` skill (full) before writing code.
+- Own director.ts, setlist.ts and ui/{SetList,Autopilot}.tsx. Keep app.ts and Overlay.tsx free for §1. Use one Director-derived badge and popover status per design §4, selected versus running name, start/stop, new/starter, manual override, authored row, resolved target, elapsed/source and actionable waits. Preserve priorities, shortcuts and legacy storage. Explain 64 bars ≈88 s at 174 BPM.
+- Provide «Свои такты» in both editors with presets and separate Hold. Vitest library.test.ts and director.test.ts cover LC-T7 invalid edits/imports, safe ×4 arithmetic, last-valid retention, repeated IDs, unavailable target versus skip/wrap/restart and timed priority. Run set.mjs on disarmed, lock/panel, hold, queue, fade, timecode, analysis, visual mute, manual recovery, missing B, and 128/186/256 edit, duplicate, import, reload and runtime. Finish Safe Start in §6.
+
+### §3 [ ] S3.1 · Exact CUE · after §2, serialize app.ts with §1 · LC-T8,9,11
+Invoke the `ponytail` skill (full) before writing code.
+- In app.ts, audio/sync.ts, director.ts and ui/Bpm.tsx with live transport entry implement design §5. Capture heard time once with audible position, generation and transport revision. Show marker, count, unset BPM and disabled reasons. Keep BPM lock, nudge and slope corrections. Reject stale callbacks and phase rewrites. Release on B/Tap, reset, pause, seek, stop or replacement. No persistence, kick or seek.
+- Vitest audio/sync.test.ts and director.test.ts exercise unresolved period, true file crossings, pending line, fade, Hold, fallback acquisition, preset cursor and trust age. Preserve fractional progress except on CUE. At 120 BPM after 185.75 of 186 bars require four more beats. Run cue.mjs through LC-T9 with paused and replaced sources, keyboard and simulated live clock. No re-entry or burst.
+
+### §4 [ ] S4.1 · Effect pacing and intrinsic geometry · after §1 · LC-T1,2,9,10
+Invoke the `ponytail` skill (full) before writing code.
+- In gl/live.ts and ui/Overlay.tsx route local accumulated deltas to motion owners in design §3, research §§1–2. Add ¼–2× FX and reset. Separate Ghost grille/banks, Split aperture, TYPE pages and CHROMA selector from continuing effects. Release content pin on look exit only. Keep Phaser heard deltas separate, actual pose times, busy windows, face selection, safety, presets and Set clock unchanged.
+- Vitest gl/live.test.ts and affected motion tests cover phase continuity, entry/exit clamps and default parity. Run motion.mjs across all listed looks including Echo Skin, Dead Signal, Infernal Echo and Galaxy Trip V3. Check independent rates while held and released, static stage FX and 1× frame gaps. Repeat geometry.mjs and cue.mjs when integrated.
+
+### §5 [ ] S5.1 · Conditional live Return · DSP calibration in hand, serialize shared app/render edits · LC-T5,6,12
+Invoke the `ponytail` skill (full) before writing code.
+- Reuse the local DSP prototype scratchpad/mix-native/side.mjs as audio/liveReturn.ts with createLiveReturn compatible with trial.mjs. Keep calibration with DSP. Preserve native Auto/Mid, sync, post, cuts and zero analysis work when disabled. Follow design §2 in app.ts, scenes/slitVision.ts and existing audio controls only if §7 supports exposure.
+- Vitest audio/liveReturn.test.ts and gl/live.test.ts cover silent, steady and gain-only input, native tie priority, 2 s coalescing, seek/source/mode/analysis invalidation and a single incoming raw/bound permit per generation/event, spent even on veto. Keep visual-only edges separate. Test scene replacement at +0.7 s and muted/busy tails. Run return.mjs and §7 replay. Log raw, accepted, bound, start, cue and admitted pixels separately.
+- Require added matches, no baseline losses, new marked negatives or hard-negative advances, identical repeats and billed p95 ≤5 ms. Inspect hot gain and phase sensitivity explicitly. If unsafe or inconclusive keep the experiment isolated, omit selectable routing and document the failed condition. Ordinary stays default and immediate rollback.
+
+### §6 [ ] S6.1 · Russian live surface and guide · final integration · LC-T2,3,4,9,12
+Invoke the `ponytail` skill (full) before writing code.
+- Audit ui/{Overlay,SetList,Autopilot,Bpm,CameraFrame}.tsx, ui/bar.ts, app.ts warnings and web/index.html language. Finish Safe Start explanation, active blockers, accessible titles and Russian text. Preserve proper names, schema and keys. Extend director.test.ts only for changed status logic.
+- Run guide.mjs for Russian UI audit and isolated captures. Produce OUT/Live-RU.pdf with readable Cyrillic, «Кадр камеры», «Маска сцены», «Сет», launch, timing, pin/release, seek/CUE, stuck row recovery, two real drops and Start-4.json. Verify every click path, page and label against actual available modes. Lead rehearses before delivery. Operator reviews the guide and look.
+
+## §7 Runner contract
+- Lead records integrated SHA, commands, exits and evidence under fresh scratchpad/liveframes/<step>-<sha>/. From web run `npm run lint && npm run typecheck && npm test` for every step, `npm run build` at final integration. Per-step Vitest files above run in this suite.
+- These commands replace the matrix's illustrative paths and flags. Each coder provides WT/scratchpad/live-check/<name>.mjs from their step, including any helper it needs. Lead sets absolute ROOT to main checkout, WT to author worktree, OUT to unique evidence directory and PORT to free localhost port. From integrated web run `ROOT="$ROOT" OUT="$OUT" PORT="$PORT" node "$WT/scratchpad/live-check/$name.mjs"` where name is geometry, set, cue, motion, return or guide. Probe starts and closes Vite from cwd, uses fresh Chrome contexts, mocks marks persistence in memory, blocks devices, asserts failures via exit code, saves JSON, screenshots and frame timing. Cap each browser case at 60 s. Avoid real storage. Re-run all probes at final SHA.
+- Reuse patterns in ROOT/.claude/worktrees/set-editor/scratchpad/set-show/{run,cold}.mjs. Fixtures relative to ROOT/scratchpad/liveframes are live-ru/{Start-4,user-sets-read-only}.json (copy in memory), slit-dual-drop-check/two.wav and live-micron3-start/first82.wav (seek before the return with enough history). Compare real-time audio continuity, billed p95 A/B and gaps. Separate synthetics from real fires.
+- For §5 use agents/audio-dsp/audio_mixes_{music,native,trial}.md §§1–3. From ROOT verify `shasum -a 256 -c scratchpad/liveframes/live-ru/wav.sha256` and frozen markers against spec §4. Export TARGET="$ROOT", SIDECAR=web/src/audio/liveReturn.ts and fresh absolute OUT per case. Run `FPS=60 LEVEL=native node scratchpad/mix-native/trial.mjs` then `node scratchpad/mix-native/compare.mjs scratchpad/mix-music/markers.json "$OUT/summary.json" > "$OUT/scores.json"`. Repeat twice each at 60/30 Hz, plus 60 Hz low/hot/clip. Compare ordered matches by identity in both windows, first, latency, misses, extra, ambiguous, negatives and CPU per block/frame with frozen mix-base-compare, mix-base-30-compare and live-a60. Keep archives separate with fresh shared OUT and `node scratchpad/mix-native/archive.mjs original` then `node scratchpad/mix-native/archive.mjs dj`. Record 19+5 control timing and advances separately.
+
+## Acceptance mapping
+- R1 → CP1/4, LC-T1/2/9/10. R2 → CP2/6, LC-T3/12. R3 → CP6, LC-T4 and operator review.
+- R4 → independent frozen analyses + CP5, LC-T5. R5 → CP5, LC-T5/6/12. R6 → CP2/3, LC-T7/8/9/11. C1–2 → LC-T1/10, C3/5 → LC-T8/11, C4/6 → LC-T12.
+- Hardware routing, actual desk latency, musical judgments and subjective visuals remain unverified locally.
+
+## Gate record
+| Stage | Status | Reviewer | Evidence | Waiver |
+|---|---|---|---|---|
+| S2 skeptic | PASS | architecture-skeptic | challenge_live_controls.md §4, C1–6 closed at design level | — |
+| S3 spike + user | N/A | lead | Existing control and timing extension. The operator requested unchanged artwork. No technical spike needed per skeptic §4. | — |
+| S4 coverage | PASS | test-architect | agents/test-architect/tests_live_controls.md §3 | — |
+| S6 gates + AV QA | UNKNOWN | lead + tester | — | — |
+| S7 user | N/A | lead | Control extension with no new scene. Hardware rehearsal and subjective assessment remain separate. | — |
+
+## §8 Lead record
+Evidence folders are relative to scratchpad/liveframes. Each runner saves its source commit, log and exit code. Integrated runs also store the second parent and tested tree. All web gate runs use §7 with Vitest --maxWorkers=4. The baseline at 5ad87f9 passed lint, typecheck and 1,727 tests (live-controls-baseline). Isolated quiet playback via set-editor/scratchpad/set-show/run.mjs CASE=quiet exited 0 in live-before-quiet with 1,014 draws and a 16.8 ms p95 interval. Two quiet wraps and no fired event. Baseline and prototype comparison methods are in thoughts/spec_live_controls.md §4 and agents/audio-dsp/audio_mixes_trial.md §§1–3. The lead repeated the prototype at both cadences in live-a60 and live-a30.
