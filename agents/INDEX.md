@@ -2,6 +2,12 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/architecture-skeptic/challenge_live_controls.md` — Six checks on timing, branch ownership, mask safety and cue state, 2026-12-20.
+
+- `agents/system-designer/design_live_controls.md` — Live override priority, eligible stream events, transport and manual CUE, 2026-12-20.
+
+- `agents/research/research_live_controls.md` — Dec 19–20 scene timing, mask, controls and clock inventory, 2026-12-20.
+
 - `agents/audio-dsp/audio_mixes_native.md` — Blind continuous native stereo replay and consumer audit, 2026-12-20.
 - `agents/audio-dsp/audio_mixes_music.md` — Blind acoustic markers on three donor mixes, 2026-12-20.
 
