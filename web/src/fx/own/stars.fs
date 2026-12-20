@@ -10,13 +10,14 @@
 /*{
     "CATEGORIES": ["Geometry"],
     "CREDIT": "VeeJay Wizard; Stars2D and PolkaDot2D from Brian Sharpe's Wombat (use the code however you wish, credit)",
-    "DESCRIPTION": "A starfield and a polka-dot field in one generator, on a hash grid that scrolls with the bass: hats raise the stars' probability, kicks swell the dots, the bass scrolls the field (Auto-style: reese, wobble under Dubstep), and a drop re-rolls the mode between stars and polka.",
+    "DESCRIPTION": "Stars and polka dots scroll with the bass. Galaxy adds a dust lane and three depths of stars. Probability selects glints that turn with hats and Radius controls the kick's push into the field. A drop changes the foreground from diffraction spikes to discs.",
     "ISFVSN": "2",
     "INPUTS": [
         { "NAME": "mode", "LABEL": "Mode", "TYPE": "long", "DEFAULT": 0, "VALUES": [0, 1], "LABELS": ["Stars", "Polka"] },
         { "NAME": "prob", "LABEL": "Probability", "TYPE": "float", "DEFAULT": 0.18, "MIN": 0, "MAX": 1 },
         { "NAME": "radius", "LABEL": "Radius", "TYPE": "float", "DEFAULT": 0.18, "MIN": 0.02, "MAX": 0.6 },
-        { "NAME": "scroll", "LABEL": "Scroll", "TYPE": "float", "DEFAULT": 0, "MIN": 0, "MAX": 1 }
+        { "NAME": "scroll", "LABEL": "Scroll", "TYPE": "float", "DEFAULT": 0, "MIN": 0, "MAX": 1 },
+        { "NAME": "galaxy", "LABEL": "Galaxy", "TYPE": "bool", "DEFAULT": false }
     ],
     "VJW_BIND": {
         "prob": { "source": "hats", "amount": 1, "attack": 0, "release": 0.1, "min": 0.06, "max": 0.35 },
@@ -73,11 +74,84 @@ float PolkaDot2D(vec2 P, float radius_low, float radius_high) {
 #define SCROLL 3.0
 #define PI 3.14159265
 
+// Interpolate the four neighbouring FAST32 lattice values in parallel.
+float dust(vec2 p) {
+    vec4 g = mod(floor(p).xyxy + vec4(0.0, 0.0, 1.0, 1.0), 71.0) + vec4(26.0, 161.0, 26.0, 161.0);
+    g *= g;
+    vec4 n = fract((g.xzxz * g.yyww) * (1.0 / 951.135664));
+    vec2 f = smoothstep(0.0, 1.0, fract(p));
+    return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y) - 0.5;
+}
+
+vec3 milkyWay(vec2 p) {
+    vec2 q = p * vec2(4.5, 8.0) + 12.5;
+    float sweep = dust(q * 0.58);
+    q += vec2(sweep, 1.8 * sweep);
+    float clouds = 0.0;
+    float weight = 0.64;
+    for (int i = 0; i < 5; ++i) {
+        clouds += weight * dust(q);
+        q = mat2(1.64, 1.23, -1.23, 1.64) * q;
+        weight *= 0.60;
+    }
+    float d = p.y + 0.12 * sweep + 0.062 * sin(5.0 * p.x) + 0.105 * clouds;
+    float arm = exp2(-73.0 * d * d);
+    float rift = d + 0.14 * clouds + 0.018;
+    float veil = 1.0 - 0.89 * exp2(-1250.0 * rift * rift);
+    float gas = exp2(4.4 * clouds);
+    float core = exp2(-6.0 * (p.x - 0.16) * (p.x - 0.16));
+    vec3 cloud = mix(vec3(0.055, 0.24, 0.40), vec3(0.65, 0.32, 0.16),
+                     smoothstep(0.08, 0.98, core + 0.8 * clouds));
+    vec3 glow = vec3(0.044, 0.054, 0.145) * exp2(-14.0 * d * d);
+    return vec3(0.006, 0.010, 0.028) + veil * gas * (glow + arm * cloud * (0.44 + core));
+}
+
+// Keep each star and its diffraction inside its cell, including the hat-driven sway.
+vec3 glints(vec2 p, float depth) {
+    vec4 h = FAST32_hash_2D_Cell(floor(p));
+    float threshold = 0.84 * h.w * h.w;
+    float hats = smoothstep(threshold, threshold + 0.16, prob);
+    vec2 v = fract(p) - 0.5 + (h.xy - 0.5) * 0.50;
+    v.y += (h.x - 0.5) * 0.09 * hats;
+    float r2 = dot(v, v);
+    float power = h.z * h.z * h.z;
+    float size = mix(0.050, 0.022, depth) * (0.58 + power);
+    float light = 2.4 * exp2(-r2 / (size * size));
+    light += 0.30 * exp2(-100.0 * r2);
+    if (mode == 1) {
+        light += 0.28 * (1.0 - smoothstep(0.002, 0.006, r2));
+    } else {
+        float angle = 0.22 + 0.76 * hats + 0.32 * h.y;
+        vec2 axis = vec2(cos(angle), sin(angle));
+        vec2 crosshair = abs(vec2(dot(v, axis), dot(v, vec2(-axis.y, axis.x))));
+        float spike = min(crosshair.x, crosshair.y);
+        light += 2.4 * power * exp2(-spike * spike * 16000.0 - r2 * 83.0);
+    }
+    vec3 tint = mix(vec3(0.40, 0.69, 1.0), vec3(1.0, 0.68, 0.32), smoothstep(0.43, 0.69, h.w));
+    return tint * light * (0.06 + 1.85 * power) * (1.0 - smoothstep(0.026, 0.042, r2));
+}
+
+vec3 stellarField(vec2 p) {
+    float kick = max(0.0, radius - 0.06);
+    // Audio offsets stay bounded even after hours of playback.
+    vec2 travel = vec2(0.026 * TIME + 0.09 * scroll, 0.037 * sin(TIME * 0.32));
+    vec2 sky = p - vec2(0.046 * sin(0.16 * TIME), travel.y * 0.35);
+    vec3 col = milkyWay(sky);
+    float farStars = Stars2D((p - travel * 0.23) * 64.0, 0.78, DIMNESS, 7.4);
+    col += vec3(0.54, 0.73, 1.0) * farStars * (0.26 + exp2(-25.0 * sky.y * sky.y));
+    col += 0.56 * glints((p * (1.0 - 0.027 * kick) - travel * 0.62) * 23.0, 0.0);
+    col += glints((p * (1.0 - 0.104 * kick) - travel * 1.65) * 6.4, 1.0);
+    return col;
+}
+
 void main() {
     float ar = RENDERSIZE.x / RENDERSIZE.y;
     vec2 p = (vec2(isf_FragNormCoord.x * ar, isf_FragNormCoord.y) - vec2(0.0, TIME * SCROLL * scroll)) * SCALE;
     vec3 col;
-    if (mode == 1) { // polka: one hue per cell, the dots swell on the kicks
+    if (galaxy) {
+        vec2 view = (isf_FragNormCoord - 0.5) * vec2(ar, 1.0);
+        col = stellarField(mat2(0.91, -0.415, 0.415, 0.91) * view);
+    } else if (mode == 1) { // polka: one hue per cell, the dots swell on the kicks
         float v = PolkaDot2D(p, 0.5 * radius, radius);
         col = (0.5 + 0.5 * cos(2.0 * PI * (FAST32_hash_2D_Cell(floor(p)).x + vec3(0.0, 0.33, 0.67)))) * v;
     } else { // stars: warm white, the hats raise their probability

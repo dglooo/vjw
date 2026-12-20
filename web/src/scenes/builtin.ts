@@ -614,10 +614,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     v: 1, id: 'builtin:stars', name: 'Stars', star: true, // Auto: reese (scroll; wobble under Dubstep)
     layers: [{
       gen: {
-        ref: 'own/stars',
+        ref: 'own/stars', values: { galaxy: true },
         bind: {
-          prob: { source: 'hats', amount: 1, attack: 0, release: 0.1, min: 0.06, max: 0.35 }, // hats pop the stars
-          radius: { source: 'kick', amount: 1, attack: 0, release: 0.1, min: 0.06, max: 0.3 }, // a kick swells the dots
+          prob: { source: 'hats', amount: 1, attack: 0, release: 0.1, min: 0.06, max: 0.35 }, // hats turn the diffraction spikes
+          radius: { source: 'kick', amount: 1, attack: 0, release: 0.1, min: 0.06, max: 0.3 }, // kick pushes into the foreground
           scroll: { source: 'reese', amount: 1, attack: 0, release: 0.3, min: 0, max: 0.3 }, // the bass scrolls the field (Auto-style's one)
           mode: { source: 'drop', amount: 1, attack: 0, release: 1.5, min: 0, max: 1 }, // the drop re-rolls stars ↔ polka
         },
