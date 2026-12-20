@@ -89,6 +89,9 @@ function setSource(next: AudioNode, source: UiSnapshot['source'], nextStream: Me
   next.connect(hub)
   node = next
   stream = nextStream
+  stream?.getAudioTracks()[0]?.addEventListener('ended', () => {
+    if (stream === nextStream) store.patch({ source: null }) // a disconnected line cannot hold a live CUE
+  }, { once: true })
   // A file is heard base + output latency after it is processed, and T1 shows its onsets only then: its REC audio
   // waits as long, so a take keeps the picture on the sound. Line-in is shown on arrival: no delay.
   // ponytail: read once per source. outputLatency reads 0 until the output has run ~0.3 s, so a file dropped before

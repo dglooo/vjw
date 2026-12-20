@@ -5,6 +5,7 @@
 import type { Onset } from './onset'
 import type { TempoReading, TempoSource } from './tempo'
 
+export interface CuePoint { generation: number; revision: number; heard: number; position: number }
 export interface Sync {
   bpm: number // 0 = none
   beat: number // continuous: floor = beat index, fract = phase
@@ -14,7 +15,7 @@ export interface Sync {
 export const ZERO_SYNC: Sync = { bpm: 0, beat: 0, bar: 0, confidence: 0 }
 /** A scene's beat envelope: 1 on the beat, decaying to ~0 by the next, × confidence (unsure → energy-only, design S2). */
 export const pulse = (s: Sync, k = 4) => (1 - (s.beat - Math.floor(s.beat))) ** k * s.confidence
-export interface SyncControls { tap(t: number): void; double(): void; halve(): void; nudge(ms: number): void; downbeat(t: number): void; setManual(bpm: number): void }
+export interface SyncControls { tap(t: number): void; double(t?: number): void; halve(t?: number): void; nudge(ms: number): void; downbeat(t: number): void; setManual(bpm: number, t?: number): void }
 export interface SyncOpts {
   lead: number // s: the grid is shown this far ahead of the audio clock (calibration; nudge() moves it)
   phaseGain: number // share of an onset's phase error corrected at once
@@ -39,12 +40,16 @@ const TAP_GAP = 2 // s: a longer pause starts a new tap count
 const TAPS = 4 // intervals in the tap median
 const MANUAL_TAPS = 4 // a manual lock takes the tap tempo from this many taps on (fewer: a stray T moves nothing)
 
-export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncControls & { at(audioNow: number): Sync; feed(o: Onset): void; seek(): void; manual(): number } {
+export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncControls & {
+  at(audioNow: number): Sync; feed(o: Onset): void; seek(): void; manual(): number
+  cue(point: CuePoint): number; point(): CuePoint | null; release(): void
+} {
   const o = { ...DEFAULTS, ...opts }
   const out: Sync = { ...ZERO_SYNC } // at() returns this object every call
+  let point: CuePoint | null = null
   let period = 0 // s; 0 = no grid
   let anchor = 0 // time of beat `anchorBeat`, s
-  let anchorBeat = 0 // integer beat count, continuous across corrections and re-locks
+  let anchorBeat = 0 // beat count, continuous across corrections and re-locks
   let lead = o.lead
   let downbeatOffset = 0
   let conf = 0 // target; the output is smoothed
@@ -68,12 +73,23 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
     anchor = timeOf(n)
     anchorBeat = n
   }
+  // On an explicit first beat, change only the slope. This includes the instant between frames.
+  function changePeriod(next: number, t: number) {
+    if (point && period) {
+      anchorBeat = beatAt(t + lead)
+      anchor = t + lead
+    } else if (period) rebase(t)
+    period = next
+  }
   /** A new grid on (bpm, beat time `at`), numbered on from the old one. */
-  function lock(bpm: number, at: number, confidence: number) {
+  function lock(bpm: number, at: number, confidence: number, t = now) {
     const n = period ? Math.round(beatAt(at)) : 0
-    period = 60 / bpm
-    anchor = at
-    anchorBeat = lastFix = n
+    if (point) changePeriod(60 / bpm, t)
+    else {
+      period = 60 / bpm
+      anchor = at
+      anchorBeat = lastFix = n
+    }
     lastHit = Math.max(lastHit, at)
     conf = confidence
     pending = weakSince = null // a tap is news too: any weak streak counts from here
@@ -101,9 +117,8 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
     }
     if (Math.abs(p / period / 0.75 - 1) < PARTNER) return // DnB's two-step reads its ⅔ lag (174 → 116) for long stretches
     if (rephase && Math.abs(p / period - 1) < MERGE) return lock(60 / p, r.anchor, r.confidence) // the new spot's phase
-    if (Math.abs(p / period - 1) < MERGE && Math.abs(phase(r, period, anchor)) <= TOL) {
-      rebase(t)
-      period += (p - period) * MERGE_GAIN
+    if (Math.abs(p / period - 1) < MERGE && (point || Math.abs(phase(r, period, anchor)) <= TOL)) {
+      changePeriod(period + (p - period) * MERGE_GAIN, t)
       conf = r.confidence
       pending = null
       return
@@ -116,12 +131,30 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
   }
 
   return {
+    point: () => point,
+    release() {
+      point = null
+    },
+    cue(mark) {
+      const previous = period ? (beatAt(mark.heard + lead) - downbeatOffset) / 4 : 0
+      point = mark
+      now = mark.heard
+      anchor = now + lead
+      anchorBeat = lastFix = downbeatOffset = 0
+      rephase = false
+      pending = null
+      taps = []
+      if (held) smooth = 1
+      else if (conf < LOCK) period = smooth = 0
+      return previous
+    },
     /** A file's seek or resume: the music's phase moved, its tempo did not. The grid hides (confidence 0) and keeps
      *  its tempo; the first confident reading at that tempo (any octave, any phase) re-anchors it, without the
      *  relockBeats wait. A fresh lock would take the source's reading as it is: 116 in a two-step (the ⅔ lag).
      *  ponytail: hidden until the source reads our tempo family; outside the DnB range a two-step groove reads 116 for
      *  8 s and more (Kanine 58–68 s). A comb phase at the kept tempo (tempo.ts update()'s, for a given bpm) if it bites. */
     seek() {
+      point = null
       conf = smooth = 0
       pending = null
       rephase = true
@@ -132,6 +165,8 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
       const b = beatAt(on.t)
       const n = Math.round(b)
       if (Math.abs(b - n) > TOL) return // off the grid: hats, the other track; readings decide about those
+      lastHit = Math.max(lastHit, on.t)
+      if (point) return
       const err = (b - n) * period
       anchor = timeOf(n) + err * o.phaseGain // rebased onto this beat
       anchorBeat = n
@@ -139,7 +174,6 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
         period += (err * o.periodGain) / (n - lastFix) // 1 BPM of error would otherwise drift a beat a minute
         lastFix = n
       }
-      lastHit = Math.max(lastHit, on.t)
     },
     at(audioNow) {
       now = Math.max(now, audioNow)
@@ -151,7 +185,7 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
       if (!period) return ZERO_SYNC
       const bar = 4 * period
       const idle = (audioNow - lastHit) / bar // bars without an onset on the grid
-      if (idle > o.holdBars && !held) {
+      if (idle > o.holdBars && !held && !point) {
         period = conf = smooth = downbeatOffset = 0 // the next lock counts beats from 0
         pending = null
         return ZERO_SYNC
@@ -168,6 +202,7 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
       return out
     },
     tap(t) {
+      point = null
       now = Math.max(now, t)
       if (t - (taps.at(-1) ?? -Infinity) > TAP_GAP) taps = []
       taps.push(t)
@@ -179,22 +214,21 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
       if (held) held = Math.round(bpm * 10) / 10
       lock(held || bpm, t, 1)
     },
-    double() {
+    double(t = now) {
       if (!period) return
-      rebase(now)
-      period /= 2
+      changePeriod(period / 2, t)
       held *= 2
     },
-    halve() {
+    halve(t = now) {
       if (!period) return
-      rebase(now)
-      period *= 2
+      changePeriod(period * 2, t)
       held /= 2
     },
     nudge(ms) {
       lead -= ms / 1000 // +ms: the grid comes later. Not the anchor: the PLL would pull it back within a few beats.
     },
     downbeat(t) {
+      if (point) return
       now = Math.max(now, t)
       if (period) downbeatOffset = ((Math.round(beatAt(t + lead)) % 4) + 4) % 4 // round: a press just before the 1 marks it
     },
@@ -206,12 +240,12 @@ export function createSync(source: TempoSource, opts?: Partial<SyncOpts>): SyncC
      *  ponytail: a two-step's phase can sit half a beat off either way: its kicks fit the off-beat grid too, for the PLL
      *  and for the source's comb (Sili's cold lock turns off-beat on a 174 reading at 44 s). T fixes it by hand; a
      *  snare-weighted phase (snares on 2 and 4) if it bites. */
-    setManual(bpm) {
+    setManual(bpm, t = now) {
       if (bpm === held) return
       held = bpm
       if (!bpm) return
-      lock(bpm, period ? timeOf(Math.round(beatAt(now))) : Math.max(0, now), 1)
-      rephase = true
+      lock(bpm, period ? timeOf(Math.round(beatAt(now))) : Math.max(0, t), 1, t)
+      rephase = !point
     },
     manual: () => held,
   }

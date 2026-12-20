@@ -16,7 +16,7 @@ import { Analysis } from './Analysis'
 import { AutoChip } from './Autopilot'
 import { audioSummary, inputLabel, press } from './bar'
 import { CameraFrame } from './CameraFrame'
-import { Bpm } from './Bpm'
+import { Bpm, Cue } from './Bpm'
 import { AllowClips, ClipsFolder } from './Clips'
 import { Midi } from './Midi'
 import { Icon, Pop } from './Pop'
@@ -405,22 +405,21 @@ export function Overlay() {
           <span>{badge(s)}</span>
         </div>
       </div>
-      {(s.gazeActive || s.source?.kind === 'file') && (
-        <div className={shown || frame ? 'bar transport' : 'bar transport hidden'} onPointerUp={release} onKeyDown={own}>
-          {s.gazeActive && (
-            <div className="group gaze" role="group" aria-label="Gaze">
-              <button title="Change eyes · Hold V and press + or −" onClick={() => stepGaze(1)}>
-                Eyes · {gazeFaces[s.gazeFace]} <span>V ±</span>
-              </button>
-              <i className="sep" />
-              <button aria-label="Auto on drop" aria-pressed={s.gazeAuto} onClick={() => store.patch({ gazeAuto: !s.gazeAuto })}>
-                Auto on drop · {s.gazeAuto ? 'On' : 'Off'}
-              </button>
-            </div>
-          )}
-          {s.source?.kind === 'file' && <Transport />}
-        </div>
-      )}
+      <div className={shown || frame ? 'bar transport' : 'bar transport hidden'} onPointerUp={release} onKeyDown={own}>
+        {s.gazeActive && (
+          <div className="group gaze" role="group" aria-label="Gaze">
+            <button title="Change eyes · Hold V and press + or −" onClick={() => stepGaze(1)}>
+              Eyes · {gazeFaces[s.gazeFace]} <span>V ±</span>
+            </button>
+            <i className="sep" />
+            <button aria-label="Auto on drop" aria-pressed={s.gazeAuto} onClick={() => store.patch({ gazeAuto: !s.gazeAuto })}>
+              Auto on drop · {s.gazeAuto ? 'On' : 'Off'}
+            </button>
+          </div>
+        )}
+        {s.source?.kind === 'file' && <Transport />}
+        <Cue />
+      </div>
       {d && (
         <div className="debug">
           {(['l', 'r'] as const).map((ch) => (

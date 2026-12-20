@@ -108,6 +108,7 @@ let playLive = cam.live, playPts = store.getSnapshot().camPoints // the camera a
 const playlist = () => library.playlist((playLive = cam.live), (playPts = store.getSnapshot().camPoints))
 const manual = { ...store.getSnapshot().autopilot, mode: 'off' as const, presets: 0 }
 const director = createDirector(playlist(), {
+  marked: () => !!sync.point(),
   confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive, playPts),
   auto: () => safeStart ? manual : store.getSnapshot().autopilot,
   presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1),
@@ -331,15 +332,16 @@ addEventListener('keydown', (e) => {
       break
     }
     case 'KeyT':
+      resetCue()
       sync.tap(heard())
       keepManual()
       break
     case 'BracketLeft':
-      sync.halve()
+      sync.halve(heard())
       keepManual()
       break
     case 'BracketRight':
-      sync.double()
+      sync.double(heard())
       keepManual()
       break
     case 'Comma':
@@ -349,6 +351,7 @@ addEventListener('keydown', (e) => {
       sync.nudge(NUDGE_MS)
       break
     case 'KeyB':
+      resetCue()
       sync.downbeat(heard())
       break
     case 'KeyM':
@@ -466,7 +469,7 @@ const history = createHistory() // the analysis screen's record (ui/Analysis.tsx
 const settings = createSettings(localStorage, ctx.sampleRate) // vjw.audio: the user's sens, the preset pick
 // The manual BPM lock (user 2026-11-20): the stored BPM holds the grid's tempo until cleared (sync.ts setManual).
 // T, [ and ] move a held one in the sync; it is stored back, so a reload keeps it.
-const applyManual = () => sync.setManual(settings.get().bpm ?? 0)
+const applyManual = () => sync.setManual(settings.get().bpm ?? 0, sync.point() ? heard() : undefined)
 applyManual()
 settings.onChange(applyManual)
 function keepManual() {
@@ -543,20 +546,88 @@ let dropAt = -Infinity
 // R2 counts the drop cut's shot from it), and the intro hold's start (Rec 4: the first loud frame of a start)
 let kickAt: number | undefined
 const intro = createIntro()
-// The file transport: a seek or a resume moves the music's phase under the grid, not its tempo. The tempo source drops
-// the onsets before it (and settles its ODF), the grid hides and re-anchors on the first confident reading at its tempo.
-// A seek also lands in another section of the track: the arrangement restarts its section for a second (arrange.ts
-// SEEK). A pause needs nothing: the paused element feeds digital silence, so PAUSE reads it as on line-in.
-const regrid = () => {
-  tempo.seek(ctx.currentTime) // the worklet's clock, which stamps the ODF and the onsets
-  sync.seek()
+// The same player survives file changes. Only a pending play or seek on the current input
+// may regrid it. A late completion after another CUE cannot move the new first beat.
+let source = store.getSnapshot().source
+let generation = 0
+let revision = 0
+let liveStart = 0
+type Transport = { generation: number; revision: number }
+let resuming: Transport | null = null
+let seeking: Transport | null = null
+const pending = () => ({ generation, revision })
+let changedAt = 0
+
+function cueDisabled() {
+  if (!source) return 'Выберите вход или файл'
+  if (ctx.state !== 'running') return 'Запустите звук'
+  if (source.kind === 'device') return ''
+  if (seeking || player.seeking) return 'Дождитесь конца перемотки'
+  if (player.paused || player.ended) return 'Возобновите воспроизведение'
+  return resuming || player.readyState < 2 ? 'Дождитесь начала трека' : ''
 }
-player.addEventListener('play', regrid)
-player.addEventListener('seeked', () => {
-  regrid()
-  arrangement.seek(performance.now() / 1000) // f.time's clock
-  intro.seek() // not from its start any more: no intro hold
+
+export function resetCue() {
+  sync.release()
+  store.patch({ cuePosition: null, cueBeat: null, cueDisabled: cueDisabled() })
+}
+
+export function markCue() {
+  const blocked = cueDisabled()
+  if (blocked) return store.patch({ cueDisabled: blocked })
+  const t = heard()
+  const position = source?.kind === 'file'
+    ? player.currentTime - Math.max(0, ctx.currentTime - t) * player.playbackRate
+    : t - liveStart
+  changedAt = performance.now()
+  const point = { generation, revision: ++revision, heard: t, position: Math.max(0, position) }
+  const previousBar = sync.cue(point)
+  director.rebase(changedAt / 1000, previousBar, !!sync.manual())
+  store.patch({ cuePosition: point.position, cueBeat: sync.at(t).bpm ? 0 : null })
+}
+
+store.subscribe(() => {
+  const next = store.getSnapshot().source
+  if (next === source) return
+  source = next
+  generation++
+  changedAt = performance.now()
+  liveStart = next?.kind === 'device' ? heard() : 0
+  resuming = next?.kind === 'file' ? pending() : null
+  seeking = null
+  resetCue()
+})
+const status = () => store.patch({ cueDisabled: cueDisabled() })
+ctx.addEventListener('statechange', status)
+player.addEventListener('loadeddata', status)
+player.addEventListener('pause', e => {
+  if (source?.kind !== 'file' || !player.paused || e.timeStamp < changedAt) return
+  resuming = pending()
+  resetCue()
+})
+player.addEventListener('seeking', e => {
+  if (source?.kind !== 'file' || e.timeStamp < changedAt) return
+  seeking = pending()
+  resetCue()
+})
+function regrid(token: Transport | null) {
+  if (!token || token.generation !== generation || token.revision !== revision) return false
+  tempo.seek(ctx.currentTime) // the worklet clock stamps the ODF and onsets
+  sync.seek()
+  return true
+}
+player.addEventListener('play', e => {
+  if (player.paused || e.timeStamp < changedAt || !regrid(resuming)) return
+  resuming = null
+  status()
+})
+player.addEventListener('seeked', e => {
+  if (player.seeking || e.timeStamp < changedAt || !regrid(seeking)) return
+  seeking = null
+  arrangement.seek(performance.now() / 1000)
+  intro.seek()
   director.intro(null)
+  status()
 })
 // energy.ts's 30 Hz–16 kHz log grid: the first band at/above 4 kHz; `high` = the sum of those bands (S5.3).
 const highStart = Math.ceil((BAND_COUNT * Math.log(4000 / 30)) / Math.log(16000 / 30))
@@ -700,6 +771,10 @@ function frame(now: number) {
     sync.feed(o)
   }
   f.sync = sync.at(t)
+  if (sync.point()) {
+    const beat = f.sync.bpm ? Math.max(0, Math.floor(f.sync.beat)) : null
+    if (store.getSnapshot().cueBeat !== beat) store.patch({ cueBeat: beat })
+  }
   lastHeard = t
   if (DEBUG) {
     if (!f.sync.bpm) {
