@@ -259,8 +259,13 @@ describe("C7 '*': a look knob follows the vs3 scene on stage", () => {
     send(0, 0xb0, 21, 0)
     stage('builtin:vs3-limitless', layer('native/tunnel', 'native/vs3-limitless'))
     send(0, 0xb0, 21, 127)
+    expect(calls.param).toEqual([]) // still choosing bindings, no controller dispatch
+    midi.setLearn(false)
+    send(0, 0xb0, 21, 127)
+    midi.setLearn(true)
     midi.arm({ ...STAR, input: 'heat', lo: 0, hi: 1, node: 0 }) // on Limitless: its fx 0; CC 22 takes heat over
     send(0, 0xb0, 22, 0)
+    midi.setLearn(false)
     send(0, 0xb0, 21, 64) // CC 21 lost it
     stage('builtin:vs3-ink', layer('native/vs3-ink'))
     send(0, 0xb0, 22, 127)
