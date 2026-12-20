@@ -117,7 +117,7 @@ vec4 renderMain() {
 
     // Three routed tracks with doglegs, solder pads and a travelling copper charge.
     float run = abs(fract(along / period) - 0.5);
-    float lane = u - 0.16 - clamp(0.25 - run, 0.0, 0.096);
+    float lane = u - 0.16 - clamp(0.25 + 0.054 * syn_HighLevel - run, 0.0, 0.096);
     float wire = min(abs(lane), min(abs(lane - 0.036), abs(lane + 0.036)));
     float pad = length(vec2(lane, run - 0.116));
     float signal = 0.5 + 0.5 * cos(4.0 * along + travel * 2.0);
