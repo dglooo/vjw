@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react'
 import { programStatus } from '../app'
 import { compatible, MAX_MS, MAX_POINTS, MAX_SPEED, MIN_SPEED, sources, targets, TICKS_PER_BAR, type Target, type Track } from '../automation'
 import type { Fragment } from '../composition'
 import { store } from '../store'
 import { editPoint, type EditablePoint } from './automationEdit'
 
-export const mapName = {
+const mapName = {
   eyeOrbit: 'Вращение глаз', phaserDepth: 'Искажение Phaser', scanlines: 'Строки развёртки', vignette: 'Виньетка',
 }
 const sourceName = { hats: 'Хэты', kick: 'Бочка', snare: 'Малый барабан', fixed: 'Постоянно', off: 'Выкл.' }
@@ -53,7 +53,7 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
   const target = selected && eligible.includes(selected) ? selected : eligible[0]
   const track = fragment.maps?.[target]
   const unit = track?.unit ?? newUnit
-  const point = track?.points.find(p => p.at === selectedAt) ?? track?.points[0]
+  const point: EditablePoint | undefined = track?.points.find(p => p.at === selectedAt) ?? track?.points[0]
   const tickMax = fragment.bars * TICKS_PER_BAR - 1
   const range = (u: Track['unit']) => u === 'ms' ? MAX_MS : Math.min(tickMax, Number.MAX_SAFE_INTEGER)
   const last = Math.max(0, ...eligible.map(t => fragment.maps?.[t]?.unit === 'ms' ? fragment.maps[t]!.points.at(-1)?.at ?? 0 : 0))
@@ -185,7 +185,7 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
       }}>{sources.map(source => <option value={source} key={source}>{sourceName[source]}</option>)}</select></label>
       <NumberEdit label="Сила, %" min={0} max={100} step={1} value={Number((point.amount * 100).toFixed(6))}
         change={amount => save(target, unit, point.at, { ...point, amount: amount / 100 })} />
-      {'speed' in point && <NumberEdit label="Скорость, об/с" value={point.speed} min={MIN_SPEED} max={MAX_SPEED} step={.01}
+      {typeof point.speed === 'number' && <NumberEdit label="Скорость, об/с" value={point.speed} min={MIN_SPEED} max={MAX_SPEED} step={.01}
         change={speed => save(target, unit, point.at, { ...point, speed })} />}
       <button onClick={() => save(target, unit, point.at)}>Удалить точку</button>
     </fieldset>}
