@@ -1,4 +1,14 @@
+import { store } from '../store'
 import { smooth } from './flight'
+
+// A live choice, independent of preset values and the motion clock.
+export const gazeFaces = ['Woman', 'Man']
+export function stepGaze(step: 1 | -1 | 'drop') {
+  const { gazeActive, gazeAuto, gazeFace } = store.getSnapshot()
+  if (!gazeActive || (step === 'drop' && !gazeAuto)) return
+  const n = gazeFaces.length
+  store.patch({ gazeFace: (gazeFace + (step === -1 ? -1 : 1) + n) % n })
+}
 
 // Change shutter banks only when their gap is zero. The asymmetric glance is
 // timed in seconds on a real drop, in beats during the unprompted phrase.

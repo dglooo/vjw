@@ -2,6 +2,7 @@
 // SLIT VISION · Gaze. Original shader and generated portrait, VeeJay Wizard.
 precision highp float;
 uniform sampler2D uPlate;
+uniform bool uMan;
 uniform vec2 uRes;
 uniform vec4 uInk;
 uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uBass;
@@ -12,6 +13,11 @@ out vec4 outColor;
 
 const vec2 size = vec2(1942., 809.);
 float photo(vec2 p, float lod) {
+  // Register both prints to the same camera and gaze centres, including macro shots.
+  if (uMan) {
+    vec2 source = vec2(979.5 + (p.x - 981.) * (526.5 / 526.), p.y - 2.);
+    return textureLod(uPlate, source / vec2(1944., 809.), lod).r;
+  }
   return textureLod(uPlate, p / size, lod).r;
 }
 
@@ -22,6 +28,10 @@ vec2 eye(vec2 p, vec2 centre, float inward, vec2 face) {
   float x = q.x * inward;
   float upper = -54. + .00214 * (x + 20.) * (x + 20.);
   float lower = 114. - x*x * mix(.00196, .00083, smoothstep(-150., 130., x));
+  if (uMan) {
+    upper = -47. + .002 * (x + 22.) * (x + 22.);
+    lower = 118. - x*x * mix(.00114, .00094, smoothstep(-150., 130., x));
+  }
   float lid = min(q.y - upper, lower - q.y);
   float inside = smoothstep(-2., 4., lid) * (1. - smoothstep(181., 211., abs(x)));
   if (inside <= 0.) return face;
@@ -31,12 +41,14 @@ vec2 eye(vec2 p, vec2 centre, float inward, vec2 face) {
   q.y += 4. * sin(uTime * 1.7) + 6. * abs(uLook);
   float z = sqrt(max(0., 246.*246. - dot(q, q)));
   vec2 iris = vec2(cos(yaw) * q.x - sin(yaw) * z, q.y);
+  if (uMan) iris *= 110. / 114.;
   float r = length(iris);
   // Sample real radial fibres from the unoccluded hemisphere. The pupil
   // dilates inside a fixed limbus. The corneal reflection travels less than the iris.
   float pupil = 28. + 6. * uBass + 1.5 * sin(uTime);
   vec2 uv = iris / max(r, 1.) * mix(32., 106., clamp((r - pupil) / (105. - pupil), 0., 1.));
   uv.y = abs(uv.y);
+  if (uMan) uv *= 114. / 110.;
   float fibres = photo(centre + uv, .35);
   float edge = smoothstep(pupil - 2., pupil + 1., r);
   float ring = 1. - smoothstep(88., 110., r);
@@ -48,8 +60,8 @@ vec2 eye(vec2 p, vec2 centre, float inward, vec2 face) {
   vec2 white = mix(vec2(.83 + .034 * z / 246.), face, smoothstep(117., 172., abs(x)));
   vec2 globe = mix(tissue, white, smoothstep(104., 117., r));
   globe *= falloff;
-  vec2 spot = q - vec2(3. + 121. * yaw, -32.);
-  vec2 box = abs(spot) - vec2(15., 7.);
+  vec2 spot = q - vec2(121. * yaw, 0.) - (uMan ? vec2(-1., -29.) : vec2(3., -32.));
+  vec2 box = abs(spot) - (uMan ? vec2(21., 6.) : vec2(15., 7.));
   float glint = 1. - smoothstep(-1., 2., max(box.x, box.y));
   glint += .37 * exp(-length(spot) * .058) + .87 * (1. - smoothstep(2., 4., length(spot + vec2(25., -5.))));
   return mix(face, globe + glint, inside);

@@ -4,7 +4,7 @@
 
 - `agents/tester/test_report_camera_frames.md` — Camera frame editor, S6 independent AV evidence and release decision, 2026-12-20.
 
-- `agents/research/_adhoc/rave_references_2026-12-20.md` — User concert films, 88 timecoded frames and five ordered scenes, 2026-12-20. See the local `scratchpad/liveframes/VeeJay-Showcase/README.md` for clips 01–10, the shared mask, SLIT VISION presets and the Gaze portrait prompt.
+- `agents/research/_adhoc/rave_references_2026-12-20.md` — User concert films, 88 timecoded frames and five ordered scenes, 2026-12-20. See the local `scratchpad/liveframes/VeeJay-Showcase/README.md` for clips 01–11, the shared mask, SLIT VISION presets, Gaze Duo controls and both portrait prompts.
 
 - `agents/planner/plan_camera_frames.md` — Approved camera inspector implementation, Chrome checks and gate record, 2026-12-20.
 
@@ -115,7 +115,7 @@
 - `agents/architecture-skeptic/skeptic_rave_lasers.md` — skeptic on the Rave Lasers design (2026-11-15): 1 HIGH (shared flick blanks 1-beam emitters → cage strobes), 6 MED (cost basis, drop bench, layer clock, tone-map crossings, burst gate slot, exit fade), 4 LOW. Current.
 - `agents/test-architect/matrix_rave_lasers.md` — Rave Lasers test strategy + matrix (2026-11-15, 46 tests; S3 spike minimum marked; bench holds the drop via climax-unbound doc). Current.
 - `agents/planner/plan_rave_lasers.md` — Rave Lasers build plan (2026-11-15, 88 lines): S5.1–S5.4 from the user-approved spike, M, S6, S7; lead rulings LR-1..LR-4; gate record. Current.
-- `agents/backlog.md` — user feature backlog (2026-11-16): TD gaps (MIDI, video source, text layer, Three.js 3D, WebGPU, Syphon/Spout/NDI, mapping, set list, transitions, OSC), track recognition on line-in, Rekordbox capture, audio player, animals, next-project shaders. Current.
+- `agents/backlog.md` — User feature backlog. Updated 2026-12-20 with more SLIT VISION Gaze portraits. Includes the original TD gaps, track recognition, Rekordbox capture, audio player, animals and next-project shaders.
 - `agents/hardening.md` — reliability-debt ledger for Tier S (fast) ships (2026-11-16): one line per scene with what is not proven. Current.
 - `agents/planner/plan_amen_shatter.md` — Amen Shatter build plan (2026-11-15, 88 lines): S5.1 merge-ready on the spike branch, M, S5.2 running-pass rows, S5.3 stills guards, S6, S7; LR-1..LR-8 + lead rulings 2026-11-15; gate record. Current.
 - `agents/planner/plan_gpu3d.md` — GPU3D build plan (2026-11-16, 604 lines; 20 parts joined): 5 CPs / 23 steps (CP1 particles TF, CP2 WebGPU splat, CP3 2D fluid, CP4 model incl. S4.1 merge of S1-T, CP5 integration); 83/83 rows owned; LR-1..LR-7 ruled. Current.

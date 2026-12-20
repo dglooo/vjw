@@ -4,10 +4,12 @@ import { cam, camPts, pts } from '../camera/camera'
 import * as users from '../camera/users'
 import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
+import { store } from '../store'
 import { faceCutsBind } from './faceCutsMotion'
 import plateURL from './slitGaze.png'
+import manURL from './slitGazeMan.png'
 import gazeFS from './slitGaze.frag?raw'
-import { slitGazeMotion } from './slitGazeMotion'
+import { slitGazeMotion, stepGaze } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
 import { slitPatterns, stageMask } from './stageMask'
@@ -34,13 +36,14 @@ export const slitVision: NativeDef = {
     const portrait = fullscreenProgram(gazeFS.replace('// STAGE_CHEVRON', stageChevron))
     const motion = slitVisionMotion(), glance = slitGazeMotion()
     let release: (() => void) | undefined
-    let image: HTMLImageElement | undefined, plate: WebGLTexture | undefined
+    let images: HTMLImageElement[] | undefined
+    let plates: (WebGLTexture | null)[] = []
     return {
       dispose() {
         release?.()
-        if (plate) gl.deleteTexture(plate)
+        plates.forEach(plate => gl.deleteTexture(plate))
       },
-      draw(f, v, _src, _s, blend) {
+      draw(f, v, _src, s, blend) {
         const passage = blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
         const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage)
         const slits = size || stageMask.mode === 'Scene' ? +v.slits : 0
@@ -48,19 +51,29 @@ export const slitVision: NativeDef = {
           release?.()
           release = undefined
           // Only draw can upload. A late decode after disposal owns no GL resource.
-          if (!image) {
-            image = new Image()
-            image.src = plateURL
-          }
-          if (!plate && image.complete && image.naturalWidth) {
-            plate = createTexture(gl, { src: image, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
+          if (!plates.length) {
+            images ??= [plateURL, manURL].map(url => {
+              const image = new Image()
+              image.src = url
+              return image
+            })
+            if (images.every(image => image.complete)) {
+              plates = images.map(src => src.naturalWidth
+                ? createTexture(gl, { src, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
+                : null)
+              images = undefined
+            }
           }
           const gaze = glance(f.dt, f.sync.bpm, +v.drop)
+          // A tile or an edited binding alone cannot advance the stage portrait.
+          if (!size && gaze.trigger && s && s.drop > .25) stepGaze('drop')
+          const face = size ? 0 : store.getSnapshot().gazeFace
+          const plate = plates[face] ?? plates[0] ?? plates[1]
           if (plate) {
             const pattern = gaze.mask === 'fine' ? slitPatterns.fine : gaze.mask === 'bars' ? slitPatterns.bars : slitPatterns.chevron
             const gap = slits * (1 - gaze.open) * (1 + .08 * m.build)
             portrait({
-              uPlate: plate, uRes: [f.width, f.height], uInk: v.ink,
+              uPlate: plate, uMan: plate === plates[1], uRes: [f.width, f.height], uInk: v.ink,
               uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + m.breath,
               uPrint: gaze.print, uContour: +v.contour, uGap: gap, uPattern: pattern, uBass: +v.bass,
             })

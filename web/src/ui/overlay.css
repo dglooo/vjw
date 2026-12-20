@@ -608,6 +608,13 @@
 .bar.transport::before {
   background: linear-gradient(#0000, #0009);
 }
+.bar .gaze button {
+  justify-content: space-between;
+  min-width: 126px;
+}
+.bar .gaze span {
+  color: var(--ink-2);
+}
 .bar.transport > button {
   justify-content: center;
   min-width: 34px;

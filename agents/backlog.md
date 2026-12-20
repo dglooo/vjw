@@ -6,6 +6,7 @@
 - Debt from fast ships lives in `agents/hardening.md`, not here.
 
 ## Freshness
+- 2026-12-20, lead. Added the SLIT VISION Gaze portrait expansion to Queued. See thoughts/spec_veejay_wizard.md §§5–7.
 - 2026-11-16, lead. Code facts: no `requestMIDIAccess` in `web/src`; video only from the camera (`camera/camera.ts`); `MediaRecorder` in `recorder.ts`; LFO sources exist (`bind.ts`); 13 transitions (`editor/blocks.ts:23`); engine = WebGL2 + twgl.js 7 + Butterchurn 3 beta 5, 100 % TypeScript.
 
 ## Order (user 2026-11-16, voice message; transcription read by the lead)
@@ -23,6 +24,7 @@
 - Not in the order, queued separately: the audio player (file transport), the animals rework (the user writes the tasks), shaders from the user's next project.
 
 ## Queued (user asked earlier)
+- [ ] **SLIT VISION / Gaze — more eyes** (user, 2026-12-20). Add a set of distinctive portraits beyond the first two. Explore contrasting looks such as a silver iris with a dark rim, a split-colour iris and a graphic painted eyelid. Calibrate the gaze and lids for each face. Include each pair in manual switching and automatic drop changes. Preview the looks with the mask open, through the narrow shutters and in the one-eye close-up.
 - **NEXT (user 2026-12-16): face + hand point tracking** («фиксация точек … лицо рука — чето такое ща форсится в инете»): hand (21 pts) + face (478 pts) landmarks on the camera, smoothed (One Euro), as binding sources + visuals that stick to them (fingertip lines, pinch, hand particles, face mesh, gestures). Tier 3; research `research_camera_point_tracking_2026-12-16.md`.
 - **NEXT (user 2026-12-16): live reaction hotkeys + MIDI** («хоткеи на отключения на сценах реакция на кик, бейс, снейр, лид + вернуть дефолт + переключать наш, в2, в3 … уметь это мапить в миди»): hotkeys that switch OFF a scene's reaction to `kick`, `bass`, `snare`, `lead` (one key each, toggle), one key «back to default» (all reactions on), keys that switch the analyser ours / vs2 / vs3 (the select exists in the UI), and every one of these MIDI-mappable (pads go through the hotkey path, `midi.ts` KEYS). Builds on the global per-source mute of «Audio clocks + source mute» (b) below. Flash: a re-enabled source must ramp in (I-FL1 / the I-OV1 pattern), never a step. Tier 2–3 after the camera overlay.
 - **WCAG-pair swing limiter for hot vs3 layers** (vs3 engine S8.2, 2026-11-21): the toy limiter caps the per-frame step, not multi-frame swings; scope-like modes (Signal analyzer / lissajous on the raw spectrum / waveform) swing 5–7 pairs/s. Count opposing ≥ .10 swings on the GPU (1×1 state, no readback) and damp when > 3/s. R5 cost to measure. Until then the two Signal presets are dropped.

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { slitGazeMotion } from './slitGazeMotion'
+import { store } from '../store'
+import { slitGazeMotion, stepGaze } from './slitGazeMotion'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 test('Journey follows the grille clock through etched eyes, skin, alternating close-ups and back', () => {
@@ -77,5 +78,39 @@ test('Gaze loops without a drop, swapping banks only in the clear and visiting b
   for (const side of [-1, 1]) {
     expect(phrase.some(m => m.macro === side)).toBe(true)
     expect(phrase.some(m => m.look === side && m.open === 1)).toBe(true)
+  }
+})
+
+test('Gaze shares the current face between live steps and fresh drops only', () => {
+  const motion = slitGazeMotion()
+  const face = () => store.getSnapshot().gazeFace
+  const frames = (n: number, drop: number) => {
+    for (let i = 0; i < n; i++) if (motion(.05, 160, drop).trigger) stepGaze('drop')
+  }
+  try {
+    store.patch({ gazeActive: true })
+    frames(1, 1)
+    expect(face()).toBe(0)
+    store.patch({ gazeAuto: true })
+    frames(90, 1)
+    expect(face()).toBe(0)
+    stepGaze(-1)
+    expect(face()).toBe(1)
+    frames(500, 0)
+    expect(face()).toBe(1)
+    frames(90, 1)
+    expect(face()).toBe(0)
+    stepGaze(1)
+    store.patch({ gazeAuto: false })
+    frames(1, 0)
+    frames(1, 1)
+    expect(face()).toBe(1)
+    store.patch({ gazeActive: false, gazeAuto: true })
+    stepGaze(1)
+    expect(face()).toBe(1)
+    stepGaze('drop')
+    expect(face()).toBe(1)
+  } finally {
+    store.patch({ gazeActive: false, gazeAuto: false, gazeFace: 0 })
   }
 })
