@@ -253,7 +253,7 @@ export function SetMenu() {
                 <span>{snap.setMask ? `${snap.setMask} · Live default ${stageMask.manual}` : `Live mask · ${stageMask.manual}`}</span>
                 {playing.suspended && <span>Manual cut · cue look paused until next entry</span>}
                 {unavailable && <span>{target} unavailable · drop action skipped</span>}
-                {analyser === 'off'} && <span>Analysis off · drop actions paused</span>}
+                {analyser === 'off' && <span>Analysis off · drop actions paused</span>}
                 {snap.muted.includes('drop') && <span>Drop visual source muted · navigation still enabled</span>}
               </div>
             )}
