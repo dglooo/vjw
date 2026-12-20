@@ -632,6 +632,7 @@
   .pop-set {
     position-area: none;
     inset: var(--toolbar-bottom, 54px) auto auto 12px;
+    max-height: calc(100dvh - var(--toolbar-bottom, 54px) - 12px);
     margin: 0;
   }
   .pop-set .cue-fields {
@@ -1058,6 +1059,7 @@
   .pop-mask {
     position-area: none;
     inset: var(--toolbar-bottom, 54px) 12px auto auto;
+    max-height: calc(100dvh - var(--toolbar-bottom, 54px) - 12px);
     margin: 0;
   }
 }

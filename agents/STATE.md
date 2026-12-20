@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 compact** live-guide-3 captured both panel sizes at 25f52eb but the replay used a dirty transport. Isolated fresh live-guide-4 ran both real drops, print margin corrections pending. live-set-3 found 390×680 overflow. live_russian f101d5a constrained menus below measured bar. Full gates and build exit 0. Retest original Set bounds.
 - **2026-12-20 S6.1 overlay** live_russian ba6c384 and d4a86f7 localized warnings and measured toolbar height for close/button access. Full lint, types, 1,760 tests and build exit 0. live-geo-4 and live-motion-ui-4 at 7066847 passed. Next final guide and independent evidence review.
 - **2026-12-20 CP6 frame badge** 65c404a passes full gates + build. live-guide-2 passed M, source and Set, then wrapped toolbar intercepted camera panel Close. live_russian correcting stacking and original warning producer/consumer (ba6c384).
 - **2026-12-20 S6.0 done** live_editor chrome probe live-editor-ui-2 at 6d2a264 passed 1280/1024 after readable dropdown adjustments and native parameter display labels. GLSL specifics and external metadata stay original. Fixing frame counter wording and guide capture timing.
@@ -42,9 +43,10 @@
 - **2026-12-20 S1 DSP results** mix_music froze 20 likely returns, 37 ambiguous and 17 negative markers. mix_native verified 13/13 fired events drove the test Set. Lead matched 8/20 ±.35 s including 0/3 first events and 0/17 marked negatives. No human score. Existing 19 tracks and 5 excerpts re-run. live_map (Sol high) mapping controls. User clarified preserve scene designs, prioritise live freeze of current mask plus dwell while underlying animation plays.
 - **2026-12-20 R6 addition** Operator requested exact durations above 64 bars and manual CUE phase after seeking or tempo changes. Include 186 explicitly. No edits to their existing three Sets. Frozen marker file 76e35b6f. Auto/Mid compared 8/20 proxy returns, no first return. Archive tests run at af8272a.
 - **2026-12-20 S1 baseline** af8272a. Lead `TARGET=$PWD OUT=… DIAG=1 node scratchpad/mix-native/run.mjs` exit 0 in scratchpad/liveframes/mix-base. 3/9/1 fires, 5/9/1 visual edges, 3/9/1 test loop advances. User Set 1 first row 64 bars, no drop action, second 16. Three stored Sets backed up privately for comparison. mix_native preparing independent attribution CLI.
-- **2026-12-20 Live S1** mix_native and mix_music (separate Astra high DSP contexts) independently measuring af8272a continuous events and blind structural returns in 2,418.275 s of stereo 44.1 kHz WAVs. Compare only after freeze. Dev process from earlier session no longer listening.
 
 ## TAIL
+
+- **2026-12-20 Live S1** mix_native and mix_music (separate Astra high DSP contexts) independently measuring af8272a continuous events and blind structural returns in 2,418.275 s of stereo 44.1 kHz WAVs. Compare only after freeze. Dev process from earlier session no longer listening.
 
 - **2026-12-20 Live controls S0** Operator wants adjustable geometry, effect pacing and holds, clear launch/recovery for Sets and Russian UX/PDF. Analyse all three new WAVs with two independent specialists and trial a live option. Separate Studio and MIDI bindings are later. See thoughts/spec_live_controls.md §§1–3.
 
