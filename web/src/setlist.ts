@@ -19,7 +19,16 @@ export interface Cue {
 }
 export interface SetList { name: string; cues: Cue[] }
 /** The lengths the Set menu offers, in bars (a file may hold any whole number). */
-export const BARS = [1, 2, 4, 8, 16, 32, 64]
+export const BARS = [1, 2, 4, 8, 16, 32, 64, 128, 256]
+
+const MAX_BARS = Math.floor(Number.MAX_SAFE_INTEGER / 4)
+export const validBars = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_BARS
+
+export function readBars(text: string): number | null {
+  const value = Number(text)
+  return /^\d+$/.test(text) && validBars(value) ? value : null
+}
 
 const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const name = (x: unknown) => x === undefined || (typeof x === 'string' && x !== '')
@@ -33,7 +42,7 @@ function wrong(x: unknown, has?: (id: SceneId) => unknown) {
   if (!rec(x)) return 'not a cue'
   if (typeof x.scene !== 'string' || !x.scene) return 'no scene id'
   if (has && !has(x.scene)) return `scene ${x.scene}: not in the library`
-  if (x.bars !== 'hold' && !(Number.isInteger(x.bars) && (x.bars as number) >= 1)) return `bars ${JSON.stringify(x.bars)}: a whole number ≥ 1 or "hold"`
+  if (x.bars !== 'hold' && !validBars(x.bars)) return `bars ${JSON.stringify(x.bars)}: a whole number ≥ 1 or "hold"`
   if (!name(x.preset)) return 'preset: not a name'
   if (!name(x.transition)) return 'transition: not an id'
   for (const k of ['text', 'analysis']) if (x[k] !== undefined && typeof x[k] !== 'boolean') return `${k} ${JSON.stringify(x[k])}: true, false or absent`

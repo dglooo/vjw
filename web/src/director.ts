@@ -5,7 +5,7 @@
 import { SILENT_RMS } from './audio/arrange'
 import type { Sync } from './audio/sync'
 import type { SceneId } from './doc'
-import { recipeKey, type Cue } from './setlist'
+import { recipeKey, validBars, type Cue } from './setlist'
 
 /** The playlist's shot length (user 2026-11-21: «очень быстро щёлкается … два раза по 64 такта»): `bars` on the grid
  *  (while unsure, timed at cueBpm), `seconds` on the clock (while confident, on the next bar line), `off`: no timed
@@ -13,13 +13,14 @@ import { recipeKey, type Cue } from './setlist'
  *  autopilot's phrase, bars (one of AUTO_PRESETS; 0: off, the default), user 2026-12-16 («автоматизации на
  *  переключение этих кастомных сцен в рамках VS3»): the scene on stage steps to its next preset as ↓ does. */
 export interface Autopilot { mode: 'bars' | 'seconds' | 'off'; bars: number; seconds: number; presets: number }
-export const AUTO_BARS = [8, 16, 32, 64, 128]
+export const AUTO_BARS = [8, 16, 32, 64, 128, 256]
+export const FALLBACK_BPM = 174
 export const AUTO_PRESETS = [8, 16]
 export const AUTO_SECONDS = [30, 60, 90, 120, 180] // the quick picks; any of SECONDS_RANGE in steps of 5 is typed
 export const SECONDS_RANGE = [10, 600] as const
 export const AUTOPILOT: Autopilot = { mode: 'bars', bars: 128, seconds: 180, presets: 0 } // 128 bars: two 64s, ≈ 2:57 at 174 BPM
 
-/** A stored or typed setting, repaired (the trust boundary): an unknown mode or a bar count off AUTO_BARS (presets: off
+/** A stored or typed setting, repaired (the trust boundary): an unknown mode or invalid bar count (presets: off
  *  AUTO_PRESETS) takes the default's; seconds are rounded to a step of 5 inside SECONDS_RANGE (not a number: the
  *  default's). */
 export function parseAutopilot(x: unknown): Autopilot {
@@ -27,7 +28,7 @@ export function parseAutopilot(x: unknown): Autopilot {
   const s = o.seconds
   return {
     mode: o.mode === 'bars' || o.mode === 'seconds' || o.mode === 'off' ? o.mode : AUTOPILOT.mode,
-    bars: AUTO_BARS.includes(o.bars as number) ? (o.bars as number) : AUTOPILOT.bars,
+    bars: validBars(o.bars) ? o.bars : AUTOPILOT.bars,
     seconds: typeof s === 'number' && Number.isFinite(s) ? Math.min(SECONDS_RANGE[1], Math.max(SECONDS_RANGE[0], Math.round(s / 5) * 5)) : AUTOPILOT.seconds,
     presets: AUTO_PRESETS.includes(o.presets as number) ? (o.presets as number) : AUTOPILOT.presets,
   }
@@ -35,6 +36,15 @@ export function parseAutopilot(x: unknown): Autopilot {
 
 export interface Shot { from: SceneId; to: SceneId | null; mix: number }
 export type EntryReason = 'arm' | 'manual' | 'jump' | 'timecode' | 'timer' | 'drop'
+interface CueDestination { of: Cue; row: number; restart: boolean }
+interface CueStatus {
+  phase: 'starting' | 'queued' | 'timecode' | 'hold' | 'fade' | 'ready'
+  next: CueDestination
+  timecode: CueDestination | null
+  queued: CueDestination | null
+  drop: CueDestination | 'unavailable' | null
+  skipped: readonly number[]
+}
 export interface Director {
   /** Only the current frame's fired edge with outgoing analysis enabled, before visual gain or mute. */
   update(now: number, sync: Sync, eligibleFire?: boolean): Shot; next(): void; prev(): void; setHold(on: boolean): void
@@ -64,6 +74,8 @@ export interface Director {
     index: number; of: Cue; left: number; at: number; sure: boolean; jump: Cue | null
     authoredIndex: number; authoredCount: number; reason: EntryReason | null; suspended: boolean; automated: boolean; waitsForTime: boolean
   } | null
+  /** Operator readout, sampled by the overlay. Destinations use authored row indices. */
+  cueStatus(): CueStatus | null
   /** The switches so far (←/→, a cue, a jump, the autopilot; not a cut): each a fade, or none to the scene on stage.
    *  A new count is a new cue (app.ts: its preset and switches). */
   switches(): number
@@ -93,7 +105,7 @@ export interface DirectorOpts {
 }
 
 const DEFAULTS: DirectorOpts = {
-  auto: () => AUTOPILOT, barsTransition: 1, confidentTheta: 0.6, confidentBars: 2, fallbackTransition: 2, cueBpm: 174,
+  auto: () => AUTOPILOT, barsTransition: 1, confidentTheta: 0.6, confidentBars: 2, fallbackTransition: 2, cueBpm: FALLBACK_BPM,
   presetCount: () => 0, stepPreset: () => {},
 }
 /** knob (dsp_phrase_grid_2026-12-13 Rec 4): the intro's longest hold, bars. The 6 marked DnB intros run 32–48 bars (2–3
@@ -139,6 +151,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   let sure = false // the bar rule holds (as of the last update)
   let cues: readonly Cue[] | null = null // the armed set's: `playlist` holds their scenes and `cur` the cue on stage
   let rows: number[] = [] // playable → authored indices, for the badge
+  let skipped: number[] = []
   let authoredCount = 0
   let recipe = ''
   let automated = false // the Set owns the preset choices
@@ -194,7 +207,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   }
 
   function dropTarget() {
-    if (!cues || waitsForTime()) return -1
+    if (!cues) return -1
     const action = cues[cur].onDrop
     if (!action) return -1
     return action === 'next' ? away(1) : cues.findIndex((c) => c.id === action.cueId)
@@ -264,7 +277,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         const timed = !cues && a.mode === 'seconds' // the playlist on the clock
         const n = length()
         const secs = timed ? a.seconds : n * barS
-        const target = fire ? dropTarget() : -1
+        const target = fire && !waitsForTime() ? dropTarget() : -1
         if (target >= 0) begin(target, 0, now, line, 'drop')
         else if (introEnd !== null && !cues) {
           // The intro: on time at its end, sure or not (the bar phase is a guess before the first drop's R1)
@@ -348,6 +361,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       authoredCount = all.length
       const playable = new Set(next)
       rows = all.flatMap((c, i) => playable.has(c) ? [i] : [])
+      skipped = all.flatMap((c, i) => playable.has(c) ? [] : [i])
       automated = all.some((c) => c.id !== undefined || c.onDrop !== undefined || c.mask !== undefined || c.stageFx !== undefined)
       const key = recipeKey(all, rows)
       if (cues && recipe !== key) veto = true
@@ -376,6 +390,19 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const at = played()
       return { index: cur, of: cues[cur], left: left(length(), at), at, sure, jump: jumpTo,
         authoredIndex: rows[cur], authoredCount, reason, suspended, automated, waitsForTime: !!waitsForTime() }
+    },
+    cueStatus() {
+      if (!cues) return null
+      const target = (index: number): CueDestination => ({ of: cues![index], row: rows[index], restart: index === cur })
+      const drop = dropTarget()
+      const queued = jumpTo ? cues.indexOf(jumpTo) : -1
+      const timecode = waitsForTime() ? target((cur + 1) % cues.length) : null
+      return {
+        phase: enter ? 'starting' : queued >= 0 ? 'queued' : timecode ? 'timecode' : hold ? 'hold' : shot.to ? 'fade' : 'ready',
+        next: target(away(1)), timecode, queued: queued < 0 ? null : target(queued),
+        drop: drop >= 0 ? target(drop) : cues[cur].onDrop ? 'unavailable' : null,
+        skipped,
+      }
     },
     switches() {
       return switches
