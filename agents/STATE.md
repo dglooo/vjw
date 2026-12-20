@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework milk-vovan-geiss-bass-with-flover-feedback-mix-2** b3ed342 Gold petal filigree on dark feedback. MilkDrop author and license unaffected. scratchpad/studio/rw-out-milk-vovan-geiss-bass-with-flover-feedback-mix-2 warm billed p95 3.53 ms at 960×540. rw-check-milk-vovan-geiss-bass-with-flover-feedback-mix-2 lint, types and 1850 tests green.
+- **2026-12-21 RW Stars and Deeper** rw_stars 79b5218 adds default-off galaxy mode for the marked preset. Probe Text DJ too. rw_deeper (Astra high) targeting V1 only, flags preserved.
 - **2026-12-21 Rework milk-mig-085** 6af23a6 Paired silk waves with cooling feedback preserve the shape through quiet sections. scratchpad/studio/rw-out-milk-mig-085 warm billed p95 4.45 ms at 960×540. rw-check-milk-mig-085 lint, types and 1850 tests green.
 - **2026-12-21 RW Flover / Fluid** rw_flover b3ed342 returned gold feedback rosette. rw_fluid (Astra high) updates own/domain-warp for builtin:fluid only. Keep Demo Fluid untouched.
 - **2026-12-21 Rework milk-mig-049** 1b89ba1 Two-color moving apertures and controlled fading afterimages, credits retained. scratchpad/studio/rw-out-milk-mig-049 warm billed p95 3.29 ms at 960×540. rw-check-milk-mig-049 lint, types and 1850 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 RW Echo and DJ Inside** rw_echo b9d1d96 returns 123 meridians and new sculpted features. Measure camera off and synthetic. rw_inside (Astra high) reworks the background after the Swarm merge c6f6422.
 - **2026-12-21 Rework swarm** eab751d Counterflow bounded particles. Second metric with DJ Inside synthetic camera, before its dedicated pass. scratchpad/studio/rw-out-swarm warm billed p95 3.92/7.72 ms at 960×540. rw-check-swarm lint, types and 1848 tests green.
 - **2026-12-21 RW Swarm / Portal** rw_swarm eab751d returns bounded trails in two currents. Lead testing both Swarm and the DJ mask. rw_portal (Astra high) targets HDR-only depth respecting the original Portal twin.
-- **2026-12-21 Rework shrouded** 459785b Mirrored ink folds with gold edges occupy the inner stage from startup. scratchpad/studio/rw-out-shrouded warm billed p95 3.87 ms at 960×540. rw-check-shrouded lint, types and 1848 tests green.
-- **2026-12-21 RW Shrouded / Echo Skin** rw_shrouded 459785b ink fold candidate, checking. rw_echo (Astra high) improving portrait depth and transfer. Off and synthetic camera proof planned.
 
 ## TAIL
+
+- **2026-12-21 Rework shrouded** 459785b Mirrored ink folds with gold edges occupy the inner stage from startup. scratchpad/studio/rw-out-shrouded warm billed p95 3.87 ms at 960×540. rw-check-shrouded lint, types and 1848 tests green.
+
+- **2026-12-21 RW Shrouded / Echo Skin** rw_shrouded 459785b ink fold candidate, checking. rw_echo (Astra high) improving portrait depth and transfer. Off and synthetic camera proof planned.
 
 - **2026-12-21 Rework primitiv-logik** b146b8d Staggered chrome silhouettes now hold most of four beats with free-running fallback. scratchpad/studio/rw-out-primitiv-logik warm billed p95 3.28 ms at 960×540. rw-check-primitiv-logik lint, types and 1848 tests green.
 

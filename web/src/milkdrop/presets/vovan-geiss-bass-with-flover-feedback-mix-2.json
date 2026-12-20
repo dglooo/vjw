@@ -11,19 +11,19 @@
       "decay": 0.975,
       "echo_orient": 3,
       "wave_mode": 2,
-      "modwavealphabyvolume": 1,
+      "modwavealphabyvolume": 0,
       "wave_brighten": 0,
       "wrap": 0,
-      "darken_center": 1,
-      "wave_a": 0.001,
+      "darken_center": 0,
+      "wave_a": 0,
       "wave_scale": 0.625,
       "wave_smoothing": 0,
       "modwavealphastart": 0,
       "modwavealphaend": 0,
       "warpanimspeed": 0.01,
       "fshader": 0.7,
-      "zoom": 1.046,
-      "warp": 0.01,
+      "zoom": 1.019,
+      "warp": 0,
       "sx": 0.99999,
       "wave_r": 0.5,
       "wave_y": 0.47,
@@ -37,7 +37,7 @@
     "shapes": [
       {
         "baseVals": {
-          "enabled": 1,
+          "enabled": 0,
           "sides": 44,
           "textured": 1,
           "rad": 0.80814,
@@ -110,10 +110,10 @@
         "point_eqs_eel": ""
       }
     ],
-    "init_eqs_eel": "",
-    "frame_eqs_eel": "wave_r = wave_r*x*bass*1000000 + 0.400*( 0.60*sin(0.933*time) + 0.40*sin(1.045*time) );\nwave_g = wave_g*200000*treb/x + 0.400*( 0.60*sin(0.900*time) + 0.40*sin(0.956*time) );\nwave_b = wave_b +0.400*( 0.60*sin(0.910*time) + 0.40*sin(0.920*time) );\nzoom = zoom + 0.023*( 0.60*sin(0.339*time) + 0.40*sin(0.276*time) );\nq=rot/5 + 0.030*( 0.60*sin(0.381*time) + 0.40*sin(0.579*time) );\ncx = cx + 0.070*( 0.60*sin(0.374*time) + 0.40*sin(0.294*time) );\ncy = cy + 0.070*( 0.60*sin(0.393*time) + 0.40*sin(0.223*time) );\nzoom=zoom+0.013*(0.60*sin(0.33*time)+0.40*sin(0276*time));\nx=x+100;",
-    "pixel_eqs_eel": "zoom=zoom-max(0.001,(bass-1.2))*sin(time*1.4+rad*6);\nzoom=zoom+0.07*sin(rad*25+time*2.5);",
-    "warp": " shader_body { \n  vec4 tmpvar_1;\n  tmpvar_1.w = 1.0;\n  tmpvar_1.xyz = (texture (sampler_main, uv).xyz - 0.005);\n  ret = tmpvar_1.xyz;\n }",
-    "comp": " shader_body { \n  vec4 tmpvar_1;\n  tmpvar_1.w = 1.0;\n  tmpvar_1.xyz = (texture (sampler_main, uv).xyz * 1.333);\n  ret = tmpvar_1.xyz;\n }"
+    "init_eqs_eel": "bloom=0; twist=0;",
+    "frame_eqs_eel": "bloom=0.85*bloom+0.15*min(2,max(0,bass_att));\ntwist=0.89*twist+0.11*min(2,max(0,mid_att));\nq1=bloom;\nq2=twist;\nzoom=zoom+0.009*bloom+0.004*sin(0.339*time);\nrot=0.009*sin(0.381*time)+0.006*twist;",
+    "pixel_eqs_eel": "zoom=zoom+0.009*sin(rad*25+time*2.5);\nrot=rot+0.013*sin(rad*6-time*1.4);",
+    "warp": "shader_body {\n  vec2 p = (2.0 * uv_orig - 1.0) * resolution / min(resolution.x, resolution.y);\n  float r = length(p) / (0.96 + 0.067*q1 + 0.035*sin(time*0.77));\n  float a = atan(p.y, p.x + 0.000001) + 0.105*time;\n  float sweep = a - 1.26*r + 0.12*sin(4.0*r - 0.53*time) + 0.13*q2*r;\n  float fold = 5.5*sweep;\n  float leaf = length(vec2((r-0.66)*1.93, 1.17*sin(fold)));\n  float curl = length(vec2((r-0.42)*2.84, 1.22*cos(fold + 0.39*sin(time*0.67+r*4.0))));\n  float crown = length(vec2((r-0.185)*8.2, 1.35*sin(11.0*(a+1.3*r))));\n  vec3 d = vec3(leaf, curl, crown);\n  vec3 w = max(vec3(0.012, 0.016, 0.035), fwidth(d)*0.73);\n  vec3 rim = (d-1.0)/w;\n  vec3 glint = 0.69 + 0.31*cos(vec3(29.0, 35.0, 57.0)*r - 1.3*time + 3.0*a);\n  vec3 line = glint/(1.0 + rim*rim);\n  float gold = max(max(line.x, line.y), line.z);\n  float braid = 0.062*sin(72.0*r + 2.0*time + 11.0*sweep);\n  vec3 vein = (abs(d-0.78) - abs(braid))/w;\n  vec3 thread = 1.0/(1.0 + vein*vein);\n  float lace = max(thread.x, max(thread.y, 0.68*thread.z));\n  float eye = (r-0.064)*185.0;\n  gold = max(gold, 0.87/(1.0 + eye*eye));\n  float trail = texture(sampler_main, uv).r;\n  float echo = max(max(gold, 0.54*lace), 0.915*trail - 0.007);\n  ret = vec3(echo, gold, lace) * smoothstep(0.042,0.06,r);\n}",
+    "comp": "shader_body {\n  vec3 ink = texture(sampler_main, uv).rgb;\n  vec2 split = (uv-0.5)*0.009;\n  float ember = texture(sampler_main, uv-split).r;\n  vec3 trails = vec3(0.52, 0.235, 0.045)*ink.r*ink.r;\n  vec3 gold = vec3(0.92, 0.70, 0.31)*ink.g + vec3(0.61, 0.36, 0.105)*ink.b;\n  ret = min(vec3(1.0,0.96,0.78), trails + gold + vec3(0.19, 0.038, 0.008)*ember);\n}"
   }
 }
