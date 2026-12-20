@@ -539,3 +539,11 @@
     grid-column: 1 / -1;
   }
 }
+
+.shader > .stack > header {
+  flex-wrap: wrap;
+}
+
+.shader > .stack > header > b {
+  min-width: 0;
+}

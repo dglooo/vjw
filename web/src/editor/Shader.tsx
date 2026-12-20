@@ -62,6 +62,7 @@ const EXAMPLES = new Map(
     .map(([path, src]) => [path.slice('./shaders/'.length, -'.glsl'.length).replace(/-/g, ' '), src] as const)
     .sort(([a], [b]) => a.localeCompare(b)),
 )
+const MODE_LABELS = new Map([['Classic fragment', 'Фрагментный шейдер'], ['Multipass', 'Многопроходный'], ['GPU particle scene', 'Частицы GPU']])
 const NEW = MODES.get('Classic fragment')!
 const REST_MS = 700 // knob: typing compiles once the keys rest this long (the friends' value)
 /** A comment's `Credit: …` in the code: the node's credit (an example's names its authors and licence). */
@@ -74,13 +75,13 @@ const label = (name: string) => name[0].toUpperCase() + name.slice(1)
 const AI_KEY = 'vjw.ai' // the remote AI's `{ token, room }` (shaderfile.ts aiSettings): this browser's only (never in the build); G connects whenever it opens
 type Link = 'wait' | 'on' | 'refused' | 'replaced'
 const LINK: Record<Link | 'off', string> = {
-  off: 'off (paste the token from the server once, then Connect)',
-  wait: 'connecting…',
-  on: 'connected: the AI can push code into this editor',
-  refused: 'refused: a wrong token, a full relay, or no relay on the server',
-  replaced: 'another tab in this room took the connection',
+  off: 'выключен. Вставьте токен сервера и нажмите «Подключить»',
+  wait: 'подключение…',
+  on: 'подключён. ИИ может отправлять код в редактор',
+  refused: 'подключение отклонено. Проверьте токен и доступность сервера',
+  replaced: 'подключение перешло к другой вкладке в этой комнате',
 }
-const BAD_ROOM = 'a room code is 1 to 16 letters a–z or digits'
+const BAD_ROOM = 'код комнаты содержит от 1 до 16 символов a–z или цифр'
 const STILL_MS = 1500 // knob: the AI channel's still, this long after a good compile (the picture has moved by then)
 const STILL_W = 640 // px: its width at most
 const NO_STILL = 'Playing (no still: the app drew no frame; is its tab in view?)'
@@ -309,15 +310,15 @@ function Open({ id }: { id: SceneId }) {
       (t) => {
         const { code, meta } = readShader(t)
         load(code, meta.author === 'AI' ? 'AI' : 'user')
-        say(null, 'Import', `Imported ${name}`)
+        say(null, 'Импорт', `Загружено «${name}»`)
       },
-      (e: unknown) => say(String(e), 'Import', ''),
+      (e: unknown) => say(String(e), 'Импорт', ''),
     )
   /** The code as `<name>.glsl` into the downloads (the button: the scene's name; the AI's export: its name). */
   const exportFile = (name = doc.name) => {
     const file = `${safeName(name) || 'shader'}.glsl`
     download(file, writeShader(whole.current, { name, author: author.current, date: new Date().toISOString(), source: library.get(id)?.name }), 'text/plain')
-    say(null, 'Export', `Exported ${file}`)
+    say(null, 'Экспорт', `Скачано «${file}»`)
     return file
   }
   const listFiles = () => void fetch('/__ai/list').then((r) => r.json()).then((r: { files?: string[] }) => setFiles(r.files ?? []), () => {})
@@ -360,7 +361,7 @@ function Open({ id }: { id: SceneId }) {
         if (name && !library.get(id)) live(id).doc.name = name.replace(/\s+/g, ' ').trim().slice(0, 200) // names the draft: Save as… offers it
         const errors = await load(code, 'AI', at)
         if (!errors) return { ok: false, error: 'a newer edit replaced this code before it compiled' }
-        if (errors.length) return { ok: false, errors, status: 'The last good shader keeps playing.' }
+        if (errors.length) return { ok: false, errors, status: 'Продолжает работать последний успешно собранный шейдер.' }
         aiRev = edit.rev()
         await sleep(STILL_MS)
         const png = wantStill ? await shot() : null
@@ -468,15 +469,15 @@ function Open({ id }: { id: SceneId }) {
     const at = `${import.meta.env.BASE_URL}__ai/`
     const es = new EventSource(`${at}events?token=${encodeURIComponent(remote.token)}&room=${remote.room}`) // an EventSource sends no header
     const post = (r: object) => fetch(`${at}result`, { method: 'POST', headers: { authorization: `Bearer ${remote.token}`, 'content-type': 'application/json' }, body: JSON.stringify(r) })
-    const stop = (l: 'refused' | 'replaced') => (setLink(l), setNote({ text: `Remote AI: ${LINK[l]}`, err: true }))
-    es.onopen = () => (setLink('on'), setNote({ text: 'Remote AI connected', err: false })) // over a refusal's note, which stays
+    const stop = (l: 'refused' | 'replaced') => (setLink(l), setNote({ text: `Удалённый ИИ: ${LINK[l]}`, err: true }))
+    es.onopen = () => (setLink('on'), setNote({ text: 'Удалённый ИИ подключён', err: false })) // over a refusal's note, which stays
     es.onerror = () => (es.readyState === EventSource.CLOSED ? stop('refused') : setLink('wait')) // CONNECTING: it retries by itself
     es.addEventListener('replaced', () => (es.close(), stop('replaced'))) // else both tabs would take it back in turn
     es.onmessage = (e: MessageEvent<string>) => void answer(JSON.parse(e.data)).then(post).catch(() => {}) // a lost answer: the relay's wait ends the call
     return () => es.close()
   }, [remote])
   /** The room field's code, folded as the relay reads it; undefined (and a note) when it is not one. */
-  const roomOf = () => roomCode(roomField.current!.value) ?? void setNote({ text: `Remote AI: ${BAD_ROOM}`, err: true })
+  const roomOf = () => roomCode(roomField.current!.value) ?? void setNote({ text: `Удалённый ИИ: ${BAD_ROOM}`, err: true })
   const connect = () => {
     const token = tokenField.current!.value.trim()
     if (!token) return
@@ -491,8 +492,8 @@ function Open({ id }: { id: SceneId }) {
     const room = roomOf()
     if (room)
       navigator.clipboard.writeText(room).then(
-        () => setNote({ text: `Room code ${room} copied: give it to your AI as VJW_ROOM`, err: false }),
-        (e: unknown) => setNote({ text: `Copy: ${String(e)}`, err: true }),
+        () => setNote({ text: `Код комнаты ${room} скопирован. Передайте его ИИ как VJW_ROOM`, err: false }),
+        (e: unknown) => setNote({ text: `Копирование: ${String(e)}`, err: true }),
       )
   }
   const disconnect = () => setRemote({ ...remote, on: false }) // this opening only: the token stays, the next G connects
@@ -508,11 +509,11 @@ function Open({ id }: { id: SceneId }) {
       const demo = night && await (await import('../world/night')).nightShift()
       if (store.getSnapshot().edited !== id || !store.getSnapshot().shader) return
       const ok = demo ? panel.addWorld(demo.spec, new Map([[demo.spec.assets[0], new Blob([demo.bytes])]])) : panel.addWorld()
-      if (!ok) return say('Remove a layer first.', 'Add World', '')
+      if (!ok) return say('Сначала удалите один слой.', 'Добавление World', '')
       setEye(undefined)
       showWorld(true)
     } catch (e) {
-      say(String(e), 'Add World', '')
+      say(String(e), 'Добавление World', '')
     } finally {
       setStarting(false)
     }
@@ -552,6 +553,8 @@ function Open({ id }: { id: SceneId }) {
   return (
     <div
       className={inWorld ? 'shader world-open' : 'shader'}
+      role="region"
+      aria-label={inWorld ? 'Редактор World' : 'Редактор шейдера'}
       onChange={e => { if (inWorld && e.target instanceof HTMLSelectElement) e.target.blur() }}
       onKeyDown={keys}
       onPointerUp={(e) => {
@@ -568,64 +571,64 @@ function Open({ id }: { id: SceneId }) {
     >
       <aside className="stack">
         <header className="world-nav">
-          {recover && <button onClick={recoverWorld}>Recover World draft</button>}
+          {recover && <button onClick={recoverWorld}>Восстановить черновик World</button>}
           {world < 0 ? <>
             <button disabled={starting || doc.layers.length >= LAYERS_MAX} onClick={() => addWorld(false)}>+ World</button>
             <button disabled={starting || doc.layers.length >= LAYERS_MAX} onClick={() => addWorld(true)}>
-              {starting ? 'Loading…' : 'Night Shift'}
+              {starting ? 'Загрузка…' : 'Night Shift'}
             </button>
           </> : <>
-            {toys.length ? <button aria-pressed={!inWorld} onClick={() => showWorld(false)}>Shader</button>
-              : <button onClick={() => director.cut(edit.newShader(NEW).id)}>New shader</button>}
+            {toys.length ? <button aria-pressed={!inWorld} onClick={() => showWorld(false)}>Шейдер</button>
+              : <button onClick={() => director.cut(edit.newShader(NEW).id)}>Новый шейдер</button>}
             <button aria-pressed={inWorld} onClick={() => { setEye(undefined); showWorld(true) }}>World</button>
           </>}
           {inWorld && <>
-            <button onClick={edits.undo}>Undo</button>
-            <button onClick={edits.redo}>Redo</button>
-            <button onClick={close}>Close</button>
+            <button onClick={edits.undo}>Отменить</button>
+            <button onClick={edits.redo}>Повторить</button>
+            <button onClick={close}>Закрыть</button>
           </>}
         </header>
         <header className="shader-tools">
-          <b title={doc.name}>Shader · {doc.name}</b>
+          <b title={doc.name}>Шейдер · {doc.name}</b>
           {toys.length > 0 && (
-            <select className="target" aria-label="Layer" title="The layer whose shader this edits" value={layer} onChange={(e) => target(+e.target.value)}>
+            <select className="target" aria-label="Слой" title="Выбрать слой, чей шейдер открыт в редакторе" value={layer} onChange={(e) => target(+e.target.value)}>
               {toys.map((i) => (
                 <option key={i} value={i}>
-                  {`Layer ${i + 1}${doc.layers[i].name ? ` · ${doc.layers[i].name}` : ''}`}
+                  {`Слой ${i + 1}${doc.layers[i].name ? ` · ${doc.layers[i].name}` : ''}`}
                 </option>
               ))}
             </select>
           )}
           <select
-            aria-label="Load an example"
+            aria-label="Загрузить пример шейдера"
             value=""
             onChange={(e) => void load(MODES.get(e.target.value) ?? EXAMPLES.get(e.target.value)!, 'user')}
           >
             <option value="" disabled>
-              Examples…
+              Примеры…
             </option>
-            {([['New', MODES], ['Examples', EXAMPLES]] as const).map(([group, m]) => (
+            {([['Шаблоны', MODES], ['Примеры', EXAMPLES]] as const).map(([group, m]) => (
               <optgroup key={group} label={group}>
                 {[...m.keys()].map((n) => (
-                  <option key={n}>{n}</option>
+                  <option key={n} value={n}>{MODE_LABELS.get(n) ?? n}</option>
                 ))}
               </optgroup>
             ))}
           </select>
           <button title="Cmd/Ctrl+Enter" onClick={() => run()}>
-            Run
+            Запустить
           </button>
           <button title="Esc · G" onClick={close}>
-            Close
+            Закрыть
           </button>
         </header>
         <SceneHead id={id} say={say}>
           {!inWorld && <>
-          <button title="Download the code as a .glsl file" onClick={() => exportFile()}>
-            Export
+          <button title="Скачать код в файле .glsl" onClick={() => exportFile()}>
+            Экспорт
           </button>
-          <button title="Load a .glsl file (or drop one here)" onClick={() => file.current!.click()}>
-            Import
+          <button title="Открыть файл .glsl. Его также можно перетащить сюда" onClick={() => file.current!.click()}>
+            Импорт
           </button>
           <input
             ref={file}
@@ -640,14 +643,14 @@ function Open({ id }: { id: SceneId }) {
           />
           {import.meta.env.DEV && (
             <select
-              aria-label="Import an AI file"
-              title="web/user-shaders/: the AI's exports"
+              aria-label="Открыть файл от ИИ"
+              title="Шейдеры от ИИ в web/user-shaders/"
               value=""
               onFocus={listFiles}
               onChange={(e) => void importText(e.target.value, fetch(`/__ai/file?name=${encodeURIComponent(e.target.value)}`).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`)))))}
             >
               <option value="" disabled>
-                AI files…
+                Файлы ИИ…
               </option>
               {files.map((f) => (
                 <option key={f} value={f}>
@@ -659,17 +662,17 @@ function Open({ id }: { id: SceneId }) {
           </>}
         </SceneHead>
         {!import.meta.env.DEV && (
-          <header className="remote" title={`Remote AI: ${LINK[shown]}`}>
-            <i className={`led ${shown}`} role="img" aria-label={`Remote AI: ${LINK[shown]}`} />
-            <span>Remote AI</span>
-            <input ref={tokenField} type="password" aria-label="Remote AI token" placeholder="token" autoComplete="off" spellCheck={false} defaultValue={remote.token} hidden={linked} />
-            <span>room</span>
+          <header className="remote" title={`Удалённый ИИ: ${LINK[shown]}`}>
+            <i className={`led ${shown}`} role="img" aria-label={`Удалённый ИИ: ${LINK[shown]}`} />
+            <span>Удалённый ИИ</span>
+            <input ref={tokenField} type="password" aria-label="Токен удалённого ИИ" placeholder="Токен" autoComplete="off" spellCheck={false} defaultValue={remote.token} hidden={linked} />
+            <span>Комната</span>
             <input
               ref={roomField}
               className="room"
-              aria-label="Remote AI room code"
-              title="This browser's room code (made on the first Connect): read it to your AI, or give it as VJW_ROOM"
-              placeholder="auto"
+              aria-label="Код комнаты удалённого ИИ"
+              title="Код этой комнаты появится при первом подключении. Передайте его ИИ как VJW_ROOM"
+              placeholder="Авто"
               autoComplete="off"
               spellCheck={false}
               maxLength={16}
@@ -677,11 +680,11 @@ function Open({ id }: { id: SceneId }) {
               readOnly={linked}
             />
             {remote.room && (
-              <button title="Copy the room code" onClick={copyRoom}>
-                Copy
+              <button title="Скопировать код комнаты" onClick={copyRoom}>
+                Копировать
               </button>
             )}
-            <button onClick={linked ? disconnect : connect}>{linked ? 'Disconnect' : 'Connect'}</button>
+            <button onClick={linked ? disconnect : connect}>{linked ? 'Отключить' : 'Подключить'}</button>
           </header>
         )}
         {note && (
@@ -696,15 +699,15 @@ function Open({ id }: { id: SceneId }) {
             const on = lit.includes(t), seen = peek === t.name
             return (
               <Fragment key={t.line}>
-                <button className={on ? 'on' : undefined} aria-pressed={on} title={`From line ${t.line}`} onClick={() => show(t.line, true)}>
+                <button className={on ? 'on' : undefined} aria-pressed={on} title={`Со строки ${t.line}`} onClick={() => show(t.line, true)}>
                   {label(t.name)}
                 </button>
                 {t.name.length === 1 && (
                   <button
                     className={seen ? 'eye on' : 'eye'}
                     aria-pressed={seen}
-                    aria-label={`Show buffer ${t.name} on the stage`}
-                    title={seen ? "Back to the layer's picture" : `Buffer ${t.name} on the stage, in place of the layer's picture`}
+                    aria-label={`Показать буфер ${t.name} на сцене`}
+                    title={seen ? "Вернуть изображение слоя" : `Показать буфер ${t.name} вместо изображения слоя`}
                     onClick={() => setEye(seen ? undefined : { id, layer, buf: t.name })}
                   >
                     <svg viewBox="0 0 16 10" width="16" height="10" aria-hidden="true">
@@ -716,20 +719,20 @@ function Open({ id }: { id: SceneId }) {
               </Fragment>
             )
           })}
-          <select aria-label="Add a section" title="Add a section" value="" onChange={(e) => add(e.target.value)}>
+          <select aria-label="Добавить секцию" title="Добавить секцию" value="" onChange={(e) => add(e.target.value)}>
             <option value="" disabled>
               +
             </option>
             {adds.map((n) => (
               <option key={n} value={n}>
-                {n.length === 1 ? `Buffer ${n}` : label(n)}
+                {n.length === 1 ? `Буфер ${n}` : label(n)}
               </option>
             ))}
           </select>
         </div>
         {one && (
-          <header className="chans" title="What this pass reads on iChannel0-3: its // @channelN lines">
-            <span>Channels</span>
+          <header className="chans" title="Источники iChannel0–3 в строках // @channelN этого прохода">
+            <span>Каналы</span>
             {(splitToy(one.text, new Map()).passes[0]?.channels ?? []).map((src, n) => (
               <Pick key={`${one.line} ${n} ${src}`} n={n} src={src} srcs={srcs} set={(s) => pick(n, s)} />
             ))}
@@ -747,7 +750,7 @@ function Open({ id }: { id: SceneId }) {
           <textarea
             key={fresh}
             ref={ta}
-            aria-label="Shader code"
+            aria-label="Код шейдера"
             spellCheck={false}
             autoCapitalize="off"
             autoComplete="off"
@@ -764,7 +767,7 @@ function Open({ id }: { id: SceneId }) {
         </div>
         <pre className={errs?.length ? 'status fail' : 'status'} role="status">
           {errs === null
-            ? 'It plays once the keys rest · Cmd/Ctrl+Enter now · Esc closes'
+            ? 'Запуск после паузы в наборе. Cmd/Ctrl+Enter запускает сразу. Esc закрывает редактор'
             : errs.length
               ? <>
                   {errs.map((x, i) => (
@@ -773,9 +776,9 @@ function Open({ id }: { id: SceneId }) {
                       {'\n'}
                     </span>
                   ))}
-                  The last good shader keeps playing.
+                  Продолжает работать последний успешно собранный шейдер.
                 </>
-              : 'Playing'}
+              : 'Работает'}
           {warns.map((w) => (
             <span key={w.line} className="warn">
               {'\n'}
@@ -804,7 +807,7 @@ function Stats({ id }: { id: SceneId }) {
       const s = statsOf(id, was)
       line = { id, s }
       was = [live(id).limited, engineFrame()]
-      setText(`${s.fps} fps · ${s.gpuMs === null ? 'no timer' : `GPU ${s.gpuMs.toFixed(1)} ms`} · scale ${s.scale.toFixed(2)}× · limited ${Math.round(s.limited * 100)} % · ${s.points.toLocaleString('en')} points`)
+      setText(`${s.fps} fps · ${s.gpuMs === null ? 'без таймера' : `GPU ${s.gpuMs.toFixed(1)} мс`} · масштаб ${s.scale.toFixed(2)}× · ограничено ${Math.round(s.limited * 100)} % · точек: ${s.points.toLocaleString('ru')}`)
     }, 500)
     return () => {
       clearInterval(t)
@@ -812,7 +815,7 @@ function Stats({ id }: { id: SceneId }) {
     }
   }, [id])
   return (
-    <p className="stats" title="fps · the scene's GPU time · render scale · frames the flash limiter held back · points drawn">
+    <p className="stats" title="Частота кадров, время GPU, масштаб, доля кадров с ограничением вспышек и число точек">
       {text}
     </p>
   )
@@ -853,14 +856,14 @@ function Pick({ n, src, srcs, set }: { n: number; src: string; srcs: string[]; s
       <select aria-label={`iChannel${n}`} title={`iChannel${n}`} value={v} onChange={(e) => (e.target.value === 'layer:' ? setNaming(true) : (setNaming(false), set(e.target.value)))}>
         {(srcs.includes(v) ? srcs : [...srcs, v]).map((s) => (
           <option key={s} value={s}>
-            {s === 'layer:' ? 'layer…' : s}
+            {s === 'layer:' ? 'Слой…' : s}
           </option>
         ))}
       </select>
       {v === 'layer:' && (
         <input
-          aria-label={`iChannel${n} layer name`}
-          placeholder="layer name"
+          aria-label={`Имя слоя для iChannel${n}`}
+          placeholder="Имя слоя"
           spellCheck={false}
           autoComplete="off"
           defaultValue={name}

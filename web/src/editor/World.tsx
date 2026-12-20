@@ -7,9 +7,10 @@ import { store } from '../store'
 import { edits } from '../undo'
 import { duplicateInstance, type Vec3, type WorldFinish, type WorldInstance, type WorldPlace, type WorldSpec } from '../world/spec'
 import { localModel } from '../worldAssets'
-import { WorldDirection } from './WorldDirection'
+import { directionModeLabel, WorldDirection } from './WorldDirection'
 
-const places = { city: 'City', mountain: 'Mountain', planet: 'Planet' } as const
+const places = { city: 'Город', mountain: 'Горы', planet: 'Планета' } as const
+const finishLabels: Record<WorldFinish['kind'], string> = { chrome: 'Хром', copper: 'Медь', obsidian: 'Обсидиан' }
 const maxSeed = 0xffffffff
 
 const finishes: WorldFinish[] = [
@@ -19,6 +20,9 @@ const finishes: WorldFinish[] = [
 ]
 
 type Action = 'Add GLB' | 'Replace' | 'Relink'
+const actionLabels: Record<Action, string> = { 'Add GLB': 'Добавить GLB', Replace: 'Заменить модель', Relink: 'Восстановить связь' }
+const dropHints: Record<Action, string> = { 'Add GLB': 'добавить модель', Replace: 'заменить модель', Relink: 'восстановить связь с моделью' }
+
 type Control = { label: string; value: number; min: number; max: number; step: number; change(n: number): void }
 
 function NumberBox({ label, value, min, max, step, change }: Control) {
@@ -41,7 +45,7 @@ function Slider(props: Control & { span?: number; caption?: string }) {
   const { label, min, max, step, value, change, span = max } = props
   return <div className="world-slider">
     <span>{props.caption ?? label}</span>
-    <input type="range" aria-label={label + ' slider'} min={min} max={Math.max(value, span)} step={step}
+    <input type="range" aria-label={label + ' · ползунок'} min={min} max={Math.max(value, span)} step={step}
       value={value} onChange={e => change(e.target.valueAsNumber)} />
     <NumberBox {...props} />
   </div>
@@ -91,7 +95,7 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
   const moving = useSyncExternalStore(store.subscribe, () => rt?.traveling ?? false)
   const mode = useSyncExternalStore(store.subscribe, () => rt?.direction.mode ?? 'Manual')
   const directed = mode !== 'Manual' && mode !== 'Travel'
-  if (!control) return <div className="err">World unavailable. Check the scene errors.</div>
+  if (!control) return <div className="err">Слой World недоступен. Проверьте сообщения об ошибках сцены.</div>
   const shot = shots[active]
 
   function update(write: (d: WorldSpec) => void, key?: string) {
@@ -120,7 +124,7 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
   }
 
   async function load(mode: Action | 'Duplicate', file?: File) {
-    if (busy) return fail('Wait for the current model to finish loading.')
+    if (busy) return fail('Дождитесь загрузки текущей модели.')
     setLoading(true)
     fail('')
     try {
@@ -128,7 +132,7 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
       let blob: Blob | undefined
       if (mode === 'Duplicate') model = duplicateInstance(item)
       else {
-        if (!file) throw Error('Choose one self-contained GLB file.')
+        if (!file) throw Error('Выберите один файл GLB со всеми ресурсами внутри.')
         const local = await localModel(file, mode === 'Relink' ? item.digest : undefined)
         // A layer move or undo during the file read must not target a different model.
         if (store.getSnapshot().edited !== id || live(id).world(layer) !== control) return
@@ -164,7 +168,7 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
   if (item) actions.push('Replace')
   if (missing) actions.push('Relink')
   const name = spec.stage === 'night-shift' ? 'Night Shift' : 'World'
-  return <div className="world" aria-label="World controls" role="group"
+  return <div className="world" aria-label="Параметры World" role="group"
     onFocusCapture={() => { gesture.current = Symbol() }}
     onPointerDownCapture={() => { gesture.current = Symbol() }}
     onKeyDownCapture={e => {
@@ -179,7 +183,7 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
     onDrop={e => dropFile(e, drop)}>
     <div className="world-title">
       <strong>{name}</strong>
-      <span>{busy ? 'Loading…' : `${instances.length} / 2 models`}</span>
+      <span>{busy ? 'Загрузка…' : `Моделей: ${instances.length} из 2`}</span>
     </div>
     <input type="file" hidden accept=".glb,model/gltf-binary" ref={picker}
       onChange={e => {
@@ -191,24 +195,24 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
       {actions.map(mode => <button key={mode} disabled={busy} onDrop={e => dropFile(e, mode)} onClick={() => {
         action.current = mode
         picker.current!.click()
-      }}>{mode}</button>)}
+      }}>{actionLabels[mode]}</button>)}
     </div>
-    <span>Drop a GLB here to {drop === 'Add GLB' ? 'add a model' : drop.toLowerCase() + ' the selected model'} · 8 MiB max</span>
+    <span>Перетащите GLB сюда, чтобы {dropHints[drop]}. До 8 МиБ.</span>
     {status && <div className="err" role="status">{status}</div>}
     {error && <div className="err" role="alert">{error}</div>}
     {control.issues.get('') && <div className="err">{control.issues.get('')}</div>}
     {missing && <div className="err" role="alert">{control.issues.get(item.id)}</div>}
-    <label className="world-line">Place
-      <select aria-label="Place" disabled={busy || !rt} value={place?.kind ?? ''} onChange={e => {
+    <label className="world-line">Окружение
+      <select aria-label="Окружение" disabled={busy || !rt} value={place?.kind ?? ''} onChange={e => {
         const kind = e.currentTarget.value as WorldPlace['kind'] | ''
         changePlace(kind ? { kind, seed: place?.seed ?? 0 } : undefined)
       }}>
-        <option value="">Off</option>
+        <option value="">Выкл.</option>
         {Object.entries(places).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}
       </select>
     </label>
     {place && <div className="world-actions">
-      <label className="world-line">Seed
+      <label className="world-line">Зерно
         <input className="world-seed" type="text" inputMode="numeric" disabled={busy || !rt}
           value={seedText ?? place.seed}
           onFocus={e => e.currentTarget.select()}
@@ -230,133 +234,133 @@ export function World({ id, layer, muted = false }: { id: SceneId; layer: number
               (e.relatedTarget instanceof Element && e.relatedTarget.closest('.world-nav'))) return
             const seed = Number(seedText)
             if (!/^\d+$/.test(seedText) || seed > maxSeed) {
-              fail('Seed must be a whole number from 0 to 4294967295.')
+              fail('Зерно должно быть целым числом от 0 до 4294967295.')
               return
             }
             fail('')
             changePlace({ ...place, seed })
           }} />
       </label>
-      <button disabled={busy || !rt} onClick={() => changePlace({ ...place, seed: (place.seed + 1) >>> 0 })}>Vary</button>
+      <button disabled={busy || !rt} onClick={() => changePlace({ ...place, seed: (place.seed + 1) >>> 0 })}>Сменить вариант</button>
     </div>}
     {item && <>
       <div className="world-actions">
         {instances.map((model, i) => <button key={model.id} aria-pressed={index === i} onClick={() => select(model.id)}>
-          {model.role === 'lead' ? 'Lead' : model.role === 'runner' ? 'Runner' : `Model ${i + 1}`}
-          {control.issues.has(model.id) && ' · missing'}
+          {model.role === 'lead' ? 'Ведущая' : model.role === 'runner' ? 'Бегущая' : `Модель ${i + 1}`}
+          {control.issues.has(model.id) && ' · файл не найден'}
         </button>)}
         <button onClick={() => update(d => { d.instances[index].visible = !item.visible })}>
-          {item.visible ? 'Hide' : 'Show'}
+          {item.visible ? 'Скрыть' : 'Показать'}
         </button>
-        <button disabled={busy || instances.length === 2 || !clips} onClick={() => load('Duplicate')}>Duplicate</button>
+        <button disabled={busy || instances.length === 2 || !clips} onClick={() => load('Duplicate')}>Дублировать</button>
         <button disabled={loading} onClick={() => update(d => {
           d.instances.splice(index, 1)
           d.assets = d.instances.map(i => i.digest)
-        })}>Remove</button>
+        })}>Удалить</button>
       </div>
-      <label className="world-line">Clip
-        <select aria-label="Clip" disabled={!clips?.length} value={item.clip ?? ''} onChange={e => update(d => {
+      <label className="world-line">Анимация
+        <select aria-label="Анимация модели" disabled={!clips?.length} value={item.clip ?? ''} onChange={e => update(d => {
           if (e.target.value) d.instances[index].clip = +e.target.value
           else delete d.instances[index].clip
         })}>
-          <option value="">Still</option>
-          {clips?.map((clip, i) => <option key={i} value={i}>{clip || `Clip ${i + 1}`}</option>)}
+          <option value="">Без анимации</option>
+          {clips?.map((clip, i) => <option key={i} value={i}>{clip || `Анимация ${i + 1}`}</option>)}
         </select>
       </label>
-      <label className="world-line">Finish
-        <select aria-label="Finish" value={item.finish?.kind ?? ''} onChange={e => update(d => {
+      <label className="world-line">Материал
+        <select aria-label="Материал модели" value={item.finish?.kind ?? ''} onChange={e => update(d => {
           const preset = finishes.find(f => f.kind === e.target.value)
           if (preset) d.instances[index].finish = { ...preset }
           else delete d.instances[index].finish
         })}>
-          <option value="">Original</option>
-          {finishes.map(({ kind }) => <option key={kind} value={kind}>{kind[0].toUpperCase() + kind.slice(1)}</option>)}
+          <option value="">Исходный</option>
+          {finishes.map(({ kind }) => <option key={kind} value={kind}>{finishLabels[kind]}</option>)}
         </select>
       </label>
       {item.finish && <>
-        <Slider label="Finish roughness" caption="Roughness" min={.04} max={1} step={.01} value={item.finish.roughness}
+        <Slider label="Шероховатость материала" caption="Шероховатость" min={.04} max={1} step={.01} value={item.finish.roughness}
           change={n => update(d => { d.instances[index].finish!.roughness = n }, item.id + '/roughness')} />
-        <Slider label="Finish strength" caption="Strength" min={0} max={2} step={.01} value={item.finish.strength}
+        <Slider label="Сила материала" caption="Сила" min={0} max={2} step={.01} value={item.finish.strength}
           change={n => update(d => { d.instances[index].finish!.strength = n }, item.id + '/strength')} />
       </>}
-      <Vector label="Position" value={item.translation} change={(v, i) =>
+      <Vector label="Положение" value={item.translation} change={(v, i) =>
         update(d => { d.instances[index].translation = v }, item.id + '/position/' + i)} />
-      <Vector label="Rotate °" angle value={item.rotation} change={(v, i) =>
+      <Vector label="Поворот, °" angle value={item.rotation} change={(v, i) =>
         update(d => { d.instances[index].rotation = v }, item.id + '/rotation/' + i)} />
-      <Slider label="Scale" value={item.scale} min={.01} max={100} span={4} step={.01}
+      <Slider label="Масштаб" value={item.scale} min={.01} max={100} span={4} step={.01}
         change={n => update(d => { d.instances[index].scale = n }, item.id + '/scale')} />
     </>}
 
-    <label className="world-line">Ground
-      <select aria-label="Ground" value={ground?.mode ?? ''} onChange={e => update(d => {
+    <label className="world-line">Поверхность
+      <select aria-label="Поверхность" value={ground?.mode ?? ''} onChange={e => update(d => {
         const mode = e.target.value
         if (mode === 'wet' || mode === 'reduced') d.ground = { roughness: .23, strength: .87, ...ground, mode }
         else delete d.ground
       })}>
-        <option value="">Original</option>
-        <option value="wet">Wet</option>
-        <option value="reduced">Reduced</option>
+        <option value="">Исходная</option>
+        <option value="wet">Мокрая</option>
+        <option value="reduced">Приглушённая</option>
       </select>
     </label>
     {ground?.mode === 'wet' && <>
-      <Slider label="Ground roughness" caption="Roughness" min={0} max={1} step={.01} value={ground.roughness}
+      <Slider label="Шероховатость поверхности" caption="Шероховатость" min={0} max={1} step={.01} value={ground.roughness}
         change={n => update(d => { d.ground!.roughness = n }, 'ground/roughness')} />
-      <Slider label="Ground strength" caption="Strength" min={0} max={1} step={.01} value={ground.strength}
+      <Slider label="Сила отражения поверхности" caption="Отражение" min={0} max={1} step={.01} value={ground.strength}
         change={n => update(d => { d.ground!.strength = n }, 'ground/strength')} />
     </>}
 
     <div className="world-title">
-      <strong>Camera</strong>
-      <span>{directed ? mode : (moving ? 'Travel to ' : 'Editing shot ') + 'AB'[active]}</span>
+      <strong>Камера</strong>
+      <span>{directed ? directionModeLabel[mode] : (moving ? 'Переход к кадру ' : 'Правка кадра ') + 'AB'[active]}</span>
     </div>
     <div className="world-actions">
       <button className="travel" disabled={(moving && !directed) || !rt || muted} onClick={() => {
         if (!directed) rt?.direction.invalidate()
         rt?.manual()
       }}>
-        Travel to {'AB'[1 - active]}
+        К кадру {'AB'[1 - active]}
       </button>
-      <select aria-label="Travel trigger" disabled={directed} value={spec.trigger} onChange={e => update(d => {
+      <select aria-label="Запуск перехода" disabled={directed} value={spec.trigger} onChange={e => update(d => {
         d.trigger = e.target.value === 'phrase' ? 'phrase' : 'manual'
       })}>
-        <option value="manual">Manual</option>
-        <option value="phrase">Every 8 bars</option>
+        <option value="manual">Вручную</option>
+        <option value="phrase">Каждые 8 тактов</option>
       </select>
       <button disabled={!rt || busy || !item || moving || directed} onClick={() => update(d => {
         d.shots[active] = rt!.frame(stage.width / stage.height, shot)
-      })}>Frame</button>
+      })}>Вписать в кадр</button>
     </div>
     <fieldset disabled={moving || directed}>
       {([
-        ['Orbit °', 'yaw', -180, 180, 1],
-        ['Tilt °', 'pitch', -89, 89, 1],
-        ['Distance', 'radius', .01, 1e7, .01, 20],
-        ['Lens °', 'fov', 10, 100, 1],
+        ['Поворот, °', 'yaw', -180, 180, 1],
+        ['Наклон, °', 'pitch', -89, 89, 1],
+        ['Дистанция', 'radius', .01, 1e7, .01, 20],
+        ['Угол обзора, °', 'fov', 10, 100, 1],
       ] as const).map(([label, k, min, max, step, span]) => (
         <Slider key={k} label={label} min={min} max={max} step={step} span={span} value={shot[k]}
           change={n => update(d => { d.shots[active][k] = n }, active + '/' + k)} />
       ))}
-      <Vector label="Target" value={shot.target} change={(v, i) =>
+      <Vector label="Цель" value={shot.target} change={(v, i) =>
         update(d => { d.shots[active].target = v }, active + '/target/' + i)} />
     </fieldset>
     <div className="world-actions">
-      {shots.map((_, i) => <button key={i} disabled={!rt || directed} title="Store the current camera view in this shot"
-        onClick={() => update(d => { d.shots[i] = moving ? rt!.view : shot })}>Store {'AB'[i]}</button>)}
+      {shots.map((_, i) => <button key={i} disabled={!rt || directed} title="Сохранить текущий ракурс камеры в этот кадр"
+        onClick={() => update(d => { d.shots[i] = moving ? rt!.view : shot })}>Запомнить {'AB'[i]}</button>)}
     </div>
 
     <WorldDirection id={id} layer={layer} control={control} spec={spec} busy={busy} muted={muted} />
 
-    <div className="world-title"><strong>Lighting</strong></div>
+    <div className="world-title"><strong>Освещение</strong></div>
     {(['key', 'fill'] as const).map(k => {
-      const label = k === 'key' ? 'Key' : 'Fill'
+      const label = k === 'key' ? 'Основной свет' : 'Заполняющий свет'
       return <div key={k} className="world-light">
         <Slider label={label} value={lights[k].intensity} min={0} max={100} span={20} step={.01}
           change={n => update(d => { d.lights[k].intensity = n }, k + '/intensity')} />
-        <input type="color" aria-label={label + ' color'} value={lights[k].color}
+        <input type="color" aria-label={label + ' · цвет'} value={lights[k].color}
           onChange={e => update(d => { d.lights[k].color = e.target.value }, k + '/color')} />
       </div>
     })}
-    <Vector label="Key axis" value={lights.key.direction} change={(v, i) =>
+    <Vector label="Ось основного света" value={lights.key.direction} change={(v, i) =>
       update(d => { d.lights.key.direction = v }, 'key/direction/' + i)} />
   </div>
 }

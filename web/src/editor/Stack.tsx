@@ -86,7 +86,7 @@ export function Stack({ id, sel, select, tried, children }: { id: SceneId; sel: 
     return () => removeEventListener('dragend', clear)
   }, [])
   return (
-    <aside className="stack">
+    <aside className="stack" aria-label="Слои сцены">
       {children}
       <Meters id={id} />
       {errors.map((e) => (
@@ -134,15 +134,15 @@ export function Stack({ id, sel, select, tried, children }: { id: SceneId; sel: 
             onClickCapture={() => select({ layer: i, fx: null })}
           >
             <LayerHead i={i} l={l} n={layers.length}>
-              <button aria-pressed={m.muted.has(l)} title="Mute (preview only)" onClick={() => mute(l)}>
+              <button aria-pressed={m.muted.has(l)} aria-label="Скрыть слой" title="Скрыть слой в предпросмотре" onClick={() => mute(l)}>
                 M
               </button>
-              <button aria-pressed={m.solo === l} title="Solo (preview only)" onClick={() => setM({ ...m, solo: m.solo === l ? null : l })}>
+              <button aria-pressed={m.solo === l} aria-label="Показать только этот слой" title="Показать только этот слой в предпросмотре" onClick={() => setM({ ...m, solo: m.solo === l ? null : l })}>
                 S
               </button>
               <button
-                aria-label="Duplicate layer"
-                title="Duplicate"
+                aria-label="Дублировать слой"
+                title="Дублировать слой"
                 disabled={!!l.world || layers.length >= LAYERS_MAX}
                 onClick={() => panel.insertLayer(structuredClone(l), i + 1) && select({ layer: i + 1, fx: null })}
               >
@@ -167,6 +167,7 @@ export function Stack({ id, sel, select, tried, children }: { id: SceneId; sel: 
                 ))}
                 <select
                   className={`add${ins(`fx ${l.fx.length}`)}`}
+                  aria-label="Добавить эффект"
                   value=""
                   onChange={(e) => {
                     const k = l.fx.length // appended there
@@ -174,7 +175,7 @@ export function Stack({ id, sel, select, tried, children }: { id: SceneId; sel: 
                   }}
                 >
                   <option value="" disabled>
-                    + effect
+                    + Эффект
                   </option>
                   <FxOptions />
                 </select>

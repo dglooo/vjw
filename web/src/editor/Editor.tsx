@@ -29,12 +29,12 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
   const scenes = [...BUILTIN.map((b) => library.get(b.id)!), ...library.all()]
   if (!library.get(id)) scenes.push(live(id).doc) // New's draft, until it is saved
   async function exportScene(bundle: boolean) {
-    const action = bundle ? 'Export scene bundle' : 'Export scene'
+    const action = bundle ? 'Экспорт сцены с моделями' : 'Экспорт сцены'
     try {
       const doc = live(id).doc
       if (bundle) {
         download(`${safeName(doc.name) || 'scene'}-bundle.json`, await library.bundle(doc, draftAssets(doc)))
-        say(null, action, 'Scene bundle downloaded')
+        say(null, action, 'Сцена с моделями скачана')
       } else library.exportScene(doc)
     } catch (e) {
       say(e instanceof Error ? e.message : String(e), action, '')
@@ -43,10 +43,10 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
   return (
     <>
       <header>
-        <button title="A new scene: one Spectrum layer" onClick={() => director.cut(panel.newScene())}>
-          New
+        <button title="Создать сцену со слоем Spectrum" onClick={() => director.cut(panel.newScene())}>
+          Новая сцена
         </button>
-        <select aria-label="Open a scene" value={id} onChange={(e) => director.cut(e.target.value)}>
+        <select aria-label="Открыть сцену" value={id} onChange={(e) => director.cut(e.target.value)}>
           {scenes.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -56,11 +56,11 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
         <Gpu />
       </header>
       <SceneHead id={id} say={say}>
-        <button title="This scene as one JSON file: Import reads it back" onClick={() => void exportScene(false)}>
-          Export scene
+        <button title="Скачать сцену в JSON для последующего импорта" onClick={() => void exportScene(false)}>
+          Экспорт сцены
         </button>
-        <button title="This scene and its local World models" onClick={() => void exportScene(true)}>
-          Export scene bundle
+        <button title="Скачать сцену вместе с её локальными моделями World" onClick={() => void exportScene(true)}>
+          Сцена с моделями
         </button>
         <LibraryIo say={say} />
       </SceneHead>
@@ -112,6 +112,8 @@ function Open() {
   return (
     <div
       className="editor"
+      role="region"
+      aria-label="Редактор"
       onPointerUp={(e) => {
         // As the panel: mouse use leaves no focus behind, so L and these keys stay live and Space presses nothing again.
         const t = e.target

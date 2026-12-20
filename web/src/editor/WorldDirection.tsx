@@ -17,6 +17,11 @@ function prompt(request: { anchors: string[]; crossing: number[] | null }) {
   return [move, 'Use phrase8 for one eight-bar take in 4/4.', directionInstructions, JSON.stringify(request)].join('\n')
 }
 
+export const directionModeLabel = {
+  Manual: 'Вручную', Preroll: 'Подготовка', Armed: 'Ожидание старта', Take: 'Дубль',
+  Held: 'Остановлено', Return: 'Возврат', Travel: 'Переход',
+} as const
+
 type Props = { id: SceneId; layer: number; control: WorldControl; spec: WorldSpec; busy: boolean; muted: boolean }
 
 export function WorldDirection({ id, layer, control, spec, busy, muted }: Props) {
@@ -32,10 +37,10 @@ export function WorldDirection({ id, layer, control, spec, busy, muted }: Props)
   const reply = useRef<HTMLTextAreaElement>(null)
   const text = useRef<HTMLTextAreaElement>(null)
   const visible = spec.instances.filter(i => i.visible)
-  const blocked = muted ? 'Unmute this World to direct the camera.'
-    : busy ? 'Wait for models to load.'
-    : !visible.length ? 'Add or show a model to direct the camera.'
-    : !rt || visible.some(i => !rt.clips(i.id)) ? 'Relink or hide missing models first.' : ''
+  const blocked = muted ? 'Покажите слой World, чтобы настроить движение камеры.'
+    : busy ? 'Дождитесь загрузки моделей.'
+    : !visible.length ? 'Добавьте или покажите модель, чтобы настроить движение камеры.'
+    : !rt || visible.some(i => !rt.clips(i.id)) ? 'Восстановите связь с файлами моделей или скройте эти модели.' : ''
   useLayoutEffect(() => {
     if (blocked) {
       d?.invalidate()
@@ -54,11 +59,11 @@ export function WorldDirection({ id, layer, control, spec, busy, muted }: Props)
     try {
       if (store.getSnapshot().edited !== id || live(id).world(layer) !== control ||
         control.pending || control.runtime !== rt || live(id).doc.layers[layer].world !== spec)
-        throw Error('World changed. Wait for the current selection and try again.')
+        throw Error('Слой World изменился. Дождитесь обновления и повторите попытку.')
       fail('')
       action()
     } catch (e) {
-      fail(e instanceof SyntaxError ? 'Paste plain JSON without Markdown or comments.'
+      fail(e instanceof SyntaxError ? 'Вставьте JSON без Markdown и комментариев.'
         : e instanceof Error ? e.message : String(e))
     }
     control.notify()
@@ -69,7 +74,7 @@ export function WorldDirection({ id, layer, control, spec, busy, muted }: Props)
     if (remove) delete next.direction
     else {
       next.direction = d!.apply()
-      if (JSON.stringify(saved) === JSON.stringify(next.direction)) throw Error('This take is already applied.')
+      if (JSON.stringify(saved) === JSON.stringify(next.direction)) throw Error('Этот дубль уже применён.')
     }
     panel.setWorld(layer, next)
     show('')
@@ -83,67 +88,67 @@ export function WorldDirection({ id, layer, control, spec, busy, muted }: Props)
     } catch {
       if (text.current !== box) return
       box.select()
-      fail('Copy the selected request with Ctrl+C or ⌘C.')
+      fail('Скопируйте выделенный запрос клавишами Ctrl+C или ⌘C.')
     }
   }
 
-  return <div className="world-direction" role="group" aria-label="Camera direction">
+  return <div className="world-direction" role="group" aria-label="Движение камеры">
     <div className="world-title">
-      <strong>Camera direction</strong>
-      <span aria-live={mode === 'Take' ? 'off' : 'polite'}>{mode === 'Take' ? `Beat ${beat} / 32` : mode === 'Held' ? `Held · ${beat} / 32`
-        : !idle ? mode : pending ? 'Validated' : ticket ? 'Awaiting reply' : saved ? 'Applied' : 'Manual'}</span>
+      <strong>Движение камеры</strong>
+      <span aria-live={mode === 'Take' ? 'off' : 'polite'}>{mode === 'Take' ? `Доля ${beat} / 32` : mode === 'Held' ? `Пауза · ${beat} / 32`
+        : mode && !idle ? directionModeLabel[mode] : pending ? 'Проверено' : ticket ? 'Ожидание ответа' : saved ? 'Применено' : 'Вручную'}</span>
     </div>
     {blocked ? <span>{blocked}</span> : d && <>
-      {mode === 'Armed' && <span>Waiting for the next 8 bars. Play now runs for 16 seconds.</span>}
+      {mode === 'Armed' && <span>Дубль ждёт начала следующих 8 тактов. Если запустить сейчас, он продлится 16 секунд.</span>}
       {(running || mode === 'Held') && <div className="world-actions">
-        {mode === 'Armed' && <button onClick={() => act(d.playNow)}>Play now</button>}
-        {running && <button onClick={() => act(d.stop)}>Stop</button>}
-        <button onClick={() => act(d.revert)}>Revert</button>
+        {mode === 'Armed' && <button onClick={() => act(d.playNow)}>Запустить сейчас</button>}
+        {running && <button onClick={() => act(d.stop)}>Остановить</button>}
+        <button onClick={() => act(d.revert)}>Вернуть ракурс</button>
       </div>}
       {pending && <>
-        <span>Preview stays in this panel. Apply the take to keep it in the scene.</span>
+        <span>Предпросмотр доступен в этой панели. Примените дубль, чтобы сохранить его в сцене.</span>
         <div className="world-actions">
-          <button disabled={!available} onClick={() => act(() => d.preview('pending'))}>Preview now</button>
+          <button disabled={!available} onClick={() => act(() => d.preview('pending'))}>Предпросмотр</button>
           {pending === 'phrase8' &&
-            <button disabled={!available} onClick={() => act(() => d.preview('pending', true))}>Arm</button>}
-          <button disabled={!available} onClick={() => act(() => commit(false))}>Apply take</button>
+            <button disabled={!available} onClick={() => act(() => d.preview('pending', true))}>Ждать начала 8 тактов</button>}
+          <button disabled={!available} onClick={() => act(() => commit(false))}>Применить дубль</button>
         </div>
       </>}
       {saved && !ticket && !pending && <>
-        <span>{saved.keys.length} keys · 32 beats · {saved.cue === 'phrase8' ? '8-bar cue' : 'manual'}. Playback continues with the panel closed.</span>
+        <span>Ключей: {saved.keys.length} · 32 доли · {saved.cue === 'phrase8' ? 'старт по 8 тактам' : 'ручной старт'}. Дубль продолжится после закрытия панели.</span>
         <div className="world-actions">
-          <button disabled={!available} onClick={() => act(() => d.preview('saved'))}>Replay</button>
+          <button disabled={!available} onClick={() => act(() => d.preview('saved'))}>Воспроизвести</button>
           {saved.cue === 'phrase8' &&
-            <button disabled={!available} onClick={() => act(() => d.preview('saved', true))}>Arm saved</button>}
-          <button disabled={!idle} onClick={() => act(() => commit(true))}>Remove take</button>
+            <button disabled={!available} onClick={() => act(() => d.preview('saved', true))}>Поставить дубль на старт</button>}
+          <button disabled={!idle} onClick={() => act(() => commit(true))}>Удалить дубль</button>
         </div>
       </>}
       {idle && <>
-        <span>Codex runs outside the app. You copy the prompt and model dimensions, then paste its reply here.</span>
+        <span>Скопируйте запрос с размерами моделей в Codex и вставьте ответ сюда.</span>
         <div className="world-actions">
           <button onClick={() => act(() => {
             show(prompt(d.request()))
             mark(false)
-          })}>New request</button>
+          })}>Новый запрос</button>
           {(ticket || pending) && <button onClick={() => act(() => {
             d.dismiss()
             show('')
-          })}>Discard draft</button>}
+          })}>Удалить черновик</button>}
         </div>
         {ticket && request && <fieldset key={ticket} onKeyDown={e => {
           if (e.target instanceof HTMLTextAreaElement && e.key !== 'Escape') e.stopPropagation()
         }}>
-          <textarea aria-label="Codex request" rows={4} spellCheck={false} ref={text} readOnly value={request} />
-          <button onClick={copy}>Copy request</button>
-          {copied && <span aria-live="polite">Copied. Keep this panel open.</span>}
-          <textarea aria-label="Codex reply" rows={3} spellCheck={false} ref={reply}
-            placeholder="Paste JSON from Codex · 8 KiB max" />
-          <button onClick={() => act(() => d.accept(reply.current!.value))}>Validate reply</button>
+          <textarea aria-label="Запрос к Codex" rows={4} spellCheck={false} ref={text} readOnly value={request} />
+          <button onClick={copy}>Копировать запрос</button>
+          {copied && <span aria-live="polite">Запрос скопирован. Оставьте панель открытой.</span>}
+          <textarea aria-label="Ответ Codex" rows={3} spellCheck={false} ref={reply}
+            placeholder="Вставьте JSON из Codex (до 8 КиБ)" />
+          <button onClick={() => act(() => d.accept(reply.current!.value))}>Проверить ответ</button>
         </fieldset>}
       </>}
     </>}
     {!blocked && (expired || error || fault) && <div className="err" role="alert">
-      {expired ? 'Draft expired. Make a new request for this view.' : error || fault}
+      {expired ? 'Срок черновика истёк. Создайте новый запрос для текущего ракурса.' : error || fault}
     </div>}
   </div>
 }
