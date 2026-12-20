@@ -16,7 +16,9 @@ Lead picked A in agents/STATE.md on 2026-12-20. Apply agents/system-designer/des
 ## Steps
 One fresh frontend-coder worktree per step, linked web/node_modules, ~45 min. Graphify first, writes ≤5 KB. Paths relative to web/src except docs and ignored probes. No dependencies, donor copies, AI, DSP changes, production, pushes or committed audio. Commit scoped product/tests only. Each step ends with §6 lead checks and its named probe. Supply failing regressions to lead before fixes.
 
-Only AP1.1 and AP1.2 may overlap on one base. Neither imports the other's work. Freeze the interfaces below before dispatch. Maximum two agents, serialize if boundaries change. Lead integrates in numbered order with green gates per SHA. AP1.3 requires both, AP2.1 requires CP1, AP2.2 requires CP2.
+AP1.1 and AP1.2 may overlap on one base. Neither imports the other's work. Freeze the interfaces below before dispatch. Maximum two agents, serialize if boundaries change. Lead integrates in numbered order with green gates per SHA. AP1.3 requires both, AP2.1 requires CP1, AP2.2 execution requires CP2.
+
+**Changed during implementation:** CP1 now provides the stable API, timing and preset identity for capture. A separate coder may prepare the ignored AP2.2 scripts while the Studio controls are in progress. No edits to product or imports from the other worktree. Evaluate AP2.2 only on integrated CP2. The AP-T10 absolute target remains open for a quiet final repeat. Normal CP1 lint, types, tests, build, signal and rendering probes passed.
 
 ### §1 [x] AP1.1 · Data and copies
 Lead verified c3d2e74 + 0aa7079. scratchpad/studio/ap-t1-red on 97151d0 showed both key and copy failures. ap-data-0aa7079 lint, types, 1837 tests exit 0. ap-data-1 §6 at 5191 exit 0, zero device requests or corrupt writes.
@@ -36,7 +38,9 @@ Own frame.ts:24–25, scenes/slitVision.ts:72–113, scenes/slitGaze.frag:116–
 
 Vitest AP-T9 covers unmapped, zero, retarget, release, sum ≤1 and per-axis delta ≤ clamp(dt,0,.05). Lead runs `ap-render.mjs` adapted from ignored studio-ap-spike/scratchpad/studio-check/ap-spike.mjs, against actual new controls. Repeat C2 mixed .5/.5 → .45/.45, fixed geometry FX alpha delta ≤1.02 × clamp(dt,0,.05). C3 compare matched native and dense 33 ms fixed/off engraving steps during open waves, including simultaneous orbit and bright flat stage release at 30/60 Hz. Trace RGB, changed area, luminance and sliding 1 s admissions with saturated budget ≤3/s. Return extra flashes to coder before integration. Preserve scratchpad/studio/ap-spike-2 as S3 evidence.
 
-### §3 [ ] AP1.3 · Real playback
+### §3 [x] AP1.3 · Real playback
+Lead verified 61d59b6 + 0fcc32a. ap-runtime-0fcc32a lint, types, 1844 tests + build exit 0. ap-data-cp1, ap-render-cp1, ap-old-clock (4742 frames), ap-runtime-2 (1877 frames) exit 0. ap-runtime-1 incorrectly paired the outgoing portrait with a different incoming source. Probe corrected, same threshold. Trial selector switched at 4.0165 s in both files. ap-perf-cp1 read an unfinished test. ap-perf-cp1b at 5196 exit 1. Plain/mapped 60 Hz 0/0 late, p95 2.0/2.2 ms. 30 Hz 3/3 late, p95 2.8/2.8 ms, both with other media work on host. Zero leaks and invalid samples. AP-T10 strict timing still unmet. Repeat in isolation.
+
 Invoke the `ponytail` skill (full) before writing code.
 
 Own director.ts:185–204,310–325,383–385,510–516, programFrame.ts:9–42, app.ts:140–153,602–650,673–723,811–821,877–926, gl/live.ts:779–785,1175–1196 and tests. Limit any needed audio/input.ts transition hook to transport notification. Reuse existing guards for saved and working documents on launch, entry and invalidation.

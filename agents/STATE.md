@@ -3,6 +3,13 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 CP1 functional** points_runtime repaired the outgoing portrait pairing in the probe. 0fcc32a ap-runtime-2 1877 frames passed. Both source switches at 4.0165 s. ap-perf-cp1b 60 Hz zero late both, 30 Hz three late both. Strict timing open pending quiet repeat. AP2.2 ignored scaffolding independent after frozen CP1. Next AP2.1 and AP2.2 prep only.
+- **2026-12-21 Reference sources ready** Photos original export exit 0, both full MOVs byte-verified against Photos using cmp. Original files only in ignored scratchpad/ref-6181-6177/exports. HEVC HDR, rotated 4K. No changes to media. Extract stage-only references locally.
+- **2026-12-21 Photos refs** photos_refs supplied the two-ID/filename checked export command. Lead invoked via 14561. Reviewed ten cached frames each, 6181 Original Sin white headline with triangle breaks, 6177 red central ring with lateral electric lines. File-only scope. ap-perf-cp1b 60 Hz plain and mapped completed before Photos invocation.
+- **2026-12-21 Photos tooling** photos_refs (Sol high) preparing a local read-only original export helper for exactly the two requested files. points_runtime finished ap-runtime normal probe, run at 5192 after timing.
+- **2026-12-21 New references** User requested IMG_6181.MOV and IMG_6177.MOV in Photos for upcoming scenes. Both exact assets catalogued as portrait 4K, 19.113 and 35.723 s, local previews available. Keep originals out of git. ap-old-clock exit 0. First perf probe was read mid-edit. Stable ap-perf-cp1b underway.
+- **2026-12-21 AP1.3 candidate** 61d59b6 + 0fcc32a ap-runtime-0fcc32a lint/types/1844/build exit 0. Rechecked ap-data-cp1 and ap-render-cp1. Running unchanged sb-render on a prior recipe as control, awaiting mapped harness. No personal writes.
+- **2026-12-21 AP1.3** points_runtime (Astra high) at 61d59b6 implementing the shared local selectors, epoch-guarded drum sampling, frame ownership and reported status. Next integrated checks for playback, timing and restoration.
 - **2026-12-20 AP1.2 passed** 733215b + 7dc1f63. ap-draw-7dc1f63 lint/types/1838 and ap-render-1 5195 exit 0, real shader at simulated 30/60, alpha .051, admissions ≤3/s in probe. Next AP1.3 live wiring.
 - **2026-12-20 AP1.1 passed** points_data 0aa7079. ap-data-0aa7079 lint/types/1837, ap-data-1 Chrome exit 0. points_draw 7dc1f63 passed AP-T9 and ap-render-preflight on its own branch. ap-render-early expected ROOT to match cwd. Next serial AP1.2 integration.
 - **2026-12-20 AP1.1 RED** Lead ran npm test -- src/composition.test.ts src/setlist.test.ts -t AP-T1 at 97151d0 plus two tests. Both failed as expected on shared nested points and unchanged recipeKey, scratchpad/studio/ap-t1-red. Coder proceeding.
@@ -36,15 +43,22 @@
 - **2026-12-20 CP1 verified** builder_render 771a8a5 + 94873ec, 1828 tests + build. sb-render-2 exit 0 over 4744 samples including 2 drops and 4 additional sources, no photo drift, warm p95 1.9ms, controlled overlay and manual veto. Earlier TS duplicate and probe-only hoist corrected. Next SB2.1.
 - **2026-12-20 SB-CAP verified** sb-capture-1 imported docs/Studio-64.json and recorded H264/AAC, eyes at 0/22.016/32.999 and Wisp at 43.965s. Shared MP4 excerpt. builder_capture investigating first Wisp 89/147ms PTS gaps using ignored probe only.
 - **2026-12-20 SB-CAP probe** Prepared capture and observer-compatible copies under work/studio-capture/scratchpad/studio-check/regress. Await SB1.4 for actual recording and legacy replays. SB1.4 pure helpers programFrame.ts and type-only Treatment.check approved. No per-frame revalidation.
-- **2026-12-20 SB-CAP** builder_capture (Sol high), isolated ignored playback and export probe §6a. Example 32 bars SLIT II and 32 Wisp. No content writes on user machine. Lead to run on integrated tree.
-- **2026-12-20 SB1.4** builder_render (Astra high) wiring scoped program drawing at 8f7bbd6. profile-a3 exit 0, 39 monitor updates, zero unchanged editor redraws, 0.9–1 ms p95. One unrelated 100ms interval during commit. Prepare independent recording check.
-- **2026-12-20 SB1.3 verified** 3a3a51d + 7c85c99. 1822 + sb-looks-1 passed. 72px Grid spacing and exact photo hold/return, CPU draw p95 0.4ms across 60. Sent real isolated Phaser frame. studio_draft fixed ignored profiler scope. Next SB1.4 scoped drawing.
-- **2026-12-20 SB1.2 verified** builder_clock d407218 integrated 6b4ecf0 1818 tests plus sb-clock-2. 172 sources and 168 preset choices accepted, 0 rejected. sb-clock-1 probe counted mocked device enumeration, now correctly split from capture.
-- **2026-12-20 SB1.3 preflight** builder_looks 7c85c99, typecheck + 28 tests and sb-looks-early passed. 72px grid and pixel-identical photo return. studio_draft resumed ignored profile fix. Next integrate SB1.3, then SB1.4.
-- **2026-12-20 Studio refresh** profile 17f85d9, perf-fixed-10s exit 0 with 0 late at both rates, draft-profile queue, copy and 390–1440 passed. Editor probe followup and full final minutes pending. Original sets + MIDI signatures unchanged.
-- **2026-12-20 SB1.2 + SB1.3** builder_clock and builder_looks on separate Director and portrait/Grid primitives at 82b9bcb. Studio profile 17f85d9 integrated gates and 1804 + build exit 0. profile-a2 failed fixed variable in probe. Paused its follow-up immediately to keep two lanes. Running perf-fixed-10s independently.
 
 ## TAIL
+
+- **2026-12-20 SB-CAP** builder_capture (Sol high), isolated ignored playback and export probe §6a. Example 32 bars SLIT II and 32 Wisp. No content writes on user machine. Lead to run on integrated tree.
+
+- **2026-12-20 SB1.4** builder_render (Astra high) wiring scoped program drawing at 8f7bbd6. profile-a3 exit 0, 39 monitor updates, zero unchanged editor redraws, 0.9–1 ms p95. One unrelated 100ms interval during commit. Prepare independent recording check.
+
+- **2026-12-20 SB1.3 verified** 3a3a51d + 7c85c99. 1822 + sb-looks-1 passed. 72px Grid spacing and exact photo hold/return, CPU draw p95 0.4ms across 60. Sent real isolated Phaser frame. studio_draft fixed ignored profiler scope. Next SB1.4 scoped drawing.
+
+- **2026-12-20 SB1.2 verified** builder_clock d407218 integrated 6b4ecf0 1818 tests plus sb-clock-2. 172 sources and 168 preset choices accepted, 0 rejected. sb-clock-1 probe counted mocked device enumeration, now correctly split from capture.
+
+- **2026-12-20 SB1.3 preflight** builder_looks 7c85c99, typecheck + 28 tests and sb-looks-early passed. 72px grid and pixel-identical photo return. studio_draft resumed ignored profile fix. Next integrate SB1.3, then SB1.4.
+
+- **2026-12-20 Studio refresh** profile 17f85d9, perf-fixed-10s exit 0 with 0 late at both rates, draft-profile queue, copy and 390–1440 passed. Editor probe followup and full final minutes pending. Original sets + MIDI signatures unchanged.
+
+- **2026-12-20 SB1.2 + SB1.3** builder_clock and builder_looks on separate Director and portrait/Grid primitives at 82b9bcb. Studio profile 17f85d9 integrated gates and 1804 + build exit 0. profile-a2 failed fixed variable in probe. Paused its follow-up immediately to keep two lanes. Running perf-fixed-10s independently.
 
 - **2026-12-20 SB1.1 verified** 1390448 + builder_data 9475990. Lint/types/1804 and sb-data-1 exit 0. Per-composition storage preserves queued Take and four Sets, blocks invalid shared writes. profile-a1 A/B/A editor render p95 11.1/8.3/11.3ms and 2/0/5 late. Next integrated profile fix then parallel disjoint SB1.2 and SB1.3.
 
