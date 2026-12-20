@@ -158,7 +158,7 @@ export const video: NativeDef = {
         const u = { uTex: tex, uRes: [f.width, f.height], uXf: NONE, uPremul: blend && blend !== 'normal' ? 1 : 0 }
         if (dims.w && file && !el?.error) u.uXf = fitXf(f.width, f.height, dims.w, dims.h, v.fit === 1, v.x as number, v.y as number, v.zoom as number)
         else {
-          const [a, b] = !name ? ['drop a clip', 'mp4 · webm · mov'] : size ? [name, 'video clip'] : !file ? [name, 'not in the clips: drop it, or allow the clips folder'] : el?.error ? [name, 'this file does not play here'] : ['', ''] // '': loading
+          const [a, b] = !name ? ['Перетащите клип', 'mp4 · webm · mov'] : size ? [name, 'video clip'] : !file ? [name, 'Клип не найден. Перетащите файл или откройте доступ к папке'] : el?.error ? [name, 'this file does not play here'] : ['', ''] // '': loading
           if (a && `${a}\n${b}` !== shown) {
             shown = `${a}\n${b}`
             hint((canvas ??= new OffscreenCanvas(HINT_W, HINT_H)), a, b)

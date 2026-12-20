@@ -47,7 +47,7 @@ addEventListener(
     const name = el.closest('.row')?.firstElementChild?.textContent ?? input
     const ld = stage()[layer], ref = node === 'gen' ? ld?.gen.ref : typeof node === 'number' ? ld?.fx[node]?.ref : undefined
     const look = !!ref && !!catalog.get(ref)?.inputs.some((x) => x.name === input && x.group === 'look') // C7: it follows the stage
-    midi.arm({ kind: 'param', scene: look ? '*' : edited, layer, node, input, lo: +el.min, hi: +el.max, label: `${name} · ${look ? 'any vs3 scene' : sceneName}` })
+    midi.arm({ kind: 'param', scene: look ? '*' : edited, layer, node, input, lo: +el.min, hi: +el.max, label: `${name} · ${look ? 'любая сцена vs3' : sceneName}` })
   },
   true,
 )
@@ -61,8 +61,16 @@ addEventListener(
   true,
 )
 
-const ctlText = (c: Control) => `${c.kind === 'cc' ? 'CC' : 'pad'} ${c.num} · ch ${c.ch}`
-const targetText = (t: Target) => (t.kind === 'key' ? KEYS[t.code] : t.label)
+const ctlText = (c: Control) => `${c.kind === 'cc' ? 'CC' : 'Пэд'} ${c.num} · канал ${c.ch}`
+const keyLabels: Readonly<Record<string, string>> = {
+  ArrowLeft: 'Сцена ←', ArrowRight: 'Сцена →', ArrowUp: 'Пресет ↑', ArrowDown: 'Пресет ↓',
+  KeyT: 'Отбить темп', BracketLeft: 'BPM ½', BracketRight: 'BPM ×2', KeyB: 'Первая доля',
+  KeyX: 'Текст вкл./выкл.', KeyC: 'Наложение камеры вкл./выкл.', KeyA: 'Анализ вкл./выкл.',
+  Digit1: 'Реакция на бочку', Digit2: 'Реакция на бас', Digit3: 'Реакция на малый барабан',
+  Digit4: 'Реакция на средние и высокие', Backquote: 'Сброс реакций',
+  Digit8: 'Анализ: свой', Digit9: 'Анализ: vs2', Digit0: 'Анализ: vs3',
+}
+const targetText = (t: Target) => t.kind === 'key' ? keyLabels[t.code] ?? KEYS[t.code] : t.label
 
 /** The top bar's MIDI menu (a popover): on / off (the permission prompt, on the first on only), the inputs, learn with
  *  the pad actions, and the mappings (delete, clear all). Its button names the armed target, so the menu can close
@@ -70,7 +78,7 @@ const targetText = (t: Target) => (t.kind === 'key' ? KEYS[t.code] : t.label)
 export function Midi() {
   const s = useSyncExternalStore(midi.onChange, midi.get)
   useEffect(() => void document.documentElement.classList.toggle('midi-learn', s.learn), [s.learn])
-  const label = !s.on ? 'MIDI' : s.learn ? (s.armed ? `learn: ${targetText(s.armed)}…` : 'MIDI learn') : `MIDI · ${s.inputs.join(', ') || 'no device'}`
+  const label = !s.on ? 'MIDI' : s.learn ? (s.armed ? `MIDI: ${targetText(s.armed)}…` : 'Настройка MIDI') : `MIDI · ${s.inputs.join(', ') || 'нет устройства'}`
   return (
     <Pop
       id="pop-midi"
@@ -85,20 +93,20 @@ export function Midi() {
     >
       <span className="line">
         <button aria-pressed={s.on} onClick={() => (s.on ? midi.stop() : void midi.start(() => navigator.requestMIDIAccess()))}>
-          {s.on ? 'MIDI on' : 'MIDI off'}
+          {s.on ? 'MIDI включён' : 'MIDI выключен'}
         </button>
         <button aria-pressed={s.learn} disabled={!s.on} onClick={() => midi.setLearn(!s.learn)}>
-          learn
+          Назначить
         </button>
       </span>
-      {s.error && <p className="err">{s.error}</p>}
+      {s.error && <p className="err">{s.error === 'MIDI blocked: allow it in the address bar' ? 'Разрешите доступ к MIDI в адресной строке' : 'Браузер не поддерживает Web MIDI'}</p>}
       {s.learn && (
         <>
-          <p className="hint">{s.armed ? (s.armed.kind === 'param' ? 'move a knob or a fader' : 'hit a pad') : 'click a slider in E or L, or an action · Esc ends'}</p>
+          <p className="hint">{s.armed ? (s.armed.kind === 'param' ? 'Поверните ручку или сдвиньте фейдер' : 'Нажмите пэд') : 'Выберите ползунок в редакторе (E или L) или действие ниже. Esc завершает настройку'}</p>
           <span className="line actions">
-            {Object.entries(KEYS).map(([code, label]) => (
+            {Object.keys(KEYS).map((code) => (
               <button key={code} className={s.armed?.kind === 'key' && s.armed.code === code ? 'on' : undefined} onClick={() => midi.arm({ kind: 'key', code })}>
-                {label}
+                {keyLabels[code] ?? KEYS[code]}
               </button>
             ))}
           </span>
@@ -107,12 +115,12 @@ export function Midi() {
       {s.maps.map((m, i) => (
         <span key={i} className="line map">
           {ctlText(m.ctl)} → {targetText(m.target)}
-          <button aria-label="Delete mapping" onClick={() => midi.remove(i)}>
+          <button aria-label="Удалить назначение" onClick={() => midi.remove(i)}>
             ×
           </button>
         </span>
       ))}
-      {s.maps.length > 0 && <button onClick={() => midi.clear()}>clear all</button>}
+      {s.maps.length > 0 && <button onClick={() => midi.clear()}>Удалить все назначения</button>}
     </Pop>
   )
 }

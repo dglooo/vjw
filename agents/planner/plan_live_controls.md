@@ -44,7 +44,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - In gl/live.ts and ui/Overlay.tsx route local accumulated deltas to motion owners in design §3, research §§1–2. Add ¼–2× FX and reset. Separate Ghost grille/banks, Split aperture, TYPE pages and CHROMA selector from continuing effects. Release content pin on look exit only. Keep Phaser heard deltas separate, actual pose times, busy windows, face selection, safety, presets and Set clock unchanged.
 - Vitest gl/live.test.ts and affected motion tests cover phase continuity, entry/exit clamps and default parity. Run motion.mjs across all listed looks including Echo Skin, Dead Signal, Infernal Echo and Galaxy Trip V3. Check independent rates while held and released, static stage FX and 1× frame gaps. Repeat geometry.mjs and cue.mjs when integrated.
 
-### §5 [ ] S5.1 · Conditional live Return · DSP calibration in hand, serialize shared app/render edits · LC-T5,6,12
+### §5 [x] S5.1 · Conditional live Return · DSP calibration in hand, serialize shared app/render edits · LC-T5,6,12
 Invoke the `ponytail` skill (full) before writing code.
 - Reuse the local DSP prototype scratchpad/mix-native/side.mjs as audio/liveReturn.ts with createLiveReturn compatible with trial.mjs. Keep calibration with DSP. Preserve native Auto/Mid, sync, post, cuts and zero analysis work when disabled. Follow design §2 in app.ts, scenes/slitVision.ts and existing audio controls only if §7 supports exposure.
 - Vitest audio/liveReturn.test.ts and gl/live.test.ts cover silent, steady and gain-only input, native tie priority, 2 s coalescing, seek/source/mode/analysis invalidation and a single incoming raw/bound permit per generation/event, spent even on veto. Keep visual-only edges separate. Test scene replacement at +0.7 s and muted/busy tails. Run return.mjs and §7 replay. Log raw, accepted, bound, start, cue and admitted pixels separately.
@@ -52,7 +52,7 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ### §6a [ ] S6.0 · Russian editor controls · LC-T3,4
 Invoke the `ponytail` skill (full) before writing code.
-- Keep the existing scene editor usable alongside the live bar. Localize Panel, Clips, Presets, MIDI, their titles, accessible names, categories and explanation strings. Preserve proper names, runtime keys, user text and the original binding contract. Verify actual clicks, legacy values and narrow panels in editor.mjs. This independent presentation step can run alongside §5. It never touches analysis, live bar or app owners. The separate Studio and new assignments remain deferred.
+- Keep the existing scene editor usable alongside the live bar. Localize Panel, Clips, Presets, MIDI, their titles, accessible names, categories and explanation strings. Include the existing L/G editors and world controls in web/src/editor as separate visible surfaces discovered during localization. Preserve proper names, runtime keys, user text, shader syntax and the original binding contract. Verify actual clicks, legacy values and narrow panels in editor.mjs. This independent presentation step can run alongside §5. It never touches analysis, live bar or app owners. The separate Studio and new assignments remain deferred.
 
 ### §6 [ ] S6.1 · Russian live surface and guide · final integration · LC-T2,3,4,9,12
 Invoke the `ponytail` skill (full) before writing code.
@@ -80,6 +80,10 @@ Invoke the `ponytail` skill (full) before writing code.
 | S7 user | N/A | lead | Control extension with no new scene. Hardware rehearsal and subjective assessment remain separate. | — |
 
 ## §8 Lead record
+
+- S6.0 at e7b4125 + c1bfcce. First live-editor-3914fd1 failed ESLint on a non-component refresh export. After acde90a moved labels and c1bfcce adjusted the selector and empty video hints, live-editor-c1bfcce ran lint, tsc and all 1,760 tests, exit 0. The early isolated editor probe on c1bfcce passed E/L/G, World, preset, clips and mock MIDI at two widths. Follow-up for short selector text and labels. In parallel, S6.1 live-russian-271763a found one old English expectation in bar.test.ts.
+
+- At e7b4125 live-return-ui-1 ran all three real Chrome cases with exit 0. Original micron3 prefix, first 78 s. The trial advanced the Set at 70.820862 s, 200 ms after the candidate kick, and started Clean Drop in that frame. Outgoing Gaze did not restart. Native raw was null. Ordinary had zero advances on the same prefix. Billed p95 1.40 ms in both, interval p95 16.8/16.7 ms, 4,561/4,556 measured draws. The two-drop rollback run advanced at 18.333333 s with the trial on and 44.885333 s with it off, zero underruns across all three. The pilot stays optional and resets on reload. No desk or ADC was tested.
 
 - S5.1 product e4fb9bb on 3af53a4. live-return-early ran 14 targeted tests and tsc. live-return-e4fb9bb ran lint, tsc and 1,760 tests, exit 0. Trial selection remains session-only and returns to Ordinary on reload.
 

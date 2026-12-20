@@ -496,3 +496,51 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+.lib .io {
+  flex-wrap: wrap;
+}
+
+:is(.panel, .stack) .row:not(.sources .row) > span:first-child,
+.bind > label > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.panel .row:not(.sources .row) {
+  grid-template-columns: 98px minmax(0, 1fr) 12px;
+}
+
+.bind {
+  grid-template-columns: 75px minmax(0, 1fr);
+}
+
+.bind > .src {
+  flex-wrap: wrap;
+}
+
+.presets header .name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.presets header button {
+  flex-shrink: 0;
+}
+
+.panel > select {
+  max-width: 100%;
+}
+
+.panel > .preset {
+  display: flex;
+  gap: 6px;
+}
+
+.panel > .preset > input {
+  flex: 1;
+  min-width: 0;
+}

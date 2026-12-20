@@ -6,14 +6,14 @@ import { BUILTIN } from '../scenes/builtin'
 import { store } from '../store'
 import { H, tiles, visible, W } from './tiles'
 
-const VIEWS: readonly [View, string][] = [['all', 'All'], ['favourite', '★ Favourites'], ['trash', '🗑️ Trash'], ['rework', '🔧 Rework']]
+const VIEWS: readonly [View, string][] = [['all', 'Все'], ['favourite', '★ Избранное'], ['trash', '🗑️ Корзина'], ['rework', '🔧 Доработать']]
 const GROUPS: readonly [Group, string][] = [
-  ['all', 'All groups'], ['milk', 'MilkDrop'], ['ours', 'Ours'], ['vs2', 'vs2 (donor)'], ['vs3', 'vs3 (new)'], ['camera', 'Camera'], ['mine', 'Mine'],
+  ['all', 'Все группы'], ['milk', 'MilkDrop'], ['ours', 'Свои'], ['vs2', 'vs2'], ['vs3', 'vs3'], ['camera', 'Камера'], ['mine', 'Мои'],
 ]
 const MARKS: readonly [Mark, string, string][] = [
-  ['favourite', '★', 'Favourite'],
-  ['trash', '🗑️', 'Trash: out of All, the favourites and the rotation'],
-  ['rework', '🔧', 'Rework: out of the rotation; only the Rework view plays it'],
+  ['favourite', '★', 'Избранное'],
+  ['trash', '🗑️', 'В корзину. Сцена исчезнет из общего списка, избранного и автопилота'],
+  ['rework', '🔧', 'На доработку. Сцена доступна в разделе «Доработать» и пропускается в автопилоте'],
 ]
 const KEY = 'vjw.search' // sessionStorage: the search, kept over a reload
 let rev = 0 // +1 per library change (a scene, a mark, the view), as Panel.tsx's
@@ -68,7 +68,7 @@ export function Library() {
   const shown = library.listed(view).filter((d) => d.name.toLowerCase().includes(t))
   const rotation = new Set(library.playlist(cam.live, store.getSnapshot().camPoints))
   return (
-    <aside className="library">
+    <aside className="library" aria-label="Библиотека сцен">
       <div className="top">
         <div className="chips">
           {VIEWS.map(([v, label]) => (
@@ -76,7 +76,7 @@ export function Library() {
               {label}
             </button>
           ))}
-          <select aria-label="Group" value={library.group()} onChange={(e) => library.setGroup(e.target.value as Group)}>
+          <select aria-label="Группа сцен" value={library.group()} onChange={(e) => library.setGroup(e.target.value as Group)}>
             {GROUPS.map(([g, label]) => (
               <option key={g} value={g}>
                 {label}
@@ -86,8 +86,8 @@ export function Library() {
         </div>
         <input
           type="search"
-          aria-label="Search the scenes"
-          placeholder="Search by name"
+          aria-label="Поиск сцен"
+          placeholder="Поиск по имени"
           value={text}
           onChange={(e) => {
             setText(e.target.value)
@@ -95,7 +95,7 @@ export function Library() {
           }}
         />
       </div>
-      {shown.length === 0 && <p className="hint">Nothing here</p>}
+      {shown.length === 0 && <p className="hint">Сцен нет</p>}
       <ul>
         {shown.map((d) => (
           <li
@@ -107,7 +107,7 @@ export function Library() {
               tiles.hover(null)
             }}
           >
-            <button className="pick" title={rotation.has(d.id) ? d.name : `${d.name} · out of the rotation`} onClick={() => {
+            <button className="pick" title={rotation.has(d.id) ? d.name : `${d.name} · вне автопилота`} onClick={() => {
                 tiles.hover(d.id)
                 director.cut(d.id)
               }}

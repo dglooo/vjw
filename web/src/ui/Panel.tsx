@@ -15,7 +15,8 @@ import { download, library } from '../library'
 import { paramId } from '../midi'
 import { factory, presetOf } from '../presets'
 import { ClipRow } from './Clips'
-import { CATS, pickList, type Cat } from './pick'
+import { paramLabel, sourceGroupsRu, sourceLabel } from './editorLabels'
+import { pickList, type Cat } from './pick'
 import { Pop } from './Pop'
 import { SourcesTab } from './SourcesTab'
 import { BUILTIN } from '../scenes/builtin'
@@ -28,19 +29,25 @@ import './panel.css'
 const GPU_BUDGET = 5 // ms per scene (CP4's bench gate): the hint turns amber above 80 % of it, red above it
 const BLENDS: readonly Blend[] = ['normal', 'add', 'screen', 'multiply', 'max', 'difference', 'dodge', 'mask']
 /** A layer's xf sliders (GPU engine 4.5): key, doc.ts's range. */
+const BLEND_LABELS: Record<Blend, string> = { normal: 'Обычное', add: 'Сложение', screen: 'Экран', multiply: 'Умножение', max: 'Максимум', difference: 'Разница', dodge: 'Осветление', mask: 'Маска' }
 const XF = [['x', 0, 1], ['y', 0, 1], ['scale', 0.1, 4], ['rot', -180, 180]] as const
+const BIND_LABELS = { amount: 'Сила', attack: 'Атака', release: 'Спад', min: 'Мин.', max: 'Макс.', rate: 'Частота', base: 'База', k: 'Усиление' }
+const SHAPE_LABELS: Record<Shape, string> = { sine: 'Синус', tri: 'Треугольник', saw: 'Пила', square: 'Меандр', random: 'Случайная' }
 const SHAPES: readonly Shape[] = ['sine', 'tri', 'saw', 'square', 'random']
 /** A float input whose range is one turn (a hue, an angle, a phase): a clock bound to it wraps; any other clamps. */
 const TURN = /hue$|angle$|^rotation$|^phase$|^yaw$/i
 const PASTE = 'toy/' // the "+ layer" entry that opens the Shadertoy paste
 const byName = (k: Kind) => [...catalog.values()].filter((d) => d.kind === k).sort((a, b) => a.name.localeCompare(b.name))
+const CATS: Record<Cat, string> = { background: 'Фон', camera: 'Камера', text: 'Текст', frame: 'Рамка', video: 'Видео' }
+const PICK_GROUPS: Readonly<Record<string, string>> = { Ours: 'Свои', 'vs2 (donor)': 'vs2', 'vs3 (new)': 'vs3' }
+const FILTER_LABELS = { feedback: 'Обратная связь', geometry: 'Геометрия', liquid: 'Жидкость', retro: 'Ретро', other: 'Прочее' }
 const FILTERS = (['feedback', 'geometry', 'liquid', 'retro', undefined] as const)
   .map((c) => [c ?? 'other', byName('filter').filter((d) => d.category === c)] as const)
   .filter(([, ds]) => ds.length)
 /** Band i's lower edge, as energy.ts spaces the bands (log 30 Hz–16 kHz). */
 const hz = (i: number) => {
   const f = 30 * (16000 / 30) ** (i / BAND_COUNT)
-  return f < 1000 ? `${Math.round(f)} Hz` : `${(f / 1000).toFixed(1)} kHz`
+  return f < 1000 ? `${Math.round(f)} Гц` : `${(f / 1000).toFixed(1)} кГц`
 }
 const defOf = (n: NodeDoc) => (n.ref.startsWith('toy/') ? toyDef(n) : n.ref === finish.id ? finish : catalog.get(n.ref)) // as live.ts finds it
 const hex = (c: readonly number[]) =>
@@ -94,7 +101,7 @@ function AutoHint({ source }: { source: string }) {
   const id = useSnap('edited')
   const genre = useSnap('sceneGenre')
   const target = s.auto && id.startsWith('builtin:') ? PRESETS[activePreset(s, detected, genre)].map[source] : undefined
-  return target ? <span className="hint">→ {target} (auto-style)</span> : null
+  return target ? <span className="hint">→ {sourceLabel(target)} (автостиль)</span> : null
 }
 
 /** One parameter row. A numeric one gets a bind dot that opens its binding's controls (design E3) under it. */
@@ -109,14 +116,14 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
   const now = () => bindingAt(bind!.path, bind!.k) // the sliders' edits are in the doc, not in `b`
   const knob = (f: 'amount' | 'attack' | 'release' | 'min' | 'max' | 'rate', lo: number, hi: number, step?: number) => (
     <label>
-      <span>{f}</span>
+      <span>{BIND_LABELS[f]}</span>
       {slider(lo, hi, b![f] ?? 1, (y) => send({ ...now(), [f]: y }), step)}
     </label>
   )
   /** A clock's base or k, in ranges per s (bind.ts evaluate). */
   const clockKnob = (f: 'base' | 'k', lo: number, hi: number) => (
     <label>
-      <span>{f}</span>
+      <span>{BIND_LABELS[f]}</span>
       {slider(lo, hi, b!.clock![f], (y) => send({ ...now(), clock: { ...now().clock!, [f]: y } }), 0.01)}
     </label>
   )
@@ -129,7 +136,7 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
           <button
             className={b ? 'dot on' : 'dot'}
             aria-pressed={!!b}
-            title={b ? `Unbind ${label}` : `Bind ${label} to the music`}
+            title={b ? `Отвязать «${label}»` : `Привязать «${label}» к музыке`}
             onClick={() => send(b ? undefined : { source: 'bass', ...BIND_DEFAULTS, min: bind.lo, max: bind.hi }, true)}
           />
         )}
@@ -138,14 +145,14 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
         <div className="bind">
           <div className="src">
             {/* keyed by the mode: a clock lists no phase source, and turning one on may move the source to bass */}
-            <select key={b.clock ? 'clock' : 'level'} aria-label="Source" defaultValue={b.source} onChange={(e) => send(withSource(now(), e.target.value), true)}>
+            <select key={b.clock ? 'clock' : 'level'} aria-label="Источник привязки" defaultValue={b.source} onChange={(e) => send(withSource(now(), e.target.value), true)}>
               {/* a binding already on a point id keeps its groups, so the select shows its real source */}
               {sourceGroups(s.custom, pts || pointBits(b.source) > 0).map((g) => (
-                <optgroup key={g.label} label={g.label}>
+                <optgroup key={g.label} label={sourceGroupsRu[g.label] ?? g.label}>
                   {g.ids.map((sid, i) =>
                     b.clock && PHASES.includes(sid) ? null : (
                       <option key={sid} value={sid}>
-                        {g.label === 'band' ? `${i} · ${hz(i)}` : g.label === 'custom' ? s.custom.find((c) => c.id === sid)?.name ?? sid : sid}
+                        {g.label === 'band' ? `${i} · ${hz(i)}` : g.label === 'custom' ? s.custom.find((c) => c.id === sid)?.name ?? sid : sourceLabel(sid)}
                       </option>
                     ),
                   )}
@@ -154,14 +161,14 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
             </select>
             <AutoHint source={b.source} />
             {/* S3.3: in donor mode this input reads the donor core's value through this binding (live.ts, same test) */}
-            {s.analyser === 'donor' && donorChain(bind.k, b) && <span className="hint">donor</span>}
+            {s.analyser === 'donor' && donorChain(bind.k, b) && <span className="hint">Анализ vs2</span>}
             {b.shape && !b.clock && (
-              <select aria-label="Shape" defaultValue={b.shape} onChange={(e) => send({ ...now(), shape: e.target.value as Shape })}>
-                {SHAPES.map((s) => <option key={s}>{s}</option>)}
+              <select aria-label="Форма сигнала" defaultValue={b.shape} onChange={(e) => send({ ...now(), shape: e.target.value as Shape })}>
+                {SHAPES.map((s) => <option key={s} value={s}>{SHAPE_LABELS[s]}</option>)}
               </select>
             )}
             <meter
-              aria-label={`${label} now`}
+              aria-label={`Текущее значение «${label}»`}
               min={bind.lo}
               max={bind.hi}
               ref={(el) => {
@@ -172,7 +179,7 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
           </div>
           {bind.wrap !== undefined && (
             <label>
-              <span>clock</span>
+              <span>Накопление</span>
               <input type="checkbox" defaultChecked={!!b.clock} onChange={(e) => send(withClock(now(), e.target.checked ? bind.wrap : undefined), true)} />
             </label>
           )}
@@ -181,7 +188,7 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
               {clockKnob('base', -1, 1)}
               {clockKnob('k', -2, 2)}
               <label>
-                <span>wrap</span>
+                <span>По кругу</span>
                 <input type="checkbox" defaultChecked={b.clock.wrap} onChange={(e) => send({ ...now(), clock: { ...now().clock!, wrap: e.target.checked } })} />
               </label>
             </>
@@ -194,7 +201,7 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
           )}
           {bind.gate ? (
             <label>
-              <span>invert</span>
+              <span>Инверсия</span>
               <input type="checkbox" defaultChecked={b.min > b.max} onChange={(e) => send({ ...now(), min: e.target.checked ? 1 : 0, max: e.target.checked ? 0 : 1 })} />
             </label>
           ) : (
@@ -212,14 +219,14 @@ export function Param({ label, bind, children }: { label: string; bind?: Bindabl
 
 /** The inputs' rows in order; a run of inputs with one `group` (native/calib: a tile's controls) folds under its name,
  *  closed, in a native <details>. */
-function fold(inputs: readonly Input[], row: (x: Input) => ReactNode) {
+function fold(inputs: readonly Input[], row: (x: Input) => ReactNode, own: boolean) {
   const out: ReactNode[] = []
   for (let i = 0; i < inputs.length; ) {
     const g = inputs[i].group
     let j = i + 1
     while (g && inputs[j]?.group === g) j++
     const rows = inputs.slice(i, j).map(row)
-    out.push(g ? <details key={g} className="group"><summary>{g}</summary>{rows}</details> : rows[0])
+    out.push(g ? <details key={g} className="group"><summary>{own ? paramLabel(g) : g}</summary>{rows}</details> : rows[0])
     i = j
   }
   return out
@@ -228,19 +235,21 @@ function fold(inputs: readonly Input[], row: (x: Input) => ReactNode) {
 /** A node's inputs as controls by their type (design E3); images and audio have none. */
 export function Fx({ path, n, onRemove }: { path: NodePath; n: NodeDoc; onRemove?: () => void }) {
   const def = defOf(n)
+  const own = n.ref.startsWith('native/') || n.ref === finish.id
   const v: Record<string, Value> = def ? { ...defaults(def), ...n.values } : {}
   return (
     <div className="node">
       {onRemove && (
         <div className="head">
           <span>{def?.name ?? n.ref}</span>
-          <button className="x" aria-label="Remove effect" onClick={onRemove}>
+          <button className="x" aria-label="Удалить эффект" onClick={onRemove}>
             ×
           </button>
         </div>
       )}
       {fold(def?.inputs ?? [], (x) => {
-        const label = x.label ?? x.name
+        const rawLabel = x.label ?? x.name
+        const label = own ? paramLabel(rawLabel) : rawLabel
         const set = (y: Value) => panel.setValue(path, x.name, y)
         const bind = (k: string, lo: number, hi: number, wrap?: boolean): Bindable | undefined =>
           bindable(x) ? { path, k, lo, hi, init: n.bind?.[k], gate: x.type === 'bool' || x.type === 'event', wrap } : undefined
@@ -262,7 +271,7 @@ export function Fx({ path, n, onRemove }: { path: NodePath; n: NodeDoc; onRemove
                 <select defaultValue={String(val)} onChange={(e) => set(Number(e.target.value))}>
                   {vals.map((y, j) => (
                     <option key={y} value={y}>
-                      {x.labels?.[j] ?? y}
+                      {n.ref === 'native/video' && x.name === 'fit' ? (j === 0 ? 'На всю сцену' : 'Целиком') : x.labels?.[j] ?? y}
                     </option>
                   ))}
                 </select>
@@ -278,15 +287,15 @@ export function Fx({ path, n, onRemove }: { path: NodePath; n: NodeDoc; onRemove
           case 'event':
             return (
               <Param key={x.name} label={label} bind={bind(x.name, 0, 1)}>
-                <button onClick={() => panel.pulse(path, x.name)}>trigger</button>
+                <button onClick={() => panel.pulse(path, x.name)}>Запустить</button>
               </Param>
             )
           case 'color':
             return (
               <Param key={x.name} label={label}>
                 <span className="pair">
-                  <input type="color" defaultValue={hex(val as number[])} onInput={(e) => set(rgba(e.currentTarget))} />
-                  <input type="range" min={0} max={1} step={0.01} defaultValue={(val as number[])[3]} onInput={(e) => set(rgba(e.currentTarget))} />
+                  <input type="color" aria-label={`${label} · цвет`} defaultValue={hex(val as number[])} onInput={(e) => set(rgba(e.currentTarget))} />
+                  <input type="range" aria-label={`${label} · непрозрачность`} min={0} max={1} step={0.01} defaultValue={(val as number[])[3]} onInput={(e) => set(rgba(e.currentTarget))} />
                 </span>
               </Param>
             )
@@ -317,7 +326,7 @@ export function Fx({ path, n, onRemove }: { path: NodePath; n: NodeDoc; onRemove
           default:
             return null // images and audio: the engine wires them
         }
-      })}
+      }, own)}
     </div>
   )
 }
@@ -346,17 +355,17 @@ export function PresetSelect() {
           setNaming(false)
         }}
       >
-        <input name="name" aria-label="Preset name" placeholder="preset name" required autoFocus autoComplete="off" spellCheck={false} />
-        <button>OK</button>
+        <input name="name" aria-label="Имя пресета" placeholder="Имя пресета" required autoFocus autoComplete="off" spellCheck={false} />
+        <button>ОК</button>
         <button type="button" onClick={() => setNaming(false)}>
-          Cancel
+          Отмена
         </button>
       </form>
     )
   return (
     <select
-      aria-label="Preset"
-      title="Preset (↑ / ↓)"
+      aria-label="Пресет"
+      title="Пресет (↑ / ↓)"
       value={i}
       onChange={(e) => {
         const v = e.currentTarget.value
@@ -371,16 +380,16 @@ export function PresetSelect() {
       }}
     >
       <option value={-1} disabled>
-        preset: custom
+        Свой пресет
       </option>
       {t.list.map((p, j) => (
         <option key={j} value={j}>
           {p.name}
         </option>
       ))}
-      <option value="browse">Browse presets… · W</option>
-      <option value="save">Save as preset…</option>
-      {i >= t.factory && <option value="delete">Delete “{t.now!.name}”</option>}
+      <option value="browse">Пресеты… · W</option>
+      <option value="save">Сохранить пресет…</option>
+      {i >= t.factory && <option value="delete">Удалить «{t.now!.name}»</option>}
     </select>
   )
 }
@@ -391,10 +400,10 @@ function Looks({ id }: { id: SceneId }) {
   const list = factory(finish.id)
   const now = useSyncExternalStore(store.subscribe, () => presetOf(list, { ...defaults(finish), ...live(id).doc.post?.values }))
   return (
-    <Param label="look">
-      <select aria-label="Look" value={now ? list.indexOf(now) : -1} onChange={(e) => panel.setValues(POST, list[+e.currentTarget.value].values, true)}>
+    <Param label="Обработка">
+      <select aria-label="Обработка" value={now ? list.indexOf(now) : -1} onChange={(e) => panel.setValues(POST, list[+e.currentTarget.value].values, true)}>
         <option value={-1} disabled>
-          custom
+          Своя
         </option>
         {list.map((p, j) => (
           <option key={p.name} value={j}>
@@ -410,7 +419,7 @@ function Looks({ id }: { id: SceneId }) {
 export function Gpu() {
   const ms = useSnap('gpuMs')
   if (ms === null) return null // no GPU timer
-  return <span className={ms > GPU_BUDGET ? 'gpu over' : ms > 0.8 * GPU_BUDGET ? 'gpu near' : 'gpu'}>GPU {ms.toFixed(1)} ms</span>
+  return <span className={ms > GPU_BUDGET ? 'gpu over' : ms > 0.8 * GPU_BUDGET ? 'gpu near' : 'gpu'}>GPU {ms.toFixed(1)} мс</span>
 }
 
 /** The one rAF loop that writes every bound row's meter (`meters`) from `Live.read`: nothing re-renders per frame. */
@@ -437,17 +446,17 @@ export function LayerHead({ i, l, n, children }: { i: number; l: LayerDoc; n: nu
         {i + 1} · {l.name && `${l.name} · `}
         {defOf(l.gen)?.name ?? l.gen.ref}
       </span>
-      <select aria-label="Blend" defaultValue={l.blend} onChange={(e) => panel.setBlend(i, e.target.value as Blend)}>
-        {BLENDS.map((b) => <option key={b}>{b}</option>)}
+      <select aria-label="Смешивание слоя" defaultValue={l.blend} onChange={(e) => panel.setBlend(i, e.target.value as Blend)}>
+        {BLENDS.map((b) => <option key={b} value={b}>{BLEND_LABELS[b]}</option>)}
       </select>
-      <select aria-label="Mask" defaultValue={l.mask ?? ''} onChange={(e) => panel.setMask(i, (e.target.value || undefined) as MaskMode | undefined)}>
-        <option value="">no mask</option>
-        <option value="person">person</option>
-        <option value="background">background</option>
+      <select aria-label="Маска слоя" defaultValue={l.mask ?? ''} onChange={(e) => panel.setMask(i, (e.target.value || undefined) as MaskMode | undefined)}>
+        <option value="">Без маски</option>
+        <option value="person">Человек</option>
+        <option value="background">Фон</option>
       </select>
       {children}
       {n > 1 && (
-        <button className="x" aria-label="Remove layer" onClick={() => panel.removeLayer(i)}>
+        <button className="x" aria-label="Удалить слой" onClick={() => panel.removeLayer(i)}>
           ×
         </button>
       )}
@@ -466,12 +475,12 @@ export function LayerParams({ i, l }: { i: number; l: LayerDoc }) {
   const xf = (k: (typeof XF)[number][0]) => (y: number) => panel.setXf(i, { ...live(store.getSnapshot().edited).doc.layers[i].xf!, [k]: y }, `${i}/layer/${k}`)
   return (
     <>
-      <Param label="name">
+      <Param label="Имя">
         <input
           type="text"
-          aria-label="Layer name"
-          placeholder="none"
-          title="What a shader's layer:<name> channel reads: a-z, 0-9, _ and -; empty: none"
+          aria-label="Имя слоя"
+          placeholder="Без имени"
+          title="Имя для канала шейдера layer:<name>. Допустимы a-z, 0-9, _ и -"
           maxLength={32}
           defaultValue={l.name}
           autoComplete="off"
@@ -482,26 +491,26 @@ export function LayerParams({ i, l }: { i: number; l: LayerDoc }) {
           onBlur={(e) => e.currentTarget.value !== (l.name ?? '') && panel.setName(i, e.currentTarget.value || undefined)}
         />
       </Param>
-      <Param label="opacity" bind={{ path: at, k: 'opacity', lo: 0, hi: 1, init: l.bind?.opacity, wrap: false }}>
+      <Param label="Прозрачность" bind={{ path: at, k: 'opacity', lo: 0, hi: 1, init: l.bind?.opacity, wrap: false }}>
         {slider(0, 1, l.opacity, set('opacity'), undefined, tag('opacity'))}
       </Param>
-      <Param label="layer speed" bind={{ path: at, k: 'speed', lo: 0, hi: 4, init: l.bind?.speed, wrap: false }}>
+      <Param label="Скорость слоя" bind={{ path: at, k: 'speed', lo: 0, hi: 4, init: l.bind?.speed, wrap: false }}>
         {slider(0, 4, l.speed, set('speed'), undefined, tag('speed'))}
       </Param>
-      <Param label="res">{slider(0.25, 1, l.res, set('res'), 0.05, tag('res'))}</Param>
-      <Param label="frame clip">
+      <Param label="Разрешение">{slider(0.25, 1, l.res, set('res'), 0.05, tag('res'))}</Param>
+      <Param label="Обрезка слоем рамки">
         <select defaultValue={l.clip ?? ''} onChange={(e) => panel.setClip(i, (e.target.value || undefined) as Clip | undefined)}>
-          <option value="">none</option>
-          <option value="inside">inside frame</option>
-          <option value="outside">outside frame</option>
+          <option value="">Без обрезки</option>
+          <option value="inside">Внутри рамки</option>
+          <option value="outside">Снаружи рамки</option>
         </select>
       </Param>
-      <Param label="transform">
-        <input type="checkbox" title="Move, scale and turn the layer (off: the whole stage)" defaultChecked={!!l.xf} onChange={(e) => panel.setXf(i, e.target.checked ? { x: 0.5, y: 0.5, scale: 1, rot: 0 } : undefined)} />
+      <Param label="Поворот и масштаб">
+        <input type="checkbox" title="Перемещение, масштаб и поворот слоя. При отключении слой занимает всю сцену" defaultChecked={!!l.xf} onChange={(e) => panel.setXf(i, e.target.checked ? { x: 0.5, y: 0.5, scale: 1, rot: 0 } : undefined)} />
       </Param>
       {l.xf &&
         XF.map(([k, lo, hi]) => (
-          <Param key={k} label={k} bind={{ path: at, k, lo, hi, init: l.bind?.[k], wrap: k === 'rot' }}>
+          <Param key={k} label={paramLabel(k)} bind={{ path: at, k, lo, hi, init: l.bind?.[k], wrap: k === 'rot' }}>
             {slider(lo, hi, l.xf![k], xf(k), k === 'rot' ? 1 : 0.01)}
           </Param>
         ))}
@@ -512,7 +521,7 @@ export function LayerParams({ i, l }: { i: number; l: LayerDoc }) {
 /** The "+ effect" picker's entries: every filter, by category. */
 export function FxOptions() {
   return FILTERS.map(([c, ds]) => (
-    <optgroup key={c} label={c}>
+    <optgroup key={c} label={FILTER_LABELS[c]}>
       {ds.map((d) => (
         <option key={d.id} value={d.id}>
           {d.name}
@@ -543,8 +552,8 @@ export function LayerPick({ n, className = 'add', paste, onPick }: { n: number; 
       id={PICK}
       className={className}
       disabled={full}
-      title="Add a layer: Background, Camera, Text, Frame or Video"
-      label={full ? `${LAYERS_MAX} layers` : '+ layer'}
+      title="Добавить слой: фон, камера, текст, рамка или видео"
+      label={full ? `Предел слоёв: ${LAYERS_MAX}` : '+ Слой'}
       onToggle={(e) => (e.newState === 'open' ? search.current!.focus() : setText(''))}
     >
       <div
@@ -559,7 +568,7 @@ export function LayerPick({ n, className = 'add', paste, onPick }: { n: number; 
         }}
         onPointerUp={(e) => e.stopPropagation()} // the panel's blur-on-pointer-up would unfocus the search
       >
-        <div className="seg" role="group" aria-label="Category">
+        <div className="seg" role="group" aria-label="Категория слоя">
           {(Object.entries(CATS) as [Cat, string][]).map(([c, label]) => (
             <button
               key={c}
@@ -576,8 +585,8 @@ export function LayerPick({ n, className = 'add', paste, onPick }: { n: number; 
         <input
           ref={search}
           type="search"
-          aria-label={`Search ${CATS[cat]}`}
-          placeholder="Search by name"
+          aria-label={`Поиск в категории «${CATS[cat]}»`}
+          placeholder="Поиск по имени"
           autoComplete="off"
           spellCheck={false}
           value={text}
@@ -586,15 +595,15 @@ export function LayerPick({ n, className = 'add', paste, onPick }: { n: number; 
         />
         <div className="list">
           {items.flatMap((d, i) => [
-            cat === 'background' && d.group !== items[i - 1]?.group && <h3 key={d.group}>{d.group}</h3>,
+            cat === 'background' && d.group !== items[i - 1]?.group && <h3 key={d.group}>{PICK_GROUPS[d.group] ?? d.group}</h3>,
             <button key={d.id} className="opt" title={d.name} onClick={() => pick(d.id)}>
               {d.name}
             </button>,
           ])}
-          {!items.length && <p className="hint">Nothing in {CATS[cat]} matches “{text.trim()}”.</p>}
+          {!items.length && <p className="hint">В категории «{CATS[cat]}» ничего не найдено по запросу «{text.trim()}».</p>}
           {paste && cat === 'background' && (
             <button className="opt" onClick={() => pick(PASTE)}>
-              Shadertoy (paste)…
+              Вставить код Shadertoy…
             </button>
           )}
         </div>
@@ -603,15 +612,15 @@ export function LayerPick({ n, className = 'add', paste, onPick }: { n: number; 
   )
 }
 
-const GENRE = 'The analyser genre profile while this scene is on stage: its kick/snare knobs and bands (the tempo range and the drop detection follow the top bar). follow = none, the top bar\'s; a genre picked in the top bar wins. Saved with the scene.'
+const GENRE = 'Профиль анализа для этой сцены: бочка, малый барабан и полосы. Темп и дропы следуют верхней панели. Жанр, выбранный на панели, имеет приоритет.'
 /** The scene's genre profile (doc.ts `genre`, user 2026-11-21): one undo step, saved with the scene. */
 function GenreRow({ id }: { id: SceneId }) {
   return (
-    <Param label="genre">
-      <select aria-label="Scene genre" title={GENRE} value={live(id).doc.genre ?? ''} onChange={(e) => panel.setGenre((e.target.value || undefined) as PresetId | undefined)}>
-        <option value="">follow</option>
+    <Param label="Жанр">
+      <select aria-label="Жанр сцены" title={GENRE} value={live(id).doc.genre ?? ''} onChange={(e) => panel.setGenre((e.target.value || undefined) as PresetId | undefined)}>
+        <option value="">Как на панели</option>
         {(Object.keys(PRESETS) as PresetId[]).map((g) => (
-          <option key={g}>{g}</option>
+          <option key={g} value={g}>{g === 'default' ? 'Обычный' : PRESETS[g].name}</option>
         ))}
       </select>
     </Param>
@@ -650,12 +659,12 @@ export function SceneHead({ id, say, children }: { id: SceneId; say: Say; childr
             const to = crypto.randomUUID()
             const err = await panel.saveAs(as, to)
             if (!err) director.cut(to) // on screen at once: the panel edits the new scene
-            say(err, 'Save as', `Saved as “${as}”`)
+            say(err, 'Сохранение копии', `Сохранено как «${as}»`)
           }}
         >
           <input
             name="as"
-            aria-label="Save as"
+            aria-label="Имя новой сцены"
             defaultValue={name}
             required
             autoFocus
@@ -663,9 +672,9 @@ export function SceneHead({ id, say, children }: { id: SceneId; say: Say; childr
             spellCheck={false}
             onFocus={(e) => e.currentTarget.select()} // as prompt() did: typing replaces the old name
           />
-          <button>OK</button>
+          <button>ОК</button>
           <button type="button" onClick={() => setNaming(false)}>
-            Cancel
+            Отмена
           </button>
         </form>
       ) : (
@@ -673,17 +682,17 @@ export function SceneHead({ id, say, children }: { id: SceneId; say: Say; childr
           <button
             className={star ? 'star on' : 'star'}
             aria-pressed={star}
-            aria-label={`Star ${name}`}
-            title={star ? 'Starred: in the autopilot' : 'Star it into the autopilot'}
+            aria-label={`Избранное · ${name}`}
+            title={star ? 'В автопилоте' : 'Добавить в автопилот'}
             disabled={!library.get(id)}
             onClick={() => panel.toggleStar()}
           >
             {star ? '★' : '☆'}
           </button>
-          <button disabled={builtin} title={builtin ? 'A built-in: Save as a new scene' : undefined} onClick={async () => say(await panel.save(), 'Save', 'Saved')}>
-            Save
+          <button disabled={builtin} title={builtin ? 'Чтобы сохранить встроенную сцену, создайте копию' : undefined} onClick={async () => say(await panel.save(), 'Сохранение', 'Сохранено')}>
+            Сохранить
           </button>
-          <button onClick={() => setNaming(true)}>Save as…</button>
+          <button onClick={() => setNaming(true)}>Сохранить как…</button>
           {children}
         </>
       )}
@@ -696,11 +705,11 @@ export function LibraryIo({ say }: { say: Say }) {
   const file = useRef<HTMLInputElement>(null)
   const empty = library.all().length === 0
   async function exportLibrary(bundle: boolean) {
-    const action = bundle ? 'Export library bundle' : 'Export'
+    const action = bundle ? 'Экспорт с моделями' : 'Экспорт'
     try {
       if (bundle) {
         download('veejay-library-bundle.json', await library.bundle())
-        say(null, action, 'Library bundle downloaded')
+        say(null, action, 'Библиотека с моделями скачана')
       } else library.exportLibrary()
     } catch (e) {
       say(e instanceof Error ? e.message : String(e), action, '')
@@ -709,12 +718,12 @@ export function LibraryIo({ say }: { say: Say }) {
   return (
     <>
       <button disabled={empty} onClick={() => void exportLibrary(false)}>
-        Export
+        Экспорт
       </button>
-      <button disabled={empty} title="Saved scenes and their local World models" onClick={() => void exportLibrary(true)}>
-        Export library bundle
+      <button disabled={empty} title="Включить сохранённые сцены и локальные модели World" onClick={() => void exportLibrary(true)}>
+        С моделями
       </button>
-      <button onClick={() => file.current!.click()}>Import</button>
+      <button onClick={() => file.current!.click()}>Импорт</button>
       <input
         ref={file}
         type="file"
@@ -723,7 +732,7 @@ export function LibraryIo({ say }: { say: Say }) {
         onChange={async (e) => {
           const f = e.target.files?.[0]
           e.target.value = '' // the same file can come in again
-          if (f) say(await library.importFile(f), 'Import', `Imported ${f.name}`)
+          if (f) say(await library.importFile(f), 'Импорт', `Загружено «${f.name}»`)
         }}
       />
     </>
@@ -738,6 +747,7 @@ function Paste({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
     <dialog
       ref={ref}
       className="paste"
+      aria-label="Вставка шейдера Shadertoy"
       onKeyDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()} // the panel's blur-on-pointer-up would unfocus the credit field
       onClose={() => {
@@ -757,16 +767,16 @@ function Paste({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
         }}
       >
         <p>
-          A single-pass Shadertoy shader becomes a new layer. iChannel0 is the music: spectrum in row 0, waveform in row 1.
+          Однопроходный шейдер Shadertoy станет новым слоем. В iChannel0 спектр музыки идёт в строке 0, а форма волны в строке 1.
         </p>
-        <textarea name="code" required spellCheck={false} placeholder="void mainImage(out vec4 fragColor, in vec2 fragCoord) { … }" />
-        <input name="credit" autoComplete="off" placeholder="Credit: author · URL · license" />
+        <textarea name="code" aria-label="Код GLSL" required spellCheck={false} placeholder="void mainImage(out vec4 fragColor, in vec2 fragCoord) { … }" />
+        <input name="credit" autoComplete="off" aria-label="Авторство" placeholder="Автор · URL · лицензия" />
         {log && <pre className="err">{log}</pre>}
         <div className="buttons">
           <button type="button" onClick={() => ref.current!.close()}>
-            Cancel
+            Отмена
           </button>
-          <button>Add layer</button>
+          <button>Добавить слой</button>
         </div>
       </form>
     </dialog>
@@ -809,6 +819,8 @@ function Open({ id }: { id: SceneId }) {
   return (
     <div
       className="panel"
+      role="region"
+      aria-label="Редактор сцены"
       onKeyDown={(e) => {
         // app.ts skips keys in a focused field, Esc too: hand it a fresh one, it closes and restores the hold.
         if (e.code === 'Escape') dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
@@ -826,13 +838,13 @@ function Open({ id }: { id: SceneId }) {
         if (!f?.name.toLowerCase().endsWith('.json')) return // audio: the document's drop plays it
         e.preventDefault()
         e.stopPropagation()
-        void library.importFile(f).then((err) => say(err, 'Import', `Imported ${f.name}`))
+        void library.importFile(f).then((err) => say(err, 'Импорт', `Загружено «${f.name}»`))
       }}
     >
       <div className="tabs">
         {(['scene', 'sources'] as const).map((t) => (
           <button key={t} className={tab === t ? 'on' : undefined} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === 'scene' ? 'Scene' : 'Sources'}
+            {t === 'scene' ? 'Сцена' : 'Источники'}
           </button>
         ))}
       </div>
@@ -846,14 +858,14 @@ function Open({ id }: { id: SceneId }) {
         </p>
       )}
       <details className="lib">
-        <summary>Library</summary>
+        <summary>Библиотека</summary>
         <div className="io">
           <LibraryIo say={say} />
         </div>
         <ul>
           {[...BUILTIN.map((b) => library.get(b.id)!), ...library.all()].map((d) => (
             <li key={d.id} className={d.id === id ? 'on' : undefined}>
-              <button className={d.star ? 'star on' : 'star'} aria-pressed={d.star} aria-label={`Star ${d.name}`} onClick={() => library.setStar(d.id, !d.star)}>
+              <button className={d.star ? 'star on' : 'star'} aria-pressed={d.star} aria-label={`Избранное · ${d.name}`} onClick={() => library.setStar(d.id, !d.star)}>
                 {d.star ? '★' : '☆'}
               </button>
               {d.name}
@@ -879,9 +891,9 @@ function Open({ id }: { id: SceneId }) {
             {l.fx.map((n, k) => (
               <Fx key={k} path={{ layer: i, node: k }} n={n} onRemove={() => panel.removeFx(i, k)} />
             ))}
-            <select className="add" value="" onChange={(e) => panel.addFx(i, e.target.value)}>
+            <select className="add" aria-label="Добавить эффект" value="" onChange={(e) => panel.addFx(i, e.target.value)}>
               <option value="" disabled>
-                + effect
+                + Эффект
               </option>
               <FxOptions />
             </select>
@@ -892,10 +904,10 @@ function Open({ id }: { id: SceneId }) {
             def (exposure and bloom take no binding). */}
         <section className="layer">
           <div className="head">
-            <span>Look</span>
+            <span>Обработка</span>
           </div>
-          <Param label="HDR finish">
-            <input type="checkbox" title="Mix the layers in half-float, then exposure, bloom and a filmic curve" defaultChecked={!!post} onChange={(e) => panel.setPost(e.target.checked)} />
+          <Param label="Обработка HDR">
+            <input type="checkbox" title="Смешать слои в HDR и применить экспозицию, свечение и тоновую кривую" defaultChecked={!!post} onChange={(e) => panel.setPost(e.target.checked)} />
           </Param>
           {post && <Looks id={id} />}
           {post && <Fx path={POST} n={post} />}
