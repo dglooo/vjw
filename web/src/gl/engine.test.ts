@@ -119,7 +119,7 @@ test('one stage chevron survives a fade at output size, Auto respects the flash 
     const on = calls(CASES.fade)
     expect(on.slice(0, fade.length)).toEqual(fade)
     expect(on.filter(line => line.includes('uOpacity='))).toEqual([
-      'stage: setUniforms(prog(uRes,uOpacity,uPattern,uStageFx), uRes=1366,768 uOpacity=1 uPattern=0,0 uStageFx=0,0)',
+      'stage: setUniforms(prog(uRes,uOpacity,uPattern,uGrid,uStageFx), uRes=1366,768 uOpacity=1 uPattern=0,0 uGrid=false uStageFx=0,0)',
     ])
     expect(on.at(-1)).toBe('stage: gl.disable(BLEND)')
     stageMask.mode = 'Chevron Auto'
@@ -138,17 +138,17 @@ test('one stage chevron survives a fade at output size, Auto respects the flash 
   }
 })
 
-test('vertical masks stay fixed over a fade without spending flash onsets and clear in Off or Scene', () => {
+test('SB-T4 vertical masks and Grid stay fixed over a fade without spending flash onsets and clear in Off or Scene', () => {
   const fade = calls(CASES.fade)
   const onsets: number[] = []
   try {
-    for (const [mode, pattern, clear] of [['Vertical', '0.218,0.4', 'Off'], ['Fine slits', '0.048,0.65', 'Scene']] as const) {
+    for (const [mode, pattern, clear] of [['Vertical', '0.218,0.4', 'Off'], ['Grid', '0.1,0.055', 'Off'], ['Fine slits', '0.048,0.65', 'Scene']] as const) {
       stageMask.mode = mode
       stageMask.step(.05, 120, 1, 1, onsets)
       const masked = calls(CASES.fade)
       expect(masked.slice(0, fade.length)).toEqual(fade)
       expect(masked.filter(line => line.includes('uPattern='))).toEqual([
-        `stage: setUniforms(prog(uRes,uOpacity,uPattern,uStageFx), uRes=1366,768 uOpacity=1 uPattern=${pattern} uStageFx=0,0)`,
+        `stage: setUniforms(prog(uRes,uOpacity,uPattern,uGrid,uStageFx), uRes=1366,768 uOpacity=1 uPattern=${pattern} uGrid=${mode === 'Grid'} uStageFx=0,0)`,
       ])
       expect(onsets).toEqual([])
       stageMask.mode = clear

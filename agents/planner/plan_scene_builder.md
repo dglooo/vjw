@@ -54,7 +54,9 @@ Extend presetGuard and expose validated target/baseline/clip choices for §4. Ch
 
 Vitest **SB-T4,6,9,10,11,12** in presetNode, director and program tests. Include C1 Start/Take/audition at 8.99, same and cross-source, C2 15.99→16.02→15.77→16.03, trust reset, origin 10.25 ending at 12.25, late frame and one completion. Exercise timecode, Hold, loop, repeated IDs, blocked advance, C7 link replacement and re-Take, C8 unrelated autopilot. Reject C5 malformed vectors, scalar color, flash, enum and C6 extra FX, post, opacity and live changes. **sb-clock.mjs** checks T6,8–10,12 via integrated program on short saved and private rows. Record entry, at, mix, switches, suspension, Return and Stop. No assertions on unfinished rendering.
 
-### §3 [ ] SB1.3 · Existing portrait and geometry
+### §3 [x] SB1.3 · Existing portrait and geometry
+3a3a51d + 7c85c99. Lead lint/types/1822 exit 0, scratchpad/studio/looks-7c85c99. sb-looks-1 exit 0. No changed photo pixels under drop, hold or return, actual Grid 72 px on both axes at 1280×720. CPU draw p95 0.4 ms over 60 calls. This probe covers the rendering primitives only.
+
 Invoke the `ponytail` skill (full) before writing code. Requires §1 and integrated MIDI only. Own `scenes/slitVision.ts`, `scenes/slitGazeMotion.ts`, `scenes/stageMask.ts` and matching tests. Narrow plumbing in `frame.ts` (optional portrait mode and local bars), `gl/engine.ts` final mask shader, `ui/bar.ts` and `ui/Overlay.tsx` mode/shape labels. Reuse scenes/stageChevron.glsl distances. No transport, parser or Live edits. SB-D2 §6 and SB-R §2.
 
 Photo pins female plate, zoom 1 and uPhoto 1 with no motion, shutter or male fallback. Surface loading/failure safely. Timed Phaser starts immediately with deterministic first path and existing half-beat lead-in. Sample four beats per local bar, loop every 16 beats, alternate paths and restart on repeat. Observe real drop while legacy motion disabled. Preserve reactive Clean Drop, ordinary Phaser, limiter and gated shutter. No synthetic edge or light.

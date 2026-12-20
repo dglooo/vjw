@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 SB1.3 verified** 3a3a51d + 7c85c99. 1822 + sb-looks-1 passed. 72px Grid spacing and exact photo hold/return, CPU draw p95 0.4ms across 60. Sent real isolated Phaser frame. studio_draft fixed ignored profiler scope. Next SB1.4 scoped drawing.
 - **2026-12-20 SB1.2 verified** builder_clock d407218 integrated 6b4ecf0 1818 tests plus sb-clock-2. 172 sources and 168 preset choices accepted, 0 rejected. sb-clock-1 probe counted mocked device enumeration, now correctly split from capture.
 - **2026-12-20 SB1.3 preflight** builder_looks 7c85c99, typecheck + 28 tests and sb-looks-early passed. 72px grid and pixel-identical photo return. studio_draft resumed ignored profile fix. Next integrate SB1.3, then SB1.4.
 - **2026-12-20 Studio refresh** profile 17f85d9, perf-fixed-10s exit 0 with 0 late at both rates, draft-profile queue, copy and 390–1440 passed. Editor probe followup and full final minutes pending. Original sets + MIDI signatures unchanged.
@@ -42,9 +43,10 @@
 - **2026-12-20 S1.1/S1.2** studio_writer (Astra high) implementing readiness + transaction gates and studio_director (Astra high) implementing exact Take + effective preset identity. Worktrees from 8770acf independent. Lead runs gates and serial merges, writer then director.
 - **2026-12-20 ST-TC** COVERED per tests_studio.md §3 for R1–4, C1–9 and all six steps. No physical rig results. Proceed with two independent writers in separate worktrees, serial merges.
 - **2026-12-20 ST-P → ST-TC** Plan S1.1–S3.1 ready, first two disjoint. studio_matrix rechecking coverage. Plan names writer, director, program, studio-perf and studio probes.
-- **2026-12-20 ST-T → ST-P** Matrix T1–17 ready. studio_plan (Astra high) planning A from ST-D2. Lead to run functional/visual checks and all gates. Cross-check fixture timing for T4.
 
 ## TAIL
+
+- **2026-12-20 ST-T → ST-P** Matrix T1–17 ready. studio_plan (Astra high) planning A from ST-D2. Lead to run functional/visual checks and all gates. Cross-check fixture timing for T4.
 
 - **2026-12-20 ST-T** studio_matrix (Luna low) preparing tests for ST-D2, R1–4 and C1–9, using isolated fixtures and synthetic ports.
 - **2026-12-20 ST-PICK** ST-SK2 cleared C1–9 at design level. Lead PICKS variant A ST-D2 §§2–6. One program, tab draft, copy while live, explicit rehearsal and banked MIDI by authored position. Non-creative operator controls, no new art or feasibility risk. S3/S7 not applicable per software lane. Next independent matrix.

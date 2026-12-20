@@ -280,6 +280,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uOpacity;
 uniform vec2 uPattern;
+uniform bool uGrid;
 uniform vec2 uStageFx;
 out vec4 outColor;
 ${stageChevron}
@@ -287,6 +288,8 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   float d = uPattern.x > 0. ? stageVertical(uv, uRes, uPattern.x, uPattern.y)
                             : stageChevron(vec2(uv.x, 1. - uv.y), uRes, uPattern.y > 0. ? uPattern.y : 1.);
+  // Both distances are in pixels. The horizontal pass uses height for both axes.
+  if (uGrid) d = min(d, stageVertical(uv.yy, uRes.yy, uPattern.x, uPattern.y));
   float m = uOpacity * (1. - smoothstep(-.8, .8, d));
   float scan = mod(floor(gl_FragCoord.y), 4.) < 2. ? .42 : 0.;
   float edge = .60 * smoothstep(.45, 1.20, length(2. * uv - 1.));
@@ -335,7 +338,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
     bindFramebufferInfo(gl, target)
     gl.enable(gl.BLEND)
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    mask({ uRes: [f.width, f.height], uOpacity: replacement.opacity, uPattern: pattern, uStageFx: [0, 0] })
+    mask({ uRes: [f.width, f.height], uOpacity: replacement.opacity, uPattern: pattern, uGrid: replacement.shape === 'grid', uStageFx: [0, 0] })
     gl.disable(gl.BLEND)
   }
   branch(shot.from, a)
@@ -367,7 +370,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   }
   if (maskActive) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    mask({ uRes, uOpacity: masks.stage.opacity, uPattern: slitPatterns[masks.stage.shape], uStageFx: stageMask.weights })
+    mask({ uRes, uOpacity: masks.stage.opacity, uPattern: slitPatterns[masks.stage.shape], uGrid: masks.stage.shape === 'grid', uStageFx: stageMask.weights })
   }
   gl.disable(gl.BLEND)
 }

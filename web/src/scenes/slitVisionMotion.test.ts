@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { store } from '../store'
-import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
+import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze, timedPhaser } from './slitGazeMotion'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 test('Journey follows the grille clock through etched eyes, skin, alternating close-ups and back', () => {
@@ -173,4 +173,31 @@ test('LC-T2 Phaser integrates heard deltas but keeps a single 16-beat Clean wind
   expect(at(7.5, .25)).toMatchObject({ beat: 15, look: 0, pitch: 0 })
   expect(at(8, .25)).toMatchObject({ beat: 16, look: 0, pitch: 0, wave: 0, shutter: 1 })
   expect(at(8.1, .25, 1).trigger).toBe(true)
+})
+
+test('SB-T6 timed Phaser restarts its lead-in, alternates every four bars and never fires a drop', () => {
+  const at = (bars: number) => timedPhaser(bars, 120)
+  expect(at(0)).toMatchObject({ beat: 0, trigger: false, look: 0, pitch: 0, wave: 0 })
+  expect(at(.125)).toMatchObject({ beat: .5, look: 0, shutter: 1, open: 1 })
+  expect(at(.25)).toMatchObject({ beat: 1, look: -1, pitch: .15 })
+  expect(at(3.875)).toMatchObject({ beat: 15.5, look: 0, pitch: 0 })
+  expect(at(4)).toEqual(at(0))
+  expect(at(4.25)).toMatchObject({ beat: 1, look: .98, pitch: -.16 })
+  expect(at(8.25)).toEqual(at(.25))
+  const legacy = slitPhaserMotion()
+  legacy(0, 120, 1, true)
+  for (let i = 0; i < 64; i++) {
+    expect(at(i / 16)).toEqual({ ...legacy(i / 8, 120, 0, true), trigger: false })
+  }
+})
+
+test('SB-T11 disabling legacy Phaser cancels motion and consumes held edges during authored looks', () => {
+  const motion = slitPhaserMotion()
+  expect(motion(0, 120, 1, true)?.trigger).toBe(true)
+  expect(motion(.5, 120, 0, true)?.look).toBe(-1)
+  expect(motion(1, 120, 0, false)).toBeUndefined()
+  expect(motion(2, 120, 1, false)).toBeUndefined()
+  expect(motion(3, 120, 1, true)).toMatchObject({ trigger: false, beat: 16, look: 0 })
+  motion(4, 120, 0, true)
+  expect(motion(5, 120, 1, true)?.trigger).toBe(true)
 })

@@ -9,7 +9,7 @@ import type { UiSnapshot } from '../store'
 const reactionNames = { kick: 'Бочка', bass: 'Бас', snare: 'Малый', lead: 'Мелодия' } satisfies Record<Reaction, string>
 export const analyserNames = { ours: 'Основной', donor: 'vs2', vs3: 'vs3', off: 'Выкл.' } as const
 export const sensitivityNames = { low: 'Низкая', mid: 'Средняя', high: 'Высокая' } as const
-export const maskModeName = { Scene: 'По сцене', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': 'Шевроны', Vertical: 'Полосы', 'Fine slits': 'Частые щели', Off: 'Без маски' } as const
+export const maskModeName = { Scene: 'По сцене', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': 'Шевроны', Vertical: 'Полосы', 'Fine slits': 'Частые щели', Grid: 'Сетка', Off: 'Без маски' } as const
 /** The audio chip's summary, e.g. `Основной · Авто dnb · Средняя`: the analyser, the genre profile (a hand pick, else the
  *  on-stage scene's `Сцена · psy`, else auto naming the detected one), the sensitivity. Off: only that, as no scene
  *  hears the genre or the sensitivity then. `off`: the reactions the user muted (reactions.off, key order), named last
