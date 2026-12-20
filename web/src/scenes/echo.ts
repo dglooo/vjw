@@ -326,6 +326,7 @@ export const echo: NativeDef = {
     return {
       draw(f, v) {
         const dt = Math.min(f.dt, 0.05), w = f.width, h = f.height
+        const poseDt = Math.min(f.maskDt ?? f.dt, .05)
         const n = (k: string) => v[k] as number
         const [bass, mid, high] = ['bass', 'mid', 'high'].map((k) => Math.min(1.5, n(k) * n('sens')))
         const hit = Math.min(1, n('hit') * n('sens'))
@@ -333,13 +334,13 @@ export const echo: NativeDef = {
         // ponytail: the box of one mask's > 50 % pixels, eased (portal.ts's rule); a stray blob moves it.
         const st = cam.stats, seen = st.area > 0.01 && st.box[3] - st.box[1] > 0.08
         if (seen) {
-          const k = gone > 1 ? 1 : 1 - Math.exp(-dt / FRAME_TAU) // back after a second away: no glide from the old place
+          const k = gone > 1 ? 1 : 1 - Math.exp(-poseDt / FRAME_TAU) // back after a second away: no glide from the old place
           box.cx += k * (st.cx - box.cx)
           box.y0 += k * (st.box[1] - box.y0)
           box.y1 += k * (st.box[3] - box.y1)
           gone = 0
-        } else gone += dt
-        here += ((seen ? 1 : 0) - here) * (1 - Math.exp(-dt / 0.4)) // the figure's glow on the floor comes and goes with it
+        } else gone += poseDt
+        here += ((seen ? 1 : 0) - here) * (1 - Math.exp(-poseDt / 0.4)) // the figure's glow on the floor comes and goes with it
         const xf = stand(box.cx, box.y0, box.y1, cam.w ? cam.w / cam.h : 16 / 9, w / h, cam.xf[0] < 0)
         // The recursion's clock, in copies: 60 / delay a second, + SURGE after a hit (flashGate's on-line: ≤ 3/s).
         for (let i = 0; i < 3; i++) wave[i] += dt

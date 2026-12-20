@@ -5,6 +5,8 @@ import { fullscreenProgram } from '../gl/engine'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
 import { store } from '../store'
+import { Pattern } from './liveMotion'
+import { masks } from './stageMask'
 import { raster } from './primitivGlyphs'
 
 export function pagesFor(text: string, mode: number) {
@@ -23,9 +25,9 @@ export function sequence() {
   let next = 0
   let changed = 0
   let locked = false
-  return (time: number, beat: number, bpm: number, beats: number, count: number) => {
+  return (time: number, beat: number, bpm: number, beats: number, count: number, fallbackTime = time) => {
     const grid = bpm > 0
-    const now = grid ? beat : time * 2
+    const now = grid ? beat : fallbackTime * 2
     if (grid !== locked || !Number.isFinite(last) || now < last - 0.5) {
       next = Math.floor(now + 0.5) + beats
       locked = grid
@@ -89,7 +91,8 @@ export const primitivType: NativeDef = {
     { name: 'hit', type: 'float', min: 0, max: 1, default: 0 },
   ],
   alpha: 'straight', flash: ['hit'],
-  create(gl) {
+  create(gl, size) {
+    const pattern = new Pattern('Страница текста')
     const draw = fullscreenProgram(FS)
     const tex = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, tex)
@@ -112,7 +115,8 @@ export const primitivType: NativeDef = {
           pages = pagesFor(text, mode)
           step = sequence()
         }
-        const page = pages[step(f.time, f.sync.beat, f.sync.bpm, beats, pages.length)]
+        const moving = pattern.step(f.maskDt ?? f.dt, f.sync.beat, size ? 1 : masks.duration, !!size || pages.length < 2)
+        const page = moving ? pages[step(f.layerTime ?? f.time, pattern.beat, f.sync.bpm, beats, pages.length, pattern.time)] : drawn
         const ratio = Math.round(10 * f.width / f.height) / 10
         if (drawn !== page || ratio !== aspect) {
           drawn = page
@@ -122,7 +126,7 @@ export const primitivType: NativeDef = {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
-        hot = heatStep(hot, v.hit as number, f.dt)
+        hot = heatStep(hot, v.hit as number, f.maskDt ?? f.dt)
         angle += f.dt * (.65 + 1.7 * f.energy.att.bass)
         const k = Math.min(.85 * f.width / mask.width, .65 * f.height / mask.height)
         const unit = k * (1 + .034 * hot)

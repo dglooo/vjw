@@ -190,8 +190,8 @@ export const echoSkin: NativeDef = {
         const follow = lock ? pts.face.on * +v.follow : 0
         const tracked = follow > 0 ? facePose(pts.face.pts, aspect, mirror, pts.mouth) : undefined
         const source = picture ? Number(tracking) + ((video.srcObject as MediaStream | null)?.id ?? video.src) : null
-        const { live, echo, surge, swap, travel } = motion(f.time, f.sync.bpm, +v.drop, source, tracked?.pose, follow)
-        spark = heatStep(spark, +v.snare, f.dt)
+        const { live, echo, surge, swap, travel } = motion(f.layerTime ?? f.time, f.sync.bpm, +v.drop, source, tracked?.pose, follow, f.fxRate, f.time)
+        spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const keep = glState(gl, STATE)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING)
         const w = f.width, h = f.height

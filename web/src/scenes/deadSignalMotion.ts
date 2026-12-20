@@ -8,19 +8,24 @@ export const deadSignalBind = {
 // As in Galaxy Flight, a quiet build can arm the next bass return. Latch the shot,
 // including the crack length at impact, until the camera returns to the socket.
 export function deadSignalMotion() {
-  let time = 0, age = 32, armed = 0, dropping = false, strain = 0, push = 0, wave = 0
-  return (dt: number, bpm: number, build: number, drop: number, energy: number, bass: number, kick: number, hats: number) => {
+  let time = 0, age = 32, busy = 32, armed = 0, dropping = false, strain = 0, push = 0, wave = 0
+  return (dt: number, bpm: number, build: number, drop: number, energy: number, bass: number, kick: number, hats: number, elapsed = dt) => {
     dt = Math.min(.08, Math.max(0, dt))
-    const beats = dt * Math.min(200, Math.max(100, bpm || 150)) / 60
+    elapsed = Math.min(.08, Math.max(0, elapsed))
+    const tempo = Math.min(200, Math.max(100, bpm || 150))
+    const beats = dt * tempo / 60
     time += dt * (.44 + .52 * energy + .47 * bass + .38 * hats)
     wave += beats * (.6 + bass + kick)
     age += beats
+    busy += elapsed * tempo / 60
     // Only arm below the arrangement's mean (features.knee(1)). A loud teaser
     // can lose its bass too. Confirmed drops get priority once the pane is back.
-    armed = build > .025 && energy < .5 && bass < .32 && age >= 16 ? 2 : Math.max(0, armed - dt)
-    const trigger = drop > .25 ? !dropping && age >= 16 : age >= 18 && armed > 0 && bass > .84
+    armed = build > .025 && energy < .5 && bass < .32 && busy >= 16 ? 2 : Math.max(0, armed - elapsed)
+    const trigger = drop > .25 ? !dropping && busy >= 16 : busy >= 18 && armed > 0 && bass > .84
     dropping = drop > .25
-    if (trigger) age = armed = 0
+    if (trigger) busy = age = armed = 0
+    // The pane must be back for the next eligible drop, including at ¼×.
+    age = Math.max(age, (Math.min(16, busy) - 12) * 4)
     const reveal = smooth(age / 2.25) * (1 - smooth((age - 9) / 7))
     const flight = age < 9 ? Math.min(1, age / 4.5) : 0
     const glass = 1 - smooth((age - 3) / 1.5) + smooth((age - 13) / 3)

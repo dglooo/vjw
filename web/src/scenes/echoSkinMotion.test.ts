@@ -58,3 +58,16 @@ test('one sustained gated drop sends one wave and leaves the colours exchanged',
     expect(d).toBeLessThan(.012)
   }
 })
+
+test('LC-T2 FX slows the exchange, preserving captured gesture history and the drop guard', () => {
+  const normal = echoMotion(), slow = echoMotion()
+  for (let i = 0; i <= 200; i++) {
+    const t = i / 60, pose = Array(8).fill(Math.sin(t)), drop = +(i % 100 === 0)
+    const a = normal(t, 120, drop, 'clip', pose, 1)
+    const b = slow(t, 120, drop, 'clip', pose, 1, .25, .25 * t)
+    expect(b.echo[0]).toBeCloseTo(a.echo[0], 6)
+    expect(b.surge).toBe(a.surge)
+    if (i === 60) expect(b.swap).toBeLessThan(a.swap)
+    if (i === 185) expect(b.swap).toBe(1)
+  }
+})

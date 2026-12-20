@@ -151,3 +151,26 @@ test('Clean Drop shows the unmodified photo until the drop, and the whole Phaser
   expect(cleanPlateMix(15.775)).toBeCloseTo(.5)
   expect(cleanPlateMix(16)).toBe(1)
 })
+
+test('LC-T2 changing FX speed keeps native drop admission and aperture independent', () => {
+  const ref = slitGazeMotion(), test = slitGazeMotion()
+  for (let i = 0; i < 600; i++) {
+    const drop = +(i % 70 === 0)
+    const a = ref(.025, 120, drop)
+    const b = test(i < 300 ? .05 : .00625, 120, drop, .025)
+    expect([b.trigger, b.open, b.mask]).toEqual([a.trigger, a.open, a.mask])
+  }
+})
+
+test('LC-T2 Phaser integrates heard deltas but keeps a single 16-beat Clean window', () => {
+  const tick = slitPhaserMotion()
+  const at = (s: number, pace: number, drop = 0) => tick(20 + s, 120, drop, true, 2, pace)!
+  expect(at(0, 1, 1)).toMatchObject({ beat: 0, dart: 0, trigger: true })
+  expect(at(1, 1)).toMatchObject({ beat: 2, dart: 2 })
+  expect(at(2, .25)).toMatchObject({ beat: 4, dart: 2.5 })
+  expect(at(1.95, .25)).toMatchObject({ beat: 4, dart: 2.5 })
+  expect(at(4, 2, 1)).toMatchObject({ beat: 8, dart: 10.5, trigger: false })
+  expect(at(7.5, .25)).toMatchObject({ beat: 15, look: 0, pitch: 0 })
+  expect(at(8, .25)).toMatchObject({ beat: 16, look: 0, pitch: 0, wave: 0, shutter: 1 })
+  expect(at(8.1, .25, 1).trigger).toBe(true)
+})

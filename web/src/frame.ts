@@ -17,6 +17,8 @@ export interface FrameInput {
   // GPU engine 2.4 (design L167): true = the bound target is float and the scene's finish follows (a post scene). A
   // native that knows it skips its own bloom and tone map (F12); every other native ignores it.
   hdr?: boolean
+  layerTime?: number // accumulated before the live effects rate (gesture history and safety)
+  fxRate?: number
   maskDt?: number // layer delta before the live effects rate
   maskPaid?: boolean // this native's drop binding crossed the shared gate on this draw
 }

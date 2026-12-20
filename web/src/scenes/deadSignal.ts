@@ -37,7 +37,7 @@ export const deadSignal: NativeDef = {
     const release = users.usePoints(size ? 0 : users.FACE)
     return {
       draw(f, v) {
-        const pose = motion(f.dt, f.sync.bpm, +v.build, +v.drop, +v.energy, +v.bass, +v.kick, +v.hats)
+        const pose = motion(f.dt, f.sync.bpm, +v.build, +v.drop, +v.energy, +v.bass, +v.kick, +v.hats, f.maskDt)
         const { time, reveal, flight, strain, push, wave } = pose
         const mirror = cam.xf[0] < 0
         const ratio = (mirror ? -1 : 1) * (cam.w ? cam.h / cam.w : 1)

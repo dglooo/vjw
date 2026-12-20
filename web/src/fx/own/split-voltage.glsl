@@ -21,6 +21,8 @@
   "VJW_CLOCK": {"drift": [[0.48,"velocity"], [0.65,"velocity","bass"], [0.85,"velocity","hats"]]}
 }*/
 
+uniform vec4 vjShape; // cutout clock, pressure, phrase and surge
+
 // Stagger the returns of the two edges so the waist of each bolt stays open.
 float cutout(vec2 p) {
     float pitch = .467;
@@ -78,7 +80,8 @@ vec4 renderMain() {
     float swell = .5 + .5 * sin(.79 * TIME - .34);
     float cycle = mix(swell, phrase, .58);
     float blue = mix((1. - build) * smoothstep(.11, .72, cycle) * .82, 1., drop);
-    float mask = mix((1. - .83 * build) * smoothstep(.035, .38, cycle), 1., drop);
+    float shapeCycle = mix(.5 + .5 * sin(.79 * vjShape.x - .34), vjShape.z, .58);
+    float mask = mix((1. - .83 * smoothstep(.08, .47, vjShape.y)) * smoothstep(.035, .38, shapeCycle), 1., smoothstep(.19, .35, vjShape.w));
     float px = 1. / RENDERSIZE.y;
     float d = cutout(p);
     float aperture = 1. - smoothstep(-px * .6, px * .6, d);

@@ -27,6 +27,8 @@ import { library } from '../library'
 import { factory, glideFrame, glideTo, presetOf, savable, type Glide } from '../presets'
 import { gpuOwner } from '../restore'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
+import { beatClock, motion, Pattern } from '../scenes/liveMotion'
+import { masks } from '../scenes/stageMask'
 import { store } from '../store'
 import { edits } from '../undo'
 import type { WorldControl } from '../world/native'
@@ -105,14 +107,14 @@ export interface Live {
  *  `layer:<name>` sources its passes read (GPU engine 4.4); `told`: the link sources it warned about (once each).
  *  `release` (5.1): gives back the camera user of a toy that reads `camera` or `mask` and the points claim of one that
  *  reads `hands` or `face` (tracking S4.3; none on a tile), idempotent. */
-interface Node { def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean; links?: readonly ChannelSrc[]; told?: Set<ChannelSrc>; release?: () => void }
+interface Node { pattern?: Pattern; def: EffectDef; native?: Native; info?: ProgramInfo; u: Record<string, unknown>; events: string[]; passes: { p: PassDef; pair: Target[] | null; info?: ProgramInfo; ch?: readonly ChannelSrc[] }[]; w: number; h: number; frames: number; images: WebGLTexture[] | null; trail?: { t: WebGLTexture; bytes: Uint8Array; states: BindState[] }; lim?: Limiter; toy?: readonly ToyPass[]; over?: boolean; links?: readonly ChannelSrc[]; told?: Set<ChannelSrc>; release?: () => void }
 /** A built layer: its nodes (a null one blacks the layer out), its live opacity/speed and xf (bindable) and res, its
  *  clock, the reused FrameInput copy a native reads, its own target once `res` < 1, and the editor's mute (black too).
  *  `mask` (camera CP1): the doc's; `release` gives back the camera user a masked layer holds (K-3), idempotent. `clip`:
  *  the doc's. `v.x` … `v.rot`: the doc's xf (GPU engine 4.2), absent without one. `keep` (GPU engine 4.4, design C8 b):
  *  a `layer:<name>` link above reads it this frame, so its last node draws into its own `kept` target (made at first
  *  use, float in a post scene); `out`: its picture this frame, what that link binds (null: none, or not drawn). */
-interface Layer { blend: Blend; mask?: MaskMode; clip?: Clip; release: () => void; nodes: (Node | null)[]; v: { opacity: number; speed: number; res: number } & Partial<Xf>; t: number; f: FrameInput; small: Target | null; muted: boolean; keep: boolean; kept: Target | null; out: WebGLTexture | null }
+interface Layer { blend: Blend; mask?: MaskMode; clip?: Clip; release: () => void; nodes: (Node | null)[]; v: { opacity: number; speed: number; res: number } & Partial<Xf>; t: number; layerTime: number; f: FrameInput; small: Target | null; muted: boolean; keep: boolean; kept: Target | null; out: WebGLTexture | null }
 /** `y`: the value it evaluated last (Live.read). `donor`: a SYN input's donor chain (fx/syn.ts donorChain; none on a
  *  tile), mixed in by `src.donorMix` (post.ts boundStep). `rest`: its stored value (the slider's, as a number), what
  *  it reads with the analysis off; a SYN level's is its binding's idle value (bind.ts idle). */
@@ -598,6 +600,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       passes: passes.map((p, j) => ({ p, pair: at[j] < 0 ? null : pairs[at[j]], ...((p.vs ?? p.fs) !== undefined && { info: prog(p.vs ?? vs, p.fs ?? fs) }), ...(toy && { ch: p.channels ?? TOY_CH }) })),
       links: [...new Set(passes.flatMap((p) => p.channels ?? []).filter((c) => c.startsWith('layer:')))],
     }
+    if (def.id === 'own/ghost-circuit') x.pattern = new Pattern('Решётка')
+    if (def.id === 'own/primitiv-chroma') x.pattern = new Pattern('Фигура')
+    if (def.id === 'own/split-voltage') x.pattern = new Pattern('Контур молнии')
     // the claims last, once the node is built: design L140, the native/camera rule (a tile takes none, K-11); tracking
     // P1 site 1, the points families it reads. One release frees both.
     const mask = users.use(!own && !!tp && readsCamera(tp)), points = users.usePoints(!own && tp ? readsPoints(tp) : 0)
@@ -738,6 +743,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   }
 
   const paidDrops = new Set<object>()
+  const advance = beatClock()
+  let fxBeat = 0
 
   /** One node into `dst` on its layer's clock; returns the texture it produced: dst's, or its last pass's TARGET. */
   function run(n: Node, l: Layer, f: FrameInput, dt: number, src: WebGLTexture | null, dst: Target, s: Sources, w: number) {
@@ -752,7 +759,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const fl = Object.assign(l.f, f) // no allocation: the layer's own copy, on its clock and at its size
       fl.time = l.t
       fl.dt = dt
-      fl.maskDt = dt
+      fl.maskDt = f.dt * l.v.speed
+      fl.layerTime = l.layerTime
+      fl.fxRate = own ? 1 : motion.rate
       fl.maskPaid = paidDrops.has(n.u)
       fl.width = dst.width
       fl.height = dst.height
@@ -768,7 +777,26 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       n.u.inputImage = src // the previous draw; unused by a generator
       const { clocks, raws } = n.def as ShaderDef // a synScene's audio clocks (on the layer's clock) and frame values
       if (clocks) for (const c of clocks) n.u[c.u] = synClock((n.u[c.u] as number | undefined) ?? 0, c, n.u, c.frame ? 1 : dt, w) // an event reads 1 on its draw; a SYN clock blends to its donor rate by the mix
-      if (raws) for (const [k, read] of raws) n.u[k] = synValue(k, read(f, s), s, w) // ours / donor by the mix
+      if (raws) for (const [k, read] of raws) {
+        n.u[k] = k === 'syn_BeatTime' ? Math.floor(fxBeat) : synValue(k, read(f, s), s, w)
+      }
+      if (n.pattern) {
+        const p = n.pattern, u = n.u
+        const ghost = n.def.id === 'own/ghost-circuit'
+        const beat = ghost ? fxBeat : synValue('syn_BeatTime', f.sync.beat, s, w)
+        const step = p.step(f.dt * l.v.speed, beat, own ? 1 : masks.duration, !!own)
+        if (n.def.id === 'own/primitiv-chroma') u.syn_BeatTime = Math.floor(p.beat)
+        else {
+          if (step) {
+            p.aperture[0] = p.time
+            p.aperture[1] = ghost ? +u.bass! : +u.pressure!
+            p.aperture[2] = ghost ? +u.grille! : +u.phrase!
+            p.aperture[3] = ghost ? 0 : +u.surge!
+          }
+          if (ghost) u.syn_BeatTime = Math.floor(p.beat)
+          u.vjShape = p.aperture
+        }
+      }
       if (n.trail) {
         pushTrail(n.trail.bytes, n.trail.states, s, f.dt, w)
         gl.bindTexture(gl.TEXTURE_2D, n.trail.t)
@@ -820,7 +848,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
   // A masked layer holds one camera user (K-3); a tile's holds none (N-4), so a library bake or hover never spawns a host.
   const buildLayer = (l: LayerDoc): Layer => (built++, {
-    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen, undefined, l), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res, ...l.xf }, t: 0,
+    blend: l.blend, mask: l.mask, clip: l.clip, release: users.use(!!l.mask && !own), nodes: [node(l.gen, undefined, l), ...l.fx.map((x) => node(x))], v: { opacity: l.opacity, speed: l.speed, res: l.res, ...l.xf }, t: 0, layerTime: 0,
     f: {} as FrameInput, small: l.res < 1 ? renderTarget(!!post) : null, muted: false, keep: false, kept: null, out: null, // a post scene's is float (2.5)
   })
 
@@ -885,6 +913,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     render(f, s, out) {
       countHeld()
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
+      const pace = own ? 1 : motion.rate
+      if (f.sync) fxBeat = advance(synValue('syn_BeatTime', f.sync.beat, s, w), pace)
       glideFrame(gliding, f.time, write) // before the bindings: a bound input's binding still drives it (the glide moves its rest)
       paidDrops.clear()
       for (const x of bound) {
@@ -917,7 +947,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           }
       for (let i = 0; i < layers.length; i++) {
         const l = layers[i]
-        const dt = f.dt * l.v.speed
+        const delta = f.dt * l.v.speed
+        const dt = delta * pace
+        l.layerTime += delta
         l.t += dt
         const ok = !l.muted && !l.nodes.includes(null) && !l.nodes[0]?.native?.hidden?.() // not ok: black (layer 0 still clears acc); a hidden gen adds nothing (N-1)
         const last = l.nodes[l.nodes.length - 1]
