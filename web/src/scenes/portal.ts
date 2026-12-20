@@ -22,6 +22,7 @@
 // The points cost .8 ms, the stage .7, the bloom and the tone map the rest. Stage luma: no step > .10 (the largest .07).
 // Look: the user's reference still + his torus sketch (R 1.8, r .45). Credits: VeeJay Wizard; webgl-noise snoise (Ian
 // McEwan, Ashima Arts, MIT: points.ts NOISE keeps its header); gl/bloom.ts; MediaPipe's mask (web/THIRD_PARTY.md).
+// HDR twin: the same lattices surround a solar gate reflected in a shallow pool. Only the post path draws this look.
 import { bindFramebufferInfo, setUniforms } from 'twgl.js'
 import { cam } from '../camera/camera'
 import * as users from '../camera/users'
@@ -68,6 +69,7 @@ const pointsVs = (q: number) => {
   return `#version 300 es
 precision highp float;
 uniform float uTime, uAspect, uPx, uBass, uMid, uTreb, uHit, uSpin, uFlow;
+uniform bool uHdr;
 uniform vec3 uWave; // s since each of the last three hits
 uniform vec2 uApex; // the triangle's apex off the screen centre (clip units): the universe's origin follows it
 out vec3 vColor;
@@ -99,6 +101,8 @@ void main() {
   int k = gl_VertexID >> 1, k1 = k - RU * RV, k2 = k1 - WT * WZ, k3 = k2 - RN * RM;
   uint id = uint(k);
   float r1 = hash(id), r2 = hash(id + 0x9e3779b9u);
+  vec3 ink = vec3(.1, 1., .03);
+  const vec3 indigo = vec3(.14, .09, .63), jade = vec3(.035, .94, .76), sun = vec3(1., .5, .125);
   vec3 p;
   float gain = 1., sz = .7, szs = 1.; // the dot's diameter, px at 1080 rows: sz + szs · (its perspective scale)²
   if (k1 < 0) { // the order's torus (R 1.8, r .45): half of it, flowing back to front; the mirror closes the ring
@@ -106,8 +110,18 @@ void main() {
     float u = PI * (fract((float(iu) + .5) / float(RU) - 3. * uSpin) - .5), v = TAU * (float(k / RU) + .5 * float(iu & 1)) / float(RV);
     float r = .45 + .12 * sin(u * 6. + uTime * 2.), R = 1.8 * (1. + .2 * uBass);
     p = vec3((R + r * cos(v)) * cos(u), .3 * r * sin(v), (R + r * cos(v)) * sin(u)); // the tube flattened: a band, its hole open from the side
-    p.y += sin(p.x * 3. + uTime) * uMid * .3;
-    p *= .45;
+    if (uHdr) {
+      // The far limb sinks into indigo. A pair of coiling filaments trace the near lip.
+      float face = .5 - .5 * sin(u), cord = cos(2. * v - 6. * u + 1.2 * uTime);
+      p.y += (.085 + .12 * uMid) * sin(5. * p.x - uTime);
+      p *= vec3(.59, .61, .48);
+      ink = mix(indigo, jade, face);
+      gain = (.12 + .55 * smoothstep(.53, 1., cord)) * (.4 + .6 * face);
+      szs = 1.45;
+    } else {
+      p.y += sin(p.x * 3. + uTime) * uMid * .3;
+      p *= .45;
+    }
     p.yz = vec2(.936 * p.y + .352 * p.z, -.352 * p.y + .936 * p.z); // tilted: the near rim dips to the apex
     p += vec3(0., .44, .3);
   } else if (k2 < 0) { // the dunes: a tunnel's side sector, its ribs streaming out of the apex
@@ -121,6 +135,12 @@ void main() {
     p = vec3(rho * cos(th), rho * sin(th), D / s - D);
     gain = .8 * smoothstep(.14, .32, s) * (1. - smoothstep(1., 1.15, s)) * (1. - smoothstep(.75, 1., a)); // far ribs fade: no blob at the apex
     sz = .8; szs = 2.8;
+    if (uHdr) {
+      // Leave air between the wavelike sheets and let their crests catch the light.
+      float crest = .5 + .5 * cos(21. * a + 4. * w + 1.8 * lz);
+      ink = mix(indigo, jade, smoothstep(.27, 1., s + .26 * w));
+      gain *= (.07 + .75 * crest * crest * crest) * smoothstep(.16, .46, s);
+    }
   } else if (k3 < 0) { // the ray fan: streams rising out of the apex
     int ir = k2 % RN;
     float t = fract((float(k2 / RN) + r1) / float(RM) + 3. * uFlow);
@@ -128,12 +148,20 @@ void main() {
     float rr = t * (1.15 + .3 * hash(uint(ir) + 77u)) * (1. + .2 * uBass);
     p = vec3(rr * sin(bend), rr * cos(bend), 0.);
     gain = .9 * sin(PI * t);
+    if (uHdr) {
+      ink = sun;
+      gain *= .04 + .44 * r1 * r1 * r1;
+    }
     sz = 1.5; szs = 0.;
   } else { // the morphing pair: each dot leaves on its own time
     float a = (float(k3 % MA) + .5) / float(MA), b = (float(k3 / MA) + .5) / float(MB), seg = uTime / 12.;
     int i0 = int(mod(floor(seg), 4.));
     p = mix(shape(SEQ[i0], a, b), shape(SEQ[(i0 + 1) % 4], a, b), smoothstep(.55 + .25 * r1, .75 + .25 * r1, fract(seg)));
     gain = .9 * smoothstep(.03, .2, length(p)); // the fountain's lines all meet at the apex
+    if (uHdr) {
+      ink = mix(vec3(.55, .13, .58), sun, smoothstep(-.45, .8, p.z));
+      gain *= .09 + .48 * smoothstep(.57, 1., cos(12.56637 * a + 9. * b - uTime));
+    }
   }
   vec3 g;
   snoise(p * .7 + vec3(0., uTime * .11, uTime * .07), g);
@@ -149,7 +177,7 @@ void main() {
   // treb: each dot on its own phase (zero-mean), 1 % of them sparkle; ⚡ hit lights the waves' fronts
   float tw = 1. + uTreb * (.8 * sin(uTime * (5. + 9. * r1) + TAU * r2) + 3. * step(.99, hash(id ^ mixu(uint(uTime * 9. + 7. * r2)))));
   // depth: a far dot is smaller and dimmer (s: 1 on the apex's plane); #39FF14 after the tone map
-  vColor = vec3(.1, 1., .03) * 2.4 * gain * tw * mix(.4, 1., smoothstep(.25, 1.05, s)) * (1. + .3 * uHit + 2.5 * uHit * push);
+  vColor = ink * 2.4 * gain * tw * mix(.4, 1., smoothstep(.25, 1.05, s)) * (1. + .3 * uHit + 2.5 * uHit * push);
   vD = max(uPx * (sz + szs * min(s * s, 3.)), 1.); // under 1 px a dot keeps its light (a tile's)
   gl_PointSize = vD + 1.; // + the disc's edge
   gl_Position = vec4(q * min(1., uAspect / 1.5) / vec2(uAspect, 1.) + uApex, 0., 1.); // a narrow stage shrinks the universe
@@ -178,6 +206,7 @@ uniform vec3 uTri;  // the triangle: its base's centre off (.5, 0) in screen uv,
 uniform vec2 uLine; // its edge line: thickness, glow (1, 1: the order's)
 uniform vec2 uTone; // the person's picture: contrast, exposure
 uniform float uBass, uHit, uRim, uDetail, uFly, uTime;
+uniform bool uHdr;
 out vec4 outColor;
 const float HZ = .2, F = .5, WALL = 3.2, ZB = 14., FEET = ${(1 - FEET).toFixed(3)}, ZP = F / (HZ - FEET), HALO_R = .08;
 const vec2 HALO = vec2(.5, .39);
@@ -230,6 +259,43 @@ float ground(vec2 f) {
   return max(ln(f.x / .8, 1.), ln(f.y, 1.)) * .3 * exp(-f.y / 12.)
     + one(d - .85 * rb, 1.8) + .8 * one(d - 1.6 * rb, 1.4) + .55 * one(d - 2.5 * rb, 1.1) + 1.2 * uHit * rip;
 }
+// Fold the hall at its waterline so the eclipse and the pillars only need one evaluation.
+vec3 solarHall(vec2 r, float z, float tf, out float drift) {
+  vec2 p = r * F;
+  float pool = max(-p.y - F / z, 0.), wet = smoothstep(0., .006, pool);
+  float x = abs(p.x), t = uTime;
+  float wave = sin(178. * pool - 1.8 * t + 3. * sin(13. * x + t))
+    + .55 * sin(421. * pool + 2. * t - 19. * x + 2. * sin(27. * x - t));
+  drift = (.003 * wet + .065 * pool) * wave;
+  p.x = abs(p.x + sign(p.x) * drift);
+  p.y += 2.58 * pool + drift * .65;
+
+  // An incandescent lip, a shadowed interior and the broken outer corona.
+  vec2 e = p - vec2(0., .109);
+  float radius = length(e), d = radius - .13 - .005 * uBass;
+  vec2 n = e / max(radius, .001);
+  float arc = .5 + .5 * sin(8. * n.y + t + 2. * sin(5. * n.x - t));
+  float streak = .5 + .5 * sin(68. * n.x + 112. * n.y + 4. * sin(24. * n.y - t));
+  float rim = abs(d), fringe = abs(d - .011 - .003 * arc);
+  vec3 gold = vec3(1., .45, .115), ice = vec3(.07, .68, .79);
+  vec3 c = vec3(.009, .013, .04) + gold * (
+    (3.3 + 1.6 * uHit) * exp(-rim * 385.) + .68 * exp(-fringe * 630.)
+    + (.29 + .48 * arc) * exp(-rim * 73.)
+    + smoothstep(-.004, .008, d) * (.21 + .18 * streak) * exp(-rim * 17.));
+  c += ice * .24 * exp(-abs(d + .013) * 192.);
+
+  // Oblique fins with a jade bevel. Their clipped faces darken toward the viewer.
+  float depth = WALL * F / max(.1, p.x + .27 * p.y);
+  float panel = fract(.5 * (depth - uFly));
+  float fin = min(panel, 1. - panel);
+  float side = smoothstep(.145, .194, p.x);
+  float width = max(.013, .3 * fwidth(depth));
+  vec3 wall = mix(vec3(.015, .019, .052), vec3(.08, .14, .28), panel * panel)
+    + ice * (.02 / width * exp(-fin / width) + .34 * exp(-fin * 8.));
+  c += wall * side * (1. - .8 * smoothstep(.35, .87, p.x));
+  float caustic = ground(vec2(r.x + drift, 1.) * tf);
+  return mix(c, c * (.46 + .21 * wave) + ice * .23 * caustic + vec3(.015, .038, .065), wet);
+}
 void main() {
   // the stage's own px and uv: the screen's, moved and scaled with the triangle (uTri), so all of it follows
   float S = uTri.z, px = uRes.y / 1080.;
@@ -246,19 +312,34 @@ void main() {
   if (dtri > 0. && dg > 40. * px * max(1., uLine.x)) discard;
   vec2 r = vec2((uv.x - .5) * uRes.x / uRes.y, uv.y - HZ) / F;
   float zn = min(WALL / max(abs(r.x), 1e-3), ZB), tf = 1. / max(-r.y, 1e-3), up = -r.y * zn - 1.; // up: the mirrored hit's height
-  float hall = mix(walls(zn, r.y * zn + 1., r.x * ZB),
-    ground(vec2(r.x, 1.) * tf) + .35 * exp(-max(up, 0.) / 3.) * walls(zn, up, r.x * ZB), step(tf, zn)); // a glossy floor
-  float hd = S * (length(fc - HALO * uRes) - HALO_R * uRes.y); // the halo: a clean disc behind the head
-  hall = hall * smoothstep(2. * px, 8. * px, hd) + 1.5 * clamp(1.2 * px + .5 - abs(hd), 0., 1.) + .22 * (1. + uHit) * exp(-abs(hd) / (9. * px));
-  vec3 pe = person(vec2(uv.x, 1. - uv.y)), pr = person(vec2(uv.x, 1. - 2. * FEET + uv.y)); // pr: mirrored at the feet
+  vec3 col;
+  float drift = 0.;
+  if (uHdr) {
+    col = solarHall(r, zn, tf, drift);
+  } else {
+    float hall = mix(walls(zn, r.y * zn + 1., r.x * ZB),
+      ground(vec2(r.x, 1.) * tf) + .35 * exp(-max(up, 0.) / 3.) * walls(zn, up, r.x * ZB), step(tf, zn)); // a glossy floor
+    float hd = S * (length(fc - HALO * uRes) - HALO_R * uRes.y); // the halo: a clean disc behind the head
+    col = vec3(hall * smoothstep(2. * px, 8. * px, hd) + 1.5 * clamp(1.2 * px + .5 - abs(hd), 0., 1.) + .22 * (1. + uHit) * exp(-abs(hd) / (9. * px)));
+  }
+  vec3 pe = person(vec2(uv.x, 1. - uv.y)), pr = person(vec2(uv.x + drift * uRes.y / uRes.x, 1. - 2. * FEET + uv.y));
   float under = 1. - step(FEET, uv.y);
-  vec3 col = vec3(hall) * (1. - .8 * pr.x * under) + (.4 * pr.y + .3 * pr.x * pr.z) * under * exp(-(FEET - uv.y) / .06);
+  col = col * (1. - .8 * pr.x * under) + (.4 * pr.y + .3 * pr.x * pr.z) * under * exp(-(FEET - uv.y) / .06);
   col = mix(col, vec3(.8 * pe.z), pe.x) + 1.7 * pe.y; // the picture in the cut-out (.8: its whites barely bloom), the rim
   // the edge line, lw: its half-width. The base is as thick, its outer side on the base line (the stage's bottom edge
   // by default); the flanks end there.
   float lw = 1.6 * px * uLine.x;
   float edge = max(clamp(lw + .5 - abs(dfl), 0., 1.), clamp(lw + .5 - abs(yb - lw), 0., 1.) * step(dfl, lw)) * clamp(yb + .5, 0., 1.);
-  outColor = vec4((mask > 0. ? col * mask : vec3(0.)) + 1.8 * edge + .3 * uLine.y * exp(-dg / (6. * px * uLine.x)), mask);
+  vec3 body = mask > 0. ? col * mask : vec3(0.);
+  if (uHdr) {
+    float bevel = dg / (px * uLine.x);
+    vec3 glass = mix(vec3(.075, .57, .75), vec3(1., .56, .17), smoothstep(.31, .46, uv.y));
+    vec3 frame = 1.34 * edge * glass + .38 * edge + .52 * uLine.y * glass * exp(-bevel * .13);
+    frame += mask * glass * (.34 * exp(-abs(bevel - 11.) * .8) + .16 * exp(-bevel * .052));
+    outColor = vec4(body + frame, mask);
+  } else {
+    outColor = vec4(body + 1.8 * edge + .3 * uLine.y * exp(-dg / (6. * px * uLine.x)), mask);
+  }
 }
 `
 
@@ -327,14 +408,14 @@ export const portal: NativeDef = {
         gl.blendFunc(gl.ONE, gl.ONE)
         gl.useProgram(pts.program)
         gl.bindVertexArray(vao)
-        setUniforms(pts, { uTime: f.time, uAspect: w / h, uPx: h / 1080, uBass: bass, uMid: mid, uTreb: treb, uHit: hit, uSpin: spin, uFlow: flow, uWave: wave, uApex: [2 * tx, 2 * ty + ts - 1] })
+        setUniforms(pts, { uHdr: !!f.hdr, uTime: f.time, uAspect: w / h, uPx: h / 1080, uBass: bass, uMid: mid, uTreb: treb, uHit: hit, uSpin: spin, uFlow: flow, uWave: wave, uApex: [2 * tx, 2 * ty + ts - 1] })
         gl.drawArrays(gl.POINTS, 0, n)
         gl.bindVertexArray(null) // fullscreen passes set their attributes on the default VAO
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) // premultiplied: the stage replaces the universe inside the triangle
         gl.enable(gl.SCISSOR_TEST) // the triangle's box + its edge's glow, as far as the shader's discard
         gl.scissor(...triBox(tx, ty, ts, (40 * Math.max(1, line) * h) / 1080, w, h))
         stage({
-          uCam: cam.tex, uMask: cam.mask, uRes: [w, h], uWave: wave, uBass: bass, uHit: hit, uRim: v.rim, uFly: fly, uTime: f.time,
+          uHdr: !!f.hdr, uCam: cam.tex, uMask: cam.mask, uRes: [w, h], uWave: wave, uBass: bass, uHit: hit, uRim: v.rim, uFly: fly, uTime: f.time,
           uTri: [tx, ty, ts], uLine: [line, v.lineGlow], uTone: [v.contrast, v.exposure],
           uXf: standXf(box.cx, box.y0, box.y1, cam.w ? cam.w / cam.h : 16 / 9, w / h, cam.xf[0] < 0),
           uDetail: cam.live && cam.video && cam.w ? 1 : 0, // Video off hides the picture; the mask's silhouette stays
