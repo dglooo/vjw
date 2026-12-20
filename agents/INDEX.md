@@ -2,6 +2,11 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/audio-dsp/audio_mixes_native.md` — Blind continuous native stereo replay and consumer audit, 2026-12-20.
+- `agents/audio-dsp/audio_mixes_music.md` — Blind acoustic markers on three donor mixes, 2026-12-20.
+
+- `thoughts/spec_live_controls.md` — Manual pacing, Russian run controls and mix analysis R1–5, 2026-12-20.
+
 - `agents/tester/test_report_set_automation.md` — Set automation QA, T1–T12, 2026-12-20.
 
 - `agents/planner/plan_set_automation.md` — Three serial Set steps, tests, fixture plan and gate record, 2026-12-20.
