@@ -174,7 +174,7 @@
     grid-template:
       'head' auto
       'warn' auto
-      'screen' minmax(0, 31vh)
+      'screen' minmax(0, .91fr)
       'program' auto
       'nav' auto
       'side' minmax(0, 1fr)
@@ -200,6 +200,18 @@
   .studio[data-pane=rows] .st-catalog,
   .studio:not([data-pane=rows]) .st-rows { display: none }
   .st-rows { grid-area: side }
+  .studio[data-pane=inspector] .st-inspector {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-content: start;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .st-inspector > * { grid-column: 1/-1 }
+  .studio .st-inspector > .st-flex { min-height: 22px }
+  .st-inspector > .st-still { grid-column: 1 }
+  .st-inspector h2 { grid-column: 2; align-self: center; margin: 0 }
+  .st-inspector .st-order { padding: 0; border: 0 }
   .studio .st-line { padding: 0 8px; gap: 4px; grid-template-columns: 31px minmax(0,1.5fr) minmax(0,1fr) 68px 69px; font-size: 12px }
   .st-air, .st-transport, .studio > nav { padding: 6px 8px; gap: 5px }
   .st-air { font-size: 12px }

@@ -45,7 +45,7 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
   const list = useRef<HTMLDivElement>(null)
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase()
-    const docs = onlySet && set ? Array.from(new Set(set.cues.map(c => c.scene)))
+    const docs = onlySet && set?.cues.length ? Array.from(new Set(set.cues.map(c => c.scene)))
       .flatMap(id => scenes.find(s => s.id === id) ?? []) : scenes
     return docs.filter(d => d.name.toLowerCase().includes(q))
   }, [text, scenes, onlySet, set])
@@ -68,7 +68,7 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
   return <aside className="st-catalog" aria-label="Каталог сцен">
     <div className="st-flex">
       <strong>Сцены</strong><span>{matches.length}</span>
-      {set && <button aria-pressed={onlySet} onClick={() => filter(!onlySet)}>В сете</button>}
+      {!!set?.cues.length && <button aria-pressed={onlySet} onClick={() => filter(!onlySet)}>В сете</button>}
     </div>
     <input type="search" aria-label="Поиск сцен" placeholder="Поиск сцен" value={text} onChange={e => search(e.target.value)} />
     <div ref={list} className="st-grid">
