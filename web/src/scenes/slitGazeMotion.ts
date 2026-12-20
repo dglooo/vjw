@@ -15,7 +15,7 @@ export function stepGaze(step: 1 | -1 | 'drop') {
 export function slitGazeMotion() {
   let beat = 0, age = 10, high = false, side = -1
   let maskBeat = 0, maskAge = 10, busy = 10
-  let before = { macro: 0, print: 0, open: 0, mask: 'fine', look: 0 }
+  const before = { macro: 0, print: 0, open: 0, mask: 'fine', look: 0 }
   return (dt: number, bpm: number, drop: number, maskDt = dt, duration = 1) => {
     dt = Math.max(0, Math.min(.08, dt))
     const trigger = !high && drop > .25 && busy > 3
