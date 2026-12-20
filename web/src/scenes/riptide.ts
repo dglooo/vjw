@@ -51,6 +51,9 @@ void main() {
   c=mix(c,vec3(.12,.002,.003)+RED*4.8*smoothstep(.059,.096,a+.022*(d.y-MOON.y)),sun);
   c+=vec3(8.,1.8,.46)*exp(-344.*abs(.091-a))*smoothstep(.14,.26,2.*MOON.y-d.y);
   c=mix(c,vec3(.002,.008,.027),smoothstep(.07,.38,m)*smoothstep(.025,.14,h)*.96);
+  float edge=exp(-19.*abs(m-.115))*smoothstep(.08,.21,h);
+  c+=edge*(ICE*.16*exp(-2.*h)+vec3(1.,.21,.065)*1.72*exp(-6.*a));
+  c+=vec3(1.,.27,.084)*exp(-157.*abs(a-.094))*(.72+.6*m);
   c+=RED*.24*exp(-48.*abs(d.y-.084)-3.*a);
   color=vec4(c,1.);
 }`
@@ -95,6 +98,16 @@ void main() {
   pos.y+=surge*(1.+side*3.)+side*shelf;
   slope=slope*(1.+side*3.)+side*.455*cos(wave.y*.5)*vec2(kx.y,kz.y);
   slope.x+=(3.*surge+shelf)*side*(1.-side);
+  // Push up a bow wave along the submerged shoulders.
+  vec2 wake=pos.xz-uOrca.xz;
+  vec2 axis=vec2(.84,-.55);
+  vec2 across=vec2(.55,.84);
+  float band=dot(wake,across), along=dot(wake,axis);
+  float ridge=abs(band)-1.14;
+  float lift=.28*exp(-3.*ridge*ridge-.19*along*along)
+    *(1.-smoothstep(1.72,3.24,abs(uOrca.y)));
+  pos.y+=lift;
+  slope-=lift*(6.*ridge*sign(band)*across+.38*along*axis);
   if(u<0.){
     vec3 du=barrel(t-.0078,z)-barrel(t+.0078,z);
     du.y+=.2652*slope.x;
@@ -141,72 +154,94 @@ void main(){
   c+=RED*(.21*pow(blood,20.)+3.8*pow(blood,186.));
   c+=RED*exp(-21.*abs(view.x-MOON.x+.29*chop.x))*(.072+.36*F);
   vec2 wake=pos.xz-uOrca.xz;
-  float trail=abs(abs(wake.x)-.17*wake.y-.85);
-  float white=(1.-smoothstep(.04,1.46,trail))*smoothstep(-1.8,.0,wake.y)
-    *(1.-smoothstep(1.,14.,wake.y))*(1.-smoothstep(1.8,4.,abs(uOrca.y)));
+  float contact=1.-smoothstep(1.72,3.24,abs(uOrca.y));
+  float band=dot(wake,vec2(.55,.84))+.32*eddy.x;
+  float along=dot(wake,vec2(.84,-.55));
+  float trail=abs(abs(band)-1.14-.29*max(.0,along));
+  float white=(1.-smoothstep(.06,.95,trail))*smoothstep(-3.8,-1.6,along)
+    *(1.-smoothstep(1.,9.,along))*contact;
   white+=exp(-.49*length(wake))*smoothstep(.0,.54,uAge)*(1.-smoothstep(2.,6.,uAge))*2.5;
+  float shadow=exp(-.087*along*along-.66*band*band);
+  float mirror=exp(-4.*abs(wake.x+.45*chop.x)+.57*min(.0,wake.y))*(1.-smoothstep(-.3,.12,wake.y));
+  c*=1.-contact*(.53*shadow+.36*mirror);
   float crestFoam=smoothstep(.53,1.,t)*smoothstep(.08,.39,uBarrel)+.66*smoothstep(.32,1.2,pos.y)*(1.-smoothstep(.0,.33,t));
   float froth=.22*length(slope)+.62*crestFoam+.46*white;
   float pattern=adv.y*.26+eddy.x*.44+fine.y*.36+grain.x*.29+noise2(q*36.).y*.22;
   float lace=smoothstep(.36,.6,pattern+froth);
   c+=mix(vec3(.017,.29,.49),vec3(.53,1.27,1.62),smoothstep(.0,.64,pattern+lip))*lace;
-  c+=vec3(.21,1.23,1.84)*lip*lip*(.5+adv.x);
+  // Fine backlit filaments follow the curl through the translucent lip.
+  float thread=exp(-21.*abs(eddy.y+.41*adv.x+.28*fine.y+.16*grain.y));
+  c+=vec3(.21,1.23,1.84)*lip*lip*(.33+.66*adv.x+.74*thread);
+  c+=ICE*(.12+.63*thread)*smoothstep(.13,.81,crestFoam+pattern)*smoothstep(.09,.44,t);
   c=mix(c,haze(view),smoothstep(18.,123.,pos.z));
   color=vec4(c,1.);
 }`
 
 // Six closed cross-section lofts: body, dorsal, paired flippers and horizontal flukes.
 // Rest coordinates stay attached to the skin as the delayed tail stroke propagates.
-const WHALE = VIEW+`
+const ANATOMY = `
+mat2 rot(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
+vec3 body(float u,float angle){
+  float x=-4.86+9.46*u;
+  float snout=1.-smoothstep(.0,.145,u);
+  float r=sqrt(max(.0,4.*u*(1.-u)))*(1.75-.99*u)/(.77+.72*u);
+  float y=.105*sin(TAU*u)-.28*snout+r*cos(angle)*(1.-.28*snout);
+  float z=r*.86*sin(angle);
+  // Recess the mouth and eye into the cheek, just under the melon.
+  if(x< -3.38){
+    float lip=y+.30-.102*(x+4.83)*(x+4.83);
+    vec2 eye=vec2(x+3.78,y+.015)*vec2(5.,8.);
+    z*=1.-.062*exp(-dot(eye,eye))-.084*exp(-120.*lip*lip)*(1.-smoothstep(-4.36,-3.68,x));
+  }
+  return vec3(x,y,z);
+}
+vec3 swim(vec3 p,float t){
+  float air=1.-smoothstep(10.,12.,t);
+  float tail=smoothstep(-1.,5.,p.x);
+  float bank=smoothstep(.0,3.6,t)-smoothstep(3.8,7.7,t);
+  float twist=smoothstep(5.1,7.9,t);
+  p.yz=rot(air*(-.08-.34*bank+.46*twist+.81*bank*tail))*p.yz;
+  p.y+=tail*(.59*sin(1.18*t-.68*p.x)+air*.47*sin(t-4.))
+    -.032*p.x*p.x*air;
+  p.xy=rot(air*(-.63+.13*t)*smoothstep(.0,.83,t))*p.xy;
+  p.xz=rot(mix(-.58,.07+1.38*smoothstep(4.6,8.1,t),smoothstep(.0,2.8,t)*air))*p.xz;
+  return p+uOrca;
+}
+`
+const WHALE = VIEW+ANATOMY+`
 out vec3 pos;
 out vec3 normal;
 out vec3 skin;
 flat out int part;
-mat2 rot(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 vec3 form(float u,float angle){
+  if(part==0) return body(u,angle);
   float c=cos(angle),s=sin(angle);
   float tip=sqrt(max(.0,1.-u*u));
   float side=part%2==0?-1.:1.;
-  if(part==0){
-    float r=sqrt(max(0.,4.*u*(1.-u)))*1.80*(1.-.77*u+.063*smoothstep(.38,.84,u))/(.68+.99*u);
-    float jaw=1.-smoothstep(.0,.18,u);
-    float neck=.14*sin(TAU*u)-.16*jaw;
-    return vec3(-4.86+9.46*u,neck+r*c*(1.-.145*jaw),r*.862*s);
-  }
   if(part==1){
-    float width=(.76-.63*u)*tip;
-    return vec3(-.58+.84*u-.22*sin(u*3.3)+width*c,.91+2.54*u,.28*s*width);
+    float width=(1.07-.92*u)*tip;
+    return vec3(-.47+.66*u-.28*sin(u*3.8)+width*c,.88+2.56*u,.34*s*width);
   }
   if(part<=3){
-    float width=tip*(.39+.34*sin(2.8*u));
-    return vec3(-2.48+1.24*u+.27*u*u+width*c,
-      -.27-1.76*u+.14*u*u+.16*s*tip,side*(.39+2.12*u-.54*u*u-.24*s*tip));
+    float width=tip*(.42+.31*sin(2.86*u));
+    float sweep=.35*sin(.81*min(uAge,10.)-.66*side)*u*u;
+    return vec3(-2.52+.52*u+1.11*u*u+width*c+sweep,
+      -.33-1.56*u+.18*s*tip-.22*sweep,side*(.41+2.51*u-.72*u*u+.18*s*tip));
   }
-  float width=tip*(.56-.13*u);
-  return vec3(4.19+.9*u*u+width*c+.21*exp(-u*15.),
-    .15*s*tip+.17*u*u,side*1.73*u);
-}
-vec3 swim(vec3 p){
-  float t=min(uAge,12.);
-  float air=1.-smoothstep(10.,12.,t);
-  float tail=smoothstep(-1.,5.,p.x);
-  float lean=smoothstep(.0,3.3,t)-smoothstep(4.1,8.7,t);
-  p.yz=rot(air*(-.056-.4*lean+.18*smoothstep(5.4,8.,t)+.65*lean*smoothstep(1.9,4.,p.x)))*p.yz;
-  p.y+=tail*(.62*sin(.94*t-.69*p.x)+.46*air*sin(t-4.))
-    -.028*p.x*p.x*air;
-  p.xy=rot(air*(-.53+.111*t)*smoothstep(.0,.81,t))*p.xy;
-  p.xz=rot(mix(-.58,.07+1.38*smoothstep(4.6,8.1,t),smoothstep(.0,2.8,t)*air))*p.xz;
-  return p+uOrca;
+  float width=tip*(.72-.36*u);
+  return vec3(4.21+.94*u*u+width*c+.22*exp(-u*15.),
+    (.19-.13*u)*s*tip+.27*u*u-.21*width*c,side*1.92*u);
 }
 void main(){
   part=gl_InstanceID/64;
-  float u=.5-.5*cos(float(gl_VertexID/2)*TAU/256.);
+  float u=.5-.5*cos(float(gl_VertexID/2)*TAU/192.);
   float a=TAU*float(gl_InstanceID%64+gl_VertexID%2)/64.;
   skin=form(u,a);
-  pos=swim(skin);
+  float t=min(uAge,12.);
+  pos=swim(skin,t);
   u=clamp(u,.0005,.9995);
-  vec3 dx=swim(form(u+.0004,a))-swim(form(u-.0004,a));
-  vec3 da=swim(form(u,a+.01))-swim(form(u,a-.01));
+  vec3 dx=swim(form(u+.0004,a),t)-swim(form(u-.0004,a),t);
+  vec3 da=swim(form(u,a+.01),t)-swim(form(u,a-.01),t);
   normal=normalize(cross(dx,da));
   gl_Position=project(pos);
 }`
@@ -224,54 +259,62 @@ void main(){
   vec3 view=normalize(pos-uEye);
   vec3 n=normalize(normal);
   if(dot(n,view)>0.) n=-n;
+  vec2 uv=skin.xy+skin.z*vec2(.28,.79);
+  vec2 film=noise2(uv*vec2(22.,6.)+min(uAge,10.)*vec2(.0,1.6));
+  vec2 beads=noise2(uv*vec2(107.,71.)+.63*film);
+  float wet=smoothstep(-1.8,1.,uOrca.y)*(1.-smoothstep(5.,9.,uAge));
+  float bead=wet*smoothstep(.29,.49,beads.y+.23*film.x);
+  n=normalize(n+vec3(film.x,beads.x,film.y)*(.019+.068*wet+.26*bead));
   vec3 r=reflect(view,n);
   float rim=clamp(1.+dot(n,view),0.,1.);
   float x=skin.x,y=skin.y;
   float white=0.,saddle=0.;
+  float lip=y+.30-.102*(x+4.83)*(x+4.83);
+  if(part==0){
+    float dx=x+3.01;
+    float mark=oval(vec2(dx,y-.316-.245*dx+.117*dx*dx),vec2(.614,.194-.051*clamp(dx,-1.,1.)));
+    float back=x-1.54;
+    float blaze=oval(vec2(back,y+.395+.17*back+.17*back*back),vec2(1.24,.178+.086*clamp(back,-1.,1.)));
+    float jaw=-.32-.77*smoothstep(-4.18,-2.49,x)+.89*smoothstep(-1.4,4.1,x);
+    jaw=mix(jaw,y-lip-.022,1.-smoothstep(-4.33,-3.99,x));
+    white=max(max(mark,blaze),1.-smoothstep(jaw-.033,jaw+.033,y));
+    saddle=oval(vec2(x-.78+.24*y,y-.93-.49*(x-.56)),vec2(.67,.49))*smoothstep(.33,.97,y);
+  }else if(part>=4) white=.21*smoothstep(.15,.79,-n.y);
+
+  // Reflected storm light above, scattered blue water light below.
+  float cold=max(.0,dot(n,vec3(-.52,.81,-.27)));
+  float bounce=max(.0,-n.y);
+  float cloud=clouds(r.xz*6.+uv*.26);
+  vec3 light=vec3(.048,.082,.125)+vec3(.65,.94,1.)*cold+vec3(.032,.213,.32)*bounce;
+  light+=vec3(.62,.16,.083)*max(.0,dot(n,MOON));
+  vec3 c=light*mix(.046+.036*film.y,.98+.085*beads.x,max(white,.31*saddle));
+  float fresnel=.056+.77*pow(rim,3.);
+  float sheen=max(.0,dot(r,normalize(vec3(-.5,.84,-.24))));
+  float horizon=exp(-15.*abs(r.y-.16-.37*cloud));
+  float sky=smoothstep(.04,.98,r.y)*(.72+cloud);
+  c+=ICE*fresnel*(.24+1.32*horizon+2.6*sky);
+  c+=vec3(.79,.92,1.)*(.28*pow(sheen,23.)+1.12*pow(sheen,186.)+bead*(.14+.85*cold));
+  c+=vec3(.019,.23,.32)*bounce*bounce*(.37+cloud);
+  c+=vec3(1.,.19,.072)*fresnel*(.92*pow(max(.0,dot(r,MOON)),9.)
+    +5.2*pow(max(.0,dot(r,MOON)),92.));
 
   if(part==0){
-    float dx=x+3.07;
-    float mark=oval(vec2(dx,y-.399-.25*dx+.092*dx*dx),vec2(.704,max(.13,.246-.053*dx)));
-    float flank=oval(vec2(x-1.04,y+.44-.27*(x-1.)+.078*(x-1.)*(x-1.)),vec2(1.26,.26));
-    float jaw=-.37-.54*smoothstep(-3.62,-2.42,x)+.75*smoothstep(-1.5,4.2,x);
-    white=max(max(mark,flank),1.-smoothstep(jaw-.025,jaw+.025,y));
-    float line=y+.297-.077*pow(max(.0,x+4.83),2.);
-    white=max(white,(1.-smoothstep(.0,.012,line+.034))*(1.-smoothstep(-4.33,-3.99,x)));
-    saddle=oval(vec2(x-.51+.46*y,y-.66),vec2(.47,.6))*smoothstep(.08,.92,y);
-  }else if(part>3) white=(.12+.16*smoothstep(.13,.84,-n.y));
-  float lit=dot(n,normalize(vec3(-.61,.87,.22)));
-  vec3 c=mix(vec3(.001,.003,.008),vec3(.019,.043,.087),max(lit,0.));
-  c=mix(c,vec3(.12,.19,.24),saddle*.87);
-  c=mix(c,vec3(.91,1.13,1.2)*(.43+.38*lit+.64*pow(max(.0,-n.z),3.)),white);
-  c+=ICE*(.24*pow(rim,2.6)+2.1*pow(rim,8.));
-  c+=vec3(.018,.31,.49)*pow(max(.0,-n.y),5.)*.41;
-  vec2 droplets=noise2(skin.xy*vec2(39.,19.)+skin.z*16.);
-  float sheen=max(0.,dot(r,normalize(vec3(-.61,.72,-.15)))+.062*droplets.x);
-  c+=ICE*(.46*pow(sheen,28.)+1.13*pow(sheen,137.));
-  float pool=clouds(r.xz*7.+skin.xy*.31);
-  c+=ICE*exp(-12.*abs(r.y-.21-.23*pool))*(.087+.57*rim);
-  c+=ICE*pow(max(.0,r.y),6.)*(.21+pool*.36);
-  c+=vec3(.51,1.,1.17)*pow(rim,3.4)*smoothstep(.15,.67,n.y+pool*.23)*1.88;
-  c+=ICE*.076*smoothstep(.27,.56,droplets.x)*smoothstep(-.14,.74,n.y);
-  if(part==0){
-    float root=length((skin.xy-vec2(-1.86,-.78))*vec2(.84,1.));
-    c*=.42+.58*smoothstep(.31,1.1,root);
-    float mouth=skin.y+.297-.077*pow(max(.0,x+4.83),2.);
-    c*=1.-.94*(1.-smoothstep(.011,.033,abs(mouth)))*(1.-smoothstep(-3.85,-3.49,x));
-  }
-  if(part==2 || part==3) c*=.17+.73*smoothstep(.74,1.74,-skin.y);
-  if(part>=4) c*=.15+.61*smoothstep(.13,1.73,abs(skin.z));
-  c+=RED*pow(max(.0,dot(r,MOON)),36.)*1.4;
-  if(part==0) c=mix(c,vec3(.013,.055,.073),smoothstep(3.14,4.35,x));
-  if(part==0){
-    vec2 eye=vec2(x+3.79,y+.011);
-    c=mix(c,vec3(.001,.001,.002),oval(eye,vec2(.098,.066)));
-    c+=ICE*1.8*oval(eye+vec2(.028,-.017),vec2(.023,.012));
-  }
+    float root=length(vec2(x+2.14,y+.83)*vec2(.97,1.34));
+    c*=.28+.72*smoothstep(.47,1.16,root);
+    float corner=1.-smoothstep(-3.99,-3.61,x);
+    c*=1.-.94*(1.-smoothstep(.011,.038,abs(lip)))*corner;
+    c+=ICE*.18*(1.-smoothstep(.0,.033,abs(lip+.058)))*corner;
+    vec2 eye=vec2(x+3.78,y+.015);
+    c*=1.-.68*oval(eye,vec2(.164,.095));
+    c=mix(c,vec3(.001,.003,.008),oval(eye,vec2(.085,.052)));
+    c+=ICE*1.72*oval(eye+vec2(.027,-.017),vec2(.022,.012));
+  }else if(part==2 || part==3) c*=.28+.72*smoothstep(.88,1.75,-skin.y);
+  else if(part>=4) c*=.53+.47*smoothstep(.11,1.62,abs(skin.z));
+  c=mix(c,vec3(.026,.26,.37),.55*exp(-4.*abs(pos.y)));
   color=vec4(c,1.);
 }`
 
-const DROPS = VIEW+BREAKER+`
+const DROPS = VIEW+BREAKER+ANATOMY+`
 out vec2 uv;
 out vec4 tint;
 float rnd(float x) { return fract(4516.81*sin(x)); }
@@ -282,7 +325,7 @@ void main(){
   float arc=fract(uWind/TAU*3.+d);
   float size=.009+.042*a*a;
   vec3 p;
-  float fade=1.;
+  float fade=1.,stretch=1.;
   if(b<.155){
     float dt=uAge-8.9-d*2.2;
     p=vec3((a-.5)*(7.+3.*d),-.3+dt*(4.3+13.*c-5.8*dt),2.+b*58.-dt*2.);
@@ -296,6 +339,18 @@ void main(){
   }else if(b<.74){
     p=vec3(uOrca.x+(a-.5)*(2.+arc*5.),arc*(4.-5.*arc)*(1.+uSnare),uOrca.z+4.*c-1.);
     fade=1.-smoothstep(1.37,2.81,abs(uOrca.y));
+  }else if(b>.825 && uAge<9.6){
+    // Groups of droplets peel from the same patch, then fall behind the roll.
+    float group=floor(c*248.);
+    float angle=TAU*rnd(group+5.71);
+    float dt=1.3*fract(d+.77*uAge);
+    float t=max(.0,uAge-dt);
+    vec3 source=body(.02+.91*rnd(group+2.53),angle);
+    source.yz*=1.025;
+    p=swim(source,t)+dt*vec3(.57+.27*source.x,-.31-2.76*dt,.63+1.04*source.z);
+    fade=smoothstep(.41,1.44,t)*(1.-smoothstep(4.7,9.6,uAge))*(1.-smoothstep(.66,1.3,dt));
+    size*=(.42+.37*a)*smoothstep(.0,.048,dt);
+    stretch=1.12+2.*dt;
   }else{
     float dt=uAge*.42-.41*d;
     p=vec3(1.3+(a-.5)*(5.+5.*dt),dt*(3.+8.*c-5.4*dt),10.+(b-.87)*29.*(1.+dt)-uAge);
@@ -303,10 +358,10 @@ void main(){
     size*=1.47;
     if(d<.19){size*=7.;fade*=.17;}
   }
-  if(d>.9){size*=5.;fade*=.15;}
+  if(d>.9 && stretch==1.){size*=3.8;fade*=.13;}
   gl_Position=project(p);
   uv=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.;
-  gl_Position.xy+=uv*vec2(.75/uAspect,1.)*size;
+  gl_Position.xy+=uv*vec2(.75/uAspect,stretch)*size;
   tint=vec4(mix(ICE,vec3(1.82,2.5,3.),d),fade*smoothstep(.0,.24,p.y)*smoothstep(.6,2.5,p.z)*(1.-smoothstep(13.,31.,p.z)));
 }`
 const SPRAY = VIEW+`
@@ -384,7 +439,7 @@ export const riptide: NativeDef = {
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 514, 200)
         gl.useProgram(orca.program)
         setUniforms(orca, u)
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 258, 6 * 64)
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 194, 6 * 64)
 
         gl.enable(gl.BLEND)
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
