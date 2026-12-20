@@ -149,6 +149,25 @@ vec2 vortex_pair_warp(vec2 uv, vec2 pos, vec2 vel)
     return (circle1 + circle2) / 2.;
 }
 
+// Feed the same moving folds that frame the final image. Work in the field's
+// coordinates so a resize can't pull the seeds away from the silhouette.
+float shroud(vec2 uv)
+{
+    vec2 p = vec2(abs(uv.x - 0.5)*1.78, uv.y - 0.5);
+    float t = TIME*0.36 + (1.0 - mirror)*(uv.x - 0.5)*4.0;
+    float breath = 0.019*sin(1.7*t) + 0.033*syn_BassLevel;
+    vec2 q = p - vec2(breath, 0.0);
+    q += vec2(0.047, 0.056)*sin(vec2(10.0*q.y - 4.0*q.x + t, 9.0*q.x + 3.0*q.y - 1.3*t));
+    q += 0.022*sin(q.yx*27.0 + q*11.0 + vec2(-2.0, 1.8)*t);
+    q += 0.008*sin(q.yx*62.0 - q*23.0 + t);
+
+    float hood = length(vec2(q.x - 0.22, (q.y + 0.045)*0.46)) - 0.178;
+    float mantle = length(vec2((q.x - 0.395)*0.46, q.y - 0.32*q.x - 0.052)) - 0.151;
+    float hem = length(vec2((q.x - 0.40)*0.34, q.y + 0.40*q.x - 0.043)) - 0.094;
+    float slit = 0.058 + breath + 0.042*cos(q.y*16.0 + t) + (q.x - p.x + breath)*0.43;
+    return max(min(hood, min(mantle, hem)), max(0.021, slit) - p.x);
+}
+
 void mainImage0( out vec4 fragColor, in vec2 fragCoord )
 {
     vec2 uv = fragCoord.xy / iResolution.xy;
@@ -160,11 +179,16 @@ void mainImage0( out vec4 fragColor, in vec2 fragCoord )
     }
 
 
-    // VJW: was iFrame<10. A cleared target (the scene's start, a resize) starts from noise again, once the noise
-    // image has loaded: the corner texel is the seed below (1 in a running field), so 0 there = cleared.
-    if(texelFetch(buffA, ivec2(0), 0) == vec4(0.0))
+    float fold = shroud(_uv);
+    vec4 ink = 1.0 - smoothstep(vec4(0.003), vec4(0.023),
+        abs(fold + vec4(0.055, 0.009, 0.100, 0.032) + noise*0.002));
+
+    // Use a spring in the shoulder as the clear/resize marker.
+    vec2 spring = vec2(0.37, 0.56);
+    bool source = length(_uv - spring) < 0.009;
+    if(texelFetch(buffA, ivec2(spring*iResolution.xy), 0) == vec4(0.0))
     {
-        fragColor = _exists(colornoise) ? noise : vec4(0.0);
+        fragColor = _exists(colornoise) ? (source ? vec4(1.0) : ink) : vec4(0.0);
         return;
     }
 
@@ -221,11 +245,11 @@ void mainImage0( out vec4 fragColor, in vec2 fragCoord )
 
     fragColor += (BlurA(uv, 1) - BlurA(uv, 2))*differentialFactor;
 
-    fragColor += increment + noise * noiseFactor;
+    fragColor += increment + noise * noiseFactor + 0.037*ink;
 
     fragColor = fragColor + (1.0-smoothstep(0.1,0.4,length(_uvc)))*reset_center*(0.8+0.2*noise*0.5);
 
-    if (length(_uv)<0.01){
+    if (source){
         fragColor = vec4(1.0);
     }
 
@@ -517,9 +541,8 @@ void mainImage4( out vec4 fragColor, in vec2 fragCoord )
         uv.x = 1.0-uv.x;
     }
 
+    // Band envelopes displace the reflection. Only the gated snare adds light.
     vec2 pixelSize = 1. / iResolution.xy;
-    vec2 aspect = vec2(1.,iResolution.y/iResolution.x);
-
     vec2 d = pixelSize*2.;
     vec4 dx = (BlurA(uv + vec2(1,0)*d, 1) - BlurA(uv - vec2(1,0)*d, 1))*0.5;
     vec4 dy = (BlurA(uv + vec2(0,1)*d, 1) - BlurA(uv - vec2(0,1)*d, 1))*0.5;
@@ -527,7 +550,7 @@ void mainImage4( out vec4 fragColor, in vec2 fragCoord )
     d = pixelSize*1.;
     dx += BlurA(uv + vec2(1,0)*d, 0) - BlurA(uv - vec2(1,0)*d, 0);
     dy += BlurA(uv + vec2(0,1)*d, 0) - BlurA(uv - vec2(0,1)*d, 0);
-    vec2 lightSize=vec2(0.5);
+    vec2 lightSize = vec2(0.23 + 0.25*syn_BassPresence, 0.2 + 0.25*syn_MidPresence);
 
     //for B
     //midHighCol is general color?
@@ -598,28 +621,40 @@ void mainImage4( out vec4 fragColor, in vec2 fragCoord )
     vec2 zoneMidHighs = vec2(sin(syn_MidHighTime*0.23), cos(syn_MidHighTime*0.17));
     vec2 zoneHighs = vec2(sin(syn_HighTime*0.23), cos(syn_HighTime*0.17));
 
-    midHighCol *= (0.05+0.95*syn_MidHighPresence*distance(zoneMidHighs, _uvc)*0.8);
-    bassCol1 *= (0.05+0.95*(sqrt(syn_BassPresence))*1.25);
-    highCol1 *= (0.05+0.95*sqrt(syn_HighPresence));
-    bassCol2 *= (0.05+0.95*sqrt(syn_BassPresence)*1.5);
-    highCol2 *= (0.05+0.95*syn_HighHits*(0.5+syn_Presence*0.5)*distance(zoneHighs, _uvc));
-    midCol *= (0.05+0.95*distance(zoneMids, _uvc)*sqrt(syn_MidPresence));
-
-    float lowIntensity = 1.0-syn_Presence;
+    vec3 gilt = bassCol1 * vec3(0.14, 0.123, 0.16);
+    midHighCol *= vec3(0.47, 0.28, 0.31)*(0.47 + 0.45*distance(zoneMidHighs, uv-0.5));
+    bassCol1 *= vec3(0.66, 0.56, 0.68);
+    highCol1 *= 0.55;
+    bassCol2 *= 0.45;
+    highCol2 *= 0.05 + 0.85*syn_HighHits*distance(zoneHighs, uv-0.5);
+    midCol *= 0.33 + 0.44*distance(zoneMids, uv-0.5);
 
     vec3 finalColor = vec3(0.0);
 
-    finalColor += BlurA(uv+vec2(dx.x,dy.x)*pixelSize*8., 0).x * midHighCol;
-    finalColor = mix(finalColor, bassCol1, BlurA(uv + vec2(dx.x,dy.x)*lightSize, 3).y*0.4*0.75*vec3(1.-BlurA(uv+vec2(dx.x,dy.x)*pixelSize*8., 0).x));
+    float face = BlurA(uv+vec2(dx.x,dy.x)*pixelSize*(6.0 + 6.0*syn_MidHighPresence), 0).x;
+    finalColor += face * midHighCol;
+    finalColor = mix(finalColor, bassCol1, BlurA(uv + vec2(dx.x,dy.x)*lightSize, 3).y*0.3*(1.0-face));
     finalColor = mix(finalColor, highCol1, BlurA(uv, 1).a*length(GradientA(uv, pixelSize*2., vec4(0.,0.,0., 1.), 0))*5.);
     finalColor = mix(finalColor, bassCol2, BlurA(uv, 0).x*BlurA(uv + GradientA(uv, pixelSize*2.5, vec4(-256.,32.,-128.,32.), 1)*pixelSize, 2).y);
     finalColor = mix(finalColor, highCol2, BlurA(uv, 1).x*length(GradientA(uv+GradientA(uv, pixelSize*2., vec4(0.,0.,128.,0.), 1)*pixelSize, pixelSize*2., vec4(0.,0.,0.,1.), 0))*5.);
     finalColor = mix(finalColor, midCol, 0.5*(1.-BlurA(uv, 0)*1.).g*length(GradientA(uv+GradientA(uv, pixelSize*2., vec4(0.,128.,0.,0.), 1)*pixelSize, pixelSize*1.5, vec4(0.,0.,16.,0.), 0)));
 
-    finalColor *= 0.5+(sin(_uvc.x*5.0+TIME*0.1)*_uv.y+cos(_uvc.x*4.7-TIME*0.47)+cos(_uvc.x*11.0+TIME*0.89)*(1.0-_uv.y))/6.0;
+    // The blurred simulation frays the edge while the sharp field leaves
+    // fine gold threads running back into the darker folds.
+    float edge = shroud(uv) + dot(BlurA(uv, 2), vec4(0.012, -0.016, -0.010, 0.014));
+    float aa = max(fwidth(edge), 0.0012);
+    float filament = 1.0 - smoothstep(0.0, 1.4*aa, abs(edge));
+    float veil = (1.0 - smoothstep(0.0, 0.033, edge))*smoothstep(0.004, 0.018, abs(uv.x - 0.5));
+    vec2 rake = normalize(vec2(0.32 + 0.62*syn_HighPresence, 0.8));
+    float vein = smoothstep(0.045, 0.36, abs(dot(vec2(dx.g, dy.g), rake)));
+    float sheen = 0.5 + 0.5*sin(15.0*uv.x + 9.0*uv.y + 0.57*TIME + 26.0*edge);
+    float bevel = 1.0 - smoothstep(0.0, 0.042, abs(edge + 0.011));
 
-
-    fragColor = vec4(finalColor, 1.0);
+    finalColor = max(finalColor, vec3(0.0));
+    finalColor *= 0.48 + 0.46*sheen;
+    finalColor += vec3(0.042, 0.061, 0.083)*(0.45 + sheen);
+    finalColor += gilt*(0.41*bevel + vein + filament*(0.62 + 0.96*sheen));
+    fragColor = vec4(veil*finalColor/(1.0 + 0.63*finalColor), 1.0);
 
     //    fragColor = BlurA(uv, 0); // simple bypass
     //    fragColor = BlurB(uv, 0); // simple bypass
