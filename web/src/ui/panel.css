@@ -530,3 +530,17 @@
 .presets header button {
   flex-shrink: 0;
 }
+
+.panel > select {
+  max-width: 100%;
+}
+
+.panel > .preset {
+  display: flex;
+  gap: 6px;
+}
+
+.panel > .preset > input {
+  flex: 1;
+  min-width: 0;
+}

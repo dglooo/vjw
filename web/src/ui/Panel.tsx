@@ -553,7 +553,7 @@ export function LayerPick({ n, className = 'add', paste, onPick }: { n: number; 
       className={className}
       disabled={full}
       title="Добавить слой: фон, камера, текст, рамка или видео"
-      label={full ? `Лимит: ${LAYERS_MAX} слоя` : '+ Слой'}
+      label={full ? `Предел слоёв: ${LAYERS_MAX}` : '+ Слой'}
       onToggle={(e) => (e.newState === 'open' ? search.current!.focus() : setText(''))}
     >
       <div
