@@ -1,4 +1,5 @@
-import { flashGate } from '../gl/post'
+import type { Cue } from '../setlist'
+import { admitOnset, flashGate } from '../gl/post'
 import { smooth } from './flight'
 
 export const maskModes = ['Scene', 'Chevron Auto', 'Chevron On', 'Vertical', 'Fine slits', 'Off'] as const
@@ -24,16 +25,40 @@ export function chevronMotion() {
   }
 }
 
-// One session clock survives cuts and fades. Only Auto uses the flash budget.
+// Hold the admitted geometry through a blocked release. The menu remains independent.
+let admitted: Mode = 'Scene'
+let scoped = false
 let auto: ReturnType<typeof chevronMotion> | undefined
 const gate = { prev: 0, blocked: false }
 export const stageMask = {
-  mode: 'Scene' as Mode,
+  manual: 'Scene' as Mode,
+  get mode() { return admitted },
+  set mode(mode: Mode) {
+    this.manual = mode
+    if (!scoped) admitted = mode
+  },
+  weights: [0, 0],
   opacity: 0,
   get pattern() {
     return this.mode === 'Vertical' ? slitPatterns.bars : this.mode === 'Fine slits' ? slitPatterns.fine : slitPatterns.chevron
   },
-  step(dt: number, bpm: number, drop: number, time: number, onsets: number[]) {
+  step(dt: number, bpm: number, drop: number, time: number, onsets: number[], cue?: Pick<Cue, 'mask' | 'stageFx'>) {
+    const target = cue?.mask ?? this.manual
+    const changed = target !== admitted && admitOnset(onsets, time)
+    if (changed) admitted = target
+    scoped = cue?.mask !== undefined || admitted !== this.manual
+
+    // A common fraction preserves the mix and limits both slopes through a retarget.
+    const [scan, vignette] = this.weights
+    const ds = Number(cue?.stageFx === 'scanlines') - scan
+    const dv = Number(cue?.stageFx === 'vignette') - vignette
+    const distance = Math.max(Math.abs(ds), Math.abs(dv))
+    if (distance) {
+      const k = Math.min(1, Math.min(.05, Math.max(0, dt)) / distance)
+      this.weights[0] += ds * k
+      this.weights[1] += dv * k
+    }
+
     if (this.mode !== 'Chevron Auto') {
       auto = undefined
       gate.prev = 0
@@ -42,7 +67,7 @@ export const stageMask = {
       return
     }
     auto ??= chevronMotion()
-    const hit = flashGate(Math.min(1, 2 * drop), gate, onsets, time)
+    const hit = flashGate(Math.min(1, 2 * drop), gate, onsets, time, undefined, changed)
     this.opacity = 1 - auto(dt, bpm, hit).wall
   },
 }

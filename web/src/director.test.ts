@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'vitest'
+import { createSettings, toggleAnalysis } from './audio/settings'
+import { gain } from './bind'
 import { ZERO_SYNC, type Sync } from './audio/sync'
 import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type DirectorOpts, type Shot } from './director'
 import type { Cue } from './setlist'
@@ -747,6 +749,21 @@ describe('Set drop playback', () => {
     d.update(47, ZERO_SYNC, true)
     expect(d.cue()).toMatchObject({ index: 0, reason: 'arm', at: 0 })
     expect(d.switches()).toBe(5)
+  })
+
+  test('T5 a destination can turn analysis off without mutating the outgoing source snapshot', () => {
+    const settings = createSettings({ getItem: () => null, setItem: () => {} })
+    const d = createDirector(playlist)
+    d.arm(rows.with(2, { ...rows[2], analysis: false }))
+    d.update(0, ZERO_SYNC)
+    const st = settings.get()
+    d.update(1, ZERO_SYNC, st.analyser !== 'off')
+    expect(d.cue()?.of.analysis).toBe(false)
+    settings.patch(toggleAnalysis(st))
+    expect(gain({ drop: 1 }, st).drop).toBe(1)
+    expect(gain({ drop: 1 }, settings.get()).drop).toBe(0)
+    d.update(2, ZERO_SYNC, settings.get().analyser !== 'off')
+    expect(d.switches()).toBe(2)
   })
 
   test('T3 a fire wins on both clocks and resets both, one-row Next still enters', () => {

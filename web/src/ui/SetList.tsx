@@ -34,6 +34,7 @@ const SWITCHES = {
 export function SetMenu() {
   const sets = useSyncExternalStore(library.onChange, library.sets)
   const armed = useSyncExternalStore(store.subscribe, () => store.getSnapshot().armedSet)
+  const warning = useSyncExternalStore(store.subscribe, () => store.getSnapshot().setWarning)
   const cue = useSyncExternalStore(store.subscribe, () => store.getSnapshot().cue) // re-renders the cue on stage too
   const [pick, setPick] = useState(() => armed ?? 0)
   const [naming, setNaming] = useState(false)
@@ -342,6 +343,7 @@ export function SetMenu() {
             }}
           />
         </span>
+        {warning && <p role="status">{warning}</p>}
         {note && <p>{note.text}</p>}
         {note?.dropped.map((d, k) => (
           <p key={k} className="err">

@@ -24,7 +24,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - Freeze Director input as an optional frame-local eligible fire. Expose actual entry reason alongside switch count and index. Preserve arm/manual, reserved jump and file crossing precedence. A following timecode suppresses automatic progress. When settled, armed and unlocked, fire beats a tied timer. Hold has no timer. Ignore stale events. Begin at most once and reset both clocks even on repeated scenes or one-row Next. Keep grid and 240/174 fallback. Veto one frame on cut or changed active values/playable membership, never on unrelated notifications. Preserve clocks and index fallback through edits. Suspend cue visuals separately on every hand cut until true entry or disarm, preserving stand/away navigation.
 - Vitest **T1–T5**. Round-trip legacy and linked fixtures through reload and two renamed imports. Exercise every edit and failure above, missing preset, quarantined #3 in a mixed list, and all II rows absent. Table-drive two fires, decay/confirmed/mixed-only, muted source, analysis off, pending jumps/seek, ties, lock, transition, cuts of both identities through replacement/deletion, rearm, replay, wrap and escape. Assert reason, clocks, destination, count and visual suspension. Specify F outgoing eligibility and F+1 incoming analysis in the frame table. Verify actual app sampling in S1.2. Chrome smoke with a legacy Set, reload and Next.
 
-### §3.2 [ ] S1.2 · Playback and stage · requires S1.1
+### §3.2 [x] S1.2 · Playback and stage · requires S1.1
 Invoke the `ponytail` skill (full) before writing code.
 
 - Modify app.ts, gl/post.ts and gl/engine.ts, with scenes/stageMask.ts wiring for Auto credit. After arrangement update snapshot only fired with outgoing analysis enabled. Keep its outgoing visual sources through frame F. Apply incoming analysis on F+1. Preserve mute/gain, detector and playlist logic. Refresh playable membership, release empty automation with a reason, and update targets without replaying entries on edits. Apply the entry preset once before drawing via existing undo/glide behavior. Warn on missing presets. No save or rollback. In Sets using new fields suspend preset cycling while armed and honor manual changes. Restore the existing preference on disarm.
@@ -78,6 +78,7 @@ For R6 show a local Video file with overlay, custom centered full rectangle, sof
 | S3 spike + user | N/A | lead | Playback extension. No technical spike indicated in §4. The separate Tier S looks are in 0a24bb2 | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_set_automation.md §5 covered T1–T12. Execution pending | — |
 | S5 per-step gates | UNKNOWN | lead | — | — |
+| S1.2 | PASS | lead | 92ba761 + a97a047. See scratchpad/liveframes/integration-set-stage, set-stage-measured, camera-mask-stage. Lint, types, 1,726 tests, real drop, pixel and REC probes exited 0. | — |
 | S1.1 | PASS | lead | 1c7aa87 + db8be03. See scratchpad/liveframes/integration-set-playback and set-s11-legacy. Lint, types, 1,721 tests and legacy reload, arm, Next exited 0. | — |
 | S6 gates + AV QA | UNKNOWN | lead, tester | — | — |
 | S7 user | N/A | lead | Playback controls in the existing Set UI. See thoughts/spec_set_automation.md §3 | — |

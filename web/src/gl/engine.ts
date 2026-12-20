@@ -279,13 +279,18 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uOpacity;
 uniform vec2 uPattern;
+uniform vec2 uStageFx;
 out vec4 outColor;
 ${stageChevron}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   float d = uPattern.x > 0. ? stageVertical(uv, uRes, uPattern.x, uPattern.y)
                             : stageChevron(vec2(uv.x, 1. - uv.y), uRes, 1.);
-  outColor = vec4(0., 0., 0., uOpacity * (1. - smoothstep(-.8, .8, d)));
+  float m = uOpacity * (1. - smoothstep(-.8, .8, d));
+  float scan = mod(floor(gl_FragCoord.y), 4.) < 2. ? .42 : 0.;
+  float edge = .60 * smoothstep(.45, 1.20, length(2. * uv - 1.));
+  float s = dot(uStageFx, vec2(scan, edge));
+  outColor = vec4(0., 0., 0., m + (1. - m) * s);
 }`)
 
 let frames = 0
@@ -331,7 +336,8 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   else if (!shot.to) copy({ uSrc: a.attachments[0], uRes })
   else transition(shot.mix, uRes)
   const g = post.gain - 1 // ≤ 1: a colour
-  if (!g && !post.flash && !stageMask.opacity) return // at rest: the frame bit for bit
+  const maskActive = stageMask.opacity || stageMask.weights[0] || stageMask.weights[1]
+  if (!g && !post.flash && !maskActive) return // at rest: the frame bit for bit
   gl.enable(gl.BLEND)
   if (g) {
     gl.blendFunc(gl.DST_COLOR, gl.ONE) // dst·g + dst = dst·gain
@@ -341,9 +347,9 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA) // white·flash + dst·(1 − flash)
     tint({ uColor: [post.flash, post.flash, post.flash, post.flash] })
   }
-  if (stageMask.opacity) {
+  if (maskActive) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    mask({ uRes, uOpacity: stageMask.opacity, uPattern: stageMask.pattern })
+    mask({ uRes, uOpacity: stageMask.opacity, uPattern: stageMask.pattern, uStageFx: stageMask.weights })
   }
   gl.disable(gl.BLEND)
 }
