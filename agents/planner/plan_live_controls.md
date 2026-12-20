@@ -81,6 +81,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ## §8 Lead record
 
+- At 7066847 live-geo-4 and live-motion-ui-4 both exited 0. REC 228 draws, p95 interval 16.8 ms. 16 looks, 352 normal draws after warm-up, zero late, billed p95 2.81 ms, max three onsets/s. S6.1 final DOM change 7066847 + d4a86f7 measured the live bar and cleared the camera close target. live-russian-d4a86f7 lint, tsc, 1,760 tests and build exited 0. The guide and final rechecks use this product tree.
+
 - 6d2a264 + 65c404a corrected the misleading “drops” performance badge. live-russian-65c404a lint, tsc, 1,760 tests and Vite build exited 0. live-guide-2 then reached the camera panel and caught a pointer interception by the wrapped bar. Hold final approval until the close action works by click.
 
 - live-editor-ui-2 at 6d2a264 passed E/L/G and World at widths 1024 and 1280 including layer title and visible selectors. Legacy preset and scene text remained literal. Sample MIDI command, clip identifiers and binding values survived round trip. No actual device calls or page errors.

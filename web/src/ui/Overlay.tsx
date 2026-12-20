@@ -164,6 +164,19 @@ function PresetChip({ browse }: { browse: boolean }) {
   )
 }
 
+function measureToolbar(bar: HTMLDivElement | null) {
+  const root = bar?.parentElement
+  if (!bar || !root) return
+  const update = () => root.style.setProperty('--toolbar-bottom', `${bar.offsetHeight}px`)
+  const observer = new ResizeObserver(update)
+  update()
+  observer.observe(bar)
+  return () => {
+    observer.disconnect()
+    root.style.removeProperty('--toolbar-bottom')
+  }
+}
+
 /** The overlay (spec §2.6): the top bar's five groups, left to right: the input, the scene, the audio analysis, the
  *  tools, the status (user 2026-11-21: «покрасивее, поудобнее, user-friendly»). A chip opens its popover; every action
  *  keeps its key (app.ts) and MIDI pad. Reads the store snapshot only, never per-frame values (but Level's own loop). */
@@ -236,7 +249,7 @@ export function Overlay() {
   return (
     <>
       {frame && <CameraFrame recording={s.recording} close={() => setFrame(false)} />}
-      <div className={shown || frame ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
+      <div ref={measureToolbar} className={shown || frame ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
         <div className="group src" role="group" aria-label="Источники">
           <Pop
             id="pop-input" aria-label="Источники"

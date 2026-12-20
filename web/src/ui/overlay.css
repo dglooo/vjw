@@ -36,6 +36,18 @@
 }
 .bar.top {
   flex-wrap: wrap;
+  padding-bottom: 10px;
+  pointer-events: none;
+}
+.bar.top:not(.hidden) > .group {
+  pointer-events: auto;
+}
+.bar.top::before {
+  bottom: -12px;
+}
+#ui > .panel {
+  top: calc(var(--toolbar-bottom, 54px) + 4px);
+  max-height: calc(100% - var(--toolbar-bottom, 54px) - 22px);
 }
 .bar::before {
   content: '';
@@ -619,7 +631,7 @@
   }
   .pop-set {
     position-area: none;
-    inset: 50px auto auto 12px;
+    inset: var(--toolbar-bottom, 54px) auto auto 12px;
     margin: 0;
   }
   .pop-set .cue-fields {
@@ -867,10 +879,10 @@
    on the right. It fades with the bar as the E panel does, so a forgotten one never covers the show. */
 .presets {
   position: absolute;
-  top: 58px;
+  top: calc(var(--toolbar-bottom, 54px) + 4px);
   left: 14px;
   width: min(660px, calc(100% - 340px));
-  max-height: calc(100% - 140px);
+  max-height: calc(100% - var(--toolbar-bottom, 54px) - 86px);
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
@@ -972,7 +984,7 @@
    fades (a screen to watch hands-off); the stage plays on behind it. */
 .analysis {
   position: absolute;
-  inset: 58px 14px 14px;
+  inset: calc(var(--toolbar-bottom, 54px) + 4px) 14px 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1045,7 +1057,7 @@
 @media (width < 760px) {
   .pop-mask {
     position-area: none;
-    inset: 50px 12px auto auto;
+    inset: var(--toolbar-bottom, 54px) 12px auto auto;
     margin: 0;
   }
 }
