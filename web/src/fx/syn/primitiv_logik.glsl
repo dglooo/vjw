@@ -1,12 +1,12 @@
 // Source: donor/visual_system_2/scenes/release/primitiv_logik.synScene (main.glsl + scene.json) · unknown
 // Author: Meebs
 // License: unknown (the donor's CREDIT names Meebs only; shipped inside a commercial app; personal use, ⚠️ check before release)
-// VeeJay Wizard, 2026: ported for fx/syn.ts. Changes: 2*PI -> 2.0*PI (x2, ES 3.00). script.js (not run) makes
+// VeeJay Wizard, 2026: ported for fx/syn.ts. script.js (not run) makes
 // beatTime a tap-tempo clock (TOGGLE_ON_BEAT tapped on the beat; 1 per second until tapped): here it is our beat
-// grid, beatTime = syn_BeatTime / 2 (one shape per two beats), and the TOGGLE_ON_BEAT control is dropped. No media
+// grid, and the TOGGLE_ON_BEAT control is dropped. No media
 // input yet: the dispersion reads the shape pass (the donor's no-media branch). PASSES: FLOAT added (the donor's
 // default target is HDR).
-// res .6 → .85 (2026-11-19, agents/guides/guide_syn_res_085.md): SAMPLES 32 → 16
+// 2026-12-21: four-beat poses, staggered bevelled outlines and centred spectral sampling.
 /*{
   "TITLE": "PRIMITIV_logik",
   "CREDIT": "Meebs",
@@ -31,45 +31,6 @@
     {"NAME": "media_affect_dispersion", "TYPE": "toggle", "DEFAULT": 1.0, "MIN": 0, "MAX": 1}
   ]
 }*/
-#define beatTime (syn_BeatTime*0.5) // VJW: a shape per two beats (script.js: a tap-tempo clock)
-float smoothMerge(float d1, float d2, float k)
-{
-    float h = clamp(0.5 + 0.5*(d2 - d1)/k, 0.0, 1.0);
-    return mix(d2, d1, h) - k * h * (1.0-h);
-}
-
-
-float merge(float d1, float d2)
-{
-    return min(d1, d2);
-}
-
-
-float mergeExclude(float d1, float d2)
-{
-    return min(max(-d1, d2), max(-d2, d1));
-}
-
-
-float substract(float d1, float d2)
-{
-    return max(-d1, d2);
-}
-
-
-float intersect(float d1, float d2)
-{
-    return max(d1, d2);
-}
-
-
-float pie(vec2 p, float angle)
-{
-    angle = radians(angle) / 2.0;
-    vec2 n = vec2(cos(angle), sin(angle));
-    return abs(p).x * n.x + p.y*n.y;
-}
-
 float circleDist(vec2 p, float radius)
 {
     return length(p) - radius;
@@ -80,20 +41,6 @@ float triangleDist(vec2 p, float radius)
     return max( abs(p).x * 0.866025 + 
                 p.y * 0.5, -p.y) 
                 -radius * 0.5;
-}
-
-float triangleDist(vec2 p, float width, float height)
-{
-    vec2 n = normalize(vec2(height, width / 2.0));
-    return max( abs(p).x*n.x + p.y*n.y - (height*n.y), -p.y);
-}
-
-float semiCircleDist(vec2 p, float radius, float angle, float width)
-{
-    width /= 2.0;
-    radius -= width;
-    return substract(pie(p, angle), 
-                     abs(circleDist(p, radius)) - width);
 }
 
 float boxDist(vec2 p, vec2 size, float radius)
@@ -112,42 +59,6 @@ float sdHexagon( in vec2 p, in float r )
     return length(p)*sign(p.y);
 }
 
-float lineDist(vec2 p, vec2 start, vec2 end, float width)
-{
-    vec2 dir = start - end;
-    float lngth = length(dir);
-    dir /= lngth;
-    vec2 proj = max(0.0, min(lngth, dot((start - p), dir))) * dir;
-    return length( (start - p) - proj ) - (width / 2.0);
-}
-
-float fuzzyShape(float dist, float fade){
-	float shape = 1.0-pow(smoothstep(0.0, 0.0+fade, dist),6.0);
-	return shape;
-}
-
-float fuzzyStroke(float dist, float fade, float thickness){
-	float shape = 
-    smoothstep(0.0-thickness-fade*0.5, 0.0+fade*0.5, dist)-
-    smoothstep(0.0-fade*0.5, 0.0+thickness+fade*0.5, dist);
-	return shape;
-}
-
-float mix3(float col1, float col2, float col3, float mixVal){
-    mixVal *= 2.0;
-    float mix1 = clamp(mixVal,0.0,1.0);
-    float mix2 = clamp(mixVal-1.0, 0.0, 1.0);
-    return mix(mix(col1, col2, mix1), mix(col2, col3, mix2), step(1.0, mixVal));
-}
-
-float mix4(float col1, float col2, float col3, float col4, float mixVal){
-    mixVal *= 3.0;
-    float mix1 = clamp(mixVal,0.0,1.0);
-    float mix2 = clamp(mixVal-1.0, 0.0, 1.0);
-    float mix3 = clamp(mixVal-2.0, 0.0, 1.0);
-    float firstTwo = mix(mix(col1, col2, mix1), mix(col2, col3, mix2), step(1.0, mixVal));
-    return mix(firstTwo, mix(col3, col4, mix3), step(2.0, mixVal));
-}
 float mix5(float col1, float col2, float col3, float col4, float col5, float mixVal){
     mixVal *= 4.0;
     float mix1 = clamp(mixVal,0.0,1.0);
@@ -161,50 +72,63 @@ float mix5(float col1, float col2, float col3, float col4, float col5, float mix
     return mix(firstTwo, lastTwo, step(2.0, mixVal));
 }
 
+float outline(vec2 p, float r, float pose) {
+    float t = mod(pose, 4.0);
+    float circle = circleDist(p, r);
+    return mix5(circle, triangleDist(p + vec2(0.0, 0.29*r), 1.16*r),
+                sdHexagon(p, 0.94*r), boxDist(p, vec2(0.91*r), 0.08*r), circle,
+                (floor(t) + smoothstep(0.65, 1.0, fract(t))) * 0.25);
+}
+
+// A long strip light reflected across the face, flanked by two opposing bevels.
+float chrome(vec2 p, vec2 normal, vec2 light, float u, float aa) {
+    float facing = dot(normal, light);
+    float t = dot(p, light)*0.56 + 0.38*facing + 0.55*u;
+    float face = 0.12 + 0.1*sin(6.0*t)
+               + 0.86*(1.0-smoothstep(0.04, 0.40, abs(t-0.2)))
+               + 0.54*(1.0-smoothstep(0.0, 0.10, abs(t+0.67)));
+    float side = 0.5+0.5*sign(u)*facing;
+    float bevel = 0.06 + 0.68*side*side;
+    float a = abs(u);
+    float metal = mix(face, bevel, smoothstep(0.48, 0.57, a));
+    return metal + 0.73*(1.0-smoothstep(0.01, 0.08+aa, abs(a-0.90)));
+}
+
 vec3 renderAllShapes(){
-	vec2 uv = _uvc;
-	float fuzzer = -0.5+_rand(_uv+TIME);
-    //Fuzzify
-	uv += fuzzer*_uvc*fuzz_shape*fuzz_shape*fuzz_shape*fuzz_shape*5.0+fuzzer*_uvc*fuzz_high_hits*fuzz_high_hits*syn_HighHits;
+    float grain = _rand(_xy)-0.5;
+    float fuzz = grain*(0.034*pow(fuzz_shape, 3.0) + 0.045*fuzz_high_hits*fuzz_high_hits*syn_HighHits);
+    float turn = 0.28*TIME + 0.65*syn_BassTime*bass_rotate;
+    float kick = bass_twitcher*bass_twitcher*syn_OnBeat;
 
-    //Origin Twitching on OnBeat
-    vec2 shapeOrigin = uv;
-    vec2 ogOffset = vec2(_statelessContinuousChaotic(syn_BassTime*0.5), _statelessContinuousChaotic(syn_BassTime*0.7))*syn_OnBeat;
-    shapeOrigin += ogOffset*0.1*bass_twitcher*bass_twitcher;
+    // BeatTime is integral. Undo the twitcher's exponential easing for the morph.
+    float beat = floor(syn_BPMTwitcher) - log(max(0.0025, 1.0-fract(syn_BPMTwitcher)))/6.0;
+    float pose = syn_BPM > 0.0 && syn_BeatTime > 0.0 ? beat*0.25 : TIME*0.38;
+    float r = max(0.001, 0.31*radius/(0.77 + 0.45*radius));
+    vec2 light = _rotate(vec2(-0.6, 0.8), turn);
+    vec2 axis = _rotate(vec2(1.0, 0.0), 0.40*sin(turn));
+    vec2 uv = _uvc / min(1.0, RENDERSIZE.x/RENDERSIZE.y);
+    uv += 0.028*kick*light;
+    vec3 col = vec3(0.009,0.012,0.018);
 
-    //Shapes
-	float distCirc = circleDist(shapeOrigin, 0.3*radius);
-	float distTri = triangleDist(shapeOrigin+vec2(0.0,0.18)*radius, 0.5*radius*1.1, 0.4*radius*1.1);
-    float distBox = boxDist(shapeOrigin, vec2(0.25)*radius, 0.0);
-    float distHex = sdHexagon(shapeOrigin, 0.25*radius);
-    //TimeStepping
-    float timeVar = mod(TIME, 4.0);
-    timeVar = mod(beatTime, 4.0);
-    timeVar = floor(timeVar)+pow(fract(timeVar),40.0);
-	float mixShape = mix5(distCirc, distTri, distHex, distBox, distCirc, timeVar/4.0);
-    //Stroke along SDF
-	float shape = fuzzyStroke(mixShape, 0.0, stroke_thickness*stroke_thickness*stroke_thickness)*(1.0);
-
-	vec3 col = vec3(shape);
-	col += _rand(_uv+77.0-TIME)*0.1*extra_noise;
-	return col;
+    for(int i = 2; i >= 0; --i) {
+        float z = float(i);
+        vec2 p = uv + (z-0.85)*axis*(0.056+0.026*kick);
+        p = _rotate(p, 0.075*sin(turn-0.46*z));
+        float d = outline(p, r*(1.0-0.10*z), pose-0.052*z);
+        vec2 gradient = vec2(dFdx(d), dFdy(d));
+        float pixel = max(0.00001, length(gradient));
+        float width = max(pixel, stroke_thickness*(0.08+0.06*stroke_thickness)*(1.0-0.32*z));
+        float u = (d+fuzz)/width;
+        float aa = 0.73*pixel/width;
+        float silver = chrome(p/r, gradient/pixel, light, u, aa);
+        float cover = 1.0-smoothstep(1.0-aa, 1.0+aa, abs(u));
+        col *= 0.58+0.42*smoothstep(1.0,1.55,abs(u));
+        col = mix(col, vec3(0.91,0.96,1.0)*silver*exp2(-1.22*z), cover);
+    }
+    return (col + 0.013*grain*extra_noise)*smoothstep(0.0,0.02,min(radius,stroke_thickness));
 }
 
-// chromatic dispersion samples
-// VJW: was 32 (res .6 → .85, agents/guides/guide_syn_res_085.md)
-#define SAMPLES 16
-
-// channels to use for displacement, either xy or zw
-#define CH xy
-
-
-vec3 contrast(vec3 x) {
-	return 1.0 / (1.0 + exp(-mix(4.5, 12.0, dispersion_contrast) * (x - 0.5)));    
-}
-
-vec2 normz(vec2 x) {
-	return x == vec2(0) ? vec2(0) : normalize(x);
-}
+#define SAMPLES 8
 
 /*
 	This function supplies a weight vector for each color channel.
@@ -226,61 +150,36 @@ vec3 sampleWeights(float i) {
 	return vec3(i * i, 46.6666*pow((1.0-i)*i,3.0), (1.0 - i) * (1.0 - i));
 }
 
-vec4 texMirror(sampler2D samplerIn, vec2 uvIn){
-  if (mod(uvIn.x, 2.0) > 1.0){
-    uvIn.x = 1.0-uvIn.x;
-  }
-  if (mod(uvIn.y, 2.0) > 1.0){
-    uvIn.y = 1.0-uvIn.y;
-  }
-  return texture(samplerIn, uvIn);
-}
-
-
-vec3 sampleDisp(sampler2D mySamp, vec2 uv, vec2 dispNorm, float disp) {
-    vec3 col = vec3(0);
-    const float SD = 1.0 / float(SAMPLES);
-    float wl = 0.0;
-    vec3 denom = vec3(0);
+vec3 sampleDisp(sampler2D source, vec2 uv, vec2 offset) {
+    vec3 col = vec3(0.0);
+    vec3 denom = vec3(0.0);
     for(int i = 0; i < SAMPLES; i++) {
+        float wl = (float(i)+0.5) / float(SAMPLES);
         vec3 sw = sampleWeights(wl);
         denom += sw;
-        col += sw * texMirror(mySamp, uv + dispNorm * disp * wl).xyz;
-        wl  += SD;
+        col += sw * texture(source, clamp(uv + offset*(wl-0.5), 0.0, 1.0)).xyz;
     }
-    
-    // For a large enough number of samples,
-    // the return below is equivalent to 3.0 * col * SD;
     return col / denom;
 }
 
-
 vec4 renderMain(void)
 {
-	if (PASSINDEX == 0.0){
-		return vec4(renderAllShapes(), 1.0);
-	} else if (PASSINDEX == 1.0){
-		vec4 tex = texture(mainRender, _uv);
-        // return tex;
-		float lum = clamp(tex.r, 0.0, 1.0);
-		vec2 norm = (_uvc)*vec2(RENDERSIZE.y/RENDERSIZE.x, 1.0);
+    if (PASSINDEX == 0.0) return vec4(renderAllShapes(), 1.0);
 
-		float mediaLum = dot(_loadMedia().rgb, vec3(1.0))/3.0;
+    vec3 base = texture(mainRender, _uv).rgb;
+    float lum = clamp(base.g, 0.0, 1.0);
+    float mediaLum = _luminance(_loadMedia());
+    vec2 dir = _rotate(vec2(0.0,1.0), syn_BassTime*bass_rotate*0.25 + 0.7
+                      + 0.95*lum*shape_affect_media + (0.37+2.0*PI*mediaLum)*media_affect_dispersion);
+    vec2 offset = dir * vec2(RENDERSIZE.y/RENDERSIZE.x,1.0) * 0.046*dispersion_amount;
+    vec3 col;
+    if (media_on > 0.5 && _isMediaActive()) {
+        col = sampleDisp(syn_Media, _correctMediaCoords(), offset);
+    } else {
+        col = mix(base, sampleDisp(mainRender, _uv, offset), 0.48);
+    }
 
-		if (shape_affect_media > 0.5){
-				norm += normalize(_rotate(vec2(0.0,1.0),2.0*PI*lum));
-		}
-		norm += normalize(_rotate(vec2(0.0,1.0),2.0*PI*mediaLum))*media_affect_dispersion;
-		norm = _rotate(norm, syn_BassTime*bass_rotate*0.25);
-		vec3 finalCol = vec3(0.0);
-		if ((media_on < 0.5)||(!_isMediaActive())){
-				finalCol = sampleDisp(mainRender, _uv, norm, sign(dispersion_amount)*dispersion_amount*dispersion_amount);
-		} else {
-				finalCol = sampleDisp(syn_Media, _correctMediaCoords(), norm, sign(dispersion_amount)*dispersion_amount*dispersion_amount);
-		}
-		finalCol = contrast(finalCol);
-		finalCol *= 1.0+extra_brightness*extra_brightness;
-		finalCol *= mix3(1.0, 1.0+lum, lum, mask_shape);
-		return vec4(finalCol, 1.0);
-	}
+    col *= _mix3(0.8, 1.0, lum, mask_shape);
+    col = pow(max(col, 0.0), vec3(mix(0.84, 1.28, dispersion_contrast)));
+    return vec4(0.98*(1.0-exp(-col*(2.55+extra_brightness*extra_brightness))), 1.0);
 }

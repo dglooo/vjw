@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework primitiv-logik** b146b8d Staggered chrome silhouettes now hold most of four beats with free-running fallback. scratchpad/studio/rw-out-primitiv-logik warm billed p95 3.28 ms at 960×540. rw-check-primitiv-logik lint, types and 1848 tests green.
+- **2026-12-21 RW Logik / Swarm** rw_logik b146b8d has four-beat steel outlines. Validate shader, builtin comment cleanup later. rw_swarm (Astra high) separates the overexposed filaments. DJ Inside depends on it, defer that scene until Swarm merges.
 - **2026-12-21 Rework plus** ad07713 Seven receding glyphs on a ripple field and snare-gated strokes. scratchpad/studio/rw-out-plus warm billed p95 2.96 ms at 960×540. rw-check-plus lint, types and 1848 tests green.
 - **2026-12-21 RW PLUS / Shrouded** rw_plus returned ad07713 with seven inset plates and gated contour. Running gates. rw_shrouded (Astra high) rebalances the mirrored feedback.
 - **2026-12-21 Rework vortex** ec05413 Braided particle arms with persistent open center, bounded camera. All four main views nonblank. scratchpad/studio/rw-out-vortex warm billed p95 3.62 ms at 960×540. rw-check-vortex lint, types and 1848 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 New references** User requested IMG_6181.MOV and IMG_6177.MOV in Photos for upcoming scenes. Both exact assets catalogued as portrait 4K, 19.113 and 35.723 s, local previews available. Keep originals out of git. ap-old-clock exit 0. First perf probe was read mid-edit. Stable ap-perf-cp1b underway.
 - **2026-12-21 AP1.3 candidate** 61d59b6 + 0fcc32a ap-runtime-0fcc32a lint/types/1844/build exit 0. Rechecked ap-data-cp1 and ap-render-cp1. Running unchanged sb-render on a prior recipe as control, awaiting mapped harness. No personal writes.
 - **2026-12-21 AP1.3** points_runtime (Astra high) at 61d59b6 implementing the shared local selectors, epoch-guarded drum sampling, frame ownership and reported status. Next integrated checks for playback, timing and restoration.
-- **2026-12-20 AP1.2 passed** 733215b + 7dc1f63. ap-draw-7dc1f63 lint/types/1838 and ap-render-1 5195 exit 0, real shader at simulated 30/60, alpha .051, admissions ≤3/s in probe. Next AP1.3 live wiring.
-- **2026-12-20 AP1.1 passed** points_data 0aa7079. ap-data-0aa7079 lint/types/1837, ap-data-1 Chrome exit 0. points_draw 7dc1f63 passed AP-T9 and ap-render-preflight on its own branch. ap-render-early expected ROOT to match cwd. Next serial AP1.2 integration.
 
 ## TAIL
+
+- **2026-12-20 AP1.2 passed** 733215b + 7dc1f63. ap-draw-7dc1f63 lint/types/1838 and ap-render-1 5195 exit 0, real shader at simulated 30/60, alpha .051, admissions ≤3/s in probe. Next AP1.3 live wiring.
+
+- **2026-12-20 AP1.1 passed** points_data 0aa7079. ap-data-0aa7079 lint/types/1837, ap-data-1 Chrome exit 0. points_draw 7dc1f63 passed AP-T9 and ap-render-preflight on its own branch. ap-render-early expected ROOT to match cwd. Next serial AP1.2 integration.
 
 - **2026-12-20 AP1.1 RED** Lead ran npm test -- src/composition.test.ts src/setlist.test.ts -t AP-T1 at 97151d0 plus two tests. Both failed as expected on shared nested points and unchanged recipeKey, scratchpad/studio/ap-t1-red. Coder proceeding.
 
