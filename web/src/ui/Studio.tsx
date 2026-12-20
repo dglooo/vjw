@@ -351,7 +351,7 @@ function Workspace({ close }: { close(): void }) {
     <Catalog scenes={scenes} set={set} selected={id} locked={frozen || pending}
       select={browse} add={add} />
     <div className="st-screen" ref={cell} />
-    <Monitor set={set} blocked={!saved || locked} report={report} />
+    <Monitor set={saved ?? set} blocked={!saved || locked} report={report} />
     <section ref={rows} className="st-rows" aria-label="Последовательность"
       onDragOver={e => mark(over(e))} onDrop={e => {
         const at = over(e)
