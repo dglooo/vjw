@@ -41,7 +41,9 @@ Expose ready-gated composition reads, identity-checked writes, fresh-ID copies, 
 
 Vitest **SB-T1,4,12** in composition, setlist and library tests. Correct T1 polarity to **0 accepted malformed**, one accepted 32-bar example. Cover sparse, overflow, bad combinations, recipe identity, holes, stale key, independent copies, C8 autopilot inputs and C9 malformed sibling, missing vs empty and rejected storage. **sb-data.mjs** covers T2,12 via library API. Reload valid originals, rename, copy, delete, inject local/mirror corruption then save a mark. Check zero corrupt POSTs and zero rearm calls on a valid composition save during queued Take.
 
-### §2 [ ] SB1.2 · One transport and source guards
+### §2 [x] SB1.2 · One transport and source guards
+6b4ecf0 + d407218. Lead lint/types/1818 exit 0 in scratchpad/studio/clock-d407218. sb-clock-2 exit 0, 22 samples, 2 mocked device lists, zero capture or MIDI calls. Common mask and FX checks accepted 85/85 VS2, 38/38 VS3, 49/49 MilkDrop. VS3 banks on 32 sources accepted 168 names. This measures the launch guard, not individual GPU draws.
+
 Invoke the `ponytail` skill (full) before writing code. Requires §1 and integrated MIDI. Only `director.ts`, `program.ts`, `presetNode.ts` and their tests. SB-D2 §§5–6. Consume §1 values. No native or Live edits.
 
 Compound entry begins on the winning update at zero through first fully incoming frame. Anchor there or immediately for same source. Advance Director cue().at from trusted beat displacement / 4, monotone. On trust changes, resets, seeks or rebase carry elapsed and add the nonnegative fallback interval once at cueBpm before reanchoring. Use the same value for left, span and one eligible advance at total, including fractional origins. Preserve Hold, file, manual and next-timecode priority. Clamp held final treatment. No internal switches or replay of missed spans. Wrap resets. Retain exact object on reorder. Suspend replacement/removal even during timecode wait and allow same-position Take. Suppress auto presets only during actual compound ownership beyond existing Set rules.
