@@ -1,10 +1,8 @@
 // Source: donor/visual_system_2/scenes/release/PLUS.synScene (main.glsl + scene.json) · unknown
 // Author: Meebs
 // License: unknown (the donor's CREDIT names Meebs only; shipped inside a commercial app; personal use, ⚠️ check before release)
-// VeeJay Wizard, 2026: ported for fx/syn.ts. Changes for GLSL ES 3.00: int literals in float maths (30+resoMod,
-// i*2.0, -1+mod(x,2), PI/4); pow(x, 1.0) of a negative x (undefined in GLSL) is x. `type` and `resoMod` (the donor's
-// HARD_TRANSITIONS uniforms, re-rolled at a scene change) are controls here. script.js only sets script_time, which
-// main.glsl never reads: no clock.
+// VeeJay Wizard, 2026: redrawn as a stack of pierced plates over a rippling cross grid.
+// Ported for fx/syn.ts. The donor HARD_TRANSITIONS uniforms type and resoMod are editor controls.
 // ⚡ syn_HighHits is flash-gated: a hit fattens every cross (more white).
 /*{
   "TITLE": "PLUS",
@@ -21,93 +19,54 @@
 }*/
 #line 0
 
-float reso = 30.0+resoMod;
-
-
-vec3 quadTree()
-{
-    vec2 pos = _xy;
-    float H = RENDERSIZE.y;
-    pos /= H;
-    pos.x -= 0.5*RENDERSIZE.x/RENDERSIZE.y;
-    pos *= reso*0.05;
-    pos = abs(pos);
-
-    vec4 retCol = vec4(0.0);
-    float r = 0.1; 
-    float t = TIME;
-    vec2 objPos = (0.5+0.5*vec2(cos(t),sin(t)));
-    vec2 fU;
-
-    pos *= 0.5;
-    objPos *= 0.5;                         // unzoom for the whole domain falls within [0,1]^n
-    
-    float cellWarmth = 0.0;
-    
-    for (int i=0; i<7; i++) {             // to the infinity, and beyond ! :-)
-        fU = min(pos,1.-pos); 
-        if (min(fU.x,fU.y) < 20.*r/H) { //cell border thickness
-            retCol--; 
-            break; // cell border
-        } 
-        if (length(objPos-.5) - r > .7){
-            break; // cell is out of the shape
-        }
-
-        // --- iterate to child cell
-        fU = step(.5,pos);                 // select child
-        pos    = (2.0)*pos - fU;              // go to new local frame
-        objPos = (2.0)*objPos - fU;  
-        r *= (2.0);
-        
-        cellWarmth += .1;                         // getting closer, getting hotter
-        pos -= abs((-1.0+float(i)*2.0)*pos*0.1);
-    }
-               
-    float objDraw = smoothstep(.3,1.,length(objPos-pos)/r); // draw object
-    return vec3(cellWarmth,0.0, 1.0-objDraw);
+float plusDistance(vec2 p, float arm, float bar) {
+    p = abs(p);
+    return max(max(p.x, p.y) - arm, min(p.x, p.y) - bar);
 }
 
-
-vec4 firstPass(){
-    // vec2 crossPos = abs(_uvc*20)+1/20.0;
-    vec2 crossPos = abs(_uvc*reso);
-    crossPos = abs(-1.0+mod(crossPos,2.0));
-    if (type>0.5){
-        crossPos *= vec2(1.0 - length(_uvc));
-    } else if (type>1.5){
-        crossPos *= vec2(1.0 - fract(length(_uvc)*10.0));
-    } else {
-        //normal
-    }
-
-    crossPos *= vec2(x_mod,y_mod);
-
-    vec2 uvc = _uvc;
-    uvc.x = abs(uvc.x);
-    // if (_uv.x > 0.5){
-    //     uvc.x = 0.5-(-uvc.x+0.5);
-    // }
-
-    vec2 rotPos = _rotate(crossPos, PI/4.0);
-    float sizeMod = mix((-0.5+_fbm(vec3(_pixelate(uvc,reso),syn_Time*0.15))),1.0+length(_uvc),pop);
-    float growMod = (-0.5+_fbm(vec3(_pixelate(uvc,reso),syn_Time)));
-
-    float crossGrow = syn_HighHits*0.5+growMod;
-    float crossPattern = step(crossPos.x,0.3+crossGrow)*step(crossPos.y,0.3+crossGrow);
-
-    crossPattern = ((crossPos.y > (1.2+sizeMod*20.0)/reso)&&(crossPos.x > (1.2+sizeMod*20.0)/reso)) ? 0.0 : crossPattern;
-
-    vec3 crosses = vec3(crossPattern);
-
-    if (_isMediaActive()){
-        crosses *= _loadMedia().rgb;
-    }
-
-    return vec4(crosses, 0.0);
+float field(vec2 p, float t, float hit) {
+    // Bend the paper, then measure each glyph in the local grid to keep the strokes crisp.
+    p = _rotate(p, 0.16 * sin(t * 0.42) + 0.32 * type);
+    float r = length(p * vec2(0.87, 1.14));
+    float wave = 16.0 * r - 2.4 * t + type * 3.0 * p.y;
+    p *= (1.0 + 0.028 * sin(wave)) / (1.0 + 0.45 * r);
+    vec2 grid = p * (18.0 + 0.5 * resoMod);
+    vec2 cell = floor(grid + 0.5);
+    float crest = 0.5 + 0.5 * cos(0.9 * length(cell) - 2.3 * t + 0.23 * cell.x);
+    vec2 glyph = (grid - cell) * clamp(vec2(x_mod, y_mod), 0.8, 2.0);
+    float aa = 0.55 * max(length(dFdx(grid)), length(dFdy(grid)));
+    float d = plusDistance(glyph, 0.19 + 0.16 * crest, 0.036 + 0.035 * crest + 0.028 * hit);
+    return (1.0 - smoothstep(-aa, aa, d)) * (0.12 + 0.48 * crest * crest);
 }
 
-vec4 renderMain()
-{
-    return firstPass();
+vec4 renderMain() {
+    float t = 1.35 * syn_Time;
+    float hit = clamp(syn_HighHits + pop, 0.0, 1.0);
+    float scale = min(1.0, RENDERSIZE.x / RENDERSIZE.y);
+    float aa = 0.85 / (RENDERSIZE.y * scale);
+    vec2 p = _uvc / scale;
+    float ink = field(p, t, hit);
+    float tilt = 0.22 * sin(0.59 * t + 0.4);
+    vec2 axis = vec2(0.29 * cos(0.7 * t), 0.17 * sin(0.7 * t + 0.5));
+    axis *= 0.85 + 0.55 * syn_Level;
+    vec2 stretch = 1.0 + 0.14 * (vec2(x_mod, y_mod) - 1.0);
+
+    // Back to front. Each opening shows the rim of the next plate through it.
+    for (int i = 6; i >= 0; --i) {
+        float depth = float(i) / 6.0;
+        float size = 1.0 - 0.39 * depth;
+        vec2 q = _rotate(p + (depth - 0.42) * axis, tilt + 0.22 * depth * sin(t));
+        q *= stretch;
+        float d = plusDistance(q, 0.348 * size, 0.119 * size);
+        float inset = (0.068 + 0.011 * sin(t - 2.2 * depth) + 0.013 * hit) * size;
+        float plate = max(d, -inset - d);
+        float rim = 0.0028 + 0.0024 * hit;
+        float face = i == 0 ? 1.0 : (1.0 - 0.66 * depth) * smoothstep(-rim - aa, -rim + aa, plate);
+        ink = mix(ink, 0.0, 1.0 - smoothstep(0.012 - aa, 0.012 + aa, plate));
+        ink = mix(ink, face, 1.0 - smoothstep(-aa, aa, plate));
+    }
+
+    vec3 color = ink * vec3(1.0, 0.972, 0.9);
+    if (_isMediaActive()) color *= _loadMedia().rgb;
+    return vec4(color, 0.0);
 }
