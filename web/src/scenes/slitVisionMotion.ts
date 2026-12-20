@@ -14,9 +14,9 @@ export function slitVisionMotion() {
     if (drop > .25 && !dropHigh && busy > 3) busy = maskAge = dropAge = 0
     dropHigh = drop > .25
     dropAge += dt
-    const elapsed = Math.min(.08, Math.max(0, maskDt))
-    busy += elapsed
-    maskAge += elapsed / duration
+    const entryDt = Math.min(.08, Math.max(0, maskDt))
+    busy += entryDt
+    maskAge += entryDt / duration
     // The drop opens every band together. Drum accents scroll only the circuits.
     const open = smooth(dropAge / .4) * (1 - smooth((dropAge - 1.35) / .8))
     const at = beat % 32
