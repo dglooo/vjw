@@ -319,7 +319,7 @@ function transition(progress: number, uRes: number[]) {
 
 /** `styled` (Auto-style's overlay, design C5) is what built-ins read; null = every scene reads `src`. `post` then
  *  multiplies the stage by `gain` and mixes it toward white by `flash`; at rest it draws nothing. */
-export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources | null, post: Post, active?: ProgramClip, outgoing?: ProgramClip) {
+export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources | null, post: Post, active?: ProgramClip, previous?: ProgramClip) {
   frames++
   poll()
   if (FLASH && f.onsets.length) {
@@ -345,7 +345,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
     mask({ uRes: [f.width, f.height], uOpacity: replacement.opacity, uPattern: pattern, uGrid: replacement.shape === 'grid', uStageFx: [0, 0] })
     gl.disable(gl.BLEND)
   }
-  branch(shot.from, a, shot.to ? outgoing : active)
+  branch(shot.from, a, shot.to ? previous : active)
   const outgoing = motion.drawing
   if (shot.to) branch(shot.to, b, active)
   motion.present(outgoing, shot.to ? motion.drawing : undefined, !!shot.to && shot.mix >= .5)
