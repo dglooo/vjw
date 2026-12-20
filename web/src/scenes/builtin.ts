@@ -1664,6 +1664,48 @@ const GHOST_CIRCUIT: LayerDoc = {
   },
   fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
 }
+// DJ inside (VeeJay Wizard, own). Keep the TD controls, but project the arches analytically, without a feedback buffer.
+const INSIDE_VAULT = `uniform float zoom;     // = 1.012
+uniform float hueStep;  // = 8.0
+uniform float edge;     // = 0.5
+uniform float displace; // = 0.025
+uniform float fade;     // = 0.95
+uniform float dryWet;   // = 0.5
+uniform float reset;    // = 0.0
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 p = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;
+    float t = iTime * 0.46;
+    float floorY = p.y + 0.225;
+    float water = max(-floorY, 0.0);
+    p.y += 2.0 * water + 0.035;
+    p.x += water * (0.043 * sin(193.0 * water - 3.0 * t) + 0.025 * sin(357.0 * water + t));
+    p.x -= 0.038 * sin(t * 0.7) + displace * sin(5.0 * p.y - t);
+
+    // The side walls meet a vaulted roof. One interval of log radius is one rib in perspective.
+    vec2 arch = vec2(p.x, max(p.y, 0.0));
+    float r = max(length(arch), 0.001);
+    float throat = 0.107 + 0.026 * reset + 0.009 * sin(t);
+    float depth = log2(r / throat);
+    float u = depth * (4.2 + clamp((fade - 0.95) * 18.0, -0.8, 0.8))
+            - t - 3.6 * (clamp(zoom, 0.9, 1.1) - 1.012);
+    float joint = abs(fract(u) - 0.5);
+    float bevel = 0.025 + 0.03 * edge + min(0.14, 0.6 * fwidth(u));
+    float trim = 1.0 - smoothstep(0.0, bevel, joint);
+    float flute = 1.0 - smoothstep(0.0, 0.42, abs(fract(u) - 0.56));
+    float ray = dot(arch / r, vec2(-0.72, 0.69));
+    float glint = sin(5.0 * ray + 5.0 * depth + t + 3.0 * p.y);
+    float key = 0.36 + 0.54 * glint * glint + 0.1 * ray;
+    float brass = 1.0 - smoothstep(0.08, 0.48, abs(mod(u, 4.0) - 0.5));
+    vec3 metal = mix(vec3(0.43, 0.66, 0.70), vec3(0.94, 0.53 + 0.01 * hueStep, 0.27), brass);
+    vec3 wall = vec3(0.016, 0.035, 0.056) + metal * key * (0.18 * flute + 0.55 * trim);
+    vec3 ink = vec3(0.009, 0.016, 0.026);
+    vec3 col = mix(ink, wall, smoothstep(0.0, 0.45, depth));
+    float lintel = 1.0 - smoothstep(0.0, 0.0045, abs(r - throat));
+    float sill = (1.0 - smoothstep(0.0, 0.004, abs(floorY))) * (1.0 - smoothstep(throat, 0.37, abs(p.x)));
+    col += vec3(0.65, 0.42, 0.21) * max(lintel, sill);
+    col *= 1.0 - 0.8 * smoothstep(0.0, 0.19, water);
+    fragColor = vec4(mix(ink, col, dryWet), 1.0);
+}`
 const DJ: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:face-cuts', name: 'Face Cuts', star: true,
@@ -1726,9 +1768,39 @@ const DJ: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:dj-inside', name: 'DJ inside', star: true, // camera · Auto: reese (displace, turbulence; wobble under Dubstep)
     layers: [
-      { ...td('builtin:td-feedback'), fx: td('builtin:td-feedback').fx.slice(0, 1), opacity: 0.5 }, // no bloom: the outline's
+      {
+        gen: {
+          ref: 'toy/inside-vault', credit: 'VeeJay Wizard', code: INSIDE_VAULT,
+          bind: td('builtin:td-feedback').fx[0].bind, values: { dryWet: 0.89 },
+        },
+        fx: [], blend: 'normal', opacity: 1, speed: 1, res: 0.75,
+      },
       { ...td('builtin:swarm'), mask: 'person', bind: { opacity: PRESENCE } }, // the swarm inside your silhouette
-      OUTLINE,
+      {
+        ...OUTLINE,
+        gen: { ref: 'native/outline', bind: {
+          ...OUTLINE.gen.bind,
+          width: { source: 'sub', amount: 1, attack: 0.05, release: 0.4, min: 1.35, max: 2.25 },
+          glow: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 0.24 }, // ⚡ gated at the outline
+        } },
+        fx: [{
+          ref: 'toy/inside-silver', credit: 'VeeJay Wizard',
+          code: `// Silver leaf. A grazing key from the upper left, just a trace of the native snare colour.
+// @image
+// @channel1 input
+// @channel2 mask
+#include <camera>
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+    vec2 uv = fragCoord / iResolution.xy;
+    vec3 line = texture(iChannel1, uv).rgb;
+    float m = texture(iChannel2, camUV(iChannel2, uv)).r;
+    vec2 g = vec2(dFdx(m), dFdy(m));
+    float key = 0.77 + 0.23 * dot(g, vec2(0.6, -0.8)) / max(0.0001, length(g));
+    float peak = max(line.r, max(line.g, line.b));
+    fragColor = vec4(key * (peak * vec3(0.87, 0.91, 0.94) + 0.06 * line), 1.0);
+}`,
+        }],
+      },
     ],
   },
   {
