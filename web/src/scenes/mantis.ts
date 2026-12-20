@@ -52,10 +52,10 @@ export const mantis: NativeDef = {
         const w = f.width, h = f.height
         const { age, side, time, lean, load, kick, snare } = pose
         const { sin, cos } = Math
-        const yaw = .54*sin(time*.34)*(1-.76*lean) - .27*side*lean
-        const distance = 8.04 + 1.06*cos(time*.64) + .56*load + .67*lean
-        const eye = [distance*sin(yaw), (1.32+.83*sin(.55*time))*(1-lean)+.64*lean, 1.36+distance*cos(yaw)]
-        const at = [0, 2.21+.3*load-.094*kick-.81*lean, 1.36+1.29*lean]
+        const yaw = .39*sin(time*.23)*(1-.76*lean) - .23*side*lean
+        const distance = 8.46 + .52*cos(time*.37) + .56*load + .58*lean
+        const eye = [distance*sin(yaw), (1.24+.6*sin(.36*time))*(1-lean)+.64*lean, 1.36+distance*cos(yaw)]
+        const at = [0, 2.27+.3*load-.094*kick-.87*lean, 1.36+1.29*lean]
         const z = v3.normalize(v3.subtract(eye,at))
         const x = v3.normalize(v3.cross([.041*sin(time*.53)+.076*side*lean,1,0],z))
         const count = armour(data,pose,eye)
@@ -68,7 +68,7 @@ export const mantis: NativeDef = {
           gl.clear(gl.DEPTH_BUFFER_BIT)
           const u = {
             uRes: [width, height], uEye: eye, uCam: [...x,...v3.cross(z,x),...z],
-            uLens: 2.92*Math.min(1,w/h*.65), uGrain: grain, uFlip: flip, uTime: time,
+            uLens: 2.82*Math.min(1,w/h*.65), uGrain: grain, uFlip: flip, uTime: time,
             uMirror: flip < 0 ? grain : mirror.attachments[0], uSide: side, uAge: age, uSnare: snare,
           }
           hall(u)

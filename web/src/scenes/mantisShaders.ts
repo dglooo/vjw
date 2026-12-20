@@ -10,7 +10,8 @@ uniform float uLens, uFlip, uTime;
 uniform sampler2D uGrain;
 const float PI = 3.141593;
 const vec3 COLD = vec3(.41,.78,.94);
-const vec3 SUN = vec3(1.,.823,.058);
+const vec3 SUN = vec3(1.,.32,.048);
+const vec3 FOIL = vec3(.38,1.,.87);
 vec4 project(vec3 p) {
   p.y *= uFlip;
   vec3 q = (uEye-p)*uCam;
@@ -83,48 +84,59 @@ void main(){
   if(dot(flatN,v)<0.) flatN=-flatN;
   vec3 n=normalize(mix(flatN,normal,spec.x==2.?.94:spec.x==1.?.65:.19));
   float grazing=1.-abs(dot(n,v));
+  // Keep the galleries matte, even at a grazing angle in the mirror pass.
+  if(spec.y>=6.){
+    vec2 p=world.xy+.58*world.z;
+    float m=grain(p*4.)*.56+grain(p*33.)*.29+grain(p*153.)*.15;
+    vec3 c=vec3(.012,.019,.034)*m*(.58+.62*n.y+.79*sq(grazing));
+    if(spec.y==7.){
+      float warning=step(.54,fract(1.72*world.y+abs(world.x)*1.53));
+      c+=vec3(.16,.052,.007)*m*warning*smoothstep(.37,.47,world.y)*(1.-smoothstep(.9,1.02,world.y));
+    }
+    if(spec.y==8.) c=SUN*.56;
+    if(spec.y==9.) c=COLD*.57;
+    if(spec.y==10.) c*=.43+.83*sq(n.x);
+    color=vec4(c+COLD*.0016*max(1.-world.z,0.),1.);
+    return;
+  }
   vec2 uv=vec2(local.x+.47*local.y,local.z);
   float scratches=grain(uv*vec2(92,6)+uv.y*9.);
   float abrasion=grain(uv*vec2(3,24));
   float rough=clamp(.055+abrasion*.18+.4*(scratches-.5),.026,.45);
   float edge=smoothstep(.68,.95,abs(local.x));
   float wear=smoothstep(.54,.82,scratches)*(.46+.53*edge);
-  vec3 f0=spec.y==0.?vec3(.09,.118,.14):spec.y==1.?vec3(.36,.434,.48)
-         :spec.y==2.?vec3(.72,.78,.84):vec3(.62,.29,.09);
+  vec3 shell=mix(vec3(.117,.54,.46),vec3(.36,.26,.72),smoothstep(.18,.79,grazing));
+  vec3 f0=spec.y==0.?vec3(.074,.112,.15):spec.y==1.?shell
+         :spec.y==2.?vec3(.77,.85,.91):vec3(.93,.364,.085);
   if(spec.x==3.) f0=mix(f0,vec3(.93,.97,1.),edge);
   vec3 c=cards(reflect(-v,n),rough)*(f0+wear*.26+sq(sq(grazing))*.35);
-  c+=COLD*(.01+wear*.042+edge*.061)*f0;
-  if(spec.x==3.) c+=COLD*edge*(.21+.4*wear);
+  c+=(.026+wear*.048+edge*.11+.22*max(0.,dot(n,vec3(-.47,.73,.46))))*f0;
+  if(spec.x==3.) c+=FOIL*edge*(.38+.49*wear);
   if(spec.y==4.) c=SUN*2.8;
   if(spec.y==5.){
-    vec2 p=vec2(local.x,local.z*2.-1.)*9.;
+    // Staggered compound lenses under one curved, recessed strip of amber glass.
+    vec2 p=vec2(local.x*4.5,local.z*19.);
+    vec2 pixel=fwidth(p);
     p.x+=.5*mod(floor(p.y),2.);
-    float cell=1.-smoothstep(.24,.47,length(fract(p)-.5));
-    float aa=1.-smoothstep(.62,1.25,max(fwidth(p.x),fwidth(p.y)));
-    float ommatidia=mix(.66,cell,aa);
-    c=vec3(1.,.89,.014)*(.32+2.51*ommatidia)*(2.6-2.15*grazing);
-    c+=vec3(.99,1.,.49)*pow(max(dot(n,normalize(v+vec3(-.4,.7,.28))),0.),52.);
+    vec2 q=abs(fract(p)-.5);
+    float facet=max(q.x,dot(q,vec2(.5,.866)));
+    float cell=1.-smoothstep(.31,.49,facet);
+    float aa=1.-smoothstep(.32,.85,max(pixel.x,pixel.y));
+    float ommatidia=mix(.56,cell,aa);
+    float slit=exp(-sq(local.x*3.8)-sq((local.z-.52)*2.34));
+    c=vec3(.13,.007,.002)+vec3(1.,.078,.009)*(.21+ommatidia)*sq(1.-grazing);
+    c+=SUN*slit*(.86+4.8*ommatidia);
+    c+=vec3(2.4,1.74,1.37)*pow(max(dot(n,normalize(v+vec3(-.4,.7,.28))),0.),68.);
   }
   if(spec.y<=3.){
     float orange=max(0.,dot(n,vec3(.82,.2,-.51)));
     float cyan=max(0.,dot(n,vec3(-.63,.53,-.57)));
-    c+=sq(grazing)*(.12+f0)*(.87*orange*vec3(1.,.419,.103)+1.3*cyan*COLD);
+    c+=(.15+sq(grazing))*(.21+f0)*(1.36*orange*SUN+2.12*cyan*FOIL);
     if(spec.x==3.){
-      float cut=abs(local.x+.021*scratches-.072);
-      c*=.56+.44*smoothstep(.01,.079,cut);
-      c+=COLD*.29*exp(-sq(39.*(cut-.052)));
+      float cut=abs(local.x+.018*(scratches-.5));
+      c*=.32+.68*smoothstep(.085,.18,cut);
+      c+=FOIL*.46*exp(-sq(26.*(cut-.146)));
     }
-  }
-  if(spec.y>=6.){
-    vec2 p=world.xy+.58*world.z;
-    float m=grain(p*4.)*.56+grain(p*33.)*.29+grain(p*153.)*.15;
-    c=vec3(.021,.029,.034)*m*(.55+.63*n.y)+COLD*(.014+.12*sq(grazing))*m;
-    if(spec.y==7.){
-      float warning=step(.54,fract(1.72*world.y+abs(world.x)*1.53));
-      c+=vec3(.42,.22,.014)*m*warning*smoothstep(.37,.47,world.y)*(1.-smoothstep(.9,1.02,world.y));
-    }
-    if(spec.y==8.) c=vec3(1.74,.238,.014);
-    if(spec.y==9.) c=COLD*2.8;
   }
   c*=.31+.69*smoothstep(0.,.5,world.y);
   c+=COLD*.005*max(1.-world.z,0.);
@@ -182,8 +194,8 @@ vec3 room(vec3 eye,vec3 d){
   }
   vec2 smokeUV=(eye.xy+d.xy*min(far,12.))*.74+vec2(.12*uTime,0.);
   float smoke=.36+.79*grain(smokeUV)+.39*grain(smokeUV*3.);
-  c+=COLD*smoke*(fog+.031*exp(-sq((p.y-1.)*.56))+.086*exp(-sq((r-3.3)*.5)));
-  return c;
+  c+=vec3(.32,.55,1.)*smoke*(1.6*fog+.062*exp(-sq((p.y-1.)*.56))+.13*exp(-sq((r-3.3)*.5)));
+  return c*.23;
 }
 void main(){
   vec2 uv=gl_FragCoord.xy/uRes;
