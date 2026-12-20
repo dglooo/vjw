@@ -46,9 +46,8 @@ const SWITCHES = {
  *  track time, m:ss: a playing file starts it there, the cue before holding until then. */
 export function SetMenu() {
   const sets = useSyncExternalStore(library.onChange, library.sets)
-  const armed = useSyncExternalStore(store.subscribe, () => store.getSnapshot().armedSet)
-  const warning = useSyncExternalStore(store.subscribe, () => store.getSnapshot().setWarning)
-  const cue = useSyncExternalStore(store.subscribe, () => store.getSnapshot().cue) // re-renders the cue on stage too
+  const snap = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const { armedSet: armed, setWarning: warning, cue } = snap
   const [expanded, setExpanded] = useState(-1)
   const [pick, setPick] = useState(() => armed ?? 0)
   const [naming, setNaming] = useState(false)
@@ -65,7 +64,6 @@ export function SetMenu() {
   const set = sets[i] as SetList | undefined
   const playing = armed === i ? director.cue() : null
   const on = playing?.authoredIndex ?? -1
-  const snap = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const analyser = useSyncExternalStore(settings.onChange, () => settings.get().analyser)
   const starterNode = open && available(SLIT_LOOP_SCENE) ? presetsFor(SLIT_LOOP_SCENE) : undefined
   const starter = open && slitLoop(sets, starterNode?.ref, starterNode?.list.map((p) => p.name) ?? [])
@@ -124,8 +122,9 @@ export function SetMenu() {
   /** A set file's sets after the user's, the first picked (setlist.ts importSets: a taken name gets a suffix), and the
    *  report: what came in, each left-out set or cue with its reason. */
   async function load(f: File) {
+    const text = await f.text()
     const have = library.sets()
-    const { sets: got, dropped } = importSets(have, await f.text())
+    const { sets: got, dropped } = importSets(have, text)
     if (got.length) {
       library.setSets([...have, ...got])
       choose(have.length)
@@ -181,6 +180,7 @@ export function SetMenu() {
           <>
             <Icon name="list" />
             <span className={cue ? 'set-badge' : 'label'}>{cue || 'Set'}</span>
+            {cue && <span className="set-badge-compact" aria-hidden="true">{cue.split(' · ', 1)[0]}</span>}
           </>
         }
         onToggle={(e) => {
@@ -265,7 +265,7 @@ export function SetMenu() {
                     className={`blk${k === on ? ' on' : ''}${c === playing?.jump ? ' next' : ''}${available(c.scene) ? '' : ' gone'}${line === k ? ' ins' : ''}${line === set.cues.length && k === line - 1 ? ' end' : ''}`}
                     style={{ flex: c.bars === 'hold' ? 'none' : `${c.bars} 1 0` }}
                     draggable
-                    title={`${k + 1}. ${sceneName(c.scene) ?? 'missing scene'} · ${length(c.bars)}${c.time === undefined ? '' : ` · at ${clock(c.time)}`}${armed === i ? ' · click: from the next bar line' : ''} · drag to reorder`}
+                    title={`${k + 1}. ${c.preset ? `${c.preset} · ` : ''}${sceneName(c.scene) ?? 'missing scene'} · ${length(c.bars)}${c.time === undefined ? '' : ` · at ${clock(c.time)}`}${armed === i ? ' · click: from the next bar line' : ''} · drag to reorder`}
                     onDragStart={(e) => dragStart(e, k)}
                     onClick={() => {
                       if (armed !== i) return
@@ -274,7 +274,7 @@ export function SetMenu() {
                     }}
                   >
                     {k + 1}
-                    {c.bars === 'hold' ? ' ∞' : ` ${sceneName(c.scene) ?? ''}`}
+                    {c.bars === 'hold' ? ' ∞' : ''} {c.preset ?? sceneName(c.scene) ?? ''}
                   </button>
                 ))}
                 <i ref={head} className="head" hidden={armed !== i} />

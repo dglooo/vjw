@@ -602,10 +602,24 @@
 .pop-set .cue + button {
   margin-top: 8px;
 }
-.set-badge {
+.set-badge,
+.set-badge-compact {
   font-variant-numeric: tabular-nums;
 }
+.set-badge-compact {
+  display: none;
+}
 @media (width < 560px) {
+  .set-badge {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .set-badge-compact {
+    display: inline;
+  }
   .pop-set {
     position-area: none;
     inset: 50px auto auto 12px;
@@ -629,7 +643,9 @@
   overflow-x: auto;
 }
 .pop-set .strip button {
+  display: block;
   min-width: 22px;
+  text-overflow: ellipsis;
   padding: 4px 5px;
   overflow: hidden;
   white-space: nowrap;
