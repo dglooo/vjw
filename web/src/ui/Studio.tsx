@@ -7,6 +7,7 @@ import { fitStage } from '../gl/engine'
 import { library } from '../library'
 import { insertIndex } from '../editor/dnd'
 import { cuePresetGuard } from '../gl/live'
+import { Pads } from './Midi'
 import { CueFields } from './SetList'
 import { appendScene, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
 import { clock, store } from '../store'
@@ -170,6 +171,7 @@ function Workspace({ close }: { close(): void }) {
     if (draft) retain({ draft, bars, time })
   }, [draft, bars, time])
   const [scene, browse] = useState('')
+  const [pads, setPads] = useState(false)
   const [pane, view] = useState('rows')
   const compact = useSyncExternalStore(onTabletChange, () => tablet.matches)
   const tab = compact && pane === 'rows' ? 'catalog' : pane
@@ -300,10 +302,10 @@ function Workspace({ close }: { close(): void }) {
   }
   const warning = library.loadError() || error || (stale && staleConflict) || (replaceBlocked && dirty && liveConflict)
     || (pending && 'Завершите ввод в настройках строки или нажмите «Отмена».') || s.setWarning
-  return <main className="studio" data-pane={pane} aria-label="Студия">
+  return <main className="studio" data-pane={pads ? 'pads' : pane} aria-label="Студия">
     <header className="st-flex">
       <h1>Студия</h1>
-      {draft && set && <>
+      {!pads && draft && set && <>
         <select aria-label="Сохранённый сет" title={base?.name} value={index} disabled={locked || pending}
           onChange={e => choose(sets[Number(e.target.value)])}>
           {index < 0 && <option disabled value={-1}>{stale ? 'Открыть заново' : 'Открыть сет'}</option>}
@@ -326,6 +328,9 @@ function Workspace({ close }: { close(): void }) {
       </>}
       {s.recording && <strong>● REC</strong>}
       <span className="st-tech">{s.bpm > 0 && Math.round(s.bpm) + ' BPM · '}{s.quality === '30' ? '30' : '60'} кадр/с</span>
+      <button aria-pressed={pads} disabled={locked || pending} onClick={() => { setPads(!pads); report(null) }}>
+        <Icon name={pads ? 'list' : 'grid'} /> {pads ? 'К сету' : 'Пэды'}
+      </button>
       <button ref={exit} onClick={close}><Icon name="left" /> К шоу</button>
     </header>
     {(question || warning) && <div className="st-warning">
@@ -345,6 +350,7 @@ function Workspace({ close }: { close(): void }) {
       </div>}
       {warning && <span role="alert">{warning} {library.loadError() && <button onClick={() => location.reload()}>Перезагрузить</button>}</span>}
     </div>}
+    {pads && <Pads />}
     <nav aria-label="Рабочая область">
       {Object.entries({ rows: 'Сет', catalog: 'Сцены', inspector: 'Выбрано' }).map(([key, label]) =>
         <button key={key} aria-pressed={key === tab} onClick={() => view(key)}>{label}</button>)}
@@ -353,6 +359,7 @@ function Workspace({ close }: { close(): void }) {
       select={browse} add={add} />
     <div className="st-screen" ref={cell} />
     <Monitor set={saved ?? set} blocked={!saved || locked} report={report} />
+    {!pads && <>
     <section ref={rows} className="st-rows" aria-label="Последовательность"
       onDragOver={e => mark(over(e))} onDrop={e => {
         const at = over(e)
@@ -424,5 +431,6 @@ function Workspace({ close }: { close(): void }) {
         </fieldset>
       </>}
     </aside>
+    </>}
   </main>
 }

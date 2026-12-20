@@ -1,8 +1,10 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
+import { director, program, safeStart } from '../app'
+import { tiles } from '../editor/tiles'
 import { catalog } from '../fx/catalog'
 import { live, panel } from '../gl/live'
 import { library } from '../library'
-import { createMidi, KEYS, paramId, type Control, type Target } from '../midi'
+import { createMidi, KEYS, padMode, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
 import { store } from '../store'
 import { Icon, Pop } from './Pop'
 
@@ -19,6 +21,14 @@ function stage() {
 const midi = createMidi(
   { load: library.midi, save: library.setMidi, ready: library.ready },
   {
+    padMode() {
+      const focus = document.activeElement
+      const blocked = safeStart || document.hidden || focus?.matches('input,textarea,select') ||
+        (focus instanceof HTMLElement && focus.isContentEditable) ||
+        !!document.querySelector(':modal, [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
+      return padMode(store.getSnapshot(), tiles.inStudio(), !!document.querySelector('.st-pads'), blocked)
+    },
+    take: program.takePosition,
     scene: () => store.getSnapshot().edited,
     layers: stage,
     param(t, v) {
@@ -61,7 +71,7 @@ addEventListener(
   true,
 )
 
-const ctlText = (c: Control) => `${c.kind === 'cc' ? 'CC' : 'Пэд'} ${c.num} · канал ${c.ch}`
+const ctlText = (c: Control) => `${c.kind === 'cc' ? 'CC' : 'Нота'} ${c.num} · канал ${c.ch}`
 const keyLabels: Readonly<Record<string, string>> = {
   ArrowLeft: 'Сцена ←', ArrowRight: 'Сцена →', ArrowUp: 'Пресет ↑', ArrowDown: 'Пресет ↓',
   KeyT: 'Отбить темп', BracketLeft: 'BPM ½', BracketRight: 'BPM ×2', KeyB: 'Первая доля',
@@ -70,7 +80,40 @@ const keyLabels: Readonly<Record<string, string>> = {
   Digit4: 'Реакция на средние и высокие', Backquote: 'Сброс реакций',
   Digit8: 'Анализ: свой', Digit9: 'Анализ: vs2', Digit0: 'Анализ: vs3',
 }
-const targetText = (t: Target) => t.kind === 'key' ? keyLabels[t.code] ?? KEYS[t.code] : t.label
+const targetText = (t: Target) => t.kind === 'key' ? keyLabels[t.code] ?? KEYS[t.code] : t.kind === 'param' ? t.label
+  : t.kind === 'bank' ? 'Банк ' + 'ABCD'[t.index] : 'Пэд ' + (t.index + 1)
+const describe = (m: Mapping) => ctlText(m.ctl) + ' → ' + targetText(m.target)
+const sameTarget = (a: Target | null, b: PadTarget) => (a?.kind === 'bank' || a?.kind === 'pad') && a.kind === b.kind && a.index === b.index
+
+function Setup({ s, ready }: { s: MidiState; ready: boolean }) {
+  return <>
+    <button aria-pressed={s.on} onClick={() => s.on ? midi.stop() : void midi.start(() => navigator.requestMIDIAccess())}>
+      {s.on ? 'Отключить MIDI' : 'Подключить MIDI'}
+    </button>
+    <button aria-pressed={s.learn} disabled={!s.on || !ready || !s.inputs.length} onClick={() => midi.setLearn(!s.learn)}>
+      {s.learn ? 'Готово' : 'Назначить'}
+    </button>
+  </>
+}
+
+function Feedback({ s }: { s: MidiState }) {
+  const t = s.armed
+  const current = t && s.maps.filter(m => targetText(m.target) === targetText(t)).map(m => ctlText(m.ctl)).join(', ')
+  return <>
+    {s.error && <span role="alert" className="err">{s.error === 'MIDI blocked: allow it in the address bar' ? 'Разрешите доступ к MIDI в адресной строке' : s.error === 'no Web MIDI in this browser' ? 'Браузер не поддерживает Web MIDI' : s.error}</span>}
+    {!!s.conflict.length && <span role="alert" className="err">Конфликт. {s.conflict.map(describe).join(' / ')}. Сначала отвяжите прежнее назначение.</span>}
+    {t && <span role="status">{targetText(t)} · {current || 'не назначено'}. {t.kind === 'param' ? 'Поверните ручку или сдвиньте фейдер' : 'Нажмите пэд на контроллере'}</span>}
+  </>
+}
+
+function Mappings({ s, ready }: { s: MidiState; ready: boolean }) {
+  return s.maps.map((m, i) => (
+    <span key={i} className="line map">
+      <span className={s.disabled.has(m) ? 'err' : undefined}>{s.disabled.has(m) && 'Конфликт · отключено · '}{describe(m)}</span>
+      <button disabled={!ready} aria-label={'Отвязать ' + describe(m)} onClick={() => midi.remove(i)}>Отвязать</button>
+    </span>
+  ))
+}
 
 /** The top bar's MIDI menu (a popover): on / off (the permission prompt, on the first on only), the inputs, learn with
  *  the pad actions, and the mappings (delete, clear all). Its button names the armed target, so the menu can close
@@ -85,6 +128,10 @@ export function Midi({ studio }: { studio: boolean }) {
   return (
     <Pop
       id="pop-midi"
+      onToggle={e => {
+        const active = midi.get()
+        if (e.newState === 'closed' && active.learn && active.armed?.kind === 'key') midi.setLearn(false)
+      }}
       className={s.on ? 'tool on' : 'tool'}
       title={label}
       label={
@@ -95,19 +142,14 @@ export function Midi({ studio }: { studio: boolean }) {
       }
     >
       <span className="line">
-        <button aria-pressed={s.on} onClick={() => (s.on ? midi.stop() : void midi.start(() => navigator.requestMIDIAccess()))}>
-          {s.on ? 'MIDI включён' : 'MIDI выключен'}
-        </button>
-        <button aria-pressed={s.learn} disabled={!s.on || !ready} onClick={() => midi.setLearn(!s.learn)}>
-          Назначить
-        </button>
+        <Setup s={s} ready={ready} />
       </span>
       {status === 'loading' && <p className="hint">Библиотека загружается…</p>}
       {status === 'failed' && <p className="err" role="alert">{library.loadError()} <button onClick={() => location.reload()}>Перезагрузить</button></p>}
-      {s.error && <p className="err">{s.error === 'MIDI blocked: allow it in the address bar' ? 'Разрешите доступ к MIDI в адресной строке' : s.error === 'no Web MIDI in this browser' ? 'Браузер не поддерживает Web MIDI' : s.error}</p>}
+      <Feedback s={s} />
       {s.learn && (
         <>
-          <p className="hint">{s.armed ? (s.armed.kind === 'param' ? 'Поверните ручку или сдвиньте фейдер' : 'Нажмите пэд') : 'Выберите ползунок в редакторе (E или L) или действие ниже. Esc завершает настройку'}</p>
+          {!s.armed && <p className="hint">Выберите ползунок в редакторе (E или L) или действие ниже. Esc завершает настройку</p>}
           <span className="line actions">
             {Object.keys(KEYS).map((code) => (
               <button key={code} className={s.armed?.kind === 'key' && s.armed.code === code ? 'on' : undefined} onClick={() => midi.arm({ kind: 'key', code })}>
@@ -117,15 +159,78 @@ export function Midi({ studio }: { studio: boolean }) {
           </span>
         </>
       )}
-      {s.maps.map((m, i) => (
-        <span key={i} className="line map">
-          {ctlText(m.ctl)} → {targetText(m.target)}
-          <button disabled={!ready} aria-label="Удалить назначение" onClick={() => midi.remove(i)}>
-            ×
-          </button>
-        </span>
-      ))}
+      <Mappings s={s} ready={ready} />
       {s.maps.length > 0 && <button disabled={!ready} onClick={() => midi.clear()}>Удалить все назначения</button>}
     </Pop>
   )
+}
+
+function binding(s: MidiState, t: PadTarget) {
+  const m = s.maps.find(m => sameTarget(m.target, t))
+  return !m ? '—' : s.disabled.has(m) ? 'Конфликт' : `♪ ${m.ctl.num} · к.${m.ctl.ch}`
+}
+
+export function Banks({ compact = false }: { compact?: boolean }) {
+  const s = useSyncExternalStore(midi.onChange, midi.get)
+  return <>
+  <div className="st-banks" role="group" aria-label="Банк пэдов">
+    {[...'ABCD'].map((letter, index) => {
+      const t: PadTarget = { kind: 'bank', index }
+      const label = letter + ' ' + (index * 16 + 1) + '–' + (index + 1) * 16
+      return <button key={letter} aria-label={s.learn ? 'Назначить ' + targetText(t) : label}
+        disabled={compact && s.learn} aria-pressed={s.learn ? sameTarget(s.armed, t) : s.bank === index}
+        onClick={() => s.learn ? midi.arm(t) : midi.press(t)}>
+        {label}{!compact && <small>{binding(s, t)}</small>}
+      </button>
+    })}
+  </div>
+  {compact && s.error && <Feedback s={s} />}
+  </>
+}
+
+export function Pads() {
+  const s = useSyncExternalStore(midi.onChange, midi.get)
+  useLayoutEffect(() => () => midi.setLearn(false), [])
+  const running = program.running()
+  const current = director.cue()
+  const status = director.cueStatus()
+  const ready = library.ready()
+  const title = running ? 'В эфире · ' + running.name : 'Для запуска пэдов запустите сет'
+  return <section className="st-pads" aria-label="Пэды">
+    <div className="st-flex">
+      <strong className="st-clip" title={title}>{title}</strong>
+      <Setup s={s} ready={ready} />
+    </div>
+    <div className="st-pad-info">
+      <Feedback s={s} />
+      {!s.armed && !s.error && !s.conflict.length && <span>{s.learn ? 'Выберите пэд или банк. Запуск отключён до выхода из настройки.'
+        : s.on ? 'MIDI · ' + (s.inputs.join(', ') || 'нет устройства') : 'Мышь · нажмите на пэд для перехода в эфир'}</span>}
+    </div>
+    <Banks />
+    <div className="st-pad-grid">
+      {Array.from({ length: 16 }, (_, index) => {
+        const t: PadTarget = { kind: 'pad', index }
+        const pos = s.bank * 16 + index
+        const number = String(pos + 1).padStart(2, '0')
+        const cue = running?.cues[pos]
+        const active = !!cue && cue === current?.of && !current.suspended && status?.phase !== 'starting'
+        const available = cue && program.playable(cue)
+        const queued = !!cue && cue === status?.queued?.of
+        const name = !cue ? 'Пусто' : !available ? 'Недоступно' : library.get(cue.scene)?.name ?? cue.scene
+        const text = [number, name, cue?.preset].filter(Boolean).join(' · ')
+        return <button key={index} title={text} data-pad={index + 1}
+          aria-label={s.learn ? 'Назначить ' + targetText(t) : text}
+          aria-current={active} aria-pressed={s.learn ? sameTarget(s.armed, t) : undefined}
+          disabled={!s.learn && (!available || active)} onClick={() => s.learn ? midi.arm(t) : midi.press(t)}>
+          <b>{number}{active ? ' ●' : queued ? ' →' : ''}</b>
+          <strong className="st-clip">{name}</strong>
+          <span className="st-clip">{cue?.preset ?? ' '}</span>
+          <small>{binding(s, t)}</small>
+        </button>
+      })}
+    </div>
+    {(s.learn || !!s.disabled.size) && <div className="st-assignments">
+      <Mappings s={s} ready={ready} />
+    </div>}
+  </section>
 }

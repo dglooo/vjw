@@ -88,6 +88,11 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     return { active: 'Строка уже в эфире.', pending: 'Дождитесь переключения.', missing, invalid }[result]
   }
 
+  function takePosition(index: number) {
+    const saved = running()
+    return saved ? take(saved, saved.cues[index]) : 'Сначала запустите сет.'
+  }
+
   function rehearse(row: Cue) {
     if (!library.ready()) return loading
     if (armed || director.pending()) return 'Репетиция доступна только на автопилоте без ожидающего переключения.'
@@ -124,7 +129,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   }
 
   return {
-    start, stop, take, rehearse, running, playable, armSet, rearm, afterUpdate, switches,
+    start, stop, take, takePosition, rehearse, running, playable, armSet, rearm, afterUpdate, switches,
     returnToPlaylist: () => rehearsal ? stop() : null,
     cues: () => armed,
     audio: (settings: AudioSettings) => audio ?? settings,

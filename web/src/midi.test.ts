@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createMidi, KEYS, mappingsOf, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
+import { createMidi, KEYS, mappingsOf, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
 import look from './vs3/look.json'
 
 const P: ParamTarget = { kind: 'param', scene: 's1', layer: 0, node: 'gen', input: 'zoom', lo: 0.5, hi: 2, label: 'zoom' }
@@ -324,5 +324,143 @@ test('ST-T7–8 MIDI ignores early commands, failed Learn and unbind preserve di
   learn()
   expect(midi.get().error).toBeNull()
   midi.message(note)
+  expect(keys).toEqual(['KeyT'])
+  midi.setLearn(false)
+  midi.message(note)
   expect(keys).toEqual(['KeyT', 'KeyA'])
+})
+
+describe('Studio T7–8,12–14 pads', () => {
+  const key: Mapping = { ctl: PAD36, target: { kind: 'key', code: 'KeyT' } }
+  const cc: Mapping = { ctl: CC21, target: P }
+  const note = (num: number, index: number, kind: 'bank' | 'pad' = 'pad'): Mapping =>
+    ({ ctl: { ...PAD36, num }, target: { kind, index } })
+  function setup(initial: Mapping[]) {
+    let stored = initial, ready = true, blocked = false, quota = false
+    const calls: (number | string)[] = []
+    const midi = createMidi({
+      load: () => stored, ready: () => ready, save: next => {
+        if (quota) return 'quota'
+        stored = next
+      },
+    }, {
+      scene: () => 's1', layers: () => [], key: code => calls.push(code), param: t => calls.push(t.input),
+      take: pos => { calls.push(pos + 1); return null }, padMode: () => !blocked,
+    })
+    return { midi, calls, hit: (n: number) => midi.message([144, n, 1]), stored: () => stored,
+      ready: (v: boolean) => { ready = v }, block: (v: boolean) => { blocked = v }, fail: (v: boolean) => { quota = v } }
+  }
+
+  test('all distinct pairs participate before exclusion, regardless of load order', () => {
+    const a = note(36, 0), b = note(37, 0), c = note(37, 1, 'bank'), d = note(38, 2)
+    for (const original of [[a, b, c, d, key, cc, { ...d }], [cc, key, c, b, a, d]]) {
+      const { midi, calls, stored, hit } = setup(original)
+      midi.load()
+      expect(stored()).toBe(original)
+      expect(midi.get().disabled).toEqual(new Set([a, b, c]))
+      expect(midi.get().maps).toHaveLength(6)
+      hit(36)
+      hit(37)
+      hit(38)
+      midi.message([176, 21, 127])
+      expect(calls).toEqual(['KeyT', 3, 'zoom'])
+      expect(midi.get().bank).toBe(0)
+    }
+    expect(mappingsOf([note(36, -1), note(36, 16), note(36, 4, 'bank'), note(36, 1.5), { ...note(36, 0), ctl: CC21 }])).toEqual([])
+  })
+
+  test('positive Note On, reuse across banks, no replay or launch on bank selection', () => {
+    const { midi, calls, hit, block } = setup([note(36, 0), note(51, 15), note(55, 1, 'bank'), note(57, 3, 'bank')])
+    for (const bytes of [[144, 36], [144, 36, 1, 2], [400, 36, 9], [144, 36.2, 99], [144, 36, -1], [144, 36, 128], [144, 36, 0], [128, 36, 1], [176, 36, 1]]) midi.message(bytes)
+    block(true)
+    hit(55)
+    hit(36)
+    block(false)
+    expect(calls).toEqual([])
+    hit(36)
+    hit(51)
+    hit(55)
+    hit(36)
+    hit(57)
+    hit(51)
+    expect(calls).toEqual([1, 16, 17, 64])
+    midi.press({ kind: 'pad', index: 16 })
+    midi.press({ kind: 'bank', index: -1 })
+    expect(midi.get().bank).toBe(3)
+    expect(calls).toHaveLength(4)
+  })
+
+  test('explicit unbind in either direction, no dispatch throughout Learn, failed write retains dispatch', () => {
+    const a = note(37, 1)
+    const original = [key, a, cc]
+    const { midi, hit, stored, calls, ready, fail } = setup(original)
+    ready(false)
+    midi.setLearn(true)
+    hit(37)
+    expect(midi.get().learn).toBe(false)
+    ready(true)
+    midi.setLearn(true)
+    for (const m of [note(36, 0), note(38, 1), { ctl: a.ctl, target: key.target }]) {
+      midi.arm(m.target)
+      midi.message([176, 21, 127])
+      hit(m.ctl.num)
+      hit(36)
+      expect(midi.get().conflict[0]).toEqual(m)
+      expect(midi.get().conflict.length).toBeGreaterThan(1)
+      expect(midi.get().armed).toBeNull()
+    }
+    midi.arm(a.target)
+    hit(37)
+    expect(midi.get().conflict).toEqual([])
+    expect(stored()).toBe(original)
+    expect(calls).toEqual([])
+    fail(true)
+    midi.remove(1)
+    hit(37)
+    expect(calls).toEqual([2])
+    expect(stored()).toBe(original)
+    fail(false)
+    midi.remove(1)
+    midi.setLearn(true)
+    midi.arm(note(37, 2).target)
+    hit(37)
+    midi.setLearn(false)
+    hit(37)
+    expect(calls).toEqual([2, 3])
+  })
+
+  test('a vanished or replaced port cannot deliver, disconnect cancels Learn, reconnect never launches', async () => {
+    const { midi, calls } = setup([note(36, 0)])
+    const { a, inputs, send, plug } = access('A', 'B')
+    await midi.start(async () => a)
+    const port = inputs.get('0')!
+    const stale = port.onmidimessage!
+    const msg = { data: new Uint8Array([144, 36, 1]) } as MIDIMessageEvent
+    port.state = 'disconnected'
+    stale(msg)
+    port.state = 'connected'
+    inputs.delete('0')
+    stale(msg)
+    midi.setLearn(true)
+    midi.arm(note(36, 2).target)
+    plug()
+    expect(port.onmidimessage).toBeNull()
+    expect(midi.get().learn).toBe(false)
+    inputs.set('0', port)
+    plug()
+    stale(msg)
+    expect(calls).toEqual([])
+    send(0, 144, 36, 1)
+    send(1, 144, 36, 1)
+    expect(calls).toEqual([1, 1])
+  })
+
+  test('only ordinary performance and Studio Pads accept presses, never blocked focus or editors', () => {
+    const s = { rehearsal: false, editor: false, shader: false, panel: false, browse: false, analysisView: false }
+    expect(padMode(s, false, false, false)).toBe(true)
+    expect(padMode(s, true, false, false)).toBe(false)
+    expect(padMode(s, true, true, false)).toBe(true)
+    expect(padMode(s, true, true, true)).toBe(false)
+    for (const key of Object.keys(s)) expect(padMode({ ...s, [key]: true }, false, false, false)).toBe(false)
+  })
 })

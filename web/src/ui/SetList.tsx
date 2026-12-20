@@ -1,3 +1,4 @@
+import { Banks } from './Midi'
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
 import { armSet, director, setEditor, setPanel, setShader, settings } from '../app'
 import { FALLBACK_BPM } from '../director'
@@ -275,6 +276,7 @@ export function SetMenu() {
             <div><small>ИДЁТ СЕТ</small><strong>{running.name}</strong></div>
             <button className="set-stop" data-control="set-stop" onClick={() => armSet(null)}>Остановить сет</button>
           </header>
+          <Banks compact />
           <div className="set-current"><b>{current.authoredIndex + 1} из {current.authoredCount}</b> {snap.sceneName || sceneName(current.of.scene) || current.of.scene}{activePreset && ` · ${activePreset}`}</div>
           <div className="set-clock">
             <span>{total === undefined ? `${elapsed} такт. · удержание` : `${Math.min(elapsed, total)} / ${total} такт. · осталось ${remaining}`}</span>
@@ -303,7 +305,7 @@ export function SetMenu() {
         <div className="line set-manage">
           <button disabled={!hydrated} onClick={create}>Новый сет</button>
           {set && !naming && <button onClick={() => setNaming(true)}>Переименовать</button>}
-          {set && !naming && <button onClick={() => (sure ? remove() : setSure(true))}>{sure ? 'Да, удалить сет' : 'Удалить сет'}</button>}
+          {set && !naming && <button data-confirm={sure || undefined} onClick={() => (sure ? remove() : setSure(true))}>{sure ? 'Да, удалить сет' : 'Удалить сет'}</button>}
           <button disabled={!hydrated || !starter} title={starter ? 'Создать редактируемую копию сета' : 'Нужна сцена SLIT VISION II с пресетами Clean Drop, Original и Phaser'} onClick={() => {
             if (!starter) return
             if (write([...sets, starter])) choose(sets.length)
