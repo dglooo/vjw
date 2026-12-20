@@ -4,23 +4,24 @@ import { pickToPatch } from '../audio/settings'
 import { PRESETS, type PresetId } from '../audio/presets'
 import { PHASES, sourceGroups } from '../bind'
 import { store } from '../store'
+import { analyserNames, sensitivityNames } from './bar'
 
 /** The "detected: DnB 0.8" label (S6.2): its own component so the classifier's 4×/s update never re-renders the tab. */
 function Detected() {
   const detected = useSyncExternalStore(store.subscribe, () => store.getSnapshot().style.detected)
   const confidence = useSyncExternalStore(store.subscribe, () => store.getSnapshot().style.confidence)
-  return <span className="detected">{detected ? `detected: ${PRESETS[detected].name} ${confidence.toFixed(2)}` : 'detected: —'}</span>
+  return <span className="detected">{detected ? `Распознан · ${PRESETS[detected].name} ${confidence.toFixed(2)}` : 'Жанр · —'}</span>
 }
 
 /** One custom-band field, by name and input type. */
 const BAND_FIELDS = [
-  ['name', 'name', 'text'],
-  ['lo', 'from Hz', 'number'],
-  ['hi', 'to Hz', 'number'],
-  ['gain', 'gain', 'number'],
-  ['gate', 'threshold', 'number'],
-  ['attack', 'attack s', 'number'],
-  ['release', 'release s', 'number'],
+  ['name', 'Название', 'text'],
+  ['lo', 'От, Гц', 'number'],
+  ['hi', 'До, Гц', 'number'],
+  ['gain', 'Усиление', 'number'],
+  ['gate', 'Порог', 'number'],
+  ['attack', 'Атака, с', 'number'],
+  ['release', 'Спад, с', 'number'],
 ] as const
 
 /** The "+ Custom band" form (S6.2): `addBand`'s error text under it, the form cleared on success. A bad number is
@@ -39,7 +40,7 @@ function BandForm() {
       attack: Number(f.get('attack')),
       release: Number(f.get('release')),
     })
-    setErr(msg)
+    setErr(msg && bandErrorText(msg))
     if (msg === null) e.currentTarget.reset()
   }
   return (
@@ -51,13 +52,13 @@ function BandForm() {
           <input name={k} type={type} required step="any" autoComplete="off" />
         </label>
       ))}
-      <button>+ custom band</button>
+      <button>+ Своя полоса</button>
       {err && <p className="err">{err}</p>}
     </form>
   )
 }
 
-const ANALYSER_HINT = 'ours: our detectors drive every scene. vs2: the donor-style core (visual system 2) drives the syn_* inputs. vs3: the vs3 scenes hear through the friends\' vs3 analyser (kick, onsets, levels, spectrum); every other scene as ours. off · A: no reaction, every scene plays its own look on a steady idle signal (levels at their middle, no hits, no beat grid), a bound input at its slider value; A turns the mode before back on. A hit\'s light stays flash-gated in every mode.'
+const ANALYSER_HINT = 'Основной анализатор работает во всех сценах. vs2 использует анализ visual system 2 для syn_*. vs3 меняет анализ ударных, уровней и спектра в сценах vs3. «Выкл.» оставляет сцену в движении с постоянным сигналом. A возвращает прежний режим. Вспышки ограничены во всех режимах.'
 /** The analyser pick (plan_audio_donor_mode S3.3; 'vs3', audio/vs3.ts): on this tab and in the top bar's audio popover
  *  (AudioMenu), one setting, so the two stay in step. app.ts ramps src.donorMix toward 'donor' in 2 s; 'vs3' switches
  *  the vs3 scenes at once. */
@@ -65,7 +66,7 @@ export function AnalyserSelect() {
   const a = useSyncExternalStore(settings.onChange, () => settings.get().analyser)
   return (
     <select
-      aria-label="Analyser"
+      aria-label="Анализатор"
       title={ANALYSER_HINT}
       value={a}
       onChange={(e) => {
@@ -73,10 +74,10 @@ export function AnalyserSelect() {
         settings.patch({ analyser: e.currentTarget.value as typeof a })
       }}
     >
-      <option value="ours">ours</option>
+      <option value="ours">{analyserNames.ours}</option>
       <option value="donor">vs2</option>
       <option value="vs3">vs3</option>
-      <option value="off">off</option>
+      <option value="off">{analyserNames.off}</option>
     </select>
   )
 }
@@ -85,9 +86,38 @@ export function AnalyserSelect() {
  *  pickToPatch, and both show `pick ?? 'auto'`, so the two stay in step (SourcesTab.test.ts). */
 const pickGenre = (value: string) => settings.patch(pickToPatch('picker', value, settings.get(), store.getSnapshot().style.detected))
 
-const GENRE_HINT = 'The analyser profile per genre (the Sources tab preset): its tempo range and kick/snare knobs. auto follows the detected genre (dnb, dubstep or techno); psy and house are hand picks. A scene with its own genre (E panel) puts its kick/snare knobs and bands in force while it is on stage (the tempo range stays auto\'s); a pick here wins over it.'
-const SENS_HINT = 'Kick and snare detector sensitivity for the genre profile: low = fewer hits (thresholds × 1.15), mid = the profile as tuned, high = more hits (× 0.87), more false ones too. A hit\'s light stays flash-gated.'
-const ANALYSERS = [['ours', 'ours'], ['donor', 'vs2'], ['vs3', 'vs3'], ['off', 'off']] as const
+const GENRE_HINT = 'Профиль жанра задаёт диапазон темпа и параметры распознавания ударных. Авто различает dnb, dubstep и techno. psy и house выбираются вручную. Ручной выбор выше профиля текущей сцены.'
+const SENS_HINT = 'Чувствительность к бочке и малому барабану. Низкая даёт меньше срабатываний (порог ×1,15). Средняя следует профилю. Высокая чаще ловит удары и может давать лишние срабатывания (порог ×0,87).'
+const ANALYSERS = Object.entries(analyserNames) as [keyof typeof analyserNames, string][]
+
+const groupNames = new Map([
+  ['levels', 'Уровни'], ['drums', 'Ударные'], ['bass', 'Бас'], ['arrangement', 'Структура'],
+  ['melody', 'Мелодия'], ['timing', 'Ритм'], ['camera', 'Камера'], ['hands', 'Руки'],
+  ['face', 'Лицо'], ['custom', 'Свои полосы'], ['band', 'Частотные полосы'],
+])
+const names = new Map([
+  ['bass', 'Низкие'], ['mid', 'Средние'], ['treb', 'Высокие'], ['kick', 'Бочка'],
+  ['snare', 'Малый'], ['hats', 'Хэты'], ['kickAccent', 'Акцент бочки'], ['sub', 'Саб'],
+  ['reese', 'Риз'], ['wobble', 'Колебание'], ['wobbleDepth', 'Глубина колебания'],
+  ['reeseLevel', 'Уровень риза'], ['subBody', 'Тело саба'], ['reeseBody', 'Тело риза'],
+  ['build', 'Разгон'], ['drop', 'Дроп'], ['energy', 'Энергия'], ['tonal', 'Тональность'],
+  ['pitch', 'Нота'], ['voice', 'Голос'], ['onset', 'Атака звука'], ['beat', 'Доля'],
+  ['bar', 'Такт'], ['lfo', 'LFO'], ['confidence', 'Уверенность'], ['presence', 'Присутствие'],
+])
+
+function bandErrorText(msg: string) {
+  const label = msg.split(':')[0]
+  switch (label) {
+    case 'name': return 'Введите название длиной от 1 до 24 знаков.'
+    case 'from': return `Нижняя граница от 20 до ${msg.match(/(\d+) Hz/)?.[1]} Гц.`
+    case 'to': return msg.includes('1.1') ? 'Верхняя граница должна быть как минимум в 1,1 раза выше нижней.' : `Верхняя граница до ${msg.match(/(\d+) Hz/)?.[1]} Гц.`
+    case 'gain': return 'Усиление от 0 до 4.'
+    case 'threshold': return 'Порог от 0 до 1.'
+    case 'attack (s)': return 'Атака от 0 до 2 с.'
+    case 'release (s)': return 'Спад от 0 до 2 с.'
+    default: return 'Можно добавить до 8 своих полос.'
+  }
+}
 
 /** One setting as a row of one-click buttons, the current one pressed (none: a value no option has). */
 export function Seg<V extends string>({ label, hint, value, options, set }: { label: string; hint: string; value: V; options: readonly (readonly [V, string])[]; set: (v: V) => void }) {
@@ -114,14 +144,14 @@ export function AudioMenu() {
   const trial = useSyncExternalStore(store.subscribe, () => store.getSnapshot().liveReturn)
   return (
     <>
-      <Seg label="Analyser" hint={ANALYSER_HINT} value={s.analyser} options={ANALYSERS} set={(analyser) => settings.patch({ analyser })} />
+      <Seg label="Анализатор" hint={ANALYSER_HINT} value={s.analyser} options={ANALYSERS} set={(analyser) => settings.patch({ analyser })} />
       {s.analyser !== 'off' && (
         <>
           <Seg
-            label="Genre"
+            label="Жанр"
             hint={GENRE_HINT}
             value={s.pick ?? 'auto'}
-            options={[['auto', scene ? `scene: ${scene}` : s.auto && detected ? `auto · ${detected}` : 'auto'], ...(Object.keys(PRESETS) as PresetId[]).map((id) => [id, id] as const)]}
+            options={[['auto', scene ? `Сцена · ${scene}` : s.auto && detected ? `Авто · ${detected}` : 'Авто'], ...(Object.keys(PRESETS) as PresetId[]).map((id) => [id, id] as const)]}
             set={pickGenre}
           />
           <Seg
@@ -132,10 +162,10 @@ export function AudioMenu() {
             set={v => store.patch({ liveReturn: v === 'return' })}
           />
           <Seg
-            label="Sensitivity"
+            label="Чувствительность"
             hint={SENS_HINT}
             value={s.sensitivity ?? 'mid'}
-            options={[['low', 'low'], ['mid', 'mid'], ['high', 'high']]}
+            options={[['low', sensitivityNames.low], ['mid', sensitivityNames.mid], ['high', sensitivityNames.high]]}
             set={(v) => settings.patch({ sensitivity: v === 'mid' ? undefined : v })} // mid = no field
           />
         </>
@@ -178,11 +208,11 @@ export function SourcesTab() {
     <div className="sources" ref={root}>
       <div className="pick">
         <select
-          aria-label="Preset"
+          aria-label="Профиль жанра"
           value={s.pick ?? 'auto'} // follow mode (Locked or not) shows "Auto"; a hand pick shows the pick
           onChange={(e) => pickGenre(e.currentTarget.value)}
         >
-          <option value="auto">Auto</option>
+          <option value="auto">Авто</option>
           {(Object.keys(PRESETS) as PresetId[]).map((id) => (
             <option key={id} value={id}>
               {PRESETS[id].name}
@@ -195,38 +225,39 @@ export function SourcesTab() {
             checked={s.auto}
             onChange={(e) => settings.patch(pickToPatch('toggle', e.currentTarget.checked, s, detected(), store.getSnapshot().sceneGenre))}
           />
-          <span>Auto-style</span>
+          <span>Автожанр</span>
         </label>
         <Detected />
       </div>
       <label className="row">
-        <span>analyser</span>
+        <span>Анализатор</span>
         <AnalyserSelect />
       </label>
       {groups.map((g) => {
+        const group = groupNames.get(g.label) ?? g.label
         const all = g.ids.every((id) => s.mute.includes(id))
         const rows = g.ids.map((id) => {
           const band = id.startsWith('u:') ? custom(id) : undefined
-          const name = band?.name ?? id
+          const name = band?.name ?? names.get(id) ?? id
           const off = s.mute.includes(id)
           return (
             <div key={id} className={off ? 'row muted' : 'row'}>
               <span title={name}>{name}</span>
-              <meter data-src={id} min={0} max={1} value={0} />
+              <meter aria-label={name} data-src={id} min={0} max={1} value={0} />
               <input
                 type="range"
                 min={0}
                 max={2}
                 step={0.05}
                 defaultValue={s.sens[id] ?? 1}
-                aria-label={`gain ${name}`}
+                aria-label={`Усиление · ${name}`}
                 onInput={(e) => settings.patch({ sens: { ...s.sens, [id]: e.currentTarget.valueAsNumber } })}
               />
-              <button className={off ? 'mute on' : 'mute'} aria-pressed={off} aria-label={`mute ${name}`} onClick={() => mute([id], !off)}>
+              <button className={off ? 'mute on' : 'mute'} aria-pressed={off} aria-label={`Приглушить · ${name}`} onClick={() => mute([id], !off)}>
                 M
               </button>
               {band && (
-                <button className="x" aria-label={`Remove band ${band.name}`} onClick={() => settings.removeBand(band.id)}>
+                <button className="x" aria-label={`Удалить полосу ${band.name}`} onClick={() => settings.removeBand(band.id)}>
                   ×
                 </button>
               )}
@@ -236,14 +267,14 @@ export function SourcesTab() {
         return (
           <section key={g.label} className="sgroup">
             <div className="head">
-              <span>{g.label}</span>
-              <button className={all ? 'mute on' : 'mute'} aria-pressed={all} aria-label={`mute group ${g.label}`} title={`${all ? 'Unmute' : 'Mute'} every ${g.label} source`} onClick={() => mute(g.ids, !all)}>
+              <span>{group}</span>
+              <button className={all ? 'mute on' : 'mute'} aria-pressed={all} aria-label={`Приглушить группу · ${group}`} title={`${all ? 'Вернуть' : 'Приглушить'} все источники группы «${group}»`} onClick={() => mute(g.ids, !all)}>
                 M
               </button>
             </div>
             {g.label === 'band' ? (
               <details>
-                <summary>{g.ids.length} bands</summary>
+                <summary>Полосы · {g.ids.length}</summary>
                 {rows}
               </details>
             ) : (

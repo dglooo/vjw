@@ -1,6 +1,7 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { AUTO_BARS, AUTO_PRESETS, AUTO_SECONDS, parseAutopilot, SECONDS_RANGE, type Autopilot } from '../director'
 import { store } from '../store'
+import { autoChip, autoTitle } from './bar'
 import { BarLength } from './BarLength'
 import { Icon, Pop } from './Pop'
 import { Seg } from './SourcesTab'
@@ -37,18 +38,16 @@ export function AutoChip() {
   const a = s.autopilot
   const [text, setText] = useState<string | null>(null) // the seconds field's edit; null: untouched
   const esc = useRef(false) // Esc: the blur that follows commits nothing
-  const badge = s.hold || a.mode === 'off' ? 'Удерж.' : a.mode === 'bars' ? `${a.bars}` : `${a.seconds} с`
-  const title = s.hold ? 'Автопилот на паузе · пробел' : s.armedSet !== null ? 'Сейчас идут такты запущенного сета'
-    : a.mode === 'off' ? 'Смена сцен по таймеру выключена' : `Автопилот · ${!s.confident && a.mode === 'bars' ? '≈ ' : ''}${s.due} ${a.mode === 'bars' ? 'такт.' : 'с'} до смены`
   return (
     <Pop
       id="pop-auto"
       className="chip auto"
-      title={title}
+      title={autoTitle(a, s)}
+      aria-label="Автопилот"
       label={
         <>
           <Icon name="cycle" />
-          <span>{badge}</span>
+          <span>{autoChip(a, s.hold)}</span>
         </>
       }
     >

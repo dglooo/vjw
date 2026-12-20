@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { cam } from '../camera/camera'
-import { backgrounds, defaults, dragFrame, project, ranges, shapes, validate, type Axis, type FrameSettings } from '../camera/frameSettings'
+import { defaults, dragFrame, project, ranges, validate, type Axis, type FrameSettings } from '../camera/frameSettings'
 import { frameStatus, LOOKS, setCamLook, setCamOverlay, setFrame } from '../camera/overlay'
 import { fitStage, stage } from '../gl/engine'
 import './cameraFrame.css'
 
 const percent = (value: number) => Math.round(value * 1000) / 10
-const title = (name: string) => name[0].toUpperCase() + name.slice(1)
+const shapes = { rect: 'Прямоуг.', rounded: 'Скругление', circle: 'Круг', hex: 'Шестиуг.' }
+const backgrounds = { camera: 'Камера', scene: 'Сцена', color: 'Цвет' }
 function measure() {
   const b = stage.getBoundingClientRect()
   const k = Math.min(b.width / stage.width, b.height / stage.height)
@@ -21,11 +22,11 @@ type Drag = { x: number; y: number; start: FrameSettings; handle: string; id: nu
 
 function status() {
   const s = frameStatus()
-  if (!cam.live) return 'Camera off'
-  if (!cam.video) return 'Picture hidden'
-  if (!s.on) return 'Overlay off'
-  if (s.needsMask ? !s.maskReady : !s.videoReady) return s.needsMask ? 'Waiting for mask' : 'Waiting for video'
-  return s.revision === s.appliedRevision && s.k === 1 ? 'Live' : 'Pending'
+  if (!cam.live) return 'Камера выключена'
+  if (!cam.video) return 'Изображение скрыто'
+  if (!s.on) return 'Слой выключен'
+  if (s.needsMask ? !s.maskReady : !s.videoReady) return s.needsMask ? 'Ждём вырезку' : 'Ждём видео'
+  return s.revision === s.appliedRevision && s.k === 1 ? 'В эфире' : 'Применяем…'
 }
 
 export function CameraFrame({ close, recording }: { close: () => void; recording: boolean }) {
@@ -177,28 +178,28 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
           <i key={h} data-handle={h} style={{ cursor: h + '-resize' }} />)}
       </div>
     </div>}
-    <aside className="cf" ref={inspector} aria-label="Camera frame" onKeyDown={e => {
+    <aside className="cf" ref={inspector} aria-label="Кадр камеры" onKeyDown={e => {
       if (e.code === 'Space' || e.code === 'Enter') e.stopPropagation()
     }}>
       <header>
-        <div><strong>Camera frame</strong><small role="status">{preview ? 'Pending' : signal}</small></div>
-        <button onClick={() => setCamOverlay(!on)}>{on ? 'Hide' : 'Show'} overlay</button>
-        <button className="cf-close" aria-label="Close camera frame" onClick={close}>×</button>
+        <div><strong>Кадр камеры</strong><small role="status">{preview ? 'Применяем…' : signal}</small></div>
+        <button onClick={() => setCamOverlay(!on)}>{on ? 'Скрыть слой' : 'Показать слой'}</button>
+        <button className="cf-close" aria-label="Закрыть кадр камеры" onClick={close}>×</button>
       </header>
       <div className="cf-body">
         <div className="cf-row">
-          <strong>Look</strong>
-          <select aria-label="Look" value={look} onChange={e => { cancel(); setCamLook(e.target.value) }}>
-            {[...Object.keys(LOOKS), 'custom'].map(name => <option key={name} value={name}>{title(name)}</option>)}
+          <strong>Вид</strong>
+          <select aria-label="Вид" value={look} onChange={e => { cancel(); setCamLook(e.target.value) }}>
+            {[...Object.keys(LOOKS), 'custom'].map(name => <option key={name} value={name}>{name === 'custom' ? 'Свой кадр' : name[0].toUpperCase() + name.slice(1)}</option>)}
           </select>
-          {custom && <button onClick={() => commit(defaults)}>Reset custom</button>}
+          {custom && <button onClick={() => commit(defaults)}>Сбросить свой кадр</button>}
         </div>
         {!custom ? <section>
-          <div className="cf-row"><strong>Custom frame</strong><span>{backgrounds[requested.background]} background</span></div>
-          <button className="cf-use" onClick={() => setCamLook('custom')}>Use custom frame</button>
+          <div className="cf-row"><strong>Свой кадр</strong><span>Фон · {backgrounds[requested.background]}</span></div>
+          <button className="cf-use" onClick={() => setCamLook('custom')}>Выбрать свой кадр</button>
         </section> : <>
           <section>
-            <div className="cf-row"><strong>Frame</strong><button onClick={() => commit({ x: .5, y: .5 })}>Center frame</button></div>
+            <div className="cf-row"><strong>Рамка</strong><button onClick={() => commit({ x: .5, y: .5 })}>По центру</button></div>
             <div className="cf-group shapes">
               {(Object.keys(shapes) as Array<FrameSettings['shape']>).map(shape =>
                 <button key={shape} aria-pressed={f.shape === shape} onClick={() => commit({ shape })}>
@@ -210,28 +211,28 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
                 </button>)}
             </div>
             <div className="cf-group">
-              <button aria-pressed={!crop} onClick={() => { cancel(); setCrop(false) }}>Move frame</button>
-              <button aria-pressed={crop} onClick={() => { cancel(); setCrop(true) }}>Move picture</button>
+              <button aria-pressed={!crop} onClick={() => { cancel(); setCrop(false) }}>Двигать рамку</button>
+              <button aria-pressed={crop} onClick={() => { cancel(); setCrop(true) }}>Двигать изображение</button>
             </div>
             <div className="cf-pair">
               X {number('x', 'X')} Y {number('y', 'Y')}
-              Width {number('width', 'Width', round)} Height {number('height', 'Height')}
+              Ширина {number('width', 'Ширина', round)} Высота {number('height', 'Высота')}
             </div>
-            {f.shape === 'rounded' && slider('radius', 'Radius')}
-            {slider('feather', 'Edge softness')}
+            {f.shape === 'rounded' && slider('radius', 'Радиус')}
+            {slider('feather', 'Мягкость края')}
           </section>
           <section>
-            <div className="cf-row"><strong>Crop</strong><button onClick={() => commit({ zoom: 1, panX: 0, panY: 0 })}>Reset crop</button></div>
-            {slider('zoom', 'Zoom')}
+            <div className="cf-row"><strong>Кадрирование</strong><button onClick={() => commit({ zoom: 1, panX: 0, panY: 0 })}>Сбросить</button></div>
+            {slider('zoom', 'Масштаб')}
             <div className="cf-pair">
-              Pan X {number('panX', 'Pan X', sx >= 1)} Pan Y {number('panY', 'Pan Y', sy >= 1)}
+              Сдвиг X {number('panX', 'Сдвиг X', sx >= 1)} Сдвиг Y {number('panY', 'Сдвиг Y', sy >= 1)}
             </div>
           </section>
           <section>
-            <div className="cf-row"><strong>Background</strong>
+            <div className="cf-row"><strong>Фон</strong>
               {f.background === 'color' && <label className="cf-swatch">
                 {f.swatch.toUpperCase()}
-                <input type="color" aria-label="Background color" value={f.swatch}
+                <input type="color" aria-label="Цвет фона" value={f.swatch}
                   onInput={e => setPreview({ swatch: e.currentTarget.value })}
                   ref={el => { if (el) el.onchange = () => commit({ swatch: el.value }) }} />
               </label>}
@@ -241,10 +242,10 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
                 <button key={background} aria-pressed={f.background === background} onClick={() => commit({ background })}>{backgrounds[background]}</button>)}
             </div>
             {f.background !== 'camera' && <>
-              <div className="cf-row"><strong>Person cutout</strong><small>Trim ↔ Expand</small></div>
-              {slider('edge', 'Edge')}
-              {slider('softness', 'Softness')}
-              <small>Other people in view may appear.</small>
+              <div className="cf-row"><strong>Вырезка человека</strong><small>Уже ↔ шире</small></div>
+              {slider('edge', 'Контур')}
+              {slider('softness', 'Мягкость')}
+              <small>В кадр могут попасть другие люди.</small>
             </>}
           </section>
         </>}

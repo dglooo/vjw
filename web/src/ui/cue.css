@@ -1,6 +1,6 @@
-.bar .beat-cue {
+.bar > .group.beat-cue {
   font-variant-numeric: tabular-nums;
-  gap: 8px;
+  gap: 10px;
 }
 .bar .beat-cue button:first-child:enabled {
   background: #a2f0d5;

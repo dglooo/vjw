@@ -9,7 +9,7 @@ import { download, library } from '../library'
 import { maskModes, stageMask } from '../scenes/stageMask'
 import { BARS, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from '../setlist'
 import { clock, store } from '../store'
-import { press } from './bar'
+import { maskModeName, press } from './bar'
 import { BarLength } from './BarLength'
 import { Icon, Pop } from './Pop'
 import './setList.css'
@@ -21,7 +21,7 @@ const presetsFor = (id: string) => {
   const doc = sceneDoc(id)
   return doc && panel.presetNode(doc)
 }
-const fxNames = { scanlines: 'Scanlines', vignette: 'Vignette' } as const
+const fxNames = { scanlines: 'Строки развёртки', vignette: 'Виньетка' } as const
 const cueLabel = (c: Cue, i: number) => `#${i + 1} ${c.preset ?? sceneName(c.scene) ?? c.scene}`
 function destination(c: Cue, cues: readonly Cue[]) {
   const action = c.onDrop
@@ -199,6 +199,7 @@ export function SetMenu() {
     >
       <Pop
         id="pop-set"
+        aria-label={badge ? `Сет · ${badge}` : 'Сет'}
         className={armed === null ? 'tool set-tool' : 'tool set-tool on'}
         title={badge ? `Сет · ${badge} · ${nextCondition}` : 'Сет · выбор, запуск и управление'}
         label={
@@ -344,7 +345,7 @@ export function SetMenu() {
                       draggable
                       onDragStart={(e) => dragStart(e, k)}
                       onClick={() => setExpanded(expandedHere ? -1 : k)}
-                      title={`${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска ${c.mask ?? 'текущая'} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
+                      title={`${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска · ${c.mask ? maskModeName[c.mask] : 'текущая'} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
                     >
                       <span className="cue-number">#{k + 1}</span>
                       <span className="cue-name">{c.preset ?? sceneName(c.scene) ?? c.scene}{!available(c.scene) && ' · недоступна'}</span>
@@ -381,7 +382,7 @@ export function SetMenu() {
                         edit(k, next)
                       }}>
                         <option value="">Текущая маска</option>
-                        {maskModes.map((mode) => <option key={mode}>{mode}</option>)}
+                        {maskModes.map((mode) => <option key={mode} value={mode}>{maskModeName[mode]}</option>)}
                       </select></label>
                       <label>Эффект сцены<select value={c.stageFx ?? ''} onChange={(e) => {
                         const next = { ...c }

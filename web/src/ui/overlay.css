@@ -21,7 +21,7 @@
   background: #ffffff3a;
 }
 
-/* The bars: the top one (five groups) and the file transport at the bottom. Nothing in them wraps. */
+/* The top bar packs whole groups without letting one group draw over the next. */
 .bar {
   position: absolute;
   inset: 0 0 auto;
@@ -33,6 +33,9 @@
   font-size: 12px;
   white-space: nowrap;
   pointer-events: auto;
+}
+.bar.top {
+  flex-wrap: wrap;
 }
 .bar::before {
   content: '';
@@ -59,12 +62,6 @@
 }
 .bar > .audio {
   margin-left: auto;
-}
-/* Short of room, the input's and the scene's names give way (an ellipsis, the whole name in the title), never a wrap */
-.bar > :is(.src, .deck),
-.bar .src .chip {
-  flex-shrink: 1;
-  min-width: 0;
 }
 .bar button {
   display: inline-flex;
@@ -220,7 +217,7 @@
 
 /* 3 Audio: the analysis summary and the BPM (dim while unsure, amber when held) */
 .bar .audio .name {
-  max-width: 24ch; /* `ours · scene: dubstep · high` whole (a scene's own genre); short of room, the names on the left give way */
+  max-width: 24ch;
 }
 .chip .bpm {
   display: inline-flex;
@@ -718,9 +715,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Narrower screens: one line always, nothing squeezed (user 2026-11-21: «Allow au», «preset: (» at 1440). Under 1600 px
-   the input's dB number and the tools' icons go (names and keys stay); under 1300 the tools' names (icons and keys
-   stay, the name in the title and to a screen reader); under 1200 the keys and under 1100 the input and audio summaries. */
+/* Compact labels before wrapping to leave more room for the stage. Tooltips keep their full text. */
 @media (width < 1600px) {
   .level span {
     display: none;
@@ -732,30 +727,34 @@
   }
 }
 @media (width < 1300px) {
-  .bar .tool .label,
-  .chip .bpm small {
+  .bar .tool .label {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .bar .chip.input .name {
-    max-width: 12ch;
-  }
-}
-@media (width < 1200px) {
-  .bar kbd {
-    display: none;
-  }
-}
-@media (width < 1100px) {
-  .bar.top {
-    overflow-x: auto;
+  .bar > .audio {
+    margin-left: 0;
   }
   .bar .tool {
     padding-inline: 5px;
   }
+  .bar .chip.input .name,
+  .bar .preset .name {
+    max-width: 10ch;
+  }
+  .bar .deck > .name,
+  .bar .audio .name {
+    max-width: 16ch;
+  }
+}
+@media (width < 1200px) {
+  .bar :not(#mask-pin) > kbd {
+    display: none;
+  }
+}
+@media (width < 1100px) {
   .bar :is(.chip.input, .audio) .name {
     position: absolute;
     width: 1px;
@@ -763,11 +762,21 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .bar .deck .name {
+  .bar .deck > .name {
     max-width: 12ch;
+  }
+  .bar .level meter {
+    width: 42px;
   }
   .bar .preset .name {
     max-width: 8ch;
+  }
+}
+@media (width < 560px) {
+  .bar > .tools {
+    flex-wrap: wrap;
+    height: auto;
+    max-width: 100%;
   }
 }
 

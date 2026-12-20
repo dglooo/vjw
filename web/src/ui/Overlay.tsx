@@ -7,7 +7,7 @@ import { LOOKS, setCamLook, setCamOverlay } from '../camera/overlay'
 import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
 import { library } from '../library'
-import { badge, profileWord } from '../quality'
+import { badge } from '../quality'
 import { motion } from '../scenes/liveMotion'
 import { maskModes, masks, stageMask } from '../scenes/stageMask'
 import { gazeFaces, stepGaze } from '../scenes/slitGazeMotion'
@@ -15,7 +15,7 @@ import { showText } from '../scenes/text'
 import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
 import { AutoChip } from './Autopilot'
-import { audioSummary, inputLabel, press } from './bar'
+import { audioSummary, inputLabel, maskModeName, press } from './bar'
 import { CameraFrame } from './CameraFrame'
 import { Bpm, Cue } from './Bpm'
 import { AllowClips, ClipsFolder } from './Clips'
@@ -29,22 +29,22 @@ import './overlay.css'
 const HIDE_MS = 2500 // knob: the bar fades this long after the last mouse move or key press
 const dbfs = (x: number) => Math.max(-60, 20 * Math.log10(x)) // ?debug meters: RMS → dBFS, floor −60
 const num = (x: number | null) => (x === null || Number.isNaN(x) ? '–' : x.toFixed(1))
-const CLIPPING = 'Input clipping: lower the mixer gain'
+const CLIPPING = 'Перегрузка входа. Убавьте уровень на микшере.'
 // plan_camera S1.4: a failed pick's text by its DOMException name; any other name reads "Camera unavailable".
 // ⚠️ G9: the Windows path is unverified (the user confirms it at the CP2 close).
 const CAM_FAIL = new Map([
-  ['NotAllowedError', 'Allow the camera in Chrome (the lock icon) and in the OS privacy settings: macOS System Settings → Privacy & Security → Camera; Windows Settings → Privacy & security → Camera'],
-  ['NotReadableError', 'Camera in use by another app'],
-  ['NotFoundError', 'No camera found: connect one and choose Camera… again'],
+  ['NotAllowedError', 'Разрешите камеру в настройках сайта Chrome и в настройках конфиденциальности macOS или Windows.'],
+  ['NotReadableError', 'Камера занята другим приложением.'],
+  ['NotFoundError', 'Камера не найдена. Подключите и выберите её снова.'],
 ])
 /** The camera's trouble: a failed pick, else the mask host's failure while a source plays; '' when all is well. */
 const camLine = (s: UiSnapshot) =>
   s.camFail
-    ? (CAM_FAIL.get(s.camFail) ?? `Camera unavailable (${s.camFail}): choose another`)
+    ? (CAM_FAIL.get(s.camFail) ?? `Камера недоступна (${s.camFail}). Выберите другую.`)
     : s.camLive && s.camError
       ? s.camError.startsWith('Model missing')
-        ? s.camError
-        : `Camera mask stopped (${s.camError}), retrying`
+        ? 'Модель камеры отсутствует. Запустите node scripts/models.mjs.'
+        : `Отсечение фона прервалось (${s.camError}). Повторяем попытку.`
       : ''
 
 /** The input meter (dsp_linein_2026-11-16 fix 5): app.ts `meter`'s held peak, written by one rAF loop with no React
@@ -66,7 +66,7 @@ function Level() {
   }, [])
   return (
     <span className="level">
-      <meter ref={bar} aria-label="Input level" min={FLOOR} max={0} low={-6} high={-3} optimum={FLOOR} />
+      <meter ref={bar} aria-label="Уровень входного сигнала" min={FLOOR} max={0} low={-6} high={-3} optimum={FLOOR} />
       <span ref={num} />
     </span>
   )
@@ -96,18 +96,18 @@ function Transport() {
   const d = player.duration
   return (
     <>
-      <button title="−10 s · −" onClick={() => (player.currentTime -= 10)}>
+      <button title="Назад на 10 с · −" onClick={() => (player.currentTime -= 10)}>
         −10
       </button>
-      <button className="icon" title="Play / pause · P" aria-label={player.paused ? 'Play' : 'Pause'} onClick={togglePlay}>
+      <button className="icon" title="Воспроизведение / пауза · P" aria-label={player.paused ? 'Воспроизвести' : 'Пауза'} onClick={togglePlay}>
         <Icon name={player.paused ? 'play' : 'pause'} />
       </button>
-      <button title="+10 s · =" onClick={() => (player.currentTime += 10)}>
+      <button title="Вперёд на 10 с · =" onClick={() => (player.currentTime += 10)}>
         +10
       </button>
       <input
         type="range"
-        aria-label="Position"
+        aria-label="Позиция в файле"
         min={0}
         max={Number.isFinite(d) ? d : 0}
         step="any"
@@ -127,7 +127,7 @@ function Transport() {
 /** A tool: its icon, its name (hidden on a narrow screen, the icon left) and its key. */
 function Tool({ icon, label, k, className = 'tool', ...b }: { icon: ComponentProps<typeof Icon>['name']; label: string; k: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button className={className} aria-keyshortcuts={k} {...b}>
+    <button className={className} aria-keyshortcuts={k} aria-label={label} {...b}>
       <Icon name={icon} />
       <span className="label">{label}</span>
       <kbd>{k}</kbd>
@@ -146,16 +146,16 @@ function PresetChip({ browse }: { browse: boolean }) {
   return (
     <>
       <i className="sep" />
-      <button className="chip preset" aria-pressed={browse} title="Presets: the looks of this scene · W · ↑ ↓ step" onClick={() => store.patch({ browse: !browse })}>
+      <button className="chip preset" aria-pressed={browse} title="Пресеты сцены · W · смена ↑ ↓" onClick={() => store.patch({ browse: !browse })}>
         <Icon name="grid" />
-        <span className="name">{now?.name ?? 'custom'}</span>
+        <span className="name">{now?.name ?? 'Свой'}</span>
       </button>
       <button
         className="icon star"
         aria-pressed={fav}
         disabled={!now}
-        aria-label="Favourite preset"
-        title={now ? `${fav ? 'Unstar' : 'Star'} «${now.name}» (★ favourites in the browser)` : 'Pick a preset to star it'}
+        aria-label="Избранный пресет"
+        title={now ? `${fav ? 'Убрать из избранного' : 'В избранное'} «${now.name}»` : 'Сначала выберите пресет'}
         onClick={() => library.setPresetFav(t.ref, now!.name, !fav)}
       >
         <Icon name="star" />
@@ -178,7 +178,7 @@ export function Overlay() {
     setPanel(false)
     setFrame(!frame)
   }
-  const file = useRef<HTMLInputElement>(null) // "Video file…": the camera source from a clip
+  const file = useRef<HTMLInputElement>(null) // "Видеофайл…": the camera source from a clip
   const line = camLine(s)
   const d = s.debug
   const c = s.debugSync
@@ -204,15 +204,15 @@ export function Overlay() {
     // confirm also ends the AI's pause (C3 rule 5: pushes are refused until then)
     <p className="notice" role="status">
       {s.notice}
-      {hasParkedWorld() && <button onClick={recoverWorld}>Recover World draft</button>}
-      <button onClick={resumeAi}>OK, resume remote AI</button>
+      {hasParkedWorld() && <button onClick={recoverWorld}>Восстановить черновик World</button>}
+      <button onClick={resumeAi}>Возобновить удалённый ИИ</button>
     </p>
   )
   if (safeStart && !s.edited) return (
     <>
       {notice}
-      <select className="start" aria-label="Choose a scene manually" value="" onChange={e => startSafeScene(e.target.value)}>
-        <option value="" disabled>Choose a scene manually</option>
+      <select className="start" aria-label="Безопасный запуск · выберите сцену вручную" title="Автосмена сцен отключена в безопасном режиме" value="" onChange={e => startSafeScene(e.target.value)}>
+        <option value="" disabled>Безопасный запуск · выберите сцену</option>
         {library.listed('all', 'all').map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
       </select>
     </>
@@ -237,15 +237,15 @@ export function Overlay() {
     <>
       {frame && <CameraFrame recording={s.recording} close={() => setFrame(false)} />}
       <div className={shown || frame ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
-        <div className="group src" role="group" aria-label="Input">
+        <div className="group src" role="group" aria-label="Источники">
           <Pop
-            id="pop-input"
+            id="pop-input" aria-label="Источники"
             className={s.clip ? 'chip input clipping' : 'chip input'}
-            title={hot ? CLIPPING : `${inputLabel(s)}${s.clip ? ' · CLIP: a peak at full scale' : ''} · audio input, camera, clips`}
+            title={hot ? CLIPPING : `${inputLabel(s)}${s.clip ? ' · CLIP · перегрузка входа' : ''} · аудиовход, камера и клипы`}
             label={
               <>
                 <Icon name={s.source?.kind === 'file' ? 'note' : 'wave'} />
-                <span className={hot ? 'name warn' : 'name'}>{hot ? 'Lower the mixer gain' : inputLabel(s)}</span>{' '}
+                <span className={hot ? 'name warn' : 'name'}>{hot ? 'Убавьте уровень микшера' : inputLabel(s)}</span>{' '}
                 {s.source && <Level />}{' '}
                 {s.source && <span className={s.clip ? 'clip on' : 'clip'}>CLIP</span>}
                 {(s.camera || line) && (
@@ -256,7 +256,7 @@ export function Overlay() {
               </>
             }
           >
-            <h3>Audio input</h3>
+            <h3>Аудиовход</h3>
             {s.devices.length ? (
               s.devices.map((x) => (
                 <button key={x.id} className="opt" aria-pressed={x.id === dev} onClick={() => x.id !== dev && void selectDevice(x.id)}>
@@ -265,17 +265,17 @@ export function Overlay() {
                 </button>
               ))
             ) : (
-              <button onClick={() => void allowDevices()}>Allow audio input…</button>
+              <button onClick={() => void allowDevices()}>Разрешить аудиовход…</button>
             )}
             {hot && (
               <p className="err" role="status">
                 {CLIPPING}
               </p>
             )}
-            <p className="hint">{s.source?.kind === 'file' ? `Playing ${s.source.name}` : 'Or drop an audio file anywhere'}</p>
-            <h3>Camera</h3>
-            {!s.cameras.length && <button onClick={() => void allowCameras()}>Allow camera…</button>}
-            {[{ id: 'off', label: 'Off' }, ...s.cameras].map((x) => {
+            <p className="hint">{s.source?.kind === 'file' ? `Файл играет · ${s.source.name}` : 'Или перетащите аудиофайл на окно.'}</p>
+            <h3>Камера</h3>
+            {!s.cameras.length && <button onClick={() => void allowCameras()}>Разрешить камеру…</button>}
+            {[{ id: 'off', label: 'Выключить' }, ...s.cameras].map((x) => {
               const on = x.id === 'off' ? !s.camera : s.camera?.kind === 'device' && s.camera.id === x.id
               return (
                 <button key={x.id} className="opt" aria-pressed={on} onClick={() => !on && void selectCamera(x.id)}>
@@ -286,7 +286,7 @@ export function Overlay() {
             })}
             <button className="opt" aria-pressed={s.camera?.kind === 'file'} onClick={() => file.current?.click()}>
               <Icon name="check" />
-              {s.camera?.kind === 'file' ? `Video file: ${s.camera.name}` : 'Video file…'}
+              {s.camera?.kind === 'file' ? `Видеофайл · ${s.camera.name}` : 'Видеофайл…'}
             </button>
             {line && (
               <p className="err" role="status">
@@ -296,12 +296,12 @@ export function Overlay() {
             {s.camLive && (
               // Decision 1: hides the camera picture only, the masks keep working; session-only
               <button aria-pressed={s.camVideo} onClick={() => setVideo(!s.camVideo)}>
-                Camera picture {s.camVideo ? 'shown' : 'hidden'}
+                Изображение {s.camVideo ? 'видно' : 'скрыто'}
               </button>
             )}
             {/* plan_camera_overlay S2.2: the overlay's look (the Camera button and C switch it on); no key steps them */}
-            <h3>Camera overlay</h3>
-            <button onClick={editFrame}>Edit frame…</button>
+            <h3>Слой камеры</h3>
+            <button onClick={editFrame}>Кадр камеры…</button>
             {Object.keys(LOOKS).map((n) => (
               <button key={n} className="opt" aria-pressed={n === s.camLook} onClick={() => setCamLook(n)}>
                 <Icon name="check" />
@@ -310,15 +310,15 @@ export function Overlay() {
             ))}
             {/* tracking S4.1 (rev 2 §R5): the app-wide points switch, kept in vjw.camPoints; no key, no pad */}
             <button aria-pressed={s.camPoints} onClick={() => setCamPoints(!s.camPoints)}>
-              Hand + face points {s.camPoints ? 'on' : 'off'}
+              Точки рук и лица · {s.camPoints ? 'вкл.' : 'выкл.'}
             </button>
             {s.camPoints && s.camLive && s.ptsError && (
               // as the camera's own line: the points host's failure while the lane is wanted
               <p className="err" role="status">
-                {s.ptsError.startsWith('Model missing') ? s.ptsError : `Points stopped (${s.ptsError}), retrying`}
+                {s.ptsError.startsWith('Model missing') ? 'Модель точек отсутствует. Запустите node scripts/models.mjs.' : `Трекинг точек прервался (${s.ptsError}). Повторяем попытку.`}
               </p>
             )}
-            <h3>Clips</h3>
+            <h3>Клипы</h3>
             <span className="line">
               <ClipsFolder />
             </span>
@@ -337,29 +337,29 @@ export function Overlay() {
           <AllowClips />
         </div>
 
-        <div className="group deck" role="group" aria-label="Scene">
-          <button className="icon" aria-label="Previous scene" title="Previous scene · ←" onClick={() => director.prev()}>
+        <div className="group deck" role="group" aria-label="Сцена">
+          <button className="icon" aria-label="Предыдущая сцена" title="Предыдущая сцена · ←" onClick={() => director.prev()}>
             <Icon name="left" />
           </button>
           <span className="name" title={s.sceneName}>
             {s.sceneName || '—'}
           </span>
-          <button className="icon" aria-label="Next scene" title="Next scene · →" onClick={() => director.next()}>
+          <button className="icon" aria-label="Следующая сцена" title="Следующая сцена · →" onClick={() => director.next()}>
             <Icon name="right" />
           </button>
           <PresetChip browse={s.browse} />
           <i className="sep" />
           {!safeStart && <AutoChip />}
-          <button className="icon" aria-pressed={s.hold} aria-label="Hold the scene" title="Hold this scene: the autopilot waits · Space" onClick={() => press('Space')}>
+          <button className="icon" aria-pressed={s.hold} aria-label="Удержать сцену" title="Блокировка автосмены сцен · пробел" onClick={() => press('Space')}>
             <Icon name="lock" />
           </button>
         </div>
 
-        <div className="group audio" role="group" aria-label="Audio">
+        <div className="group audio" role="group" aria-label="Анализ звука">
           <Pop
-            id="pop-audio"
+            id="pop-audio" aria-label="Анализ звука и BPM"
             className={a.analyser === 'off' ? 'chip on' : 'chip'}
-            title="The analysis: analyser, genre profile, sensitivity, BPM"
+            title="Анализ звука · жанр, чувствительность, дроп, BPM"
             label={
               <>
                 <Icon name="sliders" />
@@ -376,45 +376,45 @@ export function Overlay() {
           </Pop>
         </div>
 
-        <div className="group" role="group" aria-label="Tools">
+        <div className="group tools" role="group" aria-label="Управление">
           {!safeStart && <SetMenu />}
           <Midi />
-          <Tool icon="text" label="Text" k="X" className="tool text" aria-pressed={s.text} title="Every text layer on / off · X" onClick={() => showText(!s.text)} />
-          <Tool icon="cam" label="Camera" k="C" aria-pressed={s.camOverlay} title="The camera overlay on / off (its look: the Camera menu) · C" onClick={() => setCamOverlay(!s.camOverlay)} />
-          <button className="tool" aria-label="Edit camera frame" title="Edit camera frame" aria-pressed={frame} onClick={editFrame}>
+          <Tool icon="text" label="Текст" k="X" className="tool text" aria-pressed={s.text} title="Показ текстовых слоёв · X" onClick={() => showText(!s.text)} />
+          <Tool icon="cam" label="Камера" k="C" aria-pressed={s.camOverlay} title="Показ слоя камеры. Вид меняется в меню источников · C" onClick={() => setCamOverlay(!s.camOverlay)} />
+          <button className="tool" aria-label="Кадр камеры" title="Кадр камеры" aria-pressed={frame} onClick={editFrame}>
             <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4M5 5h6v6H5z" /></svg>
-            <span className="label">Frame</span>
+            <span className="label">Кадр камеры</span>
           </button>
           <MaskControls />
-          <Tool icon="chart" label="Analysis" k="Y" aria-pressed={s.analysisView} title="What the analyser heard over the last 30 s · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
-          <Tool icon="layers" label="Editor" k="L" title="The scene editor · L" onClick={() => setEditor(true)} />
-          <Tool icon="code" label="Shader" k="G" title="The shader editor · G" onClick={() => setShader(true)} />
-          <Tool icon="rec" label="REC" k="R" className={s.recording ? 'tool rec on' : 'tool rec'} aria-pressed={s.recording} title={s.recording ? 'Stop recording · R' : 'Record the output to a video file · R'} onClick={() => press('KeyR')} />
+          <Tool icon="chart" label="Анализ" k="Y" aria-pressed={s.analysisView} title="История анализа за последние 30 с · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
+          <Tool icon="layers" label="Редактор" k="L" title="Редактор сцены · L" onClick={() => setEditor(true)} />
+          <Tool icon="code" label="Шейдер" k="G" title="Редактор шейдера · G" onClick={() => setShader(true)} />
+          <Tool icon="rec" label="REC" k="R" className={s.recording ? 'tool rec on' : 'tool rec'} aria-pressed={s.recording} aria-label={s.recording ? 'Остановить запись' : 'Начать запись'} title={s.recording ? 'Остановить запись · R' : 'Записать сцену в видеофайл · R'} onClick={() => press('KeyR')} />
         </div>
 
-        <div className="group status" title="Q cycles the quality: 60A adaptive · 60F full · 30 fps; then the render scale and the frames dropped">
+        <div className="group status" title="Качество · Q. 60A адаптивное, 60F полное, 30 кадр/с. Рядом масштаб и пропущенные кадры.">
           {s.compiling && <span>{s.compiling}</span>}
           <button
             type="button"
             className="profile"
             disabled={s.recording}
             onClick={switchProfile}
-            title={`Hardware profile: ${profileWord(s.profile, false)}, ${s.profilePicked ? 'picked by hand.' : 'detected. It sets the 60A render scale range.'} Click for ${s.profile === 'light' ? 'Full' : 'Light'}. GPU: ${renderer}`}
+            title={`Профиль GPU · ${s.profilePicked ? 'выбран вручную' : 'определён автоматически'}. Задаёт масштаб 60A. Переключить на ${s.profile === 'light' ? 'полный' : 'лёгкий'}. GPU · ${renderer}`}
           >
-            {profileWord(s.profile, s.profilePicked)}
+            {s.profile === 'light' ? 'Лёгкий' : 'Полный'}{s.profilePicked && '*'}
           </button>
           <span>{badge(s)}</span>
         </div>
       </div>
       <div className={shown || frame ? 'bar transport' : 'bar transport hidden'} onPointerUp={release} onKeyDown={own}>
         {s.gazeActive && (
-          <div className="group gaze" role="group" aria-label="Gaze">
-            <button title="Change eyes · Hold V and press + or −" onClick={() => stepGaze(1)}>
-              Eyes · {gazeFaces[s.gazeFace]} <span>V ±</span>
+          <div className="group gaze" role="group" aria-label="Взгляд">
+            <button title="Сменить глаза · удерживайте V и нажмите + или −" onClick={() => stepGaze(1)}>
+              Глаза · {gazeFaces[s.gazeFace] === 'Woman' ? 'жен.' : 'муж.'} <span>V ±</span>
             </button>
             <i className="sep" />
-            <button aria-label="Auto on drop" aria-pressed={s.gazeAuto} onClick={() => store.patch({ gazeAuto: !s.gazeAuto })}>
-              Auto on drop · {s.gazeAuto ? 'On' : 'Off'}
+            <button aria-label="Смена глаз по дропу" aria-pressed={s.gazeAuto} onClick={() => store.patch({ gazeAuto: !s.gazeAuto })}>
+              Авто по дропу · {s.gazeAuto ? 'вкл.' : 'выкл.'}
             </button>
           </div>
         )}
@@ -457,7 +457,7 @@ export function Overlay() {
       <Analysis />
       {s.needsStart && (
         <button className="start" onClick={() => void start()}>
-          Start
+          Запустить
         </button>
       )}
     </>
@@ -465,7 +465,6 @@ export function Overlay() {
 }
 
 const shapes = { chevron: 'Шевроны', bars: 'Полосы', fine: 'Частые щели' }
-const modeName = { Scene: 'По сцене', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': shapes.chevron, Vertical: shapes.bars, 'Fine slits': shapes.fine, Off: 'Без маски' }
 
 function MaskControls() {
   const [, refresh] = useReducer(n => n + 1, 0)
@@ -474,7 +473,7 @@ function MaskControls() {
   const pin = pinned ? 'Вернуть авто' : 'Закрепить сетку'
   const scope = frame.kind === 'stage' ? 'Весь экран с камерой' : 'Сцена без камеры'
   const status = frame.opacity ? shapes[frame.shape] : 'Сейчас открыто'
-  const target = hold ? hold.opacity ? shapes[hold.shape] : 'Открыть' : modeName[stageMask.mode]
+  const target = hold ? hold.opacity ? shapes[hold.shape] : 'Открыть' : maskModeName[stageMask.mode]
   const title = `${pinned ? 'Закреплено' : hold ? 'Вручную' : 'Авто'} · ${status}${pending ? ' → ' + target : ''}`
   const toggle = () => { masks.toggle(); refresh() }
   const open = () => { masks.select(); refresh() }
@@ -483,7 +482,7 @@ function MaskControls() {
       <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5" /></svg>
       <span className="label">{pin}</span><kbd>M</kbd>
     </button>
-    <Pop id="pop-mask" className={hold || stageMask.mode !== 'Scene' ? 'tool on' : 'tool'} title={`Маска сцены · ${title}`}
+    <Pop id="pop-mask" aria-label="Маска сцены" className={hold || stageMask.mode !== 'Scene' ? 'tool on' : 'tool'} title={`Маска сцены · ${title}`}
       label={<>
         <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13 5 3l3 8 3-8 4 10M5 13l1-2m5 2-1-2" /></svg>
         <span className="label">Маска сцены</span>
@@ -519,7 +518,7 @@ function MaskControls() {
           if (mode) { stageMask.mode = mode; masks.release(); refresh() }
           e.currentTarget.blur()
         }}>
-          {maskModes.map(m => <option key={m} value={m}>{modeName[m]}</option>)}
+          {maskModes.map(m => <option key={m} value={m}>{maskModeName[m]}</option>)}
         </select>
       </label>
       <p className="hint">M меняет только сетку. Глаза и фон продолжают двигаться. «Вернуть авто» следует текущей команде сета.</p>
