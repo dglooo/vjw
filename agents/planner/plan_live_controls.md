@@ -34,7 +34,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - Own director.ts, setlist.ts and ui/{SetList,Autopilot}.tsx. Keep app.ts and Overlay.tsx free for §1. Use one Director-derived badge and popover status per design §4, selected versus running name, start/stop, new/starter, manual override, authored row, resolved target, elapsed/source and actionable waits. Preserve priorities, shortcuts and legacy storage. Explain 64 bars ≈88 s at 174 BPM.
 - Provide «Свои такты» in both editors with presets and separate Hold. Vitest library.test.ts and director.test.ts cover LC-T7 invalid edits/imports, safe ×4 arithmetic, last-valid retention, repeated IDs, unavailable target versus skip/wrap/restart and timed priority. Run set.mjs on disarmed, lock/panel, hold, queue, fade, timecode, analysis, visual mute, manual recovery, missing B, and 128/186/256 edit, duplicate, import, reload and runtime. Finish Safe Start in §6.
 
-### §3 [ ] S3.1 · Exact CUE · after §2, serialize app.ts with §1 · LC-T8,9,11
+### §3 [x] S3.1 · Exact CUE · after §2, serialize app.ts with §1 · LC-T8,9,11
 Invoke the `ponytail` skill (full) before writing code.
 - In app.ts, audio/sync.ts, director.ts and ui/Bpm.tsx with live transport entry implement design §5. Capture heard time once with audible position, generation and transport revision. Show marker, count, unset BPM and disabled reasons. Keep BPM lock, nudge and slope corrections. Reject stale callbacks and phase rewrites. Release on B/Tap, reset, pause, seek, stop or replacement. No persistence, kick or seek.
 - Vitest audio/sync.test.ts and director.test.ts exercise unresolved period, true file crossings, pending line, fade, Hold, fallback acquisition, preset cursor and trust age. Preserve fractional progress except on CUE. At 120 BPM after 185.75 of 186 bars require four more beats. Run cue.mjs through LC-T9 with paused and replaced sources, keyboard and simulated live clock. No re-entry or burst.
@@ -76,6 +76,8 @@ Invoke the `ponytail` skill (full) before writing code.
 | S7 user | N/A | lead | Control extension with no new scene. Hardware rehearsal and subjective assessment remain separate. | — |
 
 ## §8 Lead record
+
+- live-cue-ui-1 at d881fb2 exited 0. A simulated line with a 73 ms offset and a real file covered unknown tempo, 120 BPM, back/forward seeks, a ten-second pause, tap, clear, replacement, end and manual navigation. Zero actual device requests. Billed time p95 1.4/1.1 ms, interval p95 50/16.7 ms respectively. The top controls overlapped in the busy 1280 screenshot. Check again after S6.1.
 
 - S3.1 at 0ecac10 + a1a9f47. Two targeted files passed 108 tests in cue-target-a1a9f47. Full lint, tsc and Vitest 1,746 tests exited 0 in live-cue-a1a9f47.
 

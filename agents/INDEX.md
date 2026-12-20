@@ -17,7 +17,9 @@
 - `agents/audio-dsp/audio_mixes_native.md` — Blind continuous native stereo replay and consumer audit, 2026-12-20.
 - `agents/audio-dsp/audio_mixes_music.md` — Blind acoustic markers on three donor mixes, 2026-12-20.
 
-- `thoughts/spec_live_controls.md` — Manual pacing, Russian run controls and mix analysis R1–5, 2026-12-20.
+- `thoughts/spec_live_controls.md` — Manual pacing, Russian run controls, mix analysis, custom bars and CUE R1–6, 2026-12-20.
+- `docs/Start-4.json` — Importable four-cue SLIT VISION and SLIT VISION II rehearsal, four bars or an earlier drop per cue, 2026-12-20.
+- `docs/VeeJay-Mixes-RU.pdf` — Russian mix analysis, calibrated proxy results and their limitations, 2026-12-20.
 
 - `agents/tester/test_report_set_automation.md` — Set automation QA, T1–T12, 2026-12-20.
 

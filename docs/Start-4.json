@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "sets": [
+    {
+      "name": "Проба • 4 такта",
+      "cues": [
+        { "scene": "builtin:slit-vision", "preset": "Gaze", "bars": 4, "mask": "Chevron On", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:slit-vision-ii", "preset": "Clean Drop", "bars": 4, "mask": "Off", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:slit-vision-ii", "preset": "Original", "bars": 4, "mask": "Fine slits", "stageFx": "scanlines", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:slit-vision-ii", "preset": "Phaser", "bars": 4, "mask": "Scene", "stageFx": "vignette", "analysis": true }
+      ]
+    }
+  ]
+}
