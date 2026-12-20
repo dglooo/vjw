@@ -1,4 +1,4 @@
-.cf-stage { position: fixed; inset: 54px 328px 12px 12px; }
+.cf-stage { position: fixed; inset: var(--toolbar-bottom, 54px) 328px 12px 12px; }
 .cf-guides { position: fixed; overflow: hidden; }
 .cf-box { position: absolute; cursor: grab; pointer-events: auto; touch-action: none; }
 .cf-box:active { cursor: grabbing; }
@@ -29,7 +29,7 @@
 .cf-box i:hover::before { border-color: white; }
 .cf {
   --accent: #f4bc42;
-  position: fixed; inset: 54px 12px 12px auto;
+  position: fixed; inset: var(--toolbar-bottom, 54px) 12px 12px auto;
   width: 304px;
   display: flex; flex-direction: column;
   background: #101110; color: #c2c4c1;
