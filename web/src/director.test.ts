@@ -4,6 +4,9 @@ import { gain } from './bind'
 import { ZERO_SYNC, type Sync } from './audio/sync'
 import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type DirectorOpts, type Shot } from './director'
 import { readBars, type Cue } from './setlist'
+import { presetGuard, presetNode } from './presetNode'
+import type { SceneDoc } from './doc'
+import type { EffectDef } from './fx/types'
 
 const playlist = ['tunnel', 'spectrum', 'particles', 'glitch']
 
@@ -1030,5 +1033,163 @@ describe('LC-T8/11 exact manual CUE', () => {
     expect(d.switches()).toBe(0)
     d.update(31.5, grid(8))
     expect(d.switches()).toBe(1)
+  })
+})
+
+describe('Studio T10 command order', () => {
+  const rows: Cue[] = [
+    { scene: 'tunnel', bars: 2, onDrop: 'next' },
+    { scene: 'spectrum', bars: 'hold' },
+    { scene: 'tunnel', bars: 'hold' },
+  ]
+  function started() {
+    const d = createDirector(playlist, { cueBpm: 240 })
+    d.arm(rows)
+    d.update(0, ZERO_SYNC)
+    return d
+  }
+
+  test('Stop cancels a pending step, but a new step after Stop advances the playlist', () => {
+    const d = started()
+    d.next()
+    d.arm(null)
+    expect(d.update(.1, ZERO_SYNC).to).toBeNull()
+    expect(d.switches()).toBe(1)
+    d.next()
+    expect(d.update(.2, ZERO_SYNC).to).toBe('spectrum')
+    expect(d.switches()).toBe(2)
+  })
+
+  test('a replaced target cannot reclaim a pending jump by returning before the next frame', () => {
+    const d = started()
+    d.jump(rows[1])
+    d.arm(rows.with(1, { ...rows[1] }))
+    d.arm(rows)
+    d.update(1, ZERO_SYNC)
+    expect(d.switches()).toBe(1)
+  })
+
+  test('Take uses exact identity, wins the crossing, drop and timer once, and can restart a suspended row', () => {
+    const d = createDirector(playlist, { cueBpm: 240 })
+    expect(d.take(rows[2])).toBe('missing')
+    d.arm(rows)
+    expect(d.take(rows[2])).toBe('pending')
+    d.update(0, ZERO_SYNC)
+    expect(d.take({ ...rows[2] })).toBe('missing')
+    expect(d.take(rows[0])).toBe('active')
+    d.jump(rows[1])
+    expect(d.take(rows[2])).toBeNull()
+    expect(d.take(rows[1])).toBe('pending')
+    d.jump(rows[1], true)
+    expect(d.cueStatus()?.queued?.of).toBe(rows[2])
+    expect(d.update(2, ZERO_SYNC, true).to).toBeNull() // same scene, distinct cue
+    expect(d.cue()).toMatchObject({ index: 2, reason: 'manual', at: 0, jump: null })
+    d.update(3, ZERO_SYNC)
+    expect(d.switches()).toBe(2)
+    d.cut('glitch')
+    expect(d.take(rows[2])).toBeNull()
+    expect(d.update(3.1, ZERO_SYNC).to).toBe('tunnel')
+    expect(d.take(rows[1])).toBeNull()
+    expect(d.update(3.2, ZERO_SYNC)).toMatchObject({ from: 'tunnel', to: 'spectrum' })
+    expect(d.switches()).toBe(4)
+  })
+
+  test.each(['next', 'prev'] as const)('%s blocks or supersedes Take before the update', direction => {
+    const d = started()
+    const [win, lose] = direction === 'next' ? [1, 2] : [2, 1]
+    d[direction]()
+    expect(d.take(rows[lose])).toBe('pending')
+    d.update(.1, ZERO_SYNC)
+    expect(d.cue()?.index).toBe(win)
+    expect(d.take(rows[0])).toBeNull()
+    d[direction]()
+    d.update(.2, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: lose, reason: 'manual', jump: null })
+    expect(d.switches()).toBe(3)
+  })
+
+  test.each(['step', 'take'] as const)('rearm discards a replaced %s target, Stop clears new work', command => {
+    const d = started()
+    if (command === 'step') d.next()
+    else expect(d.take(rows[1])).toBeNull()
+    d.arm(rows.with(1, { ...rows[1] }))
+    expect(d.pending()).toBe(false)
+    d.update(.1, ZERO_SYNC)
+    expect(d.take(rows[2])).toBeNull()
+    d.arm(null)
+    expect(d.pending()).toBe(false)
+    d.update(.2, ZERO_SYNC)
+    expect(d.switches()).toBe(1)
+  })
+})
+
+describe('Studio T9 document-only preset checks', () => {
+  const defs = new Map<string, EffectDef>(['one', 'two'].map(id =>
+    [id, { id, name: id, kind: 'filter', credit: '', inputs: [] }]))
+  const saved: SceneDoc = {
+    v: 1, id: 'spectrum', name: 'Saved', star: false,
+    layers: [{ gen: { ref: 'none' }, fx: [{ ref: 'one' }], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  }
+  const cue: Cue = { scene: saved.id, preset: 'Glow', bars: 'hold' }
+  const rows: Cue[] = [{ scene: 'tunnel', bars: 'hold' }, cue]
+
+  function setup() {
+    const draft = structuredClone(saved)
+    const list = [{ name: 'Glow', values: { amount: 1 } }]
+    const guard = presetGuard(cue, () => saved, () => draft, doc => presetNode(doc, defs, () => list))
+    return { draft, list, guard }
+  }
+
+  test('a parameter-only edit is allowed, another scene, node, effect or same-name redefinition is rejected', () => {
+    const { draft, list, guard } = setup()
+    const layer = draft.layers[0]
+    layer.fx[0].values = { amount: 3 }
+    expect(guard()).toBe(true)
+    draft.id = 'other'
+    expect(guard()).toBe(false)
+    draft.id = saved.id
+    layer.gen.ref = 'one' // an earlier node now wins, even with the same effect
+    expect(guard()).toBe(false)
+    layer.gen.ref = 'none'
+    layer.fx[0].ref = 'two'
+    expect(guard()).toBe(false)
+    layer.fx[0].ref = 'one'
+    list[0] = { name: 'Glow', values: { amount: 2 } }
+    expect(guard()).toBe(false)
+  })
+
+  test('Take checks at request and again at entry, reserving the frame even on late rejection', () => {
+    const { draft, guard } = setup()
+    const d = createDirector(playlist)
+    d.arm(rows)
+    d.update(0, ZERO_SYNC)
+    const fx = draft.layers[0].fx
+    fx[0].ref = 'two'
+    expect(d.take(cue, guard)).toBe('invalid')
+    fx[0].ref = 'one'
+    expect(d.take(cue, guard)).toBeNull()
+    fx.pop()
+    d.jump(cue, true)
+    expect(d.update(.1, ZERO_SYNC).to).toBeNull()
+    expect(d.switches()).toBe(1)
+    expect(d.pending()).toBe(false)
+    fx.push({ ref: 'one' })
+    expect(d.take(cue, guard)).toBeNull()
+    expect(d.update(.2, ZERO_SYNC).to).toBe('spectrum')
+    expect(d.switches()).toBe(2)
+  })
+
+  test.each(['node', 'cue'] as const)('a replaced %s cancels guarded fresh entry and restores playlist', change => {
+    const { draft, guard } = setup()
+    const d = createDirector(playlist)
+    d.next()
+    d.arm([cue], [cue], guard)
+    if (change === 'node') draft.layers[0].fx.pop()
+    else d.arm([{ ...cue }])
+    expect(d.update(0, ZERO_SYNC, true)).toEqual({ from: 'tunnel', to: null, mix: 0 })
+    expect(d.cue()).toBeNull()
+    expect(d.switches()).toBe(0)
+    expect(d.pending()).toBe(false)
+    expect(d.peek()).toBe('spectrum')
   })
 })

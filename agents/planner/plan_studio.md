@@ -39,7 +39,9 @@ Validate Studio candidates with the boot parser and availability predicate. Reje
 
 Vitest T6–8 in `library.test.ts`, `midi.test.ts` cover linked/unlinked scene loss, serialization and quota throws, unchanged map, index, references and later mirror payload, retry, delayed stages with replaced index zero and failed hydration. **writer.mjs** delays load, checks disabled quick Start and Learn, then tries a failed quick deletion during playback and a successful retry.
 
-### §2 [ ] S1.2 · Director and document lookup
+### §2 [x] S1.2 · Director and document lookup
+
+Lead integrated 841d293 + 5b289b9. See scratchpad/studio/director-red (2 reproduced failures), director-5b289b9 (gates and build exit 0, 1776 tests), director-ui-1 (director.mjs exit 0, single manual transition and Stop cleared pending work).
 Invoke the `ponytail` skill (full) before writing code. Independent. ST-R §§2–3 and ST-D2 §4. Own `director.ts`, `gl/live.ts` and an adjacent pure resolver if needed. No app, library or UI changes.
 
 Provide immediate manual Take by exact playable cue identity, checked at request and just before entry. Reject missing, fresh-entry, active unless suspended, or pending step/Take. Acceptance replaces quantized jump. Consume once before file, drop and timer. Advance the file cursor even on suppressed edges. Distinguish manual reason from timecode. Later Next/Previous supersedes Take. Disarm and fresh arm clear all pending commands. Rearm drops replaced targets. Preserve automatic, quick grid, fade and same-scene semantics. Supply pre-entry validation for guarded fresh Start and rehearsal too.

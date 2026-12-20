@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 CP1 green** 841d293 + 5b289b9. Full lint, typecheck, 1776 tests, build exit 0, director-ui-1 one manual winner and no replay, next app transport and explicit on-air rehearsal.
 - **2026-12-20 S1.1 verified** studio_writer cdce51c. Lint, typecheck, 1765 tests passed. writer-ui-1 exit 0, delayed hydration, local storage rejection during independent active performance retained identities and armed index, retry OK. API library.ready/status/loadError/validateSet agreed.
 - **2026-12-20 S1.2 branch ready** studio_director delivered 5b289b9 exact Take + preset guards, matching by path/ref/definition and preset identity. director-probe-dev2 in isolated Chrome passed. S1.1 cdce51c compile fix under lead gates, next serial merges.
 - **2026-12-20 S1 provisional** lead targeted 85 director, 69 storage/MIDI green. director-probe-dev2 on 5b289b9 verifies one winner + Stop. writer-da2d5a2 failed TS18046 after latest library change, integration aborted. Correction and full gates pending.
@@ -42,9 +43,10 @@
 - **2026-12-20 CP4–6** fx_pace confirmed pinclip-1 at 3af53a4, 932 draws p95 16.7 ms and an actual fire while M held, ffprobe 720p60 and AAC, sent video. Cold Gaze had two late draws. Rerunning UI-3 with compilation/120 startup draws measured separately. Seven paired DSP runs plus archive complete. Split independent editor localization S6.0 from live bar due UI scope and top bar collisions.
 - **2026-12-20 CP4/5** fx_pace motion-ui-1 sampled 16 looks, exit 0 at 3af53a4. Repeating completed probe with final timing assertions, then operator clip. At 3af53a4 live-geo-3 exit 0 (230 REC draws, p95 16.8 ms). live_return detector f4faf70 clean frozen copy live-compare running live-adopted corpus.
 - **2026-12-20 CP5** live_return (Astra high) started at 3af53a4. S5.1 only. Await early detector commit to rerun full calibration and archive. Ordinary remains default. Rechecking geometry at 3af53a4.
-- **2026-12-20 CP4** fx_pace 12fb484 had prefer-const and duplicate elapsed. Fixed in 60024c0 / be4de74. Lead targeted 36 tests, full gates exit 0 (1,753) live-motion-be4de74. Separate FX speed, mask pacing, intrinsic pattern locks. Rerun geometry, then motion. Next CP5.
 
 ## TAIL
+
+- **2026-12-20 CP4** fx_pace 12fb484 had prefer-const and duplicate elapsed. Fixed in 60024c0 / be4de74. Lead targeted 36 tests, full gates exit 0 (1,753) live-motion-be4de74. Separate FX speed, mask pacing, intrinsic pattern locks. Rerun geometry, then motion. Next CP5.
 
 - **2026-12-20 CP3 Chrome** live_cue delivered isolated cue.mjs. At d881fb2 live-cue-ui-1 passed on 73 ms simulated line and actual WAV, no device calls. S6 to correct the existing top bar overlap at 1280/1024 and space cue readout. Demo Start-4.json added to docs.
 

@@ -24,7 +24,9 @@ import { donorChain, pushTrail, SYN_BIND, synClock, synValue, TRAIL } from '../f
 import { BUFFER_BYTES_MAX, bufferBytes, directive, readsCamera, readsPoints, resolveLink, splitToy, type ChannelSrc, type ToyPass } from '../fx/toy'
 import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../fx/types'
 import { library } from '../library'
-import { factory, glideFrame, glideTo, presetOf, savable, type Glide } from '../presets'
+import { presetGuard, presetNode } from '../presetNode'
+import { glideFrame, glideTo, savable, type Glide } from '../presets'
+import type { Cue } from '../setlist'
 import { gpuOwner } from '../restore'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { beatClock, motion, Pattern } from '../scenes/liveMotion'
@@ -1163,6 +1165,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 
 const cache = new Map<SceneId, Live>()
 const find = (id: SceneId) => edit.docs.get(id) ?? library.get(id) // the panel's copy first (edit.ts)
+const resolvePreset = (doc: SceneDoc) => presetNode(doc, catalog, library.presets)
+export const cuePresetGuard = (cue: Cue) => presetGuard(cue, library.get, find, resolvePreset)
 
 /** The live instance of a scene, built on first use and cached by id. */
 export function live(id: SceneId): Live {
@@ -1336,14 +1340,7 @@ export const panel = {
    *  match, undefined: custom. Undefined before Start, or with none. */
   presetNode(doc?: SceneDoc) {
     if (!doc && !store.getSnapshot().edited) return undefined
-    for (const [layer, { gen, fx }] of (doc ?? edited().doc).layers.entries())
-      for (const [k, n] of [gen, ...fx].entries()) {
-        const def = catalog.get(n.ref), own = factory(n.ref)
-        const list = [...own, ...library.presets(n.ref)]
-        if (!def || !list.length) continue
-        const cur = { ...defaults(def), ...n.values }
-        return { path: { layer, node: k ? k - 1 : 'gen' } as edit.NodePath, ref: n.ref, def, list, factory: own.length, cur, now: presetOf(list, cur) }
-      }
+    return resolvePreset(doc ?? edited().doc)
   },
   /** presetNode()'s next (1) or previous (-1) preset; from custom the first or the last (keys ↓ / ↑, app.ts). */
   stepPreset(d: 1 | -1) {
