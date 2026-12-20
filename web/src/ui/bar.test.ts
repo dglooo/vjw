@@ -19,19 +19,19 @@ test('audioSummary: analyser · genre · sensitivity, as the audio chip reads th
 
 // T-RK11 (reaction hotkeys S2.6, design _e:35): the chip names what the user muted, last: ` · `, then U+2212 (the
 // minus sign, not a hyphen) + the reaction, in key order (reactions.off gives it), one space between.
-test('T-RK11: audioSummary names each muted reaction as −kick −bass −snare −lead, and shows nothing at rest', () => {
+test('T-RK11: audioSummary names each muted reaction as −Бочка −Бас −Малый −Мелодия, and shows nothing at rest', () => {
   const s = { analyser: 'ours', auto: true, pick: null, sensitivity: undefined } as const
   expect(audioSummary(s, 'dnb', null, [])).toBe('Основной · Авто dnb · Средняя') // at rest: today's text, no suffix
-  expect(audioSummary(s, 'dnb', null, ['kick'])).toBe('Основной · Авто dnb · Средняя · −kick')
-  expect(audioSummary(s, 'dnb', null, ['bass'])).toBe('Основной · Авто dnb · Средняя · −bass')
-  expect(audioSummary(s, 'dnb', null, ['snare'])).toBe('Основной · Авто dnb · Средняя · −snare')
-  expect(audioSummary(s, 'dnb', null, ['lead'])).toBe('Основной · Авто dnb · Средняя · −lead')
-  expect(audioSummary(s, 'dnb', null, ['kick', 'lead'])).toBe('Основной · Авто dnb · Средняя · −kick −lead') // the design's example
-  expect(audioSummary(s, 'dnb', null, ['kick', 'bass', 'snare', 'lead'])).toBe('Основной · Авто dnb · Средняя · −kick −bass −snare −lead')
+  expect(audioSummary(s, 'dnb', null, ['kick'])).toBe('Основной · Авто dnb · Средняя · −Бочка')
+  expect(audioSummary(s, 'dnb', null, ['bass'])).toBe('Основной · Авто dnb · Средняя · −Бас')
+  expect(audioSummary(s, 'dnb', null, ['snare'])).toBe('Основной · Авто dnb · Средняя · −Малый')
+  expect(audioSummary(s, 'dnb', null, ['lead'])).toBe('Основной · Авто dnb · Средняя · −Мелодия')
+  expect(audioSummary(s, 'dnb', null, ['kick', 'lead'])).toBe('Основной · Авто dnb · Средняя · −Бочка −Мелодия') // the design's example
+  expect(audioSummary(s, 'dnb', null, ['kick', 'bass', 'snare', 'lead'])).toBe('Основной · Авто dnb · Средняя · −Бочка −Бас −Малый −Мелодия')
   // each branch of the text keeps the suffix: a hand pick, the scene's genre, and Анализ выкл. (the mute outlives Off)
-  expect(audioSummary({ ...s, pick: 'house', sensitivity: 'high' }, 'dnb', 'psy', ['bass'])).toBe('ours · house · high · −bass')
-  expect(audioSummary(s, 'dnb', 'psy', ['snare'])).toBe('Основной · Сцена · psy · Средняя · −snare')
-  expect(audioSummary({ ...s, analyser: 'off' }, 'dnb', 'psy', ['kick'])).toBe('Анализ выкл. · −kick')
+  expect(audioSummary({ ...s, pick: 'house', sensitivity: 'high' }, 'dnb', 'psy', ['bass'])).toBe('Основной · house · Высокая · −Бас')
+  expect(audioSummary(s, 'dnb', 'psy', ['snare'])).toBe('Основной · Сцена · psy · Средняя · −Малый')
+  expect(audioSummary({ ...s, analyser: 'off' }, 'dnb', 'psy', ['kick'])).toBe('Анализ выкл. · −Бочка')
   expect(audioSummary({ ...s, analyser: 'off' }, 'dnb', 'psy', [])).toBe('Анализ выкл.') // Off at rest: unchanged
 })
 

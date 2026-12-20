@@ -6,15 +6,16 @@ import type { UiSnapshot } from '../store'
 
 // The top bar's text (Overlay.tsx), pure so it tests without a browser, and its key press.
 
+const reactionNames = { kick: 'Бочка', bass: 'Бас', snare: 'Малый', lead: 'Мелодия' } satisfies Record<Reaction, string>
 export const analyserNames = { ours: 'Основной', donor: 'vs2', vs3: 'vs3', off: 'Выкл.' } as const
 export const sensitivityNames = { low: 'Низкая', mid: 'Средняя', high: 'Высокая' } as const
 export const maskModeName = { Scene: 'По сцене', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': 'Шевроны', Vertical: 'Полосы', 'Fine slits': 'Частые щели', Off: 'Без маски' } as const
 /** The audio chip's summary, e.g. `Основной · Авто dnb · Средняя`: the analyser, the genre profile (a hand pick, else the
  *  on-stage scene's `Сцена · psy`, else auto naming the detected one), the sensitivity. Off: only that, as no scene
  *  hears the genre or the sensitivity then. `off`: the reactions the user muted (reactions.off, key order), named last
- *  as ` · −kick −lead` (U+2212, the design's minus sign), on Off too: the mute outlives it (design _response_h:24). */
+ *  as ` · −Бочка −Мелодия` (U+2212, the design's minus sign), on Off too: the mute outlives it (design _response_h:24). */
 export function audioSummary(s: Pick<AudioSettings, 'analyser' | 'auto' | 'pick' | 'sensitivity'>, detected: Genre | null, scene?: PresetId | null, off: readonly Reaction[] = []) {
-  const muted = off.length ? ` · ${off.map((r) => `−${r}`).join(' ')}` : ''
+  const muted = off.length ? ` · ${off.map((r) => `−${reactionNames[r]}`).join(' ')}` : ''
   if (s.analyser === 'off') return `Анализ выкл.${muted}`
   const genre = s.pick ?? (scene ? `Сцена · ${scene}` : s.auto && detected ? `Авто ${detected}` : 'Авто')
   return `${analyserNames[s.analyser]} · ${genre} · ${sensitivityNames[s.sensitivity ?? 'mid']}${muted}`
