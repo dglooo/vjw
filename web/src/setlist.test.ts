@@ -270,3 +270,62 @@ test('SB-T7 SB-T12 switch Set or edit its target before replacement, preserve ot
   expect(replaceComposition(timed, a.keys[1], row, original, null)).toBe(staleConflict)
   expect(b.value.cues[1].time).toBeUndefined()
 })
+
+test('AP-T1 recipe identity includes every mapping field in canonical order', () => {
+  const point = { at: 0, source: 'hats' as const, amount: 1, speed: 1 }
+  const track = { unit: 'ms' as const, points: [point] }
+  const depth = { unit: 'tick' as const, points: [{ at: 1, source: 'off' as const, amount: 0 }] }
+  const maps = { eyeOrbit: track, phaserDepth: depth, vignette: depth }
+  const fragment = { bars: 1, portrait: 'phrase' as const, preset: 'Phaser', stageFx: 'vignette' as const, maps }
+  const cue = compositionCue({ ...eyesExample(), fragments: [fragment] })
+  const key = recipeKey([cue], [0])
+  for (const target of ['eyeOrbit', 'phaserDepth', 'vignette'] as const) {
+    const changed = structuredClone(cue)
+    delete changed.composition!.fragments[0].maps![target]
+    expect(recipeKey([changed], [0])).not.toBe(key)
+  }
+  for (const patch of [{ at: 1 }, { source: 'kick' }, { amount: .9 }, { speed: 2 }]) {
+    const changed = structuredClone(cue)
+    Object.assign(changed.composition!.fragments[0].maps!.eyeOrbit!.points[0], patch)
+    expect(recipeKey([changed], [0])).not.toBe(key)
+  }
+  const reordered = structuredClone(cue)
+  reordered.composition!.fragments[0].maps!.eyeOrbit = { points: [{ speed: 1, amount: 1, source: 'hats', at: 0 }], unit: 'ms' }
+  expect(recipeKey([reordered], [0])).toBe(key)
+  reordered.composition!.fragments[0].maps!.eyeOrbit!.unit = 'tick'
+  expect(recipeKey([reordered], [0])).not.toBe(key)
+})
+
+test('AP-T1 mapped Set transfers are deep and preserve plain rows through export and import', () => {
+  const scanlines = { unit: 'tick' as const, points: [{ at: 15, source: 'snare' as const, amount: .8 }] }
+  const fragment = { bars: 1, stageFx: 'scanlines' as const, maps: { scanlines } }
+  const source = { name: 'A', scene: 'builtin:tunnel', fragments: [fragment] }
+  const cue = compositionCue(source)
+  const set = { name: 'A', cues: [{ scene: 'plain', bars: 4 }, cue] }
+  const parsed = parseSets([set])
+  expect(parsed).toEqual({ sets: [set], dropped: [] })
+  expect(importSets([], setFile([set]))).toEqual(parsed)
+  const draft = openDraft([set], set)
+  const appended = appendComposition(draft, source)
+  const replaced = replaceComposition(draft, draft.keys[1], draft.value.cues[1], source, null)
+  if (typeof replaced === 'string') throw Error(replaced)
+  for (const copy of [parsed.sets[0].cues[1], draft.value.cues[1], appended.value.cues[2],
+    replaced.value.cues[1], duplicateCue(set.cues, 1)[2]]) {
+    copy.composition!.fragments[0].maps!.scanlines!.points[0].amount = 0
+    expect(cue.composition!.fragments[0]).toEqual(fragment)
+    expect(recipeKey([copy], [])).not.toBe(recipeKey([cue], []))
+  }
+  cue.composition!.fragments[0].maps!.scanlines!.points[0].amount = .1
+  expect(scanlines.points[0].amount).toBe(.8)
+
+  for (const patch of [
+    { bars: 2 },
+    { stageFx: 'vignette' }, { stageFx: undefined }, { maps: { vignette: scanlines } },
+    { maps: { phaserDepth: scanlines } }, { maps: { scanlines, eyeOrbit: scanlines } },
+  ]) {
+    const bad = { ...cue, composition: { name: 'A', fragments: [{ ...fragment, ...patch }] } }
+    const result = parseSets([{ ...set, cues: [set.cues[0], bad] }])
+    expect(result.sets).toEqual([])
+    expect(result.dropped[0]).toMatch(/cue 2/)
+  }
+})
