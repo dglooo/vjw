@@ -401,7 +401,7 @@ export function Overlay() {
                 e.currentTarget.closest<HTMLElement>('.pop')?.hidePopover()
               }}>{mode}</button>
             ))}
-            <p className="hint">Auto opens on drops. On keeps the mask through scene changes. Off removes built-in chevrons too.</p>
+            <p className="hint">Masks stay across scenes. Auto opens on drops. Off clears built-in masks too.</p>
           </Pop>
           <Tool icon="chart" label="Analysis" k="Y" aria-pressed={s.analysisView} title="What the analyser heard over the last 30 s · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
           <Tool icon="layers" label="Editor" k="L" title="The scene editor · L" onClick={() => setEditor(true)} />

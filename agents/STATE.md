@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **Stage slits verification** 4907eee at stage-slits-4907eee, 5 scenes + Gaze, both widths, no double mask, menu fit 820/960/1152, p95 16.8 ms, 0 late/120, REC 0 lit/24,396 gap samples, exit 0. stage-gaze-4907eee at 32:9 under Kanine 1,615/1,615, one trigger at +18.368, 0 device calls, GL clean, p95 16.8 ms, 1 late/120. Next final camera stress comparison.
+- **Stage slits gates** stage_slits completed 4907eee. integration-stage-slits on c1de4a8 + 4907eee lint/typecheck/1,687 tests/build exit 0. Before this step, gaze-stage-control-T13 c1de4a8 exit 1, one late of 3,605 MilkDrop frames at 17.466 s after 36.4 ms CPU at steady .75, 26.15 pairs/s. Next Chrome recording, Gaze regression and matched T13.
+- **Shared pattern** stage_slits produced 4907eee. Awaiting separate menu and capture checks in Chrome. Gaze regression Journey on c1de4a8 via Andy C FILE/Points 1,327/1,327 tracked, no GL errors, max 3 flash onsets, 16.8 ms p95, 1 late of 120. Compare 60 s T13 before and after pattern wiring.
+- **Tier S stage_slits** started from c1de4a8 (tag slit-vision-gaze). Reuse Gaze vertical masks through the shared stage menu. No new scene, render pass, motion or flash. Verify stage output and capture, with Scene preserving each native score. Repeat Journey with FILE/Points and camera T13.
 - **Gaze integration** 370bc8d + 60fed13. integration-slit-gaze lint, typecheck, 1,686 tests (135 files) and build exit 0. 16:9 at gaze-60fed13 on Full Send (Pirapus Remix) 1,552 draws, p95 16.7 ms, 0 late/120, clean GL and no device requests. One detector trigger at +18.304 s. All three W tiles show real renders. Sent preset screenshot. Next expose both stageVertical widths to the existing Mask menu.
 - **Gaze delivered for review** slit_gaze completed 0b03a39 + 60fed13 W thumbnails. Kanine trigger 44.675 s at 5.86 s of the sent H.264 preview. trace.json 1,610/1,610, 1 trigger, rAF median/p95 16.7 ms, 0 late/120, 0 devices or GL errors. Frames 0163 and 0182 show opposite glances with fixed lids. Next 16:9 and integration gates, then reuse both vertical patterns at stage level.
 - **Gaze first render** slit_gaze returned 0b03a39. Test liveframes/gaze-0b03a39 with Kanine from +26.30 s. Lead supplied anonymous render thumbnails from journey-7e4ee24 and eyes-synthetic-a5b8413, with Gaze to follow. Wires go in one scene. Chrome wall-post-journey checks at 370bc8d exit 0. Source and prompt stored in VeeJay-Showcase/Gaze-source.md.
@@ -39,12 +43,16 @@
 - **S3.1 integrated** 382025c + af664bd lint/typecheck/1,677 tests/build exit 0. Chunk-size and catalog import warnings. T1/T10/T12 exit 0 on af664bd. Evidence scratchpad/liveframes/{integration-cf-runner,cf3-T1,cf3-T10,cf3-T12}. Next S6 full integrated verification.
 - **ACID WEAVE** acid_weave (Astra high) at 382025c. Build 8713 entwined textured tubes behind the shared chevron, preview on Bad Company UK – Planet Dust (Latte Remix).
 - **SPLIT VOLTAGE integrated** 4a2819c + 14c2c80 lint/typecheck/1,677 tests exit 0 in scratchpad/liveframes/integration-voltage. Sent 1536×648 stage preview encoded to 1280×540. Next ACID WEAVE from 8713. **CF S3.1** cf_runner final tip af664bd. Worktree T10 and T12 exit 0. Lead to run remaining gates + S6 on main.
-- **SPLIT VOLTAGE** split_voltage committed 14c2c80, visuals unchanged from the lead’s capture at scratchpad/liveframes/split-pirapus. Full Send (Pirapus), cue 155.9 s. Triggered at 156.217 s. p95 16.7 ms, 0 late of 120, 1,530/1,530 draws. **Wide check** SLIT VISION at 1920×540 passed framing, 1,475/1,475 face-followed, no shared trigger on repeat. **CF** T12 and T10 passed on af664bd in cf3-T*. Preflight T6/T4 passed on earlier revisions.
-- **SPLIT VOLTAGE** split_voltage (Astra high) on 4a2819c. New 8709 plasma bolt cutouts, star in Ours. Target Full Send (Pirapus Remix) at 155.9. **CF** checking T10, T12, T4, T6 sequentially at c3179cc.
-- **SLIT VISION mask integrated** ff4a572 + 7cd36b5 lint/typecheck/1,676 tests exit 0, scratchpad/liveframes/integration-chevron. Use stageChevron(uvTopLeft,res,1.) signed horizontal pixels, repeated every 1.84H. Next SPLIT VOLTAGE.
-- **User cues and mask** slit_vision delivered 7cd36b5. Lead sent SLIT VISION with Andy C, 1,466/1,466 followed, 58 open, p95 16.8 ms, drop detected at 47.244 s for 46.9 s impact. GHOST CIRCUIT sent with Sub Focus Elevate (SOTA remix). Bass, hats and kick responded, no shared drop on this excerpt. See scratchpad/liveframes/{slit-andy,ghost-elevate,drops}.
 
 ## TAIL
+
+- **SPLIT VOLTAGE** split_voltage committed 14c2c80, visuals unchanged from the lead’s capture at scratchpad/liveframes/split-pirapus. Full Send (Pirapus), cue 155.9 s. Triggered at 156.217 s. p95 16.7 ms, 0 late of 120, 1,530/1,530 draws. **Wide check** SLIT VISION at 1920×540 passed framing, 1,475/1,475 face-followed, no shared trigger on repeat. **CF** T12 and T10 passed on af664bd in cf3-T*. Preflight T6/T4 passed on earlier revisions.
+
+- **SPLIT VOLTAGE** split_voltage (Astra high) on 4a2819c. New 8709 plasma bolt cutouts, star in Ours. Target Full Send (Pirapus Remix) at 155.9. **CF** checking T10, T12, T4, T6 sequentially at c3179cc.
+
+- **SLIT VISION mask integrated** ff4a572 + 7cd36b5 lint/typecheck/1,676 tests exit 0, scratchpad/liveframes/integration-chevron. Use stageChevron(uvTopLeft,res,1.) signed horizontal pixels, repeated every 1.84H. Next SPLIT VOLTAGE.
+
+- **User cues and mask** slit_vision delivered 7cd36b5. Lead sent SLIT VISION with Andy C, 1,466/1,466 followed, 58 open, p95 16.8 ms, drop detected at 47.244 s for 46.9 s impact. GHOST CIRCUIT sent with Sub Focus Elevate (SOTA remix). Bass, hats and kick responded, no shared drop on this excerpt. See scratchpad/liveframes/{slit-andy,ghost-elevate,drops}.
 
 - **CF S3.1 early** cf_runner committed c3179cc. T1, T11 --record exit 0 on WIP. T13 WIP 28.72 pairs/s, 0.47 ms billed p95, 2 late frames near 37.99 s, 34.6ms CPU one frame on MilkDrop. Rerun on clean code. Evidence scratchpad/liveframes/cf-T*-wip.
 

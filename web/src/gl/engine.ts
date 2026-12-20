@@ -274,15 +274,17 @@ out vec4 outColor;
 void main() { outColor = uColor; }`)
 
 // Black over the final picture, including camera, transitions and heat. No extra target.
-const chevron = fullscreenProgram(`#version 300 es
+const mask = fullscreenProgram(`#version 300 es
 precision highp float;
 uniform vec2 uRes;
 uniform float uOpacity;
+uniform vec2 uPattern;
 out vec4 outColor;
 ${stageChevron}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  float d = stageChevron(vec2(uv.x, 1. - uv.y), uRes, 1.);
+  float d = uPattern.x > 0. ? stageVertical(uv, uRes, uPattern.x, uPattern.y)
+                            : stageChevron(vec2(uv.x, 1. - uv.y), uRes, 1.);
   outColor = vec4(0., 0., 0., uOpacity * (1. - smoothstep(-.8, .8, d)));
 }`)
 
@@ -341,7 +343,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   }
   if (stageMask.opacity) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    chevron({ uRes, uOpacity: stageMask.opacity })
+    mask({ uRes, uOpacity: stageMask.opacity, uPattern: stageMask.pattern })
   }
   gl.disable(gl.BLEND)
 }
