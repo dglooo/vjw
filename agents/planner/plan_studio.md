@@ -48,7 +48,11 @@ Provide immediate manual Take by exact playable cue identity, checked at request
 
 Share playback's first preset-capable node lookup without constructing Live. Compare scene, node identity/type and named definition across saved and effective working docs. Allow parameter-only changes. Vitest T9–10 in `director.test.ts` cover replaced nodes before and after queuing, Stop/step/Take permutations, stale rearm, same-frame edges, one winner and reason. **director.mjs** uses isolated Vite imports to exercise one manual win against a simultaneous timed edge, then Stop with pending work.
 
-### §3 [ ] S2.1 · Program commands
+### §3 [x] S2.1 · Program commands
+
+Lead integrated 7d7097d + 38ca69a. See scratchpad/studio/program-38ca69a (gates exit 0, 1783 tests), program-ui-1 (program.mjs exit 0, seven observed states, no writes to stored switches). The early frame captures a fade. Visual acceptance uses the settled workspace later.
+
+**Changed during implementation:** Director uses a dedicated rehearsal lock. The text renderer reads a temporary value from the store and Set validation reuses the exported cue check.
 Invoke the `ponytail` skill (full) before writing code. Requires CP1. ST-R §§2–3 and ST-D2 §§3–4. In `app.ts`, `director.ts` and a focused command helper as needed, expose Start, Stop, Take, rehearsal and Return with Russian reasons and current program status.
 
 Gate launches on readiness. Start only disarmed with current clean saved identity, playable material and validated presets on every playable cue. Arm once without jump. Route row and pad Takes by exact running Set and authored cue. Reject holes, quarantine, stale or invalid references. Recheck effective targets before shot mutation. Stop disarms and restores playlist. Preserve Next/Previous and existing quick controls.

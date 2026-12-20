@@ -210,7 +210,10 @@ export const text: NativeDef = {
       dispose() {
         gl.deleteTexture(tex)
       },
-      hidden: () => !store.getSnapshot().text,
+      hidden: () => {
+        const s = store.getSnapshot()
+        return !(s.rehearsalText ?? s.text)
+      },
     }
   },
 }

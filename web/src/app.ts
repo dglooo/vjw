@@ -10,7 +10,7 @@ import { meter } from './audio/meter' // the HUD's input meter (dsp_linein_2026-
 import { analyser, analyser2k, analyser4k, analyserL, analyserR, audioNow, configure, ctx, featQueue, hitQueue, inputLatency, odfQueue, onsetQueue, player, recDest, togglePlay } from './audio/input'
 import { createMelody } from './audio/melody'
 import { cutsOn, PRESETS, snapOctave, type Band, type PresetId } from './audio/presets'
-import { activePreset, bandKey, createSettings, toggleAnalysis, workletBands } from './audio/settings'
+import { activePreset, bandKey, createSettings, workletBands } from './audio/settings'
 import { createSync, ZERO_SYNC } from './audio/sync'
 import { createTempoSource } from './audio/tempo'
 import { createVs3, vs3Live } from './audio/vs3'
@@ -31,10 +31,11 @@ import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
 import { caps, renderer } from './gl/caps'
 import { gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
-import { builds, flashOnsets, gpu, live, panel, prepare, warm } from './gl/live'
+import { builds, cuePresetGuard, flashOnsets, gpu, live, panel, prepare, warm } from './gl/live'
 import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
+import { createProgram } from './program'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
 import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
@@ -126,31 +127,15 @@ library.onChange(() => director.setPlaylist(playlist()))
 // track time. A cue whose scene is gone (a deleted user scene, New's draft after a reload) sits out: `live` throws on an
 // unknown id. An edit of the armed set re-arms it (the same cue objects: the cue on stage plays on); a set with no
 // playable cue disarms.
-let armedCues: readonly Cue[] | null = null
+export const program = createProgram(director, library,
+  (c) => !safeStart && !library.quarantine.has(c.scene) && (docs.has(c.scene) || !!library.get(c.scene)), cuePresetGuard)
+export const armSet = program.armSet
+library.onChange(program.rearm)
 let presetDue: Pick<Cue, 'scene' | 'preset'> | null = null // the cue a fade just began (or cutTo's pick), whose preset goes on once its scene is the edited one
-function rearm() {
-  const i = store.getSnapshot().armedSet
-  const authored = i === null ? undefined : library.sets()[i]?.cues
-  const cues = authored?.filter((c) => !safeStart && !library.quarantine.has(c.scene) && (docs.has(c.scene) || library.get(c.scene)))
-  armedCues = cues?.length ? cues : null
-  director.arm(armedCues, authored)
-  if (!armedCues) {
-    store.patch({ armedSet: null, cue: '' })
-    if (i !== null) store.patch({ setWarning: 'Сет остановлен. Нет доступных строк.' })
-  }
-}
-/** Arms set `i` of library.sets() (its first cue fades in at once, another set armed or not), or disarms (null): the
- *  autopilot plays on from the scene on stage. */
-export function armSet(i: number | null) {
-  if (i !== null && !library.ready()) return
-  director.arm(null) // armed afresh, not as an edit of the set armed before
-  store.patch({ armedSet: i, cue: '', setWarning: '' })
-  rearm()
-}
-library.onChange(rearm)
 /** The preset browser's pick of another scene's preset (ui/Presets.tsx): a cut to that scene, as the Library's, and the
  *  preset (by name) on it once it is the edited one, as a cue's. */
 export function cutTo(scene: SceneId, preset: string) {
+  if (store.getSnapshot().rehearsal) return
   director.cut(scene)
   presetDue = { scene, preset }
 }
@@ -287,7 +272,7 @@ let vHeld = false
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
 addEventListener('blur', () => { vHeld = false })
 addEventListener('keydown', (e) => {
-  if (waitingForPick || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.isComposing || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return
   // Nothing cuts away from the edited scene (2b S1): on the editor screens only L, G and Esc
@@ -689,7 +674,7 @@ function frame(now: number) {
   analyserL.getFloatTimeDomainData(waveL)
   analyserR.getFloatTimeDomainData(waveR)
   // This snapshot governs the entire draw, including gain() after a cue changes analysis.
-  const st = settings.get()
+  const st = program.audio(settings.get())
   const off = st.analyser === 'off'
   if (off) setAudio(IDLE_DB, FLAT, FLAT, FLAT)
   else setAudio(magDb, wave, waveL, waveR)
@@ -800,12 +785,14 @@ function frame(now: number) {
   if (cam.live !== playLive || store.getSnapshot().camPoints !== playPts) director.setPlaylist(playlist()) // the camera / points scenes join or leave the rotation
   // A time-code cue (setlist.ts `time`): the playing file crossing its track time (a seek forward too) starts it at once
   const tt = store.getSnapshot().source?.kind === 'file' ? player.currentTime : -1
+  const armedCues = program.cues()
   const timed = tt > trackAt && armedCues?.findLast((c) => c.time !== undefined && trackAt < c.time && c.time <= tt)
   if (timed) director.jump(timed, true)
   trackAt = tt
   if (intro.frame(store.getSnapshot().source, frameRms, f.dt)) director.intro(f.time)
   const shot = director.update(f.time, f.sync, eligibleFire) // rAF's now is on the performance.now() clock
   const currentCue = director.cue()
+  program.afterUpdate(currentCue)
   if (director.switches() !== switched) {
     switched = director.switches()
     const cue = currentCue?.of // an armed set: the cue this switch begins, faded into or (its scene on stage) not
@@ -814,8 +801,7 @@ function frame(now: number) {
     else if (others.length) setTransition((transition = others[Math.floor(Math.random() * others.length)]))
     store.patch({ setWarning: '' })
     presetDue = cue?.preset ? cue : null
-    if (cue?.text !== undefined) showText(cue.text) // its switches (setlist.ts), as X and A would; absent: as they are
-    if (cue?.analysis !== undefined && cue.analysis === (settings.get().analyser === 'off')) settings.patch(toggleAnalysis(settings.get()))
+    if (cue) program.switches(cue, settings, showText)
   }
   onStage = shot
   // Between fades: the next scene built, the others freed (E2). The editor holds, so no next scene (a ring costs 62 MB).

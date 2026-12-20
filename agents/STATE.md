@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 S2.1 verified** studio_program 38ca69a, gates passed 1783 tests. program-ui-1 Chrome observed rehearsal, return, launch, Take, Stop, reload on fixture with zero persisted switch changes. Studio must call program.returnToPlaylist on exit, use store.rehearsal and exact saved references.
+- **2026-12-20 CP1 quick replay** 7d7097d. Legacy set.mjs exit 0, 429 frames p95 billed 1.1 ms, p95 interval 16.8 ms and two WAV drop switches at 18.331/44.898 s (cp1-quick). S2.1 proposes app.program, nullable Russian action errors, store.rehearsal.
+- **2026-12-20 S2.1** studio_program (Astra high) started from 7d7097d on app Start/Stop, exact Take, transient live rehearsal and return. Lead validates integrated web and browser. CP1 ready for integrated legacy replay.
 - **2026-12-20 CP1 green** 841d293 + 5b289b9. Full lint, typecheck, 1776 tests, build exit 0, director-ui-1 one manual winner and no replay, next app transport and explicit on-air rehearsal.
 - **2026-12-20 S1.1 verified** studio_writer cdce51c. Lint, typecheck, 1765 tests passed. writer-ui-1 exit 0, delayed hydration, local storage rejection during independent active performance retained identities and armed index, retry OK. API library.ready/status/loadError/validateSet agreed.
 - **2026-12-20 S1.2 branch ready** studio_director delivered 5b289b9 exact Take + preset guards, matching by path/ref/definition and preset identity. director-probe-dev2 in isolated Chrome passed. S1.1 cdce51c compile fix under lead gates, next serial merges.
@@ -40,11 +43,14 @@
 - **2026-12-20 CP5/6** live_editor found additional L and G screens and world controls. Include visible editor chrome in S6.0. LC-C5 e7b4125 pilot matches at all native label identities, original and wider windows. Browser accumulation next.
 - **2026-12-20 CP4/5** motion-ui-3 at 3af53a4 separated compile (2 late) from normal 16 looks (352/352 on time, 4.44 ms p95 billed). Detector f4faf70 matched prototype and repeat traces, 16/20 at both cadences. live_return e4fb9bb routes optional experiment. 14 focused and 1,760 full passed. Awaiting Chrome A/B. Next Russian live controls and guide.
 - **2026-12-20 S6.0** live_editor (Sol high) localizes editor-only controls on work/live-editor at 3af53a4. Audio and live transport files remain independent. Preserve all operator names and MIDI values.
-- **2026-12-20 CP4–6** fx_pace confirmed pinclip-1 at 3af53a4, 932 draws p95 16.7 ms and an actual fire while M held, ffprobe 720p60 and AAC, sent video. Cold Gaze had two late draws. Rerunning UI-3 with compilation/120 startup draws measured separately. Seven paired DSP runs plus archive complete. Split independent editor localization S6.0 from live bar due UI scope and top bar collisions.
-- **2026-12-20 CP4/5** fx_pace motion-ui-1 sampled 16 looks, exit 0 at 3af53a4. Repeating completed probe with final timing assertions, then operator clip. At 3af53a4 live-geo-3 exit 0 (230 REC draws, p95 16.8 ms). live_return detector f4faf70 clean frozen copy live-compare running live-adopted corpus.
-- **2026-12-20 CP5** live_return (Astra high) started at 3af53a4. S5.1 only. Await early detector commit to rerun full calibration and archive. Ordinary remains default. Rechecking geometry at 3af53a4.
 
 ## TAIL
+
+- **2026-12-20 CP4–6** fx_pace confirmed pinclip-1 at 3af53a4, 932 draws p95 16.7 ms and an actual fire while M held, ffprobe 720p60 and AAC, sent video. Cold Gaze had two late draws. Rerunning UI-3 with compilation/120 startup draws measured separately. Seven paired DSP runs plus archive complete. Split independent editor localization S6.0 from live bar due UI scope and top bar collisions.
+
+- **2026-12-20 CP4/5** fx_pace motion-ui-1 sampled 16 looks, exit 0 at 3af53a4. Repeating completed probe with final timing assertions, then operator clip. At 3af53a4 live-geo-3 exit 0 (230 REC draws, p95 16.8 ms). live_return detector f4faf70 clean frozen copy live-compare running live-adopted corpus.
+
+- **2026-12-20 CP5** live_return (Astra high) started at 3af53a4. S5.1 only. Await early detector commit to rerun full calibration and archive. Ordinary remains default. Rechecking geometry at 3af53a4.
 
 - **2026-12-20 CP4** fx_pace 12fb484 had prefer-const and duplicate elapsed. Fixed in 60024c0 / be4de74. Lead targeted 36 tests, full gates exit 0 (1,753) live-motion-be4de74. Separate FX speed, mask pacing, intrinsic pattern locks. Rerun geometry, then motion. Next CP5.
 
