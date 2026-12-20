@@ -67,6 +67,18 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
     warn('')
   }
 
+  function inspect(row: Target, at?: number) {
+    select(row, at)
+    if (locked) return
+    requestAnimationFrame(() => {
+      const fields = editor.current?.querySelector('.ap-fields')
+      const timeline = editor.current?.closest('.sb-timeline')
+      if (!fields || !timeline) return
+      const overflow = fields.getBoundingClientRect().bottom - timeline.getBoundingClientRect().bottom
+      if (overflow > 0) timeline.scrollBy(0, overflow + 6)
+    })
+  }
+
   function save(row: Target, u: Track['unit'], old?: number, next?: EditablePoint, focus = false) {
     if (locked) return
     if (next && (!Number.isSafeInteger(next.at) || next.at < 0 || next.at > range(u))) {
@@ -96,7 +108,7 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
   const ramp = (target === 'scanlines' || target === 'vignette') && status && signal &&
     Math.abs(status.weights[target] - signal.value) > .01
   const length = track?.points.length ?? 0
-  return <div ref={editor} className="ap-editor" aria-label="Автоматизация фрагмента">
+  return <div ref={editor} className="ap-editor" data-ap-live={!!active} aria-label="Автоматизация фрагмента">
     <div className="ap-title"><strong>Автоматизация</strong>
       {active && <span data-ap-clock>{seconds(active.seconds * 1000)} с{active.held && ' · Конец · удержание'}</span>}
     </div>
@@ -113,7 +125,7 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
           })}</div>
         </div>
         {rows.map(row => <div className="ap-row" key={row}>
-          <button className="ap-track-name" aria-pressed={target === row} onClick={() => select(row)}>{mapName[row]}</button>
+          <button className="ap-track-name" aria-pressed={target === row} onClick={() => inspect(row)}>{mapName[row]}</button>
           <div className="ap-lane" data-ap-target={row} onClick={e => {
             if (e.target === e.currentTarget) add(row, u, positionAt(e, e.currentTarget, u))
           }}>
@@ -123,7 +135,7 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
                 className="ap-point" aria-pressed={row === target && p.at === point?.at}
                 aria-current={active?.signals[row]?.point.at === p.at}
                 style={{ '--position': Math.min(99, p.at / width(u) * 100) + '%' } as CSSProperties}
-                onClick={e => { if (e.detail === 0 || !moved.current) select(row, p.at) }}
+                onClick={e => { if (e.detail === 0 || !moved.current) inspect(row, p.at) }}
                 onPointerDown={e => {
                   moved.current = false
                   if (locked || e.button !== 0) return
@@ -155,6 +167,12 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
         </div>)}
       </div>
     })}
+    {active && <div className="ap-state" data-ap-state>
+      <span>По программе · {signal ? sourceName[signal.point.source] + ' · ' + percent(signal.point.amount) : 'Исходное значение'}</span>
+      <strong>В эфире · {signal ? (signal.available ? sourceName[signal.point.source] + ' ' + percent(signal.level) + ' · отклик ' + percent(signal.value)
+        : sourceName[signal.point.source] + ' · нет сигнала') : active.available ? 'Исходное значение' : 'Нет аудио · исходное значение'}</strong>
+      {ramp && <span>Плавный переход эффекта · {percent(status.weights[target])}</span>}
+    </div>}
     <div className="ap-tools">
       {!track && <select aria-label="Единица времени" disabled={locked} value={newUnit}
         onChange={e => setUnit(e.target.value === 'tick' ? 'tick' : 'ms')}>
@@ -189,12 +207,6 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
         change={speed => save(target, unit, point.at, { ...point, speed })} />}
       <button onClick={() => save(target, unit, point.at)}>Удалить точку</button>
     </fieldset>}
-    {active && <div className="ap-state" data-ap-state>
-      <span>По программе · {signal ? sourceName[signal.point.source] + ' · ' + percent(signal.point.amount) : 'Исходное значение'}</span>
-      <strong>В эфире · {signal ? (signal.available ? sourceName[signal.point.source] + ' ' + percent(signal.level) + ' · отклик ' + percent(signal.value)
-        : sourceName[signal.point.source] + ' · нет сигнала') : active.available ? 'Исходное значение' : 'Нет аудио · исходное значение'}</strong>
-      {ramp && <span>Плавный переход эффекта · {percent(status.weights[target])}</span>}
-    </div>}
     {error && <p className="ap-error" role="alert">{error}</p>}
     {(unit === 'ms' || eligible.some(row => fragment.maps?.[row]?.unit === 'ms')) &&
       <p>Фрагмент может закончиться раньше точки в секундах.</p>}

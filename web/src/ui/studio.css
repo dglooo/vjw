@@ -403,12 +403,12 @@
 }
 
 @media (width >= 1200px) {
-  .sb:has(.ap-editor) { grid-template-rows: auto auto minmax(0, 1fr) auto min(46vh, 430px) }
+  .sb:has(.ap-editor) { grid-template-rows: auto auto minmax(0, 1fr) auto min(49vh, 430px) }
 }
 @media (850px <= width < 1200px) {
-  .sb:has(.ap-editor) { grid-template-rows: auto auto auto minmax(0, 1fr) auto min(46vh, 430px) }
+  .sb:has(.ap-editor) { grid-template-rows: auto auto auto minmax(0, 1fr) auto min(49vh, 430px) }
 }
-.sb-timeline:has(.ap-editor) .sb-track button { height: 48px; gap: 2px }
+.sb-timeline:has(.ap-editor) .sb-track button { height: 44px; gap: 2px }
 .sb-timeline:has(.ap-editor) .sb-track button small { display: none }
 .sb-timeline:has(.ap-editor) .sb-scroll { margin-block: 4px 6px }
 .sb-timeline:has(.ap-editor) .sb-ruler { height: 20px }
@@ -449,6 +449,7 @@
 .ap-fields label { display: grid; gap: 3px; color: var(--quiet) }
 .ap-fields input { width: 82px }
 .studio .ap-tools :is(button,select), .studio .ap-fields :is(button,select,input) { min-height: 29px; padding: 4px 7px }
+.ap-editor[data-ap-live=true] :is(.ap-tools,.ap-fields) { display: none }
 .ap-state > span { color: var(--quiet) }
 .ap-state > strong { color: var(--accent) }
 .ap-editor p { margin: 4px 0 2px; font-size: 11px }
