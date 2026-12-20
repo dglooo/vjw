@@ -1657,6 +1657,13 @@ const OUTLINE: LayerDoc = {
 // dj-ghost's bloom without level ⚡ ← drop: on the whole bright figure it floods white (S2.3 fix 1). Not a lower max:
 // the flash gate fires at .5, so a level under it never rises (post.ts flashGate).
 const GHOST_BLOOM: Record<string, Binding> = { threshold: BLOOM.threshold, glow: BLOOM.glow, rampShift: BLOOM.rampShift }
+const GHOST_CIRCUIT: LayerDoc = {
+  gen: {
+    ref: 'own/ghost-circuit',
+    bind: { ...KICK_HIT, bass: SYN_BIND.syn_BassLevel, hats: SYN_BIND.syn_HighHits },
+  },
+  fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+}
 const DJ: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:face-cuts', name: 'Face Cuts', star: true,
@@ -1664,17 +1671,14 @@ const DJ: readonly SceneDoc[] = [
   },
   {
     v: 1, id: 'builtin:slit-vision', name: 'SLIT VISION', star: true,
-    layers: [{ gen: { ref: 'native/slit-vision', bind: faceCutsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+    layers: [
+      GHOST_CIRCUIT,
+      { gen: { ref: 'native/slit-vision', values: { passage: 1 }, bind: faceCutsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 },
+    ],
   },
   {
     v: 1, id: 'builtin:ghost-circuit', name: 'GHOST CIRCUIT', star: true,
-    layers: [{
-      gen: {
-        ref: 'own/ghost-circuit',
-        bind: { ...KICK_HIT, bass: SYN_BIND.syn_BassLevel, hats: SYN_BIND.syn_HighHits },
-      },
-      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
-    }],
+    layers: [GHOST_CIRCUIT],
   },
   {
     v: 1, id: 'builtin:split-voltage', name: 'SPLIT VOLTAGE', star: true,

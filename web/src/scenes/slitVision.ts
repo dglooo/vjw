@@ -17,6 +17,7 @@ export const slitVision: NativeDef = {
     { name: 'zoom', label: 'eye zoom', type: 'float', min: .55, max: 1.8, default: 1 },
     { name: 'contour', type: 'float', min: 0, max: 1, default: .84 },
     { name: 'slits', label: 'slit width', type: 'float', min: 0, max: 1.55, default: 1 },
+    { name: 'passage', label: 'circuit journey', type: 'float', min: 0, max: 1, default: 0, bindable: false },
     { name: 'eyeX', label: 'eye center X', type: 'float', group: 'manual framing', min: 0, max: 1, default: .5 },
     { name: 'eyeY', label: 'eye line Y', type: 'float', group: 'manual framing', min: 0, max: 1, default: .445 },
     { name: 'span', label: 'eye spacing', type: 'float', group: 'manual framing', min: .06, max: .45, default: .2 },
@@ -29,13 +30,14 @@ export const slitVision: NativeDef = {
     const motion = slitVisionMotion()
     return {
       dispose: release,
-      draw(f, v) {
-        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass)
+      draw(f, v, _src, _s, blend) {
+        const passage = blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
+        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage)
         const live = !size && cam.live && cam.video && cam.h > 0 && cam.w > 0
         const mirror = cam.xf[0] < 0
         const dx = live ? (mirror ? -1 : 1) * cam.h / cam.w : 1
-        const lock = live && (users.need() & users.FACE) && !camPts.error ? pts.face : undefined
-        const follow = lock ? Number.isFinite(lock.last) ? lock.on : 0 : Number(live)
+        const lock = live && (users.need() & users.FACE) ? pts.face : undefined
+        const follow = lock ? !camPts.error && Number.isFinite(lock.last) ? lock.on : 0 : Number(live)
         let x = mirror ? 1 - +v.eyeX : +v.eyeX, y = +v.eyeY, span = +v.span
         if (lock && follow) {
           const a = 468 * 3, b = 473 * 3
@@ -51,6 +53,7 @@ export const slitVision: NativeDef = {
           uInk: v.ink, uSlits: size || stageMask.mode === 'Scene' ? +v.slits : 0, uContour: +v.contour,
           uTime: m.time, uSweep: m.sweep, uBuild: m.build, uOpen: m.open,
           uPrint: m.print, uWire: m.wire, uTracks: m.tracks, uFollow: follow,
+          uPassage: passage, uReveal: m.reveal,
         })
       },
     }

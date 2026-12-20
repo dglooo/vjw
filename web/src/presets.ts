@@ -20,7 +20,13 @@ const LOOKS: Preset[] = [
   { name: 'Bleach', values: { bloom: 0.08, radius: 1, aber: 0, vignette: 0.3, grain: 0.5, contrast: 1.6, saturation: 0.3, tint: [0.9, 0.97, 1, 0.3] } },
   { name: 'Dream', values: { bloom: 0.6, radius: 3, aber: 0.8, vignette: 0.35, grain: 0, contrast: 0.8, saturation: 1.15, tint: [1, 0.8, 1, 0.5] } },
 ]
-const ALL = { ...FACTORY, 'native/finish': LOOKS } as Record<string, Preset[] | undefined>
+// Leave manual eye placement and the rhythm bindings alone when changing the score.
+const EYES = { ink: [.01, 1, .49, 1], zoom: 1, contour: .84, slits: 1 }
+const SLIT: Preset[] = [
+  { name: 'Journey', values: { ...EYES, passage: 1 } },
+  { name: 'Eyes', values: { ...EYES, passage: 0 } },
+]
+const ALL = { ...FACTORY, 'native/finish': LOOKS, 'native/slit-vision': SLIT } as Record<string, Preset[] | undefined>
 /** A ref's factory presets. */
 export const factory = (ref: string): readonly Preset[] => ALL[ref] ?? []
 /** The refs with factory presets, in presets.json's order (the browser's: the finish's looks stay out). */
