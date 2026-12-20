@@ -1248,6 +1248,25 @@ describe('Scene Builder · compound clock', () => {
     }
   })
 
+  test('AP-T3 compound seconds begin fully incoming, carry over rebases and reset on repeat', () => {
+    const d = createDirector(playlist, opts)
+    const row = score(playlist[1])
+    d.arm([row])
+    for (const t of [2, 2.5, 3]) {
+      d.update(t, grid(t))
+      expect(d.cue()!.seconds).toBe(0)
+    }
+    d.update(3.25, grid(3.25))
+    d.rebase(3.3, 3.25, false)
+    d.update(3.5, ZERO_SYNC)
+    d.resetClock()
+    d.update(3.75, grid(200))
+    expect(d.cue()!.seconds).toBe(.75)
+    d.update(6, grid(203))
+    expect(d.switches()).toBe(2)
+    expect(d.cue()!.seconds).toBe(0)
+  })
+
   test('SB-T6 SB-T10 offset corrections never replay a span and one late frame wraps once', () => {
     const row = compositionCue(eyesExample())
     const d = createDirector([row.scene], opts)

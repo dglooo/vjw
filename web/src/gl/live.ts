@@ -779,10 +779,14 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const clip = n === treated ? portrait : undefined
       fl.portrait = clip?.fragment.portrait
       fl.portraitBars = clip?.local
+      fl.portraitLook = clip?.portraitLook
+      fl.portraitPitch = clip?.portraitPitch
+      fl.phaserDepth = clip?.phaserDepth
       try {
         n.native.draw(fl, n.u as Record<string, Value>, src, s, l.blend)
       } finally {
         fl.portrait = fl.portraitBars = undefined
+        fl.portraitLook = fl.portraitPitch = fl.phaserDepth = undefined
       }
       if (n.native.world && gpu.ended()) return null // loss during upload, before the limiter or composite
       if (lim) limit(lim, (out = dst), f.dt, f.time, was === 1, lim.fade) // on from off: as drawn; a first frame: limit()'s gap rule (t starts at -∞)

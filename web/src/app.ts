@@ -98,6 +98,7 @@ export function resumeAi() {
 let onStage: Shot | null = null // the director's shot as the last frame left it
 stage.addEventListener('webglcontextlost', () => {
   gpu.end()
+  playback.clear()
   paused = true
   const ids = onStage ? [onStage.from, ...(onStage.to ? [onStage.to] : [])] : []
   const fl = gpu.flight ?? tiles.flight() // else an editor tile's scene (backlog L69)
@@ -139,11 +140,13 @@ const hideOverlay = () => playback.active?.fragment.camera === 'hide'
 
 /** Read by the Studio monitor at UI cadence, never published per draw. */
 export function programStatus() {
-  const clip = playback.active
+  const clip = playback.active?.entry === program.treatment() ? playback.active : undefined
   return {
     active: clip ? {
       cue: clip.entry.cue, switches: clip.entry.switches, ordinal: clip.ordinal, local: clip.local, fragment: clip.fragment,
+      seconds: clip.seconds, held: clip.held, available: clip.available, signals: structuredClone(clip.signals),
     } : null,
+    weights: { scanlines: stageMask.weights[0], vignette: stageMask.weights[1] },
     fading: !!onStage?.to,
     portrait: clip?.fragment.portrait ? portraitStatus() : null,
     camera: camOverlayStatus(hideOverlay()),
@@ -599,11 +602,30 @@ export function markCue() {
   store.patch({ cuePosition: point.position, cueBeat: sync.at(t).bpm ? 0 : null })
 }
 
+const resetDrums = () => playback.drums.reset(ctx.currentTime)
+let programAnalysis = program.audio(settings.get()).analyser
+function trackAnalysis() {
+  const next = program.audio(settings.get()).analyser
+  if (next !== programAnalysis) resetDrums()
+  programAnalysis = next
+}
+settings.onChange(trackAnalysis)
+ctx.addEventListener('statechange', resetDrums)
+// A rapid pause/play can queue both events before a single draw. Neither
+// event may be skipped just because the player is already playing again.
+for (const event of ['pause', 'play', 'seeking', 'seeked']) {
+  player.addEventListener(event, () => {
+    if (source?.kind === 'file') resetDrums()
+  })
+}
 store.subscribe(() => {
+  if (!program.cues()) playback.clear()
+  trackAnalysis()
   const { source: next, liveReturn } = store.getSnapshot()
   if (liveReturn !== !!trial) trial = liveReturn ? createLiveRoute() : undefined
   if (next === source) return
   source = next
+  resetDrums()
   generation++
   trial?.reset()
   changedAt = performance.now()
@@ -714,6 +736,7 @@ function frame(now: number) {
   const route = trial && !off && source && (source.kind !== 'file' || (!player.paused && !player.seeking)) ? trial : null
   let kickThisFrame = false, otherHit = false
   for (const h of drain(hitQueue)) {
+    playback.drums.hit(h)
     features.hit(h)
     history.hit(h.drum)
     if (DEBUG) hits[h.drum]++
@@ -827,6 +850,7 @@ function frame(now: number) {
     else if (others.length) setTransition((transition = others[Math.floor(Math.random() * others.length)]))
     presetDue = cue?.preset ? cue : null
     if (cue) program.switches(cue, settings, showText)
+    trackAnalysis()
   }
   onStage = shot
   // Between fades: the next scene built, the others freed (E2). The editor holds, so no next scene (a ring costs 62 MB).
@@ -891,6 +915,7 @@ function frame(now: number) {
   if (liveDrop) src.drop = liveDrop.level
   gain(src, st) // the Sources tab's gain and mute, on every source once all are in, before anything reads them; off: all 0
   apply(rx, src) // S3.2 funnel 1 (reactions.ts): the muted reactions' sources × their g, after gain() so both multiply; at rest it writes nothing
+  const strength = clip && playback.sample(src, !off && !cueDisabled(), st.mute, wallDt)
   const styled = restyle(src, rmFrom, rmTo, rmW, styledOut) // after gain(): the built-ins read the muted sources too
   analysis.off = off // every binding bypassed: a bound input reads its stored value (live.ts)
   const fs = off ? Object.assign(idle, f, IDLE_FRAME) : reactBands(rx, f, heardFrame) // what the scenes read; D4: the natives' band levels through the reactions
@@ -922,7 +947,7 @@ function frame(now: number) {
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
   fs.dropTarget = trial ? (liveDrop?.permit && src.drop > 0 ? id : null) : undefined
   const stageCue = currentCue?.suspended ? undefined : clip?.fragment ?? currentCue?.of
-  stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue)
+  stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue, strength)
   render(shot, fs, src, styled, post, clip, playback.outgoing) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {

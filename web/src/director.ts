@@ -78,7 +78,7 @@ export interface Director {
    *  and the bars played, fractional; not `sure`, timed at cueBpm. `jump`: the cue a jump waits to play. Null: no set
    *  armed. */
   cue(): {
-    index: number; of: Cue; left: number; at: number; sure: boolean; jump: Cue | null
+    index: number; of: Cue; left: number; at: number; seconds: number; sure: boolean; jump: Cue | null
     authoredIndex: number; authoredCount: number; reason: EntryReason | null; suspended: boolean; automated: boolean; waitsForTime: boolean
   } | null
   /** Operator readout, sampled by the overlay. Destinations use authored row indices. */
@@ -184,7 +184,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   let firedAt = -Infinity // fired(): the last drop's
   const barS = 240 / o.cueBpm // s: a bar while unsure (4 beats of 60 / bpm s): an armed set's cue, a bars shot
   // A compound row gets a full first bar. Its origin is the first fully incoming frame.
-  let clock: { at: number; base: number; origin: number; beat: number; now: number; sure: boolean; reset: boolean } | null = null
+  let clock: { started: number; at: number; base: number; origin: number; beat: number; now: number; sure: boolean; reset: boolean } | null = null
 
   function tick(now: number, beat: number) {
     if (!clock || shot.to) return
@@ -316,7 +316,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
           shot.to = null
           shot.mix = 0
           if (clock) {
-            clock.now = now
+            clock.started = clock.now = now
             clock.reset = true
           }
         }
@@ -381,7 +381,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       }
 
       if (before !== switches && cues?.[cur].composition) {
-        clock = { at: 0, base: 0, origin: sure ? sync.beat : now, beat: sync.beat, now, sure, reset: false }
+        clock = { started: now, at: 0, base: 0, origin: sure ? sync.beat : now, beat: sync.beat, now, sure, reset: false }
       }
 
       // The preset autopilot: a step on each phrase line, every `presets` bars of the shot (as its count: the grid's while
@@ -512,7 +512,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const at = clock?.at ?? (enter && cues[cur].composition ? 0 : played())
       const bars = cues[cur].bars
       const remaining = clock && bars !== 'hold' ? Math.max(0, Math.ceil(bars - at)) : left(length(), at)
-      return { index: cur, of: cues[cur], left: remaining, at, sure, jump: take?.of ?? jumpTo,
+      return { index: cur, of: cues[cur], left: remaining, at, seconds: clock ? clock.now - clock.started : 0, sure, jump: take?.of ?? jumpTo,
         authoredIndex: rows[cur], authoredCount, reason, suspended, automated, waitsForTime: !!waitsForTime() }
     },
     cueStatus() {
