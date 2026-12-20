@@ -11,9 +11,10 @@ export interface Control { kind: 'cc' | 'note'; ch: number; num: number } // ch 
 export interface ParamTarget { kind: 'param'; scene: SceneId | '*'; layer: number; node: 'gen' | 'layer' | 'post' | number; input: string; lo: number; hi: number; label: string }
 /** A pad presses this app.ts hotkey (e.code): one code path with the keyboard's. */
 export interface KeyTarget { kind: 'key'; code: string }
-export type Target = ParamTarget | KeyTarget
+export interface PadTarget { kind: 'pad' | 'bank'; index: number }
+export type Target = ParamTarget | KeyTarget | PadTarget
 export interface Mapping { ctl: Control; target: Target }
-export interface MidiState { on: boolean; inputs: string[]; learn: boolean; armed: Target | null; maps: Mapping[]; error: string | null }
+export interface MidiState { on: boolean; inputs: string[]; learn: boolean; armed: Target | null; maps: Mapping[]; disabled: Set<Mapping>; conflict: Mapping[]; bank: number; error: string | null }
 /** A MIDIAccess as far as we use it (the tests' fake is one; DOM types only). Setting an input's onmidimessage opens it. */
 export interface Access { inputs: { forEach(cb: (i: MidiIn) => void): void }; onstatechange: ((e: MIDIConnectionEvent) => void) | null }
 interface MidiIn { name: string | null; state: string; onmidimessage: ((e: MIDIMessageEvent) => void) | null; close?(): unknown }
@@ -33,7 +34,7 @@ export const KEYS: Readonly<Record<string, string>> = {
 /** A message's control and value: a CC (0xBn), a note-on (0x9n) at velocity > 0. A note-off (0x8n, or 0x9n at 0) and
  *  everything else: null. */
 export function parse(d: ArrayLike<number>): (Control & { val: number }) | null {
-  if (d.length < 3) return null
+  if (d.length !== 3 || !int(d[0], 0, 255) || !int(d[1], 0, 127) || !int(d[2], 0, 127)) return null
   const type = d[0] & 0xf0
   const ch = (d[0] & 0x0f) + 1
   if (type === 0xb0) return { kind: 'cc', ch, num: d[1], val: d[2] }
@@ -45,7 +46,8 @@ export function parse(d: ArrayLike<number>): (Control & { val: number }) | null 
 export const scale = (val: number, lo: number, hi: number) => lo + ((hi - lo) * val) / 127
 /** A layer input's place, as Panel.tsx tags its slider (data-midi). */
 export const paramId = (t: { layer: number; node: ParamTarget['node']; input: string }) => `${t.layer}/${t.node}/${t.input}`
-const targetId = (t: Target) => (t.kind === 'key' ? t.code : t.scene === '*' ? `* ${t.input}` : `${t.scene} ${paramId(t)}`)
+const isPad = (t: Target): t is PadTarget => t.kind === 'bank' || t.kind === 'pad'
+const targetId = (t: Target) => (isPad(t) ? t.kind + t.index : t.kind === 'key' ? t.code : t.scene === '*' ? `* ${t.input}` : `${t.scene} ${paramId(t)}`)
 const same = (a: Control, b: Control) => a.kind === b.kind && a.ch === b.ch && a.num === b.num
 
 const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -54,22 +56,50 @@ const finite = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
 const control = (c: unknown) => rec(c) && (c.kind === 'cc' || c.kind === 'note') && int(c.ch, 1, 16) && int(c.num, 0, 127)
 const target = (t: unknown) =>
   rec(t) &&
-  (t.kind === 'key'
+  (t.kind === 'pad' || t.kind === 'bank' ? int(t.index, 0, t.kind === 'pad' ? 15 : 3)
+    : t.kind === 'key'
     ? typeof t.code === 'string' && Object.hasOwn(KEYS, t.code)
     : t.kind === 'param' && typeof t.scene === 'string' && int(t.layer, 0, 3) && (t.node === 'gen' || t.node === 'layer' || t.node === 'post' || int(t.node, 0, 99)) &&
       typeof t.input === 'string' && (t.scene !== '*' || Object.hasOwn(LOOK.base, t.input)) && finite(t.lo) && finite(t.hi) && typeof t.label === 'string')
 /** The mappings of a stored or baked value (the trust boundary): a corrupt one, a pad on a slider or a knob on an
  *  action, or a `'*'` one on anything but a look key, is left out. */
-export const mappingsOf = (x: unknown): Mapping[] =>
-  Array.isArray(x) ? x.filter((m): m is Mapping => rec(m) && control(m.ctl) && target(m.target) && ((m.target as Target).kind === 'param') === ((m.ctl as Control).kind === 'cc')) : []
+export function mappingsOf(x: unknown): Mapping[] {
+  if (!Array.isArray(x)) return []
+  const seen = new Set<string>()
+  return x.filter((m): m is Mapping => {
+    if (!rec(m) || !control(m.ctl) || !target(m.target)) return false
+    const c = m.ctl as Control, t = m.target as Target
+    if ((t.kind === 'param') !== (c.kind === 'cc')) return false
+    if (!isPad(t)) return true
+    const id = `${c.ch}/${c.num}/${targetId(t)}`
+    if (seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
+}
+
+function overlaps(a: Mapping, b: Mapping) {
+  return same(a.ctl, b.ctl) || targetId(a.target) === targetId(b.target)
+}
+
+// Evaluate the full collection before excluding anything, even for chains of conflicts.
+function bindings(maps: Mapping[]) {
+  const disabled = new Set(maps.filter(m => isPad(m.target) && maps.some(n => m !== n && overlaps(m, n))))
+  return { maps, disabled, conflict: [] }
+}
+
+export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolean; panel: boolean; browse: boolean; analysisView: boolean },
+  studio: boolean, pads: boolean, blocked: boolean) {
+  return !blocked && !s.rehearsal && !s.editor && !s.shader && !s.panel && !s.browse && !s.analysisView && (!studio || pads)
+}
 
 /** `store`: where the mappings live (library.ts: vjw.midi, mirrored and baked with the marks). `app`: the scene on
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
 export function createMidi(
   store: { load(): unknown; save(maps: Mapping[]): string | null | void; ready?(): boolean },
-  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string): void },
+  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string): void; padMode?(): boolean; take?(position: number): string | null },
 ) {
-  let state: MidiState = { on: false, inputs: [], learn: false, armed: null, maps: mappingsOf(store.load()), error: null }
+  let state: MidiState = { on: false, inputs: [], learn: false, armed: null, bank: 0, ...bindings(mappingsOf(store.load())), error: null }
   let access: Access | null = null
   const subs = new Set<() => void>()
   const set = (p: Partial<MidiState>) => {
@@ -82,7 +112,14 @@ export function createMidi(
     if (!ready()) return
     const error = store.save(maps)
     if (error) set({ learn: false, armed: null, error })
-    else set({ maps, armed: null, error: null })
+    else set({ ...bindings(maps), armed: null, error: null })
+  }
+
+  function press(t: PadTarget) {
+    if (!ready() || !target(t) || state.learn || !app.padMode?.()) return
+    if (t.kind === 'bank') return set({ bank: t.index, error: null })
+    const error = app.take?.(state.bank * 16 + t.index) ?? null
+    if (error !== state.error) set({ error })
   }
 
   function message(d: ArrayLike<number>) {
@@ -93,11 +130,20 @@ export function createMidi(
     const { armed } = state
     if (armed) {
       if ((armed.kind === 'param') !== (m.kind === 'cc')) return // a knob for a slider, a pad for an action
+      const next = { ctl, target: armed }
+      const shared = state.maps.filter(x => overlaps(x, next))
+      if (isPad(armed) || shared.some(x => isPad(x.target))) {
+        const different = shared.filter(x => !same(x.ctl, ctl) || targetId(x.target) !== targetId(armed))
+        if (different.length) return set({ armed: null, conflict: [next, ...different] })
+        if (shared.length) return set({ armed: null })
+      }
       // one target per control and one control per target: learning either again moves it
       const maps = [...state.maps.filter((x) => !same(x.ctl, ctl) && targetId(x.target) !== targetId(armed)), { ctl, target: armed }]
       return save(maps)
     }
-    const t = state.maps.find((x) => same(x.ctl, ctl))?.target
+    if (state.learn) return
+    const t = state.maps.find((x) => !state.disabled.has(x) && same(x.ctl, ctl))?.target
+    if (t && isPad(t)) return press(t)
     if (t?.kind === 'key') app.key(t.code)
     else if (t?.scene === '*') look(t, m.val)
     else if (t && t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
@@ -114,13 +160,29 @@ export function createMidi(
     }
   }
   /** The connected inputs, listed and heard: on start and on every hot-plug. */
+  let ports = new Set<MidiIn>()
   function scan() {
-    const inputs: string[] = []
-    access?.inputs.forEach((i) => {
-      i.onmidimessage = (e) => e.data && message(e.data)
-      if (i.state === 'connected') inputs.push(i.name || 'MIDI input')
+    const current = new Set<MidiIn>()
+    access?.inputs.forEach(i => {
+      if (i.state !== 'connected') return
+      current.add(i)
+      if (ports.has(i)) return
+      const handle = (e: MIDIMessageEvent) => {
+        if (!e.data || i.onmidimessage !== handle || i.state !== 'connected') return
+        let present = false
+        access?.inputs.forEach(port => { if (i === port) present = true })
+        if (present) message(e.data)
+      }
+      i.onmidimessage = handle
     })
-    set({ on: true, inputs, error: null })
+    let lost = false
+    for (const port of ports) if (!current.has(port)) {
+      port.onmidimessage = null
+      lost = true
+    }
+    ports = current
+    set({ on: true, inputs: [...ports].map(i => i.name || 'MIDI input'), error: null,
+      ...(lost && { learn: false, armed: null, conflict: [] }) })
   }
 
   return {
@@ -133,7 +195,10 @@ export function createMidi(
     /** `request`: navigator.requestMIDIAccess, called here only, on the user's click (it asks for permission). */
     async start(request: () => Promise<Access>) {
       try {
-        access = await request()
+        if (access) return
+        const next = await request()
+        if (access) return
+        access = next
       } catch (e) {
         return set({ error: (e as Error)?.name === 'NotAllowedError' ? 'MIDI blocked: allow it in the address bar' : 'no Web MIDI in this browser' })
       }
@@ -142,21 +207,22 @@ export function createMidi(
     },
     stop() {
       if (access) access.onstatechange = null
-      access?.inputs.forEach((i) => {
+      ports.forEach((i) => {
         i.onmidimessage = null
         void i.close?.() // frees the device for other apps (a Windows port is exclusive)
       })
+      ports.clear()
       access = null
-      set({ on: false, inputs: [], learn: false, armed: null })
+      set({ conflict: [], error: null, on: false, inputs: [], learn: false, armed: null })
     },
     /** The store's mappings again (library.ts restores the dev mirror's after a browser data wipe, at load). */
-    load: () => set({ maps: mappingsOf(store.load()) }),
+    load: () => set({ ...bindings(mappingsOf(store.load())), learn: false, armed: null }),
     setLearn(learn: boolean) {
-      if (!learn || ready()) set({ learn, armed: null })
+      if (!learn || ready()) set({ learn, armed: null, error: null, conflict: [] })
     },
     /** Learn mode: `t` waits for the next control; the armed one again cancels. */
     arm(t: Target) {
-      if (ready() && state.learn) set({ armed: state.armed && targetId(state.armed) === targetId(t) ? null : t })
+      if (ready() && state.learn && target(t)) set({ conflict: [], error: null, armed: state.armed && targetId(state.armed) === targetId(t) ? null : t })
     },
     remove(i: number) {
       save(state.maps.filter((_, j) => j !== i))
@@ -164,6 +230,6 @@ export function createMidi(
     clear() {
       save([])
     },
-    message,
+    message, press,
   }
 }

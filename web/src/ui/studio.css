@@ -219,3 +219,75 @@
   .st-air { font-size: 12px }
   .st-transport button { padding-inline: 7px }
 }
+
+/* The pads share one bank with the small live strip. */
+.st-banks, .st-pad-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
+.pop-set .st-banks { gap: 3px }
+.pop-set .st-banks button { min-width: 0; padding: 3px; font-size: 12px }
+.studio[data-pane=pads] {
+  grid-template:
+    'head head' auto
+    'warn warn' auto
+    'screen pads' minmax(0, 1fr)
+    'program pads' auto
+    / minmax(0, 1fr) clamp(454px, 42vw, 720px);
+}
+.studio[data-pane=pads] > :is(nav,aside,.st-rows) { display: none }
+.studio[data-pane=pads] > header h1 { margin-right: auto }
+.st-pads {
+  grid-area: pads;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(344px, 1fr) auto;
+  padding: 14px;
+  gap: 8px;
+  overflow-y: auto;
+  border-left: var(--edge);
+  background: #131518;
+}
+.st-pads .st-flex > strong { margin-right: auto; color: var(--accent); font-size: 14px }
+.st-pads .st-flex button, .st-assignments button { flex: none }
+.st-pad-info { color: var(--quiet); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere }
+.st-pads .err { color: var(--accent) }
+.st-pads small { color: var(--quiet); font-size: 11px; font-weight: 450 }
+.st-pads .st-banks button { flex-direction: column; padding: 7px 3px; gap: 3px }
+.st-pads .st-pad-grid button {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: 1fr auto auto 1fr;
+  justify-items: stretch;
+  text-align: left;
+  gap: 1px;
+  padding: 8px 10px;
+  background: #24282d;
+}
+.st-pad-grid b { align-self: start; font-size: 15px; color: var(--mint) }
+.st-pad-grid small { align-self: end }
+.st-pad-grid span { color: var(--quiet); font-weight: 450; font-size: 12px }
+.st-pads .st-pad-grid :disabled { background: #191c20; border-color: #2b3035 }
+.st-pad-grid :disabled b { color: var(--quiet) }
+.st-pads .st-pad-grid [aria-current=true] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent) }
+.st-pad-grid [aria-current=true] b { color: var(--accent) }
+.st-pads .st-pad-grid [aria-pressed=true] { background: #1d3a33; border-color: var(--mint) }
+.st-assignments { max-height: 16vh; overflow: auto }
+.st-assignments .map { display: flex; justify-content: space-between; gap: 4px; align-items: center; border-top: var(--edge); padding: 4px 0 }
+@media (width < 850px) {
+  .studio[data-pane=pads] {
+    grid-template:
+      'head' auto
+      'warn' auto
+      'screen' minmax(100px, 1fr)
+      'program' auto
+      'pads' minmax(0, min(65vh, 540px))
+      / minmax(0, 1fr);
+  }
+  .studio > header button:has(.ico-grid) { order: -1 }
+  .studio[data-pane=pads] > header button { order: -1; margin-left: 0 }
+  .st-pads { gap: 4px; padding: 6px; grid-template-rows: auto auto auto minmax(272px, 1fr) auto; font-size: 12px }
+  .st-pads .st-flex, .st-pad-grid, .st-banks { gap: 4px }
+  .st-pads .st-flex { flex-wrap: wrap }
+  .st-pads .st-flex > strong { width: 100%; font-size: 12px }
+  .st-pads .st-flex button { padding: 3px 8px; min-height: 28px }
+  .st-pads .st-banks button, .st-pads .st-pad-grid button { padding: 4px }
+  .st-pad-grid b { font-size: 13px }
+  .st-pad-grid span { font-size: 11px }
+}

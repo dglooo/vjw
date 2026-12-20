@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 SB-TC and ST-C31** Matrix coverage confirmed. c43a57e integrates banked MIDI with 1794 tests and build exit 0, pads-ui-1 verified synthetic Learn, 1/16/17/64 and blocked actions. Prior VS3 expectation corrected to distinguish exclusive Learn and all normal CC writes. Next SB1.1, recording and performance tests.
+- **2026-12-20 SB-P → SB-TC** builder_plan five steps with SB1.1 storage independent, SB1.2 and SB1.3 disjoint, then integrated rendering and UI. builder_matrix rechecking coverage. 906667e failed old VS3 CC test at midi.test.ts:272. Lead returned to studio_pads.
+- **2026-12-20 SB-T → SB-P** builder_matrix supplied 12 checks. builder_plan (Astra high) planning ST-D2 A integration and independent storage/render seams. Correct SB-T1 acceptance wording during coverage.
+- **2026-12-20 SB-T** builder_matrix (Luna low) preparing independent coverage of SB-D2 A and B1–3 with C1–9. studio_pads continuing separately.
 - **2026-12-20 SB-PICK** SB-SK2 cleared C1–9 at design level, no spike. Lead PICKS SB-D2 variant A. One compound row, one pad, copy on insert, existing stage, transient adjustments, camera follows global switch or hides. Software workflow around existing art, Grid/portrait modes are Tier S user-requested adjustments. Keep runtime verification. Sent updated Studio editing screen.
 - **2026-12-20 ST-C31 + SB-SK2** studio_pads (Astra high) implementing 4×16 MIDI from 612d5c5. SB-D2 addressed all 9 findings with monotone transport, camera inherit/hide and protected photo. builder_challenge rechecking responses.
 - **2026-12-20 CP2 verified** Draft 918ce5f lint, typecheck, 1788 tests, build, draft-ui-4 passed. Studio-8.json sent to user. WAV switches, copy and 186 bars at draft-ui-3. Next pads and final isolated rehearsal. Temporary screen send timed out, use newer screenshot.
@@ -39,12 +43,16 @@
 - **2026-12-20 ST-SK** studio_design proposes A with local draft, copy for live edits, one display and explicit rehearsal. studio_challenge (Astra high) reviewing §§1–6 including MIDI safety. Quick menu retains its live edits.
 - **2026-12-20 ST-R** studio_map confirmed real tile/stage path, Hold conflicts, Set object identity, MIDI owner and mirror isolation. Stop restores playlist automation but does not rewind exact parameters. Added opt-in Studio-8 rehearsal data to exercise eight distinct scenes and 96 bars.
 - **2026-12-20 Studio S2** studio_design (Astra high) started on the map findings and existing Set + MIDI reports. Goal is one renderer with safe browse, edited and playing states distinct. Review ST-R details before final design.
-- **2026-12-20 Studio baseline** 86aec0d. Lead lint, typecheck and 1,760 tests exit 0 in scratchpad/studio/base. Isolated before/ set.mjs exit 0, 431 control draws p95 interval 16.8 ms and two WAV switches at 18.333 and 44.875 s. Sent 1280 reference. S1 interim live jumps are tied to exact cue objects. Do not reuse mutating library clicks when browsing.
-- **2026-12-20 Studio S1** studio_map (Sol high) mapping code and donors for R1–4, including preview and banked actions. Lead checking existing Set rehearsal, dev server, baseline and data safety.
-- **2026-12-20 Studio S0** User approved standalone Studio. R1–4 include scene selection, sequence authoring, explicit rehearsal, Set launch and 4×16 MIDI positions. Preserve current user data, no hardware calls in QA. Tier 3 software only. Baseline 86aec0d.
-- **2026-12-20 CLOSED — Live controls at d1202d7** local master tag live-controls-1. Stored operator records unchanged. Delivered M pin clip, Start-4, guide and analysis. lead harnesses and independent QA complete. Next when requested: separate Studio for arranging and auditioning scenes, then per-bank MIDI launches. Rehearse optional Return on a physical desk before wider use. Dev server localhost:5173. No remote push.
 
 ## TAIL
+
+- **2026-12-20 Studio baseline** 86aec0d. Lead lint, typecheck and 1,760 tests exit 0 in scratchpad/studio/base. Isolated before/ set.mjs exit 0, 431 control draws p95 interval 16.8 ms and two WAV switches at 18.333 and 44.875 s. Sent 1280 reference. S1 interim live jumps are tied to exact cue objects. Do not reuse mutating library clicks when browsing.
+
+- **2026-12-20 Studio S1** studio_map (Sol high) mapping code and donors for R1–4, including preview and banked actions. Lead checking existing Set rehearsal, dev server, baseline and data safety.
+
+- **2026-12-20 Studio S0** User approved standalone Studio. R1–4 include scene selection, sequence authoring, explicit rehearsal, Set launch and 4×16 MIDI positions. Preserve current user data, no hardware calls in QA. Tier 3 software only. Baseline 86aec0d.
+
+- **2026-12-20 CLOSED — Live controls at d1202d7** local master tag live-controls-1. Stored operator records unchanged. Delivered M pin clip, Start-4, guide and analysis. lead harnesses and independent QA complete. Next when requested: separate Studio for arranging and auditioning scenes, then per-bank MIDI launches. Rehearse optional Return on a physical desk before wider use. Dev server localhost:5173. No remote push.
 
 - **2026-12-20 S6 PASS (local)** live_acceptance reviewed LC-T1–12 at d1202d7. No local blocker. LC-I1 gain/phase sensitivity and LC-I2 delayed native confirmations remain. live_russian guide rehearsal + print-only polish live-book-1 delivered after review of 10 pages. Stored both Russian PDFs and demo Set. Cold start and individual entry frames in hardening ledger.
 

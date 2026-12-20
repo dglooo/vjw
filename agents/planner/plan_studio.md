@@ -91,7 +91,11 @@ Use aligned position, scene, variant and duration. Mark mint «Выбрано»,
 
 Vitest T5–6 in `setlist.test.ts` cover duplicate names, stale key after move, no-op, selection, links, dirty conflicts, copy safety and lossless round trip. **draft.mjs** checks T1–4, T17 from empty to Save/reopen, duplicate, drag and keyboard move, invalid input, quick edit conflict, rehearsal, Return, dirty copy during playback, Take and Stop. Compare running identity, elapsed and queue on unrelated writes.
 
-### §6 [ ] S3.1 · Banks, Learn and performance
+### §6 [x] S3.1 · Banks, Learn and performance
+
+Lead integrated a3a0b9a + c43a57e. scratchpad/studio/pads-c43a57e gates and build exit 0, 1794 tests. pads-ui-1 exit 0 on synthetic ports for A1, A16, B1, D16, conflict, focused fields, disabled and disconnected paths. Camera and recording check remains in §7.
+
+**Changed during implementation:** The old C7e fixture dispatched legacy CC during Learn. The new exclusive Learn contract now asserts that it is silent, then verifies all four existing parameter writes and their exact targets outside Learn.
 Invoke the `ponytail` skill (full) before writing code. Requires CP2. ST-R §4 and ST-D2 §6. Extend `midi.ts`, `ui/Midi.tsx`, `ui/Studio.tsx` and compact selector in `ui/SetList.tsx`. Reuse the single input owner and S2.1. Supply concise Russian instructions at repo `docs/Studio.md` including opt-in import, draft loss on reload, live rehearsal effects, return, copy, pad numbering, Learn, conflicts and Note Repeat off.
 
 Accept note-only pad 0–15 and bank 0–3. On load/reload check the full collection before exclusions, collapse identical pairs and disable every new pair conflicting by tuple or target. Preserve legacy key, param, CC and ordering. No rewrite on load. Show disabled conflicts and both assignments. Require explicit «Отвязать» before conflicting «Назначить» in either direction. Learn names target and tuple, consumes one compatible message exclusively and suppresses dispatch. Same pair is idempotent. Cancel on Escape, close, mode change and disconnect. No defaults or permission before «Подключить MIDI». Detach stale handlers. Verify current connected port on delivery. Share tuples across ports. No reconnect launches.

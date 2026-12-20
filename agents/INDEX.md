@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_scene_builder.md` — Single-scene composition checkpoints, interfaces, evidence and gate record, 2026-12-20.
+
+- `agents/test-architect/tests_scene_builder.md` — Builder tests SB-T1–12 and coverage review, 2026-12-20.
+
 - `agents/architecture-skeptic/challenge_scene_builder.md` — Single-scene architecture risks, mitigation and recheck, 2026-12-20.
 - `agents/system-designer/design_scene_builder.md` — Compound cue design and renderer, timing and library contract, 2026-12-20.
 
