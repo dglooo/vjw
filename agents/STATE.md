@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 CP1 verified** builder_render 771a8a5 + 94873ec, 1828 tests + build. sb-render-2 exit 0 over 4744 samples including 2 drops and 4 additional sources, no photo drift, warm p95 1.9ms, controlled overlay and manual veto. Earlier TS duplicate and probe-only hoist corrected. Next SB2.1.
+- **2026-12-20 SB-CAP verified** sb-capture-1 imported docs/Studio-64.json and recorded H264/AAC, eyes at 0/22.016/32.999 and Wisp at 43.965s. Shared MP4 excerpt. builder_capture investigating first Wisp 89/147ms PTS gaps using ignored probe only.
+- **2026-12-20 SB-CAP probe** Prepared capture and observer-compatible copies under work/studio-capture/scratchpad/studio-check/regress. Await SB1.4 for actual recording and legacy replays. SB1.4 pure helpers programFrame.ts and type-only Treatment.check approved. No per-frame revalidation.
+- **2026-12-20 SB-CAP** builder_capture (Sol high), isolated ignored playback and export probe §6a. Example 32 bars SLIT II and 32 Wisp. No content writes on user machine. Lead to run on integrated tree.
+- **2026-12-20 SB1.4** builder_render (Astra high) wiring scoped program drawing at 8f7bbd6. profile-a3 exit 0, 39 monitor updates, zero unchanged editor redraws, 0.9–1 ms p95. One unrelated 100ms interval during commit. Prepare independent recording check.
 - **2026-12-20 SB1.3 verified** 3a3a51d + 7c85c99. 1822 + sb-looks-1 passed. 72px Grid spacing and exact photo hold/return, CPU draw p95 0.4ms across 60. Sent real isolated Phaser frame. studio_draft fixed ignored profiler scope. Next SB1.4 scoped drawing.
 - **2026-12-20 SB1.2 verified** builder_clock d407218 integrated 6b4ecf0 1818 tests plus sb-clock-2. 172 sources and 168 preset choices accepted, 0 rejected. sb-clock-1 probe counted mocked device enumeration, now correctly split from capture.
 - **2026-12-20 SB1.3 preflight** builder_looks 7c85c99, typecheck + 28 tests and sb-looks-early passed. 72px grid and pixel-identical photo return. studio_draft resumed ignored profile fix. Next integrate SB1.3, then SB1.4.
@@ -38,13 +43,17 @@
 - **2026-12-20 S1.1 verified** studio_writer cdce51c. Lint, typecheck, 1765 tests passed. writer-ui-1 exit 0, delayed hydration, local storage rejection during independent active performance retained identities and armed index, retry OK. API library.ready/status/loadError/validateSet agreed.
 - **2026-12-20 S1.2 branch ready** studio_director delivered 5b289b9 exact Take + preset guards, matching by path/ref/definition and preset identity. director-probe-dev2 in isolated Chrome passed. S1.1 cdce51c compile fix under lead gates, next serial merges.
 - **2026-12-20 S1 provisional** lead targeted 85 director, 69 storage/MIDI green. director-probe-dev2 on 5b289b9 verifies one winner + Stop. writer-da2d5a2 failed TS18046 after latest library change, integration aborted. Correction and full gates pending.
-- **2026-12-20 S1.1 RED** 8770acf + writer-red/test.diff. `npm test -- src/library.test.ts src/midi.test.ts -t ST-T` exit 1 including 3 premature actions and JSON throw. Separate isolated copy of 3 existing Sets (12 rows) prepared for compatibility rehearsal, signatures in scratchpad/studio/.
-- **2026-12-20 S1.2 RED** 8770acf + director-red/test.diff. Lead `npm test -- src/director.test.ts -t "Studio T10"` exit 1. Both pending-step-on-Stop and removed/restored jump target regressions reproduced, studio_director implementing fix.
-- **2026-12-20 S1.1/S1.2** studio_writer (Astra high) implementing readiness + transaction gates and studio_director (Astra high) implementing exact Take + effective preset identity. Worktrees from 8770acf independent. Lead runs gates and serial merges, writer then director.
-- **2026-12-20 ST-TC** COVERED per tests_studio.md §3 for R1–4, C1–9 and all six steps. No physical rig results. Proceed with two independent writers in separate worktrees, serial merges.
-- **2026-12-20 ST-P → ST-TC** Plan S1.1–S3.1 ready, first two disjoint. studio_matrix rechecking coverage. Plan names writer, director, program, studio-perf and studio probes.
 
 ## TAIL
+
+- **2026-12-20 S1.1 RED** 8770acf + writer-red/test.diff. `npm test -- src/library.test.ts src/midi.test.ts -t ST-T` exit 1 including 3 premature actions and JSON throw. Separate isolated copy of 3 existing Sets (12 rows) prepared for compatibility rehearsal, signatures in scratchpad/studio/.
+- **2026-12-20 S1.2 RED** 8770acf + director-red/test.diff. Lead `npm test -- src/director.test.ts -t "Studio T10"` exit 1. Both pending-step-on-Stop and removed/restored jump target regressions reproduced, studio_director implementing fix.
+
+- **2026-12-20 S1.1/S1.2** studio_writer (Astra high) implementing readiness + transaction gates and studio_director (Astra high) implementing exact Take + effective preset identity. Worktrees from 8770acf independent. Lead runs gates and serial merges, writer then director.
+
+- **2026-12-20 ST-TC** COVERED per tests_studio.md §3 for R1–4, C1–9 and all six steps. No physical rig results. Proceed with two independent writers in separate worktrees, serial merges.
+
+- **2026-12-20 ST-P → ST-TC** Plan S1.1–S3.1 ready, first two disjoint. studio_matrix rechecking coverage. Plan names writer, director, program, studio-perf and studio probes.
 
 - **2026-12-20 ST-T → ST-P** Matrix T1–17 ready. studio_plan (Astra high) planning A from ST-D2. Lead to run functional/visual checks and all gates. Cross-check fixture timing for T4.
 

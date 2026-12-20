@@ -3,6 +3,8 @@ import { createSettings } from './audio/settings'
 import { ZERO_SYNC } from './audio/sync'
 import { createDirector } from './director'
 import { createProgram } from './program'
+import { programFrame, postEpoch } from './programFrame'
+import { admitOnset, postFor } from './gl/post'
 import type { Cue, SetList } from './setlist'
 import { store } from './store'
 
@@ -34,7 +36,14 @@ function setup() {
     p.afterUpdate(cue)
     if (cue && director.switches() !== before) p.switches(cue.of, settings, text)
   }
-  return { p, library, director, saved, a, b, missing, blocked, guard, presets, update, settings, text, disk }
+  const frame = programFrame()
+  function draw(t: number) {
+    const shot = director.update(t, ZERO_SYNC)
+    const cue = director.cue(), previous = p.treatment()
+    p.afterUpdate(cue)
+    return frame.step(shot, cue, director.switches(), p.treatment(), previous, p.cues())
+  }
+  return { frame, draw, p, library, director, saved, a, b, missing, blocked, guard, presets, update, settings, text, disk }
 }
 
 test('Studio T8 commands before hydration never arm or replay', () => {
@@ -181,4 +190,60 @@ test('Studio T8–9,14 pad Take resolves the authored index and rechecks presets
   expect(director.cue()?.authoredIndex).toBe(2)
   p.stop()
   expect(p.takePosition(1)).toBeTruthy()
+})
+
+test('SB-T6 one compound position, outgoing treatment survives only its own fade, Stop clears both', () => {
+  const { frame, draw, p, director, saved, a, b } = setup()
+  a.bars = b.bars = 4
+  delete b.preset
+  a.composition = b.composition = { name: '2 + 2', fragments: [{ bars: 2 }, { bars: 2, mask: 'Grid' }] }
+  expect(p.start(saved)).toBeNull()
+  expect(draw(0)?.ordinal).toBe(0)
+  const first = draw(3.5)
+  expect(first?.ordinal).toBe(1)
+  expect(p.take(saved, b)).toBeNull()
+  const second = draw(3.6)
+  expect(second?.local).toBe(0)
+  expect(frame.outgoing).toBe(first)
+  expect(draw(3.7)).toBe(second)
+  director.prev()
+  expect(draw(3.8)?.entry.cue).toBe(a)
+  expect(frame.outgoing).toBe(second)
+  p.stop()
+  expect(draw(3.9)).toBeUndefined()
+  expect(frame.outgoing).toBeUndefined()
+})
+
+test('SB-T11 invalidation during a fade releases the old source, same-scene cut suspends the new one', () => {
+  const { frame, draw, p, director, saved, a, b, presets } = setup()
+  a.bars = b.bars = 4
+  delete b.preset
+  a.composition = b.composition = { name: '4', fragments: [{ bars: 4, camera: 'hide' }] }
+  expect(p.start(saved)).toBeNull()
+  const first = draw(0)!
+  expect(first.entry).toBeTruthy()
+  expect(p.take(saved, b)).toBeNull()
+  draw(.1)
+  expect(frame.outgoing).toBe(first)
+  first.entry.check = () => presets.has('named')
+  presets.clear()
+  frame.invalidate()
+  expect(draw(.2)?.entry.cue).toBe(b)
+  expect(frame.outgoing).toBeUndefined()
+  director.cut(b.scene)
+  expect(draw(.3)).toBeUndefined()
+})
+
+test('SB-T11 a photo fire 10 ms before release expires even with a full stage budget', () => {
+  const budget = [9.3, 9.6, 9.9]
+  expect(admitOnset(budget, 10)).toBe(false)
+  let epoch = postEpoch(9.99, 10, true, true)
+  expect(epoch).toBe(-Infinity)
+  for (const t of [10.01, 10.2, 10.7]) {
+    epoch = postEpoch(epoch, t, false, false)
+    expect(postFor(.7, t - epoch, 0, 120, 1).flash).toBe(0)
+  }
+  expect(admitOnset(budget, 11)).toBe(true)
+  epoch = postEpoch(epoch, 11, true, false)
+  expect(postFor(0, 11 - epoch, 0, 120, 1).flash).toBeGreaterThan(0)
 })

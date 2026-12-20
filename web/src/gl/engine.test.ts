@@ -185,3 +185,20 @@ test('T7,T8 FX alone uses one stage draw, a common ramp through interruptions, t
     for (let i = 0; i < 22; i++) stageMask.step(.05, 120, 0, 40 + i, [])
   }
 })
+
+test('SB-T6 the final program forwards exactly one scoped look per branch through a fade and interruption', () => {
+  const original = scenes.live
+  const draws: unknown[] = []
+  scenes.live = id => ({ render: (...args: Parameters<Live['render']>) => draws.push([id, args[3]]) }) as unknown as Live
+  const a = { ordinal: 0 } as NonNullable<Parameters<Live['render']>[3]>
+  const b = { ordinal: 2 } as typeof a
+  try {
+    render(CASES.rest[0], f, {}, null, REST, a)
+    render(CASES.fade[0], f, {}, null, REST, b, a)
+    render({ from: 'to', to: 'other', mix: .15 }, f, {}, null, REST, undefined, b)
+    render({ from: 'other', to: null, mix: 0 }, f, {}, null, REST)
+    expect(draws).toEqual([['from', a], ['from', a], ['to', b], ['to', b], ['other', undefined], ['other', undefined]])
+  } finally {
+    scenes.live = original
+  }
+})

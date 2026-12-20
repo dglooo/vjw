@@ -3,7 +3,7 @@
 // bits and frees the old, dispose leaves no claim; a bound bool's level hysteresis is .1 on a points source, 0 else.
 // The stub catalog holds one generator, t/gate, with a bool input `on`.
 import { expect, test, vi } from 'vitest'
-import type { Binding } from '../bind'
+import { analysis, type Binding } from '../bind'
 import { FACE, HANDS, need, setPoints } from '../camera/users'
 import type { SceneDoc } from '../doc'
 import type { FrameInput } from '../frame'
@@ -11,7 +11,10 @@ import type { Target } from './engine'
 import { beatClock, motion, Pattern } from '../scenes/liveMotion'
 import { liveMasks, wall } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
-import { docs, live } from './live'
+import { docs, live, tile } from './live'
+import type { ProgramClip } from '../programFrame'
+import type { NativeDef } from './scene'
+import type { Value } from '../fx/types'
 import { catalog } from '../fx/catalog'
 import { slitVisionII } from '../scenes/slitVision'
 
@@ -186,5 +189,70 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
     for (const id of ids) docs.delete(id)
     catalog.delete(slitVisionII.id)
     globalThis.Image = image
+  }
+})
+
+test('SB-T11 a thrown program draw restores vector identity, rests and reused frame. Glide continues under a partial look', () => {
+  let uniforms!: Readonly<Record<string, Value>>, frame!: FrameInput
+  const seen: unknown[] = []
+  let fail = false
+  const def: NativeDef = {
+    ...slitVisionII,
+    create: () => ({
+      draw(f, v) {
+        uniforms = v
+        frame = f
+        seen.push([f.portrait, f.portraitBars, v.zoom, v.gazeMode, v.ink])
+        if (fail) throw Error('draw')
+      },
+    }),
+  }
+  catalog.set(def.id, def)
+  const baseline = { zoom: 1, gazeMode: 3, ink: [.2, .4, .6, 1] }
+  const gen = { ref: def.id, values: baseline, bind: { 'ink.0': b('bass') } }
+  const doc: SceneDoc = { id: 'builtin:slit-vision-ii', v: 1, name: 'test', star: false,
+    layers: [{ gen, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] }
+  docs.set(doc.id, doc)
+  const scene = live(doc.id), preview = tile(doc, 8, 8)
+  const path = { layer: 0, node: 'gen' } as const
+  const clips = [{ ...baseline, gazeMode: 2, ink: [.7, .4, .6, 1] }, baseline]
+  const clip: ProgramClip = {
+    entry: { cue: { scene: doc.id, bars: 2 }, switches: 1, check: () => true, target: { path, ref: def.id, def, baseline, clips } },
+    ordinal: 0, local: .25, fragment: { portrait: 'phrase', bars: 1 },
+  }
+  const out = { attachments: [{}], width: 8, height: 8 } as unknown as Target
+  const f = { time: 1, dt: .02, onsets: [] } as unknown as FrameInput
+  try {
+    analysis.off = true
+    scene.render(f, {}, out)
+    const original = uniforms.ink
+    scene.glide(path, { zoom: 1.6 })
+    fail = true
+    expect(() => scene.render(f, {}, out, clip)).toThrow('draw')
+    expect(seen.at(-1)).toEqual(['phrase', .25, 1, 2, clips[0].ink])
+    expect(uniforms.ink).toBe(original)
+    expect(uniforms.gazeMode).toBe(3)
+    expect([frame.portrait, frame.portraitBars]).toEqual([undefined, undefined])
+    fail = false
+    f.time = 2
+    scene.render(f, {}, out, { ...clip, ordinal: 1, fragment: { bars: 1 } })
+    expect(seen.at(-1)).toEqual([undefined, undefined, 1, 3, baseline.ink])
+    analysis.off = false
+    scene.render(f, { bass: .8 }, out, clip)
+    expect(seen.at(-1)).toEqual(['phrase', .25, 1, 2, [.8, .4, .6, 1]])
+    expect(clips[0].ink[0]).toBe(.7)
+    analysis.off = true
+    f.time = 3
+    scene.render(f, {}, out)
+    expect(seen.at(-1)).toEqual([undefined, undefined, 1.6, 3, baseline.ink])
+    preview.render(f, {}, out, clip)
+    expect(seen.at(-1)).toEqual([undefined, undefined, 1, 3, baseline.ink])
+    expect(gen.values.zoom).toBe(1)
+  } finally {
+    analysis.off = false
+    preview.dispose()
+    scene.dispose()
+    docs.delete(doc.id)
+    catalog.delete(def.id)
   }
 })

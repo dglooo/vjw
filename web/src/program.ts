@@ -11,7 +11,7 @@ const missing = 'Строка недоступна. Проверьте сцен�
 const invalid = 'Проверьте сцену и выберите доступный пресет заново.'
 const fallback = 'Составная сцена недоступна. Оставлен исходный вид. Проверьте сцену и пресеты.'
 
-interface Treatment { cue: Cue; switches: number; target?: ClipTarget }
+export interface Treatment { cue: Cue; switches: number; target?: ClipTarget; check: CueGuard }
 
 /** The quick menu can rearm an edited Set. Studio commands pin the saved objects until entry. */
 export function createProgram(director: Director, library: { ready(): boolean; sets(): readonly SetList[] },
@@ -19,7 +19,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   let armed: readonly Cue[] | null = null
   let rehearsal: Cue | null = null
   let audio: AudioSettings | null = null
-  let active: (Treatment & { check: CueGuard; revision: number }) | null = null
+  let active: (Treatment & { revision: number }) | null = null
   let entered = -1
 
   function running() {

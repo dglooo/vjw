@@ -65,7 +65,9 @@ Add Grid to maskModes, actual shape resolution and final pass with equal pixel p
 
 Vitest **SB-T4,6,11** in portrait motion, stageMask and engine tests for first sample, repeat, legacy held edge, shape, pin and saturated budget. **sb-looks.mjs** draws real SLIT II with probe-only native frame inputs and actual final mask, compares static plate, moving repeats without drop and two-axis edge periodicity. Check old geometry and legacy modes. Evidence limited to components until §4.
 
-### §4 [ ] SB1.4 · Program rendering and release
+### §4 [x] SB1.4 · Program rendering and release
+8f7bbd6 + 94873ec. render-771a8a5 stopped on duplicate identifier, fixed. render-94873ec gates and build exit 0 (1828 tests). sb-render-1 probe hoisting fixed. sb-render-2 exit 0 through 4744 frames, 2 detected drops, one entry, zero photo changes under drop or on return, no post leak, warm p95 1.9 ms. Verified guard fallback, VS2, both VS3 paths, MilkDrop and synthetic camera. Approved programFrame.ts for pure helpers and exposing Treatment.check for outgoing branch only.
+
 Invoke the `ponytail` skill (full) before writing code. Requires integrated §§2–3. Own `app.ts`, `gl/live.ts`, `camera/overlay.ts` plus forwarding through `gl/engine.ts` and matching tests. SB-D2 §§5–7 and SB-R §§3–4.
 
 Resolve once after Director.update before lightFrame using real entry, exact cue object, switches(), ordinal, unsuspended state and incoming scene. Match §2 guards on automatic entry and source edits too. Cache detached eligible baseline at entry and per-clip overlays from it. No bank keeps configured source. Never apply through editor, undo, presetDue or rebuild. Forward to matching program branch through both timer paths and GPU wrapper. During fade keep outgoing last patch on its branch alone. Release on interruption, invalidation, suspension, Stop, disarm or disposal.
@@ -111,7 +113,13 @@ Lead fills statuses with actual evidence paths, SHA, commands and exit codes whe
 | S2 skeptic and pick | PASS | architecture-skeptic, lead | challenge_scene_builder.md §4, STATE SB-PICK | — |
 | S3 spike and user | N/A | lead | Existing scene controls, no requested technical spike | — |
 | S4 coverage | PASS | test-architect | tests_scene_builder.md §3 | — |
-| S5 CP1 | UNKNOWN | lead | §§1–4 | — |
+| S5 CP1 | PASS | lead | §§1–4, sb-render-2, sb-capture-1 | — |
 | S5 CP2 | UNKNOWN | lead | §5 | — |
 | S6 gates and AV QA | UNKNOWN | lead, tester | §6 | — |
 | S7 user | N/A | lead | Software scope and Tier S updates to existing controls, share real screenshots | — |
+
+### §6a · Isolated playback recording
+
+In parallel with SB1.4, prepare an ignored probe only. Consume the public §1–2 APIs to play the same eyes example over two.wav with the existing recorder, without native or product edits. Capture one real MP4 and timing evidence, and verify a small, importable demonstration Set with the eyes and VS3 Wisp. Use the existing safe presets and stage FX on the Wisp row. The lead runs this on the integrated tree. No extra product code or merge. No audio in git.
+
+sb-capture-1 on render-94873ec staged web tree, exit 0, validated import at docs/Studio-64.json. Recorded H264 + AAC 1280×720 50.28s with two.wav at 174 BPM. Entries in seconds 0 / 22.016 / 32.999 / 43.965. Sent proof excerpt Eyes-Wisp.mp4. Decoded timestamps show two intervals over 40 ms at first Wisp transition (89 and 147 ms at 44.04/44.19 s, capture-pts). Follow up cold and repeat with sb-wisp.mjs.
