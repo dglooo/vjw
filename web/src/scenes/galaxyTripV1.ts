@@ -76,6 +76,8 @@ void main(){
 
 const STAR = LENS + `
 ${RANDOM}
+out vec2 vUv;
+out vec3 vColor;
 // Stars emerge from the rim. Perspective straightens their paths as they pass the eye.
 vec3 spray(float t,vec3 n,float launch){
   float z = .18+3.6*t*t;
