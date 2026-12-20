@@ -235,7 +235,7 @@ function fold(inputs: readonly Input[], row: (x: Input) => ReactNode, own: boole
 /** A node's inputs as controls by their type (design E3); images and audio have none. */
 export function Fx({ path, n, onRemove }: { path: NodePath; n: NodeDoc; onRemove?: () => void }) {
   const def = defOf(n)
-  const own = n.ref.startsWith('native/') || n.ref === finish.id
+  const own = n.ref.startsWith('native/') || n.ref.startsWith('own/') || n.ref === finish.id
   const v: Record<string, Value> = def ? { ...defaults(def), ...n.values } : {}
   return (
     <div className="node">
@@ -446,19 +446,21 @@ export function LayerHead({ i, l, n, children }: { i: number; l: LayerDoc; n: nu
         {i + 1} · {l.name && `${l.name} · `}
         {defOf(l.gen)?.name ?? l.gen.ref}
       </span>
-      <select aria-label="Смешивание слоя" defaultValue={l.blend} onChange={(e) => panel.setBlend(i, e.target.value as Blend)}>
-        {BLENDS.map((b) => <option key={b} value={b}>{BLEND_LABELS[b]}</option>)}
-      </select>
-      <select aria-label="Маска слоя" defaultValue={l.mask ?? ''} onChange={(e) => panel.setMask(i, (e.target.value || undefined) as MaskMode | undefined)}>
-        <option value="">Без маски</option>
-        <option value="person">Человек</option>
-        <option value="background">Фон</option>
-      </select>
-      {children}
-      {n > 1 && (
-        <button className="x" aria-label="Удалить слой" onClick={() => panel.removeLayer(i)}>
-          ×
-        </button>
+      <div className="layer-pickers">
+        <select aria-label="Смешивание слоя" defaultValue={l.blend} onChange={(e) => panel.setBlend(i, e.target.value as Blend)}>
+          {BLENDS.map((b) => <option key={b} value={b}>{BLEND_LABELS[b]}</option>)}
+        </select>
+        <select aria-label="Маска слоя" defaultValue={l.mask ?? ''} onChange={(e) => panel.setMask(i, (e.target.value || undefined) as MaskMode | undefined)}>
+          <option value="">Без маски</option>
+          <option value="person">Человек</option>
+          <option value="background">Фон</option>
+        </select>
+      </div>
+      {(children || n > 1) && (
+        <div className="layer-actions">
+          {children}
+          {n > 1 && <button className="x" aria-label="Удалить слой" onClick={() => panel.removeLayer(i)}>×</button>}
+        </div>
       )}
     </div>
   )

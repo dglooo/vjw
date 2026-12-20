@@ -600,6 +600,7 @@ function Open({ id }: { id: SceneId }) {
             </select>
           )}
           <select
+            className="examples"
             aria-label="Загрузить пример шейдера"
             value=""
             onChange={(e) => void load(MODES.get(e.target.value) ?? EXAMPLES.get(e.target.value)!, 'user')}

@@ -164,6 +164,7 @@
 }
 :is(.panel, .stack) header > .gpu {
   margin-left: auto;
+  white-space: nowrap;
 }
 :is(.panel, .stack) header form {
   display: flex;
@@ -278,9 +279,25 @@
   gap: 8px;
   min-height: 24px;
 }
+.layer > .head {
+  flex-wrap: wrap;
+}
 .layer > .head > span {
+  flex-basis: 100%;
   font-size: 11px;
   opacity: 0.8;
+}
+.layer-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1 0 200px;
+  min-width: 0;
+  gap: 8px;
+}
+.layer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .node > .head {
   margin-top: 6px;
@@ -419,7 +436,7 @@
 /* A binding's controls, under its row: source (+ shape), then labelled sliders. */
 .bind {
   display: grid;
-  grid-template-columns: 52px 1fr;
+  grid-template-columns: 90px minmax(0, 1fr);
   align-items: center;
   gap: 2px 8px;
   margin: 2px 0 6px 4px;
@@ -433,11 +450,15 @@
 .bind > .src {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 2px;
 }
 .bind > .src > select {
   flex: 1;
+}
+.bind > .src:has(> select ~ select) > meter {
+  flex-basis: 100%;
 }
 /* The auto-style hint (S6.3): where the active preset's map sends this row's source. */
 .bind > .src > .hint {
@@ -512,14 +533,6 @@
   grid-template-columns: 98px minmax(0, 1fr) 12px;
 }
 
-.bind {
-  grid-template-columns: 75px minmax(0, 1fr);
-}
-
-.bind > .src {
-  flex-wrap: wrap;
-}
-
 .presets header .name {
   min-width: 0;
   overflow: hidden;
@@ -529,6 +542,14 @@
 
 .presets header button {
   flex-shrink: 0;
+}
+
+.panel > header {
+  flex-wrap: wrap;
+}
+
+.panel > header > button {
+  white-space: nowrap;
 }
 
 .panel > select {
