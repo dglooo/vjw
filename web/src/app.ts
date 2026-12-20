@@ -272,7 +272,7 @@ let vHeld = false
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
 addEventListener('blur', () => { vHeld = false })
 addEventListener('keydown', (e) => {
-  if (waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (tiles.inStudio() || waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.isComposing || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return
   // Nothing cuts away from the edited scene (2b S1): on the editor screens only L, G and Esc
@@ -868,7 +868,9 @@ function frame(now: number) {
   const styled = restyle(src, rmFrom, rmTo, rmW, styledOut) // after gain(): the built-ins read the muted sources too
   analysis.off = off // every binding bypassed: a bound input reads its stored value (live.ts)
   const fs = off ? Object.assign(idle, f, IDLE_FRAME) : reactBands(rx, f, heardFrame) // what the scenes read; D4: the natives' band levels through the reactions
-  if (store.getSnapshot().editor) tiles.frame(fs, src) // the library's bake (2b S3.3), its GPU work ahead of this frame's
+  if (store.getSnapshot().editor || tiles.inStudio()) {
+    tiles.frame(fs, src, wallDt, out.everyOtherFrame, document.hidden || store.getSnapshot().recording)
+  }
   if (gpu.ended()) return
   const id = shot.to ?? shot.from // the incoming scene as soon as a fade starts: the name shown, the scene edited
   const { doc, errors } = live(id)

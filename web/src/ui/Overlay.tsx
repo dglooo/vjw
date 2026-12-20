@@ -19,6 +19,7 @@ import { audioSummary, inputLabel, maskModeName, press } from './bar'
 import { CameraFrame } from './CameraFrame'
 import { Bpm, Cue } from './Bpm'
 import { AllowClips, ClipsFolder } from './Clips'
+import { Studio } from './Studio'
 import { Midi } from './Midi'
 import { Icon, Pop } from './Pop'
 import { Presets } from './Presets'
@@ -184,6 +185,13 @@ export function Overlay() {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const a = useSyncExternalStore(settings.onChange, settings.get)
   const [shown, setShown] = useState(true)
+  const [studio, setStudio] = useState(false)
+  const studioButton = useRef<HTMLButtonElement>(null)
+  const closeStudio = () => {
+    setShown(true)
+    setStudio(false)
+    requestAnimationFrame(() => studioButton.current?.focus())
+  }
   const [frame, setFrame] = useState(false)
   if (frame && (s.editor || s.shader || s.panel)) setFrame(false)
   const editFrame = () => {
@@ -248,6 +256,8 @@ export function Overlay() {
   const bpm = a.bpm ?? s.bpm
   return (
     <>
+      {studio && <Studio close={closeStudio} />}
+      <div hidden={studio} inert={studio}>
       {frame && <CameraFrame recording={s.recording} close={() => setFrame(false)} />}
       <div ref={measureToolbar} className={shown || frame ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
         <div className="group src" role="group" aria-label="Источники">
@@ -391,7 +401,12 @@ export function Overlay() {
 
         <div className="group tools" role="group" aria-label="Управление">
           {!safeStart && <SetMenu />}
-          <Midi />
+          {!safeStart && <button ref={studioButton} disabled={frame || s.panel || s.analysisView || s.browse}
+            title="Студия сетов" onClick={() => {
+              document.querySelector<HTMLElement>(':popover-open')?.hidePopover()
+              setStudio(true)
+            }}>Студия</button>}
+          <Midi studio={studio} />
           <Tool icon="text" label="Текст" k="X" className="tool text" aria-pressed={s.text} title="Показ текстовых слоёв · X" onClick={() => showText(!s.text)} />
           <Tool icon="cam" label="Камера" k="C" aria-pressed={s.camOverlay} title="Показ слоя камеры. Вид меняется в меню источников · C" onClick={() => setCamOverlay(!s.camOverlay)} />
           <button className="tool" aria-label="Кадр камеры" title="Кадр камеры" aria-pressed={frame} onClick={editFrame}>
@@ -473,6 +488,7 @@ export function Overlay() {
           Запустить
         </button>
       )}
+      </div>
     </>
   )
 }

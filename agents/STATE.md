@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 User confirmation** Considered authoring short fragments separately, then explicitly kept the Studio direction. Build a VJ Set from catalog scenes, launch and switch Back/Forward/exact position. Keep one-screen setup, clean second-screen output and separate nested composition editor out of this pass.
+- **2026-12-20 S2.2 verified** studio_workspace 9dc71f3 1786 tests + build and workspace-ui-2 green incl corrected labels. perf-smoke-1 passed safety checks, cold p95 2.0/2.5 ms, spike 26.9 ms, one late REC frame. Full T16 pending.
+- **2026-12-20 S2.2 interim** 4987278 lint/types/1786/build exit 0. workspace-ui-1 4 widths, one canvas, 8 stills and zero devices. Sent 1280. Visual review found crushed labels at 390 and unmarked active catalog at 1024. studio_workspace correcting before merge.
+- **2026-12-20 S2.2** studio_workspace (Astra high) implementing the dedicated operator workspace, program fitting, catalog, still scheduler and Chrome/perf probes from dbe2f9e. Next actual 1440/1280/1024/390 check, then draft editing.
 - **2026-12-20 S2.1 verified** studio_program 38ca69a, gates passed 1783 tests. program-ui-1 Chrome observed rehearsal, return, launch, Take, Stop, reload on fixture with zero persisted switch changes. Studio must call program.returnToPlaylist on exit, use store.rehearsal and exact saved references.
 - **2026-12-20 CP1 quick replay** 7d7097d. Legacy set.mjs exit 0, 429 frames p95 billed 1.1 ms, p95 interval 16.8 ms and two WAV drop switches at 18.331/44.898 s (cp1-quick). S2.1 proposes app.program, nullable Russian action errors, store.rehearsal.
 - **2026-12-20 S2.1** studio_program (Astra high) started from 7d7097d on app Start/Stop, exact Take, transient live rehearsal and return. Lead validates integrated web and browser. CP1 ready for integrated legacy replay.
@@ -39,12 +43,15 @@
 - **2026-12-20 CP6.1** live_russian 13a40c4 corrected the muted names in display and tests, 7 targeted tests passed. 6818476 shares source labels with the editor. live-russian-6818476 lint, tsc, 1,760 tests and build exit 0. Next integrated browser rechecks and guide proof.
 - **2026-12-20 CP6** live_editor 3914fd1 lint failure fixed at acde90a, c1bfcce full gates and 1,760 tests exit 0. E/L/G, World, clip and simulated MIDI passed on 1280/1024 in live-editor-ui-early. Improving narrow layer selector readability next. live_russian 271763a had 1 old English bar test on muted names, addressing with translated suffixes after 55a7c30.
 - **2026-12-20 CP5 real-time** Chrome browser trial at e7b4125 passed. On micron3 first segment new event at 70.821 s vs ordinary no advance. Both billed p95 1.40 ms, one incoming start and no underruns, two-drop rollback passed. CP6a live_editor E 51a4e7a plus L/G 3914fd1 now in integrated gates.
-- **2026-12-20 S6.1** live_return completed e4fb9bb and the real A/B harness launched on e7b4125. live_russian (Sol high, work/live-russian at e7b4125) now owns the live bar, camera and audio labels and illustrated guide, independent of live_editor. §6a excludes those files.
-- **2026-12-20 CP5/6** live_editor found additional L and G screens and world controls. Include visible editor chrome in S6.0. LC-C5 e7b4125 pilot matches at all native label identities, original and wider windows. Browser accumulation next.
-- **2026-12-20 CP4/5** motion-ui-3 at 3af53a4 separated compile (2 late) from normal 16 looks (352/352 on time, 4.44 ms p95 billed). Detector f4faf70 matched prototype and repeat traces, 16/20 at both cadences. live_return e4fb9bb routes optional experiment. 14 focused and 1,760 full passed. Awaiting Chrome A/B. Next Russian live controls and guide.
-- **2026-12-20 S6.0** live_editor (Sol high) localizes editor-only controls on work/live-editor at 3af53a4. Audio and live transport files remain independent. Preserve all operator names and MIDI values.
 
 ## TAIL
+
+- **2026-12-20 S6.1** live_return completed e4fb9bb and the real A/B harness launched on e7b4125. live_russian (Sol high, work/live-russian at e7b4125) now owns the live bar, camera and audio labels and illustrated guide, independent of live_editor. §6a excludes those files.
+- **2026-12-20 CP5/6** live_editor found additional L and G screens and world controls. Include visible editor chrome in S6.0. LC-C5 e7b4125 pilot matches at all native label identities, original and wider windows. Browser accumulation next.
+
+- **2026-12-20 CP4/5** motion-ui-3 at 3af53a4 separated compile (2 late) from normal 16 looks (352/352 on time, 4.44 ms p95 billed). Detector f4faf70 matched prototype and repeat traces, 16/20 at both cadences. live_return e4fb9bb routes optional experiment. 14 focused and 1,760 full passed. Awaiting Chrome A/B. Next Russian live controls and guide.
+
+- **2026-12-20 S6.0** live_editor (Sol high) localizes editor-only controls on work/live-editor at 3af53a4. Audio and live transport files remain independent. Preserve all operator names and MIDI values.
 
 - **2026-12-20 CP4–6** fx_pace confirmed pinclip-1 at 3af53a4, 932 draws p95 16.7 ms and an actual fire while M held, ffprobe 720p60 and AAC, sent video. Cold Gaze had two late draws. Rerunning UI-3 with compilation/120 startup draws measured separately. Seven paired DSP runs plus archive complete. Split independent editor localization S6.0 from live bar due UI scope and top bar collisions.
 

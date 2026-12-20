@@ -61,7 +61,11 @@ Allow explicit rehearsal from playlist only with valid row, no REC or pending en
 
 Vitest T8–11 in `app.test.ts` and `director.test.ts` check early calls, every preset path, mutation before entry, zero rejected switches or writes, pending cancellation, rearm, lock and stored switches during rehearsal, teardown and reload. **program.mjs** exercises the real loaded stage via Vite imports, one deliberate rehearsal and return with changing audio, then Start and Stop. Compare settings before, during and after reload.
 
-### §4 [ ] S2.2 · Workspace, program and real stills
+### §4 [x] S2.2 · Workspace, program and real stills
+
+Lead integrated dbe2f9e + 9dc71f3. scratchpad/studio/workspace-9dc71f3 gates and build exit 0, 1786 tests. workspace-ui-2 verifies one live canvas, unchanged switches, focus return, responsive labels and 8 cached stills. perf-smoke-1 exit 0, cold billed p95 2.0/2.5 ms at 60/30 Hz. One 33.3 ms interval in the short 60 Hz recording negative check. Full T16 pending.
+
+**Changed during implementation:** Compact grid rows now fit their thumbnails and captions, checked after visual inspection. Tablet tab state reflects the visible pane.
 Invoke the `ponytail` skill (full) before writing code. Requires S2.1. ST-R §§2–3 and ST-D2 §5. Add `ui/Studio.tsx` and scoped CSS. Wire `ui/Overlay.tsx`, `app.ts`, `editor/tiles.ts` and reuse Still from `editor/Library.tsx` with read-only selection.
 
 Place «Студия» by quick Set. Enter only from normal mode outside Hold-producing panels. Close popups, cancel Learn, make ordinary chrome inert including shortcuts, move focus and restore on exit. Escape dismisses Learn, dialog, rehearsal, workspace one at a time. Suppress global and synthetic shortcuts while retaining native typing, buttons and Tab. No changes to audio, Hold, filters or permission. Fit the single real canvas with CSS and cleanup. Never resize REC. Show program status from cueStatus with elapsed/Hold, actual next wait, queue, drop and manual reason. Keep Stop and recovery near the monitor.
