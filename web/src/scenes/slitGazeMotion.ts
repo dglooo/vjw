@@ -88,3 +88,6 @@ export function slitPhaserMotion() {
     return { trigger, beat, look, pitch, wave, macro: 0, print: .66 + .34 * open, mask: 'chevron', open }
   }
 }
+
+// Complete the dissolve before the first dart at .5, after the final fixation at 15.
+export const cleanPlateMix = (beat: number) => 1 - smooth(beat / .45) * smooth((16 - beat) / .45)

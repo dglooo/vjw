@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/architecture-skeptic/challenge_set_automation.md` — S2 challenge of explicit targets, stage admission and stand-ins, 2026-12-20.
+
+- `agents/system-designer/design_set_automation.md` — Set automation variants A/B, timing, effects and starter, 2026-12-20.
+
 - `agents/research/research_set_automation.md` — Set document and playback, one-frame drop edge, masks and camera, stage FX and donor inventory at 34a5748, 2026-12-20.
 
 - `thoughts/spec_set_automation.md` — Repeatable Set playback with masks, effects and drop triggers. R1–R6, 2026-12-20.

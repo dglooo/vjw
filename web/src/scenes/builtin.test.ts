@@ -86,17 +86,26 @@ test('SLIT VISION opens on Journey above the original GHOST CIRCUIT and defaults
   expect(presetOf(presets, gaze)?.name).toBe('Gaze')
   expect({ ...gaze, ...presets[0].values }).toEqual(now)
   expect({ ...gaze, ...presets[1].values }).toEqual(solo)
-  expect(presets.map(p => p.name)).toEqual(['Journey', 'Eyes', 'Gaze', 'Original', 'Phaser'])
-  for (const [index, preset] of presets.slice(3).entries()) {
-    const fixed = { ...gaze, ...preset.values }
-    expect(fixed).toEqual({ ...gaze, gazeMode: index + 1 })
-    expect(presetOf(presets, fixed)).toBe(preset)
-    expect({ ...fixed, ...presets[2].values }).toEqual(gaze)
-    expect({ ...fixed, ...presets[0].values }).toEqual(now)
-  }
+  expect(presets.map(p => p.name)).toEqual(['Journey', 'Eyes', 'Gaze'])
   expect(presets[0].values).not.toHaveProperty('eyeX')
   const mine = { name: 'mine', values: savable(def, { ...now, contour: .2 }) }
   expect(presetOf([...presets, mine], { ...now, ...mine.values })).toBe(mine)
+})
+
+test('SLIT VISION II opens on the clean photo with an independent portrait bank', () => {
+  const ii = BUILTIN.find(x => x.id === 'builtin:slit-vision-ii')!
+  expect(ii).toMatchObject({ name: 'SLIT VISION II', star: true })
+  expect(ii.layers).toHaveLength(1)
+  const def = catalog.get(ii.layers[0].gen.ref)!
+  const bank = factory(def.id), clean = defaults(def)
+  expect(bank.map(p => p.name)).toEqual(['Clean Drop', 'Original', 'Phaser'])
+  expect(presetOf(bank, clean)).toBe(bank[0])
+  for (const [i, item] of bank.entries()) {
+    const next = { ...clean, ...item.values }
+    expect(next.gazeMode).toBe([3, 1, 2][i])
+    expect(presetOf(bank, next)).toBe(item)
+    expect({ ...next, ...bank[0].values }).toEqual(clean)
+  }
 })
 
 test('GHOST CIRCUIT gates the kick and advances packets with bass and hats', () => {

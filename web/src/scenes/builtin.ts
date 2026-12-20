@@ -1677,6 +1677,13 @@ const DJ: readonly SceneDoc[] = [
     ],
   },
   {
+    v: 1, id: 'builtin:slit-vision-ii', name: 'SLIT VISION II', star: true,
+    layers: [{
+      gen: { ref: 'native/slit-vision-ii', bind: faceCutsBind },
+      fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+    }],
+  },
+  {
     v: 1, id: 'builtin:ghost-circuit', name: 'GHOST CIRCUIT', star: true,
     layers: [GHOST_CIRCUIT],
   },
