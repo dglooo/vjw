@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_studio.md` — Studio checkpoints, evidence requirements and gate record for S1.1–S3.1, 2026-12-20.
+
+- `agents/test-architect/tests_studio.md` — Studio test strategy, cases T1–17 and coverage, 2026-12-20.
+
 - `agents/architecture-skeptic/challenge_studio.md` — Studio risk register and independent recheck for design A, 2026-12-20.
 
 - `agents/system-designer/design_studio.md` — Studio variants and authoring, program, layout and MIDI contracts, 2026-12-20.

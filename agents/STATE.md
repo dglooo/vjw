@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 ST-TC** COVERED per tests_studio.md §3 for R1–4, C1–9 and all six steps. No physical rig results. Proceed with two independent writers in separate worktrees, serial merges.
+- **2026-12-20 ST-P → ST-TC** Plan S1.1–S3.1 ready, first two disjoint. studio_matrix rechecking coverage. Plan names writer, director, program, studio-perf and studio probes.
+- **2026-12-20 ST-T → ST-P** Matrix T1–17 ready. studio_plan (Astra high) planning A from ST-D2. Lead to run functional/visual checks and all gates. Cross-check fixture timing for T4.
 - **2026-12-20 ST-T** studio_matrix (Luna low) preparing tests for ST-D2, R1–4 and C1–9, using isolated fixtures and synthetic ports.
 - **2026-12-20 ST-PICK** ST-SK2 cleared C1–9 at design level. Lead PICKS variant A ST-D2 §§2–6. One program, tab draft, copy while live, explicit rehearsal and banked MIDI by authored position. Non-creative operator controls, no new art or feasibility risk. S3/S7 not applicable per software lane. Next independent matrix.
 - **2026-12-20 ST-D2 → ST-SK2** Designer accepted C1–9, cache-only MilkDrop in Studio, memory-only rehearsal switches and ready gate for writes and launches. studio_challenge rechecking §§3–6 before pick.
@@ -40,11 +43,14 @@
 - **2026-12-20 CP4** fx_pace (Astra high) implementing independent effect clock and intrinsic pattern control in work/live-motion at 0ecac10. Separate from live_cue. Geometry checks will be repeated.
 - **2026-12-20 LC-C2b/CP1** set_launch added pointer wake and enabled-state check to ignored probe. live-geo-2 exit 0 at 0ecac10 with fresh-track fix, REC 226 frames, p95 16.8 ms. Rerunning set.mjs. Next independent S4.1 at 0ecac10.
 - **2026-12-20 S3.1** live_cue (Astra high) at e86ac14 working on heard-clock CUE. hold_grid geometry.mjs verified an actual pin through a synthetic fade, Clean Drop, file-camera pixels and recorded audio. live-geo-1 exit 0, 227 REC draws p95 16.7 ms. Sent ru-hold screenshot. Integrating d6300c4 to avoid stale release on a fresh shot. live-set-1 was blocked by idle autohide with stationary pointer, set_launch correcting the probe.
-- **2026-12-20 CP1 gates** hold_grid corrected ramp restart on the second frame of the new shape (5053b51). Lead 43/43 targeted then d0c57a4 + 5053b51 lint/types/1,738 tests exit 0. Next browser evidence for both first steps, then exact CUE and effect timing.
-- **2026-12-20 CP2 gates** set_launch 3285a3c integrated first because independent. 9ccd53c + 3285a3c lint/types/1,733 tests exit 0. Isolated Chrome pending, leave S2.1 open. hold_grid 63a23e6 early mask-preflight revealed .868 vs 1 in LC-T2/10. Asked coder for cause and correction.
-- **2026-12-20 Mix guide** Three-page Russian mix analysis rendered with Pandoc and WeasyPrint, all pages inspected and VeeJay-Mixes-RU.pdf sent. Lead preflight exposed duplicate drop binding in draft S2.1 and legacy static-onset assertion in S1.1, both routed to original coders. M chosen for pin toggling.
 
 ## TAIL
+
+- **2026-12-20 CP1 gates** hold_grid corrected ramp restart on the second frame of the new shape (5053b51). Lead 43/43 targeted then d0c57a4 + 5053b51 lint/types/1,738 tests exit 0. Next browser evidence for both first steps, then exact CUE and effect timing.
+
+- **2026-12-20 CP2 gates** set_launch 3285a3c integrated first because independent. 9ccd53c + 3285a3c lint/types/1,733 tests exit 0. Isolated Chrome pending, leave S2.1 open. hold_grid 63a23e6 early mask-preflight revealed .868 vs 1 in LC-T2/10. Asked coder for cause and correction.
+
+- **2026-12-20 Mix guide** Three-page Russian mix analysis rendered with Pandoc and WeasyPrint, all pages inspected and VeeJay-Mixes-RU.pdf sent. Lead preflight exposed duplicate drop binding in draft S2.1 and legacy static-onset assertion in S1.1, both routed to original coders. M chosen for pin toggling.
 
 - **2026-12-20 S4 covered / CP2** LC-TA3 confirms planned coverage R1–6/C1–6. set_launch (Sol high) building S2.1 in work/live-launch at a0d05da, disjoint from S1.1. Lead verifies custom durations, saved Set 1 copy and tutorial Set, never original data.
 
