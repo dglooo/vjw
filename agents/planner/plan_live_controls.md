@@ -50,7 +50,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - Vitest audio/liveReturn.test.ts and gl/live.test.ts cover silent, steady and gain-only input, native tie priority, 2 s coalescing, seek/source/mode/analysis invalidation and a single incoming raw/bound permit per generation/event, spent even on veto. Keep visual-only edges separate. Test scene replacement at +0.7 s and muted/busy tails. Run return.mjs and §7 replay. Log raw, accepted, bound, start, cue and admitted pixels separately.
 - Require added matches, no baseline losses, new marked negatives or hard-negative advances, identical repeats and billed p95 ≤5 ms. Inspect hot gain and phase sensitivity explicitly. If unsafe or inconclusive keep the experiment isolated, omit selectable routing and document the failed condition. Ordinary stays default and immediate rollback.
 
-### §6a [ ] S6.0 · Russian editor controls · LC-T3,4
+### §6a [x] S6.0 · Russian editor controls · LC-T3,4
 Invoke the `ponytail` skill (full) before writing code.
 - Keep the existing scene editor usable alongside the live bar. Localize Panel, Clips, Presets, MIDI, their titles, accessible names, categories and explanation strings. Include the existing L/G editors and world controls in web/src/editor as separate visible surfaces discovered during localization. Preserve proper names, runtime keys, user text, shader syntax and the original binding contract. Verify actual clicks, legacy values and narrow panels in editor.mjs. This independent presentation step can run alongside §5. It never touches analysis, live bar or app owners. The separate Studio and new assignments remain deferred.
 
@@ -80,6 +80,10 @@ Invoke the `ponytail` skill (full) before writing code.
 | S7 user | N/A | lead | Control extension with no new scene. Hardware rehearsal and subjective assessment remain separate. | — |
 
 ## §8 Lead record
+
+- 6d2a264 + 65c404a corrected the misleading “drops” performance badge. live-russian-65c404a lint, tsc, 1,760 tests and Vite build exited 0. live-guide-2 then reached the camera panel and caught a pointer interception by the wrapped bar. Hold final approval until the close action works by click.
+
+- live-editor-ui-2 at 6d2a264 passed E/L/G and World at widths 1024 and 1280 including layer title and visible selectors. Legacy preset and scene text remained literal. Sample MIDI command, clip identifiers and binding values survived round trip. No actual device calls or page errors.
 
 - Additional S6.0 readability changes 307146a integrated against de7113c. live-editor-307146a lint, tsc, 1,760 tests and Vite build exit 0. live-cue-ui-2 at de7113c exit 0, 881 real file draws at p95 16.8 ms, no collisions in 1024/1280 views. Simulated line 117 frames included compilation with p95 49.9 ms. The first guide run stopped at a synchronous DOM assertion after M.
 

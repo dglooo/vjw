@@ -158,7 +158,7 @@ describe('modes', () => {
   })
 
   test('the badge reads mode · scale · drops', () => {
-    expect(badge({ quality: '60-adaptive', scale: 0.8, drops: 3 })).toBe('60A · 0.80× · 3 drops')
+    expect(badge({ quality: '60-adaptive', scale: 0.8, drops: 3 })).toBe('60A · 0.80× · 3 опозд. кадр.')
   })
 })
 
