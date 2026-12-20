@@ -41,21 +41,25 @@ const ON = 0.5 // a bool/event binding's on-level (bind.ts level); a float flash
  *  falls below ON. */
 export interface FlashState { prev: number; blocked: boolean }
 
+/** A single onset, including an automated change of stage geometry. */
+export function admitOnset(onsets: number[], t: number, cap = WCAG) {
+  while (onsets.length && onsets[0] < t - 1) onsets.shift()
+  if (onsets.length >= cap) return false
+  onsets.push(t)
+  return true
+}
+
 /** WCAG 2.3.1 for the bound flashes (polish §3): an onset (`y` rising to ON) is allowed while fewer than `cap` of
  *  `onsets` (the allowed onsets' times, oldest first; one array = one shared budget) lie in the closed window
  *  [`t` − 1, `t`] (s). A refused one holds the last output; between allowed onsets the output never rises, so a
  *  refused flash never leaks later. NaN reads 0.
  *  ponytail: a sub-0.5 swell on a user-bound float is held, then steps at 0.5 (a counted onset); trough-relative
  *  hysteresis if that bites. */
-export function flashGate(y: number, s: FlashState, onsets: number[], t: number, cap = WCAG): number {
+export function flashGate(y: number, s: FlashState, onsets: number[], t: number, cap = WCAG, prepaid = false): number {
   if (!(y >= 0)) y = 0
   if (y < ON) s.blocked = false
   else if (s.prev < ON && !s.blocked) {
-    while (onsets.length && onsets[0] < t - 1) onsets.shift()
-    if (onsets.length < cap) {
-      onsets.push(t)
-      return (s.prev = y)
-    }
+    if (prepaid || admitOnset(onsets, t, cap)) return (s.prev = y)
     s.blocked = true
   }
   return (s.prev = Math.min(y, s.prev))

@@ -171,7 +171,7 @@ export function Overlay() {
   const a = useSyncExternalStore(settings.onChange, settings.get)
   const [shown, setShown] = useState(true)
   const [frame, setFrame] = useState(false)
-  const [mask, setMask] = useState(stageMask.mode)
+  const [mask, setMask] = useState(stageMask.manual)
   if (frame && (s.editor || s.shader || s.panel)) setFrame(false)
   const editFrame = () => {
     document.querySelector<HTMLElement>('#pop-input:popover-open')?.hidePopover()

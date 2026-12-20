@@ -128,16 +128,20 @@ let armedCues: readonly Cue[] | null = null
 let presetDue: Pick<Cue, 'scene' | 'preset'> | null = null // the cue a fade just began (or cutTo's pick), whose preset goes on once its scene is the edited one
 function rearm() {
   const i = store.getSnapshot().armedSet
-  const cues = (i === null ? undefined : library.sets()[i])?.cues.filter((c) => !safeStart && !library.quarantine.has(c.scene) && (docs.has(c.scene) || library.get(c.scene)))
+  const authored = i === null ? undefined : library.sets()[i]?.cues
+  const cues = authored?.filter((c) => !safeStart && !library.quarantine.has(c.scene) && (docs.has(c.scene) || library.get(c.scene)))
   armedCues = cues?.length ? cues : null
-  director.arm(armedCues)
-  if (!armedCues) store.patch({ armedSet: null, cue: '' })
+  director.arm(armedCues, authored)
+  if (!armedCues) {
+    store.patch({ armedSet: null, cue: '' })
+    if (i !== null) store.patch({ setWarning: 'Set stopped. No playable cues.' })
+  }
 }
 /** Arms set `i` of library.sets() (its first cue fades in at once, another set armed or not), or disarms (null): the
  *  autopilot plays on from the scene on stage. */
 export function armSet(i: number | null) {
   director.arm(null) // armed afresh, not as an edit of the set armed before
-  store.patch({ armedSet: i, cue: '' })
+  store.patch({ armedSet: i, cue: '', setWarning: '' })
   rearm()
 }
 library.onChange(rearm)
@@ -599,7 +603,9 @@ function frame(now: number) {
   analyser.getFloatTimeDomainData(wave)
   analyserL.getFloatTimeDomainData(waveL)
   analyserR.getFloatTimeDomainData(waveR)
-  const off = settings.get().analyser === 'off'
+  // This snapshot governs the entire draw, including gain() after a cue changes analysis.
+  const st = settings.get()
+  const off = st.analyser === 'off'
   if (off) setAudio(IDLE_DB, FLAT, FLAT, FLAT)
   else setAudio(magDb, wave, waveL, waveR)
   const frameRms = rms(wave) // arrange's `total`
@@ -626,7 +632,6 @@ function frame(now: number) {
   features.at(store.getSnapshot().source?.kind === 'file' ? f.audioNow : Infinity, paused)
   // S4.3: the classifier runs every frame; its pick (or a manual pick) sets the active preset, which drives the tempo
   // band (S3.2) and the band configs (features.fill). f.sync here is the previous frame's grid — fine for a smoothed score.
-  const st = settings.get()
   const cutoff = f.audioNow - HIT_WINDOW_S
   while (hits8.length && hits8[0].t <= cutoff) hits8.shift()
   let kick8 = 0
@@ -644,6 +649,7 @@ function frame(now: number) {
   let high = 0
   for (let i = highStart; i < BAND_COUNT; i++) high += eb[i]
   arrangeOut = arrangement.update({ low: PRESETS[song].low === 'sub' ? features.raw.sub : features.raw.sub + features.raw.reese, high, total: frameRms, kick: kickThisFrame, beat: f.sync.confidence >= 0.3 ? f.sync.beat : null, cuts: cutsOn(PRESETS[song], tempo.free()), now: f.time })
+  const eligibleFire = !off && arrangeOut.fired !== null
   if (arrangeOut.fired !== null) {
     director.fired(f.time) // the preset autopilot leaves the drop its bar, cut or not
     // R1: the drop's kick is the downbeat (as B; on a grid at the arrangement's lock, ≥ .3), before this frame's phase
@@ -706,13 +712,15 @@ function frame(now: number) {
   if (timed) director.jump(timed, true)
   trackAt = tt
   if (intro.frame(store.getSnapshot().source, frameRms, f.dt)) director.intro(f.time)
-  const shot = director.update(f.time, f.sync) // rAF's now is on the performance.now() clock
+  const shot = director.update(f.time, f.sync, eligibleFire) // rAF's now is on the performance.now() clock
+  const currentCue = director.cue()
   if (director.switches() !== switched) {
     switched = director.switches()
-    const cue = director.cue()?.of // an armed set: the cue this switch begins, faded into or (its scene on stage) not
+    const cue = currentCue?.of // an armed set: the cue this switch begins, faded into or (its scene on stage) not
     const others = transitions.filter((id) => id !== transition) // empty with one transition: it stays
     if (cue?.transition && transitions.includes(cue.transition)) setTransition((transition = cue.transition))
     else if (others.length) setTransition((transition = others[Math.floor(Math.random() * others.length)]))
+    store.patch({ setWarning: '' })
     presetDue = cue?.preset ? cue : null
     if (cue?.text !== undefined) showText(cue.text) // its switches (setlist.ts), as X and A would; absent: as they are
     if (cue?.analysis !== undefined && cue.analysis === (settings.get().analyser === 'off')) settings.patch(toggleAnalysis(settings.get()))
@@ -800,11 +808,12 @@ function frame(now: number) {
     const t = panel.presetNode()
     const p = t?.list.find((x) => x.name === preset)
     if (t && p) panel.setValues(t.path, p.values, id === snap.edited)
+    else if (preset && currentCue && !currentCue.suspended) store.patch({ setWarning: `Preset “${preset}” unavailable. Kept current look.` })
     presetDue = null
   }
   const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze && !l.gen.values.gazeMode)
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
-  stageMask.step(wallDt, fs.sync.bpm, src.drop, fs.time, flashOnsets)
+  stageMask.step(wallDt, fs.sync.bpm, src.drop, fs.time, flashOnsets, currentCue?.suspended ? undefined : currentCue?.of)
   render(shot, fs, src, styled, post) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {
@@ -812,8 +821,7 @@ function frame(now: number) {
     const bpm = Math.round(f.sync.bpm * 10) / 10
     const ms = gpuMs.get(id)
     const prev = store.getSnapshot().nodeErrors
-    const c = director.cue()
-    const set = c && library.sets()[store.getSnapshot().armedSet ?? -1]?.cues // its numbering, the cues sitting out too
+    const c = currentCue
     store.patch({
       quality: mode, scale, drops: governor.drops, bpm, confident: f.sync.confidence >= CONFIDENT,
       gpuMs: ms === undefined ? null : Math.round(ms * 10) / 10, // the panel's GPU hint
@@ -821,7 +829,7 @@ function frame(now: number) {
       style: { detected: styleOut.detected, confidence: styleOut.confidence }, // S4.3: the badge reads it at 4×/s
       clip: meter.clip, // the input meter's CLIP light and hint (latched 1.5 s, so 4×/s never misses one)
       clipHint: meter.hint,
-      cue: c && set ? readout(set.indexOf(c.of), set.length, c.left, c.sure) : '',
+      cue: c ? readout(c.authoredIndex, c.authoredCount, c.left, c.sure) : '',
       due: director.due(), // the ⟳ chip's countdown (ui/Autopilot.tsx)
     })
     if (DEBUG) {

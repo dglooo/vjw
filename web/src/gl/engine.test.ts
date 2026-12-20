@@ -119,7 +119,7 @@ test('one stage chevron survives a fade at output size, Auto respects the flash 
     const on = calls(CASES.fade)
     expect(on.slice(0, fade.length)).toEqual(fade)
     expect(on.filter(line => line.includes('uOpacity='))).toEqual([
-      'stage: setUniforms(prog(uRes,uOpacity,uPattern), uRes=1366,768 uOpacity=1 uPattern=0,0)',
+      'stage: setUniforms(prog(uRes,uOpacity,uPattern,uStageFx), uRes=1366,768 uOpacity=1 uPattern=0,0 uStageFx=0,0)',
     ])
     expect(on.at(-1)).toBe('stage: gl.disable(BLEND)')
     stageMask.mode = 'Chevron Auto'
@@ -148,7 +148,7 @@ test('vertical masks stay fixed over a fade without spending flash onsets and cl
       const masked = calls(CASES.fade)
       expect(masked.slice(0, fade.length)).toEqual(fade)
       expect(masked.filter(line => line.includes('uPattern='))).toEqual([
-        `stage: setUniforms(prog(uRes,uOpacity,uPattern), uRes=1366,768 uOpacity=1 uPattern=${pattern})`,
+        `stage: setUniforms(prog(uRes,uOpacity,uPattern,uStageFx), uRes=1366,768 uOpacity=1 uPattern=${pattern} uStageFx=0,0)`,
       ])
       expect(onsets).toEqual([])
       stageMask.mode = clear
@@ -158,5 +158,30 @@ test('vertical masks stay fixed over a fade without spending flash onsets and cl
   } finally {
     stageMask.mode = 'Scene'
     stageMask.step(0, 0, 0, 0, [])
+  }
+})
+
+test('T7,T8 FX alone uses one stage draw, a common ramp through interruptions, then no draw', () => {
+  const base = calls(CASES.rest)
+  const weights = stageMask.weights
+  try {
+    for (let i = 0; i < 10; i++) stageMask.step(1, 120, 0, i, [], { stageFx: 'scanlines' })
+    expect(weights[0]).toBeCloseTo(.5)
+    expect(weights[1]).toBe(0)
+    const fx = calls(CASES.rest).slice(base.length)
+    expect(fx.filter(x => x.includes('drawBufferInfo'))).toHaveLength(1)
+    expect(fx.find(x => x.includes('uStageFx='))).toContain('uRes=1366,768 uOpacity=0')
+    stageMask.step(.04, 120, 0, 11, [], { stageFx: 'vignette', mask: 'Vertical' })
+    expect(weights[0]).toBeCloseTo(.48)
+    expect(weights[1]).toBeCloseTo(.04)
+    expect(calls(CASES.rest).filter(x => x.includes('uStageFx='))).toHaveLength(1)
+    stageMask.step(.03, 120, 0, 12, [])
+    expect(weights[0]).toBeCloseTo(.45)
+    expect(weights[1]).toBeCloseTo(.0375)
+    for (let i = 0; i < 22; i++) stageMask.step(.05, 120, 0, 13 + i, [])
+    expect(weights).toEqual([0, 0])
+    expect(calls(CASES.rest)).toEqual(base)
+  } finally {
+    for (let i = 0; i < 22; i++) stageMask.step(.05, 120, 0, 40 + i, [])
   }
 })
