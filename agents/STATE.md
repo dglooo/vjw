@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 SB1.1 verified** 1390448 + builder_data 9475990. Lint/types/1804 and sb-data-1 exit 0. Per-composition storage preserves queued Take and four Sets, blocks invalid shared writes. profile-a1 A/B/A editor render p95 11.1/8.3/11.3ms and 2/0/5 late. Next integrated profile fix then parallel disjoint SB1.2 and SB1.3.
+- **2026-12-20 S2.3 profile** 1390448 verified 1794 + build and D1 after Learn exit. studio_draft investigating T16 in isolated work/studio-profile, disjoint from SB1.1. Baseline repeat 10s warm open 14/587 late vs 0/601 closed.
 - **2026-12-20 ST-C31 fix** studio_pads T13 followup 3cccd72. At 5640389 pads-toolbar-red proved Learn stayed active after popover close. pads-ui-2 now exits Learn and selects 49. studio-record-1 H264/AAC 1280×720, 219 synthetic camera frames, 213 decoded video frames, pending Next stopped. New T16 issue after enabling full inspector requires profile.
 - **2026-12-20 SB1.1** builder_data (Astra high) implementing one-cue composition snapshots and storage, isolated from MIDI at 5640389. Lead exercising studio-record-1 and performance follow-up.
 - **2026-12-20 SB-TC and ST-C31** Matrix coverage confirmed. c43a57e integrates banked MIDI with 1794 tests and build exit 0, pads-ui-1 verified synthetic Learn, 1/16/17/64 and blocked actions. Prior VS3 expectation corrected to distinguish exclusive Learn and all normal CC writes. Next SB1.1, recording and performance tests.
@@ -41,10 +43,12 @@
 - **2026-12-20 ST-PICK** ST-SK2 cleared C1–9 at design level. Lead PICKS variant A ST-D2 §§2–6. One program, tab draft, copy while live, explicit rehearsal and banked MIDI by authored position. Non-creative operator controls, no new art or feasibility risk. S3/S7 not applicable per software lane. Next independent matrix.
 - **2026-12-20 ST-D2 → ST-SK2** Designer accepted C1–9, cache-only MilkDrop in Studio, memory-only rehearsal switches and ready gate for writes and launches. studio_challenge rechecking §§3–6 before pick.
 - **2026-12-20 ST-SK → ST-D2** A held on C1–C5. studio_design addressing writes, competing thumbnail renders, readiness, MIDI collisions and effective presets. Recheck required. No technical spike requested.
-- **2026-12-20 ST-D** design_studio.md complete with variants A and B. Actual canvas and genuine base stills. Rehearsal can change the working preset. Stop returns to ordinary playback, no fabricated rewind. Waiting for skeptic before lead pick.
-- **2026-12-20 ST-SK** studio_design proposes A with local draft, copy for live edits, one display and explicit rehearsal. studio_challenge (Astra high) reviewing §§1–6 including MIDI safety. Quick menu retains its live edits.
 
 ## TAIL
+
+- **2026-12-20 ST-D** design_studio.md complete with variants A and B. Actual canvas and genuine base stills. Rehearsal can change the working preset. Stop returns to ordinary playback, no fabricated rewind. Waiting for skeptic before lead pick.
+
+- **2026-12-20 ST-SK** studio_design proposes A with local draft, copy for live edits, one display and explicit rehearsal. studio_challenge (Astra high) reviewing §§1–6 including MIDI safety. Quick menu retains its live edits.
 
 - **2026-12-20 ST-R** studio_map confirmed real tile/stage path, Hold conflicts, Set object identity, MIDI owner and mirror isolation. Stop restores playlist automation but does not rewind exact parameters. Added opt-in Studio-8 rehearsal data to exercise eight distinct scenes and 96 bars.
 

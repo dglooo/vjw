@@ -28,7 +28,9 @@ node "$WT/scratchpad/studio-check/$step.mjs"
 
 Use clean Chrome, disposable Vite with isolated bake, cache and intercepted /__marks GET/POST before boot. Deny all real device calls. Read only copies of legacy Sets, docs/Studio-8.json and scratchpad/liveframes/slit-dual-drop-check/two.wav. Save SHA, command, exit, traces, counts, errors and relevant screenshots in OUT. Group matrix probes by step below. Use their actual paths and free ports in place of illustrative SB-T commands.
 
-### §1 [ ] SB1.1 · Values, transfer and safe storage
+### §1 [x] SB1.1 · Values, transfer and safe storage
+
+1390448 + 9475990. Lead gates exit 0 in scratchpad/studio/data-9475990 (1804 tests). sb-data-1 exit 0, four Sets, queued Take and collection save, stale reference, rename, duplicate, delete, reload and both corruption paths with zero rejected-data POSTs. See web/src/composition.ts for span, eyesExample and SourceScore.
 Invoke the `ponytail` skill (full) before writing code. Requires lead pick and coverage. Only `composition.ts` (new), `setlist.ts`, `library.ts` and their tests. SB-D2 §4, SB-R §5.
 
 Freeze Fragment, Score, Composition, optional Cue.composition exactly per §4. Accept literal Grid in fragment masks alongside existing modes until §3 extends maskModes. Freeze portrait photo alone or phrase with factory Phaser on builtin:slit-vision-ii, camera absent or hide. Export one total/span lookup returning ordinal, start, end and local fractional bars on [start,end), with final clamping. Freeze the editable eyes value 16 photo Off, 8 phrase Phaser Grid, 8 photo Off, all hide and no FX. Report exact helper signatures to downstream owners.

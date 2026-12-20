@@ -5,6 +5,7 @@
 // playing file crossing it starts the cue at once, the cue before holding until then (app.ts). An armed set's cues play
 // on the bar lines in place of the playlist (director.ts arm). The sets are kept beside the marks (library.ts: vjw.sets, the
 // dev mirror, the build's bake) and travel as set files (setFile / importSets). Pure.
+import { fragmentFields, scoreError, scoreFields, SLIT_LOOP_SCENE, span, validBars, type Score, type SourceScore } from './composition'
 import type { SceneId } from './doc'
 import { move } from './edit'
 import { adjustForSource } from './editor/dnd'
@@ -12,6 +13,7 @@ import { maskModes } from './scenes/stageMask'
 
 export interface Cue {
   scene: SceneId; preset?: string; bars: number | 'hold'; transition?: string; text?: boolean; analysis?: boolean; time?: number
+  composition?: Score
   id?: string
   onDrop?: 'next' | { cueId: string }
   mask?: typeof maskModes[number]
@@ -21,9 +23,7 @@ export interface SetList { name: string; cues: Cue[] }
 /** The lengths the Set menu offers, in bars (a file may hold any whole number). */
 export const BARS = [1, 2, 4, 8, 16, 32, 64, 128, 256]
 
-const MAX_BARS = Math.floor(Number.MAX_SAFE_INTEGER / 4)
-export const validBars = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_BARS
+export { SLIT_LOOP_SCENE, validBars }
 
 export function readBars(text: string): number | null {
   const value = Number(text)
@@ -33,16 +33,22 @@ export function readBars(text: string): number | null {
 const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const name = (x: unknown) => x === undefined || (typeof x === 'string' && x !== '')
 const validId = (x: unknown) => typeof x === 'string' && x.trim() !== ''
-const fields = ['scene', 'bars', 'preset', 'transition', 'text', 'analysis', 'time', 'id', 'onDrop', 'mask', 'stageFx'] as const
+const fields = ['scene', 'bars', 'preset', 'transition', 'text', 'analysis', 'time', 'id', 'onDrop', 'mask', 'stageFx', 'composition'] as const
 
 /** Canonical even after a save changes key order. Only called on arm or library notifications. */
-export const recipeKey = (authored: readonly Cue[], rows: number[]) => JSON.stringify([authored, rows], [...fields, 'cueId'])
+export const recipeKey = (authored: readonly Cue[], rows: number[]) => JSON.stringify([authored, rows], [...fields, 'cueId', ...scoreFields, ...fragmentFields])
 
 export function cueError(x: unknown, has?: (id: SceneId) => unknown) {
   if (!rec(x)) return 'not a cue'
   if (typeof x.scene !== 'string' || !x.scene) return 'no scene id'
   if (has && !has(x.scene)) return `scene ${x.scene}: not in the library`
   if (x.bars !== 'hold' && !validBars(x.bars)) return `bars ${JSON.stringify(x.bars)}: a whole number ≥ 1 or "hold"`
+  if ('composition' in x) {
+    if (x.bars === 'hold') return 'для составной сцены нужна длина в тактах'
+    for (const key of ['preset', 'mask', 'stageFx', 'onDrop']) if (key in x) return 'недопустимое поле ' + key
+    const error = scoreError(x.scene, x.composition, x.bars)
+    if (error) return error
+  }
   if (!name(x.preset)) return 'preset: not a name'
   if (!name(x.transition)) return 'transition: not an id'
   for (const k of ['text', 'analysis']) if (x[k] !== undefined && typeof x[k] !== 'boolean') return `${k} ${JSON.stringify(x[k])}: true, false or absent`
@@ -68,7 +74,7 @@ export function parseSets(x: unknown, has: (id: SceneId) => unknown = () => true
       dropped.push(`set "${s.name}": no cue list`)
       return []
     }
-    const linked = s.cues.some((c: unknown) => rec(c) && ('id' in c || 'onDrop' in c))
+    const linked = s.cues.some((c: unknown) => rec(c) && ('id' in c || 'onDrop' in c || 'composition' in c))
     const ids = new Set<string>()
     const cues: Cue[] = []
     const reject = (k: number, why: string) => dropped.push(`set "${s.name}", cue ${k + 1}: ${why}`)
@@ -88,6 +94,8 @@ export function parseSets(x: unknown, has: (id: SceneId) => unknown = () => true
       }
       const cue: Cue = { scene: c.scene, bars: c.bars }
       for (const f of fields) if (c[f] !== undefined) Object.assign(cue, { [f]: c[f] })
+      if (c.composition) cue.composition = structuredClone(c.composition)
+      if (typeof c.onDrop === 'object') cue.onDrop = { cueId: c.onDrop.cueId }
       cues.push(cue)
     }
     if (linked) for (const [k, c] of cues.entries()) {
@@ -153,6 +161,7 @@ function freshId(cues: readonly Cue[]) {
 export function targetDrop(cues: readonly Cue[], from: number, to: number | 'next' | null) {
   const out = [...cues]
   const cue = { ...out[from] }
+  if (cue.composition && to !== null) throw new RangeError('A composition cannot route drops')
   if (to === null) delete cue.onDrop
   else if (to === 'next') cue.onDrop = to
   else {
@@ -165,7 +174,10 @@ export function targetDrop(cues: readonly Cue[], from: number, to: number | 'nex
 }
 
 export function duplicateCue(cues: readonly Cue[], index: number) {
-  return cues.toSpliced(index + 1, 0, { ...cues[index], id: freshId(cues) })
+  const copy = structuredClone(cues[index])
+  if (copy.composition) delete copy.id
+  else copy.id = freshId(cues)
+  return cues.toSpliced(index + 1, 0, copy)
 }
 
 export function deleteCue(cues: readonly Cue[], index: number) {
@@ -181,7 +193,6 @@ export function deleteCue(cues: readonly Cue[], index: number) {
   return { cues: rest, cleared }
 }
 
-export const SLIT_LOOP_SCENE = 'builtin:slit-vision-ii'
 export const SLIT_LOOP_NODE = 'native/slit-vision-ii'
 const slitLoopName = 'SLIT VISION II loop'
 const slitRows = [
@@ -231,9 +242,31 @@ export function openDraft(sets: readonly SetList[], base: SetList | null, row = 
   return { base, value, keys, selected: keys[row] ?? keys[0] ?? null, dirty: false }
 }
 
+export function compositionCue(source: SourceScore): Cue {
+  const { scene, name, fragments } = source
+  return { scene, bars: span(source).total, composition: structuredClone({ name, fragments }) }
+}
+
+export function appendComposition(draft: Draft, source: SourceScore): Draft {
+  return appendRow(draft, compositionCue(source))
+}
+
+export function replaceComposition(draft: Draft, key: number, expected: Cue, source: SourceScore, running: SetList | null): Draft | string {
+  if (running) return liveConflict
+  const i = draft.keys.indexOf(key)
+  if (i < 0 || draft.value.cues[i] !== expected || !expected.composition) return staleConflict
+  const row = { ...expected, ...compositionCue(source) }
+  const cues = draft.value.cues.toSpliced(i, 1, row)
+  return { ...draft, value: { ...draft.value, cues }, selected: key, dirty: true }
+}
+
 export function appendScene(draft: Draft, scene: SceneId): Draft {
+  return appendRow(draft, { scene, bars: 'hold' })
+}
+
+function appendRow(draft: Draft, cue: Cue): Draft {
   const selected = ++serial
-  const value: SetList = { ...draft.value, cues: [...draft.value.cues, { scene, bars: 'hold' }] }
+  const value: SetList = { ...draft.value, cues: [...draft.value.cues, cue] }
   return { ...draft, value, keys: [...draft.keys, selected], selected, dirty: true }
 }
 
