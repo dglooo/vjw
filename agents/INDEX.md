@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/research/_adhoc/midi_scene_launch_2026-12-20.md` — Full-size SMC-PAD, present MIDI and transition support, proposed 64-slot layout and 8×8 alternative, 2026-12-20.
+
 - `agents/tester/test_report_camera_frames.md` — Camera frame editor, S6 independent AV evidence and release decision, 2026-12-20.
 
 - `agents/research/_adhoc/rave_references_2026-12-20.md` — User concert films, 88 timecoded frames and five ordered scenes, 2026-12-20. See the local `scratchpad/liveframes/VeeJay-Showcase/README.md` for clips 01–11, the shared mask, SLIT VISION presets, Gaze Duo controls and both portrait prompts.
