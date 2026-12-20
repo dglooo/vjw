@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
+import { eyesExample } from './composition'
+import { appendComposition, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -192,4 +193,64 @@ test('Studio T6 detached draft replaces by identity only, tolerates legacy dupli
   expect(copy.next[1].name).toBe('Вечер (2)')
   expect(copy.saved.cues.every(c => !c.id)).toBe(true)
   expect(base.cues[0].bars).toBe(186)
+})
+
+test('SB-T1 atomic Set round trip preserves missing positions and every nested recipe field', () => {
+  const cue = compositionCue(eyesExample())
+  const set = { name: 'A', cues: [{ scene: 'missing', bars: 8 }, cue] }
+  const parsed = parseSets([set], () => false)
+  expect(parsed).toEqual({ sets: [set], dropped: [] })
+  expect(parsed.sets[0].cues[1].composition).not.toBe(cue.composition)
+  expect(importSets([], setFile([set]))).toEqual(parsed)
+  for (const invalid of [
+    { bars: 33 }, { bars: 'hold' }, { onDrop: 'next' }, { stageFx: 'scanlines' }, { mask: 'Off' }, { preset: 'Original' },
+    { composition: { ...cue.composition, scene: cue.scene } }, { composition: null },
+  ]) {
+    const bad = parseSets([{ ...set, cues: [set.cues[0], { ...cue, ...invalid }] }])
+    expect(bad.sets).toEqual([])
+    expect(bad.dropped[0]).toMatch(/cue 2/)
+  }
+  const key = recipeKey([cue], [0])
+  for (const field of ['bars', 'portrait', 'camera', 'mask', 'preset', 'stageFx', 'name']) {
+    const copy = structuredClone(cue)
+    if (field === 'name') copy.composition!.name = 'edited'
+    else Object.assign(copy.composition!.fragments[1], { [field]: 'edited' })
+    expect(recipeKey([copy], [0])).not.toBe(key)
+  }
+})
+
+test('SB-T12 duplicate and move nested copies without arming legacy autopilot, target explicitly', () => {
+  const source = eyesExample()
+  const dirty = appendScene(openDraft([], null), 'untouched')
+  const draft = appendComposition(dirty, source)
+  const row = draft.value.cues[1]
+  expect(row.bars).toBe(32)
+  expect(row.composition!.fragments[1]).not.toBe(source.fragments[1])
+  expect(draft.value.cues[0]).toBe(dirty.value.cues[0])
+  const copy = reviseRow(draft, draft.selected!, 'copy')
+  const moved = reviseRow(copy, copy.selected!, 0)
+  expect(moved.value.cues[0].composition!.fragments[0]).not.toBe(row.composition!.fragments[0])
+  expect(moved.value.cues.every(c => !c.id && !c.onDrop && !c.mask && !c.stageFx)).toBe(true)
+  const linked = targetDrop(draft.value.cues, 0, 1)
+  const quick = duplicateCue(linked, 1)
+  expect(quick[1].id).toBeTruthy()
+  expect(quick[2]).not.toHaveProperty('id')
+  expect(quick[2].composition!.fragments[1]).not.toBe(quick[1].composition!.fragments[1])
+  expect(parseSets([{ name: 'test', cues: quick }]).dropped).toEqual([])
+})
+
+test('SB-T7 explicit stopped replacement keeps the row key, inbound links and timing, rejects a stale target', () => {
+  const original = { ...compositionCue(eyesExample()), transition: 'fade', text: false, analysis: true, time: 1, id: 'id' }
+  const base = { name: 'A', cues: [original] }
+  const draft = openDraft([base], base)
+  const expected = draft.value.cues[0], key = draft.keys[0]
+  const source = { scene: 'new', name: 'B', fragments: [{ bars: 1 }] }
+  expect(replaceComposition(draft, key, expected, source, base)).toBe(liveConflict)
+  expect(replaceComposition(draft, key, original, source, null)).toBe(staleConflict)
+  expect(replaceComposition(draft, -1, expected, source, null)).toBe(staleConflict)
+  const changed = replaceComposition(draft, key, expected, source, null)
+  if (typeof changed === 'string') throw Error(changed)
+  expect(changed.selected).toBe(key)
+  expect(changed.value.cues).toEqual([{ ...original, ...compositionCue(source) }])
+  expect(changed.value.cues[0].composition!.fragments[0]).not.toBe(source.fragments[0])
 })

@@ -8,7 +8,8 @@ import { finish } from './gl/finish'
 import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
-import { duplicateCue, importSets, setFile } from './setlist'
+import { eyesExample, type Composition } from './composition'
+import { compositionCue, type Cue, duplicateCue, importSets, setFile } from './setlist'
 import { chainState, frame, type LookValues } from './vs3/chain'
 import type { Signal } from './vs3/host'
 import look from './vs3/look.json'
@@ -953,4 +954,93 @@ test('ST-T8 first run opens, failed sources stay closed even on later changes', 
     lib.mark('trash', 'u', true)
     expect(disk.text).toBeUndefined()
   }
+})
+
+test('SB-T1 Studio validates nested Set data by value and refuses lossy saves', async () => {
+  const lib = await loaded()
+  const cues: Cue[] = [
+    { scene: 'builtin:tunnel', bars: 8, onDrop: { cueId: 'dest' } },
+    { ...compositionCue(eyesExample()), id: 'dest' },
+  ]
+  expect(lib.validateSet({ name: 'A', cues })).toBeNull()
+  const changed = structuredClone(cues)
+  Object.assign(changed[1].composition!.fragments[1], { values: {} })
+  const bad = { name: 'B', cues: changed }
+  expect(lib.validateSet(bad)).toMatch(/Строка 2.*Фрагмент 2.*values/)
+  expect(lib.setSets([bad])).toMatch(/cue 2/)
+})
+
+test('SB-T12 readiness, isolated saves, stale identity, quota rejection and retry', async () => {
+  const disk = { text: JSON.stringify({ stars: {} }) }
+  const b = browser(disk)
+  const lib = b.open()
+  const draft = eyesExample()
+  expect(typeof lib.saveComposition(draft, null)).toBe('string')
+  await lib.load()
+  const generic = vi.fn(), specific = vi.fn()
+  lib.onChange(generic)
+  const stop = lib.subscribeCompositions(specific)
+  const first = lib.saveComposition(draft, null) as Composition
+  expect(first.fragments[0]).not.toBe(draft.fragments[0])
+  const before = lib.compositions(), text = disk.text
+  const quota = vi.spyOn(b.kv, 'set').mockImplementation(() => { throw Error('quota') })
+  expect(lib.saveComposition(draft, first)).toMatch(/quota/)
+  expect(lib.deleteComposition(first)).toMatch(/quota/)
+  quota.mockRestore()
+  expect(lib.compositions()).toBe(before)
+  expect(disk.text).toBe(text)
+  const renamed = lib.saveComposition({ ...draft, name: 'B' }, first) as Composition
+  expect(renamed.id).toBe(first.id)
+  const copy = lib.saveComposition(renamed, null) as Composition
+  expect(copy.id).not.toBe(first.id)
+  expect(copy.fragments[0]).not.toBe(renamed.fragments[0])
+  expect(typeof lib.saveComposition(first, first)).toBe('string')
+  expect(lib.deleteComposition(first)).toBeTruthy()
+  expect(lib.compositions()[0]).toBe(renamed)
+  expect(specific).toHaveBeenCalledTimes(3)
+  stop()
+  expect(lib.deleteComposition(renamed)).toBeNull()
+  expect(lib.deleteComposition(copy)).toBeNull()
+  expect(specific).toHaveBeenCalledTimes(3)
+  expect(generic).not.toHaveBeenCalled()
+  expect(JSON.parse(disk.text).compositions).toEqual([])
+})
+
+test('SB-T12 corrupt sibling, invalid JSON and wrong shape block every POST but allow local marks and Sets', async () => {
+  const item = { ...eyesExample(), id: 'first' }
+  const invalid = [item, { ...item, id: 'second', fragments: [{}] }]
+  for (const key of ['local', 'json', 'null', 'mirror', 'bake'] as const) {
+    const disk = { text: JSON.stringify({ compositions: key === 'mirror' ? invalid : [] }) }
+    const original = disk.text
+    const b = browser(disk, { compositions: key === 'bake' ? invalid : [item] })
+    const raw = { local: JSON.stringify(invalid), json: '[', null: 'null', mirror: JSON.stringify([item]), bake: undefined }[key]
+    if (raw) b.kv.set('vjw.compositions', raw)
+    const lib = await loaded(b)
+    expect(lib.ready()).toBe(true)
+    expect(lib.compositionError()).toMatch(key === 'mirror' ? /scene-marks.*Сцена 2/ : key === 'bake' ? /Сборка/ : /vjw.compositions/)
+    expect(lib.compositions()).toEqual(key === 'bake' ? [] : [item])
+    expect(lib.saveComposition(item, null)).toBe(lib.compositionError())
+    expect(lib.deleteComposition(item)).toBe(lib.compositionError())
+    lib.mark('trash', 'u', true)
+    expect(lib.setSets([])).toBeNull()
+    expect(b.kv.get('vjw.trash')).toBe('["u"]')
+    expect(b.kv.get('vjw.compositions')).toBe(raw)
+    expect(disk.text).toBe(original)
+  }
+})
+
+test('SB-T12 a missing field keeps local compositions, explicit empty clears them over baked defaults', async () => {
+  const item = { ...eyesExample(), id: 'saved' }
+  const disk = { text: JSON.stringify({ stars: {} }) }
+  const b = browser(disk, { compositions: [item] })
+  b.kv.set('vjw.compositions', JSON.stringify([{ ...item, name: 'Local' }]))
+  const lib = b.open()
+  expect(lib.compositions()).toEqual([])
+  await lib.load()
+  expect(lib.compositions()[0].name).toBe('Local')
+  disk.text = JSON.stringify({ stars: {}, compositions: [] })
+  expect((await loaded(b)).compositions()).toEqual([])
+  disk.text = '{}'
+  expect((await loaded(b)).compositions()).toEqual([])
+  expect(JSON.parse(disk.text).compositions).toEqual([])
 })

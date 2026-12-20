@@ -5,6 +5,7 @@
 import { ring } from './aidb'
 import { pointBits, SOURCE_IDS } from './bind'
 import { checkScene } from './check'
+import { parseCompositions, type Composition, type SourceScore } from './composition'
 import { inFile, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
 import { docs } from './edit'
 import { DRAW_REF, readsPoints, splitToy, type Issue } from './fx/toy'
@@ -41,6 +42,7 @@ const VIEW = 'vjw.view'
 const PERSISTED = 'vjw.persisted' // set once navigator.storage.persist() is granted
 const PRESETS = 'vjw.presets' // { [ref]: Preset[] }: the user's presets (presets.ts), kept and mirrored as the marks
 const MIDI = 'vjw.midi' // the MIDI mappings (midi.ts parses them): kept, mirrored and baked as the presets
+const COMPOSITIONS = 'vjw.compositions'
 const SETS = 'vjw.sets' // the set lists (setlist.ts): kept, mirrored and baked as the presets
 const PRESET_FAVS = 'vjw.presetFavs' // { [ref]: preset names }: the ☆ on a preset (ui/Presets.tsx), kept, mirrored and baked as the presets
 /** The list's order, so the playlist's (user 2026-11-19: ←/→ as the list stands): by name, then id. */
@@ -213,19 +215,54 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     for (const why of dropped) console.warn(`set list: ${why} (left out)`)
     return sets
   }
+  // Optional collection faults must not disable ordinary Studio. Never mirror a partial library.
+  let compositions: Composition[] | undefined
+  const empty: readonly Composition[] = []
+  const compositionSubs = new Set<() => void>()
+  let compositionError: string | null = null
+  const blockCompositions = (source: string, e: unknown) => {
+    compositionError ??= `${source} · ${reason(e)}. Запись сцен и общего файла остановлена. Исправьте данные и перезагрузите страницу.`
+  }
+  function hydrate(source: string, raw: unknown, cache = false) {
+    const parsed = parseCompositions(raw)
+    if (typeof parsed === 'string') return blockCompositions(source, parsed)
+    if (cache) {
+      if (compositionError) return
+      try { kv.setItem(COMPOSITIONS, JSON.stringify(parsed)) }
+      catch (e) { return blockCompositions(source, e) }
+    }
+    compositions = parsed
+  }
+  if ('compositions' in base) hydrate('Сборка · compositions', base.compositions)
+  try {
+    const local = kv.getItem(COMPOSITIONS)
+    if (local !== null) hydrate(COMPOSITIONS, JSON.parse(local))
+  } catch (e) { blockCompositions(COMPOSITIONS, e) }
   let sets = setsOf(stored(SETS) ?? base.sets)
   let presetFavs = favsOf(stored(PRESET_FAVS) ?? base.presetFavs)
   /** web/scene-marks.json's text: each mark's ids, sorted, then the user's stars over the built-ins, by id, then the
    *  user's presets, MIDI mappings, sets and preset favourites when there are any. */
   const file = () => {
     const on = Object.entries(stars).filter(([, s]) => typeof s === 'boolean').sort(([a], [b]) => (a < b ? -1 : 1))
-    const f = { ...Object.fromEntries(MARK_IDS.map((m) => [m, [...marks[m]].sort()])), stars: Object.fromEntries(on), ...(Object.keys(presets).length && { presets }), ...(Array.isArray(midi) && midi.length && { midi }), ...(sets.length && { sets }), ...(Object.keys(presetFavs).length && { presetFavs }) }
+    const f = { ...Object.fromEntries(MARK_IDS.map((m) => [m, [...marks[m]].sort()])), stars: Object.fromEntries(on), ...(Object.keys(presets).length && { presets }), ...(Array.isArray(midi) && midi.length && { midi }), ...(sets.length && { sets }), ...(compositions && { compositions }), ...(Object.keys(presetFavs).length && { presetFavs }) }
     return `${JSON.stringify(f, null, 2)}\n`
   }
   /** Dev: load() reads the file first, as it wins; a change before that is not written, so a hand edit survives. */
   const save = () => {
-    if (!ready() || !disk) return
+    if (!ready() || !disk || compositionError) return
     try { disk.write(file()) } catch (e) { console.error('marks', e) }
+  }
+  const compositionBlock = () => ready() ? compositionError : loadError ?? 'Библиотека загружается.'
+  const stale = 'Сцена изменена или удалена. Откройте сцену заново или сохраните копию.'
+  function writeCompositions(next: Composition[]) {
+    const parsed = parseCompositions(next)
+    if (typeof parsed === 'string') return parsed
+    const error = persist(COMPOSITIONS, parsed)
+    if (error) return error
+    compositions = parsed
+    save()
+    compositionSubs.forEach(cb => cb())
+    return null
   }
   const keepPresets = (next: Record<string, Preset[]>) => {
     presets = next
@@ -324,6 +361,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
         if (disk && f !== null && !rec(f)) throw Error('Неверный формат файла библиотеки.')
         if (rec(f) && !loadError) {
           const mirror = f
+          if ('compositions' in mirror) hydrate('scene-marks.json · compositions', mirror.compositions, true)
           marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(mirror[m])])) as typeof marks
           MARK_IDS.forEach(keep)
           if (rec(f.stars)) {
@@ -371,6 +409,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
         loadError = `Не удалось загрузить библиотеку. ${reason(e)}`
         console.error('library', e)
       }
+      compositionSubs.forEach(cb => cb())
       notify()
     },
     /** A user scene, or a built-in with the user's star. */
@@ -443,6 +482,32 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       save()
       return null
     },
+    compositions: (): readonly Composition[] => ready() && compositions ? compositions : empty,
+    compositionError: () => compositionError,
+    subscribeCompositions(cb: () => void) {
+      compositionSubs.add(cb)
+      return () => { compositionSubs.delete(cb) }
+    },
+    /** Null base means New or Save As. Keep other saved identities for concurrent drafts. */
+    saveComposition(source: SourceScore, base: Composition | null): Composition | string {
+      const blocked = compositionBlock()
+      if (blocked) return blocked
+      const current = compositions ?? []
+      const i = base ? current.indexOf(base) : current.length
+      if (i < 0) return stale
+      const item = { ...source, id: base?.id ?? crypto.randomUUID() }
+      const checked = parseCompositions([item])
+      if (typeof checked === 'string') return checked
+      const saved = structuredClone(item)
+      return writeCompositions(current.toSpliced(i, base ? 1 : 0, saved)) ?? saved
+    },
+    deleteComposition(base: Composition): string | null {
+      const blocked = compositionBlock()
+      if (blocked) return blocked
+      const current = compositions ?? []
+      const i = current.indexOf(base)
+      return i < 0 ? stale : writeCompositions(current.toSpliced(i, 1))
+    },
     /** The set lists (setlist.ts), in the Set menu's order; a new array per change. */
     sets: (): readonly SetList[] => sets,
     /** Studio checks a draft alone. Quick edits can still reference the stage's unsaved scene. */
@@ -457,13 +522,20 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       for (const [i, cue] of candidate.cues.entries()) {
         const copy = parsed[0].cues[i]
         for (const [key, value] of Object.entries(cue)) {
-          if (value !== undefined && value !== copy[key as keyof typeof copy]) return `Строка ${i + 1} · поле ${key} не сохранится.`
+          if (value === undefined) continue
+          const restored = copy[key as keyof typeof copy]
+          if (value !== restored && (typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(restored))) return `Строка ${i + 1} · поле ${key} не сохранится.`
         }
       }
       return null
     },
     setSets(next: readonly SetList[], beforeNotify?: () => void) {
       const candidate = [...next]
+      for (const set of candidate) {
+        if (!set.cues.some(c => c && 'composition' in c)) continue
+        const { dropped } = parseSets([set])
+        if (dropped.length) return dropped[0]
+      }
       const error = persist(SETS, candidate)
       if (error) return error
       sets = candidate
