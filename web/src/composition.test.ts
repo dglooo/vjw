@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { eyesExample, parseCompositions, scoreError, span } from './composition'
+import { eyesExample, openScore, prepareScore, reviseClip, parseCompositions, scoreError, span } from './composition'
 
 const eyes = { ...eyesExample(), id: 'one' }
 
@@ -35,4 +35,32 @@ test('SB-T4 only permitted choices on the requested source, with indexed failure
     expect(scoreError(scene, { name: 'A', fragments: eyes.fragments })).toMatch(/Фрагмент 1/)
     expect(scoreError(scene, { name: 'A', fragments: [{ bars: 1, mask: 'Grid', stageFx: 'vignette' }] })).toBeNull()
   }
+})
+
+test('SB-T1 independent clip keys retain selection through insert, move and delete', () => {
+  const a = openScore(eyes, eyes, 1)
+  const b = reviseClip(a, a.selected, 'copy')
+  expect(b.value.fragments[2]).toEqual(eyes.fragments[1])
+  expect(b.value.fragments[2]).not.toBe(b.value.fragments[1])
+  expect(b.keys[2]).toBe(b.selected)
+  const c = reviseClip(b, b.selected, 0)
+  expect(c.keys[0]).toBe(b.selected)
+  const d = reviseClip(c, c.selected, 'delete')
+  expect(d.selected).toBe(a.keys[0])
+  expect(d.value).toEqual(eyesExample())
+  expect(reviseClip(d, b.selected, 'add')).toBe(d)
+  expect(a.dirty).toBe(false)
+})
+
+test('SB-T2 stale scene after switching, invalid totals and colliding copies preserve the saved source', () => {
+  const a = openScore(eyes, eyes)
+  const other = openScore(eyes, eyes)
+  expect(reviseClip(other, a.selected, 'copy')).toBe(other)
+  expect(prepareScore(a, [{ ...eyes }])).toMatch(/заново/)
+  expect(prepareScore(a, [eyes], ' ' + eyes.name)).toMatch(/уже есть/)
+  expect(prepareScore(openScore(eyes), [eyes], undefined, true)).toEqual(eyesExample())
+  expect(prepareScore(a, [], ' New ')).toMatchObject({ name: 'New' })
+  const tooLong = reviseClip(a, a.selected, { bars: Math.floor(Number.MAX_SAFE_INTEGER / 4) })
+  expect(prepareScore(tooLong, [eyes])).toMatch(/слишком много/)
+  expect(eyes.fragments).toEqual(eyesExample().fragments)
 })

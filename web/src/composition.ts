@@ -101,3 +101,45 @@ export function parseCompositions(raw: unknown): Composition[] | string {
   }
   return raw
 }
+
+// Session keys survive edits and reordering. Only value crosses the storage boundary.
+let serial = 0
+export function openScore({ name, scene, fragments }: SourceScore, base: Composition | null = null, index = 0) {
+  const keys = fragments.map(() => ++serial)
+  return {
+    value: { name, scene, fragments: structuredClone(fragments) },
+    keys, selected: keys[index] ?? keys[0], base, dirty: false,
+  }
+}
+export type ScoreDraft = ReturnType<typeof openScore>
+
+export function reviseClip(draft: ScoreDraft, key: number, action: 'add' | 'copy' | 'delete' | number | Fragment): ScoreDraft {
+  const keys = draft.keys.slice(), fragments = draft.value.fragments.slice()
+  const from = keys.indexOf(key)
+  if (from < 0) return draft
+  let selected = key
+  if (action === 'add' || action === 'copy') {
+    selected = ++serial
+    keys.splice(from + 1, 0, selected)
+    fragments.splice(from + 1, 0, action === 'copy' ? { ...fragments[from] } : { bars: 8 })
+  } else if (action === 'delete') {
+    if (keys.length === 1) return draft
+    keys.splice(from, 1)
+    fragments.splice(from, 1)
+    selected = keys[from] ?? keys[from - 1]
+  } else if (typeof action === 'number') {
+    if (action === from || action < 0 || action >= keys.length) return draft
+    keys.splice(action, 0, ...keys.splice(from, 1))
+    fragments.splice(action, 0, ...fragments.splice(from, 1))
+  } else fragments[from] = action
+  return { ...draft, value: { ...draft.value, fragments }, keys, selected, dirty: true }
+}
+
+export function prepareScore(draft: ScoreDraft, all: readonly Composition[], copy?: string, detached = false): SourceScore | string {
+  const name = (copy ?? draft.value.name).trim()
+  const base = copy === undefined ? draft.base : null
+  if (base && !all.includes(base)) return 'Сцена изменилась. Откройте её заново или сохраните копию.'
+  if (!detached && name !== base?.name && all.some(item => item.name === name)) return 'Сцена с таким именем уже есть.'
+  const { scene, fragments } = draft.value
+  return scoreError(scene, { name, fragments }) ?? { scene, name, fragments }
+}
