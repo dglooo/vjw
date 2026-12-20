@@ -18,7 +18,9 @@ One fresh frontend-coder worktree per step, linked web/node_modules, ~45 min. Gr
 
 Only AP1.1 and AP1.2 may overlap on one base. Neither imports the other's work. Freeze the interfaces below before dispatch. Maximum two agents, serialize if boundaries change. Lead integrates in numbered order with green gates per SHA. AP1.3 requires both, AP2.1 requires CP1, AP2.2 requires CP2.
 
-### §1 [ ] AP1.1 · Data and copies
+### §1 [x] AP1.1 · Data and copies
+Lead verified c3d2e74 + 0aa7079. scratchpad/studio/ap-t1-red on 97151d0 showed both key and copy failures. ap-data-0aa7079 lint, types, 1837 tests exit 0. ap-data-1 §6 at 5191 exit 0, zero device requests or corrupt writes.
+
 Invoke the `ponytail` skill (full) before writing code.
 
 Own automation.ts (new), composition.ts:6–12,44–135, setlist.ts:39–50 and tests. Keep starters unchanged. Freeze optional Fragment.maps, target and source lists, shared compatibility/bounds, validator and last-point lookup per AP-D §4. Require stock II phrase + Phaser for eyeOrbit and phaserDepth, exact selected stageFx for scanlines or vignette. Runtime enforces factory identity. No empty maps, arbitrary properties or malformed nested data. Keep indexed scoreError for both routes. Include all descendant names in recipeKey in stable order. Deep-copy repeated fragments and check all existing transfers.

@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 AP1.1 passed** points_data 0aa7079. ap-data-0aa7079 lint/types/1837, ap-data-1 Chrome exit 0. points_draw 7dc1f63 passed AP-T9 and ap-render-preflight on its own branch. ap-render-early expected ROOT to match cwd. Next serial AP1.2 integration.
+- **2026-12-20 AP1.1 RED** Lead ran npm test -- src/composition.test.ts src/setlist.test.ts -t AP-T1 at 97151d0 plus two tests. Both failed as expected on shared nested points and unchanged recipeKey, scratchpad/studio/ap-t1-red. Coder proceeding.
 - **2026-12-20 S5 AP1.1–2** points_matrix covered all steps. points_data + points_draw (Astra high) implementing disjoint §1 and §2 on 97151d0. Lead kept the optional linked drop loop separate in §4 after verifying the mix replay targets its five rows. New default Builder and example stay all color.
 - **2026-12-20 AP-L complete** points_plan mapped AP-T1–12 to four product steps and an ignored recorder. points_matrix rechecking coverage. Disjoint AP1.1 data and AP1.2 renderer worktrees ready at 97151d0.
 - **2026-12-20 AP-L** points_plan (Astra high) preparing the minimal staged integration, with isolated regression and capture probes. Source 97151d0. No change to 5173 or personal data.
@@ -41,10 +43,12 @@
 - **2026-12-20 Studio refresh** profile 17f85d9, perf-fixed-10s exit 0 with 0 late at both rates, draft-profile queue, copy and 390–1440 passed. Editor probe followup and full final minutes pending. Original sets + MIDI signatures unchanged.
 - **2026-12-20 SB1.2 + SB1.3** builder_clock and builder_looks on separate Director and portrait/Grid primitives at 82b9bcb. Studio profile 17f85d9 integrated gates and 1804 + build exit 0. profile-a2 failed fixed variable in probe. Paused its follow-up immediately to keep two lanes. Running perf-fixed-10s independently.
 - **2026-12-20 SB1.1 verified** 1390448 + builder_data 9475990. Lint/types/1804 and sb-data-1 exit 0. Per-composition storage preserves queued Take and four Sets, blocks invalid shared writes. profile-a1 A/B/A editor render p95 11.1/8.3/11.3ms and 2/0/5 late. Next integrated profile fix then parallel disjoint SB1.2 and SB1.3.
-- **2026-12-20 S2.3 profile** 1390448 verified 1794 + build and D1 after Learn exit. studio_draft investigating T16 in isolated work/studio-profile, disjoint from SB1.1. Baseline repeat 10s warm open 14/587 late vs 0/601 closed.
-- **2026-12-20 ST-C31 fix** studio_pads T13 followup 3cccd72. At 5640389 pads-toolbar-red proved Learn stayed active after popover close. pads-ui-2 now exits Learn and selects 49. studio-record-1 H264/AAC 1280×720, 219 synthetic camera frames, 213 decoded video frames, pending Next stopped. New T16 issue after enabling full inspector requires profile.
 
 ## TAIL
+
+- **2026-12-20 S2.3 profile** 1390448 verified 1794 + build and D1 after Learn exit. studio_draft investigating T16 in isolated work/studio-profile, disjoint from SB1.1. Baseline repeat 10s warm open 14/587 late vs 0/601 closed.
+
+- **2026-12-20 ST-C31 fix** studio_pads T13 followup 3cccd72. At 5640389 pads-toolbar-red proved Learn stayed active after popover close. pads-ui-2 now exits Learn and selects 49. studio-record-1 H264/AAC 1280×720, 219 synthetic camera frames, 213 decoded video frames, pending Next stopped. New T16 issue after enabling full inspector requires profile.
 
 - **2026-12-20 SB1.1** builder_data (Astra high) implementing one-cue composition snapshots and storage, isolated from MIDI at 5640389. Lead exercising studio-record-1 and performance follow-up.
 

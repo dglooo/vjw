@@ -1,4 +1,5 @@
 // One authored source. Fragments carry only choices, never routing or renderer state.
+import { mapsError, type Maps } from './automation'
 import type { SceneId } from './doc'
 import { maskModes } from './scenes/stageMask'
 import type { Cue } from './setlist'
@@ -10,6 +11,7 @@ export interface Fragment {
   mask?: Cue['mask'] | 'Grid'
   stageFx?: Cue['stageFx']
   camera?: 'hide'
+  maps?: Maps
 }
 export interface Score { name: string; fragments: readonly Fragment[] }
 export type SourceScore = Score & { scene: SceneId }
@@ -49,7 +51,7 @@ const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' 
 const nonblank = (x: unknown): x is string => typeof x === 'string' && !!x.trim()
 const extra = (x: Record<string, unknown>, fields: string[]) => Object.keys(x).find(k => !fields.includes(k))
 export const scoreFields = ['name', 'fragments']
-export const fragmentFields = ['bars', 'preset', 'portrait', 'mask', 'stageFx', 'camera']
+export const fragmentFields = ['bars', 'preset', 'portrait', 'mask', 'stageFx', 'camera', 'maps']
 
 function fragmentError(scene: SceneId, x: Record<string, unknown>) {
   const key = extra(x, fragmentFields)
@@ -65,7 +67,7 @@ function fragmentError(scene: SceneId, x: Record<string, unknown>) {
   if ('camera' in x && x.camera !== 'hide') return 'камера допускает только hide'
   if ('mask' in x && x.mask !== 'Grid' && !maskModes.some(m => m === x.mask)) return 'неизвестная маска'
   if ('stageFx' in x && x.stageFx !== 'scanlines' && x.stageFx !== 'vignette') return 'неизвестный эффект'
-  return null
+  return 'maps' in x ? mapsError(x, x.bars) : null
 }
 
 export function scoreError(scene: SceneId, score: unknown, expectedBars?: number): string | null {
@@ -121,7 +123,7 @@ export function reviseClip(draft: ScoreDraft, key: number, action: 'add' | 'copy
   if (action === 'add' || action === 'copy') {
     selected = ++serial
     keys.splice(from + 1, 0, selected)
-    fragments.splice(from + 1, 0, action === 'copy' ? { ...fragments[from] } : { bars: 8 })
+    fragments.splice(from + 1, 0, action === 'copy' ? structuredClone(fragments[from]) : { bars: 8 })
   } else if (action === 'delete') {
     if (keys.length === 1) return draft
     keys.splice(from, 1)

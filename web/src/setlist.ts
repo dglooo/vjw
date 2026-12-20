@@ -5,6 +5,7 @@
 // playing file crossing it starts the cue at once, the cue before holding until then (app.ts). An armed set's cues play
 // on the bar lines in place of the playlist (director.ts arm). The sets are kept beside the marks (library.ts: vjw.sets, the
 // dev mirror, the build's bake) and travel as set files (setFile / importSets). Pure.
+import { mapFields } from './automation'
 import { fragmentFields, scoreError, scoreFields, SLIT_LOOP_SCENE, span, validBars, type Score, type SourceScore } from './composition'
 import type { SceneId } from './doc'
 import { move } from './edit'
@@ -36,7 +37,7 @@ const validId = (x: unknown) => typeof x === 'string' && x.trim() !== ''
 const fields = ['scene', 'bars', 'preset', 'transition', 'text', 'analysis', 'time', 'id', 'onDrop', 'mask', 'stageFx', 'composition'] as const
 
 /** Canonical even after a save changes key order. Only called on arm or library notifications. */
-export const recipeKey = (authored: readonly Cue[], rows: number[]) => JSON.stringify([authored, rows], [...fields, 'cueId', ...scoreFields, ...fragmentFields])
+export const recipeKey = (authored: readonly Cue[], rows: number[]) => JSON.stringify([authored, rows], [...fields, 'cueId', ...scoreFields, ...fragmentFields, ...mapFields])
 
 export function cueError(x: unknown, has?: (id: SceneId) => unknown) {
   if (!rec(x)) return 'not a cue'
