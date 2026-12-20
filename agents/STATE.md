@@ -3,6 +3,16 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 AP review recorded / Rework starts** points_qa corrected T12 to PASS. 11/12 technical checks pass. S6 explicitly FAIL due to AP-T10 only, not waived. Track timing in hardening. Artifacts delivered, no physical test. Rework first two independent favourites after inspecting 11 baseline renders in scratchpad/studio/rw-base1 and rw-fav. Other originals running on isolated a7d8cf4.
+- **2026-12-21 AP S6 evidence correction** points_qa found T10 late intervals and used superseded ap-sb-ui-1 for T12. Returned for review of ap-sb-ui-2 exit 0, all 9 prior cases. rw-base1 measured both baseline presets in Chrome.
+- **2026-12-21 AP S6** a7d8cf4 ap-perf-final T10 FAIL. p95 60 Hz 2.3/2.3ms, 0/0 late. 30 Hz 2.6/2.8ms, 13/7 late, all zero leaks/invalid. points_qa (Luna low) auditing all captured evidence. Lead measuring baseline only for Amen and Circuit.
+- **2026-12-21 AP2.2 handoff** a7d8cf4 ap-capture-3 exited 0. 3472/3472 decoded color frames, 6 cue visits including restart. Studio-64.json and updated PDF sent with actual recording. Final perf 5196 running. rework_proof delivered ignored probe with four JPEGs, synthetic cam optional, lead will run after perf.
+- **2026-12-21 AP2.2 playback** a7d8cf4 ap-{data,render,runtime,ui,edit}-final exit 0. 3493 real music frames include held motion, switch at 4.0165 s, first >.12 kick 5.066s. 29.8s delivery decoded H.264/AAC and sent. Full round-trip Set in progress. rework_proof isolated tool ready to trial after AP.
+- **2026-12-21 AP2.2 / Rework prep** points_capture finished bounded hold observation. ap-sb-render-1 exited 0 (4753 trace). Final AP serial checks underway. rework_proof (Sol high) preparing an ignored isolated preview probe only in studio-rw-proof. No preset edits until AP completes.
+- **2026-12-21 AP2.2 signal snapshots** points_capture fixed sampling, confirmed 9/9 older Builder runs. Requested bounded observation of natural kicks on hold as the file loops into a quiet lead-in. Updated Russian PDF delivered.
+- **2026-12-21 AP2.2 capture probe** ap-sb-ui-2 exited 0. Capture kept mutable signals and reported only the final level for every point. points_capture now reads per-draw cloned programStatus, with same assertions and track. Lead reviewed 8-page guide.
+- **2026-12-21 AP2.2 regression** points_capture completed sidebar label corrections. Legacy UI retest running. Capture #2 switched at 4.0165 s but kick hit assertion failed. Same agent auditing recorded hits and fixture before next lead run.
+- **2026-12-21 New commission after AP** User orders Rework presets with delegated artistic decisions. GET localhost:5173/__marks and web/scene-marks.json list 29 IDs, including four also trashed and eleven also favourites. Retain all flags. Stage work after AP. AP2.2 capture retry at 5197 after text timing fix, builder probe selector correction underway.
 - **2026-12-21 AP2.1 verified** 59e8f20 + 3bea3f2. 1848 tests lint/types/build and paired 5193/4 UI probes exit 0. Both layouts confirmed. Keep tiny portrait preview limitation visible. Next real recording and final AP+SB checks.
 - **2026-12-21 AP2.1 UI** points_ui fixed TS/lint, live reading and narrow reach. Both editing and playback passed dual viewport on 5a1dd10. Final adjustment 3bea3f2 shifts phone source readout, rightmost labels and Escape. Running ap-ui-4 and next ap-edit-4.
 - **2026-12-21 AP2.1 second pass** 36e45c1 lint/types/1848 + build green, ap-ui-2 passed normal 1280×720 and 390×680. points_ui improving point visibility and fixing the edit probe label. points_capture finished AP2.2 scripts using 14.35 s lead-in for alignment, awaiting CP2.
@@ -33,18 +43,28 @@
 - **2026-12-20 LEAD PICK A** points_review AP-SK no high or blocker. Fragment.maps per-target local ms or ticks. Adopt C1 worklet epoch, C2 mixed FX release bound, C3 luminance test and C4 frozen entrance phase. Technical spike for controls on existing art. No AI connection. Next AP-T matrix then S3.
 - **2026-12-20 AP-D ready** points_map confirmed the sole scoped stage FX and independent warp control. points_design recommends A, independent track per visual parameter. points_review (Astra high) challenging before pick.
 - **2026-12-20 Mix repeat** 8b65afc, scratchpad/studio/ap-mix-current, 60 Hz Auto/Mid trial.mjs + compare.mjs exit 0. Native 8/20, opt-in Return 16/20 at ±350 ms, first 0→3, five unmarked, median +247 ms. Automatic calibration labels. T16 closed as failed strict target, tracked in hardening. SB 12/12.
-- **2026-12-20 Studio S6** studio_av corrected 12/12 SB, 16 ST plus ST-T16 UNKNOWN. perf-final now complete, strict zero late fails closed 60/30 and cold 30. points_map checking AP-D stage and orbit limits. User asks what mix replay improved and why.
-- **2026-12-20 AP-R → AP-D** points_map found the existing colored path, reusable stage FX, shallow repeat copy and nested identity hazards. points_design (Astra high) comparing minimal mapping variants.
-- **2026-12-20 AP-A complete** points_signals identified hats/kick/snare after gain and apply(rx,src), mute and stale-tail risk. studio_av correcting previous report at 8b65afc with named tests and CP2.
-- **2026-12-20 A priority** User narrowed focus to mapping existing recognized audio elements to visual elements. Reuse stock engine, detectors, bindings, timeline. No new AI API or time system.
-- **2026-12-20 AP-R and AP-A** points_map (Sol high) scanning reuse in the current Studio and donor references. points_signals (Astra high) checking live detector output semantics, reset and non-light response. No detector changes.
-- **2026-12-20 A clarification** User means visual programming of the scene itself, within existing Studio. Persistence is just existing save. No separate programming product or mandatory file editing. Future AI authors the same automation points.
-- **2026-12-20 NEW A1–5** User supersedes photo-first example. Continuous colored SLIT II, automate eye rotation on hats then kick at timeline points including seconds, reuse for effects and structured future AI programs. No AI connection yet. Preserve old authored documents. Tier 3 software delta, own scene effect Tier S. Baseline 8b65afc on port 5173, perf-final in progress.
-- **2026-12-20 SB2.1 verified** builder_ui f05264a + f047f31. 1831 + build green. sb-builder-retain-red found a stale destination after replacement, sb-builder-full3 fixed, pads-f047f31 passed through D16. Shared finished UI, seven-page Russian PDF, sample 64 and video. Next final minute checks + S6 evidence correction.
-- **2026-12-20 ST-S6 initial** studio_av preliminary report is unaccepted. It missed perf-profile-long, mismatched ST-T5–14 evidence and miscounted pending IDs. Request exact ID review after final UI evidence with verbose gates. SB2.1 preflight test setup corrected to select the row before editing, 37 passed.
-- **2026-12-20 S6 Studio AV** studio_av (Luna low) reviewing Studio Set workflow and Builder CP1 evidence. cp1-draft-full repeats drops 18.352/44.880 and timers, prior 3 Sets intact. UI allows rehearsal and replacement independently of name collision. SB2.1 focused edit helpers in composition.ts approved.
 
 ## TAIL
+
+- **2026-12-20 Studio S6** studio_av corrected 12/12 SB, 16 ST plus ST-T16 UNKNOWN. perf-final now complete, strict zero late fails closed 60/30 and cold 30. points_map checking AP-D stage and orbit limits. User asks what mix replay improved and why.
+
+- **2026-12-20 AP-R → AP-D** points_map found the existing colored path, reusable stage FX, shallow repeat copy and nested identity hazards. points_design (Astra high) comparing minimal mapping variants.
+
+- **2026-12-20 AP-A complete** points_signals identified hats/kick/snare after gain and apply(rx,src), mute and stale-tail risk. studio_av correcting previous report at 8b65afc with named tests and CP2.
+
+- **2026-12-20 A priority** User narrowed focus to mapping existing recognized audio elements to visual elements. Reuse stock engine, detectors, bindings, timeline. No new AI API or time system.
+
+- **2026-12-20 AP-R and AP-A** points_map (Sol high) scanning reuse in the current Studio and donor references. points_signals (Astra high) checking live detector output semantics, reset and non-light response. No detector changes.
+
+- **2026-12-20 A clarification** User means visual programming of the scene itself, within existing Studio. Persistence is just existing save. No separate programming product or mandatory file editing. Future AI authors the same automation points.
+
+- **2026-12-20 NEW A1–5** User supersedes photo-first example. Continuous colored SLIT II, automate eye rotation on hats then kick at timeline points including seconds, reuse for effects and structured future AI programs. No AI connection yet. Preserve old authored documents. Tier 3 software delta, own scene effect Tier S. Baseline 8b65afc on port 5173, perf-final in progress.
+
+- **2026-12-20 SB2.1 verified** builder_ui f05264a + f047f31. 1831 + build green. sb-builder-retain-red found a stale destination after replacement, sb-builder-full3 fixed, pads-f047f31 passed through D16. Shared finished UI, seven-page Russian PDF, sample 64 and video. Next final minute checks + S6 evidence correction.
+
+- **2026-12-20 ST-S6 initial** studio_av preliminary report is unaccepted. It missed perf-profile-long, mismatched ST-T5–14 evidence and miscounted pending IDs. Request exact ID review after final UI evidence with verbose gates. SB2.1 preflight test setup corrected to select the row before editing, 37 passed.
+
+- **2026-12-20 S6 Studio AV** studio_av (Luna low) reviewing Studio Set workflow and Builder CP1 evidence. cp1-draft-full repeats drops 18.352/44.880 and timers, prior 3 Sets intact. UI allows rehearsal and replacement independently of name collision. SB2.1 focused edit helpers in composition.ts approved.
 
 - **2026-12-20 Performance control** builder_capture added PLAIN=1. sb-wisp-plain and sb-wisp-1 exit 0 with 80.5/74.8ms first renders vs 1.9–3.5ms on repeat. 83.3ms first interval both. Record separate Wisp issue in hardening.md. cp1-record smoke 219 synthetic camera frames + AAC/video and no late switch.
 

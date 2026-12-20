@@ -66,7 +66,9 @@ Own ui/SceneBuilder.tsx:19,37–123,175–188,249–368, ui/studio.css and point
 - Vitest AP-T7–8 for edit operations and AP-T12 for starter shape, fresh copies and eligibility. Move legacy tests needing old eyesExample to an explicit test-only factory for Photo 16 / Phaser Grid 8 / Photo 8. Check composition, setlist, library, presetNode, program and director tests. Preserve the prior five-row linked Set as an explicit parse/round-trip fixture. Replace only superseded generator assertions.
 - Lead runs `ap-ui.mjs` normal and `--edit` at both sizes for AP-T7–8. Exercise incoming music, no-cut switch, seek, end warning/hold, both auditions, copy/reopen, editing and ordinary stage mapping. Save screenshots with essential controls visible.
 
-### §5 [ ] AP2.2 · Ignored delivery and regression checks
+### §5 [x] AP2.2 · Ignored delivery and regression checks
+Lead recording at a7d8cf4 passed in `scratchpad/studio/ap-capture-3` on 5197. 3493 live draws, 3472 decoded frames, no dark or achromatic frame. Switch at 4.0165 s. Real kicks drive the held pose. The six transitions include all four Wisp looks and the next loop. Stored levels were originally aliased in the observer. Capture #3 uses per-draw copies. Raw FFmpeg frame extraction logged duplicate DTS warnings. The delivered 29.8 s constant-rate clip decoded cleanly. Sent the clip, reimported JSON and eight-page Russian PDF to the user.
+
 Invoke the `ponytail` skill (full) before writing code.
 
 Ignored files only. Adapt studio-capture/scratchpad/studio-check/sb-capture.mjs into `ap-capture.mjs`. Produce the validated Studio-64 Set via existing export with §4 first row and unchanged Wisp row. Reimport detached. Record real canvas and audio with two.wav from eyes entry through hold using rehearsal, check the full Set separately. Trace first visible frame, both sides of 4 s and tail, tint/plate, actual movement, camera veto and flash. AP-T11 requires no unintended black/photo frame, ≤3 admissions/s and decoded audio/video. Lead inspects recording and supplies user review. Do not claim hardware or subjective approval.
@@ -100,5 +102,7 @@ Lead records verdicts. UNKNOWN indicates no verdict entered here. S3 and S7 crea
 | S2 skeptic | PASS | architecture-skeptic | AP-SK §§1–3. C1–4 retained. | — |
 | S3 technical | PASS | lead + creative-qa | 00a4b71 scratchpad/studio/ap-spike-2 exit 0 after fixing the test framebuffer, AP-PQA §§1–3. Simulated times only. | — |
 | S4 coverage | PASS | test-architect | AP-T §§2,4 versus AP-L §§1–6 | — |
-| S6 gates and AV QA | UNKNOWN | lead + tester | final SHA, AP-T1–12, SB and ST references pending | — |
+| S6 product gates | PASS | lead | a7d8cf4 matches the integrated web tree in scratchpad/studio/ap-ui-3bea3f2. Lint, types, 1848 tests across 143 files and build exited 0. | — |
+| S6 integration | PASS | lead | a7d8cf4, §6 command. Under scratchpad/studio, ap-{data,render,runtime,ui,edit}-final, ap-sb-render-1, ap-sb-ui-2 and ap-capture-3 all exited 0. Legacy Builder retained 9 runs. See §5. | — |
+| S6 timing and AV QA | FAIL | lead + tester | AP-T10 in scratchpad/studio/ap-perf-final exited 1. Plain/mapped p95 2.3/2.3 ms with 0/0 late at 60 Hz. At 30 Hz p95 2.6/2.8 ms with 13/7 late. No leak or invalid sample. See agents/tester/test_report_scene_automation.md §§1–4 and agents/hardening.md. | None |
 | S7 user | N/A | user | Existing art controls. AP-T11 recording review separate. | — |

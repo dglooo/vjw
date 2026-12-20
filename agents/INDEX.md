@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/tester/test_report_scene_automation.md` — S6 a7d8cf4 AP-T1–9,11–12 pass. AP-T10 late at 30 Hz, 2026-12-21.
+
 - `thoughts/brief_next_stage_refs.md` — IMG_6181 Original Sin geometric fill and IMG_6177 electric core with silhouette, timecoded Photos originals, 2026-12-21.
 
 - `agents/planner/plan_scene_automation.md` — Frozen AP contracts, four software steps, capture probe and gate record, 2026-12-20.
@@ -23,8 +25,8 @@
 
 - `thoughts/spec_scene_automation.md` — Sound-driven timeline points and all-color eyes example, 2026-12-20.
 
-- `docs/VeeJay-Studio-RU.pdf` — Illustrated Studio, Scene Builder, Set playback and MIDI guide in Russian with the VS3 factory bank list, 2026-12-20.
-- `docs/Studio-64.json` — Two independent 32-bar compositions for SLIT VISION II and VS3 Wisp, validated imported and captured at 174 BPM, 2026-12-20.
+- `docs/VeeJay-Studio-RU.pdf` — Eight illustrated pages in Russian covering Studio, MIDI, editing timeline points, VS3 and Return, 2026-12-21.
+- `docs/Studio-64.json` — One colored 32-bar SLIT VISION II phrase with a hats-to-kick point at 4 s and 32 bars of VS3 Wisp. Reimported and looped at 174 BPM, 2026-12-21.
 
 - `agents/tester/test_report_studio_builder.md` — Studio and Scene Builder S6 at 8b65afc. SB-T1–12 pass. ST-T16 missed the zero-late target, 2026-12-20.
 
