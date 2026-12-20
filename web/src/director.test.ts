@@ -315,7 +315,7 @@ describe('an armed set (setlist.ts)', () => {
     const d = createDirector(playlist)
     d.arm(cues)
     const a = frames(d, 0, 6.5, sure)
-    expect(d.cue()).toEqual({ index: 1, of: cues[1], left: 2, at: 2.5, sure: true, jump: null }) // particles since bar 4: bars 6 and 7 left
+    expect(d.cue()).toMatchObject({ index: 1, of: cues[1], left: 2, at: 2.5, sure: true, jump: null }) // particles since bar 4: bars 6 and 7 left
     const b = frames(d, 6.5 + 1 / 60, 40, sure)
     expect(fades([...a, ...b])).toEqual([
       [0, 'tunnel', 'spectrum'], // armed: the first cue at once
@@ -335,7 +335,7 @@ describe('an armed set (setlist.ts)', () => {
     d.arm(cues)
     const secs = (4 * 240) / 174 // 4 bars ≈ 5.52 s
     const a = frames(d, 0, 3)
-    expect(d.cue()).toEqual({ index: 0, of: cues[0], left: 2, at: expect.closeTo(2.175), sure: false, jump: null }) // 3 s = 2.2 bars at 174: bars 3 and 4 left
+    expect(d.cue()).toMatchObject({ index: 0, of: cues[0], left: 2, at: expect.closeTo(2.175), sure: false, jump: null }) // 3 s = 2.2 bars at 174: bars 3 and 4 left
     const s = [...a, ...frames(d, 3 + 1 / 60, 60)]
     expect(fades(s)).toEqual([
       [0, 'tunnel', 'spectrum'],
@@ -706,5 +706,189 @@ describe('the preset autopilot (user 2026-12-16): the scene\'s presets step on p
     a.presets = 16
     p.run(33.05, 49, sure)
     expect(p.steps).toEqual([24, 32, 48])
+  })
+})
+
+describe('Set drop playback', () => {
+  const bar = 240 / 174
+  const rows: Cue[] = [
+    { scene: 'tunnel', bars: 2, onDrop: { cueId: 'hit' } },
+    { scene: 'tunnel', bars: 'hold', onDrop: 'next' },
+    { scene: 'tunnel', bars: 'hold', id: 'hit', onDrop: 'next', preset: 'missing' },
+  ]
+  const grid = bars(() => 1)
+
+  test('T3,T5 outgoing frame table, hold, wrap and replay', () => {
+    const d = createDirector(playlist)
+    d.arm(rows.with(2, { ...rows[2], analysis: false }))
+    // Director receives eligibility only. App samples fired && outgoingAnalysis before the switch.
+    for (const [t, frame, edge, count, index, reason] of [
+      [0, 'arm', true, 1, 0, 'arm'],
+      [.1, 'mixed return', false, 1, 0, 'arm'],
+      [.2, 'F muted visual source, eligible fire', true, 2, 2, 'drop'],
+      [.3, 'F+1 destination Analysis Off', false, 2, 2, 'drop'],
+      [.4, 'held decay', false, 2, 2, 'drop'],
+      [.7, 'confirmed', false, 2, 2, 'drop'],
+      [22, 'fire while Analysis Off', false, 2, 2, 'drop'],
+      [44, 'analysis restored, fresh fire', true, 3, 0, 'drop'],
+    ] as const) {
+      d.update(t, ZERO_SYNC, edge)
+      expect(d.switches(), frame).toBe(count)
+      expect(d.cue(), frame).toMatchObject({ index, reason })
+    }
+    expect(d.cue()).toMatchObject({ at: 0, left: 2 })
+    d.next()
+    d.update(45, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 1, reason: 'manual', at: 0 })
+    d.arm(null)
+    d.update(46, ZERO_SYNC, true)
+    expect(d.cue()).toBeNull()
+    d.arm(rows)
+    d.update(47, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 0, reason: 'arm', at: 0 })
+    expect(d.switches()).toBe(5)
+  })
+
+  test('T3 a fire wins on both clocks and resets both, one-row Next still enters', () => {
+    for (const sure of [true, false]) {
+      const d = createDirector(playlist, { confidentBars: 0 })
+      d.arm(rows)
+      d.update(0, grid(0))
+      d.update(2 * bar, sure ? grid(2) : bars(() => 0)(2), true)
+      expect(d.cue()).toMatchObject({ index: 2, reason: 'drop', at: 0 })
+      d.update(2.5 * bar, sure ? ZERO_SYNC : grid(2.5))
+      expect(d.cue()!.at).toBeCloseTo(.5)
+    }
+    const d = createDirector(playlist)
+    d.arm([rows[1]])
+    d.update(0, ZERO_SYNC)
+    d.update(8, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 0, reason: 'drop', at: 0 })
+    expect(d.switches()).toBe(2)
+  })
+
+  test('T3 lock, transition and jumps reserve the frame, including a seek and a manual override', () => {
+    const d = createDirector(playlist, { confidentBars: 0 })
+    const timed = rows.with(0, { ...rows[0], scene: 'spectrum' }).with(1, { ...rows[1], time: 20 })
+    d.arm(timed)
+    d.update(0, grid(0))
+    d.update(3, grid(3), true)
+    expect(d.cue()).toMatchObject({ index: 0, left: Infinity, reason: 'arm' })
+    d.jump(timed[1], true)
+    d.update(3.2, grid(3.2), true)
+    expect(d.cue()).toMatchObject({ index: 1, reason: 'timecode' })
+    d.update(3.5, grid(3.5), true) // fading
+    d.update(5, grid(5))
+    d.setHold(true)
+    d.update(6, grid(6), true)
+    d.setHold(false)
+    d.update(6.1, grid(6.1))
+    expect(d.switches()).toBe(2)
+    d.jump(timed[0])
+    d.update(6.5, grid(6.5), true)
+    expect(d.cue()).toMatchObject({ index: 1, jump: timed[0] })
+    d.update(7, grid(7), true)
+    expect(d.cue()).toMatchObject({ index: 0, reason: 'jump' })
+    d.jump(timed[2], true)
+    d.next()
+    d.update(8, grid(8), true)
+    expect(d.cue()).toMatchObject({ index: 1, reason: 'manual', jump: null })
+    expect(d.switches()).toBe(4)
+  })
+
+  test('T2,T4 unavailable #3 blocks only its action. A returning target needs a fresh edge', () => {
+    const d = createDirector(playlist)
+    const mixed = [...rows, { scene: 'tunnel', bars: 8 }]
+    const playable = [mixed[0], mixed[1], mixed[3]]
+    d.arm(playable, mixed)
+    d.update(0, ZERO_SYNC)
+    d.update(1, ZERO_SYNC, true)
+    expect(d.switches()).toBe(1)
+    d.update(2 * bar, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 1, reason: 'timer', at: 0 })
+    d.next()
+    d.update(3, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 2, authoredIndex: 3, authoredCount: 4, reason: 'manual' })
+    d.next()
+    d.update(4, ZERO_SYNC)
+    d.arm(mixed, mixed)
+    d.update(5, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 0, reason: 'manual' })
+    d.update(6, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 2, reason: 'drop' })
+    const ii = rows.map((c) => ({ ...c, scene: 'builtin:slit-vision-ii' }))
+    d.arm([], ii)
+    expect(d.cue()).toBeNull()
+    d.arm(ii)
+    d.update(7, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 0, reason: 'arm' })
+  })
+
+  test('T4 no-op notifications allow a fire, reordering and editing even skipped rows veto once without resetting clocks', () => {
+    const d = createDirector(playlist)
+    d.arm(rows)
+    d.update(0, ZERO_SYNC)
+    d.arm(rows.with(0, { onDrop: rows[0].onDrop, bars: 2, scene: 'tunnel' }))
+    d.update(1, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 2, reason: 'drop' })
+    const reordered = [rows[2], rows[0], rows[1]]
+    d.arm(reordered)
+    d.arm(reordered)
+    d.update(2, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 0, at: expect.closeTo(1 / bar) })
+    const skipped = { scene: 'gone', bars: 8 }
+    d.arm(reordered, [...reordered, skipped])
+    d.update(3, ZERO_SYNC)
+    d.arm(reordered, [...reordered, { ...skipped, bars: 4 }])
+    d.update(4, ZERO_SYNC, true)
+    expect(d.switches()).toBe(2)
+    d.update(5, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ index: 1, reason: 'drop', at: 0 })
+  })
+
+  test.each(['tunnel', 'spectrum'])('T4 cut to %s suspends visuals through replacement and deletion until actual entry', (id) => {
+    const d = createDirector(playlist)
+    const cues = [rows[1], { ...rows[1], scene: 'particles' }, rows[2]]
+    d.arm(cues)
+    d.update(0, ZERO_SYNC)
+    d.cut(id)
+    d.update(1, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ suspended: true, index: 0 })
+    expect(d.peek()).toBe('particles')
+    d.arm(cues.with(0, { ...rows[1], mask: 'Off' }))
+    d.update(2, ZERO_SYNC, true)
+    expect(d.cue()!.suspended).toBe(true)
+    d.arm(cues.slice(1))
+    d.update(3, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ suspended: true, index: 0 })
+    expect(d.switches()).toBe(1)
+    expect(d.peek()).toBe('particles') // after deletion, away lands on the replacement
+    d.next()
+    d.update(4, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ suspended: false, index: 0, reason: 'manual' })
+    d.cut(id)
+    d.update(5, ZERO_SYNC)
+    d.update(6, ZERO_SYNC, true)
+    expect(d.cue()).toMatchObject({ suspended: false, index: 1, reason: 'drop' })
+    d.cut(id)
+    d.arm(null)
+    expect(d.cue()).toBeNull()
+    d.arm(cues)
+    expect(d.cue()!.suspended).toBe(false)
+  })
+
+  test('authored looks suspend preset cycling, legacy and disarm preserve it', () => {
+    let steps = 0
+    const d = createDirector(playlist, { ...auto({ presets: 8 }), presetCount: () => 2, stepPreset: () => steps++ })
+    d.arm([rows[1]])
+    d.update(0, grid(0))
+    d.update(8, grid(8))
+    expect(steps).toBe(0)
+    d.arm([{ scene: 'tunnel', bars: 'hold' }])
+    d.update(16, grid(16))
+    expect(steps).toBe(1)
+    d.arm(null)
+    d.update(24, grid(24))
+    expect(steps).toBe(2)
   })
 })

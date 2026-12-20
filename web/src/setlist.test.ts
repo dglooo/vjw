@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { importSets, parseSets, reorder, seconds, setFile, type SetList } from './setlist'
+import { deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, targetDrop, type Cue, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -77,4 +77,46 @@ test('reorder keeps every cue once, at each drop line', () => {
   expect(reorder(cues, 0, 4).map((c) => c.scene).join('')).toBe('bcda') // past the last
   expect(reorder(cues, 3, 0).map((c) => c.scene).join('')).toBe('dabc')
   expect(reorder(cues, 1, 2)).toEqual(cues) // its own line: no move
+})
+
+test('T1 links survive edits, repeated scenes, absent scenes and two renamed imports', () => {
+  const rows: Cue[] = [
+    { scene: 'a', bars: 1, mask: 'Off', stageFx: 'scanlines' },
+    { scene: 'a', bars: 'hold', preset: 'missing', mask: 'Scene', stageFx: 'vignette' },
+    { scene: 'gone', bars: 4, time: 5, id: '1', onDrop: 'next' },
+  ]
+  const linked = targetDrop(targetDrop(rows, 0, 1), 1, 2)
+  expect(rows[1].id).toBeUndefined()
+  expect(linked.map((c) => c.id)).toEqual([undefined, '2', '1'])
+  const copy = duplicateCue(linked, 1)
+  expect(copy[2]).toEqual({ ...copy[1], id: '3', onDrop: { cueId: '1' } })
+  const cues = reorder(copy, 3, 0)
+  expect(cues[2]).toBe(linked[1])
+  const doc = { name: 'A', cues }
+  const { sets, dropped } = parseSets([doc], () => false)
+  expect({ sets, dropped }).toEqual({ sets: [doc], dropped: [] })
+  const one = importSets(sets, setFile(sets))
+  const two = importSets([...sets, ...one.sets], setFile(sets))
+  expect(one.sets).toEqual([{ ...doc, name: 'A (2)' }])
+  expect(two.sets).toEqual([{ ...doc, name: 'A (3)' }])
+  const rest = deleteCue(cues, 0)
+  expect(rest.cleared).toBe(2)
+  expect(rest.cues.map((c) => c.onDrop)).toEqual([{ cueId: '2' }, undefined, undefined])
+  expect(targetDrop(rest.cues, 0, null)[0]).toEqual(rows[0])
+  expect(targetDrop(rest.cues, 0, 'next')[0].onDrop).toBe('next')
+  expect(() => targetDrop(rest.cues, 1, 1)).toThrow(RangeError)
+})
+
+test.each([
+  ['id', null], ['id', 3], ['id', '  '], ['id', 'dest'],
+  ['onDrop', null], ['onDrop', 'hold'], ['onDrop', {}], ['onDrop', { cueId: null }],
+  ['onDrop', { cueId: 'dest', also: true }], ['onDrop', { cueId: 'gone' }], ['onDrop', { cueId: 'self' }],
+  ['mask', null], ['mask', 'Live'], ['mask', 1], ['stageFx', null], ['stageFx', 'Off'], ['stageFx', false],
+  ['bars', -1], ['analysis', 1],
+] as const)('T2 rejects linked Set atomically for %s %j', (field, value) => {
+  const good = { name: 'keep', cues: [{ scene: 'a', bars: 1 }] }
+  const bad = { name: 'broken', cues: [{ scene: 'a', bars: 1, id: 'dest' }, { scene: 'x', bars: 1, id: 'self', [field]: value }] }
+  const result = importSets([], JSON.stringify([bad, good]))
+  expect(result.sets).toEqual([good])
+  expect(result.dropped).toEqual([expect.stringContaining('set "broken", cue 2: ' + field)])
 })

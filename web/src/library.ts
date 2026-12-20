@@ -326,7 +326,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
           console.error(`library: a stored scene skipped: ${(e as Error).message}`)
         }
       }
-      sets = setsOf(sets, get) // a cue on a scene gone (a deleted built-in, a skipped one) is left out; the stored sets keep it
+      sets = setsOf(sets, get) // only legacy unlinked lists drop missing scenes. Linked lists keep their authored targets.
       notify()
     },
     /** A user scene, or a built-in with the user's star. */

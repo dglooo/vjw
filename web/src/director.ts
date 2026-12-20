@@ -5,7 +5,7 @@
 import { SILENT_RMS } from './audio/arrange'
 import type { Sync } from './audio/sync'
 import type { SceneId } from './doc'
-import type { Cue } from './setlist'
+import { recipeKey, type Cue } from './setlist'
 
 /** The playlist's shot length (user 2026-11-21: «очень быстро щёлкается … два раза по 64 такта»): `bars` on the grid
  *  (while unsure, timed at cueBpm), `seconds` on the clock (while confident, on the next bar line), `off`: no timed
@@ -34,8 +34,10 @@ export function parseAutopilot(x: unknown): Autopilot {
 }
 
 export interface Shot { from: SceneId; to: SceneId | null; mix: number }
+export type EntryReason = 'arm' | 'manual' | 'jump' | 'timecode' | 'timer' | 'drop'
 export interface Director {
-  update(now: number, sync: Sync): Shot; next(): void; prev(): void; setHold(on: boolean): void
+  /** Only the current frame's fired edge with outgoing analysis enabled, before visual gain or mute. */
+  update(now: number, sync: Sync, eligibleFire?: boolean): Shot; next(): void; prev(): void; setHold(on: boolean): void
   setPlaylist(ids: readonly SceneId[]): void; peek(): SceneId // peek = the autopilot's next id
   /** To `id` at once, no fade (the panel's Save as, a drop); an armed set keeps its place. The shot counts from `at` (s:
    *  a drop's kick, R2 of dsp_phrase_grid_2026-12-13; while sure, from the bar line nearest it), else from the next update.
@@ -50,7 +52,7 @@ export interface Director {
   intro(at: number | null): void
   /** A set's cues in place of the playlist, faded to from the first at the next update; the armed set again (an edit:
    *  the same cue objects) keeps the cue on stage. Null or none: back to the playlist, the scene on stage playing on. */
-  arm(cues: readonly Cue[] | null): void
+  arm(cues: readonly Cue[] | null, authored?: readonly Cue[]): void
   /** The armed set's cue `of` from its next bar line (the Set menu's timeline), or `now` at once (a time-code cue's
    *  track time, app.ts): a fade into it, as a step's. Its own cue on stage: none. ←/→ or an arm drop it; a cue gone from
    *  the set by then is skipped. */
@@ -58,7 +60,10 @@ export interface Director {
   /** The armed set's cue on stage (the incoming one during a fade), its index, the bars left in it (Infinity: a hold)
    *  and the bars played, fractional; not `sure`, timed at cueBpm. `jump`: the cue a jump waits to play. Null: no set
    *  armed. */
-  cue(): { index: number; of: Cue; left: number; at: number; sure: boolean; jump: Cue | null } | null
+  cue(): {
+    index: number; of: Cue; left: number; at: number; sure: boolean; jump: Cue | null
+    authoredIndex: number; authoredCount: number; reason: EntryReason | null; suspended: boolean; automated: boolean
+  } | null
   /** The switches so far (←/→, a cue, a jump, the autopilot; not a cut): each a fade, or none to the scene on stage.
    *  A new count is a new cue (app.ts: its preset and switches). */
   switches(): number
@@ -133,6 +138,13 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   let sureSince: number | null = null // the bar where confidence ≥ θ began
   let sure = false // the bar rule holds (as of the last update)
   let cues: readonly Cue[] | null = null // the armed set's: `playlist` holds their scenes and `cur` the cue on stage
+  let rows: number[] = [] // playable → authored indices, for the badge
+  let authoredCount = 0
+  let recipe = ''
+  let automated = false // the Set owns the preset choices
+  let reason: EntryReason | null = null
+  let veto = false // one update only, even if a lock or a jump wins that update
+  let suspended = false // a hand cut releases the cue visuals until a true entry
   let saved = playlist // the library's playlist while a set plays
   let enter = false // arm(): fade to cue `cur` at the next update
   let stand = false // a cut scene stands in for the armed set's cue on stage: one step on is the next cue
@@ -157,10 +169,12 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   /** Fades to playlist[to]. Mid-fade, the incoming scene becomes current at once. To the scene on stage then (a cue of
    *  it, a one-scene playlist): no fade, its one cached Live would draw twice a frame (skeptic C5); the shot counts
    *  afresh all the same. */
-  function begin(to: number, mix: number, at: number, bar: number) {
+  function begin(to: number, mix: number, at: number, bar: number, why: EntryReason = 'timer') {
     if (shot.to) shot.from = shot.to
     cur = to
     stand = false
+    suspended = false
+    reason = why
     shot.to = playlist[cur] === shot.from ? null : playlist[cur]
     shot.mix = shot.to ? Math.min(1, mix) : 0
     switchedAt = at
@@ -170,12 +184,20 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     presetFrom = presetQ = 0
   }
 
+  const waitsForTime = () => cues && cues[(cur + 1) % cues.length].time !== undefined
   /** The shot's length in bars: the cue's (a hold never ends; nor does the cue before a time-code one, which its track
    *  time starts), else the playlist's (Infinity: off, or seconds, which update times itself). */
   function length() {
     const b = cues?.[cur].bars
     const a = o.auto()
-    return b === undefined ? (a.mode === 'bars' ? a.bars : Infinity) : b === 'hold' || cues![(cur + 1) % cues!.length].time !== undefined ? Infinity : b
+    return b === undefined ? (a.mode === 'bars' ? a.bars : Infinity) : b === 'hold' || waitsForTime() ? Infinity : b
+  }
+
+  function dropTarget() {
+    if (!cues || waitsForTime()) return -1
+    const action = cues[cur].onDrop
+    if (!action) return -1
+    return action === 'next' ? away(1) : cues.findIndex((c) => c.id === action.cueId)
   }
   /** The bars played since the switch, fractional: the grid's while sure, else at cueBpm from its time. */
   const played = () => (!last ? 0 : sure ? last.bar - switchedBar : (last.now - switchedAt) / barS)
@@ -192,8 +214,10 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   }
 
   const self: Director = {
-    update(now, sync) {
+    update(now, sync, eligibleFire = false) {
       const { bar } = sync
+      const fire = eligibleFire && !veto
+      veto = false
       if (!last) {
         last = { now, bar }
         switchedAt = cutAt ?? now
@@ -218,7 +242,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       }
 
       if (step || enter) {
-        begin(enter ? cur : away(step), 0, now, line)
+        begin(enter ? cur : away(step), 0, now, line, enter ? 'arm' : 'manual')
         step = 0
         enter = false
         jumpTo = null
@@ -231,8 +255,8 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
           const at = jumpNow ? now : switchedAt + k * barS
           jumpTo = null
           if (j >= 0 && (j !== cur || stand)) {
-            if (sure && !jumpNow) begin(j, (bar - line) / o.barsTransition, now, line)
-            else begin(j, (now - at) / o.fallbackTransition, at, line)
+            if (sure && !jumpNow) begin(j, (bar - line) / o.barsTransition, now, line, 'jump')
+            else begin(j, (now - at) / o.fallbackTransition, at, line, jumpNow ? 'timecode' : 'jump')
           }
         }
       } else if (!shot.to && !hold) {
@@ -240,7 +264,9 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         const timed = !cues && a.mode === 'seconds' // the playlist on the clock
         const n = length()
         const secs = timed ? a.seconds : n * barS
-        if (introEnd !== null && !cues) {
+        const target = fire ? dropTarget() : -1
+        if (target >= 0) begin(target, 0, now, line, 'drop')
+        else if (introEnd !== null && !cues) {
           // The intro: on time at its end, sure or not (the bar phase is a guess before the first drop's R1)
           if (a.mode !== 'off' && now >= introEnd) {
             const at = Math.max(introEnd, last.now)
@@ -266,7 +292,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const p = sure ? bar - switchedBar : (now - switchedAt) / barS
       const q = p - presetFrom
       const { presets: n, mode, seconds } = o.auto()
-      if (n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
+      if (!automated && n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
         const len = sure ? 240 / sync.bpm : barS // s: a bar
         const near = !cues && mode === 'seconds' ? seconds - (now - switchedAt) <= len : length() - p <= 1
         if (!shot.to && !hold && !(introEnd !== null && !cues && now < introEnd) && !near && now - firedAt > len && o.presetCount() > 1) o.stepPreset()
@@ -297,7 +323,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       shot.to = null
       shot.mix = 0
       const i = playlist.indexOf(id)
-      if (cues) stand = true // an armed set keeps its place
+      if (cues) stand = suspended = veto = true // an armed set keeps its place
       else cur = i >= 0 ? i : (o.slot?.(id) ?? cur) // off the playlist: its slot, else the one it cut from; the next switch lands there
       last = null // the autopilot counts from the next update (from `at`), as after a switch
       cutAt = at
@@ -309,13 +335,23 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     intro(at) {
       introEnd = at === null ? null : at + INTRO_BARS * barS
     },
-    arm(next) {
+    arm(next, authored) {
       if (!next?.length) {
         if (cues) relist(saved)
         cues = jumpTo = null
-        enter = stand = false
+        enter = stand = suspended = veto = automated = false
+        reason = null
+        recipe = ''
         return
       }
+      const all = authored ?? next
+      authoredCount = all.length
+      const playable = new Set(next)
+      rows = all.flatMap((c, i) => playable.has(c) ? [i] : [])
+      automated = all.some((c) => c.id !== undefined || c.onDrop !== undefined || c.mask !== undefined || c.stageFx !== undefined)
+      const key = recipeKey(all, rows)
+      if (cues && recipe !== key) veto = true
+      recipe = key
       if (cues) {
         // An edit of the armed set: the cue on stage by identity; gone (an edit makes a new one), its place: the edited
         // one, else the cue after a deleted one, which one step on then lands on (away), past the end the first
@@ -338,7 +374,8 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     cue() {
       if (!cues) return null
       const at = played()
-      return { index: cur, of: cues[cur], left: left(length(), at), at, sure, jump: jumpTo }
+      return { index: cur, of: cues[cur], left: left(length(), at), at, sure, jump: jumpTo,
+        authoredIndex: rows[cur], authoredCount, reason, suspended, automated }
     },
     switches() {
       return switches

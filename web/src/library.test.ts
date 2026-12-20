@@ -824,3 +824,17 @@ test('C8f put() (Save as, import) and load() both give the migrated copy; a knob
   expect((b.rows.get('u-saved') as SceneDoc).layers[0].gen.values).toEqual(OFF) // put() stores the migrated doc
   expect(again.get('u-knob')!.layers[0].gen.values).toEqual({ trails: 0.4 }) // parseScene keeps a key that is no input yet
 })
+
+test('T1–2 legacy and linked Sets survive a local reload with all linked scenes missing', async () => {
+  const b = browser()
+  const lib = await loaded(b)
+  const sets = [
+    { name: 'legacy', cues: [{ scene: 'builtin:tunnel', bars: 8 }] },
+    { name: 'linked', cues: [
+      { scene: 'unavailable', bars: 8, onDrop: { cueId: '2' }, mask: 'Fine slits' as const },
+      { scene: 'unavailable', bars: 4, id: '2', stageFx: 'scanlines' as const },
+    ] },
+  ]
+  lib.setSets(sets)
+  expect((await loaded(b)).sets()).toEqual(sets)
+})
