@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/research/research_set_automation.md` — Set document and playback, one-frame drop edge, masks and camera, stage FX and donor inventory at 34a5748, 2026-12-20.
+
+- `thoughts/spec_set_automation.md` — Repeatable Set playback with masks, effects and drop triggers. R1–R6, 2026-12-20.
+
 - `agents/research/_adhoc/midi_scene_launch_2026-12-20.md` — Full-size SMC-PAD, present MIDI and transition support, proposed 64-slot layout and 8×8 alternative, 2026-12-20.
 
 - `agents/tester/test_report_camera_frames.md` — Camera frame editor, S6 independent AV evidence and release decision, 2026-12-20.

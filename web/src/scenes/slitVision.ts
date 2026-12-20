@@ -9,7 +9,7 @@ import { faceCutsBind } from './faceCutsMotion'
 import plateURL from './slitGaze.png'
 import manURL from './slitGazeMan.png'
 import gazeFS from './slitGaze.frag?raw'
-import { slitGazeMotion, stepGaze } from './slitGazeMotion'
+import { slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
 import { slitPatterns, stageMask } from './stageMask'
@@ -25,6 +25,7 @@ export const slitVision: NativeDef = {
     { name: 'slits', label: 'slit width', type: 'float', min: 0, max: 1.55, default: 1 },
     { name: 'passage', label: 'circuit journey', type: 'float', min: 0, max: 1, default: 0, bindable: false },
     { name: 'gaze', label: 'generated gaze', type: 'bool', default: false, bindable: false, fade: true },
+    { name: 'gazeMode', label: 'gaze score', type: 'long', values: [0, 1, 2], labels: ['Duo', 'Original', 'Phaser'], default: 0, bindable: false, fade: true },
     { name: 'eyeX', label: 'eye center X', type: 'float', group: 'manual framing', min: 0, max: 1, default: .5 },
     { name: 'eyeY', label: 'eye line Y', type: 'float', group: 'manual framing', min: 0, max: 1, default: .445 },
     { name: 'span', label: 'eye spacing', type: 'float', group: 'manual framing', min: .06, max: .45, default: .2 },
@@ -34,7 +35,7 @@ export const slitVision: NativeDef = {
   create(gl, size) {
     const out = fullscreenProgram(fs.replace('// STAGE_CHEVRON', stageChevron))
     const portrait = fullscreenProgram(gazeFS.replace('// STAGE_CHEVRON', stageChevron))
-    const motion = slitVisionMotion(), glance = slitGazeMotion()
+    const motion = slitVisionMotion(), glance = slitGazeMotion(), phaser = slitPhaserMotion()
     let release: (() => void) | undefined
     let images: HTMLImageElement[] | undefined
     let plates: (WebGLTexture | null)[] = []
@@ -47,6 +48,7 @@ export const slitVision: NativeDef = {
         const passage = blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
         const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage)
         const slits = size || stageMask.mode === 'Scene' ? +v.slits : 0
+        const phase = phaser(f.audioNow, f.sync.bpm, s?.drop ?? 0, !!v.gaze && v.gazeMode === 2)
         if (v.gaze) {
           release?.()
           release = undefined
@@ -64,17 +66,19 @@ export const slitVision: NativeDef = {
               images = undefined
             }
           }
-          const gaze = glance(f.dt, f.sync.bpm, +v.drop)
+          const normal = glance(f.dt, f.sync.bpm, +v.drop)
+          const gaze = phase ?? normal
           // A tile or an edited binding alone cannot advance the stage portrait.
-          if (!size && gaze.trigger && s && s.drop > .25) stepGaze('drop')
-          const face = size ? 0 : store.getSnapshot().gazeFace
-          const plate = plates[face] ?? plates[0] ?? plates[1]
+          if (!size && !v.gazeMode && gaze.trigger && s && s.drop > .25) stepGaze('drop')
+          const face = size || v.gazeMode ? 0 : store.getSnapshot().gazeFace
+          const plate = v.gazeMode ? plates[0] : plates[face] ?? plates[0] ?? plates[1]
           if (plate) {
             const pattern = gaze.mask === 'fine' ? slitPatterns.fine : gaze.mask === 'bars' ? slitPatterns.bars : slitPatterns.chevron
             const gap = slits * (1 - gaze.open) * (1 + .08 * m.build)
             portrait({
               uPlate: plate, uMan: plate === plates[1], uRes: [f.width, f.height], uInk: v.ink,
-              uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + m.breath,
+              uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + (phase ? 0 : m.breath),
+              uPhase: phase ? [phase.pitch, phase.beat, phase.wave] : [0, 0, 0],
               uPrint: gaze.print, uContour: +v.contour, uGap: gap, uPattern: pattern, uBass: +v.bass,
             })
             return

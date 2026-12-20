@@ -802,7 +802,7 @@ function frame(now: number) {
     if (t && p) panel.setValues(t.path, p.values, id === snap.edited)
     presetDue = null
   }
-  const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze)
+  const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze && !l.gen.values.gazeMode)
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
   stageMask.step(wallDt, fs.sync.bpm, src.drop, fs.time, flashOnsets)
   render(shot, fs, src, styled, post) // sets fs.width/height to the internal size

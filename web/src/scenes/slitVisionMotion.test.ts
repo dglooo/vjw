@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { store } from '../store'
-import { slitGazeMotion, stepGaze } from './slitGazeMotion'
+import { slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 test('Journey follows the grille clock through etched eyes, skin, alternating close-ups and back', () => {
@@ -113,4 +113,32 @@ test('Gaze shares the current face between live steps and fresh drops only', () 
   } finally {
     store.patch({ gazeActive: false, gazeAuto: false, gazeFace: 0 })
   }
+})
+
+test('Phaser catches the first drop, holds each fixation fully revealed, then waits for a fresh edge', () => {
+  const phase = slitPhaserMotion()
+  let tick = 0
+  const frames = (count: number, drop: number) => Array.from({ length: count }, () => phase(tick++ / 100, 150, drop, true)!)
+  const run = frames(850, 1)
+  expect(run[0].trigger).toBe(true)
+  expect(run.filter(p => p.trigger)).toHaveLength(1)
+  expect(run[39].look).toBe(-1)
+  expect(run[54].look).toBe(-1)
+  expect(run[79].look).toBeGreaterThan(.9)
+  expect(run.some(p => p.pitch > .9 && p.wave === 1)).toBe(true)
+  expect(run.filter(p => p.look || p.pitch).every(p => p.open === 1 && p.print === 1)).toBe(true)
+  expect(run.at(-1)).toMatchObject({ look: 0, pitch: 0, wave: 0, open: 0 })
+  expect(frames(1800, 0).every(p => !p.trigger && !p.look && !p.pitch && !p.wave)).toBe(true)
+  expect(frames(40, 1).at(-1)!.look).toBeGreaterThan(.9)
+  phase(tick++ / 100, 150, 1, false)
+  expect(frames(1, 1)[0]).toMatchObject({ trigger: false, look: 0, wave: 0 })
+})
+
+test('Phaser locks the drop tempo on the audio clock across missed frames and tempo corrections', () => {
+  const phase = slitPhaserMotion()
+  expect(phase(10, 120, 1, true)).toMatchObject({ trigger: true, beat: 0 })
+  expect(phase(11, 180, 0, true)?.beat).toBe(2)
+  expect(phase(10.99, 180, 0, true)?.beat).toBe(2)
+  expect(phase(17, 180, 0, true)?.beat).toBe(14)
+  expect(phase(18, 180, 0, true)?.beat).toBe(16)
 })

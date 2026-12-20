@@ -49,3 +49,42 @@ export function slitGazeMotion() {
     return { ...state, trigger, age, beat }
   }
 }
+
+// [beat, yaw, pitch]. A dart takes about 100 ms, then the gaze holds until the next cue.
+const paths = [
+  [[.5, -1, .15], [1.5, .96, -.38], [3, .47, .92], [4, -.86, -.56], [5, .87, .46],
+    [6, -.95, .18], [8, .21, -.83], [9.5, 1, .16], [10.5, -.92, .66], [12, .84, -.49], [14, 0, 0]],
+  [[.5, .98, -.16], [2, -.76, .78], [3, .18, -.92], [3.75, .93, .49], [5, -.98, -.24],
+    [6.5, .8, .52], [7.5, -.42, -.73], [8.5, -1, .42], [10, .93, .02], [12.5, -.92, .3], [14, 0, 0]],
+]
+
+export function slitPhaserMotion() {
+  let beat = 16, high = false, path = 1, rate = 1, start = 0
+  return (audioNow: number, bpm: number, drop: number, enabled: boolean) => {
+    // Observe the detector even outside Phaser so a preset change cannot replay a held drop.
+    const trigger = enabled && !high && drop > .25 && beat >= 16
+    high = drop > .25
+    if (!enabled) {
+      beat = 16
+      return
+    }
+    if (trigger) {
+      start = audioNow
+      beat = 0
+      path = 1 - path
+      rate = Math.min(200, Math.max(100, bpm || 155)) / 60
+    }
+    // Both layer clocks accelerate with heat. Use the heard beat, ignoring tiny timestamp regressions.
+    beat = Math.min(16, Math.max(beat, (audioNow - start) * rate))
+    let look = 0, pitch = 0
+    for (const [at, x, y] of paths[path]) {
+      if (beat === 16 || beat <= at) break
+      const dart = smooth((beat - at) / (rate * (at === 14 ? .24 : .105)))
+      look += (x - look) * dart
+      pitch += (y - pitch) * dart
+    }
+    const open = smooth(beat / .5) * smooth(16 - beat)
+    const wave = smooth(beat / 1.25) * smooth((16 - beat) / 2)
+    return { trigger, beat, look, pitch, wave, macro: 0, print: .66 + .34 * open, mask: 'chevron', open }
+  }
+}

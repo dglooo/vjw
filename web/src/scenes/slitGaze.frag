@@ -7,6 +7,7 @@ uniform vec2 uRes;
 uniform vec4 uInk;
 uniform float uTime, uLook, uMacro, uZoom, uPrint, uContour, uGap, uBass;
 uniform vec2 uPattern;
+uniform vec3 uPhase; // pitch, beats since impact, wave envelope
 out vec4 outColor;
 
 // STAGE_CHEVRON
@@ -38,7 +39,7 @@ vec2 eye(vec2 p, vec2 centre, float inward, vec2 face) {
 
   // Inverse yaw on a sphere. The far limbus foreshortens under the lashes.
   float yaw = .36 * uLook + .023 * sin(uTime * 2.2) + .007 * sin(uTime * 10.);
-  q.y += 4. * sin(uTime * 1.7) + 6. * abs(uLook);
+  q.y += 4. * sin(uTime * 1.7) + 6. * abs(uLook) - 22. * uPhase.x;
   float z = sqrt(max(0., 246.*246. - dot(q, q)));
   vec2 iris = vec2(cos(yaw) * q.x - sin(yaw) * z, q.y);
   if (uMan) iris *= 110. / 114.;
@@ -60,11 +61,30 @@ vec2 eye(vec2 p, vec2 centre, float inward, vec2 face) {
   vec2 white = mix(vec2(.83 + .034 * z / 246.), face, smoothstep(117., 172., abs(x)));
   vec2 globe = mix(tissue, white, smoothstep(104., 117., r));
   globe *= falloff;
-  vec2 spot = q - vec2(121. * yaw, 0.) - (uMan ? vec2(-1., -29.) : vec2(3., -32.));
+  vec2 spot = q - vec2(121. * yaw, -11. * uPhase.x) - (uMan ? vec2(-1., -29.) : vec2(3., -32.));
   vec2 box = abs(spot) - (uMan ? vec2(21., 6.) : vec2(15., 7.));
   float glint = 1. - smoothstep(-1., 2., max(box.x, box.y));
   glint += .37 * exp(-length(spot) * .058) + .87 * (1. - smoothstep(2., 4., length(spot + vec2(25., -5.))));
   return mix(face, globe + glint, inside);
+}
+
+// Two interfering trains follow the long arcs of the lids. Refract the engraving
+// in the print's relief, leaving the photographic surface and eyeballs registered.
+vec2 ripples(vec2 p, float relief) {
+  vec2 q = p - vec2(981., 406.);
+  vec2 dx = q.x + vec2(526., -526.);
+  float y = q.y * 1.83;
+  vec2 radius = sqrt(dx * dx + y * y);
+  float t = uPhase.y;
+  vec2 front = smoothstep(vec2(0.), vec2(230.), vec2(244. + 375. * t) - radius);
+  vec2 wave = radius / 128. - .63 * t + .14 * relief;
+  wave += .13 * sin(radius.yx * .029 - 2.34 * t) + .11 * sin(.037 * q.y + t);
+  vec2 line = abs(fract(wave) - .5) / max(fwidth(wave), vec2(.014));
+  vec2 echo = abs(fract(wave + .122) - .5) / max(fwidth(wave), vec2(.012));
+  vec2 ridge = exp(-line * line) + .47 * exp(-echo * echo) + .28 * exp(-.39 * line);
+  float field = uPhase.z * smoothstep(189., 256., min(radius.x, radius.y))
+                * smoothstep(.035, .27, relief);
+  return field * vec2(dot(front, sin(wave * 6.2831853)), dot(front, ridge));
 }
 
 void main() {
@@ -84,12 +104,19 @@ void main() {
   float shine = smoothstep(.8, 1.14, skin);
   // Contours follow the low frequencies of the print, leaving the grain on the skin.
   float z = face.y * (4. + 5. * uContour) + .12 * sin(1.6 * uTime);
+  vec2 ripple = vec2(0.);
+  if (uPhase.z > 0.) ripple = ripples(p, face.y) * uContour;
+  z += .37 * ripple.x;
   float slope = max(.001, fwidth(z));
   float lines = abs(fract(z) - .5) / slope;
   float rim = smoothstep(.055, .38, slope);
   float etch = (.56 * exp(-1.8 * lines * lines) + .26 * exp(-.44 * lines))
                 * smoothstep(.009, .08, slope) * (1. - rim) + .62 * rim;
   float tone = mix(skin, .06 * skin + etch, (1. - uPrint) * min(1., 1.2 * uContour));
+  // Exchange skin for viridian linework along travelling crests, without a global pulse.
+  float crest = min(1., ripple.y);
+  tone = mix(tone, min(1., .72 + .38 * etch), .75 * crest);
+  tone += .33 * abs(ripple.x) * (etch - .35 * skin);
   vec2 border = min(p, size - p);
   tone *= smoothstep(0., 38., min(border.x, border.y));
   vec3 colour = uInk.rgb * tone + vec3(.7, 1., .9) * shine * .48;
