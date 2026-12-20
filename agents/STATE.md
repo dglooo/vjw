@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework beamers** d8b9a03 Three laser fans in moving haze, warm billed p95 down from 4.61 ms on this clip. scratchpad/studio/rw-out-beamers warm billed p95 2.92 ms at 960×540. rw-check-beamers lint, types and 1848 tests green.
+- **2026-12-21 RW milestone 11/29** All eleven Rework favourites locally merged, including DJ Inside fallback and synthetic. Original marks untouched. rw_beamers d8b9a03 received. rw_isobars (Astra high) working on dimensional contours. Next 18 marked scenes, retain all four trash flags.
 - **2026-12-21 Rework dj-inside** 225dae3 Vault geometry and refracted floor. Existing TD knobs adapted, history replaced. Fallback/synthetic, no late draws. scratchpad/studio/rw-out-dj-inside warm billed p95 5.91/6.9 ms at 960×540. rw-check-dj-inside lint, types and 1848 tests green.
 - **2026-12-21 RW DJ Inside / Filter Blown** rw_inside 225dae3 uses a vaulted hall, adapted TD controls without feedback history and silver rim. Checking both camera modes. rw_filter (Astra high) sculpting interleaving diagonal ribbons.
 - **2026-12-21 Rework cosmic-portal-hdr** af79e55 HDR-only eclipse and refraction. Custom Portal plus Finish also inherits this. HDR off-cam / synthetic (1 late) / classic. scratchpad/studio/rw-out-cosmic-portal-hdr warm billed p95 6.17/5.79/5.04 ms at 960×540. rw-check-cosmic-portal-hdr lint, types and 1848 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 AP2.2 regression** points_capture completed sidebar label corrections. Legacy UI retest running. Capture #2 switched at 4.0165 s but kick hit assertion failed. Same agent auditing recorded hits and fixture before next lead run.
 - **2026-12-21 New commission after AP** User orders Rework presets with delegated artistic decisions. GET localhost:5173/__marks and web/scene-marks.json list 29 IDs, including four also trashed and eleven also favourites. Retain all flags. Stage work after AP. AP2.2 capture retry at 5197 after text timing fix, builder probe selector correction underway.
 - **2026-12-21 AP2.1 verified** 59e8f20 + 3bea3f2. 1848 tests lint/types/build and paired 5193/4 UI probes exit 0. Both layouts confirmed. Keep tiny portrait preview limitation visible. Next real recording and final AP+SB checks.
-- **2026-12-21 AP2.1 UI** points_ui fixed TS/lint, live reading and narrow reach. Both editing and playback passed dual viewport on 5a1dd10. Final adjustment 3bea3f2 shifts phone source readout, rightmost labels and Escape. Running ap-ui-4 and next ap-edit-4.
-- **2026-12-21 AP2.1 second pass** 36e45c1 lint/types/1848 + build green, ap-ui-2 passed normal 1280×720 and 390×680. points_ui improving point visibility and fixing the edit probe label. points_capture finished AP2.2 scripts using 14.35 s lead-in for alignment, awaiting CP2.
 
 ## TAIL
+
+- **2026-12-21 AP2.1 UI** points_ui fixed TS/lint, live reading and narrow reach. Both editing and playback passed dual viewport on 5a1dd10. Final adjustment 3bea3f2 shifts phone source readout, rightmost labels and Escape. Running ap-ui-4 and next ap-edit-4.
+
+- **2026-12-21 AP2.1 second pass** 36e45c1 lint/types/1848 + build green, ap-ui-2 passed normal 1280×720 and 390×680. points_ui improving point visibility and fixing the edit probe label. points_capture finished AP2.2 scripts using 14.35 s lead-in for alignment, awaiting CP2.
 
 - **2026-12-21 AP2.1 first check** 28ab743 lint and type errors routed to UI owner, ap-ui-tests-28 202 passed. ap-perf-quiet on same CP1 code 60 Hz 0/0 late p95 1.9/2.0 and 30 Hz 2/2 late 2.8/2.8, no leaks. Absolute T10 still open.
 
