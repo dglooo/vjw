@@ -11,7 +11,7 @@ const sceneOf = (ref: string) => BUILTIN.find((d) => d.layers.some((l) => l.gen.
 /** A ref's presets: the factory's, then the user's (as the bar picker lists them). */
 const listOf = (ref: string): readonly Preset[] => [...factory(ref), ...library.presets(ref)]
 type View = 'scene' | 'all' | 'favs'
-const VIEWS: readonly [View, string][] = [['scene', 'this scene'], ['all', 'all vs3'], ['favs', '★ favourites']]
+const VIEWS: readonly [View, string][] = [['scene', 'Эта сцена'], ['all', 'Все vs3'], ['favs', '★ Избранное']]
 
 /** The preset browser (user 2026-11-21, «как у них»): the presets as thumbs with a ☆ each (library.ts presetFavs).
  *  `scene`: the edited scene's preset node's (gl/live.ts presetNode), the current one lit; `all`: every vs3 scene's, by
@@ -53,7 +53,7 @@ export function Presets() {
               {p.thumb ? <img src={thumbUrl(p.thumb)} alt="" loading="lazy" /> : <span className="none" />}
               <span className="name">{p.name}</span>
             </button>
-            <button className={fav ? 'fav on' : 'fav'} aria-pressed={fav} aria-label={`Favourite ${p.name}`} onClick={() => library.setPresetFav(ref, p.name, !fav)}>
+            <button className={fav ? 'fav on' : 'fav'} aria-pressed={fav} aria-label={`Избранное · ${p.name}`} onClick={() => library.setPresetFav(ref, p.name, !fav)}>
               {fav ? '★' : '☆'}
             </button>
           </div>
@@ -74,7 +74,7 @@ export function Presets() {
       )
     })
   return (
-    <div className="presets" role="dialog" aria-label="Presets">
+    <div className="presets" role="dialog" aria-label="Пресеты">
       <header>
         <span className="name">{name}</span>
         {VIEWS.map(([v, label]) => (
@@ -82,13 +82,13 @@ export function Presets() {
             {label}
           </button>
         ))}
-        <button aria-label="Close" title="Close · Esc / W" onClick={close}>
+        <button aria-label="Закрыть пресеты" title="Закрыть · Esc / W" onClick={close}>
           ×
         </button>
       </header>
-      {view === 'scene' && (t ? grid(t.ref, t.list) : <p>This scene has no presets: all vs3 lists every one.</p>)}
+      {view === 'scene' && (t ? grid(t.ref, t.list) : <p>У этой сцены нет пресетов. Пресеты других сцен есть в разделе «Все vs3».</p>)}
       {view === 'all' && byScene(factoryRefs, () => true)}
-      {view === 'favs' && (Object.keys(favs).length ? byScene(Object.keys(favs), (ref, p) => favs[ref].includes(p.name)) : <p>No favourites yet: ☆ a preset.</p>)}
+      {view === 'favs' && (Object.keys(favs).length ? byScene(Object.keys(favs), (ref, p) => favs[ref].includes(p.name)) : <p>Чтобы добавить пресет в избранное, нажмите ☆.</p>)}
     </div>
   )
 }

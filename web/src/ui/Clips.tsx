@@ -19,7 +19,7 @@ export function ClipRow({ value, set }: { value: string; set: (v: string) => voi
   return (
     <>
       <label className="row">
-        <span>clip</span>
+        <span>Клип</span>
         <select
           value={cur}
           onChange={(e) => {
@@ -27,8 +27,8 @@ export function ClipRow({ value, set }: { value: string; set: (v: string) => voi
             set(e.target.value)
           }}
         >
-          <option value="">none</option>
-          {cur && !clips.get(cur) && <option value={cur}>{cur} (missing)</option>}
+          <option value="">Без клипа</option>
+          {cur && !clips.get(cur) && <option value={cur}>{cur} (файл не найден)</option>}
           {list.map((c) => (
             <option key={c.name} value={c.name}>
               {c.name}
@@ -38,13 +38,13 @@ export function ClipRow({ value, set }: { value: string; set: (v: string) => voi
       </label>
       <div className="clips">
         <ClipsFolder />
-        {!list.length && <span className="hint">or drop video files here</span>}
+        {!list.length && <span className="hint">Можно перетащить видеофайлы сюда</span>}
         <ul>
           {list.map((c) => (
             <li key={c.name}>
               <span title={c.name}>{c.name}</span> {clock(c.duration)}
               {!c.folder && (
-                <button className="x" aria-label={`Remove ${c.name}`} onClick={() => clips.remove(c.name)}>
+                <button className="x" aria-label={`Убрать клип «${c.name}»`} onClick={() => clips.remove(c.name)}>
                   ×
                 </button>
               )}
@@ -62,15 +62,15 @@ export function ClipsFolder() {
   useRev()
   const folder = clips.folder()
   const ask = clips.ask()
-  if (!FOLDERS) return <span className="hint">Drop video files anywhere</span>
+  if (!FOLDERS) return <span className="hint">Перетащите видеофайл в окно</span>
   return (
     <>
-      <button title="A folder of your clips: kept for the next visit, never uploaded" onClick={() => void clips.pick()}>
-        {folder ? `Folder: ${folder}` : 'Clips folder…'}
+      <button title="Запомнить папку с клипами для следующего запуска. Файлы остаются на этом устройстве" onClick={() => void clips.pick()}>
+        {folder ? `Папка: ${folder}` : 'Папка с клипами…'}
       </button>
-      {ask && <button onClick={() => void clips.allow()}>Allow «{ask}»</button>}
+      {ask && <button onClick={() => void clips.allow()}>Разрешить «{ask}»</button>}
       {folder && (
-        <button className="x" aria-label="Forget the clips folder" onClick={() => void clips.forget()}>
+        <button className="x" aria-label="Забыть папку с клипами" onClick={() => void clips.forget()}>
           ×
         </button>
       )}
@@ -82,9 +82,9 @@ export function ClipsFolder() {
 export function AllowClips() {
   const ask = useSyncExternalStore(clips.onChange, clips.ask)
   return ask ? (
-    <button title={`Your clips folder «${ask}» from the last visit: one click lets the app read it again`} onClick={() => void clips.allow()}>
+    <button title={`Восстановить доступ к папке «${ask}» с прошлого запуска`} onClick={() => void clips.allow()}>
       <Icon name="folder" />
-      <span className="name">Allow clips «{ask}»</span>
+      <span className="name">Открыть доступ к «{ask}»</span>
     </button>
   ) : null
 }
