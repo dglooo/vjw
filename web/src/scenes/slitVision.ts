@@ -6,6 +6,7 @@ import type { NativeDef } from '../gl/scene'
 import { faceCutsBind } from './faceCutsMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
+import { stageMask } from './stageMask'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 export const slitVision: NativeDef = {
@@ -47,7 +48,7 @@ export const slitVision: NativeDef = {
         const crop = eyeCrop(x, y, span, stage, dx * stage, cam.h, +v.zoom + m.breath, m.macro)
         out({
           uCam: cam.tex, uRef: cam.ref, uRes: [f.width, f.height], uCrop: crop,
-          uInk: v.ink, uSlits: +v.slits, uContour: +v.contour,
+          uInk: v.ink, uSlits: size || stageMask.mode === 'Scene' ? +v.slits : 0, uContour: +v.contour,
           uTime: m.time, uSweep: m.sweep, uBuild: m.build, uOpen: m.open,
           uPrint: m.print, uWire: m.wire, uTracks: m.tracks, uFollow: follow,
         })

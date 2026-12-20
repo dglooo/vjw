@@ -2,6 +2,7 @@ import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import fs from './acidWeave.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
+import { stageMask } from './stageMask'
 import { acidWeaveBind, acidWeaveMotion } from './acidWeaveMotion'
 
 export const acidWeave: NativeDef = {
@@ -13,7 +14,7 @@ export const acidWeave: NativeDef = {
     ...Object.keys(acidWeaveBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
   flash: ['drop'], bind: acidWeaveBind,
-  create() {
+  create(_gl, size) {
     const out = fullscreenProgram(fs.replace('// STAGE_CHEVRON', stageChevron))
     const motion = acidWeaveMotion()
     return {
@@ -22,7 +23,7 @@ export const acidWeave: NativeDef = {
         out({
           uRes: [f.width, f.height], uZoom: +v.zoom, uGrain: +v.grain,
           uTravel: m.travel, uSpin: m.spin, uGear: m.gear,
-          uOpen: m.open, uWall: m.wall, uContour: m.contour,
+          uOpen: m.open, uWall: m.wall, uMask: size || stageMask.mode === 'Scene' ? 1 : 0, uContour: m.contour,
         })
       },
     }

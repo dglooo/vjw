@@ -2,6 +2,7 @@ import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { acidWeaveBind } from './acidWeaveMotion'
 import stageChevron from './stageChevron.glsl?raw'
+import { stageMask } from './stageMask'
 import fs from './vectorRush.frag?raw'
 import { vectorRushMotion } from './vectorRushMotion'
 
@@ -16,7 +17,7 @@ export const vectorRush: NativeDef = {
     ...Object.keys(acidWeaveBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
   flash: ['drop'], bind: acidWeaveBind,
-  create() {
+  create(_gl, size) {
     const out = fullscreenProgram(fs.replace('// STAGE_CHEVRON', stageChevron))
     const motion = vectorRushMotion()
     return {
@@ -25,6 +26,7 @@ export const vectorRush: NativeDef = {
         out({
           uRes: [f.width, f.height], uRail: v.rail, uFlare: v.flare, uDensity: +v.density,
           uRush: m.rush, uRest: m.rest, uPink: m.pink,
+          uWall: size || stageMask.mode === 'Scene' ? m.wall : 1,
           uTravel: m.travel, uGust: m.gust, uSpray: m.spray,
         })
       },

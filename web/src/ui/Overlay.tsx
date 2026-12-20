@@ -8,6 +8,7 @@ import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
 import { library } from '../library'
 import { badge, profileWord } from '../quality'
+import { maskModes, stageMask } from '../scenes/stageMask'
 import { showText } from '../scenes/text'
 import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
@@ -169,6 +170,7 @@ export function Overlay() {
   const a = useSyncExternalStore(settings.onChange, settings.get)
   const [shown, setShown] = useState(true)
   const [frame, setFrame] = useState(false)
+  const [mask, setMask] = useState(stageMask.mode)
   if (frame && (s.editor || s.shader || s.panel)) setFrame(false)
   const editFrame = () => {
     document.querySelector<HTMLElement>('#pop-input:popover-open')?.hidePopover()
@@ -382,6 +384,25 @@ export function Overlay() {
             <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4M5 5h6v6H5z" /></svg>
             <span className="label">Frame</span>
           </button>
+          <Pop
+            id="pop-mask"
+            className={mask === 'Scene' ? 'tool' : 'tool on'}
+            title={`Mask · ${mask}`}
+            label={<>
+              <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13 5 3l3 8 3-8 4 10M5 13l1-2m5 2-1-2" /></svg>
+              <span className="label">Mask</span>
+            </>}
+          >
+            <h3>Stage mask</h3>
+            {maskModes.map(mode => (
+              <button key={mode} aria-pressed={mask === mode} onClick={e => {
+                stageMask.mode = mode
+                setMask(mode)
+                e.currentTarget.closest<HTMLElement>('.pop')?.hidePopover()
+              }}>{mode}</button>
+            ))}
+            <p className="hint">Auto opens on drops. On keeps the mask through scene changes. Off removes built-in chevrons too.</p>
+          </Pop>
           <Tool icon="chart" label="Analysis" k="Y" aria-pressed={s.analysisView} title="What the analyser heard over the last 30 s · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
           <Tool icon="layers" label="Editor" k="L" title="The scene editor · L" onClick={() => setEditor(true)} />
           <Tool icon="code" label="Shader" k="G" title="The shader editor · G" onClick={() => setShader(true)} />

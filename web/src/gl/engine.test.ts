@@ -6,6 +6,7 @@ import type { Sources } from '../bind'
 import type { Shot } from '../director'
 import type { FrameInput } from '../frame'
 import type { ShaderDef } from '../fx/types'
+import { stageMask } from '../scenes/stageMask'
 import { render, scenes, setOutput, setStageOverlay, setTransition, temps, type Post, type Target } from './engine'
 import type { Live } from './live'
 
@@ -107,4 +108,32 @@ test('P-ON1 a slot set: no copy; it writes the stage from shot a, or from the fa
     setStageOverlay(null)
   }
   expect(calls(CASES.rest)).toEqual(rest) // null again: today's pass
+})
+
+test('one stage chevron survives a fade at output size, Auto respects the flash budget and Off restores the base pass', () => {
+  const fade = calls(CASES.fade)
+  const onsets = [0, .2, .4]
+  try {
+    stageMask.mode = 'Chevron On'
+    stageMask.step(.05, 120, 1, .5, onsets)
+    const on = calls(CASES.fade)
+    expect(on.slice(0, fade.length)).toEqual(fade)
+    expect(on.filter(line => line.includes('uOpacity='))).toEqual([
+      'stage: setUniforms(prog(uRes,uOpacity), uRes=1366,768 uOpacity=1)',
+    ])
+    expect(on.at(-1)).toBe('stage: gl.disable(BLEND)')
+    stageMask.mode = 'Chevron Auto'
+    stageMask.step(.05, 120, 1, .6, onsets)
+    expect(calls(CASES.fade)).toEqual(on)
+    stageMask.step(.05, 120, 0, .7, onsets)
+    for (let i = 0; i <= 140; i++) stageMask.step(.05, 120, 1, 2 + i * .05, onsets)
+    expect(onsets).toEqual([2])
+    expect(calls(CASES.fade)).toEqual(fade)
+    stageMask.mode = 'Off'
+    stageMask.step(.05, 120, 1, 10, onsets)
+    expect(calls(CASES.fade)).toEqual(fade)
+  } finally {
+    stageMask.mode = 'Scene'
+    stageMask.step(0, 0, 0, 0, [])
+  }
 })
