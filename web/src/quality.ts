@@ -130,9 +130,9 @@ const MODES: readonly QualityMode[] = ['60-adaptive', '60-full', '30']
 export const nextMode = (m: QualityMode) => MODES[(MODES.indexOf(m) + 1) % MODES.length]
 
 const LABEL: Record<QualityMode, string> = { '60-adaptive': '60A', '60-full': '60F', '30': '30' }
-/** The overlay badge, e.g. `60A · 0.80× · 3 drops`. */
+/** The overlay badge, e.g. `60A · 0.80× · 3 опозд. кадр.`. */
 export const badge = (s: { quality: QualityMode; scale: number; drops: number }) =>
-  `${LABEL[s.quality]} · ${s.scale.toFixed(2)}× · ${s.drops} drop${s.drops === 1 ? '' : 's'}`
+  `${LABEL[s.quality]} · ${s.scale.toFixed(2)}× · ${s.drops} опозд. кадр.`
 
 /** The output (stage) size per mode: 60F and 30 the base; 60A the base too, but at most DRAW_REF's pixels (1920 × 1080 =
  *  2 073 600, the aspect kept). Even, because the H.264 recorder crops odd sizes (S1.2); 30 renders every other rAF. */

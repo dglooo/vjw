@@ -392,7 +392,7 @@ export function Overlay() {
           <Tool icon="rec" label="REC" k="R" className={s.recording ? 'tool rec on' : 'tool rec'} aria-pressed={s.recording} aria-label={s.recording ? 'Остановить запись' : 'Начать запись'} title={s.recording ? 'Остановить запись · R' : 'Записать сцену в видеофайл · R'} onClick={() => press('KeyR')} />
         </div>
 
-        <div className="group status" title="Качество · Q. 60A адаптивное, 60F полное, 30 кадр/с. Рядом масштаб и пропущенные кадры.">
+        <div className="group status" title="Качество · Q. 60A адаптивное, 60F полное, 30 кадр/с. Рядом масштаб и число опоздавших кадров.">
           {s.compiling && <span>{s.compiling}</span>}
           <button
             type="button"
