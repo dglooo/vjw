@@ -64,7 +64,10 @@ export interface Director {
   intro(at: number | null): void
   /** A set's cues in place of the playlist, faded to from the first at the next update; the armed set again (an edit:
    *  the same cue objects) keeps the cue on stage. Null or none: back to the playlist, the scene on stage playing on. */
-  arm(cues: readonly Cue[] | null, authored?: readonly Cue[]): void
+  arm(cues: readonly Cue[] | null, authored?: readonly Cue[], beforeEntry?: () => boolean): void
+  /** A manual Take by playable object identity. Null accepts it for the next update. Check again before entry. */
+  take(of: Cue, check?: () => boolean): 'missing' | 'pending' | 'active' | 'invalid' | null
+  pending(): boolean
   /** The armed set's cue `of` from its next bar line (the Set menu's timeline), or `now` at once (a time-code cue's
    *  track time, app.ts): a fade into it, as a step's. Its own cue on stage: none. ←/→ or an arm drop it; a cue gone from
    *  the set by then is skipped. */
@@ -165,6 +168,8 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   let suspended = false // a hand cut releases the cue visuals until a true entry
   let saved = playlist // the library's playlist while a set plays
   let enter = false // arm(): fade to cue `cur` at the next update
+  let guard: (() => boolean) | undefined // guarded Studio Start or rehearsal only
+  let take: { of: Cue; check: () => boolean } | null = null
   let stand = false // a cut scene stands in for the armed set's cue on stage: one step on is the next cue
   let jumpTo: Cue | null = null // jump(): the cue to fade to on the next bar line …
   let jumpNow = false // … or at the next update
@@ -286,11 +291,21 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         }
       }
 
+      let rejected = false
       if (step || enter) {
-        begin(enter ? cur : away(step), 0, now, line, enter ? 'arm' : 'manual')
+        if (enter && guard && !guard()) {
+          self.arm(null)
+          rejected = true
+        } else begin(enter ? cur : away(step), 0, now, line, enter ? 'arm' : 'manual')
+        guard = undefined
         step = 0
         enter = false
         jumpTo = null
+      } else if (take && cues) {
+        const j = cues.indexOf(take.of)
+        if (j >= 0 && (j !== cur || suspended) && take.check()) begin(j, 0, now, line, 'manual')
+        else rejected = true
+        take = null
       } else if (jumpTo && cues) {
         // On the first frame past the cue's next bar line as its bars count (sure: the grid's, else every barS from the
         // switch), already faded by the part of it that has passed; the lock (hold) does not stop it, as ←/→.
@@ -338,7 +353,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const p = sure ? bar - switchedBar : (now - fallbackAt) / barS
       const q = p - presetFrom
       const { presets: n, mode, seconds } = o.auto()
-      if (!automated && n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
+      if (!rejected && !automated && n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
         const len = sure ? 240 / sync.bpm : barS // s: a bar
         const near = !cues && mode === 'seconds' ? seconds - (now - switchedAt) <= len : length() - p <= 1
         if (!shot.to && !hold && !(introEnd !== null && !cues && now < introEnd) && !near && now - firedAt > len && o.presetCount() > 1) o.stepPreset()
@@ -349,9 +364,11 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       return shot
     },
     next() {
+      take = null
       step++
     },
     prev() {
+      take = null
       step--
     },
     setHold(on) {
@@ -382,10 +399,15 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     intro(at) {
       introEnd = at === null ? null : at + INTRO_BARS * barS
     },
-    arm(next, authored) {
+    arm(next, authored, beforeEntry) {
+      if (!next?.length || !cues) {
+        step = 0
+        take = jumpTo = null
+        guard = next?.length ? beforeEntry : undefined
+      }
       if (!next?.length) {
         if (cues) relist(saved)
-        cues = jumpTo = null
+        cues = null
         enter = stand = suspended = veto = automated = false
         reason = null
         recipe = ''
@@ -394,6 +416,10 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const all = authored ?? next
       authoredCount = all.length
       const playable = new Set(next)
+      if (jumpTo && !playable.has(jumpTo)) jumpTo = null
+      if (take && !playable.has(take.of)) take = null
+      if (step && cues && !playable.has(cues[away(step)])) step = 0
+      if (guard && cues && !playable.has(cues[cur])) guard = () => false
       rows = all.flatMap((c, i) => playable.has(c) ? [i] : [])
       skipped = all.flatMap((c, i) => playable.has(c) ? [] : [i])
       automated = all.some((c) => c.id !== undefined || c.onDrop !== undefined || c.mask !== undefined || c.stageFx !== undefined)
@@ -410,26 +436,38 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         saved = playlist
         cur = 0
         enter = true
-        jumpTo = null
       }
       cues = next
       playlist = next.map((c) => c.scene)
     },
     jump(of, now = false) {
+      if (take) return // app still consumes this frame's file crossing
       jumpTo = of
       jumpNow = now
+    },
+    take(of, check = () => true) {
+      if (!cues?.includes(of)) return 'missing'
+      if (step || enter || take) return 'pending'
+      if (cues[cur] === of && !suspended) return 'active'
+      if (!check()) return 'invalid'
+      jumpTo = null
+      take = { of, check }
+      return null
+    },
+    pending() {
+      return !!(step || enter || take || jumpTo)
     },
     cue() {
       if (!cues) return null
       const at = played()
-      return { index: cur, of: cues[cur], left: left(length(), at), at, sure, jump: jumpTo,
+      return { index: cur, of: cues[cur], left: left(length(), at), at, sure, jump: take?.of ?? jumpTo,
         authoredIndex: rows[cur], authoredCount, reason, suspended, automated, waitsForTime: !!waitsForTime() }
     },
     cueStatus() {
       if (!cues) return null
       const target = (index: number): CueDestination => ({ of: cues![index], row: rows[index], restart: index === cur })
       const drop = dropTarget()
-      const queued = jumpTo ? cues.indexOf(jumpTo) : -1
+      const queued = take ? cues.indexOf(take.of) : jumpTo ? cues.indexOf(jumpTo) : -1
       const timecode = waitsForTime() ? target((cur + 1) % cues.length) : null
       return {
         phase: enter ? 'starting' : queued >= 0 ? 'queued' : timecode ? 'timecode' : hold ? 'hold' : shot.to ? 'fade' : 'ready',
