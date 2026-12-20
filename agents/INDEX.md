@@ -2,6 +2,13 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/architecture-skeptic/challenge_studio.md` — Studio risk register and independent recheck for design A, 2026-12-20.
+
+- `agents/system-designer/design_studio.md` — Studio variants and authoring, program, layout and MIDI contracts, 2026-12-20.
+
+- `agents/research/research_donor_studio.md` — Studio code map, render and MIDI constraints and donor inventory, 2026-12-20.
+- `docs/Studio-8.json` — Optional 8-position rehearsal, 96 bars and seven drop-enabled rows, 2026-12-20.
+
 - `thoughts/spec_studio.md` — Studio authoring, performance and MIDI requirements, 2026-12-20.
 
 - `agents/tester/test_report_live_controls.md` — Independent local LC-T1–12 AV review, 2026-12-20.

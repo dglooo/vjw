@@ -17,3 +17,6 @@ R4. Address Set positions using a 4×4 pad view and four software banks. Offer d
 
 ## §2 Boundaries and evidence
 Reuse the current data format where practical. Make no writes to personal files or live browser storage during tests. No hardware RGB protocol, new DSP, cloud, dependencies, production services, new scenes, remote pushes, or donor code copies. Verify synthetic MIDI, real browser interaction, existing Sets and drop playback with a local non-Bunker audio fixture. Include isolated Chrome shots and concise Russian operating instructions. Test execution and gate judgment belong to lead. No claim of physical hardware rehearsal.
+
+## §3 Rehearsal
+The lead authored docs/Studio-8.json as a separate opt-in import. «Импульс · 8 сцен» contains eight different existing scenes over 96 bars absent early events. The first seven advance on either the configured bar count or an earlier drop. The eighth uses 16 bars. Exercise at least one saved launch, real visible portrait, audio-triggered switch and explicit pad movement. Delivery must leave existing Sets intact. Use the full-width 1280 × 720 capture in scratchpad/studio/before/03-Set-Start-4-1280.png as the quick menu reference. Test with the approved local two-drop fixture in scratchpad/liveframes/slit-dual-drop-check/two.wav. No music in git.

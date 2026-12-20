@@ -3,6 +3,14 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 ST-T** studio_matrix (Luna low) preparing tests for ST-D2, R1–4 and C1–9, using isolated fixtures and synthetic ports.
+- **2026-12-20 ST-PICK** ST-SK2 cleared C1–9 at design level. Lead PICKS variant A ST-D2 §§2–6. One program, tab draft, copy while live, explicit rehearsal and banked MIDI by authored position. Non-creative operator controls, no new art or feasibility risk. S3/S7 not applicable per software lane. Next independent matrix.
+- **2026-12-20 ST-D2 → ST-SK2** Designer accepted C1–9, cache-only MilkDrop in Studio, memory-only rehearsal switches and ready gate for writes and launches. studio_challenge rechecking §§3–6 before pick.
+- **2026-12-20 ST-SK → ST-D2** A held on C1–C5. studio_design addressing writes, competing thumbnail renders, readiness, MIDI collisions and effective presets. Recheck required. No technical spike requested.
+- **2026-12-20 ST-D** design_studio.md complete with variants A and B. Actual canvas and genuine base stills. Rehearsal can change the working preset. Stop returns to ordinary playback, no fabricated rewind. Waiting for skeptic before lead pick.
+- **2026-12-20 ST-SK** studio_design proposes A with local draft, copy for live edits, one display and explicit rehearsal. studio_challenge (Astra high) reviewing §§1–6 including MIDI safety. Quick menu retains its live edits.
+- **2026-12-20 ST-R** studio_map confirmed real tile/stage path, Hold conflicts, Set object identity, MIDI owner and mirror isolation. Stop restores playlist automation but does not rewind exact parameters. Added opt-in Studio-8 rehearsal data to exercise eight distinct scenes and 96 bars.
+- **2026-12-20 Studio S2** studio_design (Astra high) started on the map findings and existing Set + MIDI reports. Goal is one renderer with safe browse, edited and playing states distinct. Review ST-R details before final design.
 - **2026-12-20 Studio baseline** 86aec0d. Lead lint, typecheck and 1,760 tests exit 0 in scratchpad/studio/base. Isolated before/ set.mjs exit 0, 431 control draws p95 interval 16.8 ms and two WAV switches at 18.333 and 44.875 s. Sent 1280 reference. S1 interim live jumps are tied to exact cue objects. Do not reuse mutating library clicks when browsing.
 - **2026-12-20 Studio S1** studio_map (Sol high) mapping code and donors for R1–4, including preview and banked actions. Lead checking existing Set rehearsal, dev server, baseline and data safety.
 - **2026-12-20 Studio S0** User approved standalone Studio. R1–4 include scene selection, sequence authoring, explicit rehearsal, Set launch and 4×16 MIDI positions. Preserve current user data, no hardware calls in QA. Tier 3 software only. Baseline 86aec0d.
@@ -35,16 +43,24 @@
 - **2026-12-20 CP1 gates** hold_grid corrected ramp restart on the second frame of the new shape (5053b51). Lead 43/43 targeted then d0c57a4 + 5053b51 lint/types/1,738 tests exit 0. Next browser evidence for both first steps, then exact CUE and effect timing.
 - **2026-12-20 CP2 gates** set_launch 3285a3c integrated first because independent. 9ccd53c + 3285a3c lint/types/1,733 tests exit 0. Isolated Chrome pending, leave S2.1 open. hold_grid 63a23e6 early mask-preflight revealed .868 vs 1 in LC-T2/10. Asked coder for cause and correction.
 - **2026-12-20 Mix guide** Three-page Russian mix analysis rendered with Pandoc and WeasyPrint, all pages inspected and VeeJay-Mixes-RU.pdf sent. Lead preflight exposed duplicate drop binding in draft S2.1 and legacy static-onset assertion in S1.1, both routed to original coders. M chosen for pin toggling.
-- **2026-12-20 S4 covered / CP2** LC-TA3 confirms planned coverage R1–6/C1–6. set_launch (Sol high) building S2.1 in work/live-launch at a0d05da, disjoint from S1.1. Lead verifies custom durations, saved Set 1 copy and tutorial Set, never original data.
-- **2026-12-20 CP1** live_plan finished six steps. LC-TA2 checked CP1/2, live_matrix finishing §3 for remaining steps. hold_grid (Astra high) started S1.1 in work/live-mask at a0d05da. Lead to run geometry.mjs and gates.
-- **2026-12-20 LC-TA2** live_plan drafted independent step boundaries S1.1/S2.1. live_matrix reviewing coverage while remaining dependencies are recorded. Secondary prototype 30 Hz live-a30 exit 0. 16/20 and all 3 first returns, median delay +251.7 ms.
-- **2026-12-20 LC-D3** mix_native finalized opt-in bounded live detector reference (4 occupied bins) and ignored trial/archive CLIs. Lead confirmed 16/20 Set matches and all 3 first at 60 Hz on trial. Agent stress found +6 dB or bin origin can miss one. Next verify integrated TS and Chrome. Created separate live-mask and live-launch worktrees at a0d05da.
-- **2026-12-20 S4 start** live_matrix produced LC-T1–12. live_plan (Astra high) preparing steps against A rev 2. 82 s original prefix of micron3 at native format ready for integrated replay.
-- **2026-12-20 S2 tests** live_matrix (Luna low) owns independent matrix only. Baseline controls gates at 5ad87f9 exited 0. Lead will rehearse Start-4 in isolated Chrome before sending.
-- **2026-12-20 S2 PICK A rev 2** LC-SK2 closed C1–C6 at 5ad87f9. Extend current owners for control and playback hardening. No visual content or new scene, no new architecture spike. No user data overwrite. Conditional experiment R5 remains default-off. Lead live-a60 trial logged 21 Set entries, 16/20 ±350 ms. Next independent matrix and plan.
-- **2026-12-20 A revision** live_design added explicit dominant-branch, gate, replay, progress and pause decisions C1–C6. live_challenge independently rechecking. Trial CLI replay underway at 5ad87f9.
 
 ## TAIL
+
+- **2026-12-20 S4 covered / CP2** LC-TA3 confirms planned coverage R1–6/C1–6. set_launch (Sol high) building S2.1 in work/live-launch at a0d05da, disjoint from S1.1. Lead verifies custom durations, saved Set 1 copy and tutorial Set, never original data.
+
+- **2026-12-20 CP1** live_plan finished six steps. LC-TA2 checked CP1/2, live_matrix finishing §3 for remaining steps. hold_grid (Astra high) started S1.1 in work/live-mask at a0d05da. Lead to run geometry.mjs and gates.
+
+- **2026-12-20 LC-TA2** live_plan drafted independent step boundaries S1.1/S2.1. live_matrix reviewing coverage while remaining dependencies are recorded. Secondary prototype 30 Hz live-a30 exit 0. 16/20 and all 3 first returns, median delay +251.7 ms.
+
+- **2026-12-20 LC-D3** mix_native finalized opt-in bounded live detector reference (4 occupied bins) and ignored trial/archive CLIs. Lead confirmed 16/20 Set matches and all 3 first at 60 Hz on trial. Agent stress found +6 dB or bin origin can miss one. Next verify integrated TS and Chrome. Created separate live-mask and live-launch worktrees at a0d05da.
+
+- **2026-12-20 S4 start** live_matrix produced LC-T1–12. live_plan (Astra high) preparing steps against A rev 2. 82 s original prefix of micron3 at native format ready for integrated replay.
+
+- **2026-12-20 S2 tests** live_matrix (Luna low) owns independent matrix only. Baseline controls gates at 5ad87f9 exited 0. Lead will rehearse Start-4 in isolated Chrome before sending.
+
+- **2026-12-20 S2 PICK A rev 2** LC-SK2 closed C1–C6 at 5ad87f9. Extend current owners for control and playback hardening. No visual content or new scene, no new architecture spike. No user data overwrite. Conditional experiment R5 remains default-off. Lead live-a60 trial logged 21 Set entries, 16/20 ±350 ms. Next independent matrix and plan.
+
+- **2026-12-20 A revision** live_design added explicit dominant-branch, gate, replay, progress and pause decisions C1–C6. live_challenge independently rechecking. Trial CLI replay underway at 5ad87f9.
 
 - **2026-12-20 LC-SK** live_challenge requested C1–C6 about mask ownership in a fade, wall clock credits, CUE clock and visual edge routing. live_design revising. No spike requested. Baseline lint/types/1,727 tests and quiet Chrome exit 0 at 5ad87f9. Initial scratch-only prototype check.mjs a60 a30 original dj reaches 16/20 in both runs (+8/+11 strict), controls unchanged. Evidence live-trial-proto.
 

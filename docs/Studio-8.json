@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "sets": [
+    {
+      "name": "Импульс · 8 сцен",
+      "cues": [
+        { "scene": "builtin:slit-vision", "preset": "Gaze", "bars": 16, "mask": "Scene", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:slit-vision-ii", "preset": "Clean Drop", "bars": 8, "mask": "Off", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:acid-weave", "bars": 8, "mask": "Scene", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:vector-rush", "bars": 16, "mask": "Scene", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:primitiv-chroma", "bars": 8, "mask": "Off", "stageFx": "scanlines", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:ghost-circuit", "bars": 8, "mask": "Vertical", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:split-voltage", "bars": 16, "mask": "Off", "stageFx": "vignette", "onDrop": "next", "analysis": true },
+        { "scene": "builtin:galaxy-trip-v3", "bars": 16, "mask": "Scene", "analysis": true }
+      ]
+    }
+  ]
+}
