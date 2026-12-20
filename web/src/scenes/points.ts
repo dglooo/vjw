@@ -1,5 +1,5 @@
 // Transform-feedback point natives (plan_td_look.md CP3, design D4). Swarm: N GPU points curl through a drifting
-// simplex-noise field, gather onto its zero contour (glowing threads), burst outward on kicks and draw additively into
+// simplex-noise field, gather onto two neighbouring contours, burst outward on kicks and draw soft points into
 // one persistent half-float trail, faded each frame by a constant blend (no texture read, no ping-pong); then the shared
 // bloom and particles.ts's tone map. Scatter: the layer's image as one square point per stage cell, coloured by its home
 // pixel, displaced by a drifting noise field and sprung home; kicks and the drop blast it apart. At `dots` 1 (wave-2
@@ -23,14 +23,13 @@ export const swarmN = (size?: readonly [number, number]) => (size ? 4096 : N)
 /** Each of the two TF buffers: one vec4 (pos.xy, vel.xy) of float32 per point. */
 export const swarmLayout = (n: number) => ({ floats: 4 * n, bytes: 16 * n })
 const LIFE = 6 // knob: s, each point's life (staggered by id); it fades in and out
-const SCALE = 1.2 // knob: noise cells per scene unit (the stage is 2 units tall)
-const DRIFT = 0.15 // knob: noise drift, cells/s: the swirls morph
-const TURB = 0.5 // knob: curl force per unit of `turbulence`
-const BURST = 0.6 // knob: radial burst per unit of `burst`
-const GATHER = 1 // knob: pull onto the noise's zero contour (the threads)
-const DRAG = 1.5 // knob: 1/s
-const GAIN = 0.8 // knob: one point's deposit ÷ its size (trails sum ≈ 1/(1 − trail) of it)
-const GLOW = 2 // knob: bloom strength
+const SCALE = 0.83 // knob: noise cells per scene unit (the stage is 2 units tall)
+const DRIFT = 0.11 // knob: noise drift, cells/s: the swirls morph
+const TURB = 0.11 // knob: curl speed per unit of `turbulence`
+const BURST = 0.24 // knob: radial speed per unit of `burst`
+const GATHER = 0.68 // knob: pull onto the contours
+const DRAG = 4.5 // knob: velocity response, 1/s
+const GLOW = 0.75 // knob: bloom strength
 
 // webgl-noise noise3Dgrad.glsl (donor/webgl-noise, MIT): its header and code, the comments and blank lines dropped.
 export const NOISE = `
@@ -106,7 +105,7 @@ float hash(uint x) { return float(mixu(x)) / 4294967296.0; } // fract(sin) has ~
 const VS = `#version 300 es
 in vec4 state; // pos.xy, vel.xy
 out vec4 stateOut;
-out vec3 vColor;
+out vec4 vInk;
 uniform float uDt, uTime, uAspect, uBurst, uTurb, uSize, uSparkle, uHue, uSpawn;
 ${NOISE}${HASH}
 void main() {
@@ -124,20 +123,40 @@ void main() {
   }
   vec3 g;
   float n = snoise(vec3(p * ${SCALE.toFixed(2)}, uTime * ${DRIFT.toFixed(2)}), g);
-  // The curl runs along the noise's level sets; −n·∇n gathers the points onto its zero contour: threads that flow
-  // along themselves. The burst is ∝ the radius: the swarm expands, no hole.
-  v += (vec2(g.y, -g.x) * uTurb * ${TURB.toFixed(2)} - n * g.xy * ${GATHER.toFixed(2)} + p * uBurst * ${BURST.toFixed(2)} * (0.5 + r2)) * uDt;
-  v *= exp(-${DRAG.toFixed(2)} * uDt);
+  // A narrow countercurrent traces the warm edge. Faster grains overshoot tight bends.
+  float edge = step(0.82, hash(id ^ 0xac691ef5u));
+  float offset = n - mix(-0.045, 0.13, edge);
+  vec2 flow = vec2(g.y, -g.x) * (0.48 + r2) * mix(1.0, -1.18, edge);
+  vec2 target = flow * uTurb * ${TURB.toFixed(2)} - offset * g.xy * ${GATHER.toFixed(2)}
+              + p * uBurst * ${BURST.toFixed(2)} * (0.3 + 1.4 * r2);
+  v = mix(target, v, exp(-${DRAG.toFixed(2)} * uDt));
   p += v * uDt;
   stateOut = vec4(p, v);
-  // The noise's value as the hue: neighbouring streams share a colour (magenta, blue, cyan).
-  vec3 c = 0.5 + 0.5 * cos(6.2831853 * (0.33 + 0.22 * n + uHue + vec3(0.0, 0.33, 0.67)));
-  float heat = clamp(length(v) * 0.6, 0.0, 1.0); // fast = hot: whiter and brighter
-  float fade = smoothstep(0.0, 0.15, fract(life)) * smoothstep(1.0, 0.7, fract(life)); // no pop at birth or death
-  float twinkle = 1.0 + uSparkle * (4.0 * hash(id ^ mixu(floatBitsToUint(uTime))) - 2.0); // hats: zero-mean, per point
-  vColor = mix(c, vec3(1.0), heat * heat * 0.6) * (0.4 + heat) * fade * twinkle * ${GAIN.toFixed(3)} / uSize; // ÷ size: a swell reads thicker, not size² brighter
-  gl_PointSize = uSize * (0.7 + 0.6 * r1);
-  gl_Position = vec4(p.x / uAspect, p.y, 0.0, 1.0);
+  vec2 clip = vec2(p.x / uAspect, p.y);
+  float fade = smoothstep(0.0, 0.12, fract(life)) * (1.0 - smoothstep(0.72, 1.0, fract(life)));
+  fade *= 1.0 - smoothstep(0.62, 1.45, dot(clip, clip));
+  float focus = exp2(-55.0 * offset * offset);
+  float pearl = smoothstep(0.937, 1.0, r2);
+  // Keep snare turns near mint and amber while retaining a full manual hue turn.
+  float hue = mix(0.44, 0.073, edge) + uHue - 0.12 * sin(6.2831853 * uHue);
+  vec3 band = abs(fract(hue + vec3(0.0, 0.66667, 0.33333)) * 6.0 - 3.0);
+  vec3 c = mix(vec3(0.008, 0.20, 0.49), 0.055 + clamp(band - 1.0, 0.0, 1.0), focus);
+  c = mix(c, vec3(1.0, 0.97, 0.84), pearl * 0.39);
+  float twinkle = 1.0 + uSparkle * sin(6.2831853 * r1 + uTime * (8.0 + 9.0 * r2));
+  gl_PointSize = 1.2 + uSize * (0.33 + 0.21 * r2 + 0.49 * pearl);
+  float density = (0.043 + 0.19 * focus + 1.25 * pearl) / gl_PointSize;
+  vInk = vec4(c * (1.1 + 0.85 * pearl), fade * twinkle * density);
+  gl_Position = vec4(clip, 0.0, 1.0);
+}`
+const SWARM_FS = `#version 300 es
+precision highp float;
+in vec4 vInk;
+out vec4 outColor;
+void main() {
+  vec2 q = 2.0 * gl_PointCoord - 1.0;
+  float kernel = max(0.0, 1.0 - dot(q, q));
+  float a = min(1.0, vInk.a * kernel * kernel);
+  outColor = vec4(vInk.rgb * a, a);
 }`
 const FS = `#version 300 es
 precision highp float;
@@ -206,7 +225,7 @@ export const swarm: NativeDef = {
     spawn: { source: 'drop', amount: 1, attack: 0, release: 0.1, min: 0, max: 1 }, // short release: one edge per drop
   },
   create(gl, size) {
-    const prog = (tfProgram ??= createProgramInfo(gl, [VS, FS], { transformFeedbackVaryings: ['stateOut'] }))
+    const prog = (tfProgram ??= createProgramInfo(gl, [VS, SWARM_FS], { transformFeedbackVaryings: ['stateOut'] }))
     const composite = fullscreenProgram(COMPOSITE_FS)
     const linear = fullscreenProgram(LINEAR_FS)
     const bloom = createBloom(gl)
@@ -225,10 +244,11 @@ export const swarm: NativeDef = {
         // ponytail: a per-frame fade (as the feedback effects): trails are half as long in time at 120 Hz
         gl.blendFunc(gl.ZERO, gl.SRC_ALPHA) // dst × trail: the engine's post-pass trick, no texture read
         tint({ uColor: [0, 0, 0, v.trail] })
-        gl.blendFunc(gl.ONE, gl.ONE)
+        // Fresh ink covers older trails at dense crossings, bounding light even at maximum trail.
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         pts.run({
           uDt: Math.min(f.dt, 0.05), uTime: f.time, uAspect: f.width / f.height, uBurst: v.burst, uTurb: v.turbulence,
-          uSize: v.size, uSparkle: v.sparkle, uHue: v.hueStep, uSpawn: spawn ? 1 : 0, uRound: 0,
+          uSize: v.size, uSparkle: v.sparkle, uHue: v.hueStep, uSpawn: spawn ? 1 : 0,
         })
         gl.disable(gl.BLEND)
         const lit = f.hdr ? trail.attachments[0] : bloom.apply(trail.attachments[0], f.width, f.height, GLOW) // f.hdr: the finish blooms
