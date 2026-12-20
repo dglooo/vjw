@@ -8,6 +8,7 @@ import { finish } from './gl/finish'
 import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
+import { duplicateCue, importSets, setFile } from './setlist'
 import { chainState, frame, type LookValues } from './vs3/chain'
 import type { Signal } from './vs3/host'
 import look from './vs3/look.json'
@@ -837,4 +838,18 @@ test('T1–2 legacy and linked Sets survive a local reload with all linked scene
   ]
   lib.setSets(sets)
   expect((await loaded(b)).sets()).toEqual(sets)
+})
+
+test('LC-T7 exact durations survive import, duplicate, export and reload', async () => {
+  const b = browser()
+  const lib = await loaded(b)
+  const cues = [128, 186, 256].map((bars) => ({ scene: 'builtin:tunnel', bars }))
+  const all = [...cues, ...[0, 1.5, '1e2', 2 ** 51, '', 'Hold'].map((bars) => ({ scene: 'builtin:tunnel', bars }))]
+  const imported = importSets([], JSON.stringify([{ name: 'Exact', cues: all }]))
+  expect(imported.dropped).toHaveLength(6)
+  expect(imported.sets).toEqual([{ name: 'Exact', cues }])
+  const edited = { ...imported.sets[0], cues: duplicateCue(imported.sets[0].cues, 1) }
+  expect(edited.cues.map((cue) => cue.bars)).toEqual([128, 186, 186, 256])
+  lib.setSets(importSets([], setFile([edited])).sets)
+  expect((await loaded(b)).sets()).toEqual([edited])
 })

@@ -1,0 +1,107 @@
+.pop-set .set-launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 8px;
+  align-items: end;
+}
+.set-launch label,
+.exact-bars label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-2);
+}
+.pop-set .set-launch select,
+.pop-set .set-start {
+  height: 34px;
+}
+.set-launch .hint {
+  grid-column: 1 / -1;
+  margin: 1px 0;
+  overflow-wrap: anywhere;
+}
+.pop-set .set-start:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #081813;
+  font-weight: 700;
+}
+.pop-set .set-start:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+.pop-set .set-live {
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #81f1cf09;
+  overflow-wrap: anywhere;
+}
+.set-live header,
+.set-clock {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.set-live header div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.set-live header strong {
+  font-size: 15px;
+}
+.set-live header small {
+  color: var(--ink-2);
+  letter-spacing: 0.07em;
+}
+.set-live .set-current {
+  color: var(--ink);
+}
+.set-current b {
+  margin-right: 4px;
+  color: var(--accent);
+}
+.set-live progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+}
+.set-live progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 2px;
+}
+.set-live progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 2px;
+}
+.set-live .hint {
+  margin: 0;
+}
+.set-recovery {
+  margin-top: 2px;
+}
+.set-tool .set-badge {
+  max-width: 15ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exact-bars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px;
+}
+.pop-set .cue-fields .exact-bars {
+  grid-column: span 2;
+}
+.exact-bars .err {
+  grid-column: 1 / -1;
+}
+.exact-bars input[aria-invalid='true'] {
+  border-color: #ff8d8d;
+}

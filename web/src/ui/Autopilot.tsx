@@ -1,7 +1,7 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { AUTO_BARS, AUTO_PRESETS, AUTO_SECONDS, parseAutopilot, SECONDS_RANGE, type Autopilot } from '../director'
 import { store } from '../store'
-import { autoChip, autoTitle } from './bar'
+import { BarLength } from './BarLength'
 import { Icon, Pop } from './Pop'
 import { Seg } from './SourcesTab'
 
@@ -22,10 +22,10 @@ function pick(p: Partial<Autopilot>) {
   }
 }
 
-const BARS_HINT = 'Bars follow the beat grid; while the tempo is unsure they run at 174 BPM. off: no timed cut.'
-const SECONDS_HINT = `Seconds run on the clock, whatever the tempo; while the beat is sure the cut waits for the next bar line. ${SECONDS_RANGE[0]}–${SECONDS_RANGE[1]} s, in steps of 5.`
-const PRESETS_HINT = 'The scene on stage glides to its next preset, as ↓ does, on its phrase lines: every 8 or 16 bars from its start or your last ↑ ↓. None in a fade, the intro, a hold (Space, E) or within a bar of a cut or a drop. off: ↑ ↓ only.'
-const PRESETS = [['0', 'off'], ...AUTO_PRESETS.map((b) => [String(b), String(b)] as const)] as const
+const BARS_HINT = 'Такты идут по сетке ритма. Пока темп неизвестен, расчёт идёт по 174 BPM. Удержание отключает смену по таймеру.'
+const SECONDS_HINT = `При уверенной сетке смена ждёт начала такта. Диапазон ${SECONDS_RANGE[0]}–${SECONDS_RANGE[1]} с, шаг 5 с.`
+const PRESETS_HINT = 'Следующий пресет текущей сцены по сетке фраз. Стрелки ↑ ↓ переключают пресеты вручную.'
+const PRESETS = [['0', 'Выкл.'], ...AUTO_PRESETS.map((b) => [String(b), String(b)] as const)] as const
 
 /** The top bar's ⟳ chip (user 2026-11-21 «вынести на UI управление временем смены сцены»): how long the autopilot plays
  *  a playlist scene before it cuts, in bars or seconds, or off (director.ts Autopilot), and the preset autopilot's
@@ -37,26 +37,30 @@ export function AutoChip() {
   const a = s.autopilot
   const [text, setText] = useState<string | null>(null) // the seconds field's edit; null: untouched
   const esc = useRef(false) // Esc: the blur that follows commits nothing
+  const badge = s.hold || a.mode === 'off' ? 'Удерж.' : a.mode === 'bars' ? `${a.bars}` : `${a.seconds} с`
+  const title = s.hold ? 'Автопилот на паузе · пробел' : s.armedSet !== null ? 'Сейчас идут такты запущенного сета'
+    : a.mode === 'off' ? 'Смена сцен по таймеру выключена' : `Автопилот · ${!s.confident && a.mode === 'bars' ? '≈ ' : ''}${s.due} ${a.mode === 'bars' ? 'такт.' : 'с'} до смены`
   return (
     <Pop
       id="pop-auto"
       className="chip auto"
-      title={autoTitle(a, s)}
+      title={title}
       label={
         <>
           <Icon name="cycle" />
-          <span>{autoChip(a, s.hold)}</span>
+          <span>{badge}</span>
         </>
       }
     >
       <Seg
-        label="Next scene every … bars"
+        label="Смена сцены по тактам"
         hint={BARS_HINT}
         value={a.mode === 'bars' ? String(a.bars) : a.mode}
-        options={[['off', 'off'], ...AUTO_BARS.map((b) => [String(b), String(b)] as const)]}
+        options={[['off', 'Удержание'], ...AUTO_BARS.map((b) => [String(b), String(b)] as const)]}
         set={(v) => pick(v === 'off' ? { mode: 'off' } : { mode: 'bars', bars: Number(v) })}
       />
-      <Seg label="… or every … seconds" hint={SECONDS_HINT} value={a.mode === 'seconds' ? String(a.seconds) : ''} options={AUTO_SECONDS.map((x) => [String(x), String(x)] as const)} set={(v) => pick({ mode: 'seconds', seconds: Number(v) })} />
+      <BarLength key={a.bars} bars={a.bars} save={(bars) => pick({ mode: 'bars', bars })} />
+      <Seg label="Или смена сцены по секундам" hint={SECONDS_HINT} value={a.mode === 'seconds' ? String(a.seconds) : ''} options={AUTO_SECONDS.map((x) => [String(x), String(x)] as const)} set={(v) => pick({ mode: 'seconds', seconds: Number(v) })} />
       <form
         className="line"
         title={SECONDS_HINT}
@@ -68,7 +72,7 @@ export function AutoChip() {
       >
         <input
           type="number"
-          aria-label="Seconds"
+          aria-label="Секунды"
           className={a.mode === 'seconds' ? 'on' : undefined}
           min={SECONDS_RANGE[0]}
           max={SECONDS_RANGE[1]}
@@ -87,10 +91,10 @@ export function AutoChip() {
             setText(null)
           }}
         />
-        s
+        с
       </form>
-      <Seg label="Next preset every … bars" hint={PRESETS_HINT} value={String(a.presets)} options={PRESETS} set={(v) => pick({ presets: Number(v) })} />
-      <p className="hint">← → and drops still switch, Space holds; an armed set plays its cues' own bars.</p>
+      <Seg label="Смена пресета по тактам" hint={PRESETS_HINT} value={String(a.presets)} options={PRESETS} set={(v) => pick({ presets: Number(v) })} />
+      <p className="hint">← → переключают сцены, пробел удерживает текущую. У запущенного сета свои длительности.</p>
     </Pop>
   )
 }

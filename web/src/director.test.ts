@@ -3,7 +3,7 @@ import { createSettings, toggleAnalysis } from './audio/settings'
 import { gain } from './bind'
 import { ZERO_SYNC, type Sync } from './audio/sync'
 import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type DirectorOpts, type Shot } from './director'
-import type { Cue } from './setlist'
+import { readBars, type Cue } from './setlist'
 
 const playlist = ['tunnel', 'spectrum', 'particles', 'glitch']
 
@@ -205,11 +205,36 @@ describe('the shot length (the top bar\'s ⟳ chip, user 2026-11-21)', () => {
     expect(parseAutopilot(undefined)).toEqual({ mode: 'bars', bars: 128, seconds: 180, presets: 0 }) // nothing stored: 128 bars
     expect(parseAutopilot({ mode: 'seconds', bars: 32, seconds: 90 })).toEqual({ mode: 'seconds', bars: 32, seconds: 90, presets: 0 })
     expect(parseAutopilot({ mode: 'off', bars: 8, seconds: 600, presets: 16 })).toEqual({ mode: 'off', bars: 8, seconds: 600, presets: 16 })
-    expect(parseAutopilot({ mode: 'fast', bars: 24, seconds: '90' })).toEqual(AUTOPILOT) // junk: the default's
+    expect(parseAutopilot({ mode: 'fast', bars: 24, seconds: '90' })).toEqual({ ...AUTOPILOT, bars: 24 })
     expect([null, 'bars', 128, [1]].map((x) => parseAutopilot(x))).toEqual([AUTOPILOT, AUTOPILOT, AUTOPILOT, AUTOPILOT])
     // seconds: a step of 5 inside 10–600 s; not a number: the default's
     const secs = [3, 12, 47, 48, 599, 1e6, -5, NaN, Infinity].map((seconds) => parseAutopilot({ seconds }).seconds)
     expect(secs).toEqual([10, 10, 45, 50, 600, 600, 10, 180, 180])
+  })
+
+  test('LC-T7 validates the typed value before applying the length', () => {
+    for (const input of ['0', '1.5', '1e2', '2251799813685248', '', 'hold', '-', '186 ']) {
+      expect(readBars(input)).toBeNull()
+    }
+    expect(readBars('2251799813685247')).toBe(2251799813685247)
+    for (const input of [0, 1.5, '1e2', 2 ** 51, '', 'hold']) {
+      expect(parseAutopilot({ bars: input }).bars).toBe(AUTOPILOT.bars)
+    }
+  })
+
+  test.each([128, 186, 256])('LC-T7 schedules exactly %i bars for both the playlist and a Set', (bars) => {
+    const due = bars * 240 / 174
+    const options = { auto: () => parseAutopilot({ bars: readBars(String(bars)) }) }
+    const rotation = createDirector(playlist, options)
+    const set = createDirector(playlist, options)
+    set.arm([{ scene: playlist[0], bars }, { scene: playlist[1], bars: 'hold' }])
+    for (const d of [rotation, set]) {
+      d.update(0, ZERO_SYNC)
+      expect(d.update(due - 0.01, ZERO_SYNC).to).toBeNull()
+      if (d === set) expect(set.cue()?.left).toBe(1)
+      expect(d.update(due + 0.01, ZERO_SYNC).to).toBe(playlist[1])
+    }
+    expect(set.cue()).toMatchObject({ index: 1, reason: 'timer', left: Infinity })
   })
 
   test('the default, 128 bars: on the grid on bar line 128; unsure, 128 bars at 174 BPM (≈ 176.6 s)', () => {
@@ -839,6 +864,27 @@ describe('Set drop playback', () => {
     d.arm(ii)
     d.update(7, ZERO_SYNC)
     expect(d.cue()).toMatchObject({ index: 0, reason: 'arm' })
+  })
+
+  test('LC-T12 describes skipped authored rows, an unavailable explicit drop, timecode priority and a sole restart', () => {
+    const d = createDirector(playlist)
+    const authored: Cue[] = [
+      { scene: playlist[0], bars: 2, onDrop: { cueId: 'B' } },
+      { scene: 'missing', bars: 2, id: 'B' },
+      { scene: playlist[0], bars: 2, time: 40 },
+    ]
+    d.arm([authored[0], authored[2]], authored)
+    d.update(0, ZERO_SYNC)
+    d.setHold(true)
+    expect(d.cueStatus()).toMatchObject({
+      phase: 'timecode', skipped: [1], drop: 'unavailable', next: { row: 2, restart: false }, timecode: { row: 2, of: { time: 40 } },
+    })
+    d.jump(authored[2])
+    expect(d.cueStatus()).toMatchObject({ phase: 'queued', queued: { row: 2 } })
+    d.arm(null)
+    d.arm([{ ...authored[0], onDrop: 'next' }])
+    d.update(1, ZERO_SYNC)
+    expect(d.cueStatus()).toMatchObject({ phase: 'hold', next: { row: 0, restart: true }, drop: { row: 0, restart: true } })
   })
 
   test('T4 no-op notifications allow a fire, reordering and editing even skipped rows veto once without resetting clocks', () => {
