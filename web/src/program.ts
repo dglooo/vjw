@@ -1,5 +1,7 @@
 import { toggleAnalysis, type AudioSettings, type createSettings } from './audio/settings'
 import type { Director } from './director'
+import { rev } from './edit'
+import type { ClipTarget, CueGuard } from './presetNode'
 import { cueError, type Cue, type SetList } from './setlist'
 import { store } from './store'
 
@@ -7,13 +9,18 @@ const loading = 'Библиотека недоступна. Дождитесь �
 const changed = 'Сет изменился. Выберите его заново.'
 const missing = 'Строка недоступна. Проверьте сцену и позицию в сете.'
 const invalid = 'Проверьте сцену и выберите доступный пресет заново.'
+const fallback = 'Составная сцена недоступна. Оставлен исходный вид. Проверьте сцену и пресеты.'
+
+interface Treatment { cue: Cue; switches: number; target?: ClipTarget }
 
 /** The quick menu can rearm an edited Set. Studio commands pin the saved objects until entry. */
 export function createProgram(director: Director, library: { ready(): boolean; sets(): readonly SetList[] },
-  playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => () => boolean) {
+  playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => CueGuard) {
   let armed: readonly Cue[] | null = null
   let rehearsal: Cue | null = null
   let audio: AudioSettings | null = null
+  let active: (Treatment & { check: CueGuard; revision: number }) | null = null
+  let entered = -1
 
   function running() {
     const i = store.getSnapshot().armedSet
@@ -21,6 +28,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   }
 
   function clear(setWarning = '') {
+    active = null
     armed = null
     rehearsal = null
     audio = null
@@ -39,7 +47,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
       if (!playable(rehearsal)) {
         director.arm(null)
         clear(missing)
-      }
+      } else if (active) validate()
       return
     }
     const authored = running()?.cues
@@ -47,13 +55,19 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     armed = cues?.length ? cues : null
     director.arm(armed, authored)
     if (!armed) clear(store.getSnapshot().armedSet === null ? '' : 'Сет остановлен. Нет доступных строк.')
+    else if (active) {
+      const current = director.cue()
+      if (!current || current.suspended || current.of !== active.cue) active = null
+      else validate()
+    }
   }
 
   function armSet(i: number | null) {
     if (rehearsal || (i !== null && !library.ready())) return
-    director.arm(null)
-    store.patch({ armedSet: i, cue: '', setWarning: '' })
-    rearm()
+    if (i === null) return stop()
+    const saved = library.sets()[i]
+    const warning = saved ? launch(saved, i) : missing
+    if (warning) store.patch({ setWarning: warning })
   }
 
   function start(saved: SetList) {
@@ -61,12 +75,18 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     if (armed) return 'Сначала остановите сет или завершите репетицию.'
     const index = library.sets().indexOf(saved)
     if (index < 0) return changed
+    return launch(saved, index)
+  }
+
+  function launch(saved: SetList, index: number) {
     const cues = saved.cues.filter(playable)
     if (!cues.length) return 'В сете нет доступных строк.'
     const guards = cues.map(presetGuard)
-    const check = () => library.ready() && (!armed || running() === saved) &&
-      cues.every((cue, i) => playable(cue) && guards[i]())
+    const check = () => library.ready() && library.sets()[index] === saved &&
+      cues.every((cue, i) => playable(cue) && !cueError(cue) && guards[i]())
     if (!check()) return invalid
+    if (armed) director.arm(null)
+    active = null
     armed = cues
     director.arm(cues, saved.cues, check)
     store.patch({ armedSet: index, cue: '', setWarning: '' })
@@ -79,7 +99,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     if (!cue || !saved.cues.includes(cue) || !playable(cue)) return missing
     const guard = presetGuard(cue)
     const check = () => {
-      if (library.ready() && saved === running() && playable(cue) && guard()) return true
+      if (library.ready() && saved === running() && playable(cue) && !cueError(cue) && guard()) return true
       store.patch({ setWarning: invalid })
       return false
     }
@@ -93,12 +113,20 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     return saved ? take(saved, saved.cues[index]) : 'Сначала запустите сет.'
   }
 
-  function rehearse(row: Cue) {
+  function rehearse(row: Cue, ordinal?: number) {
     if (!library.ready()) return loading
     if (armed || director.pending()) return 'Репетиция доступна только на автопилоте без ожидающего переключения.'
     if (store.getSnapshot().recording) return 'Сначала остановите запись.'
     if (cueError(row) || !playable(row)) return missing
-    const copy: Cue = { ...row, bars: 'hold' }
+    const copy = structuredClone(row)
+    if (ordinal !== undefined) {
+      const fragment = copy.composition?.fragments[ordinal]
+      if (!fragment || !copy.composition) return missing
+      copy.composition.fragments = [fragment]
+      copy.bars = fragment.bars
+    }
+    if (!copy.composition) copy.bars = 'hold'
+    delete copy.id
     delete copy.onDrop
     delete copy.time
     const guard = presetGuard(copy)
@@ -111,9 +139,34 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     return null
   }
 
+  function validate() {
+    if (!active) return
+    active.revision = rev()
+    if (active.check()) return
+    active = null // no retry until a real entry, even if a later edit repairs the source
+    if (rehearsal) {
+      director.arm(null)
+      clear(invalid)
+    } else store.patch({ setWarning: fallback })
+  }
+
   /** A failed fresh guard disarms inside Director.update, before any switch or preset write. */
   function afterUpdate(cue: ReturnType<Director['cue']>) {
-    if (armed && !cue) clear(invalid)
+    if (!cue) {
+      if (armed) clear(invalid)
+      return
+    }
+    if (!cue.of.composition || cue.suspended || !cue.reason) {
+      active = null
+      return
+    }
+    if (entered !== director.switches()) {
+      entered = director.switches()
+      const check = presetGuard(cue.of)
+      active = { cue: cue.of, switches: entered, revision: rev(), check }
+      validate()
+      if (active) active.target = check.target
+    } else if (active && active.revision !== rev()) validate()
   }
 
   function switches(cue: Cue, settings: ReturnType<typeof createSettings>, showText: (on: boolean) => void) {
@@ -131,6 +184,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   return {
     start, stop, take, takePosition, rehearse, running, playable, armSet, rearm, afterUpdate, switches,
     returnToPlaylist: () => rehearsal ? stop() : null,
+    treatment: (): Treatment | null => active,
     cues: () => armed,
     audio: (settings: AudioSettings) => audio ?? settings,
   }

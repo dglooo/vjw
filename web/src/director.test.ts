@@ -3,7 +3,8 @@ import { createSettings, toggleAnalysis } from './audio/settings'
 import { gain } from './bind'
 import { ZERO_SYNC, type Sync } from './audio/sync'
 import { AUTOPILOT, createDirector, createIntro, parseAutopilot, type Autopilot, type Director, type DirectorOpts, type Shot } from './director'
-import { readBars, type Cue } from './setlist'
+import { compositionCue, readBars, type Cue } from './setlist'
+import { eyesExample, span } from './composition'
 import { presetGuard, presetNode } from './presetNode'
 import type { SceneDoc } from './doc'
 import type { EffectDef } from './fx/types'
@@ -1213,4 +1214,130 @@ test('Studio T11 private rehearsal ignores manual cuts, file jumps, steps and pr
   d.arm(null)
   d.update(24, ZERO_SYNC)
   expect(presets).toBe(1)
+})
+
+describe('Scene Builder · compound clock', () => {
+  const grid = bars(() => 1)
+  const opts = { cueBpm: 240, confidentBars: 0 }
+  const score = (scene = playlist[0]) => compositionCue({ scene, name: 'Two', fragments: [{ bars: 1 }, { bars: 1 }] })
+  const plain: Cue = { scene: playlist[0], bars: 'hold' }
+
+  test.each(['arm', 'take', 'rehearsal'])('SB-T9 %s at 8.99 holds zero to the first fully incoming frame', mode => {
+    for (const scene of playlist.slice(0, 2)) {
+      const d = createDirector(playlist, opts)
+      const row = score(scene)
+      if (mode === 'take') {
+        d.arm([plain, row])
+        d.update(8, grid(8))
+        expect(d.take(row)).toBeNull()
+      } else d.arm([row], [row], undefined, mode === 'rehearsal' ? mode : undefined)
+      d.update(8.99, grid(8.99))
+      expect(d.cue()).toMatchObject({ of: row, at: 0, left: 2 })
+      d.update(9, grid(9))
+      const fade = scene !== plain.scene
+      expect(d.cue()!.at).toBeCloseTo(fade ? 0 : .01)
+      const start = fade ? 10 : 8.99
+      if (fade) {
+        expect(d.update(start, grid(start)).to).toBeNull()
+        expect(d.cue()!.at).toBe(0)
+      }
+      d.update(start + .99, grid(start + .99))
+      expect(d.cue()!.left).toBe(2)
+      d.update(start + 1, grid(start + 1))
+      expect(d.cue()!.left).toBe(1)
+    }
+  })
+
+  test('SB-T6 SB-T10 offset corrections never replay a span and one late frame wraps once', () => {
+    const row = compositionCue(eyesExample())
+    const d = createDirector([row.scene], opts)
+    d.arm([row])
+    const samples = [0, 15.99, 16.02, 15.77, 16.03, 25]
+    const result = samples.map((bar, i) => {
+      const t = [0, 15.99, 16.02, 16.021, 16.03, 25][i]
+      d.update(t, { ...grid(t), bar }, true)
+      expect(d.switches()).toBe(1)
+      return span(row.composition!, d.cue()!.at).ordinal
+    })
+    expect(result).toEqual([0, 0, 1, 1, 1, 2])
+    d.update(130, grid(130))
+    expect(d.cue()!.at).toBe(0)
+    expect(d.switches()).toBe(2)
+  })
+
+  test('SB-T10 fractional threshold, Hold and same-source re-entry', () => {
+    const d = createDirector(playlist, opts)
+    d.arm([score(), score(), plain])
+    for (const t of [10.25, 12, 12.249]) d.update(t, grid(t))
+    expect(d.switches()).toBe(1)
+    d.update(12.25, grid(12.25))
+    expect(d.cue()).toMatchObject({ at: 0, index: 1 })
+    d.setHold(true)
+    d.update(15.1, grid(15.1))
+    expect(d.cue()).toMatchObject({ index: 1, left: 0 })
+    d.setHold(false)
+    d.update(15.2, grid(15.2))
+    expect(d.cue()!.index).toBe(2)
+    expect(d.switches()).toBe(3)
+  })
+
+  test('SB-T10 rebase, lost trust, restart and seek each consume one fallback interval', () => {
+    const d = createDirector(playlist, opts)
+    d.arm([score(), plain])
+    d.update(0, grid(0))
+    d.update(.3, grid(.5))
+    d.rebase(.39, .5, true)
+    d.update(.4, grid(.01))
+    expect(d.cue()!.at).toBeCloseTo(.6)
+    d.update(.5, ZERO_SYNC)
+    d.update(.7, ZERO_SYNC)
+    d.update(.8, grid(100))
+    expect(d.cue()!.at).toBeCloseTo(1)
+    d.update(.9, grid(100.25))
+    d.update(1, grid(100.01))
+    expect(d.cue()!.at).toBeCloseTo(1.35)
+    d.resetClock()
+    d.update(1.1, grid(260))
+    expect(d.cue()!.at).toBeCloseTo(1.45)
+    d.update(1.2, grid(260.6))
+    expect(d.cue()!.of).toBe(plain)
+  })
+
+  test('SB-T12 retains a reordered object, suspends replacement during timecode wait and accepts the same pad', () => {
+    const d = createDirector(playlist, opts)
+    const row = score(), linked = { ...row, id: 'link' }, timed = { ...plain, time: 7 }
+    d.arm([row, timed, plain])
+    d.update(0, ZERO_SYNC)
+    d.update(4, ZERO_SYNC)
+    d.arm([plain, row, timed])
+    expect(d.cue()).toMatchObject({ at: 4, index: 1, suspended: false })
+    d.arm([plain, linked, timed])
+    d.update(5, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 1, suspended: true, waitsForTime: true })
+    expect(d.take(linked)).toBeNull()
+    d.jump(timed, true)
+    d.update(6, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ at: 0, reason: 'manual', suspended: false })
+    d.jump(timed, true)
+    d.update(7, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ of: timed, reason: 'timecode' })
+  })
+
+  test('SB-T12 auto presets stay enabled on unrelated ordinary rows', () => {
+    let count = 0
+    const d = createDirector(playlist, { ...opts, ...auto({ presets: 8 }), presetCount: () => 2, stepPreset: () => count++ })
+    const row = score()
+    d.arm([plain, row, { ...plain, time: 100 }])
+    d.update(0, ZERO_SYNC)
+    d.update(8, ZERO_SYNC)
+    expect(count).toBe(1)
+    d.next()
+    d.update(9, ZERO_SYNC)
+    d.update(17, ZERO_SYNC)
+    expect(count).toBe(1)
+    d.cut(playlist[1])
+    d.update(18, ZERO_SYNC)
+    d.update(26, ZERO_SYNC)
+    expect(count).toBe(2)
+  })
 })

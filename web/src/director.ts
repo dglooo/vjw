@@ -48,6 +48,8 @@ interface CueStatus {
 export interface Director {
   /** Place bar zero here, keeping the completed bars in the current shot. */
   rebase(now: number, previousBar: number, manual: boolean): void
+  /** Discard only the compound beat anchor on a file seek or grid restart. */
+  resetClock(): void
   /** Only the current frame's fired edge with outgoing analysis enabled, before visual gain or mute. */
   update(now: number, sync: Sync, eligibleFire?: boolean): Shot; next(): void; prev(): void; setHold(on: boolean): void
   setPlaylist(ids: readonly SceneId[]): void; peek(): SceneId // peek = the autopilot's next id
@@ -181,6 +183,25 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   let presetQ = 0 // … and stood at this many bars on the last update
   let firedAt = -Infinity // fired(): the last drop's
   const barS = 240 / o.cueBpm // s: a bar while unsure (4 beats of 60 / bpm s): an armed set's cue, a bars shot
+  // A compound row gets a full first bar. Its origin is the first fully incoming frame.
+  let clock: { at: number; base: number; origin: number; beat: number; now: number; sure: boolean; reset: boolean } | null = null
+
+  function tick(now: number, beat: number) {
+    if (!clock || shot.to) return
+    const c = clock
+    if (c.reset || c.sure !== sure || (sure && beat < c.beat)) {
+      c.at += Math.max(0, now - c.now) / barS
+      c.base = c.at
+      c.origin = sure ? beat : now
+      c.sure = sure
+      c.reset = false
+    } else {
+      const delta = sure ? (beat - c.origin) / 4 : (now - c.origin) / barS
+      c.at = Math.max(c.at, c.base + delta)
+    }
+    c.beat = beat
+    c.now = now
+  }
 
   /** The playlist index `by` steps from the current scene. If it left the playlist, the scene that followed it now
    *  holds its slot `cur`, so one step on lands there. */
@@ -199,6 +220,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     stand = false
     suspended = false
     reason = why
+    clock = null
     shot.to = playlist[cur] === shot.from ? null : playlist[cur]
     shot.mix = shot.to ? Math.min(1, mix) : 0
     translated = !!o.marked?.()
@@ -246,7 +268,11 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
   }
 
   const self: Director = {
+    resetClock() {
+      if (clock) clock.reset = true
+    },
     rebase(now, previousBar, manual) {
+      self.resetClock()
       translated = true
       if (last) {
         const p = sure ? previousBar - switchedBar : (now - fallbackAt) / barS
@@ -289,9 +315,15 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
           shot.from = shot.to
           shot.to = null
           shot.mix = 0
+          if (clock) {
+            clock.now = now
+            clock.reset = true
+          }
         }
       }
 
+      tick(now, sync.beat)
+      const before = switches
       let rejected = false
       if (step || enter) {
         if (enter && guard && !guard()) {
@@ -334,6 +366,8 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
             const at = Math.max(introEnd, last.now)
             begin(away(1), (now - at) / o.fallbackTransition, at, line)
           }
+        } else if (clock) {
+          if (clock.at >= n) begin(away(1), 0, now, line)
         } else if (sure) {
           // On the first frame past the bar line (the n-th; timed, the first once the seconds are up), already faded by
           // the part of the bar that has passed. ponytail: timed on frame times, so seconds that are a whole number of
@@ -346,6 +380,10 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         }
       }
 
+      if (before !== switches && cues?.[cur].composition) {
+        clock = { at: 0, base: 0, origin: sure ? sync.beat : now, beat: sync.beat, now, sure, reset: false }
+      }
+
       // The preset autopilot: a step on each phrase line, every `presets` bars of the shot (as its count: the grid's while
       // sure, else at cueBpm) from its start or the last hand pick, unless a fade, the intro hold, a hold, the next timed
       // switch or a fired drop is within a bar. Past lines count while off or skipped: never a step off its line.
@@ -354,7 +392,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       const p = sure ? bar - switchedBar : (now - fallbackAt) / barS
       const q = p - presetFrom
       const { presets: n, mode, seconds } = o.auto()
-      if (!rejected && !automated && n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
+      if (!rejected && !automated && !clock && n && q >= n && Math.floor(q / n) > Math.floor(presetQ / n)) {
         const len = sure ? 240 / sync.bpm : barS // s: a bar
         const near = !cues && mode === 'seconds' ? seconds - (now - switchedAt) <= len : length() - p <= 1
         if (!shot.to && !hold && !rehearsal && !(introEnd !== null && !cues && now < introEnd) && !near && now - firedAt > len && o.presetCount() > 1) o.stepPreset()
@@ -386,6 +424,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     },
     cut(id, at) {
       if (rehearsal) return
+      clock = null
       shot.from = id
       shot.to = null
       shot.mix = 0
@@ -411,6 +450,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         guard = next?.length ? beforeEntry : undefined
       }
       if (!next?.length) {
+        clock = null
         if (cues) relist(saved)
         cues = null
         enter = stand = suspended = veto = automated = false
@@ -436,6 +476,10 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
         // one, else the cue after a deleted one, which one step on then lands on (away), past the end the first
         const i = next.indexOf(cues[cur])
         cur = i < 0 ? cur % next.length : i
+        if (i < 0 && !enter && (clock || next[cur].composition)) {
+          clock = null
+          suspended = true
+        }
         if (i < 0) stand = false // a scene standing in for a deleted cue: one step on is the cue after it
       } else {
         saved = playlist
@@ -452,7 +496,7 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
       jumpNow = now
     },
     take(of, check = () => true) {
-      if (!cues?.includes(of)) return 'missing'
+      if (rehearsal || !cues?.includes(of)) return 'missing'
       if (step || enter || take) return 'pending'
       if (cues[cur] === of && !suspended) return 'active'
       if (!check()) return 'invalid'
@@ -465,8 +509,10 @@ export function createDirector(playlist: readonly SceneId[], opts?: Partial<Dire
     },
     cue() {
       if (!cues) return null
-      const at = played()
-      return { index: cur, of: cues[cur], left: left(length(), at), at, sure, jump: take?.of ?? jumpTo,
+      const at = clock?.at ?? (enter && cues[cur].composition ? 0 : played())
+      const bars = cues[cur].bars
+      const remaining = clock && bars !== 'hold' ? Math.max(0, Math.ceil(bars - at)) : left(length(), at)
+      return { index: cur, of: cues[cur], left: remaining, at, sure, jump: take?.of ?? jumpTo,
         authoredIndex: rows[cur], authoredCount, reason, suspended, automated, waitsForTime: !!waitsForTime() }
     },
     cueStatus() {
