@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework flythrough** 790b39e Suspended towers and bridges with distant haze. Chrome stage visually verified, still trashed at user request. scratchpad/studio/rw-out-flythrough warm billed p95 2.85 ms at 960×540. rw-check-flythrough lint, types and 1850 tests green.
+- **2026-12-21 RW remaining checks** rw_fly 790b39e in integration. rw_deeper af7c85b ready. Fluid b55fb47 first real draw failed ES1 derivatives, merge aborted and sent to rw_fluid. rework_proof preparing an ignored live music reel harness. No more than two active.
 - **2026-12-21 Rework stars** 79b5218 Optional Galaxy mode lifts lit pixels from 1–13 to 3133+ of 3600. Text DJ still uses the old generator. Original trash flag kept. scratchpad/studio/rw-out-stars warm billed p95 3.01/2.65 ms at 960×540. rw-check-stars lint, types and 1850 tests green.
 - **2026-12-21 RW 25/29** All marked IDs outside trash integrated. Comparisons 01 to 08 sent. rw_fluid b55fb47 returns a two-eddy domain warp. rw_fly (Astra high) shaping architecture for Flythrough. Four also trashed remain in queue, do not untrash.
 - **2026-12-21 Rework milk-vovan-geiss-bass-with-flover-feedback-mix-2** b3ed342 Gold petal filigree on dark feedback. MilkDrop author and license unaffected. scratchpad/studio/rw-out-milk-vovan-geiss-bass-with-flover-feedback-mix-2 warm billed p95 3.53 ms at 960×540. rw-check-milk-vovan-geiss-bass-with-flover-feedback-mix-2 lint, types and 1850 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 RW DJ Inside / Filter Blown** rw_inside 225dae3 uses a vaulted hall, adapted TD controls without feedback history and silver rim. Checking both camera modes. rw_filter (Astra high) sculpting interleaving diagonal ribbons.
 - **2026-12-21 Rework cosmic-portal-hdr** af79e55 HDR-only eclipse and refraction. Custom Portal plus Finish also inherits this. HDR off-cam / synthetic (1 late) / classic. scratchpad/studio/rw-out-cosmic-portal-hdr warm billed p95 6.17/5.79/5.04 ms at 960×540. rw-check-cosmic-portal-hdr lint, types and 1848 tests green.
 - **2026-12-21 RW Portal and Beamers** rw_portal af79e55 uses f.hdr. User Portal copies with Finish also inherit it. Verify original, HDR and synthetic. rw_beamers (Astra high) building clearer fan geometry.
-- **2026-12-21 Rework echo-skin** b9d1d96 Reworked features with 123 meridians and a bass braid. Off/synthetic costs, no late draws. Track physical verification separately. scratchpad/studio/rw-out-echo-skin warm billed p95 5.11/6.05 ms at 960×540. rw-check-echo-skin lint, types and 1848 tests green.
-- **2026-12-21 RW Echo and DJ Inside** rw_echo b9d1d96 returns 123 meridians and new sculpted features. Measure camera off and synthetic. rw_inside (Astra high) reworks the background after the Swarm merge c6f6422.
 
 ## TAIL
+
+- **2026-12-21 Rework echo-skin** b9d1d96 Reworked features with 123 meridians and a bass braid. Off/synthetic costs, no late draws. Track physical verification separately. scratchpad/studio/rw-out-echo-skin warm billed p95 5.11/6.05 ms at 960×540. rw-check-echo-skin lint, types and 1848 tests green.
+
+- **2026-12-21 RW Echo and DJ Inside** rw_echo b9d1d96 returns 123 meridians and new sculpted features. Measure camera off and synthetic. rw_inside (Astra high) reworks the background after the Swarm merge c6f6422.
 
 - **2026-12-21 Rework swarm** eab751d Counterflow bounded particles. Second metric with DJ Inside synthetic camera, before its dedicated pass. scratchpad/studio/rw-out-swarm warm billed p95 3.92/7.72 ms at 960×540. rw-check-swarm lint, types and 1848 tests green.
 
