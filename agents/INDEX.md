@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/architecture-skeptic/challenge_scene_automation.md` — AP-SK audio epochs, mixed stage release, displacement luminance, entrance pose, 2026-12-20.
+
 - `agents/system-designer/design_scene_automation.md` — Scene mapping variants, parameter-specific response, score and time ownership, 2026-12-20.
 
 - `agents/research/research_donor_scene_automation.md` — Mapping surfaces in live program, SLIT II portrait and Studio transfer, 2026-12-20.

@@ -1,0 +1,28 @@
+## TL;DR
+Prefer AP-D A. Each parameter can keep its own units and source without sharing edit operations.
+Pin the audio epoch to the worklet clock. Include mixed FX release and full-contrast programmed steps in the luminance spike.
+Keep AP-D's existing stock portrait guard, copy boundaries and Director ownership. The actual playback and cost gates remain open.
+
+## Freshness
+AP-SK · 2026-12-20 · static review at 8b65afc. The working tree at 9715362 has no web delta from that commit. Paths below are relative to web/src.
+Inputs are thoughts/spec_scene_automation.md §§1–2, thoughts/spec_veejay_wizard.md TL;DR, agents/system-designer/design_scene_automation.md §§1–10 (AP-D), agents/research/research_donor_scene_automation.md §§1–5 (AP-R), agents/audio-dsp/dsp_scene_automation.md §§1–4 (AP-A).
+scratchpad/studio/sb-render-2 and scratchpad/studio/sb-builder-full3 predate AP. No tests, hardware or browser runs in this review.
+
+## §1 Findings
+| ID | Severity | Claim | Evidence | Failure scenario | Falsification | Recommended change |
+|---|---|---|---|---|---|---|
+| C1 | MEDIUM | A resume threshold on the heard clock can admit an old queued hit. | AP-D §5, frame.ts:29–33, app.ts:630–649,673–677,716–723, audio/features.ts:98–101 | At seek completion context time is 10.00 s, heard time 9.85. An old kick stamped 9.95 drains after resume and passes a 9.85 cutoff. | Queue that kick, seek into silence, then supply a fresh hat. Check the kick remains zero until a new kick. Repeat a fast pause/play between draws. | Capture the epoch with ctx.currentTime at the transport transition like regrid. Compare drained hit.t against it per drum. Keep heard time for delivery. Handle events even between draws. |
+| C2 | MEDIUM | AP-R's .60 × dt alpha bound does not cover a mixed release. | AP-R §3, scenes/stageMask.ts:55–64, gl/engine.ts:297–301,375–378 | Halfway through Scanlines → Vignette, both weights are .5. A mapped Off at dt=.05 yields .45 each. On an unmasked scan row at a corner, alpha falls .051, exceeding .030. | Record that transition on a flat bright scene with the budget saturated. Compare both weights, RGB and luminance frame by frame. | Keep AP-D's axis limits. Use 1.02 × min(dt,.05) as the conservative FX-only alpha bound for fixed geometry on release. Include both axes falling in the spike. |
+| C3 | MEDIUM | Phaser displacement affects the bright ridge indirectly. Dense authored steps can exceed the rate of detector hits. | AP-D §§4,6–7, scenes/slitGaze.frag:117–133, gl/post.ts:44–65 | While the wave is open, alternating fixed 1 and off every 33 ms changes etch and therefore tone at the crest without spending a gated onset. A detector-only run can miss this. | Compare matched frames with and without those points at 30 and 60 Hz. Measure changed area and luminance over sliding one-second windows with an occupied budget. | Keep the warp-only path. Require this adversarial case before admitting the target. Reduce excursion or withhold this optional target if it creates extra flashes. |
+| C4 | LOW | Phase during incoming fade needs a deterministic convention. | AP-D §§5–6, director.ts:310–325,383–385, programFrame.ts:23–40 | A fixed 1.5 turns/s mapping advances .75 turns during a .5 s fade despite both selectors being zero. A same-source restart starts at a different pose. | Compare the first fully incoming fixed pose after a fade and on same-source repeat. | Seed once and advance from successive local seconds during entrance. Keep advancing on wall delta in final hold while the selectors freeze. |
+
+## §2 Checked and holding
+- Director carries bar progress across trust changes and grid resets (director.ts:189–204,271–282). AP-D §5 can derive seconds from a separate fully incoming timestamp on that same clock. The beat origin changes on rebase. Use the first observed ordinal as the local epoch.
+- Independent last-point lookups allow simultaneous millisecond orbit, tick distortion and one selected stage effect. Evaluate each against the same frame after gain and reaction controls, before styling (app.ts:877–894,924–926). Freeze the winning choices on final hold and keep sampling live levels.
+- Factory Phaser sets green ink. A guarded phrase selects uPhoto = −1. Orbit stays within the authored yaw and pitch bounds (presets.ts:24,32–36, scenes/slitVision.ts:72–78,99–109, scenes/slitGaze.frag:41–50). Leave Photo and legacy modes alone. A cold missing plate clears to black at slitVision.ts:111–113, so include a cold entry and inspect the first visible frame.
+- Saved and working source guards, isolated draw and explicit finally restoration fit the proposed patch (presetNode.ts:77–109, gl/live.ts:1175–1195). Verify the two outgoing mapped values stay fixed through a fade, then disappear on Return, suspension or invalidation.
+- scoreError reaches both entry paths (composition.ts:71–102, setlist.ts:41–50). AP-D §4 addresses shallow repeat at composition.ts:124 and recursive key filtering at setlist.ts:39. Mutate one copied point per field. Require independent originals, a changed edited key and identical keys for reordered JSON properties.
+
+## §3 Verdict
+**PASS with findings** for design, 0 BLOCKER, 0 HIGH, 3 MEDIUM, 1 LOW. Lead owns the variant decision.
+Recommend a bounded S3 spike on A with the colored phrase and an ordinary scene. Include C1–C4, isolated hats and kick, the simultaneous mappings, a muted input, fixed and off, a seek and a repeat. Capture actual final movement and stage weights beside source levels. Compare billed p95 and late frames with the same unmapped setup. Visibility, luminance and timing remain UNKNOWN pending lead evidence.

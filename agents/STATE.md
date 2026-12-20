@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 Level repeat** 9715362, scratchpad/studio/ap-levels. trial.mjs + compare.mjs at 60 Hz exit 0. Low gain 16/20, hot and clipped 15/20 with same missed micron2 66.01 s and five unmatched. Personal Sets and MIDI unchanged.
+- **2026-12-20 AP-T** points_matrix (Luna low) mapping A1–5 and C1–4 to independent checks. Updated docs/Studio.md with the Return mode, conditions and mix evidence. Sent actual control to user.
+- **2026-12-20 LEAD PICK A** points_review AP-SK no high or blocker. Fragment.maps per-target local ms or ticks. Adopt C1 worklet epoch, C2 mixed FX release bound, C3 luminance test and C4 frozen entrance phase. Technical spike for controls on existing art. No AI connection. Next AP-T matrix then S3.
 - **2026-12-20 AP-D ready** points_map confirmed the sole scoped stage FX and independent warp control. points_design recommends A, independent track per visual parameter. points_review (Astra high) challenging before pick.
 - **2026-12-20 Mix repeat** 8b65afc, scratchpad/studio/ap-mix-current, 60 Hz Auto/Mid trial.mjs + compare.mjs exit 0. Native 8/20, opt-in Return 16/20 at ±350 ms, first 0→3, five unmarked, median +247 ms. Automatic calibration labels. T16 closed as failed strict target, tracked in hardening. SB 12/12.
 - **2026-12-20 Studio S6** studio_av corrected 12/12 SB, 16 ST plus ST-T16 UNKNOWN. perf-final now complete, strict zero late fails closed 60/30 and cold 30. points_map checking AP-D stage and orbit limits. User asks what mix replay improved and why.
@@ -40,11 +43,14 @@
 - **2026-12-20 ST-C31 + SB-SK2** studio_pads (Astra high) implementing 4×16 MIDI from 612d5c5. SB-D2 addressed all 9 findings with monotone transport, camera inherit/hide and protected photo. builder_challenge rechecking responses.
 - **2026-12-20 CP2 verified** Draft 918ce5f lint, typecheck, 1788 tests, build, draft-ui-4 passed. Studio-8.json sent to user. WAV switches, copy and 186 bars at draft-ui-3. Next pads and final isolated rehearsal. Temporary screen send timed out, use newer screenshot.
 - **2026-12-20 SB-SK, Studio replay** challenge_scene_builder.md six HIGH C1–6, C7–9 medium. Response in progress. draft-ui-3 on a378661 verified Studio-8 import + 3 legacy Sets and live copy identity. two.wav drop switches at 18.352, 44.880s with timer steps between. Rechecking final label CSS.
-- **2026-12-20 S2.3 + SB-D2** studio_draft delivered 918ce5f after 390px and queue fixes, integrated a378661 gates green and full replay pending. builder_design responding to early SB-SK clock, preset validation, live photo and camera veto findings while review completes.
-- **2026-12-20 SB-D → SB-SK** builder_design recommends A, one embedded row and transient treatment, Director clock and 32-bar eyes example. builder_challenge (Astra high) reviewing §§2,4–8 before pick.
-- **2026-12-20 Studio evidence** 94026f3 perf-base-full 6×60s p95 1.4–2.2ms, 0 late closed, 1 per open run. Cold SLIT II 32.1ms, warm outlier 42.2ms. S2.3 1ef0ff9 desktop works but at 390 a warning moved the stage without resizing. bda5ebd in retest.
 
 ## TAIL
+
+- **2026-12-20 S2.3 + SB-D2** studio_draft delivered 918ce5f after 390px and queue fixes, integrated a378661 gates green and full replay pending. builder_design responding to early SB-SK clock, preset validation, live photo and camera veto findings while review completes.
+
+- **2026-12-20 SB-D → SB-SK** builder_design recommends A, one embedded row and transient treatment, Director clock and 32-bar eyes example. builder_challenge (Astra high) reviewing §§2,4–8 before pick.
+
+- **2026-12-20 Studio evidence** 94026f3 perf-base-full 6×60s p95 1.4–2.2ms, 0 late closed, 1 per open run. Cold SLIT II 32.1ms, warm outlier 42.2ms. S2.3 1ef0ff9 desktop works but at 390 a warning moved the stage without resizing. bda5ebd in retest.
 
 - **2026-12-20 SB-R → SB-D** builder_map found VS3 banks, standalone VS2/MilkDrop generator scope, an idle/driven Clean Drop boundary and no literal Grid. Spec §3 requires explicit photo + timed Phaser and Grid. builder_design (Astra high) weighing one embedded compound cue vs expansion, preserving MIDI and transient camera.
 - **2026-12-20 SB-R** builder_map (Sol high) mapping B1–3 on 94026f3 including per-source presets, camera, clean mode and safe clip reuse. Scope supersedes prior deferral.
