@@ -1,8 +1,10 @@
 import { useId, useState } from 'react'
 import { readBars } from '../setlist'
 
-export function BarLength({ bars, save }: { bars: number | 'hold'; save: (bars: number) => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
+export function BarLength({ bars, save, input }: { bars: number | 'hold'; save: (bars: number) => void; input?: { text: string | null; change(text: string | null): void } }) {
+  const [local, setLocal] = useState<string | null>(null)
+  const draft = input ? input.text : local
+  const setDraft = input?.change ?? setLocal
   const error = useId()
   const value = draft === null ? null : readBars(draft)
   const invalid = draft !== null && value === null
@@ -25,6 +27,7 @@ export function BarLength({ bars, save }: { bars: number | 'hold'; save: (bars: 
           }} />
       </label>
       <button type="submit" disabled={value === null}>Применить</button>
+      {input && draft !== null && <button type="button" onClick={() => setDraft(null)}>Отмена</button>}
       {invalid && <span className="err" id={error} role="alert">Введите целое положительное число тактов допустимого размера.</span>}
     </form>
   )

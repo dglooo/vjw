@@ -208,3 +208,73 @@ export function slitLoop(have: readonly SetList[], ref: string | undefined, pres
  *  not `sure`: timed, not on the bar lines (director.ts cueBpm). */
 export const readout = (i: number, n: number, left: number, sure: boolean) =>
   `cue ${i + 1} / ${n} · ${left === Infinity ? 'hold' : `${sure ? '' : '≈ '}${left} bar${left === 1 ? '' : 's'} left`}`
+
+// Studio keys exist only in this tab. Persisting an id would opt even a manual Set into automation.
+let serial = 0
+export interface Draft {
+  base: SetList | null
+  value: SetList
+  keys: number[]
+  selected: number | null
+  dirty: boolean
+}
+
+export function suggestName(sets: readonly SetList[], stem = 'Новый сет') {
+  let name = stem
+  for (let n = 2; sets.some(s => s.name.trim() === name); n++) name = stem + ' (' + n + ')'
+  return name
+}
+
+export function openDraft(sets: readonly SetList[], base: SetList | null, row = 0): Draft {
+  const value = base ? structuredClone(base) : { name: suggestName(sets), cues: [] }
+  const keys = value.cues.map(() => ++serial)
+  return { base, value, keys, selected: keys[row] ?? keys[0] ?? null, dirty: false }
+}
+
+export function appendScene(draft: Draft, scene: SceneId): Draft {
+  const selected = ++serial
+  const value: SetList = { ...draft.value, cues: [...draft.value.cues, { scene, bars: 'hold' }] }
+  return { ...draft, value, keys: [...draft.keys, selected], selected, dirty: true }
+}
+
+export function reviseRow(draft: Draft, key: number, action: number | 'copy' | 'delete' | Cue[]): Draft {
+  const from = draft.keys.indexOf(key)
+  if (from < 0) return draft
+  let { keys, value: { cues } } = draft
+  let selected: number | null = key
+  if (typeof action === 'number') {
+    const to = adjustForSource(action, from)
+    if (to === from || to < 0 || to >= keys.length) return draft
+    keys = keys.toSpliced(from, 1).toSpliced(to, 0, key)
+    cues = reorder(cues, from, action)
+  } else if (action === 'copy') {
+    selected = ++serial
+    keys = keys.toSpliced(from + 1, 0, selected)
+    cues = duplicateCue(cues, from)
+  } else if (action === 'delete') {
+    keys = keys.toSpliced(from, 1)
+    selected = keys[from] ?? keys.at(-1) ?? null
+    cues = deleteCue(cues, from).cues
+  } else {
+    if (key !== draft.selected) return draft
+    cues = action
+  }
+  return { ...draft, value: { ...draft.value, cues }, keys, selected, dirty: true }
+}
+
+export const liveConflict = 'Сначала остановите сет или сохраните копию.'
+export const staleConflict = 'Сет изменён или удалён. Откройте сет заново или сохраните копию.'
+
+export function prepareDraft(draft: Draft, sets: readonly SetList[], running: SetList | null, copy?: string) {
+  const { base, value } = draft
+  const overwrite = base && copy === undefined
+  const index = overwrite ? sets.indexOf(base) : sets.length
+  if (index < 0) return staleConflict
+  if (overwrite && base === running) return liveConflict
+  const name = (copy ?? value.name).trim()
+  if (!name) return 'Введите название сета.'
+  const unchanged = overwrite && name === base.name.trim()
+  if (!unchanged && sets.some(s => s.name.trim() === name)) return 'Такой сет уже есть. Выберите другое название.'
+  const saved = { ...value, name: unchanged ? base.name : name }
+  return { saved, next: sets.toSpliced(index, overwrite ? 1 : 0, saved) }
+}

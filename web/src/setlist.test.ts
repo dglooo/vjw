@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
+import { appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -145,4 +145,51 @@ test('SLIT VISION II starter is five linked, editable cues and exactly 64 bars',
   expect(slitLoop([], undefined, presets)).toBeUndefined()
   expect(slitLoop([], 'native/slit-vision', presets)).toBeUndefined()
   expect(slitLoop([], SLIT_LOOP_NODE, ['Clean Drop', 'Original', 'phaser'])).toBeUndefined()
+})
+
+test('Studio T5 session keys move, select the copy and neighbor, ignore stale events and preserve links', () => {
+  let draft = openDraft([], null)
+  draft = appendScene(appendScene(draft, 'a'), 'b')
+  expect(draft.value.cues).toEqual([{ scene: 'a', bars: 'hold' }, { scene: 'b', bars: 'hold' }])
+  const [a, b] = draft.keys
+  draft = reviseRow(draft, b, targetDrop(draft.value.cues, 1, 0))
+  expect(reviseRow(draft, b, 1)).toBe(draft)
+  expect(reviseRow(draft, b, 2)).toBe(draft)
+  const moved = reviseRow(draft, a, 2)
+  expect(moved.keys).toEqual([b, a])
+  expect(moved.selected).toBe(a)
+  const copied = reviseRow(moved, b, 'copy')
+  expect(copied.selected).toBe(copied.keys[1])
+  expect(copied.value.cues[1].onDrop).toEqual({ cueId: copied.value.cues[2].id })
+  const removed = reviseRow(copied, a, 'delete')
+  expect(removed.selected).toBe(copied.selected)
+  expect(removed.value.cues.map(c => c.onDrop)).toEqual([undefined, undefined])
+  expect(reviseRow(removed, a, 'delete')).toBe(removed)
+  expect(reviseRow(removed, b, 'delete').selected).toBe(copied.selected)
+})
+
+test('Studio T6 detached draft replaces by identity only, tolerates legacy duplicates and copies while live or stale', () => {
+  const base: SetList = { name: ' Вечер ', cues: [{ scene: 'a', bars: 186 }, { scene: 'b', bars: 'hold' }] }
+  const live = structuredClone(base)
+  const sets = [live, base]
+  const draft = openDraft(sets, base)
+  expect(draft.value.cues[0]).not.toBe(base.cues[0])
+  const edit = reviseRow(draft, draft.keys[1], 0)
+  expect(edit.dirty).toBe(true)
+  const result = prepareDraft(edit, sets, live)
+  if (typeof result === 'string') throw Error(result)
+  expect(result.next[0]).toBe(live)
+  expect(result.next[1].name).toBe(base.name)
+  expect(result.next[1].cues.map(c => c.bars)).toEqual(['hold', 186])
+  expect(parseSets(JSON.parse(setFile(result.next)).sets).sets).toEqual(result.next)
+  expect(prepareDraft(edit, sets, base)).toBe(liveConflict)
+  expect(prepareDraft(edit, [live], live)).toBe(staleConflict)
+  expect(prepareDraft(edit, [live], live, ' Вечер')).toMatch(/уже есть/)
+  expect(prepareDraft(edit, sets, live, '  ')).toMatch(/название/)
+  const copy = prepareDraft(edit, [live], live, ' ' + suggestName(sets, 'Вечер') + ' ')
+  if (typeof copy === 'string') throw Error(copy)
+  expect(copy.next[0]).toBe(live)
+  expect(copy.next[1].name).toBe('Вечер (2)')
+  expect(copy.saved.cues.every(c => !c.id)).toBe(true)
+  expect(base.cues[0].bars).toBe(186)
 })

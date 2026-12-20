@@ -37,12 +37,16 @@
 .studio p { color: var(--quiet); line-height: 1.5 }
 .st-flex { display: flex; align-items: center; gap: 10px }
 .st-clip { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.studio > header { grid-area: head; padding: 10px 16px; gap: 16px; border-bottom: var(--edge); background: #101214 }
+.studio > header { grid-area: head; padding: 10px 16px; gap: 8px; border-bottom: var(--edge); background: #101214 }
 .studio h1 { margin: 0 6px 0 0; font-size: 19px; letter-spacing: -.35px }
-.studio > header select { width: min(26vw, 370px); font-weight: 550 }
+.studio > header select { width: min(18vw, 310px); font-weight: 550 }
+.studio > header > input { flex: 1; background: #181a1d }
+.studio > header button, .studio > header h1, .st-tech { flex: none }
 .studio > header strong { color: var(--alarm) }
 .st-tech { margin-left: auto; color: var(--quiet); font-size: 12px }
 .st-warning { grid-area: warn; padding: 6px 16px; color: var(--accent); max-height: 10vh; overflow: auto }
+.st-warning .st-flex { flex-wrap: wrap; gap: 5px; color: var(--ink) }
+.st-warning .st-flex input { width: min(310px, 100%) }
 .studio > nav { display: none }
 .st-screen { grid-area: screen; background: transparent }
 .studio aside { display: flex; flex-direction: column; gap: 12px; padding: 14px; color: var(--quiet) }
@@ -54,7 +58,16 @@
 .st-grid { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 8px; align-content: start; overflow-y: auto }
 .st-grid p { grid-column: 1/-1 }
 .studio .st-grid button { display: block; padding: 0; background: none; border: 0; color: #d3d7dc; text-align: left; font-size: 12px }
-.st-grid .st-clip { padding: 5px 4px }
+.st-grid > div { position: relative }
+.st-grid [data-scene] { width: 100% }
+.st-grid .st-clip { padding: 6px 2px }
+.studio .st-grid .st-add {
+  position: absolute; right: 3px; top: 3px;
+  width: 26px; min-height: 26px; border-radius: 4px;
+  background: #131518ec; color: var(--mint); border: 1px solid #ffffff3d;
+  font-size: 19px; text-align: center; line-height: 1;
+}
+.studio .st-grid .st-add:enabled:hover { color: #131518; background: var(--mint) }
 .st-still {
   display: grid;
   place-items: center;
@@ -73,10 +86,22 @@
 .studio .st-inspector { grid-area: inspect; border-left: var(--edge); overflow-y: auto; overflow-wrap: anywhere }
 .studio .st-inspector strong { color: var(--mint) }
 .st-inspector h2 { margin: 4px 0 0; color: var(--ink); font-size: 17px; line-height: 1.2 }
-.st-inspector dl { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding-bottom: 20px; border-bottom: var(--edge) }
-.st-inspector dd { text-align: right; margin: 0; color: var(--ink) }
-.st-inspector p { margin: 0 }
-.studio .st-inspector button { color: var(--ink) }
+.studio .st-inspector { gap: 8px }
+.st-inspector > * { flex: none }
+.st-inspector p { margin: 0; font-size: 12px; line-height: 1.4 }
+.studio .st-inspector button:enabled { color: var(--ink) }
+.st-inspector fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; font-size: 12px }
+.st-inspector .st-order { grid-template-columns: 32px 32px 1fr auto; gap: 4px; padding: 3px 0 10px; border-bottom: var(--edge) }
+.st-order button { padding-inline: 5px }
+.st-order button:nth-child(-n+2) { font-size: 16px }
+.st-settings label { display: grid; align-items: center; grid-template-columns: 35% 1fr; gap: 6px }
+.st-settings :is(select,input) { width: 100%; color: var(--ink); padding: 4px 6px; min-height: 31px; font-size: 13px }
+.st-settings .exact-bars { grid-template-columns: 35% 1fr auto; gap: 6px; align-items: center }
+.st-settings .exact-bars label { display: contents }
+.st-settings .exact-bars :is(.err,button[type=button]) { grid-column: 1/-1 }
+.st-settings .exact-bars button { padding: 4px 6px; min-height: 31px }
+.st-settings :is([role=alert],.err) { color: var(--accent) }
+.st-settings input[aria-invalid=true] { border-color: var(--accent) }
 .st-program { grid-area: program; background: #141619; border-bottom: var(--edge) }
 .st-air { padding: 9px 16px; font-size: 14px }
 .st-air b, .st-air > span { flex: none; font-size: 13px; color: var(--accent) }
@@ -96,7 +121,7 @@
   width: 100%;
   padding: 0 16px;
   display: grid;
-  grid-template-columns: 31px minmax(0, 1.45fr) minmax(0, 1fr) 82px 80px;
+  grid-template-columns: 42px minmax(0, 1.45fr) minmax(0, 1fr) 82px 80px;
   gap: 8px;
   align-items: center;
   text-align: left;
@@ -107,6 +132,11 @@
   height: 40px;
   font-weight: 400;
 }
+.studio button.st-line { scroll-margin-top: 32px }
+.studio .st-before { border-top: 2px solid var(--mint) }
+.studio .st-after { border-bottom: 2px solid var(--mint) }
+.st-line [draggable=true] { cursor: grab; padding: 10px 0 }
+.st-line i { font-style: normal; margin-right: 4px; color: #889098 }
 .st-line span:first-child { color: var(--quiet) }
 .st-line span:last-child { text-align: right; font-size: 12px }
 .studio .st-line[aria-pressed=true] { box-shadow: inset 3px 0 var(--mint) }
@@ -117,6 +147,11 @@
 .studio :is(.st-grid,.st-inspector,.st-rows) { scrollbar-width: thin; scrollbar-color: #4d5359 transparent }
 
 @media (width < 1200px) {
+  .st-tech { display: none }
+  .studio > header { font-size: 12px; gap: 6px; padding-inline: 8px }
+  .studio > header button { padding-inline: 7px }
+  .studio > header select { width: 16vw }
+  .studio h1 { font-size: 15px; margin-right: 0 }
   .studio {
     grid-template:
       'head head' auto
@@ -149,12 +184,23 @@
   .studio h1 { font-size: 15px }
   .studio > header select { flex: 1; width: auto }
   .st-tech { display: none }
-  .studio > header button { margin-left: auto; flex: none }
+  .studio > header button:last-child { margin-left: auto }
+  .studio > header h1 { order: -1 }
+  .studio > header select { flex-basis: 24%; order: -1 }
+  .studio > header button:is(:first-of-type,:last-child) { order: -1 }
+  .studio > header input { flex-basis: 21% }
+  .studio > header strong { order: -1 }
+  .studio > header :is(button,select,input) { padding-inline: 5px; min-height: 30px }
+  .studio > header { gap: 4px }
+  .studio .st-warning { max-height: 17vh; padding: 4px 8px }
+  .st-warning .st-flex { font-size: 12px }
+  .st-warning .st-flex input { width: 100% }
+  .st-line i { margin-right: 1px }
   .studio > nav button:first-child { display: inline-flex }
   .studio[data-pane=rows] .st-catalog,
   .studio:not([data-pane=rows]) .st-rows { display: none }
   .st-rows { grid-area: side }
-  .studio .st-line { padding: 0 8px; gap: 4px; grid-template-columns: 22px 1.5fr 1fr 68px 69px; font-size: 12px }
+  .studio .st-line { padding: 0 8px; gap: 4px; grid-template-columns: 31px minmax(0,1.5fr) minmax(0,1fr) 68px 69px; font-size: 12px }
   .st-air, .st-transport, .studio > nav { padding: 6px 8px; gap: 5px }
   .st-air { font-size: 12px }
   .st-transport button { padding-inline: 7px }
