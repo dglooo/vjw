@@ -2,6 +2,11 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `docs/VeeJay-Studio-RU.pdf` — Illustrated Studio, Scene Builder, Set playback and MIDI guide in Russian with the VS3 factory bank list, 2026-12-20.
+- `docs/Studio-64.json` — Two independent 32-bar compositions for SLIT VISION II and VS3 Wisp, validated imported and captured at 174 BPM, 2026-12-20.
+
+- `agents/tester/test_report_studio_builder.md` — Studio and Scene Builder S6 evidence review, CP1 preliminary, update pending after SB2.1.
+
 - `agents/planner/plan_scene_builder.md` — Single-scene composition checkpoints, interfaces, evidence and gate record, 2026-12-20.
 
 - `agents/test-architect/tests_scene_builder.md` — Builder tests SB-T1–12 and coverage review, 2026-12-20.

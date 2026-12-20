@@ -78,7 +78,9 @@ Photo passes REST and expires post dropAt every frame including fire. Keep expir
 
 **sb-render.mjs** covers T4–6,9–11. Export isolated CP1 Set fixture. Launch actual repeated SLIT II via program, use two.wav with a real drop inside Photo and a no-new-drop Phaser entry. Capture final canvas immediately after render, including cold and settled entry, both sides of elapsed 16 and 24, real drop, early Return, repeated phrase and exhausted-budget release. Log source, mix, switches, at, ordinal, phase, mask request/admission, camera opacity, post flash and rolling admission count. Compare settled photo pixels at equal resolution with manual text off, show visible eye motion and periodic horizontal and vertical edges. Quantify any difference, first-frame delay and safety hold. Verify no delayed white, hidden automatic stepping or internal cut. Exercise one-bar alternation, legacy presets, VS2 Dark Twister user bank, VS3 Ink generator and Limitless filter, MilkDrop fixed recipe and optional sync only. Check actual draws, working document, undo and tile isolation. Inject fake frames and loss, verify two visibility transitions, restoration of current setting, unchanged framing and zero automatic capture calls.
 
-### §5 [ ] SB2.1 · Builder and Set actions
+### §5 [x] SB2.1 · Builder and Set actions
+a252594 + f05264a + f047f31. Builder and both Set editors, with approved pure draft helpers in composition.ts. Lead lint, typecheck, 1831 tests and build exit 0 at builder-f047f31. sb-builder-full1 exposed an ambiguous observer for a hidden dialog. sb-builder-full2 passed the original assertions. sb-builder-retain-red confirmed the stale target on f05264a. sb-builder-full3 exit 0 with corrected handoff on f047f31, 4 sizes, quota retry, 28/32/32 independent rows and MIDI A16/B1. pads-f047f31 exit 0, including D16. workspace-f05264a and FULL=1 draft-f05264a replay exit 0 (two real drops). Delivered docs/VeeJay-Studio-RU.pdf and docs/Studio-64.json.
+
 Invoke the `ponytail` skill (full) before writing code. Requires CP1. Own `ui/SceneBuilder.tsx`, `ui/Studio.tsx`, `ui/SetList.tsx`, scoped `ui/studio.css` and repo `docs/Studio.md`. Reuse §§1–4 functions and existing Studio components. Confine new authoring controls to SceneBuilder and integration to view selection, shared monitor, draft transfer and compound row controls. SB-D2 §§4,7 and plan_studio.md §§4–6.
 
 - Keep Set draft and status while switching views. Cancel Learn and exit Pads on Builder entry. Reuse the single real monitor, existing source catalog and cache-only MilkDrop. Keep Stop, Return and deliberate manual overlay off accessible during performance. Label on-air audition, final hold, fade, active copy, suspension and actual visibility/mask separately from requests and selection.
@@ -114,7 +116,7 @@ Lead fills statuses with actual evidence paths, SHA, commands and exit codes whe
 | S3 spike and user | N/A | lead | Existing scene controls, no requested technical spike | — |
 | S4 coverage | PASS | test-architect | tests_scene_builder.md §3 | — |
 | S5 CP1 | PASS | lead | §§1–4, sb-render-2, sb-capture-1 | — |
-| S5 CP2 | UNKNOWN | lead | §5 | — |
+| S5 CP2 | PASS | lead | §5, builder-f047f31, sb-builder-full3, pads-f047f31 | — |
 | S6 gates and AV QA | UNKNOWN | lead, tester | §6 | — |
 | S7 user | N/A | lead | Software scope and Tier S updates to existing controls, share real screenshots | — |
 
@@ -123,3 +125,5 @@ Lead fills statuses with actual evidence paths, SHA, commands and exit codes whe
 In parallel with SB1.4, prepare an ignored probe only. Consume the public §1–2 APIs to play the same eyes example over two.wav with the existing recorder, without native or product edits. Capture one real MP4 and timing evidence, and verify a small, importable demonstration Set with the eyes and VS3 Wisp. Use the existing safe presets and stage FX on the Wisp row. The lead runs this on the integrated tree. No extra product code or merge. No audio in git.
 
 sb-capture-1 on render-94873ec staged web tree, exit 0, validated import at docs/Studio-64.json. Recorded H264 + AAC 1280×720 50.28s with two.wav at 174 BPM. Entries in seconds 0 / 22.016 / 32.999 / 43.965. Sent proof excerpt Eyes-Wisp.mp4. Decoded timestamps show two intervals over 40 ms at first Wisp transition (89 and 147 ms at 44.04/44.19 s, capture-pts). Follow up cold and repeat with sb-wisp.mjs.
+
+Lead compared three transitions at a252594 with sb-wisp.mjs, 720p recording, from SLIT VISION II via own/crossfade. sb-wisp-1 and sb-wisp-plain (PLAIN=1) both exit 0. Prepared before entry, Wisp took 74.8 / 3.3 / 1.9 ms for first frames on the compound rows and 80.5 / 3.5 / 2.8 ms on plain rows. First-entry interval 83.3 ms in both. Warm entries still have occasional later 33 ms frames during the fade. Separate hardening issue. This probe establishes similarity for this path, not a universal performance bound.

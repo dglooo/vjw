@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
 import { director, program, settings } from '../app'
 import type { SceneDoc } from '../doc'
 import { Still } from '../editor/Library'
@@ -7,6 +7,7 @@ import { fitStage } from '../gl/engine'
 import { library } from '../library'
 import { insertIndex } from '../editor/dnd'
 import { cuePresetGuard } from '../gl/live'
+import { CompositionStatus, SceneBuilder } from './SceneBuilder'
 import { Pads } from './Midi'
 import { CueFields } from './SetList'
 import { appendScene, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
@@ -37,8 +38,8 @@ function Snapshot({ doc }: { doc: SceneDoc }) {
     : rec ? 'Пауза · REC' : 'Ждём снимок…'
 }
 
-const Catalog = memo(function Catalog({ scenes, set, selected, select, add, locked }: {
-  scenes: SceneDoc[]; set?: SetList; selected?: string; select(id: string): void; add(id: string): void; locked: boolean
+const Catalog = memo(function Catalog({ scenes, set, selected, select, add, locked, children }: {
+  scenes: SceneDoc[]; set?: SetList; selected?: string; select(id: string): void; add?(id: string): void; locked: boolean; children?: ReactNode
 }) {
   const [text, search] = useState('')
   const [onlySet, filter] = useState(false)
@@ -67,8 +68,9 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
     return () => { io.disconnect(); visible.clear() }
   }, [matches])
   return <aside className="st-catalog" aria-label="Каталог сцен">
+    {children}
     <div className="st-flex">
-      <strong>Сцены</strong><span>{matches.length}</span>
+      <strong>{add ? 'Сцены' : 'Новый источник'}</strong><span>{matches.length}</span>
       {!!set?.cues.length && <button aria-pressed={onlySet} onClick={() => filter(!onlySet)}>В сете</button>}
     </div>
     <input type="search" aria-label="Поиск сцен" placeholder="Поиск сцен" value={text} onChange={e => search(e.target.value)} />
@@ -78,15 +80,15 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
         <span className="st-still">{shown.has(d.id) && <Snapshot doc={d} />}</span>
         <span className="st-clip">{d.name}</span>
       </button>
-        <button disabled={locked} className="st-add" title={'Добавить ' + d.name + ' в сет'}
-          aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id)}>+</button>
+        {add && <button disabled={locked} className="st-add" title={'Добавить ' + d.name + ' в сет'}
+          aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id)}>+</button>}
       </div>)}
       {!matches.length && <p>Нет подходящих сцен</p>}
     </div>
   </aside>
 })
 
-function Monitor({ set, report, blocked }: { set?: SetList; blocked: boolean; report(error: string | null): void }) {
+function Monitor({ set, report, blocked, builder, solo }: { builder: boolean; solo?: number; set?: SetList; blocked: boolean; report(error: string | null): void }) {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const analyser = useSyncExternalStore(settings.onChange, () => settings.get().analyser)
   const running = program.running()
@@ -99,7 +101,8 @@ function Monitor({ set, report, blocked }: { set?: SetList; blocked: boolean; re
     : (skipped ? 'Пропусков ' + skipped + ' · ' : '') + 'Старт с ' + number(first) + ' · ' + set.name
   const wait = !cue || !status ? s.hold ? 'Автопилот на паузе' : 'Автопилот'
     : status.phase === 'starting' ? 'Запуск…'
-    : s.rehearsal ? 'Репетиция в эфире'
+    : s.rehearsal ? typeof cue.of.bars === 'number' && cue.at >= cue.of.bars
+      ? 'Репетиция · удержание финала' : 'Репетиция в эфире'
     : status.queued ? 'В очереди → ' + target(status.queued)
     : status.timecode ? clock(status.timecode.of.time!) + (s.source?.kind === 'file' ? '' : ' · нужен файл') + ' → ' + target(status.timecode)
     : status.phase === 'hold' ? 'Автосмена на паузе'
@@ -120,6 +123,7 @@ function Monitor({ set, report, blocked }: { set?: SetList; blocked: boolean; re
         <span>{cue.sure ? '' : '≈ '}{Math.floor(cue.at)} / {bars} такт.</span>}
     </div>
     {cue && typeof bars === 'number' && <progress aria-label="Сыграно тактов" max={bars} value={cue.at} />}
+    {(builder || cue?.of.composition || s.camOverlay) && <CompositionStatus solo={builder && s.rehearsal ? solo : undefined} />}
     <div className="st-transport st-flex">
       <div className="st-meta">
         <div title={wait} className="st-clip">{wait}</div>
@@ -181,6 +185,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   }, [draft, bars, time])
   const [scene, browse] = useState('')
   const [pads, setPads] = useState(false)
+  const [builder, build] = useState(false)
+  const [request, embed] = useState<{ key: number; cue: Cue }>()
+  const [solo, setSolo] = useState<number>()
   const [pane, view] = useState('rows')
   const compact = useSyncExternalStore(onTabletChange, () => tablet.matches)
   const tab = compact && pane === 'rows' ? 'catalog' : pane
@@ -225,9 +232,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     }
   }, [])
   useLayoutEffect(() => {
-    tiles.selected = id
+    if (!builder) tiles.selected = id
     inspector.current?.scrollTo(0, 0)
-  }, [id, draft?.selected])
+  }, [id, draft?.selected, builder])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.querySelector(':modal, :popover-open')) return
@@ -313,12 +320,27 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     update({ ...draft }) // Show the queued row before the next program sample.
     report(null)
   }
-  const warning = library.loadError() || error || (stale && staleConflict) || (replaceBlocked && dirty && liveConflict)
+  function switchView(next: boolean, target?: typeof request) {
+    setPads(false)
+    embed(target)
+    build(next)
+    view('rows')
+    report(null)
+    setSolo(undefined)
+  }
+  const warning = library.loadError() || error || (!builder && (library.compositionError() || (stale && staleConflict) || (replaceBlocked && dirty && liveConflict)))
     || (pending && 'Завершите ввод в настройках строки или нажмите «Отмена».') || setWarning
-  return <main className="studio" data-pane={pads ? 'pads' : pane} aria-label="Студия">
+  return <main className={builder ? "studio sb" : "studio"} data-pane={pads ? 'pads' : pane} aria-label="Студия">
     <header className="st-flex">
       <h1>Студия</h1>
-      {!pads && draft && set && <>
+      {builder ? <b className="sb-title">Конструктор сцен</b> : <button className="sb-toggle" disabled={locked || pending} onClick={() => switchView(!builder)}>
+        Конструктор сцен
+      </button>}
+      {builder && <>
+        <button disabled={rehearsal} onClick={() => switchView(false)}>К сету</button>
+        <span className="st-clip sb-dest" title={set?.name}>{dirty ? '● ' : ''}Сет · {set?.name}</span>
+      </>}
+      {!builder && !pads && draft && set && <>
         <select aria-label="Сохранённый сет" title={base?.name} value={index} disabled={locked || pending}
           onChange={e => choose(sets[Number(e.target.value)])}>
           {index < 0 && <option disabled value={-1}>{stale ? 'Открыть заново' : 'Открыть сет'}</option>}
@@ -341,12 +363,12 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       </>}
       {recording && <strong>● REC</strong>}
       <StudioRate />
-      <button aria-pressed={pads} disabled={locked || pending} onClick={() => { setPads(!pads); report(null) }}>
+      {!builder && <button aria-pressed={pads} disabled={locked || pending} onClick={() => { setPads(!pads); report(null) }}>
         <Icon name={pads ? 'list' : 'grid'} /> {pads ? 'К сету' : 'Пэды'}
-      </button>
+      </button>}
       <button ref={exit} onClick={close}><Icon name="left" /> К шоу</button>
     </header>
-    {(question || warning) && <div className="st-warning">
+    {!builder && (question || warning) && <div className="st-warning">
       {question && draft && <div className="st-flex" role="group" aria-label="Подтверждение">
         {'open' in question ? <>
           <span>Сохранить изменения?</span>
@@ -364,22 +386,28 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       {warning && <span role="alert">{warning} {library.loadError() && <button onClick={() => location.reload()}>Перезагрузить</button>}</span>}
     </div>}
     {pads && <Pads />}
+    {builder && draft ? <SceneBuilder destination={draft} request={request} compact={compact}
+      pane={pane} view={view} solo={solo} setSolo={setSolo} report={report} notice={warning || null}
+      accept={next => { switchView(false); change(next, true) }}
+      catalog={(id, select, disabled, controls) =>
+        <Catalog scenes={scenes} selected={id} select={select} locked={disabled}>{controls}</Catalog>} /> : <>
     <nav aria-label="Рабочая область">
       {Object.entries({ rows: 'Сет', catalog: 'Сцены', inspector: 'Выбрано' }).map(([key, label]) =>
         <button key={key} aria-pressed={key === tab} onClick={() => view(key)}>{label}</button>)}
     </nav>
     <Catalog scenes={scenes} set={set} selected={id} locked={frozen || pending}
       select={browse} add={add} />
+    </>}
     <div className="st-screen" ref={cell} />
-    <Monitor set={saved ?? set} blocked={!saved || locked} report={report} />
-    {!pads && <>
+    <Monitor builder={builder} solo={solo} set={builder ? undefined : saved ?? set} blocked={!saved || locked} report={report} />
+    {!builder && !pads && <>
     <section ref={rows} className="st-rows" aria-label="Последовательность"
       onDragOver={e => mark(over(e))} onDrop={e => {
         const at = over(e)
         if (drag.current !== null && at >= 0) revise(drag.current, at)
         end()
       }} onDragEnd={end}>
-      <div className="st-line"><span>№</span><span>Сцена</span><span>Пресет</span><span>Длина</span><span>Статус</span></div>
+      <div className="st-line"><span>№</span><span>Сцена</span><span>Вариант</span><span>Длина</span><span>Статус</span></div>
       {!set?.cues.length && <p>{library.ready() ? 'Нажмите «+» у сцены в каталоге. Новые строки переключаются вручную.' : 'Загрузка библиотеки…'}</p>}
       {draft && set?.cues.map((c, i) => {
         const key = draft.keys[i]
@@ -395,8 +423,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             e.dataTransfer.setData('application/x-vjw-studio', String(key))
             e.dataTransfer.effectAllowed = 'move'
           }}><i aria-hidden="true">⠿</i>{number(i)}</span>
-          <strong className="st-clip" title={name(c)}>{name(c)}</strong>
-          <span className="st-clip" title={c.preset}>{c.preset ?? '—'}</span>
+          <strong className="st-clip" title={c.composition?.name ?? name(c)}>{c.composition?.name ?? name(c)}</strong>
+          <span className="st-clip" title={c.composition ? name(c) : c.preset}>{c.composition ? c.composition.fragments.length + ' фр. · ' + name(c) : c.preset ?? '—'}</span>
           <span className="st-clip" title={length(c)}>{length(c)}</span>
           <span>{!program.playable(c) ? 'Недоступно' : on ? 'В эфире' : queued ? '→ ' + number(i) : selected === c ? 'Выбрано' : ''}</span>
         </button>
@@ -413,6 +441,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       </> : <p>Выберите сцену и нажмите «+», чтобы добавить её в сет.</p>}
       {scene && doc && <button className="st-primary" disabled={frozen || pending} onClick={() => add(scene)}>+ Добавить в сет</button>}
       {selected && draft && set && <>
+        {selected.composition && <button disabled={frozen || pending} onClick={() =>
+          switchView(true, { key: draft.keys[row], cue: selected })}>Открыть копию в конструкторе</button>}
         {!playable && <p role="alert">Строка недоступна</p>}
         {running && base === running && <>
           <button className="st-primary" disabled={!saved || locked || !playable || current === running.cues[row]}

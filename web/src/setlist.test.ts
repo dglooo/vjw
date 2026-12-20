@@ -254,3 +254,19 @@ test('SB-T7 explicit stopped replacement keeps the row key, inbound links and ti
   expect(changed.value.cues).toEqual([{ ...original, ...compositionCue(source) }])
   expect(changed.value.cues[0].composition!.fragments[0]).not.toBe(source.fragments[0])
 })
+
+test('SB-T7 SB-T12 switch Set or edit its target before replacement, preserve other dirty rows', () => {
+  const original = eyesExample()
+  const first = appendScene(openDraft([], null), 'x')
+  const a = appendComposition(first, original)
+  const b = appendComposition(a, original)
+  const row = a.value.cues[1]
+  expect(b.value.cues[0]).toBe(first.value.cues[0])
+  expect(row.composition!.fragments[0]).not.toBe(b.value.cues[2].composition!.fragments[0])
+  const switched = openDraft([b.value], b.value)
+  expect(replaceComposition(switched, a.keys[1], row, original, null)).toBe(staleConflict)
+  const timed = reviseRow({ ...b, selected: a.keys[1] }, a.keys[1], b.value.cues.with(1, { ...row, time: 1 }))
+  expect(timed.value.cues[1].time).toBe(1)
+  expect(replaceComposition(timed, a.keys[1], row, original, null)).toBe(staleConflict)
+  expect(b.value.cues[1].time).toBeUndefined()
+})

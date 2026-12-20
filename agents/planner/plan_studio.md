@@ -128,7 +128,7 @@ Pilot §7.1–3 use file, analysis, playlist and control checks above. §7.4 use
 | S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_studio.md §4, all nine addressed in ST-D2 | — |
 | S3 spike + user | N/A | lead | ST-PICK, operator controls only, no technical spike requested | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_studio.md §3 all six steps covered | — |
-| S6 gates | UNKNOWN | lead | §7 pending | — |
+| S6 gates | PASS | lead | scratchpad/studio/builder-f047f31, lint, tsc, 1831 Vitest + build exit 0 | — |
 | S6 AV QA | UNKNOWN | tester | pending | — |
 | S7 user | N/A | lead | ST-PICK, no new scene art. T17 operator evidence reviewed separately | — |
 
@@ -145,3 +145,7 @@ At 82b9bcb with 17f85d9 integrated, profile-17f85d9 ran lint, types, 1804 tests 
 Instrumentation follow-up: profile-a3 (3a3a51d with 7c85c99 staged) distinguished 39 monitor updates from zero unintended editor/field updates. Workspace p95 0.9 and 1 ms. One 100 ms interval without a monitor commit, non-gating profiler. The row selection and queued Take assertions passed. profile.mjs exit 0.
 
 T16 long repeat at 8f7bbd6. FULL=1 studio-perf.mjs exit 0 in perf-profile-long, measured on master before SB1.4. Closed, cold and warm at 60 Hz each 3601 frames with zero late, billed p95 1.3/1.5/1.5 ms. At 30 Hz, 1/2/2 late over 1800/1800/1798 frames at p95 2.3/2.5/2.3 ms. Optional short recording check at 60 Hz logged a 33.2 ms start interval. No blocked, offscreen or MilkDrop tile draws or late-frame admissions. T16 strict zero-late target missed here, repeat on final tree.
+
+### §9 Studio integration with timed rows
+
+At a252594 reran the older browser cases from web under ROOT/.claude/worktrees/studio-capture/scratchpad/studio-check/regress/ with the new render signature. cp1-workspace exposed a stale selector from before adding the + buttons. Targeted the third scene button in the next row and retained the label non-overlap assertion. cp1-workspace-b passed all four sizes with the current program canvas. cp1-pads passed 1/16/17/64 and after Learn exit 49. cp1-record passed four changes, 219 synthetic camera frames, 216 decoded video and 159 audio frames and Stop while pending. FULL=1 cp1-draft-full replay triggered on 18.352 s/44.880 s drops and 29.397 s/40.435 s timers with a maximum of three admissions. All four corrected probes exited 0.

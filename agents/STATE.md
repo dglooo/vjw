@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 SB2.1 verified** builder_ui f05264a + f047f31. 1831 + build green. sb-builder-retain-red found a stale destination after replacement, sb-builder-full3 fixed, pads-f047f31 passed through D16. Shared finished UI, seven-page Russian PDF, sample 64 and video. Next final minute checks + S6 evidence correction.
+- **2026-12-20 ST-S6 initial** studio_av preliminary report is unaccepted. It missed perf-profile-long, mismatched ST-T5–14 evidence and miscounted pending IDs. Request exact ID review after final UI evidence with verbose gates. SB2.1 preflight test setup corrected to select the row before editing, 37 passed.
+- **2026-12-20 S6 Studio AV** studio_av (Luna low) reviewing Studio Set workflow and Builder CP1 evidence. cp1-draft-full repeats drops 18.352/44.880 and timers, prior 3 Sets intact. UI allows rehearsal and replacement independently of name collision. SB2.1 focused edit helpers in composition.ts approved.
+- **2026-12-20 Performance control** builder_capture added PLAIN=1. sb-wisp-plain and sb-wisp-1 exit 0 with 80.5/74.8ms first renders vs 1.9–3.5ms on repeat. 83.3ms first interval both. Record separate Wisp issue in hardening.md. cp1-record smoke 219 synthetic camera frames + AAC/video and no late switch.
+- **2026-12-20 Wisp timing** builder_capture corrected outdated workspace probe selector for extra Add buttons. cp1-workspace-b and cp1-pads pass. sb-wisp-1 exit 0 at a252594. First render costs 74.8 vs 3.3/1.9 ms at later entries, native ready before all. Request plain-row control to attribute latency. Sent docs/Studio-64.json.
+- **2026-12-20 SB2.1** builder_ui (Astra high) implementing the separate Studio timeline and Set workflow at a252594, including draft protection and one-pad copies. CP1 ready. Lead repeats legacy checks and looks into cold Wisp.
 - **2026-12-20 CP1 verified** builder_render 771a8a5 + 94873ec, 1828 tests + build. sb-render-2 exit 0 over 4744 samples including 2 drops and 4 additional sources, no photo drift, warm p95 1.9ms, controlled overlay and manual veto. Earlier TS duplicate and probe-only hoist corrected. Next SB2.1.
 - **2026-12-20 SB-CAP verified** sb-capture-1 imported docs/Studio-64.json and recorded H264/AAC, eyes at 0/22.016/32.999 and Wisp at 43.965s. Shared MP4 excerpt. builder_capture investigating first Wisp 89/147ms PTS gaps using ignored probe only.
 - **2026-12-20 SB-CAP probe** Prepared capture and observer-compatible copies under work/studio-capture/scratchpad/studio-check/regress. Await SB1.4 for actual recording and legacy replays. SB1.4 pure helpers programFrame.ts and type-only Treatment.check approved. No per-frame revalidation.
@@ -37,14 +43,20 @@
 - **2026-12-20 S2.2 interim** 4987278 lint/types/1786/build exit 0. workspace-ui-1 4 widths, one canvas, 8 stills and zero devices. Sent 1280. Visual review found crushed labels at 390 and unmarked active catalog at 1024. studio_workspace correcting before merge.
 - **2026-12-20 S2.2** studio_workspace (Astra high) implementing the dedicated operator workspace, program fitting, catalog, still scheduler and Chrome/perf probes from dbe2f9e. Next actual 1440/1280/1024/390 check, then draft editing.
 - **2026-12-20 S2.1 verified** studio_program 38ca69a, gates passed 1783 tests. program-ui-1 Chrome observed rehearsal, return, launch, Take, Stop, reload on fixture with zero persisted switch changes. Studio must call program.returnToPlaylist on exit, use store.rehearsal and exact saved references.
-- **2026-12-20 CP1 quick replay** 7d7097d. Legacy set.mjs exit 0, 429 frames p95 billed 1.1 ms, p95 interval 16.8 ms and two WAV drop switches at 18.331/44.898 s (cp1-quick). S2.1 proposes app.program, nullable Russian action errors, store.rehearsal.
-- **2026-12-20 S2.1** studio_program (Astra high) started from 7d7097d on app Start/Stop, exact Take, transient live rehearsal and return. Lead validates integrated web and browser. CP1 ready for integrated legacy replay.
-- **2026-12-20 CP1 green** 841d293 + 5b289b9. Full lint, typecheck, 1776 tests, build exit 0, director-ui-1 one manual winner and no replay, next app transport and explicit on-air rehearsal.
-- **2026-12-20 S1.1 verified** studio_writer cdce51c. Lint, typecheck, 1765 tests passed. writer-ui-1 exit 0, delayed hydration, local storage rejection during independent active performance retained identities and armed index, retry OK. API library.ready/status/loadError/validateSet agreed.
-- **2026-12-20 S1.2 branch ready** studio_director delivered 5b289b9 exact Take + preset guards, matching by path/ref/definition and preset identity. director-probe-dev2 in isolated Chrome passed. S1.1 cdce51c compile fix under lead gates, next serial merges.
-- **2026-12-20 S1 provisional** lead targeted 85 director, 69 storage/MIDI green. director-probe-dev2 on 5b289b9 verifies one winner + Stop. writer-da2d5a2 failed TS18046 after latest library change, integration aborted. Correction and full gates pending.
 
 ## TAIL
+
+- **2026-12-20 CP1 quick replay** 7d7097d. Legacy set.mjs exit 0, 429 frames p95 billed 1.1 ms, p95 interval 16.8 ms and two WAV drop switches at 18.331/44.898 s (cp1-quick). S2.1 proposes app.program, nullable Russian action errors, store.rehearsal.
+
+- **2026-12-20 S2.1** studio_program (Astra high) started from 7d7097d on app Start/Stop, exact Take, transient live rehearsal and return. Lead validates integrated web and browser. CP1 ready for integrated legacy replay.
+
+- **2026-12-20 CP1 green** 841d293 + 5b289b9. Full lint, typecheck, 1776 tests, build exit 0, director-ui-1 one manual winner and no replay, next app transport and explicit on-air rehearsal.
+
+- **2026-12-20 S1.1 verified** studio_writer cdce51c. Lint, typecheck, 1765 tests passed. writer-ui-1 exit 0, delayed hydration, local storage rejection during independent active performance retained identities and armed index, retry OK. API library.ready/status/loadError/validateSet agreed.
+
+- **2026-12-20 S1.2 branch ready** studio_director delivered 5b289b9 exact Take + preset guards, matching by path/ref/definition and preset identity. director-probe-dev2 in isolated Chrome passed. S1.1 cdce51c compile fix under lead gates, next serial merges.
+
+- **2026-12-20 S1 provisional** lead targeted 85 director, 69 storage/MIDI green. director-probe-dev2 on 5b289b9 verifies one winner + Stop. writer-da2d5a2 failed TS18046 after latest library change, integration aborted. Correction and full gates pending.
 
 - **2026-12-20 S1.1 RED** 8770acf + writer-red/test.diff. `npm test -- src/library.test.ts src/midi.test.ts -t ST-T` exit 1 including 3 premature actions and JSON throw. Separate isolated copy of 3 existing Sets (12 rows) prepared for compatibility rehearsal, signatures in scratchpad/studio/.
 - **2026-12-20 S1.2 RED** 8770acf + director-red/test.diff. Lead `npm test -- src/director.test.ts -t "Studio T10"` exit 1. Both pending-step-on-Stop and removed/restored jump target regressions reproduced, studio_director implementing fix.

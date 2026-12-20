@@ -291,3 +291,113 @@
   .st-pad-grid b { font-size: 13px }
   .st-pad-grid span { font-size: 11px }
 }
+
+/* Scene authoring shares the program cell and the Studio catalog. */
+.studio .sb-toggle { color: var(--mint); background: #1d312c; border-color: #395c52 }
+.sb-title { color: var(--mint); flex: none }
+.sb-dest { color: var(--quiet); margin-left: 12px; font-size: 12px }
+.sb-output { display: flex; align-items: center; gap: 10px; padding: 5px 16px; font-size: 12px; color: var(--quiet) }
+.sb-output strong { color: var(--accent); max-width: 46% }
+.sb-output button { flex: none; margin-left: auto; font-size: 12px; min-height: 28px; padding: 3px 7px }
+.sb .st-transport { padding-block: 6px }
+.sb .st-catalog { gap: 8px; overflow-y: auto }
+.sb .st-catalog > * { flex: none }
+.sb .st-catalog .st-grid { flex: 1; min-height: 130px }
+.sb .st-catalog > .st-flex:not(:first-child) { margin-top: 4px; padding-top: 8px; border-top: var(--edge) }
+.sb .st-catalog > p { font-size: 12px; margin: 0; line-height: 1.35 }
+.sb .st-catalog label, .sb-prompt label { display: grid; gap: 5px; font-size: 12px }
+.sb .st-catalog label input, .sb .st-catalog select { color: var(--ink); width: 100%; font-size: 14px }
+.sb .st-catalog button:not(.st-grid *) { padding-inline: 6px; font-size: 12px }
+.sb .sb-demo { color: var(--mint); border-color: #407060; background: #1c2b26 }
+.sb-save { display: flex; gap: 6px }
+.sb-save button { flex: 1; white-space: nowrap }
+.sb .sb-timeline { padding: 12px 16px; overflow-x: hidden; background: #131518 }
+.sb-summary, .sb-list { gap: 6px }
+.sb-summary strong { font-size: 16px; letter-spacing: -.2px }
+.sb-summary > :not(strong) { flex: none; font-size: 12px }
+.sb-summary b { color: var(--quiet); margin-right: auto }
+.sb-summary span { text-align: center; width: 28px }
+.sb .sb-summary button { min-height: 29px; padding: 3px 9px }
+.sb-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: #5a6368 transparent; margin: 8px 0 12px }
+.sb-ruler { position: relative; overflow: hidden; height: 26px; color: var(--quiet); font-size: 11px }
+.sb-ruler span { position: absolute; height: 100%; padding-left: 4px }
+.sb-ruler span::before { content: ''; position: absolute; left: 0; bottom: 3px; height: 10px; border-left: 1px solid #687076 }
+.sb-track { position: relative; display: flex; align-items: stretch; background: #111316 }
+.sb .sb-track button {
+  border: 0;
+  border-radius: 0;
+  flex: none;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  height: 84px;
+  padding: 0;
+  text-align: left;
+  background: #272e38;
+  color: #d7e2ef;
+  overflow: hidden;
+  cursor: grab;
+  box-shadow: inset 0 3px #768eae, inset -2px 0 #121417;
+}
+.sb .sb-track button:enabled:hover { background: #364251 }
+.sb .sb-track button[aria-pressed=true] { background: #203d35; color: var(--mint); box-shadow: inset 0 3px var(--mint), inset -2px 0 #121417 }
+.sb .sb-track button[aria-current=true] { box-shadow: inset 0 3px var(--accent), inset -2px 0 #121417 }
+.sb-track button[aria-current=true] small { color: var(--accent) }
+.sb-track button > * { padding-inline: 10px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+.sb-track :is(span,small) { font-size: 11px; font-weight: 450 }
+.sb-track b { font-size: 14px }
+.sb .sb-track .st-before { border-left: 2px solid var(--mint) }
+.sb .sb-track .st-after { border-right: 2px solid var(--mint) }
+.sb-head { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--accent); transform: translateX(-1px); pointer-events: none }
+.sb-head::before { content: ''; position: absolute; left: -5px; border: 4px solid transparent; border-top: 7px solid var(--accent) }
+.sb-list select { flex: 1; font-size: 12px }
+.sb-list button { flex: none }
+.sb .sb-settings { gap: 12px }
+.sb .sb-settings h2 { margin: -8px 0 0; font-size: 13px; color: var(--quiet); font-weight: 500 }
+.sb-settings label { display: grid; grid-template-columns: 30% 1fr; gap: 6px; align-items: center }
+.sb-settings :is(select,input) { color: var(--ink); padding: 5px 7px; font-size: 13px }
+.sb-settings input[aria-invalid=true] { border-color: var(--accent) }
+.sb-length { display: flex; gap: 4px }
+.sb .sb-length button { padding-inline: 3px; flex: 1 }
+.sb .sb-length button[aria-pressed=true] { color: var(--mint) }
+.sb-audition { display: grid; gap: 8px; border-top: var(--edge); padding-top: 14px }
+.sb .sb-audition strong { color: var(--accent) }
+.sb .sb-audition button:enabled { color: var(--accent); border-color: var(--accent-line); background: var(--accent-bg) }
+.sb .sb-prompt { max-width: min(92vw,440px); color: var(--ink); border: var(--edge); padding: 18px; border-radius: 9px; overflow-wrap: anywhere }
+.sb-prompt::backdrop { background: #0009 }
+.sb-prompt h2 { font-size: 17px; margin: 0 0 12px }
+.sb-prompt button { margin: 10px 6px 0 0 }
+.sb-prompt p[role=alert] { color: var(--accent) }
+@media (850px <= width < 1340px) {
+  .studio > header { padding-inline: 8px; gap: 5px; font-size: 12px }
+  .studio > header select { width: 13vw }
+  .studio > header button { padding-inline: 7px }
+  .studio > header .st-tech { display: none }
+}
+@media (850px <= width < 1000px) {
+  .studio > header { flex-wrap: wrap }
+  .studio > header input { flex-basis: 80px }
+}
+@media (height < 770px) {
+  .sb .sb-settings { gap: 8px }
+  .sb .sb-settings h2 { margin-top: -4px }
+}
+@media (width < 850px) {
+  .sb .st-catalog > .st-grid { min-height: 240px }
+  .sb .sb-timeline { padding: 8px }
+  .sb-summary { gap: 4px }
+  .sb-summary strong { font-size: 13px }
+  .sb .sb-summary button { padding-inline: 7px }
+  .sb .sb-track button { height: 72px }
+  .sb-track button > * { padding-inline: 4px }
+  .sb-track b { font-size: 11px; letter-spacing: -.15px }
+  .sb-dest { order: 1; margin-left: 0; width: 100% }
+  .sb-title { order: -1 }
+  .sb-output { padding-inline: 8px; gap: 5px; flex-wrap: wrap }
+  .sb-output strong { max-width: 100% }
+  .sb .st-inspector h2 { grid-column: 1/-1; margin: 0 }
+  .sb .st-inspector > .st-flex { margin-bottom: 4px }
+  .sb .st-transport button { font-size: 12px }
+  .sb .st-meta { font-size: 12px }
+  .sb .st-meta > :nth-child(2) { display: none }
+}

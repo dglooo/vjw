@@ -23,7 +23,7 @@ const presetsFor = (id: string) => {
   return doc && panel.presetNode(doc)
 }
 const fxNames = { scanlines: 'Строки развёртки', vignette: 'Виньетка' } as const
-const cueLabel = (c: Cue, i: number) => `#${i + 1} ${c.preset ?? sceneName(c.scene) ?? c.scene}`
+const cueLabel = (c: Cue, i: number) => `#${i + 1} ${c.composition?.name ?? c.preset ?? sceneName(c.scene) ?? c.scene}`
 function destination(c: Cue, cues: readonly Cue[]) {
   const action = c.onDrop
   return typeof action === 'object' ? cues.findIndex((row) => row.id === action.cueId) : -1
@@ -330,7 +330,7 @@ export function SetMenu() {
                     }}
                   >
                     {k + 1}
-                    {c.bars === 'hold' ? ' ∞' : ''} {c.preset ?? sceneName(c.scene) ?? ''}
+                    {c.bars === 'hold' ? ' ∞' : ''} {c.composition?.name ?? c.preset ?? sceneName(c.scene) ?? ''}
                   </button>
                 ))}
                 <i ref={head} className="head" hidden={armed !== i} />
@@ -351,11 +351,11 @@ export function SetMenu() {
                       draggable
                       onDragStart={(e) => dragStart(e, k)}
                       onClick={() => setExpanded(expandedHere ? -1 : k)}
-                      title={`${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска · ${c.mask ? maskModeName[c.mask] : 'текущая'} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
+                      title={c.composition ? `${c.composition.name} · ${sceneName(c.scene) ?? c.scene} · ${c.composition.fragments.length} фрагм. · ${length(c.bars)}` : `${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска · ${c.mask ? maskModeName[c.mask] : 'текущая'} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
                     >
                       <span className="cue-number">#{k + 1}</span>
-                      <span className="cue-name">{c.preset ?? sceneName(c.scene) ?? c.scene}{!available(c.scene) && ' · недоступна'}</span>
-                      <span className="cue-detail">{length(c.bars)}{action && ` · ↯ ${action}`}</span>
+                      <span className="cue-name">{c.composition?.name ?? c.preset ?? sceneName(c.scene) ?? c.scene}{!available(c.scene) && ' · недоступна'}</span>
+                      <span className="cue-detail">{c.composition && `${c.composition.fragments.length} фр. · `}{length(c.bars)}{action && ` · ↯ ${action}`}</span>
                       <span aria-hidden="true">{expandedHere ? '−' : '+'}</span>
                     </button>
                     {expandedHere && <div className="cue-fields">
@@ -430,6 +430,7 @@ export function CueFields({ set, k, save, studio }: {
   const dropTo = destination(c, set.cues)
   const edit = (i: number, cue: Cue) => save({ ...set, cues: set.cues.with(i, cue) })
   return <>
+      {c.composition ? <p className="cue-note">{c.composition.name} · {source?.name ?? c.scene} · {c.composition.fragments.length} фрагм. · {length(c.bars)}</p> : <>
       <label>Пресет<select value={c.preset ?? ''} onChange={(e) => edit(k, { ...c, preset: e.target.value || undefined })}>
         <option value="">{studio ? 'Без смены' : 'Как сейчас'}</option>
         {missingPreset && <option value={c.preset}>{c.preset} (недоступен)</option>}
@@ -451,7 +452,7 @@ export function CueFields({ set, k, save, studio }: {
       }}>
         <option value="">Выкл.</option>
         <option value="next">Следующая строка</option>
-        {set.cues.map((row, j) => j !== k && <option key={j} value={j}>{studio ? '#' + (j + 1) + ' ' + (library.get(row.scene)?.name ?? row.scene) + (row.preset ? ' · ' + row.preset : '') : cueLabel(row, j)}{!available(row.scene) && ' (недоступна)'}</option>)}
+        {set.cues.map((row, j) => j !== k && <option key={j} value={j}>{studio ? '#' + (j + 1) + ' ' + (row.composition?.name ?? library.get(row.scene)?.name ?? row.scene) + (row.preset ? ' · ' + row.preset : '') : cueLabel(row, j)}{!available(row.scene) && ' (недоступна)'}</option>)}
       </select></label>
       <label>Маска сцены<select value={c.mask ?? ''} onChange={(e) => {
         const next = { ...c }
@@ -473,6 +474,7 @@ export function CueFields({ set, k, save, studio }: {
         <option value="">Текущий эффект</option>
         {Object.entries(fxNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select></label>
+      </>}
       <label title="Переход применяется при смене сцены">Переход при входе<select value={c.transition ?? ''} onChange={(e) => edit(k, { ...c, transition: e.target.value || undefined })}>
         <option value="">Случайный</option>
         {c.transition && !transitions.includes(c.transition) && <option value={c.transition}>{c.transition} (недоступен)</option>}
