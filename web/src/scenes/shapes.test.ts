@@ -6,7 +6,7 @@ import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from '../bind'
 import { ANIMALS, SETS } from './animals'
 import { BUILTIN } from './builtin'
-import { creatures, creaturesN } from './creatures'
+import { creaturePoints, creatures, creaturesN } from './creatures'
 import { morphStep, sampleMask, stagger, type Morph } from './shapes'
 
 vi.mock('../gl/engine', () => ({})) // takes the page's canvas + WebGL at import; the def needs neither
@@ -76,6 +76,16 @@ test('animals: every set id is an animal with a path to draw; the first set is s
     expect(set.ids.length).toBeGreaterThan(0)
     for (const id of set.ids) expect(ANIMALS[id]?.d || ANIMALS[id]?.lines, `${set.name}: ${id}`).toBeTruthy()
   }
+})
+
+test('Abyss: full-width shark with eye pigment, deep jellyfish with trailing strands', () => {
+  const [shark, jelly] = SETS[2].ids.map(id => creaturePoints(id, 4096))
+  const channel = (points: Float32Array, k: number) => points.filter((_, i) => i % 4 === k)
+  expect(Math.min(...channel(shark, 0))).toBeLessThan(-1.1)
+  expect(Math.max(...channel(shark, 0))).toBeGreaterThan(1.1)
+  expect(Math.max(...channel(shark, 3))).toBeGreaterThanOrEqual(2)
+  expect(Math.min(...channel(jelly, 1))).toBeLessThan(-.65)
+  expect(Math.max(...channel(jelly, 2))).toBeGreaterThan(.5)
 })
 
 const M0: Morph = { from: 0, to: 0, mix: 1, slot: NaN, dur: 1 } // creatures' start: the first animal, settled, no count yet
