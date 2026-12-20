@@ -1,0 +1,82 @@
+## TL;DR
+One checkpoint delivers an editable, opt-in 64-bar Set using the existing Director and SLIT VISION II.
+Build linked rows and arbitration, connect the live stage, then expose the editor and verify a recorded loop.
+The lead runs all checks. The only media inputs are local files.
+
+## Freshness
+SET-P · 2026-12-20 · source_commit `0a24bb2f4116fbf574465fd4fa23ba569efaded0` · planner → frontend-coder, test-architect and lead.
+Basis in `thoughts/spec_set_automation.md` §§1–3, `thoughts/spec_veejay_wizard.md` §§2,5–7, `agents/research/research_set_automation.md` §§1–5, `agents/architecture-skeptic/challenge_set_automation.md` §4 and `agents/test-architect/tests_set_automation.md` §§1–3. Recheck on Director, Set parser, detector edge, stage or preset contract changes.
+
+## Chosen variant
+§1. Lead pick recorded 2026-12-20 in STATE. Implement A rev 2 from `agents/system-designer/design_set_automation.md` §§2,4–8. Keep one cue clock. No scene, detector, audio graph, camera, dependency or donor changes in any step.
+
+## Checkpoints
+§2. **CP1** after S1.3. Freeze the optional Cue fields and single-entry arbitration from S1.1, admitted stage mode and attenuation from S1.2, and editor/recipe behavior from S1.3. Demo from web/ with `npm run dev`. Open Set, add the II loop, arm explicitly, close the panel and play Voltage. Watch the active number, next condition and entry reason. A detected return can jump to Phaser. Timers continue in a quiet passage. Use Next, then disarm to recover live controls.
+
+## Steps
+§3. One fresh frontend-coder worktree per step, serial integration after green gates. Paths below relative to web/src. Each step includes its colocated tests and necessary wiring. Ask graphify before code reads. For every step the lead runs `npm run lint && npm run typecheck && npm test -- --maxWorkers=4` from web/ and the listed Chrome check. Record SHA, command, exit, counts and evidence. No new packages or donor copies.
+
+### §3.1 [ ] S1.1 · Set model and Director · no dependency
+Invoke the `ponytail` skill (full) before writing code.
+
+- Modify setlist.ts, library.ts and director.ts. Preserve legacy parsing and store optional id, onDrop, mask and stageFx through copies. Omission means no link, session mask and untreated output. Validate existing concrete modes, scanlines/vignette, next or a single cueId reference. Reject present nulls. Check authored links before availability. Reject a malformed linked Set as a unit with Set, row and field. Preserve other Sets and legacy dropped-row diagnostics.
+- Assign set-local unique nonempty IDs on targeting. Preserve identity on reorder. Duplicate with fresh identity and retained outgoing action. Clear and count affected links on deletion. Reject duplicates of IDs, dangling references and explicit self-targets. Keep missing-scene rows and links in linked documents. Resolve in playable order with authored numbers. An unavailable destination drops only the action, leaving same-frame timer and manual Next valid. Preserve the empty recipe for explicit rearm.
+- Freeze Director input as an optional frame-local eligible fire. Expose actual entry reason alongside switch count and index. Preserve arm/manual, reserved jump and file crossing precedence. A following timecode suppresses automatic progress. When settled, armed and unlocked, fire beats a tied timer. Hold has no timer. Ignore stale events. Begin at most once and reset both clocks even on repeated scenes or one-row Next. Keep grid and 240/174 fallback. Veto one frame on cut or changed active values/playable membership, never on unrelated notifications. Preserve clocks and index fallback through edits. Suspend cue visuals separately on every hand cut until true entry or disarm, preserving stand/away navigation.
+- Vitest **T1–T5**. Round-trip legacy and linked fixtures through reload and two renamed imports. Exercise every edit and failure above, missing preset, quarantined #3 in a mixed list, and all II rows absent. Table-drive two fires, decay/confirmed/mixed-only, muted source, analysis off, pending jumps/seek, ties, lock, transition, cuts of both identities through replacement/deletion, rearm, replay, wrap and escape. Assert reason, clocks, destination, count and visual suspension. Specify F outgoing eligibility and F+1 incoming analysis in the frame table. Verify actual app sampling in S1.2. Chrome smoke with a legacy Set, reload and Next.
+
+### §3.2 [ ] S1.2 · Playback and stage · requires S1.1
+Invoke the `ponytail` skill (full) before writing code.
+
+- Modify app.ts, gl/post.ts and gl/engine.ts, with scenes/stageMask.ts wiring for Auto credit. After arrangement update snapshot only fired with outgoing analysis enabled. Keep its outgoing visual sources through frame F. Apply incoming analysis on F+1. Preserve mute/gain, detector and playlist logic. Refresh playable membership, release empty automation with a reason, and update targets without replaying entries on edits. Apply the entry preset once before drawing via existing undo/glide behavior. Warn on missing presets. No save or rollback. In Sets using new fields suspend preset cycling while armed and honor manual changes. Restore the existing preference on disarm.
+- Resolve one admitted mode before native checks and final draw. Respect Scene, explicit Off, override across blends and latest independent menu default. Lock keeps the look. Stand-in, release, deletion and disarm target live. Debit each automated geometry change including release once against shared flashOnsets. Expire strictly older than t−1 s. Retry latest only once per frame while blocked, including after disarm. Cancel on equality. Only simultaneous Chevron Auto may spend one same-frame credit. Preserve ordinary manual behavior thereafter.
+- Freeze two weights starting at zero. Target Live (0,0), Scanlines (1,0), Vignette (0,1). Move by a common fraction limiting either delta to elapsed seconds capped at .05, including interrupted release. In the final black mask draw combine alpha as 1−(1−m)(1−s). Weight .42 on two of four integer framebuffer rows and .60 × smoothstep(.45,1.20,r) for radius in independently centered ±1 axes. Keep idle skip and full black gaps. FX alone needs one draw. Keep tint unchanged.
+- Vitest **T5–T8**. Verify outgoing source boundary, shared debit at oldest+1 and just after, Auto competition, rapid retarget, disarm while pending, menu/row edits, stand-in, native suppression, interrupted fades, idle and FX-only draws. Assert ≤3 admitted onsets per rolling second. Chrome check using an imported same-scene fixture. Verify mask release and first-draw mode. Finish T7 real pixels with T12.
+
+### §3.3 [ ] S1.3 · Editor, starter and evidence · requires S1.2
+Invoke the `ponytail` skill (full) before writing code.
+
+- Modify ui/SetList.tsx, ui/Overlay.tsx and setlist.ts with minimal app badge wiring. Preserve quick Add and existing controls. Expand one numbered row at a time with preset including Keep current, duration, On drop Off/Next/numbered destination, Mask and Stage FX. Retain unavailable values. Explain skipped preset/target, cleared actions, cross-scene transitions, panel lock, waiting timecode, muted source and disabled analysis as applicable. Show active authored row, actual reason, next condition including Hold/Manual, effective mask versus live default and accessible Next.
+- Enable “Add SLIT VISION II loop” only with builtin:slit-vision-ii and all three exact presets. Create a uniquely named editable copy of design §7, no auto-arm or replacement. Vitest the five-row table, identities, name collision, unavailable guard, links #3/#3/#4/#3/#3, 64 bars and persistence. **T9–T12** in isolated Chrome per §4. Check fit with panel open and badge after closing. Verify original Journey/Eyes/Gaze, V controls, legacy playlist and shortcuts.
+
+### §4 Runner evidence for CP1
+UI coder writes ignored `scratchpad/set-show/run.mjs` in its worktree using the main checkout's `.claude/worktrees/slit-phase/scratchpad/slit-phase/clean.mjs` as reference. Report absolute path. Lead runs against integrated localhost dev server from web/ with ROOT pointing to main checkout, WT to UI worktree and PORT to server port. Keep music and captures ignored. No devices or Bunker.
+
+```sh
+npm run build
+OUT="$ROOT/scratchpad/set-show/pair" WAV="$ROOT/scratchpad/liveframes/slit-dual-drop-check/two.wav" PORT="$PORT" FROM=0 DURATION=53.8 CASE=pair node "$WT/scratchpad/set-show/run.mjs"
+OUT="$ROOT/scratchpad/set-show/replay" WAV="$ROOT/scratchpad/liveframes/slit-dual-drop-check/two.wav" PORT="$PORT" FROM=25.9 DURATION=27.9 CASE=replay node "$WT/scratchpad/set-show/run.mjs"
+OUT="$ROOT/scratchpad/set-show/voltage" WAV="$ROOT/scratchpad/liveframes/drops/voltage.wav" PORT="$PORT" FROM=0 DURATION=28 CASE=voltage node "$WT/scratchpad/set-show/run.mjs"
+```
+
+- **T9–T10 pair**. Verify creation, arm, reload, duplicate import and explicit restart. Warm the plate. Trace actual fires around 18.34/44.90 s in the 54.55 s mix. Log frame and source time, switches, row, reason, preset, mode, source rise above .25, beat zero and displacement after half a beat. Judge each destination from its outgoing row including intervening timers. Separate missed detections from missed actions.
+- **T11 replay**. Re-arm on seek. Separately exercise cold plate, held source, busy 16-beat score, Hold, Next, Lock, cuts and disarm. Run quiet playback independently from the clip until two timer wraps. Verify badge reasons and no synthesized Phaser rise. **Voltage** supplies the short musical example. Save trace JSON, screenshots and playable recording with sound.
+- **T7/T12**. Include matched Live and FX samples in the harness at two adaptive scales on identical gray and green frames. Check paired rows near 58/100%, clear center, corners near 40%, zero RGB in gaps, unchanged saved scene and camera settings. Verify REC with local video under slits and no UI. Record draws, GL errors, device requests, late frames, rAF p50/p95/p99, whole-frame p95 and quality selection. No real hardware or 30-minute claim.
+
+## Acceptance mapping
+§5. All rows converge at CP1.
+
+| Requirement | Step | Evidence |
+|---|---|---|
+| R1 | S1.1, S1.3 | T1–2, T9 |
+| R2 | S1.1–2 | T3–5, T10–11 |
+| R3 | S1.2–3 | T6–8, T12 |
+| R4 | S1.3 | T9–11 |
+| R5 | S1.1–3 | T1–12 |
+| R6 | S1.2–3 | T11–12, research §4 and lead report |
+| Pilot §7.1–2 | S1.2–3 | T5, T10 file and analysis only |
+| Pilot §7.3–5 | S1.3 | T9–12 short-run regression |
+| Pilot §7.6 | All | §3 gates |
+
+For R6 show a local Video file with overlay, custom centered full rectangle, softness 0, reset crop and Camera background. The stage mask covers the combined scene, transition and camera before REC. Camera-only masking would require separate coverage before mixing in camera/overlay.ts plus coordinate, edge and popout rules.
+
+## Gate record
+§6. Lead records applicability for skipped nonvisual gates and attaches runner evidence before acceptance.
+
+| Stage | Status | Reviewer | Evidence | Waiver |
+|---|---|---|---|---|
+| S2 skeptic | PASS | architecture-skeptic | agents/architecture-skeptic/challenge_set_automation.md §4 closed C1–C7 for rev 2 | — |
+| S3 spike + user | N/A | lead | Playback extension. No technical spike indicated in §4. The separate Tier S looks are in 0a24bb2 | — |
+| S4 coverage | PASS | test-architect | agents/test-architect/tests_set_automation.md §5 covered T1–T12. Execution pending | — |
+| S5 per-step gates | UNKNOWN | lead | — | — |
+| S6 gates + AV QA | UNKNOWN | lead, tester | — | — |
+| S7 user | N/A | lead | Playback controls in the existing Set UI. See thoughts/spec_set_automation.md §3 | — |
