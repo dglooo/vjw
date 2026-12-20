@@ -1887,7 +1887,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
             bind: { offset: { source: 'reese', amount: 1, attack: 0.06, release: 0.42, min: 0.035, max: 0.12 } },
           },
         ],
-        blend: 'screen', opacity: 1, speed: 1, res: 1, bind: { opacity: PRESENCE },
+        blend: 'screen', opacity: 1, speed: 1, res: 0.5, bind: { opacity: PRESENCE }, // half-size camera for the blurred exposures only
       },
       {
         gen: { ref: 'native/camera', values: { cut: 1 } },
