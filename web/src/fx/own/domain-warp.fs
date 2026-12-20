@@ -69,11 +69,16 @@ float snoise(vec2 v)
 // (end of webgl-noise)
 
 // A pair of counter-rotating eddies folds the entire surface around two moving centres.
-vec2 eddy(vec2 p, vec2 centre, float twist, float falloff) {
+vec2 eddy(vec2 p, vec2 centre, float twist, float falloff, inout mat2 basis) {
     vec2 d = p - centre;
     float a = twist * exp(-falloff * dot(d, d));
     float c = cos(a), s = sin(a);
-    return centre + mat2(c, s, -s, c) * d;
+    mat2 turn = mat2(c, s, -s, c);
+    vec2 v = turn * d;
+    // The angle changes with radius. Carry the resulting shear through both eddies.
+    vec2 shear = -2.0 * falloff * a * vec2(-v.y, v.x);
+    basis = (turn + mat2(shear * d.x, shear * d.y)) * basis;
+    return centre + v;
 }
 
 // Broaden subpixel reflections at half resolution and preserve their energy.
@@ -84,21 +89,22 @@ float strip(float d, float width, float pixel) {
 
 void main() {
     vec2 uv = (gl_FragCoord.xy - 0.5 * RENDERSIZE) / RENDERSIZE.y;
-    vec2 p = mat2(0.94, -0.34, 0.34, 0.94) * uv * scale;
+    mat2 basis = mat2(0.94, -0.34, 0.34, 0.94);
+    vec2 p = basis * uv * scale;
     float t = TIME * speed * 0.065;
     vec2 drift = vec2(sin(t * 1.7), cos(t * 2.1));
     vec2 q = vec2(snoise(0.8 * p + vec2(0.0, t)), snoise(0.8 * p + vec2(5.2 - t, 1.3)));
     vec2 u = p + 0.12 * warp * q;
     vec2 r = vec2(snoise(u + vec2(1.7, 9.2) + 0.7 * t), snoise(u + vec2(8.3, 2.8) - 0.6 * t));
     p += 0.064 * warp * r;
-    p = eddy(p, vec2(-0.46, -0.08) - 0.09 * drift.yx, -1.45 - 0.49 * warp, 10.0);
-    p = eddy(p, vec2(0.17, 0.02) + 0.11 * drift, 2.45 + 0.61 * warp, 5.7);
+    p = eddy(p, vec2(-0.46, -0.08) - 0.09 * drift.yx, -1.45 - 0.49 * warp, 10.0, basis);
+    p = eddy(p, vec2(0.17, 0.02) + 0.11 * drift, 2.45 + 0.61 * warp, 5.7, basis);
     float d = p.y + 0.081 * snoise(1.2 * p + 0.19 * r) + 0.014 * snoise(3.5 * p - 0.3 * t);
 
-    // Direction of the fold selects which part of the studio light it reflects.
-    vec2 slope = vec2(dFdx(d), dFdy(d));
-    float pixel = length(slope) * 0.55;
-    vec2 facing = normalize(vec3(slope, 0.32 * scale / RENDERSIZE.y)).xy;
+    // Light follows the broad fold. Allow extra pixel width for the finer noise.
+    vec2 slope = vec2(0.0, 1.0) * basis;
+    float pixel = (0.22 + 0.55 * length(slope)) * scale / RENDERSIZE.y;
+    vec2 facing = normalize(vec3(slope, 0.32)).xy;
     float key = 0.5 + 0.5 * dot(facing, vec2(-0.6, 0.8));
     float ridge = d - 0.04 * r.x;
     float glint = strip(ridge, 0.006, pixel) + 0.56 * strip(ridge + 0.019, 0.002, pixel);
