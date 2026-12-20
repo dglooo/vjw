@@ -3,56 +3,33 @@ import { galaxyTrip, RANDOM, VIEW } from './galaxyTrip'
 
 const LENS = VIEW + `
 vec2 center(){
-  return vec2(.254,.145) + .52*(uAim-vec2(0.,.106));
+  return (vec2(.035,.012)+(uAim-vec2(0.,.106))-.13*uEye)*min(1.,uRes.x/uRes.y);
 }
-vec2 bezier(vec2 a,vec2 b,vec2 c,vec2 d,float t){
-  float h = 1.-t;
-  return h*h*(h*a+3.*t*b) + t*t*(3.*h*c+t*d);
+vec2 orbit(float angle){
+  return vec2(cos(angle),.73*sin(angle));
 }
-// Rails are specified in the reference camera. Lift each ribbon to its own depth
-// before applying the moving camera. The closest rail folds underneath itself.
+// Two nested orbits. Four streams peel off in pairs, opening into the foreground.
 vec3 river(int i,float t,float v){
-  vec2 a,b;
-  float z = 1.45+4.*t;
-  if(i==0){
-    a = bezier(vec2(-.48,-.43),vec2(-.16,.21),vec2(.25,.46),vec2(.69,.68),t);
-    b = bezier(vec2(.44,-.56),vec2(.27,.23),vec2(.36,.54),vec2(.65,.675),t);
-  }else if(i==1){
-    float phi = 6.7*t-1.42;
-    vec2 dir = vec2(cos(phi),sin(phi));
-    a = vec2(.754,.355)+vec2(.5625,-1.)*(spin(.37)*(dir*vec2(.38,.194)));
-    b = vec2(.733,.26)+vec2(.5625,-1.)*(spin(.29)*(dir*vec2(.72,.42)));
-    z = 3.3+1.7*cos(phi);
-  }else if(i==2){
-    a = bezier(vec2(-.32,.35),vec2(.35,.53),vec2(.47,1.17),vec2(1.12,.035),t);
-    b = bezier(vec2(-.32,.08),vec2(.36,.64),vec2(.59,.98),vec2(1.12,.14),t);
-  }else if(i==3){
-    a = bezier(vec2(-.35,-.11),vec2(.16,.71),vec2(.56,1.),vec2(1.16,.23),t);
-    b = bezier(vec2(-.2,-.47),vec2(.42,.73),vec2(.48,.82),vec2(1.18,.34),t);
-  }else if(i==4){
-    a = bezier(vec2(-.29,.04),vec2(.06,.64),vec2(.54,.15),vec2(.98,-.23),t);
-    b = bezier(vec2(-.32,-.04),vec2(.07,.57),vec2(.51,.03),vec2(.86,-.32),t);
+  float f = 1.-t;
+  float turn = float(i)*2.76;
+  float phase = 6.*t+turn;
+  float swell = .012*sin(phase+uTime*.81)+.021*uPressure*sin(uWave-phase);
+  float a,r,z;
+  if(i<2){
+    a = TAU*t+turn+.31;
+    z = 3.9+1.3*sin(a);
+    r = i==1 ? .35+.091*v+.16*swell : .552+.47*v+.075*sin(2.*a)+swell;
   }else{
-    a = bezier(vec2(-.48,.22),vec2(.25,.77),vec2(.72,1.09),vec2(1.27,.01),t);
-    vec2 left = bezier(vec2(-.58,1.59),vec2(.42,.65),vec2(.65,.85),vec2(1.37,.21),t);
-    vec2 right = bezier(vec2(2.15,1.87),vec2(.57,.91),vec2(.87,.52),vec2(1.44,.39),t);
-    float turn = smoothstep(.26,.92,v);
-    b = mix(left,right,turn);
-    z = .62+2.32*t;
+    bool outer = i>=4;
+    float reach = f*f*f*f;
+    a = (i%2==0 ? .035 : 3.32)-f*(4.8-1.1*f);
+    if(outer) a -= 1.03-.45*f;
+    z = 4.45/(1.+22.*reach);
+    float width = (outer ? .073 : .029)+.18*f*f;
+    r = (outer ? .463 : .375)+1.62*reach+width*v+swell*(.24+f);
   }
-  float bend = 7.*t+1.85*v+float(i)*3.;
-  vec2 q = mix(a,b,v)-vec2(.754,.355);
-  float w = 1.32*uTime+float(i)*5.;
-  float rise = .036*sin(w+5.*t)+.019*sin(.61*w-bend);
-  rise += .031*uPressure*sin(uWave-bend);
-  q.y += (i==1?.29:1.)*rise;
-  q.x += .019*sin(w*.46+bend);
-  float aspect = uRes.x/uRes.y;
-  float zoom = uLens/(.72*min(1.,aspect));
-  vec2 p = vec2(1.77778,-1.)*q*(z/.72);
-  p = spin(uRoll)*((p-uEye)*(.72/z));
-  vec2 screen = center()+p*vec2(.5625,1.)*mix(1.,zoom,.69);
-  return vec3(screen*vec2(aspect,1.),z);
+  vec2 p = r*orbit(a)-.46*uEye*(1./z-.25);
+  return vec3(center()+spin(.32+uRoll)*p*(uLens/.72),z);
 }
 `
 const SHEET = LENS + `
@@ -73,76 +50,80 @@ flat in int vId;
 out vec4 color;
 void main(){
   float t = vArc.x, v = vArc.y;
-  vec2 p = vec2(t*32.+uTravel*4.,v*11.+float(vId)*41.);
-  // One full travel cycle shifts p.x by exactly one texture period.
-  vec2 drift = vec2(3.2*sin(uTravel*TAU/64.),.061*uTime);
-  vec2 a = noiseAt(vec2(8.*t,p.y*.25)+drift)+.48*noiseAt(p*vec2(1.,.63))+.23*noiseAt(p*vec2(2.,1.7));
-  vec2 b = noiseAt(p*vec2(1.,2.)+a*.61)+.52*noiseAt(p*vec2(2.,6.));
-  float filaments = noiseAt(p*vec2(1.,15.)+b*.57).y+.62*noiseAt(p*vec2(2.,41.)).x;
-  float mist = max(.0,.46+a.x+.66*b.y+.56*filaments);
-  float edge = abs(v-.048);
-  float thin = exp(-edge*190.)+.31*exp(-edge*34.);
-  float rim = exp(-edge*6.);
-  float crease = exp(-abs(v-.62-.13*a.y-.064*b.x)*37.);
-  float mask = smoothstep(.0,.08,t)*(1.-smoothstep(.87,1.,t));
-  mask *= smoothstep(0.,.045,v)*(1.-smoothstep(.7,1.,v));
-  vec3 c = vec3(.32,.54,.93)*(.009+.06*mist*mist+.047*rim+.033*crease);
-  c += vec3(.52,.71,1.)*thin*mist*.61;
-  float silk = max(0.,filaments+.36*b.y);
-  float wisps = smoothstep(.21,.42,noiseAt(p*vec2(13.,9.)+a*.29).x);
-  c += vec3(.32,.53,.94)*(.51*silk*silk+.56*wisps)*(.35+rim);
-  if(vId==0) c *= .49;
-  if(vId==1) c *= .59;
-  if(vId==5) c *= .62+.62*exp(-abs(v-.44)*29.);
+  // Texture and stars travel together through the 64-unit wrap.
+  vec2 p = vec2(t*32.+uTravel*4.,v*9.+float(vId)*41.);
+  vec2 a = noiseAt(p*vec2(1.,.34))+.47*noiseAt(2.*p);
+  vec2 grain = noiseAt(p*vec2(2.,4.)+a*.46)+.5*noiseAt(p*vec2(4.,11.));
+  float lip = abs(v-.093);
+  float fold = abs(v-.49-.1*a.y-.032*grain.x);
+  float aa = max(.012,fwidth(v));
+  float rim = exp(-lip/aa)*(.012/aa)+.2*exp(-18.*lip);
+  float crest = exp(-27.*fold)+.23*exp(-6.*fold);
+  float dust = max(0.,.63+.63*a.x+.6*grain.y);
+  float body = (.024+.10*exp(-6.*lip)+.15*crest)*dust;
+  float mask = smoothstep(0.,.084,t)*(1.-smoothstep(.89,1.,t));
+  mask *= smoothstep(0.,.062,v)*(1.-smoothstep(.57,1.,v));
+  vec3 c = vec3(.20,.45,.97)*body+vec3(.65,.86,1.)*rim*(.37+.71*dust);
   if(vId==2){
-    float d = abs(v-.51-.45*a.x-.18*b.x);
-    vec2 lava = noiseAt(p*vec2(3.,2.)+a*2.+b*.59)+.43*noiseAt(p*7.);
-    float crack = abs(lava.x+.32*b.y);
-    float glow = .46*exp(-8.*d)+exp(-d*28.);
-    float sparks = exp(-crack*23.)+.15*exp(-abs(lava.y)*44.);
-    c = vec3(1.,.109,.007)*(glow*(.61+sparks*3.)+.053*sparks)*(.9+1.42*lava.y);
-    c += vec3(1.,.49,.055)*glow*glow*sparks*1.7;
+    float fire = max(0.,dust+.3*grain.x);
+    c = vec3(1.,.135,.012)*(body*2.5+.48*crest*fire);
+    c += vec3(1.,.57,.17)*(rim*(.52+fire)+.36*crest*fire*fire);
   }
-  color = vec4(max(c,vec3(0.))*mask,mask*.72);
+  if(vId==0) c *= .16;
+  if(vId==1) c *= .51;
+  color = vec4(c*mask,.42*mask);
 }`
 
 const STAR = LENS + `
 ${RANDOM}
 out vec2 vUv;
 out vec3 vColor;
+// Stars emerge from the rim. Perspective straightens their paths as they pass the eye.
+vec3 spray(float t,vec3 n,float launch){
+  float z = .18+3.6*t*t;
+  float a = TAU*n.x+.72*t+.37*launch*(1.-t);
+  vec2 dir = vec2(cos(a),sin(a));
+  vec2 p = .34*dir*vec2(1.,.73);
+  p += (dir*(.14+.54*n.y)-uEye)*(1./z-.26);
+  return vec3(center()+spin(.32+uRoll)*p*(uLens/.72),z);
+}
 void main(){
   vec3 n = random3(float(gl_InstanceID)+41.);
   vec3 m = random3(float(gl_InstanceID)+1781.7);
   int i = gl_InstanceID%10;
-  if(i>7) i = 5;
-  else if(i>5) i = 1;
-  float v = .04+.94*mix(n.x,n.x*n.x,.77);
-  if(i==0 || i==5) v = n.x;
+  if(i==6) i = 1;
+  float v = .035+.94*mix(n.x,n.x*n.x,.55);
   float t = fract(n.z-uTravel*.125);
-  float hero = pow(m.x,13.);
-  float giant = pow(m.x,51.)*m.y*m.y;
+  float hero = pow(m.x,16.);
   float y = float(gl_VertexID/2)/3.;
   float x = float(gl_VertexID%2)*2.-1.;
-  float dt = (.00046+.002*n.y+.023*hero+.061*giant)*(uTrail+.29);
-  if(i==1) dt *= .63;
-  if(i==5) dt *= 1.8;
-  float s = t+y*dt;
-  vec3 p = river(i,s,v);
-  vec2 axis = river(i,s+.001,v).xy-p.xy;
+  float dt = (.00057+.0019*n.y+.013*hero)*(uTrail+.34);
+  vec3 p;
+  vec2 axis;
+  if(i>=7){
+    float zoom = uLens/min(1.,uRes.x/uRes.y);
+    // Remove build zoom and ignore the kick-only lens change (at most .034).
+    float launch = smoothstep(.034,.11,.72+.09*uLoad-zoom);
+    float s = t+y*(.004+.006*m.y+.048*hero)*(.38+uTrail+.71*launch);
+    p = spray(s,n,launch);
+    axis = spray(s+.001,n,launch).xy-p.xy;
+  }else{
+    float s = t+y*dt;
+    p = river(i,s,v);
+    axis = river(i,s+.001,v).xy-p.xy;
+  }
   axis /= max(.000001,length(axis));
-  float width = 1.08/uRes.y+(.0007+.004*hero+.021*giant)/p.z;
-  if(i==5) width *= 1.+giant*2.1;
+  float width = 1.24/uRes.y+(.001+.007*hero)/max(.48,p.z);
   vec2 q = p.xy+width*(vec2(-axis.y,axis.x)*x+axis*1.1*(2.*y-1.));
   gl_Position = vec4(2.*q*vec2(uRes.y/uRes.x,1.),0.,1.);
   vUv = vec2(x,y);
-  vec3 c = mix(vec3(.12,.36,.92),vec3(.82,.88,1.),m.z);
+  vec3 c = mix(vec3(.16,.41,.98),vec3(.84,.91,1.),m.z);
   if(m.z>.96) c = vec3(1.,.61,.32);
-  if(i==2) c = vec3(.68,.095,.008);
-  float gain = (.09+2.3*m.y*m.y+4.1*hero)/(.56+.22*p.z*p.z);
-  if(i==2) gain *= .34;
-  if(i==1) gain *= .68;
-  if(i==5) gain *= .76;
-  vColor = c*gain*smoothstep(.0,.115,t)*(1.-smoothstep(.84,1.,t));
+  if(i==2) c = vec3(1.,.27,.055);
+  float gain = (.07+1.6*m.y*m.y+2.6*hero)/(.81+.21*p.z*p.z);
+  if(i==2) gain *= .51;
+  if(i>=7) gain *= .57;
+  vColor = c*gain*smoothstep(.0,.105,t)*(1.-smoothstep(.82,1.,t));
 }`
 
 const NEBULA = LENS + `
@@ -155,10 +136,10 @@ float field(vec2 p){
 }
 void main(){
   float aspect = uRes.x/uRes.y;
-  vec2 q = (gl_FragCoord.xy/uRes-.5-center())*vec2(aspect,1.);
-  vec2 r = spin(-uRoll)*q;
-  vec2 p = spin(-.37)*r/min(aspect,1.);
-  float h = length(p);
+  vec2 q = (gl_FragCoord.xy/uRes-.5)*vec2(aspect,1.)-center();
+  vec2 p = spin(-.32-uRoll)*q*(.72/uLens);
+  float h = length(p*vec2(1.,1./.73));
+  vec2 r = p*(1.-.083/max(.107,h*h));
   vec2 seed = r*vec2(7.,12.)+vec2(1.4*sin(uTravel*TAU/64.),7.);
   vec2 a = noiseAt(seed)+.47*noiseAt(seed*2.5);
   vec2 b = noiseAt(seed*5.+a)+.47*noiseAt(seed*12.)+.21*noiseAt(seed*37.);
@@ -167,8 +148,15 @@ void main(){
   vec3 sky = vec3(.00054,.0012,.0025);
   sky += vec3(.032,.051,.11)*exp(-cloud*12.)*veil*max(0.,.49+a.y+.46*b.y);
   sky += vec3(.32,.55,1.)*(field(r*48.+4.)*.22+field(r*113.)*(.041+.44*veil));
+  float rim = abs(h-.347);
+  float aa = max(.0015,fwidth(h));
+  sky += vec3(.41,.69,1.)*(.72-.47*p.x)*(.0014/aa*exp(-rim/aa)+.072*exp(-rim*62.));
+  // Image the far side of the disk as two arcs around the black central shadow.
+  float radiusEye = length(p);
+  p *= 1.-.0023/max(.0016,dot(p,p));
+  p.y -= .006;
   // Foreshortened spiral arms, bulge and a ragged band of dust on the near side.
-  vec2 disk = p*vec2(5.3,68.);
+  vec2 disk = p*vec2(4.2,55.);
   vec2 f = noiseAt(disk*vec2(24.,5.))+.53*noiseAt(disk*vec2(61.,13.));
   vec2 grain = noiseAt(disk*vec2(112.,11.))+.46*noiseAt(disk*vec2(213.,27.));
   float radius = length(disk)+.033*f.x+.021*grain.y;
@@ -180,7 +168,9 @@ void main(){
   float lane = abs(disk.y+.24-.104*f.x-.14*disk.x*disk.x+.085*grain.y);
   float dust = .986*(1.-smoothstep(.053,.171,lane))*(1.-smoothstep(.21,.73,abs(disk.x)));
   vec3 galaxy = mix(vec3(1.,.51,.28),vec3(.12,.22,.49),smoothstep(.08,.61,radius))*surface;
-  sky += (bulge+galaxy)*(1.-dust);
+  sky += (bulge+galaxy)*(1.-dust)*.83;
+  sky += vec3(1.,.47,.16)*exp(-350.*abs(radiusEye-.045));
+  sky *= smoothstep(.041,.045,radiusEye);
   color = vec4(sky,1.);
 }`
 

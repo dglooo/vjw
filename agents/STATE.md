@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework galaxy-trip-v1** 3731e11 Recentered lensed disk, six stellar streams. Vertex fix passed standalone and integrated. No changes to V2/V3. scratchpad/studio/rw-out-galaxy-trip-v1-2 warm billed p95 4.99 ms at 960×540. rw-check-galaxy-trip-v1-2 lint, types and 1850 tests green.
+- **2026-12-21 RW Galaxy fixed and Ghost tuning** rw-v1-fix Chrome passed 3731e11 before reintegration. rw_ghost requested trail-only reduction after 7.9 ms synthetic vs 5.03 before on c197c5f. rw_tunnel ff89653 backlit vanes ready for serial gates. 19 committed, four more in review.
+- **2026-12-21 RW Galaxy fix and Mig 049** rw_galaxy 3731e11 restores STAR outputs to TRAIL, retest its isolated checkout. rw_mig49 (Astra high) tuning the first marked MilkDrop JSON only.
+- **2026-12-21 RW Galaxy correction / Ghost** f168609 green Vitest but blank in real Chrome with undeclared vUv/vColor in vertex program. Merge aborted. rw_galaxy fixing on its branch. rw_ghost c197c5f camera split returned for validation.
+- **2026-12-21 RW Galaxy / Tunnel** rw_galaxy f168609 center, six currents and foreground flight candidate. rw_tunnel (Astra high) working on the DJ Over Tunnel block only, separate from DJ Ghost. Test both camera states.
 - **2026-12-21 Rework riptide** 6063120 New breach roll, displaced water, wet skin and eclipse. Reviewed four views including the pass. Wake direction is approximate. scratchpad/studio/rw-out-riptide warm billed p95 4.72 ms at 960×540. rw-check-riptide lint, types and 1850 tests green.
 - **2026-12-21 RW Riptide / DJ Ghost** rw_riptide 6063120 wet breach, impact spray, wake and revised mesh ready. rw_ghost (Astra high) building an achromatic portrait with controlled separated trails. First 18 before/after records sent. Next 11. Rework preserves original marks.
 - **2026-12-21 Rework chase** 6ebf8dc Set 1 with gait, stag tracer and regression. Browser sampled panther plus comparison with Abyss. scratchpad/studio/rw-out-chase warm billed p95 4.09/4.49 ms at 960×540. rw-check-chase lint, types and 1850 tests green.
@@ -38,13 +43,18 @@
 - **2026-12-21 Rework wireform** 41f8374 Seven shapes retained, dimensional framing and pearl ribs on travelling mesh. Higher vertex size (16 vs 11 floats). scratchpad/studio/rw-out-wireform warm billed p95 3.29 ms at 960×540. rw-check-wireform lint, types and 1848 tests green.
 - **2026-12-21 RW Wireform and PLUS** rw_wire finished 41f8374. Testing its new perspective and morph. rw_plus (Astra high) working independently on kinetic type from PLUS signs. No shared file.
 - **2026-12-21 RW Vortex** rw_vortex (Astra high) addressing edge-on collapse while preserving particle dynamics. First two before/after pairs ready as rw-review/01-Cuts.jpg.
-- **2026-12-21 Rework circuit-bending** 30db898 PCB corridor, opening octagonal gate and high-band copper trace motion. scratchpad/studio/rw-out-circuit-bending-2 warm billed p95 2.73 ms at 960×540. rw-check-circuit-bending-2 lint, types and 1848 tests green.
-- **2026-12-21 RW Circuit high band** rw_circuit 30db898 restores syn_HighLevel to trace bends with no test changes. Lead rerunning. Baseline all 29 confirmed, Stars effectively black (1–13 of 3600 lit samples), Emerald Gate high GPU estimate.
-- **2026-12-21 RW Circuit correction** 1846/1848 passed, both failures in bound syn_HighLevel contract. Merge aborted on 2ee7f56. rw_circuit restoring the high response in shader.
-- **2026-12-21 RW Wireform** rw_wire (Astra high) reworks the receding mesh and beat deformation at 2ee7f56, while lead validates Circuit.
-- **2026-12-21 Rework amen-shatter** 82cca74 Slanted grooved pressing with rotating ember label. Existing slice core and flash inputs retained. scratchpad/studio/rw-out-amen-shatter warm billed p95 3.64 ms at 960×540. rw-check-amen-shatter lint, types and 1848 tests green.
 
 ## TAIL
+
+- **2026-12-21 Rework circuit-bending** 30db898 PCB corridor, opening octagonal gate and high-band copper trace motion. scratchpad/studio/rw-out-circuit-bending-2 warm billed p95 2.73 ms at 960×540. rw-check-circuit-bending-2 lint, types and 1848 tests green.
+
+- **2026-12-21 RW Circuit high band** rw_circuit 30db898 restores syn_HighLevel to trace bends with no test changes. Lead rerunning. Baseline all 29 confirmed, Stars effectively black (1–13 of 3600 lit samples), Emerald Gate high GPU estimate.
+
+- **2026-12-21 RW Circuit correction** 1846/1848 passed, both failures in bound syn_HighLevel contract. Merge aborted on 2ee7f56. rw_circuit restoring the high response in shader.
+
+- **2026-12-21 RW Wireform** rw_wire (Astra high) reworks the receding mesh and beat deformation at 2ee7f56, while lead validates Circuit.
+
+- **2026-12-21 Rework amen-shatter** 82cca74 Slanted grooved pressing with rotating ember label. Existing slice core and flash inputs retained. scratchpad/studio/rw-out-amen-shatter warm billed p95 3.64 ms at 960×540. rw-check-amen-shatter lint, types and 1848 tests green.
 
 - **2026-12-21 RW Circuit candidate** rw_circuit b89a5c1 implements graphite walls, copper routes and an expanding aperture. Checking after 01. All 29 before captures complete.
 
