@@ -4,7 +4,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform vec4 uCrop, uInk;
 uniform sampler2D uCam, uRef;
-uniform float uTime, uSlits, uContour, uSweep, uBuild, uOpen, uPrint, uWire, uTracks, uFollow;
+uniform float uTime, uSlits, uContour, uSweep, uGap, uStrength, uPrint, uWire, uTracks, uFollow;
 uniform float uPassage, uReveal;
 out vec4 outColor;
 
@@ -85,11 +85,10 @@ float circuit(vec2 p, float scale) {
 void main() {
   vec2 p = gl_FragCoord.xy / uRes;
   p.y = 1. - p.y;
-  float width = uSlits * (1. + .055 * uBuild - .72 * uOpen);
-  float d = stageChevron(p, uRes, width);
+  float d = stageChevron(p, uRes, uGap);
   float edge = 1. - smoothstep(.55, 1.71, abs(d));
   float line = edge + .39 * exp(-abs(d) * .23);
-  float mask = mix(1., smoothstep(-.8, .8, d), smoothstep(0., .045, uSlits));
+  float mask = mix(1., smoothstep(-.8, .8, d), uStrength);
   // Open the upright banks from the floor, centre first. The same wipe
   // hands the image back to the real circuit layer from the wings.
   float column = floor(p.x * 12.);

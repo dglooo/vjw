@@ -2,7 +2,7 @@ import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { acidWeaveBind } from './acidWeaveMotion'
 import stageChevron from './stageChevron.glsl?raw'
-import { stageMask } from './stageMask'
+import { masks, wall } from './stageMask'
 import fs from './vectorRush.frag?raw'
 import { vectorRushMotion } from './vectorRushMotion'
 
@@ -22,11 +22,13 @@ export const vectorRush: NativeDef = {
     const motion = vectorRushMotion()
     return {
       draw(f, v) {
-        const m = motion(f.dt, f.sync.bpm, +v.drop, +v.kick, +v.snare, +v.bass, +v.hats, +v.speed)
+        const m = motion(f.dt, f.sync.bpm, +v.drop, +v.kick, +v.snare, +v.bass, +v.hats, +v.speed, f.maskDt, size ? 1 : masks.duration)
+        const opacity = 1 - m.wall
+        const shutter = size ? opacity : masks.draw(wall(opacity), f.maskPaid).opacity
         out({
           uRes: [f.width, f.height], uRail: v.rail, uFlare: v.flare, uDensity: +v.density,
           uRush: m.rush, uRest: m.rest, uPink: m.pink,
-          uWall: size || stageMask.mode === 'Scene' ? m.wall : 1,
+          uWall: 1 - shutter,
           uTravel: m.travel, uGust: m.gust, uSpray: m.spray,
         })
       },

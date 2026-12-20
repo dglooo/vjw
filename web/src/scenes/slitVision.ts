@@ -12,7 +12,8 @@ import gazeFS from './slitGaze.frag?raw'
 import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
-import { slitPatterns, stageMask } from './stageMask'
+import { smooth } from './flight'
+import { masks, slitPatterns, type MaskFrame, type Shape } from './stageMask'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 // Start the decode in the engine's warm-up create(). Textures remain per instance.
@@ -56,10 +57,11 @@ export const slitVision: NativeDef = {
       draw(f, v, _src, s, blend) {
         const generated = v.gaze ?? true // II has no camera switch
         const passage = !generated && blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
-        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage)
-        const slits = size || stageMask.mode === 'Scene' ? +v.slits : 0
+        const duration = size ? 1 : masks.duration
+        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage, f.maskDt, duration)
+        const slits = +v.slits
         const clean = v.gazeMode === 3
-        const phase = phaser(f.audioNow, f.sync.bpm, s?.drop ?? 0, !!generated && (v.gazeMode === 2 || clean))
+        const phase = phaser(f.audioNow, f.sync.bpm, s?.drop ?? 0, !!generated && (v.gazeMode === 2 || clean), duration)
         const photo = clean && phase ? cleanPlateMix(phase.beat) : -1
         if (generated) {
           release?.()
@@ -75,20 +77,21 @@ export const slitVision: NativeDef = {
                 : null)
             }
           }
-          const normal = glance(f.dt, f.sync.bpm, +v.drop)
+          const normal = glance(f.dt, f.sync.bpm, +v.drop, f.maskDt, duration)
           const gaze = phase ?? normal
           // A tile or an edited binding alone cannot advance the stage portrait.
           if (!size && !v.gazeMode && gaze.trigger && s && s.drop > .25) stepGaze('drop')
           const face = size || v.gazeMode ? 0 : store.getSnapshot().gazeFace
           const plate = v.gazeMode ? plates[0] : plates[face] ?? plates[0] ?? plates[1]
           if (plate) {
-            const pattern = gaze.mask === 'fine' ? slitPatterns.fine : gaze.mask === 'bars' ? slitPatterns.bars : slitPatterns.chevron
-            const gap = clean ? 0 : slits * (1 - gaze.open) * (1 + .08 * m.build)
+            const gap = clean ? 0 : slits * (1 - (phase?.shutter ?? gaze.open)) * (1 + .08 * m.build)
+            const frame: MaskFrame = { kind: 'gaze', shape: gaze.mask as Shape, gap, opacity: smooth(gap / .08) }
+            const mask = size || clean ? frame : masks.draw(frame)
             portrait({
               uPlate: plate, uMan: plate === plates[1], uRes: [f.width, f.height], uInk: v.ink,
               uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + (phase ? 0 : m.breath),
               uPhase: phase ? [phase.pitch, phase.beat, phase.wave] : [0, 0, 0],
-              uPhoto: photo, uPrint: clean ? 1 : gaze.print, uContour: +v.contour, uGap: gap, uPattern: pattern, uBass: +v.bass,
+              uPhoto: photo, uPrint: clean ? 1 : gaze.print, uContour: +v.contour, uGap: mask.gap, uStrength: mask.opacity, uPattern: slitPatterns[mask.shape], uBass: +v.bass,
             })
             return
           }
@@ -113,10 +116,15 @@ export const slitVision: NativeDef = {
         } else x += .5 * dx * span * m.macro
         const stage = f.width / f.height
         const crop = eyeCrop(x, y, span, stage, dx * stage, cam.h, +v.zoom + m.breath, m.macro)
+        const frame: MaskFrame = {
+          kind: 'vision', shape: 'chevron', gap: slits * (1 + .055 * m.build - .72 * m.shutter),
+          opacity: smooth(slits / .045), slits,
+        }
+        const mask = size ? frame : masks.draw(frame)
         out({
           uCam: cam.tex, uRef: cam.ref, uRes: [f.width, f.height], uCrop: crop,
-          uInk: v.ink, uSlits: slits, uContour: +v.contour,
-          uTime: m.time, uSweep: m.sweep, uBuild: m.build, uOpen: m.open,
+          uInk: v.ink, uSlits: mask.slits ?? 0, uGap: mask.gap, uStrength: mask.opacity, uContour: +v.contour,
+          uTime: m.time, uSweep: m.sweep,
           uPrint: m.print, uWire: m.wire, uTracks: m.tracks, uFollow: follow,
           uPassage: passage, uReveal: m.reveal,
         })

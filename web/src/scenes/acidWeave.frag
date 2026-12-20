@@ -102,7 +102,7 @@ vec3 surface(Strand s, float ao, float pixel) {
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   float slit = stageChevron(vec2(uv.x, 1. - uv.y), uRes, 1.);
-  float mask = mix(smoothstep(-.8, .8, slit), 1., max(uWall, 1. - uMask));
+  float mask = mix(smoothstep(-.8, .8, slit), 1., 1. - uMask);
   float outline = (1. - smoothstep(.8, 2.2, abs(slit))) * uContour * uMask;
   float t = uTravel;
   float zoom = uZoom * (.95 + .13 * uOpen + .046 * sin(t) + .035 * sin(uGear));

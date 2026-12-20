@@ -8,7 +8,7 @@ import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
 import { library } from '../library'
 import { badge, profileWord } from '../quality'
-import { maskModes, stageMask } from '../scenes/stageMask'
+import { maskModes, masks, stageMask } from '../scenes/stageMask'
 import { gazeFaces, stepGaze } from '../scenes/slitGazeMotion'
 import { showText } from '../scenes/text'
 import { clock, store, type UiSnapshot } from '../store'
@@ -171,7 +171,6 @@ export function Overlay() {
   const a = useSyncExternalStore(settings.onChange, settings.get)
   const [shown, setShown] = useState(true)
   const [frame, setFrame] = useState(false)
-  const [mask, setMask] = useState(stageMask.manual)
   if (frame && (s.editor || s.shader || s.panel)) setFrame(false)
   const editFrame = () => {
     document.querySelector<HTMLElement>('#pop-input:popover-open')?.hidePopover()
@@ -385,26 +384,7 @@ export function Overlay() {
             <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4M5 5h6v6H5z" /></svg>
             <span className="label">Frame</span>
           </button>
-          <Pop
-            id="pop-mask"
-            className={mask === 'Scene' ? 'tool' : 'tool on'}
-            title={s.setMask ? `${s.setMask} · Live default ${mask}` : `Mask · ${mask}`}
-            label={<>
-              <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13 5 3l3 8 3-8 4 10M5 13l1-2m5 2-1-2" /></svg>
-              <span className="label">Mask</span>
-            </>}
-          >
-            <h3>Live default · {mask}</h3>
-            {s.setMask && <p>{s.setMask}</p>}
-            {maskModes.map(mode => (
-              <button key={mode} aria-pressed={mask === mode} onClick={e => {
-                stageMask.mode = mode
-                setMask(mode)
-                e.currentTarget.closest<HTMLElement>('.pop')?.hidePopover()
-              }}>{mode}</button>
-            ))}
-            <p className="hint">Masks stay across scenes. Auto opens on drops. Off clears built-in masks too.</p>
-          </Pop>
+          <MaskControls />
           <Tool icon="chart" label="Analysis" k="Y" aria-pressed={s.analysisView} title="What the analyser heard over the last 30 s · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
           <Tool icon="layers" label="Editor" k="L" title="The scene editor · L" onClick={() => setEditor(true)} />
           <Tool icon="code" label="Shader" k="G" title="The shader editor · G" onClick={() => setShader(true)} />
@@ -482,4 +462,59 @@ export function Overlay() {
       )}
     </>
   )
+}
+
+const shapes = { chevron: 'Шевроны', bars: 'Полосы', fine: 'Частые щели' }
+const modeName = { Scene: 'По сцене', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': shapes.chevron, Vertical: shapes.bars, 'Fine slits': shapes.fine, Off: 'Без маски' }
+
+function MaskControls() {
+  const [, refresh] = useReducer(n => n + 1, 0)
+  const { frame, hold, pinned, pending } = masks
+  const pin = pinned ? 'Вернуть авто' : 'Закрепить сетку'
+  const scope = frame.kind === 'stage' ? 'Весь экран с камерой' : 'Сцена без камеры'
+  const status = frame.opacity ? shapes[frame.shape] : 'Сейчас открыто'
+  const target = hold ? hold.opacity ? shapes[hold.shape] : 'Открыть' : modeName[stageMask.mode]
+  const title = `${pinned ? 'Закреплено' : hold ? 'Вручную' : 'Авто'} · ${status}${pending ? ' → ' + target : ''}`
+  const toggle = () => { masks.toggle(); refresh() }
+  const open = () => { masks.select(); refresh() }
+  return <>
+    <button id="mask-pin" className="tool" aria-label={pin} aria-keyshortcuts="M" title={`${pin} · M · ${title}`} aria-pressed={pinned} onClick={toggle}>
+      <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5" /></svg>
+      <span className="label">{pin}</span><kbd>M</kbd>
+    </button>
+    <Pop id="pop-mask" className={hold || stageMask.mode !== 'Scene' ? 'tool on' : 'tool'} title={`Маска сцены · ${title}`}
+      label={<>
+        <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13 5 3l3 8 3-8 4 10M5 13l1-2m5 2-1-2" /></svg>
+        <span className="label">Маска сцены</span>
+      </>}>
+      <h3 role="status">{title}</h3>
+      <p>{scope} · {hold || !['Scene', 'Chevron Auto'].includes(stageMask.mode) ? 'Смена фигур приостановлена' : 'Смена по ритму'}</p>
+      <div className="line">
+        <button aria-pressed={pinned} onClick={toggle}>{pin} · M</button>
+        <button id="mask-open" onClick={open}>Открыть</button>
+        {hold && !pinned && <button onClick={() => { masks.release(); refresh() }}>Вернуть авто</button>}
+      </div>
+      <div className="seg"><span>На весь экран с камерой</span>
+        {(['chevron', 'bars', 'fine'] as const).map(shape =>
+          <button key={shape} id={`mask-${shape}`} aria-pressed={hold?.kind === 'stage' && hold.shape === shape} onClick={() => { masks.select(shape); refresh() }}>{shapes[shape]}</button>)}
+      </div>
+      <div className="seg" role="group" aria-label="Длительность фигуры"><span>Длительность фигуры</span>
+        {[.5, 1, 2, 4, 8].map(n => <button key={n} aria-pressed={masks.duration === n} onClick={() => { masks.duration = n; refresh() }}>{n === .5 ? '½' : n}×</button>)}
+      </div>
+      <div className="seg" role="group" aria-label="Плавность"><span>Плавность открытия и закрытия</span>
+        {[0, .2, .6, 1.2].map(n => <button key={n} aria-pressed={masks.seconds === n} onClick={() => { masks.seconds = n; refresh() }}>{n ? n.toLocaleString('ru') + ' с' : 'Авто'}</button>)}
+      </div>
+      <button onClick={() => { masks.duration = 1; masks.seconds = 0; refresh() }}>Сбросить темп и плавность</button>
+      <label>Авто вне команд сета
+        <select value={stageMask.manual} onChange={e => {
+          const mode = maskModes.find(m => m === e.target.value)
+          if (mode) { stageMask.mode = mode; masks.release(); refresh() }
+          e.currentTarget.blur()
+        }}>
+          {maskModes.map(m => <option key={m} value={m}>{modeName[m]}</option>)}
+        </select>
+      </label>
+      <p className="hint">M меняет только сетку. Глаза и фон продолжают двигаться. «Вернуть авто» следует текущей команде сета.</p>
+    </Pop>
+  </>
 }

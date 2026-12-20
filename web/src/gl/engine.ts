@@ -12,7 +12,7 @@ import { defaults, type SceneId } from '../doc'
 import type { FrameInput } from '../frame'
 import type { EffectDef, ShaderDef } from '../fx/types'
 import stageChevron from '../scenes/stageChevron.glsl?raw'
-import { stageMask } from '../scenes/stageMask'
+import { masks, slitPatterns, stageMask } from '../scenes/stageMask'
 import type { Live } from './live'
 import { programCache } from './programs'
 
@@ -285,7 +285,7 @@ ${stageChevron}
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   float d = uPattern.x > 0. ? stageVertical(uv, uRes, uPattern.x, uPattern.y)
-                            : stageChevron(vec2(uv.x, 1. - uv.y), uRes, 1.);
+                            : stageChevron(vec2(uv.x, 1. - uv.y), uRes, uPattern.y > 0. ? uPattern.y : 1.);
   float m = uOpacity * (1. - smoothstep(-.8, .8, d));
   float scan = mod(floor(gl_FragCoord.y), 4.) < 2. ? .42 : 0.;
   float edge = .60 * smoothstep(.45, 1.20, length(2. * uv - 1.));
@@ -323,8 +323,22 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   const [a, b] = shots
   f.width = a.width // scenes draw at the internal size
   f.height = a.height
-  drawScene(shot.from, f, src, styled, a) // each binds the targets it draws into
-  if (shot.to) drawScene(shot.to, f, src, styled, b)
+  function branch(id: string, target: Target) {
+    masks.begin(id)
+    drawScene(id, f, src, styled, target)
+    const replacement = masks.end()
+    if (!replacement) return
+    const [pitch, gap] = slitPatterns[replacement.shape]
+    const pattern = [pitch, pitch ? Math.min(.89, gap * replacement.gap) : replacement.gap]
+    bindFramebufferInfo(gl, target)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    mask({ uRes: [f.width, f.height], uOpacity: replacement.opacity, uPattern: pattern, uStageFx: [0, 0] })
+    gl.disable(gl.BLEND)
+  }
+  branch(shot.from, a)
+  if (shot.to) branch(shot.to, b)
+  masks.present(shot.from, shot.to, shot.mix)
   const [t] = temps // free once the scenes are drawn
   if (overlay && shot.to) {
     bindFramebufferInfo(gl, t) // the overlay reads the fade at shot size (design _f "Where it draws", _response_b G4)
@@ -336,7 +350,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   else if (!shot.to) copy({ uSrc: a.attachments[0], uRes })
   else transition(shot.mix, uRes)
   const g = post.gain - 1 // ≤ 1: a colour
-  const maskActive = stageMask.opacity || stageMask.weights[0] || stageMask.weights[1]
+  const maskActive = masks.stage.opacity || stageMask.weights[0] || stageMask.weights[1]
   if (!g && !post.flash && !maskActive) return // at rest: the frame bit for bit
   gl.enable(gl.BLEND)
   if (g) {
@@ -349,7 +363,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   }
   if (maskActive) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    mask({ uRes, uOpacity: stageMask.opacity, uPattern: stageMask.pattern, uStageFx: stageMask.weights })
+    mask({ uRes, uOpacity: masks.stage.opacity, uPattern: slitPatterns[masks.stage.shape], uStageFx: stageMask.weights })
   }
   gl.disable(gl.BLEND)
 }

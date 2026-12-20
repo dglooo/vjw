@@ -737,6 +737,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     return black
   }
 
+  const paidDrops = new Set<object>()
+
   /** One node into `dst` on its layer's clock; returns the texture it produced: dst's, or its last pass's TARGET. */
   function run(n: Node, l: Layer, f: FrameInput, dt: number, src: WebGLTexture | null, dst: Target, s: Sources, w: number) {
     let out = dst
@@ -750,6 +752,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const fl = Object.assign(l.f, f) // no allocation: the layer's own copy, on its clock and at its size
       fl.time = l.t
       fl.dt = dt
+      fl.maskDt = dt
+      fl.maskPaid = paidDrops.has(n.u)
       fl.width = dst.width
       fl.height = dst.height
       fl.hdr = !!post
@@ -882,8 +886,11 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       countHeld()
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
       glideFrame(gliding, f.time, write) // before the bindings: a bound input's binding still drives it (the glide moves its rest)
+      paidDrops.clear()
       for (const x of bound) {
+        const rising = x.name === 'drop' && x.flash && x.flash.prev < .5
         const y = boundStep(x, s, w, onsets, f.dt, f.time, analysis.off) // ours / donor crossfade, the flash gate last
+        if (rising && y >= .5) paidDrops.add(x.u)
         x.y = y
         if (x.i >= 0) (x.u[x.name] as number[])[x.i] = y
         else if (x.type === 'bool' || x.type === 'event') [x.u[x.name], x.state.held] = level(x.type, y, x.state.held, pointBits(x.b.source) ? 0.1 : 0) // C6: a points trigger's hysteresis
