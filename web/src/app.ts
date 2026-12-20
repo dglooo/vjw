@@ -136,7 +136,7 @@ function rearm() {
   director.arm(armedCues, authored)
   if (!armedCues) {
     store.patch({ armedSet: null, cue: '' })
-    if (i !== null) store.patch({ setWarning: 'Set stopped. No playable cues.' })
+    if (i !== null) store.patch({ setWarning: 'Сет остановлен. Нет доступных строк.' })
   }
 }
 /** Arms set `i` of library.sets() (its first cue fades in at once, another set armed or not), or disarms (null): the
@@ -900,7 +900,7 @@ function frame(now: number) {
     const t = panel.presetNode()
     const p = t?.list.find((x) => x.name === preset)
     if (t && p) panel.setValues(t.path, p.values, id === snap.edited)
-    else if (preset && currentCue && !currentCue.suspended) store.patch({ setWarning: `Preset “${preset}” unavailable. Kept current look.` })
+    else if (preset && currentCue && !currentCue.suspended) store.patch({ setWarning: `Пресет «${preset}» недоступен. Оставлен текущий вид.` })
     presetDue = null
   }
   const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze && !l.gen.values.gazeMode)

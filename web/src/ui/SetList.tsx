@@ -477,9 +477,7 @@ export function SetMenu() {
             }}
           />
         </span>
-        {warning && <p role="status">{warning.startsWith('Preset “')
-          ? warning.replace(/^Preset “(.*)” unavailable\. Kept current look\.$/, 'Пресет «$1» недоступен. Текущий вид сохранён.')
-          : 'Сет остановлен. Нет доступных сцен.'}</p>}
+        {warning && <p role="status">{warning}</p>}
         {note && <p role="status">{note.text}</p>}
         {!!note?.dropped.length && <p className="err">Пропущено записей при импорте: {note.dropped.length}.</p>}
       </Pop>
