@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework riptide** 6063120 New breach roll, displaced water, wet skin and eclipse. Reviewed four views including the pass. Wake direction is approximate. scratchpad/studio/rw-out-riptide warm billed p95 4.72 ms at 960×540. rw-check-riptide lint, types and 1850 tests green.
+- **2026-12-21 RW Riptide / DJ Ghost** rw_riptide 6063120 wet breach, impact spray, wake and revised mesh ready. rw_ghost (Astra high) building an achromatic portrait with controlled separated trails. First 18 before/after records sent. Next 11. Rework preserves original marks.
 - **2026-12-21 Rework chase** 6ebf8dc Set 1 with gait, stag tracer and regression. Browser sampled panther plus comparison with Abyss. scratchpad/studio/rw-out-chase warm billed p95 4.09/4.49 ms at 960×540. rw-check-chase lint, types and 1850 tests green.
 - **2026-12-21 RW Chase / Galaxy V1** rw_chase 6ebf8dc set 1 strides and trails ready. Verify Abyss remains intact too. rw_galaxy (Astra high) updating V1 shader only. Preserve V2 and V3.
 - **2026-12-21 Rework emerald-gate** 10a55f8 Jade and brass passage, six layers and 262144 points preserved. Off versus 15.22 before, camera synthetic second. Expensive, still library only. scratchpad/studio/rw-out-emerald-gate warm billed p95 12.01/12.51 ms at 960×540. rw-check-emerald-gate lint, types and 1849 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 RW Circuit correction** 1846/1848 passed, both failures in bound syn_HighLevel contract. Merge aborted on 2ee7f56. rw_circuit restoring the high response in shader.
 - **2026-12-21 RW Wireform** rw_wire (Astra high) reworks the receding mesh and beat deformation at 2ee7f56, while lead validates Circuit.
 - **2026-12-21 Rework amen-shatter** 82cca74 Slanted grooved pressing with rotating ember label. Existing slice core and flash inputs retained. scratchpad/studio/rw-out-amen-shatter warm billed p95 3.64 ms at 960×540. rw-check-amen-shatter lint, types and 1848 tests green.
-- **2026-12-21 RW Circuit candidate** rw_circuit b89a5c1 implements graphite walls, copper routes and an expanding aperture. Checking after 01. All 29 before captures complete.
-- **2026-12-21 RW Amen candidate** rw_amen committed 82cca74, isolated changed shader. Lead checking physical details, gates and frame time before local merge.
 
 ## TAIL
+
+- **2026-12-21 RW Circuit candidate** rw_circuit b89a5c1 implements graphite walls, copper routes and an expanding aperture. Checking after 01. All 29 before captures complete.
+
+- **2026-12-21 RW Amen candidate** rw_amen committed 82cca74, isolated changed shader. Lead checking physical details, gates and frame time before local merge.
 
 - **2026-12-21 RW 01–02** Isolated rw_amen and rw_circuit (Astra high) on 3be6e58. Turn Amen into a cut obsidian record and Circuit into a dark PCB corridor. Preserve gated light and user marks. Lead runs same track before/after plus serial gates.
 
