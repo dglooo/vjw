@@ -59,8 +59,8 @@ const paths = [
 ]
 
 export function slitPhaserMotion() {
-  let beat = 16, high = false, path = 1, rate = 1
-  return (dt: number, bpm: number, drop: number, enabled: boolean) => {
+  let beat = 16, high = false, path = 1, rate = 1, start = 0
+  return (audioNow: number, bpm: number, drop: number, enabled: boolean) => {
     // Observe the detector even outside Phaser so a preset change cannot replay a held drop.
     const trigger = enabled && !high && drop > .25 && beat >= 16
     high = drop > .25
@@ -69,11 +69,13 @@ export function slitPhaserMotion() {
       return
     }
     if (trigger) {
+      start = audioNow
       beat = 0
       path = 1 - path
       rate = Math.min(200, Math.max(100, bpm || 155)) / 60
     }
-    beat = Math.min(16, beat + Math.min(.08, Math.max(0, dt)) * rate)
+    // Both layer clocks accelerate with heat. Use the heard beat, ignoring tiny timestamp regressions.
+    beat = Math.min(16, Math.max(beat, (audioNow - start) * rate))
     let look = 0, pitch = 0
     for (const [at, x, y] of paths[path]) {
       if (beat === 16 || beat <= at) break

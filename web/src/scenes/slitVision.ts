@@ -48,7 +48,7 @@ export const slitVision: NativeDef = {
         const passage = blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
         const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage)
         const slits = size || stageMask.mode === 'Scene' ? +v.slits : 0
-        const phase = phaser(f.dt, f.sync.bpm, s?.drop ?? 0, !!v.gaze && v.gazeMode === 2)
+        const phase = phaser(f.audioNow, f.sync.bpm, s?.drop ?? 0, !!v.gaze && v.gazeMode === 2)
         if (v.gaze) {
           release?.()
           release = undefined
