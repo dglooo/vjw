@@ -77,6 +77,8 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ## §8 Lead record
 
+- At e86ac14 live-geo-1 exited 0. The synthetic fade and half-open latch survived a switch to Clean. Native pin left the video overlay pixels unchanged. Stage pin affected REC. 227 recorded draws, interval p95 16.7 ms, 3.76 seconds of audio, 3 maximum shared onsets. A subsequent scene should not replay a long-finished release. Added regression and fix d6300c4, full gates exit 0 in live-mask-d6300c4, 1,739 tests.
+
 - S1.1 at d0c57a4 + 5053b51. Initial 63a23e6 failed LC-T2 at frame eight. The second shape compared its start sample again and restarted the fade. 5053b51 fixed the comparison. The unchanged test passed in mask-target-5053b51 (43 tests), then lint, tsc and 1,738 tests exited 0 in live-mask-5053b51.
 
 - S2.1 integrated first as an independent step. 9ccd53c + 3285a3c lint, tsc and 1,733 tests exited 0 in live-launch-3285a3c. While the coder was editing, live-launch-early caught duplicate drop identifiers. The resulting commit passed the targeted 116 tests in launch-preflight.

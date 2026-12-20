@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 S3.1** live_cue (Astra high) at e86ac14 working on heard-clock CUE. hold_grid geometry.mjs verified an actual pin through a synthetic fade, Clean Drop, file-camera pixels and recorded audio. live-geo-1 exit 0, 227 REC draws p95 16.7 ms. Sent ru-hold screenshot. Integrating d6300c4 to avoid stale release on a fresh shot. live-set-1 was blocked by idle autohide with stationary pointer, set_launch correcting the probe.
 - **2026-12-20 CP1 gates** hold_grid corrected ramp restart on the second frame of the new shape (5053b51). Lead 43/43 targeted then d0c57a4 + 5053b51 lint/types/1,738 tests exit 0. Next browser evidence for both first steps, then exact CUE and effect timing.
 - **2026-12-20 CP2 gates** set_launch 3285a3c integrated first because independent. 9ccd53c + 3285a3c lint/types/1,733 tests exit 0. Isolated Chrome pending, leave S2.1 open. hold_grid 63a23e6 early mask-preflight revealed .868 vs 1 in LC-T2/10. Asked coder for cause and correction.
 - **2026-12-20 Mix guide** Three-page Russian mix analysis rendered with Pandoc and WeasyPrint, all pages inspected and VeeJay-Mixes-RU.pdf sent. Lead preflight exposed duplicate drop binding in draft S2.1 and legacy static-onset assertion in S1.1, both routed to original coders. M chosen for pin toggling.
@@ -42,9 +43,10 @@
 - **2026-12-20 Duo regression** Lead replayed original Gaze W with Auto and V keys at 0a24bb2 using gaze-duo/run.mjs on the two-drop mix. 3,066/3,066 draws, two source rises, face 0 → 1 at 18.347 and 1 → 0 at 44.880, zero camera requests, exit 0. scratchpad/liveframes/slit-first-duo-restored.
 - **2026-12-20 Set plan** set_plan delivered S1.1–S1.3 for CP1. set_matrix rechecking plan coverage and actual command durations. Independent R6 uses cam-mask.
 - **2026-12-20 R6 independent check** camera_evidence (Sol high) preparing isolated ignored scratchpad/cam-mask/run.mjs in slit-camera-check for FILE overlay, stage masks and REC at 0a24bb2. Lead will verify actual capture and audio. No new camera feature.
-- **2026-12-20 Set S4** set_plan (Astra high) preparing bounded build steps with T1–T12. Lead will run actual WAV durations. Creating a separate file-only camera baseline to test existing R6 output and REC before integration.
 
 ## TAIL
+
+- **2026-12-20 Set S4** set_plan (Astra high) preparing bounded build steps with T1–T12. Lead will run actual WAV durations. Creating a separate file-only camera baseline to test existing R6 output and REC before integration.
 
 - **2026-12-20 Set matrix done** SET-TA1 defines T1–T12 across R1–R6 for pick A rev 2. Correct actual harness lengths and validation distinction at coverage. No runs claimed. Next planning.
 

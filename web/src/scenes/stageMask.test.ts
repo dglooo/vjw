@@ -157,3 +157,17 @@ test('LC-T2/10 blocked opening waits through 11, swaps through clear and release
   expect(m.frame).toMatchObject({ shape: 'bars', opacity: 1 })
   expect(m.pending).toBe(false)
 })
+
+test('LC-T1 a later scene enters at authored strength after a completed release', () => {
+  const m = liveMasks()
+  m.step(.05, 0, [], 'Scene', 0, false)
+  branch(m, 'clean')
+  m.present('clean', null, 0)
+  m.toggle()
+  m.release()
+  m.step(.05, 1, [], 'Scene', 0, false)
+  branch(m, 'clean')
+  m.present('clean', null, 0)
+  expect(m.pending).toBe(false)
+  expect(branch(m, 'next', fine).native).toEqual(fine)
+})
