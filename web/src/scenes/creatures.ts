@@ -21,6 +21,7 @@ import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { HASH, NOISE, tfPoints } from './points'
 import { trailKeep } from './scope'
 import { morphStep, shapePoints, type Morph } from './shapes'
+import { bodies, wildPoints } from './wildformData'
 
 const N = 65536 // knob: point count: P5's fallback. The S0.2 gate read 5.51 ms billed p95 at 131072 (> 4.5), 4.46 at this (≤ 5)
 /** The point count: N on the stage, N/10 for a `size` (a tile, 2b S3.2). */
@@ -52,6 +53,8 @@ out vec4 stateOut;
 out vec3 vColor;
 uniform sampler2D uA, uB; // the animal morphed from / to, a texel per point: home.xy, relief z (× uDepth), edge
 uniform mat4 uVP; // gl/view.ts's orbit camera: at yaw 0 the z = 0 plane is the 2D scene
+uniform float uSeaFit;
+uniform bool uBellA, uBellB;
 uniform float uN, uMix, uDt, uTime, uPx, uGain, uSize, uScatter, uSwirl, uPulse, uHue, uSat, uSparkle, uDepth, uPan, uWisp;
 ${NOISE}${HASH}
 const float FOCAL = ${FOCAL.toFixed(9)};
@@ -59,9 +62,42 @@ vec3 hsv(float h, float s) { return mix(vec3(1.0), clamp(abs(fract(h + vec3(0.0,
 void main() {
   uint id = uint(gl_VertexID);
   ivec2 at = ivec2(gl_VertexID % ${COLS}, gl_VertexID / ${COLS});
-  float u = float(gl_VertexID) / uN; // its place in every animal: the mass quantile, top to bottom
+  float u = float(gl_VertexID) / uN; // mass quantile, top to bottom (Abyss: left to right)
   float r1 = hash(id), r2 = hash(id + 0x9e3779b9u), r3 = hash(id + 0x7f4a7c15u), r4 = hash(id + 0x2545f491u);
   vec4 shape = u < uMix ? texelFetch(uB, at, 0) : texelFetch(uA, at, 0); // the staggered switch; the spring eases it
+  float hue = uHue + 0.15 * u - 0.03 * shape.w;
+  float drift = uScatter;
+  if (uSeaFit > 0.0) {
+    bool bell = u < uMix ? uBellB : uBellA;
+    float ink = floor(shape.w), rim = fract(shape.w);
+    float axis = bell ? shape.y : shape.x;
+    // Sonar slices wrap the flank. Let the near gill slits and eye cut through the far skin.
+    float stripe = smoothstep(.86, 1., cos(46. * axis + 6. * shape.z + 2.4 * uTime));
+    float face = smoothstep(-.18, .16, shape.z);
+    shape.w = .05 + .73 * rim + (.18 + .72 * face) * stripe;
+    if (ink > .5) shape.w = bell ? .26 + .4 * rim : mix(-.32, ink * 1.5, face);
+    hue = uHue + clamp(.098 - .21 * shape.y - .10 * shape.z - .068 * stripe, -.063, .215);
+    if (ink > .5 && !bell) hue = uHue - .055;
+    if (bell) {
+      float skirt = smoothstep(-.08, .77, -shape.y);
+      float pump = sin(2.7 * uTime + 3. * shape.y);
+      shape.xz *= 1. + .09 * pump;
+      shape.x += skirt * (.14 + .24 * uSwirl) * sin(8. * shape.y + 2.7 * uTime + 3. * shape.z);
+      shape.y += .04 + .052 * pump;
+      shape.xy = mat2(.91, -.415, .415, .91) * shape.xy;
+    } else {
+      float tail = smoothstep(-.22, 1.25, -shape.x);
+      float stroke = sin(3.35 * uTime + 3.6 * shape.x);
+      shape.z += tail * tail * (.27 + .48 * uSwirl) * stroke;
+      shape.x += .086 * tail * stroke * stroke;
+      shape.y += .07 * shape.x + (.018 + .035 * tail) * stroke;
+    }
+    shape.xyz *= vec3(1.04, 1.04, 2.05) * uSeaFit;
+    // At the built-in floor keep the anatomy intact, with a thin current drifting off it.
+    float stray = smoothstep(.90, 1., r4);
+    drift *= mix(.13, 1., smoothstep(.15, .86, uScatter)) + .95 * stray;
+    shape.xy += stray * vec2(-.51, .22 * sin(6. * axis + uTime + 2. * r2));
+  }
   vec2 home = shape.xy;
   vec2 p = state == vec4(0.0) ? home : state.xy, v = state.zw; // new: at home, at rest (a tile's still is the animal)
   // The cloud: scatter's drifting two-channel field (neighbours drift together and the sheet folds into wisps) plus
@@ -70,7 +106,7 @@ void main() {
   vec2 flow = vec2(snoise(q, g), snoise(q + vec3(31.4, -17.2, 0.0), g)) * vec2(1.3, 0.8); // wider than tall, as the stage
   float a = 6.2831853 * r1 + uTime * (r3 - 0.5) * 1.5;
   vec2 own = vec2(cos(a), sin(a)) * (0.3 + r2);
-  vec2 target = home + mix(flow, own, ${C_DUST.toFixed(2)}) * uScatter + own * 0.0025; // + a 1-px orbit: dust at rest still floats
+  vec2 target = home + mix(flow, own, ${C_DUST.toFixed(2)}) * drift + own * 0.0025; // + a 1-px orbit: dust at rest still floats
   // The swirl: the curl of a wide, faster field (along its level sets), so the shape stirs without tearing. Wisp
   // lifts a few % of the points (hash cubed) up to 8x the gain: they stray far along the field and stream off the body.
   snoise(vec3(home * ${W_SCALE.toFixed(2)} + 5.0, uTime * ${W_DRIFT.toFixed(2)}), g);
@@ -93,11 +129,13 @@ void main() {
   float d = length(p), band = (d - (1.0 - uPulse) * ${RING.toFixed(2)}) / ${RING_W.toFixed(2)};
   p += p / max(d, 1e-4) * exp(-band * band) * smoothstep(0.0, 0.15, uPulse) * smoothstep(0.0, 0.25, d) * ${PUSH.toFixed(2)}; // no hole punched at the centre
   vec4 pos = uVP * vec4(p, z, 1.0);
-  pos.x += uPan * pos.w; // the pan, render only: the shape's x offset in the stage, NDC (uPan = pan ÷ aspect); 0 keeps S0.3's frame
+  // Counter the perspective shift of the near fin as the camera orbits the longer body.
+  float pan = uSeaFit > 0. ? (uPan + .26 * uVP[0][3]) * uSeaFit : uPan;
+  pos.x += pan * pos.w;
   gl_Position = pos;
   float near = FOCAL / max(gl_Position.w, FOCAL / 3.0); // the perspective: 1 on the z = 0 plane; a point nearer the eye is bigger and brighter (≤ 3×: a fly-by is no flash)
   float s = uSize * uPx * (0.6 + 0.8 * r1) * near, ps = max(s, 1.0); // px; under 1 px the point stays 1 px and dims instead
-  vColor = hsv(uHue + 0.15 * u - 0.03 * shape.w, uSat * (1.0 - 0.3 * spark)) * lum * twinkle * near * uGain / uSize * (s * s) / (ps * ps); // ÷ size: a swell reads thicker, not size² brighter
+  vColor = hsv(hue, uSat * (1.0 - 0.3 * spark)) * lum * twinkle * near * uGain / uSize * (s * s) / (ps * ps); // ÷ size: a swell reads thicker, not size² brighter
   gl_PointSize = ps;
 }`
 // A soft round sprite (particles.ts's): the falloff anti-aliases a 2-px point, so a slow drift does not shimmer.
@@ -113,13 +151,20 @@ void main() {
 
 let program: ProgramInfo | undefined // as the swarm's tfProgram: compiled once and shared
 const texes = new Map<string, WebGLTexture>() // an animal's points at a count, for the page's life: every instance shares them
+// Only Creatures draws the full Abyss volumes. Plexus still samples the two flat emblems.
+export function creaturePoints(id: string, n: number) {
+  if (id === 'shark') return wildPoints(bodies[4], n)
+  if (id === 'jellyfish') return wildPoints(bodies[5], n)
+  return shapePoints(id, n)
+}
+
 function shapeTex(gl: WebGL2RenderingContext, id: string, n: number) {
   const key = `${id}:${n}`
   let tex = texes.get(key)
   if (!tex) {
     const rows = Math.ceil(n / COLS)
     const data = new Float32Array(COLS * rows * 4) // the last row's tail stays 0: no point reads it
-    data.set(shapePoints(id, n))
+    data.set(creaturePoints(id, n))
     tex = createTexture(gl, { src: data, width: COLS, height: rows, internalFormat: gl.RGBA32F, minMag: gl.NEAREST, wrap: gl.CLAMP_TO_EDGE, auto: false })
     texes.set(key, tex)
   }
@@ -178,7 +223,7 @@ export const creatures: NativeDef = {
         const next = !!v.next && !held // the rising edge, as the swarm's spawn
         held = !!v.next
         const dt = Math.min(f.dt, 0.05)
-        const ids = (SETS[v.set as number] ?? SETS[0]).ids
+        const { name, ids } = SETS[v.set as number] ?? SETS[0]
         // A loose cloud pauses the bar clock (hold 0): a calm morph nobody sees would turn the drop's animal back.
         morph = morphStep(morph, ids.length, next, f.sync.bar, (v.scatter as number) > LOOSE ? 0 : (v.hold as number), dt)
         const keep = trailKeep(v.trail as number, dt)
@@ -190,8 +235,11 @@ export const creatures: NativeDef = {
         gl.blendFunc(gl.ZERO, gl.SRC_ALPHA) // dst × keep: the engine's post-pass fade, no texture read
         tint({ uColor: [0, 0, 0, keep] })
         gl.blendFunc(gl.ONE, gl.ONE)
+        const from = ids[morph.from % ids.length], to = ids[morph.to % ids.length]
         pts.run({
-          uA: shapeTex(gl, ids[morph.from % ids.length], n), uB: shapeTex(gl, ids[morph.to % ids.length], n), uN: n, uMix: morph.mix,
+          uA: shapeTex(gl, from, n), uB: shapeTex(gl, to, n), uN: n, uMix: morph.mix,
+          uSeaFit: name === 'abyss' ? Math.min(1, f.width / (1.72 * f.height)) : 0,
+          uBellA: from === 'jellyfish', uBellB: to === 'jellyfish',
           uDt: dt, uTime: f.time, uVP: orbitVP((v.yaw as number) * 2 * Math.PI, 0, f.width / f.height), uPx: f.height / REF_H,
           uGain: (GAIN * (1 - keep) * REF_N) / n, // × (1 − keep): a point at rest is as bright at any `trail`, a moving one smears
           uSize: v.size, uScatter: v.scatter, uSwirl: v.swirl, uPulse: v.pulse, uHue: v.hue, uSat: v.sat, uSparkle: v.sparkle, uDepth: v.depth,

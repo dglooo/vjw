@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework abyss** 1f13920 Set 2 uses existing Wild Form volumes, independent sonar shading. Geometry test covers both animals, stage probe shows shark. scratchpad/studio/rw-out-abyss warm billed p95 4.43 ms at 960×540. rw-check-abyss lint, types and 1849 tests green.
+- **2026-12-21 RW Abyss / Mantis** rw_abyss 1f13920 uses wildPoints only in Creatures set 2 with new regression. In validation. rw_mantis (Astra high) polishing optics and silhouette. Confirmed analytic Emerald shell acceptable under GPU spec 64–67.
 - **2026-12-21 Rework isobars** 8455531 Twin occluding ridges with major and minor contours. scratchpad/studio/rw-out-isobars warm billed p95 4.71 ms at 960×540. rw-check-isobars lint, types and 1848 tests green.
 - **2026-12-21 RW Isobars / Emerald Gate** rw_isobars 8455531 relief contours in validation. rw_emerald (Astra high) optimizing triangular stage with 15.22 ms baseline. Keep clips and camera.
 - **2026-12-21 Rework filter-blown** cc9ad26 Folded rails with a gated vermilion accent. Media-only branch uses direct blend, media is disabled by the current preamble. scratchpad/studio/rw-out-filter-blown warm billed p95 3 ms at 960×540. rw-check-filter-blown lint, types and 1848 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 AP S6** a7d8cf4 ap-perf-final T10 FAIL. p95 60 Hz 2.3/2.3ms, 0/0 late. 30 Hz 2.6/2.8ms, 13/7 late, all zero leaks/invalid. points_qa (Luna low) auditing all captured evidence. Lead measuring baseline only for Amen and Circuit.
 - **2026-12-21 AP2.2 handoff** a7d8cf4 ap-capture-3 exited 0. 3472/3472 decoded color frames, 6 cue visits including restart. Studio-64.json and updated PDF sent with actual recording. Final perf 5196 running. rework_proof delivered ignored probe with four JPEGs, synthetic cam optional, lead will run after perf.
 - **2026-12-21 AP2.2 playback** a7d8cf4 ap-{data,render,runtime,ui,edit}-final exit 0. 3493 real music frames include held motion, switch at 4.0165 s, first >.12 kick 5.066s. 29.8s delivery decoded H.264/AAC and sent. Full round-trip Set in progress. rework_proof isolated tool ready to trial after AP.
-- **2026-12-21 AP2.2 / Rework prep** points_capture finished bounded hold observation. ap-sb-render-1 exited 0 (4753 trace). Final AP serial checks underway. rework_proof (Sol high) preparing an ignored isolated preview probe only in studio-rw-proof. No preset edits until AP completes.
-- **2026-12-21 AP2.2 signal snapshots** points_capture fixed sampling, confirmed 9/9 older Builder runs. Requested bounded observation of natural kicks on hold as the file loops into a quiet lead-in. Updated Russian PDF delivered.
 
 ## TAIL
+
+- **2026-12-21 AP2.2 / Rework prep** points_capture finished bounded hold observation. ap-sb-render-1 exited 0 (4753 trace). Final AP serial checks underway. rework_proof (Sol high) preparing an ignored isolated preview probe only in studio-rw-proof. No preset edits until AP completes.
+
+- **2026-12-21 AP2.2 signal snapshots** points_capture fixed sampling, confirmed 9/9 older Builder runs. Requested bounded observation of natural kicks on hold as the file loops into a quiet lead-in. Updated Russian PDF delivered.
 
 - **2026-12-21 AP2.2 capture probe** ap-sb-ui-2 exited 0. Capture kept mutable signals and reported only the final level for every point. points_capture now reads per-draw cloned programStatus, with same assertions and track. Lead reviewed 8-page guide.
 
