@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 CP2 verified** Draft 918ce5f lint, typecheck, 1788 tests, build, draft-ui-4 passed. Studio-8.json sent to user. WAV switches, copy and 186 bars at draft-ui-3. Next pads and final isolated rehearsal. Temporary screen send timed out, use newer screenshot.
+- **2026-12-20 SB-SK, Studio replay** challenge_scene_builder.md six HIGH C1–6, C7–9 medium. Response in progress. draft-ui-3 on a378661 verified Studio-8 import + 3 legacy Sets and live copy identity. two.wav drop switches at 18.352, 44.880s with timer steps between. Rechecking final label CSS.
+- **2026-12-20 S2.3 + SB-D2** studio_draft delivered 918ce5f after 390px and queue fixes, integrated a378661 gates green and full replay pending. builder_design responding to early SB-SK clock, preset validation, live photo and camera veto findings while review completes.
+- **2026-12-20 SB-D → SB-SK** builder_design recommends A, one embedded row and transient treatment, Director clock and 32-bar eyes example. builder_challenge (Astra high) reviewing §§2,4–8 before pick.
+- **2026-12-20 Studio evidence** 94026f3 perf-base-full 6×60s p95 1.4–2.2ms, 0 late closed, 1 per open run. Cold SLIT II 32.1ms, warm outlier 42.2ms. S2.3 1ef0ff9 desktop works but at 390 a warning moved the stage without resizing. bda5ebd in retest.
+- **2026-12-20 SB-R → SB-D** builder_map found VS3 banks, standalone VS2/MilkDrop generator scope, an idle/driven Clean Drop boundary and no literal Grid. Spec §3 requires explicit photo + timed Phaser and Grid. builder_design (Astra high) weighing one embedded compound cue vs expansion, preserving MIDI and transient camera.
 - **2026-12-20 SB-R** builder_map (Sol high) mapping B1–3 on 94026f3 including per-source presets, camera, clean mode and safe clip reuse. Scope supersedes prior deferral.
 - **2026-12-20 User expansion** Keep Studio, ALSO build an individual named scene from consecutive timed fragments, for example SLIT VISION eyes → Phaser and grid. Investigate common masks, effects and camera on VS2/VS3/MilkDrop. Prior deferral superseded. Separate second display still future.
 - **2026-12-20 S2.3** studio_draft (Astra high) implementing Set creation, detached draft and live controls at 94026f3 with Hold for new Studio rows. Separate Scene Builder research in parallel.
@@ -37,14 +43,19 @@
 - **2026-12-20 CLOSED — Live controls at d1202d7** local master tag live-controls-1. Stored operator records unchanged. Delivered M pin clip, Start-4, guide and analysis. lead harnesses and independent QA complete. Next when requested: separate Studio for arranging and auditioning scenes, then per-bank MIDI launches. Rehearse optional Return on a physical desk before wider use. Dev server localhost:5173. No remote push.
 - **2026-12-20 S6 PASS (local)** live_acceptance reviewed LC-T1–12 at d1202d7. No local blocker. LC-I1 gain/phase sensitivity and LC-I2 delayed native confirmations remain. live_russian guide rehearsal + print-only polish live-book-1 delivered after review of 10 pages. Stored both Russian PDFs and demo Set. Cold start and individual entry frames in hardening ledger.
 - **2026-12-20 S6** live_acceptance (Luna low) reviewing LC-T1–12 against recorded evidence. live-guide-5 passed at d1202d7 with 390/1024/1280 layout, warmup, mode reset, timer, actual drops and 10 pages. 2,687 draws p95 billed 1.9 ms, isolated transition frames 25.5/29.1 ms. Print-only polish next.
-- **2026-12-20 final checks** d1202d7 web. Unchanged live-set-4 passed small-screen bounds, 186 and two actual transitions. Guide 4 screenshots reprinted with corrected margins, live-proof 10 pages. Full fresh run live-guide-5 and independent S6 QA next.
-- **2026-12-20 compact** live-guide-3 captured both panel sizes at 25f52eb but the replay used a dirty transport. Isolated fresh live-guide-4 ran both real drops, print margin corrections pending. live-set-3 found 390×680 overflow. live_russian f101d5a constrained menus below measured bar. Full gates and build exit 0. Retest original Set bounds.
-- **2026-12-20 S6.1 overlay** live_russian ba6c384 and d4a86f7 localized warnings and measured toolbar height for close/button access. Full lint, types, 1,760 tests and build exit 0. live-geo-4 and live-motion-ui-4 at 7066847 passed. Next final guide and independent evidence review.
-- **2026-12-20 CP6 frame badge** 65c404a passes full gates + build. live-guide-2 passed M, source and Set, then wrapped toolbar intercepted camera panel Close. live_russian correcting stacking and original warning producer/consumer (ba6c384).
-- **2026-12-20 S6.0 done** live_editor chrome probe live-editor-ui-2 at 6d2a264 passed 1280/1024 after readable dropdown adjustments and native parameter display labels. GLSL specifics and external metadata stay original. Fixing frame counter wording and guide capture timing.
-- **2026-12-20 UI follow-up** live_editor widened and translated layer selectors (307146a), full lint, tsc, 1,760 tests and Vite build passed. live-cue-ui-2 passed with clear groups at 1024/1280. live_russian changed the ambiguous late-frame badge at 65c404a and is handling the guide M assertion. Awaiting Chrome editor recheck.
 
 ## TAIL
+
+- **2026-12-20 final checks** d1202d7 web. Unchanged live-set-4 passed small-screen bounds, 186 and two actual transitions. Guide 4 screenshots reprinted with corrected margins, live-proof 10 pages. Full fresh run live-guide-5 and independent S6 QA next.
+
+- **2026-12-20 compact** live-guide-3 captured both panel sizes at 25f52eb but the replay used a dirty transport. Isolated fresh live-guide-4 ran both real drops, print margin corrections pending. live-set-3 found 390×680 overflow. live_russian f101d5a constrained menus below measured bar. Full gates and build exit 0. Retest original Set bounds.
+
+- **2026-12-20 S6.1 overlay** live_russian ba6c384 and d4a86f7 localized warnings and measured toolbar height for close/button access. Full lint, types, 1,760 tests and build exit 0. live-geo-4 and live-motion-ui-4 at 7066847 passed. Next final guide and independent evidence review.
+
+- **2026-12-20 CP6 frame badge** 65c404a passes full gates + build. live-guide-2 passed M, source and Set, then wrapped toolbar intercepted camera panel Close. live_russian correcting stacking and original warning producer/consumer (ba6c384).
+- **2026-12-20 S6.0 done** live_editor chrome probe live-editor-ui-2 at 6d2a264 passed 1280/1024 after readable dropdown adjustments and native parameter display labels. GLSL specifics and external metadata stay original. Fixing frame counter wording and guide capture timing.
+
+- **2026-12-20 UI follow-up** live_editor widened and translated layer selectors (307146a), full lint, tsc, 1,760 tests and Vite build passed. live-cue-ui-2 passed with clear groups at 1024/1280. live_russian changed the ambiguous late-frame badge at 65c404a and is handling the guide M assertion. Awaiting Chrome editor recheck.
 
 - **2026-12-20 CP6.1** live_russian 13a40c4 corrected the muted names in display and tests, 7 targeted tests passed. 6818476 shares source labels with the editor. live-russian-6818476 lint, tsc, 1,760 tests and build exit 0. Next integrated browser rechecks and guide proof.
 

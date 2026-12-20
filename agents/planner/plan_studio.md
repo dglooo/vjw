@@ -76,7 +76,11 @@ Dispose earlier hover and bake on entry. Use cache-only MilkDrop even for inheri
 
 Vitest T15–16 in `editor/tiles.test.ts` cover started and queued MilkDrop, avoidance, disposal, resume, priority, budget and 30 Hz progress. **workspace.mjs** checks T1–2, T15–17 by role and accessible name at all four widths, including real portrait, keyboard return, unchanged stage and quick menu. Supply final **studio-perf.mjs** for §7.
 
-### §5 [ ] S2.3 · Editable sequence and live controls
+### §5 [x] S2.3 · Editable sequence and live controls
+
+Lead integrated 55b8cab + 918ce5f. scratchpad/studio/draft-918ce5f lint, types, 1788 tests and build exit 0. draft-ui-4 passed four widths, manual Hold creation, 186, drag, reorder, conflict recovery and copy during play. draft-ui-3 full WAV at a378661 (prior to caption spacing) transitioned at 18.352 and 44.880 s on drops and 29.403 and 40.435 s on timers, at most three recorded light admissions. Studio-8 was imported in a new profile and three prior Sets also round-tripped separately.
+
+**Changed during implementation:** New Studio rows default to Hold for manual operators. CSS sizes the mobile monitor relative to available space, preserving controls under warnings.
 Invoke the `ponytail` skill (full) before writing code. Requires S2.2. ST-R §1 and ST-D2 §§2–5. Extend `setlist.ts`, `ui/Studio.tsx` and share row controls with `ui/SetList.tsx`. Reuse BarLength and editor DnD helpers.
 
 Keep one ready-only tab draft with exact base, detached value, session keys, selected key and dirty state. New starts empty with unique suggestion. Distinguish duplicate names by position. Retain on Close, indicate dirty and warn on unload. Offer Save, Discard or Cancel before replacement. Recheck base on return, save and launch. Stale dirty drafts permit Reload or Save As only. Reload clean on reselection. Trim names, reject new collisions, preserve legacy names. Save once to original index, append for Save As, rebind only after acceptance. Block replacing the performing Set with «Сначала остановите сет или сохраните копию». Leave quick live edits intact.

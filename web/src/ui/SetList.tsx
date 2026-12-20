@@ -124,7 +124,6 @@ export function SetMenu() {
     return !error
   }
   const save = (next: SetList) => write(sets.with(i, next))
-  const edit = (k: number, c: Cue) => save({ ...set!, cues: set!.cues.with(k, c) })
   const choose = (k: number) => {
     setWriteError(null)
     setPick(k)
@@ -340,8 +339,6 @@ export function SetMenu() {
                 const active = k === on
                 const expandedHere = k === expanded
                 const dropTo = destination(c, set.cues)
-                const names = expandedHere ? [...new Set(presetsFor(c.scene)?.list.map((p) => p.name))] : []
-                const missingPreset = c.preset && !names.includes(c.preset)
                 const action = c.onDrop === 'next' ? 'Следующая' : dropTo >= 0 ? cueLabel(set.cues[dropTo], dropTo) : ''
                 return (
                   <div key={k} className={`cue${active ? ' active' : ''}${line === k ? ' ins' : ''}`}>
@@ -360,79 +357,7 @@ export function SetMenu() {
                       <span aria-hidden="true">{expandedHere ? '−' : '+'}</span>
                     </button>
                     {expandedHere && <div className="cue-fields">
-                      <label>Пресет<select value={c.preset ?? ''} onChange={(e) => edit(k, { ...c, preset: e.target.value || undefined })}>
-                        <option value="">Как сейчас</option>
-                        {missingPreset && <option value={c.preset}>{c.preset} (недоступен)</option>}
-                        {names.map((name) => <option key={name}>{name}</option>)}
-                      </select></label>
-                      <label>Длительность<select data-control="cue-bars" value={c.bars} onChange={(e) => {
-                        const v = e.target.value
-                        edit(k, { ...c, bars: v === 'hold' ? 'hold' : +v })
-                      }}>
-                        {typeof c.bars === 'number' && !BARS.includes(c.bars) && <option value={c.bars}>{length(c.bars)}</option>}
-                        {[...BARS, 'hold' as const].map((b) => <option key={b} value={b}>{length(b)}</option>)}
-                      </select></label>
-                      <BarLength key={c.bars} bars={c.bars} save={(bars) => edit(k, { ...c, bars })} />
-                      <label>По дропу<select value={c.onDrop === 'next' ? 'next' : dropTo < 0 ? '' : dropTo} onChange={(e) => {
-                        const v = e.target.value
-                        save({ ...set, cues: targetDrop(set.cues, k, v === 'next' ? 'next' : v === '' ? null : +v) })
-                      }}>
-                        <option value="">Выкл.</option>
-                        <option value="next">Следующая строка</option>
-                        {set.cues.map((row, j) => j !== k && <option key={j} value={j}>{cueLabel(row, j)}{!available(row.scene) && ' (недоступна)'}</option>)}
-                      </select></label>
-                      <label>Маска сцены<select value={c.mask ?? ''} onChange={(e) => {
-                        const next = { ...c }
-                        const mode = maskModes.find((m) => m === e.target.value)
-                        if (mode) next.mask = mode
-                        else delete next.mask
-                        edit(k, next)
-                      }}>
-                        <option value="">Текущая маска</option>
-                        {maskModes.map((mode) => <option key={mode} value={mode}>{maskModeName[mode]}</option>)}
-                      </select></label>
-                      <label>Эффект сцены<select value={c.stageFx ?? ''} onChange={(e) => {
-                        const next = { ...c }
-                        const v = e.target.value
-                        if (v === 'scanlines' || v === 'vignette') next.stageFx = v
-                        else delete next.stageFx
-                        edit(k, next)
-                      }}>
-                        <option value="">Текущий эффект</option>
-                        {Object.entries(fxNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                      </select></label>
-                      <label title="Переход применяется при смене сцены">Переход при входе<select value={c.transition ?? ''} onChange={(e) => edit(k, { ...c, transition: e.target.value || undefined })}>
-                        <option value="">Случайный</option>
-                        {c.transition && !transitions.includes(c.transition) && <option value={c.transition}>{c.transition} (недоступен)</option>}
-                        {transitions.map((id) => <option key={id} value={id}>{short(id)}</option>)}
-                      </select></label>
-                      {(['text', 'analysis'] as const).map((key) => (
-                        <label key={key} title={SWITCHES[key]}>{key === 'text' ? 'Текст' : 'Анализ'}
-                          <select value={c[key] === undefined ? '' : c[key] ? 'on' : 'off'} onChange={(e) => {
-                            const v = e.target.value
-                            edit(k, { ...c, [key]: v ? v === 'on' : undefined })
-                          }}>
-                            <option value="">Как сейчас</option>
-                            <option value="on">Вкл.</option>
-                            <option value="off">Выкл.</option>
-                          </select>
-                        </label>
-                      ))}
-                      <label title="Воспроизведение аудиофайла запускает строку при прохождении метки">
-                        Метка в файле<input
-                          key={c.time ?? ''}
-                          placeholder="м:сс"
-                          defaultValue={c.time === undefined ? '' : clock(c.time)}
-                          autoComplete="off"
-                          spellCheck={false}
-                          onKeyDown={(e) => e.code === 'Enter' && e.currentTarget.blur()}
-                          onBlur={(e) => {
-                            const v = e.currentTarget.value.trim()
-                            const t = v ? seconds(v) : undefined
-                            if (t === null || (t !== c.time && !edit(k, { ...c, time: t }))) e.currentTarget.value = c.time === undefined ? '' : clock(c.time)
-                          }}
-                        />
-                      </label>
+                      <CueFields set={set} k={k} save={save} />
                       <p className="hint cue-note">Переход применяется между разными сценами.</p>
                       <div className="line cue-actions">
                         <button onClick={() => {
@@ -489,4 +414,110 @@ export function SetMenu() {
       </Pop>
     </span>
   )
+}
+
+export function CueFields({ set, k, save, studio }: {
+  set: SetList; k: number; save(next: SetList): boolean
+  studio?: { bars: string | null; typeBars(text: string | null): void; time: string | null; typeTime(text: string | null): void }
+}) {
+  const c = set.cues[k]
+  const source = studio ? library.get(c.scene) : sceneDoc(c.scene)
+  const node = source && panel.presetNode(source)
+  const names = [...new Set(node?.list.map(p => p.name))]
+  const missingPreset = c.preset && !names.includes(c.preset)
+  const dropTo = destination(c, set.cues)
+  const edit = (i: number, cue: Cue) => save({ ...set, cues: set.cues.with(i, cue) })
+  return <>
+      <label>Пресет<select value={c.preset ?? ''} onChange={(e) => edit(k, { ...c, preset: e.target.value || undefined })}>
+        <option value="">{studio ? 'Без смены' : 'Как сейчас'}</option>
+        {missingPreset && <option value={c.preset}>{c.preset} (недоступен)</option>}
+        {names.map((name) => <option key={name}>{name}</option>)}
+      </select></label>
+      <label>Длительность<select data-control="cue-bars" value={c.bars} disabled={studio?.bars != null} onChange={(e) => {
+        const v = e.target.value
+        edit(k, { ...c, bars: v === 'hold' ? 'hold' : +v })
+      }}>
+        {typeof c.bars === 'number' && !BARS.includes(c.bars) && <option value={c.bars}>{length(c.bars)}</option>}
+        {[...BARS, 'hold' as const].map((b) => <option key={b} value={b}>{studio && b === 'hold' ? 'Вручную · удержание' : length(b)}</option>)}
+      </select></label>
+      <BarLength key={c.bars} input={studio && {
+        text: studio.bars, change: studio.typeBars,
+      }} bars={c.bars} save={(bars) => edit(k, { ...c, bars })} />
+      <label>По дропу<select value={c.onDrop === 'next' ? 'next' : dropTo < 0 ? '' : dropTo} onChange={(e) => {
+        const v = e.target.value
+        save({ ...set, cues: targetDrop(set.cues, k, v === 'next' ? 'next' : v === '' ? null : +v) })
+      }}>
+        <option value="">Выкл.</option>
+        <option value="next">Следующая строка</option>
+        {set.cues.map((row, j) => j !== k && <option key={j} value={j}>{studio ? '#' + (j + 1) + ' ' + (library.get(row.scene)?.name ?? row.scene) + (row.preset ? ' · ' + row.preset : '') : cueLabel(row, j)}{!available(row.scene) && ' (недоступна)'}</option>)}
+      </select></label>
+      <label>Маска сцены<select value={c.mask ?? ''} onChange={(e) => {
+        const next = { ...c }
+        const mode = maskModes.find((m) => m === e.target.value)
+        if (mode) next.mask = mode
+        else delete next.mask
+        edit(k, next)
+      }}>
+        <option value="">Текущая маска</option>
+        {maskModes.map((mode) => <option key={mode} value={mode}>{maskModeName[mode]}</option>)}
+      </select></label>
+      <label>Эффект сцены<select value={c.stageFx ?? ''} onChange={(e) => {
+        const next = { ...c }
+        const v = e.target.value
+        if (v === 'scanlines' || v === 'vignette') next.stageFx = v
+        else delete next.stageFx
+        edit(k, next)
+      }}>
+        <option value="">Текущий эффект</option>
+        {Object.entries(fxNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select></label>
+      <label title="Переход применяется при смене сцены">Переход при входе<select value={c.transition ?? ''} onChange={(e) => edit(k, { ...c, transition: e.target.value || undefined })}>
+        <option value="">Случайный</option>
+        {c.transition && !transitions.includes(c.transition) && <option value={c.transition}>{c.transition} (недоступен)</option>}
+        {transitions.map((id) => <option key={id} value={id}>{short(id)}</option>)}
+      </select></label>
+      {(['text', 'analysis'] as const).map((key) => (
+        <label key={key} title={SWITCHES[key]}>{key === 'text' ? 'Текст' : 'Анализ'}
+          <select value={c[key] === undefined ? '' : c[key] ? 'on' : 'off'} onChange={(e) => {
+            const v = e.target.value
+            edit(k, { ...c, [key]: v ? v === 'on' : undefined })
+          }}>
+            <option value="">Как сейчас</option>
+            <option value="on">Вкл.</option>
+            <option value="off">Выкл.</option>
+          </select>
+        </label>
+      ))}
+      <label title="Воспроизведение аудиофайла запускает строку при прохождении метки">
+        Метка в файле{studio ? <input value={studio.time ?? (c.time === undefined ? '' : clock(c.time))}
+          placeholder="м:сс" autoComplete="off" aria-invalid={studio.time !== null || undefined}
+          onChange={e => {
+            const raw = e.target.value
+            const time = raw.trim() ? seconds(raw) : undefined
+            if (time === null || (time !== undefined && !Number.isFinite(time))) studio.typeTime(raw)
+            else {
+              studio.typeTime(null)
+              edit(k, { ...c, time })
+            }
+          }}
+          onKeyDown={e => {
+            if (e.key !== 'Escape' || studio.time === null) return
+            e.preventDefault()
+            studio.typeTime(null)
+          }} /> : <input
+          key={c.time ?? ''}
+          placeholder="м:сс"
+          defaultValue={c.time === undefined ? '' : clock(c.time)}
+          autoComplete="off"
+          spellCheck={false}
+          onKeyDown={(e) => e.code === 'Enter' && e.currentTarget.blur()}
+          onBlur={(e) => {
+            const v = e.currentTarget.value.trim()
+            const t = v ? seconds(v) : undefined
+            if (t === null || (t !== c.time && !edit(k, { ...c, time: t }))) e.currentTarget.value = c.time === undefined ? '' : clock(c.time)
+          }}
+        />}
+      </label>
+      {studio && studio.time !== null && <p role="alert">Введите метку в формате м:сс. <button onClick={() => studio.typeTime(null)}>Отмена</button></p>}
+  </>
 }

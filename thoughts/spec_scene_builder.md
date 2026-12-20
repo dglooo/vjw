@@ -15,3 +15,6 @@ B3. Audition one or all fragments with honest output labelling, clear play and s
 
 ## §2 Verification
 Use isolated web tests with existing originals, a saved custom sequence, a clean eyes→Phaser+grid transition, VS2/VS3/MilkDrop source coverage, short real timed playback, scoped camera override with fake input, save/reopen and insertion into an independently edited Set. Verify old Set/MIDI playback, no change to real user data. Include screenshots and concise Russian instructions for the distinction between a scene, a fragment and a Set. Lead runs gates, no production or push.
+
+## §3 Precision requirement
+SB-R establishes that Clean Drop reacts to an incoming drop during a supposedly still fragment, and that the existing Phaser can wait for audio. Preserve both legacy modes. Provide reliable photo-only eyes and a Phaser treatment that starts on its authored fragment without waiting for a fresh drop, using the existing imagery and movement with the same flash gate. Provide a selectable two-axis grid as well as previous geometric masks. Verify visible timing on an actual repeat of SLIT VISION II. Keep the camera control a transient visibility choice over an already enabled device. Never start, stop or reconfigure capture as a side effect of a fragment.
