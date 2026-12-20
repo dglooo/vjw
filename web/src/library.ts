@@ -323,7 +323,8 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
         f = await disk?.read()
         if (disk && f !== null && !rec(f)) throw Error('Неверный формат файла библиотеки.')
         if (rec(f) && !loadError) {
-          marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(f[m])])) as typeof marks
+          const mirror = f
+          marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(mirror[m])])) as typeof marks
           MARK_IDS.forEach(keep)
           if (rec(f.stars)) {
             stars = { ...f.stars }
