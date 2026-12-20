@@ -5,6 +5,7 @@ import { PRESETS, type PresetId } from '../audio/presets'
 import { PHASES, sourceGroups } from '../bind'
 import { store } from '../store'
 import { analyserNames, sensitivityNames } from './bar'
+import { sourceGroupsRu, sourceLabel } from './editorLabels'
 
 /** The "detected: DnB 0.8" label (S6.2): its own component so the classifier's 4×/s update never re-renders the tab. */
 function Detected() {
@@ -89,21 +90,6 @@ const pickGenre = (value: string) => settings.patch(pickToPatch('picker', value,
 const GENRE_HINT = 'Профиль жанра задаёт диапазон темпа и параметры распознавания ударных. Авто различает dnb, dubstep и techno. psy и house выбираются вручную. Ручной выбор выше профиля текущей сцены.'
 const SENS_HINT = 'Чувствительность к бочке и малому барабану. Низкая даёт меньше срабатываний (порог ×1,15). Средняя следует профилю. Высокая чаще ловит удары и может давать лишние срабатывания (порог ×0,87).'
 const ANALYSERS = Object.entries(analyserNames) as [keyof typeof analyserNames, string][]
-
-const groupNames = new Map([
-  ['levels', 'Уровни'], ['drums', 'Ударные'], ['bass', 'Бас'], ['arrangement', 'Структура'],
-  ['melody', 'Мелодия'], ['timing', 'Ритм'], ['camera', 'Камера'], ['hands', 'Руки'],
-  ['face', 'Лицо'], ['custom', 'Свои полосы'], ['band', 'Частотные полосы'],
-])
-const names = new Map([
-  ['bass', 'Низкие'], ['mid', 'Средние'], ['treb', 'Высокие'], ['kick', 'Бочка'],
-  ['snare', 'Малый'], ['hats', 'Хэты'], ['kickAccent', 'Акцент бочки'], ['sub', 'Саб'],
-  ['reese', 'Риз'], ['wobble', 'Колебание'], ['wobbleDepth', 'Глубина колебания'],
-  ['reeseLevel', 'Уровень риза'], ['subBody', 'Тело саба'], ['reeseBody', 'Тело риза'],
-  ['build', 'Разгон'], ['drop', 'Дроп'], ['energy', 'Энергия'], ['tonal', 'Тональность'],
-  ['pitch', 'Нота'], ['voice', 'Голос'], ['onset', 'Атака звука'], ['beat', 'Доля'],
-  ['bar', 'Такт'], ['lfo', 'LFO'], ['confidence', 'Уверенность'], ['presence', 'Присутствие'],
-])
 
 function bandErrorText(msg: string) {
   const label = msg.split(':')[0]
@@ -234,11 +220,11 @@ export function SourcesTab() {
         <AnalyserSelect />
       </label>
       {groups.map((g) => {
-        const group = groupNames.get(g.label) ?? g.label
+        const group = sourceGroupsRu[g.label] ?? g.label
         const all = g.ids.every((id) => s.mute.includes(id))
         const rows = g.ids.map((id) => {
           const band = id.startsWith('u:') ? custom(id) : undefined
-          const name = band?.name ?? names.get(id) ?? id
+          const name = band?.name ?? sourceLabel(id)
           const off = s.mute.includes(id)
           return (
             <div key={id} className={off ? 'row muted' : 'row'}>
