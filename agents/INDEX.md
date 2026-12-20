@@ -2,6 +2,9 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/tester/test_report_live_controls.md` — Independent local LC-T1–12 AV review, 2026-12-20.
+- `docs/VeeJay-Live-RU.pdf` — Illustrated ten-page Russian live guide. Rehearse with docs/Start-4.json, 2026-12-20.
+
 - `agents/planner/plan_live_controls.md` — Six delivery checkpoints, isolated harnesses, acceptance and evidence record, 2026-12-20.
 
 - `agents/audio-dsp/audio_mixes_trial.md` — Calibrated optional recovery detector, stress and replay instructions, 2026-12-20.

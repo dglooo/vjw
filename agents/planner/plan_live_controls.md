@@ -54,7 +54,7 @@ Invoke the `ponytail` skill (full) before writing code.
 Invoke the `ponytail` skill (full) before writing code.
 - Keep the existing scene editor usable alongside the live bar. Localize Panel, Clips, Presets, MIDI, their titles, accessible names, categories and explanation strings. Include the existing L/G editors and world controls in web/src/editor as separate visible surfaces discovered during localization. Preserve proper names, runtime keys, user text, shader syntax and the original binding contract. Verify actual clicks, legacy values and narrow panels in editor.mjs. This independent presentation step can run alongside §5. It never touches analysis, live bar or app owners. The separate Studio and new assignments remain deferred.
 
-### §6 [ ] S6.1 · Russian live surface and guide · final integration · LC-T2,3,4,9,12
+### §6 [x] S6.1 · Russian live surface and guide · final integration · LC-T2,3,4,9,12
 Invoke the `ponytail` skill (full) before writing code.
 - Audit ui/{Overlay,SetList,Autopilot,Bpm,CameraFrame,SourcesTab,Analysis}.tsx, ui/bar.ts, app.ts warnings and web/index.html language. Finish Safe Start explanation, active blockers, accessible titles and Russian text. Preserve proper names, schema and keys. Extend director.test.ts only for changed status logic. Check 1024 and 1280 wide with a running Set and active source to catch toolbar collisions.
 - Run guide.mjs for Russian UI audit and isolated captures. Produce OUT/Live-RU.pdf with readable Cyrillic, «Кадр камеры», «Маска сцены», «Сет», launch, timing, pin/release, seek/CUE, stuck row recovery, two real drops and Start-4.json. Verify every click path, page and label against actual available modes. Lead rehearses before delivery. Operator reviews the guide and look.
@@ -76,10 +76,17 @@ Invoke the `ponytail` skill (full) before writing code.
 | S2 skeptic | PASS | architecture-skeptic | challenge_live_controls.md §4, C1–6 closed at design level | — |
 | S3 spike + user | N/A | lead | Existing control and timing extension. The operator requested unchanged artwork. No technical spike needed per skeptic §4. | — |
 | S4 coverage | PASS | test-architect | agents/test-architect/tests_live_controls.md §3 | — |
-| S6 gates + AV QA | UNKNOWN | lead + tester | — | — |
+| S6 gates + AV QA | PASS (local) | lead + tester | d1202d7. live-russian-f101d5a, live-guide-5, live-book-1 and agents/tester/test_report_live_controls.md §4. Physical routing and timing remain unverified. | — |
 | S7 user | N/A | lead | Control extension with no new scene. Hardware rehearsal and subjective assessment remain separate. | — |
 
 ## §8 Lead record
+
+- Final acceptance on d1202d7. The independent review in agents/tester/test_report_live_controls.md §§1–4 supports all twelve local checks. The late native confirmation in LC-I2 matched 7/20 using the wider −0.5 to +1.0 s window and 0/20 within ±350 ms. This confirmation remains separate from the early Set and visual event. The operator needs the ordinary default plus the optional session-only Return setting. Baseline and pilot labels are calibration proxies derived from actual recorded WAVs.
+- The lead ran guide.mjs again with PRINT_ONLY=1 on the verified live-guide-5 captures. live-book-1 exited 0 and used the supplied recording from live-pinclip-1 on the first page. The lead rendered and read every page at phone width. docs/VeeJay-Live-RU.pdf contains ten pages. Telegram delivery included this guide, docs/VeeJay-Mixes-RU.pdf, docs/Start-4.json and the local 15.50 s pin demo. The original operator Set data retained its SHA-256 digest cab166ee345b9fdb0eeca51ac43ff2588d0ff381979f7cbb34bb0ee0eb93d4fa. No audio was added to git.
+
+- Full clean replay live-guide-5 on d1202d7 via §7 exited 0. Clicked camera close, E panel, analysis, full editor with bottom transport, bar and masked playback at 1024/1280, compact Set at 390. Demo timer advanced, experiment returned to Ordinary on reload, no page errors, 2,687 draws, p95 billed 1.9 ms. Genuine Set advances at 18.333 and 44.883 s. The two entry frames cost 25.5 and 29.1 ms, above a single 60 Hz interval. Print check passed on ten pages. Actual musical labeling, subjective quality and desk timing remain outside replay evidence.
+
+- At d1202d7 the unchanged set.mjs passed live-set-4. Compact bounds x 12, y 250, width 366, height 418 in 390 × 680 px. Original Set 1 armed, Start-4 advanced by timer, two real transitions 18.333/44.899 s in the hold test. The two real entries were 26.8/24.1 ms billed. The control sample (433 frames) had p95 1.4 ms billed and 16.8 ms interval. These cold changes are separate from the steady-state statistics. live-proof printed 10 pages from live-guide-4 captures. Final all-in guide rerun live-guide-5 started on d1202d7.
 
 - live-guide-3 captured both panel sizes. The previous rehearsal transport caused a replay timeout. A fresh page in live-guide-4 caught both real drops and exposed a PDF margin overflow, addressed separately. At 25f52eb live-set-3 failed on the 390 × 680 compact viewport. The old max-height used a constant offset despite the extra wrapped row. live-russian-f101d5a at 25f52eb + f101d5a used the measured toolbar, lint, types, 1,760 tests and build exit 0.
 

@@ -8,6 +8,7 @@
 - 2026-11-16, lead. Source: STATE.md HEAD; plan_amen_shatter.md; cqa_neuro_serpent_spike.md.
 
 ## Ledger
+- 2026-12-20 Live controls. Rehearse Return on real line input and independently marked music. Verify input gain and 100 ms history offsets against LC-I1. Keep native confirmation delay separate from the visible edge. Measure preloading for the two 25.5/29.1 ms scene-entry frames and cold Gaze warmup before changing the GPU budget. See thoughts/spec_live_controls.md §§2–4, agents/planner/plan_live_controls.md §8 and agents/tester/test_report_live_controls.md §2.
 - 2026-12-20 Operator follow-up. Separate Studio for assembling and auditioning scene sequences. Keep the current Set collection accessible. Next add direct launch assignments from controller banks and test distinct physical pads. See thoughts/spec_live_controls.md §3 and agents/research/_adhoc/midi_scene_launch_2026-12-20.md.
 - **Neuro Serpent** (`builtin:neuro-serpent`, merged as is `a1d297e`): CQA REVISE HIGHs F-02…F-06 unverified after fix 1 (no sheet v2); slow-class bench T-P1 UNKNOWN (normal 2.17/2.19 ms); T-LC/CTX, T-R4a/R5a/R6a, T-S10/S12, T-C13, T-M2 not run; dub ripple per-beat .20 vs .10 target; absence wind flag OFF.
 - **Amen Shatter** (`builtin:amen-shatter`, `527aede`): plan S5.2 (flash/tiles/binds/60 s), S5.3 (stills guards, T-C15), S6 bench T-R2a/b alone on the GPU (slow margin thin: one overlapped 5.08 ms), S7 final sheet; G-2/G-6 numbers (T-A1r M-8).
