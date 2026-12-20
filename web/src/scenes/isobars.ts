@@ -1,13 +1,9 @@
 // Isobars (user 2026-11-15: the look stays as its own scene, it is not a laser; a new laser scene is pending).
 // TD trace-beam as a CPU native (plan wave 3 S2.1 rework, CP2; design_laser_rework.md Variant A): per-frame
-// pattern field → step-lookup into K bands → marching-squares trace → real-width additive ribbon geometry +
-// mip-chain haze. Mode 0 = the techno grid: a 4×3 mirror-symmetric emitter lattice of capsule "beams" whose
-// pose ticks on the bar saw (beat-locked re-pose, not a glide) — the beams are traced isobars with a beam
-// cross-section (thin bright core, wide faint skirt), NOT the per-pixel analytic fan the user rejected
-// 2026-11-14 (own/laser-grid.fs keeps its header note). Light is neutral by construction (P7): every frame a
-// fixed total light is distributed over the levels proportional to q·ρ·w·L (q = lit/dim share, ρ = the
-// cross-section's brightness, skirt faint → core 1, w = the level's width, L = its traced length this frame), so the level chase, the pose ticks and the K ramp move the light
-// without changing its amount; brightness on a hit only through the ⚡ inputs (flashGate ≤ 3/s).
+// pattern field → step-lookup into K bands → marching-squares trace → mip-chain haze. The 4×3 mirrored
+// emitter lattice now forms twin ridges. Trace lengths budget the light across the levels before occlusion.
+// The GPU draws the same field as a solid relief, engraving major and minor contours in one pass.
+// Only the ⚡ inputs pop the light or width (flashGate ≤ 3/s).
 // Look: TD laserCHOP ex2 + Trace SOP (research_donor_laser.md §1/§3: pattern → step-lookup "topographic lines"
 // → trace; thresh/step = our band/cap knobs) and the laser-dome preset's beat-locked discrete re-pose
 // (rewritten; nothing copied). No third-party code.
@@ -23,8 +19,8 @@ const TAU = 6.2831853
 const COLS = 4
 const ROWS = 3
 const NEMIT = COLS * ROWS
-const EX = [0.125, 0.375, 0.625, 0.875]
-const EY = [0.16, 0.5, 0.84]
+const EX = [0.187, 0.385]
+const EY = [0.19, 0.46, 0.72]
 // Emitter constants, stride 11: [ex, ey, dirx, diry, len, R, I, minx, maxx, miny, maxy]. Doubles: a float32
 // round of the mirror's ex is not the mirror of a float32 round of ex, and the symmetry test needs the exact pair.
 const EMIT = new Float64Array(NEMIT * 11)
@@ -50,17 +46,18 @@ function fillEmitters(t: number, pose: number, amp: number, scan: number): void 
       const off = id / 6
       // The pose: one stepped term each for the intensity (3 cycles/bar), the lean (2) and the length (1),
       // per-emitter offsets — the picture re-poses beat-locked, and pose 1 wraps to pose 0.
-      const I = 0.35 + 0.65 * (0.5 + 0.5 * Math.cos(TAU * (3 * pose + off)))
+      // Keep the highest pair on the far ridge so a pose change never buries it.
+      const I = (c ? 1.05 : 0.64) * (1 - 0.18 * r) * (0.9 + 0.1 * Math.cos(TAU * (3 * pose + off)))
       const lean = 0.5 * Math.sin(TAU * (2 * pose + (id % 3) / 3))
       const lenF = 0.7 + 0.3 * Math.sin(TAU * (pose + off))
       // The wall weave (static per id) + the pose's lean + a slow wobble (the rest is alive).
-      const ang = (id / 5 - 0.5) * 0.5 + 0.45 * lean + 0.06 * Math.sin(TAU * (0.09 * t + off * 2))
+      const ang = (id / 5 - 0.5) * 1.5 + 0.56 * lean + 0.18 * Math.sin(TAU * (0.09 * t + off * 2))
       // The lattice + the scan shear (top row one way, bottom the other = the wall scan) + the slow drift.
-      const ex = EX[c] + 0.2 * scan * (EY[r] - 0.5) + 0.02 * Math.sin(TAU * (0.07 * t + off * 3))
+      const ex = EX[c] + 0.12 * scan * (EY[r] - 0.5) + 0.039 * Math.sin(TAU * (0.07 * t + off * 2))
       const ey = EY[r] + 0.015 * Math.cos(TAU * (0.05 * t + off))
       const dirx = Math.sin(ang), diry = Math.cos(ang)
-      const len = 0.3 * lenF * (0.8 + 0.9 * amp) // the sub reaches the beams
-      const R = 0.05 + 0.065 * amp
+      const len = 0.19 * lenF * (0.8 + 0.55 * amp)
+      const R = 0.155 + 0.055 * amp
       setEmitter(r, c, ex, ey, dirx, diry, len, R, I)
       setEmitter(r, COLS - 1 - c, 1 - ex, ey, -dirx, diry, len, R, I) // the exact reflection
     }
@@ -75,13 +72,15 @@ function interference(x: number, y: number, t: number, scan: number): number {
   return f
 }
 
-/** The mode-0 field at (x, y): the sum of the lattice's capsule bumps + the interference. x, y ∈ [0,1].
- *  A beam's bump is (1 − d²/R²)³ about its capsule — the isobars ladder out from the centreline: the tight
- *  top bands are the bright thin core, the wide low bands the faint skirt (the beam cross-section). */
+/** The mirrored ridges and their standing waves. x, y ∈ [0,1]. */
 export function isobarField(mode: number, x: number, y: number, t: number, pose: number, amp: number, scan: number): number {
   if (mode !== 0) return 0 // mode 1 (the storm): S2.2
   fillEmitters(t, pose, amp, scan)
-  let f = interference(x, y, t, scan)
+  const bend = Math.sin(TAU * (0.5 - x)) * Math.cos(TAU * (2.5 * y - 0.05 * t))
+  return relief(x + 0.035 * bend, y, interference(x, y, t, scan))
+}
+
+function relief(x: number, y: number, f: number): number {
   for (let e = 0; e < NEMIT; e++) {
     const o = e * 11
     if (x < EMIT[o + 7] || x > EMIT[o + 8] || y < EMIT[o + 9] || y > EMIT[o + 10]) continue
@@ -91,9 +90,13 @@ export function isobarField(mode: number, x: number, y: number, t: number, pose:
     else if (tp > EMIT[o + 4]) tp = EMIT[o + 4]
     const qx = px - EMIT[o + 2] * tp, qy = py - EMIT[o + 3] * tp
     const d2 = qx * qx + qy * qy, R2 = EMIT[o + 5] * EMIT[o + 5]
-    if (d2 < R2) { const s = 1 - d2 / R2; f += EMIT[o + 6] * s * s * s }
+    if (d2 < R2) {
+      const s = 1 - d2 / R2, along = tp / EMIT[o + 4]
+      f += EMIT[o + 6] * s * s * s * (1 - 0.65 * along * along)
+    }
   }
-  return f
+  // Compress intersections and bring the leading edge down below the camera.
+  return Math.min(1, (1 - y) * 10) * f / (0.76 + 0.30 * Math.max(0, f) + 0.55 * Math.max(0, f - 1))
 }
 
 // The marching-squares edge table: case bits a(TL)=8 b(TR)=4 c(BR)=2 d(BL)=1 (grid y down), edges
@@ -117,7 +120,7 @@ const edgePoint = (i: number, j: number, e: number, t: number, a: number, b: num
 }
 
 /** Single-pass marching squares over every band boundary of a w×h grid of step-lookup band coordinates
- *  (integers 0..K = the classic band indices; the draw passes the CONTINUOUS coordinate F·K/VMAX − ½, so the
+ *  (integers 0..K = the classic band indices; the draw passes the continuous coordinate F·K, so the
  *  crossings interpolate sub-cell = smooth contours, not the integer grid's staircase). Emits the contour
  *  segments of the thresholds 0.5, 1.5, … as [x0, y0, x1, y1, level] in normalized [0,1]²
  *  (level 0 = the outermost boundary, level K−1 the innermost core). `cap` respected: over budget → the
@@ -201,62 +204,67 @@ const GRID = 96 // knob: the field grid per frame on the main thread (the plan's
 /** The tile (2b S3.2, design S6): half the grid (the swarm's ×.1 precedent, grid-shaped). */
 export const isobarGrid = (size?: readonly [number, number]) => (size ? GRID / 2 : GRID)
 const SEG_CAP = 8000 // knob: the trace budget (the TD `step` knob; the shortest drop first when over)
-const VMAX = 0.9 // knob: the field peak the K bands span (the rest peak measures ≈ .99: below it, the core level carries)
-const CHASE_LIT = 3 // knob: the levels the chase lights — the SAME count on every step (P7)
-const DIM = 0.2 // knob: an unlit level's share of the per-area light (the faint ghost rails)
-const LIGHT = 1.1 // knob: the frame's total linear light at rest (the flatness is independent of it)
-const SKIRT_A = 0.35 // knob: the outermost level's per-pixel brightness vs the core's 1 (the beam cross-section)
-const W_CORE = 0.006 // knob: the ribbon's half-width, scene units (the core, at pop 1)
-const W_SKIRT = 0.02 // the skirt (the outer levels widen: the beam cross-section)
+const CHASE_LIT = 3
+const DIM = 0.42
+const LIGHT = 36 // integrated contour brightness in projected scene units, before occlusion
+const SKIRT_A = 0.58 // valley share relative to summit
 const WIDTH_POP = 0.8 // ⚡ `width` (kick): the half-widths ×(1 + 0.8·width) — the beam pop (flash-gated)
 const HIT_POP = 0.5 // ⚡ `hit` (kick): the total light ×(1 + 0.5·hit) (flash-gated)
 const BURST_W = 0.5 // ⚡ `burst` (drop): full width — the half-widths ×(1 + 0.5·open), all K levels, the widest pose, the chase stopped
 const BURST_L = 0.5 // ⚡ `burst`: the light ×(1 + BURST_L·burst) — the drop's white burst (flash-gated, decays with the drop)
 const K_OPEN = 6 // the full open's band count: the build ramp's top (the K bind's max), held through the drop, not the build source's reset
-const HAZE_GAIN = 1.2 // the near haze (the beams' own halo, a mip level ≈ HAZE_NEAR_N texels over the height) per unit of `haze`
-const HAZE_FAR = 2.4 // knob: the far haze (the lit air between the beams) per unit of `haze`
+const HAZE_GAIN = 0.75
+const HAZE_FAR = 1.16
 const HAZE_NEAR_N = 140 // the near haze's mip level: ≈ this many texels over the height (⅛ res at 1118 px)
 const HAZE_FAR_N = 32 // the far haze's grid: ≈ 32 texels over the height, blurred σ 3 texels (≈ 9 % of the height)
 const EXPOSURE = 1.2 // the tone map (particles' COMPOSITE_FS)
 const CHASE_SPEED = 2.2 // the chase's rotation, levels/s at dash 1 (the hats flutter it)
 
+// Height never changes x, so the per-row strips can paint back to front without a depth attachment.
 const VS = `#version 300 es
-in vec2 aPos;
-in vec2 aDir;
-in float aLevel; // the boundary level 0..K−1 (0 = the outermost)
-in float aSide;  // 0 / 1 across the width
-uniform float uAspect;
-uniform float uK;
-uniform float uWCore, uWSkirt, uPop; // the base half-widths (scene units) and the ⚡ pop (× the width)
-uniform float uLevelA[8];
-out float vLevel; // 0 skirt → 1 core
-out float vSide;
-out float vA;
+in float aBand;
+uniform int uGrid;
+uniform float uK, uSway;
+out float vBand;
+out float vDepth;
 void main() {
-  float c = uK > 1.0 ? aLevel / (uK - 1.0) : 1.0;
-  vLevel = c;
-  vSide = aSide;
-  vA = uLevelA[int(aLevel + 0.5)];
-  float w = mix(uWSkirt, uWCore, c) * uPop; // the core is thin, the skirt wide
-  vec2 p = aPos + aDir * (aSide - 0.5) * 2.0 * w;
-  gl_Position = vec4(p.x / uAspect, p.y, 0.0, 1.0);
+  vec2 uv = vec2(gl_VertexID % uGrid, gl_VertexID / uGrid) / float(uGrid - 1);
+  float z = 1.0 - 2.0 * uv.y;
+  float x = 2.40 * (uv.x - 0.5) + z * uSway;
+  float y = -0.32 + 0.49 * z + aBand / uK;
+  gl_Position = vec4(x, y, 0.0, 1.0 + 0.26 * z);
+  vBand = aBand;
+  vDepth = z;
 }`
 const FS = `#version 300 es
 precision highp float;
-uniform float uWhite; // the snare's green → white walk
-uniform float uBurst; // ⚡ the drop's white core
-in float vLevel;
-in float vSide;
-in float vA;
+uniform float uK, uPop, uWhite, uBurst, uFlow;
+uniform float uLevelA[8];
+in float vBand;
+in float vDepth;
 out vec4 outColor;
 void main() {
-  float u = abs(vSide - 0.5) * 2.0; // 0 the centreline → 1 the edge: one soft cross-section (no sub-pixel shimmer)
-  float cs = exp(-5.0 * u * u);
-  vec3 green = vec3(0.10, 1.00, 0.38);
-  vec3 white = vec3(0.90, 1.00, 0.92);
-  vec3 base = mix(green, white, uWhite);
-  vec3 col = mix(base, vec3(1.0), (0.45 + 0.55 * uBurst) * vLevel); // the core is whiter; the burst whitens the core, the skirt stays green
-  outColor = vec4(col * cs * vA, 1.0);
+  vec2 slope = vec2(dFdx(vBand), dFdy(vBand));
+  float grad = max(length(slope), 0.00001);
+  float h = vBand / uK;
+  float band = clamp(vBand - 0.5, 0.0, uK - 1.0);
+  int i = int(band);
+  float ink = mix(uLevelA[i], uLevelA[min(i+1,7)], fract(band));
+  float key = 0.5 + 0.5 * dot(slope / grad, vec2(0.8, 0.6));
+  float crest = abs(fract(vBand) - 0.5) / grad;
+  float fine = abs(fract(5.0 * vBand + uFlow) - 0.5) / (5.0 * grad);
+  float w = uPop * (0.82 + 0.26 * key - 0.14 * vDepth);
+  float majorLine = 1.0 - smoothstep(1.15*w - 0.55, 1.15*w + 0.55, crest);
+  float fineLine = 1.0 - smoothstep(0.48*w - 0.55, 0.48*w + 0.55, fine);
+  // Subpixel contours on receding slopes dissolve before they can alias.
+  fineLine *= 1.0 - smoothstep(0.045, 0.095, grad);
+  float sheen = 0.025 + 0.065 * key * key + 0.13 * exp(-crest / (3.7*w));
+  float lines = max(majorLine, fineLine * (0.24 + 0.31 * key));
+  vec3 jade = mix(vec3(0.015,0.51,0.46), vec3(0.20,1.0,0.52), h);
+  vec3 pearl = mix(vec3(0.52,1.0,0.79), vec3(1.0), uBurst);
+  vec3 col = mix(jade, pearl, majorLine * (0.54 + 0.42*h));
+  col = mix(col, vec3(col.g), uWhite * (0.38 + 0.62*h));
+  outColor = vec4(col * ink * (sheen + lines) * smoothstep(0.026, 0.16, h), 1.0);
 }`
 // The haze reads the beam pass's mip chain (box-filtered: the thin moving beams never alias). The far haze (the lit
 // air between the beams): a separable Gaussian, σ 3 texels, over the mip level of ≈ HAZE_FAR_N rows (a coarse mip
@@ -336,29 +344,39 @@ export const isobars: NativeDef = {
   create(gl, size) {
     const G = isobarGrid(size)
     const cap = size ? SEG_CAP / 2 : SEG_CAP
-    const ribbon = createProgramInfo(gl, [VS, FS], { attribLocations: { aPos: 0, aDir: 1, aLevel: 2, aSide: 3 } })
+    const terrain = createProgramInfo(gl, [VS, FS], { attribLocations: { aBand: 0 } })
     const composite = fullscreenProgram(COMPOSITE)
     const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the beams as is, the finish blooms (the haze's place) and tone-maps them (backlog L70)
     const blur = fullscreenProgram(BLUR)
     const tH = renderTarget(true), tV = renderTarget(true) // the far haze: the horizontal pass, then the vertical
-    const tA = renderTarget(true) // the beams (hdr: the overlaps add before the tone map); its mip chain = the haze
+    const tA = renderTarget(true) // the relief's mip chain supplies the haze
     gl.bindTexture(gl.TEXTURE_2D, tA.attachments[0])
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR) // fit() keeps it (same texture)
-    const N0 = new Float64Array(2), N1 = new Float64Array(2) // the endpoint normals (scratch)
-    const field = new Float32Array(G * G) // the field → the bands (the step-lookup overwrites in place)
-    const verts = new Float32Array(cap * 6 * 6) // de-indexed ribbon quads: 6 verts × 6 floats
+    const field = new Float32Array(G * G)
+    const strips = new Uint16Array((G - 1) * (2 * G + 1))
+    let offset = 0
+    for (let j = 0; j < G - 1; j++) {
+      for (let i = 0; i < G; i++) {
+        strips[offset++] = j * G + i
+        strips[offset++] = (j + 1) * G + i
+      }
+      strips[offset++] = 0xffff // WebGL2 fixed primitive restart
+    }
     const lenL = new Float32Array(8) // the traced length per level (the light's bookkeeping)
     const uLevelA = new Float32Array(8)
     const cosX = new Float32Array(G), cosScanX = new Float32Array(G), cosY = new Float32Array(G)
+    const bend = new Float32Array(G)
+    for (let i = 0; i < G; i++) bend[i] = 0.035 * Math.sin(TAU * (0.5 - i / (G - 1)))
     const vao = gl.createVertexArray()
     const buf = gl.createBuffer()
+    const indices = gl.createBuffer()
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, buf)
-    gl.bufferData(gl.ARRAY_BUFFER, verts.byteLength, gl.DYNAMIC_DRAW)
-    for (const [loc, size2, off] of [[0, 2, 0], [1, 2, 8], [2, 1, 16], [3, 1, 20]] as const) {
-      gl.enableVertexAttribArray(loc)
-      gl.vertexAttribPointer(loc, size2, gl.FLOAT, false, 24, off)
-    }
+    gl.bufferData(gl.ARRAY_BUFFER, field.byteLength, gl.DYNAMIC_DRAW)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, 0)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, strips, gl.STATIC_DRAW)
     gl.bindVertexArray(null)
     let chaseT = 0 // the chase's rotation (the state: the hats integrate it, a burst stops it)
     let state: { pose: number; K: number; M: number; o: number; segs: number; burst: number; width: number; dash: number } =
@@ -396,7 +414,7 @@ export const isobars: NativeDef = {
         const o = ((Math.floor(chaseT) % K) + K) % K
         // The field → the K bands: the emitters' constants once, the interference precomputed per row/column.
         fillEmitters(f.time, pose, amp, scan)
-        const ig = 1 / (G - 1), Ki = K / VMAX, half = (G + 1) >> 1
+        const ig = 1 / (G - 1), half = (G + 1) >> 1
         for (let j = 0; j < G; j++) {
           const y = j * ig
           cosY[j] = Math.cos(TAU * (2.5 * y - 0.05 * f.time))
@@ -412,63 +430,28 @@ export const isobars: NativeDef = {
           const y = j * ig, row = j * G, cy = cosY[j]
           for (let i = 0; i < half; i++) {
             const x = i * ig
-            let F = 0.035 * cosX[i] * cy * wT + 0.07 * scan * cosScanX[i] * sT
-            for (let e = 0; e < NEMIT; e++) {
-              const oo = e * 11
-              if (x < EMIT[oo + 7] || x > EMIT[oo + 8] || y < EMIT[oo + 9] || y > EMIT[oo + 10]) continue
-              const px = x - EMIT[oo], py = y - EMIT[oo + 1]
-              let tp = px * EMIT[oo + 2] + py * EMIT[oo + 3]
-              if (tp < 0) tp = 0
-              else if (tp > EMIT[oo + 4]) tp = EMIT[oo + 4]
-              const qx = px - EMIT[oo + 2] * tp, qy = py - EMIT[oo + 3] * tp
-              const d2 = qx * qx + qy * qy, R2 = EMIT[oo + 5] * EMIT[oo + 5]
-              if (d2 < R2) { const s = 1 - d2 / R2; F += EMIT[oo + 6] * s * s * s }
-            }
-            // the step-lookup coordinate, continuous (the contours interpolate sub-cell); the top clamp keeps level K
-            // untraced while the core's crossing stays exact up to a band over VMAX
-            const band = Math.min(K + 0.49, Math.max(0, F * Ki)) - 0.5
+            const waves = 0.035 * cosX[i] * cy * wT + 0.07 * scan * cosScanX[i] * sT
+            const F = relief(x + bend[i] * cy, y, waves)
+            const band = Math.min(K + 0.49, Math.max(0, F * K))
             field[row + i] = band
             field[row + G - 1 - i] = band // the mirror: the picture is symmetric to the last bit
           }
         }
         const width = v.width as number
         const wPop = 1 + WIDTH_POP * width + BURST_W * open
-        // The trace → the ribbon vertices (scene units, y up) + the traced length per level.
+        // Measure the projected major contours at their true elevations, matching the vertex shader.
+        const sway = 0.105 * Math.sin(0.31 * f.time)
         const segs = traceBands(field, G, G, cap)
         lenL.fill(0, 0, K)
-        let n = 0
         for (let s = 0; s < segs.length; s++) {
-          const seg = segs[s]
-          const level = seg[4]
-          const x0 = (seg[0] - 0.5) * 2 * aspect, y0 = (0.5 - seg[1]) * 2
-          const x1 = (seg[2] - 0.5) * 2 * aspect, y1 = (0.5 - seg[3]) * 2
-          const dx = x1 - x0, dy = y1 - y0
-          const dl = Math.sqrt(dx * dx + dy * dy)
-          if (dl < 1e-5) continue
-          // Per-endpoint normals (the field's gradient): the segments meeting at a joint share its vertex pair, so
-          // the ribbon is seamless. Flat (≈ never on a crossing), or a bend tighter than the half-width (a peak's tiny
-          // ring: the inner edge would fold into shards, half-width·|Δn| > length) → the segment's own normal.
-          const a = contourNormal(field, G, G, seg[0], seg[1], aspect, N0), b = contourNormal(field, G, G, seg[2], seg[3], aspect, N1)
-          const hw = (W_SKIRT + (W_CORE - W_SKIRT) * (K > 1 ? level / (K - 1) : 1)) * wPop
-          const ex = N0[0] - N1[0], ey = N0[1] - N1[1]
-          if (!a || !b || hw * hw * (ex * ex + ey * ey) > dl * dl) {
-            N0[0] = N1[0] = -dy / dl
-            N0[1] = N1[1] = dx / dl
-          }
-          const p0 = N0[0], q0 = N0[1], p1 = N1[0], q1 = N1[1]
-          lenL[level] += dl
-          const A = (n += 6) * 6 - 36
-          // [A, A, B, B, A, B] × (x y nx ny level side): two triangles
-          verts[A] = x0; verts[A + 1] = y0; verts[A + 2] = p0; verts[A + 3] = q0; verts[A + 4] = level; verts[A + 5] = 0
-          verts[A + 6] = x1; verts[A + 7] = y1; verts[A + 8] = p1; verts[A + 9] = q1; verts[A + 10] = level; verts[A + 11] = 0
-          verts[A + 12] = x1; verts[A + 13] = y1; verts[A + 14] = p1; verts[A + 15] = q1; verts[A + 16] = level; verts[A + 17] = 1
-          verts[A + 18] = x0; verts[A + 19] = y0; verts[A + 20] = p0; verts[A + 21] = q0; verts[A + 22] = level; verts[A + 23] = 0
-          verts[A + 24] = x0; verts[A + 25] = y0; verts[A + 26] = p0; verts[A + 27] = q0; verts[A + 28] = level; verts[A + 29] = 1
-          verts[A + 30] = x1; verts[A + 31] = y1; verts[A + 32] = p1; verts[A + 33] = q1; verts[A + 34] = level; verts[A + 35] = 1
+          const seg = segs[s], l = seg[4]
+          const z0 = 1 - 2 * seg[1], z1 = 1 - 2 * seg[3]
+          const d0 = 1 / (1 + 0.26 * z0), d1 = 1 / (1 + 0.26 * z1)
+          const y = -0.32 + (l + 0.5) / K
+          const dx = ((2.4 * (seg[0] - 0.5) + z0 * sway) * d0 - (2.4 * (seg[2] - 0.5) + z1 * sway) * d1) * aspect
+          const dy = (y + 0.49 * z0) * d0 - (y + 0.49 * z1) * d1
+          lenL[l] += Math.sqrt(dx * dx + dy * dy)
         }
-        // The light (P7, by construction): a fixed total, distributed over the levels ∝ q·ρ·w·L — a level's
-        // per-area light is LIGHT·q·ρ/S, so the chase's rotation, the pose's ticks and the K ramp move
-        // the light without changing its amount (the total = LIGHT·hitPop·wPop, the ⚡ pair gated ≤ 3/s).
         const hitPop = (1 + HIT_POP * (v.hit as number)) * (1 + BURST_L * burst)
         // q·ρ per level: the chase's lit share × the cross-section (ρ: the skirt faint → the core 1)
         let S = 0
@@ -476,31 +459,33 @@ export const isobars: NativeDef = {
           const c = K > 1 ? l / (K - 1) : 1
           const lit = ((l - o) % K + K) % K < M ? 1 : DIM
           uLevelA[l] = (lit + (1 - lit) * open) * (SKIRT_A + (1 - SKIRT_A) * c) // the full open lights every level
-          S += uLevelA[l] * (W_SKIRT + (W_CORE - W_SKIRT) * c) * lenL[l] // the VS's width: mix(skirt, core, c)
+          S += uLevelA[l] * lenL[l]
         }
-        for (let l = 0; l < K; l++) uLevelA[l] = S > 1e-6 ? (LIGHT * hitPop * uLevelA[l]) / S : 0
+        for (let l = 0; l < K; l++) uLevelA[l] *= LIGHT * hitPop / Math.max(S, 11)
         for (let l = K; l < 8; l++) uLevelA[l] = 0
-        state = { pose, K, M, o, segs: n / 6, burst, width, dash: v.dash as number }
+        state = { pose, K, M, o, segs: segs.length, burst, width, dash: v.dash as number }
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
         tA.fit(f.width, f.height)
         bindFramebufferInfo(gl, tA)
         gl.viewport(0, 0, f.width, f.height) // Conventions: before every geometry draw
         gl.clearColor(0, 0, 0, 1)
         gl.clear(gl.COLOR_BUFFER_BIT)
-        gl.enable(gl.BLEND)
-        gl.blendFunc(gl.ONE, gl.ONE) // additive, order-independent (no depth buffer this wave)
+        gl.disable(gl.BLEND)
         gl.bindBuffer(gl.ARRAY_BUFFER, buf)
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts.subarray(0, n * 6))
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, field)
         gl.bindVertexArray(vao)
-        gl.useProgram(ribbon.program)
-        setUniforms(ribbon, { uAspect: aspect, uK: K, uWCore: W_CORE, uWSkirt: W_SKIRT, uPop: wPop, uLevelA, uWhite: Math.min(1, (v.hue as number) / 0.25), uBurst: open })
-        gl.drawArrays(gl.TRIANGLES, 0, n)
+        gl.useProgram(terrain.program)
+        setUniforms(terrain, {
+          uGrid: G, uSway: sway, uK: K, uLevelA, uBurst: open,
+          uPop: wPop * Math.max(0.68, f.height / 540),
+          uFlow: 0.37 * f.time + chaseT, uWhite: Math.min(1, (v.hue as number) / 0.25),
+        })
+        gl.drawElements(gl.TRIANGLE_STRIP, strips.length, gl.UNSIGNED_SHORT, 0)
         gl.bindVertexArray(null)
         // The haze: the beam pass's mip chain, read by the composite (internal to the native: the S1.3 bloom
         // ruling — own/bloom as a def pass billed +3.3 ms over the gate).
         gl.bindTexture(gl.TEXTURE_2D, tA.attachments[0])
         gl.generateMipmap(gl.TEXTURE_2D) // also under f.hdr: tA samples LINEAR_MIPMAP_LINEAR, so it needs its chain
-        gl.disable(gl.BLEND)
         if (f.hdr) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, out)
           gl.viewport(0, 0, f.width, f.height)
@@ -524,6 +509,8 @@ export const isobars: NativeDef = {
           gl.deleteTexture(t.attachments[0])
         }
         gl.deleteBuffer(buf)
+        gl.deleteBuffer(indices)
+        gl.deleteProgram(terrain.program)
         gl.deleteVertexArray(vao)
       },
     }

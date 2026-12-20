@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework isobars** 8455531 Twin occluding ridges with major and minor contours. scratchpad/studio/rw-out-isobars warm billed p95 4.71 ms at 960×540. rw-check-isobars lint, types and 1848 tests green.
+- **2026-12-21 RW Isobars / Emerald Gate** rw_isobars 8455531 relief contours in validation. rw_emerald (Astra high) optimizing triangular stage with 15.22 ms baseline. Keep clips and camera.
 - **2026-12-21 Rework filter-blown** cc9ad26 Folded rails with a gated vermilion accent. Media-only branch uses direct blend, media is disabled by the current preamble. scratchpad/studio/rw-out-filter-blown warm billed p95 3 ms at 960×540. rw-check-filter-blown lint, types and 1848 tests green.
 - **2026-12-21 RW Filter / Abyss** rw_filter cc9ad26 uses folded slats, direct media mix when available. rw_abyss (Astra high) sculpts the aquatic pair without altering Wild Form. Keep Chase separate.
 - **2026-12-21 Rework beamers** d8b9a03 Three laser fans in moving haze, warm billed p95 down from 4.61 ms on this clip. scratchpad/studio/rw-out-beamers warm billed p95 2.92 ms at 960×540. rw-check-beamers lint, types and 1848 tests green.
@@ -41,10 +43,12 @@
 - **2026-12-21 AP2.2 playback** a7d8cf4 ap-{data,render,runtime,ui,edit}-final exit 0. 3493 real music frames include held motion, switch at 4.0165 s, first >.12 kick 5.066s. 29.8s delivery decoded H.264/AAC and sent. Full round-trip Set in progress. rework_proof isolated tool ready to trial after AP.
 - **2026-12-21 AP2.2 / Rework prep** points_capture finished bounded hold observation. ap-sb-render-1 exited 0 (4753 trace). Final AP serial checks underway. rework_proof (Sol high) preparing an ignored isolated preview probe only in studio-rw-proof. No preset edits until AP completes.
 - **2026-12-21 AP2.2 signal snapshots** points_capture fixed sampling, confirmed 9/9 older Builder runs. Requested bounded observation of natural kicks on hold as the file loops into a quiet lead-in. Updated Russian PDF delivered.
-- **2026-12-21 AP2.2 capture probe** ap-sb-ui-2 exited 0. Capture kept mutable signals and reported only the final level for every point. points_capture now reads per-draw cloned programStatus, with same assertions and track. Lead reviewed 8-page guide.
-- **2026-12-21 AP2.2 regression** points_capture completed sidebar label corrections. Legacy UI retest running. Capture #2 switched at 4.0165 s but kick hit assertion failed. Same agent auditing recorded hits and fixture before next lead run.
 
 ## TAIL
+
+- **2026-12-21 AP2.2 capture probe** ap-sb-ui-2 exited 0. Capture kept mutable signals and reported only the final level for every point. points_capture now reads per-draw cloned programStatus, with same assertions and track. Lead reviewed 8-page guide.
+
+- **2026-12-21 AP2.2 regression** points_capture completed sidebar label corrections. Legacy UI retest running. Capture #2 switched at 4.0165 s but kick hit assertion failed. Same agent auditing recorded hits and fixture before next lead run.
 
 - **2026-12-21 New commission after AP** User orders Rework presets with delegated artistic decisions. GET localhost:5173/__marks and web/scene-marks.json list 29 IDs, including four also trashed and eleven also favourites. Retain all flags. Stage work after AP. AP2.2 capture retry at 5197 after text timing fix, builder probe selector correction underway.
 
