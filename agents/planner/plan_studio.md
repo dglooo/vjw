@@ -137,3 +137,7 @@ Invoke the `ponytail` skill (full) before writing code. The existing program clo
 
 ### S3.1 completion
 Lead recorded studio-record-1 at 5640389. studio.mjs exit 0, recording fixed at 1280×720 with synthetic overlay and decoded audio and video, four scene changes and a cancelled pending command. pads-toolbar-red demonstrated Learn suppression remaining after popover close. 3cccd72 corrects this and passes 1794 tests and build plus pads-ui-2 (after-close bank D pad 1 selected position 49).
+
+### §8 measurements
+
+At 82b9bcb with 17f85d9 integrated, profile-17f85d9 ran lint, types, 1804 tests and build with exit 0. profile-a1 on 1390448 compared unmodified / bypass unchanged fields / unmodified with Workspace p95 11.1 / 8.3 / 11.3 ms. The fix scopes clock subscription to the monitor and tempo to the header. Under scratchpad/studio/, perf-fixed-10s (SECONDS_PER_RUN=10 studio-perf.mjs, exit 0) measured 0 late intervals in all ten samples. At 60 Hz closed/cold/warm billed p95 was 1.4/1.9/1.4 ms. At 30 Hz it was 2.4/4.5/2.4 ms. draft-profile (draft.mjs) verified queue, copy, switching, and 4 widths, exit 0. The optional instrumentation at profile-a2 failed on a probe-local variable. Retest separately. Full minutes remain pending.

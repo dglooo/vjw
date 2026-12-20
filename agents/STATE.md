@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 Studio refresh** profile 17f85d9, perf-fixed-10s exit 0 with 0 late at both rates, draft-profile queue, copy and 390–1440 passed. Editor probe followup and full final minutes pending. Original sets + MIDI signatures unchanged.
+- **2026-12-20 SB1.2 + SB1.3** builder_clock and builder_looks on separate Director and portrait/Grid primitives at 82b9bcb. Studio profile 17f85d9 integrated gates and 1804 + build exit 0. profile-a2 failed fixed variable in probe. Paused its follow-up immediately to keep two lanes. Running perf-fixed-10s independently.
 - **2026-12-20 SB1.1 verified** 1390448 + builder_data 9475990. Lint/types/1804 and sb-data-1 exit 0. Per-composition storage preserves queued Take and four Sets, blocks invalid shared writes. profile-a1 A/B/A editor render p95 11.1/8.3/11.3ms and 2/0/5 late. Next integrated profile fix then parallel disjoint SB1.2 and SB1.3.
 - **2026-12-20 S2.3 profile** 1390448 verified 1794 + build and D1 after Learn exit. studio_draft investigating T16 in isolated work/studio-profile, disjoint from SB1.1. Baseline repeat 10s warm open 14/587 late vs 0/601 closed.
 - **2026-12-20 ST-C31 fix** studio_pads T13 followup 3cccd72. At 5640389 pads-toolbar-red proved Learn stayed active after popover close. pads-ui-2 now exits Learn and selects 49. studio-record-1 H264/AAC 1280×720, 219 synthetic camera frames, 213 decoded video frames, pending Next stopped. New T16 issue after enabling full inspector requires profile.
@@ -41,10 +43,12 @@
 - **2026-12-20 ST-T → ST-P** Matrix T1–17 ready. studio_plan (Astra high) planning A from ST-D2. Lead to run functional/visual checks and all gates. Cross-check fixture timing for T4.
 - **2026-12-20 ST-T** studio_matrix (Luna low) preparing tests for ST-D2, R1–4 and C1–9, using isolated fixtures and synthetic ports.
 - **2026-12-20 ST-PICK** ST-SK2 cleared C1–9 at design level. Lead PICKS variant A ST-D2 §§2–6. One program, tab draft, copy while live, explicit rehearsal and banked MIDI by authored position. Non-creative operator controls, no new art or feasibility risk. S3/S7 not applicable per software lane. Next independent matrix.
-- **2026-12-20 ST-D2 → ST-SK2** Designer accepted C1–9, cache-only MilkDrop in Studio, memory-only rehearsal switches and ready gate for writes and launches. studio_challenge rechecking §§3–6 before pick.
-- **2026-12-20 ST-SK → ST-D2** A held on C1–C5. studio_design addressing writes, competing thumbnail renders, readiness, MIDI collisions and effective presets. Recheck required. No technical spike requested.
 
 ## TAIL
+
+- **2026-12-20 ST-D2 → ST-SK2** Designer accepted C1–9, cache-only MilkDrop in Studio, memory-only rehearsal switches and ready gate for writes and launches. studio_challenge rechecking §§3–6 before pick.
+
+- **2026-12-20 ST-SK → ST-D2** A held on C1–C5. studio_design addressing writes, competing thumbnail renders, readiness, MIDI collisions and effective presets. Recheck required. No technical spike requested.
 
 - **2026-12-20 ST-D** design_studio.md complete with variants A and B. Actual canvas and genuine base stills. Rehearsal can change the working preset. Stop returns to ordinary playback, no fabricated rewind. Waiting for skeptic before lead pick.
 
