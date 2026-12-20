@@ -8,6 +8,7 @@ import {
 import { hear, vs3Live } from '../audio/vs3'
 import { sourcesFor, type Sources } from '../bind'
 import type { Shot } from '../director'
+import type { ProgramClip } from '../programFrame'
 import { defaults, type SceneId } from '../doc'
 import type { FrameInput } from '../frame'
 import type { EffectDef, ShaderDef } from '../fx/types'
@@ -251,18 +252,21 @@ const VS3 = /^native\/vs3-/
 /** One live scene into its target, inside a timer query unless RING of the scene's are still in flight (results come
  *  frames late). Sequential: only one TIME_ELAPSED query may be active at a time. Analyser 'vs3': a scene with a vs3
  *  native hears the vs3 core's kick and onMid (audio/vs3.ts hear()). */
-function drawScene(id: SceneId, f: FrameInput, src: Sources, styled: Sources | null, into: Target) {
+function drawScene(id: SceneId, f: FrameInput, src: Sources, styled: Sources | null, into: Target, clip?: ProgramClip) {
   const scene = scenes.live!(id) // outside the query: an unknown id throws here, not with a query left active
   let s = sourcesFor(id, src, styled)
   if (vs3Live.s && scene.doc.layers.some((l) => VS3.test(l.gen.ref) || l.fx.some((x) => VS3.test(x.ref)))) s = hear(s, vs3Live.s, heard)
   let t = timings.get(id)
   if (!t) timings.set(id, (t = { flight: [], ms: [] }))
-  if (!timer || t.flight.length === RING) return scene.render(f, s, into)
+  if (!timer || t.flight.length === RING) return scene.render(f, s, into, clip)
   const q = spare.pop() ?? gl.createQuery()
   gl.beginQuery(timer.TIME_ELAPSED_EXT, q)
-  scene.render(f, s, into)
-  gl.endQuery(timer.TIME_ELAPSED_EXT)
-  t.flight.push(q)
+  try {
+    scene.render(f, s, into, clip)
+  } finally {
+    gl.endQuery(timer.TIME_ELAPSED_EXT)
+    t.flight.push(q)
+  }
 }
 
 /** The post pass's input (design C6): `{ gain: 1, flash: 0 }` leaves the frame as it is. */
@@ -315,7 +319,7 @@ function transition(progress: number, uRes: number[]) {
 
 /** `styled` (Auto-style's overlay, design C5) is what built-ins read; null = every scene reads `src`. `post` then
  *  multiplies the stage by `gain` and mixes it toward white by `flash`; at rest it draws nothing. */
-export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources | null, post: Post) {
+export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources | null, post: Post, active?: ProgramClip, outgoing?: ProgramClip) {
   frames++
   poll()
   if (FLASH && f.onsets.length) {
@@ -327,10 +331,10 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   const [a, b] = shots
   f.width = a.width // scenes draw at the internal size
   f.height = a.height
-  function branch(id: string, target: Target) {
+  function branch(id: string, target: Target, clip?: ProgramClip) {
     motion.drawing = undefined
     masks.begin(id)
-    drawScene(id, f, src, styled, target)
+    drawScene(id, f, src, styled, target, clip)
     const replacement = masks.end()
     if (!replacement) return
     const [pitch, gap] = slitPatterns[replacement.shape]
@@ -341,9 +345,9 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
     mask({ uRes: [f.width, f.height], uOpacity: replacement.opacity, uPattern: pattern, uGrid: replacement.shape === 'grid', uStageFx: [0, 0] })
     gl.disable(gl.BLEND)
   }
-  branch(shot.from, a)
+  branch(shot.from, a, shot.to ? outgoing : active)
   const outgoing = motion.drawing
-  if (shot.to) branch(shot.to, b)
+  if (shot.to) branch(shot.to, b, active)
   motion.present(outgoing, shot.to ? motion.drawing : undefined, !!shot.to && shot.mix >= .5)
   masks.present(shot.from, shot.to, shot.mix)
   const [t] = temps // free once the scenes are drawn

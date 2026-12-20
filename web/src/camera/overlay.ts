@@ -296,11 +296,11 @@ function plate(uRes: number[], scene: WebGLTexture) {
 }
 
 /** Demand segmentation before testing readiness. Keep the old lease until its last lit frame. */
-export function camOverlayFrame(t: number, gate = { last: sw.started }) {
+export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = false) {
   if (!info) return
   checkPicture(t, gate)
   const s = store.getSnapshot()
-  const on = s.camOverlay && !s.editor && !s.shader
+  const on = s.camOverlay && !hide && !s.editor && !s.shader
   const mode = person(s.camLook, requested)
   const need = () => cam.live && cam.video && ((on && mode === 'cut') ||
     ((sw.k > 0 || sw.dir !== 0) && person(sw.shown, applied) === 'cut'))
@@ -325,6 +325,10 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }) {
   if (drawn === (sw.k > 0)) return
   drawn = sw.k > 0
   setStageOverlay(drawn ? plate : null)
+}
+export function camOverlayStatus(suppressed: boolean) {
+  const { camOverlay: manual, camLook } = store.getSnapshot()
+  return { manual, suppressed, visible: drawn, opacity: sw.k, ready: !!info && ready(person(camLook, requested), clipStatus()) }
 }
 /** Some part of the overlay is on the stage: the slot is set (the AI still waits for false, _response_f). */
 export const camOverlayDrawn = () => drawn

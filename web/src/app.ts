@@ -19,7 +19,7 @@ import { type Hit } from './audio/drums'
 import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
-import { camOverlayFrame, checkPicture, setCamOverlay } from './camera/overlay'
+import { camOverlayFrame, camOverlayStatus, checkPicture, setCamOverlay } from './camera/overlay'
 import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
@@ -36,12 +36,14 @@ import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
 import { createProgram } from './program'
+import { postEpoch, programFrame } from './programFrame'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
 import { apply, create, frame as reactBands, keyA, off as reactOff, pick, RAMP, reset, tick as reactTick, toggle, vs3 as reactVs3 } from './reactions'
 import { startRecording } from './recorder'
 import { readLoss, recordLoss, restorePlan } from './restore'
 import { masks, stageMask } from './scenes/stageMask'
 import { stepGaze } from './scenes/slitGazeMotion'
+import { portraitStatus } from './scenes/slitVision'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
 import { store } from './store'
@@ -131,6 +133,26 @@ export const program = createProgram(director, library,
   (c) => !safeStart && !library.quarantine.has(c.scene) && (docs.has(c.scene) || !!library.get(c.scene)), cuePresetGuard)
 export const armSet = program.armSet
 library.onChange(program.rearm)
+const playback = programFrame()
+library.onChange(playback.invalidate)
+const hideOverlay = () => playback.active?.fragment.camera === 'hide'
+
+/** Read by the Studio monitor at UI cadence, never published per draw. */
+export function programStatus() {
+  const clip = playback.active
+  return {
+    active: clip ? {
+      cue: clip.entry.cue, switches: clip.entry.switches, ordinal: clip.ordinal, local: clip.local, fragment: clip.fragment,
+    } : null,
+    fading: !!onStage?.to,
+    portrait: clip?.fragment.portrait ? portraitStatus() : null,
+    camera: camOverlayStatus(hideOverlay()),
+    mask: { requested: stageMask.requested, admitted: stageMask.mode, frame: masks.frame,
+      pinned: masks.pinned, held: !!masks.hold, pending: stageMask.pending },
+    warning: store.getSnapshot().setWarning,
+  }
+}
+
 let presetDue: Pick<Cue, 'scene' | 'preset'> | null = null // the cue a fade just began (or cutTo's pick), whose preset goes on once its scene is the edited one
 /** The preset browser's pick of another scene's preset (ui/Presets.tsx): a cut to that scene, as the Library's, and the
  *  preset (by name) on it once it is the edited one, as a cue's. */
@@ -488,7 +510,7 @@ const reactFrame: Step = (t, gate) => {
   const analyser = reactTick(rx, t, { editing: editor || shader, analyser: settings.get().analyser }, gate)
   if (analyser) settings.patch({ analyser })
 }
-const keys: Step[] = [reactFrame, camOverlayFrame]
+const keys: Step[] = [reactFrame, (t, gate) => camOverlayFrame(t, gate, hideOverlay())]
 let camNow = 0
 const camPoints = () => camTick(camNow, lightGate, checkPicture)
 if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __lightGate: lightGate, __reactions: rx, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets, the light gate's record, the reactions' state and the fades' transition, for DevTools and browser checks
@@ -608,6 +630,7 @@ player.addEventListener('seeking', e => {
 function regrid(token: Transport | null) {
   if (!token || token.generation !== generation || token.revision !== revision) return false
   tempo.seek(ctx.currentTime) // the worklet clock stamps the ODF and onsets
+  director.resetClock()
   sync.seek()
   return true
 }
@@ -792,14 +815,16 @@ function frame(now: number) {
   if (intro.frame(store.getSnapshot().source, frameRms, f.dt)) director.intro(f.time)
   const shot = director.update(f.time, f.sync, eligibleFire) // rAF's now is on the performance.now() clock
   const currentCue = director.cue()
+  if (director.switches() !== switched) store.patch({ setWarning: '' })
+  const previous = program.treatment()
   program.afterUpdate(currentCue)
+  const clip = playback.step(shot, currentCue, director.switches(), program.treatment(), previous, program.cues())
   if (director.switches() !== switched) {
     switched = director.switches()
     const cue = currentCue?.of // an armed set: the cue this switch begins, faded into or (its scene on stage) not
     const others = transitions.filter((id) => id !== transition) // empty with one transition: it stays
     if (cue?.transition && transitions.includes(cue.transition)) setTransition((transition = cue.transition))
     else if (others.length) setTransition((transition = others[Math.floor(Math.random() * others.length)]))
-    store.patch({ setWarning: '' })
     presetDue = cue?.preset ? cue : null
     if (cue) program.switches(cue, settings, showText)
   }
@@ -851,13 +876,14 @@ function frame(now: number) {
   if (donorMix > 0) setDonorSpectrum(donor.spectrum) // S3.2: syn_Spectrum's donor half at this frame's mix; ours uploads nothing
   const wallDt = f.dt // the stage mask follows the beat before heat speeds the layers
   if (!off) f.dt *= 1 + 0.5 * arrangeOut.heat // heat speeds the frame; fill and remap above used the unscaled dt (recomputed next frame)
-  if (arrangeOut.fired !== null) dropAt = f.time
+  const photo = clip?.fragment.portrait === 'photo'
+  dropAt = postEpoch(dropAt, f.time, arrangeOut.fired !== null, photo)
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
   // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact); a fade begun on the
   // drop's line already shows its change (director.drop)
   if (!safeStart && !armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.drop(kickAt)
   // S5.3: the live heat post pass (postFor at rest = identity: the engine skips it).
-  const post = off ? REST : postFor(arrangeOut.heat, dropAt > 0 ? f.time - dropAt : Infinity, f.sync.beat, f.sync.bpm, f.sync.confidence)
+  const post = off || photo ? REST : postFor(arrangeOut.heat, dropAt > 0 ? f.time - dropAt : Infinity, f.sync.beat, f.sync.bpm, f.sync.confidence)
   sources(f, src)
   // the analysis screen's frame: the detectors as they read it, before the user's gain and mute and Off (a file's own
   // clock while it plays: the overview); ⚡ as the previous render's budget left it
@@ -895,8 +921,9 @@ function frame(now: number) {
   const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze && !l.gen.values.gazeMode)
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
   fs.dropTarget = trial ? (liveDrop?.permit && src.drop > 0 ? id : null) : undefined
-  stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, currentCue?.suspended ? undefined : currentCue?.of)
-  render(shot, fs, src, styled, post) // sets fs.width/height to the internal size
+  const stageCue = currentCue?.suspended ? undefined : clip?.fragment ?? currentCue?.of
+  stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue)
+  render(shot, fs, src, styled, post, clip, playback.outgoing) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {
     badgeAt = now
@@ -912,8 +939,8 @@ function frame(now: number) {
       clip: meter.clip, // the input meter's CLIP light and hint (latched 1.5 s, so 4×/s never misses one)
       clipHint: meter.hint,
       cue: c ? `${readout(c.authoredIndex, c.authoredCount, c.left, c.sure)}${c.reason ? ` · ${c.reason}` : ''}` : '',
-      setMask: c && !c.suspended && c.of.mask
-        ? (c.of.mask === stageMask.mode ? `Cue mask · ${stageMask.mode}` : `Stage mask · ${stageMask.mode} → ${c.of.mask}`)
+      setMask: stageCue?.mask
+        ? (stageCue.mask === stageMask.mode ? `Cue mask · ${stageMask.mode}` : `Stage mask · ${stageMask.mode} → ${stageCue.mask}`)
         : stageMask.mode === stageMask.manual ? '' : `Stage mask · ${stageMask.mode} → ${stageMask.manual}`,
       due: director.due(), // the ⟳ chip's countdown (ui/Autopilot.tsx)
     })

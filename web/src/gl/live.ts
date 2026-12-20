@@ -26,6 +26,7 @@ import type { EffectDef, Input, InputType, PassDef, ShaderDef, Value } from '../
 import { library } from '../library'
 import { presetGuard, presetNode } from '../presetNode'
 import { glideFrame, glideTo, savable, type Glide } from '../presets'
+import type { ProgramClip } from '../programFrame'
 import type { Cue } from '../setlist'
 import { gpuOwner } from '../restore'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
@@ -51,7 +52,7 @@ export { docs, type NodePath } from '../edit'
 export const gpu = gpuOwner(() => gl.isContextLost())
 
 export interface Live {
-  readonly doc: SceneDoc; readonly errors: readonly string[]; render(f: FrameInput, s: Sources, acc: Target): void; dispose(): void
+  readonly doc: SceneDoc; readonly errors: readonly string[]; render(f: FrameInput, s: Sources, acc: Target, clip?: ProgramClip): void; dispose(): void
   /** The panel, after it edited the doc: one input's live value at `p` (undefined: the default), in place; every
    *  binding compiled again. */
   set(p: edit.NodePath, input: string, v: Value | undefined): void; rebind(): void
@@ -528,8 +529,13 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   const gliding = new Map<Record<string, unknown>, Glide>() // each node's preset glide (Live.glide), by its `u`
   const doc = () => own?.doc ?? find(id)! // the panel's copy (edit.ts) from the scene's first edit on
   /** One input's value into `u` (a node's uniforms or a layer's values), and a bound one's `rest`. */
-  const write = (u: Record<string, unknown>, input: string, v: Value | undefined) => {
-    u[input] = Array.isArray(v) ? [...v] : v // our own copy: a binding may write into it
+  const write = (u: Record<string, unknown>, input: string, v: Value | undefined, scratch?: Record<string, number[]>) => {
+    if (scratch && Array.isArray(v)) {
+      const vector = scratch[input] ??= []
+      vector.length = v.length
+      for (let i = 0; i < v.length; i++) vector[i] = v[i]
+      u[input] = vector
+    } else u[input] = Array.isArray(v) ? [...v] : v // our own copy: a binding may write into it
     for (const x of bound) if (x.u === u && x.name === input) x.rest = rest(v, x.i) // a bound input's slider: its value with the analysis off
   }
   const onsets = own ? [] : flashOnsets // a tile never spends the preview's flash budget
@@ -745,6 +751,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   }
 
   const paidDrops = new Set<object>()
+  let portrait: ProgramClip | undefined, treated: Node | undefined
   const advance = beatClock()
   let fxBeat = 0
 
@@ -769,7 +776,14 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.width = dst.width
       fl.height = dst.height
       fl.hdr = !!post
-      n.native.draw(fl, n.u as Record<string, Value>, src, s, l.blend) // a native filter reads src; null for a generator
+      const clip = n === treated ? portrait : undefined
+      fl.portrait = clip?.fragment.portrait
+      fl.portraitBars = clip?.local
+      try {
+        n.native.draw(fl, n.u as Record<string, Value>, src, s, l.blend)
+      } finally {
+        fl.portrait = fl.portraitBars = undefined
+      }
       if (n.native.world && gpu.ended()) return null // loss during upload, before the limiter or composite
       if (lim) limit(lim, (out = dst), f.dt, f.time, was === 1, lim.fade) // on from off: as drawn; a first frame: limit()'s gap rule (t starts at -∞)
     } else {
@@ -918,7 +932,6 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
       const pace = own ? 1 : motion.rate
       if (f.sync) fxBeat = advance(synValue('syn_BeatTime', f.sync.beat, s, w), pace)
-      glideFrame(gliding, f.time, write) // before the bindings: a bound input's binding still drives it (the glide moves its rest)
       const spent = f.dropTarget !== undefined && (own || f.dropTarget !== id)
       paidDrops.clear()
       for (const x of bound) {
@@ -1156,8 +1169,31 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   }
   // World candidates upload, compile and draw on the first render after decode.
   const drawScene = running.render
-  running.render = (f, s, out) => {
-    if (!gpu.ended()) gpu.run(id, () => drawScene(f, s, out))
+  const saved: Record<string, unknown> = Object.create(null)
+  const vectors: Record<string, number[]> = Object.create(null)
+  const rests: number[] = []
+  running.render = (f, s, out, clip) => {
+    if (gpu.ended()) return
+    gpu.run(id, () => {
+      glideFrame(gliding, f.time, write) // the underlying glide continues, even behind a fragment
+      const target = clip?.entry.target
+      const n = target && nodeAt(target.path)
+      if (own || !clip || clip.entry.cue.scene !== id || !target || n?.def !== target.def) return drawScene(f, s, out)
+      const values = target.clips[clip.ordinal]
+      const { u } = n
+      for (const key in values) saved[key] = u[key]
+      for (let i = 0; i < bound.length; i++) rests[i] = bound[i].rest
+      treated = n
+      portrait = clip.fragment.portrait && n.def.id === 'native/slit-vision-ii' ? clip : undefined
+      try {
+        for (const key in values) write(u, key, values[key], vectors)
+        drawScene(f, s, out)
+      } finally {
+        for (const key in values) u[key] = saved[key]
+        for (let i = 0; i < bound.length; i++) bound[i].rest = rests[i]
+        portrait = treated = undefined
+      }
+    })
   }
   running.dispose = () => { if (!gpu.ended()) gpu.run(id, dispose) }
   return running

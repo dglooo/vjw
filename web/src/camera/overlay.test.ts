@@ -518,3 +518,28 @@ test('T10: raw Custom to masked vetoes once, waits for a pair and retries after 
   expect(engine.draw).not.toHaveBeenCalled()
   expect([o.camOverlayDrawn(), gate.last]).toEqual([false, 1.25])
 })
+
+test('SB-T5/11 hide never requests a lease while dark. Exit honors the current manual switch and picture loss', async () => {
+  const kv = new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']])
+  const o = await reload(kv)
+  const gate = { last: -Infinity }
+  let time = 0
+  const step = (hide: boolean) => {
+    for (let i = 0; i < 70; i++) o.camOverlayFrame(time += 1 / 60, gate, hide)
+    return o.camOverlayStatus(hide)
+  }
+  expect(step(true)).toMatchObject({ manual: true, visible: false, suppressed: true, ready: true })
+  expect(o.users.count()).toBe(0)
+  expect(step(false)).toMatchObject({ visible: true, opacity: 1 })
+  expect(o.users.count()).toBe(1)
+  expect(step(true).opacity).toBe(0)
+  expect(o.users.count()).toBe(0)
+  expect(Object.fromEntries(kv)).toEqual({ 'vjw.camOverlay': '1', 'vjw.camLook': 'card' })
+  o.setCamOverlay(false)
+  expect(step(false)).toMatchObject({ manual: false, visible: false })
+  o.setCamOverlay(true)
+  expect(step(false).visible).toBe(true)
+  o.cam.video = false
+  expect(step(false)).toMatchObject({ ready: false, visible: false, manual: true })
+  expect(o.users.count()).toBe(0)
+})
