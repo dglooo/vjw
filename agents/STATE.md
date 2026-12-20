@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Rework amen-shatter** 82cca74 Slanted grooved pressing with rotating ember label. Existing slice core and flash inputs retained. scratchpad/studio/rw-out-amen-shatter warm billed p95 3.64 ms at 960×540. rw-check-amen-shatter lint, types and 1848 tests green.
+- **2026-12-21 RW Circuit candidate** rw_circuit b89a5c1 implements graphite walls, copper routes and an expanding aperture. Checking after 01. All 29 before captures complete.
+- **2026-12-21 RW Amen candidate** rw_amen committed 82cca74, isolated changed shader. Lead checking physical details, gates and frame time before local merge.
+- **2026-12-21 RW 01–02** Isolated rw_amen and rw_circuit (Astra high) on 3be6e58. Turn Amen into a cut obsidian record and Circuit into a dark PCB corridor. Preserve gated light and user marks. Lead runs same track before/after plus serial gates.
 - **2026-12-21 AP review recorded / Rework starts** points_qa corrected T12 to PASS. 11/12 technical checks pass. S6 explicitly FAIL due to AP-T10 only, not waived. Track timing in hardening. Artifacts delivered, no physical test. Rework first two independent favourites after inspecting 11 baseline renders in scratchpad/studio/rw-base1 and rw-fav. Other originals running on isolated a7d8cf4.
 - **2026-12-21 AP S6 evidence correction** points_qa found T10 late intervals and used superseded ap-sb-ui-1 for T12. Returned for review of ap-sb-ui-2 exit 0, all 9 prior cases. rw-base1 measured both baseline presets in Chrome.
 - **2026-12-21 AP S6** a7d8cf4 ap-perf-final T10 FAIL. p95 60 Hz 2.3/2.3ms, 0/0 late. 30 Hz 2.6/2.8ms, 13/7 late, all zero leaks/invalid. points_qa (Luna low) auditing all captured evidence. Lead measuring baseline only for Amen and Circuit.
@@ -39,12 +43,16 @@
 - **2026-12-20 LC-WHY** points_signals (Astra high) independent static check of four remaining proxy misses and the lost +6 dB first return. No tuning or change to the running mapping scope.
 - **2026-12-20 AP-T to S3** points_matrix wrote 12 IDs, no execution. points_spike (Astra high) building a disposable technical check in studio-ap-spike at 00a4b71 on existing artwork, no product merge. Next lead measures C1–C4 and AP-T9.
 - **2026-12-20 Level repeat** 9715362, scratchpad/studio/ap-levels. trial.mjs + compare.mjs at 60 Hz exit 0. Low gain 16/20, hot and clipped 15/20 with same missed micron2 66.01 s and five unmatched. Personal Sets and MIDI unchanged.
-- **2026-12-20 AP-T** points_matrix (Luna low) mapping A1–5 and C1–4 to independent checks. Updated docs/Studio.md with the Return mode, conditions and mix evidence. Sent actual control to user.
-- **2026-12-20 LEAD PICK A** points_review AP-SK no high or blocker. Fragment.maps per-target local ms or ticks. Adopt C1 worklet epoch, C2 mixed FX release bound, C3 luminance test and C4 frozen entrance phase. Technical spike for controls on existing art. No AI connection. Next AP-T matrix then S3.
-- **2026-12-20 AP-D ready** points_map confirmed the sole scoped stage FX and independent warp control. points_design recommends A, independent track per visual parameter. points_review (Astra high) challenging before pick.
-- **2026-12-20 Mix repeat** 8b65afc, scratchpad/studio/ap-mix-current, 60 Hz Auto/Mid trial.mjs + compare.mjs exit 0. Native 8/20, opt-in Return 16/20 at ±350 ms, first 0→3, five unmarked, median +247 ms. Automatic calibration labels. T16 closed as failed strict target, tracked in hardening. SB 12/12.
 
 ## TAIL
+
+- **2026-12-20 AP-T** points_matrix (Luna low) mapping A1–5 and C1–4 to independent checks. Updated docs/Studio.md with the Return mode, conditions and mix evidence. Sent actual control to user.
+
+- **2026-12-20 LEAD PICK A** points_review AP-SK no high or blocker. Fragment.maps per-target local ms or ticks. Adopt C1 worklet epoch, C2 mixed FX release bound, C3 luminance test and C4 frozen entrance phase. Technical spike for controls on existing art. No AI connection. Next AP-T matrix then S3.
+
+- **2026-12-20 AP-D ready** points_map confirmed the sole scoped stage FX and independent warp control. points_design recommends A, independent track per visual parameter. points_review (Astra high) challenging before pick.
+
+- **2026-12-20 Mix repeat** 8b65afc, scratchpad/studio/ap-mix-current, 60 Hz Auto/Mid trial.mjs + compare.mjs exit 0. Native 8/20, opt-in Return 16/20 at ±350 ms, first 0→3, five unmarked, median +247 ms. Automatic calibration labels. T16 closed as failed strict target, tracked in hardening. SB 12/12.
 
 - **2026-12-20 Studio S6** studio_av corrected 12/12 SB, 16 ST plus ST-T16 UNKNOWN. perf-final now complete, strict zero late fails closed 60/30 and cold 30. points_map checking AP-D stage and orbit limits. User asks what mix replay improved and why.
 

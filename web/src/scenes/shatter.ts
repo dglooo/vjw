@@ -569,13 +569,13 @@ export function createShatter(seed = S3_SEED): Shatter {
 const v3 = (h: string) => `vec3(${[1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4)).join(', ')})`
 /** creative §2.5, by palette C (QUIET), A (GROOVE), B (WIDE and drop): field 3 stops (centre → edge), rings by radius, core, sheen. */
 const PAL = [
-  { field: ['#12233F', '#0B1026', '#05070F'], rings: ['#2BD9C5', '#5B6CFF', '#5B6CFF'], core: '#2BD9C5', sheen: '#9FB4FF' },
-  { field: ['#3A0F4A', '#1A1040', '#07060D'], rings: ['#FF5A2A', '#FFB000', '#C6FF3D'], core: '#FFB000', sheen: '#FFE9C2' },
-  { field: ['#5A1030', '#3A0A2E', '#12060F'], rings: ['#FF2E88', '#FF7A1A', '#FFF4E0'], core: '#FFF4E0', sheen: '#FFF4E0' },
+  { field: ['#12233F', '#0B1026', '#05070F'], rings: ['#2BD9C5', '#5B6CFF', '#5B6CFF'], core: '#FF4925', sheen: '#B9DCFF' },
+  { field: ['#3A0F4A', '#1A1040', '#07060D'], rings: ['#FF5A2A', '#FFB000', '#C6FF3D'], core: '#FF6319', sheen: '#FFF0DB' },
+  { field: ['#5A1030', '#3A0A2E', '#12060F'], rings: ['#FF2E88', '#FF7A1A', '#FFF4E0'], core: '#FF2557', sheen: '#FFE6DB' },
 ]
 const arr = (k: (p: (typeof PAL)[number]) => string[]) => `vec3[9](${PAL.flatMap(k).map(v3).join(', ')})`
 const SEAM = { core: '#F4FBFF', band: '#FF8A1F', strip: '#39E6FF', cell: '#C6FF3D', hair: '#EAFBFF' }
-const LOOK = { ring: 1.5, tail: 0.4, sheen: 0.5, sheenF: 0.65, haze: 0.24, hazeR: 3.0, shade: 0.6, mark: 2.6, quiet: 0.5, disc: 0.95, rim: 2.2, core: 2.6, halo: 0.55, haloTau: 7.0, shadow: 0.35, shadowTau: 8.0 } // ⚠️ spike look
+const LOOK = { core: 2.6, halo: 0.55, haloTau: 7.0, shadow: 0.35, shadowTau: 8.0 }
 const REACH = 40 // px: the seam halo's reach (e^(−40/7) ≈ .003); farther edges are neither fetched nor lit
 const f4 = (x: number) => x.toFixed(4)
 const FS = `#version 300 es
@@ -600,35 +600,72 @@ const float LN13 = ${f4(Math.log(1.3))};
 vec3 byPal(vec3 a, vec3 b, vec3 c, float p) { return p < 1.0 ? mix(a, b, p) : mix(b, c, p - 1.0); }
 vec3 field(int k, float p) { return byPal(FIELD[k], FIELD[3 + k], FIELD[6 + k], p); }
 vec3 ring(int k, float p) { return byPal(RINGS[k], RINGS[3 + k], RINGS[6 + k], p); }
-// The plate (creative §2.4) at plate px q (y down): a disc at the seeded centre with an HDR rim, 7–9 rings in closed form
-// (ring index = log base 1.3 of the radius minus the phase: one spacing per beat, × 1.3 per ring; 1 ring in 4, the bar
-// ring, brighter: F-2), the core's haze over a 3-stop field (brighter toward the light, F-5), a bow-tie sheen over the
-// field and the rings with grooves inside it, grain. The smear widens each ring edge along the move's axis (analytic).
+// Raised pressing in plate space. Frozen stamps keep the exact spin, illumination and grooves.
 vec3 plate(vec2 q, float phase, float sheen, float bright, float scale, float pal, float smear, vec2 axis) {
-  vec2 C = uCentre * uRes, d = (q - C) / scale;
-  float r = length(d), R0 = 1.2 * uRes.x / 16.0;
-  bright *= ${f4(LOOK.quiet)} + ${f4(1 - LOOK.quiet)} * min(pal, 1.0); // palette C (QUIET) dimmer: P4 QUIET ≤ .16
+  vec2 d = (q - uCentre * uRes) / scale;
+  d.y = 1.28 * (d.y + 0.16 * d.x);
+  float R = min(0.45 * uRes.x, 0.59 * uRes.y), R0 = R * 0.207;
+  float r = length(d), x = r / R;
   vec2 n = r > 1e-3 ? d / r : vec2(1.0, 0.0);
-  float rr = clamp(r / (0.62 * length(uRes)), 0.0, 1.0), cl = dot(n, vec2(cos(sheen), sin(sheen))); // cos of the angle to the sheen axis
-  vec3 col = mix(mix(field(0, pal), field(1, pal), smoothstep(0.0, 0.45, rr)), field(2, pal), smoothstep(0.45, 1.0, rr));
-  float c2 = cl * cl, c4 = c2 * c2;
-  float lobe = (0.6 * c2 * c4 * c4 * c4 + 0.4 * c4) * exp(-r / (6.0 * R0)); // the bow-tie: two opposite lobes, cos^14 (≈ 35° wide) on a cos^4 shoulder
-  vec3 sc = byPal(SHEEN[0], SHEEN[1], SHEEN[2], pal), cc = byPal(CORE[0], CORE[1], CORE[2], pal);
-  float w = 1.1 + 0.4 * smear * abs(dot(n, axis)); // edge σ px
-  if (r < R0) {
-    float rim = exp(-0.5 * (r - R0) * (r - R0) / (w * w)) * (1.1 / w);
-    col = cc * (${f4(LOOK.disc)} * (0.8 + 0.2 * (1.0 - r / R0)) * bright) * (1.0 + 0.06 * lobe * sin(6.2832 * r / 16.0)) + cc * ${f4(LOOK.rim)} * rim * bright + sc * lobe * ${f4(LOOK.sheen)} * bright;
+  float spin = phase * 0.43;
+  vec2 spindle = vec2(cos(spin), sin(spin));
+  vec2 uv = vec2(dot(n, spindle), dot(n, vec2(-spindle.y, spindle.x)));
+  vec2 light = vec2(cos(sheen), sin(sheen));
+  float cl = dot(n, light), side = dot(n, vec2(-light.y, light.x));
+  float key = 0.55 + 0.45 * cl;
+  vec3 sc = byPal(SHEEN[0], SHEEN[1], SHEEN[2], pal);
+  vec3 cc = byPal(CORE[0], CORE[1], CORE[2], pal);
+  bright *= 0.58 + 0.42 * min(pal, 1.0);
+  float w = 1.0 + 0.4 * smear * abs(dot(n, axis));
+  float sharp = 1.0 / w;
+  vec3 col = mix(field(1, pal), field(2, pal), smoothstep(0.92, 1.65, x));
+  col += field(0, pal) * exp(-7.0 * abs(x - 1.0)) * (0.3 + key);
+  if (x > 1.0) {
+    // The far lip disappears behind the face. The near lip catches two strips of light.
+    float lip = (r - R) / max(1.0, R * 0.072 * n.y);
+    float glint = 0.1 + pow(abs(side), 12.0) + 0.55 * pow(abs(cl), 22.0);
+    vec3 wall = sc * glint * (0.22 + 1.4 * exp(-18.0 * abs(lip - 0.17))
+                                     + 0.85 * exp(-25.0 * abs(lip - 0.82)));
+    col = mix(col, wall * bright, smoothstep(0.0, 0.09, n.y) * (1.0 - smoothstep(0.86, 1.0, lip)));
+  } else if (r < R0) {
+    // Vermilion label with a cut registration mark and a recessed spindle hole.
+    float h = r / R0;
+    vec2 label = uv * h;
+    float cut = smoothstep(0.21, 0.25, label.x) * (1.0 - smoothstep(0.08, 0.11, abs(label.y + 0.2 * label.x)));
+    col = cc * min(1.45, bright * (2.15 + 0.65 * cl)) * (1.0 - 0.95 * cut) * (1.0 - smoothstep(0.89, 0.93, h));
+    col = col * smoothstep(0.13, 0.17, h) + sc * bright * ((1.0 - key) * exp(-65.0 * abs(h - 0.15))
+         + 2.2 * key * exp(-64.0 * abs(h - 0.97)));
   } else {
-    float t = log(r / R0) / LN13, id = floor(t - phase), f = t - phase - id, sp = r * LN13, dIn = f * sp, dOut = (1.0 - f) * sp;
-    float mIn = mod(id, 4.0) < 0.5 ? ${f4(LOOK.mark)} : 1.0, mOut = mod(id + 1.0, 4.0) < 0.5 ? ${f4(LOOK.mark)} : 1.0; // the inner edge is ring id's, the outer edge and the tail ring id + 1's
-    float edge = (mIn * exp(-0.5 * dIn * dIn / (w * w)) + mOut * exp(-0.5 * dOut * dOut / (w * w))) * (1.1 / w);
-    float tail = mOut * pow(max(0.0, 1.0 - (1.0 - f) / 0.6), 2.0); // fades inward from each edge over 60 % of the spacing
-    float mask = 1.0 - smoothstep(7.5, 9.0, t);
-    vec3 rc = t < 3.0 ? mix(ring(0, pal), ring(1, pal), t / 3.0) : mix(ring(1, pal), ring(2, pal), clamp((t - 3.0) / 3.0, 0.0, 1.0));
-    float groove = 1.0 + 0.1 * sin(6.2832 * r / 16.0); // grooves 16 px apart, only inside the sheen (≤ 6 % of the luma)
-    float lit = 1.0 - ${f4(LOOK.shade)} * (0.5 - 0.5 * cl); // lit from the sheen axis' + end: the far side sinks into shadow
-    col = (col + cc * ${f4(LOOK.haze)} * exp(-(r - R0) / (${f4(LOOK.hazeR)} * R0)) * bright + rc * (${f4(LOOK.ring)} * edge + ${f4(LOOK.tail)} * tail) * mask * bright) * lit; // + the core's light in the haze
-    col += sc * lobe * (${f4(LOOK.sheenF)} + ${f4(LOOK.sheen)} * tail) * groove * mask * bright;
+    // One raised step per beat. The off-centre tool path rotates under the fixed grazing light.
+    float tool = r * (1.0 + 0.033 * uv.x + 0.018 * uv.y * uv.x);
+    float t = log(tool / R0) / LN13 - phase;
+    float id = floor(t + 0.5), f = t - id;
+    float offset = f * r * LN13;
+    float mark = mod(id, 4.0) < 0.5 ? 1.65 : 1.0;
+    float bevel = exp(-0.5 * offset * offset / (w * w)) * sharp;
+    float shoulder = smoothstep(-0.46, 0.0, f) * (1.0 - smoothstep(0.0, 0.085, f));
+    float shade = 1.0 - 0.86 * smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.06, 0.37, f));
+    vec3 rc = mix(ring(0, pal), ring(1, pal), smoothstep(0.22, 0.64, x));
+    rc = mix(rc, ring(2, pal), smoothstep(0.64, 1.0, x));
+
+    // A broad reflection splits into narrow streaks on the machined slopes.
+    float a = side + 0.16 * shoulder * cl + 0.08 * uv.y;
+    float lobe = exp(-8.0 * a * a) * (0.46 + 0.54 * key);
+    float ray = exp(-145.0 * a * a) + 0.7 * exp(-105.0 * (a - 0.38) * (a - 0.38));
+    float groove = 0.77 + 0.23 * sharp * sin(1.34 * tool + 2.4 * sin(0.21 * tool));
+    float silver = (0.58 * lobe + 0.94 * ray + 0.08) * groove;
+    col = (col * 0.45 + sc * silver * (0.74 + shoulder) * bright) * shade;
+    col += rc * (0.06 + 0.48 * lobe) * mark * (shoulder + 1.3 * bevel) * bright;
+    col += sc * (0.15 + 1.9 * lobe + 1.1 * ray) * mark * bevel * bright;
+
+    // A pair of broken engraved scales. Thin strokes recede under motion smear.
+    float tick = atan(uv.y, uv.x) * (120.0 / 6.2831853);
+    float reach = mod(floor(tick + 0.5), 5.0) < 0.5 ? 0.097 : 0.043;
+    float line = abs(fract(tick + 0.5) - 0.5) * r * (6.2831853 / 120.0);
+    float etch = (1.0 - smoothstep(0.955, 0.96, x)) * smoothstep(0.95 - reach, 0.96 - reach, x);
+    etch *= smoothstep(0.26, 0.31, abs(uv.y)) * (1.0 - smoothstep(0.0, 1.35, line));
+    float rim = exp(-0.65 * (R - r) * sharp);
+    col += sc * ((0.45 + lobe) * etch + (0.55 + 2.8 * lobe) * rim) * sharp * bright;
   }
   if (uShock >= 0.0) for (int k = 0; k < 3; k++) { // the T0 shockwave: 3 bright rings leave the core
     float rs = R0 + 1100.0 * max(0.0, uShock - 0.07 * float(k)), ds = r - rs;
