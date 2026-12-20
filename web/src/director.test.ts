@@ -955,3 +955,80 @@ describe('Set drop playback', () => {
     expect(steps).toBe(2)
   })
 })
+
+describe('LC-T8/11 exact manual CUE', () => {
+  const grid = (bar: number): Sync => ({ bpm: 120, beat: 4 * bar, bar, confidence: 1 })
+  const rows: Cue[] = [{ scene: playlist[0], bars: 186 }, { scene: playlist[1], bars: 'hold' }]
+
+  test('185.75 of 186 bars leaves four whole beats despite an overdue fallback clock', () => {
+    const d = createDirector(playlist)
+    d.arm(rows)
+    d.update(0, grid(100))
+    d.update(371.5, grid(285.75))
+    expect(d.cue()).toMatchObject({ at: 185.75, sure: true })
+    d.rebase(371.5, 285.75, false)
+    expect(d.cue()).toMatchObject({ at: 185, sure: true, left: 1 })
+    for (let i = 0; i < 4; i++) {
+      d.update(371.5 + i / 2, grid(i / 4))
+      expect(d.switches()).toBe(1)
+    }
+    d.update(373.5, grid(1))
+    expect(d.switches()).toBe(2)
+    expect(d.cue()).toMatchObject({ index: 1, reason: 'timer' })
+  })
+
+  test('queued jumps respect the new line, a file crossing still wins immediately, and a fade does not rewind', () => {
+    const d = createDirector(playlist)
+    d.arm(rows)
+    d.update(0, grid(0))
+    d.update(5.5, grid(2.75))
+    d.setHold(true)
+    d.jump(rows[1])
+    d.rebase(5.5, 2.75, true)
+    d.update(7.4, grid(0.95))
+    expect(d.switches()).toBe(1)
+    expect(d.update(8, grid(1.25)).mix).toBe(0.25)
+    d.rebase(8, 1.25, false)
+    expect(d.update(8.5, grid(0.25)).mix).toBe(0.5)
+    expect(d.cue()).toMatchObject({ index: 1, left: Infinity })
+    d.jump(rows[0], true)
+    d.rebase(8.5, 0.25, false)
+    d.update(8.5, grid(0))
+    expect(d.cue()).toMatchObject({ index: 0, reason: 'timecode' })
+    expect(d.switches()).toBe(3)
+  })
+
+  test('a late grid translates elapsed fallback bars without replaying crossings', () => {
+    const d = createDirector(playlist)
+    d.arm(rows)
+    d.update(0, ZERO_SYNC)
+    d.rebase(1, 0, false)
+    d.update(2, ZERO_SYNC)
+    d.update(3, grid(200))
+    d.jump(rows[1])
+    d.update(4, grid(202.1))
+    expect(d.cue()?.at).toBeCloseTo(3 * 174 / 240)
+    expect(d.cue()).toMatchObject({ index: 0, sure: true })
+    d.update(4.1, ZERO_SYNC)
+    expect(d.cue()?.at).toBeCloseTo(3 * 174 / 240)
+    expect(d.switches()).toBe(1)
+  })
+
+  test('preserves both the preset time remaining and an independent seconds timer', () => {
+    let presets = 0
+    const d = createDirector(playlist, { ...auto({ mode: 'seconds', seconds: 30, presets: 8 }),
+      presetCount: () => 2, stepPreset: () => presets++ })
+    d.update(0, grid(0))
+    d.update(15.5, grid(7.75))
+    d.rebase(15.5, 7.75, false)
+    d.update(15.9, grid(0.2))
+    expect(presets).toBe(0)
+    d.update(16, grid(0.25))
+    expect(presets).toBe(1)
+    expect(d.due()).toBe(14)
+    d.update(29.5, grid(7))
+    expect(d.switches()).toBe(0)
+    d.update(31.5, grid(8))
+    expect(d.switches()).toBe(1)
+  })
+})

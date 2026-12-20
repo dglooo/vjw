@@ -1,0 +1,23 @@
+.bar .beat-cue {
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+}
+.bar .beat-cue button:first-child:enabled {
+  background: #a2f0d5;
+  color: #10251e;
+  font-weight: 650;
+}
+.beat-cue [role=status] {
+  color: var(--ink-2);
+  padding-right: 6px;
+}
+.bar .beat-cue button:last-child:not(:first-child) {
+  font-size: 18px;
+}
+@media (width < 1200px) {
+  .beat-cue button span { display: none; }
+  .bar.transport > input[type='range'] { min-width: 40px; }
+}
+@media (width < 960px) {
+  .bar.transport:has(.beat-cue) { flex-wrap: wrap; }
+}

@@ -416,3 +416,60 @@ describe('snapOctave', () => {
     expect(snapOctave(200, dnb)).toBe('none') // 100
   })
 })
+
+describe('LC-T8 manual first beat', () => {
+  const point = { generation: 7, revision: 2, heard: 10.375, position: 285.75 }
+
+  test('after a seek, the heard point wins over phase correction, the kick and the old grid', () => {
+    const { s, src } = locked(120)
+    s.setManual(120)
+    s.nudge(20)
+    s.seek()
+    s.cue(point)
+    expect(s.at(point.heard)).toMatchObject({ beat: 0, bar: 0, bpm: 120 })
+    s.feed({ t: point.heard + 0.51, strength: 2 })
+    src.set({ bpm: 120, confidence: 1, anchor: point.heard + 0.23 })
+    s.downbeat(point.heard + 0.5)
+    expect(s.at(point.heard + 1).bar).toBeCloseTo(0.5)
+    expect(s.point()).toEqual(point)
+    s.release()
+    s.downbeat(point.heard + 0.5)
+    expect(s.at(point.heard + 1).bar).toBeCloseTo(0.25)
+    expect(s.manual()).toBe(120)
+  })
+
+  test('an unresolved point counts elapsed beats on acquisition, or disappears on transport or tap', () => {
+    const src = stub()
+    const s = createSync(src)
+    s.cue(point)
+    expect(s.at(12).bpm).toBe(0)
+    src.set({ bpm: 120, confidence: 0.9, anchor: 12 })
+    expect(s.at(12.375).bar).toBe(1)
+    s.seek()
+    expect(s.point()).toBeNull()
+    s.cue(point)
+    expect(s.at(16).bpm).toBe(0)
+    s.cue({ ...point, heard: 16, revision: 3 })
+    s.setManual(120, 17)
+    expect(s.at(17).beat).toBe(2)
+    s.tap(17.5)
+    expect(s.point()).toBeNull()
+  })
+
+  test('manual tempo, detector corrections and octave switches preserve fractional phase, nudge still moves it', () => {
+    const { s, src } = locked(120)
+    s.cue(point)
+    const t = point.heard + 0.215
+    src.set({ bpm: 121, anchor: t - 0.2, confidence: 1 })
+    expect(s.at(t).beat).toBeCloseTo(0.43)
+    expect(s.at(t).bpm).toBeGreaterThan(120)
+    s.setManual(100, t)
+    s.double(t + 0.12)
+    expect(s.at(t + 0.12).beat).toBeCloseTo(0.63)
+    s.halve(t + 0.18)
+    expect(s.at(t + 0.18).beat).toBeCloseTo(0.83)
+    s.nudge(30)
+    expect(s.at(t + 0.18).beat).toBeCloseTo(0.78)
+    expect(s.point()).toEqual(point)
+  })
+})

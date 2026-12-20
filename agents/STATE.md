@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 CP3** live_cue a1a9f47 introduced the downbeat marker in transport. Heard-time, generation, seek and fractional Set counter logic. 108 targeted + 1,746 integrated tests, lint and tsc exit 0 in live-cue-a1a9f47. Isolated Chrome pending.
+- **2026-12-20 CP2 Chrome** launch probe live-set-2 at 0ecac10 passed via isolated Chrome. Copied Set 1 armed (64 bars), Start-4 advanced at 5.53 s and separate two-drop test advanced at 18.352 and 44.885 s. Demo file and active screenshot sent. CP3/4 in progress.
+- **2026-12-20 CP4** fx_pace (Astra high) implementing independent effect clock and intrinsic pattern control in work/live-motion at 0ecac10. Separate from live_cue. Geometry checks will be repeated.
+- **2026-12-20 LC-C2b/CP1** set_launch added pointer wake and enabled-state check to ignored probe. live-geo-2 exit 0 at 0ecac10 with fresh-track fix, REC 226 frames, p95 16.8 ms. Rerunning set.mjs. Next independent S4.1 at 0ecac10.
 - **2026-12-20 S3.1** live_cue (Astra high) at e86ac14 working on heard-clock CUE. hold_grid geometry.mjs verified an actual pin through a synthetic fade, Clean Drop, file-camera pixels and recorded audio. live-geo-1 exit 0, 227 REC draws p95 16.7 ms. Sent ru-hold screenshot. Integrating d6300c4 to avoid stale release on a fresh shot. live-set-1 was blocked by idle autohide with stationary pointer, set_launch correcting the probe.
 - **2026-12-20 CP1 gates** hold_grid corrected ramp restart on the second frame of the new shape (5053b51). Lead 43/43 targeted then d0c57a4 + 5053b51 lint/types/1,738 tests exit 0. Next browser evidence for both first steps, then exact CUE and effect timing.
 - **2026-12-20 CP2 gates** set_launch 3285a3c integrated first because independent. 9ccd53c + 3285a3c lint/types/1,733 tests exit 0. Isolated Chrome pending, leave S2.1 open. hold_grid 63a23e6 early mask-preflight revealed .868 vs 1 in LC-T2/10. Asked coder for cause and correction.
@@ -39,12 +43,16 @@
 - **2026-12-20 S1.1 done** set_playback db8be03. Precommit probe interrupted test writing, retested final branch 134/134. Lead integration 1c7aa87 + db8be03, web npm run lint, npm run typecheck and npm test -- --maxWorkers=4 exit 0, 1,721 tests. Isolated legacy reload, arm and manual → repeated-ID smoke exit 0, zero devices. scratchpad/liveframes/{integration-set-playback,set-s11-legacy}. Next S1.2 stage and live event wiring.
 - **2026-12-20 R6 baseline verified** camera_evidence fixed the in-memory marks mock. Lead ran cam-mask/run.mjs at 0a24bb2 on performer-1080.mp4 + Voltage. camera-mask-r2 exit 0. 885 recorded draw samples, frame interval p95 16.8 ms, 14.72 s audio, stage and REC mask pixels pass, no device calls. Sent clip 14. Mask covers the whole output. Rerun after new effects.
 - **2026-12-20 Camera probe** camera_evidence delivered ignored FILE/REC test. Baseline at 0a24bb2 wrote 14.74 s H.264/AAC, then rejected an intercepted marks write. The mock prevented disk persistence. Requested targeted harness correction, no product edit. Playback coder confirms arm(playable, authored), update(now,sync,eligibleFire).
-- **2026-12-20 Set S5.1** set_matrix covered §5 T1–T12 for S1.1–3. Lead accepted S2/S4 documentation. No runtime claim. set_playback (Astra high) building S1.1 scheduling and cue types in scene/set-playback at 0a24bb2. Next lead gates and Chrome smoke, then S1.2.
-- **2026-12-20 Duo regression** Lead replayed original Gaze W with Auto and V keys at 0a24bb2 using gaze-duo/run.mjs on the two-drop mix. 3,066/3,066 draws, two source rises, face 0 → 1 at 18.347 and 1 → 0 at 44.880, zero camera requests, exit 0. scratchpad/liveframes/slit-first-duo-restored.
-- **2026-12-20 Set plan** set_plan delivered S1.1–S1.3 for CP1. set_matrix rechecking plan coverage and actual command durations. Independent R6 uses cam-mask.
-- **2026-12-20 R6 independent check** camera_evidence (Sol high) preparing isolated ignored scratchpad/cam-mask/run.mjs in slit-camera-check for FILE overlay, stage masks and REC at 0a24bb2. Lead will verify actual capture and audio. No new camera feature.
 
 ## TAIL
+
+- **2026-12-20 Set S5.1** set_matrix covered §5 T1–T12 for S1.1–3. Lead accepted S2/S4 documentation. No runtime claim. set_playback (Astra high) building S1.1 scheduling and cue types in scene/set-playback at 0a24bb2. Next lead gates and Chrome smoke, then S1.2.
+
+- **2026-12-20 Duo regression** Lead replayed original Gaze W with Auto and V keys at 0a24bb2 using gaze-duo/run.mjs on the two-drop mix. 3,066/3,066 draws, two source rises, face 0 → 1 at 18.347 and 1 → 0 at 44.880, zero camera requests, exit 0. scratchpad/liveframes/slit-first-duo-restored.
+
+- **2026-12-20 Set plan** set_plan delivered S1.1–S1.3 for CP1. set_matrix rechecking plan coverage and actual command durations. Independent R6 uses cam-mask.
+
+- **2026-12-20 R6 independent check** camera_evidence (Sol high) preparing isolated ignored scratchpad/cam-mask/run.mjs in slit-camera-check for FILE overlay, stage masks and REC at 0a24bb2. Lead will verify actual capture and audio. No new camera feature.
 
 - **2026-12-20 Set S4** set_plan (Astra high) preparing bounded build steps with T1–T12. Lead will run actual WAV durations. Creating a separate file-only camera baseline to test existing R6 output and REC before integration.
 

@@ -15,6 +15,9 @@ export interface UiSnapshot {
   gazeFace: number
   gazeAuto: boolean
   bpm: number
+  cueDisabled: string
+  cuePosition: number | null
+  cueBeat: number | null
   confident: boolean
   hold: boolean
   recording: boolean
@@ -76,6 +79,7 @@ export interface UiSnapshot {
 
 let snap: UiSnapshot = {
   devices: [], source: null, needsStart: true, sceneName: '', bpm: 0, confident: false,
+  cueDisabled: 'Выберите вход или файл', cuePosition: null, cueBeat: null,
   gazeActive: false, gazeFace: 0, gazeAuto: false,
   hold: false, recording: false, quality: '60-adaptive', scale: 1, drops: 0, compiling: null, debug: null, debugSync: null,
   panel: false, worldRev: 0, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },

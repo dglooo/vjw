@@ -23,13 +23,13 @@ Each row is a separate local commit and merge. In web run `npm run dev` with iso
 ## Steps
 One frontend-coder per step on a fresh worktree. Paths relative to web/src. S1.1 and S2.1 can start together. Merge singly, rerun §7 per merge. Keep edits to named owners and direct type, test or shader seams. Every step includes its own ignored browser probe (§7). Reproduce defects before fixing them.
 
-### §1 [ ] S1.1 · Presented geometry · independent · LC-T1,2,10
+### §1 [x] S1.1 · Presented geometry · independent · LC-T1,2,10
 Invoke the `ponytail` skill (full) before writing code.
 - Own scenes/stageMask.ts, gl/engine.ts, app.ts mask path and ui/Overlay.tsx mask controls. Wire gl/live.ts and native slitVision, slitGazeMotion, slitVisionMotion, acidWeave and vectorRush shutter paths per design §3. Preserve tiles, art and exact defaults. Split mask intervals from unscaled motion now.
 - Capture only presented frames. Visible stage wins, else outgoing below 50%, incoming from 50%, sole branch fallback. Apply one scene shutter per branch before camera even on Clean, stage after post including REC. Pin opacity, aperture and pattern across changes. Keep clocks running. Offer explicit shapes, open, return to current Auto, adjustable reversible ramps and ½–8× duration. Show scope and pending target.
 - Vitest gl/{live,post}.test.ts and scenes/stageMask.test.ts cover 1%/50%, open introduction, stale release, swap through open, strict 10→11 s boundary, one paid opening and latest retry. Use one wall clock even under heat. Run geometry.mjs for actual pixels, movement, fade, camera FILE and REC, ≤3 onsets/s, unchanged 1×. Repeat LC-T2 with §4.
 
-### §2 [ ] S2.1 · Launch and custom bars · independent · LC-T3,7,12
+### §2 [x] S2.1 · Launch and custom bars · independent · LC-T3,7,12
 Invoke the `ponytail` skill (full) before writing code.
 - Own director.ts, setlist.ts and ui/{SetList,Autopilot}.tsx. Keep app.ts and Overlay.tsx free for §1. Use one Director-derived badge and popover status per design §4, selected versus running name, start/stop, new/starter, manual override, authored row, resolved target, elapsed/source and actionable waits. Preserve priorities, shortcuts and legacy storage. Explain 64 bars ≈88 s at 174 BPM.
 - Provide «Свои такты» in both editors with presets and separate Hold. Vitest library.test.ts and director.test.ts cover LC-T7 invalid edits/imports, safe ×4 arithmetic, last-valid retention, repeated IDs, unavailable target versus skip/wrap/restart and timed priority. Run set.mjs on disarmed, lock/panel, hold, queue, fade, timecode, analysis, visual mute, manual recovery, missing B, and 128/186/256 edit, duplicate, import, reload and runtime. Finish Safe Start in §6.
@@ -76,6 +76,10 @@ Invoke the `ponytail` skill (full) before writing code.
 | S7 user | N/A | lead | Control extension with no new scene. Hardware rehearsal and subjective assessment remain separate. | — |
 
 ## §8 Lead record
+
+- S3.1 at 0ecac10 + a1a9f47. Two targeted files passed 108 tests in cue-target-a1a9f47. Full lint, tsc and Vitest 1,746 tests exited 0 in live-cue-a1a9f47.
+
+- Browser rechecks on 0ecac10. live-geo-2 exit 0, REC 226 draws, p95 interval 16.8 ms. live-set-2 exit 0 after the probe woke the auto-hidden toolbar with pointer movement. The copied Set 1 armed at 64 bars. Importing Start-4.json yielded a transition after 5.533 s at fallback 174 BPM. The isolated two-drop fixture advanced rows at 18.352 and 44.885 s. The 186-bar export, narrow screen and paused states are in the same folder. No operator write.
 
 - At e86ac14 live-geo-1 exited 0. The synthetic fade and half-open latch survived a switch to Clean. Native pin left the video overlay pixels unchanged. Stage pin affected REC. 227 recorded draws, interval p95 16.7 ms, 3.76 seconds of audio, 3 maximum shared onsets. A subsequent scene should not replay a long-finished release. Added regression and fix d6300c4, full gates exit 0 in live-mask-d6300c4, 1,739 tests.
 

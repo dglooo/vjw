@@ -1,8 +1,9 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
-import { settings } from '../app'
-import { store } from '../store'
+import { markCue, resetCue, settings } from '../app'
+import { clock, store } from '../store'
 import { press } from './bar'
 import { Icon } from './Pop'
+import './cue.css'
 
 const HINT = 'Type a BPM to hold the tempo there, with no auto-fill (a DJ mix holds a static BPM). T ×4 retaps it, [ ] halve / double it. Unlock: back to the detected BPM.'
 
@@ -61,5 +62,25 @@ export function Bpm() {
         {held ? 'Unlock' : 'Lock'}
       </button>
     </form>
+  )
+}
+
+/** One action for both the file transport and line-in. The count starts here, separate from the Set timer. */
+export function Cue() {
+  const { cueDisabled, cuePosition, cueBeat } = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  const ms = cuePosition === null ? null : Math.round(cuePosition * 1000)
+  return (
+    <div className="group beat-cue" role="group" aria-label="Первая доля">
+      <button type="button" onClick={markCue} disabled={!!cueDisabled} aria-label="CUE · первая доля"
+        title={cueDisabled || 'Начать отсчёт с первой доли здесь, без перемотки'}>
+        CUE<span> · первая доля</span>
+      </button>
+      {cueDisabled && <span role="status">{cueDisabled}</span>}
+      {ms !== null && <>
+        <span>{clock(ms / 1000)}.{String(ms % 1000).padStart(3, '0')}</span>
+        <span>{cueBeat === null ? 'Метка · задайте BPM' : `Такт ${Math.floor(cueBeat / 4) + 1} · доля ${cueBeat % 4 + 1}`}</span>
+        <button type="button" onClick={resetCue} title="Сбросить CUE" aria-label="Сбросить CUE">×</button>
+      </>}
+    </div>
   )
 }
