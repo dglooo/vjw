@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { slitGazeMotion } from './slitGazeMotion'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 test('Journey follows the grille clock through etched eyes, skin, alternating close-ups and back', () => {
@@ -52,4 +53,29 @@ test('gated kick and snare steer opposite ways, idle visits the full score and a
   expect(drop[0].open).toBeLessThan(.05)
   expect(drop[9]).toMatchObject({ open: 1, print: 1, tracks: 0, wire: 0 })
   expect(drop.at(-1)?.open).toBe(0)
+})
+
+test('Gaze opens on one drop and completes two opposite fixations before the shutters return', () => {
+  const motion = slitGazeMotion()
+  const held = Array.from({ length: 100 }, () => motion(.05, 180, 1))
+  expect(held.filter(m => m.trigger)).toHaveLength(1)
+  expect(held[10]).toMatchObject({ look: -1, open: 1, macro: 0, print: 1 })
+  expect(held[25]).toMatchObject({ look: 1, open: 1, macro: 0, print: 1 })
+  expect(held[44]).toMatchObject({ look: 0, open: 1 })
+  expect(held[60].open).toBe(0)
+  motion(.05, 180, 0)
+  expect(motion(.05, 180, 1).trigger).toBe(true)
+})
+
+test('Gaze loops without a drop, swapping banks only in the clear and visiting both eyes', () => {
+  const motion = slitGazeMotion()
+  const phrase = Array.from({ length: 650 }, () => motion(.05, 120, 0))
+  expect(new Set(phrase.filter(m => !m.open).map(m => m.mask))).toEqual(new Set(['bars', 'fine', 'chevron']))
+  for (const [i, m] of phrase.entries()) {
+    if (i && m.mask !== phrase[i - 1].mask) expect(m.open).toBeGreaterThan(.96)
+  }
+  for (const side of [-1, 1]) {
+    expect(phrase.some(m => m.macro === side)).toBe(true)
+    expect(phrase.some(m => m.look === side && m.open === 1)).toBe(true)
+  }
 })

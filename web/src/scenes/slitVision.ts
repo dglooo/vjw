@@ -1,9 +1,13 @@
 // SLIT VISION · VeeJay Wizard. One continuous print under the full-height stage mask.
+import { createTexture } from 'twgl.js'
 import { cam, camPts, pts } from '../camera/camera'
 import * as users from '../camera/users'
 import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { faceCutsBind } from './faceCutsMotion'
+import plateURL from './slitGaze.png'
+import gazeFS from './slitGaze.frag?raw'
+import { slitGazeMotion } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
 import { stageMask } from './stageMask'
@@ -18,22 +22,53 @@ export const slitVision: NativeDef = {
     { name: 'contour', type: 'float', min: 0, max: 1, default: .84 },
     { name: 'slits', label: 'slit width', type: 'float', min: 0, max: 1.55, default: 1 },
     { name: 'passage', label: 'circuit journey', type: 'float', min: 0, max: 1, default: 0, bindable: false },
+    { name: 'gaze', label: 'generated gaze', type: 'bool', default: false, bindable: false, fade: true },
     { name: 'eyeX', label: 'eye center X', type: 'float', group: 'manual framing', min: 0, max: 1, default: .5 },
     { name: 'eyeY', label: 'eye line Y', type: 'float', group: 'manual framing', min: 0, max: 1, default: .445 },
     { name: 'span', label: 'eye spacing', type: 'float', group: 'manual framing', min: .06, max: .45, default: .2 },
     ...Object.keys(faceCutsBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
   flash: ['cut', 'reply'], bind: faceCutsBind,
-  create(_gl, size) {
+  create(gl, size) {
     const out = fullscreenProgram(fs.replace('// STAGE_CHEVRON', stageChevron))
-    const release = users.usePoints(size ? 0 : users.FACE)
-    const motion = slitVisionMotion()
+    const portrait = fullscreenProgram(gazeFS.replace('// STAGE_CHEVRON', stageChevron))
+    const motion = slitVisionMotion(), glance = slitGazeMotion()
+    let release: (() => void) | undefined
+    let image: HTMLImageElement | undefined, plate: WebGLTexture | undefined
     return {
-      dispose: release,
+      dispose() {
+        release?.()
+        if (plate) gl.deleteTexture(plate)
+      },
       draw(f, v, _src, _s, blend) {
         const passage = blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
         const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage)
-        const live = !size && cam.live && cam.video && cam.h > 0 && cam.w > 0
+        const slits = size || stageMask.mode === 'Scene' ? +v.slits : 0
+        if (v.gaze) {
+          release?.()
+          release = undefined
+          // Only draw can upload. A late decode after disposal owns no GL resource.
+          if (!image) {
+            image = new Image()
+            image.src = plateURL
+          }
+          if (!plate && image.complete && image.naturalWidth) {
+            plate = createTexture(gl, { src: image, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
+          }
+          const gaze = glance(f.dt, f.sync.bpm, +v.drop)
+          if (plate) {
+            const pitch = gaze.mask === 'fine' ? .048 : gaze.mask === 'bars' ? .218 : 0
+            const gap = slits * (1 - gaze.open) * (1 + .08 * m.build)
+            portrait({
+              uPlate: plate, uRes: [f.width, f.height], uInk: v.ink,
+              uTime: m.time, uLook: gaze.look, uMacro: gaze.macro, uZoom: +v.zoom + m.breath,
+              uPrint: gaze.print, uContour: +v.contour, uGap: gap, uPitch: pitch, uBass: +v.bass,
+            })
+            return
+          }
+          // While loading or if the asset fails, show the circuit fallback, never a live frame.
+        } else if (!size) release ??= users.usePoints(users.FACE)
+        const live = !v.gaze && !size && cam.live && cam.video && cam.h > 0 && cam.w > 0
         const mirror = cam.xf[0] < 0
         const dx = live ? (mirror ? -1 : 1) * cam.h / cam.w : 1
         const lock = live && (users.need() & users.FACE) ? pts.face : undefined
@@ -50,7 +85,7 @@ export const slitVision: NativeDef = {
         const crop = eyeCrop(x, y, span, stage, dx * stage, cam.h, +v.zoom + m.breath, m.macro)
         out({
           uCam: cam.tex, uRef: cam.ref, uRes: [f.width, f.height], uCrop: crop,
-          uInk: v.ink, uSlits: size || stageMask.mode === 'Scene' ? +v.slits : 0, uContour: +v.contour,
+          uInk: v.ink, uSlits: slits, uContour: +v.contour,
           uTime: m.time, uSweep: m.sweep, uBuild: m.build, uOpen: m.open,
           uPrint: m.print, uWire: m.wire, uTracks: m.tracks, uFollow: follow,
           uPassage: passage, uReveal: m.reveal,
