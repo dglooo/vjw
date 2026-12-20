@@ -108,7 +108,7 @@ export function SceneAutomation({ fragment, locked, live, revise }: {
   const ramp = (target === 'scanlines' || target === 'vignette') && status && signal &&
     Math.abs(status.weights[target] - signal.value) > .01
   const length = track?.points.length ?? 0
-  return <div ref={editor} className="ap-editor" data-ap-live={!!active} aria-label="Автоматизация фрагмента">
+  return <div ref={editor} className="ap-editor" data-ap-monitor={!!active && locked} aria-label="Автоматизация фрагмента">
     <div className="ap-title"><strong>Автоматизация</strong>
       {active && <span data-ap-clock>{seconds(active.seconds * 1000)} с{active.held && ' · Конец · удержание'}</span>}
     </div>

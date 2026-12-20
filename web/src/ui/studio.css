@@ -449,7 +449,7 @@
 .ap-fields label { display: grid; gap: 3px; color: var(--quiet) }
 .ap-fields input { width: 82px }
 .studio .ap-tools :is(button,select), .studio .ap-fields :is(button,select,input) { min-height: 29px; padding: 4px 7px }
-.ap-editor[data-ap-live=true] :is(.ap-tools,.ap-fields) { display: none }
+.ap-editor[data-ap-monitor=true] :is(.ap-tools,.ap-fields) { display: none }
 .ap-state > span { color: var(--quiet) }
 .ap-state > strong { color: var(--accent) }
 .ap-editor p { margin: 4px 0 2px; font-size: 11px }
