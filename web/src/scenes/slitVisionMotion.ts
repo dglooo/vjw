@@ -3,7 +3,7 @@ import { smooth } from './flight'
 export function slitVisionMotion() {
   let time = 0, beat = 0, shift = 0, target = 0, dropAge = 10
   let drum = false, dropHigh = false
-  return (dt: number, bpm: number, cut: number, reply: number, build: number, drop: number, bass: number) => {
+  return (dt: number, bpm: number, cut: number, reply: number, build: number, drop: number, bass: number, layerTime = 0, passage = 0) => {
     dt = Math.min(.08, Math.max(0, dt))
     time += dt
     beat = (beat + dt * (bpm ? Math.min(200, Math.max(90, bpm)) / 60 : 1.35)) % 64
@@ -24,7 +24,21 @@ export function slitVisionMotion() {
     const print = Math.max(open, window(2, 11, 3), window(14, 20))
     const macro = window(9, 20, 3) * (beat < 32 ? 1 : -1)
     const sweep = .62 * Math.sin(time * 1.06) + .38 * Math.sin(shift)
-    return { time, open, tracks, wire, print, macro, sweep, build, breath: .025 * bass }
+    // GHOST CIRCUIT's TIME: the grille reaches its crown at 7.8 s every 12 s.
+    // Cross the clock wrap on the macro, then hand back to the fresh glyphs.
+    const elapsed = Math.max(0, layerTime - 7.4)
+    const age = elapsed % 12
+    const eyes = smooth(age / 1.7) * smooth((6.2 - age) / 1.55)
+    const rush = smooth(dropAge / .48) * smooth((3.3 - dropAge) / 1.2)
+    const reveal = Math.max(eyes, rush)
+    const tone = Math.max(smooth((age - 1.9) / 1.45) * smooth(7.2 - age), rush, open)
+    const side = Math.floor(elapsed / 12) % 2 ? -1 : 1
+    const close = side * smooth((age - 3.2) / 1.3) * smooth((6.3 - age) / 1.4)
+    return {
+      time, open, reveal, tracks: tracks * (1 - passage), wire: wire * (1 - passage),
+      print: print + (tone - print) * passage, macro: macro + (close - macro) * passage,
+      sweep, build, breath: .025 * bass,
+    }
   }
 }
 

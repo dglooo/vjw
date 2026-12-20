@@ -5,6 +5,7 @@ uniform vec2 uRes;
 uniform vec4 uCrop, uInk;
 uniform sampler2D uCam, uRef;
 uniform float uTime, uSlits, uContour, uSweep, uBuild, uOpen, uPrint, uWire, uTracks, uFollow;
+uniform float uPassage, uReveal;
 out vec4 outColor;
 
 float luma(vec2 uv) {
@@ -89,10 +90,17 @@ void main() {
   float edge = 1. - smoothstep(.55, 1.71, abs(d));
   float line = edge + .39 * exp(-abs(d) * .23);
   float mask = mix(1., smoothstep(-.8, .8, d), smoothstep(0., .045, uSlits));
-  float tracks = max(1. - uFollow, uTracks);
-  float wire = max(uWire, (1. - uFollow) * (.35 + .35 * sin(.95 * uTime)));
+  // Open the upright banks from the floor, centre first. The same wipe
+  // hands the image back to the real circuit layer from the wings.
+  float column = floor(p.x * 12.);
+  float delay = .46 * (1. - p.y) + .045 * abs(column - 5.5) + .09 * hash(vec2(column, 7.));
+  float wipe = smoothstep(delay, delay + .2, uReveal);
+  float back = uPassage * (1. - uFollow * wipe);
+  float tracks = max(max(1. - uFollow, uTracks), back);
+  float wire = max(uWire, (1. - uPassage) * (1. - uFollow) * (.35 + .35 * sin(.95 * uTime)));
   float value = 0.;
-  if (tracks < 1.) value = portrait(p) * mask;
+  // Keep portrait's fwidth in uniform control flow and skip it with the video hidden.
+  if (uFollow > 0. && uTracks < 1. && (uPassage < 1. || uReveal > 0.)) value = portrait(p) * mask;
   if (tracks > 0.) {
     vec2 uv = (p - .5) * vec2(uRes.x / uRes.y, 1.);
     float code = circuit(uv, 2.8) + .66 * circuit(uv.yx + .76, 1.3);
@@ -100,5 +108,6 @@ void main() {
   }
   value = mix(value, line, wire * smoothstep(0., .04, uSlits));
   vec3 ink = uInk.rgb * value + smoothstep(.84, 1.4, value) * .55;
-  outColor = vec4(ink * uInk.a, 1.);
+  // Faint traces still read if Journey is used alone or its backing is muted.
+  outColor = vec4(ink * uInk.a, mix(1., min(.2, value * .42), back));
 }

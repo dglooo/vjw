@@ -3,11 +3,12 @@
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from '../bind'
 import { checkScene } from '../check'
-import { parseScene } from '../doc'
+import { defaults, parseScene } from '../doc'
 import { catalog } from '../fx/catalog'
 import { splitToy } from '../fx/toy'
 import { finish } from '../gl/finish'
 import { boundStep } from '../gl/post'
+import { factory, factoryRefs, presetOf, savable } from '../presets'
 import { acidWeaveMotion } from './acidWeaveMotion'
 import { BUILTIN } from './builtin'
 import { vectorRushMotion } from './vectorRushMotion'
@@ -65,6 +66,24 @@ test('ACID WEAVE opens on a gated drop for four bars and visits the whole wall w
   expect(drop[135].open).toBe(1)
   expect(drop[150].open).toBeCloseTo(.5)
   expect(drop[164].open).toBe(0)
+})
+
+test('SLIT VISION opens on Journey above the original GHOST CIRCUIT and defaults to Eyes alone', () => {
+  const scene = BUILTIN.find(x => x.id === 'builtin:slit-vision')!
+  const ghost = BUILTIN.find(x => x.id === 'builtin:ghost-circuit')!
+  const [back, top] = scene.layers
+  expect(ghost.layers).toEqual([back])
+  expect(top).toMatchObject({ blend: 'normal', speed: back.speed, gen: { ref: 'native/slit-vision' } })
+  const def = catalog.get(top.gen.ref)!
+  const presets = factory(def.id), solo = defaults(def)
+  const now = { ...solo, ...top.gen.values }
+  expect(factoryRefs).not.toContain(def.id)
+  expect(presetOf(presets, now)?.name).toBe('Journey')
+  expect(presetOf(presets, solo)?.name).toBe('Eyes')
+  expect({ ...now, ...presets[1].values }).toEqual(solo)
+  expect(presets[0].values).not.toHaveProperty('eyeX')
+  const mine = { name: 'mine', values: savable(def, { ...now, contour: .2 }) }
+  expect(presetOf([...presets, mine], { ...now, ...mine.values })).toBe(mine)
 })
 
 test('GHOST CIRCUIT gates the kick and advances packets with bass and hats', () => {
