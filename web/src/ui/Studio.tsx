@@ -321,7 +321,7 @@ function Workspace({ close }: { close(): void }) {
           const title = set.name.trim() || 'Новый сет'
           ask({ copy: suggestName(sets, title === base?.name.trim() ? title + ' · копия' : title) })
         }}>Сохранить копию</button>
-        {dirty && !stale && <button disabled={locked || pending} onClick={() => choose(base)}>Сбросить</button>}
+        {dirty && !stale && <button disabled={locked || pending} onClick={() => choose(draft.base)}>Сбросить</button>}
       </>}
       {s.recording && <strong>● REC</strong>}
       <span className="st-tech">{s.bpm > 0 && Math.round(s.bpm) + ' BPM · '}{s.quality === '30' ? '30' : '60'} кадр/с</span>
