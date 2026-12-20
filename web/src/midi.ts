@@ -66,7 +66,7 @@ export const mappingsOf = (x: unknown): Mapping[] =>
 /** `store`: where the mappings live (library.ts: vjw.midi, mirrored and baked with the marks). `app`: the scene on
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
 export function createMidi(
-  store: { load(): unknown; save(maps: Mapping[]): void },
+  store: { load(): unknown; save(maps: Mapping[]): string | null | void; ready?(): boolean },
   app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string): void },
 ) {
   let state: MidiState = { on: false, inputs: [], learn: false, armed: null, maps: mappingsOf(store.load()), error: null }
@@ -77,7 +77,16 @@ export function createMidi(
     subs.forEach((cb) => cb())
   }
 
+  const ready = () => store.ready?.() ?? true
+  function save(maps: Mapping[]) {
+    if (!ready()) return
+    const error = store.save(maps)
+    if (error) set({ learn: false, armed: null, error })
+    else set({ maps, armed: null, error: null })
+  }
+
   function message(d: ArrayLike<number>) {
+    if (!ready()) return
     const m = parse(d)
     if (!m) return
     const ctl: Control = { kind: m.kind, ch: m.ch, num: m.num }
@@ -86,8 +95,7 @@ export function createMidi(
       if ((armed.kind === 'param') !== (m.kind === 'cc')) return // a knob for a slider, a pad for an action
       // one target per control and one control per target: learning either again moves it
       const maps = [...state.maps.filter((x) => !same(x.ctl, ctl) && targetId(x.target) !== targetId(armed)), { ctl, target: armed }]
-      set({ maps, armed: null })
-      return store.save(maps)
+      return save(maps)
     }
     const t = state.maps.find((x) => same(x.ctl, ctl))?.target
     if (t?.kind === 'key') app.key(t.code)
@@ -143,19 +151,18 @@ export function createMidi(
     },
     /** The store's mappings again (library.ts restores the dev mirror's after a browser data wipe, at load). */
     load: () => set({ maps: mappingsOf(store.load()) }),
-    setLearn: (learn: boolean) => set({ learn, armed: null }),
+    setLearn(learn: boolean) {
+      if (!learn || ready()) set({ learn, armed: null })
+    },
     /** Learn mode: `t` waits for the next control; the armed one again cancels. */
     arm(t: Target) {
-      if (state.learn) set({ armed: state.armed && targetId(state.armed) === targetId(t) ? null : t })
+      if (ready() && state.learn) set({ armed: state.armed && targetId(state.armed) === targetId(t) ? null : t })
     },
     remove(i: number) {
-      const maps = state.maps.filter((_, j) => j !== i)
-      set({ maps })
-      store.save(maps)
+      save(state.maps.filter((_, j) => j !== i))
     },
     clear() {
-      set({ maps: [] })
-      store.save([])
+      save([])
     },
     message,
   }

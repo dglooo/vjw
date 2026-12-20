@@ -28,7 +28,9 @@ node "$WT/scratchpad/studio-check/$step.mjs"
 
 Use integrated code in a disposable Vite root with its own /__marks, fresh Chrome profile and origin. Block real device access before boot, use synthetic ports and camera. Never contact the operator server or touch personal files. Use `$ROOT/docs/Studio-8.json` and `$ROOT/scratchpad/liveframes/slit-dual-drop-check/two.wav` read-only. Never commit audio or evidence.
 
-### §1 [ ] S1.1 · Readiness and safe writes
+### §1 [x] S1.1 · Readiness and safe writes
+
+Lead integrated 8770acf + cdce51c. Logs in scratchpad/studio/writer-red (5 negatives), writer-da2d5a2 (TS18046), writer-cdce51c (gates, exit 0, 1765 tests), writer-ui-1 (writer.mjs exit 0, first failure retained all references, retry succeeded).
 Invoke the `ponytail` skill (full) before writing code. Independent. ST-R §§1,4 and ST-D2 §3. Own `library.ts`, `ui/SetList.tsx`, `midi.ts`, `ui/Midi.tsx` and only necessary startup or arm guards in `app.ts`.
 
 Publish loading, ready or failed only through the library lifecycle. Wait for mirror, database, availability-aware parsing and MIDI reload. Distinguish first run from read failure. Guard writes, Learn, unbind and Start at UI and command boundaries. Show failure and reload in Russian. Never replay early input. Keep exit, ordinary playback and Stop.

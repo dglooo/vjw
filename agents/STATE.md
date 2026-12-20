@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 S1.1 verified** studio_writer cdce51c. Lint, typecheck, 1765 tests passed. writer-ui-1 exit 0, delayed hydration, local storage rejection during independent active performance retained identities and armed index, retry OK. API library.ready/status/loadError/validateSet agreed.
+- **2026-12-20 S1.2 branch ready** studio_director delivered 5b289b9 exact Take + preset guards, matching by path/ref/definition and preset identity. director-probe-dev2 in isolated Chrome passed. S1.1 cdce51c compile fix under lead gates, next serial merges.
+- **2026-12-20 S1 provisional** lead targeted 85 director, 69 storage/MIDI green. director-probe-dev2 on 5b289b9 verifies one winner + Stop. writer-da2d5a2 failed TS18046 after latest library change, integration aborted. Correction and full gates pending.
+- **2026-12-20 S1.1 RED** 8770acf + writer-red/test.diff. `npm test -- src/library.test.ts src/midi.test.ts -t ST-T` exit 1 including 3 premature actions and JSON throw. Separate isolated copy of 3 existing Sets (12 rows) prepared for compatibility rehearsal, signatures in scratchpad/studio/.
+- **2026-12-20 S1.2 RED** 8770acf + director-red/test.diff. Lead `npm test -- src/director.test.ts -t "Studio T10"` exit 1. Both pending-step-on-Stop and removed/restored jump target regressions reproduced, studio_director implementing fix.
+- **2026-12-20 S1.1/S1.2** studio_writer (Astra high) implementing readiness + transaction gates and studio_director (Astra high) implementing exact Take + effective preset identity. Worktrees from 8770acf independent. Lead runs gates and serial merges, writer then director.
 - **2026-12-20 ST-TC** COVERED per tests_studio.md §3 for R1–4, C1–9 and all six steps. No physical rig results. Proceed with two independent writers in separate worktrees, serial merges.
 - **2026-12-20 ST-P → ST-TC** Plan S1.1–S3.1 ready, first two disjoint. studio_matrix rechecking coverage. Plan names writer, director, program, studio-perf and studio probes.
 - **2026-12-20 ST-T → ST-P** Matrix T1–17 ready. studio_plan (Astra high) planning A from ST-D2. Lead to run functional/visual checks and all gates. Cross-check fixture timing for T4.
@@ -37,14 +43,20 @@
 - **2026-12-20 CP4/5** fx_pace motion-ui-1 sampled 16 looks, exit 0 at 3af53a4. Repeating completed probe with final timing assertions, then operator clip. At 3af53a4 live-geo-3 exit 0 (230 REC draws, p95 16.8 ms). live_return detector f4faf70 clean frozen copy live-compare running live-adopted corpus.
 - **2026-12-20 CP5** live_return (Astra high) started at 3af53a4. S5.1 only. Await early detector commit to rerun full calibration and archive. Ordinary remains default. Rechecking geometry at 3af53a4.
 - **2026-12-20 CP4** fx_pace 12fb484 had prefer-const and duplicate elapsed. Fixed in 60024c0 / be4de74. Lead targeted 36 tests, full gates exit 0 (1,753) live-motion-be4de74. Separate FX speed, mask pacing, intrinsic pattern locks. Rerun geometry, then motion. Next CP5.
-- **2026-12-20 CP3 Chrome** live_cue delivered isolated cue.mjs. At d881fb2 live-cue-ui-1 passed on 73 ms simulated line and actual WAV, no device calls. S6 to correct the existing top bar overlap at 1280/1024 and space cue readout. Demo Start-4.json added to docs.
-- **2026-12-20 CP3** live_cue a1a9f47 introduced the downbeat marker in transport. Heard-time, generation, seek and fractional Set counter logic. 108 targeted + 1,746 integrated tests, lint and tsc exit 0 in live-cue-a1a9f47. Isolated Chrome pending.
-- **2026-12-20 CP2 Chrome** launch probe live-set-2 at 0ecac10 passed via isolated Chrome. Copied Set 1 armed (64 bars), Start-4 advanced at 5.53 s and separate two-drop test advanced at 18.352 and 44.885 s. Demo file and active screenshot sent. CP3/4 in progress.
-- **2026-12-20 CP4** fx_pace (Astra high) implementing independent effect clock and intrinsic pattern control in work/live-motion at 0ecac10. Separate from live_cue. Geometry checks will be repeated.
-- **2026-12-20 LC-C2b/CP1** set_launch added pointer wake and enabled-state check to ignored probe. live-geo-2 exit 0 at 0ecac10 with fresh-track fix, REC 226 frames, p95 16.8 ms. Rerunning set.mjs. Next independent S4.1 at 0ecac10.
-- **2026-12-20 S3.1** live_cue (Astra high) at e86ac14 working on heard-clock CUE. hold_grid geometry.mjs verified an actual pin through a synthetic fade, Clean Drop, file-camera pixels and recorded audio. live-geo-1 exit 0, 227 REC draws p95 16.7 ms. Sent ru-hold screenshot. Integrating d6300c4 to avoid stale release on a fresh shot. live-set-1 was blocked by idle autohide with stationary pointer, set_launch correcting the probe.
 
 ## TAIL
+
+- **2026-12-20 CP3 Chrome** live_cue delivered isolated cue.mjs. At d881fb2 live-cue-ui-1 passed on 73 ms simulated line and actual WAV, no device calls. S6 to correct the existing top bar overlap at 1280/1024 and space cue readout. Demo Start-4.json added to docs.
+
+- **2026-12-20 CP3** live_cue a1a9f47 introduced the downbeat marker in transport. Heard-time, generation, seek and fractional Set counter logic. 108 targeted + 1,746 integrated tests, lint and tsc exit 0 in live-cue-a1a9f47. Isolated Chrome pending.
+
+- **2026-12-20 CP2 Chrome** launch probe live-set-2 at 0ecac10 passed via isolated Chrome. Copied Set 1 armed (64 bars), Start-4 advanced at 5.53 s and separate two-drop test advanced at 18.352 and 44.885 s. Demo file and active screenshot sent. CP3/4 in progress.
+
+- **2026-12-20 CP4** fx_pace (Astra high) implementing independent effect clock and intrinsic pattern control in work/live-motion at 0ecac10. Separate from live_cue. Geometry checks will be repeated.
+
+- **2026-12-20 LC-C2b/CP1** set_launch added pointer wake and enabled-state check to ignored probe. live-geo-2 exit 0 at 0ecac10 with fresh-track fix, REC 226 frames, p95 16.8 ms. Rerunning set.mjs. Next independent S4.1 at 0ecac10.
+
+- **2026-12-20 S3.1** live_cue (Astra high) at e86ac14 working on heard-clock CUE. hold_grid geometry.mjs verified an actual pin through a synthetic fade, Clean Drop, file-camera pixels and recorded audio. live-geo-1 exit 0, 227 REC draws p95 16.7 ms. Sent ru-hold screenshot. Integrating d6300c4 to avoid stale release on a fresh shot. live-set-1 was blocked by idle autohide with stationary pointer, set_launch correcting the probe.
 
 - **2026-12-20 CP1 gates** hold_grid corrected ramp restart on the second frame of the new shape (5053b51). Lead 43/43 targeted then d0c57a4 + 5053b51 lint/types/1,738 tests exit 0. Next browser evidence for both first steps, then exact CUE and effect timing.
 

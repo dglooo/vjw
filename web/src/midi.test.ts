@@ -289,3 +289,40 @@ describe("C7 '*': a look knob follows the vs3 scene on stage", () => {
     expect(calls.param).toEqual([...[0, 6, 7, 12, 0, 2, 12].map((v) => ['mirror', v]), ...[0, 4, 6].map((v) => ['lensStyle', v])])
   })
 })
+
+test('ST-T7–8 MIDI ignores early commands, failed Learn and unbind preserve dispatch until retry', () => {
+  let ready = false, error: string | null = 'quota', writes = 0
+  const keys: string[] = []
+  const midi = createMidi({
+    ready: () => ready,
+    load: () => [{ ctl: PAD36, target: { kind: 'key', code: 'KeyT' } }],
+    save: () => { writes++; return error },
+  }, { scene: () => '', layers: () => [], param() {}, key: code => keys.push(code) })
+  const maps = midi.get().maps
+  const note = [0x90, 36, 100]
+  const learn = () => {
+    midi.setLearn(true)
+    midi.arm({ kind: 'key', code: 'KeyA' })
+    midi.message(note)
+  }
+  learn()
+  midi.remove(0)
+  midi.clear()
+  expect(writes).toBe(0)
+  expect(keys).toEqual([])
+  expect(midi.get()).toMatchObject({ learn: false, armed: null })
+  ready = true
+  learn()
+  expect(midi.get()).toMatchObject({ learn: false, armed: null, error })
+  midi.remove(0)
+  midi.clear()
+  expect(midi.get().maps).toBe(maps)
+  expect(keys).toEqual([])
+  midi.message(note)
+  expect(keys).toEqual(['KeyT'])
+  error = null
+  learn()
+  expect(midi.get().error).toBeNull()
+  midi.message(note)
+  expect(keys).toEqual(['KeyT', 'KeyA'])
+})
