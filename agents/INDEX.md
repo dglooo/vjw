@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `thoughts/spec_studio.md` — Studio authoring, performance and MIDI requirements, 2026-12-20.
+
 - `agents/tester/test_report_live_controls.md` — Independent local LC-T1–12 AV review, 2026-12-20.
 - `docs/VeeJay-Live-RU.pdf` — Illustrated ten-page Russian live guide. Rehearse with docs/Start-4.json, 2026-12-20.
 

@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-20 Studio baseline** 86aec0d. Lead lint, typecheck and 1,760 tests exit 0 in scratchpad/studio/base. Isolated before/ set.mjs exit 0, 431 control draws p95 interval 16.8 ms and two WAV switches at 18.333 and 44.875 s. Sent 1280 reference. S1 interim live jumps are tied to exact cue objects. Do not reuse mutating library clicks when browsing.
+- **2026-12-20 Studio S1** studio_map (Sol high) mapping code and donors for R1–4, including preview and banked actions. Lead checking existing Set rehearsal, dev server, baseline and data safety.
+- **2026-12-20 Studio S0** User approved standalone Studio. R1–4 include scene selection, sequence authoring, explicit rehearsal, Set launch and 4×16 MIDI positions. Preserve current user data, no hardware calls in QA. Tier 3 software only. Baseline 86aec0d.
 - **2026-12-20 CLOSED — Live controls at d1202d7** local master tag live-controls-1. Stored operator records unchanged. Delivered M pin clip, Start-4, guide and analysis. lead harnesses and independent QA complete. Next when requested: separate Studio for arranging and auditioning scenes, then per-bank MIDI launches. Rehearse optional Return on a physical desk before wider use. Dev server localhost:5173. No remote push.
 - **2026-12-20 S6 PASS (local)** live_acceptance reviewed LC-T1–12 at d1202d7. No local blocker. LC-I1 gain/phase sensitivity and LC-I2 delayed native confirmations remain. live_russian guide rehearsal + print-only polish live-book-1 delivered after review of 10 pages. Stored both Russian PDFs and demo Set. Cold start and individual entry frames in hardening ledger.
 - **2026-12-20 S6** live_acceptance (Luna low) reviewing LC-T1–12 against recorded evidence. live-guide-5 passed at d1202d7 with 390/1024/1280 layout, warmup, mode reset, timer, actual drops and 10 pages. 2,687 draws p95 billed 1.9 ms, isolated transition frames 25.5/29.1 ms. Print-only polish next.
@@ -40,11 +43,14 @@
 - **2026-12-20 S2 tests** live_matrix (Luna low) owns independent matrix only. Baseline controls gates at 5ad87f9 exited 0. Lead will rehearse Start-4 in isolated Chrome before sending.
 - **2026-12-20 S2 PICK A rev 2** LC-SK2 closed C1–C6 at 5ad87f9. Extend current owners for control and playback hardening. No visual content or new scene, no new architecture spike. No user data overwrite. Conditional experiment R5 remains default-off. Lead live-a60 trial logged 21 Set entries, 16/20 ±350 ms. Next independent matrix and plan.
 - **2026-12-20 A revision** live_design added explicit dominant-branch, gate, replay, progress and pause decisions C1–C6. live_challenge independently rechecking. Trial CLI replay underway at 5ad87f9.
-- **2026-12-20 LC-SK** live_challenge requested C1–C6 about mask ownership in a fade, wall clock credits, CUE clock and visual edge routing. live_design revising. No spike requested. Baseline lint/types/1,727 tests and quiet Chrome exit 0 at 5ad87f9. Initial scratch-only prototype check.mjs a60 a30 original dj reaches 16/20 in both runs (+8/+11 strict), controls unchanged. Evidence live-trial-proto.
-- **2026-12-20 S2 review** live_design recommends A in existing owners. live_challenge (Astra high) reviewing R1–6 and evidence. Native comparison at 5ad87f9 is unchanged from af8272a. No runtime changes yet.
-- **2026-12-20 LC-R** live_map mapped ten new scenes, existing native/overlay split, default Set, sync and custom values. Confirmed B currently picks nearest beat only. After blind freeze, mix_native now testing an offline live-candidate prototype against same fixtures. 30 Hz base matched 5 strict / 8 wider.
 
 ## TAIL
+
+- **2026-12-20 LC-SK** live_challenge requested C1–C6 about mask ownership in a fade, wall clock credits, CUE clock and visual edge routing. live_design revising. No spike requested. Baseline lint/types/1,727 tests and quiet Chrome exit 0 at 5ad87f9. Initial scratch-only prototype check.mjs a60 a30 original dj reaches 16/20 in both runs (+8/+11 strict), controls unchanged. Evidence live-trial-proto.
+
+- **2026-12-20 S2 review** live_design recommends A in existing owners. live_challenge (Astra high) reviewing R1–6 and evidence. Native comparison at 5ad87f9 is unchanged from af8272a. No runtime changes yet.
+
+- **2026-12-20 LC-R** live_map mapped ten new scenes, existing native/overlay split, default Set, sync and custom values. Confirmed B currently picks nearest beat only. After blind freeze, mix_native now testing an offline live-candidate prototype against same fixtures. 30 Hz base matched 5 strict / 8 wider.
 
 - **2026-12-20 S2** live_design (Astra high) drafting R4–5 contracts from both completed DSP reports. UI design follows live_map. Added Studio plus controller entry to hardening ledger and authored a short four-bar tutorial Set in scratchpad/liveframes/live-ru/.
 
