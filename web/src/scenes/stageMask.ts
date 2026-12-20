@@ -46,7 +46,7 @@ export const stageMask = {
   get pattern() {
     return slitPatterns[stageShape(this.mode)]
   },
-  step(dt: number, bpm: number, drop: number, time: number, onsets: number[], cue?: Pick<Cue, 'mask' | 'stageFx'>) {
+  step(dt: number, bpm: number, drop: number, time: number, onsets: number[], cue?: Pick<Cue, 'mask' | 'stageFx'>, strength = 1) {
     requested = cue?.mask ?? this.manual
     const changed = requested !== admitted && (!!masks.hold || admitOnset(onsets, time))
     if (changed) admitted = requested
@@ -54,8 +54,9 @@ export const stageMask = {
 
     // A common fraction preserves the mix and limits both slopes through a retarget.
     const [scan, vignette] = this.weights
-    const ds = Number(cue?.stageFx === 'scanlines') - scan
-    const dv = Number(cue?.stageFx === 'vignette') - vignette
+    const target = strength > 0 ? Math.min(1, strength) : 0
+    const ds = (cue?.stageFx === 'scanlines' ? target : 0) - scan
+    const dv = (cue?.stageFx === 'vignette' ? target : 0) - vignette
     const distance = Math.max(Math.abs(ds), Math.abs(dv))
     if (distance) {
       const k = Math.min(1, Math.min(.05, Math.max(0, dt)) / distance)

@@ -9,6 +9,31 @@ afterEach(() => {
   for (let i = 0; i < 22; i++) mask.step(.05, 120, 0, i, [])
 })
 
+test('AP-T9 stage strength retargets and releases both axes through the shared ramp', () => {
+  const budget = [0, .1, .2]
+  function step(dt: number, stageFx: 'scanlines' | 'vignette', strength?: number) {
+    const [a, b] = mask.weights
+    mask.step(dt, 120, 0, .4, budget, { stageFx }, strength)
+    const [scan, edge] = mask.weights
+    const limit = Math.max(0, Math.min(.05, dt))
+    expect(Math.max(Math.abs(scan - a), Math.abs(edge - b))).toBeLessThanOrEqual(limit + 1e-12)
+    expect(Math.min(scan, edge)).toBeGreaterThanOrEqual(0)
+    expect(scan + edge).toBeLessThanOrEqual(1 + 1e-12)
+  }
+  for (let i = 0; i < 20; i++) step(1, 'scanlines')
+  expect(mask.weights).toEqual([1, 0])
+  for (let i = 0; i < 10; i++) step(.05, 'vignette')
+  for (const w of mask.weights) expect(w).toBeCloseTo(.5)
+  step(.05, 'vignette', 0)
+  for (const w of mask.weights) expect(w).toBeCloseTo(.45)
+  for (const dt of [-1, 0, .01, .03, .02, .05]) step(dt, 'scanlines', .7)
+  for (let i = 0; i < 20; i++) step(.05, 'vignette', .3)
+  expect(mask.weights).toEqual([0, .3])
+  for (let i = 0; i < 10; i++) step(.05, 'scanlines', 0)
+  expect(mask.weights).toEqual([0, 0])
+  expect(budget).toEqual([0, .1, .2])
+})
+
 test('T6 a full budget keeps both consumers on the admitted mode through a pending release', () => {
   const times = [0, .1]
   mask.step(.05, 120, 0, .2, times, { mask: 'Vertical' })
