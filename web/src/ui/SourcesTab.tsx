@@ -111,6 +111,7 @@ export function AudioMenu() {
   const s = useSyncExternalStore(settings.onChange, settings.get)
   const detected = useSyncExternalStore(store.subscribe, () => store.getSnapshot().style.detected)
   const scene = useSyncExternalStore(store.subscribe, () => store.getSnapshot().sceneGenre)
+  const trial = useSyncExternalStore(store.subscribe, () => store.getSnapshot().liveReturn)
   return (
     <>
       <Seg label="Analyser" hint={ANALYSER_HINT} value={s.analyser} options={ANALYSERS} set={(analyser) => settings.patch({ analyser })} />
@@ -122,6 +123,13 @@ export function AudioMenu() {
             value={s.pick ?? 'auto'}
             options={[['auto', scene ? `scene: ${scene}` : s.auto && detected ? `auto · ${detected}` : 'auto'], ...(Object.keys(PRESETS) as PresetId[]).map((id) => [id, id] as const)]}
             set={pickGenre}
+          />
+          <Seg
+            label="Дроп"
+            hint="Возврат баса и ударных может запустить акцент и переход в сете. После перезагрузки включится обычный режим."
+            value={trial ? 'return' : 'native'}
+            options={[['native', 'Обычный'], ['return', 'Возврат (тест)']]}
+            set={v => store.patch({ liveReturn: v === 'return' })}
           />
           <Seg
             label="Sensitivity"

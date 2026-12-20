@@ -1,5 +1,6 @@
 // The rAF loop (Variant A): read (a) → drain (b) → (c) phase → director → engine.render. Per-frame data never goes
 // through React: the store hears about scene and lock changes, and gets the badge and the BPM at most 4×/s.
+import { createLiveRoute } from './audio/liveReturn'
 import { createArrangement, dropKick, shouldCut, SILENT_RMS, type ArrangeOut } from './audio/arrange'
 import { createDonor, mixStep, type DonorIn } from './audio/donor'
 import { BAND_COUNT, createEnergy, rms } from './audio/energy'
@@ -540,6 +541,10 @@ const style = createStyle()
 // S5.3: the arrangement detector (build/drop/heat) runs every frame; its output drives the post pass, the frame's
 // heat speed, and the drop cut. `dropAt` = seconds since the last confident drop (-Infinity = none yet).
 const arrangement = createArrangement()
+let trial: ReturnType<typeof createLiveRoute> | undefined
+settings.onChange(() => {
+  if (settings.get().analyser === 'off') trial?.reset()
+})
 let arrangeOut: ArrangeOut = { build: 0, drop: 0, heat: 0, energy: 0, sparse: false, fired: null, confirmed: null }
 let dropAt = -Infinity
 // dsp_phrase_grid_2026-12-13: the last fire's kick on f.time's clock, bar 1 of its square (R1 sets the downbeat there,
@@ -587,10 +592,12 @@ export function markCue() {
 }
 
 store.subscribe(() => {
-  const next = store.getSnapshot().source
+  const { source: next, liveReturn } = store.getSnapshot()
+  if (liveReturn !== !!trial) trial = liveReturn ? createLiveRoute() : undefined
   if (next === source) return
   source = next
   generation++
+  trial?.reset()
   changedAt = performance.now()
   liveStart = next?.kind === 'device' ? heard() : 0
   resuming = next?.kind === 'file' ? pending() : null
@@ -602,11 +609,13 @@ ctx.addEventListener('statechange', status)
 player.addEventListener('loadeddata', status)
 player.addEventListener('pause', e => {
   if (source?.kind !== 'file' || !player.paused || e.timeStamp < changedAt) return
+  trial?.reset()
   resuming = pending()
   resetCue()
 })
 player.addEventListener('seeking', e => {
   if (source?.kind !== 'file' || e.timeStamp < changedAt) return
+  trial?.reset()
   seeking = pending()
   resetCue()
 })
@@ -624,6 +633,7 @@ player.addEventListener('play', e => {
 player.addEventListener('seeked', e => {
   if (player.seeking || e.timeStamp < changedAt || !regrid(seeking)) return
   seeking = null
+  trial?.reset()
   arrangement.seek(performance.now() / 1000)
   intro.seek()
   director.intro(null)
@@ -692,13 +702,15 @@ function frame(now: number) {
   f.audioNow = heard() // the onsets' clock: a line-in onset's age runs from its capture, not from the output's lag
   f.onsets = drain(onsetQueue)
   f.lastOnset = f.onsets.at(-1) ?? f.lastOnset
-  let kickThisFrame = false
+  const route = trial && !off && source && (source.kind !== 'file' || (!player.paused && !player.seeking)) ? trial : null
+  let kickThisFrame = false, otherHit = false
   for (const h of drain(hitQueue)) {
     features.hit(h)
     history.hit(h.drum)
     if (DEBUG) hits[h.drum]++
     hits8.push(h) // S4.3: the classifier's 8 s kick/hat window (newest last)
     if (h.drum === 'kick') kickThisFrame = true // S5.3: a kick was drained this frame
+    else if (route) otherHit = true
   }
   // S2.4: work the feat batches through every hop up to the heard time (a file's audioNow, line-in the newest) before
   // fill() reads the sustained sources and the u:* bands.
@@ -723,7 +735,8 @@ function frame(now: number) {
   let high = 0
   for (let i = highStart; i < BAND_COUNT; i++) high += eb[i]
   arrangeOut = arrangement.update({ low: PRESETS[song].low === 'sub' ? features.raw.sub : features.raw.sub + features.raw.reese, high, total: frameRms, kick: kickThisFrame, beat: f.sync.confidence >= 0.3 ? f.sync.beat : null, cuts: cutsOn(PRESETS[song], tempo.free()), now: f.time })
-  const eligibleFire = !off && arrangeOut.fired !== null
+  const liveDrop = route?.update(f.time, kickThisFrame, otherHit, eb[0] + eb[5], frameRms, high, arrangeOut.fired !== null, arrangeOut.drop)
+  const eligibleFire = trial ? !!liveDrop?.event : !off && arrangeOut.fired !== null
   if (arrangeOut.fired !== null) {
     director.fired(f.time) // the preset autopilot leaves the drop its bar, cut or not
     // R1: the drop's kick is the downbeat (as B; on a grid at the arrangement's lock, ≥ .3), before this frame's phase
@@ -862,6 +875,7 @@ function frame(now: number) {
   // the analysis screen's frame: the detectors as they read it, before the user's gain and mute and Off (a file's own
   // clock while it plays: the overview); ⚡ as the previous render's budget left it
   history.frame(f.time, src, f.sync, arrangeOut, flashOnsets, store.getSnapshot().source?.kind === 'file' && !player.paused ? player : null)
+  if (liveDrop) src.drop = liveDrop.level
   gain(src, st) // the Sources tab's gain and mute, on every source once all are in, before anything reads them; off: all 0
   apply(rx, src) // S3.2 funnel 1 (reactions.ts): the muted reactions' sources × their g, after gain() so both multiply; at rest it writes nothing
   const styled = restyle(src, rmFrom, rmTo, rmW, styledOut) // after gain(): the built-ins read the muted sources too
@@ -891,7 +905,8 @@ function frame(now: number) {
   }
   const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze && !l.gen.values.gazeMode)
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
-  stageMask.step(wallDt, fs.sync.bpm, src.drop, f.time, flashOnsets, currentCue?.suspended ? undefined : currentCue?.of)
+  fs.dropTarget = trial ? (liveDrop?.permit && src.drop > 0 ? id : null) : undefined
+  stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, currentCue?.suspended ? undefined : currentCue?.of)
   render(shot, fs, src, styled, post) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {

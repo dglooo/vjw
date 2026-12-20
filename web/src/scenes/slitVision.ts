@@ -60,10 +60,13 @@ export const slitVision: NativeDef = {
         const passage = !generated && blend === 'normal' ? Math.min(1, Math.max(0, +v.passage)) : 0
         if (!size && !passage) fx.drawing = undefined // Eyes and Gaze fully cover the circuit layer
         const duration = size ? 1 : masks.duration
-        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, f.time, passage, f.maskDt, duration)
+        // One frame authorizes both the bound score and the raw Phaser path.
+        const drop = f.dropTarget === null ? 0 : +v.drop
+        const raw = f.dropTarget === null ? 0 : s?.drop ?? 0
+        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, drop, +v.bass, f.time, passage, f.maskDt, duration)
         const slits = +v.slits
         const clean = v.gazeMode === 3
-        const phase = phaser(f.audioNow, f.sync.bpm, s?.drop ?? 0, !!generated && (v.gazeMode === 2 || clean), duration, f.fxRate)
+        const phase = phaser(f.audioNow, f.sync.bpm, raw, !!generated && (v.gazeMode === 2 || clean), duration, f.fxRate)
         const photo = clean && phase ? cleanPlateMix(phase.beat) : -1
         if (generated) {
           release?.()
@@ -79,10 +82,10 @@ export const slitVision: NativeDef = {
                 : null)
             }
           }
-          const normal = glance(f.dt, f.sync.bpm, +v.drop, f.maskDt, duration)
+          const normal = glance(f.dt, f.sync.bpm, drop, f.maskDt, duration)
           const gaze = phase ?? normal
           // A tile or an edited binding alone cannot advance the stage portrait.
-          if (!size && !v.gazeMode && gaze.trigger && s && s.drop > .25) stepGaze('drop')
+          if (!size && !v.gazeMode && gaze.trigger && raw > .25) stepGaze('drop')
           const face = size || v.gazeMode ? 0 : store.getSnapshot().gazeFace
           const plate = v.gazeMode ? plates[0] : plates[face] ?? plates[0] ?? plates[1]
           if (plate) {

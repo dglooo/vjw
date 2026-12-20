@@ -263,7 +263,7 @@ export function createWorld(stage: Stage, initial: WorldSpec, afterDecode: (work
     if (disposed) return
     let uSrc: WebGLTexture | undefined
     try {
-      uSrc = drawFrame(f, sources?.bass ?? 0, sources?.drop ?? 0)
+      uSrc = drawFrame(f, sources?.bass ?? 0, f.dropTarget === null ? 0 : sources?.drop ?? 0)
     } catch (error) {
       if (stage.gl.isContextLost()) return
       throw error

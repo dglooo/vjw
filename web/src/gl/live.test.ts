@@ -12,6 +12,8 @@ import { beatClock, motion, Pattern } from '../scenes/liveMotion'
 import { liveMasks, wall } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
 import { docs, live } from './live'
+import { catalog } from '../fx/catalog'
+import { slitVisionII } from '../scenes/slitVision'
 
 /** A stub WebGL2 (an enum reads 0, a call does nothing); R.u: the uniforms of each twgl setUniforms since the last reset. */
 const R = vi.hoisted(() => {
@@ -147,5 +149,42 @@ test('LC-T1/2 only a visible look offers a pattern. Tiles cannot take over. Exit
   } finally {
     motion.present(undefined, undefined, false)
     motion.drawing = undefined
+  }
+})
+
+test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend the same permit', () => {
+  const image = globalThis.Image
+  globalThis.Image = class { complete = true; naturalWidth = 1 } as unknown as typeof Image
+  catalog.set(slitVisionII.id, slitVisionII)
+  const ids = ['u:out', 'u:in', 'u:replacement', 'u:muted', 'u:ordinary']
+  const scenes = ids.map(id => {
+    const gen = { ref: slitVisionII.id, bind: { drop: b('drop') } }
+    docs.set(id, { v: 1, id, name: id, star: false, layers: [{ gen, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] })
+    return live(id)
+  })
+  const draw = (index: number, time: number, drop: number, dropTarget?: string | null) => {
+    R.u.length = 0
+    const scene = scenes[index]
+    const f = { time, dt: 1 / 60, onsets: [], sync: { bpm: 120, beat: time * 2 }, audioNow: time, dropTarget } as unknown as FrameInput
+    scene.render(f, { drop }, { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+    const phase = R.u.find(u => 'uPhoto' in u)?.uPhase as number[]
+    return [scene.read({ layer: 0, node: 'gen' }, 'drop'), phase[1]]
+  }
+  try {
+    expect(draw(0, 1, .56, ids[1])).toEqual([0, 16])
+    expect(draw(1, 1, .56, ids[1])).toEqual([.56, 0])
+    expect(draw(1, 1.5, .4, null)).toEqual([.4, 1])
+    expect(draw(2, 1.7, .28, null)).toEqual([0, 16])
+    expect(draw(3, 1, 0, null)).toEqual([0, 16])
+    expect(draw(3, 1.5, .4, null)).toEqual([0, 16]) // unmuted on the tail
+    expect(draw(1, 8.7, .8, ids[1])[1]).toBeCloseTo(15.4) // busy
+    expect(draw(1, 9, .6, null)[1]).toBe(16)
+    expect(draw(1, 9.1, .55, null)[1]).toBe(16)
+    expect(draw(4, 1.7, .28)).toEqual([.28, 0]) // ordinary remains level-driven
+  } finally {
+    for (const scene of scenes) scene.dispose()
+    for (const id of ids) docs.delete(id)
+    catalog.delete(slitVisionII.id)
+    globalThis.Image = image
   }
 })

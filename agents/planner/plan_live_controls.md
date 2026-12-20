@@ -39,7 +39,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - In app.ts, audio/sync.ts, director.ts and ui/Bpm.tsx with live transport entry implement design §5. Capture heard time once with audible position, generation and transport revision. Show marker, count, unset BPM and disabled reasons. Keep BPM lock, nudge and slope corrections. Reject stale callbacks and phase rewrites. Release on B/Tap, reset, pause, seek, stop or replacement. No persistence, kick or seek.
 - Vitest audio/sync.test.ts and director.test.ts exercise unresolved period, true file crossings, pending line, fade, Hold, fallback acquisition, preset cursor and trust age. Preserve fractional progress except on CUE. At 120 BPM after 185.75 of 186 bars require four more beats. Run cue.mjs through LC-T9 with paused and replaced sources, keyboard and simulated live clock. No re-entry or burst.
 
-### §4 [ ] S4.1 · Effect pacing and intrinsic geometry · after §1 · LC-T1,2,9,10
+### §4 [x] S4.1 · Effect pacing and intrinsic geometry · after §1 · LC-T1,2,9,10
 Invoke the `ponytail` skill (full) before writing code.
 - In gl/live.ts and ui/Overlay.tsx route local accumulated deltas to motion owners in design §3, research §§1–2. Add ¼–2× FX and reset. Separate Ghost grille/banks, Split aperture, TYPE pages and CHROMA selector from continuing effects. Release content pin on look exit only. Keep Phaser heard deltas separate, actual pose times, busy windows, face selection, safety, presets and Set clock unchanged.
 - Vitest gl/live.test.ts and affected motion tests cover phase continuity, entry/exit clamps and default parity. Run motion.mjs across all listed looks including Echo Skin, Dead Signal, Infernal Echo and Galaxy Trip V3. Check independent rates while held and released, static stage FX and 1× frame gaps. Repeat geometry.mjs and cue.mjs when integrated.
@@ -50,9 +50,13 @@ Invoke the `ponytail` skill (full) before writing code.
 - Vitest audio/liveReturn.test.ts and gl/live.test.ts cover silent, steady and gain-only input, native tie priority, 2 s coalescing, seek/source/mode/analysis invalidation and a single incoming raw/bound permit per generation/event, spent even on veto. Keep visual-only edges separate. Test scene replacement at +0.7 s and muted/busy tails. Run return.mjs and §7 replay. Log raw, accepted, bound, start, cue and admitted pixels separately.
 - Require added matches, no baseline losses, new marked negatives or hard-negative advances, identical repeats and billed p95 ≤5 ms. Inspect hot gain and phase sensitivity explicitly. If unsafe or inconclusive keep the experiment isolated, omit selectable routing and document the failed condition. Ordinary stays default and immediate rollback.
 
+### §6a [ ] S6.0 · Russian editor controls · LC-T3,4
+Invoke the `ponytail` skill (full) before writing code.
+- Keep the existing scene editor usable alongside the live bar. Localize Panel, Clips, Presets, MIDI, their titles, accessible names, categories and explanation strings. Preserve proper names, runtime keys, user text and the original binding contract. Verify actual clicks, legacy values and narrow panels in editor.mjs. This independent presentation step can run alongside §5. It never touches analysis, live bar or app owners. The separate Studio and new assignments remain deferred.
+
 ### §6 [ ] S6.1 · Russian live surface and guide · final integration · LC-T2,3,4,9,12
 Invoke the `ponytail` skill (full) before writing code.
-- Audit ui/{Overlay,SetList,Autopilot,Bpm,CameraFrame}.tsx, ui/bar.ts, app.ts warnings and web/index.html language. Finish Safe Start explanation, active blockers, accessible titles and Russian text. Preserve proper names, schema and keys. Extend director.test.ts only for changed status logic.
+- Audit ui/{Overlay,SetList,Autopilot,Bpm,CameraFrame,SourcesTab,Analysis}.tsx, ui/bar.ts, app.ts warnings and web/index.html language. Finish Safe Start explanation, active blockers, accessible titles and Russian text. Preserve proper names, schema and keys. Extend director.test.ts only for changed status logic. Check 1024 and 1280 wide with a running Set and active source to catch toolbar collisions.
 - Run guide.mjs for Russian UI audit and isolated captures. Produce OUT/Live-RU.pdf with readable Cyrillic, «Кадр камеры», «Маска сцены», «Сет», launch, timing, pin/release, seek/CUE, stuck row recovery, two real drops and Start-4.json. Verify every click path, page and label against actual available modes. Lead rehearses before delivery. Operator reviews the guide and look.
 
 ## §7 Runner contract
@@ -76,6 +80,12 @@ Invoke the `ponytail` skill (full) before writing code.
 | S7 user | N/A | lead | Control extension with no new scene. Hardware rehearsal and subjective assessment remain separate. | — |
 
 ## §8 Lead record
+
+- S5.1 product e4fb9bb on 3af53a4. live-return-early ran 14 targeted tests and tsc. live-return-e4fb9bb ran lint, tsc and 1,760 tests, exit 0. Trial selection remains session-only and returns to Ordinary on reload.
+
+- S5.1 core f4faf70 in clean detached live-compare. Run §7 trial with SIDECAR=web/src/audio/liveReturn.ts, folders live-adopted-{60,30,low,hot,clip,60-repeat,30-repeat,archive}. All exits 0. The complete tracks excluding timing match both repeats and the calibrated prototype at both cadences, verified with jq -S and diff. ±350 ms 60 Hz raw 8/20 to 16/20 Set, 30 Hz 5/20 to 16/20, both 3/3 first with 5 unmatched and 0/17 negative. One ambiguous overlap at 60 Hz. Wider native 8/20 to 16/20 both. Hot and clip lose one first return (15/20). Mean detector plus hit lookup 0.070–0.101 µs/frame in Node at 60 Hz. Archives 19 and 5 unchanged counts respectively 32/49+21, 4/9+2. Calibration labels are structural proxies. See audio_mixes_trial.md §§2–3 for offsets and limitations.
+
+- live-geo-3 at 3af53a4 exit 0 after combining CUE and FX motion. REC 230 draws, p95 interval 16.8 ms, 3.81 s audio. live-motion-ui-1 covered 16 looks, then UI-2 caught two late Gaze frames in its first second against LC-T2. The initial compiling flag was null before warm-up. live-motion-ui-3 captured startup separately (262 draws, two late, max gap 166.65 ms). After actual compilation and 120 regular draws, the unchanged zero-late gate passed on 352 normal-rate samples with p95 interval 16.8 ms, billed p95 4.44 ms, maximum three onsets/s. live-pinclip-1 captured 932 REC draws p95 interval 16.7 ms. M latched a chevron at 17.334 s, drop and portrait fired at 18.347 s, look spanned −1 to +1, M released at 22.676 s. H.264 720p60 + AAC, 15.50 s, delivered.
 
 - S4.1 on 36ad04c + be4de74. Initial live-motion-12fb484 lint failed prefer-const. motion-target-12fb484 found the duplicate elapsed in the slit effect. After 60024c0 and be4de74 the same five files passed 36 tests in motion-target-be4de74. live-motion-be4de74 passed lint, tsc and 1,753 tests.
 

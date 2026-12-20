@@ -763,6 +763,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.layerTime = l.layerTime
       fl.fxRate = own ? 1 : motion.rate
       fl.maskPaid = paidDrops.has(n.u)
+      if (f.dropTarget !== undefined && (own || f.dropTarget !== id)) fl.dropTarget = null
       fl.width = dst.width
       fl.height = dst.height
       fl.hdr = !!post
@@ -916,10 +917,12 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const pace = own ? 1 : motion.rate
       if (f.sync) fxBeat = advance(synValue('syn_BeatTime', f.sync.beat, s, w), pace)
       glideFrame(gliding, f.time, write) // before the bindings: a bound input's binding still drives it (the glide moves its rest)
+      const spent = f.dropTarget !== undefined && (own || f.dropTarget !== id)
       paidDrops.clear()
       for (const x of bound) {
         const rising = x.name === 'drop' && x.flash && x.flash.prev < .5
-        const y = boundStep(x, s, w, onsets, f.dt, f.time, analysis.off) // ours / donor crossfade, the flash gate last
+        const ceiling = spent && x.b.source === 'drop' && !x.b.clock ? x.y ?? 0 : Infinity
+        const y = boundStep(x, s, w, onsets, f.dt, f.time, analysis.off, ceiling) // ours / donor crossfade, the flash gate last
         if (rising && y >= .5) paidDrops.add(x.u)
         x.y = y
         if (x.i >= 0) (x.u[x.name] as number[])[x.i] = y

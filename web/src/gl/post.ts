@@ -74,13 +74,15 @@ export interface Chain { b: Binding; state: BindState }
  *  the value is ours, bit for bit. `off` (bind.ts analysis): the binding is bypassed: `rest`, the input's stored value,
  *  and 0 for a ⚡ one; its states hold for the turn back on, a ⚡ one's `prev` apart: Off clears it (F-OFF), so the return
  *  needs a counted onset. */
-export function boundStep(x: Chain & { donor?: Chain; flash?: FlashState; rest?: number }, s: Sources, w: number, onsets: number[], dt: number, t: number, off = false): number {
+export function boundStep(x: Chain & { donor?: Chain; flash?: FlashState; rest?: number }, s: Sources, w: number, onsets: number[], dt: number, t: number, off = false, ceiling = Infinity): number {
   if (off) return x.flash ? (x.flash.prev = 0) : (x.rest ?? 0)
   let y = evaluate(x.b, s, x.state, dt)
   if (x.donor) {
     const yd = evaluate(x.donor.b, s, x.donor.state, dt)
     if (w > 0) y += (yd - y) * w
   }
+  // A spent live drop can keep decaying but cannot buy another flash or start.
+  if (ceiling !== Infinity) y = Math.min(ceiling, y)
   return x.flash ? flashGate(y, x.flash, onsets, t, x.donor && w > 0 ? DONOR_WCAG : WCAG) : y
 }
 
