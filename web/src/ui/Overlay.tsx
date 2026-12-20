@@ -388,13 +388,14 @@ export function Overlay() {
           <Pop
             id="pop-mask"
             className={mask === 'Scene' ? 'tool' : 'tool on'}
-            title={`Mask · ${mask}`}
+            title={s.setMask ? `${s.setMask} · Live default ${mask}` : `Mask · ${mask}`}
             label={<>
               <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13 5 3l3 8 3-8 4 10M5 13l1-2m5 2-1-2" /></svg>
               <span className="label">Mask</span>
             </>}
           >
-            <h3>Stage mask</h3>
+            <h3>Live default · {mask}</h3>
+            {s.setMask && <p>{s.setMask}</p>}
             {maskModes.map(mode => (
               <button key={mode} aria-pressed={mask === mode} onClick={e => {
                 stageMask.mode = mode
