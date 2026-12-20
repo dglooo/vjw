@@ -31,42 +31,9 @@
     {"NAME": "walls_texture", "TYPE": "slider", "DEFAULT": 0.0}
   ]
 }*/
-#define MAX_ITER 70
-#define script_time (syn_BeatTime*0.25) // VJW: the bar count (script.js: a BPM / 4 counter)
-
-float cameraZ = fly_in_out + script_bass_time*1.0;
-
-float lengthRep = 1500.0;
-
-vec3 palette( in float t)
-{
-vec3 a = vec3(0.600, 0.500, 0.500);
-vec3 b = vec3(1.000, 0.500, 0.500);
-vec3 c = vec3(0.500, 0.690, 0.750);
-vec3 d = vec3(0.500, 0.500, 0.500);
-  
-    return a + b*cos( 6.28318*(c*t+d) );
-}
-
-vec3 filter_() {
-  vec2 delta = 1. / RENDERSIZE;
-  
-  vec3 val = texture(backbuffer, _uv).xyz;
-
-
-  vec3 l = texture(backbuffer, _uv + vec2(0., delta.y)).xyz;
-  vec3 r = texture(backbuffer, _uv - vec2(0., delta.y)).xyz;
-  vec3 u = texture(backbuffer, _uv + vec2(delta.x, 0.)).xyz;
-  vec3 d = texture(backbuffer, _uv - vec2(delta.x, 0.)).xyz;
-
-  vec3 n = vec3(_rand(_uvc+fract(TIME))) - 0.5;
-  
-  vec3 bloom = max(val, max(max(l, r), max( u, d)));
-  bloom = bloom  + l + r + u + d;
-  bloom /= 5.; // orlando;
-  return bloom + n/9.;
-
-}
+// VJW 2026-12-21: keep the donor's flight clocks and two passes. Intersect
+// thick annular rotors directly instead of accumulating 1/d along a march.
+#define script_time (syn_BeatTime*0.25)
 
 vec3 rotateX(vec3 p, float angle)
 {
@@ -82,337 +49,117 @@ vec3 rotateY(vec3 p, float angle)
     return vec3(c*p.x-s*p.z, p.y, s*p.x+c*p.z);
 }
 
-vec3 rotateZ(vec3 p, float angle)
-{
-    float c = cos(angle);
-    float s = sin(angle);
-    return vec3(c*p.x+s*p.y, -s*p.x+c*p.y, p.z);
+float groove(float x, float width, float aa) {
+  return 1.0 - smoothstep(width - aa, width + aa, abs(x));
 }
-
-mat3 rotationMatrix(vec3 axis, float angle) {
-    float s = sin(angle);
-    float c = cos(angle);
-    float oc = 1.0 - c;
-    
-    return mat3(oc * axis.x * axis.x + c,           oc * axis.x * axis.y - axis.z * s,  oc * axis.z * axis.x + axis.y * s,
-                oc * axis.x * axis.y + axis.z * s,  oc * axis.y * axis.y + c,           oc * axis.y * axis.z - axis.x * s,
-                oc * axis.z * axis.x - axis.y * s,  oc * axis.y * axis.z + axis.x * s,  oc * axis.z * axis.z + c);
-}
-
-vec3 opRep( vec3 p, vec3 c )
-{
-    vec3 q = mod(p, c) - 0.5 * c;
-    
-    return q;
-}
-
-float sdCappedCylinder( vec3 p, vec2 h )
-{
-  vec2 d = abs(vec2(length(p.xz),p.y)) - h;
-  return min(max(d.x,d.y),0.0) + length(max(d,0.0));
-}
-
-float opS( float d1, float d2 )
-{
-    return max(-d1,d2);
-}
-
-float sdCylinder( vec3 p, vec3 c )
-{
-  return length(p.xz-c.xy)-c.z;
-}
-
-float hex(vec3 p, vec2 h) {
-  vec3 q = abs(p);
-  return max(q.z-h.y, max((q.x*0.866025+q.y*0.5),q.y) - h.x);
-}
-
-float sdTriPrism( vec3 p, vec2 h )
-{
-    vec3 q = abs(p);
-    return max(q.z-h.y,max(q.x*0.866025+p.y*0.5,-p.y)-h.x*0.5);
-}
-vec2 polar(vec2 c) {
-  return vec2(atan(c.y, c.x), length(c));
-}
-vec2 cart(vec2 p) {
-  return p.y * vec2(cos(p.x), sin(p.x));
-}
-
-// polynomial smooth min (k = 0.1);
-float smin( float a, float b, float k )
-{
-    float h = clamp( 0.5+0.5*(b-a)/k, 0.0, 1.0 );
-    return mix( b, a, h ) - k*h*(1.0-h);
-}
-
-float sdSphere( vec3 p, float s )
-{
-  return length(p)-s;
-}
-
-float impulse( float k, float x )
-{
-    float h = k*x;
-    return h*exp(1.0-h);
-}  
-
-float cubicPulse( float c, float w, float x )
-{
-    x = abs(x - c);
-    if( x>w ) return 0.0;
-    x /= w;
-    return 1.0 - x*x*(3.0-2.0*x);
-}
-
-vec3 DE(vec3 pos) {
-  float dist = 10000.0;
-  float obj = 0.0;
-
-  vec3 staticPos = vec3(pos.xy, pos.z-cameraZ);
-
-  pos.y -= 10.0*_pulse(staticPos.z*0.1, (1.0-wave_pulse)*10.0, 4.0)*sqrt(wave_pulse);
-
-  //Corridor
-  vec3 corridorPos = pos;
-  corridorPos.xy = _rotate(corridorPos.xy, corridorPos.z*2.0*PI/30.0);
-  float corridor = 15.0 - abs(corridorPos.y);
-
-  if (undulating > 0.5){
-    corridor -= (0.5+0.4*sin(pos.z*0.05+script_time*PI))*10.0;
-  }
-
-  dist = min(corridor, dist);
-
-  // //COLUMNS!
-  vec3 columnPos = pos;
-
-  float columns = 1000.0;
-  vec3 columnPos2 = pos;
-
-  if (many_beams>0.5){
-    columnPos = rotateZ(pos, 0.1);
-    columnPos.y += cubicPulse(30.0+20.0*sin(syn_BassTime*0.25), 10.0, staticPos.z)*4.0*syn_BassLevel;
-    columnPos = opRep(columnPos, vec3(2.5-syn_HighPresence*1.0,10.0,20.0));
-    columnPos = rotateZ(columnPos, columnPos.z*0.1);
-    columns = sdTriPrism(columnPos, vec2(0.1+0.4*syn_HighHits, 100.0));
-  } else {
-    columnPos2 = rotateZ(columnPos2, 0.1);
-    columnPos2 = opRep(columnPos2, vec3(5.0,20.0,20.0));
-    columns = sdTriPrism(columnPos2+vec3(0.0,0.0,sin(pos.z*0.1)*10.0), vec2(0.0, 100.0));
-    // columns = mix(1000, columns, columns_on);
-
-  }
-    // dist = smin(dist, columns, 5.0);
-  // } else {
-  //   columns = mix(1000, columns, columns_on);
-    // columns = mix(1.0, columns, columns_on);
-    dist = mix(smin(dist, columns, 1.5+syn_Presence*3.5), dist, 1.0-beams_on);
-
-
-
-  // }
-
-  ////Sphere
-  // vec3 sphereLightPos = staticPos + vec3(sin(TIME),cos(TIME),-5.0);
-
-  // float sphereLight = sdSphere(sphereLightPos, 0.5+syn_HighHits);
-  // dist = smin(dist, sphereLight, 3.0);
-
-
-  //CUTS!
-  //spherePos = opRep(spherePos, vec3(1.0,1.0,1.0));
-  //spherePos += vec3(sin(TIME), cos(TIME), 0.0);
-  // float sphere = sdTriPrism(spherePos, vec2(1.0));
-  // dist = min(corridor, sphere);
-
-  obj = clamp(1.0-columns,0.0,1.0);
-  
-  float glow = 1.0/columns;
-
-  return vec3(dist, obj, glow);
-}
-
-vec4 bumpMapParams1 = vec4(2.0,7.0,0.01,-0.01);
-vec4 bumpMapParams2 = vec4(2.0,3.0,-0.01,0.01);
-
-// float bumpmap(vec2 uv)
-// {
-//     float b1 = bumpMapParams1.x*(1.0 - texture(iChannel0, (uv + iGlobalTime*bumpMapParams1.zw)*bumpMapParams1.y).x);
-//     float b2 = bumpMapParams2.x*(1.0-texture(iChannel0, (uv + iGlobalTime*bumpMapParams2.zw)*bumpMapParams2.x).x);
-//     return b1+b2;
-// }
-
-
-float bumpmap(vec2 uv)
-{
-  return sin(uv.x*100.0+uv.y*500.0);
-    // float b1 = bumpMapParams1.x*(1.0 - texture(bump_texture, (uv)*bumpMapParams1.y - vec2(syn_HighTime*0.5,0.0)).x);
-    // float b2 = bumpMapParams2.x*(1.0 - texture(bump_texture, (uv)*bumpMapParams2.x - vec2(syn_HighTime*0.5,0.0)).x);
-    // return b1+b2;
-}
-
-vec3 doBumpMap(vec2 uv, vec3 nor, float bumpfactor)
-{
-   
-    const float eps = 0.001;
-    float ref = bumpmap(uv); 
-    
-    vec3 grad = vec3(bumpmap(vec2(uv.x-eps, uv.y))-ref, 0.0, bumpmap(vec2(uv.x, uv.y-eps))-ref); 
-             
-    grad -= nor*dot(nor, grad);          
-                      
-    return normalize( nor + grad*bumpfactor );
-}
-
-vec3 gradient(vec3 p, float t) {
-      vec2 e = vec2(0., t);
-
-      return normalize( 
-        vec3(
-          DE(p+e.yxx).x - DE(p-e.yxx).x,
-          DE(p+e.xyx).x - DE(p-e.xyx).x,
-          DE(p+e.xxy).x - DE(p-e.xxy).x
-        )
-      );
-    }
 
 vec3 raycast() {
-  
-  vec3 camera = vec3( 0., 0., cameraZ);
-  camera.z = mod(camera.z, lengthRep);
+  float roll = syn_BassTime*0.1*rotating;
+  float thrust = syn_BassLevel - 0.5;
+  float spread = 0.026*syn_HighPresence + 0.036*syn_HighHits;
+  vec3 ray = vec3(1.62*_uvc, 1.0);
+  ray = rotateX(ray, 0.082*sin(script_time*PI*0.25));
+  ray = rotateY(ray, 0.130*sin(script_time*PI*0.125));
+  vec2 slope = ray.xy / max(ray.z, 0.2);
+  float k = max(length(slope), 0.001);
+  float angle = atan(slope.y, slope.x + 0.000001) - roll;
+  float turn = angle/(2.0*PI);
+  float count = many_beams > 0.5 ? 16.0 : 8.0;
+  float drive = TIME*0.072 + syn_BassTime*0.33;
+  float flight = fly_in_out + script_bass_time + 0.55*thrust;
+  const float pitch = 5.8;
+  const float depth = 1.62;
+  const float shell = 10.5;
+  float wallZ = shell/k;
 
-  vec2 screenPos = -1.0 + 2.0 * _uv;
-  screenPos.x *= RENDERSIZE.x / RENDERSIZE.y;
-  vec2 n = vec2(_rand(_uvc+fract(TIME))) - 0.5;
-  
-  vec3 ray = normalize(vec3( screenPos, 1.0));
-  // ray = rotateX(ray, TIME);
-  ray = rotateX(ray, sin(script_time*PI*0.25)*0.2);
-  ray = rotateY(ray, sin(script_time*PI*0.5)*0.2);
-  ray = rotateZ(ray, syn_BassTime*0.1*rotating);
-
-  // raycasting parameter 
-  float t  = 0.;
-  vec3 pos;
-  int iter = 0;
-  bool hit = false;
-  vec3 dist;
-  float glow = 0.0;
-  float minDist = pow(0.6+0.0*5.0,10.0);
-
-  // ray stepping 
-  for(int i = 0; i < MAX_ITER; i++) {
-    pos = camera + ray * t;
-    dist = DE(pos);
-    glow += dist.z;
-
-    if (abs(dist.x) < minDist) {
-      hit = true;
-      break;
-    }
-              
-    t += dist.x * 0.5;//step_size
-    iter ++;
-
+  // The camera sits on the axis. Every point along a ray shares one
+  // azimuth, and its radius increases by k for each unit of depth.
+  float z = pitch - mod(flight, pitch);
+  float rotor = floor(flight/pitch) + 1.0;
+  float x = 0.0;
+  float tip = 0.0;
+  float radius = 0.0;
+  float bore = 0.0;
+  for (int i = 0; i < 12; ++i) {
+    if (z > wallZ || z > 64.0) break;
+    float hand = 1.0 - 2.0*mod(rotor, 2.0);
+    x = fract(turn*count*hand + drive + 0.21*rotor) - 0.5;
+    float wave = undulating*sin(0.93*rotor - script_time*PI);
+    float pulse = groove(z - 50.0*(1.0-wave_pulse), 4.0, 3.0)*wave_pulse;
+    bore = 6.65 + 0.44*wave - 0.32*syn_Presence - 0.38*syn_BassPresence - pulse;
+    // Swept tips, a steep cutting edge and a long trailing flank.
+    float flank = max((x - 0.20 - spread)*19.0, (-x - 0.24 - spread)*14.0);
+    float blade = bore + 1.16*x + max(0.0, flank);
+    float root = mix(min(blade, 9.42), 9.42, smoothstep(0.4, 0.5, abs(x)));
+    tip = mix(8.65 + 0.21*wave, root, beams_on);
+    radius = k*z;
+    if (radius + k*depth >= tip) break;
+    z += pitch;
+    rotor += 1.0;
   }
 
-  float obj = dist.y;
-  vec3 norm = gradient(pos, 0.001);
-  vec2 uv = _rotate(pos.xy, pos.z*2.0*PI/30.0);
+  float hitZ = min(z, wallZ);
+  vec3 pit = vec3(0.008, 0.009, 0.015) + vec3(0.12, 0.022, 0.004)*smoothstep(0.04, 0.15, k);
+  if (hitZ >= 64.0) return mix(vec3(dot(pit, vec3(0.3,0.6,0.1))), pit, colorful);
 
-  vec3 bump = doBumpMap(vec2(uv.x*0.01, pos.z*0.01), norm, 3.0);
-  bump = mix(bump, vec3(0.0), clamp(obj,0.0,1.0))*sin(TIME*0.25);
-  bump = mix(vec3(0.0), bump, walls_texture);
-
-
-
-  vec3 topLightPos = -ray + vec3(0.0,-1.0,4.0);
-  float topLight = clamp(dot(normalize(norm+bump), topLightPos), 0.0, 1.0);
-
-  vec3 botLightPos = -ray + vec3(sin(TIME),cos(TIME),2.0+sin(TIME));
-  float botLight = clamp(dot(normalize(norm+bump), botLightPos), 0.0, 1.0);
-
-  float generalLight = clamp(dot(normalize(norm+bump), -ray), 0.0, 1.0);
-
-    // float generalLight = clamp(dot(normalize(norm+bump), -ray), 0.0, 1.0);
-
-
-  vec3 lp = camera + vec3(0.0,0.0,0.5+0.5*sin(script_time*PI*0.25)*200.0); // Light position - Back from the screen.
-  // vec3 lp = camera; // Light position - Back from the screen.
-
-  vec3 ld = lp - pos;
-  float lDist = max(length(ld), 0.001);
-  ld /= lDist;
-
-  float spec = pow(max(dot(reflect(-ld, normalize(norm+bump)), -ray), 0.), 24.); 
-
-  float ambientOcclusion = 1. -  float(iter) / float(MAX_ITER);
-  
-  vec3 color = vec3(0.);
-
-  vec3 lightCol = vec3(0.1,0.0,0.0);
-  // lightCol = cross(lightCol, pos);
-  // lightCol = vec3(1.0);
-
-  if (lights_react > 0.5){
-    topLight *= syn_HighHits;
-    botLight *= syn_BassLevel;
+  float aa = 1.65*hitZ/RENDERSIZE.y;
+  float lightAngle = angle + 0.18*sin(TIME*0.45) + lights_react*0.35*thrust;
+  float sky = pow(0.5 + 0.5*cos(3.0*lightAngle - 0.37*rotor), 5.0);
+  float chase = light_chaser*groove(fract(hitZ/44.0 - script_time) - 0.5, 0.09, 0.08);
+  float steel;
+  float fire;
+  float spill;
+  if (wallZ < z) {
+    // Recessed rails behind the moving blades.
+    float bay = fract(turn*32.0) - 0.5;
+    float end = mod(wallZ + flight, pitch);
+    steel = (0.042 + 0.16*sky)*smoothstep(0.04, 0.42, abs(bay));
+    steel += 0.25*groove(end - 2.4, 0.06, aa);
+    fire = 0.62*groove(bay, 0.045, aa*0.55);
+    spill = 0.15*groove(bay, 0.14, 0.10);
+  } else {
+    // One coordinate across the bevel: positive on the face, negative
+    // along the exposed inner wall. The cooling slot sits behind the lip.
+    float v = (radius - tip) / (radius < tip ? k : 1.0);
+    float oblique = smoothstep(0.0, 0.14, abs(x) - 0.18);
+    float lineAA = aa*(1.0 + 2.2*oblique);
+    float glint = groove(v, 0.066, lineAA);
+    float side = 1.0 - smoothstep(-0.07, 0.07, v);
+    float facet = 0.52 + 0.48*cos(2.0*PI*(x + 0.16));
+    float polish = 0.5 + 0.5*sin(6.0*PI*x + v*1.4 + 2.0*lightAngle);
+    float grain = walls_texture*sin(42.0*v + 6.0*PI*x)*(1.0-smoothstep(0.03, 0.09, lineAA));
+    steel = (0.068 + 0.24*sky + 0.034*grain)*(0.42 + 0.58*facet);
+    steel += (0.19 + 0.26*sky)*pow(polish, 9.0);
+    steel *= 1.0 - 0.70*side;
+    steel += glint*(0.28 + 0.66*sky);
+    steel *= 1.0 - 0.83*groove(radius - 9.73, 0.13, aa)*(1.0-side);
+    float vent = groove(v + 0.52, 0.12, lineAA);
+    float slot = x + 0.14 - (radius - bore)*0.052;
+    float lamp = groove(radius - bore - 1.39, 1.06, aa)*beams_on;
+    fire = vent*(0.36 + 0.64*facet) + lamp*groove(slot, 0.026, aa*0.37);
+    fire += 0.45*groove(radius - 9.93, 0.045, aa);
+    spill = 0.36*groove(v + 0.62, 0.39, 0.37);
+    spill += 0.24*lamp*groove(slot, 0.086, 0.064);
   }
 
-  vec3 columnsCol = vec3(0.0);
-  vec3 cavernCol = vec3(0.0);
-
-  vec3 surfaceCol = vec3(1.0);
-
-  if (colorful>0.5){
-    surfaceCol = _palette(dot(normalize(norm+bump), -ray), vec3(1.020, 0.520, 0.500), vec3(0.500, 0.500, 0.500), vec3(0.500, 0.240, 0.750), vec3(0.480, 0.090, 0.870));
-  }
-
-  if (hit){
-    columnsCol += lightCol*botLight;
-    cavernCol += spec*vec3(1.0);
-
-    color = mix(vec3(0.0), columnsCol, clamp(obj,0.0,1.0));
-    color = mix(color, cavernCol, clamp(obj, 1.0, 2.0)-1.0);
-    if (light_chaser>0.5){
-      color += generalLight*vec3(1.0)*_pulse(sin((pos.z-cameraZ)*0.01), fract(script_time/1.0), 0.1);
-    }
-    color += botLight*surfaceCol;
-
-    color += spec*surfaceCol;
-    color *= pow(ambientOcclusion,0.1);
-  }
-
-  float fogAmount = 1.0 - exp( -t*0.005);
-  vec3  fogColor  = vec3(0.3+syn_BassPresence*0.6,0.6,0.7);
-  color = mix(color, fogColor, fogAmount*syn_Presence);
-
-  color += clamp(pow(glow*beam_glow,0.5)*0.1,0.0,1.0);
-
-  color = pow(color, vec3(1.5));
-
-  return color;
-
-
+  vec3 color = vec3(0.47, 0.76, 0.98)*steel;
+  color += vec3(1.0, 0.119, 0.014)*spill*(1.15 + 6.0*beam_glow);
+  color += vec3(3.2, 0.59, 0.074)*fire*(1.0 + chase);
+  color += vec3(0.1, 0.46, 0.24)*smoothstep(0.70, 1.25, fire);
+  color = 1.0 - exp(-color);
+  color = mix(color, pit, smoothstep(12.0, 64.0, hitZ));
+  return mix(vec3(dot(color, vec3(0.3,0.6,0.1))), color, colorful);
 }
 
 vec4 renderMain() {
-  vec4 out_FragColor = vec4(0.0);
-
-  if (PASSINDEX == 0) {
-    out_FragColor = vec4(raycast(), 1.0);
-  } else if (PASSINDEX == 1) {
-    // out_FragColor = texture(backbuffer, _uv);
-    out_FragColor = vec4(filter_(), 1.0);
-
-    vec4 bCol = vec4(0.4, 0.7, 0.9, 1.0);
-    vec4 oCol = vec4(0.9, 0.8, 0.6, 1.0);
-
-    out_FragColor = mix(out_FragColor, pow(out_FragColor,vec4(2.0))*bCol, clamp(abs(_uvc.y)-0.3, 0.0, 1.0));
-    out_FragColor = mix(out_FragColor, pow(out_FragColor,vec4(2.0))*oCol, clamp(0.7-abs(_uvc.y-0.3)*2.0, 0.0, 1.0));
-
-  }
-
-  return out_FragColor;
+  if (PASSINDEX == 0) return vec4(raycast(), 1.0);
+  // Resolve the fixed-size target with a unit-weight kernel.
+  vec2 texel = 0.85/vec2(textureSize(backbuffer, 0));
+  vec2 dx = vec2(texel.x, 0.0);
+  vec2 dy = vec2(0.0, texel.y);
+  vec3 color = 0.68*texture(backbuffer, _uv).rgb;
+  color += 0.08*(texture(backbuffer, _uv + dx).rgb + texture(backbuffer, _uv - dx).rgb
+               + texture(backbuffer, _uv + dy).rgb + texture(backbuffer, _uv - dy).rgb);
+  float vignette = smoothstep(0.12, 0.52, dot(_uv - 0.5, _uv - 0.5));
+  return vec4(color*(1.0 - 0.42*vignette), 1.0);
 }
