@@ -99,9 +99,19 @@ void main(){
     p.z+=mouth*right*.018;
     if(any(greaterThan(muscles,vec4(0.)))){
       // The same muscle groups as The Choir, with less travel in close-up.
-      float lip=0.;
-      articulate(p,n,model,mirror,norm.y,muscles*vec4(.61,.73,.62,.46),cover,lip);
-      cover=mix(1.,cover,smoothstep(.0,.09,muscles.x));
+      vec3 rest=p;
+      float lip=0., grin=smoothstep(.34,1.,muscles.y);
+      articulate(p,n,model,mirror,norm.y,muscles*vec4(.61,.73-.12*grin,.53,.46),cover,lip);
+      // Keep the cheek lift, but let the nostril and lower lip travel less in depth.
+      float front=smoothstep(.45,.77,model.z);
+      float press=front*smoothstep(.0,.36,muscles.z);
+      float nostril=bell((model.y+.533)/.114)*bell((model.x-.147)/.141);
+      p.yz=mix(p.yz,rest.yz,.71*press*nostril);
+      float lipRoll=press*bell((model.y+.879)/.184)*(1.-smoothstep(.03,.65,muscles.x));
+      p.z=mix(p.z,rest.z,mix(.62,.44,right)*lipRoll);
+      p.z-=.041*(1.-right)*grin*front*bell((model.y+.741)/.081)*bell(model.x/.216);
+      cover=mix(1.,cover,smoothstep(.0,.09,max(muscles.x,muscles.z)));
+      cover*=1.-.83*press*lip*bell((model.y+.805+.31*model.x*model.x)/.012);
       tone+=.056*lip*muscles.z;
     }
   }
