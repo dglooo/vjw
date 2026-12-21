@@ -8,6 +8,7 @@ import { creatures } from '../scenes/creatures'
 import { echo } from '../scenes/echo'
 import { deadSignal } from '../scenes/deadSignal'
 import { alterEgo } from '../scenes/alterEgo'
+import { irisCore } from '../scenes/irisCore'
 import { echoSkin } from '../scenes/echoSkin'
 import { acidWeave } from '../scenes/acidWeave'
 import { vectorRush } from '../scenes/vectorRush'
@@ -66,6 +67,7 @@ for (const [path, src] of Object.entries(files)) {
 }
 
 catalog.set(alterEgo.id, alterEgo)
+catalog.set(irisCore.id, irisCore)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
 const synFiles = import.meta.glob(['./syn/*.glsl', './own/*.glsl', '!./syn/preamble.glsl'], { query: '?raw', import: 'default', eager: true })

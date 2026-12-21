@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Iris Core integrated** 614f8d3. Gate-iris2 passed lint, types and 1,859 tests. show-iris2 p95 at 720p 4.72/5.08 ms default and synthetic matte, 0 GL errors. Sent 04-Iris-Core MP4 with default DJ from show-iris-dev (only a test differs). No physical camera access.
+- **2026-12-21 Iris follow-up** 614f8d3 bases count on the exhaustive DJ list. First 720p show-iris-dev verified both poses and live texture substitution with the deterministic ellipse. Full lead recheck at gate-iris2 and show-iris2.
+- **2026-12-21 Iris retest requested** gate-iris at 2fdcc4b failed only library.test.ts:486, old expected count 10 vs 11. Same agent to bind to the exhaustive ID list. Lead runs first renders separately at show-iris-dev. Sent revised 02-The-Choir MP4.
 - **2026-12-21 Choir retest** fbc0095. Gate-choir2 lint, types and 1,858 tests green. show-choir2 p95 7.44 ms at 720p during recording, 0 GL errors, eyes and nose visible in all rows. Iris Core 2fdcc4b ready on six/iris. Lead to check the shader and camera.
 - **2026-12-21 Full track and next scene** AUTO two.wav on 71734a3, 54.55 s uninterrupted, detections at 18.352 (+15 ms from 18.337) and 44.885 with audible source unmodified. Confirmed violet frontal stare on first. No GL errors. Choir fbc0095 retunes pitch, scale and high lights after lead review. pressure (Astra high) on 71734a3 starts 03 with relief, membrane and lime wire.
 - **2026-12-21 Recorded 01+02** six_capture fixed the harness. 71734a3 show-portraits2 both 720p captures passed with no GL errors, warm p95 6.49/7.09 ms, flash 2/1. Sent 01-Alter-Ego with test drop. AUTO full-track check started. Choir follow-up in same agent to keep noses visible above overlapping rows, compare held.jpg before sending.
@@ -40,11 +43,14 @@
 - **2026-12-21 Original 1 cleanup** fba1ab6. Verified by diff against 3be6e58 after normalising display TITLE and whitespace. Lead gate in progress.
 - **2026-12-21 PRIMITIV source** d5c9e51 restored original with only its display title changed. Initial integration stopped on seven trailing spaces in the old source. Same agent to trim whitespace, then run gates and music.
 - **2026-12-21 Original 1/3** original_primitiv (Astra high) on restore/primitiv, restore 3be6e58 syn shader with separate TITLE and matching two-beat built-in. Lead to check the raw source and headless music.
-- **2026-12-21 Additive originals** User requests pre-rework PRIMITIV_logik, PLUS and Wireform as three more built-ins. Keep current versions, saved IDs and marks untouched. Recover 3be6e58 visuals and bindings, name each “· Оригинал”, separate generator IDs and default manual selection in All. Tier S, serial integration.
-- **2026-12-21 Rework 29/29 delivered** Local master fc49289. Every marked ID has its own rw-<slug>-1 tag, verified web tree, green gates and four Chrome stills on music. Final lint, typecheck, 1,850 tests and build passed in scratchpad/studio/rw-check-fluid-2. Library flags, sets and MIDI match. 25 in Rework, 4 also trashed. Shared generator users inherit updated visuals.
-- **Delivery / next** Sent nine before-and-after sheets and scratchpad/studio/rw-reel-final/Rework-DnB.mp4. Six scheduled four-bar cuts on two.wav with real audio response, first switch +12 ms. rw-reel-1 logged 1,987 draws, flash max 3, zero device requests or GL errors. Next review with L → Rework and rehearse real camera input, Emerald Gate and AP-T10 pacing per agents/hardening.md. Keep marks until owner review.
 
 ## TAIL
+
+- **2026-12-21 Additive originals** User requests pre-rework PRIMITIV_logik, PLUS and Wireform as three more built-ins. Keep current versions, saved IDs and marks untouched. Recover 3be6e58 visuals and bindings, name each “· Оригинал”, separate generator IDs and default manual selection in All. Tier S, serial integration.
+
+- **2026-12-21 Rework 29/29 delivered** Local master fc49289. Every marked ID has its own rw-<slug>-1 tag, verified web tree, green gates and four Chrome stills on music. Final lint, typecheck, 1,850 tests and build passed in scratchpad/studio/rw-check-fluid-2. Library flags, sets and MIDI match. 25 in Rework, 4 also trashed. Shared generator users inherit updated visuals.
+
+- **Delivery / next** Sent nine before-and-after sheets and scratchpad/studio/rw-reel-final/Rework-DnB.mp4. Six scheduled four-bar cuts on two.wav with real audio response, first switch +12 ms. rw-reel-1 logged 1,987 draws, flash max 3, zero device requests or GL errors. Next review with L → Rework and rehearse real camera input, Emerald Gate and AP-T10 pacing per agents/hardening.md. Keep marks until owner review.
 
 - **2026-12-21 Rework fluid** 745df1e Analytic glints and two moving liquid-metal folds. Real ES1 retry passed. Final integration includes build. scratchpad/studio/rw-out-fluid-2 warm billed p95 2.68 ms at 960×540. rw-check-fluid-2 lint, types and 1850 tests green.
 
