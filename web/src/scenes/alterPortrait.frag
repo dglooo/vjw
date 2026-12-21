@@ -3,7 +3,7 @@
 precision highp float;
 precision highp int;
 in vec3 model,normal;
-in float tone,cover;
+in float tone;
 flat in float right;
 uniform int uPart;
 uniform float uTime,uSpark;
@@ -29,11 +29,11 @@ float hair(float q){
 }
 vec3 cornea(){
   // A dark limbus, iris fibres, upper-lid shadow and one reflected softbox.
-  vec2 p=(model.xy-vec2(.0,-.022))/.535;
+  vec2 p=(model.xy-vec2(.0,-.178))/.472;
   float r=length(p), a=atan(p.y,p.x+.00001);
   float rays=.83+.18*sin(49.*a+9.*r)+.15*cos(83.*a-r*4.)+.11*sin(157.*a);
   float iris=bell((r-.65)/.26)*rays*smoothstep(.32,.44,r);
-  float lid=1.-.82*smoothstep(-.16,.36,model.y+.37*model.x*model.x);
+  float lid=1.-.82*smoothstep(-.16,.36,model.y+.156+.37*model.x*model.x);
   float corner=1.-.85*smoothstep(.49,.95,abs(model.x));
   vec3 white=vec3(.47,.413,.58)*corner*max(model.z,.0);
   vec3 glass=vec3(.023,.016,.044)+vec3(.335,.237,.56)*iris;
@@ -89,12 +89,12 @@ void main(){
   flow+=.033*sin(6.*arc+3.1*y)+.014*sin(9.*y-7.*arc);
   float phase=8.7*arc+6.*y-.67*uTime;
   flow+=.007*sin(phase)+.003*sin(3.1*phase+.47*uTime);
+  float jaw=bell((y+.916+.223*z)/.086)*bell((z-.249)/.436);
   vec3 rgb;
   if(right<.5){
     vec2 grid=vec2((x-.85*z+.034*sin(8.*y+3.*x))*83.,flow*79.);
     float glint=grains(grid)+.4*grains(grid*1.65+38.41);
     // Broken short silver pinpoints along the adult jaw and above the lip.
-    float jaw=bell((y+.916+.223*z)/.086)*bell((z-.249)/.436);
     float beard=smoothstep(-.085,.105,-y-.556-.31*smoothstep(-.026,.656,z));
     beard*=smoothstep(-.156,.12,z)*(1.-smoothstep(1.135,1.339,-y));
     beard=max(beard,bell((y+.652+.13*x)/.053)*face*(1.-smoothstep(.15,.296,x)));
@@ -107,6 +107,8 @@ void main(){
     light*=1.-.25*creases;
     rgb=vec3(.82,.86,1.)*light*(.057+1.94*glint)*(1.+.41*uSpark);
   }else{
+    float hollow=bell((y+.63)/.154)*bell((x-.514)/.147)*face;
+    light=(light+.138*cheek+.177*jaw)*(1.-.32*hollow);
     float comb=flow+.017*sin(26.*flow+4.*arc+.31*uTime)+.003*sin(124.*flow-5.*arc);
     float fine=hair(128.*comb)+.54*hair(208.*comb+.48*sin(phase));
     float sheen=.35+.65*pow(.5+.5*sin(61.*comb+2.*sin(phase*.41)),2.);
@@ -126,5 +128,5 @@ void main(){
     vec3 violet=mix(vec3(.47,.229,.87),vec3(.865,.716,1.13),smoothstep(.09,1.62,ink));
     rgb=ink*violet+vec3(.168,.126,.245)*(glossLip+.53*bow)*lips;
   }
-  color=vec4(rgb*cover,1.);
+  color=vec4(rgb,1.);
 }

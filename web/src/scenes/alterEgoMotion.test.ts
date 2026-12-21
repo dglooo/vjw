@@ -1,5 +1,23 @@
 import { expect, test } from 'vitest'
-import { alterTurn } from './alterEgoMotion'
+import { alterHeadPoses, alterTurn } from './alterEgoMotion'
+import { echoMotion } from './echoSkinMotion'
+
+test('both portraits ignore expression changes and the second repeats head motion two beats later', () => {
+  const motion = echoMotion()
+  const run = (t: number, x: number, face: number) => {
+    const pose = [x, -x, face, face, face, face, .2, -.3]
+    const { live, echo } = motion(t, 120, 0, 'stage', pose, 1)
+    return alterHeadPoses(live, echo)
+  }
+  const first = run(0, .6, 0)
+  const sameHead = run(.25, .6, 1)
+  first.forEach((v, i) => expect(sameHead[i]).toBeCloseTo(v, 6))
+  run(.5, -.4, 1)
+  const second = run(1, -.4, 0)
+  expect(second.slice(4)).toEqual([.6, -.6, .2, -.3])
+  expect(second[0]).toBeCloseTo(-.4, 3)
+  expect(second[1]).toBeCloseTo(.4, 3)
+})
 
 test('a held or chattering drop turns once, dwells in beats and releases', () => {
   const step = alterTurn()

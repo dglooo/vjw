@@ -8,11 +8,11 @@ import { fullscreenProgram, program, renderTarget } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
-import { alterEgoBind, alterTurn } from './alterEgoMotion'
+import { alterEgoBind, alterHeadPoses, alterTurn } from './alterEgoMotion'
 import { PORTRAIT_VS, PROJECTION } from './alterPortrait'
 import portraitFS from './alterPortrait.frag?raw'
 import { echoMotion, facePose } from './echoSkinMotion'
-import { faceMuscles, trackedFace } from './faceKit'
+import { trackedFace } from './faceKit'
 import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { HASH } from './points'
 
@@ -95,8 +95,7 @@ export const alterEgo: NativeDef = {
     { name: 'rate', label: 'turn speed', type: 'float', min: .5, max: 2, default: 1 },
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
-    { name: 'follow', label: 'face response', type: 'float', min: 0, max: 1, default: 1 },
-    { name: 'expression', label: 'facial expression', type: 'float', min: 0, max: 2, default: 1, bindable: false },
+    { name: 'follow', label: 'head follow (camera)', type: 'float', min: 0, max: 1, default: 1 },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, min: 0, max: 1, default: 0 })),
   ],
   bind: alterEgoBind, flash: ['snare'],
@@ -123,16 +122,15 @@ export const alterEgo: NativeDef = {
         const lock = picture && !!(users.need() & users.FACE) && !camPts.error && trackedFace(pts.face, performance.now()/1000)
         const follow = lock ? pts.face.on * +v.follow : 0
         const pose = follow ? facePose(pts.face.pts, cam.w/cam.h, cam.xf[0]<0, 0).pose : undefined
-        const muscles = lock ? faceMuscles(pts,pts.face.on,+v.expression,+v.bass) : [0,0,0,0]
         const source = lock ? (video.srcObject as MediaStream | null)?.id ?? video.src : null
         const time = f.layerTime ?? f.time
-        const { live,echo } = motion(time,f.sync.bpm,0,source,pose,follow,f.fxRate,f.time,muscles)
+        const { live,echo } = motion(time,f.sync.bpm,0,source,pose,follow,f.fxRate,f.time)
         const reveal = turn(time,f.sync.bpm,+v.drop,+v.rate,+v.hold,+v.reveal)
         spark = heatStep(spark,+v.snare,f.maskDt ?? f.dt)
         const keep = glState(gl,STATE), out = gl.getParameter(gl.FRAMEBUFFER_BINDING)
         const w=f.width, h=f.height
         const uniforms = {
-          uRes:[w,h], uTime:f.time, uPose:[...live,...echo],
+          uRes:[w,h], uTime:f.time, uPose:alterHeadPoses(live,echo),
           uBass:v.bass, uHats:v.hats, uSpark:spark, uTurn:reveal,
         }
         light.fit(w,h)
