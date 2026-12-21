@@ -1,6 +1,7 @@
 import type { FaceShapes, PointsState } from '../camera/points'
 import { faceMuscles, trackedFace } from './faceKit'
 import { firstLightBind, smooth } from './flight'
+import { musicTail, type MusicFrame } from './musicTail'
 
 const { buoyancy, spray, soar } = firstLightBind
 export const choirBind = { bass: buoyancy, hats: spray, drop: soar }
@@ -36,11 +37,12 @@ function angles({ face: { pts: p, on }, aspect, mirror, follow }: Tracking) {
 }
 
 export function choirMotion() {
-  let phase = 0, high = false, remaining = 0, open = 0
+  const tail = musicTail()
+  let phase = 0, open = 0
   let last = -Infinity
   const head = new Float32Array(3)
   const muscles = new Float32Array(4)
-  return (dt: number, motionDt: number, bpm: number, drop: number, hold: number,
+  return (music: MusicFrame, motionDt: number, bpm: number, drop: number, hold: number,
     reveal: number, rate: number, hats: number, bass: number, now: number, tracking?: Tracking) => {
     // Follow the camera clock even when the operator freezes the effects clock.
     // The points lane holds brief misses and ramps on/off. Also release a stalled source.
@@ -53,12 +55,11 @@ export function choirMotion() {
     last = now
     const hz = Math.max(60, Math.min(240, bpm || 174)) / 60
     phase += motionDt * hz * rate * (.29 + .42 * hats + .15 * bass)
-    remaining -= dt * hz
-    if (drop >= .5 && !high) remaining = hold
-    high = drop >= .5
+    const { dt } = music
+    const held = tail({ ...music, bpm: bpm || 174, drop: Number(drop >= .5), hold })
     // The shared gate admits the drop. Manual exposure and release always slew slowly.
-    const goal = remaining > 0 ? 1 : reveal
-    open += Math.max(-dt * 1.55, Math.min(goal - open, dt * (remaining > 0 ? 6.5 : 1.75)))
+    const goal = held ? 1 : reveal
+    open += Math.max(-dt * 1.55, Math.min(goal - open, dt * (held ? 6.5 : 1.75)))
     return { phase, head, muscles, lift: smooth(open * 1.45), eyes: smooth((open - .44) / .56) }
   }
 }

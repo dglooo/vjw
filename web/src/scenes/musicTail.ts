@@ -1,6 +1,24 @@
-interface Pulse {
-  now: number; dt: number; bpm: number; drop: number
-  kick: number; bass: number; energy: number; hold: number; silent: boolean
+import type { Sources } from '../bind'
+import type { FrameInput } from '../frame'
+
+export const weakHold = { name: 'hold', label: 'weak beats to close', type: 'float' as const, min: 1, max: 16, default: 3 }
+
+export interface MusicFrame {
+  now: number; dt: number; kick: number; bass: number; energy: number; silent: boolean
+}
+
+interface Pulse extends MusicFrame { bpm: number; drop: number; hold: number }
+
+// Read the analyser independently of the scene's saved knob mappings. Only
+// the caller's bound drop can start the motion, never these level sources.
+export function frameMusic(f: FrameInput, s?: Readonly<Sources>): MusicFrame {
+  const { level, att } = f.energy
+  return {
+    now: Number.isFinite(f.audioNow) ? f.audioNow : f.layerTime ?? f.time,
+    dt: f.maskDt ?? f.dt, kick: s?.kick ?? 0,
+    bass: s?.bass ?? att.bass / 2, energy: s?.energy ?? 0,
+    silent: level.bass + level.mid + level.treb === 0,
+  }
 }
 
 // Latch a drop through the groove. Hold counts consecutive weak beats, never

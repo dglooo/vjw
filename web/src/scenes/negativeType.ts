@@ -8,6 +8,7 @@ import type { NativeDef } from '../gl/scene'
 import { store } from '../store'
 import { advisoryFlip } from './advisoryMotion'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
+import { frameMusic, weakHold } from './musicTail'
 import { headline, printPoster } from './negativeLettering'
 import fs from './negativeType.frag?raw'
 import photoURL from './negativeType.png'
@@ -26,7 +27,7 @@ export const negativeType: NativeDef = {
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
+    { ...weakHold, label: 'weak beats / 180° cooldown (8–16, default 12)' },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
@@ -47,9 +48,12 @@ export const negativeType: NativeDef = {
     const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
     let printed: string | undefined, printedStyle = 0
     return {
-      draw(f, v) {
-        const move = v.style === 4 ? flip : swap
-        const reveal = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
+      draw(f, v, _src, s) {
+        const time = f.layerTime ?? f.time
+        // 180° shares the editor input but retains its one-bar out-and-back and original cooldown.
+        const reveal = v.style === 4
+          ? flip(time, f.sync.bpm, +v.drop, +v.rate, +v.hold === weakHold.default ? 12 : Math.max(8, +v.hold), +v.reveal)
+          : swap(time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const graphic = !!v.style
         clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats) * (graphic ? +v.rate : 1)

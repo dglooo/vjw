@@ -6,6 +6,7 @@ import { fullscreenProgram } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
+import { frameMusic, weakHold } from './musicTail'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { faceDelay, frames, indexFaces } from './blackBoxMotion'
 import { ring } from './history'
@@ -42,7 +43,7 @@ export const blackBox: NativeDef = {
   tags: ['camera', 'cube', 'portrait', '3D'],
   inputs: [
     { name: 'rate', label: 'speed', type: 'float', min: .5, max: 2, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 4, max: 24, default: 12 },
+    { ...weakHold, max: 24 },
     { name: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     { name: 'orbit', type: 'float', min: 0, max: 2, default: 1 },
     { name: 'dust', type: 'float', min: 0, max: 2, default: 1 },
@@ -64,9 +65,9 @@ export const blackBox: NativeDef = {
     let film = ring(gl, [2, 2], 1), taps = faceDelay(), plate: WebGLTexture | undefined
     restore(gl, initial)
     return {
-      draw(f, v) {
+      draw(f, v, _src, s) {
         const time = f.layerTime ?? f.time, bpm = f.sync.bpm
-        const open = swap(time, bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
+        const open = swap(time, bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
         const dt = f.dt * +v.rate
         clock += dt
         drift += dt * (.65 + 2.4 * +v.hats)
