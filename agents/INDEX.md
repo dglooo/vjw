@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/six/revision/Negative-Type-variants.png` — Three portrait-free typography directions for the artist to choose from. Generation prompt in `scratchpad/six/revision/PROMPT.md`, 2026-12-21.
+
 - `scratchpad/six/controls-all/06-Reveal.jpg` — Local 4:3 operator sheet for six native scenes at reveal 0, 0.5 and 1, 2026-12-21. App 49ea6d9. Local clips in `scratchpad/six/film-*/`, generation prompts in `scratchpad/six/assets/PROMPTS.md`.
 
 - `agents/tester/test_report_scene_automation.md` — S6 a7d8cf4 AP-T1–9,11–12 pass. AP-T10 late at 30 Hz, 2026-12-21.

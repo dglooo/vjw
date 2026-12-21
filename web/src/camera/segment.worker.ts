@@ -248,7 +248,16 @@ function detect(f: VideoFrame, run: number): Run {
     const res = face.detectForVideo(f, stampNow())
     ran.add('face')
     r.face = xyz(res.faceLandmarks)
-    r.mouth = res.faceBlendshapes[0]?.categories.find((c) => c.categoryName === 'jawOpen')?.score
+    const shapes = res.faceBlendshapes[0]?.categories
+    if (shapes) {
+      const score = (name: string) => shapes.find(c => c.categoryName === name)?.score ?? 0
+      const both = (name: string) => (score(name + 'Left') + score(name + 'Right')) / 2
+      r.mouth = score('jawOpen')
+      r.smile = both('mouthSmile')
+      r.frown = both('mouthFrown')
+      r.browDown = both('browDown')
+      r.pucker = score('mouthPucker')
+    }
   }
   return r
 }

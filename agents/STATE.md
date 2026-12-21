@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Local scene revisions complete** Pressure dab27b2 and The Choir 5b08ceb approved. Sent hands-free Pressure on Sandstorm and expressive Choir on micron3 197.82s. Facial expression 0–2 averages both sides. Camera > Точки рук и лица. Next artist check on iPhone and choose a Negative Type direction from scratchpad/six/revision/Negative-Type-variants.png. Kept current typography and detector default. No push.
+- **2026-12-21 Lead checks** scratchpad/six/gate-choir-r2 lint, typecheck, 1,872 tests and build exit 0. controls-final four 4:3 checks and show-choir-r2 720p passed. Test gestures at 7.72 ms p95, recorded performer 7.50 ms, 1,010 replies and measurable smile/pucker. Return events +269/267 ms, no GL errors. Jaw and frown tested with scripted inputs only. No hardware.
 - **2026-12-21 Pressure face-only approved for integration** f98611d gate-pressure-r3 1,869 tests, lint, types, 4:3 controls and stage green with no hands. Sandstorm (Dimension Remix) native at 18.374s, p95 6.31ms, 0 GL errors. Sent updated Alter Ego. six_capture delivered ACT=1 and separate unmodified blendshape logging for the Choir.
 - **2026-12-21 Alter Ego integrated** f127342. gate-alter-r2 green with 1,869 tests. 4:3 reveal and 720p shots passed. Kanine Feel The Vibration at 44.3 s, detected at +368/+380 ms. Window p95 10.03/7.88 ms off and performer video, no GL errors, 769 point replies. pressure_max removed all hands in f98611d, lead retest next.
 - **2026-12-21 Expressions ready** choir_max 5b08ceb adds measured lip, jaw, cheek and brow deformation, symmetric left/right, expression 0–2. six_capture preparing an opt-in controlled sequence plus unmodified real-video blendshape log.
@@ -41,10 +43,11 @@
 - **2026-12-21 Negative Type** negative (Astra high) on 22110a6 building approved 06 as editable two-line Cyrillic with portrait fallback, optional camera, fractured moving facets and a material swap. Pressure in progress in separate worktree.
 - **2026-12-21 Iris Core integrated** 614f8d3. Gate-iris2 passed lint, types and 1,859 tests. show-iris2 p95 at 720p 4.72/5.08 ms default and synthetic matte, 0 GL errors. Sent 04-Iris-Core MP4 with default DJ from show-iris-dev (only a test differs). No physical camera access.
 - **2026-12-21 Iris follow-up** 614f8d3 bases count on the exhaustive DJ list. First 720p show-iris-dev verified both poses and live texture substitution with the deterministic ellipse. Full lead recheck at gate-iris2 and show-iris2.
-- **2026-12-21 Iris retest requested** gate-iris at 2fdcc4b failed only library.test.ts:486, old expected count 10 vs 11. Same agent to bind to the exhaustive ID list. Lead runs first renders separately at show-iris-dev. Sent revised 02-The-Choir MP4.
-- **2026-12-21 Choir retest** fbc0095. Gate-choir2 lint, types and 1,858 tests green. show-choir2 p95 7.44 ms at 720p during recording, 0 GL errors, eyes and nose visible in all rows. Iris Core 2fdcc4b ready on six/iris. Lead to check the shader and camera.
 
 ## TAIL
+
+- **2026-12-21 Iris retest requested** gate-iris at 2fdcc4b failed only library.test.ts:486, old expected count 10 vs 11. Same agent to bind to the exhaustive ID list. Lead runs first renders separately at show-iris-dev. Sent revised 02-The-Choir MP4.
+- **2026-12-21 Choir retest** fbc0095. Gate-choir2 lint, types and 1,858 tests green. show-choir2 p95 7.44 ms at 720p during recording, 0 GL errors, eyes and nose visible in all rows. Iris Core 2fdcc4b ready on six/iris. Lead to check the shader and camera.
 
 - **2026-12-21 Full track and next scene** AUTO two.wav on 71734a3, 54.55 s uninterrupted, detections at 18.352 (+15 ms from 18.337) and 44.885 with audible source unmodified. Confirmed violet frontal stare on first. No GL errors. Choir fbc0095 retunes pitch, scale and high lights after lead review. pressure (Astra high) on 71734a3 starts 03 with relief, membrane and lime wire.
 

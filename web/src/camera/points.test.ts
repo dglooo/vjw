@@ -353,6 +353,16 @@ test('P-SRC1: on loss every value holds, hands and face follow on to 0; the head
   expect(src(s)).toEqual({ ...lit, hands: 0, face: 0 })
 })
 
+test('facial movements hold with the last landmarks through a miss and clear with the points switch', () => {
+  const s = create()
+  const shapes = { mouth: .35, smile: .8, frown: .04, browDown: .1, pucker: .03 }
+  feed(s, 0, .5, { face: FACE, ...shapes })
+  feed(s, .5, .1, { face: new Float32Array(0) })
+  expect(s).toMatchObject(shapes)
+  reset(s)
+  expect(s).toMatchObject({ mouth: 0, smile: 0, frown: 0, browDown: 0, pucker: 0 })
+})
+
 test('T-PT9 (L12, the switch off): reset() idles the 13 values at once, hands and face follow on to 0, the points hold; a hand seen again while on > 0 restarts its filters (no NaN)', () => {
   const s = create(), idle = src(create()) // P-SRC1's idle
   feed(s, 0, 1, { hands: Float32Array.from([...AT(0.3, 0.6), ...AT(0.7, 0.4)]), handed: Uint8Array.of(0, 1), score: Float32Array.of(0.9, 0.9), world: Float32Array.from([...turned(PINCH, 0), ...turned(FIST, 0)]), face: Float32Array.of(0.2, 0.3, 0, 0.4, 0.6, 0), mouth: 0.7 })
