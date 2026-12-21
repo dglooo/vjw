@@ -3,6 +3,13 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Alter Ego integrated** f127342. gate-alter-r2 green with 1,869 tests. 4:3 reveal and 720p shots passed. Kanine Feel The Vibration at 44.3 s, detected at +368/+380 ms. Window p95 10.03/7.88 ms off and performer video, no GL errors, 769 point replies. pressure_max removed all hands in f98611d, lead retest next.
+- **2026-12-21 Expressions ready** choir_max 5b08ceb adds measured lip, jaw, cheek and brow deformation, symmetric left/right, expression 0–2. six_capture preparing an opt-in controlled sequence plus unmodified real-video blendshape log.
+- **2026-12-21 Hands removed from scope** pressure_max implementing the explicit face-only membrane on six/pressure-r with no remaining hand toggle or hand-origin folds. Lead retesting the final Alter Ego.
+- **2026-12-21 Portrait refinement** alter_max f127342 added lids, brows, lip detail, fill and a softer strand field after 4:3 and 720p checks of f1395fd. Micron3 197.82 s verified as an additional distinct cue, live Return at +269 ms.
+- **2026-12-21 Alter first draft and Choir capture contract** alter_max f1395fd ready for stage. choir_max will forward jawOpen, smile, frown, browDown and pucker from the already-active face model and use them for expressive motion. Planet track triggered early at 7.31, use Kanine and Sandstorm then another mix window.
+- **2026-12-21 Artist correction** The Choir rotation approved. choir_max follow-up to repeat lip corners, jaw opening and frown from existing tracking through the drop. Remove both hands, finger folds and wrists entirely from Pressure, keep face and reactive wire. This supersedes earlier requests to improve palms.
+- **2026-12-21 Mode comparison** Identical 26 s lead-in on 4 source windows. Ordinary trigger in 2/4, Return in 4/4 including two otherwise silent accents on micron2 and micron3. See scratchpad/six/show-native-{m66,m371,r460,r547}, show-choir-r, show-mix-m371, show-mix-r460 and show-pressure-r2. Keep the existing default and sound engine unchanged. Preview audio must rotate across tracks.
 - **2026-12-21 Pressure integrated** 8c412b9. gate-pressure-r2 passes lint, types and 1,869 tests. show-pressure-r2 has readable wrists, five-finger palms and visibly moving threads. 720p p95 6.83 ms, flash 0, no GL errors, REC-2026-12-20 at 547.74 s, Return +288 ms and native +372 ms. Sent Iris on Pirapus and Choir on micron2.
 - **2026-12-21 The Choir integrated** 179ff84 passes lint, typecheck and 1,868 tests. show-choir-r at 720p 8.98 ms p95 on scripted landmark swings, 7.22 ms and 1,015 replies on local performer through face_landmarker.task. Both held eyes with tracking on micron2 66.01 s, Return event +245/253 ms, native missed. No hardware, no GL errors, timed pulse disabled.
 - **2026-12-21 Return trial and relief** pressure_max 8c412b9 improves hand and wrist light, same tear and motion. show-pressure-return with REC at 547.74 s after 26 s of music showed a permitted Return event at +288 ms, native also fired at +352 ms. Do not attribute the short-input misses solely to the mode.
@@ -36,15 +43,21 @@
 - **2026-12-21 Iris retest requested** gate-iris at 2fdcc4b failed only library.test.ts:486, old expected count 10 vs 11. Same agent to bind to the exhaustive ID list. Lead runs first renders separately at show-iris-dev. Sent revised 02-The-Choir MP4.
 - **2026-12-21 Choir retest** fbc0095. Gate-choir2 lint, types and 1,858 tests green. show-choir2 p95 7.44 ms at 720p during recording, 0 GL errors, eyes and nose visible in all rows. Iris Core 2fdcc4b ready on six/iris. Lead to check the shader and camera.
 - **2026-12-21 Full track and next scene** AUTO two.wav on 71734a3, 54.55 s uninterrupted, detections at 18.352 (+15 ms from 18.337) and 44.885 with audible source unmodified. Confirmed violet frontal stare on first. No GL errors. Choir fbc0095 retunes pitch, scale and high lights after lead review. pressure (Astra high) on 71734a3 starts 03 with relief, membrane and lime wire.
-- **2026-12-21 Recorded 01+02** six_capture fixed the harness. 71734a3 show-portraits2 both 720p captures passed with no GL errors, warm p95 6.49/7.09 ms, flash 2/1. Sent 01-Alter-Ego with test drop. AUTO full-track check started. Choir follow-up in same agent to keep noses visible above overlapping rows, compare held.jpg before sending.
-- **2026-12-21 Separate checks** six_capture updated startup state for the held scene. Added requested continuous AUTO mode to the brief for two.wav to separate natural detection from art direction. Lead reruns recordings in show-portraits2.
-- **2026-12-21 Capture correction** six_capture delivered proof.mjs. Lead saw unexpected stage setup before recording in show-portraits on 71734a3, requested a fix in the same agent. Check a continuous music run separately from the timed test.
-- **2026-12-21 The Choir integrated** b782ead. Gate-choir passed lint, types and 1,858 tests. show-choir p95 7.74 ms, 0 GL errors, no late warm frames, 20 dark heads moving on two.wav. Review the eye opening on the timed pass.
-- **2026-12-21 Iris Core started** iris (Astra high) on ef36a6f. Approved shot 04, photographed iris texture into a reactor with optional live matte, fallback DJ, gated accents, editable timing and reveal.
-- **2026-12-21 Alter Ego integrated** e0fe7a9. Gate-alter passed lint, types and 1,856 tests. show-alter Chrome with two.wav and optional synthetic camera, 960×540 p95 5.81/6.81 ms, no GL errors. No live drop in this short excerpt. Scripted drop film and frontal pose check to follow.
-- **2026-12-21 Capture** six_capture (Sol high) preparing one isolated browser and audio recorder in six-capture. Lead to test each new scene with an identical test drop and separate live detector log. Generated the iris and fallback portrait via built-in imagegen, sources and exact prompts in scratchpad/six/assets.
 
 ## TAIL
+
+- **2026-12-21 Recorded 01+02** six_capture fixed the harness. 71734a3 show-portraits2 both 720p captures passed with no GL errors, warm p95 6.49/7.09 ms, flash 2/1. Sent 01-Alter-Ego with test drop. AUTO full-track check started. Choir follow-up in same agent to keep noses visible above overlapping rows, compare held.jpg before sending.
+
+- **2026-12-21 Separate checks** six_capture updated startup state for the held scene. Added requested continuous AUTO mode to the brief for two.wav to separate natural detection from art direction. Lead reruns recordings in show-portraits2.
+
+- **2026-12-21 Capture correction** six_capture delivered proof.mjs. Lead saw unexpected stage setup before recording in show-portraits on 71734a3, requested a fix in the same agent. Check a continuous music run separately from the timed test.
+
+- **2026-12-21 The Choir integrated** b782ead. Gate-choir passed lint, types and 1,858 tests. show-choir p95 7.74 ms, 0 GL errors, no late warm frames, 20 dark heads moving on two.wav. Review the eye opening on the timed pass.
+
+- **2026-12-21 Iris Core started** iris (Astra high) on ef36a6f. Approved shot 04, photographed iris texture into a reactor with optional live matte, fallback DJ, gated accents, editable timing and reveal.
+
+- **2026-12-21 Alter Ego integrated** e0fe7a9. Gate-alter passed lint, types and 1,856 tests. show-alter Chrome with two.wav and optional synthetic camera, 960×540 p95 5.81/6.81 ms, no GL errors. No live drop in this short excerpt. Scripted drop film and frontal pose check to follow.
+- **2026-12-21 Capture** six_capture (Sol high) preparing one isolated browser and audio recorder in six-capture. Lead to test each new scene with an identical test drop and separate live detector log. Generated the iris and fallback portrait via built-in imagegen, sources and exact prompts in scratchpad/six/assets.
 
 - **2026-12-21 First two ready for lead** six/alter e0fe7a9 adds camera-optional Alter Ego, beat-latched turns and tests. six/choir b782ead reuses the ICT mesh with lids and eyeballs. Run gates then review movement, framing and music per branch.
 
