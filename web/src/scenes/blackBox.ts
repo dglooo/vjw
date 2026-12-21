@@ -9,6 +9,7 @@ import type { NativeDef } from '../gl/scene'
 import { frameMusic, weakHold } from './musicTail'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { faceDelay, frames, indexFaces } from './blackBoxMotion'
+import { tesseractPose } from './blackBoxTesseract'
 import { ring } from './history'
 import fs from './blackBox.frag?raw'
 import photoURL from './blackBox.png'
@@ -16,6 +17,16 @@ import photoURL from './blackBox.png'
 let image: HTMLImageElement | undefined
 const state = [...PASS_LIST, 'VIEWPORT', 'DRAW_FRAMEBUFFER_BINDING', 'READ_FRAMEBUFFER_BINDING',
   'unit2.TEXTURE_2D', 'unit0.TEXTURE_2D_ARRAY', 'unit1.TEXTURE_2D_ARRAY', 'unit2.TEXTURE_2D_ARRAY']
+
+function graphiteNoise(gl: WebGL2RenderingContext) {
+  let seed = 1733
+  const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
+  const keep = glState(gl, PASS_LIST)
+  gl.activeTexture(gl.TEXTURE0)
+  const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
+  restore(gl, keep)
+  return noise
+}
 
 function sculpture() {
   const body = new Float32Array(20), spin = new Float32Array(20)
@@ -57,11 +68,10 @@ export const blackBox: NativeDef = {
       image.src = photoURL
     }
     const photo = image, draw = fullscreenProgram(fs), pose = sculpture(), swap = alterTurn(), turn = indexFaces()
-    let seed = 1733, clock = 0, drift = 0, spark = 0
-    const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
+    let clock = 0, drift = 0, spark = 0
+    const noise = graphiteNoise(gl)
     const initial = glState(gl, state)
     gl.activeTexture(gl.TEXTURE0)
-    const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
     let film = ring(gl, [2, 2], 1), taps = faceDelay(), plate: WebGLTexture | undefined
     restore(gl, initial)
     return {
@@ -110,6 +120,38 @@ export const blackBox: NativeDef = {
         if (plate) gl.deleteTexture(plate)
         film.dispose()
       },
+    }
+  },
+}
+
+// The Tesseract build of the same material omits both the diptych sampler
+// path and the delayed image ring. Even its first draw is live or glass.
+const tesseractFS = fs.replace('#version 300 es', '#version 300 es\n#define TESSERACT')
+export const blackBoxTesseract: NativeDef = {
+  ...blackBox,
+  id: 'native/black-box-tesseract', name: 'Black Box · Tesseract',
+  create(gl, size) {
+    const draw = fullscreenProgram(tesseractFS), pose = tesseractPose(), move = alterTurn()
+    const noise = graphiteNoise(gl)
+    let clock = 0, drift = 0, spark = 0
+    return {
+      draw(f, v, _src, s) {
+        const open = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
+        const dt = f.dt * +v.rate
+        clock += dt
+        drift += dt * (.65 + 2.4 * +v.hats)
+        spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
+        const live = !size && !cam.error && cam.w > 0 && cam.h > 0 && clipStatus().videoReady
+        const keep = glState(gl, PASS_LIST)
+        draw({
+          ...pose(clock, open, +v.bass, +v.orbit, f.width / f.height),
+          uRes: [f.width, f.height], uOpen: open, uDrift: drift, uSpark: spark, uDust: .34 * +v.dust,
+          uPlate: live ? cam.tex : noise, uLive: live, uCrop: v.crop, uNoise: noise,
+          uXf: live ? coverFit(1, 1, cam.w, cam.h, cam.xf[0] < 0) : [1, 1, 0, 0],
+        })
+        restore(gl, keep)
+      },
+      dispose() { gl.deleteTexture(noise) },
     }
   },
 }
