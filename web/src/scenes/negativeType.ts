@@ -20,7 +20,7 @@ export const negativeType: NativeDef = {
   tags: ['text', 'camera', 'portrait', 'type'],
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
-    { name: 'style', type: 'long', values: [0, 1, 2], labels: ['Portrait', 'Strings', 'Shutters'], default: 0, bindable: false },
+    { name: 'style', type: 'long', values: [0, 1, 2, 3], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory'], default: 0, bindable: false },
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
@@ -55,13 +55,13 @@ export const negativeType: NativeDef = {
         if (printed !== String(v.text ?? '') || +v.style !== printedStyle) {
           printed = String(v.text ?? '')
           printedStyle = +v.style
-          rows = printPoster(canvas, printed, graphic)
+          rows = printPoster(canvas, printed, printedStyle)
           gl.activeTexture(gl.TEXTURE0)
           gl.bindTexture(gl.TEXTURE_2D, ink)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-          // The wire displacement reads a coarse mip. Interpolate within each level too.
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, printedStyle === 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_LINEAR)
+          // Filter within mip levels for the wire displacement and the rotating label.
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, printedStyle === 1 || printedStyle === 3 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_LINEAR)
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
