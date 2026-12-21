@@ -32,7 +32,8 @@ export function echoMotion() {
   const ring: { beat: number, pose: number[] }[] = []
   let last = -Infinity, source: string | null, sampled = -Infinity, i = 0, beat = 0
   let travel = 0, age = 99, progress = 99, high = false, swap = false
-  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time) => {
+  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time,
+    muscles?: readonly number[]) => {
     if (input !== source || time < last || time - last > .5) {
       source = input
       last = time
@@ -57,12 +58,17 @@ export function echoMotion() {
     const live = [.65 * sin(.94*fxTime), .55 * sin(1.33*fxTime), .1 + .09 * sin(2.4*fxTime), 0, 0, 0,
       .32 * sin(.71*fxTime), .42 * sin(.87*fxTime)]
     const prev = ring[(i + 255) % 256]
+    const k = prev ? 1 - Math.exp(-dt * 18) : 1
     if (tracking && follow > 0) {
-      const k = prev ? 1 - Math.exp(-dt * 18) : 1
       for (let j = 0; j < live.length; j++) {
         const target = live[j] + follow * (tracking[j] - live[j])
         live[j] = prev ? prev.pose[j] + k * (target - prev.pose[j]) : target
       }
+    }
+    // Alter Ego appends its independent expression to the same timed sample.
+    if (muscles) for (const value of muscles) {
+      const before = prev?.pose[live.length] ?? value
+      live.push(before + k * (value - before))
     }
     if (time - sampled >= .01) {
       ring[i] = { beat, pose: live }
@@ -80,6 +86,8 @@ export function echoMotion() {
       const k = (beat - 2 - ring[a].beat) / (ring[b].beat - ring[a].beat)
       for (let j = 0; j < echo.length; j++) echo[j] += k * (ring[b].pose[j] - echo[j])
     }
+    // Do not play the first camera expression on both faces during warmup.
+    if (muscles && beat < 2) echo.fill(0, 8)
     const exchange = smooth((Math.max(progress, age - 3) - .5) / 2.5)
     const surge = smooth(age / .65) * (1 - smooth((age - 2) / 2))
     travel = (travel + dt*pace*(.26 + .43*surge)) % 1
