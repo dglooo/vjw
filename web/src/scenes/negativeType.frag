@@ -68,15 +68,18 @@ void main() {
   vec2 uv = vec2(p.x, (p.y-top)/(base-top));
   float row = floor(uv.y*uRows);
   float signX = 1. - 2.*mod(row,2.);
-  uv.x = .5 + (uv.x-.5) * (1.017 - .019*uBass + .034*impact);
-  uv.x += signX * (.007*sin(t*1.32) + .006*uBass + .025*impact);
+  uv.x = .5 + (uv.x-.5) * (1.050 - .012*uBass + .034*impact);
+  uv.x += signX * (.006*sin(t*1.32) + .004*uBass + .016*impact);
   float mask = textureGrad(uInk, uv, vec2(1./uRes.x,0.), vec2(0.,1./((base-top)*uRes.y))).a;
   if (any(greaterThan(abs(uv-.5),vec2(.5)))) mask = 0.;
 
   // The portrait moves as one print behind the cuts. A live feed uses the
   // camera's cover transform including its mirror setting.
-  vec2 pos = vec2(.5,.154) + (p - vec2(.5, mix(.236,.116,s))) *
-             vec2(.925, mix(1.037,.937,s)) / (1. + .019*uBass);
+  float eyes = mix(.236,.116,s);
+  vec2 scale = vec2(.925, mix(1.037,.937,s)) / (1. + .019*uBass);
+  vec2 pos = vec2(.5,.154) + (p - vec2(.5,eyes)) * scale;
+  // Fit the forehead to the available print above the eyes as the ground opens.
+  pos.y += max(0., eyes*scale.y-.153) * (1.-smoothstep(0.,eyes,p.y));
   pos.x += .015*sin(.71*t) + .011*s;
   if (uLive) pos = p*uXf.xy + uXf.zw;
   vec3 source = texture(uPlate, pos).rgb;
@@ -87,7 +90,9 @@ void main() {
   vec3 colour = fracture(p, tear);
   vec3 black = vec3(.013,.009,.014);
   vec3 outer = mix(black, colour * (.57 + .26*sin(27.*p.x + t)), wedges(p,tear));
-  vec3 ink = mix(vec3(paper), colour, s);
+  float side = smoothstep(.22,.44,abs(p.x-.5));
+  float lift = uLive ? .12 + .33*side : .34*side;
+  vec3 ink = mix(vec3(paper + lift*(1.-printValue)), colour, s);
   vec3 ground = mix(outer, vec3(paper), s);
   vec3 rgb = mix(ground, ink, mask) + grain*.052;
   outColor = vec4(clamp(rgb,0.,1.), 1.);
