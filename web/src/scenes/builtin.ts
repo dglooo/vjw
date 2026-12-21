@@ -2237,6 +2237,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/negative-type', values: { style: 3, text: 'АТЛЕТИКА ЗВУКА' }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:atletika-180', name: 'АТЛЕТИКА ЗВУКА · 180°', star: false,
+    layers: [{ gen: { ref: 'native/negative-type', values: { style: 4, text: 'АТЛЕТИКА ЗВУКА' }, bind: { drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,
     layers: [
       td('builtin:light-tunnel'),

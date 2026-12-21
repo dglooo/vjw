@@ -81,7 +81,7 @@ export function posterLines(text: string) {
 export function printPoster(canvas: OffscreenCanvas, text: string, style: number) {
   const ctx = canvas.getContext('2d')!
   const rows = posterLines(text)
-  const marks = style === 3 ? advisory : style ? poster : cuts
+  const marks = style >= 3 ? advisory : style ? poster : cuts
   const w = canvas.width, h = canvas.height / rows.length
   ctx.resetTransform()
   ctx.clearRect(0, 0, canvas.width, canvas.height)

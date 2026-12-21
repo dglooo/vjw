@@ -116,11 +116,39 @@ vec3 shutters(vec2 p) {
   return mix(vec3(1.,.33+.05*uSpark,.012),print,smoothstep(-.6,.6,edge));
 }
 
+// Inverse projection through a thin extrusion about the horizontal centreline.
+// Sample the nearer face, then the ink between faces for the exposed sidewalls.
+float turnedInk(vec2 p, vec2 extent, float row) {
+  float angle = 3.14159265*uSwap;
+  float sine = max(0.,sin(angle));
+  float depth = .041*sine, lens = .037*sine;
+  vec2 q = p/extent;
+  float ray = cos(angle)+lens*q.y;
+  float d = max(.0001,abs(ray));
+  float y = ray < 0. ? -q.y : q.y;
+  float front = (y+depth)/d;
+  float hi = min(1.,front), lo = max(-1.,(y-depth)/d);
+  if (hi < lo) return 0.;
+  vec2 texel = .5*vec2(1.,1./uRows)/extent;
+  float ink = 0.;
+  for (int i = 0; i < 8; ++i) {
+    float v = mix(hi,lo,float(i)/7.);
+    vec2 uv = vec2(.5+.5*q.x*(1.-lens*v),(row+.5+.5*v)/uRows);
+    bool face = i == 0 && front <= 1.;
+    float dy = texel.y/max(d,face ? .16 : .8);
+    float hit = textureGrad(uInk,uv,vec2(texel.x,0.),vec2(0.,dy)).a;
+    ink = max(ink,hit*(face ? 1. : .72));
+    if (ink > .99 || hi == lo) break;
+  }
+  return ink;
+}
+
 // Each printed row moves as one plate. The black band's frame closes as the
 // white band pulls away, with the same stroke weight at either stage aspect.
 vec3 advisory(vec2 p) {
-  float s = uSwap, t = uTravel;
-  float kick = .78*uBass+.15*uSpark+.035*(1.+sin(2.1*t));
+  bool flip = uStyle == 4;
+  float s = flip ? 0. : uSwap, t = uTravel;
+  float kick = flip ? .035 : .78*uBass+.15*uSpark+.035*(1.+sin(2.1*t));
   float recoil = 4.*s*(1.-s);
   float unit = min(1.,2./uRows);
   float gap = unit*(s*(.117+.017*sin(1.8*t)+.013*kick)+.036*recoil);
@@ -138,10 +166,15 @@ vec3 advisory(vec2 p) {
 
   vec2 letter = q-vec2(0.,.5*rim*(1.-s)*(1.-inverseBand));
   vec2 extent = box-vec2(1.92,1.75)*rim;
-  vec2 texel = .5*vec2(1.,1./uRows)/extent;
-  vec2 uv = vec2(.5,(row+.5)/uRows)+letter*texel;
-  float ink = textureGrad(uInk,uv,turn[0]*texel,turn[1]*texel).a;
-  if (any(greaterThan(abs(letter),extent))) ink = 0.;
+  float ink;
+  if (flip && row == uRows-1. && uSwap > 0.) {
+    ink = turnedInk(letter,extent,row);
+  } else {
+    vec2 texel = .5*vec2(1.,1./uRows)/extent;
+    vec2 uv = vec2(.5,(row+.5)/uRows)+letter*texel;
+    ink = textureGrad(uInk,uv,turn[0]*texel,turn[1]*texel).a;
+    if (any(greaterThan(abs(letter),extent))) ink = 0.;
+  }
 
   float edge = min(box.x-abs(q.x),box.y-abs(q.y));
   float frame = min(min(box.x-abs(q.x),box.y+q.y)-rim,box.y-q.y-s*rim);
@@ -171,7 +204,7 @@ void main() {
     outColor = vec4(shutters(p),1.);
     return;
   }
-  if (uStyle == 3) {
+  if (uStyle == 3 || uStyle == 4) {
     outColor = vec4(advisory(p),1.);
     return;
   }
