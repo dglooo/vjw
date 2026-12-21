@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/ideas-five-20261221/PROMPTS.md` — Five paired stage studies, revised Tesla coil design, Black Box portraits and Shadow cutouts with generation prompts, 2026-12-21.
+
 - `scratchpad/six/round4/PROMPT.md` — New unmasked woman in `web/src/scenes/negativeType.png`, based on the original Negative Type eye crop. Replaces the `scratchpad/six/round3/PROMPT.md` hood study, 2026-12-21.
 
 - `scratchpad/six/show-bassface-pose2/pair.jpg` — The Choir performance comparison across matching camera inputs on micron2 at 437.50 s, 0d9defa and e2d9a6d, 2026-12-21. Left and right show the original and revised poses.
