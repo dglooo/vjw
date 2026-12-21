@@ -3,6 +3,7 @@ import type { LayerDoc, SceneDoc } from '../doc'
 import { SYN_BIND } from '../fx/syn'
 import { acidWeaveBind } from './acidWeaveMotion'
 import { deadSignalBind } from './deadSignalMotion'
+import { alterEgoBind } from './alterEgoMotion'
 import { echoSkinBind } from './echoSkinMotion'
 import { faceCutsBind } from './faceCutsMotion'
 import { firstLightBind } from './flight'
@@ -2151,6 +2152,10 @@ const SHOW_TEXT: LayerDoc = {
   fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
 }
 const SHOW: readonly SceneDoc[] = [
+  {
+    v: 1, id: 'builtin:alter-ego', name: 'Alter Ego', star: false,
+    layers: [{ gen: { ref: 'native/alter-ego', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
   {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,
     layers: [

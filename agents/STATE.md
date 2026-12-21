@@ -3,6 +3,13 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Alter Ego integrated** e0fe7a9. Gate-alter passed lint, types and 1,856 tests. show-alter Chrome with two.wav and optional synthetic camera, 960×540 p95 5.81/6.81 ms, no GL errors. No live drop in this short excerpt. Scripted drop film and frontal pose check to follow.
+- **2026-12-21 Capture** six_capture (Sol high) preparing one isolated browser and audio recorder in six-capture. Lead to test each new scene with an identical test drop and separate live detector log. Generated the iris and fallback portrait via built-in imagegen, sources and exact prompts in scratchpad/six/assets.
+- **2026-12-21 First two ready for lead** six/alter e0fe7a9 adds camera-optional Alter Ego, beat-latched turns and tests. six/choir b782ead reuses the ICT mesh with lids and eyeballs. Run gates then review movement, framing and music per branch.
+- **2026-12-21 Batch 01 + 02** alter and choir (Astra high) in separate worktrees on 5e49370. Real geometric busts, optional tracking on Alter Ego, manual reveal plus automatic drop, rate and dwell. Lead runs actual browser probes. No more than two agents.
+- **2026-12-21 User approved all six scenes** Tier S. Build Alter Ego, The Choir, Pressure, Iris Core, False Flat and Negative Type as new manually selected built-ins with reactive music, independent drop and base looks and usable timing controls. References in scratchpad/scene-refs-20261221. Preserve existing presets, camera policy, marks and sets. Two isolated lanes at most, serial integrations, lead tests and music previews.
+- **2026-12-21 Six paired concepts delivered** Requested two visual beats per idea. Built-in imagegen previews 01 Alter Ego, 02 The Choir, 03 Pressure, 04 Iris Core, 05 False Flat and 06 Negative Type are stored with the prompts under scratchpad/scene-refs-20261221/. Upper frame before the drop, lower on impact. No code changes. Next step is artist selection before a scene build.
+- **2026-12-21 Scene ideas only** User likes the paired portraits and wants more ideas based on recent looks. Reviewed Echo Skin, PLUS, Wireform, PRIMITIV and both shots in thoughts/brief_next_stage_refs.md. Proposed Alter Ego, Choir, Pressure, Iris Core and Negative Type. No selection or implementation yet. Next, let the artist pick a concept.
 - **2026-12-21 PRIMITIV_logik V2 shipped locally** dcd5052 on master. L → All → VS2, manual by default. Same original motion, binds and two-beat step. Editable Violet, Green, Red, Orange rotate by one each four-shape loop. scratchpad/studio/plv2/{gate,music,clip1,send1}: lint, types, 1,854 tests, build green. Warm billed p95 3.25 ms for V2 at 960×540. 1,655 real 720p draws, stable colors, no GL errors. Sent PRIMITIV_logik_V2.mp4 with music, every shape in all four hues. No marks or existing scene changes. No push for this request. Next user review. Preserve timing until a separate tempo decision.
 - **2026-12-21 V2 ready for lead** plv2_scene dcd5052 adds the V2 shader, separate manual preset and test. Only the title, controls and final grade differ from the original. plv2_capture prepared the ignored studio-plv2-capture/scratchpad/v2.mjs recorder and library check. Lead to check gates, compare both, run capture.
 - **2026-12-21 V2 preview** plv2_capture (Sol high) adapts the ignored capture in a separate worktree. Lead to run headless on two.wav with no manual beats for a full four-palette cycle, compare original, inspect the core and edge colors and report actual timing.
@@ -36,15 +43,22 @@
 - **2026-12-21 Rework flythrough** 790b39e Suspended towers and bridges with distant haze. Chrome stage visually verified, still trashed at user request. scratchpad/studio/rw-out-flythrough warm billed p95 2.85 ms at 960×540. rw-check-flythrough lint, types and 1850 tests green.
 - **2026-12-21 RW remaining checks** rw_fly 790b39e in integration. rw_deeper af7c85b ready. Fluid b55fb47 first real draw failed ES1 derivatives, merge aborted and sent to rw_fluid. rework_proof preparing an ignored live music reel harness. No more than two active.
 - **2026-12-21 Rework stars** 79b5218 Optional Galaxy mode lifts lit pixels from 1–13 to 3133+ of 3600. Text DJ still uses the old generator. Original trash flag kept. scratchpad/studio/rw-out-stars warm billed p95 3.01/2.65 ms at 960×540. rw-check-stars lint, types and 1850 tests green.
-- **2026-12-21 RW 25/29** All marked IDs outside trash integrated. Comparisons 01 to 08 sent. rw_fluid b55fb47 returns a two-eddy domain warp. rw_fly (Astra high) shaping architecture for Flythrough. Four also trashed remain in queue, do not untrash.
-- **2026-12-21 Rework milk-vovan-geiss-bass-with-flover-feedback-mix-2** b3ed342 Gold petal filigree on dark feedback. MilkDrop author and license unaffected. scratchpad/studio/rw-out-milk-vovan-geiss-bass-with-flover-feedback-mix-2 warm billed p95 3.53 ms at 960×540. rw-check-milk-vovan-geiss-bass-with-flover-feedback-mix-2 lint, types and 1850 tests green.
-- **2026-12-21 RW Stars and Deeper** rw_stars 79b5218 adds default-off galaxy mode for the marked preset. Probe Text DJ too. rw_deeper (Astra high) targeting V1 only, flags preserved.
-- **2026-12-21 Rework milk-mig-085** 6af23a6 Paired silk waves with cooling feedback preserve the shape through quiet sections. scratchpad/studio/rw-out-milk-mig-085 warm billed p95 4.45 ms at 960×540. rw-check-milk-mig-085 lint, types and 1850 tests green.
-- **2026-12-21 RW Flover / Fluid** rw_flover b3ed342 returned gold feedback rosette. rw_fluid (Astra high) updates own/domain-warp for builtin:fluid only. Keep Demo Fluid untouched.
-- **2026-12-21 Rework milk-mig-049** 1b89ba1 Two-color moving apertures and controlled fading afterimages, credits retained. scratchpad/studio/rw-out-milk-mig-049 warm billed p95 3.29 ms at 960×540. rw-check-milk-mig-049 lint, types and 1850 tests green.
-- **2026-12-21 RW Stars / Mig 049** Mig in validation. rw_stars (Astra high) addressing near-black field. User trash state preserved. All synthetic-only camera work disclosed.
 
 ## TAIL
+
+- **2026-12-21 RW 25/29** All marked IDs outside trash integrated. Comparisons 01 to 08 sent. rw_fluid b55fb47 returns a two-eddy domain warp. rw_fly (Astra high) shaping architecture for Flythrough. Four also trashed remain in queue, do not untrash.
+
+- **2026-12-21 Rework milk-vovan-geiss-bass-with-flover-feedback-mix-2** b3ed342 Gold petal filigree on dark feedback. MilkDrop author and license unaffected. scratchpad/studio/rw-out-milk-vovan-geiss-bass-with-flover-feedback-mix-2 warm billed p95 3.53 ms at 960×540. rw-check-milk-vovan-geiss-bass-with-flover-feedback-mix-2 lint, types and 1850 tests green.
+
+- **2026-12-21 RW Stars and Deeper** rw_stars 79b5218 adds default-off galaxy mode for the marked preset. Probe Text DJ too. rw_deeper (Astra high) targeting V1 only, flags preserved.
+
+- **2026-12-21 Rework milk-mig-085** 6af23a6 Paired silk waves with cooling feedback preserve the shape through quiet sections. scratchpad/studio/rw-out-milk-mig-085 warm billed p95 4.45 ms at 960×540. rw-check-milk-mig-085 lint, types and 1850 tests green.
+
+- **2026-12-21 RW Flover / Fluid** rw_flover b3ed342 returned gold feedback rosette. rw_fluid (Astra high) updates own/domain-warp for builtin:fluid only. Keep Demo Fluid untouched.
+
+- **2026-12-21 Rework milk-mig-049** 1b89ba1 Two-color moving apertures and controlled fading afterimages, credits retained. scratchpad/studio/rw-out-milk-mig-049 warm billed p95 3.29 ms at 960×540. rw-check-milk-mig-049 lint, types and 1850 tests green.
+
+- **2026-12-21 RW Stars / Mig 049** Mig in validation. rw_stars (Astra high) addressing near-black field. User trash state preserved. All synthetic-only camera work disclosed.
 
 - **2026-12-21 Rework dj-ghost** 2471e43 Separate gray camera and offset exposures. Removed secondary bloom lowering synthetic p95 7.90 to 6.27 ms, original 5.03. Portrait remains full detail. scratchpad/studio/rw-out-dj-ghost-3 warm billed p95 3.54/6.27 ms at 960×540. rw-check-dj-ghost-3 lint, types and 1850 tests green.
 
