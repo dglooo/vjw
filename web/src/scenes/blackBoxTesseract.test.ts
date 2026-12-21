@@ -1,5 +1,24 @@
 import { expect, test } from 'vitest'
-import { tesseractPose } from './blackBoxTesseract'
+import { redCutWidth, tesseractPose } from './blackBoxTesseract'
+
+test.each([30,60])('the red edges widen on a bass lift and settle without retriggering at %i Hz', fps => {
+  const width = redCutWidth()
+  function hold(bass: number, frames: number) {
+    let w = 1
+    for (let i = 0; i < frames; i++) w = width(bass, 1/fps)
+    return w
+  }
+  expect(hold(0,fps)).toBe(1)
+  const bed = hold(.5,2*fps)
+  const first = hold(.62,1)
+  const lifted = hold(.62,fps/5-1)
+  expect(first).toBeGreaterThan(bed)
+  expect(first).toBeLessThan(lifted)
+  expect(lifted).toBeGreaterThan(bed+.7)
+  expect(lifted).toBeLessThanOrEqual(2.8)
+  expect(hold(.62,2*fps)).toBeLessThan(lifted-.4)
+  expect(hold(0,fps)).toBeCloseTo(1,4)
+})
 
 test('Mono keeps the closed shot, then eases back to show the same opening at 80% scale', () => {
   const original = tesseractPose(), mono = tesseractPose()
