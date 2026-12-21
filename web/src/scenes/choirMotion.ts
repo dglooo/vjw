@@ -36,15 +36,14 @@ function angles({ face: { pts: p, on }, aspect, mirror, follow }: Tracking) {
 
 // The model reports physical blendshapes independent of the head transform.
 // Reject small resting offsets before amplifying the subtler corner and brow movements.
-function expression({ shapes: s, expression: amount, face: { on } }: Tracking) {
+function expression({ shapes: s, expression: amount, face: { on } }: Tracking, bass: number) {
   const muscle = (x: number, floor: number, gain: number) =>
-    x > floor ? on * Math.min(1, (x - floor) * gain * amount) : 0
-  return [
-    muscle(s.mouth, .025, 1.55),
-    muscle(s.smile, .055, 1.35) - muscle(s.frown, .025, 2.6),
-    muscle(s.browDown, .09, 1.75),
-    muscle(s.pucker, .09, 1.4),
-  ]
+    x > floor ? Math.min(1, (x - floor) * gain * amount) : 0
+  const smile = muscle(s.smile, .055, 1.35), pucker = muscle(s.pucker, .09, 1.4)
+  // Bass accents a performed grimace only. Give a smile or a kiss priority.
+  const press = Math.max(muscle(s.frown, .025, 2.6), .56 * muscle(s.browDown, .09, 1.75))
+  const bassFace = press * (1 - smile) * (1 - pucker) * (.83 + .17 * bass)
+  return [on * muscle(s.mouth, .025, 1.55), on * smile, on * bassFace, on * pucker]
 }
 
 export function choirMotion() {
@@ -58,7 +57,7 @@ export function choirMotion() {
     // The points lane holds brief misses and ramps on/off. Also release a stalled source.
     const locked = tracking && tracking.face.on > 0 && now - tracking.face.last < .5
     const target = locked ? angles(tracking) : rest
-    const shape = locked ? expression(tracking) : null
+    const shape = locked ? expression(tracking, bass) : null
     const mix = 1 - Math.exp(-Math.max(0, now - last) / (locked ? .044 : .13))
     for (let i = 0; i < 3; i++) head[i] += (target[i] - head[i]) * mix
     for (let i = 0; i < 4; i++) muscles[i] += ((shape?.[i] ?? 0) - muscles[i]) * mix
