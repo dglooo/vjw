@@ -1,5 +1,17 @@
 import { smooth } from './flight'
 
+// The bass binding already follows the low band. Track its slower bed
+// so even a dense groove can widen and relax the red cut continuously.
+export function redCutWidth() {
+  let bed = 0, width = 1
+  return (bass: number, dt: number) => {
+    bed += (bass-bed)*(1-Math.exp(-dt/.32))
+    const target = 1 + 1.8*smooth(.64*bass + 4*(bass-bed))
+    width += (target-width)*(1-Math.exp(-dt/.065))
+    return width
+  }
+}
+
 // Half extents and rest centres in the closed shell's local axes.
 // Two square lids, four facing sliders, two corner posts, four rear
 // uprights. The cavity is 1.32 × 1.20 × 1.32, clear of the 1.09 core.

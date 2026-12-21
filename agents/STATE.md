@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Final checkpoint** six-redbass on local master. All ten approved ideas and the separate Технокуб are in the catalog. Three clips and the six-row timing comparison sent. Next check on the target rig with a direct DJ input and physical camera. The physics A/B experiment stays on its own branch.
+- **2026-12-22 Release proof** show-sweep-final on 2cad0e53 +0f976d3 exit 0. Micron 2 native trigger 30.336871 s with 30 s lead, no injected pulse. 34/34 renderers × 3,358 frames. 32 sustained actions and the sign pose full at +7 to +18, all quiet by +23. Two intended turns returned once. No GL or flash errors. See RUN.md §§15–16. SLIT VISION unchanged.
+- **2026-12-22 Red Shift verification** 2cad0e53 +0f976d3 gate-redbass lint, types, 1,921 tests, build, controls-redbass, show-redbass and show-sway-motion exit 0. REC @547.74 native +.383 s, fully open +1.101 to +16.016. Width 1.00–2.80, 2,762 frames. Кач Return +.265, 2,642 frames. Sent Red Shift. Running show-sweep-final for all 34 presets.
+- **2026-12-22 Capture handoff** six_capture delivered pulse-motion.mjs under .claude/worktrees/six-capture/scratchpad. MOTION=1 observes live uniforms and rejects PULSE. Lead testing Red Shift against REC and Кач against Micron 2. Технокуб and Кач clips delivered.
 - **2026-12-22 Кач verified** 506ccaa +c1b9596 gate-sway lint, types, 1,919 tests, build and controls-sway exit 0. show-sway-test on m2-744-30 automatic Return +.271 s, billed p95 3.82 ms. Fixed baselines and no eyes after drop. Previous Пульс retained. Logged camera timing and detector variance in hardening.
 - **2026-12-22 Технокуб verified** f82fc0d +17d7ac9 gate-gridfix lint, types, 1,917 tests, build and controls-gridfix exit 0. show-techno-final REC @460.73 after 30 s preroll native +.372 s, p95 2.82 ms, flash peak 3, GL clean. Separate camera-free 81-bar generator.
 - **2026-12-22 Motion checks** Resumed six_capture for a separate scratch-only harness recording Red Shift cut width and Кач tremor with their live sources. No forced events. Artist catalog confirmed six earlier and four approved concepts, B-Side excluded.
@@ -39,12 +43,15 @@
 - **2026-12-22 Operator video** show-op480-film measured native +.354, release +20.62 s and 1,459 GPU matte updates. Full pre-roll validation failed at t=.006 s because the first camera mask had not arrived. Requested a measured warm-up before playback from six_capture.
 - **2026-12-22 Red cube follow-up** Keep the restrained wide framing of Mono. Restore red, split both remaining lids into strips. Leave some of the top flat, raise upright pieces and drop the lower ones independently. Keep 12–16 moving parts. Prepare scene/black-box-red-shift from 6cdc692 for the same coder.
 - **2026-12-22 Repeat** show-op198-r on 6cdc692 completed a separate unforced full playback, 0 detections and 0 reveal. Signal absent with both detector modes at this cut. Sent shorter Mono clip after the Telegram upload timeout and the 12 s Взгляд.
-- **2026-12-22 Gaze verified** 3125bb0 +1170093 gate-gaze8 lint, types, 1,907 tests and build, controls-gaze8 and show-gaze700 exit 0. Micron 2 @700.53 from 30 s earlier, native +.360 s. p95 3.21 ms and no GL errors. Single fixed eye band at +12 s, both lines clean and red.
-- **2026-12-22 Mono verified** c63c43a + d3e474f gate-mono lint, types, 1,907 tests, build, controls-mono, show-mono and show-mono480 exit 0. Micron 2 @480.89 with 30 s lead-in triggered natively at +.352 s, camera on, held at +18, assembled by +22 s. p95 5.16 ms, flash peak 3, GL clean.
-- **2026-12-22 Scope narrowed** music_masks resumed in acid-weave on scene/music-cutoff for Vector Rush, Acid Weave and Split Voltage. Exclude SLIT VISION I/II and unchanged older modes, including all four 3ce9e47 proposals. Ghost Circuit has no drop event. Use first Slit Vision commit 19e6d5f as the boundary for new original looks.
-- **2026-12-22 Waiting test** show-op198-a native and show-mono Return did not detect the target at Micron 3 197.82 s with a 30 s lead-in. Warm missed 0 frames on Mono, repeating the same input standalone. A harness exit of 0 is not a detection.
 
 ## TAIL
+
+- **2026-12-22 Gaze verified** 3125bb0 +1170093 gate-gaze8 lint, types, 1,907 tests and build, controls-gaze8 and show-gaze700 exit 0. Micron 2 @700.53 from 30 s earlier, native +.360 s. p95 3.21 ms and no GL errors. Single fixed eye band at +12 s, both lines clean and red.
+- **2026-12-22 Mono verified** c63c43a + d3e474f gate-mono lint, types, 1,907 tests, build, controls-mono, show-mono and show-mono480 exit 0. Micron 2 @480.89 with 30 s lead-in triggered natively at +.352 s, camera on, held at +18, assembled by +22 s. p95 5.16 ms, flash peak 3, GL clean.
+
+- **2026-12-22 Scope narrowed** music_masks resumed in acid-weave on scene/music-cutoff for Vector Rush, Acid Weave and Split Voltage. Exclude SLIT VISION I/II and unchanged older modes, including all four 3ce9e47 proposals. Ghost Circuit has no drop event. Use first Slit Vision commit 19e6d5f as the boundary for new original looks.
+
+- **2026-12-22 Waiting test** show-op198-a native and show-mono Return did not detect the target at Micron 3 197.82 s with a 30 s lead-in. Warm missed 0 frames on Mono, repeating the same input standalone. A harness exit of 0 is not a detection.
 
 - **2026-12-22 Gaze ready** negative_max 1170093 adds style 8 and builtin:atletika-band, with single sample and a fixed strip above two red rows. six_capture prepared the full-length operator-drop.mjs. Sweep in progress.
 

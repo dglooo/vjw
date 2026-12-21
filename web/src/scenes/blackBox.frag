@@ -5,8 +5,10 @@ precision highp float;
 const int core = TESSERACT;
 uniform vec3 uExtent[core+1], uRest[core+1];
 uniform bool uMono;
+uniform float uCutWidth;
 #else
 const int core = 4;
+const float uCutWidth = 1.;
 uniform vec2 uTaps;
 uniform highp sampler2DArray uFilm;
 #endif
@@ -105,7 +107,7 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
     vec3 wear = graphite(p.xz);
     float level = .17 + .54*falloff((uv.x+.54)*4.) + .32*falloff((uv.y-.52)*5.);
     level *= (.22 + .78*falloff((uv.x-uv.y+.65)*1.7));
-    level += .3*falloff(edge*16.) + .3*wear.z;
+    level += .3*falloff(edge*16. / (i == core ? 1. : uCutWidth)) + .3*wear.z;
     float bounce = level * (.68*wear.x+.35*wear.y) * (.96+.23*uSpark);
     return .018 * silver * wear.x + uOpen * (red * bounce + vec3(.28,.14,.11)*max(0.,bounce-.59));
   }
@@ -151,12 +153,12 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
     float d = h + (i == 1 ? p.y : -p.y);
 #endif
     float white = 1.-smoothstep(.0014,.0028+.6*px,d);
-    float flare = .38*falloff(d*100.) + .14*falloff(d*14.)*wear.x;
+    float flare = .38*falloff(d*100. / uCutWidth) + .14*falloff(d*14.)*wear.x;
     float spark = .92 + .19*uSpark + .2*falloff(rim.x*9.);
     c += (1.-uOpen) * spark * (red*(white+flare) + vec3(.45,.29,.31)*white);
   }
-  float cut = falloff(rim.y*64.) * (.47 + .25*wear.y) + .083*falloff(rim.y*6.);
-  c += red * uOpen * (cut + .082*falloff(rim.x*8.)) * wear.x;
+  float cut = falloff(rim.y*64. / uCutWidth) * (.47 + .25*wear.y) + .083*falloff(rim.y*6.);
+  c += red * uOpen * (cut + .082*falloff(rim.x*8. / mix(1.,uCutWidth,.3))) * wear.x;
   return c;
 }
 
