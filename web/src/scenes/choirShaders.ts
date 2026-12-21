@@ -12,7 +12,8 @@ layout(location=5) in vec3 bone;
 layout(location=6) in vec3 boneN;
 layout(location=7) in vec3 blink;
 uniform vec4 uQuant;
-uniform float uAspect, uPhase, uBass, uTurn, uEyes;
+uniform float uAspect, uPhase, uBass, uHats, uLift, uEyes;
+uniform vec3 uHead;
 uniform bool uSphere;
 out vec3 vLocal, vNormal, vSocket;
 out float vAo;
@@ -58,16 +59,16 @@ void main(){
   float broad=1.105+.053*sin(seed*3.59);
   p.x*=broad;
   n.x/=broad;
-  float wave=uPhase-.82*col-.5*row;
-  float yaw=(.33+.235*col+.57*cos(wave)+.13*sin(seed*5.3))*(1.-uTurn);
-  float pitch=mix(.068-.113*sin(wave+.9)-.042*col+.072*cos(seed*3.)+.083*uBass,.238,uTurn);
-  mat2 nod=rot(-pitch), turn=rot(-yaw), roll=rot(.125*sin(wave+.43*seed)*(1.-uTurn));
-  p.yz=nod*p.yz; n.yz=nod*n.yz;
+  // One orientation for all twenty singers, including the exposed eyes.
+  mat2 turn=rot(-uHead.x), nod=rot(-.17-uHead.y), roll=rot(uHead.z);
   p.xz=turn*p.xz; n.xz=turn*n.xz;
+  p.yz=nod*p.yz; n.yz=nod*n.yz;
   p.xy=roll*p.xy; n.xy=roll*n.xy;
   vNormal=n;
-  vec2 centre=vec2(col*.2,.418-row*.246);
+  float wave=uPhase-.82*col-.5*row;
+  vec2 centre=vec2(col*.2,.408+.010*uLift-row*.246);
   float scale=(.122+.0045*row)*min(1.11,uAspect/1.63);
+  scale*=1.+.04*uBass+.022*uHats*cos(wave);
   vec2 screen=centre+scale*p.xy/vec2(uAspect,1.);
   gl_Position=vec4(2.*screen,.66-.44*row-.18*p.z,1.);
 }`

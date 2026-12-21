@@ -72,15 +72,16 @@ const favsOf = (x: unknown): Record<string, string[]> =>
           .filter(([, ns]) => ns.length),
       )
     : {}
-const CAMERA = new Set(['native/camera', 'native/outline', 'native/face-cuts'])
+const CAMERA = new Set(['native/camera', 'native/outline', 'native/face-cuts', 'native/the-choir'])
 /** A camera node or a masked layer: with no camera its person layers fade out and it repeats its other layers. */
 const needsCamera = (d: SceneDoc) => d.layers.some((l) => l.mask || [l.gen, ...l.fx].some((n) => CAMERA.has(n.ref)))
-/** A points scene (tracking C10): a toy node whose code reads `hands` or `face` (gl/live.ts's own test), or a binding
- *  of a layer, a node or the post to a hand or face source. */
+/** A points scene (tracking C10): a native that requires tracking, a toy reading `hands` or `face`, or a
+ *  binding of a layer, a node or the post to a hand or face source. */
 export const needsPoints = (d: SceneDoc) => {
   const nodes = [...d.layers.flatMap((l) => [l.gen, ...l.fx]), ...(d.post ? [d.post] : [])]
   const binds = [...d.layers.map((l) => l.bind), ...nodes.map((n) => n.bind)].flatMap((b) => Object.values(b ?? {}))
-  return nodes.some((n) => n.ref.startsWith('toy/') && readsPoints(splitToy(n.code ?? '', new Map()).passes)) || binds.some((b) => b && pointBits(b.source))
+  return nodes.some((n) => n.ref === 'native/the-choir' || (n.ref.startsWith('toy/') && readsPoints(splitToy(n.code ?? '', new Map()).passes))) ||
+    binds.some((b) => b && pointBits(b.source))
 }
 export const isBuiltin = (id: SceneId) => id.startsWith('builtin:')
 const byCreated = (a: SceneDoc, b: SceneDoc) => (a.created ?? 0) - (b.created ?? 0)
