@@ -24,7 +24,7 @@ export const negativeType: NativeDef = {
   tags: ['text', 'camera', 'portrait', 'type'],
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
-    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5, 6, 7], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose', 'Табличка', 'Красная'], default: 0, bindable: false },
+    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5, 6, 7, 8], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose', 'Табличка', 'Красная', 'Взгляд'], default: 0, bindable: false },
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
@@ -73,7 +73,7 @@ export const negativeType: NativeDef = {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
-        const portrait = v.style === 7 ? 3 : v.style === 5 ? 2 : v.portrait === 1 ? 1 : 0
+        const portrait = v.style === 7 || v.style === 8 ? 3 : v.style === 5 ? 2 : v.portrait === 1 ? 1 : 0
         if (portrait === 3 && !photos[portrait]) {
           photos[portrait] = new Image()
           photos[portrait].src = redFaceURL

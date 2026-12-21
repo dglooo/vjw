@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Gaze verified** 3125bb0 +1170093 gate-gaze8 lint, types, 1,907 tests and build, controls-gaze8 and show-gaze700 exit 0. Micron 2 @700.53 from 30 s earlier, native +.360 s. p95 3.21 ms and no GL errors. Single fixed eye band at +12 s, both lines clean and red.
 - **2026-12-22 Mono verified** c63c43a + d3e474f gate-mono lint, types, 1,907 tests, build, controls-mono, show-mono and show-mono480 exit 0. Micron 2 @480.89 with 30 s lead-in triggered natively at +.352 s, camera on, held at +18, assembled by +22 s. p95 5.16 ms, flash peak 3, GL clean.
 - **2026-12-22 Scope narrowed** music_masks resumed in acid-weave on scene/music-cutoff for Vector Rush, Acid Weave and Split Voltage. Exclude SLIT VISION I/II and unchanged older modes, including all four 3ce9e47 proposals. Ghost Circuit has no drop event. Use first Slit Vision commit 19e6d5f as the boundary for new original looks.
 - **2026-12-22 Waiting test** show-op198-a native and show-mono Return did not detect the target at Micron 3 197.82 s with a 30 s lead-in. Warm missed 0 frames on Mono, repeating the same input standalone. A harness exit of 0 is not a detection.
@@ -42,9 +43,10 @@
 - **2026-12-22 Artist correction** User wants horizontal travel and a physical rotating sign. My 08 rolls the ink up/down. Keep it for comparison per additive rule. Queue a new scene with both rows separating as in 07, then the full lower sign swings left/right about its vertical Y axis and returns, no third step. Keep the split through music.
 - **2026-12-22 Release behavior** black_box resumed on scene/sustained-poses from 917f191. Apply the new release to the alterTurn family, Pressure and The Choir and share the per-layer inputs. Exempt 180°, leave other onset events and the app detector intact. tesla remains independent.
 - **2026-12-22 09 review** a687c6e on 133d9bf passed gate-rose09 lint, types, 1,895 tests, build and controls-rose09 with 08 and Redline. show-rose09 micron2 413.10 s native +.356 s, p95 3.80 ms GL clean. Sent both poses, final clip follows shared timing work. tesla confirmed existing live source energy in draw argument four, including saved presets.
-- **2026-12-22 Rose candidate** negative_max a687c6e adds style 5, static original gaze and a warm overlay with pink grooves. Camera playlist exclusion tested in library.test.ts. Running gate-rose09 and controls-rose09. At 133d9bf show-before-long measured original Short Circuit closing 4.963 s after trigger. show-cube-gap survived a 0.5 s test mute and returned by +22 s after fade. Both exit 0.
 
 ## TAIL
+
+- **2026-12-22 Rose candidate** negative_max a687c6e adds style 5, static original gaze and a warm overlay with pink grooves. Camera playlist exclusion tested in library.test.ts. Running gate-rose09 and controls-rose09. At 133d9bf show-before-long measured original Short Circuit closing 4.963 s after trigger. show-cube-gap survived a 0.5 s test mute and returned by +22 s after fade. Both exit 0.
 
 - **2026-12-22 Short Circuit 2.2** tesla resumed on scene/short-circuit-22 from 133d9bf. Slimmer widely spaced coils, arcs around a visible live performer, with a full camera-off corona. Both versions to use the proven DnB hold. No detector or flash changes.
 
