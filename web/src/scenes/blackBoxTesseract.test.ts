@@ -1,0 +1,40 @@
+import { expect, test } from 'vitest'
+import { tesseractPose } from './blackBoxTesseract'
+
+test('twelve solid parts tile a hollow cube, open independently and return to the same cuts', () => {
+  const pose = tesseractPose()
+  const { uBody, uRest, uExtent } = pose(0, 0, 0, 1, 16/9)
+  const closed = uBody.slice()
+  expect(closed).toHaveLength(13*4)
+  let volume = 0
+  for (let i = 0; i < 12; i++) {
+    const half = uExtent.subarray(i*3, i*3+3)
+    volume += 8 * half[0] * half[1] * half[2]
+    for (let k = 0; k < 3; k++) expect(Math.abs(uRest[i*3+k])+half[k]).toBeLessThanOrEqual(1.000001)
+    for (let j = i+1; j <= 12; j++) {
+      const separate = half.some((r, k) => Math.abs(uRest[i*3+k]-uRest[j*3+k]) >= r+uExtent[j*3+k]-1e-6)
+      expect(separate).toBe(true)
+    }
+  }
+  expect(volume).toBeCloseTo(8 - 1.32**2 * 1.2, 5)
+  const open = pose(0, 1, 0, 1, 16/9).uBody
+  for (let i = 0; i < 12; i++) {
+    const offset = open.slice(i*4,i*4+3).map((v,k) => v-closed[i*4+k])
+    expect(Math.hypot(...offset)).toBeGreaterThan(.15)
+  }
+  expect(pose(0,0,1,1,16/9).uBody).toEqual(closed)
+})
+
+test.each([4/3,16/9])('the front rails clear the side posts before sliding out at aspect %f', aspect => {
+  const pose = tesseractPose()
+  for (let i = 0; i <= 50; i++) {
+    const { uBody: b, uExtent: half, uSpin } = pose(i/10, i/50, i%2, 2, aspect)
+    const c = uSpin[8], s = uSpin[9]
+    // All ten sliding parts share the same local basis, irrespective of orbit.
+    for (let j = 2; j < 12; j++) for (let k = j+1; k < 12; k++) {
+      const x = b[4*j]-b[4*k], y = b[4*j+1]-b[4*k+1], z = b[4*j+2]-b[4*k+2]
+      const clear = [c*x-s*z, y, s*x+c*z].some((d,a) => Math.abs(d) >= half[3*j+a]+half[3*k+a]-1e-6)
+      expect(clear, 'step ' + i + ', parts ' + j + ' / ' + k).toBe(true)
+    }
+  }
+})

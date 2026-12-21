@@ -1,11 +1,18 @@
 #version 300 es
-// Black Box · original VeeJay Wizard. A pinhole camera and five rigid solids.
+// Black Box · original VeeJay Wizard. Shared optics and graphite finish.
 precision highp float;
-uniform vec4 uView, uBody[5], uSpin[5], uXf;
-uniform vec2 uRes, uTaps;
+#ifdef TESSERACT
+const int core = 12;
+uniform vec3 uExtent[13], uRest[13];
+#else
+const int core = 4;
+uniform vec2 uTaps;
+uniform highp sampler2DArray uFilm;
+#endif
+uniform vec4 uView, uBody[core+1], uSpin[core+1], uXf;
+uniform vec2 uRes;
 uniform float uOpen, uDrift, uSpark, uDust, uCrop;
 uniform sampler2D uNoise, uPlate;
-uniform highp sampler2DArray uFilm;
 uniform bool uLive;
 out vec4 outColor;
 
@@ -39,7 +46,24 @@ vec3 graphite(vec2 p) {
   return vec3(albedo, chip, scratch);
 }
 
-vec3 portrait(vec2 uv, vec3 n, float edge, float px, vec3 wear) {
+vec3 portrait(vec2 uv, vec3 n, float edge, float px, vec3 wear, vec3 p) {
+#ifdef TESSERACT
+  if (!uLive) {
+    // Smoked glass. The high window and the narrow flag sweep with
+    // the reflection vector rather than sticking to the panel.
+    vec3 eye = uView.x*vec3(0.,-uView.z,uView.w);
+    vec3 incident = normalize(p-local(eye-uBody[core].xyz,uSpin[core]));
+    vec3 r = reflect(incident,n);
+    float x = r.x*n.z-r.z*n.x;
+    float card = falloff((abs(x)-.71)*11.)*falloff((r.y-.34)*8.);
+    float strip = falloff((abs(x+.17*r.y)-.655)*67.);
+    float glass = .026 + .135*card + .062*strip + .014*wear.x;
+    float silvering = .43*falloff(edge/(.001+.55*px));
+    float glow = .125*falloff((uv.y-.99)*12.) + .055*falloff(edge*37.);
+    return silver*(glass+silvering) + red*glow;
+  }
+  vec3 rgb = textureLod(uPlate, ((uv-.5)/uCrop+.5)*uXf.xy+uXf.zw, 0.).rgb;
+#else
   // Adjacent sides read "now", half a beat ago and one beat ago.
   vec3 rgb;
   if (uLive) {
@@ -52,6 +76,7 @@ vec3 portrait(vec2 uv, vec3 n, float edge, float px, vec3 wear) {
     float lod = log2(max(1., px * float(textureSize(uPlate, 0).y) * .86));
     rgb = textureLod(uPlate, crop, lod).rgb;
   }
+#endif
   float light = dot(rgb, vec3(.2126,.7152,.0722));
   float scan = sin(uv.y * 790.) * smoothstep(0., 280., 1./px - 160.);
   float ink = .035 + .895*light + .052*scan*light + .056*(wear.x-1.);
@@ -60,11 +85,21 @@ vec3 portrait(vec2 uv, vec3 n, float edge, float px, vec3 wear) {
   return ink*silver + red * (.075*falloff((uv.y-1.)*8.) + .036*wear.z);
 }
 
+vec3 extent(int i) {
+#ifdef TESSERACT
+  return uExtent[i];
+#else
+  float h = uBody[i].w, w = i == core ? h : 1.;
+  return vec3(w,h,w);
+#endif
+}
+
 vec3 surface(vec3 p, vec3 n, int i, float px) {
-  float h = uBody[i].w, w = i == 4 ? h : 1.;
+  vec3 halfSize = extent(i);
+  float h = halfSize.y, w = abs(n.x)>.5 ? halfSize.z : halfSize.x;
   vec2 st = vec2(n.z*p.x - n.x*p.z, p.y);
   if (abs(n.y) > .5) {
-    vec2 uv = p.xz / w;
+    vec2 uv = p.xz / halfSize.xz;
     float edge = 1. - max(abs(uv.x),abs(uv.y));
     vec3 wear = graphite(p.xz);
     float level = .17 + .54*falloff((uv.x+.54)*4.) + .32*falloff((uv.y-.52)*5.);
@@ -75,10 +110,17 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
   }
   vec2 rim = vec2(w,h)-abs(st);
   float edge = max(0.,min(rim.x, rim.y));
+#ifdef TESSERACT
+  vec3 rest = uRest[i];
+  float tangent = n.z*rest.x - n.x*rest.z;
+  vec2 uv = st + vec2(tangent+n.z*2.,rest.y);
+  st.x += tangent;
+#else
   const float level[5] = float[5](.785, .325, -.17, -.71, 0.);
   vec2 uv = st + vec2(n.z*2.,level[i]);
+#endif
   vec3 wear = graphite(uv);
-  if (i == 4) return portrait(.5 + st*vec2(.5,-.5)/w, n, edge, px, wear);
+  if (i == core) return portrait(.5 + st*vec2(.5,-.5)/w, n, edge, px, wear, p);
 
   // A softbox skims the upper edge. The wider feather catches worn corners.
   float key = falloff((st.x - (.27 + .26*n.z) + .24*(1.-uv.y))*1.72);
@@ -88,13 +130,25 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
   float chips = wear.y*wear.y * (.06 + .19*top + .17*key);
   float polished = .17 + .65*top + .43*wear.y + .41*wear.z;
   float bevel = falloff(rim.x/(.0019+.46*px)) * polished;
+#ifdef TESSERACT
+  // Keep the closed vertical joints dark. Only a separating edge catches light.
+  float outer = smoothstep(.966,.998,abs(st.x));
+  bevel *= max(.13+.67*uOpen, outer);
+  float crown = i == 0 ? p.y : (i == 1 ? -p.y : -1.);
+#else
   float crown = i == 0 ? p.y : (i == 3 ? -p.y : -1.);
+#endif
   if (crown > 0.) bevel += falloff(rim.y/(.0018+.4*px)) * polished;
   float groove = smoothstep(.0007, .0028+.28*px, rim.y);
   float lip = .088*falloff((rim.y-.005)/(.001+.26*px)) * max(0.,sign(p.y));
   vec3 c = silver * ((side*wear.x + chips)*groove + bevel + lip);
+#ifdef TESSERACT
+  if (i >= 2) {
+    float d = abs(uv.y-.08);
+#else
   if (i == 1 || i == 2) {
     float d = h + (i == 1 ? p.y : -p.y);
+#endif
     float white = 1.-smoothstep(.0014,.0028+.6*px,d);
     float flare = .38*falloff(d*100.) + .14*falloff(d*14.)*wear.x;
     float spark = .92 + .19*uSpark + .2*falloff(rim.x*9.);
@@ -145,12 +199,11 @@ void main() {
   float best = 100.;
   int hit = -1;
   vec3 point = vec3(0.), normal = vec3(0.);
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i <= core; ++i) {
     vec3 ro = local(origin-uBody[i].xyz,uSpin[i]);
     vec3 rd = local(ray,uSpin[i]);
     vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
-    float w = i == 4 ? uBody[i].w : 1.;
-    vec3 e = abs(inv)*vec3(w,uBody[i].w,w);
+    vec3 e = abs(inv)*extent(i);
     vec3 a = -ro*inv - e, b = -ro*inv + e;
     float nearT = max(a.x,max(a.y,a.z));
     if (nearT > 0. && nearT < best && nearT <= min(b.x,min(b.y,b.z))) {
@@ -162,10 +215,12 @@ void main() {
   }
   float px = best/(uView.y*min(uRes.y,uRes.x*.93));
   vec3 c = hit < 0 ? chamber(screen) : surface(point,normal,hit,px);
+#ifndef TESSERACT
   if (best > 2.55) {
     float mote = dust(screen-.75,18.,.71);
     float proximity = falloff((screen.y-.055+.14*abs(screen.x))*19.);
     c += uDust * mote * (.038+.23*proximity+.48*uOpen) * mix(silver,red,max(proximity,uOpen));
   }
+#endif
   outColor = vec4(max(c,vec3(0.)),1.);
 }

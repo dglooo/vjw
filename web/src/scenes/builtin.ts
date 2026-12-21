@@ -2226,6 +2226,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/negative-type', values: { redline: true }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:black-box-tesseract', name: 'Black Box · Tesseract', star: false,
+    layers: [{ gen: { ref: 'native/black-box-tesseract', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:black-box-live', name: 'Black Box · Live', star: false,
     layers: [{ gen: { ref: 'native/black-box-live', bind: liveBoxBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

@@ -11,7 +11,7 @@ import { alterEgo } from '../scenes/alterEgo'
 import { irisCore } from '../scenes/irisCore'
 import { negativeType } from '../scenes/negativeType'
 import { blackBoxLive } from '../scenes/blackBoxLive'
-import { blackBox } from '../scenes/blackBox'
+import { blackBox, blackBoxTesseract } from '../scenes/blackBox'
 import { echoSkin } from '../scenes/echoSkin'
 import { acidWeave } from '../scenes/acidWeave'
 import { vectorRush } from '../scenes/vectorRush'
@@ -81,6 +81,7 @@ catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(negativeType.id, negativeType)
 catalog.set(blackBoxLive.id, blackBoxLive)
+catalog.set(blackBoxTesseract.id, blackBoxTesseract)
 catalog.set(blackBox.id, blackBox)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.

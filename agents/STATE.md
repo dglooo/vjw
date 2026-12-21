@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Tesseract release** 2591dfc on bf60610. gate-tess12 lint, types, 1,906 tests, build and controls-tess12 exit 0, all three cubes at 4:3. show-tess12 admitted Return +.245 s, 1,080 uploads, p95 5.53 ms. Sent phone MP4. show-tess12-off native +.339 s, glass at +20 s, closed at +22 s, p95 5.10 ms. 16:9 shows exit 0, GL clean, flash peak 3.
+- **2026-12-22 Sustained geometry** music_lights dispatched Astra Max on scene/music-lights bf60610 to check older sustained apertures, contour and beam poses, keeping flashes brief. music_masks f3df290 ready with operator and Studio paths preserved.
+- **2026-12-22 Tesseract candidate** black_box 2591dfc keeps both cubes selectable. Twelve graphite solids surround a camera core with dark glass when off. Testing real render and animated playback.
+- **2026-12-22 Masks candidate** music_masks f3df290 adds automatic sustain with timed fallback for partial inputs, independent operator and Studio control. Gates follow the cube.
+- **2026-12-22 Timing confirmed** bf60610 show-iris-long and show-after-original exited 0 on the matched groove480 passage. Iris remains open through +18 s, back at +22 s. Short Circuit releases at +20.33 s vs +4.963 s in 133d9bf. Sent timing sheet.
 - **2026-12-22 Red release** 9bb4c95 on 4ebbded, gate-red11 1,903 tests lint/types/build, controls-red11 and show-red11 exited 0. Return +.245 s on micron2 437.50, p95 3.47 ms, GL clean. Matched portrait with cmp. Sign and red clips on held music verified.
 - **2026-12-22 Camera repeat** show-tesla23-solo exited 0 at the same web tree. No late frames of 660, billed p95 19.74 ms, 993 real model replies. Sent clip. Physical camera pending.
 - **2026-12-22 Red candidate** negative_max 9bb4c95 integrates the original expanded image byte-for-byte as web/src/scenes/atletikaRedFace.png, adds style 7 and sets 08 hold explicitly to 12. black_box advanced to green 4ebbded for camera assertions, planning two caps, four rails and six vertical pieces.
@@ -38,13 +43,16 @@
 - **2026-12-22 Scene timing** Tier S like plan_live_tuning.md §6. The app fired at REC 460.73 +.357 s, but the original Short Circuit was closed at +5.5 s with bass still strong (scratchpad/six/show-before-tail, f0f01f1, five-drop exit 0). Its live video blend defaults to .12. Use the existing audio inputs to extend sustained scene motions only. Keep trigger edges, the flash limit, Studio cues, and single actions distinct. Prepared natural groove480 and gap460 with a 0.5 s test hole + end fade in scratchpad/live-dec22.
 - **2026-12-22 Motion direction** black_box is factoring musicTail.ts for reuse and checking a true half-second fill. negative_max makes Hold the minimum time between launches of 180°, with no dwell. Confirmed slitGaze.png is the original woman's plate for Rose.
 - **2026-12-22 Intake** User wants new scenes only, all originals retained. Added Short Circuit 2.2 to queue, narrower coils aimed around the live DJ silhouette. All sustained effects should follow the audible DnB groove after drop onset until musical decay. Investigate shared support and local timers next.
+
+## TAIL
+
 - **2026-12-22 Tier S** negative_max resumed on scene/atletika-180 for a single horizontal half-turn and immediate return of the lower word only. Queue a separate Rose variant with the original Slit Vision woman's gaze, a small upper hop and pink ridges.
+
 - **2026-12-22 Tier S** black_box resumed on scene/black-box-live for a high-detail multi-part opening onto camera only. Keep original, no photo fallback. User reopened the cube follow-up. WP artist gate is separate and pending.
+
 - **2026-12-21 Artist gate** Sent the ring A/B movie and B stills. Both variants preserved on spike/world-physics, A 6fe60d6 and B 120c1a1. App master has seven typography presets and all four approved visuals. T5 failed the strict 16.67 ms limit even on the static reference, max RAF 16.8 ms, 60.002 Hz mean, zero intervals over 25 ms. See scratchpad/world-physics/RUN.md. Next wait for artist selection, then S4 only on approval. No changes to Black Box, no removals, no push.
 - **2026-12-21 WP S3 recheck** wp_review found the revised first lift and upper arc clear on 120c1a1. Remaining LOW CQA-03, outer dark sidewalls in low-angle views. checkB/sweepB/manualB/movieB/gateB all exited 0 with 1,888 tests. Sent the eight-moment B contact sheet. perfB running. User decision pending on isolated physics.
 - **2026-12-21 WP revised visual** wp_proof 120c1a1 on spike/world-physics, parent 6fe60d6 preserved. Rebound after 100 ms up from 0.0297 D to 0.0564 D, slower fall, revised impulse paths and brighter graphite. check9 passed all nine paths without detected penetration. Rerunning evidence on the committed SHA. perf6 had 60.002 mean fps, 16.8 ms max RAF each trial, T5 failed the 16.67 ms limit.
-
-## TAIL
 
 - **2026-12-21 S3 visual review** wp_review recommends improving the soft first bounce and keeping the crown aloft longer. C1–C5 visible and no obvious clipping or intersections in the reviewed stills. Preserved 6fe60d6. wp_proof making an isolated follow-up with the same controls and checks. T5 benchmark running separately.
 - **2026-12-21 S3 candidate** wp_proof committed 6fe60d6 only on spike/world-physics. On that exact SHA scratchpad/world-physics/gate6, check6, sweep6, manual6 and movie6 exited 0. wp_review (Luna low) reviewing C1–C5 from the stills and logs, perf6 running. The tagged product remains at 29c841b plus docs. No live integration.
