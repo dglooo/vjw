@@ -22,6 +22,7 @@ export const negativeType: NativeDef = {
     { name: 'text', type: 'text', default: headline, bindable: false },
     { name: 'style', type: 'long', values: [0, 1, 2], labels: ['Portrait', 'Strings', 'Shutters'], default: 0, bindable: false },
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
+    { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
@@ -74,7 +75,7 @@ export const negativeType: NativeDef = {
         draw({
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
-          uNoise: noise, uInk: ink, uRows: rows, uStyle: v.style,
+          uNoise: noise, uInk: ink, uRows: rows, uStyle: v.style, uRedline: v.redline,
         })
         restore(gl, keep)
       },
