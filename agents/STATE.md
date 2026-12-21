@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Redline complete** c8da44c on 292a2c2. show-redline and show-redline-cam both triggered using native analysis, flash peak 3 with no GL errors. Recorded performer stayed in the upper band on micron2 700.53 s, p95 4.13 ms. Lower line stayed scarlet over black at every reveal. Next check PARENTAL ADVISORY.
+- **2026-12-21 Redline first pass** five-controls.mjs now includes Cyrillic and exact initial text checks for builtin:parental-advisory. gate-redline lint, types, 1,887 tests, build and controls-redline passed 20 frames. Default detector marked the Pirapus Remix +321 ms, p95 4.11 ms. Camera isolation check in progress.
+- **2026-12-21 Preview fixture** six_capture on the ignored capture worktree extending its text validation to PARENTAL ADVISORY and the Russian edit АТЛЕТИКА ЗВУКА. Lead checking the Redline candidate with four previous looks.
 - **2026-12-21 Short Circuit** d0ee991 on c31e643 passed gate-tesla3 lint, types, 1,886 tests, build and controls-tesla3. show-tesla-cam3 recorded performer on micron3 70.55 s Return +280 ms, p95 22.16 ms. show-tesla-off3 native +355 ms, p95 5.08 ms. Flash peak 3 and no GL errors. Sent clip. Follow up on physical camera. Combined Redline handoff c8da44c ready.
 - **2026-12-21 Additive only** User will review all variations before any removal. Keep every current scene intact. negative_max merging the two candidate scenes into 66b1bc4 for conflicts, then building a separate editable two-band PARENTAL ADVISORY. Lead checking Short Circuit on main with and without a performer.
 - **2026-12-21 Sub Moth complete** 131a141 gate-moth3 lint, types, 1,884 tests, build and controls-moth3 pass. show-moth3 REC 591.31 s native +352ms, p95 4.62ms, flash max3, GL clean. Sent a 9.38s cut ending before the mix recording stops. tesla d0ee991 ready after reworking illuminated DJ contour. negative_max 66b1bc4 Redline handed off. Next check Short Circuit and two additional text designs. Deferred Black Box changes in backlog.
@@ -40,11 +43,14 @@
 - **2026-12-21 The Choir bass face complete** Integrated e2d9a6d locally. Matched nine scripted poses on micron2 437.50 s. Sent the artist a before/after and 12 s video. The tilt direction is fixed while expression strength follows the performer. Next check on a live iPhone if available. No camera hardware, audio engine or remote changes.
 - **Lead checks** scratchpad/six/gate-bassface2 on 0d9defa + e2d9a6d exited 0 for lint, types, 1,874 tests and build. show-bassface-pose2 720p p95 9.22 ms native +357 ms. show-bassface2 old gestures and real performer video both passed, p95 10.21 and 7.58 ms, 1,015 video replies, 0 GL errors and flash peak 1. controls-bassface2 no-camera stills identical to controls-final at reveal 0, 0.5 and 1.
 - **2026-12-21 Stage-scale correction** choir_max delivered e2d9a6d. Wider asymmetrical mouth and elevated cheek. Moderate lip tension no longer cancels the grimace as the expression control rises. Lead rechecking the integrated candidate, matched input captures, recorded model and no camera controls.
-- **2026-12-21 First visual pass** 42904d9 passed lint, types, 1,873 tests and build. show-bassface-pose at 720p p95 7.85 ms, native +344 ms, 0 GL errors. Matched poses show the old scowl is gone but the lower face looks nearly neutral at 5×4. Asked choir_max for more asymmetry and cheek/lip definition at moderate pucker, with no loss of expression at higher slider strength.
-- **2026-12-21 Bass face candidate** choir_max 42904d9 shifts chin, rolls lower lip, lifts one cheek and nostril, relaxes brow. The camera channels average left and right so the skew is authored. Bass modulates only a performed grimace. Lead comparing ACT=1 and ACT=bass on micron2 then validates camera fallback and recorded performer.
-- **2026-12-21 Capture ready** six_capture delivered ACT=bass with nine poses and measured input checks. Lead show-bassface-before at 0d9defa with ACT=1 on micron2 437.50 s triggered at +351 ms in the default detector. Capturing the same baseline with the new gestures before integrating the shader.
 
 ## TAIL
+
+- **2026-12-21 First visual pass** 42904d9 passed lint, types, 1,873 tests and build. show-bassface-pose at 720p p95 7.85 ms, native +344 ms, 0 GL errors. Matched poses show the old scowl is gone but the lower face looks nearly neutral at 5×4. Asked choir_max for more asymmetry and cheek/lip definition at moderate pucker, with no loss of expression at higher slider strength.
+
+- **2026-12-21 Bass face candidate** choir_max 42904d9 shifts chin, rolls lower lip, lifts one cheek and nostril, relaxes brow. The camera channels average left and right so the skew is authored. Bass modulates only a performed grimace. Lead comparing ACT=1 and ACT=bass on micron2 then validates camera fallback and recorded performer.
+
+- **2026-12-21 Capture ready** six_capture delivered ACT=bass with nine poses and measured input checks. Lead show-bassface-before at 0d9defa with ACT=1 on micron2 437.50 s triggered at +351 ms in the default detector. Capturing the same baseline with the new gestures before integrating the shader.
 
 - **2026-12-21 Bass face preview** six_capture (Sol High) adding a controlled bass-face sequence to the ignored recorder in six-capture. Keep ACT=1 for before/after, a separate real face tracking pass and automatic drop analysis.
 

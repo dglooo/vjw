@@ -6,7 +6,7 @@ uniform vec4 uXf;
 uniform vec2 uRes;
 uniform float uTravel, uSwap, uBass, uSpark, uRows;
 uniform int uStyle;
-uniform bool uReady, uLive;
+uniform bool uReady, uLive, uRedline;
 out vec4 outColor;
 
 vec2 field(vec2 p) { return textureLod(uNoise, p / 256., 0.).rg; }
@@ -116,6 +116,17 @@ vec3 shutters(vec2 p) {
   return mix(vec3(1.,.33+.05*uSpark,.012),print,smoothstep(-.6,.6,edge));
 }
 
+// Integer screen pitch keeps the grooves sharp as the text compresses on a drop.
+vec3 redRibs(float y) {
+  float pitch = max(5.,round(uRes.y/100.));
+  float f = fract(y*uRes.y/pitch+.16*uBass);
+  float aa = .55/pitch;
+  float rib = 1.-smoothstep(.35-aa,.35+aa,abs(f-.5));
+  float rim = 1.-smoothstep(.0,.18,abs(f-.29));
+  vec3 scarlet = vec3(1.-.14*smoothstep(.47,.86,f),.044+.14*rim,.013+.046*rim);
+  return mix(vec3(.14,.002,.003),scarlet,rib);
+}
+
 void main() {
   vec2 p = gl_FragCoord.xy / uRes;
   p.y = 1. - p.y;
@@ -164,5 +175,7 @@ void main() {
   vec3 ink = mix(vec3(paper + lift*(1.-printValue)), colour, s);
   vec3 ground = mix(outer, vec3(paper), s);
   vec3 rgb = mix(ground, ink, mask) + grain*.052;
+  // Follow the moving gutter, or bisect a single line. Empty space below stays black.
+  if (uRedline && uv.y >= (uRows == 1. ? .5 : floor(.5*uRows)/uRows)) rgb = redRibs(p.y)*mask;
   outColor = vec4(clamp(rgb,0.,1.), 1.);
 }
