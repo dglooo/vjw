@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 SIX COMPLETE** All six manual presets in master 49ea6d9, no push, no deploy. L → All → all groups. Reveal 0–1, hold 8–16 beats (default 12), per-scene speed. Sent all six H.264/AAC 720p clips and the real 4:3 control sheet. Next step is artist review on the stage system, especially actual camera tracking and cutout. Preserve existing marks and the untracked scenes/ directory.
+- **Lead evidence** scratchpad/six/gate-flat, show-flat, controls-all. Tested tree matches 49ea6d9 web. From web/, npm run lint && npm run typecheck && npm test -- --maxWorkers=4 --reporter=verbose && npm run build exited 0, 1,864 tests. Vite large-chunk and mixed-import warnings. Marks hash verified. No devices opened. Sources and prompts at scratchpad/six/assets.
+- **Music verification** Clips use one timed test cue at 18.337 s on two.wav. In separate continuous 54.55 s AUTO runs the six scenes all caught both drops within 18.331–18.352 and 44.880–44.890 s, no GL errors, flash maximum 3. Pressure and Negative Type AUTO passes preceded lighting/contrast-only finishes. The final timed captures cover those finishes. No change to audio analysis.
 - **2026-12-21 False Flat integrated** b424560 contour profile and 53-wire side view confirmed. Full web gates including build and 1,864 tests passed. show-flat p95 4.75 ms at 720p. controls-all confirmed 19 stills, zero GL errors with manual values and a custom text. Sent 06-Negative-Type film, complete 05 preview and full audio smoke next.
 - **2026-12-21 Negative Type integrated** 9a2155a passed lint, types and 1,862 tests. show-negative2 p95 at 720p 4.16/5.33 ms portrait/synthetic camera. No GL errors. Both labels and the material swap legible after review.
 - **2026-12-21 False Flat and text review** flat b424560 uses 53 meridians and six frames with a manually scrubbable turn, ready for lead review. controls-type2 passes edited Cyrillic, portrait sampling and margins after the contrast fix.
@@ -40,11 +43,12 @@
 - **2026-12-21 Originals 3/3 complete** App 40ce725 on master. PRIMITIV_logik, PLUS and Wireform each have a separate “· Оригинал” in All, with historic bindings. Unchanged marks and default All rotation. Sent scratchpad/studio/restore/send1/Originals-DnB.mp4. Chrome capture clip1 shows the four silhouettes and mesh morph, 1,986 completed draws, peak flash count 2, zero GL errors. Cuts were authored by time.
 - **Handoff** User explicitly requested master on GitHub origin (dglooo/vjw), no deploy. Fast-forward from 6772aee verified by dry run. Owner updates the server and reviews originals in L → Все → Все группы → Оригинал. Next creative step is the owner's specific PRIMITIV adjustment. Track the intermittent rework draw issue under hardening.
 - **2026-12-21 Restored wireform** 943bfdb Restore Wireform's original orbit and grid as a separate scene. Lead lint, typecheck and 1853 tests green, build green. Chrome with two.wav at 960×540, original/rework billed p95 3.64/4.71 ms. See scratchpad/studio/restore/wireform-gate and wireform-music-repeat.
+
+## TAIL
+
 - **2026-12-21 Wireform reruns** Same app tree passed both orders at wireform-music-reverse and wireform-music-repeat. Both layouts animated, 0 GL errors and zero warm late intervals there. Preserve the initial GL_INVALID_VALUE as intermittent until traced. Upstream fetch origin/master 6772aee, no remote-only commits.
 - **2026-12-21 User authorization** User explicitly asks for a Git push after completion, with server update reserved to owner. Push verified master to its configured upstream only, no deployment. Wireform gate 1,853 tests + build green but Chrome logged GL_INVALID_VALUE on the rework in the first paired run, verifying with reversed scenes.
 - **2026-12-21 Original 3 ready** original_wireform 943bfdb restored the exact old vertex shader and two independent program caches. Geometry helpers shared. Lead will verify both layouts in Chrome, then record the three originals.
-
-## TAIL
 
 - **2026-12-21 Original 3/3** original_wireform (Astra high) restoring the pre-rework mesh, native registration, TD origin and manual built-in. PLUS passed all checks and kept its original snare mapping.
 
