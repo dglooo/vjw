@@ -2251,7 +2251,7 @@ const SHOW: readonly SceneDoc[] = [
   },
   {
     v: 1, id: 'builtin:atletika-180', name: 'АТЛЕТИКА ЗВУКА · 180°', star: false,
-    layers: [{ gen: { ref: 'native/negative-type', values: { style: 4, text: 'АТЛЕТИКА ЗВУКА' }, bind: { drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+    layers: [{ gen: { ref: 'native/negative-type', values: { style: 4, text: 'АТЛЕТИКА ЗВУКА', hold: 12 }, bind: { drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:atletika-rose', name: 'АТЛЕТИКА ЗВУКА · Rose', star: false,
@@ -2260,6 +2260,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:atletika-sign', name: 'АТЛЕТИКА ЗВУКА · Табличка', star: false,
     layers: [{ gen: { ref: 'native/negative-type', values: { style: 6, text: 'АТЛЕТИКА ЗВУКА' }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:atletika-red', name: 'АТЛЕТИКА ЗВУКА · Красная', star: false,
+    layers: [{ gen: { ref: 'native/negative-type', values: { style: 7, text: 'АТЛЕТИКА ЗВУКА' }, bind: { bass: alterEgoBind.bass, hats: alterEgoBind.hats, drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,

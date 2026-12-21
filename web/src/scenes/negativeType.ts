@@ -14,6 +14,7 @@ import fs from './negativeType.frag?raw'
 import photoURL from './negativeType.png'
 import noirURL from './negativeNoir.png'
 import gazeURL from './slitGaze.png'
+import redFaceURL from './atletikaRedFace.png'
 
 let images: HTMLImageElement[] | undefined
 const state = [...PASS_LIST, 'unit2.TEXTURE_2D']
@@ -23,7 +24,7 @@ export const negativeType: NativeDef = {
   tags: ['text', 'camera', 'portrait', 'type'],
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
-    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5, 6], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose', 'Табличка'], default: 0, bindable: false },
+    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5, 6, 7], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose', 'Табличка', 'Красная'], default: 0, bindable: false },
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
@@ -72,10 +73,13 @@ export const negativeType: NativeDef = {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
-        const rose = v.style === 5
-        const portrait = rose ? 2 : v.portrait === 1 ? 1 : 0
+        const portrait = v.style === 7 ? 3 : v.style === 5 ? 2 : v.portrait === 1 ? 1 : 0
+        if (portrait === 3 && !photos[portrait]) {
+          photos[portrait] = new Image()
+          photos[portrait].src = redFaceURL
+        }
         const photo = photos[portrait]
-        if ((!graphic || rose) && !live && !plates[portrait] && photo.complete && photo.naturalWidth) {
+        if ((!graphic || portrait >= 2) && !live && !plates[portrait] && photo.complete && photo.naturalWidth) {
           gl.activeTexture(gl.TEXTURE0)
           plates[portrait] = createTexture(gl, { src: photo, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
         }
