@@ -15,7 +15,7 @@ export function alterHeadPoses(live: number[], echo: number[]) {
 export function alterTurn() {
   let last = -Infinity, audio = NaN, high = false, age = Infinity, start = 0, releaseAt = Infinity
   const tail = musicTail()
-  return (time: number, bpm: number, drop: number, rate: number, hold: number, reveal: number, music?: MusicFrame) => {
+  return (time: number, bpm: number, drop: number, rate: number, hold: number, reveal: number, music?: MusicFrame, attackBeats = .72) => {
     const dt = time - last
     const skipped = music && (music.now < audio || music.now - audio > .5)
     if (dt < 0 || dt > .5 || skipped) {
@@ -30,7 +30,7 @@ export function alterTurn() {
       const sustained = tail({ ...music, bpm, drop: Number(launch), hold })
       if (!sustained && releaseAt === Infinity) releaseAt = age
     }
-    const attack = .72 / rate
+    const attack = attackBeats / rate
     const elapsed = music ? age - releaseAt : age - hold - attack
     const pose = age === Infinity ? 0 : (start + (1 - start) * smooth(age / attack)) * (1 - smooth(elapsed * rate / 2.5))
     if (launch) {
