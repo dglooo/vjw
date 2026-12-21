@@ -4,6 +4,7 @@ import { SYN_BIND } from '../fx/syn'
 import { acidWeaveBind } from './acidWeaveMotion'
 import { deadSignalBind } from './deadSignalMotion'
 import { alterEgoBind } from './alterEgoMotion'
+import { irisCoreBind } from './irisCoreMotion'
 import { echoSkinBind } from './echoSkinMotion'
 import { faceCutsBind } from './faceCutsMotion'
 import { choirBind } from './choirMotion'
@@ -2184,7 +2185,7 @@ const SHOW: readonly SceneDoc[] = [
   },
   {
     v: 1, id: 'builtin:iris-core', name: 'Iris Core', star: false,
-    layers: [{ gen: { ref: 'native/iris-core', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+    layers: [{ gen: { ref: 'native/iris-core', bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:negative-type', name: 'Negative Type', star: false,

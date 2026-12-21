@@ -6,8 +6,9 @@ import { fullscreenProgram } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
-import { alterEgoBind, alterTurn } from './alterEgoMotion'
-import { irisPortrait } from './irisCoreMotion'
+import { alterTurn } from './alterEgoMotion'
+import { smooth } from './flight'
+import { irisCoreBind, irisDischarge, irisPortrait } from './irisCoreMotion'
 import fs from './irisCore.frag?raw'
 import photoURL from './irisCore.png'
 
@@ -21,16 +22,18 @@ export const irisCore: NativeDef = {
     { name: 'rate', label: 'dive speed', type: 'float', min: .5, max: 2, default: 1 },
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
-    ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
+    { name: 'bolts', label: 'bolt power', type: 'float', bindable: false, min: 0, max: 1.5, default: 1 },
+    { name: 'shake', label: 'reactor shake', type: 'float', min: 0, max: 1.5, default: 1 },
+    ...Object.keys(irisCoreBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
-  bind: alterEgoBind, flash: ['snare'],
+  bind: irisCoreBind, flash: ['snare'],
   create(gl, size) {
     if (!image) {
       image = new Image()
       image.src = photoURL
     }
     const photo = image
-    const draw = fullscreenProgram(fs), dive = alterTurn(), portrait = irisPortrait()
+    const draw = fullscreenProgram(fs), dive = alterTurn(), portrait = irisPortrait(), discharge = irisDischarge()
     const release = users.use(!size)
     let seed = 741, spark = 0
     const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
@@ -40,6 +43,8 @@ export const irisCore: NativeDef = {
       draw(f, v) {
         const dt = f.maskDt ?? f.dt
         const reveal = dive(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
+        const engaged = smooth((reveal - .65) / .32)
+        const pulse = discharge(dt, +v.kick, +v.snare)
         spark = heatStep(spark, +v.snare, dt)
         const live = !size && cam.live && cam.video && !cam.error && cam.w && cam.h
         const xf = portrait(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, dt)
@@ -51,6 +56,8 @@ export const irisCore: NativeDef = {
         }
         draw({
           uRes: [f.width, f.height], uTime: f.time, uDive: reveal, uBass: v.bass, uSpark: spark, uHats: v.hats,
+          uPower: engaged * +v.bolts, uShake: engaged * +v.shake, uPhase: pulse.phase,
+          uRecoil: pulse.recoil, uSnap: pulse.snap, uFlare: pulse.flare,
           uPlate: plate ?? noise, uReady: !!plate, uNoise: noise, uMask: xf ? cam.mask : noise, uXf: xf ?? [0, 0, 0, 0],
         })
         restore(gl, keep)
