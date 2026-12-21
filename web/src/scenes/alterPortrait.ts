@@ -37,7 +37,7 @@ void main(){
   float sex=mix(-.73,.89,right), bone=mix(.45,-.08,right);
   vec3 eye=vec3(.31002,-.12998,.59996)
     -vec3(.03181,.02145,.00754)*sex-vec3(.00273,-.00006,.00846)*bone;
-  float opened=smoothstep(.52,.94,turn)*clamp(.89+.08*b.y+.016*sin(2.1*uTime),.78,1.);
+  float opened=smoothstep(.52,.94,turn)*clamp(.847+.08*b.y+.022*sin(2.1*uTime),.78,1.);
   float closed=1.-opened;
   vec3 p,n;
   int i=gl_VertexID, k=i%6;
@@ -59,8 +59,8 @@ void main(){
     vec3 up=vec3(.299+.128*s,-.10-.045*s*s,.712-.049*s*s-.026*s);
     up=mix(vec3(.291+.13*s,-.193+.032*s*s,.72-.063*s*s-.024*s),up,opened);
     p=mix(down,up,right);
-    p+=len*t*vec3(.024+.037*s+.008*sin(j),-.029+.052*opened+.029*t,.086-.026*t);
-    p.x+=(corner.x-.5)*.005*(1.-t);
+    p+=len*t*vec3(.024+.037*s+.008*sin(j),-.029+.052*opened+.029*t,.116-.029*t);
+    p.x+=(corner.x-.5)*.006*(1.-t);
     model=vec3(t,seed,opened);
     n=vec3(0.,0.,1.);
     tone=1.;
@@ -73,14 +73,14 @@ void main(){
     float mouth=bell((model.y+.79)/.164)*smoothstep(.39,.75,model.z);
     float jaw=(1.-smoothstep(-.86,-.764,model.y))*smoothstep(-.24,.64,model.z);
     float smile=mouth*bell((model.x-.227)/.096);
-    p.y+=smile*(.014+.014*turn+.022*b.x)-jaw*(.051*a.z+.009*uBass);
+    p.y+=smile*(.014+.026*turn+.022*b.x)-jaw*(.051*a.z+.009*uBass);
     p.x*=1.+mouth*(.045*b.x+.026*turn);
     p.z+=mouth*right*.018;
   }
   p.x*=mirror;
   n.x*=mirror;
   float yaw=(2.*right-1.)*mix(1.48+.159*a.x,.063*a.x,turn);
-  float pitch=.143+.065*a.y+.018*uBass+.012*sin(1.78*uTime+right)+.028*turn;
+  float pitch=.129+.057*a.y+.018*uBass+.012*sin(1.78*uTime+right)-.039*turn;
   mat2 swivel=rot(yaw), nod=rot(pitch), roll=rot(.022*b.z+.009*sin(.73*uTime+right));
   p.yz=nod*p.yz;
   n.yz=nod*n.yz;
@@ -89,7 +89,7 @@ void main(){
   p.xy=roll*p.xy;
   n.xy=roll*n.xy;
   normal=n;
-  vec2 center=anchor(right)+vec2(.011*b.z,.175+.034*b.w);
+  vec2 center=anchor(right)+vec2(.011*b.z,.175+.034*b.w-.025*turn);
   vec2 uv=center+mix(.438,.531,right)*p.xy;
   gl_Position=vec4(project(uv),-.48*p.z,1.);
 }`

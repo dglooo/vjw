@@ -35,7 +35,7 @@ void main(){
   vec2 p=anchor(1.)+vec2(mix(.05,.2,uTurn)+u*(1.08-.25*r),w*.85-.52+wave+u*bend);
   p.y+=.048*sin(phase+u*12.-stream*.46)*u+.12*u*(k-.5);
   float gleam=.18+.82*bell((fract(u*.94-.21*uTime+h)-.5)/.084);
-  ink=vec3(.33,.131,.63)*(.17+.91*pow(h,4.))*gleam;
+  ink=vec3(.49,.238,.87)*(.26+1.16*pow(h,3.))*(gleam+.097);
   ink*=(1.+.61*uSpark)*(1.-smoothstep(.49,1.,u))*min(1.,uRes.y/870.);
   gl_Position=vec4(project(p),.91,1.);
 }`

@@ -29,18 +29,18 @@ float hair(float q){
 }
 vec3 cornea(){
   // A dark limbus, iris fibres, upper-lid shadow and one reflected softbox.
-  vec2 p=(model.xy-vec2(.0,.035))/.51;
+  vec2 p=(model.xy-vec2(.0,-.022))/.535;
   float r=length(p), a=atan(p.y,p.x+.00001);
   float rays=.83+.18*sin(49.*a+9.*r)+.15*cos(83.*a-r*4.)+.11*sin(157.*a);
   float iris=bell((r-.65)/.26)*rays*smoothstep(.32,.44,r);
-  float shade=smoothstep(-.86,.22,model.y)*.25+.75;
-  float lid=1.-.87*smoothstep(-.02,.42,model.y);
-  vec3 white=vec3(.377,.32,.485)*(.16+.84*max(model.z,.0))*shade;
-  vec3 glass=vec3(.021,.013,.038)+vec3(.23,.155,.44)*iris;
+  float lid=1.-.82*smoothstep(-.16,.36,model.y+.37*model.x*model.x);
+  float corner=1.-.85*smoothstep(.49,.95,abs(model.x));
+  vec3 white=vec3(.47,.413,.58)*corner*max(model.z,.0);
+  vec3 glass=vec3(.023,.016,.044)+vec3(.335,.237,.56)*iris;
   glass=mix(vec3(.004,.003,.009),glass,smoothstep(.295,.38,r));
   glass=mix(glass,white,smoothstep(.92,1.11,r))*lid;
-  glass+=vec3(2.1,1.95,2.5)*bell(length(p-vec2(-.24,.18))/.108);
-  glass+=vec3(.25,.21,.49)*bell(length(p-vec2(.44,-.27))/.061);
+  glass+=vec3(2.1,1.95,2.5)*bell(length(p-vec2(-.235,.216))/.089);
+  glass+=vec3(.25,.21,.49)*bell(length(p-vec2(.39,-.36))/.076);
   return glass*smoothstep(.06,.53,tone);
 }
 void main(){
@@ -49,7 +49,7 @@ void main(){
     return;
   }
   if(uPart==2){
-    float rim=(.034+.58*model.x*model.y)*(1.-.91*model.z);
+    float rim=(.046+1.18*model.x*model.y)*(1.-.91*model.z);
     color=vec4(mix(vec3(.82,.85,1.),vec3(.66,.45,1.),right)*rim,1.);
     return;
   }
@@ -59,20 +59,29 @@ void main(){
   float cheek=bell((x-.435)/.23)*bell((y+.345)/.155)*face;
   float eye=y+.137-.12*(x-.31);
   float socket=bell(eye/.129)*bell((x-.31)/.175)*face;
-  float brow=bell((eye-.164-.036*bell((x-.406)/.119))/.05)*bell((x-.315)/.216)*face;
-  float lipY=y+.796-.036*pow(min(1.,x/.27),2.);
-  float lips=bell(lipY/.102)*(1.-smoothstep(.17,.28,x))*face;
+  float along=clamp((x-.111)/.49,0.,1.);
+  float arch=y-.009-.046*sin(3.66*along)+.011*along;
+  float brow=bell(arch/.081)*bell((x-.32)/.253)*face;
+  float lipY=y+.8+.018*smoothstep(.07,.23,x);
+  float lips=bell(lipY/.093)*(1.-smoothstep(.163,.271,x))*face;
   float nose=bell((y+.46)/.119)*bell(x/.18)*face;
   float edge=pow(1.-clamp(n.z,0.,1.),2.6);
   float hand=1.-2.*right;
   float key=max(dot(n,vec3(.58*hand,.72,.38)),0.);
   float gloss=pow(max(dot(n,vec3(.53*hand,.55,.64)),0.),12.);
   float rim=pow(max(dot(n,vec3(-.875*hand,.38,.29)),0.),8.);
-  float light=.096+.63*key+.64*gloss+.58*rim+edge*(.83+.24*key);
+  float fill=max(dot(n,vec3(.36,.34,.86)),0.);
+  float light=.098+.55*key+.49*gloss+.57*rim+edge*(.79+.24*key)+right*(.055+.26*fill);
   light*=.12+.88*tone*tone;
   light*=(.4+.6*smoothstep(-1.42,-.89,y))*(.72+.28*face);
-  light*=1.-.6*socket;
-  light+=.17*cheek+.18*brow+.07*lips+.068*nose;
+  light*=1.-.49*socket;
+  light+=.18*cheek+.29*brow+.122*lips+.059*nose;
+  float brows=bell(arch/(.042-.025*along))*smoothstep(.0,.14,along)*(1.-smoothstep(.72,1.,along))*face;
+  float bow=bell((lipY-.072-.016*bell((x-.07)/.047))/.017);
+  float glossLip=bell((lipY+.056)/.021)*bell((x-.067)/.087);
+  light+=lips*(.46*bow+.67*glossLip);
+  light*=1.-.67*lips*bell(lipY/.013);
+  light*=1.-.62*brows;
   // Comb outward from the nose in long waves over the cheek and temple.
   float arc=.8*(.8-z)+x*x;
   float flow=y+.315*(z-.7)-.365*x*x;
@@ -90,10 +99,20 @@ void main(){
     float fine=hair(128.*comb)+.54*hair(208.*comb+.48*sin(phase));
     float sheen=.35+.65*pow(.5+.5*sin(61.*comb+2.*sin(phase*.41)),2.);
     float weave=.159+.28*hair(47.*comb)+fine*(.42+1.31*sheen);
-    weave=mix(weave,.28+.47*hair(141.*x+.42*sin(36.*y))+.2*fine,lips);
-    float ink=light*weave*(1.24+.45*uSpark);
+    // Fan the fibres upwards from the bridge. The brow line breaks the fan.
+    float fan=x*(.97-.66*y)+.163*(z-.69)+.043*sin(5.*y+3.*x);
+    fan+=.012*sin(17.*x-10.*y+.31*sin(phase))+.004*sin(49.*x+11.*y);
+    float strand=hair(132.*fan)+.59*hair(191.*fan+.51*sin(phase));
+    float sweep=.19+.21*hair(49.*fan)+strand*(.64+.72*sheen);
+    float bridge=bell(x/.181)*bell((y+.29)/.38);
+    float forehead=smoothstep(-.058,.15,y)*face;
+    weave=mix(weave,sweep,.94*max(forehead,bridge));
+    float nap=hair(172.*arch-11.*sin(8.*x)+.33*sin(42.*x+8.*y));
+    weave=mix(weave,.377+.98*nap,brows);
+    weave=mix(weave,.28+.54*hair(141.*x+.42*sin(36.*y))+.125*fine,lips);
+    float ink=light*weave*(1.11+.39*uSpark);
     vec3 violet=mix(vec3(.47,.229,.87),vec3(.865,.716,1.13),smoothstep(.09,1.62,ink));
-    rgb=ink*violet;
+    rgb=ink*violet+vec3(.168,.126,.245)*(glossLip+.53*bow)*lips;
   }
   color=vec4(rgb,1.);
 }
