@@ -65,7 +65,7 @@ test('the corona closes above and below the DJ, with live rays to both sides fro
 test('growing, held and fading corona strokes fit the same pool during the camera move', () => {
   const tree = circuitTree()
   for (let tick = 0; tick < 8; tick++) {
-    const data = tree(tick / 30, .523, .5, 255, 1, 1, 1.5, false, true, 1)
+    const data = tree(tick / 30, .523, .5, 255, 1, 1, 1.5, false, true, 1, true)
     expect(data.byteLength).toBeLessThan(data.buffer.byteLength)
     expect(data.every(Number.isFinite)).toBe(true)
   }
@@ -89,5 +89,31 @@ test('the overhead mix keeps a thinner halo and joins four separate arcs above t
     }
     expect(apex.size).toBe(4)
     expect(Math.min(...apex)).toBeGreaterThan(.26)
+  }
+})
+
+test('2.4 preserves the entire 2.3 field, adds four high and low paths and six descending forks', () => {
+  const tree = circuitTree()
+  const draw = (braid: boolean) => tree(.81, .523, 1, 37, .5, .5, 1, true, true, .94, braid)
+  const before = draw(false).slice()
+  const frame = draw(true)
+  expect(before.every((v, i) => frame[i] === v)).toBe(true)
+  const extra = frame.subarray(before.length)
+  const half = 128 * 5
+  const peaks = []
+  for (let i = 0; i < 4; i++) {
+    const start = 2 * half * i
+    expect(extra[start]).toBeLessThan(-.523)
+    expect(extra[start + half]).toBeGreaterThan(.523)
+    const y = extra[start + half - 2]
+    expect(y).toBe(extra[start + 2 * half - 2])
+    peaks.push(y)
+  }
+  expect(Math.min(...peaks)).toBeGreaterThan(.26)
+  expect(Math.max(...peaks) - Math.min(...peaks)).toBeGreaterThan(.11)
+  const forks = extra.subarray(8 * half)
+  for (let i = 0; i < 6; i++) {
+    const start = 56 * 5 * i // 32 segments and three 8-segment twigs
+    expect(forks[start + 32 * 5 - 2]).toBeLessThan(forks[start + 1] - .1)
   }
 })

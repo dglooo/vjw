@@ -1,5 +1,13 @@
 import { smooth } from './flight'
 
+// Apex, height on each flank, cross-over and core weight of the extra 2.4 channels.
+const braidPaths = [
+  [.431, .344, .028, .85],
+  [.393, .366, -.022, .78],
+  [.285, .234, -.031, .72],
+  [.369, .267, .043, .82],
+] as const
+
 // Five floats per instanced capsule. Midpoint displacement gives every fork an
 // exact vertex on its parent, even as a stroke bends or the camera moves.
 export function circuitTree() {
@@ -57,7 +65,7 @@ export function circuitTree() {
     }
   }
 
-  return (time: number, gap: number, reveal: number, phase: number, recoil: number, hats: number, forks: number, live: boolean, corona = false, overhead = 0) => {
+  return (time: number, gap: number, reveal: number, phase: number, recoil: number, hats: number, forks: number, live: boolean, corona = false, overhead = 0, braid = false) => {
     clock = time
     count = 0
     salt = phase * 127
@@ -167,6 +175,29 @@ export function circuitTree() {
           const dx = -side * (.055 + .027 * noise(k, 4.7))
           const dy = (k % 2 ? -1 : 1) * (.045 + .026 * noise(812 + k, 4.3))
           fork(from + 5 * (6 + 7 * k), dx, dy, .249 * (1 - link) * forks, 16, hats)
+        }
+      }
+    }
+    if (braid && corona && link > 0 && overhead > 0) {
+      // Append after 2.3 so its leaders, shoulder contacts and fading sparks
+      // retain their seeds. Keep the extra arcs clear of the central bundle.
+      const key = count * 5, power = link * overhead
+      salt = phase * 127 + 4319 - key
+      for (const [i, [height, flank, cross, weight]] of braidPaths.entries()) {
+        const peak = height + .012 * recoil + .012 * noise(key + i, 2.6)
+        const w = power * weight
+        for (const sign of [-1, 1]) {
+          const x = sign * contact
+          const y = flank + sign * cross + .025 * noise(key + 137 + 3 * i + sign, 2.3)
+          line(x, .216, x * .52, y, 64, w, w, .104)
+          line(x * .52, y, 0, peak, 64, w, w, .093)
+        }
+      }
+      if (forks > 0) {
+        for (let i = 0; i < 6; i++) {
+          const j = key + 5 * (128 * i + 22 + 25 * (i % 3))
+          const dx = .083 * noise(j, 3.9) - .04 * Math.sign(segments[j])
+          fork(j, dx, -.181 + .069 * noise(j + 1, 4.2), .344 * power * forks, 32, hats)
         }
       }
     }

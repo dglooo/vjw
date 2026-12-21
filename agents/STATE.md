@@ -3,6 +3,14 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 2.4 verified** 302420b +455115d gate-circuit24 lint/types, 1,916 tests, build and controls-circuit24 exit 0. show-tesla-new Micron 2 native +.337 s, release +20.652. GPU matte replies 1,526, p95 26.03 ms, 55 late of 3,232 while recording. show-circuit24 at Micron 3 70.55 had no detector event.
+- **2026-12-22 Techno integration** techno_cube 6e04dc5 combines both cube IDs cleanly. black_box resumed on scene/red-shift-bass at 302420b to tune Red Shift rim response and 1.38-beat attack only.
+- **2026-12-22 Red pulse** Artist requests bass-driven red pulse and slightly faster opening. Apply to Black Box · Red Shift only at about +15% opening speed, preserving geometry, camera, hold and reassembly.
+- **2026-12-22 Techno registration** techno_cube committed 2641e43 with 81 bars and laser. merge-tree found a conflict where both new presets enter builtin.ts. Coder resumed on same worktree to combine entries with green 302420b.
+- **2026-12-22 Sway** Artist wants side-to-side glyph motion with fine Reese tremor instead of vertical squeezing. negative_max resumed on scene/atletika-sway from 302420b. Preserve Пульс as an alternative. Verify actual reese binding.
+- **2026-12-22 Techno preview** Worktree controls-tech-pre1 0 on port 5226. Inspected 4:3 rest, halfway and full, gave feedback to techno_cube. six_capture extended operator-drop.mjs coverage for 2.4, Techno and Sign. Full sweep to run after integration.
+- **2026-12-22 Scene coverage** tesla resolved the category test at 455115d. Running gate-circuit24. six_capture resumed to distinguish the sustained sign pose from its one-off turn and extend the operator sweep to the four latest presets.
+- **2026-12-22 Playlist integration** 302420b and fa7a1e7 both added to the camera category expectation. Aborted merge before testing and resumed tesla to keep both additions on the worktree.
 - **2026-12-22 Pulse verified** b3bb115 +60b936e gate-kinetic lint, types, 1,915 tests, build, controls-kinetic and show-pulse371 all exit 0. Return +.249 s on Micron 3 @371.08 after 30 s lead. 3.76 ms p95. Eyes absent on drop, opposite red waves continue at +22. Sent Red Shift in smaller MP4.
 - **2026-12-22 2.4 candidate** tesla fa7a1e7 doubles the four upper arcs to eight and adds six descending branches in the same draw. Prior coil, matte, peripheral arcs and timing kept. Gates and recorded camera check pending after Pulse.
 - **2026-12-22 Red Shift verified** 64ed889 +3177a2d gate-redshift lint/types 1,914 tests and build, controls-redshift and show-redshift all 0. Return +.255 s at Micron 2 326.33, 30 s lead. Billed p95 5.76 ms, flash peak 3, GL clean. Inspected 9 transition frames.
@@ -35,16 +43,21 @@
 - **2026-12-22 Two additions** black_box resumed on scene/black-box-mono and negative_max on scene/atletika-band from c63c43a. Same 12 plates with a more distant silver camera reveal. Keep the Red opening, lift a single straight gaze clear of the matching red words. Only the upper type moves slightly.
 - **2026-12-22 Scope change** gate-masks at c63c43a + 1d6513a passed 1,910 tests, lint, types, build and show-slit-live (exit 0). Aborted pending merge to respect the Slit Vision boundary. music_lights 3ce9e47 holds four older poses, focused 3/3 exit 0, isolated pending scope check. No older visuals changed on master.
 - **2026-12-22 Mask correction** 1d6513a changes only the test. Vector's wall returns on quiet beat ten after the drop motion is over. Worktree npm test -- --maxWorkers=1 src/scenes/sustainedMasks.test.ts exit 0, four checks. Full gate-masks and SLIT VISION II playback next. show-masks-long initial native +.344 s, p95 3.48 ms, no GL errors.
-- **2026-12-22 Mask recheck** c63c43a + f3df290 gate-grooveMasks lint/types green. Tests failed at sustainedMasks.test.ts:35 for 30 and 60 Hz, 1,908 others passed. music_masks resumed on the same branch for diagnosis and correction.
-- **2026-12-22 Tesseract release** 2591dfc on bf60610. gate-tess12 lint, types, 1,906 tests, build and controls-tess12 exit 0, all three cubes at 4:3. show-tess12 admitted Return +.245 s, 1,080 uploads, p95 5.53 ms. Sent phone MP4. show-tess12-off native +.339 s, glass at +20 s, closed at +22 s, p95 5.10 ms. 16:9 shows exit 0, GL clean, flash peak 3.
-- **2026-12-22 Sustained geometry** music_lights dispatched Astra Max on scene/music-lights bf60610 to check older sustained apertures, contour and beam poses, keeping flashes brief. music_masks f3df290 ready with operator and Studio paths preserved.
-- **2026-12-22 Tesseract candidate** black_box 2591dfc keeps both cubes selectable. Twelve graphite solids surround a camera core with dark glass when off. Testing real render and animated playback.
-- **2026-12-22 Masks candidate** music_masks f3df290 adds automatic sustain with timed fallback for partial inputs, independent operator and Studio control. Gates follow the cube.
-- **2026-12-22 Timing confirmed** bf60610 show-iris-long and show-after-original exited 0 on the matched groove480 passage. Iris remains open through +18 s, back at +22 s. Short Circuit releases at +20.33 s vs +4.963 s in 133d9bf. Sent timing sheet.
-- **2026-12-22 Red release** 9bb4c95 on 4ebbded, gate-red11 1,903 tests lint/types/build, controls-red11 and show-red11 exited 0. Return +.245 s on micron2 437.50, p95 3.47 ms, GL clean. Matched portrait with cmp. Sign and red clips on held music verified.
-- **2026-12-22 Camera repeat** show-tesla23-solo exited 0 at the same web tree. No late frames of 660, billed p95 19.74 ms, 993 real model replies. Sent clip. Physical camera pending.
 
 ## TAIL
+
+- **2026-12-22 Mask recheck** c63c43a + f3df290 gate-grooveMasks lint/types green. Tests failed at sustainedMasks.test.ts:35 for 30 and 60 Hz, 1,908 others passed. music_masks resumed on the same branch for diagnosis and correction.
+- **2026-12-22 Tesseract release** 2591dfc on bf60610. gate-tess12 lint, types, 1,906 tests, build and controls-tess12 exit 0, all three cubes at 4:3. show-tess12 admitted Return +.245 s, 1,080 uploads, p95 5.53 ms. Sent phone MP4. show-tess12-off native +.339 s, glass at +20 s, closed at +22 s, p95 5.10 ms. 16:9 shows exit 0, GL clean, flash peak 3.
+
+- **2026-12-22 Sustained geometry** music_lights dispatched Astra Max on scene/music-lights bf60610 to check older sustained apertures, contour and beam poses, keeping flashes brief. music_masks f3df290 ready with operator and Studio paths preserved.
+- **2026-12-22 Tesseract candidate** black_box 2591dfc keeps both cubes selectable. Twelve graphite solids surround a camera core with dark glass when off. Testing real render and animated playback.
+
+- **2026-12-22 Masks candidate** music_masks f3df290 adds automatic sustain with timed fallback for partial inputs, independent operator and Studio control. Gates follow the cube.
+- **2026-12-22 Timing confirmed** bf60610 show-iris-long and show-after-original exited 0 on the matched groove480 passage. Iris remains open through +18 s, back at +22 s. Short Circuit releases at +20.33 s vs +4.963 s in 133d9bf. Sent timing sheet.
+
+- **2026-12-22 Red release** 9bb4c95 on 4ebbded, gate-red11 1,903 tests lint/types/build, controls-red11 and show-red11 exited 0. Return +.245 s on micron2 437.50, p95 3.47 ms, GL clean. Matched portrait with cmp. Sign and red clips on held music verified.
+
+- **2026-12-22 Camera repeat** show-tesla23-solo exited 0 at the same web tree. No late frames of 660, billed p95 19.74 ms, 993 real model replies. Sent clip. Physical camera pending.
 
 - **2026-12-22 Red candidate** negative_max 9bb4c95 integrates the original expanded image byte-for-byte as web/src/scenes/atletikaRedFace.png, adds style 7 and sets 08 hold explicitly to 12. black_box advanced to green 4ebbded for camera assertions, planning two caps, four rails and six vertical pieces.
 
