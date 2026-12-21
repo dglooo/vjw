@@ -2026,6 +2026,11 @@ const PRIMITIV_LOGIK_ORIGINAL: SceneDoc = {
   }],
 }
 
+const PLUS_ORIGINAL: SceneDoc = {
+  v: 1, id: 'builtin:plus-original', name: 'PLUS · Оригинал', star: false,
+  layers: [{ gen: { ref: 'syn/PLUS_original', bind: { ...syn('syn_Level'), syn_HighHits: SYN_BIND.syn_Hits } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }], // ⚡ syn_HighHits ← snare
+}
+
 const PRIMITIV_CHROMA: SceneDoc = {
   v: 1, id: 'builtin:primitiv-chroma', name: 'PRIMITIV CHROMA', star: false,
   layers: [{
@@ -2833,4 +2838,4 @@ const EMERALD_GATE: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PLUS_ORIGINAL, CALIBRATION]
