@@ -32,10 +32,11 @@ export const technoCube: NativeDef = {
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
 
         // Project the highest and lowest opposite vertices to centre the hanging rig through the orbit.
-        const yaw = .49 + .14 * open + +v.orbit * (.075 + .12 * open) * Math.sin(.42 * clock)
-        const pitch = .325 + +v.orbit * .054 * Math.cos(.31 * clock)
+        const orbit = +v.orbit / (.75 + .25 * +v.orbit)
+        const yaw = .68 + .10 * open + orbit * (.265 + .063 * open) * Math.sin(.49 * clock - .89)
+        const pitch = .36 + orbit * .096 * Math.sin(.41 * clock + .51)
         const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch)
-        const distance = 6.6 - open * .7
+        const distance = 5.7 - open * .75
         const y = cp + (sy + cy) * sp, z = (sy + cy) * cp - sp
         const top = y / (distance - z), bottom = -y / (distance + z)
         draw({

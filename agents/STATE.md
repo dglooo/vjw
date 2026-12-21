@@ -3,6 +3,14 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Технокуб on music** dbc1b208 +0090841d gate-lattice lint/types, 1,921 tests and build exit 0. controls-lattice and show-lattice exit 0. Micron 2 413.10 after 30 s lead, stock +.343 s, still red through +16 s. 720p billed p95 3.82 ms vs 3.43 ms, one late frame each of 1,199, no GL errors.
+- **2026-12-22 Red Shift candidate** black_box 3636d6e3 added tests and eight bounded steel keys responding to distinct kick rises. Worktree preview on REC 547.74 went from first motion to full in .348 s. Reviewing with a recorded camera on the combined build.
+- **2026-12-22 Kick proof** six_capture resumed to add per-frame kick, silence and uStroke observations in a scratch-only copy of pulse-motion. techno_cube confirmed final 0090841d, controls reviewed. Red Shift worktree preview native +.366 s without camera.
+- **2026-12-22 Test handoff** techno_cube 0090841d retractable trusses, 1,000 LEDs, tilted moving core. gate-lattice running. controls-lattice exit 0. Red Shift worktree controls-kick-try1 exit 0 on four variants. Live kick preview pending.
+- **2026-12-22 Light sculpture preview** dbc1b208 show-lattice-base, Micron 2 at 413.10, native +.360 s after 30 s of playback. controls-lattice-try1 failed on an undeclared yaw. techno_cube restored orbit math and controls-lattice-try2 passed on :5227. Reviewed the aperture, 1,000 pin lights and inner cube and sent feedback.
+- **2026-12-22 Two cube revisions** Artist requests more modeled depth, visible points and light sources in Технокуб, and a faster opening with tiny transverse plates on kick in the ordinary cube. Apply both to their existing IDs, interpreting ordinary as Black Box · Red Shift per the previous review. Keep other versions.
+- **2026-12-22 Red Shift** black_box resumed in scene/red-shift-kick from dbc1b208. Restore the 0.72 beat attack, add up to eight small opposing kick-driven plates at open ends. Keep camera and red bass response. Verify live on the prior REC excerpt.
+- **2026-12-22 Технокуб** techno_cube resumed in scene/techno-lattice-depth from dbc1b208. Rework the depth, metal and luminous lattice of the independent installation. Verify parallax in both silver and red states.
 - **2026-12-22 Final checkpoint** six-redbass on local master. All ten approved ideas and the separate Технокуб are in the catalog. Three clips and the six-row timing comparison sent. Next check on the target rig with a direct DJ input and physical camera. The physics A/B experiment stays on its own branch.
 - **2026-12-22 Release proof** show-sweep-final on 2cad0e53 +0f976d3 exit 0. Micron 2 native trigger 30.336871 s with 30 s lead, no injected pulse. 34/34 renderers × 3,358 frames. 32 sustained actions and the sign pose full at +7 to +18, all quiet by +23. Two intended turns returned once. No GL or flash errors. See RUN.md §§15–16. SLIT VISION unchanged.
 - **2026-12-22 Red Shift verification** 2cad0e53 +0f976d3 gate-redbass lint, types, 1,921 tests, build, controls-redbass, show-redbass and show-sway-motion exit 0. REC @547.74 native +.383 s, fully open +1.101 to +16.016. Width 1.00–2.80, 2,762 frames. Кач Return +.265, 2,642 frames. Sent Red Shift. Running show-sweep-final for all 34 presets.
@@ -35,16 +43,21 @@
 - **2026-12-22 Return diagnosis** At 64ed889 show-op198-why and show-op198-why2 observed four occupied drum bins leading to accepted events at +.261 and +.260 s. show-op198-why3 found the same kick at +.064 s but five occupied bins, busy-break, no fire. All playback runs exited 0. No change to detection.
 - **2026-12-22 Approved references** Artist approved the Techno Cube coder task. A dedicated worktree scene/techno-cube is ready at 64ed889. References in scratchpad/live-dec22/cube-refs include 1024 Architecture Square Cube, Decoding the Cube and Core. Sent Square Cube and Decoding stills. See scratchpad/live-dec22/RUN.md §12.
 - **2026-12-22 Full recording sent** show-op480-final at 64ed889 real 30 s wait in Short Circuit 2.3, native +.352, half open +.469, release +20.634, no GL errors. Recorded video input, 1,453 GPU matte replies. Billed p95 31.68 ms and 120 late frames of 3,179 while recording. show-op198-why accepted a Return at +.261 on repeat, unlike the previous missed runs.
+
+## TAIL
+
 - **2026-12-22 29-scene operator pass** 6cdc692 + daeaae2 gate-cutoff lint, types, 1,911 tests and build exit 0. show-sweep1 replayed 3,359 measured frames at 320×180. All pre-peaks zero. 27 sustained channels at 1 throughout +7 to +18, closed by +23. Two deliberate swings returned at 31.571 s. GL clean, admitted flash peak ≤3. Camera-off replay, physical desk pending.
 - **2026-12-22 Pulse** negative_max resumed on scene/atletika-pulse from 6cdc692 to clear the eyes at onset and animate both rows at letter level. six_capture delivered full pre-roll, SWEEP and WHY_RETURN in operator-drop.mjs. Lead running show-sweep1 across 29 presets.
+
 - **2026-12-22 Techno Cube** User requests internet stage references and a new techno cube scene. Keep the Red Shift and new live lettering tasks. black_box resumed for Red Shift on 6cdc692. Artist rule logged in agents/scene_drop_rule.md and INDEX.
+
 - **2026-12-22 Narrow release** music_masks daeaae2 changes only Acid Weave, Vector Rush and Split Voltage. Review the bound vjHold against surge. No changes to the SLIT VISION family, global mask cycle or app.ts. Lead gate-cutoff pending.
+
 - **2026-12-22 Artist type change** Preserve the photographic eyes before the drop. New live red letter motion throughout the groove, eyes removed on the downbeat, returning only on release. Prepare six-negative scene/atletika-pulse from 6cdc692. Keep Взгляд.
+
 - **2026-12-22 Operator video** show-op480-film measured native +.354, release +20.62 s and 1,459 GPU matte updates. Full pre-roll validation failed at t=.006 s because the first camera mask had not arrived. Requested a measured warm-up before playback from six_capture.
 - **2026-12-22 Red cube follow-up** Keep the restrained wide framing of Mono. Restore red, split both remaining lids into strips. Leave some of the top flat, raise upright pieces and drop the lower ones independently. Keep 12–16 moving parts. Prepare scene/black-box-red-shift from 6cdc692 for the same coder.
 - **2026-12-22 Repeat** show-op198-r on 6cdc692 completed a separate unforced full playback, 0 detections and 0 reveal. Signal absent with both detector modes at this cut. Sent shorter Mono clip after the Telegram upload timeout and the 12 s Взгляд.
-
-## TAIL
 
 - **2026-12-22 Gaze verified** 3125bb0 +1170093 gate-gaze8 lint, types, 1,907 tests and build, controls-gaze8 and show-gaze700 exit 0. Micron 2 @700.53 from 30 s earlier, native +.360 s. p95 3.21 ms and no GL errors. Single fixed eye band at +12 s, both lines clean and red.
 - **2026-12-22 Mono verified** c63c43a + d3e474f gate-mono lint, types, 1,907 tests, build, controls-mono, show-mono and show-mono480 exit 0. Micron 2 @480.89 with 30 s lead-in triggered natively at +.352 s, camera on, held at +18, assembled by +22 s. p95 5.16 ms, flash peak 3, GL clean.
