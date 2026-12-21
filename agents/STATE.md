@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Pressure integrated** 8c412b9. gate-pressure-r2 passes lint, types and 1,869 tests. show-pressure-r2 has readable wrists, five-finger palms and visibly moving threads. 720p p95 6.83 ms, flash 0, no GL errors, REC-2026-12-20 at 547.74 s, Return +288 ms and native +372 ms. Sent Iris on Pirapus and Choir on micron2.
 - **2026-12-21 The Choir integrated** 179ff84 passes lint, typecheck and 1,868 tests. show-choir-r at 720p 8.98 ms p95 on scripted landmark swings, 7.22 ms and 1,015 replies on local performer through face_landmarker.task. Both held eyes with tracking on micron2 66.01 s, Return event +245/253 ms, native missed. No hardware, no GL errors, timed pulse disabled.
 - **2026-12-21 Return trial and relief** pressure_max 8c412b9 improves hand and wrist light, same tear and motion. show-pressure-return with REC at 547.74 s after 26 s of music showed a permitted Return event at +288 ms, native also fired at +352 ms. Do not attribute the short-input misses solely to the mode.
 - **2026-12-21 Pressure lighting** a8480cb passes 1,867 tests and the Sandstorm drop with visible ripples. Lead requested one focused contact-light correction, especially the right palm in show-pressure-r. six_capture delivered RETURN=1 and the video INFO exception. Started an unaided Return probe with 26 seconds of real lead-in.
@@ -42,9 +43,10 @@
 - **2026-12-21 Iris Core started** iris (Astra high) on ef36a6f. Approved shot 04, photographed iris texture into a reactor with optional live matte, fallback DJ, gated accents, editable timing and reveal.
 - **2026-12-21 Alter Ego integrated** e0fe7a9. Gate-alter passed lint, types and 1,856 tests. show-alter Chrome with two.wav and optional synthetic camera, 960×540 p95 5.81/6.81 ms, no GL errors. No live drop in this short excerpt. Scripted drop film and frontal pose check to follow.
 - **2026-12-21 Capture** six_capture (Sol high) preparing one isolated browser and audio recorder in six-capture. Lead to test each new scene with an identical test drop and separate live detector log. Generated the iris and fallback portrait via built-in imagegen, sources and exact prompts in scratchpad/six/assets.
-- **2026-12-21 First two ready for lead** six/alter e0fe7a9 adds camera-optional Alter Ego, beat-latched turns and tests. six/choir b782ead reuses the ICT mesh with lids and eyeballs. Run gates then review movement, framing and music per branch.
 
 ## TAIL
+
+- **2026-12-21 First two ready for lead** six/alter e0fe7a9 adds camera-optional Alter Ego, beat-latched turns and tests. six/choir b782ead reuses the ICT mesh with lids and eyeballs. Run gates then review movement, framing and music per branch.
 
 - **2026-12-21 Batch 01 + 02** alter and choir (Astra high) in separate worktrees on 5e49370. Real geometric busts, optional tracking on Alter Ego, manual reveal plus automatic drop, rate and dwell. Lead runs actual browser probes. No more than two agents.
 
