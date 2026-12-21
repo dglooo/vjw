@@ -22,6 +22,7 @@
 }*/
 
 uniform vec4 vjShape; // cutout clock, pressure, phrase and surge
+uniform float vjHold; // sustained bolt shape and colour, independent of the light pulse
 
 // Stagger the returns of the two edges so the waist of each bolt stays open.
 float cutout(vec2 p) {
@@ -67,7 +68,7 @@ vec3 storm(vec2 p, float blue, float drop) {
     float gas = exp(-d * 10.) + .64 * exp(-fork * 13.);
     float field = (.052 + .52 * gas + .23 * fine + 1.45 * core) * charge;
     field *= (.65 + .43 * blue + .24 * drop + .8 * hit);
-    vec3 dye = mix(Corona, Arc, blue);
+    vec3 dye = mix(Corona, Arc, max(blue, vjHold));
     vec3 color = dye * field * mix(vec3(.48, .35, .94), vec3(1.), smoothstep(.07, .88, field));
     color += vec3(1.) * smoothstep(.84, 1.84, field);
     return color + .13 * Corona * exp(-fork * 23.);
@@ -81,7 +82,7 @@ vec4 renderMain() {
     float cycle = mix(swell, phrase, .58);
     float blue = mix((1. - build) * smoothstep(.11, .72, cycle) * .82, 1., drop);
     float shapeCycle = mix(.5 + .5 * sin(.79 * vjShape.x - .34), vjShape.z, .58);
-    float mask = mix((1. - .83 * smoothstep(.08, .47, vjShape.y)) * smoothstep(.035, .38, shapeCycle), 1., smoothstep(.19, .35, vjShape.w));
+    float mask = mix((1. - .83 * smoothstep(.08, .47, vjShape.y)) * smoothstep(.035, .38, shapeCycle), 1., max(smoothstep(.19, .35, vjShape.w), vjHold));
     float px = 1. / RENDERSIZE.y;
     float d = cutout(p);
     float aperture = 1. - smoothstep(-px * .6, px * .6, d);

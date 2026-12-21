@@ -11,7 +11,7 @@ import type { Target } from './engine'
 import { beatClock, motion, Pattern } from '../scenes/liveMotion'
 import { liveMasks, wall } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
-import { docs, live, tile } from './live'
+import { docs, flashOnsets, live, tile } from './live'
 import type { ProgramClip } from '../programFrame'
 import type { NativeDef } from './scene'
 import type { Value } from '../fx/types'
@@ -152,6 +152,49 @@ test('LC-T1/2 only a visible look offers a pattern. Tiles cannot take over. Exit
   } finally {
     motion.present(undefined, undefined, false)
     motion.drawing = undefined
+  }
+})
+
+test('SPLIT VOLTAGE holds an admitted bolt independently of its light, pin and Studio score', () => {
+  const ref = 'own/split-voltage'
+  const def = { ...catalog.get('t/gate')!, id: ref, flash: ['surge'],
+    inputs: ['surge', 'pressure', 'phrase'].map(name => ({ name, type: 'float' as const, default: 0 })) }
+  const gen = { ref, bind: { surge: b('drop') } }
+  const doc: SceneDoc = { v: 1, id: 'u:voltage', name: 'test', star: false,
+    layers: [{ gen, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] }
+  catalog.set(ref, def)
+  docs.set(doc.id, doc)
+  const scene = live(doc.id)
+  const previous = flashOnsets.splice(0, flashOnsets.length, 0, .1, .2)
+  const draw = (time: number, drop: number, clip?: ProgramClip) => {
+    R.u.length = 0
+    const level = { bass: .65, mid: .4, treb: .4 }
+    const f = { time, dt: .05, sync: { bpm: 120, beat: time * 2 }, audioNow: time, onsets: [],
+      energy: { level, att: level } } as unknown as FrameInput
+    scene.render(f, { drop, bass: .65, energy: .6, kick: 1 }, { attachments: [{}], width: 8, height: 8 } as unknown as Target, clip)
+    const u = R.u.find(u => 'vjShape' in u)!
+    return [u.surge, u.vjHold]
+  }
+  try {
+    expect(draw(.3, 1)).toEqual([0, 0]) // full flash budget
+    draw(.35, 0)
+    expect(draw(2, 1)).toEqual([1, 1])
+    expect(draw(2.05, 0)).toEqual([0, 1])
+    motion.present(motion.drawing, undefined, false)
+    motion.toggle()
+    for (let i = 1; i <= 60; i++) expect(draw(2.05 + i / 20, 0)).toEqual([0, 1])
+    motion.toggle()
+    expect(draw(5.1, 0)).toEqual([0, 0])
+    const target = { path: { layer: 0, node: 'gen' as const }, ref, def, baseline: {}, clips: [{}] }
+    expect(draw(5.15, 1, { ordinal: 0, local: 0, fragment: { bars: 1 },
+      entry: { cue: { scene: doc.id, bars: 1 }, switches: 1, check: () => true, target } })).toEqual([1, 0])
+  } finally {
+    flashOnsets.splice(0, flashOnsets.length, ...previous)
+    motion.present(undefined, undefined, false)
+    motion.drawing = undefined
+    scene.dispose()
+    docs.delete(doc.id)
+    catalog.delete(ref)
   }
 })
 

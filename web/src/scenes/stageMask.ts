@@ -1,6 +1,7 @@
 import type { Cue } from '../setlist'
 import { admitOnset, flashGate } from '../gl/post'
 import { smooth } from './flight'
+import { musicTail, weakHold, type MusicFrame } from './musicTail'
 
 export const maskModes = ['Scene', 'Chevron Auto', 'Chevron On', 'Vertical', 'Fine slits', 'Grid', 'Off'] as const
 type Mode = typeof maskModes[number]
@@ -10,18 +11,34 @@ export const slitPatterns = { bars: [.218, .40], fine: [.048, .65], chevron: [0,
 const stageShape = (mode: Mode): Shape =>
   mode === 'Vertical' ? 'bars' : mode === 'Fine slits' ? 'fine' : mode === 'Grid' ? 'grid' : 'chevron'
 
+// Consume just one admitted edge per groove. Programmed clocks omit music.
+export function maskTail() {
+  let tail: ReturnType<typeof musicTail> | undefined
+  return (music: MusicFrame | undefined, bpm: number, edge: boolean) => {
+    const trigger = edge && !tail
+    if (trigger && music) tail = musicTail()
+    if (tail && (!music || !tail({ ...music, bpm, drop: +trigger, hold: weakHold.default }))) tail = undefined
+    return { trigger, held: !!tail }
+  }
+}
+
 // A quiet phrase opens the wall once, after VECTOR's bare rails. A gated drop
 // takes over immediately, with a short dissolve in and two beats to close.
 export function chevronMotion() {
+  const sustain = maskTail()
   let beat = 0, age = 16, high = false, wall = 0
-  return (dt: number, bpm: number, drop: number, duration = 1) => {
+  return (dt: number, bpm: number, drop: number, duration = 1, music?: MusicFrame) => {
     const delta = Math.min(.08, Math.max(0, dt)) * (bpm || 170) / 60 / duration
     beat = (beat + delta) % 16
     age += delta
-    if (drop >= .5 && !high) age = beat = 0
+    const { trigger, held } = sustain(music, bpm, drop >= .5 && !high)
+    if (trigger) age = beat = 0
+    if (held) age = 14
     high = drop >= .5
     const rush = 1 - smooth((age - 14) / 2)
-    const reveal = smooth((beat - 10) / 1.5) * smooth((15.5 - beat) / 1.5)
+    // Keep the colour score running. Resume the quiet wall cycle only after closing.
+    const at = music ? age % 16 : beat
+    const reveal = smooth((at - 10) / 1.5) * smooth((15.5 - at) / 1.5)
     wall = Math.min(wall + 2 * delta, age < 16 ? rush : reveal)
     return { beat, rush, wall }
   }

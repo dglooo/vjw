@@ -1,4 +1,6 @@
 import { firstLightBind, smooth } from './flight'
+import type { MusicFrame } from './musicTail'
+import { maskTail } from './stageMask'
 
 const { swell, flutter, spray, buoyancy, soar } = firstLightBind
 export const acidWeaveBind = {
@@ -7,10 +9,11 @@ export const acidWeaveBind = {
 }
 
 export function acidWeaveMotion() {
+  const sustain = maskTail()
   let beat = 0, age = 20, high = false, travel = 0, spin = 0, gear = 0, step = 0
   let maskBeat = 0, maskAge = 20
   let kickOn = false, snareOn = false
-  return (dt: number, bpm: number, drop: number, kick: number, snare: number, bass: number, hats: number, maskDt = dt, duration = 1) => {
+  return (dt: number, bpm: number, drop: number, kick: number, snare: number, bass: number, hats: number, maskDt = dt, duration = 1, music?: MusicFrame) => {
     dt = Math.min(.08, Math.max(0, dt))
     const delta = dt * Math.min(200, Math.max(100, bpm || 158)) / 60
     beat = (beat + delta) % 20
@@ -18,7 +21,9 @@ export function acidWeaveMotion() {
     const stepMask = Math.min(.08, Math.max(0, maskDt)) * Math.min(200, Math.max(100, bpm || 158)) / 60 / duration
     maskBeat = (maskBeat + stepMask) % 20
     maskAge += stepMask
-    if (drop >= .5 && !high) maskAge = age = 0
+    const { trigger, held } = sustain(music, bpm, drop >= .5 && !high)
+    if (trigger) maskAge = age = 0
+    if (held) maskAge = age = 14
     high = drop >= .5
     const open = 1 - smooth((age - 14) / 2)
     // The drums only turn the weave. Save the shared flash budget for the drop.
