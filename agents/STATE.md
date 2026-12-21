@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Pressure integrated** d46b64b. Gate-pressure lint, types and 1,861 tests green. show-pressure 720p p95 6.54 ms, flash 0, 0 GL errors. Lead verified hands, detailed face and wire. Iris AUTO on 22110a6 detected 18.339 and 44.890 s, confirmed portal.
+- **2026-12-21 Pressure ready for review** d46b64b projects the high-detail ICT mesh into the sheet, procedural hands and a beat-controlled tear. Lead testing. AUTO The Choir on 22110a6 showed the held gaze and picked 18.350 and 44.88 s.
+- **2026-12-21 Negative Type** negative (Astra high) on 22110a6 building approved 06 as editable two-line Cyrillic with portrait fallback, optional camera, fractured moving facets and a material swap. Pressure in progress in separate worktree.
 - **2026-12-21 Iris Core integrated** 614f8d3. Gate-iris2 passed lint, types and 1,859 tests. show-iris2 p95 at 720p 4.72/5.08 ms default and synthetic matte, 0 GL errors. Sent 04-Iris-Core MP4 with default DJ from show-iris-dev (only a test differs). No physical camera access.
 - **2026-12-21 Iris follow-up** 614f8d3 bases count on the exhaustive DJ list. First 720p show-iris-dev verified both poses and live texture substitution with the deterministic ellipse. Full lead recheck at gate-iris2 and show-iris2.
 - **2026-12-21 Iris retest requested** gate-iris at 2fdcc4b failed only library.test.ts:486, old expected count 10 vs 11. Same agent to bind to the exhaustive ID list. Lead runs first renders separately at show-iris-dev. Sent revised 02-The-Choir MP4.
@@ -40,11 +43,14 @@
 - **2026-12-21 Restored primitiv-logik** e42b734 Add the original two-beat PRIMITIV_logik alongside the rework. Lead lint, typecheck and 1851 tests green. Chrome with two.wav at 960×540, original/rework billed p95 2.89/3.39 ms. See scratchpad/studio/restore/primitiv-{gate,music}-2.
 - **2026-12-21 Original 1 test** e42b734 updates VS2 count 86 and checks original layer parity, distinct ref and default manual selection. Use the table for PLUS and Wireform. Rerunning checks.
 - **2026-12-21 Original 1 group gate** First full run had one failure at library.test.ts:486. Actual VS2 86 with the first original vs 85 before it. Routed the count and independent preset regression to original_primitiv in its existing worktree. Lead will rerun.
-- **2026-12-21 Original 1 cleanup** fba1ab6. Verified by diff against 3be6e58 after normalising display TITLE and whitespace. Lead gate in progress.
-- **2026-12-21 PRIMITIV source** d5c9e51 restored original with only its display title changed. Initial integration stopped on seven trailing spaces in the old source. Same agent to trim whitespace, then run gates and music.
-- **2026-12-21 Original 1/3** original_primitiv (Astra high) on restore/primitiv, restore 3be6e58 syn shader with separate TITLE and matching two-beat built-in. Lead to check the raw source and headless music.
 
 ## TAIL
+
+- **2026-12-21 Original 1 cleanup** fba1ab6. Verified by diff against 3be6e58 after normalising display TITLE and whitespace. Lead gate in progress.
+
+- **2026-12-21 PRIMITIV source** d5c9e51 restored original with only its display title changed. Initial integration stopped on seven trailing spaces in the old source. Same agent to trim whitespace, then run gates and music.
+
+- **2026-12-21 Original 1/3** original_primitiv (Astra high) on restore/primitiv, restore 3be6e58 syn shader with separate TITLE and matching two-beat built-in. Lead to check the raw source and headless music.
 
 - **2026-12-21 Additive originals** User requests pre-rework PRIMITIV_logik, PLUS and Wireform as three more built-ins. Keep current versions, saved IDs and marks untouched. Recover 3be6e58 visuals and bindings, name each “· Оригинал”, separate generator IDs and default manual selection in All. Tier S, serial integration.
 
