@@ -240,11 +240,13 @@ vec3 ribs(float y) {
   return mix(vec3(.14,.002,.003),scarlet,rib);
 }
 
-// Lift the headline first, then settle it below the exposed Slit Vision eyes.
+// Lift the headline first, then let the eyes open above it.
 vec3 rose(vec2 p) {
+  bool red = uStyle == 7;
   float open = smoothstep(.17,1.,uSwap);
-  float hop = .053*sin(3.141593*smoothstep(0.,.55,uSwap));
-  float top = mix(.080,.282,open)-hop-.007*uBass;
+  float hop = (red ? .036 : .053)*sin(3.141593*smoothstep(0.,.55,uSwap));
+  if (red) hop += .016*uBass;
+  float top = mix(.080,.282,open)-hop-.007*uBass-(red ? .018 : 0.);
   float seam = mix(.514,.612,open);
   float upperEnd = seam-.010-hop, lowerStart = seam+.008;
   float base = .955+.006*uBass;
@@ -254,8 +256,24 @@ vec3 rose(vec2 p) {
   float dy = lower ? (1.-cut)/(base-lowerStart) : cut/(upperEnd-top);
   float y = lower ? cut+(p.y-lowerStart)*dy : (p.y-top)*dy;
   vec2 uv = vec2(.5+(p.x-.5)*(1.043-.010*uBass),y);
+  if (red && (!lower || uRows == 1.)) {
+    uv.x += (p.x-.5)*(.018+.032*open)+(.013+.022*open)*sin(1.38*uTravel);
+  }
   float mask = textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y)).a;
   if (any(greaterThan(abs(uv-.5),vec2(.5))) || (lower ? y < cut : y > cut)) mask = 0.;
+
+  if (red) {
+    // One square print continues from the exposed eyes into the moving lettering.
+    float eyes = mix(.286,.165,open)+(.008+.014*open)*sin(.95*uTravel);
+    vec2 pos = vec2(.505,.312)+(p-vec2(.487,eyes))*(.936-.012*uBass)*(uRes/uRes.x);
+    pos.x += .006*sin(.81*uTravel);
+    float gray = uReady ? texture(uPlate,pos).r : .58;
+    float lift = .15+.20*smoothstep(.26,.47,abs(p.x-.5));
+    float printValue = mix(lift,.99,mix(gray,smoothstep(.015,.94,gray),.45));
+    float aperture = open*(1.-smoothstep(top-.024,top+.006,p.y));
+    float ground = mix(.006,.015+.96*gray,aperture);
+    return lower ? ribs(p.y)*mask : vec3(mix(ground,printValue,mask));
+  }
 
   // Register the pupils with the Т and К stems. Keep the photo's aspect ratio.
   float band = (top-.014)*smoothstep(.12,.56,uSwap);
@@ -287,7 +305,7 @@ void main() {
     outColor = vec4(advisory(p),1.);
     return;
   }
-  if (uStyle == 5) {
+  if (uStyle == 5 || uStyle == 7) {
     outColor = vec4(rose(p),1.);
     return;
   }
