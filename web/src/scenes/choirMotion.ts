@@ -1,4 +1,4 @@
-import type { PointsState } from '../camera/points'
+import type { FaceShapes, PointsState } from '../camera/points'
 import { firstLightBind, smooth } from './flight'
 
 const { buoyancy, spray, soar } = firstLightBind
@@ -9,6 +9,8 @@ interface Tracking {
   aspect: number
   mirror: boolean
   follow: number
+  shapes: FaceShapes
+  expression: number
 }
 
 const rest = [0, 0, 0]
@@ -32,18 +34,34 @@ function angles({ face: { pts: p, on }, aspect, mirror, follow }: Tracking) {
   ]
 }
 
+// The model reports physical blendshapes independent of the head transform.
+// Reject small resting offsets before amplifying the subtler corner and brow movements.
+function expression({ shapes: s, expression: amount, face: { on } }: Tracking) {
+  const muscle = (x: number, floor: number, gain: number) =>
+    x > floor ? on * Math.min(1, (x - floor) * gain * amount) : 0
+  return [
+    muscle(s.mouth, .025, 1.55),
+    muscle(s.smile, .055, 1.35) - muscle(s.frown, .025, 2.6),
+    muscle(s.browDown, .09, 1.75),
+    muscle(s.pucker, .09, 1.4),
+  ]
+}
+
 export function choirMotion() {
   let phase = 0, high = false, remaining = 0, open = 0
   let last = -Infinity
   const head = new Float32Array(3)
+  const muscles = new Float32Array(4)
   return (dt: number, motionDt: number, bpm: number, drop: number, hold: number,
     reveal: number, rate: number, hats: number, bass: number, now: number, tracking?: Tracking) => {
     // Follow the camera clock even when the operator freezes the effects clock.
     // The points lane holds brief misses and ramps on/off. Also release a stalled source.
     const locked = tracking && tracking.face.on > 0 && now - tracking.face.last < .5
     const target = locked ? angles(tracking) : rest
+    const shape = locked ? expression(tracking) : null
     const mix = 1 - Math.exp(-Math.max(0, now - last) / (locked ? .044 : .13))
     for (let i = 0; i < 3; i++) head[i] += (target[i] - head[i]) * mix
+    for (let i = 0; i < 4; i++) muscles[i] += ((shape?.[i] ?? 0) - muscles[i]) * mix
     last = now
     const hz = Math.max(60, Math.min(240, bpm || 174)) / 60
     phase += motionDt * hz * rate * (.29 + .42 * hats + .15 * bass)
@@ -53,6 +71,6 @@ export function choirMotion() {
     // The shared gate admits the drop. Manual exposure and release always slew slowly.
     const goal = remaining > 0 ? 1 : reveal
     open += Math.max(-dt * 1.55, Math.min(goal - open, dt * (remaining > 0 ? 6.5 : 1.75)))
-    return { phase, head, lift: smooth(open * 1.45), eyes: smooth((open - .44) / .56) }
+    return { phase, head, muscles, lift: smooth(open * 1.45), eyes: smooth((open - .44) / .56) }
   }
 }

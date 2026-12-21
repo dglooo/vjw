@@ -39,8 +39,47 @@ function track(last: number, mirror = false, follow = 1) {
   point(263, .1, 0)
   point(10, 0, -.12)
   point(152, 0, .18)
-  return { face: { pts, on: 1, last }, mirror, follow, aspect }
+  const shapes = { mouth: 0, smile: 0, frown: 0, browDown: 0, pucker: 0 }
+  return { face: { pts, on: 1, last }, mirror, follow, aspect, expression: 1, shapes }
 }
+
+it('keeps the same jaw and smile through rotation, mirroring, and a drop', () => {
+  const frame = choirMotion()
+  const camera = track(0)
+  const step = (t: number, drop: number) => frame(.2, 0, 120, drop, 8, 0, 0, 0, 0, t, camera)
+  camera.shapes.mouth = .45
+  camera.shapes.smile = .74
+  const [jaw, lift] = step(0, 0).muscles
+  expect(jaw).toBeGreaterThan(.6)
+  expect(lift).toBeGreaterThan(.85)
+  camera.mirror = true
+  camera.face.pts[152*3] = .55
+  const held = step(.25, 1)
+  expect(held.eyes).toBe(1)
+  expect(held.head[0]).toBeLessThan(0)
+  expect(held.muscles).toEqual(Float32Array.of(jaw, lift, 0, 0))
+  camera.shapes = { mouth: 0, smile: 0, frown: .62, browDown: .85, pucker: 0 }
+  camera.face.last = .75
+  const frown = step(.75, 0)
+  expect(frown.eyes).toBe(1)
+  expect(frown.muscles[0]).toBeCloseTo(0)
+  expect(frown.muscles[1]).toBeCloseTo(-1)
+  expect(frown.muscles[2]).toBeCloseTo(1)
+})
+
+it('filters resting noise, scales pucker and releases all muscles on loss', () => {
+  const frame = choirMotion()
+  const camera = track(0)
+  const step = (t: number) => frame(.033, 0, 120, 0, 8, 0, 0, 0, 0, t, camera).muscles
+  camera.shapes = { mouth: .02, smile: .04, frown: .01, browDown: .05, pucker: .08 }
+  expect([...step(0)]).toEqual([0, 0, 0, 0])
+  camera.shapes.pucker = .6
+  camera.expression = 0
+  expect(step(.12)[3]).toBe(0)
+  camera.expression = .5
+  expect(step(.45)[3]).toBeCloseTo(.357)
+  expect(step(1.3)[3]).toBeCloseTo(0)
+})
 
 it('keeps following through the drop with the wave frozen, mirroring yaw and roll only', () => {
   const frame = choirMotion()

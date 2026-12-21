@@ -14,13 +14,53 @@ layout(location=7) in vec3 blink;
 uniform vec4 uQuant;
 uniform float uAspect, uPhase, uBass, uHats, uLift, uEyes;
 uniform vec3 uHead;
+uniform vec4 uMuscles; // jaw, corner lift, brow compression, pucker
 uniform bool uSphere;
 out vec3 vLocal, vNormal, vSocket;
-out float vAo;
+out float vAo, vLip;
 flat out float vSeed;
 mat2 rot(float a) {
   float c=cos(a), s=sin(a);
   return mat2(c,s,-s,c);
+}
+// Bind to the neutral half-mesh so every singer moves the same tissue.
+void articulate(inout vec3 p, inout vec3 n, vec3 q){
+  if(q.y>.31) return;
+  float smile=max(uMuscles.y,0.), purse=uMuscles.w;
+  float front=smoothstep(.39,.73,q.z);
+  float seam=q.y+.805+.31*q.x*q.x;
+  if(q.y<-.39){
+    // The lips have separate inner rims. Use their opposing normals at the fold.
+    float lower=1.-smoothstep(-.006,.006,seam-.012*normal.y);
+    float jaw=mix(1.-smoothstep(-1.03,-.57,q.y),lower,(1.-smoothstep(.124,.249,q.x))*front);
+    mat2 hinge=rot(.26*uMuscles.x*jaw*smoothstep(-.36,.32,q.z));
+    vec2 joint=vec2(-.28,-.065);
+    p.yz=joint+hinge*(p.yz-joint);
+    n.yz=hinge*n.yz;
+    float lips=front*(1.-smoothstep(.06,.30,abs(seam)))*(1.-smoothstep(.223,.47,q.x));
+    float side=smoothstep(.015,.218,q.x);
+    float lift=lips*uMuscles.y;
+    p.x+=q.x*lips*(.425*smile-.39*purse);
+    p.y+=lift*(.012+.137*side)+.16*seam*lips*purse;
+    p.z+=lips*(.105*purse-.068*side*smile);
+    n.xy=rot(.63*lift*smoothstep(0.,.12,q.x))*n.xy;
+    // Occlude the inside of the actual mouth and polish just the outer lip.
+    float arch=q.z+1.85*q.x*q.x;
+    float rim=1.-smoothstep(.173,.246,q.x);
+    vAo*=1.-rim*(1.-smoothstep(.856,.902,arch))*smoothstep(-.98,-.87,q.y)*smoothstep(.03,.35,q.z);
+    vLip=rim*(1.-smoothstep(.045,.125,abs(seam)))*smoothstep(.883,.921,arch);
+  }
+  if(front>0.){
+    vec2 cheek=(q.xy-vec2(.377,-.465))/vec2(.215,.236);
+    float rise=front*smile*exp(-dot(cheek,cheek));
+    p.yz+=vec2(.084,.072)*rise;
+    n.xy+=.56*cheek*rise;
+    vec2 brow=(q.xy-vec2(.176,.073))/vec2(.205,.112);
+    float knit=front*uMuscles.z*exp(-dot(brow,brow))*smoothstep(-.092,.024,q.y);
+    p.x-=.047*knit*smoothstep(0.,.142,q.x);
+    p.yz+=vec2(-.106,.066)*knit;
+    n.xy+=knit*vec2(.62*brow.x*smoothstep(0.,.1,q.x),1.1*brow.y);
+  }
 }
 void main(){
   int id=gl_InstanceID/2;
@@ -33,6 +73,7 @@ void main(){
   vec3 eye=vec3(.31002,-.12998,.59996)
     -vec3(.03181,.02145,.00754)*fem-vec3(.00273,-.00006,.00846)*strong;
   vec3 p, n;
+  vLip=0.;
   if(uSphere){
     int i=gl_VertexID, k=i%6;
     // 16 x 10 quads. Only the front hemisphere can be seen.
@@ -40,6 +81,7 @@ void main(){
     vec2 a=3.141593*(uv/vec2(16.,10.)-.5);
     n=vec3(sin(a.x)*cos(a.y),sin(a.y),cos(a.x)*cos(a.y));
     p=eye-vec3(0.,0.,.008+.02*closed)+n*(.131-.0105*fem);
+    vLocal=p;
     vAo=1.;
   }else{
     p=position*uQuant.x+shape*(uQuant.y*fem)+bone*(uQuant.z*strong)
@@ -49,9 +91,10 @@ void main(){
     // Roll the cut up behind the chin, away from the profile.
     float jaw=-1.29+.55*(1.-smoothstep(-.68,.61,p.z));
     p.y=max(jaw,p.y);
+    vLocal=p; // Anchor the stone grain to the moving skin.
+    articulate(p,n,position*uQuant.x);
   }
   vSocket=p-eye;
-  vLocal=p;
   p.x*=mirror;
   n.x*=mirror;
   // Leave space for the lips of the singer above each crown.
@@ -76,7 +119,7 @@ void main(){
 export const CHOIR_FS = `#version 300 es
 precision highp float;
 in vec3 vLocal, vNormal, vSocket;
-in float vAo;
+in float vAo, vLip;
 flat in float vSeed;
 uniform bool uSphere, uTile;
 uniform float uEyes;
@@ -120,7 +163,7 @@ void main(){
   float bounce=.115*lobe(n,vec3(.67,.12,1.),18.)+.08*lobe(n,vec3(-.22,-.55,1.),18.);
   float edge=pow(1.-clamp(n.z,0.,1.),3.)*smoothstep(-.4,.88,n.y);
   float socket=dot(vSocket*vec3(4.,6.4,3.3),vSocket*vec3(4.,6.4,3.3));
-  float shade=.014+.142*sky+.14*edge+key+strip+bounce;
+  float shade=.014+.142*sky+.14*edge+key+strip+bounce+.24*vLip*lobe(n,vec3(.12,.33,1.),9.);
   shade*=polish*(.065+.935*vAo)*(.54+.46*smoothstep(-1.24,-.17,p.y));
   shade*=1.-.45*exp(-socket);
   shade*=1.15-.38*smoothstep(.12,.69,p.y);

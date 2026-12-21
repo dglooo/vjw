@@ -28,16 +28,19 @@ const BETA = .1
 const OPEN = 1.7, FIST = .8, BETA_PG = 1
 const TIPS = [4, 8, 12, 16, 20] // RG4: the thumb, index, middle, ring and pinky tips (tasks-vision hand landmarks)
 
+const REST = { mouth: 0, smile: 0, frown: 0, browDown: 0, pucker: 0 }
+export type FaceShapes = typeof REST
+
 /** One run of the points lane (design _b P3, _response_h): x, y in camera frame uv. An absent family did not run on
  *  this frame; length 0 = it ran and found nothing. */
-export type PointsMsg = { type: 'points'; id: number; ms: number; hands?: Float32Array; handed?: Uint8Array; score?: Float32Array; world?: Float32Array; face?: Float32Array; mouth?: number }
+export type PointsMsg = { type: 'points'; id: number; ms: number; hands?: Float32Array; handed?: Uint8Array; score?: Float32Array; world?: Float32Array; face?: Float32Array } & Partial<FaceShapes>
 
 /** `pts`: the last seen points (a hand's filtered), held while lost; `f`: a hand's One Euro filters, one per float, then
  *  pinch's and grip's. `dir`: the running ramp (0 = none), `at`: its start (render s). `seen` / `miss`: the family's
  *  runs in a row with / without the slot; `last`: its last seen frame time. `pinch`, `grip`: a hand's, filtered, held. */
 type Slot = { pts: Float32Array; f: ReturnType<typeof euro>[]; on: number; want: boolean; dir: -1 | 0 | 1; at: number; seen: number; miss: number; last: number; pinch: number; grip: number }
 /** `spread`: the last run's that saw both hands; `mouth`: the last face's `jawOpen`; `edges`: setEdges()'s lists. */
-export type PointsState = { handL: Slot; handR: Slot; face: Slot; spread: number; mouth: number; edges: { hand: ArrayLike<number>; face: ArrayLike<number> } }
+export type PointsState = { handL: Slot; handR: Slot; face: Slot; spread: number; edges: { hand: ArrayLike<number>; face: ArrayLike<number> } } & FaceShapes
 
 const HAND_N = 21 * 3, FACE_N = 478 * 3 // floats per hand, per face
 const slot = (n: number): Slot => ({ pts: new Float32Array(n), f: [], on: 0, want: false, dir: 0, at: -Infinity, seen: 0, miss: 0, last: -Infinity, pinch: 0, grip: 0 })
@@ -48,7 +51,7 @@ const slots = (s: PointsState) => [s.handL, s.handR, s.face]
 const live = (o: Slot) => o.last > -Infinity && (o.on > 0 || o.seen > 0)
 
 export function create(): PointsState {
-  return { handL: slot(HAND_N), handR: slot(HAND_N), face: slot(FACE_N), spread: 0, mouth: 0, edges: { hand: [], face: [] } }
+  return { handL: slot(HAND_N), handR: slot(HAND_N), face: slot(FACE_N), spread: 0, ...REST, edges: { hand: [], face: [] } }
 }
 
 /** One run of the slot's family (rule 1): `seen` = the run found the slot; `t` = frame time. Exported for the
@@ -107,6 +110,10 @@ export function step(s: PointsState, m: PointsMsg, t: number, w: number, h: numb
     if (face.length) {
       s.face.pts = face // no page filter (spike M6); the message's buffers are fresh and transferred: a view is ours
       s.mouth = m.mouth ?? s.mouth
+      s.smile = m.smile ?? 0
+      s.frown = m.frown ?? 0
+      s.browDown = m.browDown ?? 0
+      s.pucker = m.pucker ?? 0
     }
     ran(s.face, face.length > 0, t)
   }
@@ -130,7 +137,8 @@ export function reset(s: PointsState) {
     o.last = -Infinity
     o.pinch = o.grip = 0
   }
-  s.spread = s.mouth = 0
+  s.spread = 0
+  Object.assign(s, REST)
 }
 
 /** One render frame, `now` = real seconds (rule 5). The running ramps advance. At a gate opening the slots whose

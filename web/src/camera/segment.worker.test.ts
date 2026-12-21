@@ -34,7 +34,11 @@ vi.mock('@mediapipe/tasks-vision', () => {
     },
     FaceLandmarker: {
       FACE_LANDMARKS_TESSELATION: [{ start: 1, end: 2 }],
-      ...task({ faceLandmarks: [Array(478).fill(pt)], faceBlendshapes: [{ categories: [{ categoryName: 'browDownLeft', score: 0.1 }, { categoryName: 'jawOpen', score: 0.7 }] }] }),
+      ...task({ faceLandmarks: [Array(478).fill(pt)], faceBlendshapes: [{ categories: [
+        { categoryName: 'browDownLeft', score: 0.1 }, { categoryName: 'jawOpen', score: 0.7 },
+        { categoryName: 'mouthSmileRight', score: 0.5 }, { categoryName: 'mouthSmileLeft', score: 0.75 },
+        { categoryName: 'mouthFrownLeft', score: 0.25 }, { categoryName: 'mouthPucker', score: 0.6 },
+      ] }] }),
     },
   }
 })
@@ -130,6 +134,7 @@ it('the points arm: Hand + Face on the CPU, a canvas each; one run mapped; gllos
   const r = await run(0)
   expect(hc.getContext).not.toHaveBeenCalled() // no poll before the task's first run (it would make the context)
   expect(r).toMatchObject({ type: 'points', handed: Uint8Array.of(1), score: Float32Array.of(0.9), mouth: 0.7 })
+  expect(r).toMatchObject({ smile: .625, frown: .125, browDown: .05, pucker: .6 })
   expect([r.hands.length, r.world.length, r.face.length]).toEqual([63, 63, 478 * 3])
   expect(await run(33)).toEqual({ type: 'error', msg: 'points context lost: hands' })
 })
