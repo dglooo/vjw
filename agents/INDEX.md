@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/six/show-bassface-pose2/pair.jpg` — The Choir performance comparison across matching camera inputs on micron2 at 437.50 s, 0d9defa and e2d9a6d, 2026-12-21. Left and right show the original and revised poses.
+
 - `scratchpad/six/revision/Negative-Type-variants.png` — Three portrait-free typography directions for the artist to choose from. Generation prompt in `scratchpad/six/revision/PROMPT.md`, 2026-12-21.
 
 - `scratchpad/six/controls-all/06-Reveal.jpg` — Local 4:3 operator sheet for six native scenes at reveal 0, 0.5 and 1, 2026-12-21. App 49ea6d9. Local clips in `scratchpad/six/film-*/`, generation prompts in `scratchpad/six/assets/PROMPTS.md`.

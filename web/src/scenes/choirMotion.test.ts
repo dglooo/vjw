@@ -60,11 +60,53 @@ it('keeps the same jaw and smile through rotation, mirroring, and a drop', () =>
   expect(held.muscles).toEqual(Float32Array.of(jaw, lift, 0, 0))
   camera.shapes = { mouth: 0, smile: 0, frown: .62, browDown: .85, pucker: 0 }
   camera.face.last = .75
-  const frown = step(.75, 0)
-  expect(frown.eyes).toBe(1)
-  expect(frown.muscles[0]).toBeCloseTo(0)
-  expect(frown.muscles[1]).toBeCloseTo(-1)
-  expect(frown.muscles[2]).toBeCloseTo(1)
+  const pressed = step(.75, 0)
+  expect(pressed.eyes).toBe(1)
+  expect(pressed.muscles[0]).toBeCloseTo(0)
+  expect(pressed.muscles[1]).toBeCloseTo(0)
+  expect(pressed.muscles[2]).toBeGreaterThan(.8)
+})
+
+it('lets bass strengthen a performed bass face while keeping the performer in control', () => {
+  const camera = track(0)
+  const step = (bass: number) => choirMotion()(.016, 0, 120, 0, 8, 0, 0, 0, bass, 0, camera).muscles
+  expect([...step(1)]).toEqual([0, 0, 0, 0])
+  camera.shapes.browDown = .85
+  const brow = step(1)[2]
+  expect(brow).toBeGreaterThan(0)
+  expect(brow).toBeLessThan(.6)
+  camera.shapes.frown = .7
+  const quiet = step(0)[2]
+  expect(quiet).toBeGreaterThan(brow)
+  expect(step(1)[2]).toBeGreaterThan(quiet)
+  expect(step(1)[2] - quiet).toBeLessThan(.2)
+  camera.shapes.smile = 1
+  expect([...step(1)]).toEqual([0, 1, 0, 0])
+  camera.shapes.smile = 0
+  camera.shapes.pucker = .95
+  expect([...step(1)]).toEqual([0, 0, 0, 1])
+  camera.shapes.pucker = 0
+  camera.expression = 0
+  expect([...step(1)]).toEqual([0, 0, 0, 0])
+  camera.expression = 1
+  camera.face.on = 0
+  expect([...step(1)]).toEqual([0, 0, 0, 0])
+})
+
+it('keeps a pressed mouth broad through moderate lip tension and higher expression settings', () => {
+  const camera = track(0)
+  camera.shapes = { mouth: .035, smile: .025, frown: .56, browDown: .32, pucker: .29 }
+  let last = 0
+  for (const amount of [.5, 1, 1.5, 2]) {
+    camera.expression = amount
+    const [, , press, kiss] = choirMotion()(.016, 0, 120, 0, 8, 0, 0, 0, .6, 0, camera).muscles
+    expect(press).toBeGreaterThanOrEqual(last)
+    if (amount >= 1) {
+      expect(press).toBeGreaterThan(.9)
+      expect(kiss).toBe(0)
+    }
+    last = press
+  }
 })
 
 it('filters resting noise, scales pucker and releases all muscles on loss', () => {
