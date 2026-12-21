@@ -6,6 +6,11 @@ const int core = TESSERACT;
 uniform vec3 uExtent[core+1], uRest[core+1];
 uniform bool uMono;
 uniform float uCutWidth;
+#if TESSERACT == 16
+#define SLIDER_KEYS
+uniform float uStroke;
+uniform vec3 uKeys[8], uKeyHalf;
+#endif
 #else
 const int core = 4;
 const float uCutWidth = 1.;
@@ -98,6 +103,21 @@ vec3 extent(int i) {
 }
 
 vec3 surface(vec3 p, vec3 n, int i, float px) {
+#ifdef SLIDER_KEYS
+  if (i > core) {
+    // The square end reflects a cold softbox. A fine turned lip catches
+    // the red underside. The kick moves only the steel.
+    if (((i-core-1) & 2) != 0) { p = p.zyx; n = n.zyx; }
+    vec3 border = uKeyHalf - abs(p) + abs(n);
+    float rim = min(border.x,min(border.y,border.z));
+    vec2 brushed = grain(p.xy*vec2(72.,1200.));
+    float card = falloff((p.x+.45*p.y-.012)*53.);
+    float steel = .085 + abs(n.z)*(.10+.18*card) + .095*brushed.g;
+    float bevel = falloff(rim/(.0014+.38*px));
+    float glint = falloff((rim-.005)/(.002+.42*px));
+    return silver*(steel+.38*bevel) + red*(.48*glint+.15*abs(n.y));
+  }
+#endif
   vec3 halfSize = extent(i);
   float h = halfSize.y, w = abs(n.x)>.5 ? halfSize.z : halfSize.x;
   vec2 st = vec2(n.z*p.x - n.x*p.z, p.y);
@@ -194,30 +214,41 @@ vec3 chamber(vec2 p) {
   return c + uDust * lum * motes * (.074 + band*.78 + .56*uOpen);
 }
 
+struct Hit { float t; int id; vec3 point; vec3 normal; };
+
+void intersectBox(inout Hit hit, int id, vec3 ro, vec3 rd, vec3 inv, vec3 halfSize) {
+  vec3 e = abs(inv)*halfSize;
+  vec3 a = -ro*inv - e, b = -ro*inv + e;
+  float nearT = max(a.x,max(a.y,a.z));
+  if (nearT > 0. && nearT < hit.t && nearT <= min(b.x,min(b.y,b.z))) {
+    hit = Hit(nearT,id,ro+rd*nearT,-sign(rd)*step(vec3(nearT),a));
+  }
+}
+
 void main() {
   vec2 screen = (gl_FragCoord.xy - .5*uRes) / min(uRes.y, uRes.x*.93);
   vec2 q = (screen + vec2(0.,.032+.014*uOpen)) / uView.y;
   vec3 origin = uView.x * vec3(0.,-uView.z,uView.w);
   vec3 ray = vec3(q.x, uView.z + uView.w*q.y, -uView.w + uView.z*q.y);
-  float best = 100.;
-  int hit = -1;
-  vec3 point = vec3(0.), normal = vec3(0.);
+  Hit hit = Hit(100.,-1,vec3(0.),vec3(0.));
   for (int i = 0; i <= core; ++i) {
     vec3 ro = local(origin-uBody[i].xyz,uSpin[i]);
     vec3 rd = local(ray,uSpin[i]);
     vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
-    vec3 e = abs(inv)*extent(i);
-    vec3 a = -ro*inv - e, b = -ro*inv + e;
-    float nearT = max(a.x,max(a.y,a.z));
-    if (nearT > 0. && nearT < best && nearT <= min(b.x,min(b.y,b.z))) {
-      best = nearT;
-      hit = i;
-      point = ro + rd*best;
-      normal = -sign(rd)*step(vec3(best),a);
+    intersectBox(hit,i,ro,rd,inv,extent(i));
+#ifdef SLIDER_KEYS
+    // A pair shares the parent's ray basis and competes for the same
+    // nearest hit. Skip the extra work entirely between strokes.
+    if (uStroke > 0. && i >= 2 && i <= 5) {
+      int k = 2*(i-2);
+      vec3 size = (i & 1) == 0 ? uKeyHalf : uKeyHalf.zyx;
+      intersectBox(hit,core+1+k,ro-uKeys[k],rd,inv,size);
+      intersectBox(hit,core+2+k,ro-uKeys[k+1],rd,inv,size);
     }
+#endif
   }
-  float px = best/(uView.y*min(uRes.y,uRes.x*.93));
-  vec3 c = hit < 0 ? chamber(screen) : surface(point,normal,hit,px);
+  float px = hit.t/(uView.y*min(uRes.y,uRes.x*.93));
+  vec3 c = hit.id < 0 ? chamber(screen) : surface(hit.point,hit.normal,hit.id,px);
 #ifdef TESSERACT
   if (uMono) {
     // Separate the cutting light from the steel. Keep its fine white
@@ -228,7 +259,7 @@ void main() {
     c = level * mix(vec3(.948,.976,1.),vec3(1.),smoothstep(.26,.81,level));
   }
 #else
-  if (best > 2.55) {
+  if (hit.t > 2.55) {
     float mote = dust(screen-.75,18.,.71);
     float proximity = falloff((screen.y-.055+.14*abs(screen.x))*19.);
     c += uDust * mote * (.038+.23*proximity+.48*uOpen) * mix(silver,red,max(proximity,uOpen));

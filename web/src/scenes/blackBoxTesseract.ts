@@ -1,4 +1,28 @@
 import { smooth } from './flight'
+import type { MusicFrame } from './musicTail'
+
+// The drum source jumps on a real hit and then decays. Follow its rising
+// edge even while the shell is shut, so opening can't spend a stale kick.
+export function keyStroke() {
+  let last = NaN, previous = 0, age = Infinity, start = 0
+  return (open: number, { now, dt, kick, silent }: MusicFrame) => {
+    const elapsed = now-last
+    const hit = !silent && kick > .42 && kick-previous > .2
+    last = now
+    previous = kick
+    if (!(elapsed >= 0 && elapsed <= .5) || open <= .9) {
+      age = Infinity
+      return 0
+    }
+    age += elapsed || dt
+    const stroke = (start+(1-start)*smooth(age/.052)) * (1-smooth((age-.082)/.158))
+    if (hit && elapsed > 0 && open >= .999 && age > .1) {
+      start = stroke
+      age = 0
+    }
+    return stroke*smooth((open-.9)/.099)
+  }
+}
 
 // The bass binding already follows the low band. Track its slower bed
 // so even a dense groove can widen and relax the red cut continuously.
@@ -45,15 +69,32 @@ const splitRest = Float32Array.of(
   0,0,0,
 )
 
+// Two square keys per end. The opposing rows share a .199 gap, with
+// the longer stroke on opposite diagonals. All positions are rail-local.
+const keyHalf = Float32Array.of(.058,.058,.019)
+function positionKeys(keys: Float32Array, stroke: number) {
+  for (let k = 0; k < 8; k++) {
+    const rail = 2 + (k >> 1), left = rail % 2 === 0, upper = rail < 4
+    const inner = k % 2 === 1
+    const travel = inner === upper ? .114*stroke : .056*stroke*stroke
+    const across = inner ? .096 : -.046
+    const end = splitExtent[3*rail + (left ? 2 : 0)] - keyHalf[2] - .002
+    keys[3*k] = left ? across : -end
+    keys[3*k+1] = (upper ? -1 : 1)*(splitExtent[3*rail+1]-keyHalf[1]+travel)
+    keys[3*k+2] = left ? end : -across
+  }
+}
+
 export function tesseractPose(split = false) {
   const extent = split ? splitExtent : shellExtent, rest = split ? splitRest : shellRest
   const core = split ? 16 : 12
   const body = new Float32Array((core+1)*4), spin = new Float32Array((core+1)*4)
+  const keys = split ? new Float32Array(8*3) : undefined
   function box(i: number, x: number, y: number, z: number, yaw: number, roll = 0) {
     body.set([x,y,z,extent[i*3+1]],4*i)
     spin.set([Math.cos(yaw),Math.sin(yaw),Math.cos(roll),Math.sin(roll)],4*i)
   }
-  return (t: number, open: number, bass: number, orbit: number, aspect: number, mono = false) => {
+  return (t: number, open: number, bass: number, orbit: number, aspect: number, mono = false, stroke = 0) => {
     const sway = orbit*Math.sin(.52*t), hover = .022*Math.sin(1.3*t)
     const yaw = Math.PI/4 + .23*sway*(1-.87*open)
     const lift = (1-open)*hover, push = open*bass
@@ -109,8 +150,10 @@ export function tesseractPose(split = false) {
     // Leave the closed shot intact. A shorter push and wider lens
     // keep the front sliders in view and frame the open core at 80% scale.
     const pull = mono || split ? open : 0
+    if (keys) positionKeys(keys,stroke)
     return {
       uBody: body, uSpin: spin, uExtent: extent, uRest: rest,
+      uKeys: keys, uKeyHalf: keyHalf,
       uView: [5.3-1.35*open+.35*pull,(1.705+.415*open)*(1-.13*pull),Math.sin(pitch),Math.cos(pitch)],
     }
   }
