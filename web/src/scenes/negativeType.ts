@@ -6,6 +6,7 @@ import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
 import { store } from '../store'
+import { advisoryFlip } from './advisoryMotion'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { headline, printPoster } from './negativeLettering'
 import fs from './negativeType.frag?raw'
@@ -20,7 +21,7 @@ export const negativeType: NativeDef = {
   tags: ['text', 'camera', 'portrait', 'type'],
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
-    { name: 'style', type: 'long', values: [0, 1, 2, 3], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory'], default: 0, bindable: false },
+    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°'], default: 0, bindable: false },
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
@@ -36,7 +37,7 @@ export const negativeType: NativeDef = {
       return image
     })
     const plates: WebGLTexture[] = []
-    const draw = fullscreenProgram(fs), swap = alterTurn()
+    const draw = fullscreenProgram(fs), swap = alterTurn(), flip = advisoryFlip()
     const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
     const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
     const ink = gl.createTexture()
@@ -46,7 +47,8 @@ export const negativeType: NativeDef = {
     let printed: string | undefined, printedStyle = 0
     return {
       draw(f, v) {
-        const reveal = swap(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
+        const move = v.style === 4 ? flip : swap
+        const reveal = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const graphic = !!v.style
         clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats) * (graphic ? +v.rate : 1)
@@ -61,7 +63,7 @@ export const negativeType: NativeDef = {
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
           // Filter within mip levels for the wire displacement and the rotating label.
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, printedStyle === 1 || printedStyle === 3 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_LINEAR)
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, printedStyle === 1 || printedStyle >= 3 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_LINEAR)
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
