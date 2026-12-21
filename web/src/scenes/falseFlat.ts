@@ -3,6 +3,7 @@ import { program } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
+import { frameMusic, weakHold } from './musicTail'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { falseFlatWires, orbit } from './falseFlatGeometry'
 
@@ -84,7 +85,7 @@ export const falseFlat: NativeDef = {
   tags: ['portrait','triangle','wireframe','3d'],
   inputs: [
     { name: 'rate', label: 'turn speed', type: 'float', min: .5, max: 2, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
+    weakHold,
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, min: 0, max: 1, default: 0 })),
   ],
@@ -107,9 +108,9 @@ export const falseFlat: NativeDef = {
     restore(gl,before)
     let spark = 0
     return {
-      draw(f,v) {
+      draw(f, v, _src, s) {
         const time = f.layerTime ?? f.time
-        const pose = turn(time,f.sync.bpm,+v.drop,+v.rate,+v.hold,+v.reveal)
+        const pose = turn(time,f.sync.bpm,+v.drop,+v.rate,+v.hold,+v.reveal, frameMusic(f, s))
         const pitch = pose*(orbit+.022*Math.sin(.88*time))
         const roll = pose*Math.PI/2
         spark = heatStep(spark,+v.snare,f.maskDt ?? f.dt)

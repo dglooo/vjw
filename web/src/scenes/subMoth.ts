@@ -4,6 +4,7 @@ import { program } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
+import { frameMusic, weakHold } from './musicTail'
 import { alterTurn } from './alterEgoMotion'
 import { mothStrokes, subMothBind } from './subMothMotion'
 import atlasURL from './subMoth.png'
@@ -32,7 +33,7 @@ export const subMoth: NativeDef = {
   tags: ['moth', 'wings', 'bass', 'speakers', 'powder'],
   inputs: [
     { name: 'rate', label: 'opening speed', type: 'float', min: .5, max: 2, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
+    weakHold,
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     { name: 'wings', label: 'wing motion', type: 'float', min: 0, max: 2, default: 1 },
     { name: 'powder', label: 'powder', type: 'float', bindable: false, min: 0, max: 1.5, default: 1 },
@@ -50,9 +51,9 @@ export const subMoth: NativeDef = {
     let atlas: WebGLTexture | undefined, wind = 0, flare = 0
     return {
       hidden: () => !sheet.complete,
-      draw(f, v) {
+      draw(f, v, _src, s) {
         const time = f.layerTime ?? f.time
-        const reveal = turn(time, f.sync.bpm, +v.drop, +v.rate * 1.56, +v.hold, +v.reveal)
+        const reveal = turn(time, f.sync.bpm, +v.drop, +v.rate * 1.56, +v.hold, +v.reveal, frameMusic(f, s))
         const hit = strokes(time, +v.kick, reveal)
         wind += f.dt * (.39 + 2.64 * +v.hats)
         flare = heatStep(flare, +v.snare, f.maskDt ?? f.dt)

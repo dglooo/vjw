@@ -6,6 +6,7 @@ import { fullscreenProgram } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
+import { frameMusic, weakHold } from './musicTail'
 import { alterTurn } from './alterEgoMotion'
 import { irisCharge, irisCoreBind, irisDischarge, irisPortrait } from './irisCoreMotion'
 import fs from './irisCore.frag?raw'
@@ -19,7 +20,7 @@ export const irisCore: NativeDef = {
   tags: ['eye', 'DJ', 'reactor', 'camera'],
   inputs: [
     { name: 'rate', label: 'dive speed', type: 'float', min: .5, max: 2, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
+    weakHold,
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     { name: 'bolts', label: 'bolt power', type: 'float', bindable: false, min: 0, max: 1.5, default: 1 },
     { name: 'shake', label: 'reactor shake', type: 'float', min: 0, max: 1.5, default: 1 },
@@ -39,9 +40,9 @@ export const irisCore: NativeDef = {
     const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
     let plate: WebGLTexture | undefined
     return {
-      draw(f, v) {
+      draw(f, v, _src, s) {
         const dt = f.maskDt ?? f.dt
-        const reveal = dive(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
+        const reveal = dive(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
         engaged = irisCharge(engaged, reveal)
         const pulse = discharge(dt, +v.kick, +v.snare)
         spark = heatStep(spark, +v.snare, dt)

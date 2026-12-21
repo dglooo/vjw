@@ -5,6 +5,7 @@ import * as users from '../camera/users'
 import { copy, fullscreenProgram, program } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
+import { frameMusic, weakHold } from './musicTail'
 import { alterTurn } from './alterEgoMotion'
 import { irisCoreBind, irisDischarge } from './irisCoreMotion'
 import { shadowTrace } from './shadowMotion'
@@ -30,7 +31,7 @@ export const shadow: NativeDef = {
   tags: ['camera', 'ink', 'panther', 'silhouette'],
   inputs: [
     { name: 'rate', label: 'leap speed', type: 'float', min: .5, max: 2, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
+    weakHold,
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     { name: 'ink', label: 'ink spray', type: 'float', min: 0, max: 1.5, default: 1 },
     { name: 'camera', label: 'live performer', type: 'bool', bindable: false, default: true },
@@ -56,9 +57,9 @@ export const shadow: NativeDef = {
     restore(gl, initial)
     let atlas: WebGLTexture | undefined
     return {
-      draw(f, v) {
+      draw(f, v, _src, s) {
         const time = f.layerTime ?? f.time
-        const reveal = turn(time, f.sync.bpm, +v.drop, .63 * +v.rate, +v.hold, +v.reveal)
+        const reveal = turn(time, f.sync.bpm, +v.drop, .63 * +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
         const pulse = hit(f.maskDt ?? f.dt, +v.kick, +v.snare)
         travel += f.dt * (.56 + .48 * +v.bass + .85 * +v.hats)
         const live = !size && v.camera && cam.live && cam.video && !cam.error && cam.w && cam.h

@@ -1,28 +1,38 @@
 import { expect, it } from 'vitest'
 import { choirMotion } from './choirMotion'
 
+function clock() {
+  let now = 0
+  return (dt: number) => {
+    now += dt
+    return { now, dt, kick: 0, bass: 0, energy: 0, silent: false }
+  }
+}
+
 it('lifts before opening, latches a drop edge for the selected beats and needs a new edge', () => {
-  const frame = choirMotion()
-  const step = (dt: number, drop = 1) => frame(dt, dt, 120, drop, 8, 0, 1, 0, 0, 0)
+  const frame = choirMotion(), tick = clock()
+  const step = (dt: number, drop = 1) => frame(tick(dt), dt, 120, drop, 8, 0, 1, 0, 0, 0)
   const first = step(.05)
   expect(first.lift).toBeGreaterThan(0)
   expect(first.eyes).toBe(0)
   expect(step(.2)).toMatchObject({ lift: 1, eyes: 1 })
-  expect(step(3.75).eyes).toBe(1)
-  expect(step(.8).eyes).toBe(0)
+  for (let i = 0; i < 15; i++) expect(step(.25).eyes).toBe(1)
+  expect(step(.1).eyes).toBeLessThan(1)
+  expect(step(.4).eyes).toBe(0)
   step(.1, 0)
   expect(step(.2).eyes).toBe(1)
 })
 
 it('slews manual reveal, respects motion rate and keeps dwell on the beat clock', () => {
-  const frame = choirMotion()
-  const step = (dt: number, reveal: number, drop = 0) => frame(dt, dt, 60, drop, 16, reveal, 0, 1, 1, 0)
+  const frame = choirMotion(), tick = clock()
+  const step = (dt: number, reveal: number, drop = 0) => frame(tick(dt), dt, 60, drop, 16, reveal, 0, 1, 1, 0)
   expect(step(.1, 1)).toMatchObject({ phase: 0, eyes: 0 })
   expect(step(1, 1).eyes).toBe(1)
   expect([...step(.1, 1).head]).toEqual([0, 0, 0])
   step(.01, 0, 1)
-  expect(step(15, 0).eyes).toBe(1)
-  expect(step(2, 0).lift).toBe(0)
+  for (let i = 0; i < 60; i++) expect(step(.25, 0).eyes).toBe(1)
+  for (let i = 0; i < 7; i++) step(.25, 0)
+  expect(step(.25, 0).lift).toBe(0)
 })
 
 // A 3D head at yaw .6, pitch .3 and clockwise roll .4 in a 16:9 frame.
@@ -44,9 +54,9 @@ function track(last: number, mirror = false, follow = 1) {
 }
 
 it('keeps the same jaw and smile through rotation, mirroring, and a drop', () => {
-  const frame = choirMotion()
+  const frame = choirMotion(), tick = clock()
   const camera = track(0)
-  const step = (t: number, drop: number) => frame(.2, 0, 120, drop, 8, 0, 0, 0, 0, t, camera)
+  const step = (t: number, drop: number) => frame(tick(.2), 0, 120, drop, 8, 0, 0, 0, 0, t, camera)
   camera.shapes.mouth = .45
   camera.shapes.smile = .74
   const [jaw, lift] = step(0, 0).muscles
@@ -68,8 +78,8 @@ it('keeps the same jaw and smile through rotation, mirroring, and a drop', () =>
 })
 
 it('lets bass strengthen a performed bass face while keeping the performer in control', () => {
-  const camera = track(0)
-  const step = (bass: number) => choirMotion()(.016, 0, 120, 0, 8, 0, 0, 0, bass, 0, camera).muscles
+  const camera = track(0), tick = clock()
+  const step = (bass: number) => choirMotion()(tick(.016), 0, 120, 0, 8, 0, 0, 0, bass, 0, camera).muscles
   expect([...step(1)]).toEqual([0, 0, 0, 0])
   camera.shapes.browDown = .85
   const brow = step(1)[2]
@@ -94,12 +104,12 @@ it('lets bass strengthen a performed bass face while keeping the performer in co
 })
 
 it('keeps a pressed mouth broad through moderate lip tension and higher expression settings', () => {
-  const camera = track(0)
+  const camera = track(0), tick = clock()
   camera.shapes = { mouth: .035, smile: .025, frown: .56, browDown: .32, pucker: .29 }
   let last = 0
   for (const amount of [.5, 1, 1.5, 2]) {
     camera.expression = amount
-    const [, , press, kiss] = choirMotion()(.016, 0, 120, 0, 8, 0, 0, 0, .6, 0, camera).muscles
+    const [, , press, kiss] = choirMotion()(tick(.016), 0, 120, 0, 8, 0, 0, 0, .6, 0, camera).muscles
     expect(press).toBeGreaterThanOrEqual(last)
     if (amount >= 1) {
       expect(press).toBeGreaterThan(.9)
@@ -110,9 +120,9 @@ it('keeps a pressed mouth broad through moderate lip tension and higher expressi
 })
 
 it('filters resting noise, scales pucker and releases all muscles on loss', () => {
-  const frame = choirMotion()
+  const frame = choirMotion(), tick = clock()
   const camera = track(0)
-  const step = (t: number) => frame(.033, 0, 120, 0, 8, 0, 0, 0, 0, t, camera).muscles
+  const step = (t: number) => frame(tick(.033), 0, 120, 0, 8, 0, 0, 0, 0, t, camera).muscles
   camera.shapes = { mouth: .02, smile: .04, frown: .01, browDown: .05, pucker: .08 }
   expect([...step(0)]).toEqual([0, 0, 0, 0])
   camera.shapes.pucker = .6
@@ -124,16 +134,16 @@ it('filters resting noise, scales pucker and releases all muscles on loss', () =
 })
 
 it('keeps following through the drop with the wave frozen, mirroring yaw and roll only', () => {
-  const frame = choirMotion()
-  const pose = frame(.1, 0, 120, 0, 8, 0, 0, 1, 1, 1, track(1))
+  const frame = choirMotion(), tick = clock()
+  const pose = frame(tick(.1), 0, 120, 0, 8, 0, 0, 1, 1, 1, track(1))
   const [yaw, pitch, roll] = pose.head
   expect(yaw).toBeCloseTo(.87)
   expect(pitch).toBeCloseTo(.354)
   expect(roll).toBeCloseTo(-.448)
-  const open = frame(.2, 0, 120, 1, 8, 0, 0, 1, 1, 1.2, track(1.2))
+  const open = frame(tick(.2), 0, 120, 1, 8, 0, 0, 1, 1, 1.2, track(1.2))
   expect(open.eyes).toBe(1)
   expect(open.head[0]).toBeCloseTo(yaw)
-  const held = frame(.4, 0, 120, 0, 8, 0, 0, 1, 1, 1.6, track(1.6, true, .5))
+  const held = frame(tick(.4), 0, 120, 0, 8, 0, 0, 1, 1, 1.6, track(1.6, true, .5))
   expect(held.eyes).toBe(1)
   expect(held.head[0]).toBeCloseTo(-yaw / 2)
   expect(held.head[1]).toBeCloseTo(pitch / 2)
@@ -141,9 +151,9 @@ it('keeps following through the drop with the wave frozen, mirroring yaw and rol
 })
 
 it('holds a brief miss, eases out on loss and reacquires without snapping', () => {
-  const frame = choirMotion()
+  const frame = choirMotion(), tick = clock()
   const yaw = (now: number, camera?: ReturnType<typeof track>) =>
-    frame(.016, .016, 120, 0, 8, 0, 1, 0, 0, now, camera).head[0]
+    frame(tick(.016), .016, 120, 0, 8, 0, 1, 0, 0, now, camera).head[0]
   const waiting = track(0)
   waiting.face.on = 0
   expect(yaw(0, waiting)).toBe(0)

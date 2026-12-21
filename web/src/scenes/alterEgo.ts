@@ -8,6 +8,7 @@ import { fullscreenProgram, program, renderTarget } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
+import { frameMusic, weakHold } from './musicTail'
 import { alterEgoBind, alterHeadPoses, alterTurn } from './alterEgoMotion'
 import { PORTRAIT_VS, PROJECTION } from './alterPortrait'
 import portraitFS from './alterPortrait.frag?raw'
@@ -93,7 +94,7 @@ export const alterEgo: NativeDef = {
   tags: ['camera','face','portrait','particles','3d'],
   inputs: [
     { name: 'rate', label: 'turn speed', type: 'float', min: .5, max: 2, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
+    weakHold,
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     { name: 'follow', label: 'head follow (camera)', type: 'float', min: 0, max: 1, default: 1 },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, min: 0, max: 1, default: 0 })),
@@ -116,7 +117,7 @@ export const alterEgo: NativeDef = {
     let spark=0, width=0, height=0
     return {
       hidden: () => !head,
-      draw(f,v) {
+      draw(f, v, _src, s) {
         if (!head) return
         const picture = !size && cam.live && cam.video && cam.w>0 && cam.h>0
         const lock = picture && !!(users.need() & users.FACE) && !camPts.error && trackedFace(pts.face, performance.now()/1000)
@@ -125,7 +126,7 @@ export const alterEgo: NativeDef = {
         const source = lock ? (video.srcObject as MediaStream | null)?.id ?? video.src : null
         const time = f.layerTime ?? f.time
         const { live,echo } = motion(time,f.sync.bpm,0,source,pose,follow,f.fxRate,f.time)
-        const reveal = turn(time,f.sync.bpm,+v.drop,+v.rate,+v.hold,+v.reveal)
+        const reveal = turn(time,f.sync.bpm,+v.drop,+v.rate,+v.hold,+v.reveal, frameMusic(f, s))
         spark = heatStep(spark,+v.snare,f.maskDt ?? f.dt)
         const keep = glState(gl,STATE), out = gl.getParameter(gl.FRAMEBUFFER_BINDING)
         const w=f.width, h=f.height

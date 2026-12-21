@@ -1,5 +1,6 @@
 import { echoSkinBind } from './echoSkinMotion'
 import { firstLightBind, smooth } from './flight'
+import { musicTail, type MusicFrame } from './musicTail'
 
 export const alterEgoBind = { ...echoSkinBind, hats: firstLightBind.spray }
 
@@ -9,21 +10,32 @@ export function alterHeadPoses(live: number[], echo: number[]) {
   return [live[0], live[1], live[6], live[7], echo[0], echo[1], echo[6], echo[7]]
 }
 
-// Drop moves the sculpture. Only the separately gated snare energises the filaments.
+// The beat clock owns the attack and return. Audio only moves the point
+// where the return starts. Six-argument callers keep their timed pose.
 export function alterTurn() {
-  let last = -Infinity, high = false, age = Infinity, start = 0
-  return (time: number, bpm: number, drop: number, rate: number, hold: number, reveal: number) => {
+  let last = -Infinity, audio = NaN, high = false, age = Infinity, start = 0, releaseAt = Infinity
+  const tail = musicTail()
+  return (time: number, bpm: number, drop: number, rate: number, hold: number, reveal: number, music?: MusicFrame) => {
     const dt = time - last
-    last = time
-    if (dt < 0 || dt > .5) {
-      age = Infinity
-      high = false
+    const skipped = music && (music.now < audio || music.now - audio > .5)
+    if (dt < 0 || dt > .5 || skipped) {
+      age = releaseAt = Infinity
+      high = !!music && Number.isFinite(last) && drop >= .5
       start = 0
     } else age += dt * Math.min(240, Math.max(60, bpm || 150)) / 60
+    last = time
+    audio = music?.now ?? NaN
+    const launch = drop >= .5 && !high && age >= hold
+    if (music) {
+      const sustained = tail({ ...music, bpm, drop: Number(launch), hold })
+      if (!sustained && releaseAt === Infinity) releaseAt = age
+    }
     const attack = .72 / rate
-    const pose = (start + (1 - start) * smooth(age / attack)) * (1 - smooth((age - hold - attack) * rate / 2.5))
-    if (drop >= .5 && !high && age >= hold) {
+    const elapsed = music ? age - releaseAt : age - hold - attack
+    const pose = age === Infinity ? 0 : (start + (1 - start) * smooth(age / attack)) * (1 - smooth(elapsed * rate / 2.5))
+    if (launch) {
       start = pose
+      releaseAt = Infinity
       age = 0
     }
     high = drop >= .5 || (high && drop > .15)

@@ -6,6 +6,7 @@ import * as users from '../camera/users'
 import { copy, program } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
+import { frameMusic, weakHold } from './musicTail'
 import { choirBind, choirMotion } from './choirMotion'
 import { CHOIR_FS, CHOIR_VS } from './choirShaders'
 
@@ -51,7 +52,7 @@ export const theChoir: NativeDef = {
     { name: 'follow', label: 'head follow (camera)', type: 'float', min: 0, max: 1.5, default: 1, bindable: false },
     { name: 'expression', label: 'facial expression', type: 'float', min: 0, max: 2, default: 1, bindable: false },
     { name: 'rate', label: 'wave speed', type: 'float', min: 0, max: 3, default: 1 },
-    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12, bindable: false },
+    { ...weakHold, bindable: false },
     { name: 'reveal', type: 'float', min: 0, max: 1, default: 0, bindable: false },
     ...Object.keys(choirBind).map(name => ({ name, type: 'float' as const, min: 0, max: 1, default: 0 })),
   ],
@@ -70,13 +71,13 @@ export const theChoir: NativeDef = {
     let quant: number[] | undefined
     return {
       hidden: () => !head,
-      draw(f, v) {
+      draw(f, v, _src, s) {
         if (!head || !skin) return
         const keep = glState(gl, STATE)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING)
         const w = f.width, h = f.height
         const track = !size && cam.live && cam.video && cam.w > 0 && cam.h > 0 && !camPts.error && (users.need() & users.FACE)
-        const pose = motion(f.maskDt ?? f.dt, f.dt, f.sync.bpm, +v.drop, +v.hold, +v.reveal, +v.rate,
+        const pose = motion(frameMusic(f, s), f.dt, f.sync.bpm, +v.drop, +v.hold, +v.reveal, +v.rate,
           +v.hats, +v.bass, performance.now() / 1000,
           track ? { face: pts.face, aspect: cam.w / cam.h, mirror: cam.xf[0] < 0, follow: +v.follow,
             shapes: pts, expression: +v.expression } : undefined)
