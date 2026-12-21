@@ -2180,6 +2180,10 @@ const SHOW_TEXT: LayerDoc = {
 }
 const SHOW: readonly SceneDoc[] = [
   {
+    v: 1, id: 'builtin:shadow', name: 'Shadow', star: false,
+    layers: [{ gen: { ref: 'native/shadow', bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:alter-ego', name: 'Alter Ego', star: false,
     layers: [{ gen: { ref: 'native/alter-ego', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

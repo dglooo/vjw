@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Shadow integrated** 5aa4e77 gate-shadow1 passed lint, types, 1,881 tests and build. controls-shadow1 passed both scenes. show-shadow1 2.18 ms p95. show-live-plates verified camera input from a local video, no face points. Shadow multiclass GPU 860 replies, 30.08 ms p95, 22 late frames of 636, tracked in hardening. Black Box 4.33 ms. No GL errors. No physical camera. Tesla (Astra Max) on five/tesla at 8cae8cd implementing two metal toroids and centered camera rim sparks.
+- **2026-12-21 Silver and Noir ready** negative_max delivered 8cae8cd on top of 5aa4e77. Both photo hashes matched. Shared shader and camera path. Lead to verify four styles, text, swap and both camera overrides. Shadow clip delivered with recorded micron2 66.01 s Return +253 ms.
+- **2026-12-21 Sub Moth started** sub_moth (Astra Max) at 5aa4e77 on five/sub-moth. Lead generated a transparent body and right wing plate. Target the approved folded pose, hinged wing opening, physical cones and powder.
+- **2026-12-21 Two portrait presets** negative_max on six/negative at 5aa4e77 to add Negative Type · Noir (round 4) and use round 5 for the main. six_capture delivered five-controls.mjs and five-drop.mjs with an isolated :camera-video feed and zero requested face points. Lead checking Shadow in the integrated tree.
 - **2026-12-21 Black Box accepted** 14ddfd5 controls-box-check passed manual positions. show-box1 REC 68.96 s Return +267 ms, 4.03 ms p95. show-box-cam2 Return +253 ms, 4.83 ms on synthetic feed, both without GL errors. Sent Black-Box-REC. No trigger on micron2 261.25 s sample in show-box-cam1. ink_shadow d219fb6 merged 14ddfd5 into 5aa4e77, verify both optional-camera entries on integration.
 - **2026-12-21 Capture update** black_box handed off 14ddfd5. Gate-box1 passed 1,879 tests, types, lint and build. Its hold is 4–24 beats, beyond old control fixture bounds. six_capture extending its own ignored controls to accept a wider range and support recorded plain camera input without demanding facial tracking. Lead running music clips.
 - **2026-12-21 Artist scope** 05 B-Side motorcycle explicitly declined. Four approved scenes remain. Keep the round 4 portrait as a separate preset. Make the default Negative Type portrait another adult woman with a fresh photo in the original framing. Show both with music. No changes to Strings, Shutters or camera logic.
@@ -39,12 +43,16 @@
 - **2026-12-21 Lead checks** scratchpad/six/gate-choir-r2 lint, typecheck, 1,872 tests and build exit 0. controls-final four 4:3 checks and show-choir-r2 720p passed. Test gestures at 7.72 ms p95, recorded performer 7.50 ms, 1,010 replies and measurable smile/pucker. Return events +269/267 ms, no GL errors. Jaw and frown tested with scripted inputs only. No hardware.
 - **2026-12-21 Pressure face-only approved for integration** f98611d gate-pressure-r3 1,869 tests, lint, types, 4:3 controls and stage green with no hands. Sandstorm (Dimension Remix) native at 18.374s, p95 6.31ms, 0 GL errors. Sent updated Alter Ego. six_capture delivered ACT=1 and separate unmodified blendshape logging for the Choir.
 - **2026-12-21 Alter Ego integrated** f127342. gate-alter-r2 green with 1,869 tests. 4:3 reveal and 720p shots passed. Kanine Feel The Vibration at 44.3 s, detected at +368/+380 ms. Window p95 10.03/7.88 ms off and performer video, no GL errors, 769 point replies. pressure_max removed all hands in f98611d, lead retest next.
-- **2026-12-21 Expressions ready** choir_max 5b08ceb adds measured lip, jaw, cheek and brow deformation, symmetric left/right, expression 0–2. six_capture preparing an opt-in controlled sequence plus unmodified real-video blendshape log.
-- **2026-12-21 Hands removed from scope** pressure_max implementing the explicit face-only membrane on six/pressure-r with no remaining hand toggle or hand-origin folds. Lead retesting the final Alter Ego.
-- **2026-12-21 Portrait refinement** alter_max f127342 added lids, brows, lip detail, fill and a softer strand field after 4:3 and 720p checks of f1395fd. Micron3 197.82 s verified as an additional distinct cue, live Return at +269 ms.
-- **2026-12-21 Alter first draft and Choir capture contract** alter_max f1395fd ready for stage. choir_max will forward jawOpen, smile, frown, browDown and pucker from the already-active face model and use them for expressive motion. Planet track triggered early at 7.31, use Kanine and Sandstorm then another mix window.
 
 ## TAIL
+
+- **2026-12-21 Expressions ready** choir_max 5b08ceb adds measured lip, jaw, cheek and brow deformation, symmetric left/right, expression 0–2. six_capture preparing an opt-in controlled sequence plus unmodified real-video blendshape log.
+
+- **2026-12-21 Hands removed from scope** pressure_max implementing the explicit face-only membrane on six/pressure-r with no remaining hand toggle or hand-origin folds. Lead retesting the final Alter Ego.
+
+- **2026-12-21 Portrait refinement** alter_max f127342 added lids, brows, lip detail, fill and a softer strand field after 4:3 and 720p checks of f1395fd. Micron3 197.82 s verified as an additional distinct cue, live Return at +269 ms.
+
+- **2026-12-21 Alter first draft and Choir capture contract** alter_max f1395fd ready for stage. choir_max will forward jawOpen, smile, frown, browDown and pucker from the already-active face model and use them for expressive motion. Planet track triggered early at 7.31, use Kanine and Sandstorm then another mix window.
 
 - **2026-12-21 Artist correction** The Choir rotation approved. choir_max follow-up to repeat lip corners, jaw opening and frown from existing tracking through the drop. Remove both hands, finger folds and wrists entirely from Pressure, keep face and reactive wire. This supersedes earlier requests to improve palms.
 
