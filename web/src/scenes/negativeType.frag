@@ -65,9 +65,9 @@ vec3 strings(vec2 p) {
   float side = 1.-smoothstep(.0,.16,min(x,1.-x));
   float seam = 1.-smoothstep(.0,.24,abs(fract(y*uRows+.5)-.5));
   float bow = cos(15.708*x)*cos(3.65*t+2.3*y) + .39*sin(25.133*x)*sin(3.*t-3.8*y);
-  float ripple = sin(34.*x+7.*y-2.1*t+.59*sin(18.*y+1.5*t));
+  float ripple = sin(34.*x+5.*y-2.1*t+.27*sin(12.*y+1.5*t));
   y += (.0012+.004*uBass+s*(.013+.008*uBass))*bow;
-  y += (.008*loose+.009*seam*loose+.041*side*(.35+.65*loose))*(1.+.48*s)*ripple;
+  y += (.004*loose+.004*seam+.028*side*side)*(1.+.20*s)*ripple;
 
   // Each filament samples a fixed horizontal cut of the type even while it bends.
   float count = max(uRows, floor(min(72.,uRes.y*.135)/uRows)*uRows);
@@ -81,7 +81,8 @@ vec3 strings(vec2 p) {
   float d = abs(grid-line), aa = clamp(.55*fwidth(grid),.02,.24);
   float core = 1.-smoothstep(.19-aa,.19+aa,d);
   float halo = exp2(-20.*d*d);
-  float thread = 1.-smoothstep(.052-aa,.052+aa,d);
+  // Integrate the narrow return thread across a pixel as it moves between rows.
+  float thread = clamp((.055+aa-d)/(2.*aa),0.,min(1.,.055/aa));
   float fringe = max(side,.86*seam);
   float bridge = (.115+.72*fringe)*(thread+.13*halo);
   float glint = smoothstep(.42,.98,sin(2.37*line+11.*x-2.*t));

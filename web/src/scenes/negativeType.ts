@@ -39,7 +39,7 @@ export const negativeType: NativeDef = {
     let seed = 9311, spark = 0, clock = 0, rows = 1
     const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
     const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
-    let plate: WebGLTexture | undefined, printed: string | undefined, printedGraphic = false
+    let plate: WebGLTexture | undefined, printed: string | undefined, printedStyle = 0
     return {
       draw(f, v) {
         const reveal = swap(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
@@ -48,14 +48,16 @@ export const negativeType: NativeDef = {
         clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats) * (graphic ? +v.rate : 1)
         const live = !graphic && !size && cam.live && cam.video && !cam.error && cam.w > 0 && cam.h > 0
         const keep = glState(gl, state)
-        if (printed !== String(v.text ?? '') || graphic !== printedGraphic) {
+        if (printed !== String(v.text ?? '') || +v.style !== printedStyle) {
           printed = String(v.text ?? '')
-          printedGraphic = graphic
+          printedStyle = +v.style
           rows = printPoster(canvas, printed, graphic)
           gl.activeTexture(gl.TEXTURE0)
           gl.bindTexture(gl.TEXTURE_2D, ink)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+          // The wire displacement reads a coarse mip. Interpolate within each level too.
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, printedStyle === 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_LINEAR)
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
