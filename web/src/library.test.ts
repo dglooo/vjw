@@ -474,7 +474,7 @@ test('the list and the playlist (user 2026-11-19): one order by name; All plays 
 
 test('groups (user 2026-11-20): read off the nodes; every built-in in one, the camera scenes also in ours', () => {
   const of = (d: SceneDoc) => Object.entries(GROUPS).filter(([, f]) => f(d)).map(([g]) => g)
-  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:show-frame-cam', 'builtin:emerald-gate']
+  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:negative-type', 'builtin:show-frame-cam', 'builtin:emerald-gate']
   const MILK = MILK_SCENES.map((d) => d.id) // not by id: builtin:milk-honey-smoke-bile is a synScene
   for (const d of BUILTIN) {
     const id = d.id
@@ -549,10 +549,10 @@ test('a group lists and plays all its scenes, starred or not, less the trash; th
   expect(lib.playlist()).toEqual(starred)
   await lib.put(scene('u-1')) // unstarred, still plays in its group
   expect(lib.playlist()).toEqual(['u-1'])
-  lib.setGroup('camera') // Dead Signal, Slit Vision, Echo Skin, Alter Ego and Iris Core can also run autonomously.
+  lib.setGroup('camera') // Dead Signal, Slit Vision, Echo Skin, Alter Ego, Iris Core and Negative Type can also run autonomously.
   const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost']
-  expect(lib.playlist(true)).toEqual(inOrder(lib, [...DJ, 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:show-frame-cam', 'builtin:emerald-gate'])) // the show template and the done-criterion scene: unstarred, in their group
-  expect(lib.playlist(false)).toEqual(inOrder(lib, ['builtin:dead-signal', 'builtin:echo-skin', 'builtin:slit-vision', 'builtin:alter-ego', 'builtin:iris-core']))
+  expect(lib.playlist(true)).toEqual(inOrder(lib, [...DJ, 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:negative-type', 'builtin:show-frame-cam', 'builtin:emerald-gate'])) // the show template and the done-criterion scene: unstarred, in their group
+  expect(lib.playlist(false)).toEqual(inOrder(lib, ['builtin:dead-signal', 'builtin:echo-skin', 'builtin:slit-vision', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:negative-type']))
   for (const bad of ['"all"', '"toString"', '"favourite"', '{ oops', '5']) {
     b.kv.set('vjw.group', bad)
     expect(b.open().group()).toBe('all')

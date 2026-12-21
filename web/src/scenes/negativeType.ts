@@ -1,0 +1,78 @@
+// Negative Type · original VeeJay Wizard poster, shader and generated portrait.
+import { createTexture } from 'twgl.js'
+import { cam } from '../camera/camera'
+import { fullscreenProgram } from '../gl/engine'
+import { glState, PASS_LIST, restore } from '../gl/glstate'
+import { heatStep } from '../gl/post'
+import type { NativeDef } from '../gl/scene'
+import { store } from '../store'
+import { alterEgoBind, alterTurn } from './alterEgoMotion'
+import { headline, printPoster } from './negativeLettering'
+import fs from './negativeType.frag?raw'
+import photoURL from './negativeType.png'
+
+let image: HTMLImageElement | undefined
+const state = [...PASS_LIST, 'unit2.TEXTURE_2D']
+
+export const negativeType: NativeDef = {
+  id: 'native/negative-type', name: 'Negative Type', kind: 'generator', credit: 'VeeJay Wizard',
+  tags: ['text', 'camera', 'portrait', 'type'],
+  inputs: [
+    { name: 'text', type: 'text', default: headline, bindable: false },
+    { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
+    { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
+    { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
+    ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
+  ],
+  bind: alterEgoBind, flash: ['snare'],
+  create(gl, size) {
+    if (!image) {
+      image = new Image()
+      image.src = photoURL
+    }
+    const photo = image
+    const draw = fullscreenProgram(fs), swap = alterTurn()
+    const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
+    const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
+    const ink = gl.createTexture()
+    let seed = 9311, spark = 0, clock = 0, rows = 1
+    const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
+    const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
+    let plate: WebGLTexture | undefined, printed: string | undefined
+    return {
+      draw(f, v) {
+        const reveal = swap(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
+        spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
+        clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats)
+        const live = !size && cam.live && cam.video && !cam.error && cam.w > 0 && cam.h > 0
+        const keep = glState(gl, state)
+        if (printed !== String(v.text ?? '')) {
+          printed = String(v.text ?? '')
+          rows = printPoster(canvas, printed)
+          gl.activeTexture(gl.TEXTURE0)
+          gl.bindTexture(gl.TEXTURE_2D, ink)
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
+          gl.generateMipmap(gl.TEXTURE_2D)
+        }
+        if (!live && !plate && photo.complete && photo.naturalWidth) {
+          gl.activeTexture(gl.TEXTURE0)
+          plate = createTexture(gl, { src: photo, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
+        }
+        draw({
+          uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
+          uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
+          uNoise: noise, uInk: ink, uRows: rows,
+        })
+        restore(gl, keep)
+      },
+      hidden: () => !store.getSnapshot().text,
+      dispose() {
+        gl.deleteTexture(ink)
+        gl.deleteTexture(noise)
+        if (plate) gl.deleteTexture(plate)
+      },
+    }
+  },
+}
