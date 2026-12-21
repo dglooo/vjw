@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Restored wireform** 943bfdb Restore Wireform's original orbit and grid as a separate scene. Lead lint, typecheck and 1853 tests green, build green. Chrome with two.wav at 960×540, original/rework billed p95 3.64/4.71 ms. See scratchpad/studio/restore/wireform-gate and wireform-music-repeat.
+- **2026-12-21 Wireform reruns** Same app tree passed both orders at wireform-music-reverse and wireform-music-repeat. Both layouts animated, 0 GL errors and zero warm late intervals there. Preserve the initial GL_INVALID_VALUE as intermittent until traced. Upstream fetch origin/master 6772aee, no remote-only commits.
+- **2026-12-21 User authorization** User explicitly asks for a Git push after completion, with server update reserved to owner. Push verified master to its configured upstream only, no deployment. Wireform gate 1,853 tests + build green but Chrome logged GL_INVALID_VALUE on the rework in the first paired run, verifying with reversed scenes.
+- **2026-12-21 Original 3 ready** original_wireform 943bfdb restored the exact old vertex shader and two independent program caches. Geometry helpers shared. Lead will verify both layouts in Chrome, then record the three originals.
+- **2026-12-21 Original 3/3** original_wireform (Astra high) restoring the pre-rework mesh, native registration, TD origin and manual built-in. PLUS passed all checks and kept its original snare mapping.
 - **2026-12-21 Restored plus** 91e87e4 Restore the original PLUS grid as a separate scene. Lead lint, typecheck and 1852 tests green. Chrome with two.wav at 960×540, original/rework billed p95 3.75/2.65 ms. See scratchpad/studio/restore/plus-{gate,music}.
 - **2026-12-21 Originals recorder ready** original_capture prepared studio-restore-capture/scratchpad/originals.mjs with fs.sync.beat and three slot checks. Lead to record after Wireform, confirm paced shapes visually.
 - **2026-12-21 Original 2 ready** original_plus 91e87e4. Historical PLUS GLSL matches after TITLE and trailing whitespace normalization. Added separate scene regression and exact two-variant VS2 count. Lead gate and live draw underway.
@@ -38,13 +43,18 @@
 - **2026-12-21 RW 20/29 + Ghost / Mig 085** rw_ghost 466f65e at 0.5× secondary camera, portrait at 1×. A/B against c197c5f. rw_mig85 (Astra high) sculpting continuous silk trails in second MilkDrop. Earlier AP S6 strict 30 Hz remains open. Remaining after these include DJ over tunnel, two MilkDrops and four also in trash.
 - **2026-12-21 Rework galaxy-trip-v1** 3731e11 Recentered lensed disk, six stellar streams. Vertex fix passed standalone and integrated. No changes to V2/V3. scratchpad/studio/rw-out-galaxy-trip-v1-2 warm billed p95 4.99 ms at 960×540. rw-check-galaxy-trip-v1-2 lint, types and 1850 tests green.
 - **2026-12-21 RW Galaxy fixed and Ghost tuning** rw-v1-fix Chrome passed 3731e11 before reintegration. rw_ghost requested trail-only reduction after 7.9 ms synthetic vs 5.03 before on c197c5f. rw_tunnel ff89653 backlit vanes ready for serial gates. 19 committed, four more in review.
-- **2026-12-21 RW Galaxy fix and Mig 049** rw_galaxy 3731e11 restores STAR outputs to TRAIL, retest its isolated checkout. rw_mig49 (Astra high) tuning the first marked MilkDrop JSON only.
-- **2026-12-21 RW Galaxy correction / Ghost** f168609 green Vitest but blank in real Chrome with undeclared vUv/vColor in vertex program. Merge aborted. rw_galaxy fixing on its branch. rw_ghost c197c5f camera split returned for validation.
-- **2026-12-21 RW Galaxy / Tunnel** rw_galaxy f168609 center, six currents and foreground flight candidate. rw_tunnel (Astra high) working on the DJ Over Tunnel block only, separate from DJ Ghost. Test both camera states.
-- **2026-12-21 Rework riptide** 6063120 New breach roll, displaced water, wet skin and eclipse. Reviewed four views including the pass. Wake direction is approximate. scratchpad/studio/rw-out-riptide warm billed p95 4.72 ms at 960×540. rw-check-riptide lint, types and 1850 tests green.
-- **2026-12-21 RW Riptide / DJ Ghost** rw_riptide 6063120 wet breach, impact spray, wake and revised mesh ready. rw_ghost (Astra high) building an achromatic portrait with controlled separated trails. First 18 before/after records sent. Next 11. Rework preserves original marks.
 
 ## TAIL
+
+- **2026-12-21 RW Galaxy fix and Mig 049** rw_galaxy 3731e11 restores STAR outputs to TRAIL, retest its isolated checkout. rw_mig49 (Astra high) tuning the first marked MilkDrop JSON only.
+
+- **2026-12-21 RW Galaxy correction / Ghost** f168609 green Vitest but blank in real Chrome with undeclared vUv/vColor in vertex program. Merge aborted. rw_galaxy fixing on its branch. rw_ghost c197c5f camera split returned for validation.
+
+- **2026-12-21 RW Galaxy / Tunnel** rw_galaxy f168609 center, six currents and foreground flight candidate. rw_tunnel (Astra high) working on the DJ Over Tunnel block only, separate from DJ Ghost. Test both camera states.
+
+- **2026-12-21 Rework riptide** 6063120 New breach roll, displaced water, wet skin and eclipse. Reviewed four views including the pass. Wake direction is approximate. scratchpad/studio/rw-out-riptide warm billed p95 4.72 ms at 960×540. rw-check-riptide lint, types and 1850 tests green.
+
+- **2026-12-21 RW Riptide / DJ Ghost** rw_riptide 6063120 wet breach, impact spray, wake and revised mesh ready. rw_ghost (Astra high) building an achromatic portrait with controlled separated trails. First 18 before/after records sent. Next 11. Rework preserves original marks.
 
 - **2026-12-21 Rework chase** 6ebf8dc Set 1 with gait, stag tracer and regression. Browser sampled panther plus comparison with Abyss. scratchpad/studio/rw-out-chase warm billed p95 4.09/4.49 ms at 960×540. rw-check-chase lint, types and 1850 tests green.
 

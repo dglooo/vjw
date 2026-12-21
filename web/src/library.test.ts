@@ -493,6 +493,7 @@ test('groups (user 2026-11-20): read off the nodes; every built-in in one, the c
 test.each([
   { id: 'builtin:primitiv-logik', group: 'vs2', ref: 'syn/primitiv_logik_original' },
   { id: 'builtin:plus', group: 'vs2', ref: 'syn/PLUS_original' },
+  { id: 'builtin:wireform', group: 'ours', ref: 'native/wireform-original' },
 ] as const)('$id original keeps its layer settings and defaults to manual selection in All', async ({ id, group, ref }) => {
   const lib = await loaded(browser())
   const current = lib.get(id)!

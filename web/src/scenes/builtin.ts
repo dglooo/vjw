@@ -27,6 +27,17 @@ const PARTICLES: Record<string, Binding> = {
   hit: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 1 }, // ⚡ a kick heats the points
 }
 
+const WIREFORM: Record<string, Binding> = {
+  explode: { source: 'build', amount: 1, attack: 1, release: 0.15, min: 0, max: 0.8 }, // the build lets the quads drift apart
+  next: { source: 'drop', amount: 1, attack: 0, release: 0.1, min: 0, max: 1 }, // the drop flies them back together as the next surface
+  pulse: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 0.25 }, // a kick runs a wave over the grid
+  twist: { source: 'reese', amount: 1, attack: 0.05, release: 0.4, min: 0, max: 1.2 }, // Auto-style's one: the reese corkscrews it
+  scale: { source: 'sub', amount: 1, attack: 0.05, release: 0.3, min: 0.85, max: 1.1 }, // the sub breathes the surface
+  hue: { source: 'snare', amount: 1, attack: 0, release: 0.3, min: 0.5, max: 0.85 }, // a snare walks the colour
+  sparkle: { source: 'hats', amount: 1, attack: 0, release: 0.08, min: 0, max: 0.5 }, // hats twinkle the grid
+  yaw: { source: 'lfo', shape: 'saw', rate: 0.04, amount: 1, attack: 0, release: 0, min: 0, max: 1 }, // one full turn per 25 s (the saw wraps: the orbit stays continuous)
+}
+
 // native/tunnel, native/spectrum and native/glitch in every scene (I-FL1): ⚡ hit = their flash input (≤3 onsets/s), the
 // only light a hit adds (their onsets and the beat pulse lit them before).
 const KICK_HIT: Record<string, Binding> = { hit: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 1 } }
@@ -887,16 +898,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     layers: [{
       gen: {
         ref: 'native/wireform', values: { pitch: 0.06, hold: 8 }, // static pitch (row 8), the 8-bar hold (row 8)
-        bind: {
-          explode: { source: 'build', amount: 1, attack: 1, release: 0.15, min: 0, max: 0.8 }, // the build lets the quads drift apart
-          next: { source: 'drop', amount: 1, attack: 0, release: 0.1, min: 0, max: 1 }, // the drop flies them back together as the next surface
-          pulse: { source: 'kick', amount: 1, attack: 0, release: 0.2, min: 0, max: 0.25 }, // a kick runs a wave over the grid
-          twist: { source: 'reese', amount: 1, attack: 0.05, release: 0.4, min: 0, max: 1.2 }, // Auto-style's one: the reese corkscrews it
-          scale: { source: 'sub', amount: 1, attack: 0.05, release: 0.3, min: 0.85, max: 1.1 }, // the sub breathes the surface
-          hue: { source: 'snare', amount: 1, attack: 0, release: 0.3, min: 0.5, max: 0.85 }, // a snare walks the colour
-          sparkle: { source: 'hats', amount: 1, attack: 0, release: 0.08, min: 0, max: 0.5 }, // hats twinkle the grid
-          yaw: { source: 'lfo', shape: 'saw', rate: 0.04, amount: 1, attack: 0, release: 0, min: 0, max: 1 }, // one full turn per 25 s (the saw wraps: the orbit stays continuous)
-        },
+        bind: WIREFORM,
       },
       fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
     }],
@@ -2031,6 +2033,14 @@ const PLUS_ORIGINAL: SceneDoc = {
   layers: [{ gen: { ref: 'syn/PLUS_original', bind: { ...syn('syn_Level'), syn_HighHits: SYN_BIND.syn_Hits } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }], // ⚡ syn_HighHits ← snare
 }
 
+const WIREFORM_ORIGINAL: SceneDoc = {
+  v: 1, id: 'builtin:wireform-original', name: 'Wireform · Оригинал', star: false,
+  layers: [{
+    gen: { ref: 'native/wireform-original', values: { pitch: 0.06, hold: 8 }, bind: WIREFORM },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+  }],
+}
+
 const PRIMITIV_CHROMA: SceneDoc = {
   v: 1, id: 'builtin:primitiv-chroma', name: 'PRIMITIV CHROMA', star: false,
   layers: [{
@@ -2838,4 +2848,4 @@ const EMERALD_GATE: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PLUS_ORIGINAL, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PLUS_ORIGINAL, WIREFORM_ORIGINAL, CALIBRATION]

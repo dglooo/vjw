@@ -85,6 +85,40 @@ export function surface(kind: number, u: number, v: number): [number, number, nu
   }
 }
 
+// Original Wireform (3be6e58) uses the source normal throughout the morph.
+// aPosA / aPosB (the morph endpoints, × FIT), aNrm (the quad's outward normal, kind A), aPhase (the stagger's
+// t and the explode's hash), aW (the corner's v: the wave's coordinate). Points first (the G×G corners), then
+// the quads' two edges each — every grid edge exactly once, the u seam closed for every kind.
+const ORIGINAL_VS = `#version 300 es
+in vec3 aPosA, aPosB, aNrm;
+in float aPhase, aW;
+out vec3 vColor;
+uniform mat4 uVP;
+uniform vec3 uEye; // the orbit's eye in object space (the camera orbits the origin: gl/view.ts)
+uniform float uMix, uPulse, uExplode, uTwist, uScale, uHue, uSparkle, uTime, uPx, uLit;
+const float FOCAL = ${FOCAL.toFixed(9)};
+vec3 hsv(float h, float s) { return mix(vec3(1.0), clamp(abs(fract(h + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0), s); }
+void main() {
+  float x = clamp((uMix - aPhase) / (1.0 - aPhase), 0.0, 1.0); // the stagger (the VS twin of shapes.ts')
+  float s = x * x * (3.0 - 2.0 * x);
+  vec3 p = mix(aPosA, aPosB, s);
+  float wave = uPulse * sin(6.28318 * (2.0 * aW - 1.5 * uTime)); // the kick's ripple runs over the grid along v
+  p += aNrm * (wave + uExplode * (0.5 + aPhase)); // the build's drift, each quad along its own normal, its own share
+  float t = uTwist * p.y, c = cos(t), sn = sin(t); // the reese's corkscrew about y, ∝ height (twistPOP)
+  p = vec3(c * p.x - sn * p.z, p.y, sn * p.x + c * p.z);
+  p *= uScale;
+  vec4 pos = uVP * vec4(p, 1.0);
+  gl_Position = pos;
+  float near = FOCAL / max(pos.w, FOCAL / 2.0); // the 3D cue: the near side brighter (≤ 2×: no flash at an exploded rim)
+  float flick = 4.0 * fract(sin((aPhase + 1.0) * 12.9898 + floor(uTime * 8.0) * 78.233) * 43758.5453) - 2.0; // 8 Hz, zero-mean
+  // The back-face fade: the wave has no depth buffer (the convention), so the far side of a closed mesh would
+  // add through the front as a chord web. The normal, twisted with the surface, fades the far side to a ghost.
+  vec3 n2 = vec3(c * aNrm.x - sn * aNrm.z, aNrm.y, sn * aNrm.x + c * aNrm.z);
+  float facing = dot(normalize(n2), normalize(uEye - p));
+  vColor = hsv(uHue + 0.1 * aPhase, 0.85) * (1.0 + uSparkle * flick) * near * uLit * (0.1 + 0.9 * smoothstep(-0.4, 0.4, facing));
+  gl_PointSize = max(1.0, 2.2 * uPx * near); // the corners' px (REF_H); the lines ignore it
+}`
+
 // Both endpoint normals travel with each quad so a settled morph keeps the new surface's lighting and waves.
 // Points first (the G×G corners), then
 // the quads' two edges each — every grid edge exactly once, the u seam closed for every kind.
@@ -158,13 +192,6 @@ void main() {
   outColor = vec4(vColor * a * a, 1.0); // the soft round node (particles' sprite)
 }`
 
-const ALOC = { aPosA: 0, aPosB: 1, aNrm: 2, aNrmB: 3, aUV: 4, aPhase: 5, aRib: 6 } // both programs on one VAO
-const OFF = [0, 12, 24, 36, 48, 56, 60]
-const SIZES = [3, 3, 3, 3, 2, 1, 1]
-const STRIDE = 16
-let lineProgram: ProgramInfo | undefined // as plexus': compiled once and shared
-let pointProgram: ProgramInfo | undefined
-
 /** The bindings (plan § Scenes row 8, all ⚠️ assumptions until the CP3 demo): the build drifts the quads, the
  *  drop slams them into the next surface, the kick's wave, the reese's twist (Auto-style: wobble under Dubstep),
  *  the sub's breath, the snare's hue, the hats' twinkle, and the yaw's saw orbit (one turn per 25 s; the saw
@@ -193,24 +220,46 @@ export const wireform: NativeDef = {
     sparkle: { source: 'hats', amount: 1, attack: 0, release: 0.08, min: 0, max: 0.5 },
     yaw: { source: 'lfo', shape: 'saw', rate: 0.04, amount: 1, attack: 0, release: 0, min: 0, max: 1 },
   },
-  create(gl, size) {
+  create: renderer(false),
+}
+
+export const wireformOriginal: NativeDef = {
+  ...wireform, id: 'native/wireform-original', name: 'Wireform · Оригинал', create: renderer(true),
+}
+
+// Each vertex layout needs its own cached pair of programs.
+function renderer(original: boolean): NativeDef['create'] {
+  const vertex = original ? ORIGINAL_VS : VS
+  const ALOC: Record<string, number> = original
+    ? { aPosA: 0, aPosB: 1, aNrm: 2, aPhase: 3, aW: 4 }
+    : { aPosA: 0, aPosB: 1, aNrm: 2, aNrmB: 3, aUV: 4, aPhase: 5, aRib: 6 }
+  const OFF = original ? [0, 12, 24, 36, 40] : [0, 12, 24, 36, 48, 56, 60]
+  const SIZES = original ? [3, 3, 3, 1, 1] : [3, 3, 3, 3, 2, 1, 1]
+  const STRIDE = original ? 11 : 16
+  const FIT = original ? 0.7 : 1
+  let lineProgram: ProgramInfo | undefined
+  let pointProgram: ProgramInfo | undefined
+  return (gl, size) => {
     const G = wireformGrid(size)
     const nPts = G * G // the unique corners (i, j ∈ [0, G): the u seam is closed for every kind)
     const nLines = G * G * 4 // two edges × two endpoints per quad
-    const progLine = (lineProgram ??= createProgramInfo(gl, [VS, LINE_FS], { attribLocations: ALOC }))
-    const progPoint = (pointProgram ??= createProgramInfo(gl, [VS, POINT_FS], { attribLocations: ALOC }))
+    const progLine = (lineProgram ??= createProgramInfo(gl, [vertex, LINE_FS], { attribLocations: ALOC }))
+    const progPoint = (pointProgram ??= createProgramInfo(gl, [vertex, POINT_FS], { attribLocations: ALOC }))
     const composite = fullscreenProgram(COMPOSITE_FS)
     const linear = fullscreenProgram(LINEAR_FS) // f.hdr (a post scene): the light as is, the finish blooms and tone-maps it (backlog L70)
     const bloom = createBloom(gl)
     const target = renderTarget(true) // hdr: the overlaps add above 8 bits before the tone map
     const nC = (G + 1) * (G + 1) // the corner grids (u = v = 1 evaluated: the v seam's row)
     const cornerA = new Float32Array(nC * 3), cornerB = new Float32Array(nC * 3)
-    const normalA = new Float32Array(G * G * 3), normalB = new Float32Array(G * G * 3)
+    const normalA = new Float32Array(G * G * 3), normalB = original ? undefined : new Float32Array(G * G * 3)
     const verts = new Float32Array((nPts + nLines) * STRIDE)
-    const fillSurface = (kind: number, corners: Float32Array, qn: Float32Array) => {
+    const fillSurface = (kind: number, corners: Float32Array, qn?: Float32Array) => {
       for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
-        corners.set(surface(kind, i / G, j / G), (j * (G + 1) + i) * 3)
+        const point = surface(kind, i / G, j / G)
+        const o = (j * (G + 1) + i) * 3
+        corners[o] = point[0] * FIT; corners[o + 1] = point[1] * FIT; corners[o + 2] = point[2] * FIT
       }
+      if (!qn) return
       for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { // the quad normals: du×dv outward
         const c0 = (j * (G + 1) + i) * 3, c1 = (j * (G + 1) + i + 1) * 3, c2 = ((j + 1) * (G + 1) + i) * 3
         const du = [corners[c1] - corners[c0], corners[c1 + 1] - corners[c0 + 1], corners[c1 + 2] - corners[c0 + 2]]
@@ -241,7 +290,13 @@ export const wireform: NativeDef = {
             verts[o + k] = cornerA[c + k]
             verts[o + 3 + k] = cornerB[c + k]
             verts[o + 6 + k] = normalA[q + k]
-            verts[o + 9 + k] = normalB[q + k]
+            if (normalB) verts[o + 9 + k] = normalB[q + k]
+          }
+          if (!normalB) {
+            // The original gives each corner point its own stagger, independent of the quad edges.
+            verts[o + 9] = o < nPts * STRIDE ? hash(i + (j + 1) * 71.3) : ph
+            verts[o + 10] = y / G
+            return
           }
           verts[o + 12] = x / G
           verts[o + 13] = y / G
@@ -296,9 +351,9 @@ export const wireform: NativeDef = {
         gl.enable(gl.BLEND)
         gl.blendFunc(gl.ONE, gl.ONE) // additive, order-independent
         const yaw = (v.yaw as number) * TAU, elevation = (v.pitch as number) * TAU
-        const pitch = elevation + Math.sin(2 * elevation) * (0.12 + 0.19 * Math.sin(0.33 * f.time))
+        const pitch = original ? elevation : elevation + Math.sin(2 * elevation) * (0.12 + 0.19 * Math.sin(0.33 * f.time))
         const ease = m.mix * m.mix * (3 - 2 * m.mix)
-        const frame = FRAME[m.from] + (FRAME[m.to] - FRAME[m.from]) * ease
+        const frame = original ? 1 : FRAME[m.from] + (FRAME[m.to] - FRAME[m.from]) * ease
         const U = {
           uVP: orbitVP(yaw, pitch, aspect),
           uEye: [FOCAL * Math.sin(yaw) * Math.cos(pitch), FOCAL * Math.sin(pitch), FOCAL * Math.cos(yaw) * Math.cos(pitch)],
@@ -329,5 +384,5 @@ export const wireform: NativeDef = {
         gl.deleteVertexArray(vao)
       },
     }
-  },
+  }
 }
