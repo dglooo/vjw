@@ -2230,6 +2230,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/techno-cube', bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:black-box-red-shift', name: 'Black Box · Red Shift', star: false,
+    layers: [{ gen: { ref: 'native/black-box-tesseract', values: { split: true }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:black-box-mono', name: 'Black Box · Mono', star: false,
     layers: [{ gen: { ref: 'native/black-box-tesseract', values: { mono: true }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
@@ -2280,6 +2284,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:atletika-band', name: 'АТЛЕТИКА ЗВУКА · Взгляд', star: false,
     layers: [{ gen: { ref: 'native/negative-type', values: { style: 8, text: 'АТЛЕТИКА ЗВУКА' }, bind: { bass: alterEgoBind.bass, hats: alterEgoBind.hats, drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:atletika-pulse', name: 'АТЛЕТИКА ЗВУКА · Пульс', star: false,
+    layers: [{ gen: { ref: 'native/negative-type', values: { style: 9, text: 'АТЛЕТИКА ЗВУКА' }, bind: { bass: alterEgoBind.bass, hats: alterEgoBind.hats, drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,
