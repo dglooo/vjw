@@ -24,55 +24,6 @@ float noise(float angle,float count){
 float join(float a,float b,float k){
   return max(a,b)+.25*k*sq(max(0.,1.-abs(a-b)/k));
 }
-float mound(vec2 p,vec2 scale){
-  p/=scale;
-  return exp(-dot(p,p));
-}
-
-// Join the contact patches before draping the sheet. Positive inside.
-float pad(vec2 p,vec2 radii){
-  return (1.-length(p/radii))*min(radii.x,radii.y);
-}
-float finger(vec2 p,vec2 base,vec2 tip,float width,float bend,inout float folds){
-  vec2 d=tip-base;
-  float t=sat(dot(p-base,d)/dot(d,d));
-  vec2 across=normalize(vec2(-d.y,d.x));
-  vec2 delta=p-base-d*t-across*(4.*bend*t*(1.-t));
-  float r=width*(1.06-.21*smoothstep(.1,.94,t));
-  r+=.0023*cos(13.*t+.55)-.0016*exp(-sq((t-.59)/.048));
-  vec2 q=p-tip;
-  float l=length(q);
-  float a=(q.y-.24*q.x)/(.055+l);
-  float stretch=smoothstep(.025,.083,l)*exp(-6.7*l);
-  folds+=stretch*(.0041*sin(14.*a+1.7+uTime*.44)+.0019*sin(31.*a-.6*uTime));
-  return r+.002-length(vec3(delta,.011));
-}
-float hand(vec2 p,out float folds,out float grip){
-  folds=0.;
-  float d=pad(p,vec2(.132,.160));
-  float wrist=-join(abs(p.x+.20*p.y)-.081+.055*min(0.,p.y+.14),p.y+.04,.068);
-  d=join(d,wrist,.055);
-  d=join(d,pad(p+vec2(.078,.060),vec2(.080,.084)),.052);
-  d=join(d,pad(p-vec2(.0,.079),vec2(.141,.071)),.032);
-  d=join(d,finger(p,vec2(-.080,.081),vec2(-.149,.261),.036, .009,folds),.045);
-  d=join(d,finger(p,vec2(-.018,.110),vec2(-.009,.310),.036, .006,folds),.042);
-  d=join(d,finger(p,vec2( .046,.099),vec2( .119,.279),.033,-.008,folds),.041);
-  d=join(d,finger(p,vec2( .092,.063),vec2( .224,.170),.028,-.006,folds),.034);
-  d=join(d,finger(p,vec2(-.102,-.064),vec2(-.251,.049),.046,.008,folds),.047);
-
-  // Thenar and hypothenar pads, palm hollow and flexion creases.
-  float relief=.083*smoothstep(-.048,.027,d)+.014*smoothstep(-.019,.093,d);
-  relief+=.032*mound(p+vec2(.078,.047),vec2(.068,.074));
-  relief+=.020*mound(p-vec2(.073,-.036),vec2(.053,.083));
-  relief-=.016*mound(p,vec2(.054,.059));
-  relief+=.012*mound(vec2(p.x,p.y-.102+1.6*sq(p.x)),vec2(.106,.036));
-  relief-=.006*mound(vec2(p.x,p.y-.063+1.9*sq(p.x)),vec2(.104,.009));
-  relief-=.006*mound(vec2(p.x+.016+7.*sq(p.y+.051),p.y+.044),vec2(.009,.067));
-  relief-=.004*mound(vec2(p.x,p.y+.141+.19*p.x),vec2(.073,.009));
-  float fade=1.-smoothstep(.10,.67,-p.y);
-  grip=smoothstep(-.018,.012,d)*fade;
-  return relief*(.24+.76*fade);
-}
 
 float printed(vec2 uv){
   vec2 g=uv*(uTile ? 24. : 42.);
@@ -192,28 +143,20 @@ void main(){
   float lip=exp(-max(0.,seam)*32.)*uTear;
   float recoil=exp(-max(0.,edge)*4.)*uTear;
 
-  vec2 h=vec2(abs(p.x)-.579-.095*recoil,p.y-.020+(p.x<0. ? .176 : 0.));
-  h.x+=.011*sin(phase+sign(p.x)*1.2)+.013*uSnare;
-  h.y+=.014*cos(.75*phase+sign(p.x))+.013*uBass;
-  float tilt=(p.x<0. ? .119 : -.127)+.025*sin(phase);
-  h=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*h;
-  float fan,grip;
-  float hands=hand(h,fan,grip)*(.88+.15*uBass+.08*sin(phase+sign(p.x)));
   float taper=(1.-smoothstep(.41,.76,abs(q.x)))*smoothstep(-1.,-.71,q.y);
   float mask=taper*smoothstep(.40,.76,clothZ);
   float faceHeight=join(0.,clothZ-.53,.27)*scale*taper*strength;
-  float surface=join(faceHeight,hands,.061);
-  float flank=smoothstep(.11,.42,abs(p.x));
-  float y=p.y-.085;
-  float ray=y/(.36+abs(p.x))+.043*sin(15.*p.y+phase*.4);
+
+  // Tension radiates from the cheekbones into the loose satin.
+  float x=abs(p.x-center.x);
+  float flank=smoothstep(.16,.41,x)*(1.-smoothstep(.008,.068,faceHeight));
+  float ray=(p.y-center.y+.071)/(.36+x)+.028*sin(13.*p.y+2.7*p.x+phase*.4);
   float pull=sin(51.*ray+.6*phase)+.46*sin(93.*ray+.6*cos(phase))+.18*sin(171.*ray-.43*phase);
-  float folds=fan+.0037*pull*flank;
-  folds*=1.-.94*smoothstep(.008,.068,surface);
-  folds*=1.+uSnare*.48;
+  float folds=(.0064*sin(22.*ray-.39*phase)+.0037*pull)*flank*(1.+uSnare*.48);
   float curl=.025*lip+.008*recoil*sin(31.*a*6.283185+edge*19.);
-  float depth=surface+folds+curl;
+  float depth=faceHeight+folds+curl;
   vec2 grad=vec2(dFdx(depth),dFdy(depth))*zoom*uRes.y;
-  float contactArea=mask*smoothstep(.012,.061,faceHeight-hands);
+  float contactArea=mask*smoothstep(.012,.061,faceHeight);
   vec3 n=normalize(vec3(-mix(grad,slope*strength,contactArea),1.));
 
   // Broad softbox above the face and narrow grazing silver lights.
@@ -224,24 +167,18 @@ void main(){
   shine+=.16*pow(1.-n.z,3.);
   float contact=mix(1.,.12+.88*face.b,mask);
   float shadow=.26+.74*smoothstep(-.47,.49,n.y);
-  float sideLight=pow(sat(dot(n,vec3(-.68*sign(p.x),.28,.675))),11.);
-  float edgeLight=pow(sat(dot(n,vec3(-.68*sign(p.x),.70,.21))),15.);
-  // Broad reflection under the fingers keeps the pads connected in shadow.
-  float fill=sat(dot(n,vec3(.36*sign(p.x),-.48,.80)));
-  float bounce=.105+.16*sq(fill)+.19*sq(1.-n.z)+.10*sq(gloss);
-  float silver=(.025+.084*sat(n.y)+shine+grip*(bounce+.31*sideLight+.39*edgeLight))*contact;
+  float satin=.084*flank*pow(sat(dot(n,vec3(.36*sign(p.x),-.48,.80))),6.);
+  float silver=(.025+.084*sat(n.y)+shine+satin)*contact;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
   vec3 rubber=vec3(.912,.939,1.)*silver*(1.+.14*grain)+.006*grain;
   rubber+=lip*(.36+.51*gloss);
 
-  // Inverse strain carries the printed ink with the bulges and curled lip.
+  // Inverse strain carries the printed ink with the face and curled lip.
   vec2 ink=p-center*vec2(.54,.23);
   ink-=.49*(p-center)*faceHeight;
-  ink-=vec2(.69,.38)*h*hands*vec2(sign(p.x),1.);
   ink.y-=.18*depth+.86*folds;
-  ink.x-=sign(p.x)*.006*hands;
   ink-=cut*(.12*recoil+.02*lip);
-  float plus=printed(ink)*(1.-.26*grip);
+  float plus=printed(ink);
   vec3 film=mix(rubber,LIME*(shadow*contact*(.73+.24*n.z)+.14*lip),plus);
 
   if(uTear>0.){
