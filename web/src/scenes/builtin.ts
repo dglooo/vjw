@@ -2157,6 +2157,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/alter-ego', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:iris-core', name: 'Iris Core', star: false,
+    layers: [{ gen: { ref: 'native/iris-core', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,
     layers: [
       td('builtin:light-tunnel'),
