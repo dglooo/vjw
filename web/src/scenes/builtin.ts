@@ -2202,6 +2202,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/short-circuit', values: { corona: true, portrait: .94 }, bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:short-circuit-23', name: 'Short Circuit 2.3', star: false,
+    layers: [{ gen: { ref: 'native/short-circuit', values: { corona: true, portrait: .94, overhead: .94, ringSize: .7 }, bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:alter-ego', name: 'Alter Ego', star: false,
     layers: [{ gen: { ref: 'native/alter-ego', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

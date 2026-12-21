@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
 uniform vec2 uRes;
-uniform float uTime, uReveal, uGap, uFlare, uPower, uMist, uPortrait;
+uniform float uTime, uReveal, uGap, uFlare, uPower, uMist, uPortrait, uRingSize;
 uniform sampler2D uField, uNoise, uCamera, uMask;
 uniform vec4 uFit;
 uniform bool uCorona;
@@ -106,8 +106,8 @@ vec3 nickel(vec3 hit,float R,float slope,float facing) {
 vec3 coil(vec2 p,vec3 back) {
   p.x=abs(p.x);
   if(p.x<uGap-.003)return back;
-  float R=uCorona ? mix(.121,.145,uReveal) : mix(.229,.515,uReveal);
-  float r=uCorona ? .046 : mix(.091,.154,uReveal);
+  float R=uCorona ? mix(.121,.145,uReveal)*uRingSize : mix(.229,.515,uReveal);
+  float r=uCorona ? .046*uRingSize : mix(.091,.154,uReveal);
   float tilt=mix(.208,.345,uReveal), ct=sqrt(1.-tilt*tilt);
   float angle=(uCorona ? .135 : .85)*uReveal, c=cos(angle), s=sin(angle);
   float extent=length(vec2(c,s*tilt));

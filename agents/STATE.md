@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 2.3 verified** acea52f on 8af2af4. gate-tesla23 lint, types, 1,903 tests, build and controls-tesla23 exit 0. show-tesla23 micron2 743.92 s Return +.275 s. Stronger top bundle, 70% rings, face clear, GL clean, peak 3. Concurrent p95 33.90 ms with 78/577 late, repeating in isolation. Sent 10 horizontal sign.
+- **2026-12-22 Tesseract** black_box resumed on scene/black-box-tesseract from 8af2af4. Restore original brushed material and cuts, add vertical uprights, 12 articulated parts total plus a fresh-camera-only core. Camera playlist coverage to follow the 2.3 merge.
 - **2026-12-22 Shared release** 6778364 on ed0458f, gate-poses 1,902 tests pass including 30 and 60 Hz long-groove checks, lint/types/build exit 0. controls-poses exercised manual reveal in twelve presets, exit 0. show-poses-sign Return +.275 s, p95 3.46 ms, flash peak 3, GL clean. Two-sided horizontal swing once, split still open at +7s.
 - **2026-12-22 Short Circuit 2.3 candidate** tesla acea52f adds four separate overhead arcs, a smaller halo, controls for balance and ring size. Gate and camera verification next. 2.2 camera-off measured p95 4.76 ms.
 - **2026-12-22 Красная** negative_max started after the sign passed, branch scene/atletika-red-face at ed0458f. Moving Cyrillic upper ink across the expanded photo, red grooves below and explicit cooldown 12 for the 08 preset. tesla first 2.3 art pass has 70% radius and top-biased arcs.
@@ -41,10 +43,12 @@
 - **2026-12-21 S3 candidate** wp_proof committed 6fe60d6 only on spike/world-physics. On that exact SHA scratchpad/world-physics/gate6, check6, sweep6, manual6 and movie6 exited 0. wp_review (Luna low) reviewing C1–C5 from the stills and logs, perf6 running. The tagged product remains at 29c841b plus docs. No live integration.
 - **2026-12-21 WP tuning** wp_capture added the three-strength sweep. Offline trajectory search on computed support planes (wp-proof/scratchpad/lanes-r.log and lanes-l64.log) reduced visible path conflicts. check4 exit 0 before commit. All three sampled strength paths at default duration had zero estimated vertex penetration. First default floor strike at tick 13. Final rerun pending.
 - **2026-12-21 WP check3** Nominal and endpoint motion, camera and enabled event checks exited 0 across all 9 strength/return combinations. Position difference zero at common 30/60 samples. Approximate penetration of 7.3% D between jaws 9 and 10 flagged at tick 34. wp_proof tuning. wp_capture preparing two-view sweep to inspect between required stills.
-- **2026-12-21 WP first check** wp_capture delivered MODE=manual. manual1 passed launch, reset, A/B/A and endpoint clicks in Chrome. check2 motion and routing compare, including 7 ms offsets, passed. Strongest impulse breached framing at 1.25 and independent paths intersected. wp_proof tuning the lanes before repeat.
-- **2026-12-21 WP early runner** wp_capture removed the conflicting Vite server setting. look2 movie passed. bench-draft, 4 s per condition, strict T5 failed with p95 16.8 ms RAF for both static and moving, no intervals >25 ms. Requested actual manual-mode clicks in addition to the probe. Awaiting wp_proof tests and final candidate.
 
 ## TAIL
+
+- **2026-12-21 WP first check** wp_capture delivered MODE=manual. manual1 passed launch, reset, A/B/A and endpoint clicks in Chrome. check2 motion and routing compare, including 7 ms offsets, passed. Strongest impulse breached framing at 1.25 and independent paths intersected. wp_proof tuning the lanes before repeat.
+
+- **2026-12-21 WP early runner** wp_capture removed the conflicting Vite server setting. look2 movie passed. bench-draft, 4 s per condition, strict T5 failed with p95 16.8 ms RAF for both static and moving, no intervals >25 ms. Requested actual manual-mode clicks in addition to the probe. Awaiting wp_proof tests and final candidate.
 
 - **2026-12-21 WP draft look** scratchpad/world-physics/look1 recorded 270 720p Return replay frames, one launch and initial contact visible at frame 95. Capture exited 1 on the Vite websocket connection. wp_capture investigating, do not count the draft. Early physics-only typecheck and ESLint passed in type-fixture.
 - **2026-12-21 WP timing clarification** Lead corrected a reading of the early design. Final §5 at 074d3ba gives reset precedence, then music over manual, one launch per distinct event including a new edge during recall. Keep duplicate suppression and nondecreasing owner sequence. Motion checks to cover both. Capture harness syntax verified.

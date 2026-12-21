@@ -65,8 +65,29 @@ test('the corona closes above and below the DJ, with live rays to both sides fro
 test('growing, held and fading corona strokes fit the same pool during the camera move', () => {
   const tree = circuitTree()
   for (let tick = 0; tick < 8; tick++) {
-    const data = tree(tick / 30, .466, .5, 255, 1, 1, 1.5, false, true)
+    const data = tree(tick / 30, .523, .5, 255, 1, 1, 1.5, false, true, 1)
     expect(data.byteLength).toBeLessThan(data.buffer.byteLength)
     expect(data.every(Number.isFinite)).toBe(true)
+  }
+})
+
+test('the overhead mix keeps a thinner halo and joins four separate arcs above the head at both ring sizes', () => {
+  const tree = circuitTree()
+  for (const gap of [.466, .523]) {
+    const halo = tree(.55, gap, 1, 37, -.7, .5, 0, true, true).slice()
+    const frame = tree(.55, gap, 1, 37, -.7, .5, 0, true, true, 1)
+    expect(frame[4]).toBeLessThan(halo[4])
+    const middle = 128 * 5
+    const apex = new Set<number>()
+    for (let lane = 0; lane < 4; lane++) {
+      const i = halo.length + 2 * middle * lane
+      expect(frame[i]).toBeLessThan(-gap)
+      expect(frame[i + middle]).toBeGreaterThan(gap)
+      expect(frame[i + middle - 3]).toBe(0)
+      expect(frame[i + middle - 2]).toBe(frame[i + 2 * middle - 2])
+      apex.add(frame[i + middle - 2])
+    }
+    expect(apex.size).toBe(4)
+    expect(Math.min(...apex)).toBeGreaterThan(.26)
   }
 })

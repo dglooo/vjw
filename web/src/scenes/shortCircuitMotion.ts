@@ -3,7 +3,8 @@ import { smooth } from './flight'
 // Five floats per instanced capsule. Midpoint displacement gives every fork an
 // exact vertex on its parent, even as a stroke bends or the camera moves.
 export function circuitTree() {
-  const segments = new Float32Array(8192 * 5)
+  // Two full rings, their fading leaders and the overhead bundle can coexist on the pullback.
+  const segments = new Float32Array(12288 * 5)
   let count = 0, salt = 0, clock = 0
 
   function hash(i: number) {
@@ -56,7 +57,7 @@ export function circuitTree() {
     }
   }
 
-  return (time: number, gap: number, reveal: number, phase: number, recoil: number, hats: number, forks: number, live: boolean, corona = false) => {
+  return (time: number, gap: number, reveal: number, phase: number, recoil: number, hats: number, forks: number, live: boolean, corona = false, overhead = 0) => {
     clock = time
     count = 0
     salt = phase * 127
@@ -70,6 +71,7 @@ export function circuitTree() {
       let channel = 0
       clock = 0
       const bolt = ([x, y]: Point, [u, v]: Point, power: number) => {
+        power *= 1 - .35 * overhead
         const tick = Math.floor(time * 30) + channel * 5
         const age = tick % 8, seed = channel * 10309 + Math.floor(tick / 8) * 367 + (channel % 4 ? 0 : phase)
         channel++
@@ -116,27 +118,35 @@ export function circuitTree() {
       }
       clock = time
       salt = phase * 127
-    } else if (link > 0) {
+    }
+    if (link > 0 && (!corona || overhead > 0)) {
+      // The original four crossing channels ride above the taller live crop.
+      // Index from their own origin so fading corona strokes cannot reseed them.
+      const start = count, key = start * 5
+      salt -= key
+      const crown = .335 + .018 * recoil + .016 * noise(key + 522, 1.6)
+      const strength = corona ? overhead : 1
       for (let lane = 0; lane < 4; lane++) {
-        const power = link * [1, .74, .58, .43][lane]
-        const a = lane === 3 ? apex + .218 : apex + .022 * noise(lane, 2)
+        const power = link * strength * (corona ? [1.11, .93, .8, .69] : [1, .74, .58, .43])[lane]
+        const a = corona ? crown + .031 * noise(key + lane, 2) : lane === 3 ? apex + .218 : apex + .022 * noise(lane, 2)
         for (const sign of [-1, 1]) {
           const x = sign * contact
-          const y = .138 + .064 * noise(count + 919, 2.1) + (lane === 3 ? .137 : 0)
-          line(x, .103, x * .52, y, 64, power, power, .115)
+          const y = corona ? .292 + .045 * noise(key + count - start + 919, 2.1)
+            : .138 + .064 * noise(count + 919, 2.1) + (lane === 3 ? .137 : 0)
+          line(x, corona ? .216 : .103, x * .52, y, 64, power, power, .115)
           line(x * .52, y, 0, a, 64, power, power, .135)
         }
       }
       // Connect the outer canopy and both flanks of the DJ to the live bridge.
       if (forks > 0) {
         for (let k = 0; k < 36; k++) {
-          const from = (k * 71 + 5) % 1024
+          const from = start + (k * 71 + 5) % 1024
           const up = k % 2 ? -1 : 1
-          const dx = .19 * noise(k + 124, 1.4) - .073 * Math.sign(segments[5 * from])
-          const dy = up * (.224 + .165 * noise(k + 27, 1.5))
-          fork(5 * from, dx, dy, .414 * link * forks, 64, hats)
+          const dx = .19 * noise(key + k + 124, 1.4) - .073 * Math.sign(segments[5 * from])
+          const dy = up * (.224 + .165 * noise(key + k + 27, 1.5)) * (corona ? .61 : 1)
+          fork(5 * from, dx, dy, .414 * link * forks * strength, corona ? 32 : 64, hats)
         }
-        if (live) {
+        if (live && !corona) {
           for (const side of [-1, 1]) {
             for (let k = 0; k < 4; k++) {
               const j = 5 * ((side < 0 ? 0 : 128) + 59 + 17 * k)

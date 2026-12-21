@@ -9,6 +9,8 @@
 
 ## Ledger
 
+- 2026-12-22 Short Circuit 2.3. At 1280×720 with camera segmentation, scratchpad/six/show-tesla23 recorded 78 late frames in 577 and billed p95 of 33.90 ms while the suite was finishing. Check show-tesla23-solo separately. Profile the camera path alongside the 2.2 case per thoughts/spec_veejay_wizard.md §2.
+
 - 2026-12-22 Short Circuit 2.2. At 1280×720 with a recorded performer and live segmentation, billed p95 reached 23.75 ms (32 late frames) in scratchpad/six/show-tesla22-long. Test on a physical DJ camera with the target projector. Compare GPU matte cost against the same 2.2 preset without video before optimizing. See thoughts/spec_veejay_wizard.md §2.
 - 2026-12-21 World physics experiment only. T5 at 6fe60d6 and 120c1a1 missed the 16.67 ms absolute interval threshold in static and motion trials. All four 720p M4 runs averaged 60.002 Hz over 60 s. Max RAF 16.8 ms, none over 25 ms, B motion callback max 18.9 ms. See scratchpad/world-physics/RUN.md §3. Before integration, check the active program under the app flash limiter with real event routing. Keep the outer graphite edges visible against the dark floor. No piece-to-piece contact solver.
 - 2026-12-21 Short Circuit on c31e643 plus d0ee991. At 1280×720 with a recorded performer the multiclass GPU path ran 971 mask updates with billed p95 22.16 ms, 1/659 late frames. Without a camera, on different music, billed p95 was 5.08 ms. Test on the actual stage camera and repeat a matched run to check 60 Hz headroom. See scratchpad/six/show-tesla-cam3 and show-tesla-off3.
