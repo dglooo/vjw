@@ -59,6 +59,7 @@ export const shortCircuit: NativeDef = {
     { name: 'mist', label: 'mist', type: 'float', bindable: false, min: 0, max: 1.5, default: 1 },
     { name: 'corona', label: 'full corona', type: 'bool', bindable: false, default: false },
     { name: 'overhead', label: 'halo → overhead', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
+    { name: 'braid', label: 'double overhead arcs', type: 'bool', bindable: false, default: false },
     { name: 'ringSize', label: 'corona ring size', type: 'float', bindable: false, min: .65, max: 1, default: 1 },
     { name: 'camera', label: 'live performer', type: 'bool', bindable: false, default: true },
     { name: 'portrait', label: 'silhouette → video', type: 'float', bindable: false, min: 0, max: 1, default: .12 },
@@ -105,7 +106,7 @@ export const shortCircuit: NativeDef = {
         // Shrink each ring around its shaft. Its inner edge anchors the lightning and the reflected light.
         const gap = corona ? .466 + .008 * reveal * kick.recoil + (1 - +v.ringSize) * (.167 + .024 * reveal)
           : .304 + .291 * reveal + .012 * reveal * kick.recoil
-        const data = tree(travel, gap, reveal, hit.phase, kick.recoil, +v.hats, +v.forks, !!xf, corona, +v.overhead)
+        const data = tree(travel, gap, reveal, hit.phase, kick.recoil, +v.hats, +v.forks, !!xf, corona, +v.overhead, !!v.braid)
         const before = glState(gl, state), out = glState(gl, target)
         gl.activeTexture(gl.TEXTURE0)
         if (field.width !== w || field.height !== h) resizeFramebufferInfo(gl, field, format, w, h)
