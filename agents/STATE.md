@@ -3,6 +3,13 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Restored primitiv-logik** e42b734 Add the original two-beat PRIMITIV_logik alongside the rework. Lead lint, typecheck and 1851 tests green. Chrome with two.wav at 960×540, original/rework billed p95 2.89/3.39 ms. See scratchpad/studio/restore/primitiv-{gate,music}-2.
+- **2026-12-21 Original 1 test** e42b734 updates VS2 count 86 and checks original layer parity, distinct ref and default manual selection. Use the table for PLUS and Wireform. Rerunning checks.
+- **2026-12-21 Original 1 group gate** First full run had one failure at library.test.ts:486. Actual VS2 86 with the first original vs 85 before it. Routed the count and independent preset regression to original_primitiv in its existing worktree. Lead will rerun.
+- **2026-12-21 Original 1 cleanup** fba1ab6. Verified by diff against 3be6e58 after normalising display TITLE and whitespace. Lead gate in progress.
+- **2026-12-21 PRIMITIV source** d5c9e51 restored original with only its display title changed. Initial integration stopped on seven trailing spaces in the old source. Same agent to trim whitespace, then run gates and music.
+- **2026-12-21 Original 1/3** original_primitiv (Astra high) on restore/primitiv, restore 3be6e58 syn shader with separate TITLE and matching two-beat built-in. Lead to check the raw source and headless music.
+- **2026-12-21 Additive originals** User requests pre-rework PRIMITIV_logik, PLUS and Wireform as three more built-ins. Keep current versions, saved IDs and marks untouched. Recover 3be6e58 visuals and bindings, name each “· Оригинал”, separate generator IDs and default manual selection in All. Tier S, serial integration.
 - **2026-12-21 Rework 29/29 delivered** Local master fc49289. Every marked ID has its own rw-<slug>-1 tag, verified web tree, green gates and four Chrome stills on music. Final lint, typecheck, 1,850 tests and build passed in scratchpad/studio/rw-check-fluid-2. Library flags, sets and MIDI match. 25 in Rework, 4 also trashed. Shared generator users inherit updated visuals.
 - **Delivery / next** Sent nine before-and-after sheets and scratchpad/studio/rw-reel-final/Rework-DnB.mp4. Six scheduled four-bar cuts on two.wav with real audio response, first switch +12 ms. rw-reel-1 logged 1,987 draws, flash max 3, zero device requests or GL errors. Next review with L → Rework and rehearse real camera input, Emerald Gate and AP-T10 pacing per agents/hardening.md. Keep marks until owner review.
 - **2026-12-21 Rework fluid** 745df1e Analytic glints and two moving liquid-metal folds. Real ES1 retry passed. Final integration includes build. scratchpad/studio/rw-out-fluid-2 warm billed p95 2.68 ms at 960×540. rw-check-fluid-2 lint, types and 1850 tests green.
@@ -36,15 +43,22 @@
 - **2026-12-21 Rework emerald-gate** 10a55f8 Jade and brass passage, six layers and 262144 points preserved. Off versus 15.22 before, camera synthetic second. Expensive, still library only. scratchpad/studio/rw-out-emerald-gate warm billed p95 12.01/12.51 ms at 960×540. rw-check-emerald-gate lint, types and 1849 tests green.
 - **2026-12-21 RW Riptide / Emerald checks** rw_riptide (Astra high) refining orca, sea and contact. Emerald in serial validation on top of Mantis.
 - **2026-12-21 Rework mantis** b98ee2c Steadier orbit, amber lenses, heavier scythes and controlled chamber contrast. scratchpad/studio/rw-out-mantis warm billed p95 6.3 ms at 960×540. rw-check-mantis lint, types and 1849 tests green.
-- **2026-12-21 RW Mantis / Emerald / Chase** rw_mantis b98ee2c sharpened eyes, blades and matte chamber, validating. rw_emerald 10a55f8 has new shell and reflection logic, queued for gates. rw_chase (Astra high) builds on set-specific volumes after Abyss. All marks, MIDI and Sets match.
-- **2026-12-21 Rework abyss** 1f13920 Set 2 uses existing Wild Form volumes, independent sonar shading. Geometry test covers both animals, stage probe shows shark. scratchpad/studio/rw-out-abyss warm billed p95 4.43 ms at 960×540. rw-check-abyss lint, types and 1849 tests green.
-- **2026-12-21 RW Abyss / Mantis** rw_abyss 1f13920 uses wildPoints only in Creatures set 2 with new regression. In validation. rw_mantis (Astra high) polishing optics and silhouette. Confirmed analytic Emerald shell acceptable under GPU spec 64–67.
-- **2026-12-21 Rework isobars** 8455531 Twin occluding ridges with major and minor contours. scratchpad/studio/rw-out-isobars warm billed p95 4.71 ms at 960×540. rw-check-isobars lint, types and 1848 tests green.
-- **2026-12-21 RW Isobars / Emerald Gate** rw_isobars 8455531 relief contours in validation. rw_emerald (Astra high) optimizing triangular stage with 15.22 ms baseline. Keep clips and camera.
-- **2026-12-21 Rework filter-blown** cc9ad26 Folded rails with a gated vermilion accent. Media-only branch uses direct blend, media is disabled by the current preamble. scratchpad/studio/rw-out-filter-blown warm billed p95 3 ms at 960×540. rw-check-filter-blown lint, types and 1848 tests green.
-- **2026-12-21 RW Filter / Abyss** rw_filter cc9ad26 uses folded slats, direct media mix when available. rw_abyss (Astra high) sculpts the aquatic pair without altering Wild Form. Keep Chase separate.
 
 ## TAIL
+
+- **2026-12-21 RW Mantis / Emerald / Chase** rw_mantis b98ee2c sharpened eyes, blades and matte chamber, validating. rw_emerald 10a55f8 has new shell and reflection logic, queued for gates. rw_chase (Astra high) builds on set-specific volumes after Abyss. All marks, MIDI and Sets match.
+
+- **2026-12-21 Rework abyss** 1f13920 Set 2 uses existing Wild Form volumes, independent sonar shading. Geometry test covers both animals, stage probe shows shark. scratchpad/studio/rw-out-abyss warm billed p95 4.43 ms at 960×540. rw-check-abyss lint, types and 1849 tests green.
+
+- **2026-12-21 RW Abyss / Mantis** rw_abyss 1f13920 uses wildPoints only in Creatures set 2 with new regression. In validation. rw_mantis (Astra high) polishing optics and silhouette. Confirmed analytic Emerald shell acceptable under GPU spec 64–67.
+
+- **2026-12-21 Rework isobars** 8455531 Twin occluding ridges with major and minor contours. scratchpad/studio/rw-out-isobars warm billed p95 4.71 ms at 960×540. rw-check-isobars lint, types and 1848 tests green.
+
+- **2026-12-21 RW Isobars / Emerald Gate** rw_isobars 8455531 relief contours in validation. rw_emerald (Astra high) optimizing triangular stage with 15.22 ms baseline. Keep clips and camera.
+
+- **2026-12-21 Rework filter-blown** cc9ad26 Folded rails with a gated vermilion accent. Media-only branch uses direct blend, media is disabled by the current preamble. scratchpad/studio/rw-out-filter-blown warm billed p95 3 ms at 960×540. rw-check-filter-blown lint, types and 1848 tests green.
+
+- **2026-12-21 RW Filter / Abyss** rw_filter cc9ad26 uses folded slats, direct media mix when available. rw_abyss (Astra high) sculpts the aquatic pair without altering Wild Form. Keep Chase separate.
 
 - **2026-12-21 Rework beamers** d8b9a03 Three laser fans in moving haze, warm billed p95 down from 4.61 ms on this clip. scratchpad/studio/rw-out-beamers warm billed p95 2.92 ms at 960×540. rw-check-beamers lint, types and 1848 tests green.
 - **2026-12-21 RW milestone 11/29** All eleven Rework favourites locally merged, including DJ Inside fallback and synthetic. Original marks untouched. rw_beamers d8b9a03 received. rw_isobars (Astra high) working on dimensional contours. Next 18 marked scenes, retain all four trash flags.

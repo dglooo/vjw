@@ -1614,9 +1614,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     layers: [{ gen: { ref: 'syn/circuit_bending', bind: { ...syn('syn_BassLevel', 'syn_Presence', 'syn_BassHits', 'syn_BassPresence', 'syn_HighLevel'), syn_HighHits: SOFT_SNARE, fully_open: { source: 'drop', amount: 1, attack: 0.04, release: 1.5, min: 0, max: 1 } } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 0.85 }],
   },
   {
-    v: 1, id: 'builtin:primitiv-logik', name: 'PRIMITIV_logik', star: true, // dnb · Meebs (a shape per two beats) · I-FL1 1/s, billed p95 4.38 ms at res .6 (11.93 at 1)
+    v: 1, id: 'builtin:primitiv-logik', name: 'PRIMITIV_logik', star: true, // dnb · Meebs · rework, a shape per four beats
     // the donor's own switch: bass_twitcher = the kick twitches the shape. control bind: radius ← build (a build swells the shape)
-    // res .85 (was .6, 2026-11-19, agents/guides/guide_syn_res_085.md): SAMPLES 32 → 16
     layers: [{ gen: { ref: 'syn/primitiv_logik', values: { bass_twitcher: 1 }, bind: { ...syn('syn_HighHits', 'syn_OnBeat', 'syn_BassLevel'), radius: { source: 'build', amount: 1, attack: 1, release: 2, min: 1.4, max: 1.9 } } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 0.85 }],
   },
   {
@@ -2012,6 +2011,20 @@ const DEMOS: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/model', values: { glass: 0, samples: 1 }, bind: { speed: { source: 'sub', amount: 1, attack: 0.05, release: 0.3, min: 0.5, max: 2 } } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
 ]
+
+const PRIMITIV_LOGIK_ORIGINAL: SceneDoc = {
+  v: 1, id: 'builtin:primitiv-logik-original', name: 'PRIMITIV_logik · Оригинал', star: false,
+  layers: [{
+    gen: {
+      ref: 'syn/primitiv_logik_original', values: { bass_twitcher: 1 },
+      bind: {
+        ...syn('syn_HighHits', 'syn_OnBeat', 'syn_BassLevel'),
+        radius: { source: 'build', amount: 1, attack: 1, release: 2, min: 1.4, max: 1.9 },
+      },
+    },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 0.85,
+  }],
+}
 
 const PRIMITIV_CHROMA: SceneDoc = {
   v: 1, id: 'builtin:primitiv-chroma', name: 'PRIMITIV CHROMA', star: false,
@@ -2820,4 +2833,4 @@ const EMERALD_GATE: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, CALIBRATION]
