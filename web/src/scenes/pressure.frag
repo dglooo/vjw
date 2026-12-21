@@ -47,26 +47,31 @@ float finger(vec2 p,vec2 base,vec2 tip,float width,float bend,inout float folds)
   folds+=stretch*(.0041*sin(14.*a+1.7+uTime*.44)+.0019*sin(31.*a-.6*uTime));
   return r+.002-length(vec3(delta,.011));
 }
-float hand(vec2 p,out float folds){
+float hand(vec2 p,out float folds,out float grip){
   folds=0.;
-  float d=pad(p,vec2(.128,.153));
-  float wrist=-join(abs(p.x+.27*p.y)-.081,p.y+.04,.068);
+  float d=pad(p,vec2(.132,.160));
+  float wrist=-join(abs(p.x+.20*p.y)-.081+.055*min(0.,p.y+.14),p.y+.04,.068);
   d=join(d,wrist,.055);
-  d=join(d,pad(p+vec2(.073,.063),vec2(.067,.079)),.045);
+  d=join(d,pad(p+vec2(.078,.060),vec2(.080,.084)),.052);
+  d=join(d,pad(p-vec2(.0,.079),vec2(.141,.071)),.032);
   d=join(d,finger(p,vec2(-.080,.081),vec2(-.149,.261),.036, .009,folds),.045);
   d=join(d,finger(p,vec2(-.018,.110),vec2(-.009,.310),.036, .006,folds),.042);
   d=join(d,finger(p,vec2( .046,.099),vec2( .119,.279),.033,-.008,folds),.041);
   d=join(d,finger(p,vec2( .092,.063),vec2( .224,.170),.028,-.006,folds),.034);
-  d=join(d,finger(p,vec2(-.092,-.066),vec2(-.232,-.017),.046, .012,folds),.049);
+  d=join(d,finger(p,vec2(-.102,-.064),vec2(-.251,.049),.046,.008,folds),.047);
 
   // Thenar and hypothenar pads, palm hollow and flexion creases.
   float relief=.083*smoothstep(-.048,.027,d)+.014*smoothstep(-.019,.093,d);
-  relief+=.017*mound(p+vec2(.068,.050),vec2(.055,.069));
-  relief+=.011*mound(p-vec2(.072,-.037),vec2(.051,.083));
-  relief-=.012*mound(p,vec2(.054,.059));
-  relief-=.004*mound(vec2(p.x,p.y-.068+1.9*p.x*p.x),vec2(.094,.009));
-  relief-=.004*mound(vec2(p.x+.014+6.*sq(p.y+.053),p.y+.049),vec2(.009,.062));
-  return relief*(1.-.94*smoothstep(.083,.425,-p.y));
+  relief+=.032*mound(p+vec2(.078,.047),vec2(.068,.074));
+  relief+=.020*mound(p-vec2(.073,-.036),vec2(.053,.083));
+  relief-=.016*mound(p,vec2(.054,.059));
+  relief+=.012*mound(vec2(p.x,p.y-.102+1.6*sq(p.x)),vec2(.106,.036));
+  relief-=.006*mound(vec2(p.x,p.y-.063+1.9*sq(p.x)),vec2(.104,.009));
+  relief-=.006*mound(vec2(p.x+.016+7.*sq(p.y+.051),p.y+.044),vec2(.009,.067));
+  relief-=.004*mound(vec2(p.x,p.y+.141+.19*p.x),vec2(.073,.009));
+  float fade=1.-smoothstep(.10,.67,-p.y);
+  grip=smoothstep(-.018,.012,d)*fade;
+  return relief*(.24+.76*fade);
 }
 
 float printed(vec2 uv){
@@ -192,8 +197,8 @@ void main(){
   h.y+=.014*cos(.75*phase+sign(p.x))+.013*uBass;
   float tilt=(p.x<0. ? .119 : -.127)+.025*sin(phase);
   h=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*h;
-  float fan;
-  float hands=hand(h,fan)*(.88+.15*uBass+.08*sin(phase+sign(p.x)));
+  float fan,grip;
+  float hands=hand(h,fan,grip)*(.88+.15*uBass+.08*sin(phase+sign(p.x)));
   float taper=(1.-smoothstep(.41,.76,abs(q.x)))*smoothstep(-1.,-.71,q.y);
   float mask=taper*smoothstep(.40,.76,clothZ);
   float faceHeight=join(0.,clothZ-.53,.27)*scale*taper*strength;
@@ -220,9 +225,11 @@ void main(){
   float contact=mix(1.,.12+.88*face.b,mask);
   float shadow=.26+.74*smoothstep(-.47,.49,n.y);
   float sideLight=pow(sat(dot(n,vec3(-.68*sign(p.x),.28,.675))),11.);
-  float grip=smoothstep(.005,.048,hands);
   float edgeLight=pow(sat(dot(n,vec3(-.68*sign(p.x),.70,.21))),15.);
-  float silver=(.025+.084*sat(n.y)+shine+grip*(.36*sideLight+.48*edgeLight))*contact;
+  // Broad reflection under the fingers keeps the pads connected in shadow.
+  float fill=sat(dot(n,vec3(.36*sign(p.x),-.48,.80)));
+  float bounce=.105+.16*sq(fill)+.19*sq(1.-n.z)+.10*sq(gloss);
+  float silver=(.025+.084*sat(n.y)+shine+grip*(bounce+.31*sideLight+.39*edgeLight))*contact;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
   vec3 rubber=vec3(.912,.939,1.)*silver*(1.+.14*grain)+.006*grain;
   rubber+=lip*(.36+.51*gloss);
@@ -234,7 +241,7 @@ void main(){
   ink.y-=.18*depth+.86*folds;
   ink.x-=sign(p.x)*.006*hands;
   ink-=cut*(.12*recoil+.02*lip);
-  float plus=printed(ink);
+  float plus=printed(ink)*(1.-.26*grip);
   vec3 film=mix(rubber,LIME*(shadow*contact*(.73+.24*n.z)+.14*lip),plus);
 
   if(uTear>0.){
