@@ -483,11 +483,25 @@ test('groups (user 2026-11-20): read off the nodes; every built-in in one, the c
     else expect([['ours'], ['vs2']], id).toContainEqual(of(d))
   }
   const count = (g: keyof typeof GROUPS) => BUILTIN.filter(GROUPS[g]).length
-  expect([count('vs3'), count('vs2'), count('camera'), count('mine')]).toEqual([38, 85, 9, 0]) // the donor port: 85 of 87
+  expect([count('vs3'), count('vs2'), count('camera'), count('mine')]).toEqual([38, 86, 9, 0]) // 85 donor ports + the PRIMITIV_logik original
   expect(of(BUILTIN.find((d) => d.id === 'builtin:vs3-limitless')!)).toEqual(['vs3']) // a vs3 filter over our tunnel
   const plain = scene('x').layers[0]
   expect(of(scene('u-1', { layers: [plain, { ...plain, gen: { ref: 'milk/x' } }] }))).toEqual(['milk', 'ours', 'mine'])
   expect(of(newShader('void mainImage(out vec4 c, in vec2 p) {}'))).toEqual(['ours', 'mine'])
+})
+
+test.each([
+  { id: 'builtin:primitiv-logik', group: 'vs2', ref: 'syn/primitiv_logik_original' },
+] as const)('$id original keeps its layer settings and defaults to manual selection in All', async ({ id, group, ref }) => {
+  const lib = await loaded(browser())
+  const current = lib.get(id)!
+  const original = lib.get(`${id}-original`)!
+  expect(GROUPS[group](original)).toBe(true)
+  expect(original.star).toBe(false)
+  expect(lib.playlist()).not.toContain(original.id)
+  const [layer] = current.layers
+  expect(layer.gen.ref).not.toBe(ref)
+  expect(original.layers).toEqual([{ ...layer, gen: { ...layer.gen, ref } }])
 })
 
 test('a group lists and plays all its scenes, starred or not, less the trash; the view narrows it; empty: every group', async () => {
