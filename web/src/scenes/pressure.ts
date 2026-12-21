@@ -27,7 +27,7 @@ function load() {
 }
 
 // Project the posed mesh into a relief map once. The sheet wraps a soft
-// mip level of that surface. The exposed filaments follow the fine one.
+// average of that surface. The exposed filaments follow the fine one.
 const faceVS = `#version 300 es
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 shape;
@@ -85,9 +85,6 @@ function project(gl: WebGL2RenderingContext, size: number, mesh: NonNullable<typ
   gl.deleteVertexArray(vao)
   gl.deleteBuffer(data)
   gl.deleteBuffer(index)
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-  gl.generateMipmap(gl.TEXTURE_2D)
   restore(gl, keep)
   return texture
 }

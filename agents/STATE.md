@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Pressure corrected** 5873f0b passed lint, types, 1,861 tests. Full-size check show-pressure2 smooth face and separated fingers, no GL issues, warm 5.58 ms p95. Negative Type f2be02b includes custom lettering for the two default words, system font for others. six_capture adding isolated silent controls and text checks at 4:3.
+- **2026-12-21 Pressure refinement and False Flat** 5873f0b smooths normals on the depth field and separates finger highlights. gate-pressure2 in progress. AUTO on 80db867 caught both drops at 18.347 and 44.880 s. flat (Astra high) starts approved 05 on 80db867, one triangle to a wire profile via camera orbit.
+- **2026-12-21 Pressure full-size review** pressure flagged quantized normals in the intact face. Lead confirmed on the original 1280×720 still, asked for smoother cheek and forehead reflections, clearer fingers and slightly less dense strands. Hold 03 film until retest.
 - **2026-12-21 Pressure integrated** d46b64b. Gate-pressure lint, types and 1,861 tests green. show-pressure 720p p95 6.54 ms, flash 0, 0 GL errors. Lead verified hands, detailed face and wire. Iris AUTO on 22110a6 detected 18.339 and 44.890 s, confirmed portal.
 - **2026-12-21 Pressure ready for review** d46b64b projects the high-detail ICT mesh into the sheet, procedural hands and a beat-controlled tear. Lead testing. AUTO The Choir on 22110a6 showed the held gaze and picked 18.350 and 44.88 s.
 - **2026-12-21 Negative Type** negative (Astra high) on 22110a6 building approved 06 as editable two-line Cyrillic with portrait fallback, optional camera, fractured moving facets and a material swap. Pressure in progress in separate worktree.
@@ -40,11 +43,14 @@
 - **2026-12-21 Original 2 ready** original_plus 91e87e4. Historical PLUS GLSL matches after TITLE and trailing whitespace normalization. Added separate scene regression and exact two-variant VS2 count. Lead gate and live draw underway.
 - **2026-12-21 Originals capture** original_capture (Sol high) adapting the isolated ignored recorder to the three original IDs. Plan 4 bars PLUS, 8 PRIMITIV, 12 Wireform. Lead will run after the last integration. No changes to application playback.
 - **2026-12-21 Original 2/3** original_plus (Astra high) on restore/plus. PRIMITIV separate built-in now in master a554170, 6 s sample caught only circles. Verify full shape cycle after the beat grid locks.
-- **2026-12-21 Restored primitiv-logik** e42b734 Add the original two-beat PRIMITIV_logik alongside the rework. Lead lint, typecheck and 1851 tests green. Chrome with two.wav at 960×540, original/rework billed p95 2.89/3.39 ms. See scratchpad/studio/restore/primitiv-{gate,music}-2.
-- **2026-12-21 Original 1 test** e42b734 updates VS2 count 86 and checks original layer parity, distinct ref and default manual selection. Use the table for PLUS and Wireform. Rerunning checks.
-- **2026-12-21 Original 1 group gate** First full run had one failure at library.test.ts:486. Actual VS2 86 with the first original vs 85 before it. Routed the count and independent preset regression to original_primitiv in its existing worktree. Lead will rerun.
 
 ## TAIL
+
+- **2026-12-21 Restored primitiv-logik** e42b734 Add the original two-beat PRIMITIV_logik alongside the rework. Lead lint, typecheck and 1851 tests green. Chrome with two.wav at 960×540, original/rework billed p95 2.89/3.39 ms. See scratchpad/studio/restore/primitiv-{gate,music}-2.
+
+- **2026-12-21 Original 1 test** e42b734 updates VS2 count 86 and checks original layer parity, distinct ref and default manual selection. Use the table for PLUS and Wireform. Rerunning checks.
+
+- **2026-12-21 Original 1 group gate** First full run had one failure at library.test.ts:486. Actual VS2 86 with the first original vs 85 before it. Routed the count and independent preset regression to original_primitiv in its existing worktree. Lead will rerun.
 
 - **2026-12-21 Original 1 cleanup** fba1ab6. Verified by diff against 3be6e58 after normalising display TITLE and whitespace. Lead gate in progress.
 
