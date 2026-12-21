@@ -3,7 +3,7 @@ import { pressureMotion } from './pressureMotion'
 
 it('catches a short stage pulse, stays open for eight beats and releases smoothly', () => {
   const run = pressureMotion()
-  const frame = (drop = 0) => run(.05, .05, 120, drop, 8, 1, 0, 0).open
+  const frame = (drop = 0) => run(.05, .05, 120, drop, 8, 1, 0, 0, 0).open
   frame(.39)
   expect(frame()).toBe(0)
   frame(.42)
@@ -19,8 +19,23 @@ it('catches a short stage pulse, stays open for eight beats and releases smoothl
 
 it('slews the manual tear and lets the operator vary the motion rate', () => {
   const run = pressureMotion()
-  const frame = (rate: number, reveal: number) => run(.2, .2, 174, 0, 16, rate, reveal, 0)
-  expect(frame(1, 1)).toEqual({ phase: .26, open: .5 })
-  expect(frame(2, 1)).toEqual({ phase: .78, open: 1 })
+  const frame = (rate: number, reveal: number) => run(.2, .2, 174, 0, 16, rate, reveal, 0, 0)
+  expect(frame(1, 1)).toMatchObject({ phase: .26, open: .5, travel: 0, impact: 1 })
+  expect(frame(2, 1)).toMatchObject({ phase: .78, open: 1 })
   expect(frame(1, .6).open).toBe(.6)
+})
+
+it('launches a travelling wave on entry and each fresh kick, independently of the mask', () => {
+  const run = pressureMotion()
+  const frame = (kick = 0, drop = 0) => run(.06, .06, 120, drop, 8, 1, 0, 0, kick)
+  expect(frame(1)).toMatchObject({ open: 0, impact: 0 })
+  frame(0, .8)
+  frame()
+  frame()
+  expect(frame()).toMatchObject({ impact: 1, travel: 0 })
+  for (let i = 0; i < 7; ++i) frame()
+  expect(frame(.7)).toMatchObject({ open: 1, impact: .7, travel: 0 })
+  expect(frame(.7).travel).toBeGreaterThan(0)
+  for (let i = 0; i < 6; ++i) frame(.7)
+  expect(frame(.7)).toMatchObject({ open: 1, impact: 0, travel: 1 })
 })

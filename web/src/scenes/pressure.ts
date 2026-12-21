@@ -97,6 +97,7 @@ export const pressure: NativeDef = {
     { name: 'rate', label: 'tear speed', type: 'float', min: .5, max: 2, default: 1 },
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12, bindable: false },
     { name: 'reveal', type: 'float', min: 0, max: 1, default: 0, bindable: false },
+    { name: 'intensity', label: 'wire motion', type: 'float', min: 0, max: 1.5, default: 1 },
     ...Object.keys(pressureBind).map(name => ({ name, type: 'float' as const, min: 0, max: 1, default: 0 })),
   ],
   warm() {
@@ -113,11 +114,12 @@ export const pressure: NativeDef = {
       draw(f, v) {
         if (!head) return
         relief ??= project(gl, size ? 512 : 1024, head)
-        const pose = motion(f.maskDt ?? f.dt, f.dt, f.sync.bpm, +v.drop, +v.hold, +v.rate, +v.reveal, +v.hats)
+        const pose = motion(f.maskDt ?? f.dt, f.dt, f.sync.bpm, +v.drop, +v.hold, +v.rate, +v.reveal, +v.hats, +v.kick)
         const keep = glState(gl, PASS_LIST)
         material({
           uRes: [f.width, f.height], uTime: pose.phase, uTear: pose.open, uFace: relief,
           uBass: +v.bass, uSnare: +v.snare, uTile: !!size,
+          uIntensity: +v.intensity, uTravel: pose.travel, uImpact: pose.impact,
         })
         restore(gl, keep)
       },
