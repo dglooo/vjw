@@ -10,8 +10,9 @@ import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { headline, printPoster } from './negativeLettering'
 import fs from './negativeType.frag?raw'
 import photoURL from './negativeType.png'
+import noirURL from './negativeNoir.png'
 
-let image: HTMLImageElement | undefined
+let images: HTMLImageElement[] | undefined
 const state = [...PASS_LIST, 'unit2.TEXTURE_2D']
 
 export const negativeType: NativeDef = {
@@ -20,6 +21,7 @@ export const negativeType: NativeDef = {
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
     { name: 'style', type: 'long', values: [0, 1, 2], labels: ['Portrait', 'Strings', 'Shutters'], default: 0, bindable: false },
+    { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
@@ -27,11 +29,12 @@ export const negativeType: NativeDef = {
   ],
   bind: alterEgoBind, flash: ['snare'],
   create(gl, size) {
-    if (!image) {
-      image = new Image()
-      image.src = photoURL
-    }
-    const photo = image
+    const photos = images ??= [photoURL, noirURL].map(src => {
+      const image = new Image()
+      image.src = src
+      return image
+    })
+    const plates: WebGLTexture[] = []
     const draw = fullscreenProgram(fs), swap = alterTurn()
     const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
     const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
@@ -39,7 +42,7 @@ export const negativeType: NativeDef = {
     let seed = 9311, spark = 0, clock = 0, rows = 1
     const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
     const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
-    let plate: WebGLTexture | undefined, printed: string | undefined, printedStyle = 0
+    let printed: string | undefined, printedStyle = 0
     return {
       draw(f, v) {
         const reveal = swap(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
@@ -61,10 +64,13 @@ export const negativeType: NativeDef = {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
-        if (!graphic && !live && !plate && photo.complete && photo.naturalWidth) {
+        const portrait = v.portrait === 1 ? 1 : 0
+        const photo = photos[portrait]
+        if (!graphic && !live && !plates[portrait] && photo.complete && photo.naturalWidth) {
           gl.activeTexture(gl.TEXTURE0)
-          plate = createTexture(gl, { src: photo, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
+          plates[portrait] = createTexture(gl, { src: photo, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
         }
+        const plate = plates[portrait]
         draw({
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
@@ -76,7 +82,7 @@ export const negativeType: NativeDef = {
       dispose() {
         gl.deleteTexture(ink)
         gl.deleteTexture(noise)
-        if (plate) gl.deleteTexture(plate)
+        plates.forEach(plate => gl.deleteTexture(plate))
       },
     }
   },

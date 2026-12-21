@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Negative Type photos integrated** 8cae8cd gate-noir lint, types, 1,883 tests and build exit 0. controls-noir passed 16 samples. show-noir-a Silver and Noir on micron2 413.10 s native +350/357 ms at 4.08/4.03 ms p95. show-noir-cam performer override +253/240 ms Return with zero late frames. Sent the portrait pair, revised Shutters on micron2 326.33 s and neutral Alter Ego on 743.92 s. Next verify the repeated Shadow timing and pending Moth / Tesla candidates.
 - **2026-12-21 Shadow integrated** 5aa4e77 gate-shadow1 passed lint, types, 1,881 tests and build. controls-shadow1 passed both scenes. show-shadow1 2.18 ms p95. show-live-plates verified camera input from a local video, no face points. Shadow multiclass GPU 860 replies, 30.08 ms p95, 22 late frames of 636, tracked in hardening. Black Box 4.33 ms. No GL errors. No physical camera. Tesla (Astra Max) on five/tesla at 8cae8cd implementing two metal toroids and centered camera rim sparks.
 - **2026-12-21 Silver and Noir ready** negative_max delivered 8cae8cd on top of 5aa4e77. Both photo hashes matched. Shared shader and camera path. Lead to verify four styles, text, swap and both camera overrides. Shadow clip delivered with recorded micron2 66.01 s Return +253 ms.
 - **2026-12-21 Sub Moth started** sub_moth (Astra Max) at 5aa4e77 on five/sub-moth. Lead generated a transparent body and right wing plate. Target the approved folded pose, hinged wing opening, physical cones and powder.
@@ -42,9 +43,10 @@
 - **2026-12-21 Local scene revisions complete** Pressure dab27b2 and The Choir 5b08ceb approved. Sent hands-free Pressure on Sandstorm and expressive Choir on micron3 197.82s. Facial expression 0–2 averages both sides. Camera > Точки рук и лица. Next artist check on iPhone and choose a Negative Type direction from scratchpad/six/revision/Negative-Type-variants.png. Kept current typography and detector default. No push.
 - **2026-12-21 Lead checks** scratchpad/six/gate-choir-r2 lint, typecheck, 1,872 tests and build exit 0. controls-final four 4:3 checks and show-choir-r2 720p passed. Test gestures at 7.72 ms p95, recorded performer 7.50 ms, 1,010 replies and measurable smile/pucker. Return events +269/267 ms, no GL errors. Jaw and frown tested with scripted inputs only. No hardware.
 - **2026-12-21 Pressure face-only approved for integration** f98611d gate-pressure-r3 1,869 tests, lint, types, 4:3 controls and stage green with no hands. Sandstorm (Dimension Remix) native at 18.374s, p95 6.31ms, 0 GL errors. Sent updated Alter Ego. six_capture delivered ACT=1 and separate unmodified blendshape logging for the Choir.
-- **2026-12-21 Alter Ego integrated** f127342. gate-alter-r2 green with 1,869 tests. 4:3 reveal and 720p shots passed. Kanine Feel The Vibration at 44.3 s, detected at +368/+380 ms. Window p95 10.03/7.88 ms off and performer video, no GL errors, 769 point replies. pressure_max removed all hands in f98611d, lead retest next.
 
 ## TAIL
+
+- **2026-12-21 Alter Ego integrated** f127342. gate-alter-r2 green with 1,869 tests. 4:3 reveal and 720p shots passed. Kanine Feel The Vibration at 44.3 s, detected at +368/+380 ms. Window p95 10.03/7.88 ms off and performer video, no GL errors, 769 point replies. pressure_max removed all hands in f98611d, lead retest next.
 
 - **2026-12-21 Expressions ready** choir_max 5b08ceb adds measured lip, jaw, cheek and brow deformation, symmetric left/right, expression 0–2. six_capture preparing an opt-in controlled sequence plus unmodified real-video blendshape log.
 
