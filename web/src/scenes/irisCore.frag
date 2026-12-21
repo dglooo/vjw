@@ -2,6 +2,7 @@
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime,uDive,uBass,uSpark,uHats;
+uniform float uPower,uShake,uPhase,uRecoil,uSnap,uFlare;
 uniform sampler2D uNoise,uPlate,uMask;
 uniform vec4 uXf;
 uniform bool uReady;
@@ -40,6 +41,35 @@ vec3 arc(vec2 p,float start,float end,float size){
   float envelope=(1.-smoothstep(.65,1.,x));
   vec3 glow=fire*(.76*bell(d/.011)+.27*bell(branches/.006)+.23*bell(d/.049));
   return (filament*vec3(3.,2.28,1.91)+glow)*(.82+.6*uSpark)*mix(envelope,1.,smoothstep(.83,1.,size));
+}
+
+// The hot channel starts on the cap. Forks peel away from it at different
+// depths and fray out in the plasma. Each drum stroke cuts a new path.
+vec3 discharge(vec2 p,float reach){
+  float x=(reach-abs(p.x))/(reach-.152);
+  if(x<0. || x>1. || abs(p.y)>.38)return vec3(0.);
+  float t=uPhase+sign(p.x)*69.+3.7*uTime;
+  vec2 w=noise2d(vec2(4.*x,t))*.059+noise2d(vec2(13.*x,t*1.2))*.029
+        +noise2d(vec2(35.*x,t*1.6))*.013+noise2d(vec2(94.*x,t*2.1))*.006
+        +noise2d(vec2(208.*x,t*3.))*.0027;
+  float spread=smoothstep(0.,.16,x);
+  w*=spread*(.79+.35*uHats+.89*uSnap);
+  float trunk=w.x+sign(p.x)*uRecoil*.063*sin(x*4.8);
+  float a=max(0.,x-.13), b=max(0.,x-.32), c=max(0.,x-.44);
+  float upper=trunk+.36*a+sat(a*5.)*(w.y-.76*trunk);
+  float lower=trunk-.41*b-sat(b*6.)*(.81*w.y+.57*trunk);
+  float twig=upper-.42*c+sat(c*6.)*(.72*w.x-.52*w.y);
+  float d=abs(p.y-trunk);
+  float fork=min(abs(p.y-upper),abs(p.y-lower));
+  float width=.0021+px*.72+.0038*uFlare;
+  float tail=1.-smoothstep(.69,1.,x);
+  float tips=1.-smoothstep(.61,.9,x);
+  float core=bell(d/width)*tail;
+  core=max(core,bell(fork/(width*.65))*tips*(.58+.82*uFlare));
+  core=max(core,.41*bell((p.y-twig)/(width*.45))*tips);
+  vec3 corona=gold*(.58*bell(d/.012)*tail+.32*bell(fork/.008)*tips)
+             +fire*(.32*bell(d/.046)*tail+.17*bell(fork/.026)*tips);
+  return uPower*(vec3(3.,2.64,2.3)*core+corona*(1.+2.4*uFlare));
 }
 
 vec3 eye(vec2 p,float pupil){
@@ -260,18 +290,27 @@ vec3 foreground(vec3 bg,vec2 p){
 vec3 reactor(vec2 p){
   float distanceToBore=1.+1.25*(1.-uDive)+.012*sin(uTime*.81)-.023*uBass;
   vec2 offset=vec2(.049*sin(.72*uTime),.022*sin(.59*uTime));
+  // Keep the portrait plane steady while the axle and housing take the hit.
+  vec2 dj=(p*distanceToBore-.45*(p-offset/distanceToBore))/.55;
+  dj.y+=.54*(1.-uDive);
+  float rumble=uShake*smoothstep(.23,.89,uBass);
+  float stroke=uShake*uRecoil;
+  vec2 vibration=sin(vec2(51.,67.)*uTime)+.37*sin(vec2(83.,43.)*uTime);
+  p+=vibration*(.007*rumble+.009*uShake*uSnap);
+  distanceToBore-=.014*rumble*sin(58.*uTime)+.032*stroke;
   vec3 origin=vec3(offset,-distanceToBore);
   vec3 ray=vec3(p-offset/distanceToBore,1.);
   vec2 q=p*distanceToBore;
   float reach=mix(.465,.623,smoothstep(1.29,1.78,uRes.x/uRes.y))-.016*uBass;
+  reach-=.013*rumble*sin(65.*uTime)+.063*stroke;
   vec3 c=chamber(origin,ray,q);
   if(abs(q.x)>reach-.22)c=coil(origin,ray,c,reach);
-  vec2 tip=q+.044*ray.xy;
-  c+=arc(tip,.253,reach,1.);
+  vec2 tip=q+.044*ray.xy*(1.-2.*sat(uPower));
+  if(uPower<1.)c+=arc(tip,.253,reach,1.)*(1.-uPower);
+  if(uPower>0.)c+=discharge(tip,reach);
   float socket=length(vec2(abs(tip.x)-reach,tip.y));
   c+=gold*.81*bell(socket/.018)+fire*(.68+.39*uSpark)*bell(socket/.061);
-  vec2 dj=(q-.45*ray.xy)/.55;
-  dj.y+=.54*(1.-uDive);
+  c+=uPower*uFlare*(vec3(3.,2.72,2.31)*bell(socket/.034)+fire*1.56*bell(socket/.104));
   return foreground(c,dj);
 }
 
