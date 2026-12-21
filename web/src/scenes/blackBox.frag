@@ -4,6 +4,7 @@ precision highp float;
 #ifdef TESSERACT
 const int core = 12;
 uniform vec3 uExtent[13], uRest[13];
+uniform bool uMono;
 #else
 const int core = 4;
 uniform vec2 uTaps;
@@ -215,7 +216,16 @@ void main() {
   }
   float px = best/(uView.y*min(uRes.y,uRes.x*.93));
   vec3 c = hit < 0 ? chamber(screen) : surface(point,normal,hit,px);
-#ifndef TESSERACT
+#ifdef TESSERACT
+  if (uMono) {
+    // Separate the cutting light from the steel. Keep its fine white
+    // centre bright while letting the broader reflected light fall off.
+    float steel = dot(c.gb, vec2(.72,.28));
+    float cut = max(0., c.r-steel);
+    float level = steel + cut * (.29 + .26*smoothstep(.40,1.35,cut));
+    c = level * mix(vec3(.948,.976,1.),vec3(1.),smoothstep(.26,.81,level));
+  }
+#else
   if (best > 2.55) {
     float mote = dust(screen-.75,18.,.71);
     float proximity = falloff((screen.y-.055+.14*abs(screen.x))*19.);

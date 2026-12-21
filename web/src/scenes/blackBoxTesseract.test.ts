@@ -1,6 +1,27 @@
 import { expect, test } from 'vitest'
 import { tesseractPose } from './blackBoxTesseract'
 
+test('Mono keeps the closed shot, then eases back to show the same opening at 80% scale', () => {
+  const original = tesseractPose(), mono = tesseractPose()
+  let last = 1
+  for (let i = 0; i <= 20; i++) {
+    const a = original(2, i/20, .8, 1, 16/9)
+    const b = mono(2, i/20, .8, 1, 16/9, true)
+    expect(b.uBody).toEqual(a.uBody)
+    expect(b.uSpin).toEqual(a.uSpin)
+    if (!i) expect(b.uView).toEqual(a.uView)
+    // Project at the centre and the near/far corners of the inner cube.
+    const scale = (z: number) => (b.uView[1]/(b.uView[0]-z))/(a.uView[1]/(a.uView[0]-z))
+    if (i) expect(scale(0)).toBeLessThan(last)
+    last = scale(0)
+    if (i === 20) {
+      expect(last).toBeCloseTo(.80)
+      expect(scale(.89)).toBeGreaterThan(.78)
+      expect(scale(-.89)).toBeLessThan(.82)
+    }
+  }
+})
+
 test('twelve solid parts tile a hollow cube, open independently and return to the same cuts', () => {
   const pose = tesseractPose()
   const { uBody, uRest, uExtent } = pose(0, 0, 0, 1, 16/9)

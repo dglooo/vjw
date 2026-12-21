@@ -130,6 +130,7 @@ const tesseractFS = fs.replace('#version 300 es', '#version 300 es\n#define TESS
 export const blackBoxTesseract: NativeDef = {
   ...blackBox,
   id: 'native/black-box-tesseract', name: 'Black Box · Tesseract',
+  inputs: [...blackBox.inputs, { name: 'mono', label: 'monochrome', type: 'bool', bindable: false, default: false }],
   create(gl, size) {
     const draw = fullscreenProgram(tesseractFS), pose = tesseractPose(), move = alterTurn()
     const noise = graphiteNoise(gl)
@@ -144,7 +145,8 @@ export const blackBoxTesseract: NativeDef = {
         const live = !size && !cam.error && cam.w > 0 && cam.h > 0 && clipStatus().videoReady
         const keep = glState(gl, PASS_LIST)
         draw({
-          ...pose(clock, open, +v.bass, +v.orbit, f.width / f.height),
+          ...pose(clock, open, +v.bass, +v.orbit, f.width / f.height, !!v.mono),
+          uMono: !!v.mono,
           uRes: [f.width, f.height], uOpen: open, uDrift: drift, uSpark: spark, uDust: .34 * +v.dust,
           uPlate: live ? cam.tex : noise, uLive: live, uCrop: v.crop, uNoise: noise,
           uXf: live ? coverFit(1, 1, cam.w, cam.h, cam.xf[0] < 0) : [1, 1, 0, 0],

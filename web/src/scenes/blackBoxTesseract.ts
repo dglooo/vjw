@@ -24,7 +24,7 @@ export function tesseractPose() {
     body.set([x,y,z,extent[i*3+1]],4*i)
     spin.set([Math.cos(yaw),Math.sin(yaw),Math.cos(roll),Math.sin(roll)],4*i)
   }
-  return (t: number, open: number, bass: number, orbit: number, aspect: number) => {
+  return (t: number, open: number, bass: number, orbit: number, aspect: number, mono = false) => {
     const sway = orbit*Math.sin(.52*t), hover = .022*Math.sin(1.3*t)
     const yaw = Math.PI/4 + .23*sway*(1-.87*open)
     const lift = (1-open)*hover, push = open*bass
@@ -54,9 +54,12 @@ export function tesseractPose() {
     slide(11,.83*open,-.04*open,-.045*open)
     box(12,.018*open,.46*hover,.022*push,yaw+.162*open*sway,.028*open*Math.sin(.72*t))
     const pitch = .131 + .115*open + .021*Math.sin(.43*t)
+    // Mono leaves the closed shot intact. A shorter push and wider lens
+    // keep the front sliders in view and frame the open core at 80% scale.
+    const pull = mono ? open : 0
     return {
       uBody: body, uSpin: spin, uExtent: extent, uRest: rest,
-      uView: [5.3-1.35*open,1.705+.415*open,Math.sin(pitch),Math.cos(pitch)],
+      uView: [5.3-1.35*open+.35*pull,(1.705+.415*open)*(1-.13*pull),Math.sin(pitch),Math.cos(pitch)],
     }
   }
 }
