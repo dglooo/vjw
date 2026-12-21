@@ -12,6 +12,7 @@ import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { PORTRAIT_VS, PROJECTION } from './alterPortrait'
 import portraitFS from './alterPortrait.frag?raw'
 import { echoMotion, facePose } from './echoSkinMotion'
+import { faceMuscles, trackedFace } from './faceKit'
 import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { HASH } from './points'
 
@@ -95,6 +96,7 @@ export const alterEgo: NativeDef = {
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     { name: 'follow', label: 'face response', type: 'float', min: 0, max: 1, default: 1 },
+    { name: 'expression', label: 'facial expression', type: 'float', min: 0, max: 2, default: 1, bindable: false },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, min: 0, max: 1, default: 0 })),
   ],
   bind: alterEgoBind, flash: ['snare'],
@@ -118,12 +120,13 @@ export const alterEgo: NativeDef = {
       draw(f,v) {
         if (!head) return
         const picture = !size && cam.live && cam.video && cam.w>0 && cam.h>0
-        const lock = picture && !!(users.need() & users.FACE) && !camPts.error && pts.face.last > -Infinity
+        const lock = picture && !!(users.need() & users.FACE) && !camPts.error && trackedFace(pts.face, performance.now()/1000)
         const follow = lock ? pts.face.on * +v.follow : 0
-        const pose = follow ? facePose(pts.face.pts, cam.w/cam.h, cam.xf[0]<0, pts.mouth).pose : undefined
-        const source = picture ? (video.srcObject as MediaStream | null)?.id ?? video.src : null
+        const pose = follow ? facePose(pts.face.pts, cam.w/cam.h, cam.xf[0]<0, 0).pose : undefined
+        const muscles = lock ? faceMuscles(pts,pts.face.on,+v.expression,+v.bass) : [0,0,0,0]
+        const source = lock ? (video.srcObject as MediaStream | null)?.id ?? video.src : null
         const time = f.layerTime ?? f.time
-        const { live,echo } = motion(time,f.sync.bpm,0,source,pose,follow,f.fxRate,f.time)
+        const { live,echo } = motion(time,f.sync.bpm,0,source,pose,follow,f.fxRate,f.time,muscles)
         const reveal = turn(time,f.sync.bpm,+v.drop,+v.rate,+v.hold,+v.reveal)
         spark = heatStep(spark,+v.snare,f.maskDt ?? f.dt)
         const keep = glState(gl,STATE), out = gl.getParameter(gl.FRAMEBUFFER_BINDING)

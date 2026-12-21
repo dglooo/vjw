@@ -3,7 +3,7 @@
 precision highp float;
 precision highp int;
 in vec3 model,normal;
-in float tone;
+in float tone,cover;
 flat in float right;
 uniform int uPart;
 uniform float uTime,uSpark;
@@ -93,6 +93,18 @@ void main(){
   if(right<.5){
     vec2 grid=vec2((x-.85*z+.034*sin(8.*y+3.*x))*83.,flow*79.);
     float glint=grains(grid)+.4*grains(grid*1.65+38.41);
+    // Broken short silver pinpoints along the adult jaw and above the lip.
+    float jaw=bell((y+.916+.223*z)/.086)*bell((z-.249)/.436);
+    float beard=smoothstep(-.085,.105,-y-.556-.31*smoothstep(-.026,.656,z));
+    beard*=smoothstep(-.156,.12,z)*(1.-smoothstep(1.135,1.339,-y));
+    beard=max(beard,bell((y+.652+.13*x)/.053)*face*(1.-smoothstep(.15,.296,x)));
+    beard*=1.-lips;
+    float whiskers=grains(vec2(117.*(x-.73*z+.165*y),56.*y+3.*x));
+    glint=mix(glint,.42*glint+.43*whiskers,beard);
+    float lid=bell((eye-.047)/.019)*socket;
+    float creases=hair(17.*y+.62*x+.12*sin(15.*x+4.*y))*bell((y-.248)/.133)*face;
+    light+=.32*jaw+.137*cheek+.21*lid;
+    light*=1.-.25*creases;
     rgb=vec3(.82,.86,1.)*light*(.057+1.94*glint)*(1.+.41*uSpark);
   }else{
     float comb=flow+.017*sin(26.*flow+4.*arc+.31*uTime)+.003*sin(124.*flow-5.*arc);
@@ -114,5 +126,5 @@ void main(){
     vec3 violet=mix(vec3(.47,.229,.87),vec3(.865,.716,1.13),smoothstep(.09,1.62,ink));
     rgb=ink*violet+vec3(.168,.126,.245)*(glossLip+.53*bow)*lips;
   }
-  color=vec4(rgb,1.);
+  color=vec4(rgb*cover,1.);
 }
