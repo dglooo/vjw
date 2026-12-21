@@ -8,6 +8,7 @@
 - 2026-11-16, lead. Source: STATE.md HEAD; plan_amen_shatter.md; cqa_neuro_serpent_spike.md.
 
 ## Ledger
+- 2026-12-21 Original scenes at 40ce725. Reworked Wireform logged one GL_INVALID_VALUE on glGetProgramiv during a paired Chrome run. Both draw orders passed on the same tree when repeated. No cause established. If it recurs, trace program lifetime during warmup and scene changes. Evidence in scratchpad/studio/restore/wireform-music{,-reverse,-repeat}. The 33 s originals capture had no GL errors.
 - 2026-12-21 Rework 29 at fc49289. Check the six camera scenes against real input and the venue resolution. Chrome samples in scratchpad/studio/rw-out-* used 960×540 with camera off or synthetic input. Cosmic Portal HDR had one late interval with synthetic input. Emerald Gate was heaviest at 12.01/12.51 ms billed p95. Rehearse a full drop, longer creature cycles and custom copies that use the changed generators.
 - 2026-12-21 Studio automation AP-T10 at a7d8cf4, scratchpad/studio/ap-perf-final. One minute per mode at 1.00×, plain/mapped. 60 Hz p95 2.3/2.3 ms, 0/0 late. 30 Hz p95 2.6/2.8 ms, 13/7 intervals over 40 ms, max 50.1 ms. No leakage or invalid samples. Trace rAF pacing alongside ST-T16. Cause unknown.
 - 2026-12-20 Studio ST-T16 at 8b65afc. scratchpad/studio/perf-final, 60 s per mode. Closed/cold/warm late counts 2/0/0 at 60 Hz and 3/1/0 at 30 Hz despite billed p95 ≤2.4 ms. Capture Chrome scheduling traces for paired closed and cold runs on a quiet machine, then repeat the strict zero-late test at 1.00x. No cause established.
