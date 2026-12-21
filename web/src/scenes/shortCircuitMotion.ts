@@ -56,14 +56,67 @@ export function circuitTree() {
     }
   }
 
-  return (time: number, gap: number, reveal: number, phase: number, recoil: number, hats: number, forks: number, live: boolean) => {
+  return (time: number, gap: number, reveal: number, phase: number, recoil: number, hats: number, forks: number, live: boolean, corona = false) => {
     clock = time
     count = 0
     salt = phase * 127
     const link = smooth((reveal - .13) / .57)
     const apex = .186 + .038 * noise(522, 1.6) + .068 * recoil
     const contact = gap + .012
-    if (link > 0) {
+    if (link > 0 && corona) {
+      // Stagger the 30 Hz leaders. Each shape holds for eight ticks, then
+      // decays while its replacement grows out from the same terminal.
+      type Point = [number, number]
+      let channel = 0
+      clock = 0
+      const bolt = ([x, y]: Point, [u, v]: Point, power: number) => {
+        const tick = Math.floor(time * 30) + channel * 5
+        const age = tick % 8, seed = channel * 10309 + Math.floor(tick / 8) * 367 + (channel % 4 ? 0 : phase)
+        channel++
+        if (age < 3) {
+          salt = seed - 367 - count * 5
+          const tail = power * link * [.53, .21, .07][age]
+          line(x, y, u, v, 64, tail, tail * .87, .135)
+        }
+        salt = seed - count * 5
+        const main = line(x, y, u, v, 64, power * link, power * link * .87, .135)
+        const reach = Math.min(64, 24 + age * 24)
+        for (let i = reach; i < 64; i++) segments[main + 5 * i + 4] = 0
+        if (forks > 0) {
+          for (const side of [-1, 1]) {
+            const i = side < 0 ? 14 : 41
+            if (i >= reach) continue
+            const j = main + 5 * i
+            const a = .21 + .18 * noise(j, 1), b = side * (.31 + .17 * noise(j + 1, 1))
+            fork(j, (u - x) * a - (v - y) * b, (v - y) * a + (u - x) * b,
+              power * link * forks * .48, 16, hats)
+          }
+        }
+      }
+
+      for (const s of [-1, 1]) {
+        const bend = .021 * recoil, sway = .018 * Math.sin(time * 1.8 + s)
+        const rim: Point[] = [
+          [0, .406 + bend], [.166 * s, .38 + sway], [.321 * s, .324 + bend],
+          [s * (gap + .006), .216], [s * (.449 + bend), .007 + sway],
+          [s * (.421 + sway), -.176], [s * (.357 + bend), -.36],
+          [s * .195, -.423 + sway], [0, -.445 - bend],
+        ]
+        // The matte occludes the ends, so each ray meets the actual changing
+        // contour. With no performer, the terminals feed two complete rings.
+        const waist = [.202, .131, .054, -.033, -.136, -.23, -.327, -.446]
+        const twist = .14 * Math.sin(.92 * time)
+        const inner: Point[] = rim.map(([x, y]) => [x * .393 + y * twist, y * .42 - x * twist])
+        for (let i = 0; i < 8; i++) {
+          const a = i < 3 ? i + 1 : i
+          bolt(rim[a], rim[i < 3 ? i : i + 1], .83)
+          bolt(rim[a], live ? [s * .008, waist[i] + sway] : inner[i], live ? .74 : .59)
+          if (!live) bolt(inner[i], inner[i + 1], .68)
+        }
+      }
+      clock = time
+      salt = phase * 127
+    } else if (link > 0) {
       for (let lane = 0; lane < 4; lane++) {
         const power = link * [1, .74, .58, .43][lane]
         const a = lane === 3 ? apex + .218 : apex + .022 * noise(lane, 2)
@@ -98,7 +151,7 @@ export function circuitTree() {
     if (link < 1) {
       for (const side of [-1, 1]) {
         const span = .195 + .05 * noise(223 + side, 2.2)
-        const from = line(side * contact, .103, side * (contact - span), .156 + .061 * noise(822 + side, 3),
+        const from = line(side * contact, corona ? .216 : .103, side * (contact - span), .156 + .061 * noise(822 + side, 3),
           64, .52 * (1 - link), .029, .132)
         for (let k = 0; k < 6; k++) {
           const dx = -side * (.055 + .027 * noise(k, 4.7))

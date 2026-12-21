@@ -4,6 +4,7 @@ uniform vec2 uRes;
 uniform float uTime, uReveal, uGap, uFlare, uPower, uMist, uPortrait;
 uniform sampler2D uField, uNoise, uCamera, uMask;
 uniform vec4 uFit;
+uniform bool uCorona;
 out vec4 color;
 
 const float TAU = 6.2831853;
@@ -36,8 +37,9 @@ float smoke(vec2 p) {
 vec3 copper(vec2 p,float x,float depth) {
   float lift = sqrt(max(.0,1.-x*x));
   float angle = asin(clamp(x,-1.,1.));
-  float h = depth+.031*(1.-lift)*(1.+uReveal)+.07*uReveal*x;
-  float pitch = mix(299.,136.,uReveal) / (1.+.56*max(0.,h));
+  float shift=uCorona ? .1*uReveal : uReveal;
+  float h = depth+.031*(1.-lift)*(1.+shift)+.07*shift*x;
+  float pitch = mix(299.,136.,shift) / (1.+.56*max(0.,h));
   float turns = h*pitch + angle/TAU;
   float phase = fract(turns);
   float lines = 1.-smoothstep(.34,.66,pitch*px);
@@ -47,7 +49,7 @@ vec3 copper(vec2 p,float x,float depth) {
   vec2 scratches = grain(vec2(angle*142.,p.y*24.));
   float a = angle + .013*strip + .008*scratches.x;
   float key = bell((a+.124)*15.) + .36*bell((a+.117)*5.);
-  key += uReveal*(1.03*bell((a+1.018)*12.)+.66*bell((a+.978)*3.6));
+  key += shift*(1.03*bell((a+1.018)*12.)+.66*bell((a+.978)*3.6));
   float side = bell((a-.69)*26.)+.28*bell((a-.64)*7.);
   float slit = bell((a+.813)*41.);
   vec3 c = vec3(.093,.017,.009)*(.4+.6*lift) + amber*.042;
@@ -104,15 +106,21 @@ vec3 nickel(vec3 hit,float R,float slope,float facing) {
 vec3 coil(vec2 p,vec3 back) {
   p.x=abs(p.x);
   if(p.x<uGap-.003)return back;
-  float R=mix(.229,.515,uReveal), r=mix(.091,.154,uReveal);
+  float R=uCorona ? mix(.121,.145,uReveal) : mix(.229,.515,uReveal);
+  float r=uCorona ? .046 : mix(.091,.154,uReveal);
   float tilt=mix(.208,.345,uReveal), ct=sqrt(1.-tilt*tilt);
-  float angle=.85*uReveal, c=cos(angle), s=sin(angle);
+  float angle=(uCorona ? .135 : .85)*uReveal, c=cos(angle), s=sin(angle);
   float extent=length(vec2(c,s*tilt));
-  vec2 centre=vec2(uGap+r+R*extent,.146+R*c*s*ct*ct/extent);
+  vec2 centre=vec2(uGap+r+R*extent,(uCorona ? .216 : .146)+R*c*s*ct*ct/extent);
   vec2 q = mat2(c,-s,s,c)*(p-centre);
   float depth = .114-p.y+.09*uReveal;
   float radius = mix(.114,.285,uReveal)+max(.0,depth)*mix(.113,.025,uReveal);
   float shaft = mix(centre.x,1.066,uReveal) + uReveal*.016*depth;
+  if(uCorona) {
+    depth=centre.y-.014-p.y;
+    radius=.056+.009*uReveal+.034*max(.0,depth);
+    shaft=centre.x+.014*depth;
+  }
   float x=(p.x-shaft)/radius;
   bool onShaft=abs(x)<1.+px/radius && depth>.0;
   if(onShaft)back=mix(back,copper(p,x,depth),1.-smoothstep(1.-px/radius,1.+px/radius,abs(x)));
@@ -144,12 +152,19 @@ float maskAt(vec2 uv){
 // The incoming image and the confidence mask have the same top-down crop.
 // Several inwards distances give the performer a fine edge and a softer wrap.
 vec3 performer(vec2 p,vec3 base,float halo){
-  if(uFit.y==0. || uReveal<.035 || p.y>.176)return base;
-  p.y += (1.-uReveal)*.44;
+  if(uFit.y==0.)return base;
+  if(uCorona) {
+    // Keep the base of the crop fixed while the performer leans into the halo.
+    p=(p+vec2(0.,.5))/mix(1.135,1.29,uReveal)-vec2(0.,.5);
+  } else {
+    if(uReveal<.035 || p.y>.176)return base;
+    p.y += (1.-uReveal)*.44;
+  }
   vec2 st=p*uFit.xy+uFit.zw;
   if(any(lessThan(st,vec2(0.))) || any(greaterThan(st,vec2(1.))))return base;
   float m=maskAt(st);
   float shoulder=smoothstep(.112,.22,abs(p.x));
+  if(uCorona)shoulder*=smoothstep(-.397,-.189,p.y);
   vec2 facing=normalize(vec2(1.32*p.x,max(.019,p.y+.056)+.218*shoulder));
   vec2 normal=facing*uFit.xy;
   vec2 wind=vec2(.92,-1.1)*uTime;
@@ -163,11 +178,13 @@ vec3 performer(vec2 p,vec3 base,float halo){
     a*=.675;
   }
   float light=smoothstep(-.465,-.156,p.y)*(.77+halo*1.4);
+  if(uCorona)light=.97+halo*1.58;
   vec3 cam=textureLod(uCamera,st,0.).rgb;
+  if(uCorona)cam=pow(cam,vec3(.86,.84,.79));
   vec3 tint=mix(vec3(dot(cam,vec3(.25,.6,.15)))*vec3(.59,.61,1.03),cam,uPortrait);
   vec3 body=mix(vec3(.009,.007,.02),tint,uPortrait);
   body+=(vec3(.32,.33,1.)+.86*lilac*edge)*edge*light*charge;
-  vec3 c=mix(base+vec3(.24,.28,.76)*glow*light*charge,body,m*smoothstep(.035,.55,uReveal));
+  vec3 c=mix(base+vec3(.24,.28,.76)*glow*light*charge,body,uCorona ? m : m*smoothstep(.035,.55,uReveal));
   // Offset two copies of the contour into air. The difference between two
   // level sets stays about one pixel wide, even on a hard guided matte.
   for(int i=0;i<2;i++){
@@ -186,8 +203,8 @@ void main(){
   vec2 p=(uv-.5)*vec2(1.7777778,1.);
   px=1./uRes.y;
   float voltage=uPower*(1.+.72*uFlare);
-  charge=voltage*uReveal;
-  float d=length(vec2(abs(p.x)-uGap,p.y-.103));
+  charge=voltage*(uCorona ? .12+.88*uReveal : uReveal);
+  float d=length(vec2(abs(p.x)-uGap,p.y-(uCorona ? .216 : .103)));
   float lod=log2(uRes.y/720.);
   float filament=textureLod(uField,uv,0.).r;
   float aura=textureLod(uField,uv,1.92+lod).r;

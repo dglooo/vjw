@@ -37,3 +37,36 @@ test('only the extra forks depend on a performer, while a snare changes the lead
   expect(all.byteLength).toBeLessThan(all.buffer.byteLength)
   expect(all.every(Number.isFinite)).toBe(true)
 })
+
+test('the corona closes above and below the DJ, with live rays to both sides from crown to waist', () => {
+  const tree = circuitTree()
+  for (const live of [false, true]) {
+    const frame = tree(.3, .466, 1, 37, 0, .5, 0, live, true)
+    const tips = [new Set<number>(), new Set<number>()]
+    const centre = new Set<number>()
+    for (let i = 0; i < frame.length; i += 5) {
+      const x = frame[i + 2], y = frame[i + 3]
+      if (!frame[i + 4]) continue
+      if (x === 0) centre.add(y)
+      if (Math.abs(x) === Math.fround(.008)) tips[Number(x > 0)].add(y)
+    }
+    expect(Math.max(...centre)).toBeGreaterThan(.4)
+    expect(Math.min(...centre)).toBeLessThan(-.44)
+    for (const side of tips) {
+      expect(side.size).toBe(live ? 8 : 0)
+      if (live) {
+        expect(Math.max(...side)).toBeGreaterThan(.18)
+        expect(Math.min(...side)).toBeLessThan(-.42)
+      }
+    }
+  }
+})
+
+test('growing, held and fading corona strokes fit the same pool during the camera move', () => {
+  const tree = circuitTree()
+  for (let tick = 0; tick < 8; tick++) {
+    const data = tree(tick / 30, .466, .5, 255, 1, 1, 1.5, false, true)
+    expect(data.byteLength).toBeLessThan(data.buffer.byteLength)
+    expect(data.every(Number.isFinite)).toBe(true)
+  }
+})
