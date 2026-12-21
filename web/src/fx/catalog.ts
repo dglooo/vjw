@@ -49,6 +49,7 @@ import { pressure } from '../scenes/pressure'
 import { shadow } from '../scenes/shadow'
 import { shortCircuit } from '../scenes/shortCircuit'
 import { falseFlat } from '../scenes/falseFlat'
+import { subMoth } from '../scenes/subMoth'
 import { wireform, wireformOriginal } from '../scenes/wireform'
 import { VS3 } from '../vs3/host'
 import { world } from '../world/native'
@@ -72,6 +73,7 @@ for (const [path, src] of Object.entries(files)) {
   }
 }
 
+catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
 catalog.set(shortCircuit.id, shortCircuit)
 catalog.set(alterEgo.id, alterEgo)
