@@ -30,7 +30,8 @@ import type { ProgramClip } from '../programFrame'
 import type { Cue } from '../setlist'
 import { gpuOwner } from '../restore'
 import { FRAME_SDF, frameUniforms } from '../scenes/frame'
-import { beatClock, motion, Pattern } from '../scenes/liveMotion'
+import { beatClock, motion, Pattern, splitVoltageMotion } from '../scenes/liveMotion'
+import { frameMusic } from '../scenes/musicTail'
 import { masks } from '../scenes/stageMask'
 import { store } from '../store'
 import { edits } from '../undo'
@@ -610,7 +611,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     }
     if (def.id === 'own/ghost-circuit') x.pattern = new Pattern('Решётка')
     if (def.id === 'own/primitiv-chroma') x.pattern = new Pattern('Фигура')
-    if (def.id === 'own/split-voltage') x.pattern = new Pattern('Контур молнии')
+    if (def.id === 'own/split-voltage') {
+      x.pattern = new Pattern('Контур молнии')
+      x.pattern.voltage = splitVoltageMotion()
+    }
     // the claims last, once the node is built: design L140, the native/camera rule (a tile takes none, K-11); tracking
     // P1 site 1, the points families it reads. One release frees both.
     const mask = users.use(!own && !!tp && readsCamera(tp)), points = users.usePoints(!own && tp ? readsPoints(tp) : 0)
@@ -808,6 +812,12 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         const step = p.step(f.dt * l.v.speed, beat, own ? 1 : masks.duration, !!own)
         if (n.def.id === 'own/primitiv-chroma') u.syn_BeatTime = Math.floor(p.beat)
         else {
+          if (p.voltage) {
+            const binding = doc().layers[cur].gen.bind?.surge
+            const auto = !own && n !== treated && binding?.source === 'drop' && !binding.clock && s.energy !== undefined
+            const hold = p.voltage(+u.surge!, f.sync.bpm, auto ? frameMusic(f, s) : undefined)
+            if (step) u.vjHold = hold
+          }
           if (step) {
             p.aperture[0] = p.time
             p.aperture[1] = ghost ? +u.bass! : +u.pressure!

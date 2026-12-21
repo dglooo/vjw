@@ -3,6 +3,7 @@ import type { NativeDef } from '../gl/scene'
 import fs from './acidWeave.frag?raw'
 import stageChevron from './stageChevron.glsl?raw'
 import { masks, wall } from './stageMask'
+import { frameMusic } from './musicTail'
 import { acidWeaveBind, acidWeaveMotion } from './acidWeaveMotion'
 
 export const acidWeave: NativeDef = {
@@ -18,8 +19,9 @@ export const acidWeave: NativeDef = {
     const out = fullscreenProgram(fs.replace('// STAGE_CHEVRON', stageChevron))
     const motion = acidWeaveMotion()
     return {
-      draw(f, v) {
-        const m = motion(f.dt, f.sync.bpm, +v.drop, +v.kick, +v.snare, +v.bass, +v.hats, f.maskDt, size ? 1 : masks.duration)
+      draw(f, v, _src, s) {
+        const m = motion(f.dt, f.sync.bpm, +v.drop, +v.kick, +v.snare, +v.bass, +v.hats,
+          f.maskDt, size ? 1 : masks.duration, size || s?.energy === undefined ? undefined : frameMusic(f, s))
         const opacity = 1 - m.shutter
         const shutter = size ? opacity : masks.draw(wall(opacity), f.maskPaid).opacity
         out({
