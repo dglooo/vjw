@@ -2196,6 +2196,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/negative-type', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:black-box', name: 'Black Box', star: false,
+    layers: [{ gen: { ref: 'native/black-box', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:negative-strings', name: 'Negative Type · Strings', star: false,
     layers: [{ gen: { ref: 'native/negative-type', values: { style: 1 }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

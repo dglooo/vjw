@@ -1,0 +1,171 @@
+#version 300 es
+// Black Box · original VeeJay Wizard. A pinhole camera and five rigid solids.
+precision highp float;
+uniform vec4 uView, uBody[5], uSpin[5], uXf;
+uniform vec2 uRes, uTaps;
+uniform float uOpen, uDrift, uSpark, uDust, uCrop;
+uniform sampler2D uNoise, uPlate;
+uniform highp sampler2DArray uFilm;
+uniform bool uLive;
+out vec4 outColor;
+
+const vec3 red = vec3(1., .024, .041);
+const vec3 silver = vec3(.983, .975, 1.);
+vec2 grain(vec2 p) { return textureLod(uNoise, p / 256., 0.).rg; }
+float falloff(float x) { return 1. / (1. + x*x); }
+
+// Undo the roll, then the yaw. Intersections and material space share a basis.
+vec3 local(vec3 p, vec4 r) {
+  p.xy = vec2(dot(p.xy, r.zw), dot(p.yx, vec2(r.z, -r.w)));
+  p.xz = vec2(dot(p.xz, vec2(r.x, -r.y)), dot(p.zx, r.xy));
+  return p;
+}
+
+// Oxide mottling, a coarse vertical mill finish, patches of crosswise
+// abrasion and fine bright cuts. All stay registered through the split.
+vec3 graphite(vec2 p) {
+  vec2 oxide = grain(p*3.7);
+  vec2 mottle = grain(p*11. + oxide*.35);
+  vec2 grit = grain(p*149.);
+  vec2 fleck = grain(p*486.);
+  vec2 mill = grain(vec2(p.x + .011*p.y, p.y*.041)*257.);
+  vec2 score = grain(vec2(p.x*.065, p.y - .019*p.x + .001*mottle.y)*355.);
+  float worn = smoothstep(.31,.83,.52*mottle.x + .48*oxide.y);
+  float scratch = smoothstep(.75,.97,score.x) * (.25 + .75*mottle.y)
+                + smoothstep(.81,.98,mill.y) * grit.y;
+  float albedo = .16 + .31*oxide.x + .23*mottle.y + .22*mill.x + .23*grit.x
+               + .33*fleck.x + .27*worn + .49*scratch;
+  float chip = smoothstep(.52,.94, .45*fleck.y + .32*grit.y + .23*mill.y);
+  return vec3(albedo, chip, scratch);
+}
+
+vec3 portrait(vec2 uv, vec3 n, float edge, float px, vec3 wear) {
+  // Adjacent sides read "now", half a beat ago and one beat ago.
+  vec3 rgb;
+  if (uLive) {
+    vec2 st = ((uv-.5)/uCrop + .5) * uXf.xy + uXf.zw;
+    if (abs(n.x) > .5) rgb = textureLod(uPlate, st, 0.).rgb;
+    else rgb = textureLod(uFilm, vec3(st, n.z < -.5 ? uTaps.y : uTaps.x), 0.).rgb;
+  } else {
+    vec2 crop = (uv-.5)*vec2(.913,.97) + vec2(.506,.498);
+    crop.x = .5*(crop.x + abs(n.z));
+    float lod = log2(max(1., px * float(textureSize(uPlate, 0).y) * .86));
+    rgb = textureLod(uPlate, crop, lod).rgb;
+  }
+  float light = dot(rgb, vec3(.2126,.7152,.0722));
+  float scan = sin(uv.y * 790.) * smoothstep(0., 280., 1./px - 160.);
+  float ink = .035 + .895*light + .052*scan*light + .056*(wear.x-1.);
+  ink *= mix(.91,1.,abs(n.x)) * (.88 + .12*smoothstep(0.,.07,edge));
+  ink += (.39 + .12*wear.y) * falloff(edge / (.001 + .42*px));
+  return ink*silver + red * (.075*falloff((uv.y-1.)*8.) + .036*wear.z);
+}
+
+vec3 surface(vec3 p, vec3 n, int i, float px) {
+  float h = uBody[i].w, w = i == 4 ? h : 1.;
+  vec2 st = vec2(n.z*p.x - n.x*p.z, p.y);
+  if (abs(n.y) > .5) {
+    vec2 uv = p.xz / w;
+    float edge = 1. - max(abs(uv.x),abs(uv.y));
+    vec3 wear = graphite(p.xz);
+    float level = .17 + .54*falloff((uv.x+.54)*4.) + .32*falloff((uv.y-.52)*5.);
+    level *= (.22 + .78*falloff((uv.x-uv.y+.65)*1.7));
+    level += .3*falloff(edge*16.) + .3*wear.z;
+    float bounce = level * (.68*wear.x+.35*wear.y) * (.96+.23*uSpark);
+    return .018 * silver * wear.x + uOpen * (red * bounce + vec3(.28,.14,.11)*max(0.,bounce-.59));
+  }
+  vec2 rim = vec2(w,h)-abs(st);
+  float edge = max(0.,min(rim.x, rim.y));
+  const float level[5] = float[5](.785, .325, -.17, -.71, 0.);
+  vec2 uv = st + vec2(n.z*2.,level[i]);
+  vec3 wear = graphite(uv);
+  if (i == 4) return portrait(.5 + st*vec2(.5,-.5)/w, n, edge, px, wear);
+
+  // A softbox skims the upper edge. The wider feather catches worn corners.
+  float key = falloff((st.x - (.27 + .26*n.z) + .24*(1.-uv.y))*1.72);
+  float sheen = key * falloff((uv.y - .88)*2.7) * (.18 + .08*abs(n.x));
+  float top = smoothstep(.12,1.,uv.y);
+  float side = .029 + .042*top + .015*abs(n.x) + sheen;
+  float chips = wear.y*wear.y * (.06 + .19*top + .17*key);
+  float polished = .17 + .65*top + .43*wear.y + .41*wear.z;
+  float bevel = falloff(rim.x/(.0019+.46*px)) * polished;
+  float crown = i == 0 ? p.y : (i == 3 ? -p.y : -1.);
+  if (crown > 0.) bevel += falloff(rim.y/(.0018+.4*px)) * polished;
+  float groove = smoothstep(.0007, .0028+.28*px, rim.y);
+  float lip = .088*falloff((rim.y-.005)/(.001+.26*px)) * max(0.,sign(p.y));
+  vec3 c = silver * ((side*wear.x + chips)*groove + bevel + lip);
+  if (i == 1 || i == 2) {
+    float d = h + (i == 1 ? p.y : -p.y);
+    float white = 1.-smoothstep(.0014,.0028+.6*px,d);
+    float flare = .38*falloff(d*100.) + .14*falloff(d*14.)*wear.x;
+    float spark = .92 + .19*uSpark + .2*falloff(rim.x*9.);
+    c += (1.-uOpen) * spark * (red*(white+flare) + vec3(.45,.29,.31)*white);
+  }
+  float cut = falloff(rim.y*64.) * (.47 + .25*wear.y) + .083*falloff(rim.y*6.);
+  c += red * uOpen * (cut + .082*falloff(rim.x*8.)) * wear.x;
+  return c;
+}
+
+// Floating graphite shavings. Grid space moves with the cloud, so no
+// particle pops when its path crosses a cell boundary.
+float dust(vec2 p, float grid, float depth) {
+  float zoom = 1. + depth*uOpen;
+  vec2 q = (p/zoom - uDrift*depth*vec2(.019,.027))*grid;
+  vec2 cell = floor(q);
+  vec2 seed = grain(cell + .5);
+  vec2 r = fract(q) - .15 - .7*seed;
+  vec2 scatter = grain(cell.yx + vec2(41.5,12.5));
+  r.y += r.x*(scatter.x-.5)*1.42;
+  r.x *= .51 + .68*scatter.x;
+  float px = grid / (zoom*uRes.y);
+  float d = length(r);
+  float size = px*.39 + (.017+.018*depth)*scatter.y;
+  float cover = 1. - smoothstep(max(0.,size-.45*px),size+.42*px,d);
+  return cover*(.15+.72*scatter.y)*smoothstep(.49,.97,seed.x);
+}
+
+vec3 chamber(vec2 p) {
+  float ray = p.y - p.x*.525 + .032;
+  vec2 mist = grain(23.*vec2(p.x,ray) - .18*uDrift);
+  float band = falloff((ray+.064*(mist.x-.5))*9.);
+  float streak = p.y - .068 + .156*abs(p.x);
+  float beam = .12*falloff(streak*197.) + .055*falloff(streak*25.);
+  float haze = .017*band*(.54+.78*mist.y) + .003;
+  float smoke = .08 * falloff((length(p)-.46)*6.) + .11*falloff((p.y+.06)*5.);
+  float motes = dust(p,78.,.14) + dust(p+1.72,43.,.32);
+  vec3 lum = mix(silver, vec3(1.,.42,.33), uOpen);
+  vec3 c = silver*haze + red * mix(beam*falloff((abs(p.x)-.37)*6.), smoke*(.48+.64*mist.y), uOpen);
+  return c + uDust * lum * motes * (.074 + band*.78 + .56*uOpen);
+}
+
+void main() {
+  vec2 screen = (gl_FragCoord.xy - .5*uRes) / min(uRes.y, uRes.x*.93);
+  vec2 q = (screen + vec2(0.,.032+.014*uOpen)) / uView.y;
+  vec3 origin = uView.x * vec3(0.,-uView.z,uView.w);
+  vec3 ray = vec3(q.x, uView.z + uView.w*q.y, -uView.w + uView.z*q.y);
+  float best = 100.;
+  int hit = -1;
+  vec3 point = vec3(0.), normal = vec3(0.);
+  for (int i = 0; i < 5; ++i) {
+    vec3 ro = local(origin-uBody[i].xyz,uSpin[i]);
+    vec3 rd = local(ray,uSpin[i]);
+    vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
+    float w = i == 4 ? uBody[i].w : 1.;
+    vec3 e = abs(inv)*vec3(w,uBody[i].w,w);
+    vec3 a = -ro*inv - e, b = -ro*inv + e;
+    float nearT = max(a.x,max(a.y,a.z));
+    if (nearT > 0. && nearT < best && nearT <= min(b.x,min(b.y,b.z))) {
+      best = nearT;
+      hit = i;
+      point = ro + rd*best;
+      normal = -sign(rd)*step(vec3(best),a);
+    }
+  }
+  float px = best/(uView.y*min(uRes.y,uRes.x*.93));
+  vec3 c = hit < 0 ? chamber(screen) : surface(point,normal,hit,px);
+  if (best > 2.55) {
+    float mote = dust(screen-.75,18.,.71);
+    float proximity = falloff((screen.y-.055+.14*abs(screen.x))*19.);
+    c += uDust * mote * (.038+.23*proximity+.48*uOpen) * mix(silver,red,max(proximity,uOpen));
+  }
+  outColor = vec4(max(c,vec3(0.)),1.);
+}
