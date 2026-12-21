@@ -24,7 +24,7 @@ export const negativeType: NativeDef = {
   tags: ['text', 'camera', 'portrait', 'type'],
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
-    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5, 6, 7, 8], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose', 'Табличка', 'Красная', 'Взгляд'], default: 0, bindable: false },
+    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose', 'Табличка', 'Красная', 'Взгляд', 'Пульс'], default: 0, bindable: false },
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
@@ -44,7 +44,8 @@ export const negativeType: NativeDef = {
     const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
     const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
     const ink = gl.createTexture()
-    let seed = 9311, spark = 0, clock = 0, rows = 1
+    let seed = 9311, spark = 0, clock = 0
+    let poster = { rows: 1, pulse: false }
     const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
     const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
     let printed: string | undefined, printedStyle = 0
@@ -57,13 +58,14 @@ export const negativeType: NativeDef = {
           : swap(time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const graphic = !!v.style
-        clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats) * (graphic ? +v.rate : 1)
+        const kick = v.style === 9 ? (s?.kick ?? 0) * reveal : 0
+        clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats + .7 * kick) * (graphic ? +v.rate : 1)
         const live = !graphic && !size && cam.live && cam.video && !cam.error && cam.w > 0 && cam.h > 0
         const keep = glState(gl, state)
         if (printed !== String(v.text ?? '') || +v.style !== printedStyle) {
           printed = String(v.text ?? '')
           printedStyle = +v.style
-          rows = printPoster(canvas, printed, printedStyle)
+          poster = printPoster(canvas, printed, printedStyle)
           gl.activeTexture(gl.TEXTURE0)
           gl.bindTexture(gl.TEXTURE_2D, ink)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
@@ -73,7 +75,7 @@ export const negativeType: NativeDef = {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
-        const portrait = v.style === 7 || v.style === 8 ? 3 : v.style === 5 ? 2 : v.portrait === 1 ? 1 : 0
+        const portrait = v.style === 7 || v.style === 8 || v.style === 9 ? 3 : v.style === 5 ? 2 : v.portrait === 1 ? 1 : 0
         if (portrait === 3 && !photos[portrait]) {
           photos[portrait] = new Image()
           photos[portrait].src = redFaceURL
@@ -87,8 +89,9 @@ export const negativeType: NativeDef = {
         draw({
           uSwing: v.style === 6 ? swing(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, 0, +v.reveal) : 0,
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
+          uKick: kick, uHeadline: poster.pulse,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
-          uNoise: noise, uInk: ink, uRows: rows, uStyle: v.style, uRedline: v.redline,
+          uNoise: noise, uInk: ink, uRows: poster.rows, uStyle: v.style, uRedline: v.redline,
         })
         restore(gl, keep)
       },
