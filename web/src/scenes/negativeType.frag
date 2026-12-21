@@ -116,6 +116,39 @@ vec3 shutters(vec2 p) {
   return mix(vec3(1.,.33+.05*uSpark,.012),print,smoothstep(-.6,.6,edge));
 }
 
+// Each printed row moves as one plate. The black band's frame closes as the
+// white band pulls away, with the same stroke weight at either stage aspect.
+vec3 advisory(vec2 p) {
+  float s = uSwap, t = uTravel;
+  float kick = .78*uBass+.15*uSpark+.035*(1.+sin(2.1*t));
+  float recoil = 4.*s*(1.-s);
+  float unit = min(1.,2./uRows);
+  float gap = unit*(s*(.117+.017*sin(1.8*t)+.013*kick)+.036*recoil);
+  float pitch = (.89+.045*kick-.02*s+gap)/uRows;
+  float row = clamp(floor((p.y-.5)/pitch+.5*uRows),0.,uRows-1.);
+  float inverseBand = mod(row,2.), side = 2.*inverseBand-1.;
+  float slide = s*(.045+.008*sin(1.2*t))+.013*recoil;
+  float width = .933+.03*kick-.107*s-.03*recoil;
+  vec2 centre = .5+vec2(side*slide,(row+.5-.5*uRows)*pitch);
+  float tilt = side*unit*(s*(.065+.013*sin(1.65*t))+.016*recoil)*uRes.y/uRes.x;
+  mat2 turn = mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
+  vec2 q = turn*((p-centre)*uRes);
+  vec2 box = .5*vec2(width,pitch-gap)*uRes;
+  float rim = .022*uRes.y*unit;
+
+  vec2 letter = q-vec2(0.,.5*rim*(1.-s)*(1.-inverseBand));
+  vec2 extent = box-vec2(1.92,1.75)*rim;
+  vec2 texel = .5*vec2(1.,1./uRows)/extent;
+  vec2 uv = vec2(.5,(row+.5)/uRows)+letter*texel;
+  float ink = textureGrad(uInk,uv,turn[0]*texel,turn[1]*texel).a;
+  if (any(greaterThan(abs(letter),extent))) ink = 0.;
+
+  float edge = min(box.x-abs(q.x),box.y-abs(q.y));
+  float frame = min(min(box.x-abs(q.x),box.y+q.y)-rim,box.y-q.y-s*rim);
+  float plate = mix(1.,ink,smoothstep(-.6,.6,frame));
+  return vec3(.009+.95*smoothstep(-.6,.6,edge)*mix(plate,1.-ink,inverseBand));
+}
+
 // Integer screen pitch keeps the grooves sharp as the text compresses on a drop.
 vec3 redRibs(float y) {
   float pitch = max(5.,round(uRes.y/100.));
@@ -136,6 +169,10 @@ void main() {
   }
   if (uStyle == 2) {
     outColor = vec4(shutters(p),1.);
+    return;
+  }
+  if (uStyle == 3) {
+    outColor = vec4(advisory(p),1.);
     return;
   }
   float t = uTravel, s = uSwap;

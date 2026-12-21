@@ -45,6 +45,31 @@ const poster: typeof cuts = {
   ]],
 }
 
+// A tighter cut for the two warning bands. Match the existing 940-unit Cyrillic poster.
+const advisory: typeof cuts = {
+  ...poster,
+  PARENTAL: [224, [
+    'M6 0H72Q119 0 119 49V93Q119 140 76 140H50V224H6ZM50 42V99H63Q75 99 75 86V55Q75 42 63 42Z',
+    'M106 224L140 0H202L234 224H188L184 184H155L151 224ZM159 143H180L170 49Z',
+    'M242 0H306Q354 0 354 48V87Q354 113 335 124L362 224H315L294 139H286V224H242ZM286 42V100H296Q310 100 310 85V56Q310 42 296 42Z',
+    'M369 0H464V43H413V88H459V130H413V181H464V224H369Z',
+    'M474 224V0H517L557 106V0H596V224H553L513 119V224Z',
+    'M605 0H720V45H685V224H641V45H605Z',
+    'M700 224L737 0H797L831 224H785L780 184H749L745 224ZM754 143H776L765 49Z',
+    'M839 0H884V180H934V224H839Z',
+  ]],
+  ADVISORY: [224, [
+    'M6 224L40 0H104L137 224H91L86 184H56L52 224ZM61 143H82L72 49Z',
+    'M145 0H207Q260 0 260 58V166Q260 224 207 224H145ZM189 42V182H200Q215 182 215 162V62Q215 42 200 42Z',
+    'M264 0H311L330 157L348 0H394L358 224H301Z',
+    'M400 0H445V224H400Z',
+    'M455 151H498V168Q498 185 512 185Q526 185 526 169V164Q526 151 513 142L478 118Q455 102 455 72V52Q455 0 512 0Q568 0 568 54V73H525V56Q525 40 512 40Q499 40 499 56V60Q499 73 512 82L548 107Q570 122 570 152V172Q570 224 512 224Q455 224 455 171Z',
+    'M579 59Q579 0 638 0Q698 0 698 59V165Q698 224 638 224Q579 224 579 165ZM624 57V167Q624 183 638 183Q653 183 653 167V57Q653 41 638 41Q624 41 624 57Z',
+    'M708 0H772Q820 0 820 48V87Q820 113 801 124L828 224H781L760 139H752V224H708ZM752 42V100H762Q776 100 776 85V56Q776 42 762 42Z',
+    'M813 0H860L874 81L889 0H935L897 139V224H851V139Z',
+  ]],
+}
+
 export function posterLines(text: string) {
   const phrase = text.slice(0, TEXT_MAX).normalize('NFC').trim().replace(/\s+/g, ' ').toUpperCase()
   const words = phrase.split(' ')
@@ -53,9 +78,10 @@ export function posterLines(text: string) {
 
 // Rebuild only on edit. The blank gutter between rows lets the shader move
 // their baselines independently without leaking ink from a neighbouring line.
-export function printPoster(canvas: OffscreenCanvas, text: string, graphic: boolean) {
+export function printPoster(canvas: OffscreenCanvas, text: string, style: number) {
   const ctx = canvas.getContext('2d')!
   const rows = posterLines(text)
+  const marks = style === 3 ? advisory : style ? poster : cuts
   const w = canvas.width, h = canvas.height / rows.length
   ctx.resetTransform()
   ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -65,9 +91,9 @@ export function printPoster(canvas: OffscreenCanvas, text: string, graphic: bool
   rows.forEach((row, i) => {
     if (!row) return
     const top = h * (i + .01)
-    const mark = (graphic ? poster : cuts)[row]
+    const mark = marks[row]
     if (mark) {
-      ctx.setTransform(w / (graphic ? 940 : 1182), 0, 0, .98 * h / mark[0], 0, top)
+      ctx.setTransform(w / (style ? 940 : 1182), 0, 0, .98 * h / mark[0], 0, top)
       for (const path of mark[1]) ctx.fill(new Path2D(path), 'evenodd')
       return
     }

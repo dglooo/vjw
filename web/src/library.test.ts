@@ -9,6 +9,7 @@ import { finish } from './gl/finish'
 import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
+import { posterLines } from './scenes/negativeLettering'
 import { type Composition } from './composition'
 import { compositionCue, type Cue, duplicateCue, importSets, setFile } from './setlist'
 import { chainState, frame, type LookValues } from './vs3/chain'
@@ -512,6 +513,21 @@ test.each([
   expect(GROUPS.camera(back)).toBe(true)
   const saved = back.layers[0].gen
   expect({ ...defaults(catalog.get(saved.ref)!), ...saved.values }).toMatchObject({ style: 0, portrait, redline, text: 'НИЗКИЕ ЧАСТОТЫ' })
+})
+
+test('PARENTAL ADVISORY keeps both bands and stays out of camera shows after a Cyrillic edit', async () => {
+  const b = browser()
+  const lib = await loaded(b)
+  const copy = parseScene(lib.get('builtin:parental-advisory'))
+  const gen = copy.layers[0].gen
+  expect(posterLines(String(gen.values?.text))).toEqual(['PARENTAL', 'ADVISORY'])
+  gen.values = { ...gen.values, text: 'АТЛЕТИКА ЗВУКА' }
+  await lib.put({ ...copy, id: 'u-label' })
+  const saved = (await loaded(b)).get('u-label')!
+  expect(GROUPS.camera(saved)).toBe(false)
+  const { values } = saved.layers[0].gen
+  expect(values?.style).toBe(3)
+  expect(posterLines(String(values?.text))).toEqual(['АТЛЕТИКА', 'ЗВУКА'])
 })
 
 test('a saved Negative Type copy enters the camera group only in Portrait style', () => {
