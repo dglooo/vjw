@@ -7,8 +7,7 @@ import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
 import { alterTurn } from './alterEgoMotion'
-import { smooth } from './flight'
-import { irisCoreBind, irisDischarge, irisPortrait } from './irisCoreMotion'
+import { irisCharge, irisCoreBind, irisDischarge, irisPortrait } from './irisCoreMotion'
 import fs from './irisCore.frag?raw'
 import photoURL from './irisCore.png'
 
@@ -35,7 +34,7 @@ export const irisCore: NativeDef = {
     const photo = image
     const draw = fullscreenProgram(fs), dive = alterTurn(), portrait = irisPortrait(), discharge = irisDischarge()
     const release = users.use(!size)
-    let seed = 741, spark = 0
+    let seed = 741, spark = 0, engaged = 0
     const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
     const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
     let plate: WebGLTexture | undefined
@@ -43,7 +42,7 @@ export const irisCore: NativeDef = {
       draw(f, v) {
         const dt = f.maskDt ?? f.dt
         const reveal = dive(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
-        const engaged = smooth((reveal - .65) / .32)
+        engaged = irisCharge(engaged, reveal)
         const pulse = discharge(dt, +v.kick, +v.snare)
         spark = heatStep(spark, +v.snare, dt)
         const live = !size && cam.live && cam.video && !cam.error && cam.w && cam.h

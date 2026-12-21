@@ -1,6 +1,17 @@
 import { expect, test } from 'vitest'
-import { irisDischarge, irisPortrait } from './irisCoreMotion'
+import { irisCharge, irisDischarge, irisPortrait } from './irisCoreMotion'
 import type { MaskStats } from '../camera/smooth'
+
+test('only a complete dive keeps the bolts active through pullback and at rest', () => {
+  const partial = irisCharge(0, .81)
+  expect(partial).toBeCloseTo(.5)
+  expect(irisCharge(partial, 0)).toBe(0)
+  let charge = irisCharge(partial, 1)
+  for (const reveal of [.8, .5, .2, 0, 0]) {
+    charge = irisCharge(charge, reveal)
+    expect(charge).toBe(1)
+  }
+})
 
 test('a kick drives a stroke and rebound, then settles even on a held level', () => {
   const step = irisDischarge()

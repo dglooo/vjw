@@ -1,11 +1,16 @@
 import type { MaskStats } from '../camera/smooth'
 import { heatStep } from '../gl/post'
 import { alterEgoBind } from './alterEgoMotion'
-import { firstLightBind } from './flight'
+import { firstLightBind, smooth } from './flight'
 
 export const irisCoreBind = {
   ...alterEgoBind,
   kick: { ...firstLightBind.swell, attack: 0, release: 0 },
+}
+
+// Keep the opening eye quiet until a full dive connects it to the live drums.
+export function irisCharge(previous: number, reveal: number) {
+  return previous >= 1 ? 1 : smooth((reveal - .65) / .32)
 }
 
 // Either drum resets the damped stroke. Only an admitted ⚡ snare can ignite it.
