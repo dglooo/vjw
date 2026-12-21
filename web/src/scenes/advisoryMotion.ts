@@ -12,7 +12,8 @@ export function advisoryFlip() {
       age += beats
       phase = Math.min(1, phase + beats * rate / 4)
     }
-    if (drop >= .5 && !high && age >= hold) {
+    // The swinging sign uses zero cooldown but must finish its current stroke.
+    if (drop >= .5 && !high && age >= hold && phase === 1) {
       age = 0
       phase = 0
     }

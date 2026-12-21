@@ -34,3 +34,17 @@ test('rate changes travel without moving the cooldown, and manual poses survive 
   expect(at(7, 0, 1)).toBe(1)
   expect(at(7.1)).toBe(0)
 })
+
+test('the two-sided sign rejects extra edges in flight and rearms immediately on return', () => {
+  const swing = advisoryFlip()
+  const at = (beat: number, drop: number, reveal = 0) => swing(beat / 2, 120, drop, 1, 0, reveal)
+  expect(at(0, 1)).toBe(0)
+  expect(at(1, 0)).toBeCloseTo(.5)
+  expect(at(2, 1)).toBe(1)
+  expect(at(3, 1)).toBeCloseTo(.5)
+  expect(at(4, 1)).toBe(0)
+  expect(at(5, 1)).toBe(0)
+  expect(at(5.25, 0, .5)).toBe(.5)
+  expect(at(5.5, 1)).toBe(0)
+  expect(at(6.5, 1)).toBeCloseTo(.5)
+})
