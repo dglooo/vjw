@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 The Choir integrated** b782ead. Gate-choir passed lint, types and 1,858 tests. show-choir p95 7.74 ms, 0 GL errors, no late warm frames, 20 dark heads moving on two.wav. Review the eye opening on the timed pass.
+- **2026-12-21 Iris Core started** iris (Astra high) on ef36a6f. Approved shot 04, photographed iris texture into a reactor with optional live matte, fallback DJ, gated accents, editable timing and reveal.
 - **2026-12-21 Alter Ego integrated** e0fe7a9. Gate-alter passed lint, types and 1,856 tests. show-alter Chrome with two.wav and optional synthetic camera, 960×540 p95 5.81/6.81 ms, no GL errors. No live drop in this short excerpt. Scripted drop film and frontal pose check to follow.
 - **2026-12-21 Capture** six_capture (Sol high) preparing one isolated browser and audio recorder in six-capture. Lead to test each new scene with an identical test drop and separate live detector log. Generated the iris and fallback portrait via built-in imagegen, sources and exact prompts in scratchpad/six/assets.
 - **2026-12-21 First two ready for lead** six/alter e0fe7a9 adds camera-optional Alter Ego, beat-latched turns and tests. six/choir b782ead reuses the ICT mesh with lids and eyeballs. Run gates then review movement, framing and music per branch.
@@ -41,10 +43,12 @@
 - **2026-12-21 Rework deeper** af7c85b Steel rotor assembly and bounded highlights. Second sample is unmodified V2 as reference. scratchpad/studio/rw-out-deeper warm billed p95 3.13/9.41 ms at 960×540. rw-check-deeper lint, types and 1850 tests green.
 - **2026-12-21 RW Fluid fix** rw_fluid 745df1e replaces ES 1.00-incompatible derivatives with analytic smoothing. Lead will run isolated Chrome before merge. Deeper in validation.
 - **2026-12-21 Rework flythrough** 790b39e Suspended towers and bridges with distant haze. Chrome stage visually verified, still trashed at user request. scratchpad/studio/rw-out-flythrough warm billed p95 2.85 ms at 960×540. rw-check-flythrough lint, types and 1850 tests green.
-- **2026-12-21 RW remaining checks** rw_fly 790b39e in integration. rw_deeper af7c85b ready. Fluid b55fb47 first real draw failed ES1 derivatives, merge aborted and sent to rw_fluid. rework_proof preparing an ignored live music reel harness. No more than two active.
-- **2026-12-21 Rework stars** 79b5218 Optional Galaxy mode lifts lit pixels from 1–13 to 3133+ of 3600. Text DJ still uses the old generator. Original trash flag kept. scratchpad/studio/rw-out-stars warm billed p95 3.01/2.65 ms at 960×540. rw-check-stars lint, types and 1850 tests green.
 
 ## TAIL
+
+- **2026-12-21 RW remaining checks** rw_fly 790b39e in integration. rw_deeper af7c85b ready. Fluid b55fb47 first real draw failed ES1 derivatives, merge aborted and sent to rw_fluid. rework_proof preparing an ignored live music reel harness. No more than two active.
+
+- **2026-12-21 Rework stars** 79b5218 Optional Galaxy mode lifts lit pixels from 1–13 to 3133+ of 3600. Text DJ still uses the old generator. Original trash flag kept. scratchpad/studio/rw-out-stars warm billed p95 3.01/2.65 ms at 960×540. rw-check-stars lint, types and 1850 tests green.
 
 - **2026-12-21 RW 25/29** All marked IDs outside trash integrated. Comparisons 01 to 08 sent. rw_fluid b55fb47 returns a two-eddy domain warp. rw_fly (Astra high) shaping architecture for Flythrough. Four also trashed remain in queue, do not untrash.
 
