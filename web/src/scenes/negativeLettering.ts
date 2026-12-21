@@ -76,12 +76,18 @@ export function posterLines(text: string) {
   return words.length === 2 && phrase.length <= 28 ? words : linesFor(phrase, 16 / 9)
 }
 
+// Limit the fastest motion to a fraction of the outer margin, even at full gain.
+export function reeseTremor(time: number, level: number, strength: number) {
+  const depth = Math.min(.006, .018 * level * strength)
+  return depth ? depth * (.68 * Math.sin(61 * time) + .32 * Math.sin(83 * time)) : 0
+}
+
 // Rebuild only on edit. The blank gutter between rows lets the shader move
 // their baselines independently without leaking ink from a neighbouring line.
 export function printPoster(canvas: OffscreenCanvas, text: string, style: number) {
   const ctx = canvas.getContext('2d')!
   const rows = posterLines(text)
-  const pulse = style === 9 && rows.join(' ') === headline
+  const pulse = (style === 9 || style === 10) && rows.join(' ') === headline
   const marks = style >= 3 ? advisory : style ? poster : cuts
   const w = canvas.width, h = canvas.height / rows.length
   ctx.resetTransform()

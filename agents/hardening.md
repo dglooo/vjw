@@ -9,6 +9,9 @@
 
 ## Ledger
 
+- 2026-12-22 Short Circuit 2.4. In scratchpad/six/show-tesla-new at 1280×720 with recording and a segmented video feed, billed p95 reached 26.03 ms, with 55 late frames in 3,232. Compare on the target iPhone or Osmo feed with capture off and on before promising a steady 60 Hz.
+- 2026-12-22 Live drop admission. On 01 micron3.wav around 197.82 s, two Return trials saw four occupied 100 ms bins and fired. A third saw five and rejected the same passage. See scratchpad/live-dec22/RUN.md §13. Repeat against the mix corpus with negative controls before changing the busy-break threshold. A sustained visual requires an admitted event.
+
 - 2026-12-22 Short Circuit 2.3. At 1280×720 with camera segmentation, scratchpad/six/show-tesla23 recorded 78 late frames in 577 and billed p95 of 33.90 ms while the suite was finishing. Repeating alone on the same mix and web tree (show-tesla23-solo) gave 0 late in 660, p95 19.74 ms with 993 model replies. Check physical hardware before assuming a 60 Hz budget per thoughts/spec_veejay_wizard.md §2.
 
 - 2026-12-22 Short Circuit 2.2. At 1280×720 with a recorded performer and live segmentation, billed p95 reached 23.75 ms (32 late frames) in scratchpad/six/show-tesla22-long. Test on a physical DJ camera with the target projector. Compare GPU matte cost against the same 2.2 preset without video before optimizing. See thoughts/spec_veejay_wizard.md §2.

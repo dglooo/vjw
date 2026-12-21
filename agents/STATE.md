@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Кач verified** 506ccaa +c1b9596 gate-sway lint, types, 1,919 tests, build and controls-sway exit 0. show-sway-test on m2-744-30 automatic Return +.271 s, billed p95 3.82 ms. Fixed baselines and no eyes after drop. Previous Пульс retained. Logged camera timing and detector variance in hardening.
 - **2026-12-22 Технокуб verified** f82fc0d +17d7ac9 gate-gridfix lint, types, 1,917 tests, build and controls-gridfix exit 0. show-techno-final REC @460.73 after 30 s preroll native +.372 s, p95 2.82 ms, flash peak 3, GL clean. Separate camera-free 81-bar generator.
 - **2026-12-22 Motion checks** Resumed six_capture for a separate scratch-only harness recording Red Shift cut width and Кач tremor with their live sources. No forced events. Artist catalog confirmed six earlier and four approved concepts, B-Side excluded.
 - **2026-12-22 Catalog repair** techno_cube 17d7ac9 preserves exclusive native/lasers mapping and checks Techno separately. Lead running gate-gridfix, controls-gridfix and show-techno-final.
@@ -42,9 +43,10 @@
 - **2026-12-22 Mono verified** c63c43a + d3e474f gate-mono lint, types, 1,907 tests, build, controls-mono, show-mono and show-mono480 exit 0. Micron 2 @480.89 with 30 s lead-in triggered natively at +.352 s, camera on, held at +18, assembled by +22 s. p95 5.16 ms, flash peak 3, GL clean.
 - **2026-12-22 Scope narrowed** music_masks resumed in acid-weave on scene/music-cutoff for Vector Rush, Acid Weave and Split Voltage. Exclude SLIT VISION I/II and unchanged older modes, including all four 3ce9e47 proposals. Ghost Circuit has no drop event. Use first Slit Vision commit 19e6d5f as the boundary for new original looks.
 - **2026-12-22 Waiting test** show-op198-a native and show-mono Return did not detect the target at Micron 3 197.82 s with a 30 s lead-in. Warm missed 0 frames on Mono, repeating the same input standalone. A harness exit of 0 is not a detection.
-- **2026-12-22 Gaze ready** negative_max 1170093 adds style 8 and builtin:atletika-band, with single sample and a fixed strip above two red rows. six_capture prepared the full-length operator-drop.mjs. Sweep in progress.
 
 ## TAIL
+
+- **2026-12-22 Gaze ready** negative_max 1170093 adds style 8 and builtin:atletika-band, with single sample and a fixed strip above two red rows. six_capture prepared the full-length operator-drop.mjs. Sweep in progress.
 
 - **2026-12-22 Operator scenario** User asks for the regular entry 30 s before multiple Micron drops. Camera test show-op480-a at c63c43a exited 0 on m2-480-30, native +.337 s, half open +.459, off +20.653, billed p95 19.23 ms. No pre-event. six_capture resumed Sol high to record the entire lead-in and verify the recent preset list.
 

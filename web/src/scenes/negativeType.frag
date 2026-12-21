@@ -4,7 +4,7 @@ precision highp float;
 uniform sampler2D uPlate, uInk, uNoise;
 uniform vec4 uXf;
 uniform vec2 uRes;
-uniform float uTravel, uSwap, uBass, uSpark, uRows, uSwing, uKick;
+uniform float uTravel, uSwap, uBass, uSpark, uRows, uSwing, uKick, uTremor;
 uniform int uStyle;
 uniform bool uReady, uLive, uRedline, uHeadline;
 out vec4 outColor;
@@ -228,7 +228,7 @@ vec3 advisory(vec2 p) {
 // Integer screen pitch keeps the grooves sharp as the text compresses on a drop.
 vec3 ribs(float y) {
   float pitch = max(5.,round(uRes.y/100.));
-  float f = fract(y*uRes.y/pitch+.16*uBass*(uStyle == 8 ? 1.-uSwap : 1.));
+  float f = fract(y*uRes.y/pitch+.16*uBass*(uStyle == 8 || uStyle == 10 ? 1.-uSwap : 1.));
   float aa = .55/pitch;
   float rib = 1.-smoothstep(.35-aa,.35+aa,abs(f-.5));
   float rim = 1.-smoothstep(.0,.18,abs(f-.29));
@@ -265,10 +265,34 @@ float pulseInk(vec2 uv, float dy) {
   return ink;
 }
 
+// Keep every scanline at its original height. Each letter leans a little later
+// than its neighbour. Extra tracking keeps the closest strokes apart.
+float swayInk(vec2 uv, float dy) {
+  float row = floor(uv.y*uRows);
+  float height = 1.-fract(uv.y*uRows);
+  float beat = min(1.,.74*uBass+.87*uKick);
+  float reach = uSwap*(.018+.029*height)*(.78+.22*beat);
+  float angle = 3.45*uTravel+2.55*row;
+  uv.x -= uSwap*uTremor*(1.-2.*mod(row,2.));
+  float count = row == 0. ? 8. : 5.;
+  float slot = floor((uv.x-reach*sin(angle))*count-.5);
+  float ink = 0.;
+  for (int i = 0; i < 2; i++) {
+    float offset = uHeadline ? slot+.5-.5*count : 0.;
+    float x = uv.x-reach*sin(angle-.075*offset)-.002*uSwap*offset;
+    vec4 mark = textureGrad(uInk,vec2(x,uv.y),vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y));
+    if (x >= 0. && x <= 1. && (!uHeadline || mod(slot,2.) == step(mark.r,mark.b))) ink = max(ink,mark.a);
+    if (!uHeadline) break;
+    slot += 1.;
+  }
+  return ink;
+}
+
 // Lift the headline first, then let the eyes open above it.
 vec3 rose(vec2 p) {
   bool gaze = uStyle == 8;
-  bool pulse = uStyle == 9;
+  bool sway = uStyle == 10 && uSwap > 0.;
+  bool pulse = uStyle == 9 || uStyle == 10;
   bool red = uStyle == 7 || gaze || pulse;
   float open = pulse ? 0. : gaze ? uSwap : smoothstep(.17,1.,uSwap);
   float bass = gaze ? uBass*(1.-open) : uBass;
@@ -297,9 +321,12 @@ vec3 rose(vec2 p) {
     float drift = gaze ? mix(.013,.004,open) : .013+.022*open;
     uv.x += (p.x-.5)*inset+drift*sin(1.38*uTravel);
   }
-  if (pulse) uv.x = mix(uv.x,.5+(p.x-.5)*(1.026-.012*uBass),uSwap);
-  float mask = pulse && uSwap > 0. ? pulseInk(uv,dy) : textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y)).a;
-  if (any(greaterThan(abs(uv-.5),vec2(.5))) || (lower ? y < cut : y > cut)) mask = 0.;
+  if (pulse) uv.x = mix(uv.x,.5+(p.x-.5)*(sway ? 1.132 : 1.026-.012*uBass),uSwap);
+  float mask;
+  if (sway) mask = swayInk(uv,dy);
+  else if (pulse && uSwap > 0.) mask = pulseInk(uv,dy);
+  else mask = textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y)).a;
+  if ((!sway && abs(uv.x-.5) > .5) || abs(y-.5) > .5 || (lower ? y < cut : y > cut)) mask = 0.;
   if (pulse && uSwap >= .32) return ribs(p.y)*mask;
 
   if (red) {
@@ -353,7 +380,7 @@ void main() {
     outColor = vec4(advisory(p),1.);
     return;
   }
-  if (uStyle == 5 || uStyle == 7 || uStyle == 8 || uStyle == 9) {
+  if (uStyle == 5 || uStyle == 7 || uStyle == 8 || uStyle == 9 || uStyle == 10) {
     outColor = vec4(rose(p),1.);
     return;
   }
