@@ -497,6 +497,18 @@ test('groups (user 2026-11-20): read off the nodes; every built-in in one, the c
   expect(of(newShader('void mainImage(out vec4 c, in vec2 p) {}'))).toEqual(['ours', 'mine'])
 })
 
+test('a saved Negative Type copy enters the camera group only in Portrait style', () => {
+  for (const [i, name] of ['strings', 'shutters'].entries()) {
+    const d = parseScene(BUILTIN.find(x => x.id === `builtin:negative-${name}`))
+    d.id = 'u-poster'
+    const gen = d.layers[0].gen
+    expect(gen).toMatchObject({ ref: 'native/negative-type', values: { style: i + 1 } })
+    expect(GROUPS.camera(d)).toBe(false)
+    gen.values = { style: 0, text: 'НИЗКИЕ ЧАСТОТЫ' }
+    expect(GROUPS.camera(d)).toBe(true)
+  }
+})
+
 test.each([
   { id: 'builtin:primitiv-logik', group: 'vs2', ref: 'syn/primitiv_logik_original' },
   { id: 'builtin:plus', group: 'vs2', ref: 'syn/PLUS_original' },

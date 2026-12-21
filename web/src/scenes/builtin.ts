@@ -2192,6 +2192,14 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/negative-type', bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:negative-strings', name: 'Negative Type · Strings', star: false,
+    layers: [{ gen: { ref: 'native/negative-type', values: { style: 1 }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:negative-shutters', name: 'Negative Type · Shutters', star: false,
+    layers: [{ gen: { ref: 'native/negative-type', values: { style: 2 }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,
     layers: [
       td('builtin:light-tunnel'),

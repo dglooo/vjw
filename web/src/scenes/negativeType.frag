@@ -5,6 +5,7 @@ uniform sampler2D uPlate, uInk, uNoise;
 uniform vec4 uXf;
 uniform vec2 uRes;
 uniform float uTravel, uSwap, uBass, uSpark, uRows;
+uniform int uStyle;
 uniform bool uReady, uLive;
 out vec4 outColor;
 
@@ -55,9 +56,77 @@ float wedges(vec2 p, float tear) {
   return smoothstep(-.0015,.0015,gap);
 }
 
+vec3 strings(vec2 p) {
+  float x = p.x, t = uTravel, s = uSwap;
+  float y = .5 + (p.y-.5)/.876;
+  // Low-pass coverage releases the wires in the counters and towards both ends.
+  float ink = textureLod(uInk, vec2(x,y), log2(float(textureSize(uInk,0).x)/32.)).a;
+  float loose = 1.-smoothstep(.08,.81,ink);
+  float side = 1.-smoothstep(.0,.16,min(x,1.-x));
+  float seam = 1.-smoothstep(.0,.24,abs(fract(y*uRows+.5)-.5));
+  float bow = cos(15.708*x)*cos(3.65*t+2.3*y) + .39*sin(25.133*x)*sin(3.*t-3.8*y);
+  float ripple = sin(34.*x+5.*y-2.1*t+.27*sin(12.*y+1.5*t));
+  y += (.0012+.004*uBass+s*(.013+.008*uBass))*bow;
+  y += (.004*loose+.004*seam+.028*side*side)*(1.+.20*s)*ripple;
+
+  // Each filament samples a fixed horizontal cut of the type even while it bends.
+  float count = max(uRows, floor(min(72.,uRes.y*.135)/uRows)*uRows);
+  float grid = y*count;
+  float line = floor(grid)+.5;
+  float level = line*uRows/count;
+  float local = (fract(level)-.5)*1.05;
+  vec2 uv = vec2(x,(floor(level)+.5+local)/uRows);
+  float strand = textureGrad(uInk, uv, vec2(1./uRes.x,0.), vec2(0.,1./uRes.y)).a;
+  strand *= step(abs(local),.5)*step(abs(y-.5),.5);
+  float d = abs(grid-line), aa = clamp(.55*fwidth(grid),.02,.24);
+  float core = 1.-smoothstep(.19-aa,.19+aa,d);
+  float halo = exp2(-20.*d*d);
+  // Integrate the narrow return thread across a pixel as it moves between rows.
+  float thread = clamp((.055+aa-d)/(2.*aa),0.,min(1.,.055/aa));
+  float fringe = max(side,.86*seam);
+  float bridge = (.115+.72*fringe)*(thread+.13*halo);
+  float glint = smoothstep(.42,.98,sin(2.37*line+11.*x-2.*t));
+  vec3 lime = vec3(.59,.96,.012);
+  vec3 fibre = mix(lime,vec3(.68,1.,.48),glint*uSpark);
+  vec3 colour = fibre*mix(bridge,.82*core+.23*halo,strand) + lime*.055*ink;
+  return colour * (1.-smoothstep(.48,.506,abs(y-.5)));
+}
+
+vec3 shutters(vec2 p) {
+  float travel = .005*sin(1.8*uTravel) + .006*uBass;
+  float left = .390-travel-.032*smoothstep(0.,.82,uSwap);
+  float right = .748+travel+.025*smoothstep(.18,1.,uSwap);
+  float shift = .005*sin(1.35*uTravel)-.009*uSwap;
+  float height = .906+.039*uSwap+.013*uBass;
+  float level = (.5+(p.y-.5-shift)/height)*uRows;
+  float local = (fract(level)-.5)*1.058;
+
+  // Move the type with the two shutters. Keep both baselines continuous across the cuts.
+  // The 940-unit wordmarks split at АТЛ | ЕТИ | КА and ЗВ | УК | А.
+  vec2 gaps = (uRows == 2. && level >= 1. ? vec2(382.,733.) : vec2(364.5,697.5))/940.;
+  float x = mix(gaps.x,gaps.y,(p.x-left)/(right-left));
+  if (p.x < left) x = p.x*gaps.x/left;
+  if (p.x > right) x = 1.-(1.-p.x)*(1.-gaps.y)/(1.-right);
+  vec2 uv = vec2(x,(floor(level)+.5+local)/uRows);
+  float mask = textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,1./(height*uRes.y))).a;
+  if (abs(local)>.5 || abs(uv.y-.5)>.5) mask = 0.;
+  float band = smoothstep(-.6,.6,min(p.x-left,right-p.x)*uRes.x);
+  vec3 print = mix(vec3(.009,.008,.012),vec3(.952,.943,.919),mix(mask,1.-mask,band));
+  float edge = abs(p.x-right)*uRes.x-max(1.,.0018*uRes.x);
+  return mix(vec3(1.,.33+.05*uSpark,.012),print,smoothstep(-.6,.6,edge));
+}
+
 void main() {
   vec2 p = gl_FragCoord.xy / uRes;
   p.y = 1. - p.y;
+  if (uStyle == 1) {
+    outColor = vec4(strings(p),1.);
+    return;
+  }
+  if (uStyle == 2) {
+    outColor = vec4(shutters(p),1.);
+    return;
+  }
   float t = uTravel, s = uSwap;
   float impact = 4.*s*(1.-s);
   float grain = field(gl_FragCoord.xy + floor(t*16.) * vec2(73., 41.)).x - .5;
