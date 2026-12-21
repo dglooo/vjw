@@ -360,8 +360,15 @@ test('T-PT10 a points scene (a toy reading hands, a pinchL binding) sits out unl
   for (const id of POINTS) expect(lib.slot(id, false, false)).toBeTypeOf('number') // director.cut opens it in its place
 })
 
-test('T-PT-LIB no built-in scene needs the camera points', () => {
-  expect(BUILTIN.filter(needsPoints).map((d) => d.id)).toEqual([])
+test('T-PT-LIB only The Choir requires points in rotation, manual preview stays available', async () => {
+  const id = 'builtin:the-choir'
+  expect(BUILTIN.filter(needsPoints).map((d) => d.id)).toEqual([id])
+  const lib = await loaded()
+  lib.setGroup('camera')
+  expect(lib.playlist(true, false)).not.toContain(id)
+  expect(lib.playlist(false, true)).not.toContain(id)
+  expect(lib.playlist(true, true)).toContain(id)
+  expect(lib.slot(id, false, false)).toBeTypeOf('number')
 })
 
 test('P-TOY1 scripts/points-toy.json (the runner\'s and the S7 check\'s scene): Import takes it; a points scene whose passes read the hands and the face', async () => {
@@ -474,7 +481,7 @@ test('the list and the playlist (user 2026-11-19): one order by name; All plays 
 
 test('groups (user 2026-11-20): read off the nodes; every built-in in one, the camera scenes also in ours', () => {
   const of = (d: SceneDoc) => Object.entries(GROUPS).filter(([, f]) => f(d)).map(([g]) => g)
-  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:negative-type', 'builtin:show-frame-cam', 'builtin:emerald-gate']
+  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:the-choir', 'builtin:iris-core', 'builtin:negative-type', 'builtin:show-frame-cam', 'builtin:emerald-gate']
   const MILK = MILK_SCENES.map((d) => d.id) // not by id: builtin:milk-honey-smoke-bile is a synScene
   for (const d of BUILTIN) {
     const id = d.id
@@ -550,7 +557,7 @@ test('a group lists and plays all its scenes, starred or not, less the trash; th
   await lib.put(scene('u-1')) // unstarred, still plays in its group
   expect(lib.playlist()).toEqual(['u-1'])
   lib.setGroup('camera') // Dead Signal, Slit Vision, Echo Skin, Alter Ego, Iris Core and Negative Type can also run autonomously.
-  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost']
+  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:the-choir']
   expect(lib.playlist(true)).toEqual(inOrder(lib, [...DJ, 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:negative-type', 'builtin:show-frame-cam', 'builtin:emerald-gate'])) // the show template and the done-criterion scene: unstarred, in their group
   expect(lib.playlist(false)).toEqual(inOrder(lib, ['builtin:dead-signal', 'builtin:echo-skin', 'builtin:slit-vision', 'builtin:alter-ego', 'builtin:iris-core', 'builtin:negative-type']))
   for (const bad of ['"all"', '"toString"', '"favourite"', '{ oops', '5']) {

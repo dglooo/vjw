@@ -1,6 +1,8 @@
 // The Choir · VeeJay Wizard. Existing ICT FaceKit crowd mesh, USC Institute
 // for Creative Technologies (MIT, public/vs3/visage/LICENSE.txt).
 import { bindFramebufferInfo, createFramebufferInfo, resizeFramebufferInfo, setUniforms } from 'twgl.js'
+import { cam, camPts, pts } from '../camera/camera'
+import * as users from '../camera/users'
 import { copy, program } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
@@ -43,9 +45,10 @@ const STATE = [...PASS_LIST, 'DEPTH_TEST', 'CULL_FACE', 'BLEND', 'VERTEX_ARRAY_B
 
 export const theChoir: NativeDef = {
   id: 'native/the-choir', name: 'The Choir', kind: 'generator', category: 'geometry',
-  tags: ['3d', 'sculpture', 'portrait'], credit: 'VeeJay Wizard · ICT FaceKit (MIT)',
+  tags: ['camera', 'face', '3d', 'sculpture', 'portrait'], credit: 'VeeJay Wizard · ICT FaceKit (MIT)',
   bind: choirBind, flash: ['drop'],
   inputs: [
+    { name: 'follow', label: 'head follow (camera)', type: 'float', min: 0, max: 1.5, default: 1, bindable: false },
     { name: 'rate', label: 'wave speed', type: 'float', min: 0, max: 3, default: 1 },
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12, bindable: false },
     { name: 'reveal', type: 'float', min: 0, max: 1, default: 0, bindable: false },
@@ -62,6 +65,7 @@ export const theChoir: NativeDef = {
     const attachments = [{ format: gl.RGBA }, { format: gl.DEPTH_COMPONENT24, samples: 1 }]
     const target = createFramebufferInfo(gl, attachments, 1, 1)
     const vao = gl.createVertexArray(), data = gl.createBuffer(), index = gl.createBuffer()
+    const release = users.usePoints(size ? 0 : users.FACE)
     let quant: number[] | undefined
     return {
       hidden: () => !head,
@@ -70,7 +74,10 @@ export const theChoir: NativeDef = {
         const keep = glState(gl, STATE)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING)
         const w = f.width, h = f.height
-        const pose = motion(f.maskDt ?? f.dt, f.dt, f.sync.bpm, +v.drop, +v.hold, +v.reveal, +v.rate, +v.hats, +v.bass)
+        const track = !size && cam.live && cam.video && cam.w > 0 && cam.h > 0 && !camPts.error && (users.need() & users.FACE)
+        const pose = motion(f.maskDt ?? f.dt, f.dt, f.sync.bpm, +v.drop, +v.hold, +v.reveal, +v.rate,
+          +v.hats, +v.bass, performance.now() / 1000,
+          track ? { face: pts.face, aspect: cam.w / cam.h, mirror: cam.xf[0] < 0, follow: +v.follow } : undefined)
         if (target.width !== w || target.height !== h) resizeFramebufferInfo(gl, target, attachments, w, h)
         bindFramebufferInfo(gl, target)
         gl.disable(gl.CULL_FACE)
@@ -96,8 +103,8 @@ export const theChoir: NativeDef = {
         }
         gl.useProgram(skin.program)
         setUniforms(skin, {
-          uQuant: quant, uAspect: w / h, uPhase: pose.phase, uBass: v.bass,
-          uTurn: pose.turn, uEyes: pose.eyes, uSphere: false, uTile: !!size,
+          uQuant: quant, uAspect: w / h, uPhase: pose.phase, uBass: v.bass, uHats: v.hats,
+          uHead: pose.head, uLift: pose.lift, uEyes: pose.eyes, uSphere: false, uTile: !!size,
         })
         gl.drawElementsInstanced(gl.TRIANGLES, head.indices.length, gl.UNSIGNED_SHORT, 0, 40)
         if (pose.eyes > 0) {
@@ -111,6 +118,7 @@ export const theChoir: NativeDef = {
         restore(gl, keep)
       },
       dispose() {
+        release()
         gl.deleteBuffer(data)
         gl.deleteBuffer(index)
         gl.deleteVertexArray(vao)
