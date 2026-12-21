@@ -228,7 +228,7 @@ vec3 advisory(vec2 p) {
 // Integer screen pitch keeps the grooves sharp as the text compresses on a drop.
 vec3 ribs(float y) {
   float pitch = max(5.,round(uRes.y/100.));
-  float f = fract(y*uRes.y/pitch+.16*uBass);
+  float f = fract(y*uRes.y/pitch+.16*uBass*(uStyle == 8 ? 1.-uSwap : 1.));
   float aa = .55/pitch;
   float rib = 1.-smoothstep(.35-aa,.35+aa,abs(f-.5));
   float rim = 1.-smoothstep(.0,.18,abs(f-.29));
@@ -242,34 +242,46 @@ vec3 ribs(float y) {
 
 // Lift the headline first, then let the eyes open above it.
 vec3 rose(vec2 p) {
-  bool red = uStyle == 7;
-  float open = smoothstep(.17,1.,uSwap);
+  bool gaze = uStyle == 8;
+  bool red = uStyle == 7 || gaze;
+  float open = gaze ? uSwap : smoothstep(.17,1.,uSwap);
+  float bass = gaze ? uBass*(1.-open) : uBass;
   float hop = (red ? .036 : .053)*sin(3.141593*smoothstep(0.,.55,uSwap));
   if (red) hop += .016*uBass;
-  float top = mix(.080,.282,open)-hop-.007*uBass-(red ? .018 : 0.);
-  float seam = mix(.514,.612,open);
+  if (gaze) hop = .016*bass+open*(.005*uBass+.002*sin(1.7*uTravel));
+  float top = mix(.080,gaze ? .360 : .282,open)-hop-.007*bass-(red ? .018 : 0.);
+  float seam = mix(.514,gaze ? .647 : .612,open);
   float upperEnd = seam-.010-hop, lowerStart = seam+.008;
-  float base = .955+.006*uBass;
+  float base = .955+.006*bass;
   float cut = uRows == 1. ? .5 : floor(.5*uRows)/uRows;
   if (uRows == 1.) upperEnd = lowerStart = seam = .5*(top+base);
   bool lower = p.y >= seam;
   float dy = lower ? (1.-cut)/(base-lowerStart) : cut/(upperEnd-top);
   float y = lower ? cut+(p.y-lowerStart)*dy : (p.y-top)*dy;
-  vec2 uv = vec2(.5+(p.x-.5)*(1.043-.010*uBass),y);
+  vec2 uv = vec2(.5+(p.x-.5)*(1.043-.010*bass),y);
   if (red && (!lower || uRows == 1.)) {
-    uv.x += (p.x-.5)*(.018+.032*open)+(.013+.022*open)*sin(1.38*uTravel);
+    float inset = gaze ? .018*(1.-open) : .018+.032*open;
+    float drift = gaze ? mix(.013,.004,open) : .013+.022*open;
+    uv.x += (p.x-.5)*inset+drift*sin(1.38*uTravel);
   }
   float mask = textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y)).a;
   if (any(greaterThan(abs(uv-.5),vec2(.5))) || (lower ? y < cut : y > cut)) mask = 0.;
 
   if (red) {
-    // One square print continues from the exposed eyes into the moving lettering.
+    // Lift the same image out of the cuts, keeping the pupils registered throughout.
     float eyes = mix(.286,.165,open)+(.008+.014*open)*sin(.95*uTravel);
+    if (gaze) eyes = mix(.286+.008*sin(.95*uTravel),.155,open);
     vec2 pos = vec2(.505,.312)+(p-vec2(.487,eyes))*(.936-.012*uBass)*(uRes/uRes.x);
     pos.x += .006*sin(.81*uTravel);
+    if (gaze) pos = mix(pos,vec2(.505,.317)+(p-vec2(.5,eyes))*.988*(uRes/uRes.x),open);
     float gray = uReady ? texture(uPlate,pos).r : .58;
     float lift = .15+.20*smoothstep(.26,.47,abs(p.x-.5));
     float printValue = mix(lift,.99,mix(gray,smoothstep(.015,.94,gray),.45));
+    if (gaze && !lower) {
+      float strip = smoothstep(0.,1.,(.155-abs(p.y-eyes))*uRes.y);
+      vec3 raised = mix(ribs(p.y)*mask,vec3(.015+.96*gray),strip);
+      return mix(vec3(mix(.006,printValue,mask)),raised,open);
+    }
     float aperture = open*(1.-smoothstep(top-.024,top+.006,p.y));
     float ground = mix(.006,.015+.96*gray,aperture);
     return lower ? ribs(p.y)*mask : vec3(mix(ground,printValue,mask));
@@ -305,7 +317,7 @@ void main() {
     outColor = vec4(advisory(p),1.);
     return;
   }
-  if (uStyle == 5 || uStyle == 7) {
+  if (uStyle == 5 || uStyle == 7 || uStyle == 8) {
     outColor = vec4(rose(p),1.);
     return;
   }
