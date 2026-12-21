@@ -77,8 +77,8 @@ float circleDist(vec2 p, float radius)
 
 float triangleDist(vec2 p, float radius)
 {
-    return max( abs(p).x * 0.866025 + 
-                p.y * 0.5, -p.y) 
+    return max( abs(p).x * 0.866025 +
+                p.y * 0.5, -p.y)
                 -radius * 0.5;
 }
 
@@ -92,7 +92,7 @@ float semiCircleDist(vec2 p, float radius, float angle, float width)
 {
     width /= 2.0;
     radius -= width;
-    return substract(pie(p, angle), 
+    return substract(pie(p, angle),
                      abs(circleDist(p, radius)) - width);
 }
 
@@ -127,7 +127,7 @@ float fuzzyShape(float dist, float fade){
 }
 
 float fuzzyStroke(float dist, float fade, float thickness){
-	float shape = 
+	float shape =
     smoothstep(0.0-thickness-fade*0.5, 0.0+fade*0.5, dist)-
     smoothstep(0.0-fade*0.5, 0.0+thickness+fade*0.5, dist);
 	return shape;
@@ -199,7 +199,7 @@ vec3 renderAllShapes(){
 
 
 vec3 contrast(vec3 x) {
-	return 1.0 / (1.0 + exp(-mix(4.5, 12.0, dispersion_contrast) * (x - 0.5)));    
+	return 1.0 / (1.0 + exp(-mix(4.5, 12.0, dispersion_contrast) * (x - 0.5)));
 }
 
 vec2 normz(vec2 x) {
@@ -212,7 +212,7 @@ vec2 normz(vec2 x) {
 	the response curves for each of the 3 cone types in the human eye.
 	The three functions for red, green, and blue have the same integral
     over [0, 1], which is 1/3.
-    Here are some other potential terms for the green weight that 
+    Here are some other potential terms for the green weight that
 	integrate to 1/3:
         2.0*(1-x)*x
         10.0*((1-x)*x)^2
@@ -248,7 +248,7 @@ vec3 sampleDisp(sampler2D mySamp, vec2 uv, vec2 dispNorm, float disp) {
         col += sw * texMirror(mySamp, uv + dispNorm * disp * wl).xyz;
         wl  += SD;
     }
-    
+
     // For a large enough number of samples,
     // the return below is equivalent to 3.0 * col * SD;
     return col / denom;
