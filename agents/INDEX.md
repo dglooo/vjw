@@ -2,6 +2,12 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
+- `agents/research/research_donor_world_physics.md` — WP S1 local stage, transport, donor physics, geometry and probe inventory. 2026-12-21.
+- `agents/audio-dsp/audio_world_physics.md` — WP S1 exact native, Return and visual cue semantics, transport and replay boundaries. 2026-12-21.
+- `agents/creative-director/creative_world_physics.md` — WP S2 split ring motion brief, two views and C1–C5. 2026-12-21.
+- `scratchpad/six/controls-atletika/summary.json` — Seven independent typography presets, edit and reveal checks. Music passes show-redline, show-advisory-feel and show-atletika. 2026-12-21.
+
 - `scratchpad/ideas-five-20261221/PROMPTS.md` — Five paired stage studies, revised Tesla coil design, Black Box portraits and Shadow cutouts with generation prompts, 2026-12-21.
 
 - `scratchpad/six/round5/PROMPT.md` — Silver, the main `web/src/scenes/negativeType.png` portrait. Separate from Noir, 2026-12-21.
