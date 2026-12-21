@@ -40,10 +40,12 @@ function expression({ shapes: s, expression: amount, face: { on } }: Tracking, b
   const muscle = (x: number, floor: number, gain: number) =>
     x > floor ? Math.min(1, (x - floor) * gain * amount) : 0
   const smile = muscle(s.smile, .055, 1.35), pucker = muscle(s.pucker, .09, 1.4)
-  // Bass accents a performed grimace only. Give a smile or a kiss priority.
-  const press = Math.max(muscle(s.frown, .025, 2.6), .56 * muscle(s.browDown, .09, 1.75))
-  const bassFace = press * (1 - smile) * (1 - pucker) * (.83 + .17 * bass)
-  return [on * muscle(s.mouth, .025, 1.55), on * smile, on * bassFace, on * pucker]
+  // A little lip tension belongs to the grimace. Identify a distinct kiss or
+  // smile before the amount slider can amplify that tension into another pose.
+  const priority = Math.max(smooth((s.pucker - .31) / .38), smooth((s.smile - .07) / .46))
+  const press = (1 - priority) * Math.max(muscle(s.frown, .025, 2.6), .56 * muscle(s.browDown, .09, 1.75))
+  const bassFace = press * (.83 + .17 * bass)
+  return [on * muscle(s.mouth, .025, 1.55), on * smile, on * bassFace, on * pucker * (1 - press)]
 }
 
 export function choirMotion() {

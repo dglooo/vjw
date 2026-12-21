@@ -93,6 +93,22 @@ it('lets bass strengthen a performed bass face while keeping the performer in co
   expect([...step(1)]).toEqual([0, 0, 0, 0])
 })
 
+it('keeps a pressed mouth broad through moderate lip tension and higher expression settings', () => {
+  const camera = track(0)
+  camera.shapes = { mouth: .035, smile: .025, frown: .56, browDown: .32, pucker: .29 }
+  let last = 0
+  for (const amount of [.5, 1, 1.5, 2]) {
+    camera.expression = amount
+    const [, , press, kiss] = choirMotion()(.016, 0, 120, 0, 8, 0, 0, 0, .6, 0, camera).muscles
+    expect(press).toBeGreaterThanOrEqual(last)
+    if (amount >= 1) {
+      expect(press).toBeGreaterThan(.9)
+      expect(kiss).toBe(0)
+    }
+    last = press
+  }
+})
+
 it('filters resting noise, scales pucker and releases all muscles on loss', () => {
   const frame = choirMotion()
   const camera = track(0)

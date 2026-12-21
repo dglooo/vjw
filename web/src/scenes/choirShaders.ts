@@ -46,13 +46,16 @@ void articulate(inout vec3 p, inout vec3 n, vec3 q, float mirror){
     p.z+=lips*(.105*purse-.068*side*smile);
     n.xy=rot(.63*lift*smoothstep(0.,.12,q.x))*n.xy;
     // Roll the broad lower lip over the upper lip, then carry the chin with it.
-    float squeeze=press*(1.-.86*uMuscles.x);
+    float squeeze=press*(1.-.86*smoothstep(.09,.88,uMuscles.x));
     float clampLip=squeeze*lips;
-    float chin=squeeze*front*(1.-smoothstep(.16,.46,q.x))*(1.-smoothstep(-.318,-.105,seam));
-    p.x+=clampLip*(.08*q.x+.03*mirror);
-    p.y+=clampLip*(.085-.018*side+.061*skew-.39*seam)+.096*chin;
-    p.z+=clampLip*(.147*(1.-smoothstep(-.075,.055,seam))-.014)+.092*chin;
-    n.yz=rot(-.29*clampLip*lower)*n.yz;
+    // Carry the low corner across the jaw so the skin stays continuous.
+    float cant=squeeze*front*(1.-smoothstep(.215,.516,q.x))*(1.-smoothstep(.035,.475,abs(seam)));
+    float chin=squeeze*front*(1.-smoothstep(.073,.32,q.x))*(1.-smoothstep(-.318,-.105,seam));
+    p.x+=clampLip*(.19*q.x+.041*mirror);
+    p.y+=clampLip*(.085-.13*seam)+cant*(.136*skew-.107*side)+.11*chin;
+    p.z+=clampLip*(.19*(1.-smoothstep(-.10,.024,seam))-.012)+.122*chin;
+    n.xy=rot(clampLip*(-.35-.56*mirror)*smoothstep(0.,.108,q.x))*n.xy;
+    n.yz=rot(-.24*clampLip*lower)*n.yz;
     // Occlude the inside of the actual mouth and polish just the outer lip.
     float arch=q.z+1.85*q.x*q.x;
     float rim=1.-smoothstep(.173,.246,q.x);
@@ -66,10 +69,10 @@ void articulate(inout vec3 p, inout vec3 n, vec3 q, float mirror){
     n.xy+=.56*cheek*rise;
     // The folded cheek lifts the adjacent nostril more than the opposite one.
     vec2 fold=(q.xy-vec2(.238,-.486))/vec2(.184,.174);
-    float curl=front*press*(.77+.29*skew)*exp(-dot(fold,fold));
+    float curl=front*press*(.72+.55*skew)*exp(-dot(fold,fold));
     float bridge=front*press*(1.-smoothstep(.035,.222,q.x))*(1.-smoothstep(.01,.185,abs(q.y+.462)));
-    p.yz+=vec2(.112,.065)*curl+vec2(.047,-.015)*bridge;
-    n.xy+=.62*vec2(fold.x*smoothstep(0.,.104,q.x),fold.y)*curl;
+    p.yz+=vec2(.127,.089)*curl+vec2(.063,-.019)*bridge;
+    n.xy+=.91*vec2(fold.x*smoothstep(0.,.104,q.x),fold.y)*curl;
     vec2 brow=(q.xy-vec2(.176,.073))/vec2(.205,.112);
     float knit=front*press*(.115+.178*skew)*exp(-dot(brow,brow))*smoothstep(-.092,.024,q.y);
     p.x-=.047*knit*smoothstep(0.,.142,q.x);
