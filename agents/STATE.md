@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Negative Type integrated** 9a2155a passed lint, types and 1,862 tests. show-negative2 p95 at 720p 4.16/5.33 ms portrait/synthetic camera. No GL errors. Both labels and the material swap legible after review.
+- **2026-12-21 False Flat and text review** flat b424560 uses 53 meridians and six frames with a manually scrubbable turn, ready for lead review. controls-type2 passes edited Cyrillic, portrait sampling and margins after the contrast fix.
+- **2026-12-21 Negative readability** 9a2155a adjusted only negativeType.frag for legible outer letter strokes, margins and portrait sampling. Manual trials of the first four on 7ee7921 passed all 12 poses at 4:3, no hardware. Next recheck Negative and integrate False Flat.
+- **2026-12-21 Controls** six_capture delivered controls.mjs. 4:3 controls-type passed manual 0, .5, 1 and НИЗКИЕ ЧАСТОТЫ. AUTO negative picked 18.352 and 44.885 s. Requested one shader adjustment from negative after checking outer contrast and edge smearing at half.
+- **2026-12-21 First Negative Type check** gate-negative and show-negative passed on f2be02b, 1,862 tests and no GL errors. The portrait shadow makes the outer А and З too dark for the venue. Lead to compare other text and adjust tonal floor. Sent corrected film 03-Pressure.
 - **2026-12-21 Pressure corrected** 5873f0b passed lint, types, 1,861 tests. Full-size check show-pressure2 smooth face and separated fingers, no GL issues, warm 5.58 ms p95. Negative Type f2be02b includes custom lettering for the two default words, system font for others. six_capture adding isolated silent controls and text checks at 4:3.
 - **2026-12-21 Pressure refinement and False Flat** 5873f0b smooths normals on the depth field and separates finger highlights. gate-pressure2 in progress. AUTO on 80db867 caught both drops at 18.347 and 44.880 s. flat (Astra high) starts approved 05 on 80db867, one triangle to a wire profile via camera orbit.
 - **2026-12-21 Pressure full-size review** pressure flagged quantized normals in the intact face. Lead confirmed on the original 1280×720 still, asked for smoother cheek and forehead reflections, clearer fingers and slightly less dense strands. Hold 03 film until retest.
@@ -38,13 +43,18 @@
 - **2026-12-21 User authorization** User explicitly asks for a Git push after completion, with server update reserved to owner. Push verified master to its configured upstream only, no deployment. Wireform gate 1,853 tests + build green but Chrome logged GL_INVALID_VALUE on the rework in the first paired run, verifying with reversed scenes.
 - **2026-12-21 Original 3 ready** original_wireform 943bfdb restored the exact old vertex shader and two independent program caches. Geometry helpers shared. Lead will verify both layouts in Chrome, then record the three originals.
 - **2026-12-21 Original 3/3** original_wireform (Astra high) restoring the pre-rework mesh, native registration, TD origin and manual built-in. PLUS passed all checks and kept its original snare mapping.
-- **2026-12-21 Restored plus** 91e87e4 Restore the original PLUS grid as a separate scene. Lead lint, typecheck and 1852 tests green. Chrome with two.wav at 960×540, original/rework billed p95 3.75/2.65 ms. See scratchpad/studio/restore/plus-{gate,music}.
-- **2026-12-21 Originals recorder ready** original_capture prepared studio-restore-capture/scratchpad/originals.mjs with fs.sync.beat and three slot checks. Lead to record after Wireform, confirm paced shapes visually.
-- **2026-12-21 Original 2 ready** original_plus 91e87e4. Historical PLUS GLSL matches after TITLE and trailing whitespace normalization. Added separate scene regression and exact two-variant VS2 count. Lead gate and live draw underway.
-- **2026-12-21 Originals capture** original_capture (Sol high) adapting the isolated ignored recorder to the three original IDs. Plan 4 bars PLUS, 8 PRIMITIV, 12 Wireform. Lead will run after the last integration. No changes to application playback.
-- **2026-12-21 Original 2/3** original_plus (Astra high) on restore/plus. PRIMITIV separate built-in now in master a554170, 6 s sample caught only circles. Verify full shape cycle after the beat grid locks.
 
 ## TAIL
+
+- **2026-12-21 Restored plus** 91e87e4 Restore the original PLUS grid as a separate scene. Lead lint, typecheck and 1852 tests green. Chrome with two.wav at 960×540, original/rework billed p95 3.75/2.65 ms. See scratchpad/studio/restore/plus-{gate,music}.
+
+- **2026-12-21 Originals recorder ready** original_capture prepared studio-restore-capture/scratchpad/originals.mjs with fs.sync.beat and three slot checks. Lead to record after Wireform, confirm paced shapes visually.
+
+- **2026-12-21 Original 2 ready** original_plus 91e87e4. Historical PLUS GLSL matches after TITLE and trailing whitespace normalization. Added separate scene regression and exact two-variant VS2 count. Lead gate and live draw underway.
+
+- **2026-12-21 Originals capture** original_capture (Sol high) adapting the isolated ignored recorder to the three original IDs. Plan 4 bars PLUS, 8 PRIMITIV, 12 Wireform. Lead will run after the last integration. No changes to application playback.
+
+- **2026-12-21 Original 2/3** original_plus (Astra high) on restore/plus. PRIMITIV separate built-in now in master a554170, 6 s sample caught only circles. Verify full shape cycle after the beat grid locks.
 
 - **2026-12-21 Restored primitiv-logik** e42b734 Add the original two-beat PRIMITIV_logik alongside the rework. Lead lint, typecheck and 1851 tests green. Chrome with two.wav at 960×540, original/rework billed p95 2.89/3.39 ms. See scratchpad/studio/restore/primitiv-{gate,music}-2.
 
