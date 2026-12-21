@@ -1,7 +1,7 @@
 #version 300 es
 // Pressure · VeeJay Wizard. Height in screen-heights, +z toward the audience.
 precision highp float;
-uniform sampler2D uFace;
+uniform highp sampler2D uFace;
 uniform vec2 uRes;
 uniform float uTime,uTear,uBass,uSnare;
 uniform bool uTile;
@@ -34,7 +34,7 @@ float finger(vec2 p,vec2 base,vec2 tip,float width,inout float folds){
   vec2 d=tip-base;
   float t=sat(dot(p-base,d)/dot(d,d));
   vec2 delta=p-base-d*t;
-  float r=width*(1.2-.25*t+.055*cos(t*14.));
+  float r=width*(1.14-.25*t+.055*cos(t*14.));
   float pressure=exp(-dot(delta,delta)/(r*r));
   vec2 q=p-tip;
   float l=length(q);
@@ -85,8 +85,7 @@ float strands(vec2 p,float seed,float rows){
   return thread*(.2+.96*r*r)*min(1.,.076/px);
 }
 
-vec3 wire(vec2 p,vec2 q,float scale,float z,float ao,float matte,float seam){
-  vec3 n=normalize(vec3(-dFdx(z),-dFdy(z),1./(scale*uRes.y)));
+vec3 wire(vec2 p,vec2 q,vec3 n,float z,float ao,float matte,float seam){
   float x=abs(q.x);
   float activeMask=matte*smoothstep(.40,.67,z)*(1.-smoothstep(.54,.71,x));
   float lift=z-.81+.2*sq(q.x);
@@ -105,7 +104,7 @@ vec3 wire(vec2 p,vec2 q,float scale,float z,float ao,float matte,float seam){
   float silhouette=.44*pow(1.-n.z,3.);
   float head=activeMask*(light+silhouette)*(fiber+.25*aura+.034);
   float silk=0.;
-  for(int j=0;j<6;j++){
+  for(int j=0;j<5;j++){
     float k=float(j);
     silk+=strands(p,12.7*k+3.,45.+4.*k);
   }
@@ -113,6 +112,10 @@ vec3 wire(vec2 p,vec2 q,float scale,float z,float ao,float matte,float seam){
   float threads=silk*smoothstep(anchor,anchor+.13,abs(p.x))*(1.-.66*activeMask);
   float rim=exp(-abs(seam)*330.);
   return LIME*(head+threads+.9*rim)+vec3(.42,.51,.24)*max(head-.9,0.);
+}
+
+float heightAt(vec2 uv){
+  return dot(texture(uFace,uv).rg,vec2(1.,1./255.))/.65;
 }
 
 void main(){
@@ -126,11 +129,18 @@ void main(){
   vec2 center=vec2(.009*sin(phase*.58),.156+.009*cos(phase)+.008*uBass);
   vec2 q=(p-center)/scale;
   vec2 uv=.5+.5*q;
-  float mip=uTile ? 0. : 1.;
-  vec4 face=textureLod(uFace,uv,mip+.45);
-  vec4 cloth=mix(textureLod(uFace,uv,mip+1.),textureLod(uFace,uv,mip+2.6),.48);
+  // Decode the packed depth before filtering. An RGBA8 mip chain would
+  // round its high and low bytes independently, terracing the specular.
+  vec4 face=texture(uFace,uv);
   float z=dot(face.rg,vec2(1.,1./255.))/.65;
-  float clothZ=dot(cloth.rg,vec2(1.,1./255.))/.65;
+  float stepUV=mix(.006,.003,smoothstep(.0,.6,uTear));
+  vec2 dx=vec2(stepUV,0.),dy=dx.yx;
+  float l=heightAt(uv-dx), r=heightAt(uv+dx);
+  float b=heightAt(uv-dy), t=heightAt(uv+dy);
+  float bl=heightAt(uv-dx-dy), br=heightAt(uv+dx-dy);
+  float tl=heightAt(uv-dx+dy), tr=heightAt(uv+dx+dy);
+  vec2 slope=vec2(2.*(r-l)+tr+br-tl-bl,2.*(t-b)+tr+tl-bl-br)/(16.*stepUV);
+  float clothZ=(4.*z+2.*(l+r+b+t)+bl+br+tl+tr)/16.;
 
   // A short horizontal slit unzips from the bridge, then peels vertically.
   vec2 cut=p-vec2(.0,.085*(1.-uTear));
@@ -165,7 +175,9 @@ void main(){
   folds*=1.+uSnare*.48;
   float curl=.025*lip+.008*recoil*sin(31.*a*6.283185+edge*19.);
   float depth=surface+folds+curl;
-  vec3 n=normalize(vec3(-dFdx(depth),-dFdy(depth),1./(zoom*uRes.y)));
+  vec2 grad=vec2(dFdx(depth),dFdy(depth))*zoom*uRes.y;
+  float contactArea=mask*smoothstep(.012,.061,faceHeight-hands);
+  vec3 n=normalize(vec3(-mix(grad,slope*strength,contactArea),1.));
 
   // Broad softbox above the face and narrow grazing silver lights.
   vec3 key=normalize(vec3(.165*sin(.74*phase),.67,.78));
@@ -173,9 +185,10 @@ void main(){
   float rim=sat(dot(n,normalize(vec3(.86*sign(p.x),.49,.26))));
   float shine=.26*pow(gloss,9.)+.69*pow(gloss,61.)+.51*pow(rim,34.);
   shine+=.16*pow(1.-n.z,3.);
-  float contact=mix(1.,.12+.88*cloth.b,mask);
+  float contact=mix(1.,.12+.88*face.b,mask);
   float shadow=.26+.74*smoothstep(-.47,.49,n.y);
-  float silver=(.025+.084*sat(n.y)+shine)*contact;
+  float sideLight=pow(sat(dot(n,vec3(-.68*sign(p.x),.28,.675))),11.);
+  float silver=(.025+.084*sat(n.y)+shine+.33*sideLight*smoothstep(.012,.045,hands))*contact;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
   vec3 rubber=vec3(.912,.939,1.)*silver*(1.+.14*grain)+.006*grain;
   rubber+=lip*(.36+.51*gloss);
@@ -191,7 +204,7 @@ void main(){
   vec3 film=mix(rubber,LIME*(shadow*contact*(.73+.24*n.z)+.14*lip),plus);
 
   if(uTear>0.){
-    vec3 exposed=wire(p,q,scale,z,face.b,face.a,seam);
+    vec3 exposed=wire(p,q,normalize(vec3(-slope,1.)),z,face.b,face.a,seam);
     float hole=1.-smoothstep(-.9,.9,seam*uRes.y*zoom);
     film=mix(film,exposed,hole);
   }
