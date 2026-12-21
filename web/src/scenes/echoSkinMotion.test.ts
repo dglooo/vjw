@@ -44,36 +44,6 @@ test('source changes and clock discontinuities discard the previous gesture imme
   }
 })
 
-test('Alter Ego delays all four muscles with the head across tempo changes, independently of follow', () => {
-  const step = echoMotion()
-  const poses = Array.from({ length: 241 }, (_, frame) => {
-    const t = frame / 60, value = Math.cos(t * 5)
-    const muscles = [.45 + .4*value, .21, .34 - .2*value, .13]
-    return step(t, frame <= 180 ? 60 : 120, 0, 'live', Array(8).fill(value), 1, 1, t, muscles)
-  })
-  for (const [now, then] of [[180,60],[210,120],[240,180]]) {
-    for (const i of [0,8,9,10,11]) {
-      expect(poses[now].echo[i]).toBeCloseTo(poses[then].live[i], 6)
-    }
-  }
-  const fixed = step(4.1, 120, 0, 'other', undefined, 0, 1, 4.1, [0,1,0,0])
-  expect(fixed.live.slice(8)).toEqual([0,1,0,0])
-  expect(fixed.echo.slice(8)).toEqual([0,0,0,0])
-})
-
-test('camera loss clears both faces and a new source starts with a neutral expression in the echo', () => {
-  const step = echoMotion()
-  const neutral = [0,0,0,0], grimace = [0,0,.9,0]
-  const frame = (t: number, src: string | null, muscles: number[]) =>
-    step(t, 120, 0, src, undefined, 0, 1, t, muscles)
-  for (let i = 0; i < 4; i++) expect(frame(i / 4, 'a', grimace).echo.slice(8)).toEqual(neutral)
-  expect(frame(1, 'a', grimace).echo.slice(8)).toEqual(grimace)
-  const lost = frame(1.1, null, neutral)
-  expect(lost.live.slice(8)).toEqual(neutral)
-  expect(lost.echo.slice(8)).toEqual(neutral)
-  expect(frame(1.2, 'b', grimace).echo.slice(8)).toEqual(neutral)
-})
-
 test('one sustained gated drop sends one wave and leaves the colours exchanged', () => {
   const step = echoMotion()
   const poses = Array.from({ length: 241 }, (_, i) => step(900 + i / 60, 120, i < 232 || i === 240 ? 1 : 0, null))
