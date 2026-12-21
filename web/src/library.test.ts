@@ -483,7 +483,7 @@ test('groups (user 2026-11-20): read off the nodes; every built-in in one, the c
     else expect([['ours'], ['vs2']], id).toContainEqual(of(d))
   }
   const count = (g: keyof typeof GROUPS) => BUILTIN.filter(GROUPS[g]).length
-  expect([count('vs3'), count('vs2'), count('camera'), count('mine')]).toEqual([38, 87, 9, 0]) // 85 donor ports + two original variants
+  expect([count('vs3'), count('vs2'), count('camera'), count('mine')]).toEqual([38, 88, 9, 0]) // 85 donor ports + two originals + PRIMITIV_logik V2
   expect(of(BUILTIN.find((d) => d.id === 'builtin:vs3-limitless')!)).toEqual(['vs3']) // a vs3 filter over our tunnel
   const plain = scene('x').layers[0]
   expect(of(scene('u-1', { layers: [plain, { ...plain, gen: { ref: 'milk/x' } }] }))).toEqual(['milk', 'ours', 'mine'])
@@ -504,6 +504,15 @@ test.each([
   const [layer] = current.layers
   expect(layer.gen.ref).not.toBe(ref)
   expect(original.layers).toEqual([{ ...layer, gen: { ...layer.gen, ref } }])
+})
+
+test('PRIMITIV_logik V2 keeps the original layer settings with a separate manual VS2 generator', async () => {
+  const lib = await loaded(browser())
+  const [layer] = lib.get('builtin:primitiv-logik-original')!.layers
+  const v2 = lib.get('builtin:primitiv-logik-v2')!
+  expect(GROUPS.vs2(v2)).toBe(true)
+  expect(lib.playlist()).not.toContain(v2.id)
+  expect(v2.layers).toEqual([{ ...layer, gen: { ...layer.gen, ref: 'syn/primitiv_logik_v2' } }])
 })
 
 test('a group lists and plays all its scenes, starred or not, less the trash; the view narrows it; empty: every group', async () => {
