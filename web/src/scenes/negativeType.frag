@@ -183,14 +183,50 @@ vec3 advisory(vec2 p) {
 }
 
 // Integer screen pitch keeps the grooves sharp as the text compresses on a drop.
-vec3 redRibs(float y) {
+vec3 ribs(float y) {
   float pitch = max(5.,round(uRes.y/100.));
   float f = fract(y*uRes.y/pitch+.16*uBass);
   float aa = .55/pitch;
   float rib = 1.-smoothstep(.35-aa,.35+aa,abs(f-.5));
   float rim = 1.-smoothstep(.0,.18,abs(f-.29));
+  if (uStyle == 5) {
+    vec3 pink = vec3(1.,.21,.54) + vec3(0.,.31,.18)*rim;
+    return mix(vec3(.16,.016,.067),pink*(1.-.18*smoothstep(.47,.86,f)),rib);
+  }
   vec3 scarlet = vec3(1.-.14*smoothstep(.47,.86,f),.044+.14*rim,.013+.046*rim);
   return mix(vec3(.14,.002,.003),scarlet,rib);
+}
+
+// Lift the headline first, then settle it below the exposed Slit Vision eyes.
+vec3 rose(vec2 p) {
+  float open = smoothstep(.17,1.,uSwap);
+  float hop = .053*sin(3.141593*smoothstep(0.,.55,uSwap));
+  float top = mix(.080,.282,open)-hop-.007*uBass;
+  float seam = mix(.514,.612,open);
+  float upperEnd = seam-.010-hop, lowerStart = seam+.008;
+  float base = .955+.006*uBass;
+  float cut = uRows == 1. ? .5 : floor(.5*uRows)/uRows;
+  if (uRows == 1.) upperEnd = lowerStart = seam = .5*(top+base);
+  bool lower = p.y >= seam;
+  float dy = lower ? (1.-cut)/(base-lowerStart) : cut/(upperEnd-top);
+  float y = lower ? cut+(p.y-lowerStart)*dy : (p.y-top)*dy;
+  vec2 uv = vec2(.5+(p.x-.5)*(1.043-.010*uBass),y);
+  float mask = textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y)).a;
+  if (any(greaterThan(abs(uv-.5),vec2(.5))) || (lower ? y < cut : y > cut)) mask = 0.;
+
+  // Register the pupils with the Т and К stems. Keep the photo's aspect ratio.
+  float band = (top-.014)*smoothstep(.12,.56,uSwap);
+  float line = mix(.5*(top+upperEnd),.5*band,smoothstep(.08,.53,uSwap));
+  vec2 plate = vec2(1942.,809.);
+  vec2 pos = vec2(981.,380.)/plate + (p-vec2(.489,line))*.965*(uRes/uRes.x)*(plate.x/plate);
+  float gray = uReady ? texture(uPlate,pos).r : .58;
+  float lift = .16+.22*smoothstep(.27,.48,abs(p.x-.5));
+  float printValue = mix(lift,.98,smoothstep(.02,.88,gray));
+  vec3 ivory = vec3(1.,.925,.76);
+  vec3 ink = lower ? ribs(p.y) : mix(vec3(printValue),ivory,smoothstep(.06,.69,uSwap));
+  float aperture = smoothstep(0.,1.,(band-p.y)*uRes.y);
+  vec3 ground = mix(vec3(.006,.008,.014),vec3(.015+.94*gray),aperture);
+  return mix(ground,ink,mask);
 }
 
 void main() {
@@ -206,6 +242,10 @@ void main() {
   }
   if (uStyle == 3 || uStyle == 4) {
     outColor = vec4(advisory(p),1.);
+    return;
+  }
+  if (uStyle == 5) {
+    outColor = vec4(rose(p),1.);
     return;
   }
   float t = uTravel, s = uSwap;
@@ -246,6 +286,6 @@ void main() {
   vec3 ground = mix(outer, vec3(paper), s);
   vec3 rgb = mix(ground, ink, mask) + grain*.052;
   // Follow the moving gutter, or bisect a single line. Empty space below stays black.
-  if (uRedline && uv.y >= (uRows == 1. ? .5 : floor(.5*uRows)/uRows)) rgb = redRibs(p.y)*mask;
+  if (uRedline && uv.y >= (uRows == 1. ? .5 : floor(.5*uRows)/uRows)) rgb = ribs(p.y)*mask;
   outColor = vec4(clamp(rgb,0.,1.), 1.);
 }

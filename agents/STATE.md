@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 09 review** a687c6e on 133d9bf passed gate-rose09 lint, types, 1,895 tests, build and controls-rose09 with 08 and Redline. show-rose09 micron2 413.10 s native +.356 s, p95 3.80 ms GL clean. Sent both poses, final clip follows shared timing work. tesla confirmed existing live source energy in draw argument four, including saved presets.
+- **2026-12-22 Rose candidate** negative_max a687c6e adds style 5, static original gaze and a warm overlay with pink grooves. Camera playlist exclusion tested in library.test.ts. Running gate-rose09 and controls-rose09. At 133d9bf show-before-long measured original Short Circuit closing 4.963 s after trigger. show-cube-gap survived a 0.5 s test mute and returned by +22 s after fade. Both exit 0.
+- **2026-12-22 Short Circuit 2.2** tesla resumed on scene/short-circuit-22 from 133d9bf. Slimmer widely spaced coils, arcs around a visible live performer, with a full camera-off corona. Both versions to use the proven DnB hold. No detector or flash changes.
 - **2026-12-22 Cube release** 245077d on 45ba03d. gate-cube44 lint/types, 1,895 tests and build, controls-cube44, show-cube-cam and show-cube-off exited 0. REC 547.74 s Return +.291 s, 1,077 camera uploads at 640×360, billed p95 5.32 ms. Native micron2 480.89 s, +.339 s, p95 5.75 ms, no input showed smoked glass at +18 s, closed by +22 s following the bass breakdown. GL clean. Clip sent. Next Short Circuit 2.2 and sharing the visual hold.
 - **2026-12-22 Rose** negative_max resumed on scene/atletika-rose from green 45ba03d to add 09 with the exact Slit Vision eyes, warm lettering and ribbed pink lower ink. Black Box Live uses authored part trajectories. No contact simulation in the scene.
 - **2026-12-22 Cube ready** black_box 245077d adds 44 beveled instanced parts, a fresh-video core, and musicTail.ts. One to sixteen weak beats, default three, half-second gap cases at 30/60 Hz. Running gate-cube44 and controls-cube44.
@@ -40,11 +43,14 @@
 - **2026-12-21 English label verified** 139276d gate-advisory lint, types, 1,888 tests and build. controls-advisory and controls-advisory-matched passed. show-advisory missed Elevate. show-advisory-feel caught Kanine natively +352 ms (3.40 ms p95) with no GL errors. Requested a direct second library entry for the Russian warning label from negative_max to keep both selectable.
 - **2026-12-21 Signal check** physics_signal (Astra high) reviewing the current event edges and replay limits. physics_scan preliminarily found a separate World harness and network-backed Three add-ons. No detector or code changes for S1. controls-advisory passed in both languages.
 - **2026-12-21 Warning label candidate** negative_max delivered 139276d, an additional PARENTAL ADVISORY with hand-cut lettering and split plates. six_capture added the test for exact English default and Russian replacement. Lead running gate-advisory and all six controls.
-- **2026-12-21 World physics S0–S1** Artist requested engine physics separately, later deferred the cube. Lead assumption pending clarification, scope only an isolated visual experiment with no current scene changes. thoughts/spec_world_physics.md §§1–2. physics_scan (Sol high) checking the World runtime and donor inventory at 20b5a4d. Redline clip delivered. PARENTAL ADVISORY remains in development.
-- **2026-12-21 Redline complete** c8da44c on 292a2c2. show-redline and show-redline-cam both triggered using native analysis, flash peak 3 with no GL errors. Recorded performer stayed in the upper band on micron2 700.53 s, p95 4.13 ms. Lower line stayed scarlet over black at every reveal. Next check PARENTAL ADVISORY.
-- **2026-12-21 Redline first pass** five-controls.mjs now includes Cyrillic and exact initial text checks for builtin:parental-advisory. gate-redline lint, types, 1,887 tests, build and controls-redline passed 20 frames. Default detector marked the Pirapus Remix +321 ms, p95 4.11 ms. Camera isolation check in progress.
 
 ## TAIL
+
+- **2026-12-21 World physics S0–S1** Artist requested engine physics separately, later deferred the cube. Lead assumption pending clarification, scope only an isolated visual experiment with no current scene changes. thoughts/spec_world_physics.md §§1–2. physics_scan (Sol high) checking the World runtime and donor inventory at 20b5a4d. Redline clip delivered. PARENTAL ADVISORY remains in development.
+
+- **2026-12-21 Redline complete** c8da44c on 292a2c2. show-redline and show-redline-cam both triggered using native analysis, flash peak 3 with no GL errors. Recorded performer stayed in the upper band on micron2 700.53 s, p95 4.13 ms. Lower line stayed scarlet over black at every reveal. Next check PARENTAL ADVISORY.
+
+- **2026-12-21 Redline first pass** five-controls.mjs now includes Cyrillic and exact initial text checks for builtin:parental-advisory. gate-redline lint, types, 1,887 tests, build and controls-redline passed 20 frames. Default detector marked the Pirapus Remix +321 ms, p95 4.11 ms. Camera isolation check in progress.
 
 - **2026-12-21 Preview fixture** six_capture on the ignored capture worktree extending its text validation to PARENTAL ADVISORY and the Russian edit АТЛЕТИКА ЗВУКА. Lead checking the Redline candidate with four previous looks.
 

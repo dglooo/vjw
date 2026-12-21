@@ -532,11 +532,11 @@ test('PARENTAL ADVISORY keeps both bands and stays out of camera shows after a C
 })
 
 test('a saved Negative Type copy enters the camera group only in Portrait style', () => {
-  for (const [i, name] of ['strings', 'shutters'].entries()) {
-    const d = parseScene(BUILTIN.find(x => x.id === `builtin:negative-${name}`))
+  for (const [name, style] of [['negative-strings', 1], ['negative-shutters', 2], ['atletika-rose', 5]] as const) {
+    const d = parseScene(BUILTIN.find(x => x.id === `builtin:${name}`))
     d.id = 'u-poster'
     const gen = d.layers[0].gen
-    expect(gen).toMatchObject({ ref: 'native/negative-type', values: { style: i + 1 } })
+    expect(gen).toMatchObject({ ref: 'native/negative-type', values: { style } })
     expect(GROUPS.camera(d)).toBe(false)
     gen.values = { style: 0, text: 'НИЗКИЕ ЧАСТОТЫ' }
     expect(GROUPS.camera(d)).toBe(true)
