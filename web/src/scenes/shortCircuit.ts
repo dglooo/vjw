@@ -58,6 +58,8 @@ export const shortCircuit: NativeDef = {
     { name: 'forks', label: 'branches', type: 'float', bindable: false, min: 0, max: 1.5, default: 1 },
     { name: 'mist', label: 'mist', type: 'float', bindable: false, min: 0, max: 1.5, default: 1 },
     { name: 'corona', label: 'full corona', type: 'bool', bindable: false, default: false },
+    { name: 'overhead', label: 'halo → overhead', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
+    { name: 'ringSize', label: 'corona ring size', type: 'float', bindable: false, min: .65, max: 1, default: 1 },
     { name: 'camera', label: 'live performer', type: 'bool', bindable: false, default: true },
     { name: 'portrait', label: 'silhouette → video', type: 'float', bindable: false, min: 0, max: 1, default: .12 },
     ...Object.keys(irisCoreBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
@@ -100,8 +102,10 @@ export const shortCircuit: NativeDef = {
         const xf = portrait(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, dt)
         travel += f.dt * (.86 + .43 * +v.bass + .46 * +v.hats)
         const corona = !!v.corona
-        const gap = corona ? .466 + .008 * reveal * kick.recoil : .304 + .291 * reveal + .012 * reveal * kick.recoil
-        const data = tree(travel, gap, reveal, hit.phase, kick.recoil, +v.hats, +v.forks, !!xf, corona)
+        // Shrink each ring around its shaft. Its inner edge anchors the lightning and the reflected light.
+        const gap = corona ? .466 + .008 * reveal * kick.recoil + (1 - +v.ringSize) * (.167 + .024 * reveal)
+          : .304 + .291 * reveal + .012 * reveal * kick.recoil
+        const data = tree(travel, gap, reveal, hit.phase, kick.recoil, +v.hats, +v.forks, !!xf, corona, +v.overhead)
         const before = glState(gl, state), out = glState(gl, target)
         gl.activeTexture(gl.TEXTURE0)
         if (field.width !== w || field.height !== h) resizeFramebufferInfo(gl, field, format, w, h)
@@ -122,7 +126,7 @@ export const shortCircuit: NativeDef = {
         gl.generateMipmap(gl.TEXTURE_2D)
         draw({
           uRes: [w, h], uTime: travel, uReveal: reveal, uGap: gap, uFlare: hit.flare, uCorona: corona,
-          uField: field.attachments[0], uNoise: noise, uPower: v.bolts, uMist: v.mist,
+          uField: field.attachments[0], uNoise: noise, uPower: v.bolts, uMist: v.mist, uRingSize: v.ringSize,
           uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0], uPortrait: v.portrait,
         })
         restore(gl, before)
