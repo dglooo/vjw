@@ -3,6 +3,10 @@
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
 - `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
+- `agents/creative-qa/critique_world_physics.md §4` — Follow-up review of 120c1a1. Bounce and silhouette resolved for review. Minor dark edges remain. 2026-12-21.
+- `scratchpad/world-physics/RUN.md` — Isolated S3 results, branch, run commands, capture sources, two variants and limits. 2026-12-21.
+- `agents/creative-qa/critique_world_physics.md` — S3 review on 6fe60d6. Structural C1–C5 supported, improve bounce and radial silhouette. 2026-12-21.
+- `scratchpad/six/typography/Atletika-07.jpg` — Seven independently selectable typography presets, before and during detected drops. 2026-12-21.
 - `agents/test-architect/tests_world_physics.md` — WP S2 T1–T8 proposed checks for A. 2026-12-21.
 - `agents/architecture-skeptic/challenge_world_physics.md` — Isolated A accepted for S3 review with C1–C9 and no open HIGH. 2026-12-21.
 - `agents/system-designer/design_world_physics.md` — World physics S2 variants, event routing, fixed-step contact and scope. 2026-12-21.
