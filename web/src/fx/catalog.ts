@@ -45,6 +45,7 @@ import { wildform } from '../scenes/wildform'
 import { wildform2 } from '../scenes/wildform2'
 import { theChoir } from '../scenes/theChoir'
 import { pressure } from '../scenes/pressure'
+import { shadow } from '../scenes/shadow'
 import { falseFlat } from '../scenes/falseFlat'
 import { wireform, wireformOriginal } from '../scenes/wireform'
 import { VS3 } from '../vs3/host'
@@ -69,6 +70,7 @@ for (const [path, src] of Object.entries(files)) {
   }
 }
 
+catalog.set(shadow.id, shadow)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(negativeType.id, negativeType)

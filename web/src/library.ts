@@ -95,7 +95,7 @@ export const GROUPS = {
   ours: (d: SceneDoc) => !vs2(d) && !vs3(d) && d.layers.some((l) => /^(native|own|isf|toy)\//.test(l.gen.ref)),
   vs2,
   vs3,
-  camera: (d: SceneDoc) => needsCamera(d) || d.layers.some(l => l.gen.ref === 'native/dead-signal' || l.gen.ref === 'native/alter-ego' || l.gen.ref === 'native/iris-core' || (l.gen.ref === 'native/negative-type' && !l.gen.values?.style) || l.gen.ref === 'native/echo-skin' || l.gen.ref === 'native/slit-vision'),
+  camera: (d: SceneDoc) => needsCamera(d) || d.layers.some(l => l.gen.ref === 'native/dead-signal' || l.gen.ref === 'native/alter-ego' || l.gen.ref === 'native/iris-core' || l.gen.ref === 'native/shadow' || (l.gen.ref === 'native/negative-type' && !l.gen.values?.style) || l.gen.ref === 'native/echo-skin' || l.gen.ref === 'native/slit-vision'),
   mine: (d: SceneDoc) => !isBuiltin(d.id),
 }
 /** What the list shows of the view: every group, or one group's scenes. */
