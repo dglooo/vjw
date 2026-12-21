@@ -3,6 +3,8 @@
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
 - `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
+- `agents/architecture-skeptic/challenge_world_physics.md` — Isolated A accepted for S3 review with C1–C9 and no open HIGH. 2026-12-21.
+- `agents/system-designer/design_world_physics.md` — World physics S2 variants, event routing, fixed-step contact and scope. 2026-12-21.
 - `agents/research/research_donor_world_physics.md` — WP S1 local stage, transport, donor physics, geometry and probe inventory. 2026-12-21.
 - `agents/audio-dsp/audio_world_physics.md` — WP S1 exact native, Return and visual cue semantics, transport and replay boundaries. 2026-12-21.
 - `agents/creative-director/creative_world_physics.md` — WP S2 split ring motion brief, two views and C1–C5. 2026-12-21.
