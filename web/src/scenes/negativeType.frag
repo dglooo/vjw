@@ -93,24 +93,26 @@ vec3 strings(vec2 p) {
 }
 
 vec3 shutters(vec2 p) {
-  // The two slats past the blade are slightly wider. Polarity stays fixed.
-  float slats = min(p.x/.07,12.+(p.x-.84)/.08);
-  float blade = floor(slats);
-  float dir = 1.-2.*mod(blade,2.);
-  float lag = .42*mod(blade*5.,14.)/13.;
-  float open = smoothstep(lag,lag+.58,uSwap);
-  float shift = .008*sin(1.8*uTravel+1.9*blade) + dir*.01*uBass;
-  shift += open*(.034*sin(2.4*uTravel+1.46*blade) + dir*.013);
-  float height = .916-.042*open;
+  float travel = .005*sin(1.8*uTravel) + .006*uBass;
+  float left = .390-travel-.032*smoothstep(0.,.82,uSwap);
+  float right = .748+travel+.025*smoothstep(.18,1.,uSwap);
+  float shift = .005*sin(1.35*uTravel)-.009*uSwap;
+  float height = .906+.039*uSwap+.013*uBass;
   float level = (.5+(p.y-.5-shift)/height)*uRows;
   float local = (fract(level)-.5)*1.058;
-  vec2 uv = vec2(p.x,(floor(level)+.5+local)/uRows);
+
+  // Move the type with the two shutters. Keep both baselines continuous across the cuts.
+  // The 940-unit wordmarks split at АТЛ | ЕТИ | КА and ЗВ | УК | А.
+  vec2 gaps = (uRows == 2. && level >= 1. ? vec2(382.,733.) : vec2(364.5,697.5))/940.;
+  float x = mix(gaps.x,gaps.y,(p.x-left)/(right-left));
+  if (p.x < left) x = p.x*gaps.x/left;
+  if (p.x > right) x = 1.-(1.-p.x)*(1.-gaps.y)/(1.-right);
+  vec2 uv = vec2(x,(floor(level)+.5+local)/uRows);
   float mask = textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,1./(height*uRes.y))).a;
   if (abs(local)>.5 || abs(uv.y-.5)>.5) mask = 0.;
-  float paper = .5+dir*(.5-mask);
-  float joint = abs(fract(slats+.5)-.5)*uRes.x/14.;
-  vec3 print = mix(vec3(.009,.008,.012),vec3(.952,.943,.919),paper*smoothstep(0.,.95,joint));
-  float edge = (abs(p.x-.84)-.0085)*uRes.x;
+  float band = smoothstep(-.6,.6,min(p.x-left,right-p.x)*uRes.x);
+  vec3 print = mix(vec3(.009,.008,.012),vec3(.952,.943,.919),mix(mask,1.-mask,band));
+  float edge = abs(p.x-right)*uRes.x-max(1.,.0018*uRes.x);
   return mix(vec3(1.,.33+.05*uSpark,.012),print,smoothstep(-.6,.6,edge));
 }
 
