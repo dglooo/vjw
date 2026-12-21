@@ -522,6 +522,7 @@ test('PARENTAL ADVISORY keeps both bands and stays out of camera shows after a C
   const gen = copy.layers[0].gen
   expect(posterLines(String(gen.values?.text))).toEqual(['PARENTAL', 'ADVISORY'])
   gen.values = { ...gen.values, text: 'АТЛЕТИКА ЗВУКА' }
+  expect(parseScene(lib.get('builtin:atletika-advisory')).layers).toEqual(copy.layers)
   await lib.put({ ...copy, id: 'u-label' })
   const saved = (await loaded(b)).get('u-label')!
   expect(GROUPS.camera(saved)).toBe(false)
