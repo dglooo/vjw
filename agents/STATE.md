@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Choir retest** fbc0095. Gate-choir2 lint, types and 1,858 tests green. show-choir2 p95 7.44 ms at 720p during recording, 0 GL errors, eyes and nose visible in all rows. Iris Core 2fdcc4b ready on six/iris. Lead to check the shader and camera.
+- **2026-12-21 Full track and next scene** AUTO two.wav on 71734a3, 54.55 s uninterrupted, detections at 18.352 (+15 ms from 18.337) and 44.885 with audible source unmodified. Confirmed violet frontal stare on first. No GL errors. Choir fbc0095 retunes pitch, scale and high lights after lead review. pressure (Astra high) on 71734a3 starts 03 with relief, membrane and lime wire.
+- **2026-12-21 Recorded 01+02** six_capture fixed the harness. 71734a3 show-portraits2 both 720p captures passed with no GL errors, warm p95 6.49/7.09 ms, flash 2/1. Sent 01-Alter-Ego with test drop. AUTO full-track check started. Choir follow-up in same agent to keep noses visible above overlapping rows, compare held.jpg before sending.
+- **2026-12-21 Separate checks** six_capture updated startup state for the held scene. Added requested continuous AUTO mode to the brief for two.wav to separate natural detection from art direction. Lead reruns recordings in show-portraits2.
+- **2026-12-21 Capture correction** six_capture delivered proof.mjs. Lead saw unexpected stage setup before recording in show-portraits on 71734a3, requested a fix in the same agent. Check a continuous music run separately from the timed test.
 - **2026-12-21 The Choir integrated** b782ead. Gate-choir passed lint, types and 1,858 tests. show-choir p95 7.74 ms, 0 GL errors, no late warm frames, 20 dark heads moving on two.wav. Review the eye opening on the timed pass.
 - **2026-12-21 Iris Core started** iris (Astra high) on ef36a6f. Approved shot 04, photographed iris texture into a reactor with optional live matte, fallback DJ, gated accents, editable timing and reveal.
 - **2026-12-21 Alter Ego integrated** e0fe7a9. Gate-alter passed lint, types and 1,856 tests. show-alter Chrome with two.wav and optional synthetic camera, 960×540 p95 5.81/6.81 ms, no GL errors. No live drop in this short excerpt. Scripted drop film and frontal pose check to follow.
@@ -38,13 +43,18 @@
 - **2026-12-21 Additive originals** User requests pre-rework PRIMITIV_logik, PLUS and Wireform as three more built-ins. Keep current versions, saved IDs and marks untouched. Recover 3be6e58 visuals and bindings, name each “· Оригинал”, separate generator IDs and default manual selection in All. Tier S, serial integration.
 - **2026-12-21 Rework 29/29 delivered** Local master fc49289. Every marked ID has its own rw-<slug>-1 tag, verified web tree, green gates and four Chrome stills on music. Final lint, typecheck, 1,850 tests and build passed in scratchpad/studio/rw-check-fluid-2. Library flags, sets and MIDI match. 25 in Rework, 4 also trashed. Shared generator users inherit updated visuals.
 - **Delivery / next** Sent nine before-and-after sheets and scratchpad/studio/rw-reel-final/Rework-DnB.mp4. Six scheduled four-bar cuts on two.wav with real audio response, first switch +12 ms. rw-reel-1 logged 1,987 draws, flash max 3, zero device requests or GL errors. Next review with L → Rework and rehearse real camera input, Emerald Gate and AP-T10 pacing per agents/hardening.md. Keep marks until owner review.
-- **2026-12-21 Rework fluid** 745df1e Analytic glints and two moving liquid-metal folds. Real ES1 retry passed. Final integration includes build. scratchpad/studio/rw-out-fluid-2 warm billed p95 2.68 ms at 960×540. rw-check-fluid-2 lint, types and 1850 tests green.
-- **2026-12-21 RW reel ready** rework_proof delivered the ignored studio-rw-proof/scratchpad/rw/reel.mjs recorder. Fluid isolated Chrome rerun passed (rw-fluid-fix). Lead to check the combined build, record six scenes and verify the music and cuts.
-- **2026-12-21 Rework deeper** af7c85b Steel rotor assembly and bounded highlights. Second sample is unmodified V2 as reference. scratchpad/studio/rw-out-deeper warm billed p95 3.13/9.41 ms at 960×540. rw-check-deeper lint, types and 1850 tests green.
-- **2026-12-21 RW Fluid fix** rw_fluid 745df1e replaces ES 1.00-incompatible derivatives with analytic smoothing. Lead will run isolated Chrome before merge. Deeper in validation.
-- **2026-12-21 Rework flythrough** 790b39e Suspended towers and bridges with distant haze. Chrome stage visually verified, still trashed at user request. scratchpad/studio/rw-out-flythrough warm billed p95 2.85 ms at 960×540. rw-check-flythrough lint, types and 1850 tests green.
 
 ## TAIL
+
+- **2026-12-21 Rework fluid** 745df1e Analytic glints and two moving liquid-metal folds. Real ES1 retry passed. Final integration includes build. scratchpad/studio/rw-out-fluid-2 warm billed p95 2.68 ms at 960×540. rw-check-fluid-2 lint, types and 1850 tests green.
+
+- **2026-12-21 RW reel ready** rework_proof delivered the ignored studio-rw-proof/scratchpad/rw/reel.mjs recorder. Fluid isolated Chrome rerun passed (rw-fluid-fix). Lead to check the combined build, record six scenes and verify the music and cuts.
+
+- **2026-12-21 Rework deeper** af7c85b Steel rotor assembly and bounded highlights. Second sample is unmodified V2 as reference. scratchpad/studio/rw-out-deeper warm billed p95 3.13/9.41 ms at 960×540. rw-check-deeper lint, types and 1850 tests green.
+
+- **2026-12-21 RW Fluid fix** rw_fluid 745df1e replaces ES 1.00-incompatible derivatives with analytic smoothing. Lead will run isolated Chrome before merge. Deeper in validation.
+
+- **2026-12-21 Rework flythrough** 790b39e Suspended towers and bridges with distant haze. Chrome stage visually verified, still trashed at user request. scratchpad/studio/rw-out-flythrough warm billed p95 2.85 ms at 960×540. rw-check-flythrough lint, types and 1850 tests green.
 
 - **2026-12-21 RW remaining checks** rw_fly 790b39e in integration. rw_deeper af7c85b ready. Fluid b55fb47 first real draw failed ES1 derivatives, merge aborted and sent to rw_fluid. rework_proof preparing an ignored live music reel harness. No more than two active.
 
