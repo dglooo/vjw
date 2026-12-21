@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Cube checkpoint** Local master tags six-lattice (6cc3a47d) and six-red-keys. Sent Techno-Cube-1000 and Red-Shift-Kicks in 720p60. Next verify with a direct DJ feed and the physical camera when available. Existing presets remain selectable. No changes to the drop detector or the physics experiment.
+- **2026-12-22 Verified** 6cc3a47d +3636d6e3 gate-red-keys lint/types, 1,924 tests and build, controls-red-keys, show-red-keys and show-cube-hold all exit 0. REC camera fixture 17/17 detected kicks produced strokes. Attack .349 s vs .701 s before, p95 5.99 ms. Shared native trace 7/7 through +18, both updated cubes back to ≤10% at +20.567. See RUN.md §17.
+- **2026-12-22 Camera validation** six_capture delivered kick-motion.mjs in the existing isolated capture tree. MOTION=1 retains detector edge, source kick and silence, uOpen, uStroke and uCutWidth. Running gate-red-keys, controls-red-keys and a no-override camera-video take.
 - **2026-12-22 Технокуб on music** dbc1b208 +0090841d gate-lattice lint/types, 1,921 tests and build exit 0. controls-lattice and show-lattice exit 0. Micron 2 413.10 after 30 s lead, stock +.343 s, still red through +16 s. 720p billed p95 3.82 ms vs 3.43 ms, one late frame each of 1,199, no GL errors.
 - **2026-12-22 Red Shift candidate** black_box 3636d6e3 added tests and eight bounded steel keys responding to distinct kick rises. Worktree preview on REC 547.74 went from first motion to full in .348 s. Reviewing with a recorded camera on the combined build.
 - **2026-12-22 Kick proof** six_capture resumed to add per-frame kick, silence and uStroke observations in a scratch-only copy of pulse-motion. techno_cube confirmed final 0090841d, controls reviewed. Red Shift worktree preview native +.366 s without camera.
@@ -40,11 +43,13 @@
 - **2026-12-22 More lightning** Artist wants the existing Short Circuit 2.3 staging with more upper bundles and slightly more fine descending lines. Preserve camera, side bolts, coils and timing. Next slot goes to tesla.
 - **2026-12-22 Techno Cube build** techno_cube (Astra Max) dispatched in scene/techno-cube at 64ed889 for the original light structure with a red cut, parallax cells and continuous musical motion.
 - **2026-12-22 Red Shift candidate** black_box 3177a2d adds the 16-part red option with a flat central cap, two rising wings and three independent falls. Coder corrected a signed-zero test in the final commit. Checking gate-redshift and manual poses.
-- **2026-12-22 Return diagnosis** At 64ed889 show-op198-why and show-op198-why2 observed four occupied drum bins leading to accepted events at +.261 and +.260 s. show-op198-why3 found the same kick at +.064 s but five occupied bins, busy-break, no fire. All playback runs exited 0. No change to detection.
-- **2026-12-22 Approved references** Artist approved the Techno Cube coder task. A dedicated worktree scene/techno-cube is ready at 64ed889. References in scratchpad/live-dec22/cube-refs include 1024 Architecture Square Cube, Decoding the Cube and Core. Sent Square Cube and Decoding stills. See scratchpad/live-dec22/RUN.md §12.
-- **2026-12-22 Full recording sent** show-op480-final at 64ed889 real 30 s wait in Short Circuit 2.3, native +.352, half open +.469, release +20.634, no GL errors. Recorded video input, 1,453 GPU matte replies. Billed p95 31.68 ms and 120 late frames of 3,179 while recording. show-op198-why accepted a Return at +.261 on repeat, unlike the previous missed runs.
 
 ## TAIL
+
+- **2026-12-22 Return diagnosis** At 64ed889 show-op198-why and show-op198-why2 observed four occupied drum bins leading to accepted events at +.261 and +.260 s. show-op198-why3 found the same kick at +.064 s but five occupied bins, busy-break, no fire. All playback runs exited 0. No change to detection.
+- **2026-12-22 Approved references** Artist approved the Techno Cube coder task. A dedicated worktree scene/techno-cube is ready at 64ed889. References in scratchpad/live-dec22/cube-refs include 1024 Architecture Square Cube, Decoding the Cube and Core. Sent Square Cube and Decoding stills. See scratchpad/live-dec22/RUN.md §12.
+
+- **2026-12-22 Full recording sent** show-op480-final at 64ed889 real 30 s wait in Short Circuit 2.3, native +.352, half open +.469, release +20.634, no GL errors. Recorded video input, 1,453 GPU matte replies. Billed p95 31.68 ms and 120 late frames of 3,179 while recording. show-op198-why accepted a Return at +.261 on repeat, unlike the previous missed runs.
 
 - **2026-12-22 29-scene operator pass** 6cdc692 + daeaae2 gate-cutoff lint, types, 1,911 tests and build exit 0. show-sweep1 replayed 3,359 measured frames at 320×180. All pre-peaks zero. 27 sustained channels at 1 throughout +7 to +18, closed by +23. Two deliberate swings returned at 31.571 s. GL clean, admitted flash peak ≤3. Camera-off replay, physical desk pending.
 - **2026-12-22 Pulse** negative_max resumed on scene/atletika-pulse from 6cdc692 to clear the eyes at onset and animate both rows at letter level. six_capture delivered full pre-roll, SWEEP and WHY_RETURN in operator-drop.mjs. Lead running show-sweep1 across 29 presets.

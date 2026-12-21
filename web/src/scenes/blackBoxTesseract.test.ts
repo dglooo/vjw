@@ -1,5 +1,73 @@
 import { expect, test } from 'vitest'
-import { redCutWidth, tesseractPose } from './blackBoxTesseract'
+import { keyStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
+
+test('only fresh kicks after opening press the keys, including a fast repeat at 30 and 60 Hz', () => {
+  function run(fps: number) {
+    const press = keyStroke()
+    return Array.from({ length: fps+1 }, (_, i) => {
+      const now = i/fps
+      // Hold a pre-open hit, then two hits .2 s apart over steady bass.
+      const kick = now < .3 || (now >= .4 && now < .5) || now >= .6 ? 1 : 0
+      return press(now < .2 ? .5 : 1, { now, dt: 1/fps, kick, bass: 1, energy: 1, silent: false })
+    })
+  }
+  const slow = run(30), fast = run(60)
+  slow.forEach((position,i) => expect(fast[2*i]).toBeCloseTo(position,6))
+  expect(Math.max(...slow.slice(0,13))).toBe(0)
+  expect(slow[14]).toBe(1)
+  expect(slow[18]).toBeLessThan(.25)
+  expect(slow[20]).toBe(1)
+  expect(Math.max(...slow.slice(26))).toBe(0)
+})
+
+test('the keys settle on release, silence and a stalled clock, and clear on seek', () => {
+  const press = keyStroke()
+  const at = (now: number, kick: number, open = 1, silent = false) =>
+    press(open, { now, dt: .05, kick, bass: .9, energy: .7, silent })
+  at(0,0)
+  at(.1,1)
+  expect(at(.17,0)).toBe(1)
+  expect(at(.18,0,.95)).toBeCloseTo(.5,1)
+  expect(at(.19,1,.89)).toBe(0)
+  at(.21,0)
+  at(.24,1,1,true)
+  expect(at(.31,0)).toBe(0)
+  at(.4,1)
+  expect(at(.47,0)).toBe(1)
+  expect(at(.01,1)).toBe(0)
+  expect(at(.07,0)).toBe(0)
+  at(.11,1)
+  expect(at(.18,0)).toBe(1)
+  for (let i = 0; i < 5; ++i) at(.18,0)
+  expect(at(.18,1)).toBe(0)
+})
+
+test('eight square keys rise and fall perpendicular to the rails and stop short of each other', () => {
+  const pose = tesseractPose(true)
+  const flush = pose(0,1,.5,1,16/9).uKeys!.slice()
+  const { uBody: b, uExtent: e, uKeys, uKeyHalf: h } = pose(0,1,.5,1,16/9,false,1)
+  const keys = uKeys!
+  expect(keys).toHaveLength(8*3)
+  expect(h[0]).toBe(h[1])
+  for (let i = 0; i < 8; i++) {
+    const rail = 2+(i >> 1), k = 3*i
+    const long = rail % 2 ? 0 : 2
+    const length = e[3*rail+long]
+    expect(length/h[0]).toBeGreaterThanOrEqual(10)
+    expect(length/h[0]).toBeLessThanOrEqual(15)
+    expect(Math.abs(keys[k+long])+h[2]).toBeLessThan(length)
+    expect(Math.abs(keys[k+2-long])+h[0]).toBeLessThan(e[3*rail+2-long])
+    expect(keys[k]).toBe(flush[k])
+    expect(keys[k+2]).toBe(flush[k+2])
+    expect(Math.abs(flush[k+1])+h[1]).toBeCloseTo(e[3*rail+1])
+    expect((keys[k+1]-flush[k+1])*(i < 4 ? -1 : 1)).toBeGreaterThan(.05)
+    if (i < 4) {
+      const upperTip = b[4*rail+1]+keys[k+1]-h[1]
+      const lowerTip = b[4*(rail+2)+1]+keys[k+13]+h[1]
+      expect(upperTip-lowerTip).toBeGreaterThan(.025)
+    }
+  }
+})
 
 test.each([30,60])('the red edges widen on a bass lift and settle without retriggering at %i Hz', fps => {
   const width = redCutWidth()

@@ -9,7 +9,7 @@ import type { NativeDef } from '../gl/scene'
 import { frameMusic, weakHold } from './musicTail'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { faceDelay, frames, indexFaces } from './blackBoxMotion'
-import { redCutWidth, tesseractPose } from './blackBoxTesseract'
+import { keyStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
 import { ring } from './history'
 import fs from './blackBox.frag?raw'
 import photoURL from './blackBox.png'
@@ -128,7 +128,7 @@ export const blackBox: NativeDef = {
 // path and the delayed image ring. Even its first draw is live or glass.
 function tesseract(split: boolean) {
   const source = fs.replace('#version 300 es', '#version 300 es\n#define TESSERACT ' + (split ? 16 : 12))
-  return { split, draw: fullscreenProgram(source), pose: tesseractPose(split), cutWidth: redCutWidth() }
+  return { split, draw: fullscreenProgram(source), pose: tesseractPose(split), cutWidth: redCutWidth(), keys: keyStroke() }
 }
 export const blackBoxTesseract: NativeDef = {
   ...blackBox,
@@ -148,7 +148,9 @@ export const blackBoxTesseract: NativeDef = {
         const split = !!v.split
         if (shell?.split !== split) shell = tesseract(split)
         const { draw, pose, cutWidth } = shell
-        const open = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s), split ? 1.38 : undefined)
+        const music = frameMusic(f, s)
+        const open = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
+        const stroke = split ? shell.keys(open, music) : 0
         const dt = f.dt * +v.rate
         clock += dt
         drift += dt * (.65 + 2.4 * +v.hats)
@@ -156,7 +158,8 @@ export const blackBoxTesseract: NativeDef = {
         const live = !size && !cam.error && cam.w > 0 && cam.h > 0 && clipStatus().videoReady
         const keep = glState(gl, PASS_LIST)
         draw({
-          ...pose(clock, open, +v.bass, +v.orbit, f.width / f.height, !!v.mono),
+          ...pose(clock, open, +v.bass, +v.orbit, f.width / f.height, !!v.mono, stroke),
+          uStroke: stroke,
           uMono: !!v.mono, uCutWidth: split ? cutWidth(+v.bass, f.maskDt ?? f.dt) : 1,
           uRes: [f.width, f.height], uOpen: open, uDrift: drift, uSpark: spark, uDust: .34 * +v.dust,
           uPlate: live ? cam.tex : noise, uLive: live, uCrop: v.crop, uNoise: noise,
