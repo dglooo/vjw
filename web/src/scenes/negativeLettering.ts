@@ -24,6 +24,27 @@ const cuts: Record<string, [number, string[]]> = {
   ]],
 }
 
+// Square shoulders and broad, rounded bowls keep fine wires and inverted slices legible.
+const poster: typeof cuts = {
+  АТЛЕТИКА: [224, [
+    'M5 224L54 0H109L149 224H102L95 178H58L51 224ZM64 135H89L77 48Z',
+    'M138 0H246V49H213V224H171V49H138Z',
+    'M231 224V171Q249 172 251 147L267 0H359V224H318V49H300L289 169Q285 224 249 224Z',
+    'M370 0H466V49H412V82H463V128H412V172H468V224H370Z',
+    'M473 0H577V49H545V224H504V49H473Z',
+    'M583 0H620V111L654 0H692V224H653V114L619 224H583Z',
+    'M703 0H741V85L772 0H816L771 107L802 224H761L741 140V224H703Z',
+    'M809 224L843 0H896L936 224H891L883 178H854L848 224ZM859 135H877L867 48Z',
+  ]],
+  ЗВУКА: [230, [
+    'M6 73Q6 0 81 0H127Q195 0 195 62Q195 99 163 111Q201 118 201 169Q201 230 130 230H80Q6 230 6 154H67Q67 176 88 176H116Q136 176 136 155Q136 137 117 137H65V91H115Q134 91 134 72Q134 54 115 54H86Q67 54 67 73Z',
+    'M212 0H321Q380 0 380 60Q380 97 350 111Q384 120 384 168Q384 230 324 230H212ZM269 52V92H306Q323 92 323 72Q323 52 306 52ZM269 137V178H307Q325 178 325 158Q325 137 307 137Z',
+    'M378 0H443L474 85L499 0H562L503 181Q488 230 435 230H397V176H430Q446 176 447 163Z',
+    'M567 0H625V81L674 0H743L666 109L727 230H662L625 146V230H567Z',
+    'M734 230L795 0H870L935 230H871L862 189H800L790 230ZM812 139H850L831 56Z',
+  ]],
+}
+
 export function posterLines(text: string) {
   const phrase = text.slice(0, TEXT_MAX).normalize('NFC').trim().replace(/\s+/g, ' ').toUpperCase()
   const words = phrase.split(' ')
@@ -32,7 +53,7 @@ export function posterLines(text: string) {
 
 // Rebuild only on edit. The blank gutter between rows lets the shader move
 // their baselines independently without leaking ink from a neighbouring line.
-export function printPoster(canvas: OffscreenCanvas, text: string) {
+export function printPoster(canvas: OffscreenCanvas, text: string, graphic: boolean) {
   const ctx = canvas.getContext('2d')!
   const rows = posterLines(text)
   const w = canvas.width, h = canvas.height / rows.length
@@ -44,9 +65,9 @@ export function printPoster(canvas: OffscreenCanvas, text: string) {
   rows.forEach((row, i) => {
     if (!row) return
     const top = h * (i + .01)
-    const mark = cuts[row]
+    const mark = (graphic ? poster : cuts)[row]
     if (mark) {
-      ctx.setTransform(w / 1182, 0, 0, .98 * h / mark[0], 0, top)
+      ctx.setTransform(w / (graphic ? 940 : 1182), 0, 0, .98 * h / mark[0], 0, top)
       for (const path of mark[1]) ctx.fill(new Path2D(path), 'evenodd')
       return
     }

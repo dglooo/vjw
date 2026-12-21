@@ -19,6 +19,7 @@ export const negativeType: NativeDef = {
   tags: ['text', 'camera', 'portrait', 'type'],
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
+    { name: 'style', type: 'long', values: [0, 1, 2], labels: ['Portrait', 'Strings', 'Shutters'], default: 0, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
     { name: 'hold', label: 'hold (beats)', type: 'float', min: 8, max: 16, default: 12 },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
@@ -38,17 +39,19 @@ export const negativeType: NativeDef = {
     let seed = 9311, spark = 0, clock = 0, rows = 1
     const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
     const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
-    let plate: WebGLTexture | undefined, printed: string | undefined
+    let plate: WebGLTexture | undefined, printed: string | undefined, printedGraphic = false
     return {
       draw(f, v) {
         const reveal = swap(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal)
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
-        clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats)
-        const live = !size && cam.live && cam.video && !cam.error && cam.w > 0 && cam.h > 0
+        const graphic = !!v.style
+        clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats) * (graphic ? +v.rate : 1)
+        const live = !graphic && !size && cam.live && cam.video && !cam.error && cam.w > 0 && cam.h > 0
         const keep = glState(gl, state)
-        if (printed !== String(v.text ?? '')) {
+        if (printed !== String(v.text ?? '') || graphic !== printedGraphic) {
           printed = String(v.text ?? '')
-          rows = printPoster(canvas, printed)
+          printedGraphic = graphic
+          rows = printPoster(canvas, printed, graphic)
           gl.activeTexture(gl.TEXTURE0)
           gl.bindTexture(gl.TEXTURE_2D, ink)
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
@@ -56,14 +59,14 @@ export const negativeType: NativeDef = {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
-        if (!live && !plate && photo.complete && photo.naturalWidth) {
+        if (!graphic && !live && !plate && photo.complete && photo.naturalWidth) {
           gl.activeTexture(gl.TEXTURE0)
           plate = createTexture(gl, { src: photo, flipY: 0, wrap: gl.CLAMP_TO_EDGE, min: gl.LINEAR_MIPMAP_LINEAR })
         }
         draw({
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
-          uNoise: noise, uInk: ink, uRows: rows,
+          uNoise: noise, uInk: ink, uRows: rows, uStyle: v.style,
         })
         restore(gl, keep)
       },
