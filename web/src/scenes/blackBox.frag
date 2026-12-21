@@ -2,8 +2,8 @@
 // Black Box · original VeeJay Wizard. Shared optics and graphite finish.
 precision highp float;
 #ifdef TESSERACT
-const int core = 12;
-uniform vec3 uExtent[13], uRest[13];
+const int core = TESSERACT;
+uniform vec3 uExtent[core+1], uRest[core+1];
 uniform bool uMono;
 #else
 const int core = 4;
@@ -135,7 +135,7 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
   // Keep the closed vertical joints dark. Only a separating edge catches light.
   float outer = smoothstep(.966,.998,abs(st.x));
   bevel *= max(.13+.67*uOpen, outer);
-  float crown = i == 0 ? p.y : (i == 1 ? -p.y : -1.);
+  float crown = abs(rest.y) > .7 ? sign(rest.y)*p.y : -1.;
 #else
   float crown = i == 0 ? p.y : (i == 3 ? -p.y : -1.);
 #endif
@@ -144,7 +144,7 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
   float lip = .088*falloff((rim.y-.005)/(.001+.26*px)) * max(0.,sign(p.y));
   vec3 c = silver * ((side*wear.x + chips)*groove + bevel + lip);
 #ifdef TESSERACT
-  if (i >= 2) {
+  if (i >= 2 && i < 12) {
     float d = abs(uv.y-.08);
 #else
   if (i == 1 || i == 2) {
