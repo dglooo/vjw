@@ -47,6 +47,7 @@ import { wildform2 } from '../scenes/wildform2'
 import { theChoir } from '../scenes/theChoir'
 import { pressure } from '../scenes/pressure'
 import { shadow } from '../scenes/shadow'
+import { shortCircuit } from '../scenes/shortCircuit'
 import { falseFlat } from '../scenes/falseFlat'
 import { subMoth } from '../scenes/subMoth'
 import { wireform, wireformOriginal } from '../scenes/wireform'
@@ -74,6 +75,7 @@ for (const [path, src] of Object.entries(files)) {
 
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
+catalog.set(shortCircuit.id, shortCircuit)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(negativeType.id, negativeType)
