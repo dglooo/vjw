@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 Restored plus** 91e87e4 Restore the original PLUS grid as a separate scene. Lead lint, typecheck and 1852 tests green. Chrome with two.wav at 960×540, original/rework billed p95 3.75/2.65 ms. See scratchpad/studio/restore/plus-{gate,music}.
+- **2026-12-21 Originals recorder ready** original_capture prepared studio-restore-capture/scratchpad/originals.mjs with fs.sync.beat and three slot checks. Lead to record after Wireform, confirm paced shapes visually.
+- **2026-12-21 Original 2 ready** original_plus 91e87e4. Historical PLUS GLSL matches after TITLE and trailing whitespace normalization. Added separate scene regression and exact two-variant VS2 count. Lead gate and live draw underway.
+- **2026-12-21 Originals capture** original_capture (Sol high) adapting the isolated ignored recorder to the three original IDs. Plan 4 bars PLUS, 8 PRIMITIV, 12 Wireform. Lead will run after the last integration. No changes to application playback.
+- **2026-12-21 Original 2/3** original_plus (Astra high) on restore/plus. PRIMITIV separate built-in now in master a554170, 6 s sample caught only circles. Verify full shape cycle after the beat grid locks.
 - **2026-12-21 Restored primitiv-logik** e42b734 Add the original two-beat PRIMITIV_logik alongside the rework. Lead lint, typecheck and 1851 tests green. Chrome with two.wav at 960×540, original/rework billed p95 2.89/3.39 ms. See scratchpad/studio/restore/primitiv-{gate,music}-2.
 - **2026-12-21 Original 1 test** e42b734 updates VS2 count 86 and checks original layer parity, distinct ref and default manual selection. Use the table for PLUS and Wireform. Rerunning checks.
 - **2026-12-21 Original 1 group gate** First full run had one failure at library.test.ts:486. Actual VS2 86 with the first original vs 85 before it. Routed the count and independent preset regression to original_primitiv in its existing worktree. Lead will rerun.
@@ -38,13 +43,18 @@
 - **2026-12-21 RW Galaxy / Tunnel** rw_galaxy f168609 center, six currents and foreground flight candidate. rw_tunnel (Astra high) working on the DJ Over Tunnel block only, separate from DJ Ghost. Test both camera states.
 - **2026-12-21 Rework riptide** 6063120 New breach roll, displaced water, wet skin and eclipse. Reviewed four views including the pass. Wake direction is approximate. scratchpad/studio/rw-out-riptide warm billed p95 4.72 ms at 960×540. rw-check-riptide lint, types and 1850 tests green.
 - **2026-12-21 RW Riptide / DJ Ghost** rw_riptide 6063120 wet breach, impact spray, wake and revised mesh ready. rw_ghost (Astra high) building an achromatic portrait with controlled separated trails. First 18 before/after records sent. Next 11. Rework preserves original marks.
-- **2026-12-21 Rework chase** 6ebf8dc Set 1 with gait, stag tracer and regression. Browser sampled panther plus comparison with Abyss. scratchpad/studio/rw-out-chase warm billed p95 4.09/4.49 ms at 960×540. rw-check-chase lint, types and 1850 tests green.
-- **2026-12-21 RW Chase / Galaxy V1** rw_chase 6ebf8dc set 1 strides and trails ready. Verify Abyss remains intact too. rw_galaxy (Astra high) updating V1 shader only. Preserve V2 and V3.
-- **2026-12-21 Rework emerald-gate** 10a55f8 Jade and brass passage, six layers and 262144 points preserved. Off versus 15.22 before, camera synthetic second. Expensive, still library only. scratchpad/studio/rw-out-emerald-gate warm billed p95 12.01/12.51 ms at 960×540. rw-check-emerald-gate lint, types and 1849 tests green.
-- **2026-12-21 RW Riptide / Emerald checks** rw_riptide (Astra high) refining orca, sea and contact. Emerald in serial validation on top of Mantis.
-- **2026-12-21 Rework mantis** b98ee2c Steadier orbit, amber lenses, heavier scythes and controlled chamber contrast. scratchpad/studio/rw-out-mantis warm billed p95 6.3 ms at 960×540. rw-check-mantis lint, types and 1849 tests green.
 
 ## TAIL
+
+- **2026-12-21 Rework chase** 6ebf8dc Set 1 with gait, stag tracer and regression. Browser sampled panther plus comparison with Abyss. scratchpad/studio/rw-out-chase warm billed p95 4.09/4.49 ms at 960×540. rw-check-chase lint, types and 1850 tests green.
+
+- **2026-12-21 RW Chase / Galaxy V1** rw_chase 6ebf8dc set 1 strides and trails ready. Verify Abyss remains intact too. rw_galaxy (Astra high) updating V1 shader only. Preserve V2 and V3.
+
+- **2026-12-21 Rework emerald-gate** 10a55f8 Jade and brass passage, six layers and 262144 points preserved. Off versus 15.22 before, camera synthetic second. Expensive, still library only. scratchpad/studio/rw-out-emerald-gate warm billed p95 12.01/12.51 ms at 960×540. rw-check-emerald-gate lint, types and 1849 tests green.
+
+- **2026-12-21 RW Riptide / Emerald checks** rw_riptide (Astra high) refining orca, sea and contact. Emerald in serial validation on top of Mantis.
+
+- **2026-12-21 Rework mantis** b98ee2c Steadier orbit, amber lenses, heavier scythes and controlled chamber contrast. scratchpad/studio/rw-out-mantis warm billed p95 6.3 ms at 960×540. rw-check-mantis lint, types and 1849 tests green.
 
 - **2026-12-21 RW Mantis / Emerald / Chase** rw_mantis b98ee2c sharpened eyes, blades and matte chamber, validating. rw_emerald 10a55f8 has new shell and reflection logic, queued for gates. rw_chase (Astra high) builds on set-specific volumes after Abyss. All marks, MIDI and Sets match.
 

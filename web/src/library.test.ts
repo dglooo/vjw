@@ -483,7 +483,7 @@ test('groups (user 2026-11-20): read off the nodes; every built-in in one, the c
     else expect([['ours'], ['vs2']], id).toContainEqual(of(d))
   }
   const count = (g: keyof typeof GROUPS) => BUILTIN.filter(GROUPS[g]).length
-  expect([count('vs3'), count('vs2'), count('camera'), count('mine')]).toEqual([38, 86, 9, 0]) // 85 donor ports + the PRIMITIV_logik original
+  expect([count('vs3'), count('vs2'), count('camera'), count('mine')]).toEqual([38, 87, 9, 0]) // 85 donor ports + two original variants
   expect(of(BUILTIN.find((d) => d.id === 'builtin:vs3-limitless')!)).toEqual(['vs3']) // a vs3 filter over our tunnel
   const plain = scene('x').layers[0]
   expect(of(scene('u-1', { layers: [plain, { ...plain, gen: { ref: 'milk/x' } }] }))).toEqual(['milk', 'ours', 'mine'])
@@ -492,6 +492,7 @@ test('groups (user 2026-11-20): read off the nodes; every built-in in one, the c
 
 test.each([
   { id: 'builtin:primitiv-logik', group: 'vs2', ref: 'syn/primitiv_logik_original' },
+  { id: 'builtin:plus', group: 'vs2', ref: 'syn/PLUS_original' },
 ] as const)('$id original keeps its layer settings and defaults to manual selection in All', async ({ id, group, ref }) => {
   const lib = await loaded(browser())
   const current = lib.get(id)!
