@@ -12,6 +12,7 @@ import { irisCore } from '../scenes/irisCore'
 import { negativeType } from '../scenes/negativeType'
 import { blackBoxLive } from '../scenes/blackBoxLive'
 import { blackBox, blackBoxTesseract } from '../scenes/blackBox'
+import { technoCube } from '../scenes/technoCube'
 import { echoSkin } from '../scenes/echoSkin'
 import { acidWeave } from '../scenes/acidWeave'
 import { vectorRush } from '../scenes/vectorRush'
@@ -83,6 +84,7 @@ catalog.set(negativeType.id, negativeType)
 catalog.set(blackBoxLive.id, blackBoxLive)
 catalog.set(blackBoxTesseract.id, blackBoxTesseract)
 catalog.set(blackBox.id, blackBox)
+catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
 const synFiles = import.meta.glob(['./syn/*.glsl', './own/*.glsl', '!./syn/preamble.glsl'], { query: '?raw', import: 'default', eager: true })

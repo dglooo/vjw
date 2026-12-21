@@ -2226,6 +2226,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/negative-type', values: { redline: true }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:techno-cube', name: 'Технокуб', star: false,
+    layers: [{ gen: { ref: 'native/techno-cube', bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:black-box-mono', name: 'Black Box · Mono', star: false,
     layers: [{ gen: { ref: 'native/black-box-tesseract', values: { mono: true }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
