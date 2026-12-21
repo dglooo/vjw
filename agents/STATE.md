@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-21 PRIMITIV_logik V2 shipped locally** dcd5052 on master. L → All → VS2, manual by default. Same original motion, binds and two-beat step. Editable Violet, Green, Red, Orange rotate by one each four-shape loop. scratchpad/studio/plv2/{gate,music,clip1,send1}: lint, types, 1,854 tests, build green. Warm billed p95 3.25 ms for V2 at 960×540. 1,655 real 720p draws, stable colors, no GL errors. Sent PRIMITIV_logik_V2.mp4 with music, every shape in all four hues. No marks or existing scene changes. No push for this request. Next user review. Preserve timing until a separate tempo decision.
+- **2026-12-21 V2 ready for lead** plv2_scene dcd5052 adds the V2 shader, separate manual preset and test. Only the title, controls and final grade differ from the original. plv2_capture prepared the ignored studio-plv2-capture/scratchpad/v2.mjs recorder and library check. Lead to check gates, compare both, run capture.
+- **2026-12-21 V2 preview** plv2_capture (Sol high) adapts the ignored capture in a separate worktree. Lead to run headless on two.wav with no manual beats for a full four-palette cycle, compare original, inspect the core and edge colors and report actual timing.
+- **2026-12-21 V2 implementation** plv2_scene (Astra high) implements just the final color treatment in a separate VS2 generator. The same four geometry poses and old settings must remain. Four editable palette slots.
+- **2026-12-21 PRIMITIV_logik V2** User asks for an additional version of the original with a colored outline and no other visual changes. Violet, green, red and orange on the old two-beat shape clock. Rotate the palette by one position each cycle. Preserve original, rework, CHROMA, TYPE, marks and saved IDs. Tier S. Previous master push verified at ac79d4d.
 - **2026-12-21 Originals 3/3 complete** App 40ce725 on master. PRIMITIV_logik, PLUS and Wireform each have a separate “· Оригинал” in All, with historic bindings. Unchanged marks and default All rotation. Sent scratchpad/studio/restore/send1/Originals-DnB.mp4. Chrome capture clip1 shows the four silhouettes and mesh morph, 1,986 completed draws, peak flash count 2, zero GL errors. Cuts were authored by time.
 - **Handoff** User explicitly requested master on GitHub origin (dglooo/vjw), no deploy. Fast-forward from 6772aee verified by dry run. Owner updates the server and reviews originals in L → Все → Все группы → Оригинал. Next creative step is the owner's specific PRIMITIV adjustment. Track the intermittent rework draw issue under hardening.
 - **2026-12-21 Restored wireform** 943bfdb Restore Wireform's original orbit and grid as a separate scene. Lead lint, typecheck and 1853 tests green, build green. Chrome with two.wav at 960×540, original/rework billed p95 3.64/4.71 ms. See scratchpad/studio/restore/wireform-gate and wireform-music-repeat.
@@ -38,13 +43,18 @@
 - **2026-12-21 RW Flover / Fluid** rw_flover b3ed342 returned gold feedback rosette. rw_fluid (Astra high) updates own/domain-warp for builtin:fluid only. Keep Demo Fluid untouched.
 - **2026-12-21 Rework milk-mig-049** 1b89ba1 Two-color moving apertures and controlled fading afterimages, credits retained. scratchpad/studio/rw-out-milk-mig-049 warm billed p95 3.29 ms at 960×540. rw-check-milk-mig-049 lint, types and 1850 tests green.
 - **2026-12-21 RW Stars / Mig 049** Mig in validation. rw_stars (Astra high) addressing near-black field. User trash state preserved. All synthetic-only camera work disclosed.
-- **2026-12-21 Rework dj-ghost** 2471e43 Separate gray camera and offset exposures. Removed secondary bloom lowering synthetic p95 7.90 to 6.27 ms, original 5.03. Portrait remains full detail. scratchpad/studio/rw-out-dj-ghost-3 warm billed p95 3.54/6.27 ms at 960×540. rw-check-dj-ghost-3 lint, types and 1850 tests green.
-- **2026-12-21 RW Ghost final / MilkDrops** rw_ghost 2471e43 replaces secondary bloom with local blur. Verifying after 36c4614. rw_mig85 6af23a6 ready. rw_flover (Astra high) working in the third MilkDrop JSON.
-- **2026-12-21 Rework dj-over-tunnel** ff89653 Sixteen backlit teal vanes and a narrow rim. Natural camera colors. Fallback and synthetic runs clean. scratchpad/studio/rw-out-dj-over-tunnel warm billed p95 4.33/5.09 ms at 960×540. rw-check-dj-over-tunnel lint, types and 1850 tests green.
-- **2026-12-21 RW DJ Ghost A/B, Tunnel, Mig** 466f65e secondary scaling alone gave 7.87 vs 7.90 ms, requested one pass reducing redundant processing from rw_ghost. rw_mig49 1b89ba1 ready for checks. DJ over tunnel integration next.
-- **2026-12-21 RW 20/29 + Ghost / Mig 085** rw_ghost 466f65e at 0.5× secondary camera, portrait at 1×. A/B against c197c5f. rw_mig85 (Astra high) sculpting continuous silk trails in second MilkDrop. Earlier AP S6 strict 30 Hz remains open. Remaining after these include DJ over tunnel, two MilkDrops and four also in trash.
 
 ## TAIL
+
+- **2026-12-21 Rework dj-ghost** 2471e43 Separate gray camera and offset exposures. Removed secondary bloom lowering synthetic p95 7.90 to 6.27 ms, original 5.03. Portrait remains full detail. scratchpad/studio/rw-out-dj-ghost-3 warm billed p95 3.54/6.27 ms at 960×540. rw-check-dj-ghost-3 lint, types and 1850 tests green.
+
+- **2026-12-21 RW Ghost final / MilkDrops** rw_ghost 2471e43 replaces secondary bloom with local blur. Verifying after 36c4614. rw_mig85 6af23a6 ready. rw_flover (Astra high) working in the third MilkDrop JSON.
+
+- **2026-12-21 Rework dj-over-tunnel** ff89653 Sixteen backlit teal vanes and a narrow rim. Natural camera colors. Fallback and synthetic runs clean. scratchpad/studio/rw-out-dj-over-tunnel warm billed p95 4.33/5.09 ms at 960×540. rw-check-dj-over-tunnel lint, types and 1850 tests green.
+
+- **2026-12-21 RW DJ Ghost A/B, Tunnel, Mig** 466f65e secondary scaling alone gave 7.87 vs 7.90 ms, requested one pass reducing redundant processing from rw_ghost. rw_mig49 1b89ba1 ready for checks. DJ over tunnel integration next.
+
+- **2026-12-21 RW 20/29 + Ghost / Mig 085** rw_ghost 466f65e at 0.5× secondary camera, portrait at 1×. A/B against c197c5f. rw_mig85 (Astra high) sculpting continuous silk trails in second MilkDrop. Earlier AP S6 strict 30 Hz remains open. Remaining after these include DJ over tunnel, two MilkDrops and four also in trash.
 
 - **2026-12-21 Rework galaxy-trip-v1** 3731e11 Recentered lensed disk, six stellar streams. Vertex fix passed standalone and integrated. No changes to V2/V3. scratchpad/studio/rw-out-galaxy-trip-v1-2 warm billed p95 4.99 ms at 960×540. rw-check-galaxy-trip-v1-2 lint, types and 1850 tests green.
 - **2026-12-21 RW Galaxy fixed and Ghost tuning** rw-v1-fix Chrome passed 3731e11 before reintegration. rw_ghost requested trail-only reduction after 7.9 ms synthetic vs 5.03 before on c197c5f. rw_tunnel ff89653 backlit vanes ready for serial gates. 19 committed, four more in review.

@@ -8,6 +8,7 @@
 - 2026-11-16, lead. Source: STATE.md HEAD; plan_amen_shatter.md; cqa_neuro_serpent_spike.md.
 
 ## Ledger
+- 2026-12-21 PRIMITIV V2 playback on two.wav. In scratchpad/studio/plv2/clip1/frames.json the live beat clock moved from two beats per ~1.02 s to two per ~0.69 s at recording time 22.75 s after starting from a seek to 12.82 s. Check grid acquisition after seeks on the next audio pass. V2 follows the original beat clock without correction.
 - 2026-12-21 Original scenes at 40ce725. Reworked Wireform logged one GL_INVALID_VALUE on glGetProgramiv during a paired Chrome run. Both draw orders passed on the same tree when repeated. No cause established. If it recurs, trace program lifetime during warmup and scene changes. Evidence in scratchpad/studio/restore/wireform-music{,-reverse,-repeat}. The 33 s originals capture had no GL errors.
 - 2026-12-21 Rework 29 at fc49289. Check the six camera scenes against real input and the venue resolution. Chrome samples in scratchpad/studio/rw-out-* used 960×540 with camera off or synthetic input. Cosmic Portal HDR had one late interval with synthetic input. Emerald Gate was heaviest at 12.01/12.51 ms billed p95. Rehearse a full drop, longer creature cycles and custom copies that use the changed generators.
 - 2026-12-21 Studio automation AP-T10 at a7d8cf4, scratchpad/studio/ap-perf-final. One minute per mode at 1.00×, plain/mapped. 60 Hz p95 2.3/2.3 ms, 0/0 late. 30 Hz p95 2.6/2.8 ms, 13/7 intervals over 40 ms, max 50.1 ms. No leakage or invalid samples. Trace rAF pacing alongside ST-T16. Cause unknown.
