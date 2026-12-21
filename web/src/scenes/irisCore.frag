@@ -12,7 +12,7 @@ const float TAU = 6.2831853;
 const vec3 fire = vec3(1.,.218,.026);
 const vec3 gold = vec3(1.,.58,.19);
 const vec3 steel = vec3(.79,.8,.86);
-float px;
+float px,rumble,stroke;
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
 float bell(float x){return exp(-x*x);}
@@ -43,10 +43,9 @@ vec3 arc(vec2 p,float start,float end,float size){
   return (filament*vec3(3.,2.28,1.91)+glow)*(.82+.6*uSpark)*mix(envelope,1.,smoothstep(.83,1.,size));
 }
 
-// The hot channel starts on the cap. Forks peel away from it at different
-// depths and fray out in the plasma. Each drum stroke cuts a new path.
-vec3 discharge(vec2 p,float reach){
-  float x=(reach-abs(p.x))/(reach-.152);
+// x runs from the contact into the material, inward from the coil or
+// outward from the pupil. Both sides of the portal share the same stroke.
+vec3 discharge(vec2 p,float x){
   if(x<0. || x>1. || abs(p.y)>.38)return vec3(0.);
   float t=uPhase+sign(p.x)*69.+3.7*uTime;
   vec2 w=noise2d(vec2(4.*x,t))*.059+noise2d(vec2(13.*x,t*1.2))*.029
@@ -72,6 +71,10 @@ vec3 discharge(vec2 p,float reach){
   return uPower*(vec3(3.,2.64,2.3)*core+corona*(1.+2.4*uFlare));
 }
 
+vec3 contactGlow(float socket){
+  return uPower*uFlare*(vec3(3.,2.72,2.31)*bell(socket/.034)+fire*1.56*bell(socket/.104));
+}
+
 vec3 eye(vec2 p,float pupil){
   float r=length(p), d=r-pupil;
   vec2 v=p/max(.001,r);
@@ -87,7 +90,14 @@ vec3 eye(vec2 p,float pupil){
   c+=fire*max(0.,.56+fibre)*bell((d-.055)/.066)*smoothstep(-.006,.015,d);
   float g=abs(d+.0021*fibre);
   c+=(fire*(.76*bell(g/.019)+.31*bell(g/.054))+gold*1.7*bell(g/(.0025+px)))*(1.+.48*fibre+.42*uSpark);
-  return c+arc(p,pupil,.483,.735);
+  if(uPower<1.)c+=arc(p,pupil,.483,.735)*(1.-uPower);
+  if(uPower>0. && d>-.006 && r<.49){
+    // Rock the contacts on the moving rim. Radial distance keeps the forks in the iris.
+    float y=p.y+p.x*(.08*stroke+.045*rumble*sin(67.*uTime));
+    c+=discharge(vec2(p.x,y/.69),d/(.49-pupil));
+    c+=contactGlow(1.92*length(vec2(d-.012,y)))*smoothstep(-.006,.006,d);
+  }
+  return c;
 }
 
 // Field lines advect through rotating sunspots on a ray-intersected globe.
@@ -293,8 +303,6 @@ vec3 reactor(vec2 p){
   // Keep the portrait plane steady while the axle and housing take the hit.
   vec2 dj=(p*distanceToBore-.45*(p-offset/distanceToBore))/.55;
   dj.y+=.54*(1.-uDive);
-  float rumble=uShake*smoothstep(.23,.89,uBass);
-  float stroke=uShake*uRecoil;
   vec2 vibration=sin(vec2(51.,67.)*uTime)+.37*sin(vec2(83.,43.)*uTime);
   p+=vibration*(.007*rumble+.009*uShake*uSnap);
   distanceToBore-=.014*rumble*sin(58.*uTime)+.032*stroke;
@@ -307,19 +315,22 @@ vec3 reactor(vec2 p){
   if(abs(q.x)>reach-.22)c=coil(origin,ray,c,reach);
   vec2 tip=q+.044*ray.xy*(1.-2.*sat(uPower));
   if(uPower<1.)c+=arc(tip,.253,reach,1.)*(1.-uPower);
-  if(uPower>0.)c+=discharge(tip,reach);
+  if(uPower>0.)c+=discharge(tip,(reach-abs(tip.x))/(reach-.152));
   float socket=length(vec2(abs(tip.x)-reach,tip.y));
   c+=gold*.81*bell(socket/.018)+fire*(.68+.39*uSpark)*bell(socket/.061);
-  c+=uPower*uFlare*(vec3(3.,2.72,2.31)*bell(socket/.034)+fire*1.56*bell(socket/.104));
+  c+=contactGlow(socket);
   return foreground(c,dj);
 }
 
 void main(){
   px=1./uRes.y;
+  rumble=uShake*smoothstep(.23,.89,uBass);
+  stroke=uShake*uRecoil;
   vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;
   float scale=.924-1.25*uDive-.009*sin(uTime*.63);
   vec2 iris=p*max(.0,scale)+vec2(.008*sin(uTime*.54),.016+.005*sin(uTime*.82));
   float pupil=.173+.01*sin(uTime*.91)+.017*uBass;
+  pupil+=.0048*rumble*sin(65.*uTime)+.012*stroke;
   float window=1.-smoothstep(pupil-.013,pupil+.001,length(iris));
   float portal=window*smoothstep(.021,.43,uDive);
   vec3 c=vec3(0.);
