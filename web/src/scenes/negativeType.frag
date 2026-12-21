@@ -4,7 +4,7 @@ precision highp float;
 uniform sampler2D uPlate, uInk, uNoise;
 uniform vec4 uXf;
 uniform vec2 uRes;
-uniform float uTravel, uSwap, uBass, uSpark, uRows;
+uniform float uTravel, uSwap, uBass, uSpark, uRows, uSwing;
 uniform int uStyle;
 uniform bool uReady, uLive, uRedline;
 out vec4 outColor;
@@ -143,6 +143,46 @@ float turnedInk(vec2 p, vec2 extent, float row) {
   return ink;
 }
 
+// Project three vertical edges of a rigid sign. The nearer end cap joins
+// the faces. On the return side reverse the geometry, keeping the ink readable.
+float swivel(vec2 q, vec2 box, vec2 extent, float row) {
+  float angle = 3.14159265*uSwing;
+  float hand = uSwing > .5 ? -1. : 1.;
+  float c = abs(cos(angle)), s = max(0.,sin(angle));
+  float lens = .36, depth = .022;
+  vec3 x = vec3(-1.,-1.,1.), z = vec3(-depth,depth,depth);
+  // Ease the camera back to keep the near corners inside the lower band's bounds.
+  float distanceZ = 1.+lens*depth+(lens-.045)*s;
+  vec3 height = 1./(distanceZ+lens*(s*x-c*z));
+  vec3 edge = (c*x+s*z)*height*box.x;
+  float px = hand*q.x;
+  float value = 0.;
+  if (edge.y > edge.x) {
+    float u = clamp((px-edge.x)/(edge.y-edge.x),0.,1.);
+    float h = mix(height.x,height.y,u)*box.y;
+    float wall = min(h-abs(q.y),min(px-edge.x,edge.y-px));
+    float bevel = 1.-smoothstep(.045,.17,min(u,1.-u));
+    value = smoothstep(-.6,.6,wall)*(.39+.37*bevel-.12*q.y/h);
+  }
+
+  // Perspective-correct coordinates and gradients across the visible print.
+  float width = edge.z-edge.y;
+  if (width > .01 && px >= edge.y-.6 && px <= edge.z+.6) {
+    float u = clamp((px-edge.y)/width,0.,1.);
+    float h = mix(height.y,height.z,u);
+    float face = min(h*box.y-abs(q.y),min(px-edge.y,edge.z-px));
+    vec2 letter = vec2(hand*box.x*(2.*u*height.z/h-1.),q.y/h);
+    vec2 texel = .5*vec2(1.,1./uRows)/extent;
+    vec2 uv = vec2(.5,(row+.5)/uRows)+letter*texel;
+    vec2 dx = vec2(hand*2.*box.x*height.y*height.z,q.y*(height.y-height.z))/(width*h*h);
+    float ink = textureGrad(uInk,uv,dx*texel,vec2(0.,texel.y/h)).a;
+    if (any(greaterThan(abs(letter),extent))) ink = 0.;
+    float shade = 1.-s*s*(.12+.34*u);
+    value = mix(value,shade*(1.-ink),smoothstep(-.6,.6,face));
+  }
+  return .009+.95*value;
+}
+
 // Each printed row moves as one plate. The black band's frame closes as the
 // white band pulls away, with the same stroke weight at either stage aspect.
 vec3 advisory(vec2 p) {
@@ -152,9 +192,11 @@ vec3 advisory(vec2 p) {
   float recoil = 4.*s*(1.-s);
   float unit = min(1.,2./uRows);
   float gap = unit*(s*(.117+.017*sin(1.8*t)+.013*kick)+.036*recoil);
+  if (uStyle == 6) gap *= .8;
   float pitch = (.89+.045*kick-.02*s+gap)/uRows;
   float row = clamp(floor((p.y-.5)/pitch+.5*uRows),0.,uRows-1.);
-  float inverseBand = mod(row,2.), side = 2.*inverseBand-1.;
+  bool plaque = uStyle == 6 && row == uRows-1.;
+  float inverseBand = plaque ? 1. : mod(row,2.), side = 2.*inverseBand-1.;
   float slide = s*(.045+.008*sin(1.2*t))+.013*recoil;
   float width = .933+.03*kick-.107*s-.03*recoil;
   vec2 centre = .5+vec2(side*slide,(row+.5-.5*uRows)*pitch);
@@ -166,6 +208,7 @@ vec3 advisory(vec2 p) {
 
   vec2 letter = q-vec2(0.,.5*rim*(1.-s)*(1.-inverseBand));
   vec2 extent = box-vec2(1.92,1.75)*rim;
+  if (plaque && uSwing > 0.) return vec3(swivel(q,box,extent,row));
   float ink;
   if (flip && row == uRows-1. && uSwap > 0.) {
     ink = turnedInk(letter,extent,row);
@@ -240,7 +283,7 @@ void main() {
     outColor = vec4(shutters(p),1.);
     return;
   }
-  if (uStyle == 3 || uStyle == 4) {
+  if (uStyle == 3 || uStyle == 4 || uStyle == 6) {
     outColor = vec4(advisory(p),1.);
     return;
   }

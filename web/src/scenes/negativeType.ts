@@ -22,7 +22,7 @@ export const negativeType: NativeDef = {
   tags: ['text', 'camera', 'portrait', 'type'],
   inputs: [
     { name: 'text', type: 'text', default: headline, bindable: false },
-    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose'], default: 0, bindable: false },
+    { name: 'style', type: 'long', values: [0, 1, 2, 3, 4, 5, 6], labels: ['Portrait', 'Strings', 'Shutters', 'Advisory', 'Advisory 180°', 'Rose', 'Табличка'], default: 0, bindable: false },
     { name: 'portrait', type: 'long', values: [0, 1], labels: ['Silver', 'Noir'], default: 0, bindable: false },
     { name: 'redline', label: 'red lower type', type: 'bool', default: false, bindable: false },
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
@@ -38,7 +38,7 @@ export const negativeType: NativeDef = {
       return image
     })
     const plates: WebGLTexture[] = []
-    const draw = fullscreenProgram(fs), swap = alterTurn(), flip = advisoryFlip()
+    const draw = fullscreenProgram(fs), swap = alterTurn(), flip = advisoryFlip(), swing = advisoryFlip()
     const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
     const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
     const ink = gl.createTexture()
@@ -77,6 +77,7 @@ export const negativeType: NativeDef = {
         }
         const plate = plates[portrait]
         draw({
+          uSwing: v.style === 6 ? swing(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, 0, +v.reveal) : 0,
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
           uNoise: noise, uInk: ink, uRows: rows, uStyle: v.style, uRedline: v.redline,
