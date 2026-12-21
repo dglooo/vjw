@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Технокуб verified** f82fc0d +17d7ac9 gate-gridfix lint, types, 1,917 tests, build and controls-gridfix exit 0. show-techno-final REC @460.73 after 30 s preroll native +.372 s, p95 2.82 ms, flash peak 3, GL clean. Separate camera-free 81-bar generator.
+- **2026-12-22 Motion checks** Resumed six_capture for a separate scratch-only harness recording Red Shift cut width and Кач tremor with their live sources. No forced events. Artist catalog confirmed six earlier and four approved concepts, B-Side excluded.
+- **2026-12-22 Catalog repair** techno_cube 17d7ac9 preserves exclusive native/lasers mapping and checks Techno separately. Lead running gate-gridfix, controls-gridfix and show-techno-final.
+- **2026-12-22 Groove hold** Artist reiterates Tesla-style hold for all new looks through the agreed cutoff before SLIT VISION. Repeat the operator sweep with all additions, verify moving state and release. Reconcile approved reference list.
+- **2026-12-22 Techno test** gate-techno on f82fc0d + 6e04dc5 failed lasers.test.ts T-R9 overbroad ID match. show-techno-live native +.377 s. Aborted pending merge and resumed techno_cube for the precise catalog assertion.
+- **2026-12-22 Tuning candidates** negative_max c1b9596 adds Кач, a horizontal sway with adjustable reeseLevel tremor. black_box 0f976d3 adds bass-driven red seam width and 1.38-beat opening. Both await lead checks.
 - **2026-12-22 2.4 verified** 302420b +455115d gate-circuit24 lint/types, 1,916 tests, build and controls-circuit24 exit 0. show-tesla-new Micron 2 native +.337 s, release +20.652. GPU matte replies 1,526, p95 26.03 ms, 55 late of 3,232 while recording. show-circuit24 at Micron 3 70.55 had no detector event.
 - **2026-12-22 Techno integration** techno_cube 6e04dc5 combines both cube IDs cleanly. black_box resumed on scene/red-shift-bass at 302420b to tune Red Shift rim response and 1.38-beat attack only.
 - **2026-12-22 Red pulse** Artist requests bass-driven red pulse and slightly faster opening. Apply to Black Box · Red Shift only at about +15% opening speed, preserving geometry, camera, hold and reassembly.
@@ -37,14 +43,18 @@
 - **2026-12-22 Scope narrowed** music_masks resumed in acid-weave on scene/music-cutoff for Vector Rush, Acid Weave and Split Voltage. Exclude SLIT VISION I/II and unchanged older modes, including all four 3ce9e47 proposals. Ghost Circuit has no drop event. Use first Slit Vision commit 19e6d5f as the boundary for new original looks.
 - **2026-12-22 Waiting test** show-op198-a native and show-mono Return did not detect the target at Micron 3 197.82 s with a 30 s lead-in. Warm missed 0 frames on Mono, repeating the same input standalone. A harness exit of 0 is not a detection.
 - **2026-12-22 Gaze ready** negative_max 1170093 adds style 8 and builtin:atletika-band, with single sample and a fixed strip above two red rows. six_capture prepared the full-length operator-drop.mjs. Sweep in progress.
+
+## TAIL
+
 - **2026-12-22 Operator scenario** User asks for the regular entry 30 s before multiple Micron drops. Camera test show-op480-a at c63c43a exited 0 on m2-480-30, native +.337 s, half open +.459, off +20.653, billed p95 19.23 ms. No pre-event. six_capture resumed Sol high to record the entire lead-in and verify the recent preset list.
+
 - **2026-12-22 Mono ready** black_box d3e474f on c63c43a adds a monochrome option on the same twelve-part generator. Projection 80% of previous size when fully open. Awaiting browser and gates.
+
 - **2026-12-22 Artist rule** Keep the sustained post-drop state alive as long as the music drives it. Audit our recent effects up to but excluding Slit Vision. Verify each triggered behavior through a long groove and real decay. Preserve one-hit actions and flash limits.
+
 - **2026-12-22 Two additions** black_box resumed on scene/black-box-mono and negative_max on scene/atletika-band from c63c43a. Same 12 plates with a more distant silver camera reveal. Keep the Red opening, lift a single straight gaze clear of the matching red words. Only the upper type moves slightly.
 - **2026-12-22 Scope change** gate-masks at c63c43a + 1d6513a passed 1,910 tests, lint, types, build and show-slit-live (exit 0). Aborted pending merge to respect the Slit Vision boundary. music_lights 3ce9e47 holds four older poses, focused 3/3 exit 0, isolated pending scope check. No older visuals changed on master.
 - **2026-12-22 Mask correction** 1d6513a changes only the test. Vector's wall returns on quiet beat ten after the drop motion is over. Worktree npm test -- --maxWorkers=1 src/scenes/sustainedMasks.test.ts exit 0, four checks. Full gate-masks and SLIT VISION II playback next. show-masks-long initial native +.344 s, p95 3.48 ms, no GL errors.
-
-## TAIL
 
 - **2026-12-22 Mask recheck** c63c43a + f3df290 gate-grooveMasks lint/types green. Tests failed at sustainedMasks.test.ts:35 for 30 and 60 Hz, 1,908 others passed. music_masks resumed on the same branch for diagnosis and correction.
 - **2026-12-22 Tesseract release** 2591dfc on bf60610. gate-tess12 lint, types, 1,906 tests, build and controls-tess12 exit 0, all three cubes at 4:3. show-tess12 admitted Return +.245 s, 1,080 uploads, p95 5.53 ms. Sent phone MP4. show-tess12-off native +.339 s, glass at +20 s, closed at +22 s, p95 5.10 ms. 16:9 shows exit 0, GL clean, flash peak 3.
