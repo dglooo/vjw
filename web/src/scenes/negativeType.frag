@@ -4,9 +4,9 @@ precision highp float;
 uniform sampler2D uPlate, uInk, uNoise;
 uniform vec4 uXf;
 uniform vec2 uRes;
-uniform float uTravel, uSwap, uBass, uSpark, uRows, uSwing;
+uniform float uTravel, uSwap, uBass, uSpark, uRows, uSwing, uKick;
 uniform int uStyle;
-uniform bool uReady, uLive, uRedline;
+uniform bool uReady, uLive, uRedline, uHeadline;
 out vec4 outColor;
 
 vec2 field(vec2 p) { return textureLod(uNoise, p / 256., 0.).rg; }
@@ -240,19 +240,52 @@ vec3 ribs(float y) {
   return mix(vec3(.14,.002,.003),scarlet,rib);
 }
 
+// Compress towards the gutter. Opposing waves run down the rows as the drums advance.
+float pulseGlyph(vec2 uv, float dy, float slot, float count) {
+  float row = floor(uv.y*uRows);
+  float side = mod(row,2.);
+  float x = uHeadline ? (slot+.5)/count : uv.x;
+  float beat = min(1.,.74*uBass+.87*uKick);
+  float wave = .5+.5*cos(6.283185*(.69*uTravel+mix(-x,x,side)+.27*row));
+  float squeeze = uSwap*(.095*(1.-beat)+(uHeadline ? .235 : .15)*wave*wave);
+  float y = (uv.y*uRows-row-mix(.91,.09,side)*squeeze)/(1.-squeeze);
+  if (y < 0. || y > 1.) return 0.;
+  vec4 mark = textureGrad(uInk,vec2(uv.x,(row+y)/uRows),vec2(1./uRes.x,0.),vec2(0.,dy/(uRes.y*(1.-squeeze))));
+  if (uHeadline && mod(slot,2.) != step(mark.r,mark.b)) return 0.;
+  return mark.a;
+}
+
+// The two neighbouring paths can share an x coordinate. Read their own
+// coverage at independent heights. Custom lettering moves as a continuous line.
+float pulseInk(vec2 uv, float dy) {
+  float count = uv.y < .5 ? 8. : 5.;
+  float slot = floor(uv.x*count-.5);
+  float ink = pulseGlyph(uv,dy,slot,count);
+  if (uHeadline) ink = max(ink,pulseGlyph(uv,dy,slot+1.,count));
+  return ink;
+}
+
 // Lift the headline first, then let the eyes open above it.
 vec3 rose(vec2 p) {
   bool gaze = uStyle == 8;
-  bool red = uStyle == 7 || gaze;
-  float open = gaze ? uSwap : smoothstep(.17,1.,uSwap);
+  bool pulse = uStyle == 9;
+  bool red = uStyle == 7 || gaze || pulse;
+  float open = pulse ? 0. : gaze ? uSwap : smoothstep(.17,1.,uSwap);
   float bass = gaze ? uBass*(1.-open) : uBass;
-  float hop = (red ? .036 : .053)*sin(3.141593*smoothstep(0.,.55,uSwap));
+  float hop = pulse ? 0. : (red ? .036 : .053)*sin(3.141593*smoothstep(0.,.55,uSwap));
   if (red) hop += .016*uBass;
   if (gaze) hop = .016*bass+open*(.005*uBass+.002*sin(1.7*uTravel));
   float top = mix(.080,gaze ? .360 : .282,open)-hop-.007*bass-(red ? .018 : 0.);
   float seam = mix(.514,gaze ? .647 : .612,open);
   float upperEnd = seam-.010-hop, lowerStart = seam+.008;
   float base = .955+.006*bass;
+  if (pulse) {
+    top = mix(top,.016,uSwap);
+    upperEnd = mix(upperEnd,.497,uSwap);
+    seam = mix(seam,.5,uSwap);
+    lowerStart = mix(lowerStart,.503,uSwap);
+    base = mix(base,.984,uSwap);
+  }
   float cut = uRows == 1. ? .5 : floor(.5*uRows)/uRows;
   if (uRows == 1.) upperEnd = lowerStart = seam = .5*(top+base);
   bool lower = p.y >= seam;
@@ -264,8 +297,10 @@ vec3 rose(vec2 p) {
     float drift = gaze ? mix(.013,.004,open) : .013+.022*open;
     uv.x += (p.x-.5)*inset+drift*sin(1.38*uTravel);
   }
-  float mask = textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y)).a;
+  if (pulse) uv.x = mix(uv.x,.5+(p.x-.5)*(1.026-.012*uBass),uSwap);
+  float mask = pulse && uSwap > 0. ? pulseInk(uv,dy) : textureGrad(uInk,uv,vec2(1./uRes.x,0.),vec2(0.,dy/uRes.y)).a;
   if (any(greaterThan(abs(uv-.5),vec2(.5))) || (lower ? y < cut : y > cut)) mask = 0.;
+  if (pulse && uSwap >= .32) return ribs(p.y)*mask;
 
   if (red) {
     // Lift the same image out of the cuts, keeping the pupils registered throughout.
@@ -277,6 +312,7 @@ vec3 rose(vec2 p) {
     float gray = uReady ? texture(uPlate,pos).r : .58;
     float lift = .15+.20*smoothstep(.26,.47,abs(p.x-.5));
     float printValue = mix(lift,.99,mix(gray,smoothstep(.015,.94,gray),.45));
+    if (pulse && !lower) return mix(vec3(mix(.006,printValue,mask)),ribs(p.y)*mask,smoothstep(0.,.32,uSwap));
     if (gaze && !lower) {
       float strip = smoothstep(0.,1.,(.155-abs(p.y-eyes))*uRes.y);
       vec3 raised = mix(ribs(p.y)*mask,vec3(.015+.96*gray),strip);
@@ -317,7 +353,7 @@ void main() {
     outColor = vec4(advisory(p),1.);
     return;
   }
-  if (uStyle == 5 || uStyle == 7 || uStyle == 8) {
+  if (uStyle == 5 || uStyle == 7 || uStyle == 8 || uStyle == 9) {
     outColor = vec4(rose(p),1.);
     return;
   }

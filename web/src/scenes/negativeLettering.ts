@@ -81,6 +81,7 @@ export function posterLines(text: string) {
 export function printPoster(canvas: OffscreenCanvas, text: string, style: number) {
   const ctx = canvas.getContext('2d')!
   const rows = posterLines(text)
+  const pulse = style === 9 && rows.join(' ') === headline
   const marks = style >= 3 ? advisory : style ? poster : cuts
   const w = canvas.width, h = canvas.height / rows.length
   ctx.resetTransform()
@@ -94,7 +95,11 @@ export function printPoster(canvas: OffscreenCanvas, text: string, style: number
     const mark = marks[row]
     if (mark) {
       ctx.setTransform(w / (style ? 940 : 1182), 0, 0, .98 * h / mark[0], 0, top)
-      for (const path of mark[1]) ctx.fill(new Path2D(path), 'evenodd')
+      // Pulse can move interlocking neighbours independently. Alpha keeps the original print.
+      for (const [j, path] of mark[1].entries()) {
+        if (pulse) ctx.fillStyle = j % 2 ? '#00f' : '#f00'
+        ctx.fill(new Path2D(path), 'evenodd')
+      }
       return
     }
     const m = ctx.measureText(row)
@@ -105,5 +110,5 @@ export function printPoster(canvas: OffscreenCanvas, text: string, style: number
     ctx.strokeText(row, x, y)
     ctx.fillText(row, x, y)
   })
-  return rows.length
+  return { rows: rows.length, pulse }
 }

@@ -126,18 +126,29 @@ export const blackBox: NativeDef = {
 
 // The Tesseract build of the same material omits both the diptych sampler
 // path and the delayed image ring. Even its first draw is live or glass.
-const tesseractFS = fs.replace('#version 300 es', '#version 300 es\n#define TESSERACT')
+function tesseract(split: boolean) {
+  const source = fs.replace('#version 300 es', '#version 300 es\n#define TESSERACT ' + (split ? 16 : 12))
+  return { split, draw: fullscreenProgram(source), pose: tesseractPose(split) }
+}
 export const blackBoxTesseract: NativeDef = {
   ...blackBox,
   id: 'native/black-box-tesseract', name: 'Black Box · Tesseract',
-  inputs: [...blackBox.inputs, { name: 'mono', label: 'monochrome', type: 'bool', bindable: false, default: false }],
+  inputs: [
+    ...blackBox.inputs,
+    { name: 'mono', label: 'monochrome', type: 'bool', bindable: false, default: false },
+    { name: 'split', label: 'split lids', type: 'bool', bindable: false, default: false },
+  ],
   create(gl, size) {
-    const draw = fullscreenProgram(tesseractFS), pose = tesseractPose(), move = alterTurn()
+    const move = alterTurn()
+    let shell: ReturnType<typeof tesseract> | undefined
     const noise = graphiteNoise(gl)
     let clock = 0, drift = 0, spark = 0
     return {
       draw(f, v, _src, s) {
-        const open = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
+        const split = !!v.split
+        if (shell?.split !== split) shell = tesseract(split)
+        const { draw, pose } = shell
+        const open = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s), split ? 1.6 : undefined)
         const dt = f.dt * +v.rate
         clock += dt
         drift += dt * (.65 + 2.4 * +v.hats)

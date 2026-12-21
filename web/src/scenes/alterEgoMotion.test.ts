@@ -34,6 +34,20 @@ test('a held or chattering drop turns once, dwells in beats and releases', () =>
   expect(at(15)).toBe(1)
 })
 
+test('a longer mechanical attack leaves manual reveal and the return speed intact', () => {
+  const step = alterTurn()
+  const at = (time: number, reveal = 0) =>
+    step(time, 150, time === 0 ? 1 : 0, 1, 3, reveal,
+      { now: time, dt: .1, kick: 0, bass: 0, energy: 0, silent: true }, 1.6)
+  expect(at(0)).toBe(0)
+  expect(at(.16,.7)).toBe(.7)
+  expect(at(.32)).toBeCloseTo(.5)
+  expect(at(.64)).toBe(1)
+  expect(at(.8)).toBe(1)
+  expect(at(1.3)).toBeCloseTo(.5)
+  expect(at(1.8)).toBe(0)
+})
+
 test('rate changes whip speed, reveal survives seeking, automatic hold resets on a seek', () => {
   const step = alterTurn()
   step(0, 60, 1, 2, 16, 0)

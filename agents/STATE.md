@@ -3,6 +3,19 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Pulse verified** b3bb115 +60b936e gate-kinetic lint, types, 1,915 tests, build, controls-kinetic and show-pulse371 all exit 0. Return +.249 s on Micron 3 @371.08 after 30 s lead. 3.76 ms p95. Eyes absent on drop, opposite red waves continue at +22. Sent Red Shift in smaller MP4.
+- **2026-12-22 2.4 candidate** tesla fa7a1e7 doubles the four upper arcs to eight and adds six descending branches in the same draw. Prior coil, matte, peripheral arcs and timing kept. Gates and recorded camera check pending after Pulse.
+- **2026-12-22 Red Shift verified** 64ed889 +3177a2d gate-redshift lint/types 1,914 tests and build, controls-redshift and show-redshift all 0. Return +.255 s at Micron 2 326.33, 30 s lead. Billed p95 5.76 ms, flash peak 3, GL clean. Inspected 9 transition frames.
+- **2026-12-22 Offset control** show-op480-control same 2.3 camera, marker 30 s unchanged. Start audio at 443.89 instead of 450.89. No event at the marker, native event at 37.326 vs 30.352. Sent the extracted logs in Micron2-Test.json and full phone take of original. Trigger timing followed the shifted audio.
+- **2026-12-22 Lightning** tesla resumed at 64ed889 on scene/short-circuit-24 to add primary discharge bundles and a modest increase of downward filaments. Preserve ring, camera, edge, music and 2.3 defaults. negative_max 60b936e adds the photo-to-kinetic Пульс variant and custom text fallback. Worktree focused lettering checks 2/2 passed.
+- **2026-12-22 Separate cubical looks** Artist explicitly distinguishes the red graphite Black Box · Red Shift with camera from the light installation Технокуб. Keep two independent preset IDs, renderers and tasks.
+- **2026-12-22 Trigger evidence** In response to the operator question, repeat the 56 s camera recording with the same 30 s measurement cue while moving the actual musical return to second 37 by starting the source seven seconds earlier. Original summary has pulse=null, pulseEdges=[], liveReturn=false.
+- **2026-12-22 More lightning** Artist wants the existing Short Circuit 2.3 staging with more upper bundles and slightly more fine descending lines. Preserve camera, side bolts, coils and timing. Next slot goes to tesla.
+- **2026-12-22 Techno Cube build** techno_cube (Astra Max) dispatched in scene/techno-cube at 64ed889 for the original light structure with a red cut, parallax cells and continuous musical motion.
+- **2026-12-22 Red Shift candidate** black_box 3177a2d adds the 16-part red option with a flat central cap, two rising wings and three independent falls. Coder corrected a signed-zero test in the final commit. Checking gate-redshift and manual poses.
+- **2026-12-22 Return diagnosis** At 64ed889 show-op198-why and show-op198-why2 observed four occupied drum bins leading to accepted events at +.261 and +.260 s. show-op198-why3 found the same kick at +.064 s but five occupied bins, busy-break, no fire. All playback runs exited 0. No change to detection.
+- **2026-12-22 Approved references** Artist approved the Techno Cube coder task. A dedicated worktree scene/techno-cube is ready at 64ed889. References in scratchpad/live-dec22/cube-refs include 1024 Architecture Square Cube, Decoding the Cube and Core. Sent Square Cube and Decoding stills. See scratchpad/live-dec22/RUN.md §12.
+- **2026-12-22 Full recording sent** show-op480-final at 64ed889 real 30 s wait in Short Circuit 2.3, native +.352, half open +.469, release +20.634, no GL errors. Recorded video input, 1,453 GPU matte replies. Billed p95 31.68 ms and 120 late frames of 3,179 while recording. show-op198-why accepted a Return at +.261 on repeat, unlike the previous missed runs.
 - **2026-12-22 29-scene operator pass** 6cdc692 + daeaae2 gate-cutoff lint, types, 1,911 tests and build exit 0. show-sweep1 replayed 3,359 measured frames at 320×180. All pre-peaks zero. 27 sustained channels at 1 throughout +7 to +18, closed by +23. Two deliberate swings returned at 31.571 s. GL clean, admitted flash peak ≤3. Camera-off replay, physical desk pending.
 - **2026-12-22 Pulse** negative_max resumed on scene/atletika-pulse from 6cdc692 to clear the eyes at onset and animate both rows at letter level. six_capture delivered full pre-roll, SWEEP and WHY_RETURN in operator-drop.mjs. Lead running show-sweep1 across 29 presets.
 - **2026-12-22 Techno Cube** User requests internet stage references and a new techno cube scene. Keep the Red Shift and new live lettering tasks. black_box resumed for Red Shift on 6cdc692. Artist rule logged in agents/scene_drop_rule.md and INDEX.
@@ -30,21 +43,28 @@
 - **2026-12-22 Timing confirmed** bf60610 show-iris-long and show-after-original exited 0 on the matched groove480 passage. Iris remains open through +18 s, back at +22 s. Short Circuit releases at +20.33 s vs +4.963 s in 133d9bf. Sent timing sheet.
 - **2026-12-22 Red release** 9bb4c95 on 4ebbded, gate-red11 1,903 tests lint/types/build, controls-red11 and show-red11 exited 0. Return +.245 s on micron2 437.50, p95 3.47 ms, GL clean. Matched portrait with cmp. Sign and red clips on held music verified.
 - **2026-12-22 Camera repeat** show-tesla23-solo exited 0 at the same web tree. No late frames of 660, billed p95 19.74 ms, 993 real model replies. Sent clip. Physical camera pending.
+
+## TAIL
+
 - **2026-12-22 Red candidate** negative_max 9bb4c95 integrates the original expanded image byte-for-byte as web/src/scenes/atletikaRedFace.png, adds style 7 and sets 08 hold explicitly to 12. black_box advanced to green 4ebbded for camera assertions, planning two caps, four rails and six vertical pieces.
+
 - **2026-12-22 Mask sustain** music_masks dispatched Astra Max on scene/music-masks from 4ebbded, reusing frameMusic in automatic Acid Weave, Vector Rush, Slit Vision and Chevron masks, preserving programmed cue timing and operator controls.
+
 - **2026-12-22 2.3 verified** acea52f on 8af2af4. gate-tesla23 lint, types, 1,903 tests, build and controls-tesla23 exit 0. show-tesla23 micron2 743.92 s Return +.275 s. Stronger top bundle, 70% rings, face clear, GL clean, peak 3. Concurrent p95 33.90 ms with 78/577 late, repeating in isolation. Sent 10 horizontal sign.
 - **2026-12-22 Tesseract** black_box resumed on scene/black-box-tesseract from 8af2af4. Restore original brushed material and cuts, add vertical uprights, 12 articulated parts total plus a fresh-camera-only core. Camera playlist coverage to follow the 2.3 merge.
+
 - **2026-12-22 Shared release** 6778364 on ed0458f, gate-poses 1,902 tests pass including 30 and 60 Hz long-groove checks, lint/types/build exit 0. controls-poses exercised manual reveal in twelve presets, exit 0. show-poses-sign Return +.275 s, p95 3.46 ms, flash peak 3, GL clean. Two-sided horizontal swing once, split still open at +7s.
+
 - **2026-12-22 Short Circuit 2.3 candidate** tesla acea52f adds four separate overhead arcs, a smaller halo, controls for balance and ring size. Gate and camera verification next. 2.2 camera-off measured p95 4.76 ms.
 - **2026-12-22 Красная** negative_max started after the sign passed, branch scene/atletika-red-face at ed0458f. Moving Cyrillic upper ink across the expanded photo, red grooves below and explicit cooldown 12 for the 08 preset. tesla first 2.3 art pass has 70% radius and top-biased arcs.
+
 - **2026-12-22 10 sign** 7b7287b on 9e1ffc9 passed gate-sign10 lint/types/build and 1,898 tests, controls-sign10, show-sign10 Return +.259 s on micron3 197.82, p95 3.09 ms, GL clean. Reviewed 12 moments in scratchpad/live-dec22/sign.jpg. Both vertical edges and legible reverse confirmed.
 - **2026-12-22 Timing candidate** black_box 6778364 exports frameMusic and weakHold. Nine sustained reveal paths including Pressure and The Choir take the current music from the fourth draw argument. Exempt 08 keeps its cooldown. Next measure actual holds and clear the displayed 08 default discrepancy.
 - **2026-12-22 2.3 requested** User likes the live camera treatment in 2.2. Add a much denser top bundle like the original, fewer peripheral arcs and smaller toroids. tesla resumed on scene/short-circuit-23 at 9e1ffc9, keep older presets.
 - **2026-12-22 Sign candidate** negative_max 7b7287b adds the Y-axis shop sign. Both sides are printed, four beats out and back and a gap of 80% of 07. Lead checking visual behavior, then the shared release.
+
 - **2026-12-22 Short Circuit 2.2** fe41c7c on 917f191, gate-tesla22 1,897 tests lint types and build, controls and two TAIL runs all exit 0. show-tesla22-long on micron2 480.89s measured 20.29 s from trigger to release at ≤.1 (old 4.96 s). Real performer recording with 1,405 matte replies, p95 23.75 ms. Original show-tesla22-gap survives .5 s mute, release at 46.813 after controlled fade, p95 4.99 ms. GL clean, peak 3. Sent 30 s clip.
 - **2026-12-22 Red face** Built-in imagegen expanded slitGaze.png to a 1254×1254 grayscale plate at scratchpad/live-dec22/atletika-red-face.png. Next integrate it as a separate red variant after the sign. Next cube 12 moving panels confirmed.
-
-## TAIL
 
 - **2026-12-22 Cube clarified** The artist means Black Box. Restore the original first cube's restrained brushed charcoal appearance and horizontal plate motion. Add vertical pieces to make a nested tesseract, 12 to 16 total. Chose 12 large connected-looking panels with small travel, centered camera-only core. Keep earlier versions for comparison. Queue with black_box immediately after the timing change.
 

@@ -22,28 +22,54 @@ test('Mono keeps the closed shot, then eases back to show the same opening at 80
   }
 })
 
-test('twelve solid parts tile a hollow cube, open independently and return to the same cuts', () => {
-  const pose = tesseractPose()
+test.each([12,16])('%i solid parts tile a hollow cube, open independently and return to the same cuts', count => {
+  const pose = tesseractPose(count === 16)
   const { uBody, uRest, uExtent } = pose(0, 0, 0, 1, 16/9)
   const closed = uBody.slice()
-  expect(closed).toHaveLength(13*4)
+  expect(closed).toHaveLength((count+1)*4)
   let volume = 0
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < count; i++) {
     const half = uExtent.subarray(i*3, i*3+3)
     volume += 8 * half[0] * half[1] * half[2]
     for (let k = 0; k < 3; k++) expect(Math.abs(uRest[i*3+k])+half[k]).toBeLessThanOrEqual(1.000001)
-    for (let j = i+1; j <= 12; j++) {
+    for (let j = i+1; j <= count; j++) {
       const separate = half.some((r, k) => Math.abs(uRest[i*3+k]-uRest[j*3+k]) >= r+uExtent[j*3+k]-1e-6)
       expect(separate).toBe(true)
     }
   }
   expect(volume).toBeCloseTo(8 - 1.32**2 * 1.2, 5)
   const open = pose(0, 1, 0, 1, 16/9).uBody
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < count; i++) {
     const offset = open.slice(i*4,i*4+3).map((v,k) => v-closed[i*4+k])
     expect(Math.hypot(...offset)).toBeGreaterThan(.15)
   }
   expect(pose(0,0,1,1,16/9).uBody).toEqual(closed)
+})
+
+test('Red Shift hinges upright clear of the core, with three staggered falls and the Mono lens', () => {
+  const shift = tesseractPose(true), mono = tesseractPose()
+  for (let i = 0; i <= 60; i++) {
+    const t = i/4, open = i/60
+    const { uBody: b, uSpin: s, uExtent: e, uView } = shift(t,open,i%2,2,16/9)
+    expect(uView).toEqual(mono(t,open,i%2,2,16/9,true).uView)
+    // Project each oriented box onto the vertical axis, including the
+    // full footprint of the rotating wings throughout their swing.
+    const radius = (j: number) => Math.abs(s[j*4+2])*e[j*3+1]
+      + Math.abs(s[j*4+3])*(Math.abs(s[j*4])*e[j*3] + Math.abs(s[j*4+1])*e[j*3+2])
+    for (const j of [0,1,12,13,14,15]) {
+      expect(Math.abs(b[4*j+1]-b[65])).toBeGreaterThan(radius(j)+radius(16))
+    }
+    if (open === .3) {
+      expect(b[5]).toBeLessThan(b[61])
+      expect(b[61]).toBeLessThan(b[57])
+      expect(s[59]).toBeCloseTo(0)
+    }
+    if (open === 1) {
+      expect([s[3],s[51],s[55]]).toEqual([0,1,-1])
+      expect(s[59]).toBeLessThan(0)
+      expect(s[63]).toBeGreaterThan(0)
+    }
+  }
 })
 
 test.each([4/3,16/9])('the front rails clear the side posts before sliding out at aspect %f', aspect => {
