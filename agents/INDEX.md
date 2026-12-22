@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_live_toggles.md` — D and learned pad release, animal pairs, live Slit, Galaxy Trip and global mask H/N actions, 2026-12-23. Operator notes in `agents/scene_drop_rule.md` §4.
+- `scratchpad/drop-toggle-dec23/RUN.md` — Local gates and Chrome file replays of manual return, global masks, simulated MIDI Learn and real scene motion, 2026-12-23.
 - `agents/audio-dsp/abyss_music_map.md` — Abyss scene signal map, movement and timed stock Chrome replays of Micron 2 and Elevate, 2026-12-23. See also `agents/scene_drop_rule.md` §3.
 - `scratchpad/safe-show-dec22/Abyss-RU.txt` — Russian listening notes for the artist. Delivered in chat, 2026-12-23.
 - `agents/planner/plan_global_masks.md` — One global geometry pass, operator priority, direct or blackout swap and retirement of local shutters, 2026-12-23.

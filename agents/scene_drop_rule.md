@@ -34,3 +34,13 @@ Use `agents/audio-dsp/abyss_music_map.md` §§1, 4–5 for the measured example 
 - Let phrases gradually expose a second level of detail. Use a visible large transformation for an admitted drop from the scene binding, D (В) or its learned pad. Keep the groove running on both sides. A manual gesture must preserve transport, cue and music analysis.
 
 Check the same short excerpt twice. In a natural run without a trigger identify a local change in shape and a separate response in surface detail. In a second run press D once. Record the manual launch and verify that the cue stays in place. Label any operator intervention in review material.
+
+## §4 Live controls
+
+Follow `agents/planner/plan_live_toggles.md` §Steps and `thoughts/spec_reaction_hotkeys.md` §Triggers. The physical key and a learned MIDI note use the same action. To exclude automatic launches, select «Дроп → Вручную · D» for this session.
+
+- **D (В)** starts the current scene's gesture. During an active manual reveal the next press starts the return from the displayed pose. A new press can reverse the return. The music can still end the gesture naturally. A discrete event, such as a sign flip, keeps its own timing.
+- **H (Р)** hides the global mask or restores the last figure. **N (Т)** cycles through chevrons, vertical bars, fine slits and the grid. While hidden, N selects the next figure for H to show. Both actions use the operator's direct or through-black transition and share the light limit.
+- **M (Ь)** pins the current mask or returns control to the Set. A manual shape choice overrides the pin. «По сету» gives control back to the Set.
+
+When adding a sustained scene, forward the draw's `manualDrop` through `frameMusic` or the custom motion input. Report ownership only for a successful manual launch while it remains active. A release must not advance a cue, synthesize a beat or stop the groove. Test a keyboard start, a pad return during the attack, a fresh start, a rejected launch and a natural release. Keep intentional camera, reveal and programmed timeline choices intact.
