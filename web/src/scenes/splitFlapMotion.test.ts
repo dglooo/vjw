@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { splitFlapMotion } from './splitFlapMotion'
 import { inscription } from './splitFlapPrint'
 
-const knobs = { reveal: 0, rate: 1, hold: 3, intensity: 1, drop: 0, kick: 0, hats: 0 }
+const knobs = { reveal: 0, rate: 1, hold: 3, intensity: 1, air: 1, drop: 0, kick: 0, hats: 0 }
 const song = { now: 0, dt: 1/60, bass: .66, energy: .77, kick: 0, silent: false }
 
 test('the original name keeps the photo and edits respect the eight and five card rows', () => {
@@ -60,10 +60,58 @@ test.each([30, 60])('neither full controls nor a live drop can turn the sign int
     const now = i*dt, kick = Number(now % .5 < .1)
     const music = { ...song, now, dt, kick, bass: .62 + .14*Math.sin(17*now) }
     const reveal = now < 8 ? 0 : Math.min(1, (now-8)/4)
-    const v = { ...knobs, drop: Number(i === 1), kick, reveal, intensity: 1.5, rate: 2 }
+    const v = { ...knobs, drop: Number(i === 1), kick, reveal, intensity: 1.5, rate: 2, air: 1.5 }
     const { uAngles } = move(music, dt, 174, v, 1)
     expect(uAngles.every((a, j) => a >= 0 && a <= (j < 8 ? .36 : .651*Math.PI))).toBe(true)
     expect(uAngles.slice(8).filter(Boolean).length).toBeLessThanOrEqual(3)
+  }
+})
+
+test.each([30, 60])('a breeze crosses the name before and throughout a drop without changing the peeks at %i Hz', fps => {
+  const wind = splitFlapMotion(), still = splitFlapMotion(), dt = 1/fps
+  const first = Array(8).fill(Infinity), moving = new Set<number>()
+  let last = 3, gap = 0, group = 0
+  for (let i = 0; i < 18*fps; i++) {
+    const now = i*dt, kick = Number(now >= 2 && now % .5 < .1)
+    const music = { ...song, now, dt, kick, bass: .65 + .1*Math.sin(12*now) }
+    const v = { ...knobs, kick, hats: kick*.74, drop: Number(i === 2.5*fps) }
+    const on = wind(music, dt, 120, v, 1)
+    const off = still(music, dt, 120, { ...v, air: 0 }, 1)
+    expect(on.uAngles.slice(8)).toEqual(off.uAngles.slice(8))
+    expect(on.uPhase).toBe(off.uPhase)
+    const top = on.uAngles.slice(0, 8)
+    if (now < 2) top.forEach((a, j) => {
+      if (a > .1) first[j] = Math.min(first[j], now)
+    })
+    if (now < 3) continue
+    expect(on.uOpen).toBe(1)
+    expect(off.uAngles.slice(0, 8).every(a => a === 0)).toBe(true)
+    const raised = top.filter(a => a > .13).length
+    top.forEach((a, j) => { if (a > .19) moving.add(j) })
+    group = Math.max(group, raised)
+    if (raised) last = now
+    gap = Math.max(gap, now-last)
+  }
+  expect(first.every((t, i) => t < 2 && (!i || t > first[i-1]))).toBe(true)
+  expect(moving.size).toBe(8)
+  expect(group).toBeGreaterThan(1)
+  expect(group).toBeLessThan(6)
+  expect(gap).toBeLessThan(1.1)
+})
+
+test.each([30, 60])('pause, quiet audio and seeking leave the upper row seated at %i Hz', fps => {
+  for (const state of ['pause', 'quiet', 'seek']) {
+    const move = splitFlapMotion(), dt = 1/fps
+    let peak = 0
+    for (let i = 0; i <= 2*fps; i++) {
+      const t = i*dt
+      const now = t < 1 || state === 'quiet' ? t : state === 'seek' ? 60 : 1-dt
+      const music = { ...song, now, dt, ...(t >= 1 && state === 'quiet' ? { bass: .04, energy: .03 } : {}) }
+      const upper = move(music, dt, 120, knobs, 0).uAngles.slice(0, 8)
+      if (t < 1) peak = Math.max(peak, ...upper)
+      if (t === 2 || (state === 'seek' && t === 1)) expect(upper.every(a => a === 0)).toBe(true)
+    }
+    expect(peak).toBeGreaterThan(.12)
   }
 })
 

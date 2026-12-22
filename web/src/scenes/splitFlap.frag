@@ -10,8 +10,8 @@ uniform float uSlots;
 uniform int uPart;
 uniform float uLive, uFocus, uPhase, uPressure, uCenter;
 in vec2 vUV, vQ;
-flat in vec4 vBox;
-flat in vec3 vPose, vAxis;
+flat in vec4 vBox, vAxis;
+flat in vec3 vPose;
 out vec4 pixel;
 
 const vec2 sheet = vec2(1672.,941.);
@@ -71,6 +71,8 @@ void main() {
       ink = mix(ink,face,rim*back);
     }
     if (vPose.z > 0.) {
+      // A lifted black card reveals the recessed metal, never a second glyph.
+      if (along > 0.) ink *= 1.-.91*vAxis.w*vPose.z*smoothstep(-.5,3.,edge);
       // Project the paddle along the raking light. The cast shadow gets
       // softer at the raised end and contracts to a contact line at the pin.
       float height = s*vAxis.z;
@@ -95,7 +97,8 @@ void main() {
     float bevel = 1.-smoothstep(.7,2.8,edge);
     ink *= 1. - .42*s + .27*normal;
     ink += reflection*vec3(.25,.225,.18) + bevel*.14*s;
-    ink *= .52+.48*smoothstep(0.,.105,vQ.y);
+    float contact = .52+.48*smoothstep(0.,.105,vQ.y);
+    ink *= mix(contact,1.,vAxis.w*(1.-abs(vPose.z)));
   }
   pixel = vec4(ink,1.);
 }
