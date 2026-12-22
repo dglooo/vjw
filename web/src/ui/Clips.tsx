@@ -10,6 +10,20 @@ import { Icon } from './Pop'
 const FOLDERS = 'showDirectoryPicker' in globalThis // Chrome / Edge; elsewhere only drops
 const useRev = () => useSyncExternalStore(clips.onChange, () => clips.rev)
 
+/** Operator-only guidance. Dropping a file here would also change the stage scene. */
+export function ClipWarning({ name }: { name: string }) {
+  const clip = clips.get(name)
+  if (!name || (clip && clip.failed !== true)) return null
+  return <div role="status" style={{ overflowWrap: 'anywhere' }}>
+    ⚠ Видео «{name}» {clip ? 'не воспроизводится.' : 'не найдено.'}{' '}
+    {!FOLDERS ? 'Выберите другой файл в поле «Клип».'
+      : clip && !clip.folder ? 'Уберите файл из списка клипов в редакторе и выберите папку с исправной копией.'
+      : clip ? 'Замените файл и снова выберите папку.'
+      : clips.ask() ? 'Разрешите доступ к папке или выберите другую.'
+      : 'Выберите папку с этим файлом.'}
+  </div>
+}
+
 /** native/video's `clip` row: a select over the library + none (a saved name not in it reads "missing"), then the
  *  library: the folder (pick, allow, forget), each clip's name and duration, × on a dropped one. */
 export function ClipRow({ value, set }: { value: string; set: (v: string) => void }) {
@@ -31,14 +45,15 @@ export function ClipRow({ value, set }: { value: string; set: (v: string) => voi
           {cur && !clips.get(cur) && <option value={cur}>{cur} (файл не найден)</option>}
           {list.map((c) => (
             <option key={c.name} value={c.name}>
-              {c.name}
+              {c.name}{c.failed === true && ' (не воспроизводится)'}
             </option>
           ))}
         </select>
       </label>
       <div className="clips">
-        <ClipsFolder />
-        {!list.length && <span className="hint">Можно перетащить видеофайлы сюда</span>}
+        <ClipWarning name={cur} />
+        {(FOLDERS || !cur) && <ClipsFolder />}
+        {!cur && !list.length && <span className="hint">Можно перетащить видеофайлы сюда</span>}
         <ul>
           {list.map((c) => (
             <li key={c.name}>
@@ -58,18 +73,18 @@ export function ClipRow({ value, set }: { value: string; set: (v: string) => voi
 
 /** The clips folder: pick one, allow the stored one again, forget it (native/video's clip row and the bar's input
  *  popover); with no folder picker (not Chrome / Edge), the drop's hint. */
-export function ClipsFolder() {
+export function ClipsFolder({ repair = false }: { repair?: boolean }) {
   useRev()
   const folder = clips.folder()
   const ask = clips.ask()
-  if (!FOLDERS) return <span className="hint">Перетащите видеофайл в окно</span>
+  if (!FOLDERS) return repair ? null : <span className="hint">Перетащите видеофайл в окно</span>
   return (
     <>
       <button title="Запомнить папку с клипами для следующего запуска. Файлы остаются на этом устройстве" onClick={() => void clips.pick()}>
         {folder ? `Папка: ${folder}` : 'Папка с клипами…'}
       </button>
       {ask && <button onClick={() => void clips.allow()}>Разрешить «{ask}»</button>}
-      {folder && (
+      {folder && !repair && (
         <button className="x" aria-label="Забыть папку с клипами" onClick={() => void clips.forget()}>
           ×
         </button>

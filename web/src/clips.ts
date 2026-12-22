@@ -7,6 +7,10 @@
 // A clip is known by its file name: a scene saves the name, and the same folder brings the same clip back. A dropped
 // clip hides the folder's clip of its name. ponytail: the folder's top level only; recurse when clips live in subfolders.
 
+import type { SceneDoc } from './doc'
+import type { NodePath } from './edit'
+import type { Preset } from './presets'
+
 export interface Clip { name: string; file: File; duration: number; folder: boolean; failed?: boolean } // duration s, NaN until known
 
 /** The platform: the folder handle's one IndexedDB record, the directory picker, a clip's duration. Tests fake it. */
@@ -67,6 +71,20 @@ export function createClips(io: ClipsIo) {
     /** Every clip: the dropped ones first, then the folder's that no dropped one hides. */
     all: (): Clip[] => [...drops, ...dir.filter((c) => !drops.some((d) => d.name === c.name))],
     get: (name: string): Clip | undefined => drops.find((c) => c.name === name) ?? dir.find((c) => c.name === name),
+    /** A cue's named video dependencies. Only an explicit preset on that generator can replace its clip. */
+    unavailable(doc: SceneDoc | undefined, preset?: string, target?: { path: NodePath; list: readonly Preset[] }): string[] {
+      if (!doc) return []
+      const override = preset && target?.path.node === 'gen' ? target.list.find(p => p.name === preset)?.values.clip : undefined
+      const names = new Set<string>()
+      for (const [i, { gen }] of doc.layers.entries()) {
+        if (gen.ref !== 'native/video') continue
+        const name = i === target?.path.layer && typeof override === 'string' ? override : gen.values?.clip
+        if (typeof name !== 'string' || !name) continue
+        const clip = clips.get(name)
+        if (!clip || clip.failed === true) names.add(name)
+      }
+      return [...names]
+    },
     /** First decoded frame or media error. A prior player can outlive a same-name replacement. */
     playback(file: File, failed: boolean) {
       const c = clips.get(file.name)

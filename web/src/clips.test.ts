@@ -3,6 +3,9 @@
 // no IndexedDB, directory picker or <video>.
 import { expect, test, vi } from 'vitest'
 import { createClips, isClip, type ClipsIo } from './clips'
+import type { SceneDoc } from './doc'
+import { newLayer } from './edit'
+import type { Preset } from './presets'
 
 const file = (name: string, type = '') => new File(['x'], name, { type })
 /** A directory handle: these entries ('sub/' a subfolder), this permission, `next` from requestPermission. */
@@ -79,6 +82,60 @@ test('V1: a failed probe flags only its File, and a decoded frame wins over a la
   c.playback(next, false)
   expect(c.get(next.name)?.failed).toBe(false)
   expect(c.rev).toBe(rev + 2)
+})
+
+const scene = (...names: string[]): SceneDoc => ({
+  v: 1, id: 'movie', name: 'Movie', star: false,
+  layers: names.map(clip => newLayer({ ref: 'native/video', values: { clip } })),
+})
+
+test('V2: each row lists distinct named video generators, ignoring empty clips, effects and missing scenes', () => {
+  const c = createClips(fake().io)
+  const doc = scene('a.mp4', '', 'b.mov', 'a.mp4', 'ready.mp4')
+  doc.layers.push(newLayer({ ref: 'native/text', values: { clip: 'other.mp4' } }), newLayer({ ref: 'native/video' }))
+  doc.layers[0].fx.push({ ref: 'native/video', values: { clip: 'fx.mp4' } })
+  c.add([file('ready.mp4')]) // pending metadata is not a failure
+  const before = structuredClone(doc)
+  expect([doc, undefined, doc].map(row => c.unavailable(row))).toEqual([['a.mp4', 'b.mov'], [], ['a.mp4', 'b.mov']])
+  expect(doc).toEqual(before)
+})
+
+test('V2: only the first matching named preset overrides its own generator, including clearing a clip', () => {
+  const c = createClips(fake().io)
+  const doc = scene('a.mp4', 'b.mp4')
+  const list: Preset[] = [
+    { name: 'alt', values: { clip: 'c.mp4' } }, { name: 'alt', values: { clip: 'd.mp4' } },
+    { name: 'none', values: { clip: '' } }, { name: 'speed', values: { speed: 2 } },
+  ]
+  const target = { path: { layer: 1, node: 'gen' as const }, list }
+  expect(c.unavailable(doc, 'alt', target)).toEqual(['a.mp4', 'c.mp4'])
+  expect(c.unavailable(doc, 'none', target)).toEqual(['a.mp4'])
+  expect(c.unavailable(doc, 'speed', target)).toEqual(['a.mp4', 'b.mp4'])
+  expect(c.unavailable(doc, 'gone', target)).toEqual(['a.mp4', 'b.mp4'])
+  expect(c.unavailable(doc, 'alt', { path: { layer: 1, node: 0 }, list })).toEqual(['a.mp4', 'b.mp4'])
+})
+
+test('V2: denied folder, re-link, corrupt shadowing drop, removal and same-name replacement follow playback', async () => {
+  const h = folder('clips', ['a.mp4'], 'granted')
+  const c = createClips(fake(folder('old', ['a.mp4'], 'denied', 'denied'), h).io)
+  const doc = scene('a.mp4')
+  await c.restore()
+  await c.allow()
+  expect(c.unavailable(doc)).toEqual(['a.mp4'])
+  await c.pick()
+  expect(c.unavailable(doc)).toEqual([])
+  const bad = file('a.mp4')
+  c.add([bad])
+  c.playback(bad, true)
+  expect(c.unavailable(doc)).toEqual(['a.mp4'])
+  c.remove(bad.name)
+  expect(c.unavailable(doc)).toEqual([])
+  await c.forget()
+  expect(c.unavailable(doc)).toEqual(['a.mp4'])
+  const good = file('a.mp4')
+  c.add([good])
+  c.playback(good, false)
+  expect(c.unavailable(doc)).toEqual([])
 })
 
 test('pick: the handle saved (the reference the next visit loads), the folder listed: its videos by name, no subfolder', async () => {
