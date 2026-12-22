@@ -5,6 +5,8 @@ precision highp int;
 uniform highp sampler2D uArt, uFace, uVideo;
 uniform vec4 uXf;
 uniform vec2 uRes;
+uniform vec2 uCameraCenter;
+uniform float uSlots;
 uniform int uPart;
 uniform float uLive, uFocus, uPhase, uPressure, uCenter;
 in vec2 vUV, vQ;
@@ -25,7 +27,11 @@ vec3 portrait(vec2 p) {
   float mono = texture(uFace,printed).r;
   mono *= smoothstep(0.,.052,min(printed.x,printed.y)+.017);
   if (uLive > 0.) {
-    vec2 frame = (uv-center)*(.63-breathe)+vec2(.5,.4);
+    // Exclude closed cards from the video crop. A single opening gets the
+    // centre, a pair get adjacent halves, three share one unbroken frame.
+    float card = .5*(vBox.x+vBox.y)/sheet.x;
+    float shift = (card-uCenter)*(.5*(3.-uSlots));
+    vec2 frame = (uv-vec2(uCenter+shift,.86))*(.94*(1.-breathe)/uSlots)+uCameraCenter;
     vec3 video = texture(uVideo,frame*uXf.xy+uXf.zw).rgb;
     float luma = dot(video,vec3(.299,.587,.114));
     mono = mix(mono,clamp(1.18*luma-.034,0.,1.),uLive);
