@@ -28,6 +28,7 @@ export const KEYS: Readonly<Record<string, string>> = {
   ArrowLeft: 'scene ←', ArrowRight: 'scene →', ArrowUp: 'preset ↑', ArrowDown: 'preset ↓', KeyT: 'tap', BracketLeft: 'BPM ½', BracketRight: 'BPM ×2', KeyB: 'downbeat',
   KeyX: 'text on/off', KeyC: 'camera overlay on/off', KeyA: 'analysis on/off', KeyD: 'Дроп сцены · D (В)',
   KeyM: 'Закрепить маску · M (Ь)',
+  KeyH: 'Скрыть или показать маску · H (Р)', KeyN: 'Следующая фигура · N (Т)',
   Digit1: 'kick reaction on/off', Digit2: 'bass reaction on/off', Digit3: 'snare reaction on/off', Digit4: 'lead (mids + highs) on/off',
   Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
 }

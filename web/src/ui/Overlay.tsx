@@ -501,8 +501,6 @@ export function Overlay() {
   )
 }
 
-const shapes = [['chevron', 'Chevron On'], ['bars', 'Vertical'], ['fine', 'Fine slits'], ['grid', 'Grid']] as const
-
 function MaskControls() {
   const [, refresh] = useReducer(n => n + 1, 0)
   const { pinned, held } = stageMask.status
@@ -524,6 +522,10 @@ function MaskControls() {
       </>}>
       <h3 role="status">{title}</h3>
       <p>Весь экран, камера и запись</p>
+      <div className="line">
+        <button id="mask-toggle" aria-keyshortcuts="H" onClick={() => { press('KeyH'); refresh() }}>{masks.enabled ? 'Скрыть' : 'Показать'} маску · H (Р)</button>
+        <button id="mask-next" aria-keyshortcuts="N" onClick={() => { press('KeyN'); refresh() }}>Следующая · N (Т)</button>
+      </div>
       <label>Общая маска
         <select value={selected} onChange={e => {
           const mode = maskModes.find(m => m === e.target.value)
@@ -540,7 +542,7 @@ function MaskControls() {
         {held && !pinned && <button onClick={() => select('Scene')}>По сету</button>}
       </div>
       <div className="seg"><span>Фигура вручную</span>
-        {shapes.map(([shape, mode]) =>
+        {masks.shapes.map(([shape, mode]) =>
           <button key={shape} id={`mask-${shape}`} aria-pressed={selected === mode} onClick={() => select(mode)}>{maskModeName[mode]}</button>)}
       </div>
       <div className="seg" role="group" aria-label="Длительность фигуры"><span>Длительность фигуры</span>
@@ -561,7 +563,7 @@ function MaskControls() {
         <button id="pattern-pin" aria-pressed={fixed} onClick={() => { motion.toggle(); refresh() }}>{fixed ? 'Отпустить рисунок' : 'Закрепить рисунок'}</button>
       </div>}
       <button id="motion-reset" onClick={() => { masks.duration = 1; masks.seconds = 0; motion.rate = 1; refresh() }}>Сбросить темп и переход</button>
-      <p className="hint">M (Ь) закрепляет только маску. Глаза и фон продолжают двигаться. «По сету» возвращает управление сету.</p>
+      <p className="hint">N меняет и скрытую маску. M (Ь) закрепляет её. «По сету» вернёт автоматику.</p>
     </Pop>
   </>
 }
