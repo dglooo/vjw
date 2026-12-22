@@ -3,6 +3,13 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Type checks** 70bca5dc +ef8de471 gate-scarlet lint/types, 1,924 tests and build exit 0. controls-scarlet-pose and corrected controls-scarlet-text passed including НИЗКИЕ ЧАСТОТЫ. show-scarlet measured 2,581 frames. Micron 3 @262.85 automatic Return +.186 s, no pulse, red rib modulation after drop without translation, p95 3.55 ms.
+- **2026-12-22 Geometry check** show-midcut-pre1 on isolated cube worktree with m2-437-30 and camera off. Native +.335 s, p95 6.15 ms, no late frames. Reviewed peak-cut.jpg and transition.jpg. Eight graphite layers clear the rails before they separate and keep the center free. Sent observations to black_box.
+- **2026-12-22 Scarlet preview** negative_max ef8de471 locks the style 10 stencil and sets adjustable rib coverage from bass and kick. gate-scarlet under review. controls-scarlet hit a stale harness hook on negative-type. Resumed six_capture on a separate scarlet-controls.mjs for explicit style 10 and custom Cyrillic coverage.
+- **2026-12-22 Midcut feedback** black_box has a worktree preview with four horizontal courses on each of four rails. The middle two release, then part vertically. Compare against the measured +.337 s stock event on m2-437-30 from show-midcut-before.
+- **2026-12-22 Artist corrections** Keep the approved Технокуб unchanged. In Red Shift replace the rejected eight silver buttons with actual pieces cut out of the middle of the horizontal faces. Preserve fast opening, kick response and camera. In Атлетика звука change the top line to red on a drop, use a pulse with fixed type.
+- **2026-12-22 Type revision** negative_max resumed in scene/atletika-scarlet-pulse from 70bca5dc for builtin:atletika-sway, the latest Кач. Keep the eye intro and adjustable depth, leave style 9 Пульс and other looks unchanged.
+- **2026-12-22 Red Shift revision** black_box resumed on scene/red-shift-midcut from 70bca5dc. Compared 2591dfcd and show-tess12 with the previous kick shot. Center-half cuts, stepped transverse release and flush return under the same music. Check the actual geometry on REC.
 - **2026-12-22 Cube checkpoint** Local master tags six-lattice (6cc3a47d) and six-red-keys. Sent Techno-Cube-1000 and Red-Shift-Kicks in 720p60. Next verify with a direct DJ feed and the physical camera when available. Existing presets remain selectable. No changes to the drop detector or the physics experiment.
 - **2026-12-22 Verified** 6cc3a47d +3636d6e3 gate-red-keys lint/types, 1,924 tests and build, controls-red-keys, show-red-keys and show-cube-hold all exit 0. REC camera fixture 17/17 detected kicks produced strokes. Attack .349 s vs .701 s before, p95 5.99 ms. Shared native trace 7/7 through +18, both updated cubes back to ≤10% at +20.567. See RUN.md §17.
 - **2026-12-22 Camera validation** six_capture delivered kick-motion.mjs in the existing isolated capture tree. MOTION=1 retains detector edge, source kick and silence, uOpen, uStroke and uCutWidth. Running gate-red-keys, controls-red-keys and a no-override camera-video take.
@@ -36,15 +43,18 @@
 - **2026-12-22 Pulse verified** b3bb115 +60b936e gate-kinetic lint, types, 1,915 tests, build, controls-kinetic and show-pulse371 all exit 0. Return +.249 s on Micron 3 @371.08 after 30 s lead. 3.76 ms p95. Eyes absent on drop, opposite red waves continue at +22. Sent Red Shift in smaller MP4.
 - **2026-12-22 2.4 candidate** tesla fa7a1e7 doubles the four upper arcs to eight and adds six descending branches in the same draw. Prior coil, matte, peripheral arcs and timing kept. Gates and recorded camera check pending after Pulse.
 - **2026-12-22 Red Shift verified** 64ed889 +3177a2d gate-redshift lint/types 1,914 tests and build, controls-redshift and show-redshift all 0. Return +.255 s at Micron 2 326.33, 30 s lead. Billed p95 5.76 ms, flash peak 3, GL clean. Inspected 9 transition frames.
+
+## TAIL
+
 - **2026-12-22 Offset control** show-op480-control same 2.3 camera, marker 30 s unchanged. Start audio at 443.89 instead of 450.89. No event at the marker, native event at 37.326 vs 30.352. Sent the extracted logs in Micron2-Test.json and full phone take of original. Trigger timing followed the shifted audio.
 - **2026-12-22 Lightning** tesla resumed at 64ed889 on scene/short-circuit-24 to add primary discharge bundles and a modest increase of downward filaments. Preserve ring, camera, edge, music and 2.3 defaults. negative_max 60b936e adds the photo-to-kinetic Пульс variant and custom text fallback. Worktree focused lettering checks 2/2 passed.
+
 - **2026-12-22 Separate cubical looks** Artist explicitly distinguishes the red graphite Black Box · Red Shift with camera from the light installation Технокуб. Keep two independent preset IDs, renderers and tasks.
 - **2026-12-22 Trigger evidence** In response to the operator question, repeat the 56 s camera recording with the same 30 s measurement cue while moving the actual musical return to second 37 by starting the source seven seconds earlier. Original summary has pulse=null, pulseEdges=[], liveReturn=false.
+
 - **2026-12-22 More lightning** Artist wants the existing Short Circuit 2.3 staging with more upper bundles and slightly more fine descending lines. Preserve camera, side bolts, coils and timing. Next slot goes to tesla.
 - **2026-12-22 Techno Cube build** techno_cube (Astra Max) dispatched in scene/techno-cube at 64ed889 for the original light structure with a red cut, parallax cells and continuous musical motion.
 - **2026-12-22 Red Shift candidate** black_box 3177a2d adds the 16-part red option with a flat central cap, two rising wings and three independent falls. Coder corrected a signed-zero test in the final commit. Checking gate-redshift and manual poses.
-
-## TAIL
 
 - **2026-12-22 Return diagnosis** At 64ed889 show-op198-why and show-op198-why2 observed four occupied drum bins leading to accepted events at +.261 and +.260 s. show-op198-why3 found the same kick at +.064 s but five occupied bins, busy-break, no fire. All playback runs exited 0. No change to detection.
 - **2026-12-22 Approved references** Artist approved the Techno Cube coder task. A dedicated worktree scene/techno-cube is ready at 64ed889. References in scratchpad/live-dec22/cube-refs include 1024 Architecture Square Cube, Decoding the Cube and Core. Sent Square Cube and Decoding stills. See scratchpad/live-dec22/RUN.md §12.

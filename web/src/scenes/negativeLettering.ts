@@ -1,6 +1,7 @@
 // Original condensed and extended wordmarks drawn for Negative Type. Coordinates are
 // local to each line, including the overhang where the last two letters interlock.
 import { TEXT_MAX } from '../doc'
+import { smooth } from './flight'
 import { linesFor } from './primitivGlyphs'
 
 export const headline = 'АТЛЕТИКА ЗВУКА'
@@ -76,10 +77,17 @@ export function posterLines(text: string) {
   return words.length === 2 && phrase.length <= 28 ? words : linesFor(phrase, 16 / 9)
 }
 
-// Limit the fastest motion to a fraction of the outer margin, even at full gain.
-export function reeseTremor(time: number, level: number, strength: number) {
-  const depth = Math.min(.006, .018 * level * strength)
-  return depth ? depth * (.68 * Math.sin(61 * time) + .32 * Math.sin(83 * time)) : 0
+// Follow changes above the bass bed. A kick widens the printed ribs gradually.
+export function scarletPulse() {
+  let bed = 0, fill = 0
+  return (bass: number, kick: number, depth: number, dt: number) => {
+    const step = Math.min(1 / 30, Math.max(0, dt))
+    bed += (bass - bed) * (1 - Math.exp(-step / .32))
+    const drive = smooth(Math.max(0, .42 * bass + 3 * (bass - bed)) + 1.1 * kick)
+    const target = Math.min(1, depth * drive)
+    fill += (target - fill) * (1 - Math.exp(-step / .08))
+    return fill
+  }
 }
 
 // Rebuild only on edit. The blank gutter between rows lets the shader move
@@ -87,7 +95,7 @@ export function reeseTremor(time: number, level: number, strength: number) {
 export function printPoster(canvas: OffscreenCanvas, text: string, style: number) {
   const ctx = canvas.getContext('2d')!
   const rows = posterLines(text)
-  const pulse = (style === 9 || style === 10) && rows.join(' ') === headline
+  const pulse = style === 9 && rows.join(' ') === headline
   const marks = style >= 3 ? advisory : style ? poster : cuts
   const w = canvas.width, h = canvas.height / rows.length
   ctx.resetTransform()
