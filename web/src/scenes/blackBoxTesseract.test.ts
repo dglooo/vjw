@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { cutStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
 
-test('only fresh kicks after opening swing the shutters, including a fast repeat at 30 and 60 Hz', () => {
+test('only fresh kicks after opening widen the lower grooves, including a fast repeat at 30 and 60 Hz', () => {
   function run(fps: number) {
     const press = cutStroke()
     return Array.from({ length: fps+1 }, (_, i) => {
@@ -21,7 +21,7 @@ test('only fresh kicks after opening swing the shutters, including a fast repeat
   expect(Math.max(...slow.slice(27))).toBe(0)
 })
 
-test('the cuts settle on release, silence and a stalled clock, and clear on seek', () => {
+test('the lower grooves settle on release, silence and a stalled clock, and reset on seek', () => {
   const press = cutStroke()
   const at = (now: number, kick: number, open = 1, silent = false) =>
     press(open, { now, dt: .05, kick, bass: .9, energy: .7, silent })
@@ -41,60 +41,6 @@ test('the cuts settle on release, silence and a stalled clock, and clear on seek
   expect(at(.18,0)).toBe(1)
   for (let i = 0; i < 5; ++i) at(.18,0)
   expect(at(.18,1)).toBe(0)
-})
-
-test('only an open shutter can flex with the hats, and it seats flush on return', () => {
-  const pose = tesseractPose(true)
-  function angle(stroke: number, hats: number, time = 0) {
-    const [c,s] = pose(time,1,.5,1,16/9,false,stroke,hats).uHinge!
-    return Math.atan2(s,c)*180/Math.PI
-  }
-  const body = pose(0,1,.5,1,16/9).uBody.slice()
-  expect(angle(0,1)).toBe(0)
-  expect(angle(.25,1)).toBe(angle(.25,0))
-  expect(angle(1,0)).toBeCloseTo(79.5)
-  expect(angle(1,1)-angle(1,0)).toBeCloseTo(2.5)
-  expect(angle(1,1)).toBeCloseTo(82)
-  expect(angle(1,3)).toBe(angle(1,1))
-  expect(angle(1,.5,7)).toBe(angle(1,.5))
-  expect(angle(0,1)).toBe(0)
-  expect(pose(0,1,.5,1,16/9,false,1).uBody).toEqual(body)
-  expect(tesseractPose()(0,1,.5,1,16/9,true,1).uHinge).toBeUndefined()
-})
-
-test('each diagonal stays fixed as the tips swing out of plane and their bevels clear the centre', () => {
-  const pose = tesseractPose(true)
-  const { uLeaf: [w,h,d,slope], uExtent } = pose(0,1,.5,1,16/9)
-  for (let i = 2; i <= 5; i++) {
-    expect(w).toBeLessThan(uExtent[i*3+(i%2)*2])
-    expect(h).toBeLessThan(uExtent[i*3+1])
-  }
-  const b = slope*d
-  // Three vertices of the front triangle and the smaller one behind it.
-  const corners = [[0,0,0],[w,0,0],[0,h,0],[b,b,-d],[w-b*w/h,b,-d],[b,h-b*h/w,-d]]
-  for (let n = 0; n <= 60; ++n) {
-    const [c,s,nx,ny] = pose(0,1,.7,1,16/9,false,n/60,1).uHinge!
-    expect(Math.hypot(nx,ny)).toBeCloseTo(1,6)
-    for (const [x,y,z] of corners) {
-      const q = nx*(w-x)-ny*y
-      const sweep = q*(1-c)+z*s
-      const rise = q*s+z*c
-      // Rear corners need positive clearance, including at the full
-      // 82° stop. Only the front skins can meet along the centre line.
-      const clearance = z < 0 ? .0005 : -1e-6
-      expect(x+nx*sweep).toBeGreaterThan(clearance)
-      expect(y+ny*sweep).toBeGreaterThan(clearance)
-      expect(x+nx*sweep).toBeLessThanOrEqual(w+1e-6)
-      expect(y+ny*sweep).toBeLessThanOrEqual(h+1e-6)
-      if (x === w || y === h || !n) {
-        expect(sweep).toBeCloseTo(0,6)
-        expect(rise).toBeCloseTo(z,6)
-      } else if (n === 60 && !x && !y) {
-        expect(rise).toBeGreaterThan(.13)
-        expect(nx*sweep).toBeGreaterThan(.09)
-      }
-    }
-  }
 })
 
 test.each([30,60])('the red edges widen on a bass lift and settle without retriggering at %i Hz', fps => {

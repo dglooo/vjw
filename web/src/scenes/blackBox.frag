@@ -7,9 +7,8 @@ uniform vec3 uExtent[core+1], uRest[core+1];
 uniform bool uMono;
 uniform float uCutWidth;
 #if TESSERACT == 16
-#define SHUTTERS
+#define RED_SHIFT
 uniform float uStroke;
-uniform vec4 uHinge, uLeaf;
 #endif
 #else
 const int core = 4;
@@ -102,35 +101,13 @@ vec3 extent(int i) {
 #endif
 }
 
-#ifdef SHUTTERS
-// The upper rails run behind the top crop. Set their V just below it.
-float sill(int i) { return uExtent[i].y - (i < 4 ? .184 : .012); }
-float toHinge(vec2 p) { return uHinge.z*uLeaf.x - dot(uHinge.zw,p); }
-
-vec3 scores(vec3 c, vec2 st, int i, float wear, float px) {
-  vec2 p = vec2(abs(st.x),sill(i)-st.y);
-  float q = toHinge(p);
+#ifdef RED_SHIFT
+vec3 scores(vec3 c, float y, int i, float wear, float px) {
   float lip = .0017+.4*px;
-  if (min(q,p.y) > -.007) {
-    float edge = min(p.y,q);
-    if (edge >= -.0001) {
-      // Softbox reflected by the tilted front, registered to the steel.
-      float side = sign(st.x)*((i&1)==0 ? 1. : -1.);
-      float card = falloff((q-.08+.06*side)*12.);
-      c += silver * (.034+.124*card)*wear*uHinge.y;
-      // The exposed, ground edge catches a sliver of the high window.
-      float glint = falloff((min(p.x,p.y)-.003)/lip);
-      c += (.31*silver+.23*red)*glint*wear*uHinge.y;
-      edge = min(edge,p.x);
-    }
-    float line = falloff(edge/lip);
-    c = c*(1.-.69*line) + red*wear*(.23*line+.13*falloff(edge*112./uCutWidth));
-    c += silver*.16*wear*falloff((edge-.004)/lip);
-  }
   // Fine horizontal courses at the foot. Only the width of the
   // recessed shadow changes, by roughly one pixel at 720p.
   float pitch = i < 4 ? .021 : .043;
-  float course = (st.y+uExtent[i].y)/pitch;
+  float course = (y+uExtent[i].y)/pitch;
   if (course > .5 && course < (i < 4 ? 4.5 : 5.5)) {
     float d = (course-floor(course+.5))*pitch;
     float gap = .001+.0022*uStroke;
@@ -142,19 +119,6 @@ vec3 scores(vec3 c, vec2 st, int i, float wear, float px) {
 #endif
 
 vec3 surface(vec3 p, vec3 n, int i, float px) {
-#ifdef SHUTTERS
-  if (i == core+1) {
-    // Recess walls catch the bounce from the cut. The back stays dark.
-    float light = (1.-abs(n.z)) * falloff(p.z*21.);
-    return (.022*silver + red*(.036+.24*light))*graphite(p.xy).x;
-  }
-  if (i == core+2) {
-    vec3 wear = graphite(p.xy);
-    float edge = falloff((p.z+.002)/(.0016+.39*px));
-    float bounce = .115+.32*falloff(p.z*54./sqrt(uCutWidth))+.09*wear.y;
-    return wear.x*(silver*(.026+.58*edge)+red*(bounce+.17*edge));
-  }
-#endif
   vec3 halfSize = extent(i);
   float h = halfSize.y, w = abs(n.x)>.5 ? halfSize.z : halfSize.x;
   vec2 st = vec2(n.z*p.x - n.x*p.z, p.y);
@@ -216,9 +180,9 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
   }
   float cut = falloff(rim.y*64. / uCutWidth) * (.47 + .25*wear.y) + .083*falloff(rim.y*6.);
   c += red * uOpen * (cut + .082*falloff(rim.x*8. / mix(1.,uCutWidth,.3))) * wear.x;
-#ifdef SHUTTERS
+#ifdef RED_SHIFT
   if (i >= 2 && i <= 5 && ((i&1)==0 ? n.z : -n.x) > .5) {
-    vec3 scored = scores(c,vec2(st.x-tangent,st.y),i,wear.x,px);
+    vec3 scored = scores(c,st.y,i,wear.x,px);
     c = mix(c,scored,smoothstep(.4,.95,uOpen));
   }
 #endif
@@ -268,75 +232,6 @@ void intersectBox(inout Hit hit, int id, vec3 ro, vec3 rd, vec3 inv, vec3 halfSi
   }
 }
 
-#ifdef SHUTTERS
-// Inverse rotation around the diagonal through the upper outside
-// corner and the bottom of the V. q is signed distance to that axis.
-vec3 unhinge(vec3 p, float q) {
-  return vec3(p.xy+uHinge.zw*((1.-uHinge.x)*q-uHinge.y*p.z),
-              uHinge.x*p.z-uHinge.y*q);
-}
-
-// Clip against three side planes and the two skins of a tapered prism.
-// All distances are relative to the plane of the original rail end.
-void shutter(inout Hit hit, int i, float t, vec2 p, vec3 rd, float side) {
-  p.x *= side;
-  rd.x *= side;
-  vec3 o = unhinge(vec3(p,0.),toHinge(p));
-  vec3 d = unhinge(rd,-dot(uHinge.zw,rd.xy));
-  vec3 edges = vec3(o.xy+o.z*uLeaf.w,toHinge(o.xy));
-  vec3 slope = vec3(d.xy+d.z*uLeaf.w,-dot(uHinge.zw,d.xy));
-  vec3 times = -edges*(step(vec3(0.),slope)*2.-1.)/max(abs(slope),vec3(1e-6));
-  vec3 entry = mix(vec3(-100.),times,step(vec3(0.),slope));
-  vec3 exitT = mix(times,vec3(100.),step(vec3(0.),slope));
-  vec2 skin = (vec2(0.,-uLeaf.z)-o.z)*(step(0.,d.z)*2.-1.)/max(abs(d.z),1e-6);
-  float a = max(min(skin.x,skin.y),max(entry.x,max(entry.y,entry.z)));
-  float b = min(max(skin.x,skin.y),min(exitT.x,min(exitT.y,exitT.z)));
-  if (a > b || t+a >= hit.t) return;
-  vec3 r = o+a*d;
-  if (a == skin.x) {
-    // Shade the original coordinates so scratches follow the flap.
-    vec2 st = vec2(r.x*side,sill(i)-r.y);
-    if ((i&1)==0) hit = Hit(t+a,i,vec3(st,uExtent[i].z),vec3(0.,0.,1.));
-    else hit = Hit(t+a,i,vec3(-uExtent[i].x,st.yx),vec3(-1.,0.,0.));
-  } else {
-    hit = Hit(t+a,core+2,r,vec3(0.));
-  }
-}
-
-// Facing coordinates, with y measured down from the top of the cut.
-// Trace the silhouette even when a raised tip overhangs the rail.
-void shutters(inout Hit hit, int i, vec3 ro, vec3 rd) {
-  bool left = (i&1)==0;
-  if (!left) {
-    ro = vec3(ro.zy,-ro.x);
-    rd = vec3(rd.zy,-rd.x);
-  }
-  float depth = left ? uExtent[i].z : uExtent[i].x;
-  float t = (depth-ro.z)/rd.z;
-  vec2 p = ro.xy+t*rd.xy;
-  p.y = sill(i)-p.y;
-  rd.y *= -1.;
-  float reach = uHinge.y*uHinge.z*uLeaf.x;
-  vec2 pad = abs(rd.xy/rd.z)*reach;
-  if (abs(p.x) > uLeaf.x+pad.x || p.y < -pad.y || p.y > uLeaf.y+pad.y) return;
-
-  if (hit.id==i && (left ? hit.normal.z : -hit.normal.x) > .5 &&
-      p.y >= 0. && toHinge(abs(p)) >= 0.) {
-    // The aperture continues into a hollow V. Pick the first wall
-    // the ray reaches, or its graphite back if neither is visible.
-    vec2 axis = uHinge.zw;
-    vec3 dist = vec3(toHinge(p),toHinge(vec2(-p.x,p.y)),p.y);
-    vec3 rate = vec3(dot(axis,rd.xy),dot(axis,vec2(-rd.x,rd.y)),-rd.y);
-    vec3 exits = dist/max(rate,vec3(1e-6));
-    float back = -4.*uLeaf.z/rd.z;
-    float wall = min(back,min(exits.x,min(exits.y,exits.z)));
-    hit = Hit(t+wall,core+1,vec3(p,0.)+wall*rd,vec3(0.,0.,step(back,wall)));
-  }
-  shutter(hit,i,t,p,rd,-1.);
-  shutter(hit,i,t,p,rd,1.);
-}
-#endif
-
 void main() {
   vec2 screen = (gl_FragCoord.xy - .5*uRes) / min(uRes.y, uRes.x*.93);
   vec2 q = (screen + vec2(0.,.032+.014*uOpen)) / uView.y;
@@ -348,9 +243,6 @@ void main() {
     vec3 rd = local(ray,uSpin[i]);
     vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
     intersectBox(hit,i,ro,rd,inv,extent(i));
-#ifdef SHUTTERS
-    if (i >= 2 && i <= 5 && uStroke > 0.) shutters(hit,i,ro,rd);
-#endif
   }
   float px = hit.t/(uView.y*min(uRes.y,uRes.x*.93));
   vec3 c = hit.id < 0 ? chamber(screen) : surface(hit.point,hit.normal,hit.id,px);
