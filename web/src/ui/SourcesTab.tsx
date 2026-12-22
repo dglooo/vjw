@@ -142,10 +142,10 @@ export function AudioMenu() {
           />
           <Seg
             label="Дроп"
-            hint="Возврат баса и ударных может запустить акцент и переход в сете. После перезагрузки включится обычный режим."
-            value={trial ? 'return' : 'native'}
-            options={[['native', 'Обычный'], ['return', 'Возврат (тест)']]}
-            set={v => store.patch({ liveReturn: v === 'return' })}
+            hint="Возврат · FX добавляет только акценты. Возврат (тест) может также переключить сцену в сете. После перезагрузки включится обычный режим."
+            value={trial === true ? 'return' : trial === 'fx' ? 'fx' : 'native'}
+            options={[['native', 'Обычный'], ['return', 'Возврат (тест)'], ['fx', 'Возврат · FX']]}
+            set={v => store.patch({ liveReturn: v === 'fx' ? 'fx' : v === 'return' })}
           />
           <Seg
             label="Чувствительность"

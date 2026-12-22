@@ -588,9 +588,6 @@ const style = createStyle()
 // heat speed, and the drop cut. `dropAt` = seconds since the last confident drop (-Infinity = none yet).
 const arrangement = createArrangement()
 let trial: ReturnType<typeof createLiveRoute> | undefined
-settings.onChange(() => {
-  if (settings.get().analyser === 'off') trial?.reset()
-})
 let arrangeOut: ArrangeOut = { build: 0, drop: 0, heat: 0, energy: 0, sparse: false, fired: null, confirmed: null }
 let dropAt = -Infinity
 // dsp_phrase_grid_2026-12-13: the last fire's kick on f.time's clock, bar 1 of its square (R1 sets the downbeat there,
@@ -641,11 +638,17 @@ const resetDrums = () => playback.drums.reset(ctx.currentTime)
 let programAnalysis = program.audio(settings.get()).analyser
 function trackAnalysis() {
   const next = program.audio(settings.get()).analyser
-  if (next !== programAnalysis) resetDrums()
+  if (next !== programAnalysis) {
+    resetDrums()
+    if (next === 'off') trial?.reset()
+  }
   programAnalysis = next
 }
 settings.onChange(trackAnalysis)
-ctx.addEventListener('statechange', resetDrums)
+ctx.addEventListener('statechange', () => {
+  resetDrums()
+  if (trial?.mode === 'fx') trial.reset()
+})
 // A rapid pause/play can queue both events before a single draw. Neither
 // event may be skipped just because the player is already playing again.
 for (const event of ['pause', 'play', 'seeking', 'seeked']) {
@@ -657,7 +660,7 @@ store.subscribe(() => {
   if (!program.cues()) playback.clear()
   trackAnalysis()
   const { source: next, liveReturn } = store.getSnapshot()
-  if (liveReturn !== !!trial) trial = liveReturn ? createLiveRoute() : undefined
+  if (liveReturn !== (trial?.mode ?? false)) trial = liveReturn ? createLiveRoute(liveReturn) : undefined
   if (next === source) return
   source = next
   resetDrums()
@@ -673,8 +676,9 @@ const status = () => store.patch({ cueDisabled: cueDisabled() })
 ctx.addEventListener('statechange', status)
 player.addEventListener('loadeddata', status)
 player.addEventListener('pause', e => {
-  if (source?.kind !== 'file' || !player.paused || e.timeStamp < changedAt) return
+  if (source?.kind !== 'file' || e.timeStamp < changedAt) return
   trial?.reset()
+  if (!player.paused) return
   resuming = pending()
   resetCue()
 })
@@ -768,7 +772,8 @@ function frame(now: number) {
   f.audioNow = heard() // the onsets' clock: a line-in onset's age runs from its capture, not from the output's lag
   f.onsets = drain(onsetQueue)
   f.lastOnset = f.onsets.at(-1) ?? f.lastOnset
-  const route = trial && !off && source && (source.kind !== 'file' || (!player.paused && !player.seeking)) ? trial : null
+  const route = trial && !off && source && (trial.mode !== 'fx' || ctx.state === 'running') &&
+    (source.kind !== 'file' || (!player.paused && !player.seeking)) ? trial : null
   let kickThisFrame = false, otherHit = false
   for (const h of drain(hitQueue)) {
     playback.drums.hit(h)
@@ -803,7 +808,8 @@ function frame(now: number) {
   for (let i = highStart; i < BAND_COUNT; i++) high += eb[i]
   arrangeOut = arrangement.update({ low: PRESETS[song].low === 'sub' ? features.raw.sub : features.raw.sub + features.raw.reese, high, total: frameRms, kick: kickThisFrame, beat: f.sync.confidence >= 0.3 ? f.sync.beat : null, cuts: cutsOn(PRESETS[song], tempo.free()), now: f.time })
   const liveDrop = route?.update(f.time, kickThisFrame, otherHit, eb[0] + eb[5], frameRms, high, arrangeOut.fired !== null, arrangeOut.drop)
-  const eligibleFire = trial ? !!liveDrop?.event : !off && arrangeOut.fired !== null
+  // A native fire after an FX accent still reaches the Set inside the visual lockout.
+  const eligibleFire = trial?.mode === true ? !!liveDrop?.event : !off && arrangeOut.fired !== null
   if (arrangeOut.fired !== null) {
     director.fired(f.time) // the preset autopilot leaves the drop its bar, cut or not
     // R1: the drop's kick is the downbeat (as B; on a grid at the arrangement's lock, ≥ .3), before this frame's phase
