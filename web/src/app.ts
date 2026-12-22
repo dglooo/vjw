@@ -318,6 +318,10 @@ stage.addEventListener('fullscreenchange', () => {
 // Exit before a camera frame or editor can claim the key, even if it opened while hidden.
 addEventListener('keydown', (e) => {
   if (!presenting() || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+  if (e.code === 'Tab') {
+    e.preventDefault() // No controls to tab to. Keep the stage's exit keys in focus.
+    return
+  }
   if (e.code !== 'Escape' && (DEBUG || e.code !== 'KeyF')) return
   e.stopImmediatePropagation()
   if (!e.repeat) leaveStage()
