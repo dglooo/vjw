@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { evaluate } from '../bind'
-import { headline, posterLines, printPoster, scarletHats, scarletPulse } from './negativeLettering'
+import { headline, posterLines, printPoster, scarletHats, scarletPulse, swayDepth } from './negativeLettering'
 
 test('Negative Type holds two separate wordmarks and reflows edits without losing letters', () => {
   expect(posterLines(headline)).toEqual(['АТЛЕТИКА', 'ЗВУКА'])
@@ -13,7 +13,7 @@ test('Negative Type holds two separate wordmarks and reflows edits without losin
   expect(lines.join('')).toBe(long.toUpperCase())
 })
 
-test('only Пульс needs individual glyph tags, and edits use a continuous wave', () => {
+test('Пульс and Кач tag the original glyphs and use a continuous wave for edits', () => {
   const marks: string[] = []
   const ctx = {
     resetTransform() {}, clearRect() {}, setTransform() {}, fillStyle: '',
@@ -22,10 +22,12 @@ test('only Пульс needs individual glyph tags, and edits use a continuous wa
   const canvas = { width: 940, height: 440, getContext: () => ctx } as unknown as OffscreenCanvas
   vi.stubGlobal('Path2D', class {})
   try {
-    expect(printPoster(canvas, 'атлетика  звука', 9)).toEqual({ rows: 2, pulse: true })
-    expect(marks).toEqual([8, 5].flatMap(n => Array.from({ length: n }, (_, i) => i % 2 ? '#00f' : '#f00')))
-    expect(printPoster(canvas, 'ЗВУКА АТЛЕТИКА', 9).pulse).toBe(false)
-    expect(printPoster(canvas, headline, 10).pulse).toBe(false)
+    for (const style of [9, 10]) {
+      marks.length = 0
+      expect(printPoster(canvas, 'атлетика  звука', style)).toEqual({ rows: 2, pulse: true })
+      expect(marks).toEqual([8, 5].flatMap(n => Array.from({ length: n }, (_, i) => i % 2 ? '#00f' : '#f00')))
+      expect(printPoster(canvas, 'ЗВУКА АТЛЕТИКА', style).pulse).toBe(false)
+    }
     expect(printPoster(canvas, headline, 8).pulse).toBe(false)
   } finally {
     vi.unstubAllGlobals()
@@ -49,7 +51,23 @@ test.each([30, 60])('Кач stretches on hats and settles between hits at %i Hz'
   }
   expect(stretch).toBeLessThan(.003)
   expect(step(1)).toBeGreaterThan(.02)
-  expect(scarletPulse(1, 1, 0)).toBe(0)
+  expect(scarletPulse(1, 1, 0)).toBeCloseTo(.4 * scarletPulse(1, 1, 1), 5)
   expect(scarletPulse(1, 0, 1)).toBe(0)
   expect(scarletPulse(1, 2, 1)).toBe(.05)
+})
+
+test.each([30, 60])('Кач eases in on playback, settles in silence and respects depth at %i Hz', fps => {
+  const step = swayDepth()
+  const dt = 1 / fps
+  expect(step(1, false, dt)).toBe(0)
+  const first = step(1, true, dt)
+  expect(first).toBeGreaterThan(0)
+  expect(first).toBeLessThan(.4)
+  for (let i = 1; i < fps; i++) step(1, true, dt)
+  expect(step(1, true, dt)).toBeCloseTo(1, 4)
+  expect(step(2, true, dt)).toBeCloseTo(1.25, 4)
+  expect(step(0, true, dt)).toBe(0)
+  expect(step(1, false, dt)).toBeGreaterThan(.6)
+  for (let i = 1; i < fps; i++) step(1, false, dt)
+  expect(step(1, false, dt)).toBeCloseTo(0, 4)
 })

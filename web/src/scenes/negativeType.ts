@@ -9,7 +9,7 @@ import { store } from '../store'
 import { advisoryFlip } from './advisoryMotion'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { frameMusic, weakHold } from './musicTail'
-import { headline, printPoster, scarletPulse } from './negativeLettering'
+import { headline, printPoster, scarletPulse, swayDepth } from './negativeLettering'
 import fs from './negativeType.frag?raw'
 import photoURL from './negativeType.png'
 import noirURL from './negativeNoir.png'
@@ -31,7 +31,7 @@ export const negativeType: NativeDef = {
     { ...weakHold, label: 'weak beats / 180° cooldown (8–16, default 12)' },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     // Keep the stored key and range for existing Кач presets.
-    { name: 'tremor', label: 'Кач · Пульсация букв от хэтов', type: 'float', min: 0, max: 2, default: 1, bindable: false },
+    { name: 'tremor', label: 'Кач · Размах движения букв', type: 'float', min: 0, max: 2, default: 1, bindable: false },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
   bind: alterEgoBind, flash: ['snare'],
@@ -43,6 +43,7 @@ export const negativeType: NativeDef = {
     })
     const plates: WebGLTexture[] = []
     const draw = fullscreenProgram(fs), swap = alterTurn(), flip = advisoryFlip(), swing = advisoryFlip()
+    const sway = swayDepth()
     const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
     const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
     const ink = gl.createTexture()
@@ -61,8 +62,11 @@ export const negativeType: NativeDef = {
           : swap(time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const graphic = !!v.style
-        const kick = v.style === 9 ? music.kick * reveal : 0
-        clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats + .7 * kick) * (graphic ? +v.rate : 1)
+        const kinetic = v.style === 10
+        const kick = kinetic ? music.kick : v.style === 9 ? music.kick * reveal : 0
+        if (!kinetic || !music.silent) {
+          clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats + .7 * kick) * (graphic ? +v.rate : 1)
+        }
         const live = !graphic && !size && cam.live && cam.video && !cam.error && cam.w > 0 && cam.h > 0
         const keep = glState(gl, state)
         if (printed !== String(v.text ?? '') || +v.style !== printedStyle) {
@@ -93,6 +97,7 @@ export const negativeType: NativeDef = {
           uSwing: v.style === 6 ? swing(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, 0, +v.reveal) : 0,
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uKick: kick, uHeadline: poster.pulse,
+          uSway: kinetic ? sway(+v.tremor, !music.silent || +v.reveal > 0, music.dt) : 0,
           uTremor: v.style === 10 && !music.silent ? scarletPulse(+v.hats, +v.tremor, reveal) : 0,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
           uNoise: noise, uInk: ink, uRows: poster.rows, uStyle: v.style, uRedline: v.redline,
