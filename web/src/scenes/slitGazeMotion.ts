@@ -1,3 +1,4 @@
+import type { ManualDrop } from '../frame'
 import { store } from '../store'
 import { smooth } from './flight'
 
@@ -15,28 +16,41 @@ export function stepGaze(step: 1 | -1 | 'drop') {
 export function slitGazeMotion() {
   let beat = 0, age = 10, high = false, side = -1
   let maskBeat = 0, maskAge = 10, busy = 10
-  const before = { macro: 0, print: 0, open: 0, mask: 'fine', look: 0 }
-  return (dt: number, bpm: number, drop: number, maskDt = dt, duration = 1) => {
+  let state = { macro: 0, print: 0, open: 0, mask: 'fine', look: 0 }
+  let before = state, closing = false
+  return (dt: number, bpm: number, drop: number, maskDt = dt, duration = 1, hand?: ManualDrop) => {
     dt = Math.max(0, Math.min(.08, dt))
-    const trigger = !high && drop > .25 && busy > 3
+    const stop = !!hand?.owned && hand.action === 'release'
+    const restart = hand?.action === 'start' && (closing || age >= 2.25)
+    const trigger = !stop && drop > .25 && (restart || (!high && busy > 3))
     high = drop > .25
-    if (trigger) busy = maskAge = age = 0
+    if (trigger || stop) {
+      before = state
+      closing = stop
+      maskAge = age = 0
+      if (trigger) busy = 0
+    }
     const elapsed = Math.max(0, Math.min(.08, maskDt))
     busy += elapsed
     const delta = elapsed / duration
     maskAge += delta
-    if (maskAge < 2.25) maskBeat = 14
+    if (!closing && maskAge < 2.25) maskBeat = 14
     else maskBeat = (maskBeat + delta * Math.min(200, Math.max(100, bpm || 155)) / 60) % 32
     age += dt
     // Resume at the chevrons after both fixations. Never replay the drop on a held input.
-    if (age < 2.25) beat = 14
+    const glancing = !closing && age < 2.25
+    if (hand) {
+      hand.reversible = true
+      if (glancing && (trigger ? hand.action === 'start' : hand.owned)) hand.active = true
+    }
+    if (glancing) beat = 14
     else beat += dt * Math.min(200, Math.max(100, bpm || 155)) / 60
     if (beat >= 32) {
       beat -= 32
       side *= -1
     }
     const window = (a: number, b: number, ramp: number, at = beat) => smooth((at - a) / ramp) * smooth((b - at) / ramp)
-    const t = age < 2.25 ? age : (beat - 8) * .375
+    const t = glancing ? age : (beat - 8) * .375
     const left = smooth((t - .12) / .135)
     const right = smooth((t - .89) / .16)
     const look = (2 * right - left) * smooth((2.12 - t) / .24)
@@ -45,21 +59,12 @@ export function slitGazeMotion() {
     const macro = side * window(17, 27, 3)
     const print = Math.max(window(1, 7, 2), window(7, 20, 1.5), window(22, 31, 2))
     const arrive = smooth(maskAge / .3)
-    const state = {
-      look: before.look * (1 - smooth(age / .18)) + look,
+    state = {
+      look: before.look * (1 - smooth(age / (closing ? .24 : .18))) + look,
       mask: arrive < 1 ? before.mask : mask,
       open: before.open + (open - before.open) * arrive,
       print: before.print + (print - before.print) * smooth(age / .46),
       macro: before.macro + (macro - before.macro) * smooth(age / .4),
-    }
-    if (age >= .46) {
-      before.look = state.look
-      before.macro = state.macro
-      before.print = state.print
-    }
-    if (maskAge >= .46) {
-      before.mask = state.mask
-      before.open = state.open
     }
     return { ...state, trigger, age, beat }
   }
@@ -76,13 +81,21 @@ const paths = [
 export function slitPhaserMotion() {
   let maskBeat = 16, heard = 0, offset = 0
   let beat = 16, high = false, path = 1, rate = 1, start = 0
-  return (audioNow: number, bpm: number, drop: number, enabled: boolean, duration = 1, pace = 1) => {
+  let state: ReturnType<typeof phaserSample> | undefined, before: typeof state, changed = 0
+  return (audioNow: number, bpm: number, drop: number, enabled: boolean, duration = 1, pace = 1, hand?: ManualDrop) => {
     // Observe the detector even outside Phaser so a preset change cannot replay a held drop.
-    const trigger = enabled && !high && drop > .25 && beat >= 16
+    const stop = !!hand?.owned && hand.action === 'release'
+    const trigger = enabled && !stop && (!high || hand?.action === 'start') && drop > .25 && beat >= 16
     high = drop > .25
     if (!enabled) {
       maskBeat = beat = 16
+      before = state = undefined
       return
+    }
+    if (stop || (trigger && before)) {
+      before = state
+      changed = audioNow
+      maskBeat = beat = 16
     }
     if (trigger) {
       offset = 0
@@ -97,7 +110,29 @@ export function slitPhaserMotion() {
     offset += (beat - previous) * (pace - 1)
     maskBeat = Math.min(16, maskBeat + Math.max(0, audioNow - heard) * rate / duration)
     heard = Math.max(heard, audioNow)
-    return phaserSample(path, beat, offset, maskBeat, rate, trigger)
+    if (hand) {
+      hand.reversible = true
+      if (beat < 16 && (trigger ? hand.action === 'start' : hand.owned)) hand.active = true
+    }
+    state = phaserSample(path, beat, offset, maskBeat, rate, trigger)
+    if (before) {
+      // Return the current fixation without jumping to the final path or changing the next one.
+      const elapsed = heard - changed
+      const mix = smooth(elapsed / .24)
+      const dissolve = smooth(elapsed * rate / .45)
+      if (mix === 1 && dissolve === 1) before = undefined
+      else {
+        if (beat === 16) state.dart = before.dart + elapsed * rate * pace
+        state.look = before.look * (1 - mix) + state.look * mix
+        state.pitch = before.pitch * (1 - mix) + state.pitch * mix
+        state.wave = before.wave * (1 - mix) + state.wave * mix
+        state.print = before.print * (1 - mix) + state.print * mix
+        state.open = before.open * (1 - mix) + state.open * mix
+        state.shutter = before.shutter * (1 - mix) + state.shutter * mix
+        state.photo = before.photo * (1 - dissolve) + state.photo * dissolve
+      }
+    }
+    return state
   }
 }
 
@@ -122,7 +157,7 @@ function phaserSample(path: number, beat: number, offset: number, maskBeat: numb
   const wave = smooth(beat / 1.25) * smooth((16 - beat) / 2)
   // Keep fixations inside the authored Clean dissolve, even mid-glance.
   const visible = offset ? smooth((beat - .5) / .25) * smooth((15 - beat) / .5) : 1
-  return { trigger, beat, dart, look: look * visible, pitch: pitch * visible, wave, macro: 0, print: .66 + .34 * open, mask: 'chevron', open, shutter: smooth(maskBeat / .5) * smooth(16 - maskBeat) }
+  return { trigger, beat, dart, look: look * visible, pitch: pitch * visible, wave, macro: 0, print: .66 + .34 * open, photo: cleanPlateMix(beat), mask: 'chevron', open, shutter: smooth(maskBeat / .5) * smooth(16 - maskBeat) }
 }
 
 // Complete the dissolve before the first dart at .5, after the final fixation at 15.

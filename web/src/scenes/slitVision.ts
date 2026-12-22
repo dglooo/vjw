@@ -9,7 +9,7 @@ import { faceCutsBind } from './faceCutsMotion'
 import plateURL from './slitGaze.png'
 import manURL from './slitGazeMan.png'
 import gazeFS from './slitGaze.frag?raw'
-import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze, timedPhaser } from './slitGazeMotion'
+import { slitGazeMotion, slitPhaserMotion, stepGaze, timedPhaser } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
 import { motion as fx } from './liveMotion'
 import { masks } from './stageMask'
@@ -64,15 +64,10 @@ export const slitVision: NativeDef = {
         // One frame authorizes both the bound score and the raw Phaser path.
         const drop = f.dropTarget === null ? 0 : +v.drop
         const raw = f.dropTarget === null ? 0 : s?.drop ?? 0
-        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, drop, +v.bass, f.time, passage, f.maskDt, duration)
         const treatment = size || v.gaze !== undefined ? undefined : f.portrait
         const still = treatment === 'photo'
         const clean = still || (!treatment && v.gazeMode === 3)
         const enabled = !treatment && !!generated && (v.gazeMode === 2 || clean)
-        const legacy = phaser(f.audioNow, f.sync.bpm, treatment ? s?.drop ?? 0 : raw, enabled, duration, f.fxRate)
-        const phrase = treatment === 'phrase' ? f : undefined
-        const phase = phrase ? timedPhaser(phrase.portraitBars ?? 0, f.sync.bpm) : legacy
-        const photo = still ? 1 : clean && phase ? cleanPlateMix(phase.beat) : -1
         if (generated) {
           release?.()
           release = undefined
@@ -87,7 +82,24 @@ export const slitVision: NativeDef = {
                 : null)
             }
           }
-          const normal = glance(f.dt, f.sync.bpm, drop, f.maskDt, duration)
+        } else if (!size) release ??= users.usePoints(users.FACE)
+
+        // A manual edge belongs to the displayed score alone. Keep the other clocks running.
+        const hand = size || treatment ? undefined : f.manualDrop
+        const ready = generated && !!(plates[0] || (!v.gazeMode && plates[1]))
+        const circuit = !generated || (!ready && !clean)
+        const manual = hand?.action === 'start'
+        if (hand) hand.reversible = true
+        const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, manual && !circuit ? 0 : drop,
+          +v.bass, f.time, passage, f.maskDt, duration, circuit ? hand : undefined)
+        const legacy = phaser(f.audioNow, f.sync.bpm, treatment ? s?.drop ?? 0 : manual && !ready ? 0 : raw,
+          enabled, duration, f.fxRate, ready && enabled ? hand : undefined)
+        if (generated) {
+          const phrase = treatment === 'phrase' ? f : undefined
+          const phase = phrase ? timedPhaser(phrase.portraitBars ?? 0, f.sync.bpm) : legacy
+          const photo = still ? 1 : clean && phase ? phase.photo : -1
+          const normal = glance(f.dt, f.sync.bpm, manual && (!ready || enabled) ? 0 : drop,
+            f.maskDt, duration, ready && !enabled ? hand : undefined)
           const gaze = phase ?? normal
           // A tile or an edited binding alone cannot advance the stage portrait.
           if (!size && !treatment && !v.gazeMode && gaze.trigger && raw > .25) stepGaze('drop')
@@ -108,7 +120,7 @@ export const slitVision: NativeDef = {
             return
           }
           // While loading or if the asset fails, show the circuit fallback, never a live frame.
-        } else if (!size) release ??= users.usePoints(users.FACE)
+        }
         const live = !generated && !size && cam.live && cam.video && cam.h > 0 && cam.w > 0
         const mirror = cam.xf[0] < 0
         const dx = live ? (mirror ? -1 : 1) * cam.h / cam.w : 1

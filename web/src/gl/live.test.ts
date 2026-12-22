@@ -201,7 +201,7 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
   const image = globalThis.Image
   globalThis.Image = class { complete = true; naturalWidth = 1 } as unknown as typeof Image
   catalog.set(slitVisionII.id, slitVisionII)
-  const ids = ['u:out', 'u:in', 'u:replacement', 'u:muted', 'u:ordinary', 'u:hand']
+  const ids = ['u:out', 'u:in', 'u:replacement', 'u:muted', 'u:ordinary', 'u:hand', 'u:slit-toggle']
   const scenes = ids.map(id => {
     const gen = { ref: slitVisionII.id, bind: { drop: b('drop') } }
     docs.set(id, { v: 1, id, name: id, star: false, layers: [{ gen, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] })
@@ -240,7 +240,29 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
     expect(draw(5, 18, .8)).toEqual([0, 16]) // held duplicate stays spent
     expect(draw(5, 18.1, 0)).toEqual([0, 16])
     expect(draw(5, 18.2, .8)).toEqual([.8, 0])
+
+    // D5: release the raw Clean glance mid-fixation. The hidden bound score cannot own the next press.
+    const press = (time: number) => {
+      manualDrop.press(ids[6], time * 1000)
+      manualDrop.frame(ids[6], time, { mute: [], sens: {} }, time * 1000)
+      return draw(6, time, 0, null)
+    }
+    const portrait = () => R.u.find(u => 'uPhoto' in u)!
+    expect(press(20)).toEqual([1, 0])
+    draw(6, 20.4, 0, null)
+    expect(portrait()).toMatchObject({ uPhoto: 0, uLook: -1 })
+    press(20.42)
+    draw(6, 20.5325, 0, null)
+    expect(portrait().uPhoto).toBeCloseTo(.5) // halfway through Clean's .45-beat dissolve
+    expect(portrait().uLook).toBeGreaterThan(-1)
+    expect(portrait().uLook).toBeLessThan(0)
+    draw(6, 20.85, 0, null)
+    expect(portrait()).toMatchObject({ uPhoto: 1, uLook: 0 })
+    expect(press(20.9)).toEqual([1, 0])
+    draw(6, 21.3, 0, null)
+    expect(portrait().uLook).toBe(.98)
   } finally {
+    manualDrop.cancel()
     preview.dispose()
     for (const scene of scenes) scene.dispose()
     for (const id of ids) docs.delete(id)
