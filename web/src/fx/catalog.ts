@@ -53,6 +53,7 @@ import { vortex } from '../scenes/vortex'
 import { wildform } from '../scenes/wildform'
 import { wildform2 } from '../scenes/wildform2'
 import { membrane } from '../scenes/membrane'
+import { uppour } from '../scenes/uppour'
 import { blackGravity } from '../scenes/blackGravity'
 import { wallOfEyes } from '../scenes/wallOfEyes'
 import { stereoLenses } from '../scenes/stereoLenses'
@@ -95,6 +96,7 @@ catalog.set(shadow.id, shadow)
 catalog.set(shortCircuit.id, shortCircuit)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
+catalog.set(uppour.id, uppour)
 catalog.set(negativeType.id, negativeType)
 catalog.set(splitFlap.id, splitFlap)
 catalog.set(blackBoxLive.id, blackBoxLive)
