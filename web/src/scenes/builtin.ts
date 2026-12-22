@@ -23,6 +23,7 @@ import { mantisBind } from './mantisMotion'
 import { silkWebBind } from './silkWebMotion'
 import { wildBind } from './wildformData'
 import { rootsBind } from './rootsMotion'
+import { tensionBind } from './tensionMotion'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
 
 // own/bloom's VJW_BIND (plan_td_look.md S1.4), for the two scenes that end on it; ⚡ = VJW_FLASH, ≤3 onsets/s
@@ -2288,6 +2289,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:negative-redline', name: 'Negative Type · Redline', star: false,
     layers: [{ gen: { ref: 'native/negative-type', values: { redline: true }, bind: alterEgoBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:tension', name: 'НАТЯГ', star: false,
+    layers: [{ gen: { ref: 'native/tension', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:roots', name: 'КОРНИ', star: false,
