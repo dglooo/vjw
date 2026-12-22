@@ -14,14 +14,15 @@ export const maskModeName = { Scene: 'По сету', 'Chevron Auto': 'Шевр�
 export const programMaskName = { ...maskModeName, Scene: 'Наследовать' }
 
 /** Only the effective request can be pending. A cue cannot replace a pin or a manual choice. */
-export function maskStatus({ admitted, requested, pinned, held, frame, black }: typeof stageMask.status) {
+export function maskStatus({ admitted, requested, pinned, held, frame, black, saved }: typeof stageMask.status) {
   const owner = pinned ? 'Закреплено' : held ? 'Вручную' : 'По сету'
   const auto = admitted === 'Chevron Auto' && !pinned
   const figure = frame.opacity ? maskModeName[admitted === 'Chevron Auto' ? 'Chevron On' : admitted] : 'Открыто'
   const visible = auto ? maskModeName[admitted] + (frame.opacity ? '' : ' · Открыто') : figure
   const level = frame.opacity > 0 && frame.opacity < 1 ? ` · ${Math.round(frame.opacity * 100)}%` : ''
   const target = requested === 'Scene' ? 'Off' : requested
-  const change = requested !== admitted ? ' → ' + maskModeName[target] : ''
+  const change = !frame.opacity && (pinned || (!auto && target === 'Off')) ? ' · H — ' + maskModeName[saved]
+    : requested !== admitted ? ' → ' + maskModeName[target] : ''
   const fade = black === 1 ? ' · Чёрный экран' : black ? ' · Переход' : ''
   return owner + ' · ' + visible + level + change + fade
 }

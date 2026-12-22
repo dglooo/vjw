@@ -6,9 +6,76 @@ import { masks, slitPatterns, stageMask as mask } from './stageMask'
 
 afterEach(() => {
   masks.seconds = 0
+  mask.mode = 'Chevron On'
   masks.release()
-  mask.mode = 'Scene'
   for (let i = 0; i < 22; i++) mask.step(.05, 120, 0, i, [])
+})
+
+test('H1 show the default, cycle four figures, restore a direct choice and preselect while hidden', () => {
+  masks.toggleVisibility()
+  expect(mask.requested).toBe('Chevron On')
+  for (const mode of ['Vertical', 'Fine slits', 'Grid', 'Chevron On']) {
+    masks.next()
+    mask.step(.05, 120, 0, 0, [])
+    expect(mask.mode).toBe(mode)
+  }
+  masks.select('bars')
+  masks.select()
+  masks.toggleVisibility()
+  expect(mask.requested).toBe('Vertical')
+  masks.toggleVisibility()
+  masks.next()
+  mask.step(.05, 120, 0, 1, [], { mask: 'Grid' })
+  expect(mask.status).toMatchObject({ admitted: 'Off', requested: 'Off', saved: 'Fine slits' })
+  masks.toggleVisibility()
+  expect(mask.requested).toBe('Fine slits')
+})
+
+test('H1 follow the last cue, treat Auto as chevron, and use a pin’s actual frame', () => {
+  mask.step(.05, 120, 0, 0, [], { mask: 'Grid' })
+  mask.step(.05, 120, 0, 1, [])
+  masks.toggleVisibility()
+  expect(mask.requested).toBe('Grid')
+  masks.release()
+  for (let i = 0; i < 6; i++) mask.step(.05, 120, 1, 2 + .05 * i, [], { mask: 'Chevron Auto' })
+  expect(mask.opacity).toBe(0)
+  masks.toggle()
+  mask.step(.05, 120, 0, 3, [], { mask: 'Vertical' })
+  masks.toggleVisibility()
+  expect(mask.status).toMatchObject({ requested: 'Chevron On', pinned: false })
+  masks.release()
+  mask.step(.05, 120, 0, 4, [], { mask: 'Chevron Auto' })
+  masks.next()
+  expect(mask.requested).toBe('Vertical')
+  mask.step(.05, 120, 0, 5, [])
+  masks.select('grid')
+  masks.toggle()
+  masks.next()
+  expect(mask.status).toMatchObject({ requested: 'Fine slits', pinned: false })
+})
+
+test('H2 rapid H and N follow the pending target while admission is denied and retarget at black', () => {
+  const times = [10, 10, 10]
+  masks.select('grid')
+  mask.step(.05, 120, 0, 10, times)
+  masks.next()
+  mask.step(.05, 120, 0, 10.1, times)
+  expect(mask.status).toMatchObject({ requested: 'Chevron On', admitted: 'Grid', pending: true })
+  masks.next()
+  masks.toggleVisibility()
+  mask.step(.05, 120, 0, 10.2, times)
+  expect(mask.status).toMatchObject({ requested: 'Off', admitted: 'Grid', saved: 'Vertical' })
+  masks.seconds = .2
+  masks.toggleVisibility()
+  mask.step(.2, 120, 0, 10.4, times)
+  expect(mask.status).toMatchObject({ admitted: 'Vertical', black: 1 })
+  masks.next()
+  mask.step(.2, 120, 0, 10.6, times)
+  expect(mask.status).toMatchObject({ admitted: 'Fine slits', black: 1 })
+  expect(times).toEqual([10, 10, 10])
+  mask.step(.2, 120, 0, 11.1, times)
+  expect(mask.status).toMatchObject({ admitted: 'Fine slits', black: 0, pending: false })
+  expect(times).toEqual([11.1])
 })
 
 test('AP-T9 stage strength retargets and releases both axes through the shared ramp', () => {

@@ -416,6 +416,12 @@ addEventListener('keydown', (e) => {
     case 'KeyM':
       masks.toggle()
       break
+    case 'KeyH':
+      if (!e.shiftKey && dropAllowed()) masks.toggleVisibility()
+      break
+    case 'KeyN':
+      if (!e.shiftKey && dropAllowed()) masks.next()
+      break
     case 'KeyX': // every native/text layer on / off (scenes/text.ts)
       showText(!store.getSnapshot().text)
       break

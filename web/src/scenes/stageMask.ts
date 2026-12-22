@@ -52,17 +52,23 @@ export interface MaskFrame {
   opacity: number
 }
 
-const modes = { bars: 'Vertical', fine: 'Fine slits', chevron: 'Chevron On', grid: 'Grid' } as const
+const modes = { chevron: 'Chevron On', bars: 'Vertical', fine: 'Fine slits', grid: 'Grid' } as const
+const shapes = Object.entries(modes)
 const open = (mode: Mode) => mode === 'Off' || mode === 'Scene'
 function geometry(mode: Mode): MaskFrame {
   return { kind: 'stage', shape: stageShape(mode), gap: 1, opacity: open(mode) ? 0 : 1 }
 }
 
 let manual: Mode = 'Scene', program: Mode = 'Scene', admitted: Mode = 'Scene'
+let saved: typeof modes[Shape] = 'Chevron On'
 let shown = geometry(admitted), pinned = false
 let fade = 0, returning = false
 let auto: ReturnType<typeof chevronMotion> | undefined, opening = false
 const gate = { prev: 0, blocked: false }
+
+function remember(mode: Mode) {
+  if (!open(mode)) saved = modes[stageShape(mode)]
+}
 
 function commit(mode: Mode) {
   admitted = mode
@@ -75,13 +81,23 @@ function commit(mode: Mode) {
 export const masks = {
   duration: 1,
   seconds: 0,
+  shapes,
   get frame() { return shown },
   get hold() { return pinned ? shown : manual === 'Scene' ? null : geometry(manual) },
   get pinned() { return pinned },
+  // A pinned Auto can be frozen fully open. Otherwise follow even a still-pending request.
+  get enabled() { return pinned ? shown.opacity > 0 : !open(stageMask.requested) },
+  toggleVisibility() { stageMask.mode = this.enabled ? 'Off' : saved },
+  next() {
+    const i = shapes.findIndex(([, mode]) => mode === saved)
+    saved = shapes[(i + 1) % shapes.length][1]
+    stageMask.mode = this.enabled ? saved : 'Off'
+  },
   toggle() {
     if (pinned) this.release()
     else {
       pinned = true
+      if (shown.opacity) saved = modes[shown.shape]
       opening = false
     }
   },
@@ -97,17 +113,19 @@ export const stageMask = {
   set mode(mode: Mode) {
     pinned = false
     manual = mode
+    remember(this.requested)
   },
   weights: [0, 0],
   get opacity() { return shown.opacity },
   get pattern() { return slitPatterns[shown.shape] },
   get black() { return smooth(fade) },
   get status() {
-    return { requested: this.requested, admitted, frame: shown, pinned,
+    return { requested: this.requested, admitted, frame: shown, pinned, saved,
       held: pinned || manual !== 'Scene', pending: this.pending, black: this.black }
   },
   step(dt: number, bpm: number, drop: number, time: number, onsets: number[], cue?: Pick<Cue, 'mask' | 'stageFx'>, strength = 1) {
     program = cue?.mask ?? 'Scene'
+    if (!pinned && manual === 'Scene') remember(program)
     // A common fraction preserves the mix and limits both slopes through a retarget.
     const [scan, vignette] = this.weights
     const target = strength > 0 ? Math.min(1, strength) : 0

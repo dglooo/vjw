@@ -185,7 +185,10 @@ test('T-RK5: each of the 8 reaction codes is in KEYS, kept by mappingsOf, and a 
   expect(calls.key).toEqual(codes)
 })
 
-test.each([['KeyD', 'Дроп сцены · D (В)'], ['KeyM', 'Закрепить маску · M (Ь)']])('MD1/GM5: learn %s on note 36, then reload and fire once on note-on', async (code, label) => {
+test.each([
+  ['KeyD', 'Дроп сцены · D (В)'], ['KeyM', 'Закрепить маску · M (Ь)'],
+  ['KeyH', 'Скрыть или показать маску · H (Р)'], ['KeyN', 'Следующая фигура · N (Т)'],
+])('MD1/GM5/H3: learn %s on note 36, then reload and fire once on note-on', async (code, label) => {
   const { midi, kept, calls } = rig()
   const { a, send } = access('Pads')
   await midi.start(async () => a)
@@ -206,9 +209,9 @@ test.each([['KeyD', 'Дроп сцены · D (В)'], ['KeyM', 'Закрепит
   expect(next.calls.key).toEqual([code])
 })
 
-test('T-RK5b: the lead label is exactly "lead (mids + highs) on/off"; KEYS holds 21 entries (11 + 8 + drop + mask)', () => {
+test('T-RK5b: the lead label is exactly "lead (mids + highs) on/off"; KEYS holds 23 entries (11 + 8 + drop + 3 mask controls)', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(21)
+  expect(Object.keys(KEYS)).toHaveLength(23)
 })
 
 test("T-DOC1: the 8 labels of the learn list equal the plan's list exactly", () => {
