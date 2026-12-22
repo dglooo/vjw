@@ -3,6 +3,13 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Orbit accepted for preview** 0bc402c7 + 2be8d4f1 gate-orbit exit 0, 1,935 tests. Micron 2 stock detector +0.352 s, held to +25 s. Separate breakdown at +20.03 s released smoothly. Reverse-Orbit.mp4 sent. See scratchpad/roots-dec22/RUN.md §5.
+- **2026-12-22 Checks** User explicitly approved КОРНИ. Preserve the shipped version. Stage baseline at 0bc402c7 reproduced full HTML issue, exit 1 as expected. Black Gravity control poses render and camera check is running.
+- **2026-12-22 Fullscreen CP1** stage_plan delivered plan_stage_fullscreen.md §§1–3. Stage-only button and KeyF with restore and failed-permission fallback. stage_full dispatched on ui/stage-fullscreen from 0bc402c7. Lead runs baseline, H1 and gates.
+- **2026-12-22 Stage plan** stage_plan dispatched for a one-checkpoint fullscreen refinement. Existing F and toolbar must present just the running canvas and restore UI without interrupting audio or recording.
+- **2026-12-22 Orbit handoff** reverse_orbit 2be8d4f1 on scene/reverse-orbit, folded night skyline, bass bend and banked 3D dive. Corrected controls passed. Take through gates and final wide music check.
+- **2026-12-22 Fullscreen choice** Tier 2 enhancement to existing KeyF in app.ts. Use stage-only native fullscreen, accessible Russian toolbar action and clean window fallback if the browser refuses. Exit without resetting playback, panel state or recording. Keep debug hotkey and input guards. Plan a single checkpoint.
+- **2026-12-22 Orbit framing** Initial banked dive exposed a mirrored horizon seam. Corrected controls-orbit-rev manual poses show a clear flight path, more layers of windows and roof equipment. Awaiting merge and final wide playback.
 - **2026-12-22 Approved КОРНИ** 9bc55b2f + a644fffd, lint, types, 1,932 tests and build passed. REC 547.74 s, 56 detected kicks and 56 same-frame cone impulses, 1,599 bass-only frames >.02. Sent Roots-Live. Both 05 and 07 held +7 to +18 and released by +20.54 on the separate Micron 2 breakdown. RUN.md §§3–4.
 - **2026-12-22 Artist request** Add a stage-only fullscreen control to the service. Current KeyF targets the whole page. Retain shortcuts, audio/REC, restore after Esc, support a clean window fallback. Continue Orbit, A04 and A01. A01-wall-of-eyes.png was generated with twenty detailed eyes.
 - **2026-12-22 ЧЁРНАЯ ГРАВИТАЦИЯ** black_gravity dispatched from 9bc55b2f. Tension and pinch-off at the hanging edges, center cord meets the stage, optional inverted live camera. A01 follows within the two-agent limit.
@@ -36,15 +43,19 @@
 - **2026-12-22 Кач build** negative_max a595e03d keeps the eyes through the full drop. Lateral movement at 36% and hat response at 40% prior to the reveal. Zero depth locks the stencil. The built-in supports staggered lettering, custom text uses continuous motion.
 - **2026-12-22 Angle trace** six_capture resumed on hinge-motion.mjs in the same isolated capture worktree. Compare the rendered hinge angle to measured hats, kicks and uStroke without injecting audio events.
 - **2026-12-22 Before checks** 964e433e show-eyes-reference, m3-614-30, recorded 97 hat frames with no stock trigger and a static intro, exit 1. Ensure audio can animate the letters on quiet sections before the drop. show-petals-reference uses m2-261-30, automatic Return at +.250 s, 18 detected kick frames with the shell open, exit 0.
-- **2026-12-22 Artist reference** New photo in scratchpad/live-dec22/face-opening-reference.jpg. Artist clarified the upper triangles should unfold outward with a little sound-driven flutter. Try restrained lower seams. Retire the in-plane rotating rectangles. Restore lively АТЛЕТИКА motion and retain the monochrome eyes throughout the drop.
-- **2026-12-22 Hinges** black_box resumed on scene/red-shift-petals from 964e433e. Use real triangular flaps cut from the graphite housing. Keep camera, opening, rhythm and hold. Only Red Shift changes.
-- **2026-12-22 Live eyes** negative_max resumed on scene/atletika-live-eyes from 964e433e. Bring back side movement with gentle lift and Advisory-inspired separation. Keep the eyes inside the moving upper type and red grooves below. Only Кач changes.
-- **2026-12-22 Checkpoint** Local master tags six-hatbeat (ddf5513d) and six-crosscut. Sent both 720p60 music previews and the five-step face crop. Технокуб unchanged. Next review with the artist on physical DJ and camera inputs. The REC 68.96 s detector miss remains separate from these visual edits.
-- **2026-12-22 Quarter turns on music** ddf5513d +5f3bcfff show-crosscut REC 460.73 s, stock +.366 s. 20 rotations from 21 kick frames, one 69 ms double inside the guard. p95 5.73 ms, zero late frames. show-hat-crosscut-hold all seven presets held through +18 and returned by +23. Both exit 0. See RUN.md §19.
-- **2026-12-22 Red Shift check** ddf5513d +5f3bcfff gate-crosscut lint, types, 1,925 tests and build exit 0. controls-crosscut verified five Black Box presets and Технокуб. show-crosscut-rec stock missed REC at 68.96 s. No opening and no kicks escaped the closed shell. Trying a separate stock take at 460.73 s.
-- **2026-12-22 Кач on music** 52fc6eb1 +56ef3170 show-hatbeat, Micron 2 700.53 s. Stock trigger +.354 s, 40/40 detected hat frames at full reveal gave >2% change, 39 independent of kick, 2.51% max, p95 3.63 ms. Sent Atletika-Hats. Local six-hatbeat, next verify the face rotation.
 
 ## TAIL
+
+- **2026-12-22 Artist reference** New photo in scratchpad/live-dec22/face-opening-reference.jpg. Artist clarified the upper triangles should unfold outward with a little sound-driven flutter. Try restrained lower seams. Retire the in-plane rotating rectangles. Restore lively АТЛЕТИКА motion and retain the monochrome eyes throughout the drop.
+- **2026-12-22 Hinges** black_box resumed on scene/red-shift-petals from 964e433e. Use real triangular flaps cut from the graphite housing. Keep camera, opening, rhythm and hold. Only Red Shift changes.
+
+- **2026-12-22 Live eyes** negative_max resumed on scene/atletika-live-eyes from 964e433e. Bring back side movement with gentle lift and Advisory-inspired separation. Keep the eyes inside the moving upper type and red grooves below. Only Кач changes.
+
+- **2026-12-22 Checkpoint** Local master tags six-hatbeat (ddf5513d) and six-crosscut. Sent both 720p60 music previews and the five-step face crop. Технокуб unchanged. Next review with the artist on physical DJ and camera inputs. The REC 68.96 s detector miss remains separate from these visual edits.
+- **2026-12-22 Quarter turns on music** ddf5513d +5f3bcfff show-crosscut REC 460.73 s, stock +.366 s. 20 rotations from 21 kick frames, one 69 ms double inside the guard. p95 5.73 ms, zero late frames. show-hat-crosscut-hold all seven presets held through +18 and returned by +23. Both exit 0. See RUN.md §19.
+
+- **2026-12-22 Red Shift check** ddf5513d +5f3bcfff gate-crosscut lint, types, 1,925 tests and build exit 0. controls-crosscut verified five Black Box presets and Технокуб. show-crosscut-rec stock missed REC at 68.96 s. No opening and no kicks escaped the closed shell. Trying a separate stock take at 460.73 s.
+- **2026-12-22 Кач on music** 52fc6eb1 +56ef3170 show-hatbeat, Micron 2 700.53 s. Stock trigger +.354 s, 40/40 detected hat frames at full reveal gave >2% change, 39 independent of kick, 2.51% max, p95 3.63 ms. Sent Atletika-Hats. Local six-hatbeat, next verify the face rotation.
 
 - **2026-12-22 Hat trace** six_capture delivered hat-motion.mjs, observing raw hits, hats before and after gain, bound hats and shader scale. gate-hatbeat lint/types, 1,925 tests and build exit 0. controls-hatbeat passed, including custom Cyrillic. Running a stock Micron 2 take.
 - **2026-12-22 Playback instrumentation** six_capture resumed in the isolated scratch tree for hat-motion.mjs. Compare detector hats, bound hats, depth and fractional cap height on the same live frame with no forced cue.
