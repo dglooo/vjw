@@ -15,7 +15,7 @@ One Tier 2 checkpoint covers entry, exit and continuity.
 **Demo.** From `web/`, run `npm run dev`. Play a file, open the panel and click “На весь экран”. Move the mouse. Only the live scene stays visible. Press Esc to see the same panel and ongoing track. Repeat with F to enter and F to exit.
 
 ## §2 Steps
-### [ ] S1.1 · CP1 · R1–R3
+### [x] S1.1 · CP1 · R1–R3
 Invoke the `ponytail` skill (full) before writing code.
 
 1. In `src/ui/Overlay.tsx` (184–233, 400–434), add a keyboard-operable toolbar button named “На весь экран” with a recognizable expand icon. Follow existing compact labels and include exit guidance in the tooltip. Call the shared action directly. In `src/app.ts` (294–323, 429–436), route ordinary KeyF to it after the existing guards. Preserve DEBUG KeyF as force-flash. The button must still work in debug and advertise Esc there.
@@ -30,3 +30,12 @@ Invoke the `ponytail` skill (full) before writing code.
 
 ## §3 Acceptance mapping
 R1 (§7.3) → S1.1/H1 button, guards and F. R2 (§2.6) → S1.1/H1 native, fallback and clean exit. R3 (§§2.5, 2.7) → S1.1/H1 continuity and resize. §7.6 → CP1 gates and demo.
+
+## §4 Gate record
+
+Lead checks on 2026-12-22. Evidence in `scratchpad/roots-dec22/`. The lead ran the following commands from `web/` with OUT pointing to the named run folder.
+
+- RED at 0bc402c7. `PORT=5231 node ../.claude/worktrees/stage-fullscreen/scratchpad/stage-h1.mjs --baseline` exited 1 in stage-red. The previous F selected HTML.
+- stage-green through stage-green3 reproduced a refused repeat entry after Tab. stage-probe on 99a954a4 isolated the focus loss. 72b89ed3 keeps Tab and Shift+Tab on the stage during presentation. stage-green4 passed all 13 checks in isolation.
+- PASS on 27df0ee2 + 72b89ed3, staged tree eb752ca1. `PORT=5232 node ../.claude/worktrees/stage-fullscreen/scratchpad/stage-h1.mjs` exited 0 in stage-h1. All 13 checks passed. Playback advanced from 7.41 to 8.86 s. Recording kept its original 1280×720 size. After stopping, the canvas adapted to 1040×810. See h1.json and toolbar-1440.png. No physical projector was connected.
+- PASS on the same staged tree. `npm run lint && npm run typecheck && npm test -- --maxWorkers=4 --reporter=verbose && npm run build` exited 0 in gate-stage. 1,941 tests in 164 files passed.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile } from '../app'
+import { DEBUG, director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allowCameras, selectCamera, setCamPoints, setVideo } from '../camera/camera'
@@ -166,7 +166,7 @@ function PresetChip({ browse }: { browse: boolean }) {
 }
 
 function measureToolbar(bar: HTMLDivElement | null) {
-  const root = bar?.parentElement
+  const root = bar?.closest<HTMLElement>('#ui') // The panel sits outside the toolbar wrapper.
   if (!bar || !root) return
   const update = () => root.style.setProperty('--toolbar-bottom', `${bar.offsetHeight}px`)
   const observer = new ResizeObserver(update)
@@ -213,9 +213,11 @@ export function Overlay() {
     }
     addEventListener('mousemove', wake)
     addEventListener('keydown', wake)
+    addEventListener('stageexit', wake)
     return () => {
       removeEventListener('mousemove', wake)
       removeEventListener('keydown', wake)
+      removeEventListener('stageexit', wake)
       clearTimeout(timer)
     }
   }, [])
@@ -418,6 +420,12 @@ export function Overlay() {
           <Tool icon="layers" label="Редактор" k="L" title="Редактор сцены · L" onClick={() => setEditor(true)} />
           <Tool icon="code" label="Шейдер" k="G" title="Редактор шейдера · G" onClick={() => setShader(true)} />
           <Tool icon="rec" label="REC" k="R" className={s.recording ? 'tool rec on' : 'tool rec'} aria-pressed={s.recording} aria-label={s.recording ? 'Остановить запись' : 'Начать запись'} title={s.recording ? 'Остановить запись · R' : 'Записать сцену в видеофайл · R'} onClick={() => press('KeyR')} />
+          <button className="tool fullscreen" aria-label="На весь экран" aria-keyshortcuts={DEBUG ? undefined : 'F'}
+            title={DEBUG ? 'На весь экран · выход по Esc' : 'На весь экран · F · выход по Esc или F'} onClick={toggleStage}>
+            <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4M2 2l4 4m4 4 4 4M2 14l4-4m4-4 4-4" /></svg>
+            <span className="label">На весь экран</span>
+            {!DEBUG && <kbd>F</kbd>}
+          </button>
         </div>
 
         <div className="group status" title="Качество · Q. 60A адаптивное, 60F полное, 30 кадр/с. Рядом масштаб и число опоздавших кадров.">

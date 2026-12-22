@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Fullscreen landed** stage_full 72b89ed3 integrated on 27df0ee2. Clean canvas button next to REC or F, Esc/F restore. Modal native fallback hides UI inside the window if the browser refuses. gate-stage and stage-h1 on eb752ca1 both exit 0, 1,941 tests and 13 browser checks. See agents/planner/plan_stage_fullscreen.md §4. Physical projector untested.
+- **2026-12-22 A01 preview** wall_proof dispatched to prepare an isolated observation-only capture harness for the 20 poses and tracked gaze. A04 Black-Gravity-Camera.mp4 delivered.
 - **2026-12-22 A04 integrated** 0c18f3de + 7fd80ff3, gate-gravity exit 0, 1,941 tests, controls OK. Black-Gravity.mp4 delivered. Stock event +0.354 s, sustained through +21 s, p95 4.89 ms. Live camera on recorded input costs p95 27.85 ms. One missed Return under load, isolated repeat hit +0.261 s. See scratchpad/roots-dec22/RUN.md §6.
 - **2026-12-22 Stage H1** stage-probe isolated Tab focus loss before repeat F. stage-green4 passed all 13 H1 cases on 72b89ed3 including shift-Tab, native re-entry, fallback, recording and camera editor. Repeat on integrated tree.
 - **2026-12-22 A01 dispatched** wall_eyes on scene/wall-of-eyes at 7fd80ff3. Independent eye gaze, sculpted lids and a face-driven drop with autonomous fallback. Use the original twenty-eye study.
@@ -41,10 +43,11 @@
 - **2026-12-22 Checkpoint** Local master tags six-live-eyes (e078a1cb) and six-petals. Sent both music previews and Red-Shift-Wing.jpg. Artist approved Кач. Next artist review of the Red Shift hinge look, then physical camera and DJ check when available. No changes to Технокуб or the detector. See RUN.md §20.
 - **2026-12-22 Hinge verification** e078a1cb +27803482 gate-petals, controls-petals, show-petals and show-live-petals-hold exit 0. 1,927 tests. Recorded camera with Return on Micron 2, 22 complete openings, max 81.56°, billed p95 6.93 ms. Seven presets held through +18 and settled by +23 on a separate stock trigger.
 - **2026-12-22 Artist review** Artist accepted Кач after seeing Atletika-Live-Eyes. show-eyes-idle now responds on all 97 hat frames with zero reveal in the same no-drop segment. Tags for both before/after versions remain local.
-- **2026-12-22 Shutter angle** black_box 5b3479ec and 27803482 widen eight triangular shutters to 79.5° with up to 2.5° of additional hat response. Tests sample 61 positions. Lower courses use shading only. Next check the combined tree with recorded camera and a separate hold run.
-- **2026-12-22 First shutter preview** show-petals-early failed on a GLSL struct ternary in Chrome. black_box corrected it in 5b3479ec. show-petals-early2 now renders on the same Return music. A 50° opening still reads as a narrow crack in the wide shot. Requested a wider physical hinge with a glancing edge and upper-frame clearance. Lower stripes remain a subtle shadow effect.
 
 ## TAIL
+
+- **2026-12-22 Shutter angle** black_box 5b3479ec and 27803482 widen eight triangular shutters to 79.5° with up to 2.5° of additional hat response. Tests sample 61 positions. Lower courses use shading only. Next check the combined tree with recorded camera and a separate hold run.
+- **2026-12-22 First shutter preview** show-petals-early failed on a GLSL struct ternary in Chrome. black_box corrected it in 5b3479ec. show-petals-early2 now renders on the same Return music. A 50° opening still reads as a narrow crack in the wide shot. Requested a wider physical hinge with a glancing edge and upper-frame clearance. Lower stripes remain a subtle shadow effect.
 
 - **2026-12-22 Live eyes music** show-live-eyes Micron 3 371.08 s automatic Return at +.255 s. Eye photo held, 2,761 observed frames. Sent Atletika-Live-Eyes. Rerunning stock no-trigger segment on the staged tree.
 - **2026-12-22 Live eyes checks** gate-live-eyes passed lint/types, 1,927 tests and build. controls-live-eyes passed four presets and edited Cyrillic. show-eyes-early on the isolated render files changed each sample with no trigger, 97 hat frames. six_capture delivered hinge-motion.mjs using the original pose call. Checking Red Shift now.
