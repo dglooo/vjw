@@ -11,7 +11,7 @@
 - `agents/research/_adhoc/anyma_2026-12-22.md` — Anyma show research A01–A10. Artist and studio links, local frames and separate VJ proposals, 2026-12-22.
 - `scratchpad/techno-studies-dec22/CONCEPTS.md` — Seven numbered techno scene stills, show references, audio cues and generation prompts for artist selection, 2026-12-22.
 - `agents/scene_drop_rule.md` — Artist rule for sustained drop effects and operator checks with 30 seconds of lead-in, 2026-12-22.
-- `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares the two cubes. §20 covers moving type with eyes. §21 removes the Red Shift triangles and retains the horizontal grooves, 2026-12-22.
+- `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares the two cubes. §§20–21 cover moving type and Red Shift. §§23–25 cover all six selected DnB and techno scenes, 2026-12-22.
 - `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
 - `agents/creative-qa/critique_world_physics.md §4` — Follow-up review of 120c1a1. Bounce and silhouette resolved for review. Minor dark edges remain. 2026-12-21.
 - `scratchpad/world-physics/RUN.md` — Isolated S3 results, branch, run commands, capture sources, two variants and limits. 2026-12-21.

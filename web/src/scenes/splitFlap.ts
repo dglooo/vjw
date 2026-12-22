@@ -27,6 +27,7 @@ export const splitFlap: NativeDef = {
     { ...weakHold, label: 'Слабых долей до спада', bindable: false },
     { name: 'reveal', label: 'Раскрытие вручную', type: 'float', min: 0, max: 1, default: 0, bindable: false },
     { name: 'camera', label: 'Камера за створками', type: 'float', min: 0, max: 1, default: 1, bindable: false },
+    { name: 'cameraCenter', label: 'Камера · центр взгляда', type: 'point2D', min: [.1, .15], max: [.9, .85], default: [.5, 1/3], bindable: false },
     { name: 'intensity', label: 'Размах створок', type: 'float', min: 0, max: 1.5, default: 1 },
     { name: 'drop', label: 'Дроп', type: 'float', group: 'rhythm', min: 0, max: 1, default: 0 },
     { name: 'bass', label: 'Бас', type: 'float', group: 'rhythm', min: 0, max: 1, default: 0 },
@@ -68,8 +69,11 @@ export const splitFlap: NativeDef = {
           gl.disable(gl.DEPTH_TEST)
           gl.disable(gl.BLEND)
           gl.useProgram(scene.program)
+          // Keep the crop fixed for an entire gesture, including staggered starts.
+          const beat = +v.reveal ? 0 : pose.uPhase % 16
           setUniforms(scene, {
             ...pose, uArt: plate, uFace: face, uVideo: live ? cam.tex : face,
+            uCameraCenter: v.cameraCenter, uSlots: beat < 4 ? 3 : beat < 8 || (beat >= 12 && beat < 14) ? 1 : 2,
             uBounds: bounds, uRes: [f.width, f.height], uPressure: +v.bass * .6 + +v.kick * .4,
             uXf: live ? coverFit(f.width, f.height, cam.w, cam.h, cam.xf[0] < 0) : [1, 1, 0, 0],
           })
