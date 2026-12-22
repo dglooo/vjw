@@ -11,6 +11,7 @@ import { echoSkinBind } from './echoSkinMotion'
 import { faceCutsBind } from './faceCutsMotion'
 import { membraneBind } from './membraneMotion'
 import { eyesBind } from './wallOfEyesMotion'
+import { stereoBind } from './stereoLensesMotion'
 import { choirBind } from './choirMotion'
 import { pressureBind } from './pressureMotion'
 import { subMothBind } from './subMothMotion'
@@ -2094,6 +2095,14 @@ const WALL_OF_EYES: SceneDoc = {
   }],
 }
 
+const STEREO_LENSES: SceneDoc = {
+  v: 1, id: 'builtin:stereo-lenses', name: 'СТЕРЕО', star: false,
+  layers: [{
+    gen: { ref: 'native/stereo-lenses', bind: stereoBind },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+  }],
+}
+
 const PRESSURE: SceneDoc = {
   v: 1, id: 'builtin:pressure', name: 'Pressure', star: false,
   layers: [{
@@ -3049,4 +3058,4 @@ const EMERALD_GATE: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PRIMITIV_LOGIK_V2, PLUS_ORIGINAL, WIREFORM_ORIGINAL, THE_CHOIR, MEMBRANE, BLACK_GRAVITY, WALL_OF_EYES, PRESSURE, FALSE_FLAT, SUB_MOTH, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PRIMITIV_LOGIK_V2, PLUS_ORIGINAL, WIREFORM_ORIGINAL, THE_CHOIR, MEMBRANE, BLACK_GRAVITY, WALL_OF_EYES, STEREO_LENSES, PRESSURE, FALSE_FLAT, SUB_MOTH, CALIBRATION]
