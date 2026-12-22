@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Кач on music** 52fc6eb1 +56ef3170 show-hatbeat, Micron 2 700.53 s. Stock trigger +.354 s, 40/40 detected hat frames at full reveal gave >2% change, 39 independent of kick, 2.51% max, p95 3.63 ms. Sent Atletika-Hats. Local six-hatbeat, next verify the face rotation.
+- **2026-12-22 Hat trace** six_capture delivered hat-motion.mjs, observing raw hits, hats before and after gain, bound hats and shader scale. gate-hatbeat lint/types, 1,925 tests and build exit 0. controls-hatbeat passed, including custom Cyrillic. Running a stock Micron 2 take.
+- **2026-12-22 Playback instrumentation** six_capture resumed in the isolated scratch tree for hat-motion.mjs. Compare detector hats, bound hats, depth and fractional cap height on the same live frame with no forced cue.
+- **2026-12-22 Revised gestures** Artist requests a fixed 90-degree turn instead of outward travel in Red Shift, and slight glyph compression and expansion to hats in Кач. Технокуб stays as approved.
+- **2026-12-22 Hat response** negative_max resumed on scene/atletika-hat-pulse. 56ef3170 changes cap height about each row center with fixed red ribs. Check saved presets, edited words, hat timing and rest height.
+- **2026-12-22 Quarter turn** black_box resumed on scene/red-shift-crosscut. 5f3bcfff rotates four recessed pairs in place, with pivot, clearance and return tests. Lead to inspect the result under the same camera and audio.
 - **2026-12-22 Checkpoint** Local master tags six-scarlet (6be84299) and six-midcut. Sent both music clips and Red-Shift-Face.jpg. Технокуб untouched. Next verify the two revised looks on the physical DJ and camera feeds when available. No detector or physics changes.
 - **2026-12-22 Final results** 6be84299 +64e2aab1 gate-midcut lint/types, 1,925 tests and build, controls-midcut, controls-scarlet-fill, show-midcut and show-scarlet-midcut-hold exit 0. No changed Кач mask samples. Red Shift 17/17 kick strokes, p95 7.43 ms. Both looks held through +18 and returned on the breakdown. See RUN.md §18.
 - **2026-12-22 Fill probe** six_capture finished scarlet-controls.mjs for the current text draw, including a separate FILL=1 mask and material check. No fixture changes to the real-audio recording. Lead running it on the final tree.
@@ -37,14 +43,18 @@
 - **2026-12-22 Techno test** gate-techno on f82fc0d + 6e04dc5 failed lasers.test.ts T-R9 overbroad ID match. show-techno-live native +.377 s. Aborted pending merge and resumed techno_cube for the precise catalog assertion.
 - **2026-12-22 Tuning candidates** negative_max c1b9596 adds Кач, a horizontal sway with adjustable reeseLevel tremor. black_box 0f976d3 adds bass-driven red seam width and 1.38-beat opening. Both await lead checks.
 - **2026-12-22 2.4 verified** 302420b +455115d gate-circuit24 lint/types, 1,916 tests, build and controls-circuit24 exit 0. show-tesla-new Micron 2 native +.337 s, release +20.652. GPU matte replies 1,526, p95 26.03 ms, 55 late of 3,232 while recording. show-circuit24 at Micron 3 70.55 had no detector event.
+
+## TAIL
+
 - **2026-12-22 Techno integration** techno_cube 6e04dc5 combines both cube IDs cleanly. black_box resumed on scene/red-shift-bass at 302420b to tune Red Shift rim response and 1.38-beat attack only.
+
 - **2026-12-22 Red pulse** Artist requests bass-driven red pulse and slightly faster opening. Apply to Black Box · Red Shift only at about +15% opening speed, preserving geometry, camera, hold and reassembly.
+
 - **2026-12-22 Techno registration** techno_cube committed 2641e43 with 81 bars and laser. merge-tree found a conflict where both new presets enter builtin.ts. Coder resumed on same worktree to combine entries with green 302420b.
+
 - **2026-12-22 Sway** Artist wants side-to-side glyph motion with fine Reese tremor instead of vertical squeezing. negative_max resumed on scene/atletika-sway from 302420b. Preserve Пульс as an alternative. Verify actual reese binding.
 - **2026-12-22 Techno preview** Worktree controls-tech-pre1 0 on port 5226. Inspected 4:3 rest, halfway and full, gave feedback to techno_cube. six_capture extended operator-drop.mjs coverage for 2.4, Techno and Sign. Full sweep to run after integration.
 - **2026-12-22 Scene coverage** tesla resolved the category test at 455115d. Running gate-circuit24. six_capture resumed to distinguish the sustained sign pose from its one-off turn and extend the operator sweep to the four latest presets.
-
-## TAIL
 
 - **2026-12-22 Playlist integration** 302420b and fa7a1e7 both added to the camera category expectation. Aborted merge before testing and resumed tesla to keep both additions on the worktree.
 - **2026-12-22 Pulse verified** b3bb115 +60b936e gate-kinetic lint, types, 1,915 tests, build, controls-kinetic and show-pulse371 all exit 0. Return +.249 s on Micron 3 @371.08 after 30 s lead. 3.76 ms p95. Eyes absent on drop, opposite red waves continue at +22. Sent Red Shift in smaller MP4.

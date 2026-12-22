@@ -31,7 +31,7 @@ export const negativeType: NativeDef = {
     { ...weakHold, label: 'weak beats / 180° cooldown (8–16, default 12)' },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
     // Keep the stored key and range for existing Кач presets.
-    { name: 'tremor', label: 'Кач · Глубина пульсации', type: 'float', min: 0, max: 2, default: 1, bindable: false },
+    { name: 'tremor', label: 'Кач · Пульсация букв от хэтов', type: 'float', min: 0, max: 2, default: 1, bindable: false },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
   bind: alterEgoBind, flash: ['snare'],
@@ -43,7 +43,6 @@ export const negativeType: NativeDef = {
     })
     const plates: WebGLTexture[] = []
     const draw = fullscreenProgram(fs), swap = alterTurn(), flip = advisoryFlip(), swing = advisoryFlip()
-    const pulse = scarletPulse()
     const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
     const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
     const ink = gl.createTexture()
@@ -94,7 +93,7 @@ export const negativeType: NativeDef = {
           uSwing: v.style === 6 ? swing(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, 0, +v.reveal) : 0,
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uKick: kick, uHeadline: poster.pulse,
-          uTremor: v.style === 10 ? pulse(music.silent ? 0 : +v.bass, music.silent ? 0 : music.kick, +v.tremor, music.dt) : 0,
+          uTremor: v.style === 10 && !music.silent ? scarletPulse(+v.hats, +v.tremor, reveal) : 0,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
           uNoise: noise, uInk: ink, uRows: poster.rows, uStyle: v.style, uRedline: v.redline,
         })
