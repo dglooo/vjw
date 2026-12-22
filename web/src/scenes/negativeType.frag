@@ -231,9 +231,7 @@ vec3 ribs(float y) {
   float phase = uStyle == 10 ? 0. : .16*uBass*(uStyle == 8 ? 1.-uSwap : 1.);
   float f = fract(y*uRes.y/pitch+phase);
   float aa = .55/pitch;
-  // In Кач only the rib coverage breathes. Its centre and peak colour stay fixed.
-  float width = uStyle == 10 ? .288+.116*uTremor : .35;
-  float rib = 1.-smoothstep(width-aa,width+aa,abs(f-.5));
+  float rib = 1.-smoothstep(.35-aa,.35+aa,abs(f-.5));
   float rim = 1.-smoothstep(.0,.18,abs(f-.29));
   if (uStyle == 5) {
     vec3 pink = vec3(1.,.21,.54) + vec3(0.,.31,.18)*rim;
@@ -268,11 +266,16 @@ float pulseInk(vec2 uv, float dy) {
   return ink;
 }
 
-// One stationary stencil for the entire transition, including edited words.
+// All glyphs share their line's cap height. Leave room for the strongest hat
+// and stretch both edges equally around each centre. Ribs stay screen-locked.
 vec3 scarletPoster(vec2 p) {
   vec2 uv = .5+(p-.5)*vec2(1.044,1.08);
-  float mask = texture(uInk,uv).a;
-  if (any(greaterThan(abs(uv-.5),vec2(.5)))) mask = 0.;
+  float scale = .95*(1.+uTremor);
+  float row = floor(uv.y*uRows);
+  float y = (uv.y*uRows-row-.5)/scale;
+  uv.y = (row+.5+y)/uRows;
+  float mask = textureGrad(uInk,uv,vec2(1.044/uRes.x,0.),vec2(0.,1.08/(scale*uRes.y))).a;
+  if (abs(y) > .5 || any(greaterThan(abs(uv-.5),vec2(.5)))) mask = 0.;
   vec3 red = ribs(p.y);
   if (uSwap >= 1.) return red*mask;
 

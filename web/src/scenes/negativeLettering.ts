@@ -1,7 +1,7 @@
 // Original condensed and extended wordmarks drawn for Negative Type. Coordinates are
 // local to each line, including the overhang where the last two letters interlock.
 import { TEXT_MAX } from '../doc'
-import { smooth } from './flight'
+import { firstLightBind } from './flight'
 import { linesFor } from './primitivGlyphs'
 
 export const headline = 'АТЛЕТИКА ЗВУКА'
@@ -77,17 +77,11 @@ export function posterLines(text: string) {
   return words.length === 2 && phrase.length <= 28 ? words : linesFor(phrase, 16 / 9)
 }
 
-// Follow changes above the bass bed. A kick widens the printed ribs gradually.
-export function scarletPulse() {
-  let bed = 0, fill = 0
-  return (bass: number, kick: number, depth: number, dt: number) => {
-    const step = Math.min(1 / 30, Math.max(0, dt))
-    bed += (bass - bed) * (1 - Math.exp(-step / .32))
-    const drive = smooth(Math.max(0, .42 * bass + 3 * (bass - bed)) + 1.1 * kick)
-    const target = Math.min(1, depth * drive)
-    fill += (target - fill) * (1 - Math.exp(-step / .08))
-    return fill
-  }
+// The drum detector already gives each hat a 60 ms tail. Keep close hits distinct.
+export const scarletHats = { ...firstLightBind.spray, attack: .008, release: .012 }
+
+export function scarletPulse(hats: number, depth: number, reveal: number) {
+  return reveal * Math.min(.05, .028 * depth * hats)
 }
 
 // Rebuild only on edit. The blank gutter between rows lets the shader move

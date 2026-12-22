@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
-import { headline, posterLines, printPoster, scarletPulse } from './negativeLettering'
+import { evaluate } from '../bind'
+import { headline, posterLines, printPoster, scarletHats, scarletPulse } from './negativeLettering'
 
 test('Negative Type holds two separate wordmarks and reflows edits without losing letters', () => {
   expect(posterLines(headline)).toEqual(['АТЛЕТИКА', 'ЗВУКА'])
@@ -31,24 +32,24 @@ test('only Пульс needs individual glyph tags, and edits use a continuous wa
   }
 })
 
-test.each([30, 60])('scarlet ribs follow bass and kicks without free-running at %i Hz', fps => {
-  const step = scarletPulse()
-  const hold = (bass: number, kick: number, seconds: number, depth = 1) => {
-    let fill = 0
-    for (let i = 0; i < fps * seconds; i++) fill = step(bass, kick, depth, 1 / fps)
-    return fill
+test.each([30, 60])('Кач stretches on hats and settles between hits at %i Hz', fps => {
+  const state = { y: 0 }
+  const step = (hats: number) => {
+    const sources = { hats, bass: 1, kick: 1, snare: 1, reese: 1, drop: 1 }
+    return scarletPulse(evaluate(scarletHats, sources, state, 1 / fps), 1, 1)
   }
-  expect(hold(0, 0, 1)).toBe(0)
-  const bed = hold(.5, 0, 4)
-  expect(hold(.5, 0, 1)).toBeCloseTo(bed, 4)
-  const lift = hold(.7, 0, .1)
-  expect(lift).toBeGreaterThan(bed + .25)
-  expect(hold(.5, 0, 2)).toBeCloseTo(bed, 2)
-  const first = step(.5, 1, 1, 1 / fps)
-  expect(first).toBeGreaterThan(bed)
-  expect(first).toBeLessThan(.5)
-  expect(hold(.5, 1, .1)).toBeGreaterThan(first)
-  expect(hold(0, 0, 1)).toBeCloseTo(0, 4)
-  expect(hold(1, 1, 1, 0)).toBeCloseTo(0, 4)
-  expect(hold(1, 1, 1, 2)).toBeLessThanOrEqual(1)
+  expect(step(0)).toBe(0)
+  let stretch = step(1)
+  expect(stretch).toBeGreaterThan(.02)
+  expect(stretch).toBeLessThan(.03)
+  for (let i = 1; i <= fps / 6; i++) {
+    const tail = step(Math.exp(-i / (fps * .06)))
+    expect(tail).toBeLessThan(stretch)
+    stretch = tail
+  }
+  expect(stretch).toBeLessThan(.003)
+  expect(step(1)).toBeGreaterThan(.02)
+  expect(scarletPulse(1, 1, 0)).toBe(0)
+  expect(scarletPulse(1, 0, 1)).toBe(0)
+  expect(scarletPulse(1, 2, 1)).toBe(.05)
 })

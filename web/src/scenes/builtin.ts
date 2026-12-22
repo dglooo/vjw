@@ -5,6 +5,7 @@ import { acidWeaveBind } from './acidWeaveMotion'
 import { deadSignalBind } from './deadSignalMotion'
 import { liveBoxBind } from './blackBoxLiveMotion'
 import { alterEgoBind } from './alterEgoMotion'
+import { scarletHats } from './negativeLettering'
 import { irisCoreBind } from './irisCoreMotion'
 import { echoSkinBind } from './echoSkinMotion'
 import { faceCutsBind } from './faceCutsMotion'
@@ -2295,7 +2296,7 @@ const SHOW: readonly SceneDoc[] = [
   },
   {
     v: 1, id: 'builtin:atletika-sway', name: 'АТЛЕТИКА ЗВУКА · Кач', star: false,
-    layers: [{ gen: { ref: 'native/negative-type', values: { style: 10, text: 'АТЛЕТИКА ЗВУКА' }, bind: { bass: alterEgoBind.bass, drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+    layers: [{ gen: { ref: 'native/negative-type', values: { style: 10, text: 'АТЛЕТИКА ЗВУКА' }, bind: { hats: scarletHats, drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,
