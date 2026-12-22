@@ -2,6 +2,16 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/audio-dsp/abyss_music_map.md` — Abyss scene signal map, movement and timed stock Chrome replays of Micron 2 and Elevate, 2026-12-23. See also `agents/scene_drop_rule.md` §3.
+- `scratchpad/safe-show-dec22/Abyss-RU.txt` — Russian listening notes for the artist. Delivered in chat, 2026-12-23.
+- `agents/planner/plan_global_masks.md` — One global geometry pass, operator priority, direct or blackout swap and retirement of local shutters, 2026-12-23.
+- `scratchpad/safe-show-dec22/RUN.md` — Lead evidence for video output, Studio, FX return, manual KeyD, learned MIDI, musical phrasing, global masks and reworks. Full-track metrics and Chrome transport observations are separate.
+- `agents/planner/plan_drop_manual_mode.md` — Session-only Manual choice for performance with continuous music response, 2026-12-23.
+- `agents/planner/plan_manual_drop.md` — Physical D (В) and MIDI Learn for a single visual gesture, independent of automatic Set movement, 2026-12-23.
+- `agents/planner/plan_drop_fx.md` — FX-only Return upgrade and verification on frozen markers and real-time scenes, 2026-12-23.
+- `agents/system-designer/design_drop_fx.md` — Three detector choices, visual permit and ordinary Set routing, 2026-12-23.
+- `agents/audio-dsp/audio_live_drop_v2.md` — Two candidate bass recoveries, limits and replay protocol at 3602874d for live DnB.
+- `agents/planner/plan_video_stage_guard.md` — Audience and recorder protection followed by Studio video warnings, 2026-12-22.
 - `agents/research/comparison_product_2026-12-22.md` — Product audit synthesis, 7 direct matches, one shared objective, verified missing-video text on program and REC, five detector replays, AP-T10 and proposed sequence at 5cf7d3ed.
 - `agents/research/product_review_a_2026-12-22.md` — Independent Astra Max ranking A, evidence for media fallback, detector timing, paired transitions and three performance ideas at 5cf7d3ed.
 - `agents/research/product_review_b_2026-12-22.md` — Independent Astra Max ranking B, transport continuity, final-frame light, stage performance, accents-only Return and three performance ideas at 5cf7d3ed.
@@ -16,7 +26,7 @@
 - `scratchpad/roots-dec22/RUN.md` — Five visual studies. §§6 and 8 cover Black Gravity and Wall of Eyes. §9 removes the lower DJ and frees the central strand in Black Gravity, 2026-12-22.
 - `agents/research/_adhoc/anyma_2026-12-22.md` — Anyma show research A01–A10. Artist and studio links, local frames and separate VJ proposals, 2026-12-22.
 - `scratchpad/techno-studies-dec22/CONCEPTS.md` — Seven numbered techno scene stills, show references, audio cues and generation prompts for artist selection, 2026-12-22.
-- `agents/scene_drop_rule.md` — Artist rule for sustained drop effects and operator checks with 30 seconds of lead-in, 2026-12-22.
+- `agents/scene_drop_rule.md` — Continuous motion, sustained drops and operator checks with 30 seconds of lead-in, updated 2026-12-23.
 - `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares the two cubes. §§20–21 cover moving type and Red Shift. §§23–25 cover all six selected DnB and techno scenes, 2026-12-22.
 - `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
 - `agents/creative-qa/critique_world_physics.md §4` — Follow-up review of 120c1a1. Bounce and silhouette resolved for review. Minor dark edges remain. 2026-12-21.

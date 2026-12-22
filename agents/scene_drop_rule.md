@@ -7,7 +7,7 @@ Keep short light accents within the shared flash gate.
 
 ## Freshness
 
-Artist direction, 2026-12-22. Applies to new original scenes and their revisions. Current review covers new drop-reactive looks created after the first SLIT VISION (`19e6d5f`), excluding both SLIT VISION versions. See `thoughts/spec_veejay_wizard.md` §§2.1–2.2, `thoughts/spec_live_controls.md` §2 and `agents/planner/plan_live_tuning.md` §6.
+Artist direction, 2026-12-22. The original hold review covered looks created after the first SLIT VISION (`19e6d5f`), excluding both SLIT VISION versions. The 2026-12-23 motion direction in §3 applies to new scenes and commissioned revisions. See `thoughts/spec_veejay_wizard.md` §§2.1–2.2, `thoughts/spec_live_controls.md` §2 and `agents/planner/plan_live_tuning.md` §6.
 
 ## §1 Playback
 
@@ -24,3 +24,13 @@ Use the original stereo music. Start the scene and playback 30 seconds before a 
 Check the initial image at 1, 10, 20 and 28 seconds. Log any premature trigger. Log the actual detector edge and the visible transition separately. Inspect the effect seven and eighteen seconds after the cue when the section stays strong. Inspect the return after the musical breakdown. Include a short fill, a seek and a stopped source in the motion checks. Compare 30 Hz and 60 Hz where supported.
 
 Report a detector miss separately from a failed reveal or a premature release. A successful recording alone proves none of these. Use `agents/audio-dsp/audio_mixes_music.md` §1 for marker provenance. Log test excerpts and results in `scratchpad/live-dec22/RUN.md`. Keep audio out of Git.
+
+## §3 Continuous motion before, during and after the drop
+
+Use `agents/audio-dsp/abyss_music_map.md` §§1, 4–5 for the measured example and the listening check. Design a groove that still reads when both drop and build are zero. Keep material moving within the subject even with a fixed camera. Give separate parts of the music separate jobs.
+
+- A kick can send an immediate compression front through the form. Let sub change thickness and a sustained bass line change curvature on a slower release.
+- Let snare move a local band of colour. Hats can redistribute glints across fine particles with a shorter tail. Keep whole-frame brightness under the existing flash gate.
+- Let phrases gradually expose a second level of detail. Use a visible large transformation for an admitted drop from the scene binding, D (В) or its learned pad. Keep the groove running on both sides. A manual gesture must preserve transport, cue and music analysis.
+
+Check the same short excerpt twice. In a natural run without a trigger identify a local change in shape and a separate response in surface detail. In a second run press D once. Record the manual launch and verify that the cue stays in place. Label any operator intervention in review material.

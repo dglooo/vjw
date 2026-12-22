@@ -3,48 +3,153 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
-- **2026-12-22 Twin audit close** Sent the Russian TXT and five-file ZIP with the shared brief, two intact reviews and comparison. Seven direct matches and one related pair. No implementation requested. Next, on artist approval, contain video hints in the editor, repeat the saved-output/REC probe and check Set dependencies. Loud-to-loud transport test and venue rig remain open.
-- **2026-12-22 Twin audit checks** 5cf7d3ed. Lint, types, 1,978 tests and build exit 0. AP-T10 exit 1 with 0/0 late at 60 full and 17/17 at 30. Offline 3 mixes at 60 Hz, 8/20 native, 16/20 with Return and 15/20 hot. Confirmed missing clip name and diagnostic on clean output and MP4 in an isolated profile. See scratchpad/audit-dec22/.
-- **2026-12-22 Twin audit A delivered** audit_1222_a reviewed 5cf7d3ed. Preserved agents/research/product_review_a_2026-12-22.md unchanged. Verify the missing-video path on the final canvas, Return timing and mixed-scene pacing. Both reviews complete. Next align proposals and rank experiments.
-- **2026-12-22 Twin audit B delivered** audit_1222_b reviewed 5cf7d3ed. Preserved agents/research/product_review_b_2026-12-22.md unchanged. First verify loud-to-loud seeks, then examine final-frame flash warnings and transition timing. A continues independently.
-- **2026-12-22 Twin audit B** audit_1222_b on gpt-6.3-astra max, fresh fork and isolated snapshot at 5cf7d3ed. Same written task as A. Await both final rankings before matching.
-- **2026-12-22 Twin audit A** Artist requested two independent evaluations of the complete product with identical prompts. audit_1222_a on gpt-6.3-astra max, fresh fork in a separate snapshot at 5cf7d3ed. Advisory only.
-- **2026-12-22 Catalog handoff** Artist requested text only. Compared 733215b1 to d7aefa81 and sent VeeJay-21-22-dec-2026.txt. Use 01–46 for catalog additions (including three restored originals), 47–75 for reworks (72–75 still in trash). Stage H1 passed all 13 checks on d7aefa81. Next apply the artist's numbered tasks. No scene edits.
-- **2026-12-22 Session close · ТАБЛО** 5612c339 + 17446357. gate-air passed lint, types, 1,978 tests and build. Sent Tablo-Air.mp4 with an automatic Micron 2 trigger at 4.35 s. Upper gust 0–1.5, default 1. Lower peeks and manual poses unchanged. Next artist review in Studio. Local master only.
-- **2026-12-22 ТАБЛО wind handoff** split_flap delivered 17446357, five hashes identical to air-wide-rev. 13 targeted tests, manual pose comparison and matched playback passed. Maximum 18.33° over the groove, p95 3.74 ms at 1280×720. Lead runs merged gates.
-- **2026-12-22 ТАБЛО air trial** Original top row at 0° for 1,020 groove samples. split_flap first pass reached 18.3°, 13 targeted cases passed, resting and manual poses matched. Asked the same coder for more visible tip lift on the central letters without increasing the angles.
-- **2026-12-22 Artist revision · air over ТАБЛО** Keep approved Tablo-Peeks.mp4 lower eye sequence. Add a soft passing gust on the eight top card hinges so the upper letters stay alive on the drop. Reopened split_flap for scene/split-flap-air based on 5612c339. Lead will check upper angles, lower continuity, release, gates and a real music clip.
-- **2026-12-22 Session close · DnB and techno** ЖАБРЫ, СДВИГ, МОЛНИЯ and АТЛЕТИКА ЗВУКА · Табло are separate presets alongside СТЕРЕО and ПАУТИНА. gate-framing on d59ab057 + b43acc31 passed lint, typecheck, 1,974 tests and build. All four clips delivered, Tablo-Peeks.mp4 supersedes the first take. Next artist review in Studio. Physical camera performance and the two detector misses in breaks-dec22/RUN.md §8 remain open. No push.
-- **2026-12-22 Camera framing returned** split_flap b43acc31 matches both measured files in peek-camera-rev. No Return assist, stock event +0.337 s, at most three cards. All three manual stills with the camera off are byte-identical to flap-peek-ctrl. Final gate underway.
-- **2026-12-22 Camera framing** d59ab057 dual-final passed both title edits, restoration and the transparent layer. peek-camera held the title with a three-card limit, but single gaps often sampled the wall. Same split_flap coder reopened for camera-only framing. Retain the exact delivered art and motion.
-- **2026-12-22 ТАБЛО peeks integration** dba89852 + 556a56c2. gate-peek passed lint, typecheck, all 1,974 tests and build. Sent Tablo-Peeks.mp4 on the same Micron 3 Return passage. Next lower-layer and matched camera checks.
-- **2026-12-22 ТАБЛО revision returned** split_flap 556a56c2 on 904422ca. Four render files match flap-peek. Nine tests and both preview modes passed. 0 of 1,065 groove samples showed a full portrait, three cards maximum. Lead integrates and checks both camera paths.
-- **2026-12-22 МОЛНИЯ integration** 30a5a36c + 0f555169. gate-unzip-rev passed lint, typecheck, 1,972 tests and build. Unzip.mp4 sent with stock trigger at 4.34 s. Next matched camera run and the ТАБЛО partial-opening revision.
-- **2026-12-22 LR-7 fix returned** 0f555169 only changes the straight-alpha title and list. Same image path as 394fce54. Rechecking the merge and the camera.
-- **2026-12-22 МОЛНИЯ gate** 30a5a36c + 394fce54. 1,971 passed. LR-7 expected generator list lacked native/unzip. Merge aborted cleanly. Reopened unzip for the straight-alpha contract, retaining the compositor proof. Lead reruns all gates.
-- **2026-12-22 Artist revision · ТАБЛО** Keep brief glimpses through the cards. Remove the full board turnover into a woman's portrait. Same split_flap coder reopened on 904422ca. both manual and musical poses must retain the title. Four_observer's two-title check passed with zero pixels changed after restoration.
-- **2026-12-22 МОЛНИЯ handoff** unzip 394fce54 on 54ffa156. unzip-final on Micron 2 at 437.50 s passed, stock +0.336 s, p95 4.69 ms and zero late frames. Lead integrates and checks the camera.
-- **2026-12-22 Finishing touches** split_flap 904422ca on e973f680 removes the repeated В fragment. four_observer resumed to check both rows with РИТМ НОЧИ. Unzip now at 394fce54 for the final wide check.
-- **2026-12-22 Composition check** four_observer handed off four-controls.mjs. On 54ffa156 dual-controls passed, including the lower board visible through the opened zip. Reopened split_flap for stray pigment after text edits and unzip for cloth overlaps. Default artwork stays intact.
-- **2026-12-22 ТАБЛО integration** b3bb7749 + e973f680. gate-flap exit 0, 1,968 tests, including seven Split Flap cases. Next check camera playback with m2-480-30 and integrate the raised МОЛНИЯ pull.
-- **2026-12-22 ТАБЛО handoff** split_flap e973f680, tree bdc64047. All 14 hashes match flap-wide-rev, p95 3.78 ms. Clip sent. four_observer resumed to adapt the local control capture for text and the transparent zip. Lead runs checks.
-- **2026-12-22 First renders** split_flap passed 7 motion tests and the second 4:3 trial. On Micron 3 the Return detector opened at +0.260 s. Awaiting text and finish. Unzip passed four tests and its 4:3 trial. Pin corrected before wide playback.
-- **2026-12-22 СДВИГ integration** 66c9e94f + 83a633b0, gate-shift exited 0 with 1,961 tests. Revised 4:3 and 16:9 trials passed, all 8 hashes match the branch commit. Keep the slit horizontal. Next verify on the shared 480.89 s breakdown.
-- **2026-12-22 МОЛНИЯ dispatched** unzip on scene/unzip from 66c9e94f. Physical separating foreground over the approved full portrait, optional camera and an opening onto the lower layer. Finish after ТАБЛО and handle camera registrations serially.
-- **2026-12-22 ТАБЛО dispatched** split_flap on scene/split-flap from 66c9e94f. Thirteen separate split flaps with original closed plate and optional unified camera image. Lead gates and actual renders to follow.
-- **2026-12-22 СДВИГ handoff** shift_city 83a633b0. 1280×720 revised wide +.366 s at 13.35 ms p95. No GL errors. Verify sustained hold after merge. Four_observer handed off .claude/worktrees/four-observer/scratchpad/four-motion.mjs for recording actual poses of all four scenes.
-- **2026-12-22 ЖАБРЫ integration** 13a51a30 + adf7ccae passed gate-gills, 1,957 tests. Revised wide render matches all 8 committed product file hashes. Next integrate СДВИГ, measure the matched release, build split-flap and unzip independently.
-- **2026-12-22 Playback telemetry** four_observer dispatched on capture/four-observer to add the four new pose measurements to the local, read-only preview harness. Lead retains execution. Meter drops and motion separately.
-- **2026-12-22 ЖАБРЫ handoff** bass_gills adf7ccae. 616 filaments, woven driver with separate kick/bass response and sustained tissue opening. gills-wide-rev stock +.343 s with no GL errors. Sent Bass-Gills.mp4 after one upload timeout. Earlier 767.65 s music trial missed on the default detector.
-- **2026-12-22 Expanded artist picks** Add 05 ЖАБРЫ, 06 ТАБЛО (black/yellow АТЛЕТИКА ЗВУКА) and 08 МОЛНИЯ (the zipper) as separate scenes alongside 10 СДВИГ. bass_gills on scene/bass-gills from 13a51a30 uses the approved subwoofer and layered reactive arches. Two product lanes active, then the board and zipper.
-- **2026-12-22 Artist decision · 10 СДВИГ** Add the third selection from breaks-dec22/CONCEPTS.md §1. shift_city dispatched to scene/shift-city from 13a51a30. Opposed brutalist cities, amber horizon, a music-sustained 3D flight, separate controls for speed and pressure. Preserve the earlier two. Lead will run gates and send a real drop preview.
-- **2026-12-22 Session close · 01 + 03** Master integrates b831690f over 2d4a6935. gate-stereo passed lint, types, 1,954 tests and build. 4:3 controls and both 16:9 modes checked. Sent Silk-Web.mp4, Stereo.mp4 and Stereo-Camera.mp4. On matched Micron 2 drops both stayed open through +18 s and eased out at +20.4–20.6 s. Right lens averaged 2.02 beats. See scratchpad/breaks-dec22/RUN.md §§1–4. Dev localhost:5173 HTTP 200, both IDs present. No push. Next get artist feedback and check a physical camera when connected.
-- **2026-12-22 Preview observer ready** breaks_probe handed off .claude/worktrees/breaks-probe/scratchpad/breaks-motion.mjs with per-frame poses, right-lens source age, intro frames and no pulse injection. No product changes. Lead running playback checks.
-- **2026-12-22 СТЕРЕО rebased** stereo_lenses b831690f on 2d4a6935 preserves both scene registrations. Lead runs final gates and checks camera timing next. Sent the checked 27 s Silk-Web.mp4 with the stock Micron 2 trigger at 4.33 s into the excerpt.
-- **2026-12-22 Catalog integration** 2d4a6935 contains ПАУТИНА, local dnb-silk-web. Same stereo_lenses coder reopened to replay 2246ed52 on this commit and preserve both catalog entries. Lead retains all checks.
-- **2026-12-22 ПАУТИНА integrated** 4d058286 + a0d560da. gate-silk, controls-silk and silk-wide exited 0. Stock trigger +0.331 s with Micron 2 at 480.89 s. Spider remained forward at +18 s and retreated by +22 s. No GL errors. Next integrate СТЕРЕО, verify both with telemetry, deliver the clips.
+- **2026-12-23 · Stopped at manual performance and global masks, local master.** 644a724d G10 lint, typecheck, 2,006 Vitest / 172 files and build exit 0. Vite chunk size and dynamic import notices. On the merged tree, choice-key-final KeyD one change, real detection blocked, Hold unchanged. abyss_manual_probe timed check hand-timed crossed 4s marker at 4.00858 s as timecode. No physical equipment or production access.
+- **Next session.** Follow agents/scene_drop_rule.md §3 and agents/audio-dsp/abyss_music_map.md §§4–6. Next desk test on DJ line-in with physical camera and controller. Select Вручную · D, exercise D, MIDI, M and both mask changes, compare on the same phrase. Automatic detection still misses Elevate and short-entry cases. Unmarked Alter Ego and 29 earlier marks unchanged. No push.
+- **2026-12-23 · Manual pad.** choice-midi mock Learn note 36 to KeyD at 30.017596. One target change. Actual native .882 at 30.336871 delivered zero. No duplicate, cue change, mask or shared flash. Asked abyss_manual_probe for an optional timed-cue run on the same script. Final merged key and G10 underway.
+- **2026-12-23 · Manual mode integrated.** drop_manual_mode 20ecf0b7 merged 644a724d. green-choice 208 tests plus lint/types. Micron Ordinary emitted .879 and shark changed at 30.348481. Manual measured .888 at 30.341748 but delivered zero to the shared scene, mask and post. hold-a unchanged, 144/144 sampled pairs moved, reload Ordinary. G10 including build running.
+- **2026-12-23 · Abyss D and M1–2 RED.** 5253e9cd hand-elevate-key 2,282 draws, KeyD (Russian В) at 30.017596 s, 10.9 ms to first render, one target change, zero measured drop, mask, post or navigation. abyss_manual_probe Sol high added learned MIDI and reload. red-choice 3 expected failures/27 passed. Released coder.
+- **2026-12-23 · G9 green.** 5253e9cd tagged techno-cube-fold-23. G9 lint, types, 2,003 tests exit 0. drop_manual_mode Astra max on fix/drop-choice-23 (S1.1). abyss_manual_probe delivered .claude/worktrees/abyss-d-23/scratchpad/hand.mjs. Lead is measuring actual natural and key runs on the same stereo excerpts.
+- **2026-12-23 · Manual route plan.** manual_choice_plan delivered agents/planner/plan_drop_manual_mode.md §Steps at 7cc36ba3. M1–M3 exclude detector-driven scene and Set entrances in the manual setting. Preserve grid, measured history, bar and timed cues. Lead selected this plan. Techno Cube merged 5253e9cd.
+- **2026-12-23 · G8 green and hand comparison.** 7cc36ba3 lint/types 2,003 tests passed. abyss_manual_probe Sol high preparing paired natural vs D measurements on stock Abyss, separate from the planner. Techno Cube approved for integration. Run G9 next.
+- **2026-12-23 · Techno Cube submitted.** techno_polish aed80be9 one shader + uniforms, 3D lattice, bass twist and kick displacement. tech-tests, tech-control1 and tech-live1 real m2-413-30 confirmed @30.365, billed 4.45 ms p95, 0/661 late, GL clean. manual_choice_plan Astra high on the optional session setting and control check.
+- **2026-12-23 · Mask S1.2 and repeat.** mask_sources 5650c5b7 merged 7cc36ba3. green-m2 297/297 + lint/types. gm4-work passed four scenes, six presets and mix, gm5-work direct/no black, fade black #118 of 269 decoded frames, M and fake pad survived cue. G8 running. At f989849a Elevate repeats both 30 and 60 Hz crossed bar 32 at 62.491 s with zero drop, added to map §4.
+- **2026-12-23 · Lead choice for manual performance.** The artist intends manual scene drops with music analysis still running. Offer an explicit opt-in drop setting beside Ordinary, Return and FX. Suppress automatic drop entrances in this setting, keep D/MIDI scoped to current scene, ordinary navigation should not jump because of a detected drop in manual control. Preserve time cues and measured audio. No change to the default or old scenes.
+- **2026-12-23 · GM harness and Techno Cube.** mask_check Sol high delivered .claude/worktrees/mask-watch-23/scratchpad/gm-proof.mjs for GM4 looks and GM5 REC with mock video/MIDI. techno_polish Astra max on tech-lattice-23 reviewing Techno Cube only for deeper structured motion independent of the drop.
+- **2026-12-23 · G7 green and Abyss at 30 Hz.** f989849a tagged techno-blackbox-glass-23. G7 lint/typecheck/1999 tests green. Micron at 30 Hz 1,683 draws, unprompted morph at 30.371701 s. CP2 red-m2 4/37 failed as expected. GM4 pre-cleanup partial captures show obstructed factory tile and bad portrait crop, missing star in test mix. Returned harness to mask_check.
+- **2026-12-23 · Black Box integrated.** 6cfded5b merged f989849a. 2box-types 13 passed, 2box-check five controls, 2box-live Micron 2 billed 6.72/5.97 ms and no late warm frames for Red Shift with video, Tesseract without. G7 running. G6 at 9da630bb passed lint, types and 1,999 tests.
+- **2026-12-23 · Global CP2 assigned.** mask_sources Astra max on masks-two-23. Original Eyes tile visibly blocked SHA1 8e9b1657ac5fad2e920697748ceefe08741ac3aa. M was absent from the MIDI action list, add the actual Learn option in S1.2 for GM5.
+- **2026-12-23 · Mask verification.** mask_check Sol high in isolated mask-watch-23 preparing a GM4/5 Chrome/REC capture for the lead. G6 at 9da630bb. Box submitted first changes for render review.
+- **2026-12-23 · Lead and mask_final_pass.** Sent the artist Abyss-RU.txt with real stereo evidence and future scene direction. CP1 38b8a3ef merged 9da630bb, green-m1b 54/54 lint and types exit 0. One output incl camera and stage FX, manual priority, direct or black. G6 running, S1.2 still to remove sources and align controls.
+- **2026-12-23 · Abyss delivered.** `agents/audio-dsp/abyss_music_map.md` §§1–5. Two lead natural Chrome replays at 1399b27f. Micron 2 target +331 ms, Elevate stayed on shark for 80 s with 307/307 changing samples and no drop. G5b eb0607d6 1,999 tests passed, tagged techno-gravity-live-23. box_polish Astra max on shared marked Tesseract variants.
+- **2026-12-23 · Real-track captures and GM1–3 RED.** At 1399b27f both natural replays exited 0. Micron shark change at +331 ms, Elevate no events. DSP analyzing. Global masks red-m1 failed 10/53, product released. G5 concurrent donor p95 failed, retry without browser.
+- **2026-12-23 · Micron replay measured.** Abyss launch 30.331066 into m2-480-30 in Ordinary. Studio B2 at 1280×720 saved repeated missing rows + healthy Abyss, both warnings only on affected rows, Set launched. G5 concurrent attempt failed donor T1o CPU p95 0.606 ms vs 0.5, isolating measurements.
+- **2026-12-23 · Global mask CP1 started.** mask_final_pass Astra max on fix/masks-one-23, test-first global black and direct admission. Stock Gravity merged eb0607d6. Existing press D effects independent of mask.
+- **2026-12-23 · Gravity submitted 8d5d0a3d.** Automatic pickup of the enabled image, optional explicit zero, delayed matte guard and oil detail. Chrome replay with recorded 1080p source, 971 model masks, billed p95 24.05 ms, 14/647 late, zero GL errors. No physical camera. G5 running.
+- **2026-12-23 · User requests delegated real-track analysis.** abyss_music (Astra high, DSP) traces Abyss on Micron 2 plus named donor DnB isolated track, separates drop from 32-bar progression. Lead runs and returns evidence. gravity_camera-ok submitted.
+- **2026-12-23 · Mask plan ready.** CP1 global final blend and admitted blackout on all outputs, CP2 source cleanup and UI. Gravity 8 tests + types and file lint green. gravity-stock lacked worktree MediaPipe glue, injected local ignored link to existing model assets and replaying stock settings.
+- **2026-12-23 · Artist motion rule.** Write project artifact tracing Abyss signals. Future work needs independent moving detail and abstraction through the groove. Manual D is the hero gesture. Leave current unmarked scenes including Alter Ego as they are. Continue the four newly marked IDs. Studio CP2 merged gates g4 1,998 tests/171 files and lint/types exit 0.
+- **2026-12-23 · Global mask planner.** global_plan Astra high refining current final pass. red-gravity 1 fail/7 passed showing stock camera never requested segmentation. fx812trace no return in Chrome like 636, fx198trace launched +261 ms at same cue.
+- **2026-12-23 · New artist decision.** Geometry masks should exist on the final global output only, including the camera and recording. Remove previous per-scene copies. Two changes, direct and fade to black, swap, return. Keep the explicit global operator in charge. CP2 4bbdcdd9 merged 1399b27f, green-w2 27 scoped tests, g4 running.
+- **2026-12-23 · G3 green manual.** da4fe4e0 lint, types and 1,995 tests exit 0. Chrome key-off at rest and midi-silent with actual Learn, virtual port note 36 and reload each launched on first draw, no cue change. Test midi-off incorrectly selected hidden FX while analysis off, retried separately.
+- **2026-12-23 · Rework reconciliation.** All 33 IDs checked against `scratchpad/breaks-dec22/VeeJay-21-22-dec-2026.txt` §§47–75. 29 retain prior marks from 21 Dec, 4 are new. gravity_fix (Astra max) Tier S stock camera and visual quality da4fe4e0, preserve explicit zero and solo fallback.
+- **2026-12-23 · Scope extended to all Rework marks.** Snapshot 33 incl 4 also trashed. Improve video quality at reference level plus explicitly requested Alter Ego. Preserve user metadata. CP2 red-w 3 fails released. G2 d1bbe710 1993 tests and lint/types passed. manual_code 26d7bcec merged da4fe4e0, g3 running. Key В launched on first frame at 14.2 ms, same cue (key-636).
+- **2026-12-23 · CP2 launched.** studio_video (Astra max) S1.2 V2 first, B2 lead. before-scene-23 captured all 5 requested scenes at 0, 0.5, 1 in Chrome before polishing.
+- **2026-12-23 · CP1 GREEN and FX integrated.** 868d8909 g1d lint, typecheck, 1980 tests exit 0 with CLI timeout 90s. FX merge d1bbe710 g2 running. All 5 product D1 runs 18/20, 4 unmatched, 0/17 negative, baseline native t/c/song unchanged. manual_check delivered. green-d Off test returned to coder.
+- **2026-12-23 · Manual RED.** 0a2409ca plus tests, 4 failed/29 passed. Coder released. Natural fx636trace showed an armed second kick rejected at 0.309 low/RMS (<0.34 strict). manual_check now supports note learn + manual key.
+- **2026-12-23 · Artist adds visual polish.** Inspect artist Rework marks for recent scenes. Black Box, Alter Ego need richer 3D and particles, check Techno Cube separately. Black Gravity camera needs diagnosis. Preserve reference quality of Мембрана, Корни, Жабры, Молния, Slit Vision. Manual and CP2 continue.
+- **2026-12-23 · Manual implementation started.** manual_code (Astra max) S1.1 on fix/manual-drop-23 at 0a2409ca. Second 636 s Chrome run armed also missed. D1 full results and D2 traces separate.
+- **2026-12-23 · Manual plan delivered.** `agents/planner/plan_manual_drop.md` S1.1 aligns raw and bound admission on one incoming draw via D or a learned note. Pending expiry 250 ms, repeated manual spacing 2 s. Lead rerunning CP1 with 3 workers.
+- **2026-12-23 · manual_check (Sol high) started.** Lead-run diagnostic and key/MIDI probe against natural Chrome at 636 s. CP1 g1b only shatter T-A10 timed out 20.6 s under concurrent replay, retry isolated.
+- **2026-12-23 · fx_proof delivered.** First actual Chrome 30 s pre-roll 636.10 on 0a2409ca had no automatic fire despite offline match, 0 gaps >50 ms. Second run armed. Check that manual KeyD can cover the real miss and trace why.
+- **2026-12-23 · Manual trigger chosen.** Physical KeyD (В), existing MIDI Learn, one current-scene visual action independent of detection, no Set advance. key_plan (Astra high) drafting S1.1 against 0a2409ca. fx_proof D2/D3 harness delivered for lead run.
+- **2026-12-23 · User priority manual drop.** Trigger the current effect via a hotkey learnable in existing MIDI, no Set move. fx_code submitted 0a2409ca (26 tests, changed-file lint and tsc OK). Re-running CP1 gates in g1b after wrapper assigned zsh read-only status.
 
 ## TAIL
+
+- **2026-12-23 · CP1 merged 868d8909.** B1 baseline identical to normal, multiply, mask and opaque FX with missing video. G1 running. red-fx on 3602874d exit 1 (8 fail/11 pass), implementation released. fx_proof D1 wrapper ready for product replay.
+- **2026-12-23 · B1 and D3 evidence.** Guard 07227099 Chrome F and 373 decoded 720p frames all black without a lower layer. fx_proof (Sol high) preparing D1 adapter and D2/D3 instrumented natural Chrome replay for lead runs.
+
+- **2026-12-23 · CP1 submitted.** 07227099 unavailable video is skipped, playback status is keyed by File, hints are tile-only. green-v2 21 tests and types exit 0. Lead taking B1 recording and full gates. FX factories opt in via 'fx'.
+
+- **2026-12-23 · FX code started.** fx_code (Astra max, fix/drop-fx-23 at 3602874d) S1.1 tests first, commit only after focused evidence. Lead reviews final guard stub separately.
+
+- **2026-12-23 · FX plan delivered.** `agents/planner/plan_drop_fx.md` S1.1 freezes detection, navigation and first-motion checks separately. Guard 21 tests passed, stub TS2352 returned to guard_video for repair.
+
+- **2026-12-23 FX planning** fx_plan on gpt-6.3-astra high converts the chosen contract into a bounded implementation and regression step. Keep release driven by groove and the effect-only path off Set navigation.
+
+- **2026-12-23 Event contract chosen** drop_contract delivered design_drop_fx.md §§1–2. Choose third session-only ‘Возврат · FX’, keep Ordinary startup and legacy opt-in. Use the stronger causal recovery for FX, keep ordinary Set timing even on late native follow-ups. V2 offline 18/20 at five rates/levels, 0/17 negatives, no added total matches or extras on 19+5 archives.
+
+- **2026-12-23 S1.1 RED and FX contract dispatch** Red V1 at 3602874d rasterized hints 12 times in a stage test. Proceed to CP1. drop_contract on gpt-6.3-astra high checks SDLC §4 routing. 30 s pre-roll before Micron 3 at 636.10 yielded no old opening, before Micron 2 at 811.71 old raw level at +.546 s without an event.
+
+- **2026-12-22 DSP handoff** drop_diagnosis delivered agents/audio-dsp/audio_live_drop_v2.md §§1–3. Lead's 3602874d candidate replay reached 18/20 at 60 and 30 Hz, four unmatched, zero scored negatives. Recovered 811.71 and 636.10. Pending level, archive and browser checks, designer event contract.
+
+- **2026-12-22 S1.1 dispatch** guard_video on gpt-6.3-astra max, fix/stage-guard-22 at 3602874d. Lead runs RED, GREEN and B1. DSP provisional candidate is ready in scratchpad/safe-show-dec22/dsp/.
+- **2026-12-22 Stage guard plan accepted** clip_plan delivered agents/planner/plan_video_stage_guard.md. S1.1 contain missing layers even for masks, blends and FX. S1.2 warn and relink in Studio. Micron 2 811.71 playback before812 has a +546 ms level edge with no accepted event.
+
+- **2026-12-22 Stage guard planning** clip_plan on gpt-6.3-astra high. Contain unavailable video layers and surface missing clip warnings without changing the live scene or Set position.
+
+- **2026-12-22 DSP dispatch** drop_diagnosis on gpt-6.3-astra high. Scope is an opt-in causal update to existing Return, using frozen markers, negatives, level and cadence checks. Await contract before changing live recognition.
+
+- **2026-12-22 Artist approved items 1 and 2** Scope narrowed to the confirmed missing-video exposure and drop detection with an effect-only route independent of Set navigation. Use Tier 2 refinements under the current Studio and live controls designs, plus SDLC §4 for the detector. Preserve manual and old choices, use actual mix evidence. Other audit items remain proposals.
+- **2026-12-22 Twin audit close** Sent the Russian TXT and five-file ZIP with the shared brief, two intact reviews and comparison. Seven direct matches and one related pair. No implementation requested. Next, on artist approval, contain video hints in the editor, repeat the saved-output/REC probe and check Set dependencies. Loud-to-loud transport test and venue rig remain open.
+
+- **2026-12-22 Twin audit checks** 5cf7d3ed. Lint, types, 1,978 tests and build exit 0. AP-T10 exit 1 with 0/0 late at 60 full and 17/17 at 30. Offline 3 mixes at 60 Hz, 8/20 native, 16/20 with Return and 15/20 hot. Confirmed missing clip name and diagnostic on clean output and MP4 in an isolated profile. See scratchpad/audit-dec22/.
+
+- **2026-12-22 Twin audit A delivered** audit_1222_a reviewed 5cf7d3ed. Preserved agents/research/product_review_a_2026-12-22.md unchanged. Verify the missing-video path on the final canvas, Return timing and mixed-scene pacing. Both reviews complete. Next align proposals and rank experiments.
+
+- **2026-12-22 Twin audit B delivered** audit_1222_b reviewed 5cf7d3ed. Preserved agents/research/product_review_b_2026-12-22.md unchanged. First verify loud-to-loud seeks, then examine final-frame flash warnings and transition timing. A continues independently.
+
+- **2026-12-22 Twin audit B** audit_1222_b on gpt-6.3-astra max, fresh fork and isolated snapshot at 5cf7d3ed. Same written task as A. Await both final rankings before matching.
+
+- **2026-12-22 Twin audit A** Artist requested two independent evaluations of the complete product with identical prompts. audit_1222_a on gpt-6.3-astra max, fresh fork in a separate snapshot at 5cf7d3ed. Advisory only.
+
+- **2026-12-22 Catalog handoff** Artist requested text only. Compared 733215b1 to d7aefa81 and sent VeeJay-21-22-dec-2026.txt. Use 01–46 for catalog additions (including three restored originals), 47–75 for reworks (72–75 still in trash). Stage H1 passed all 13 checks on d7aefa81. Next apply the artist's numbered tasks. No scene edits.
+
+- **2026-12-22 Session close · ТАБЛО** 5612c339 + 17446357. gate-air passed lint, types, 1,978 tests and build. Sent Tablo-Air.mp4 with an automatic Micron 2 trigger at 4.35 s. Upper gust 0–1.5, default 1. Lower peeks and manual poses unchanged. Next artist review in Studio. Local master only.
+
+- **2026-12-22 ТАБЛО wind handoff** split_flap delivered 17446357, five hashes identical to air-wide-rev. 13 targeted tests, manual pose comparison and matched playback passed. Maximum 18.33° over the groove, p95 3.74 ms at 1280×720. Lead runs merged gates.
+
+- **2026-12-22 ТАБЛО air trial** Original top row at 0° for 1,020 groove samples. split_flap first pass reached 18.3°, 13 targeted cases passed, resting and manual poses matched. Asked the same coder for more visible tip lift on the central letters without increasing the angles.
+
+- **2026-12-22 Artist revision · air over ТАБЛО** Keep approved Tablo-Peeks.mp4 lower eye sequence. Add a soft passing gust on the eight top card hinges so the upper letters stay alive on the drop. Reopened split_flap for scene/split-flap-air based on 5612c339. Lead will check upper angles, lower continuity, release, gates and a real music clip.
+
+- **2026-12-22 Session close · DnB and techno** ЖАБРЫ, СДВИГ, МОЛНИЯ and АТЛЕТИКА ЗВУКА · Табло are separate presets alongside СТЕРЕО and ПАУТИНА. gate-framing on d59ab057 + b43acc31 passed lint, typecheck, 1,974 tests and build. All four clips delivered, Tablo-Peeks.mp4 supersedes the first take. Next artist review in Studio. Physical camera performance and the two detector misses in breaks-dec22/RUN.md §8 remain open. No push.
+
+- **2026-12-22 Camera framing returned** split_flap b43acc31 matches both measured files in peek-camera-rev. No Return assist, stock event +0.337 s, at most three cards. All three manual stills with the camera off are byte-identical to flap-peek-ctrl. Final gate underway.
+
+- **2026-12-22 Camera framing** d59ab057 dual-final passed both title edits, restoration and the transparent layer. peek-camera held the title with a three-card limit, but single gaps often sampled the wall. Same split_flap coder reopened for camera-only framing. Retain the exact delivered art and motion.
+
+- **2026-12-22 ТАБЛО peeks integration** dba89852 + 556a56c2. gate-peek passed lint, typecheck, all 1,974 tests and build. Sent Tablo-Peeks.mp4 on the same Micron 3 Return passage. Next lower-layer and matched camera checks.
+
+- **2026-12-22 ТАБЛО revision returned** split_flap 556a56c2 on 904422ca. Four render files match flap-peek. Nine tests and both preview modes passed. 0 of 1,065 groove samples showed a full portrait, three cards maximum. Lead integrates and checks both camera paths.
+
+- **2026-12-22 МОЛНИЯ integration** 30a5a36c + 0f555169. gate-unzip-rev passed lint, typecheck, 1,972 tests and build. Unzip.mp4 sent with stock trigger at 4.34 s. Next matched camera run and the ТАБЛО partial-opening revision.
+
+- **2026-12-22 LR-7 fix returned** 0f555169 only changes the straight-alpha title and list. Same image path as 394fce54. Rechecking the merge and the camera.
+
+- **2026-12-22 МОЛНИЯ gate** 30a5a36c + 394fce54. 1,971 passed. LR-7 expected generator list lacked native/unzip. Merge aborted cleanly. Reopened unzip for the straight-alpha contract, retaining the compositor proof. Lead reruns all gates.
+
+- **2026-12-22 Artist revision · ТАБЛО** Keep brief glimpses through the cards. Remove the full board turnover into a woman's portrait. Same split_flap coder reopened on 904422ca. both manual and musical poses must retain the title. Four_observer's two-title check passed with zero pixels changed after restoration.
+
+- **2026-12-22 МОЛНИЯ handoff** unzip 394fce54 on 54ffa156. unzip-final on Micron 2 at 437.50 s passed, stock +0.336 s, p95 4.69 ms and zero late frames. Lead integrates and checks the camera.
+
+- **2026-12-22 Finishing touches** split_flap 904422ca on e973f680 removes the repeated В fragment. four_observer resumed to check both rows with РИТМ НОЧИ. Unzip now at 394fce54 for the final wide check.
+
+- **2026-12-22 Composition check** four_observer handed off four-controls.mjs. On 54ffa156 dual-controls passed, including the lower board visible through the opened zip. Reopened split_flap for stray pigment after text edits and unzip for cloth overlaps. Default artwork stays intact.
+
+- **2026-12-22 ТАБЛО integration** b3bb7749 + e973f680. gate-flap exit 0, 1,968 tests, including seven Split Flap cases. Next check camera playback with m2-480-30 and integrate the raised МОЛНИЯ pull.
+
+- **2026-12-22 ТАБЛО handoff** split_flap e973f680, tree bdc64047. All 14 hashes match flap-wide-rev, p95 3.78 ms. Clip sent. four_observer resumed to adapt the local control capture for text and the transparent zip. Lead runs checks.
+
+- **2026-12-22 First renders** split_flap passed 7 motion tests and the second 4:3 trial. On Micron 3 the Return detector opened at +0.260 s. Awaiting text and finish. Unzip passed four tests and its 4:3 trial. Pin corrected before wide playback.
+
+- **2026-12-22 СДВИГ integration** 66c9e94f + 83a633b0, gate-shift exited 0 with 1,961 tests. Revised 4:3 and 16:9 trials passed, all 8 hashes match the branch commit. Keep the slit horizontal. Next verify on the shared 480.89 s breakdown.
+
+- **2026-12-22 МОЛНИЯ dispatched** unzip on scene/unzip from 66c9e94f. Physical separating foreground over the approved full portrait, optional camera and an opening onto the lower layer. Finish after ТАБЛО and handle camera registrations serially.
+
+- **2026-12-22 ТАБЛО dispatched** split_flap on scene/split-flap from 66c9e94f. Thirteen separate split flaps with original closed plate and optional unified camera image. Lead gates and actual renders to follow.
+
+- **2026-12-22 СДВИГ handoff** shift_city 83a633b0. 1280×720 revised wide +.366 s at 13.35 ms p95. No GL errors. Verify sustained hold after merge. Four_observer handed off .claude/worktrees/four-observer/scratchpad/four-motion.mjs for recording actual poses of all four scenes.
+
+- **2026-12-22 ЖАБРЫ integration** 13a51a30 + adf7ccae passed gate-gills, 1,957 tests. Revised wide render matches all 8 committed product file hashes. Next integrate СДВИГ, measure the matched release, build split-flap and unzip independently.
+
+- **2026-12-22 Playback telemetry** four_observer dispatched on capture/four-observer to add the four new pose measurements to the local, read-only preview harness. Lead retains execution. Meter drops and motion separately.
+
+- **2026-12-22 ЖАБРЫ handoff** bass_gills adf7ccae. 616 filaments, woven driver with separate kick/bass response and sustained tissue opening. gills-wide-rev stock +.343 s with no GL errors. Sent Bass-Gills.mp4 after one upload timeout. Earlier 767.65 s music trial missed on the default detector.
+
+- **2026-12-22 Expanded artist picks** Add 05 ЖАБРЫ, 06 ТАБЛО (black/yellow АТЛЕТИКА ЗВУКА) and 08 МОЛНИЯ (the zipper) as separate scenes alongside 10 СДВИГ. bass_gills on scene/bass-gills from 13a51a30 uses the approved subwoofer and layered reactive arches. Two product lanes active, then the board and zipper.
+
+- **2026-12-22 Artist decision · 10 СДВИГ** Add the third selection from breaks-dec22/CONCEPTS.md §1. shift_city dispatched to scene/shift-city from 13a51a30. Opposed brutalist cities, amber horizon, a music-sustained 3D flight, separate controls for speed and pressure. Preserve the earlier two. Lead will run gates and send a real drop preview.
+
+- **2026-12-22 Session close · 01 + 03** Master integrates b831690f over 2d4a6935. gate-stereo passed lint, types, 1,954 tests and build. 4:3 controls and both 16:9 modes checked. Sent Silk-Web.mp4, Stereo.mp4 and Stereo-Camera.mp4. On matched Micron 2 drops both stayed open through +18 s and eased out at +20.4–20.6 s. Right lens averaged 2.02 beats. See scratchpad/breaks-dec22/RUN.md §§1–4. Dev localhost:5173 HTTP 200, both IDs present. No push. Next get artist feedback and check a physical camera when connected.
+
+- **2026-12-22 Preview observer ready** breaks_probe handed off .claude/worktrees/breaks-probe/scratchpad/breaks-motion.mjs with per-frame poses, right-lens source age, intro frames and no pulse injection. No product changes. Lead running playback checks.
+
+- **2026-12-22 СТЕРЕО rebased** stereo_lenses b831690f on 2d4a6935 preserves both scene registrations. Lead runs final gates and checks camera timing next. Sent the checked 27 s Silk-Web.mp4 with the stock Micron 2 trigger at 4.33 s into the excerpt.
+
+- **2026-12-22 Catalog integration** 2d4a6935 contains ПАУТИНА, local dnb-silk-web. Same stereo_lenses coder reopened to replay 2246ed52 on this commit and preserve both catalog entries. Lead retains all checks.
+
+- **2026-12-22 ПАУТИНА integrated** 4d058286 + a0d560da. gate-silk, controls-silk and silk-wide exited 0. Stock trigger +0.331 s with Micron 2 at 480.89 s. Spider remained forward at +18 s and retreated by +22 s. No GL errors. Next integrate СТЕРЕО, verify both with telemetry, deliver the clips.
 
 - **2026-12-22 Clip checks** breaks_probe dispatched on capture/breaks-probe for a scratch observer of both reveals and captured source time in the right lens. Lead runs the previews and checks. gate-silk passed 1,950 tests on the merge tree. Final 4:3 controls passed on both scenes.
 
