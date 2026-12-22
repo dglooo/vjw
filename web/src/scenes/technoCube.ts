@@ -42,7 +42,7 @@ export const technoCube: NativeDef = {
         draw({
           uRes: [f.width, f.height], uOpen: open, uClock: clock, uFlow: flow, uSpark: spark,
           uAngles: [sy, cy, sp, cp], uLens: [distance, (.821 + .038 * open) / (top - bottom), (top + bottom) * .5],
-          uBass: v.bass, uLaser: v.laser, uHaze: v.haze,
+          uBass: v.bass, uKick: v.kick, uHats: v.hats, uLaser: v.laser, uHaze: v.haze,
         })
       },
     }
