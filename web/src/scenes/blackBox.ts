@@ -9,7 +9,7 @@ import type { NativeDef } from '../gl/scene'
 import { frameMusic, weakHold } from './musicTail'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { faceDelay, frames, indexFaces } from './blackBoxMotion'
-import { keyStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
+import { cutStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
 import { ring } from './history'
 import fs from './blackBox.frag?raw'
 import photoURL from './blackBox.png'
@@ -128,7 +128,7 @@ export const blackBox: NativeDef = {
 // path and the delayed image ring. Even its first draw is live or glass.
 function tesseract(split: boolean) {
   const source = fs.replace('#version 300 es', '#version 300 es\n#define TESSERACT ' + (split ? 16 : 12))
-  return { split, draw: fullscreenProgram(source), pose: tesseractPose(split), cutWidth: redCutWidth(), keys: keyStroke() }
+  return { split, draw: fullscreenProgram(source), pose: tesseractPose(split), cutWidth: redCutWidth(), cut: cutStroke() }
 }
 export const blackBoxTesseract: NativeDef = {
   ...blackBox,
@@ -150,7 +150,7 @@ export const blackBoxTesseract: NativeDef = {
         const { draw, pose, cutWidth } = shell
         const music = frameMusic(f, s)
         const open = move(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
-        const stroke = split ? shell.keys(open, music) : 0
+        const stroke = split ? shell.cut(open, music) : 0
         const dt = f.dt * +v.rate
         clock += dt
         drift += dt * (.65 + 2.4 * +v.hats)
