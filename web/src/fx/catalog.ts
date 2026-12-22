@@ -28,6 +28,7 @@ import { glitch } from '../scenes/glitch'
 import { isobars } from '../scenes/isobars'
 import { lasers } from '../scenes/lasers'
 import { mantis } from '../scenes/mantis'
+import { silkWeb } from '../scenes/silkWeb'
 import { model } from '../scenes/model'
 import { orb } from '../scenes/orb'
 import { rgbaDelay, slitScan, timeMachine } from '../scenes/history'
@@ -80,6 +81,7 @@ for (const [path, src] of Object.entries(files)) {
   }
 }
 
+catalog.set(silkWeb.id, silkWeb)
 catalog.set(roots.id, roots)
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
