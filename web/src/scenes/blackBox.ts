@@ -158,7 +158,7 @@ export const blackBoxTesseract: NativeDef = {
         const live = !size && !cam.error && cam.w > 0 && cam.h > 0 && clipStatus().videoReady
         const keep = glState(gl, PASS_LIST)
         draw({
-          ...pose(clock, open, +v.bass, +v.orbit, f.width / f.height, !!v.mono, stroke, +v.hats),
+          ...pose(clock, open, +v.bass, +v.orbit, f.width / f.height, !!v.mono),
           uStroke: stroke,
           uMono: !!v.mono, uCutWidth: split ? cutWidth(+v.bass, f.maskDt ?? f.dt) : 1,
           uRes: [f.width, f.height], uOpen: open, uDrift: drift, uSpark: spark, uDust: .34 * +v.dust,
