@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Checkpoint** Local master tags six-live-eyes (e078a1cb) and six-petals. Sent both music previews and Red-Shift-Wing.jpg. Artist approved Кач. Next artist review of the Red Shift hinge look, then physical camera and DJ check when available. No changes to Технокуб or the detector. See RUN.md §20.
+- **2026-12-22 Hinge verification** e078a1cb +27803482 gate-petals, controls-petals, show-petals and show-live-petals-hold exit 0. 1,927 tests. Recorded camera with Return on Micron 2, 22 complete openings, max 81.56°, billed p95 6.93 ms. Seven presets held through +18 and settled by +23 on a separate stock trigger.
 - **2026-12-22 Artist review** Artist accepted Кач after seeing Atletika-Live-Eyes. show-eyes-idle now responds on all 97 hat frames with zero reveal in the same no-drop segment. Tags for both before/after versions remain local.
 - **2026-12-22 Shutter angle** black_box 5b3479ec and 27803482 widen eight triangular shutters to 79.5° with up to 2.5° of additional hat response. Tests sample 61 positions. Lower courses use shading only. Next check the combined tree with recorded camera and a separate hold run.
 - **2026-12-22 First shutter preview** show-petals-early failed on a GLSL struct ternary in Chrome. black_box corrected it in 5b3479ec. show-petals-early2 now renders on the same Return music. A 50° opening still reads as a narrow crack in the wide shot. Requested a wider physical hinge with a glancing edge and upper-frame clearance. Lower stripes remain a subtle shadow effect.
@@ -41,10 +43,11 @@
 - **2026-12-22 Red Shift candidate** black_box 3636d6e3 added tests and eight bounded steel keys responding to distinct kick rises. Worktree preview on REC 547.74 went from first motion to full in .348 s. Reviewing with a recorded camera on the combined build.
 - **2026-12-22 Kick proof** six_capture resumed to add per-frame kick, silence and uStroke observations in a scratch-only copy of pulse-motion. techno_cube confirmed final 0090841d, controls reviewed. Red Shift worktree preview native +.366 s without camera.
 - **2026-12-22 Test handoff** techno_cube 0090841d retractable trusses, 1,000 LEDs, tilted moving core. gate-lattice running. controls-lattice exit 0. Red Shift worktree controls-kick-try1 exit 0 on four variants. Live kick preview pending.
-- **2026-12-22 Light sculpture preview** dbc1b208 show-lattice-base, Micron 2 at 413.10, native +.360 s after 30 s of playback. controls-lattice-try1 failed on an undeclared yaw. techno_cube restored orbit math and controls-lattice-try2 passed on :5227. Reviewed the aperture, 1,000 pin lights and inner cube and sent feedback.
-- **2026-12-22 Two cube revisions** Artist requests more modeled depth, visible points and light sources in Технокуб, and a faster opening with tiny transverse plates on kick in the ordinary cube. Apply both to their existing IDs, interpreting ordinary as Black Box · Red Shift per the previous review. Keep other versions.
 
 ## TAIL
+
+- **2026-12-22 Light sculpture preview** dbc1b208 show-lattice-base, Micron 2 at 413.10, native +.360 s after 30 s of playback. controls-lattice-try1 failed on an undeclared yaw. techno_cube restored orbit math and controls-lattice-try2 passed on :5227. Reviewed the aperture, 1,000 pin lights and inner cube and sent feedback.
+- **2026-12-22 Two cube revisions** Artist requests more modeled depth, visible points and light sources in Технокуб, and a faster opening with tiny transverse plates on kick in the ordinary cube. Apply both to their existing IDs, interpreting ordinary as Black Box · Red Shift per the previous review. Keep other versions.
 
 - **2026-12-22 Red Shift** black_box resumed in scene/red-shift-kick from dbc1b208. Restore the 0.72 beat attack, add up to eight small opposing kick-driven plates at open ends. Keep camera and red bass response. Verify live on the prior REC excerpt.
 - **2026-12-22 Технокуб** techno_cube resumed in scene/techno-lattice-depth from dbc1b208. Rework the depth, metal and luminous lattice of the independent installation. Verify parallax in both silver and red states.
