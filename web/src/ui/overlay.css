@@ -745,6 +745,8 @@
   .bar .tool:not(.rec, .fullscreen) > .ico {
     display: none;
   }
+}
+@media (1300px <= width < 1440px) {
   .bar .fullscreen .label {
     display: none;
   }
