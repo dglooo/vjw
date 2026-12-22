@@ -12,6 +12,7 @@ import { faceCutsBind } from './faceCutsMotion'
 import { membraneBind } from './membraneMotion'
 import { eyesBind } from './wallOfEyesMotion'
 import { stereoBind } from './stereoLensesMotion'
+import { splitFlapBind } from './splitFlapMotion'
 import { choirBind } from './choirMotion'
 import { pressureBind } from './pressureMotion'
 import { subMothBind } from './subMothMotion'
@@ -2354,6 +2355,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:atletika-sway', name: 'АТЛЕТИКА ЗВУКА · Кач', star: false,
     layers: [{ gen: { ref: 'native/negative-type', values: { style: 10, text: 'АТЛЕТИКА ЗВУКА' }, bind: { bass: alterEgoBind.bass, hats: scarletHats, drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:split-flap', name: 'АТЛЕТИКА ЗВУКА · Табло', star: false,
+    layers: [{ gen: { ref: 'native/split-flap', bind: splitFlapBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:show-frame-cam', name: 'Show frame + camera', star: false,

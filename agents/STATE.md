@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 ТАБЛО integration** b3bb7749 + e973f680. gate-flap exit 0, 1,968 tests, including seven Split Flap cases. Next check camera playback with m2-480-30 and integrate the raised МОЛНИЯ pull.
+- **2026-12-22 ТАБЛО handoff** split_flap e973f680, tree bdc64047. All 14 hashes match flap-wide-rev, p95 3.78 ms. Clip sent. four_observer resumed to adapt the local control capture for text and the transparent zip. Lead runs checks.
+- **2026-12-22 First renders** split_flap passed 7 motion tests and the second 4:3 trial. On Micron 3 the Return detector opened at +0.260 s. Awaiting text and finish. Unzip passed four tests and its 4:3 trial. Pin corrected before wide playback.
 - **2026-12-22 СДВИГ integration** 66c9e94f + 83a633b0, gate-shift exited 0 with 1,961 tests. Revised 4:3 and 16:9 trials passed, all 8 hashes match the branch commit. Keep the slit horizontal. Next verify on the shared 480.89 s breakdown.
 - **2026-12-22 МОЛНИЯ dispatched** unzip on scene/unzip from 66c9e94f. Physical separating foreground over the approved full portrait, optional camera and an opening onto the lower layer. Finish after ТАБЛО and handle camera registrations serially.
 - **2026-12-22 ТАБЛО dispatched** split_flap on scene/split-flap from 66c9e94f. Thirteen separate split flaps with original closed plate and optional unified camera image. Lead gates and actual renders to follow.
@@ -40,11 +43,14 @@
 - **2026-12-22 A04 handoff** black_gravity 7fd80ff3 adds original obsidian figure, optional inverted camera with optimized live shading, 17 oil outlets and an audio-sustained hand connection. Lead reruns camera, controls, default music and gates.
 - **2026-12-22 Integration** Orbit landed 0c18f3de, tag techno-orbit. Stage candidate ffc45091 passes the button and browser exit, fails F with input menu open, returned to stage_full. A04 optional camera dev uses real multiclass masks on the performer recording, 2,674 frames, Return +0.261 s. Tuning reflections and camera cost before integration.
 - **2026-12-22 Orbit accepted for preview** 0bc402c7 + 2be8d4f1 gate-orbit exit 0, 1,935 tests. Micron 2 stock detector +0.352 s, held to +25 s. Separate breakdown at +20.03 s released smoothly. Reverse-Orbit.mp4 sent. See scratchpad/roots-dec22/RUN.md §5.
-- **2026-12-22 Checks** User explicitly approved КОРНИ. Preserve the shipped version. Stage baseline at 0bc402c7 reproduced full HTML issue, exit 1 as expected. Black Gravity control poses render and camera check is running.
-- **2026-12-22 Fullscreen CP1** stage_plan delivered plan_stage_fullscreen.md §§1–3. Stage-only button and KeyF with restore and failed-permission fallback. stage_full dispatched on ui/stage-fullscreen from 0bc402c7. Lead runs baseline, H1 and gates.
-- **2026-12-22 Stage plan** stage_plan dispatched for a one-checkpoint fullscreen refinement. Existing F and toolbar must present just the running canvas and restore UI without interrupting audio or recording.
 
 ## TAIL
+
+- **2026-12-22 Checks** User explicitly approved КОРНИ. Preserve the shipped version. Stage baseline at 0bc402c7 reproduced full HTML issue, exit 1 as expected. Black Gravity control poses render and camera check is running.
+
+- **2026-12-22 Fullscreen CP1** stage_plan delivered plan_stage_fullscreen.md §§1–3. Stage-only button and KeyF with restore and failed-permission fallback. stage_full dispatched on ui/stage-fullscreen from 0bc402c7. Lead runs baseline, H1 and gates.
+
+- **2026-12-22 Stage plan** stage_plan dispatched for a one-checkpoint fullscreen refinement. Existing F and toolbar must present just the running canvas and restore UI without interrupting audio or recording.
 
 - **2026-12-22 Orbit handoff** reverse_orbit 2be8d4f1 on scene/reverse-orbit, folded night skyline, bass bend and banked 3D dive. Corrected controls passed. Take through gates and final wide music check.
 

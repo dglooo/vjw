@@ -10,6 +10,7 @@ import { deadSignal } from '../scenes/deadSignal'
 import { alterEgo } from '../scenes/alterEgo'
 import { irisCore } from '../scenes/irisCore'
 import { negativeType } from '../scenes/negativeType'
+import { splitFlap } from '../scenes/splitFlap'
 import { blackBoxLive } from '../scenes/blackBoxLive'
 import { blackBox, blackBoxTesseract } from '../scenes/blackBox'
 import { reverseOrbit } from '../scenes/reverseOrbit'
@@ -93,6 +94,7 @@ catalog.set(shortCircuit.id, shortCircuit)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(negativeType.id, negativeType)
+catalog.set(splitFlap.id, splitFlap)
 catalog.set(blackBoxLive.id, blackBoxLive)
 catalog.set(blackBoxTesseract.id, blackBoxTesseract)
 catalog.set(blackBox.id, blackBox)
