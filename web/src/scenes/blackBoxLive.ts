@@ -47,6 +47,7 @@ export const blackBoxLive: NativeDef = {
         if (!metal) return
         const level = f.energy.level
         const sustained = tail({
+          manualDrop: f.manualDrop,
           now: f.audioNow, dt: f.maskDt ?? f.dt, bpm: f.sync.bpm, drop: +v.drop,
           kick: +v.kick, bass: +v.bass, energy: +v.energy, hold: +v.hold,
           silent: level.bass + level.mid + level.treb === 0,

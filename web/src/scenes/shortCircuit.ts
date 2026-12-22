@@ -92,6 +92,7 @@ export const shortCircuit: NativeDef = {
         const dt = f.maskDt ?? f.dt, w = f.width, h = f.height
         const level = f.energy.level
         const sustained = tail({
+          manualDrop: f.manualDrop,
           now: f.audioNow, dt, bpm: f.sync.bpm, drop: +v.drop, kick: +v.kick,
           bass: +v.bass, energy: s?.energy ?? +v.bass, hold: +v.hold, silent: level.bass + level.mid + level.treb === 0,
         })

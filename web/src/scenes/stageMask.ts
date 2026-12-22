@@ -15,6 +15,7 @@ const stageShape = (mode: Mode): Shape =>
 export function maskTail() {
   let tail: ReturnType<typeof musicTail> | undefined
   return (music: MusicFrame | undefined, bpm: number, edge: boolean) => {
+    if (music?.manualDrop) music.manualDrop.reversible = true
     const trigger = edge && !tail
     if (trigger && music) tail = musicTail()
     if (tail && (!music || !tail({ ...music, bpm, drop: +trigger, hold: weakHold.default }))) tail = undefined

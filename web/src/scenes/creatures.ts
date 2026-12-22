@@ -20,7 +20,7 @@ import { SETS } from './animals'
 import { COMPOSITE_FS, LINEAR_FS } from './particles'
 import { HASH, NOISE, tfPoints } from './points'
 import { trailKeep } from './scope'
-import { morphStep, shapePoints, type Morph } from './shapes'
+import { morphStep, morphSweep, shapePoints, type Morph } from './shapes'
 import { bodies, wildPoints } from './wildformData'
 
 const N = 65536 // knob: point count: P5's fallback. The S0.2 gate read 5.51 ms billed p95 at 131072 (> 4.5), 4.46 at this (≤ 5)
@@ -281,7 +281,8 @@ export const creatures: NativeDef = {
         const dt = Math.min(f.dt, 0.05)
         const { name, ids } = SETS[v.set as number] ?? SETS[0]
         // A loose cloud pauses the bar clock (hold 0): a calm morph nobody sees would turn the drop's animal back.
-        morph = morphStep(morph, ids.length, next, f.sync.bar, (v.scatter as number) > LOOSE ? 0 : (v.hold as number), dt)
+        const hold = (v.scatter as number) > LOOSE ? 0 : (v.hold as number)
+        morph = morphStep(morph, ids.length, next, f.sync.bar, hold, dt, f.manualDrop, v.set as number)
         // Shorten Chase's exposure so successive paw placements stay separate.
         const keep = trailKeep(v.trail as number, name === 'chase' ? dt * 4 : dt)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
@@ -293,12 +294,13 @@ export const creatures: NativeDef = {
         tint({ uColor: [0, 0, 0, keep] })
         gl.blendFunc(gl.ONE, gl.ONE)
         const from = ids[morph.from % ids.length], to = ids[morph.to % ids.length]
+        const { a, b, mix } = morphSweep(morph, from, to)
         pts.run({
-          uA: shapeTex(gl, from, n), uB: shapeTex(gl, to, n), uN: n, uMix: morph.mix,
+          uA: shapeTex(gl, a, n), uB: shapeTex(gl, b, n), uN: n, uMix: mix,
           uSeaFit: name === 'abyss' ? Math.min(1, f.width / (1.72 * f.height)) : 0,
-          uBellA: from === 'jellyfish', uBellB: to === 'jellyfish',
+          uBellA: a === 'jellyfish', uBellB: b === 'jellyfish',
           uChaseFit: name === 'chase' ? Math.min(1, f.width / (1.74 * f.height)) : 0,
-          uStagA: from === 'stag', uStagB: to === 'stag',
+          uStagA: a === 'stag', uStagB: b === 'stag',
           uDt: dt, uTime: f.time, uVP: orbitVP((v.yaw as number) * 2 * Math.PI, 0, f.width / f.height), uPx: f.height / REF_H,
           uGain: (GAIN * (1 - keep) * REF_N) / n, // × (1 − keep): a point at rest is as bright at any `trail`, a moving one smears
           uSize: v.size, uScatter: v.scatter, uSwirl: v.swirl, uPulse: v.pulse, uHue: v.hue, uSat: v.sat, uSparkle: v.sparkle, uDepth: v.depth,

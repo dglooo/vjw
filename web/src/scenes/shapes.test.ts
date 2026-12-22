@@ -4,10 +4,11 @@
 // pure seam, and creatures' def against its built-in scene.
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from '../bind'
+import type { ManualDrop } from '../frame'
 import { ANIMALS, SETS } from './animals'
 import { BUILTIN } from './builtin'
 import { creaturePoints, creatures, creaturesN } from './creatures'
-import { morphStep, sampleMask, stagger, type Morph } from './shapes'
+import { morphStep, morphSweep, sampleMask, stagger, type Morph } from './shapes'
 
 vi.mock('../gl/engine', () => ({})) // takes the page's canvas + WebGL at import; the def needs neither
 
@@ -99,6 +100,61 @@ test('Abyss: full-width shark with eye pigment, deep jellyfish with trailing str
 })
 
 const M0: Morph = { from: 0, to: 0, mix: 1, slot: NaN, dur: 1 } // creatures' start: the first animal, settled, no count yet
+
+const hand = (action?: ManualDrop['action'], owned = false): ManualDrop => ({ action, owned, reversible: false, active: false })
+
+test.each([0, 1])('D4 a pair can return to animal %i mid-switch, reopen and return after settling', from => {
+  const to = 1 - from
+  const start = hand('start')
+  let m = morphStep({ ...M0, from, to: from }, 2, true, 4, 32, .03, start)
+  expect(m).toMatchObject({ from, to, mix: 0, dur: .12 })
+  expect(start.active).toBe(true)
+  const held = hand(undefined, true)
+  m = morphStep(m, 2, false, 4, 0, .03, held) // held high, loose cloud pauses the clock
+  expect(held.active).toBe(true)
+  expect(m.mix).toBeCloseTo(.25)
+  const release = hand('release', true)
+  m = morphStep(m, 2, true, 4, 0, .03, release) // even a coincident edge cannot advance twice
+  expect(m).toMatchObject({ from: to, to: from, mix: .75, dur: .12 })
+  expect(release).toMatchObject({ reversible: true, active: false })
+  m = morphStep(m, 2, true, 4, 32, .03, hand('start'))
+  expect(m).toMatchObject({ from, to, mix: .25 })
+  const settled = hand(undefined, true)
+  m = morphStep(m, 2, false, 5, 32, .2, settled)
+  expect(m.mix).toBe(1)
+  expect(settled.active).toBe(true)
+  expect(morphStep(m, 2, false, 5, 32, .03, hand('release', true)))
+    .toMatchObject({ from: to, to: from, mix: 0, dur: .12 })
+})
+
+test('D4 reversing a sweep preserves each point’s spring target and staggered position', () => {
+  const points = (m: Morph) => {
+    const { a, b, mix } = morphSweep(m, m.from, m.to)
+    return [0, .1, .25, .7, .99].map(t => [t < mix ? b : a, a + (b - a) * stagger(mix, t)])
+  }
+  const start = morphStep(M0, 2, true, 0, 32, .03, hand('start'))
+  const opening = morphStep(start, 2, false, 0, 32, .03, hand(undefined, true))
+  const turning = morphStep(opening, 2, false, 0, 32, .03, hand('release', true))
+  expect(points(turning)).toEqual(points(opening))
+  const closing = morphStep(turning, 2, false, 0, 32, .015)
+  expect(points(closing)[0][1]).toBeLessThan(points(turning)[0][1])
+  expect(points(morphStep(closing, 2, true, 0, 32, .03, hand('start')))).toEqual(points(closing))
+})
+
+test('D4 a denied manual edge stays available, natural changes and set changes relinquish ownership', () => {
+  const denied = hand('start')
+  morphStep(M0, 2, false, 0, 32, .05, denied)
+  expect(denied).toMatchObject({ reversible: true, active: false })
+  const m = morphStep(M0, 2, true, 2, 32, .05, hand('start'), 2)
+  const natural = hand(undefined, true)
+  expect(morphStep(m, 2, false, 34, 32, .05, natural, 2)).toMatchObject({ to: 0, dur: 1.5 })
+  expect(natural.active).toBe(false)
+  expect(morphStep(m, 2, false, 3, 32, .05, hand('release', true), 1).to).toBe(1)
+  expect(morphStep(m, 2, false, 3, 32, .05, hand('release'), 2).to).toBe(1)
+  const many = hand('start')
+  expect(morphStep(M0, 3, true, 0, 32, .05, many).to).toBe(1)
+  expect(many).toMatchObject({ reversible: false, active: false })
+})
 
 test('morphStep: an edge slams to the next animal and wraps at len; mix reaches 1 after SLAM', () => {
   let m = morphStep(M0, 2, true, 3, 16, 1 / 60)

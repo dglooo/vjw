@@ -4,6 +4,7 @@
 // stratified in raster order: index i is the i/n mass quantile of every shape, so point i sits at a similar height
 // in each animal and the morph can stay index-stable (P2).
 // Look: TD SN/POP sprinklePOP ex1 (points sprinkled over a shape by density; studied, rewritten). No third-party code.
+import type { ManualDrop } from '../frame'
 import { ANIMALS } from './animals'
 
 const S = 256 // knob: the raster's side, px (the 100-unit box → S)
@@ -110,7 +111,11 @@ export function shapePoints(id: string, n: number): Float32Array {
 
 /** The morph clock of a set of animals: `mix` runs 0 → 1 over `dur` s, the share of the points that already aim at
  *  `to` (the rest still at `from`: the staggered switch); `slot` is the bar the hold counts from, NaN = unset. */
-export interface Morph { from: number; to: number; mix: number; slot: number; dur: number }
+export interface Morph {
+  from: number; to: number; mix: number; slot: number; dur: number
+  manualSet?: number
+  reverse?: boolean
+}
 const SLAM = 0.12 // knob: s, the drop's switch: every point retargets within it (the spring is the flight)
 const PHASE = 1.5 // knob: s, the calm morph's sweep through the points
 
@@ -119,10 +124,35 @@ const PHASE = 1.5 // knob: s, the calm morph's sweep through the points
  *  always gets its full hold. hold 0 = off: the count is forgotten, and an unset count (or a grid that restarted)
  *  starts at this bar — a scene cut to mid-track opens assembled, and the bars that pass while the clock is off
  *  (creatures: the build's loose cloud) are not made up for. */
-export function morphStep(m: Morph, len: number, next: boolean, bar: number, hold: number, dt: number): Morph {
+export function morphStep(m: Morph, len: number, next: boolean, bar: number, hold: number, dt: number, manual?: ManualDrop, set = 0): Morph {
   const since = hold > 0 ? (bar >= m.slot ? m.slot : bar) : NaN
-  if (next || bar - since >= hold) return { from: m.to, to: (m.to + 1) % len, mix: 0, slot: hold > 0 ? bar : NaN, dur: next ? SLAM : PHASE }
-  return { ...m, slot: since, mix: Math.min(1, m.mix + dt / m.dur) }
+  const hand = len === 2 ? manual : undefined
+  if (hand) hand.reversible = true
+  const owned = hand?.owned && m.manualSet === set
+  const release = owned && hand.action === 'release'
+  if (release || next || bar - since >= hold) {
+    const target: Morph = { from: m.to, to: release ? m.from : (m.to + 1) % len,
+      mix: 0, slot: hold > 0 ? bar : NaN, dur: release || next ? SLAM : PHASE }
+    if (next && hand?.action === 'start') {
+      hand.active = true
+      target.manualSet = set
+    }
+    // Reverse the sweep at its current point. Unswitched points must not jump to the far animal.
+    if ((release || target.manualSet !== undefined) && m.mix < 1 && m.from === target.to) {
+      target.mix = 1 - m.mix
+      target.reverse = !m.reverse
+    }
+    return target
+  }
+  const moving = { ...m, slot: since, mix: Math.min(1, m.mix + dt / m.dur) }
+  if (owned) hand.active = true
+  else if (m.manualSet !== undefined) delete moving.manualSet
+  return moving
+}
+
+// Keep the original point order while the selected target moves back toward the beginning of a sweep.
+export function morphSweep<T>({ reverse, mix }: Morph, from: T, to: T) {
+  return reverse ? { a: to, b: from, mix: 1 - mix } : { a: from, b: to, mix }
 }
 
 /** The eased per-point progress of the CPU morph (S1.4, plexus): the twin of creatures' VS switch `i/N < uMix ? B : A`
