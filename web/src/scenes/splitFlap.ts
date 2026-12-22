@@ -26,7 +26,7 @@ export const splitFlap: NativeDef = {
     { name: 'rate', label: 'Скорость перебора', type: 'float', min: .5, max: 2, default: 1 },
     { ...weakHold, label: 'Слабых долей до спада', bindable: false },
     { name: 'reveal', label: 'Раскрытие вручную', type: 'float', min: 0, max: 1, default: 0, bindable: false },
-    { name: 'camera', label: 'Камера на обороте', type: 'float', min: 0, max: 1, default: 1, bindable: false },
+    { name: 'camera', label: 'Камера за створками', type: 'float', min: 0, max: 1, default: 1, bindable: false },
     { name: 'intensity', label: 'Размах створок', type: 'float', min: 0, max: 1.5, default: 1 },
     { name: 'drop', label: 'Дроп', type: 'float', group: 'rhythm', min: 0, max: 1, default: 0 },
     { name: 'bass', label: 'Бас', type: 'float', group: 'rhythm', min: 0, max: 1, default: 0 },

@@ -6,25 +6,23 @@ import { stereoBind } from './stereoLensesMotion'
 const { drop, bass, kick, hats } = stereoBind
 export const splitFlapBind = { drop, bass, kick, hats }
 
-// Turns in half revolutions. The three yellow cards linger at the angle
-// of the selected study before the second row sets the whole rack rolling.
-function entrance(i: number, t: number) {
-  const peek = i === 10 ? .438 : i === 11 ? .36 : i === 12 ? .412 : 0
-  const tip = peek * smooth((t - .105 * (i - 10)) / .77)
-  const delay = i < 8 ? .28 + .092 * (7 - i) : .147 * Math.abs(i - 10)
-  return tip + (1 - peek) * smooth((t - 1 - delay) / .98)
-}
+// Half-turn units. Both stops come from the selected half-open views.
+const tip = [.438, .36, .412], peak = [.65, .473, .434]
+const wink = (t: number) => smooth(t / .61) * (1 - smooth((t - 1.07) / .72))
 
-function roll(i: number, phase: number, intensity: number) {
-  const t = phase % 16
-  if (t < 4) return entrance(i, Math.min(1, t / 1.16) + Math.max(0, t - 1.48) / 1.24)
-  const column = i < 8 ? i / 7 : (i - 8) / 4
-  if (t < 10) return 1 + smooth((t - 6 - (i < 8 ? 0 : .67) - 1.67 * column) / 1.38)
-  // A smaller travelling throw follows the full turn, with alternate sweeps.
-  const x = phase % 32 < 16 ? column : 1 - column
-  const at = t - 10.54 - x * 3.4 - (i < 8 ? .5 : 0)
-  const stroke = Math.min(.43, intensity * (i < 8 ? .23 : .358))
-  return stroke * smooth(at / .62) * (1 - smooth((at - .69) / .66))
+function peek(slot: number, t: number, manual: number, lift: number) {
+  if (t < 4) {
+    const enter = manual ? 2*manual : t / 1.16
+    const first = tip[slot] * smooth((enter - .105*slot) / .77)
+    const close = manual ? 0 : smooth((t - 2.44 - .16*slot) / .99)
+    return (first + (peak[slot] - tip[slot]) * lift) * (1 - close)
+  }
+  // Staggered single eyes, a longer pair, then a short answering pair.
+  if (slot === 1) return 0
+  if (t < 8) return .47 * wink(t - 4 - slot)
+  if (t < 12) return .46 * smooth((t - 8 - .35*slot) / .8) * (1 - smooth((t - 10.36 - .23*slot) / .86))
+  if (t < 14) return slot === 0 ? .52 * wink(t - 12) : 0
+  return .45 * wink(t - 14 - .095*(2-slot))
 }
 
 export function splitFlapMotion() {
@@ -49,21 +47,26 @@ export function splitFlapMotion() {
     const hit = playing ? Math.max(+v.hats, +v.kick * .86) : 0
     age += music.dt
     if (age > .34 && hit > .28 && hit - previous > .08) {
-      tap = (tap + 5) % 13
+      tap = (tap + 5) % 8
       age = 0
       stroke = hit
     }
     previous = hit
     const click = age < .24 ? stroke * intensity * .115 * Math.sin(age * 13) * Math.exp(-age * 5) : 0
-    let visible = 0
-    for (let i = 0; i < 13; ++i) {
-      const turn = roll(i, phase, intensity)
-      const seat = open + (.42 - .07*i) * open * (1-open)
-      const pose = turn <= 1 ? seat * turn : 2 - seat * (2 - turn)
-      const a = manual ? entrance(i, manual <= .5 ? 2*manual : 4*manual-1) : pose + (i === tap ? click * (1 - open) : 0)
-      angles[i] = Math.PI * a
-      visible += Math.min(a, 2 - a)
+    // Reposition the gaze only between gestures, with the cards seated.
+    const t = manual ? 0 : phase % 16
+    const mirror = !manual && phase % 32 >= 16
+    const start = t < 4 || t >= 12 ? 2 : t < 8 ? 1 : 0
+    const first = mirror ? 2-start : start
+    const lift = manual ? smooth(2*manual-1) : smooth((t-1.48)/.5) * (1 - smooth((t-2.6)/.91))
+    const gain = manual ? 1 : intensity * open
+    angles.fill(0)
+    if (!manual) angles[tap] = Math.PI * click * (1-open)
+    for (let slot = 0; slot < 3; ++slot) {
+      const index = 8 + first + (mirror ? 2-slot : slot)
+      angles[index] = Math.PI * Math.min(.65, gain * peek(slot, t, manual, lift))
     }
-    return { uOpen: manual || open, uPhase: phase, uAngles: angles, uFocus: smooth((visible - 1.25) / 4.2), uLive: live }
+    return { uOpen: manual || open, uPhase: phase, uAngles: angles, uCenter: .306 + .194*first,
+      uFocus: t < 4 ? .051*lift : 0, uLive: live }
   }
 }

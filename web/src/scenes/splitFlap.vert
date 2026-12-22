@@ -6,11 +6,10 @@ uniform float uAngles[13];
 uniform vec2 uBounds[13];
 uniform int uPart;
 out vec2 vUV, vQ;
-flat out vec4 vBox, vAxis;
-flat out vec3 vPose;
+flat out vec4 vBox;
+flat out vec3 vPose, vAxis;
 
 const vec2 sheet = vec2(1672.,941.);
-const float pi = 3.14159265;
 
 void main() {
   int i = gl_InstanceID;
@@ -20,9 +19,7 @@ void main() {
   float bottom = gold ? 925. : 401.;
   float pivot = gold ? 664. : 203.;
   float direction = gold ? 1. : -1.;
-  float a = uAngles[i];
-  bool returning = a > pi;
-  float angle = returning ? a - pi : a;
+  float angle = uAngles[i];
   float c = cos(angle), s = max(0.,sin(angle));
   float end = gold ? bottom : top;
   float back = gold ? top : bottom;
@@ -32,7 +29,7 @@ void main() {
   vec2 p;
   float z = 0.;
   vBox = vec4(ends,top,bottom);
-  vAxis = vec4(pivot, direction, returning ? 1. : 0., reach);
+  vAxis = vec3(pivot, direction, reach);
   vPose = vec3(c,s,smoothstep(0.,.03,s));
   vQ = q;
   if (uPart == 0) {
