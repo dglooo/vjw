@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/roots-dec22/RUN.md` — Selected techno scenes. Music, control, camera, render and build checks for the 22 December studies.
+- `agents/research/_adhoc/anyma_2026-12-22.md` — Anyma show research A01–A10. Artist and studio links, local frames and separate VJ proposals, 2026-12-22.
 - `scratchpad/techno-studies-dec22/CONCEPTS.md` — Seven numbered techno scene stills, show references, audio cues and generation prompts for artist selection, 2026-12-22.
 - `agents/scene_drop_rule.md` — Artist rule for sustained drop effects and operator checks with 30 seconds of lead-in, 2026-12-22.
 - `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares the two cubes. §20 covers moving type with eyes. §21 removes the Red Shift triangles and retains the horizontal grooves, 2026-12-22.

@@ -3,6 +3,18 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Artist selection** Confirmed A04 Чёрная гравитация and A01 Стена глаз for two independent scenes, with details comparable to the reference. Original assets and live camera features. No other Anyma references selected. Build alongside earlier selections as slots open.
+- **2026-12-22 МЕМБРАНА** e3828c67 + f3d2d33d, gate-membrane, controls-membrane and membrane-371 all exit 0. 1,928 tests. Automatic Live Return +.249 s on Micron 3 371.08 with camera playback and no manual pulse. See scratchpad/roots-dec22/RUN.md §2.
+- **2026-12-22 Telemetry** roots_probes dispatched on capture/roots-probes to adapt the local recorder for observed kick, bass, diaphragm, pose and drop state. Lead runs the single-scene playbacks. At Micron 3 262.85 s the video camera trial did not produce a Return on its first pass.
+- **2026-12-22 Orbit** reverse_orbit dispatched on scene/reverse-orbit, base e3828c67. Build folded night city around a dark horizon, real geometry and looping street dive per study 04.
+- **2026-12-22 Hand-offs** membrane_live 4ff5d327 and f3d2d33d implement cloth relief, optional head tracking, improved reflections and held bass waves. roots_live a644fffd implements six blooming flowers, kick throw and additive bass on one cone. Final branches need gates and music checks.
+- **2026-12-22 Trials** roots-rev p95 5.67ms and no late frames. Micron 3 70.55 s no native event. At 511.86 s no automatic Return, 118 samples with tracked face on the recorded input. A further 262.85 s capture uses Return. No manual pulses.
+- **2026-12-22 First checks** Headless five-controls passed separate worktree 0/0.5/1 checks on both initial scenes. REC 547.74 stock event +.378 s, 5.11 ms p95, visible black flower cutouts in the intermediate pose. roots_live adjusting. Membrane worktree needed ignored local camera models, now copied. Retest from start.
+- **2026-12-22 Anyma references** Sent A01–A10 with photos, studio frames and one linked video thumbnail. Sources and proposed treatments in agents/research/_adhoc/anyma_2026-12-22.md §1. Current build remains independent scenes 05, 07 and 04.
+- **2026-12-22 МЕМБРАНА** Dispatched membrane_live on scene/membrane-live at e3828c67. Camera-driven face relief, autonomous audio fallback, persistent waves. Lead checks a recorded face and musical transitions. Orbit follows when a slot opens.
+- **2026-12-22 Scope** Artist also picked 07 МЕМБРАНА and appears to want 04 ОБРАТНАЯ ОРБИТА. Build 05/07 first, then 04. Other four on hold. Concurrent request for ten sourced Anyma visual references.
+- **2026-12-22 КОРНИ** Dispatched roots_live on scene/roots-live from e3828c67. Separate live kick and bass controls on one diaphragm, with roots and poppies. Lead verifies playback and gates.
+- **2026-12-22 Artist picked 05 КОРНИ** Build one new scene to match scratchpad/techno-studies-dec22/05-roots.png. A distinct kick throw and sustained bass movement must combine on the same woofer. Retain the music-driven drop. Leave the six unpicked ideas on hold.
 - **2026-12-22 Techno selection** Delivered seven stills. 01 ПОСЛЕСЛЕД, 02 РАЗЛОМ, 03 РАЗГОН, 04 ОБРАТНАЯ ОРБИТА, 05 КОРНИ, 06 ДЕВЯТЬ ТОНН, 07 МЕМБРАНА. Frames, cues, sources and prompts in scratchpad/techno-studies-dec22/CONCEPTS.md §§1–2. Await numbers before building. Local Black Box checkpoint ec4c10f4.
 - **2026-12-22 Checkpoint** Local six-cleanfaces. 522b34dd +8eb6a46c gate-cleanfaces, controls-cleanfaces and show-cleanfaces exit 0. 1,925 tests. Micron 2 native +.329 s, 18 groove peaks and held to +18. Sent Red-Shift-Clean. See RUN.md §21.
 - **2026-12-22 Artist direction** Seven new independent scenes inspired by live techno artist visuals. Research and generate a separate concept image per option, then wait for the artist’s selection before any implementation.
@@ -31,20 +43,28 @@
 - **2026-12-22 Revised gestures** Artist requests a fixed 90-degree turn instead of outward travel in Red Shift, and slight glyph compression and expansion to hats in Кач. Технокуб stays as approved.
 - **2026-12-22 Hat response** negative_max resumed on scene/atletika-hat-pulse. 56ef3170 changes cap height about each row center with fixed red ribs. Check saved presets, edited words, hat timing and rest height.
 - **2026-12-22 Quarter turn** black_box resumed on scene/red-shift-crosscut. 5f3bcfff rotates four recessed pairs in place, with pivot, clearance and return tests. Lead to inspect the result under the same camera and audio.
+
+## TAIL
+
 - **2026-12-22 Checkpoint** Local master tags six-scarlet (6be84299) and six-midcut. Sent both music clips and Red-Shift-Face.jpg. Технокуб untouched. Next verify the two revised looks on the physical DJ and camera feeds when available. No detector or physics changes.
 - **2026-12-22 Final results** 6be84299 +64e2aab1 gate-midcut lint/types, 1,925 tests and build, controls-midcut, controls-scarlet-fill, show-midcut and show-scarlet-midcut-hold exit 0. No changed Кач mask samples. Red Shift 17/17 kick strokes, p95 7.43 ms. Both looks held through +18 and returned on the breakdown. See RUN.md §18.
+
 - **2026-12-22 Fill probe** six_capture finished scarlet-controls.mjs for the current text draw, including a separate FILL=1 mask and material check. No fixture changes to the real-audio recording. Lead running it on the final tree.
+
 - **2026-12-22 Ship Кач and check Red Shift** 6be84299 on local master, film-Atletika-Scarlet sent. black_box 64e2aab1 replaces old end buttons by material from a center slot. controls-midcut passed for all five Black Box presets and Технокуб. Running gate-midcut and show-midcut with the recorded performer.
 - **2026-12-22 Type checks** 70bca5dc +ef8de471 gate-scarlet lint/types, 1,924 tests and build exit 0. controls-scarlet-pose and corrected controls-scarlet-text passed including НИЗКИЕ ЧАСТОТЫ. show-scarlet measured 2,581 frames. Micron 3 @262.85 automatic Return +.186 s, no pulse, red rib modulation after drop without translation, p95 3.55 ms.
 - **2026-12-22 Geometry check** show-midcut-pre1 on isolated cube worktree with m2-437-30 and camera off. Native +.335 s, p95 6.15 ms, no late frames. Reviewed peak-cut.jpg and transition.jpg. Eight graphite layers clear the rails before they separate and keep the center free. Sent observations to black_box.
+
 - **2026-12-22 Scarlet preview** negative_max ef8de471 locks the style 10 stencil and sets adjustable rib coverage from bass and kick. gate-scarlet under review. controls-scarlet hit a stale harness hook on negative-type. Resumed six_capture on a separate scarlet-controls.mjs for explicit style 10 and custom Cyrillic coverage.
+
 - **2026-12-22 Midcut feedback** black_box has a worktree preview with four horizontal courses on each of four rails. The middle two release, then part vertically. Compare against the measured +.337 s stock event on m2-437-30 from show-midcut-before.
+
 - **2026-12-22 Artist corrections** Keep the approved Технокуб unchanged. In Red Shift replace the rejected eight silver buttons with actual pieces cut out of the middle of the horizontal faces. Preserve fast opening, kick response and camera. In Атлетика звука change the top line to red on a drop, use a pulse with fixed type.
+
 - **2026-12-22 Type revision** negative_max resumed in scene/atletika-scarlet-pulse from 70bca5dc for builtin:atletika-sway, the latest Кач. Keep the eye intro and adjustable depth, leave style 9 Пульс and other looks unchanged.
 - **2026-12-22 Red Shift revision** black_box resumed on scene/red-shift-midcut from 70bca5dc. Compared 2591dfcd and show-tess12 with the previous kick shot. Center-half cuts, stepped transverse release and flush return under the same music. Check the actual geometry on REC.
-- **2026-12-22 Cube checkpoint** Local master tags six-lattice (6cc3a47d) and six-red-keys. Sent Techno-Cube-1000 and Red-Shift-Kicks in 720p60. Next verify with a direct DJ feed and the physical camera when available. Existing presets remain selectable. No changes to the drop detector or the physics experiment.
 
-## TAIL
+- **2026-12-22 Cube checkpoint** Local master tags six-lattice (6cc3a47d) and six-red-keys. Sent Techno-Cube-1000 and Red-Shift-Kicks in 720p60. Next verify with a direct DJ feed and the physical camera when available. Existing presets remain selectable. No changes to the drop detector or the physics experiment.
 
 - **2026-12-22 Verified** 6cc3a47d +3636d6e3 gate-red-keys lint/types, 1,924 tests and build, controls-red-keys, show-red-keys and show-cube-hold all exit 0. REC camera fixture 17/17 detected kicks produced strokes. Attack .349 s vs .701 s before, p95 5.99 ms. Shared native trace 7/7 through +18, both updated cubes back to ≤10% at +20.567. See RUN.md §17.
 
