@@ -69,27 +69,20 @@ const splitRest = Float32Array.of(
   0,0,0,
 )
 
-// Each foreground rail is four horizontal courses, bottom to top. Only
-// its middle half withdraws. Clear the full .34 thickness before fanning
-// vertically. Reversing the stroke seats the grain in exactly the same cut.
-function positionLayers(layers: Float32Array, stroke: number) {
-  const draw = smooth(stroke/.61), follow = smooth((stroke-.13)/.57)
-  const fan = smooth((stroke-.61)/.39), settle = smooth((stroke-.70)/.30)
+// The two full-depth slices share a pivot in the end face. Their swept
+// radius is .159, clear of the .165 pocket even between the stops.
+const pocket = Float32Array.of(.165,.114) // half-width and depth
+const sliceHalf = Float32Array.of(.141,.033,.056)
+function turnSlices(turns: Float32Array, stroke: number) {
+  const a = Math.PI/2*stroke
+  const c = Math.cos(a), s = Math.sin(a)
   for (let i = 0; i < 4; i++) {
-    const left = i%2 === 0, upper = i < 2
-    const h = splitExtent[3*(i+2)+1]/4
-    for (let j = 0; j < 4; j++) {
-      const k = (4*i+j)*4, middle = j === 1 || j === 2
-      const leading = upper ? j === 1 : j === 2
-      const out = middle ? (leading ? .36*draw : .355*follow) : 0
-      const reach = middle ? (leading ? .31*stroke : .16*stroke) : 0
-      const lift = upper ? -.275*fan : .125*fan
-      const shift = middle ? (leading ? lift : (upper ? -.14 : -.02)*settle) : 0
-      layers[k] = left ? -out : -reach
-      layers[k+1] = (2*j-3)*h + shift
-      layers[k+2] = left ? reach : out
-      layers[k+3] = h
-    }
+    const sin = i === 0 || i === 3 ? s : -s
+    // Rotation basis, then one centre. Its mate lies exactly opposite.
+    turns[i*4] = c
+    turns[i*4+1] = sin
+    turns[i*4+2] = -.04*sin
+    turns[i*4+3] = .04*c
   }
 }
 
@@ -97,7 +90,7 @@ export function tesseractPose(split = false) {
   const extent = split ? splitExtent : shellExtent, rest = split ? splitRest : shellRest
   const core = split ? 16 : 12
   const body = new Float32Array((core+1)*4), spin = new Float32Array((core+1)*4)
-  const layers = split ? new Float32Array(16*4) : undefined
+  const turns = split ? new Float32Array(16) : undefined
   function box(i: number, x: number, y: number, z: number, yaw: number, roll = 0) {
     body.set([x,y,z,extent[i*3+1]],4*i)
     spin.set([Math.cos(yaw),Math.sin(yaw),Math.cos(roll),Math.sin(roll)],4*i)
@@ -158,10 +151,10 @@ export function tesseractPose(split = false) {
     // Leave the closed shot intact. A shorter push and wider lens
     // keep the front sliders in view and frame the open core at 80% scale.
     const pull = mono || split ? open : 0
-    if (layers) positionLayers(layers,stroke)
+    if (turns) turnSlices(turns,stroke)
     return {
       uBody: body, uSpin: spin, uExtent: extent, uRest: rest,
-      uLayers: layers,
+      uTurns: turns, uPocket: pocket, uSliceHalf: sliceHalf,
       uView: [5.3-1.35*open+.35*pull,(1.705+.415*open)*(1-.13*pull),Math.sin(pitch),Math.cos(pitch)],
     }
   }
