@@ -21,7 +21,7 @@ const LOOKS: Preset[] = [
   { name: 'Dream', values: { bloom: 0.6, radius: 3, aber: 0.8, vignette: 0.35, grain: 0, contrast: 0.8, saturation: 1.15, tint: [1, 0.8, 1, 0.5] } },
 ]
 // Leave manual eye placement and the rhythm bindings alone when changing the score.
-const PRINT = { ink: [.01, 1, .49, 1], zoom: 1, contour: .84, slits: 1 }
+const PRINT = { ink: [.01, 1, .49, 1], zoom: 1, contour: .84 }
 const EYES = { ...PRINT, gaze: false, gazeMode: 0 }
 const GAZE = { ...EYES, passage: 0, gaze: true }
 const SLIT: Preset[] = [

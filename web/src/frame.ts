@@ -26,7 +26,6 @@ export interface FrameInput {
   portraitLook?: number // timed phrase yaw, -1…1
   portraitPitch?: number // timed phrase pitch, -0.92…0.92
   phaserDepth?: number // engraving displacement only, 0…1
-  maskPaid?: boolean // this native's drop binding crossed the shared gate on this draw
 }
 
 /** FrameInput.audioNow. A file plays through our output: its clock (input.ts audioNow()). Line-in is heard in the room as

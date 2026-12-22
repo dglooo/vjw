@@ -1,6 +1,21 @@
 import { expect, test } from 'vitest'
 import { AUTOPILOT } from '../director'
-import { audioSummary, autoChip, autoTitle, inputLabel } from './bar'
+import { audioSummary, autoChip, autoTitle, inputLabel, maskStatus } from './bar'
+
+test('GM5: report the effective target, a frozen Auto and a blackout without a stale arrow', () => {
+  const manual = {
+    admitted: 'Grid', requested: 'Grid', pinned: false, held: true, pending: false, black: 0,
+    frame: { kind: 'stage', shape: 'grid', opacity: 1, gap: 1 },
+  } as const
+  expect(maskStatus(manual)).toBe('Вручную · Сетка')
+  expect(maskStatus({ ...manual, pending: true, requested: 'Scene', held: false })).toBe('По сету · Сетка → Открыть')
+  expect(maskStatus({ ...manual, pending: true, black: 1 })).toBe('Вручную · Сетка · Чёрный экран')
+  const auto = { ...manual, admitted: 'Chevron Auto', requested: 'Chevron Auto',
+    frame: { ...manual.frame, shape: 'chevron', opacity: .42 } } as const
+  expect(maskStatus(auto)).toBe('Вручную · Шевроны в ритм · 42%')
+  expect(maskStatus({ ...auto, pinned: true })).toBe('Закреплено · Шевроны · 42%')
+  expect(maskStatus({ ...auto, pinned: true, frame: { ...auto.frame, opacity: 0 } })).toBe('Закреплено · Открыто')
+})
 
 // The top bar's chips (Overlay.tsx, user 2026-11-21 «покрасивее, поудобнее»): the text each one reads.
 test('audioSummary: analyser · genre · sensitivity, as the audio chip reads them', () => {

@@ -2,10 +2,8 @@
 // ACID WEAVE · VeeJay Wizard. Original study of the screen in IMG_8713.
 precision highp float;
 uniform vec2 uRes;
-uniform float uMask;
 uniform float uZoom, uGrain, uTravel, uSpin, uGear, uOpen, uWall, uContour;
 out vec4 outColor;
-// STAGE_CHEVRON
 
 const float PI = 3.14159265;
 struct Strand {
@@ -100,10 +98,6 @@ vec3 surface(Strand s, float ao, float pixel) {
 }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  float slit = stageChevron(vec2(uv.x, 1. - uv.y), uRes, 1.);
-  float mask = mix(smoothstep(-.8, .8, slit), 1., 1. - uMask);
-  float outline = (1. - smoothstep(.8, 2.2, abs(slit))) * uContour * uMask;
   float t = uTravel;
   float zoom = uZoom * (.95 + .13 * uOpen + .046 * sin(t) + .035 * sin(uGear));
   float pixel = 1. / (uRes.y * zoom);
@@ -136,5 +130,5 @@ void main() {
     ao *= 1. - .87 * smoothstep(.0, .105, s.height - z) * (1. - smoothstep(.0, .10, s.gap));
   }
   vec3 col = surface(front, ao, pixel) * (1. - smoothstep(-pixel, pixel, front.gap));
-  outColor = vec4(col * mask + outline * vec3(.66,1.,.89), 1.);
+  outColor = vec4(col, 1.);
 }

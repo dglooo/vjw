@@ -1,4 +1,4 @@
-// SLIT VISION · VeeJay Wizard. One continuous print under the full-height stage mask.
+// SLIT VISION · VeeJay Wizard. One continuous print.
 import { createTexture } from 'twgl.js'
 import { cam, camPts, pts } from '../camera/camera'
 import * as users from '../camera/users'
@@ -11,10 +11,8 @@ import manURL from './slitGazeMan.png'
 import gazeFS from './slitGaze.frag?raw'
 import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze, timedPhaser } from './slitGazeMotion'
 import fs from './slitVision.frag?raw'
-import stageChevron from './stageChevron.glsl?raw'
 import { motion as fx } from './liveMotion'
-import { smooth } from './flight'
-import { masks, slitPatterns, type MaskFrame, type Shape } from './stageMask'
+import { masks } from './stageMask'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 
 // Start the decode in the engine's warm-up create(). Textures remain per instance.
@@ -36,7 +34,6 @@ export const slitVision: NativeDef = {
     { name: 'ink', label: 'colour', type: 'color', default: [.01, 1, .49, 1] },
     { name: 'zoom', label: 'eye zoom', type: 'float', min: .55, max: 1.8, default: 1 },
     { name: 'contour', type: 'float', min: 0, max: 1, default: .84 },
-    { name: 'slits', label: 'slit width', type: 'float', min: 0, max: 1.55, default: 1 },
     { name: 'passage', label: 'circuit journey', type: 'float', min: 0, max: 1, default: 0, bindable: false },
     { name: 'gaze', label: 'generated gaze', type: 'bool', default: false, bindable: false, fade: true },
     { name: 'gazeMode', label: 'gaze score', type: 'long', values: [0, 1, 2], labels: ['Duo', 'Original', 'Phaser'], default: 0, bindable: false, fade: true },
@@ -47,8 +44,8 @@ export const slitVision: NativeDef = {
   ],
   flash: ['cut', 'reply'], bind: faceCutsBind,
   create(gl, size) {
-    const out = fullscreenProgram(fs.replace('// STAGE_CHEVRON', stageChevron))
-    const portrait = fullscreenProgram(gazeFS.replace('// STAGE_CHEVRON', stageChevron))
+    const out = fullscreenProgram(fs)
+    const portrait = fullscreenProgram(gazeFS)
     const motion = slitVisionMotion(), glance = slitGazeMotion(), phaser = slitPhaserMotion()
     let release: (() => void) | undefined
     const female = woman ??= loadPlate(plateURL)
@@ -68,7 +65,6 @@ export const slitVision: NativeDef = {
         const drop = f.dropTarget === null ? 0 : +v.drop
         const raw = f.dropTarget === null ? 0 : s?.drop ?? 0
         const m = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, drop, +v.bass, f.time, passage, f.maskDt, duration)
-        const slits = +v.slits
         const treatment = size || v.gaze !== undefined ? undefined : f.portrait
         const still = treatment === 'photo'
         const clean = still || (!treatment && v.gazeMode === 3)
@@ -98,15 +94,12 @@ export const slitVision: NativeDef = {
           const face = size || treatment || v.gazeMode ? 0 : store.getSnapshot().gazeFace
           const plate = treatment || v.gazeMode ? plates[0] : plates[face] ?? plates[0] ?? plates[1]
           if (plate) {
-            const gap = clean ? 0 : slits * (1 - (phase?.shutter ?? gaze.open)) * (1 + .08 * m.build)
-            const frame: MaskFrame = { kind: 'gaze', shape: gaze.mask as Shape, gap, opacity: smooth(gap / .08) }
-            const mask = size || clean ? frame : masks.draw(frame)
             portrait({
               uPlate: plate, uMan: plate === plates[1], uRes: [f.width, f.height], uInk: v.ink,
               uTime: m.time, uLook: phrase?.portraitLook ?? gaze.look, uMacro: gaze.macro, uZoom: still ? 1 : +v.zoom + (phase ? 0 : m.breath),
               uPhase: phase ? [phrase?.portraitPitch ?? phase.pitch, phase.dart, phase.wave] : [0, 0, 0],
               uPhaserDepth: phrase?.phaserDepth ?? 1,
-              uPhoto: photo, uPrint: clean ? 1 : gaze.print, uContour: +v.contour, uGap: mask.gap, uStrength: mask.opacity, uPattern: slitPatterns[mask.shape], uBass: +v.bass,
+              uPhoto: photo, uPrint: clean ? 1 : gaze.print, uContour: +v.contour, uBass: +v.bass,
             })
             return
           }
@@ -131,16 +124,11 @@ export const slitVision: NativeDef = {
         } else x += .5 * dx * span * m.macro
         const stage = f.width / f.height
         const crop = eyeCrop(x, y, span, stage, dx * stage, cam.h, +v.zoom + m.breath, m.macro)
-        const frame: MaskFrame = {
-          kind: 'vision', shape: 'chevron', gap: slits * (1 + .055 * m.build - .72 * m.shutter),
-          opacity: smooth(slits / .045), slits,
-        }
-        const mask = size ? frame : masks.draw(frame)
         out({
           uCam: cam.tex, uRef: cam.ref, uRes: [f.width, f.height], uCrop: crop,
-          uInk: v.ink, uSlits: mask.slits ?? 0, uGap: mask.gap, uStrength: mask.opacity, uContour: +v.contour,
+          uInk: v.ink, uContour: +v.contour,
           uTime: m.time, uSweep: m.sweep,
-          uPrint: m.print, uWire: m.wire, uTracks: m.tracks, uFollow: follow,
+          uPrint: m.print, uTracks: m.tracks, uFollow: follow,
           uPassage: passage, uReveal: m.reveal,
         })
       },

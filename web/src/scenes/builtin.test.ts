@@ -8,6 +8,7 @@ import { catalog } from '../fx/catalog'
 import { splitToy } from '../fx/toy'
 import { finish } from '../gl/finish'
 import { boundStep } from '../gl/post'
+import { fragmentPresets, presetNode } from '../presetNode'
 import { factory, factoryRefs, presetOf, savable } from '../presets'
 import { acidWeaveMotion } from './acidWeaveMotion'
 import { BUILTIN } from './builtin'
@@ -105,6 +106,29 @@ test('SLIT VISION II opens on the clean photo with an independent portrait bank'
     expect(next.gazeMode).toBe([3, 1, 2][i])
     expect(presetOf(bank, next)).toBe(item)
     expect({ ...next, ...bank[0].values }).toEqual(clean)
+  }
+})
+
+test.each(['slit-vision', 'slit-vision-ii'])('GM4: %s accepts legacy slit bindings without offering a local shutter', id => {
+  const scene = structuredClone(BUILTIN.find(x => x.id === 'builtin:' + id)!)
+  const gen = scene.layers.at(-1)!.gen
+  gen.values = { ...gen.values, slits: .36 }
+  gen.bind = { ...gen.bind, slits: gen.bind!.bass }
+  const checked = checkScene(scene, { refs: catalog, sources: SOURCE_IDS, size: [1920, 1080] })
+  expect(checked).toMatchObject({ errors: [], warnings: [] })
+  expect(checked.doc!.layers.at(-1)!.gen).toEqual(gen)
+  const saved = { name: 'Legacy', values: { zoom: .9, slits: .36 } }
+  const invalid = { name: 'Invalid', values: { zoom: .9, slits: 2 } }
+  const choices = fragmentPresets(presetNode(scene, catalog, ref => ref === gen.ref ? [saved, invalid] : [])!)
+  expect(choices).toContain(saved)
+  expect(choices).not.toContain(invalid)
+  const def = catalog.get(gen.ref)!
+  expect(defaults(def)).not.toHaveProperty('slits')
+  for (const preset of factory(gen.ref)) {
+    expect(preset.values).not.toHaveProperty('slits')
+    const loaded = { ...defaults(def), ...preset.values, slits: .36 }
+    expect(presetOf(factory(gen.ref), loaded)).toBe(preset)
+    expect(savable(def, loaded)).not.toHaveProperty('slits')
   }
 })
 

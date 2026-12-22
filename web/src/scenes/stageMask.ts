@@ -46,14 +46,10 @@ export function chevronMotion() {
 
 export type Shape = keyof typeof slitPatterns
 export interface MaskFrame {
-  kind: 'gaze' | 'vision' | 'wall' | 'stage'
+  kind: 'stage'
   shape: Shape
   gap: number
   opacity: number
-  slits?: number
-}
-export function wall(opacity: number): MaskFrame {
-  return { kind: 'wall', shape: 'chevron', gap: 1, opacity }
 }
 
 const modes = { bars: 'Vertical', fine: 'Fine slits', chevron: 'Chevron On', grid: 'Grid' } as const
@@ -61,10 +57,6 @@ const open = (mode: Mode) => mode === 'Off' || mode === 'Scene'
 function geometry(mode: Mode): MaskFrame {
   return { kind: 'stage', shape: stageShape(mode), gap: 1, opacity: open(mode) ? 0 : 1 }
 }
-
-// Only the final pass owns geometry. Native callers are removed in S1.2.
-const clear = wall(0)
-const draw: (frame: MaskFrame, paid?: boolean) => MaskFrame = () => clear
 
 let manual: Mode = 'Scene', program: Mode = 'Scene', admitted: Mode = 'Scene'
 let shown = geometry(admitted), pinned = false
@@ -95,7 +87,6 @@ export const masks = {
   },
   release() { stageMask.mode = 'Scene' },
   select(shape?: Shape) { stageMask.mode = shape ? modes[shape] : 'Off' },
-  draw,
 }
 
 export const stageMask = {
@@ -111,6 +102,10 @@ export const stageMask = {
   get opacity() { return shown.opacity },
   get pattern() { return slitPatterns[shown.shape] },
   get black() { return smooth(fade) },
+  get status() {
+    return { requested: this.requested, admitted, frame: shown, pinned,
+      held: pinned || manual !== 'Scene', pending: this.pending, black: this.black }
+  },
   step(dt: number, bpm: number, drop: number, time: number, onsets: number[], cue?: Pick<Cue, 'mask' | 'stageFx'>, strength = 1) {
     program = cue?.mask ?? 'Scene'
     // A common fraction preserves the mix and limits both slopes through a retarget.

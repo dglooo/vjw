@@ -15,7 +15,7 @@ import type { AudioSettings } from '../audio/settings'
 import { analysis, bindable, gain, idle, level, pointBits, type Binding, type BindState, type Sources } from '../bind'
 import { cam } from '../camera/camera'
 import * as users from '../camera/users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
-import { CODE_MAX, defaults, LAYERS_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from '../doc'
+import { CODE_MAX, defaults, LAYERS_MAX, legacySlits, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from '../doc'
 import * as edit from '../edit'
 import { tiles } from '../editor/tiles'
 import type { FrameInput } from '../frame'
@@ -666,6 +666,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     for (const x of old) if (x.u === u) u[x.name] = base[x.name]
     let bits = 0
     for (const [key, b] of Object.entries(binds)) {
+      if (legacySlits(ref, key)) continue
       const [name, idx] = key.split('.')
       const i = idx === undefined ? -1 : Number(idx)
       const v = u[name]
@@ -772,7 +773,6 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     return black
   }
 
-  const paidDrops = new Set<object>()
   let handAt = -Infinity, heldDrop = false, afterOffDrop = false
   let drawTarget: FrameInput['dropTarget']
   let portrait: ProgramClip | undefined, treated: Node | undefined
@@ -795,7 +795,6 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.maskDt = f.dt * l.v.speed
       fl.layerTime = l.layerTime
       fl.fxRate = own ? 1 : motion.rate
-      fl.maskPaid = paidDrops.has(n.u)
       fl.dropTarget = drawTarget
       fl.width = dst.width
       fl.height = dst.height
@@ -975,17 +974,14 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const spent = !hand && (limited || (f.dropTarget !== undefined && (own || f.dropTarget !== id)))
       drawTarget = hand ? id : spent ? null : f.dropTarget
       const local = hand ? { ...s, drop: Math.max(s.drop ?? 0, hand) } : s
-      paidDrops.clear()
       for (const x of bound) {
         const direct = x.b.source === 'drop' && !x.b.clock
         const once = analysis.off && hand && direct
         // Off keeps the live smoothing state frozen. Only the gesture spends the normal shared budget.
         const chain: Bound = once ? { ...x, state: { y: 0 }, flash: x.flash && { prev: 0, blocked: false },
           donor: x.donor && { b: x.donor.b, state: { y: 0 } } } : x
-        const rising = x.name === 'drop' && chain.flash && chain.flash.prev < .5
         const ceiling = spent && direct ? (afterOffDrop ? 0 : x.y ?? 0) : Infinity
         const y = boundStep(chain, direct ? local : s, w, onsets, f.dt, f.time, analysis.off && !once, ceiling)
-        if (rising && y >= .5) paidDrops.add(x.u)
         x.y = y
         if (x.i >= 0) (x.u[x.name] as number[])[x.i] = y
         else if (x.type === 'bool' || x.type === 'event') [x.u[x.name], chain.state.held] = level(x.type, y, chain.state.held, pointBits(x.b.source) ? 0.1 : 0) // C6: a points trigger's hysteresis

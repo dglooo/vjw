@@ -4,7 +4,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform vec4 uCrop, uInk;
 uniform sampler2D uCam, uRef;
-uniform float uTime, uSlits, uContour, uSweep, uGap, uStrength, uPrint, uWire, uTracks, uFollow;
+uniform float uTime, uContour, uSweep, uPrint, uTracks, uFollow;
 uniform float uPassage, uReveal;
 out vec4 outColor;
 
@@ -46,8 +46,6 @@ float portrait(vec2 p) {
   return dim * mix(skin, plate, min(1., 1.19 * uContour));
 }
 
-// STAGE_CHEVRON
-
 float hash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(.1031, .1099, .0973));
   q += dot(q, q.yzx + 33.33);
@@ -85,10 +83,6 @@ float circuit(vec2 p, float scale) {
 void main() {
   vec2 p = gl_FragCoord.xy / uRes;
   p.y = 1. - p.y;
-  float d = stageChevron(p, uRes, uGap);
-  float edge = 1. - smoothstep(.55, 1.71, abs(d));
-  float line = edge + .39 * exp(-abs(d) * .23);
-  float mask = mix(1., smoothstep(-.8, .8, d), uStrength);
   // Open the upright banks from the floor, centre first. The same wipe
   // hands the image back to the real circuit layer from the wings.
   float column = floor(p.x * 12.);
@@ -96,16 +90,14 @@ void main() {
   float wipe = smoothstep(delay, delay + .2, uReveal);
   float back = uPassage * (1. - uFollow * wipe);
   float tracks = max(max(1. - uFollow, uTracks), back);
-  float wire = max(uWire, (1. - uPassage) * (1. - uFollow) * (.35 + .35 * sin(.95 * uTime)));
   float value = 0.;
   // Keep portrait's fwidth in uniform control flow and skip it with the video hidden.
-  if (uFollow > 0. && uTracks < 1. && (uPassage < 1. || uReveal > 0.)) value = portrait(p) * mask;
+  if (uFollow > 0. && uTracks < 1. && (uPassage < 1. || uReveal > 0.)) value = portrait(p);
   if (tracks > 0.) {
     vec2 uv = (p - .5) * vec2(uRes.x / uRes.y, 1.);
     float code = circuit(uv, 2.8) + .66 * circuit(uv.yx + .76, 1.3);
-    value = mix(value, code * mask, tracks);
+    value = mix(value, code, tracks);
   }
-  value = mix(value, line, wire * smoothstep(0., .04, uSlits));
   vec3 ink = uInk.rgb * value + smoothstep(.84, 1.4, value) * .55;
   // Faint traces still read if Journey is used alone or its backing is muted.
   outColor = vec4(ink * uInk.a, mix(1., min(.2, value * .42), back));

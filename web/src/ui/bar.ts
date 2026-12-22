@@ -2,6 +2,7 @@ import type { Genre, PresetId } from '../audio/presets'
 import type { AudioSettings } from '../audio/settings'
 import type { Autopilot, EntryReason } from '../director'
 import type { Reaction } from '../reactions'
+import type { stageMask } from '../scenes/stageMask'
 import type { UiSnapshot } from '../store'
 
 // The top bar's text (Overlay.tsx), pure so it tests without a browser, and its key press.
@@ -9,7 +10,22 @@ import type { UiSnapshot } from '../store'
 const reactionNames = { kick: 'Бочка', bass: 'Бас', snare: 'Малый', lead: 'Мелодия' } satisfies Record<Reaction, string>
 export const analyserNames = { ours: 'Основной', donor: 'vs2', vs3: 'vs3', off: 'Выкл.' } as const
 export const sensitivityNames = { low: 'Низкая', mid: 'Средняя', high: 'Высокая' } as const
-export const maskModeName = { Scene: 'По сцене', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': 'Шевроны', Vertical: 'Полосы', 'Fine slits': 'Частые щели', Grid: 'Сетка', Off: 'Без маски' } as const
+export const maskModeName = { Scene: 'По сету', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': 'Шевроны', Vertical: 'Полосы', 'Fine slits': 'Частые щели', Grid: 'Сетка', Off: 'Открыть' } as const
+export const programMaskName = { ...maskModeName, Scene: 'Наследовать' }
+
+/** Only the effective request can be pending. A cue cannot replace a pin or a manual choice. */
+export function maskStatus({ admitted, requested, pinned, held, frame, black }: typeof stageMask.status) {
+  const owner = pinned ? 'Закреплено' : held ? 'Вручную' : 'По сету'
+  const auto = admitted === 'Chevron Auto' && !pinned
+  const figure = frame.opacity ? maskModeName[admitted === 'Chevron Auto' ? 'Chevron On' : admitted] : 'Открыто'
+  const visible = auto ? maskModeName[admitted] + (frame.opacity ? '' : ' · Открыто') : figure
+  const level = frame.opacity > 0 && frame.opacity < 1 ? ` · ${Math.round(frame.opacity * 100)}%` : ''
+  const target = requested === 'Scene' ? 'Off' : requested
+  const change = requested !== admitted ? ' → ' + maskModeName[target] : ''
+  const fade = black === 1 ? ' · Чёрный экран' : black ? ' · Переход' : ''
+  return owner + ' · ' + visible + level + change + fade
+}
+
 /** The audio chip's summary, e.g. `Основной · Авто dnb · Средняя`: the analyser, the genre profile (a hand pick, else the
  *  on-stage scene's `Сцена · psy`, else auto naming the detected one), the sensitivity. Off: only that, as no scene
  *  hears the genre or the sensitivity then. `off`: the reactions the user muted (reactions.off, key order), named last

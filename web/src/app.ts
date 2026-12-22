@@ -47,6 +47,7 @@ import { portraitStatus } from './scenes/slitVision'
 import { showText } from './scenes/text'
 import { readout, type Cue } from './setlist'
 import { store } from './store'
+import { maskStatus } from './ui/bar'
 import { edits } from './undo'
 
 const QUALITY_KEY = 'vjw.quality'
@@ -151,8 +152,7 @@ export function programStatus() {
     fading: !!onStage?.to,
     portrait: clip?.fragment.portrait ? portraitStatus() : null,
     camera: camOverlayStatus(hideOverlay()),
-    mask: { requested: stageMask.requested, admitted: stageMask.mode, frame: masks.frame,
-      pinned: masks.pinned, held: !!masks.hold, pending: stageMask.pending },
+    mask: stageMask.status,
     warning: store.getSnapshot().setWarning,
   }
 }
@@ -1020,9 +1020,7 @@ function frame(now: number) {
       clip: meter.clip, // the input meter's CLIP light and hint (latched 1.5 s, so 4×/s never misses one)
       clipHint: meter.hint,
       cue: c ? `${readout(c.authoredIndex, c.authoredCount, c.left, c.sure)}${c.reason ? ` · ${c.reason}` : ''}` : '',
-      setMask: stageCue?.mask
-        ? (stageCue.mask === stageMask.mode ? `Cue mask · ${stageMask.mode}` : `Stage mask · ${stageMask.mode} → ${stageCue.mask}`)
-        : stageMask.mode === stageMask.manual ? '' : `Stage mask · ${stageMask.mode} → ${stageMask.manual}`,
+      setMask: maskStatus(stageMask.status),
       due: director.due(), // the ⟳ chip's countdown (ui/Autopilot.tsx)
     })
     if (DEBUG) {
