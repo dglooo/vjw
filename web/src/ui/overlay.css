@@ -20,6 +20,13 @@
 #ui ::selection {
   background: #ffffff3a;
 }
+:root.presenting #ui {
+  display: none;
+}
+:root.presenting #stage {
+  cursor: none;
+  transform: none !important; /* Override fitStage's inline editor preview while its cell is hidden. */
+}
 
 /* The top bar packs whole groups without letting one group draw over the next. */
 .bar {
@@ -735,7 +742,10 @@
   }
 }
 @media (1300px <= width < 1600px) {
-  .bar .tool:not(.rec) > .ico {
+  .bar .tool:not(.rec, .fullscreen) > .ico {
+    display: none;
+  }
+  .bar .fullscreen .label {
     display: none;
   }
 }

@@ -62,7 +62,7 @@ const PAUSE = 1
 const CONFIDENT = 0.6 // knob (Q4 default): (c) is trusted above this, for bar lines and the overlay's BPM alike
 const NUDGE_MS = 10 // `,` / `.`
 const SKIP = 10 // s: the file transport's `-` / `=`
-const DEBUG = location.search.includes('debug')
+export const DEBUG = location.search.includes('debug')
 // ?debug&preset=dnb: pick the active preset from the URL (plan S3.2, a CP6 dev hook). Deliberately not written to
 // settings/localStorage — a later load without the param stays on the user's pick.
 const qp = new URLSearchParams(location.search).get('preset')
@@ -291,6 +291,38 @@ export function setShader(on: boolean) {
   if (store.getSnapshot().edited) setScreen('shader', on) // before Start there is no scene to edit
 }
 
+const presenting = () => document.documentElement.classList.contains('presenting')
+function leaveStage() {
+  document.documentElement.classList.remove('presenting')
+  dispatchEvent(new Event('stageexit'))
+  if (document.fullscreenElement === stage) void document.exitFullscreen().catch(() => { /* Esc may have won */ })
+}
+
+export async function toggleStage() {
+  if (presenting()) return leaveStage()
+  document.querySelector<HTMLElement>(':popover-open')?.hidePopover()
+  document.querySelector<HTMLElement>('#ui :focus')?.blur()
+  document.documentElement.classList.add('presenting')
+  try {
+    await stage.requestFullscreen({ navigationUI: 'hide' })
+  } catch {
+    // Keep the clean window view if the browser denies or lacks fullscreen.
+  }
+}
+
+// The browser can exit on its own, or finish a request after a second press cancelled it.
+stage.addEventListener('fullscreenchange', () => {
+  if (presenting() !== (document.fullscreenElement === stage)) leaveStage()
+})
+
+// Exit before a camera frame or editor can claim the key, even if it opened while hidden.
+addEventListener('keydown', (e) => {
+  if (!presenting() || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return
+  if (e.code !== 'Escape' && (DEBUG || e.code !== 'KeyF')) return
+  e.stopImmediatePropagation()
+  if (!e.repeat) leaveStage()
+}, true)
+
 // Physical keys (e.code), so they work in any layout. Modifier chords stay the browser's (Cmd+F = Find), and a focused
 // picker or text field keeps its own keys.
 let vHeld = false
@@ -431,8 +463,7 @@ addEventListener('keydown', (e) => {
         dropAt = f.time // ?debug: one force-flash (a fresh drop → postFor's flash peaks), no cut
         break
       }
-      if (document.fullscreenElement) void document.exitFullscreen()
-      else void document.documentElement.requestFullscreen()
+      void toggleStage()
       break
     case 'KeyQ':
       if (store.getSnapshot().recording) break // the output size is frozen during REC (design S4)
