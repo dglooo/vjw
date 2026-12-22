@@ -58,6 +58,29 @@ test('add: the video files of a drop join (a dropped name replaced), each gets i
   expect(names(c)).toEqual(['a.mp4'])
 })
 
+test('V1: a failed probe flags only its File, and a decoded frame wins over a late probe', async () => {
+  const { io } = fake()
+  io.duration.mockRejectedValue(new Error('media error'))
+  const c = createClips(io)
+  const old = file('a.mp4'), next = file('a.mp4')
+  c.add([old])
+  await vi.waitFor(() => expect(c.get(old.name)?.failed).toBe(true))
+  c.add([next])
+  c.playback(next, false)
+  const rev = c.rev
+  await Promise.resolve() // the replacement's probe rejects after the frame
+  expect(c.rev).toBe(rev)
+  c.playback(old, true)
+  expect(c.get(next.name)?.failed).toBe(false)
+  expect(c.rev).toBe(rev)
+  c.playback(next, true)
+  c.playback(next, true)
+  expect(c.rev).toBe(rev + 1)
+  c.playback(next, false)
+  expect(c.get(next.name)?.failed).toBe(false)
+  expect(c.rev).toBe(rev + 2)
+})
+
 test('pick: the handle saved (the reference the next visit loads), the folder listed: its videos by name, no subfolder', async () => {
   const h = folder('clips', ['b.mov', 'notes.txt', 'a.mp4', 'sub/'], 'granted')
   const { io, rec } = fake(undefined, h)

@@ -793,7 +793,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         fl.portraitLook = fl.portraitPitch = fl.phaserDepth = undefined
       }
       if (n.native.world && gpu.ended()) return null // loss during upload, before the limiter or composite
-      if (lim) limit(lim, (out = dst), f.dt, f.time, was === 1, lim.fade) // on from off: as drawn; a first frame: limit()'s gap rule (t starts at -∞)
+      // Start as drawn when switched on, or on a blank video frame so a relink cannot blend in its predecessor.
+      if (lim) limit(lim, (out = dst), f.dt, f.time, was === 1 || !!n.native.hidden?.(), lim.fade)
     } else {
       if (n.w !== dst.width || n.h !== dst.height) resize(n, dst.width, dst.height)
       n.u.TIME = n.u.iTime = l.t // ISF's names and a toy's
@@ -977,13 +978,15 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
             const j = linkAt(i, c)
             if (j >= 0) layers[j].keep = true
           }
-      for (let i = 0; i < layers.length; i++) {
+      drawLayers: for (let i = 0; i < layers.length; i++) {
         const l = layers[i]
         const delta = f.dt * l.v.speed
         const dt = delta * pace
         l.layerTime += delta
         l.t += dt
-        const ok = !l.muted && !l.nodes.includes(null) && !l.nodes[0]?.native?.hidden?.() // not ok: black (layer 0 still clears acc); a hidden gen adds nothing (N-1)
+        const gen = l.nodes[0]
+        const video = gen?.def.id === 'native/video' // draw first to find a replacement and upload its first frame
+        const ok = !l.muted && !l.nodes.includes(null) && (video || !gen?.native?.hidden?.())
         const last = l.nodes[l.nodes.length - 1]
         const small = l.v.res < 1 ? (l.small ??= renderTarget(!!post)) : null // the panel may lower res after the build
         const kept = l.keep ? (l.kept ??= renderTarget(!!post)) : null // a linked layer's picture, its last node's dst
@@ -1009,6 +1012,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           const dst = direct && end ? acc : k === 0 && small ? small : kept && end ? kept : tmp[k % 2]
           src = run(l.nodes[k]!, l, f, dt, src, dst, s, w)
           if (src === null) return
+          if (k === 0 && video && gen.native?.hidden?.()) continue drawLayers // no FX, linked picture, mask or composite
         }
         l.out = src // a kept layer's is its own: `kept`, its `small` (a lone generator) or its last pass's TARGET
         if (grab?.layer === i) take(grab.buffer ? l.nodes[0]?.u[grab.buffer] : src) // before acc gets the layers above

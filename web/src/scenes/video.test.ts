@@ -1,14 +1,28 @@
 // native/video (backlog 8): the fit maths (cover = xf.ts coverFit, contain's bars, zoom, x/y), the jump's target, the
 // jump on a rise of its flash-gated binding (live.ts's read point: boundStep, then level), the inputs and the built-in.
-// The GL, the <video> and the limiter are the browser check's.
+// V1 fakes the media element and GL. The compositor and limiter are the browser check's.
 import { expect, test, vi } from 'vitest'
 import { bindable, level, type Binding, type Sources } from '../bind'
+import { copyFrame, hiddenVideo } from '../camera/camera'
 import { coverFit } from '../camera/xf'
+import { clips } from '../clips'
+import { defaults } from '../doc'
+import type { FrameInput } from '../frame'
 import { boundStep } from '../gl/post'
 import { BUILTIN } from './builtin'
 import { fitXf, jumpTime, video } from './video'
 
-vi.mock('../gl/engine', () => ({ fullscreenProgram: () => () => {} })) // takes the page's canvas + WebGL at import
+const output = vi.fn()
+vi.mock('../gl/engine', () => ({ fullscreenProgram: () => output }))
+vi.mock('twgl.js', () => ({ createTexture: () => ({}) }))
+vi.mock('../camera/camera', () => ({
+  hiddenVideo: vi.fn(),
+  copyFrame: vi.fn((_tex, _src, w, h, dims) => Object.assign(dims, { w, h })),
+}))
+vi.mock('../clips', async (real) => {
+  const { createClips } = await real<typeof import('../clips')>()
+  return { clips: createClips({ load: vi.fn(), save: vi.fn(), forget: vi.fn(), pick: vi.fn(), duration: async () => NaN }) }
+})
 
 const close = (a: readonly number[], b: readonly number[]) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], 9))
 /** The event `jump` per frame as live.ts reads a bound one: boundStep (the flash gate last), then level's rising edge.
@@ -69,7 +83,7 @@ test('jump: one per rise; a kick train at 8.6 Hz jumps ≤ 3 times in any 1 s (t
   for (const t of at) expect(at.filter((u) => u >= t && u < t + 1).length).toBeLessThanOrEqual(3)
 })
 
-test('the built-in: no clip (the hint), the def bind repeated; its jump cuts once per 4-bar phrase, only with a sure tempo', () => {
+test('the built-in: no clip, the def bind repeated; its jump cuts once per 4-bar phrase, only with a sure tempo', () => {
   const by = new Map(video.inputs.map((i) => [i.name, i]))
   for (const n of ['clip', 'fit']) expect(bindable(by.get(n)!), n).toBe(false)
   for (const n of ['speed', 'jump', 'x', 'y', 'zoom']) expect(bindable(by.get(n)!), n).toBe(true)
@@ -83,4 +97,60 @@ test('the built-in: no clip (the hint), the def bind repeated; its jump cuts onc
   const bar = (conf: number) => (t: number) => ({ bar: t * (174 / 60 / 4), confidence: conf }) // 174 BPM
   expect(jumps(g.bind!.jump, 60 * 60, bar(1)).length).toBe(11) // 60 s = 43.5 bars: phrases 0, 4, …, 40
   expect(jumps(g.bind!.jump, 60 * 60, bar(0.2))).toEqual([]) // no sure tempo, no cut
+})
+
+test('V1: only a decoded frame from the current file can reach the stage', ({ onTestFinished }) => {
+  const raster = vi.fn()
+  vi.stubGlobal('OffscreenCanvas', class {
+    getContext = () => ({ clearRect: vi.fn(), setLineDash: vi.fn(), strokeRect: raster, fillText: raster })
+  })
+  const revoke = vi.spyOn(URL, 'revokeObjectURL')
+  const name = 'private.mp4'
+  const replace = () => clips.add([new File(['clip'], name)])
+  onTestFinished(() => {
+    revoke.mockRestore()
+    vi.unstubAllGlobals()
+    clips.remove(name)
+  })
+  const el = {
+    HAVE_CURRENT_DATA: 2, readyState: 0, videoWidth: 640, videoHeight: 360, error: false,
+    play: async () => {}, pause: vi.fn(), removeAttribute: vi.fn(), load: vi.fn(), remove: vi.fn(),
+  }
+  vi.mocked(hiddenVideo).mockReturnValue(el as unknown as HTMLVideoElement)
+  const gl = { deleteTexture: vi.fn() }
+  const n = video.create(gl as unknown as WebGL2RenderingContext)
+  const f = { width: 1280, height: 720 } as FrameInput
+  const frame = (visible: boolean, clip = name) => {
+    n.draw(f, { ...defaults(video), clip })
+    expect.soft(output).toHaveBeenLastCalledWith(expect.objectContaining({ uXf: visible ? [1, 1, 0, 0] : [0, 0, 2, 2] }))
+    expect.soft(n.hidden?.()).toBe(!visible)
+  }
+  frame(false, '')
+  frame(false)
+  replace()
+  el.readyState = 2
+  frame(true)
+  replace()
+  el.readyState = 0
+  frame(false) // same name, new File, no frame yet
+  expect(clips.get(name)?.failed).toBeFalsy()
+  const rev = clips.rev
+  el.error = true
+  frame(false)
+  frame(false)
+  expect.soft(clips.get(name)?.failed).toBe(true)
+  expect.soft(clips.rev).toBe(rev + 1)
+  replace()
+  el.error = false
+  el.readyState = 2
+  frame(true)
+  expect(clips.get(name)?.failed).toBeFalsy()
+  clips.remove(name)
+  frame(false)
+  n.dispose!()
+  expect.soft(raster).not.toHaveBeenCalled()
+  expect.soft(copyFrame).toHaveBeenCalledTimes(2)
+  expect(revoke).toHaveBeenCalledTimes(3)
+  expect(el.remove).toHaveBeenCalled()
+  expect(gl.deleteTexture).toHaveBeenCalled()
 })
