@@ -56,6 +56,7 @@ import { membrane } from '../scenes/membrane'
 import { blackGravity } from '../scenes/blackGravity'
 import { wallOfEyes } from '../scenes/wallOfEyes'
 import { stereoLenses } from '../scenes/stereoLenses'
+import { unzip } from '../scenes/unzip'
 import { theChoir } from '../scenes/theChoir'
 import { pressure } from '../scenes/pressure'
 import { shadow } from '../scenes/shadow'
@@ -86,6 +87,7 @@ for (const [path, src] of Object.entries(files)) {
 }
 
 catalog.set(silkWeb.id, silkWeb)
+catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
 catalog.set(bassGills.id, bassGills)
 catalog.set(subMoth.id, subMoth)
