@@ -37,6 +37,7 @@ import { primitivType } from '../scenes/primitivType'
 import { portal } from '../scenes/portal'
 import { scope } from '../scenes/scope'
 import { riptide } from '../scenes/riptide'
+import { roots } from '../scenes/roots'
 import { serpent } from '../scenes/serpent'
 import { shatter } from '../scenes/shatter'
 import { spectrum } from '../scenes/spectrum'
@@ -76,6 +77,7 @@ for (const [path, src] of Object.entries(files)) {
   }
 }
 
+catalog.set(roots.id, roots)
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
 catalog.set(shortCircuit.id, shortCircuit)

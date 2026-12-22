@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Approved КОРНИ** 9bc55b2f + a644fffd, lint, types, 1,932 tests and build passed. REC 547.74 s, 56 detected kicks and 56 same-frame cone impulses, 1,599 bass-only frames >.02. Sent Roots-Live. Both 05 and 07 held +7 to +18 and released by +20.54 on the separate Micron 2 breakdown. RUN.md §§3–4.
+- **2026-12-22 Artist request** Add a stage-only fullscreen control to the service. Current KeyF targets the whole page. Retain shortcuts, audio/REC, restore after Esc, support a clean window fallback. Continue Orbit, A04 and A01. A01-wall-of-eyes.png was generated with twenty detailed eyes.
+- **2026-12-22 ЧЁРНАЯ ГРАВИТАЦИЯ** black_gravity dispatched from 9bc55b2f. Tension and pinch-off at the hanging edges, center cord meets the stage, optional inverted live camera. A01 follows within the two-agent limit.
+- **2026-12-22 A04** Created original A04-black-gravity.png of an inverted liquid obsidian figure, white void and tiny performer. Use original texture only. Selected subject differs from the wild creature and earlier cube studies.
+- **2026-12-22 Probe handoff** roots_probes finished the isolated, ignored roots-drop.mjs. Now measuring bound and raw music against each rendered uniform. Master 9bc55b2f tagged techno-membrane, Membrane-Live delivered. Gate-roots passed 1,932 tests on 9bc55b2f plus a644fffd.
 - **2026-12-22 Artist selection** Confirmed A04 Чёрная гравитация and A01 Стена глаз for two independent scenes, with details comparable to the reference. Original assets and live camera features. No other Anyma references selected. Build alongside earlier selections as slots open.
 - **2026-12-22 МЕМБРАНА** e3828c67 + f3d2d33d, gate-membrane, controls-membrane and membrane-371 all exit 0. 1,928 tests. Automatic Live Return +.249 s on Micron 3 371.08 with camera playback and no manual pulse. See scratchpad/roots-dec22/RUN.md §2.
 - **2026-12-22 Telemetry** roots_probes dispatched on capture/roots-probes to adapt the local recorder for observed kick, bass, diaphragm, pose and drop state. Lead runs the single-scene playbacks. At Micron 3 262.85 s the video camera trial did not produce a Return on its first pass.
@@ -38,13 +43,16 @@
 - **2026-12-22 Quarter turns on music** ddf5513d +5f3bcfff show-crosscut REC 460.73 s, stock +.366 s. 20 rotations from 21 kick frames, one 69 ms double inside the guard. p95 5.73 ms, zero late frames. show-hat-crosscut-hold all seven presets held through +18 and returned by +23. Both exit 0. See RUN.md §19.
 - **2026-12-22 Red Shift check** ddf5513d +5f3bcfff gate-crosscut lint, types, 1,925 tests and build exit 0. controls-crosscut verified five Black Box presets and Технокуб. show-crosscut-rec stock missed REC at 68.96 s. No opening and no kicks escaped the closed shell. Trying a separate stock take at 460.73 s.
 - **2026-12-22 Кач on music** 52fc6eb1 +56ef3170 show-hatbeat, Micron 2 700.53 s. Stock trigger +.354 s, 40/40 detected hat frames at full reveal gave >2% change, 39 independent of kick, 2.51% max, p95 3.63 ms. Sent Atletika-Hats. Local six-hatbeat, next verify the face rotation.
-- **2026-12-22 Hat trace** six_capture delivered hat-motion.mjs, observing raw hits, hats before and after gain, bound hats and shader scale. gate-hatbeat lint/types, 1,925 tests and build exit 0. controls-hatbeat passed, including custom Cyrillic. Running a stock Micron 2 take.
-- **2026-12-22 Playback instrumentation** six_capture resumed in the isolated scratch tree for hat-motion.mjs. Compare detector hats, bound hats, depth and fractional cap height on the same live frame with no forced cue.
-- **2026-12-22 Revised gestures** Artist requests a fixed 90-degree turn instead of outward travel in Red Shift, and slight glyph compression and expansion to hats in Кач. Технокуб stays as approved.
-- **2026-12-22 Hat response** negative_max resumed on scene/atletika-hat-pulse. 56ef3170 changes cap height about each row center with fixed red ribs. Check saved presets, edited words, hat timing and rest height.
-- **2026-12-22 Quarter turn** black_box resumed on scene/red-shift-crosscut. 5f3bcfff rotates four recessed pairs in place, with pivot, clearance and return tests. Lead to inspect the result under the same camera and audio.
 
 ## TAIL
+
+- **2026-12-22 Hat trace** six_capture delivered hat-motion.mjs, observing raw hits, hats before and after gain, bound hats and shader scale. gate-hatbeat lint/types, 1,925 tests and build exit 0. controls-hatbeat passed, including custom Cyrillic. Running a stock Micron 2 take.
+- **2026-12-22 Playback instrumentation** six_capture resumed in the isolated scratch tree for hat-motion.mjs. Compare detector hats, bound hats, depth and fractional cap height on the same live frame with no forced cue.
+
+- **2026-12-22 Revised gestures** Artist requests a fixed 90-degree turn instead of outward travel in Red Shift, and slight glyph compression and expansion to hats in Кач. Технокуб stays as approved.
+
+- **2026-12-22 Hat response** negative_max resumed on scene/atletika-hat-pulse. 56ef3170 changes cap height about each row center with fixed red ribs. Check saved presets, edited words, hat timing and rest height.
+- **2026-12-22 Quarter turn** black_box resumed on scene/red-shift-crosscut. 5f3bcfff rotates four recessed pairs in place, with pivot, clearance and return tests. Lead to inspect the result under the same camera and audio.
 
 - **2026-12-22 Checkpoint** Local master tags six-scarlet (6be84299) and six-midcut. Sent both music clips and Red-Shift-Face.jpg. Технокуб untouched. Next verify the two revised looks on the physical DJ and camera feeds when available. No detector or physics changes.
 - **2026-12-22 Final results** 6be84299 +64e2aab1 gate-midcut lint/types, 1,925 tests and build, controls-midcut, controls-scarlet-fill, show-midcut and show-scarlet-midcut-hold exit 0. No changed Кач mask samples. Red Shift 17/17 kick strokes, p95 7.43 ms. Both looks held through +18 and returned on the breakdown. See RUN.md §18.
