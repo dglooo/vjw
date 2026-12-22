@@ -52,8 +52,9 @@ test('only an open shutter can flex with the hats, and it seats flush on return'
   const body = pose(0,1,.5,1,16/9).uBody.slice()
   expect(angle(0,1)).toBe(0)
   expect(angle(.25,1)).toBe(angle(.25,0))
-  expect(angle(1,0)).toBeCloseTo(50)
+  expect(angle(1,0)).toBeCloseTo(79.5)
   expect(angle(1,1)-angle(1,0)).toBeCloseTo(2.5)
+  expect(angle(1,1)).toBeCloseTo(82)
   expect(angle(1,3)).toBe(angle(1,1))
   expect(angle(1,.5,7)).toBe(angle(1,.5))
   expect(angle(0,1)).toBe(0)
@@ -78,14 +79,19 @@ test('each diagonal stays fixed as the tips swing out of plane and their bevels 
       const q = nx*(w-x)-ny*y
       const sweep = q*(1-c)+z*s
       const rise = q*s+z*c
-      expect(x+nx*sweep).toBeGreaterThanOrEqual(-1e-6)
-      expect(y+ny*sweep).toBeGreaterThanOrEqual(-1e-6)
+      // Rear corners need positive clearance, including at the full
+      // 82° stop. Only the front skins can meet along the centre line.
+      const clearance = z < 0 ? .0005 : -1e-6
+      expect(x+nx*sweep).toBeGreaterThan(clearance)
+      expect(y+ny*sweep).toBeGreaterThan(clearance)
+      expect(x+nx*sweep).toBeLessThanOrEqual(w+1e-6)
+      expect(y+ny*sweep).toBeLessThanOrEqual(h+1e-6)
       if (x === w || y === h || !n) {
         expect(sweep).toBeCloseTo(0,6)
         expect(rise).toBeCloseTo(z,6)
       } else if (n === 60 && !x && !y) {
-        expect(rise).toBeGreaterThan(.10)
-        expect(nx*sweep).toBeGreaterThan(.035)
+        expect(rise).toBeGreaterThan(.13)
+        expect(nx*sweep).toBeGreaterThan(.09)
       }
     }
   }

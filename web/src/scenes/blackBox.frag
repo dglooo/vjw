@@ -104,7 +104,7 @@ vec3 extent(int i) {
 
 #ifdef SHUTTERS
 // The upper rails run behind the top crop. Set their V just below it.
-float sill(int i) { return uExtent[i].y - (i < 4 ? .142 : .012); }
+float sill(int i) { return uExtent[i].y - (i < 4 ? .184 : .012); }
 float toHinge(vec2 p) { return uHinge.z*uLeaf.x - dot(uHinge.zw,p); }
 
 vec3 scores(vec3 c, vec2 st, int i, float wear, float px) {
@@ -118,6 +118,9 @@ vec3 scores(vec3 c, vec2 st, int i, float wear, float px) {
       float side = sign(st.x)*((i&1)==0 ? 1. : -1.);
       float card = falloff((q-.08+.06*side)*12.);
       c += silver * (.034+.124*card)*wear*uHinge.y;
+      // The exposed, ground edge catches a sliver of the high window.
+      float glint = falloff((min(p.x,p.y)-.003)/lip);
+      c += (.31*silver+.23*red)*glint*wear*uHinge.y;
       edge = min(edge,p.x);
     }
     float line = falloff(edge/lip);
@@ -126,9 +129,10 @@ vec3 scores(vec3 c, vec2 st, int i, float wear, float px) {
   }
   // Fine horizontal courses at the foot. Only the width of the
   // recessed shadow changes, by roughly one pixel at 720p.
-  float course = (st.y+uExtent[i].y)/(i < 4 ? .024 : .043);
-  if (course > .5 && course < 5.5) {
-    float d = (course-floor(course+.5))*(i < 4 ? .024 : .043);
+  float pitch = i < 4 ? .021 : .043;
+  float course = (st.y+uExtent[i].y)/pitch;
+  if (course > .5 && course < (i < 4 ? 4.5 : 5.5)) {
+    float d = (course-floor(course+.5))*pitch;
     float gap = .001+.0022*uStroke;
     c *= .19+.81*smoothstep(gap,gap+px,abs(d));
     c += wear*(.052*silver+.035*red)*falloff((d-gap-.002)/lip);
@@ -146,9 +150,9 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
   }
   if (i == core+2) {
     vec3 wear = graphite(p.xy);
-    float edge = falloff(p.z/(.0016+.39*px));
+    float edge = falloff((p.z+.002)/(.0016+.39*px));
     float bounce = .115+.32*falloff(p.z*54./sqrt(uCutWidth))+.09*wear.y;
-    return wear.x*(silver*(.026+.32*edge)+red*bounce);
+    return wear.x*(silver*(.026+.58*edge)+red*(bounce+.17*edge));
   }
 #endif
   vec3 halfSize = extent(i);
@@ -284,7 +288,7 @@ void shutter(inout Hit hit, int i, float t, vec2 p, vec3 rd, float side) {
   vec3 times = -edges*(step(vec3(0.),slope)*2.-1.)/max(abs(slope),vec3(1e-6));
   vec3 entry = mix(vec3(-100.),times,step(vec3(0.),slope));
   vec3 exitT = mix(times,vec3(100.),step(vec3(0.),slope));
-  vec2 skin = (vec2(0.,-uLeaf.z)-o.z)*sign(d.z)/max(abs(d.z),1e-6);
+  vec2 skin = (vec2(0.,-uLeaf.z)-o.z)*(step(0.,d.z)*2.-1.)/max(abs(d.z),1e-6);
   float a = max(min(skin.x,skin.y),max(entry.x,max(entry.y,entry.z)));
   float b = min(max(skin.x,skin.y),min(exitT.x,min(exitT.y,exitT.z)));
   if (a > b || t+a >= hit.t) return;

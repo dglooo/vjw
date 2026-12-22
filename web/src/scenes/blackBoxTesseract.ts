@@ -71,7 +71,7 @@ const splitRest = Float32Array.of(
 
 // Four mirrored pairs. Each leaf pivots on the hypotenuse of its
 // triangle. The two free edges taper so their backs clear the centre.
-const leaf = Float32Array.of(.167,.235,.031,.78) // width, height, thickness, bevel slope
+const leaf = Float32Array.of(.167,.235,.031,.84) // width, height, thickness, bevel slope
 const diagonal = Math.hypot(leaf[0],leaf[1])
 
 export function tesseractPose(split = false) {
@@ -142,7 +142,7 @@ export function tesseractPose(split = false) {
     if (hinge) {
       // The existing hats envelope can flex an open leaf by at most 2.5°.
       const flex = 2.5*smooth(hats)*smooth((stroke-.3)/.6)
-      const a = (50*stroke+flex)*Math.PI/180
+      const a = (79.5*stroke+flex)*Math.PI/180
       hinge[0] = Math.cos(a)
       hinge[1] = Math.sin(a)
     }
