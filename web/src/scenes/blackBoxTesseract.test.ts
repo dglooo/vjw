@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { keyStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
+import { cutStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
 
-test('only fresh kicks after opening press the keys, including a fast repeat at 30 and 60 Hz', () => {
+test('only fresh kicks after opening split the middle, including a fast repeat at 30 and 60 Hz', () => {
   function run(fps: number) {
-    const press = keyStroke()
+    const press = cutStroke()
     return Array.from({ length: fps+1 }, (_, i) => {
       const now = i/fps
       // Hold a pre-open hit, then two hits .2 s apart over steady bass.
@@ -15,13 +15,14 @@ test('only fresh kicks after opening press the keys, including a fast repeat at 
   slow.forEach((position,i) => expect(fast[2*i]).toBeCloseTo(position,6))
   expect(Math.max(...slow.slice(0,13))).toBe(0)
   expect(slow[14]).toBe(1)
-  expect(slow[18]).toBeLessThan(.25)
+  expect(slow[15]).toBe(1)
+  expect(slow[18]).toBeCloseTo(.52,2)
   expect(slow[20]).toBe(1)
-  expect(Math.max(...slow.slice(26))).toBe(0)
+  expect(Math.max(...slow.slice(27))).toBe(0)
 })
 
-test('the keys settle on release, silence and a stalled clock, and clear on seek', () => {
-  const press = keyStroke()
+test('the cuts settle on release, silence and a stalled clock, and clear on seek', () => {
+  const press = cutStroke()
   const at = (now: number, kick: number, open = 1, silent = false) =>
     press(open, { now, dt: .05, kick, bass: .9, energy: .7, silent })
   at(0,0)
@@ -42,29 +43,50 @@ test('the keys settle on release, silence and a stalled clock, and clear on seek
   expect(at(.18,1)).toBe(0)
 })
 
-test('eight square keys rise and fall perpendicular to the rails and stop short of each other', () => {
+test('each foreground rail reseats as four contiguous layers with exactly half its volume in motion', () => {
   const pose = tesseractPose(true)
-  const flush = pose(0,1,.5,1,16/9).uKeys!.slice()
-  const { uBody: b, uExtent: e, uKeys, uKeyHalf: h } = pose(0,1,.5,1,16/9,false,1)
-  const keys = uKeys!
-  expect(keys).toHaveLength(8*3)
-  expect(h[0]).toBe(h[1])
-  for (let i = 0; i < 8; i++) {
-    const rail = 2+(i >> 1), k = 3*i
-    const long = rail % 2 ? 0 : 2
-    const length = e[3*rail+long]
-    expect(length/h[0]).toBeGreaterThanOrEqual(10)
-    expect(length/h[0]).toBeLessThanOrEqual(15)
-    expect(Math.abs(keys[k+long])+h[2]).toBeLessThan(length)
-    expect(Math.abs(keys[k+2-long])+h[0]).toBeLessThan(e[3*rail+2-long])
-    expect(keys[k]).toBe(flush[k])
-    expect(keys[k+2]).toBe(flush[k+2])
-    expect(Math.abs(flush[k+1])+h[1]).toBeCloseTo(e[3*rail+1])
-    expect((keys[k+1]-flush[k+1])*(i < 4 ? -1 : 1)).toBeGreaterThan(.05)
-    if (i < 4) {
-      const upperTip = b[4*rail+1]+keys[k+1]-h[1]
-      const lowerTip = b[4*(rail+2)+1]+keys[k+13]+h[1]
-      expect(upperTip-lowerTip).toBeGreaterThan(.025)
+  const layers = (stroke: number) => pose(0,1,.5,1,16/9,false,stroke).uLayers!.slice()
+  const flush = layers(0), mid = layers(.5), full = layers(1)
+  const { uExtent: e } = pose(0,1,.5,1,16/9)
+  expect(flush).toHaveLength(4*4*4)
+  for (let rail = 2; rail <= 5; ++rail) {
+    const h = e[rail*3+1]
+    for (let j = 0; j < 4; ++j) {
+      const k = 16*(rail-2)+4*j
+      expect(Math.hypot(flush[k],flush[k+2])).toBe(0)
+      expect(flush[k+3]).toBe(h/4)
+      expect(flush[k+1]).toBeCloseTo((2*j-3)*h/4,6)
+      expect(mid[k+1]).toBe(flush[k+1])
+      if (j === 0 || j === 3) expect(full.slice(k,k+4)).toEqual(flush.slice(k,k+4))
+      else expect(Math.abs(full[k+(rail%2)*2])).toBeGreaterThan(.34)
+    }
+    const k = 16*(rail-2)
+    expect(full[k+9]-full[k+5]-h/2).toBeGreaterThan(.12)
+  }
+  expect(layers(0)).toEqual(flush)
+})
+
+test('the middle layers clear both fixed lips before spreading and never cross the opposite rail', () => {
+  const pose = tesseractPose(true)
+  for (let n = 0; n <= 40; ++n) {
+    const { uBody: b, uExtent: e, uLayers } = pose(0,1,.7,1,16/9,false,n/40)
+    const layers = uLayers!
+    for (let rail = 2; rail <= 5; ++rail) {
+      const start = 16*(rail-2), h = e[3*rail+1]
+      for (const j of [1,2]) {
+        const k = start+4*j
+        const travel = layers[k+1]-(2*j-3)*h/4
+        if (Math.abs(travel) > 1e-6) {
+          const axis = 2*(rail%2)
+          expect(Math.abs(layers[k+axis])).toBeGreaterThan(2*e[3*rail+axis])
+        }
+      }
+      expect(layers[start+9]-layers[start+5]).toBeGreaterThanOrEqual(h/2-1e-6)
+      if (rail < 4) {
+        const upper = b[4*rail+1]+layers[start+5]-layers[start+7]
+        const lower = b[4*(rail+2)+1]+layers[start+32+9]+layers[start+32+11]
+        expect(upper-lower).toBeGreaterThan(.09)
+      }
     }
   }
 })

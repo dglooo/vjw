@@ -7,9 +7,9 @@ uniform vec3 uExtent[core+1], uRest[core+1];
 uniform bool uMono;
 uniform float uCutWidth;
 #if TESSERACT == 16
-#define SLIDER_KEYS
+#define MIDCUT
 uniform float uStroke;
-uniform vec3 uKeys[8], uKeyHalf;
+uniform vec4 uLayers[16];
 #endif
 #else
 const int core = 4;
@@ -103,19 +103,18 @@ vec3 extent(int i) {
 }
 
 vec3 surface(vec3 p, vec3 n, int i, float px) {
-#ifdef SLIDER_KEYS
+#ifdef MIDCUT
+  float sliceRim = 10.;
+  bool inside = false;
   if (i > core) {
-    // The square end reflects a cold softbox. A fine turned lip catches
-    // the red underside. The kick moves only the steel.
-    if (((i-core-1) & 2) != 0) { p = p.zyx; n = n.zyx; }
-    vec3 border = uKeyHalf - abs(p) + abs(n);
-    float rim = min(border.x,min(border.y,border.z));
-    vec2 brushed = grain(p.xy*vec2(72.,1200.));
-    float card = falloff((p.x+.45*p.y-.012)*53.);
-    float steel = .085 + abs(n.z)*(.10+.18*card) + .095*brushed.g;
-    float bevel = falloff(rim/(.0014+.38*px));
-    float glint = falloff((rim-.005)/(.002+.42*px));
-    return silver*(steel+.38*bevel) + red*(.48*glint+.15*abs(n.y));
+    // Return to the parent rail's uncut coordinates for all material
+    // samples. Only a newly exposed face or rim changes the finish.
+    int k = i-core-1;
+    float h = uLayers[k].w;
+    sliceRim = h-abs(p.y);
+    p.y += (2.*float(k%4)-3.)*h;
+    i = 2+k/4;
+    inside = abs(p.y) < 3.*h;
   }
 #endif
   vec3 halfSize = extent(i);
@@ -129,9 +128,15 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
     level *= (.22 + .78*falloff((uv.x-uv.y+.65)*1.7));
     level += .3*falloff(edge*16. / (i == core ? 1. : uCutWidth)) + .3*wear.z;
     float bounce = level * (.68*wear.x+.35*wear.y) * (.96+.23*uSpark);
+#ifdef MIDCUT
+    if (inside) bounce = .13 + .78*bounce;
+#endif
     return .018 * silver * wear.x + uOpen * (red * bounce + vec3(.28,.14,.11)*max(0.,bounce-.59));
   }
   vec2 rim = vec2(w,h)-abs(st);
+#ifdef MIDCUT
+  rim.y = mix(rim.y,min(rim.y,sliceRim),smoothstep(.01,.33,uStroke));
+#endif
   float edge = max(0.,min(rim.x, rim.y));
 #ifdef TESSERACT
   vec3 rest = uRest[i];
@@ -235,17 +240,19 @@ void main() {
     vec3 ro = local(origin-uBody[i].xyz,uSpin[i]);
     vec3 rd = local(ray,uSpin[i]);
     vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
-    intersectBox(hit,i,ro,rd,inv,extent(i));
-#ifdef SLIDER_KEYS
-    // A pair shares the parent's ray basis and competes for the same
-    // nearest hit. Skip the extra work entirely between strokes.
+#ifdef MIDCUT
+    // Substitute the four real solids for the parent while the cut opens.
     if (uStroke > 0. && i >= 2 && i <= 5) {
-      int k = 2*(i-2);
-      vec3 size = (i & 1) == 0 ? uKeyHalf : uKeyHalf.zyx;
-      intersectBox(hit,core+1+k,ro-uKeys[k],rd,inv,size);
-      intersectBox(hit,core+2+k,ro-uKeys[k+1],rd,inv,size);
+      vec3 size = extent(i);
+      for (int j = 0; j < 4; ++j) {
+        int k = 4*(i-2)+j;
+        size.y = uLayers[k].w;
+        intersectBox(hit,core+1+k,ro-uLayers[k].xyz,rd,inv,size);
+      }
+      continue;
     }
 #endif
+    intersectBox(hit,i,ro,rd,inv,extent(i));
   }
   float px = hit.t/(uView.y*min(uRes.y,uRes.x*.93));
   vec3 c = hit.id < 0 ? chamber(screen) : surface(hit.point,hit.normal,hit.id,px);

@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Checkpoint** Local master tags six-scarlet (6be84299) and six-midcut. Sent both music clips and Red-Shift-Face.jpg. Технокуб untouched. Next verify the two revised looks on the physical DJ and camera feeds when available. No detector or physics changes.
+- **2026-12-22 Final results** 6be84299 +64e2aab1 gate-midcut lint/types, 1,925 tests and build, controls-midcut, controls-scarlet-fill, show-midcut and show-scarlet-midcut-hold exit 0. No changed Кач mask samples. Red Shift 17/17 kick strokes, p95 7.43 ms. Both looks held through +18 and returned on the breakdown. See RUN.md §18.
+- **2026-12-22 Fill probe** six_capture finished scarlet-controls.mjs for the current text draw, including a separate FILL=1 mask and material check. No fixture changes to the real-audio recording. Lead running it on the final tree.
+- **2026-12-22 Ship Кач and check Red Shift** 6be84299 on local master, film-Atletika-Scarlet sent. black_box 64e2aab1 replaces old end buttons by material from a center slot. controls-midcut passed for all five Black Box presets and Технокуб. Running gate-midcut and show-midcut with the recorded performer.
 - **2026-12-22 Type checks** 70bca5dc +ef8de471 gate-scarlet lint/types, 1,924 tests and build exit 0. controls-scarlet-pose and corrected controls-scarlet-text passed including НИЗКИЕ ЧАСТОТЫ. show-scarlet measured 2,581 frames. Micron 3 @262.85 automatic Return +.186 s, no pulse, red rib modulation after drop without translation, p95 3.55 ms.
 - **2026-12-22 Geometry check** show-midcut-pre1 on isolated cube worktree with m2-437-30 and camera off. Native +.335 s, p95 6.15 ms, no late frames. Reviewed peak-cut.jpg and transition.jpg. Eight graphite layers clear the rails before they separate and keep the center free. Sent observations to black_box.
 - **2026-12-22 Scarlet preview** negative_max ef8de471 locks the style 10 stencil and sets adjustable rib coverage from bass and kick. gate-scarlet under review. controls-scarlet hit a stale harness hook on negative-type. Resumed six_capture on a separate scarlet-controls.mjs for explicit style 10 and custom Cyrillic coverage.
@@ -39,12 +43,15 @@
 - **2026-12-22 Sway** Artist wants side-to-side glyph motion with fine Reese tremor instead of vertical squeezing. negative_max resumed on scene/atletika-sway from 302420b. Preserve Пульс as an alternative. Verify actual reese binding.
 - **2026-12-22 Techno preview** Worktree controls-tech-pre1 0 on port 5226. Inspected 4:3 rest, halfway and full, gave feedback to techno_cube. six_capture extended operator-drop.mjs coverage for 2.4, Techno and Sign. Full sweep to run after integration.
 - **2026-12-22 Scene coverage** tesla resolved the category test at 455115d. Running gate-circuit24. six_capture resumed to distinguish the sustained sign pose from its one-off turn and extend the operator sweep to the four latest presets.
-- **2026-12-22 Playlist integration** 302420b and fa7a1e7 both added to the camera category expectation. Aborted merge before testing and resumed tesla to keep both additions on the worktree.
-- **2026-12-22 Pulse verified** b3bb115 +60b936e gate-kinetic lint, types, 1,915 tests, build, controls-kinetic and show-pulse371 all exit 0. Return +.249 s on Micron 3 @371.08 after 30 s lead. 3.76 ms p95. Eyes absent on drop, opposite red waves continue at +22. Sent Red Shift in smaller MP4.
-- **2026-12-22 2.4 candidate** tesla fa7a1e7 doubles the four upper arcs to eight and adds six descending branches in the same draw. Prior coil, matte, peripheral arcs and timing kept. Gates and recorded camera check pending after Pulse.
-- **2026-12-22 Red Shift verified** 64ed889 +3177a2d gate-redshift lint/types 1,914 tests and build, controls-redshift and show-redshift all 0. Return +.255 s at Micron 2 326.33, 30 s lead. Billed p95 5.76 ms, flash peak 3, GL clean. Inspected 9 transition frames.
 
 ## TAIL
+
+- **2026-12-22 Playlist integration** 302420b and fa7a1e7 both added to the camera category expectation. Aborted merge before testing and resumed tesla to keep both additions on the worktree.
+- **2026-12-22 Pulse verified** b3bb115 +60b936e gate-kinetic lint, types, 1,915 tests, build, controls-kinetic and show-pulse371 all exit 0. Return +.249 s on Micron 3 @371.08 after 30 s lead. 3.76 ms p95. Eyes absent on drop, opposite red waves continue at +22. Sent Red Shift in smaller MP4.
+
+- **2026-12-22 2.4 candidate** tesla fa7a1e7 doubles the four upper arcs to eight and adds six descending branches in the same draw. Prior coil, matte, peripheral arcs and timing kept. Gates and recorded camera check pending after Pulse.
+
+- **2026-12-22 Red Shift verified** 64ed889 +3177a2d gate-redshift lint/types 1,914 tests and build, controls-redshift and show-redshift all 0. Return +.255 s at Micron 2 326.33, 30 s lead. Billed p95 5.76 ms, flash peak 3, GL clean. Inspected 9 transition frames.
 
 - **2026-12-22 Offset control** show-op480-control same 2.3 camera, marker 30 s unchanged. Start audio at 443.89 instead of 450.89. No event at the marker, native event at 37.326 vs 30.352. Sent the extracted logs in Micron2-Test.json and full phone take of original. Trigger timing followed the shifted audio.
 - **2026-12-22 Lightning** tesla resumed at 64ed889 on scene/short-circuit-24 to add primary discharge bundles and a modest increase of downward filaments. Preserve ring, camera, edge, music and 2.3 defaults. negative_max 60b936e adds the photo-to-kinetic Пульс variant and custom text fallback. Worktree focused lettering checks 2/2 passed.

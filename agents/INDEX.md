@@ -3,7 +3,7 @@
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
 - `agents/scene_drop_rule.md` — Artist rule for sustained drop effects and operator checks with 30 seconds of lead-in, 2026-12-22.
-- `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares Технокуб and Red Shift on music, including 17 measured kick strokes, 2026-12-22.
+- `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares the two cubes. §18 covers fixed Кач lettering and the Red Shift center cuts on 17 kicks, 2026-12-22.
 - `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
 - `agents/creative-qa/critique_world_physics.md §4` — Follow-up review of 120c1a1. Bounce and silhouette resolved for review. Minor dark edges remain. 2026-12-21.
 - `scratchpad/world-physics/RUN.md` — Isolated S3 results, branch, run commands, capture sources, two variants and limits. 2026-12-21.
