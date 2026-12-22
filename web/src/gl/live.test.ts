@@ -9,7 +9,7 @@ import type { SceneDoc } from '../doc'
 import type { FrameInput } from '../frame'
 import type { Target } from './engine'
 import { beatClock, motion, Pattern } from '../scenes/liveMotion'
-import { liveMasks, wall } from '../scenes/stageMask'
+import { masks, stageMask } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
 import { docs, flashOnsets, live, manualDrop, tile } from './live'
 import type { ProgramClip } from '../programFrame'
@@ -79,22 +79,20 @@ test('P-CL1: an owner claims the OR of its bindings; a rebind claims the new bit
 })
 
 test('LC-T1 a pin stops only geometry. A longer dwell keeps both glances and print on the authored clock', () => {
-  const a = slitGazeMotion(), b = slitGazeMotion(), m = liveMasks()
+  const a = slitGazeMotion(), b = slitGazeMotion()
   let different = 0
   const looks = new Set<number>()
   for (let i = 0; i < 320; i++) {
     const normal = a(.05, 120, 0), slow = b(.05, 120, 0, .05, 2)
     if (slow.mask !== normal.mask) different++
     expect([slow.look, slow.macro, slow.print]).toEqual([normal.look, normal.macro, normal.print])
-    m.step(.05, i * .05, [], 'Scene', 0, false)
-    m.begin('duo')
-    const shutter = m.draw({ ...wall(1 - slow.open), kind: 'gaze', shape: slow.mask as 'bars' | 'fine' | 'chevron' })
-    expect(m.end()).toBeUndefined()
-    m.present('duo', null, 0)
-    if (!i) m.toggle()
-    expect(shutter).toEqual(m.hold)
+    stageMask.step(.05, 120, 0, i * .05, [], { mask: i ? 'Off' : 'Grid' })
+    if (!i) masks.toggle()
+    expect(masks.frame).toMatchObject({ shape: 'grid', opacity: 1 })
     looks.add(slow.look)
   }
+  masks.release()
+  stageMask.step(0, 0, 0, 0, [])
   expect(different).toBeGreaterThan(100)
   expect(looks.has(-1) && looks.has(1)).toBe(true)
 })

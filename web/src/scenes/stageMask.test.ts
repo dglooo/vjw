@@ -2,9 +2,11 @@ import { afterEach, expect, test } from 'vitest'
 import { ZERO_SYNC } from '../audio/sync'
 import { createDirector } from '../director'
 import { flashGate } from '../gl/post'
-import { liveMasks, slitPatterns, stageMask as mask, wall, type MaskFrame } from './stageMask'
+import { masks, slitPatterns, stageMask as mask } from './stageMask'
 
 afterEach(() => {
+  masks.seconds = 0
+  masks.release()
   mask.mode = 'Scene'
   for (let i = 0; i < 22; i++) mask.step(.05, 120, 0, i, [])
 })
@@ -69,169 +71,173 @@ test('T6 only a simultaneous Auto opening shares its geometry onset', () => {
   expect(times).toEqual([2, 2.1, 2.2])
 })
 
-test('T8 repeated retargets, stand-in and rearm use the latest default and never spend a fourth onset', () => {
-  const times: number[] = []
-  const d = createDirector(['a'])
+test('GM1 T8 manual, pin and Open survive rearm and cuts. Release follows the live program', () => {
+  const d = createDirector(['a', 'b'])
   const frame = (t: number) => {
     d.update(t, ZERO_SYNC)
     const c = d.cue()
-    mask.step(.05, 120, 0, t, times, c?.suspended ? undefined : c?.of)
-    expect(times.length).toBeLessThanOrEqual(3)
+    mask.step(.05, 120, 0, t, [], c?.suspended ? undefined : c?.of)
     return mask.mode
   }
-  mask.mode = 'Vertical'
+  mask.mode = 'Grid'
   d.arm([{ scene: 'a', bars: 'hold', mask: 'Off' }])
-  expect(frame(0)).toBe('Off')
-  mask.mode = 'Fine slits'
+  expect(frame(0)).toBe('Grid')
   d.setHold(true)
-  expect(frame(.05)).toBe('Off')
-  d.arm([{ scene: 'a', bars: 'hold', mask: 'Scene' }])
-  expect(frame(.1)).toBe('Scene')
-  d.cut('a')
-  expect(frame(.2)).toBe('Fine slits')
+  d.cut('b')
+  expect(frame(.1)).toBe('Grid')
+  masks.toggle()
   d.arm([{ scene: 'a', bars: 'hold', mask: 'Vertical' }])
-  expect(frame(.3)).toBe('Fine slits')
-  d.next()
-  expect(frame(.4)).toBe('Fine slits')
-  d.arm(null)
+  expect(frame(.2)).toBe('Grid')
+  expect(d.cue()?.suspended).toBe(true)
+  expect(masks.hold).toMatchObject({ shape: 'grid', opacity: 1 })
+  masks.select()
+  expect(masks.pinned).toBe(false)
+  expect(frame(.3)).toBe('Off')
+  d.arm([{ scene: 'b', bars: 'hold', mask: 'Fine slits' }])
+  d.next() // a hand cut suspends the program until a real cue entry
+  expect(frame(.4)).toBe('Off')
+  expect(d.cue()?.suspended).toBe(false)
+  masks.release()
   expect(frame(.5)).toBe('Fine slits')
-  expect(times).toEqual([0, .1, .2])
-  mask.mode = 'Scene' // cancellation restored manual control despite a full budget
-  expect(frame(.6)).toBe('Scene')
+  d.arm([{ scene: 'b', bars: 'hold', mask: 'Scene' }])
+  frame(.6)
+  expect(masks.frame.opacity).toBe(0)
+  d.arm(null)
+  frame(.7)
+  expect(masks.frame.opacity).toBe(0)
 })
 
-const fine: MaskFrame = { kind: 'gaze', shape: 'fine', gap: .37, opacity: .8 }
-const branch = (m: ReturnType<typeof liveMasks>, id: string, frame?: MaskFrame, paid = false) => {
-  m.begin(id)
-  const native = frame && m.draw(frame, paid)
-  const replacement = m.end()
-  return { native, replacement }
-}
-
-test('LC-T1 pin chooses the displayed branch, persists through Clean, and uses just one shutter', () => {
-  for (const mix of [.01, .5]) {
-    const m = liveMasks()
-    const incoming = wall(.61)
-    m.step(.05, 1, [], 'Scene', 0, false)
-    branch(m, 'gaze', fine)
-    branch(m, 'acid', incoming)
-    m.present('gaze', 'acid', mix)
-    m.draw(wall(.2)) // a draw outside a presented branch cannot change the winner
-    m.toggle()
-    expect(m.hold).toEqual(mix < .5 ? fine : incoming)
-    m.step(.05, 2, [], 'Vertical', 1, false)
-    expect(m.stage.opacity).toBe(0)
-    expect(branch(m, 'clean').replacement).toEqual(m.hold)
-    for (const [id, frame] of [['gaze', fine], ['acid', incoming]] as const) {
-      const { native, replacement } = branch(m, id, frame)
-      expect(replacement ?? native).toEqual(m.hold)
-      if (replacement) expect(native?.opacity).toBe(0)
-    }
+test('GM1 LC-T1 pin keeps partial rhythmic geometry or open. A selector change replaces it', () => {
+  masks.toggle()
+  mask.step(.05, 120, 1, 0, [], { mask: 'Grid' })
+  expect(masks.frame.opacity).toBe(0)
+  mask.mode = 'Chevron Auto'
+  mask.step(.05, 120, 1, 1, [], { mask: 'Grid' })
+  expect(masks.pinned).toBe(false)
+  const partial = masks.frame
+  expect(partial.opacity).toBeGreaterThan(0)
+  expect(partial.opacity).toBeLessThan(1)
+  masks.toggle()
+  const times: number[] = []
+  for (let i = 0; i < 50; i++) {
+    mask.step(.05, 120, i % 2, 1 + i * .05, times, { mask: 'Off', stageFx: 'vignette' })
+    expect(masks.frame).toEqual(partial)
   }
+  expect(mask.weights).toEqual([0, 1])
+  expect(times).toEqual([])
+  masks.release()
+  mask.step(.05, 120, 0, 4, times, { mask: 'Vertical' })
+  expect(masks.frame).toMatchObject({ shape: 'bars', opacity: 1 })
 })
 
-test('LC-T1 an open introduction remains open, a sole shot wins, visible stage has priority', () => {
-  const m = liveMasks()
-  m.step(.05, 1, [], 'Scene', 0, false)
-  branch(m, 'clean')
-  m.present('clean', null, 0)
-  m.toggle()
-  expect(m.hold?.opacity).toBe(0)
-  expect(branch(m, 'clean').replacement).toBeUndefined()
-  const b = liveMasks()
-  b.step(.05, 1, [], 'Scene', 0, false)
-  branch(b, 'only', fine)
-  b.present('only', 'missing', .99)
-  expect(b.frame).toEqual(fine)
-  b.step(.05, 2, [], 'Vertical', 1, true)
-  branch(b, 'only', fine)
-  for (let i = 0; i < 11; i++) {
-    b.step(.05, 2 + i * .05, [], 'Vertical', 1, false)
-    branch(b, 'only', fine)
-  }
-  b.present('only', null, 0)
-  b.toggle()
-  expect(b.hold).toMatchObject({ shape: 'bars', kind: 'stage', opacity: 1 })
-})
-
-test('LC-T2/10 blocked opening waits through 11, swaps through clear and releases to the current cue', () => {
-  const m = liveMasks()
-  const budget = [10, 10, 10]
-  m.seconds = .2
-  function frame(now: number) {
-    m.step(.05, now, budget, 'Vertical', 1, false)
-    branch(m, 'a')
-    m.present('a', null, 0)
-    return m.frame
-  }
-  expect(frame(10).shape).toBe('bars')
-  m.select('fine')
-  expect(frame(10.1).opacity).toBe(1)
-  m.select('chevron')
-  expect(frame(11).opacity).toBe(1)
-  expect(m.pending).toBe(true)
-  const frames = Array.from({ length: 8 }, (_, i) => frame(11.01 + .05 * i))
-  expect(frames[0].opacity).toBeCloseTo(.84375)
-  expect(frames[3].opacity).toBe(0)
-  expect(frames[7]).toMatchObject({ shape: 'chevron', opacity: 1 })
-  expect(budget).toEqual([11.01])
-  m.select('fine')
-  frame(11.5)
-  m.release()
-  for (let i = 0; i < 9; i++) frame(11.55 + i * .05)
-  expect(m.frame).toMatchObject({ shape: 'bars', opacity: 1 })
-  expect(m.pending).toBe(false)
-})
-
-test('LC-T1 a later scene enters at authored strength after a completed release', () => {
-  const m = liveMasks()
-  m.step(.05, 0, [], 'Scene', 0, false)
-  branch(m, 'clean')
-  m.present('clean', null, 0)
-  m.toggle()
-  m.release()
-  m.step(.05, 1, [], 'Scene', 0, false)
-  branch(m, 'clean')
-  m.present('clean', null, 0)
-  expect(m.pending).toBe(false)
-  expect(branch(m, 'next', fine).native).toEqual(fine)
-})
-
-test('SB-T11 Grid holds at a full budget and reports a pending return until admission', () => {
-  const budget = [0, .1]
-  mask.step(.05, 120, 0, .2, budget, { mask: 'Grid' })
-  expect(mask.mode).toBe('Grid')
-  expect(mask.pattern).toBe(slitPatterns.grid)
-  expect(mask.pending).toBe(false)
-  mask.step(.05, 120, 0, 1, budget, { mask: 'Off' })
+test('GM2 SB-T11 latest manual swap waits on the shared gate. Cancellation spends nothing', () => {
+  const budget = [10, 10]
+  mask.step(.05, 120, 0, 10, budget, { mask: 'Grid' })
+  expect(budget).toEqual([10, 10, 10])
+  masks.select()
+  mask.step(.05, 120, 0, 10.1, budget)
   expect(mask.requested).toBe('Off')
-  expect(mask.mode).toBe('Grid')
   expect(mask.pending).toBe(true)
-  expect(budget).toEqual([0, .1, .2])
-  mask.step(.05, 120, 0, 1.01, budget, { mask: 'Off' })
-  expect(mask.mode).toBe('Off')
+  expect(mask.mode).toBe('Grid')
+  masks.select('grid')
+  mask.step(.05, 120, 0, 10.2, budget)
   expect(mask.pending).toBe(false)
-  expect(budget).toEqual([.1, .2, 1.01])
+  mask.mode = 'Fine slits'
+  mask.step(.05, 120, 0, 11, budget)
+  expect(mask.mode).toBe('Grid')
+  expect(mask.requested).toBe('Fine slits')
+  expect(mask.pending).toBe(true)
+  masks.select('bars')
+  mask.step(.05, 120, 0, 11.001, budget, { mask: 'Grid' })
+  expect(mask.mode).toBe('Vertical')
+  expect(mask.pending).toBe(false)
+  expect(budget).toEqual([11.001])
 })
 
-test('SB-T4 a pinned Grid survives the Photo cut and clears before the vertical shutter', () => {
-  const m = liveMasks()
-  const budget: number[] = []
-  function frame(i: number, mode: 'Grid' | 'Vertical' | 'Off') {
-    m.step(.05, i * .05, budget, mode, Number(mode !== 'Off'), false)
-    branch(m, 'portrait')
-    m.present('portrait', null, 0)
-    return m.frame
+test('GM2 GM3 LC-T2/10 retargets at black, spends once at first light and reverses in place', () => {
+  const budget = [10, 10, 10]
+  const frame = (now: number, dt = .05) => {
+    mask.step(dt, 120, 0, now, budget, { mask: 'Grid' })
+    return mask.black
   }
-  expect(frame(0, 'Grid')).toMatchObject({ kind: 'stage', shape: 'grid', opacity: 1 })
-  m.toggle()
-  expect(frame(1, 'Off')).toMatchObject({ kind: 'stage', shape: 'grid', opacity: 1 })
-  m.seconds = .2
-  m.release()
-  const frames = Array.from({ length: 8 }, (_, i) => frame(i + 2, 'Vertical'))
-  expect(frames[0].shape).toBe('grid')
-  expect(frames[3].opacity).toBe(0)
-  expect(frames[7]).toMatchObject({ kind: 'stage', shape: 'bars', opacity: 1 })
-  expect(m.pending).toBe(false)
-  expect(budget).toEqual([.1])
+  masks.select('grid')
+  expect(frame(10)).toBe(0)
+  masks.seconds = .2
+  masks.select('bars')
+  const first = frame(10.05)
+  expect(first).toBeGreaterThan(0)
+  expect(first).toBeLessThan(1)
+  expect(mask.mode).toBe('Grid')
+  masks.select('fine')
+  expect(frame(10.1)).toBeCloseTo(.5)
+  masks.select('fine')
+  frame(10.15)
+  expect(frame(10.2)).toBe(1)
+  expect(mask.mode).toBe('Fine slits')
+  expect(mask.pending).toBe(true)
+  masks.select()
+  expect(frame(11)).toBe(1)
+  expect(mask.requested).toBe('Off')
+  expect(budget).toEqual([10, 10, 10])
+  expect(frame(11.001)).toBeCloseTo(1 - first)
+  expect(mask.mode).toBe('Off')
+  expect(masks.frame.opacity).toBe(0)
+  expect(frame(11.05)).toBeCloseTo(.5)
+  masks.select('chevron')
+  expect(frame(11.1)).toBeCloseTo(1 - first)
+  expect(mask.mode).toBe('Off')
+  expect(frame(11.15)).toBe(1)
+  expect(mask.mode).toBe('Chevron On')
+  expect(budget).toEqual([11.001])
+  masks.toggle()
+  expect(frame(11.2, 3)).toBe(0)
+  expect(mask.mode).toBe('Chevron On')
+  expect(mask.pending).toBe(false)
+  expect(budget).toEqual([11.001, 11.2])
+})
+
+test('GM3 SB-T4 direct swaps in one draw, large deltas cannot skip black, pin cancels a pending change', () => {
+  const budget: number[] = []
+  masks.select('grid')
+  mask.step(.01, 120, 0, 0, budget)
+  masks.select('fine')
+  mask.step(.01, 120, 0, .01, budget)
+  expect(masks.frame).toMatchObject({ shape: 'fine', opacity: 1 })
+  expect(mask.black).toBe(0)
+  expect(budget).toEqual([.01])
+  masks.seconds = .2
+  masks.select()
+  mask.step(2, 120, 0, 2, budget)
+  expect(mask.black).toBe(1)
+  expect(mask.mode).toBe('Off')
+  expect(budget).toEqual([.01])
+  mask.step(2, 120, 0, 4, budget)
+  expect(mask.black).toBe(0)
+  expect(budget).toEqual([4])
+  masks.select('bars')
+  mask.step(.1, 120, 0, 4.1, budget)
+  expect(mask.black).toBeCloseTo(.5)
+  masks.toggle()
+  mask.step(.1, 120, 0, 4.2, budget)
+  expect(mask.black).toBe(0)
+  expect(masks.frame.opacity).toBe(0)
+  expect(mask.pending).toBe(false)
+  expect(budget).toEqual([4, 4.2])
+})
+
+test('GM2 a pin stops an Auto opening. Resuming the same mode needs fresh admission', () => {
+  const budget = [10, 10]
+  mask.mode = 'Chevron Auto'
+  mask.step(.05, 120, 1, 10, budget)
+  const partial = masks.frame
+  expect(partial.opacity).toBeCloseTo(.8)
+  masks.toggle()
+  mask.step(.05, 120, 0, 10.2, budget)
+  masks.release()
+  const cue = { mask: 'Chevron Auto' } as const
+  mask.step(.05, 120, 0, 11, budget, cue)
+  expect(masks.frame).toEqual(partial)
+  mask.step(.05, 120, 0, 11.001, budget, cue)
+  expect(masks.frame.opacity).toBeLessThan(partial.opacity)
+  expect(budget).toEqual([11.001])
 })

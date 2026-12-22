@@ -552,7 +552,7 @@ function MaskControls() {
       <label>Авто вне команд сета
         <select value={stageMask.manual} onChange={e => {
           const mode = maskModes.find(m => m === e.target.value)
-          if (mode) { stageMask.mode = mode; masks.release(); refresh() }
+          if (mode) { stageMask.mode = mode; refresh() }
           e.currentTarget.blur()
         }}>
           {maskModes.map(m => <option key={m} value={m}>{maskModeName[m]}</option>)}
