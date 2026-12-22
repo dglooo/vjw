@@ -57,18 +57,23 @@ void main() {
     // folds away from the moving fork, with the weave attached to the mesh.
     float y = mix(-60.,1080.,grid.y), d = -17.+grid.x*1140.;
     float ref = y-advance*smoothstep(-5.,bend,y);
-    vec2 p = vec2(edge(bend-y,angle)+d,y);
     vec2 source = vec2(edge(605.-ref,.865)+d,ref);
     art = atlas(source,side);
     vec3 ridge = textureLod(uStudy,art,3.7).rgb;
     float relief = min(1.,3.6*ridge.g+.74*ridge.r);
-    float r = length(vec2(d+24.,y-uSlider));
-    float amp = smoothstep(0.,138.,d)*exp2(-.00125*r);
+    vec2 radial = vec2(d+24.,y-uSlider);
+    float r = length(radial);
+    float amp = smoothstep(0.,192.,d)*exp2(-.00125*r);
     float wave = amp*(5.+11.*uOpen+11.*uBass+23.*uKick)*sin(.036*r-11.*uTime+.9*side+.003*y);
     float ripple = amp*uOpen*(39.*uBass+49.*uKick)*sin(.021*r-4.71*uPhase+.65*side);
-    p += vec2(.24*wave+.51*ripple, .52*wave+.83*ripple+amp*7.*sin(3.1*uTime+.009*d));
-    wave += .7*ripple;
-    world = vec3(side*p.x,p.y,-40.+relief*30.+wave*.76);
+    // Advect along the wavefront at fixed radius. Pushing rows across the
+    // front makes adjacent crests overtake each other on a strong kick.
+    float shift = .56*wave+.95*ripple+amp*7.*sin(3.1*uTime+.009*d);
+    vec2 q = turn(82.*tanh(shift/82.)/r)*radial;
+    float py = uSlider+q.y;
+    float px = edge(bend-py,angle)+q.x-24.;
+    float height = -40.+relief*22.+32.*tanh((wave+.7*ripple)*.02);
+    world = vec3(side*px,py,height);
     local = vec2(d,relief);
   } else if (uMesh == 1) {
     float s = mix(-580.,1750.,grid.y);
