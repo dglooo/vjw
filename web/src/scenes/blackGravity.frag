@@ -67,12 +67,21 @@ vec3 liveCast() {
   // in dark hair without lifting the black point on a bright shirt.
   float l = guide(uv);
   vec2 crown = (vStage-vec2(836.,355.))/vec2(184.,254.);
-  vec2 curve = .37*crown*inversesqrt(1.+.35*dot(crown,crown));
-  vec2 relief = (1.37*slope+1.68*broad)*inversesqrt(.13+l);
-  vec3 n = normalize(vec3(curve-relief-edge+(.043+.044*uFlow)*ripple,1.));
+  vec2 curve = .55*crown*inversesqrt(1.+.46*dot(crown,crown));
+  vec2 relief = (.92*slope+1.18*broad)*inversesqrt(.16+l);
+  // Thin runs of oil deflect the strip lights. The crest travels down the
+  // surface, bending around the performer's features without moving the image.
+  vec2 p = vStage-vec2(836.,610.);
+  float run = .025*p.y-2.1*uTime+.056*p.x;
+  float track = .058*p.x+.71*sin(.032*p.x+.008*p.y)+.16*relief.x;
+  float across = sin(track+.11*sin(run));
+  float ridge = exp2(-49.*across*across)*(.54+.46*cos(run));
+  vec2 film = ridge*vec2(5.9*across*cos(track),.084*sin(run));
+  vec3 n = normalize(vec3(curve-relief-edge+(.043+.044*uFlow)*ripple+film,1.));
   float rim = smoothstep(.09,.88,length(edge));
   float fringe = box(vec3((length(edge)-.74)*4.6,0.,0.));
-  float oil = .014+.155*sqrt(l)+.23*l*l+.92*studio(n)+.135*rim+.48*fringe;
+  float oil = .012+.105*sqrt(l)+.24*l*l+.84*studio(n)+.105*rim+.36*fringe;
+  oil += .065*(1.-n.z)+.16*ridge;
   return mix(vec3(1.),oil*vec3(.965,.977,1.),mask);
 }
 

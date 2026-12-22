@@ -1,7 +1,7 @@
 // ЧЁРНАЯ ГРАВИТАЦИЯ · VeeJay Wizard. Original oil portrait.
 // The hanging threads are separate surfaces, including in the camera mode.
 import { createTexture, setUniforms } from 'twgl.js'
-import { cam } from '../camera/camera'
+import { cam, camGate, clipStatus } from '../camera/camera'
 import * as users from '../camera/users'
 import { program } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
@@ -23,7 +23,7 @@ export const blackGravity: NativeDef = {
   tags: ['gravity', 'oil', 'camera', 'mono', '3d'], credit: 'VeeJay Wizard',
   bind: membraneBind, flash: ['drop'],
   inputs: [
-    { name: 'camera', label: 'Фигура с камеры', type: 'float', min: 0, max: 1, default: 0, bindable: false },
+    { name: 'camera', label: 'Фигура с камеры', type: 'float', min: 0, max: 1, default: 1, bindable: false },
     { name: 'threads', label: 'Толщина нитей', type: 'float', min: 0, max: 1.6, default: 1 },
     { name: 'rate', label: 'Скорость течения', type: 'float', min: .25, max: 2, default: 1 },
     { ...weakHold, label: 'Слабых долей до спада', bindable: false },
@@ -57,7 +57,9 @@ export const blackGravity: NativeDef = {
           release()
           release = undefined
         }
-        const aspect = enabled && !cam.error && cam.w && cam.h ? cam.w / cam.h * (cam.xf[0] < 0 ? -1 : 1) : 0
+        // Raw stats arrive before the gated matte has enough coverage to replace the portrait.
+        const ready = enabled && !cam.error && camGate.area >= .5 * cam.stats.area && clipStatus().videoReady
+        const aspect = ready && cam.w && cam.h ? cam.w / cam.h * (cam.xf[0] < 0 ? -1 : 1) : 0
         const live = camera(cam.stats, aspect, +v.camera, music.dt)
         const keep = glState(gl, state)
         gl.bindVertexArray(null)
