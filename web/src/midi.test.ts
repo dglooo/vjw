@@ -185,9 +185,30 @@ test('T-RK5: each of the 8 reaction codes is in KEYS, kept by mappingsOf, and a 
   expect(calls.key).toEqual(codes)
 })
 
-test('T-RK5b: the lead label is exactly "lead (mids + highs) on/off"; KEYS holds 19 entries (11 + 8)', () => {
+test('MD1: learn a drop on note 36, then reload and fire once on note-on', async () => {
+  const { midi, kept, calls } = rig()
+  const { a, send } = access('Pads')
+  await midi.start(async () => a)
+  midi.setLearn(true)
+  const target = { kind: 'key', code: 'KeyD' } as const
+  midi.arm(target)
+  send(0, 0xb0, 36, 100)
+  send(0, 0x90, 36, 100)
+  expect(calls.key).toEqual([])
+  expect(kept.v).toEqual([{ ctl: PAD36, target }])
+  expect(KEYS.KeyD).toBe('Дроп сцены · D (В)')
+  const next = rig(kept.v)
+  await next.midi.start(async () => a)
+  send(0, 0x90, 36, 100)
+  send(0, 0x80, 36, 100)
+  send(0, 0x90, 36, 0)
+  send(0, 0xb0, 36, 100)
+  expect(next.calls.key).toEqual(['KeyD'])
+})
+
+test('T-RK5b: the lead label is exactly "lead (mids + highs) on/off"; KEYS holds 20 entries (11 + 8 + drop)', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(19)
+  expect(Object.keys(KEYS)).toHaveLength(20)
 })
 
 test("T-DOC1: the 8 labels of the learn list equal the plan's list exactly", () => {

@@ -11,7 +11,7 @@ import type { Target } from './engine'
 import { beatClock, motion, Pattern } from '../scenes/liveMotion'
 import { liveMasks, wall } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
-import { docs, flashOnsets, live, tile } from './live'
+import { docs, flashOnsets, live, manualDrop, tile } from './live'
 import type { ProgramClip } from '../programFrame'
 import type { NativeDef } from './scene'
 import type { Value } from '../fx/types'
@@ -202,17 +202,18 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
   const image = globalThis.Image
   globalThis.Image = class { complete = true; naturalWidth = 1 } as unknown as typeof Image
   catalog.set(slitVisionII.id, slitVisionII)
-  const ids = ['u:out', 'u:in', 'u:replacement', 'u:muted', 'u:ordinary']
+  const ids = ['u:out', 'u:in', 'u:replacement', 'u:muted', 'u:ordinary', 'u:hand']
   const scenes = ids.map(id => {
     const gen = { ref: slitVisionII.id, bind: { drop: b('drop') } }
     docs.set(id, { v: 1, id, name: id, star: false, layers: [{ gen, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] })
     return live(id)
   })
+  const preview = tile(scenes[5].doc, 8, 8)
   const draw = (index: number, time: number, drop: number, dropTarget?: string | null) => {
     R.u.length = 0
-    const scene = scenes[index]
+    const scene = index === -1 ? preview : scenes[index]
     const f = { time, dt: 1 / 60, onsets: [], sync: { bpm: 120, beat: time * 2 }, audioNow: time, dropTarget } as unknown as FrameInput
-    scene.render(f, { drop }, { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+    scene.render(Object.freeze(f), Object.freeze({ drop }), { attachments: [{}], width: 8, height: 8 } as unknown as Target)
     const phase = R.u.find(u => 'uPhoto' in u)?.uPhase as number[]
     return [scene.read({ layer: 0, node: 'gen' }, 'drop'), phase[1]]
   }
@@ -227,11 +228,98 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
     expect(draw(1, 9, .6, null)[1]).toBe(16)
     expect(draw(1, 9.1, .55, null)[1]).toBe(16)
     expect(draw(4, 1.7, .28)).toEqual([.28, 0]) // ordinary remains level-driven
+
+    // MD2: a gesture reaches the incoming raw Phaser and bound input together, even without a trial permit.
+    const id = ids[5]
+    manualDrop.press(id, 10000)
+    manualDrop.frame(id, 10, { mute: [], sens: {} }, 10033)
+    expect(draw(-1, 10, 0, null)).toEqual([0, 16])
+    expect(draw(0, 10, 0, null)).toEqual([0, 16])
+    expect(draw(5, 10, 0, null)).toEqual([1, 0])
+    expect(draw(5, 10.5, 0, null)).toEqual([0, 1])
+    expect(draw(5, 11, .8, id)).toEqual([0, 2])
+    expect(draw(5, 18, .8)).toEqual([0, 16]) // held duplicate stays spent
+    expect(draw(5, 18.1, 0)).toEqual([0, 16])
+    expect(draw(5, 18.2, .8)).toEqual([.8, 0])
   } finally {
+    preview.dispose()
     for (const scene of scenes) scene.dispose()
     for (const id of ids) docs.delete(id)
     catalog.delete(slitVisionII.id)
     globalThis.Image = image
+  }
+})
+
+test('MD2–3: one direct drop, shared budget, no retry on veto or release, Off leaves other controls idle', () => {
+  const ref = 't/manual', id = 'u:manual'
+  const def = { ...catalog.get('t/gate')!, id: ref, flash: ['surge'],
+    inputs: ['surge', 'body'].map(name => ({ name, type: 'float' as const, default: 0 })) }
+  const gen = { ref, bind: { surge: { ...b('drop'), release: .1 }, body: b('bass') } }
+  const doc: SceneDoc = { v: 1, id, name: id, star: false,
+    layers: [{ gen, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] }
+  catalog.set(ref, def)
+  docs.set(id, doc)
+  const scene = live(id)
+  const previous = flashOnsets.splice(0)
+  const controls = { mute: [] as string[], sens: { drop: .8 } }
+  const draw = (time: number, drop = 0, dropTarget?: string | null) => {
+    manualDrop.frame(id, time, controls, time * 1000)
+    const f = { time, dt: 1 / 30, onsets: [], dropTarget } as unknown as FrameInput
+    scene.render(f, Object.freeze({ drop, bass: .7 }), { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+    return ['surge', 'body'].map(name => scene.read({ layer: 0, node: 'gen' }, name))
+  }
+  try {
+    manualDrop.press('u:previous', 0)
+    expect(draw(.01)).toEqual([0, .7])
+    manualDrop.press(id, 100)
+    expect(draw(.351)[0]).toBe(0) // stale
+    manualDrop.press(id, 400)
+    manualDrop.cancel()
+    expect(draw(.41)[0]).toBe(0)
+    expect(draw(.9, .3, id)[0]).toBe(0) // a trial permit below the flash threshold
+    manualDrop.press(id, 975)
+    manualDrop.press(id, 980)
+    expect(draw(1, .25, null)[0]).toBe(.8)
+    expect(draw(1.04)[0]).toBeCloseTo(.8 * Math.exp(-1 / 3))
+    for (let i = 1; i < 20; i++) {
+      manualDrop.press(id, 990 + 100 * i)
+      expect(draw(1 + i / 10, i >= 10 ? .8 : 0)[0]).toBeLessThan(.5)
+    }
+    expect(flashOnsets).toEqual([1])
+    manualDrop.press(id, 2999)
+    expect(draw(3, .8, id)[0]).toBe(.8) // coincident auto and manual
+    expect(flashOnsets).toEqual([3])
+    analysis.off = true
+    expect(draw(4)).toEqual([0, 0])
+    controls.mute = ['drop']
+    manualDrop.press(id, 5000)
+    expect(draw(5)).toEqual([0, 0])
+    controls.mute = []
+    expect(draw(5.1)).toEqual([0, 0])
+    controls.sens.drop = 0
+    manualDrop.press(id, 5200)
+    expect(draw(5.2)).toEqual([0, 0])
+    controls.sens.drop = 1
+    flashOnsets.splice(0, 1, 5.1, 5.2, 5.3)
+    manualDrop.press(id, 5400)
+    expect(draw(5.4)).toEqual([0, 0])
+    expect(flashOnsets).toEqual([5.1, 5.2, 5.3])
+    expect(draw(7)).toEqual([0, 0])
+    manualDrop.press(id, 8000)
+    expect(draw(8)).toEqual([1, 0])
+    expect(flashOnsets).toEqual([8])
+    expect(draw(8.1)).toEqual([0, 0])
+    manualDrop.press(id, 10000)
+    expect(draw(10)).toEqual([1, 0])
+    analysis.off = false
+    expect(draw(10.03)).toEqual([0, .7])
+    expect(flashOnsets).toEqual([10])
+  } finally {
+    analysis.off = false
+    flashOnsets.splice(0, flashOnsets.length, ...previous)
+    scene.dispose()
+    docs.delete(id)
+    catalog.delete(ref)
   }
 })
 
