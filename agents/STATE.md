@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Session close · 01 + 03** Master integrates b831690f over 2d4a6935. gate-stereo passed lint, types, 1,954 tests and build. 4:3 controls and both 16:9 modes checked. Sent Silk-Web.mp4, Stereo.mp4 and Stereo-Camera.mp4. On matched Micron 2 drops both stayed open through +18 s and eased out at +20.4–20.6 s. Right lens averaged 2.02 beats. See scratchpad/breaks-dec22/RUN.md §§1–4. Dev localhost:5173 HTTP 200, both IDs present. No push. Next get artist feedback and check a physical camera when connected.
+- **2026-12-22 Preview observer ready** breaks_probe handed off .claude/worktrees/breaks-probe/scratchpad/breaks-motion.mjs with per-frame poses, right-lens source age, intro frames and no pulse injection. No product changes. Lead running playback checks.
+- **2026-12-22 СТЕРЕО rebased** stereo_lenses b831690f on 2d4a6935 preserves both scene registrations. Lead runs final gates and checks camera timing next. Sent the checked 27 s Silk-Web.mp4 with the stock Micron 2 trigger at 4.33 s into the excerpt.
+- **2026-12-22 Catalog integration** 2d4a6935 contains ПАУТИНА, local dnb-silk-web. Same stereo_lenses coder reopened to replay 2246ed52 on this commit and preserve both catalog entries. Lead retains all checks.
 - **2026-12-22 ПАУТИНА integrated** 4d058286 + a0d560da. gate-silk, controls-silk and silk-wide exited 0. Stock trigger +0.331 s with Micron 2 at 480.89 s. Spider remained forward at +18 s and retreated by +22 s. No GL errors. Next integrate СТЕРЕО, verify both with telemetry, deliver the clips.
 - **2026-12-22 Clip checks** breaks_probe dispatched on capture/breaks-probe for a scratch observer of both reveals and captured source time in the right lens. Lead runs the previews and checks. gate-silk passed 1,950 tests on the merge tree. Final 4:3 controls passed on both scenes.
 - **2026-12-22 СТЕРЕО handoff** stereo_lenses 2246ed52 ready for rebase after silk-web. Original art, two-beat GPU camera delay and musicTail. Lead camera playback on 137d0bc9 exited 0, warm p95 3.54 ms, no late frames or GL errors.
@@ -39,12 +43,16 @@
 - **2026-12-22 A04** Created original A04-black-gravity.png of an inverted liquid obsidian figure, white void and tiny performer. Use original texture only. Selected subject differs from the wild creature and earlier cube studies.
 - **2026-12-22 Probe handoff** roots_probes finished the isolated, ignored roots-drop.mjs. Now measuring bound and raw music against each rendered uniform. Master 9bc55b2f tagged techno-membrane, Membrane-Live delivered. Gate-roots passed 1,932 tests on 9bc55b2f plus a644fffd.
 - **2026-12-22 Artist selection** Confirmed A04 Чёрная гравитация and A01 Стена глаз for two independent scenes, with details comparable to the reference. Original assets and live camera features. No other Anyma references selected. Build alongside earlier selections as slots open.
-- **2026-12-22 МЕМБРАНА** e3828c67 + f3d2d33d, gate-membrane, controls-membrane and membrane-371 all exit 0. 1,928 tests. Automatic Live Return +.249 s on Micron 3 371.08 with camera playback and no manual pulse. See scratchpad/roots-dec22/RUN.md §2.
-- **2026-12-22 Telemetry** roots_probes dispatched on capture/roots-probes to adapt the local recorder for observed kick, bass, diaphragm, pose and drop state. Lead runs the single-scene playbacks. At Micron 3 262.85 s the video camera trial did not produce a Return on its first pass.
-- **2026-12-22 Orbit** reverse_orbit dispatched on scene/reverse-orbit, base e3828c67. Build folded night city around a dark horizon, real geometry and looping street dive per study 04.
-- **2026-12-22 Hand-offs** membrane_live 4ff5d327 and f3d2d33d implement cloth relief, optional head tracking, improved reflections and held bass waves. roots_live a644fffd implements six blooming flowers, kick throw and additive bass on one cone. Final branches need gates and music checks.
 
 ## TAIL
+
+- **2026-12-22 МЕМБРАНА** e3828c67 + f3d2d33d, gate-membrane, controls-membrane and membrane-371 all exit 0. 1,928 tests. Automatic Live Return +.249 s on Micron 3 371.08 with camera playback and no manual pulse. See scratchpad/roots-dec22/RUN.md §2.
+
+- **2026-12-22 Telemetry** roots_probes dispatched on capture/roots-probes to adapt the local recorder for observed kick, bass, diaphragm, pose and drop state. Lead runs the single-scene playbacks. At Micron 3 262.85 s the video camera trial did not produce a Return on its first pass.
+
+- **2026-12-22 Orbit** reverse_orbit dispatched on scene/reverse-orbit, base e3828c67. Build folded night city around a dark horizon, real geometry and looping street dive per study 04.
+
+- **2026-12-22 Hand-offs** membrane_live 4ff5d327 and f3d2d33d implement cloth relief, optional head tracking, improved reflections and held bass waves. roots_live a644fffd implements six blooming flowers, kick throw and additive bass on one cone. Final branches need gates and music checks.
 
 - **2026-12-22 Trials** roots-rev p95 5.67ms and no late frames. Micron 3 70.55 s no native event. At 511.86 s no automatic Return, 118 samples with tracked face on the recorded input. A further 262.85 s capture uses Return. No manual pulses.
 
