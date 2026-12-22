@@ -1,5 +1,74 @@
 import { expect, test } from 'vitest'
+import type { ManualDrop } from '../frame'
 import { galaxyFlight } from './galaxyFlight'
+
+function manualFlight(fps: number) {
+  const step = galaxyFlight()
+  let owned = false
+  return (action?: ManualDrop['action'], kick = 0, drop = +(action === 'start'), build = 0, elapsed = 1 / fps) => {
+    const hand = { action, owned, reversible: false, active: false }
+    const pose = step(1 / fps, 120, build ? .1 : .9, kick, 0, build, drop, 1, elapsed, hand)
+    owned = hand.active
+    return { ...pose, owned, reversible: hand.reversible }
+  }
+}
+
+test.each([30, 60])('D6 release during attack and restart glide from the displayed surge at %i fps', fps => {
+  const tick = manualFlight(fps)
+  expect(tick('start')).toMatchObject({ trigger: 'drop', owned: true, reversible: true })
+  for (let i = 1; i < fps / 10; ++i) tick()
+  const top = tick().surge
+  expect(top).toBeGreaterThan(.3)
+  expect(top).toBeLessThan(.6)
+  const release = tick('release')
+  expect(release.owned).toBe(false)
+  expect(release.surge).toBeCloseTo(top, 2)
+  for (let i = 1; i < fps / 2; ++i) tick()
+  const glide = tick()
+  expect(glide.surge).toBeLessThan(top)
+  expect(glide.surge).toBeGreaterThan(.8 * top)
+  expect(tick('start')).toMatchObject({ trigger: 'drop', owned: true, surge: glide.surge })
+  expect(tick().surge).toBeGreaterThan(glide.surge)
+})
+
+test.each([30, 60])('D6 a confirmed bass launch glides out over held and fresh kicks at %i fps', fps => {
+  const tick = manualFlight(fps)
+  tick(undefined, 0, 0, .4)
+  expect(tick().trigger).toBe('bass return')
+  expect(tick('start')).toMatchObject({ trigger: '', owned: true })
+  const beat = (i: number) => +(i % (fps / 2) === 0)
+  for (let i = 0; i < 6 * fps; ++i) tick(undefined, beat(i))
+  const crest = tick()
+  expect(crest.owned).toBe(true)
+  expect(crest.surge).toBeGreaterThan(.95)
+  let prev = tick('release', 1)
+  expect(prev.owned).toBe(false)
+  expect(prev.surge).toBeCloseTo(crest.surge, 2)
+  for (let i = 1; i <= 4 * fps; ++i) {
+    const pose = tick(undefined, i < fps ? 1 : beat(i))
+    expect(pose.trigger).toBe('')
+    expect(pose.surge).toBeLessThanOrEqual(prev.surge)
+    expect(pose.travel).toBeGreaterThan(prev.travel)
+    if (i === 1.8 * fps) expect(pose.surge).toBeCloseTo(.5, 1)
+    prev = pose
+  }
+  expect(prev.surge).toBe(0)
+})
+
+test.each([30, 60])('D6 weak input, replacement, expiry and clock reset lose ownership at %i fps', fps => {
+  const tick = manualFlight(fps)
+  expect(tick('start', 0, .25)).toMatchObject({ trigger: '', owned: false, reversible: true })
+  tick('start')
+  for (let i = 0; i < 3 * fps; ++i) tick()
+  expect(tick().owned).toBe(true)
+  expect(tick(undefined, 0, 1)).toMatchObject({ trigger: 'drop', owned: false })
+  tick(undefined, 0, 0, 0, -1)
+  tick('start')
+  expect(tick(undefined, 0, 0, 0, 1)).toMatchObject({ surge: 0, owned: false })
+  tick('start')
+  for (let i = 0; i < 5 * fps; ++i) tick()
+  expect(tick()).toMatchObject({ surge: 0, owned: false })
+})
 
 test('compression, early bass launch, refractory window and glide on the music clock', () => {
   const advance = galaxyFlight()
