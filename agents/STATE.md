@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Checkpoint** Local master tags six-hatbeat (ddf5513d) and six-crosscut. Sent both 720p60 music previews and the five-step face crop. Технокуб unchanged. Next review with the artist on physical DJ and camera inputs. The REC 68.96 s detector miss remains separate from these visual edits.
+- **2026-12-22 Quarter turns on music** ddf5513d +5f3bcfff show-crosscut REC 460.73 s, stock +.366 s. 20 rotations from 21 kick frames, one 69 ms double inside the guard. p95 5.73 ms, zero late frames. show-hat-crosscut-hold all seven presets held through +18 and returned by +23. Both exit 0. See RUN.md §19.
+- **2026-12-22 Red Shift check** ddf5513d +5f3bcfff gate-crosscut lint, types, 1,925 tests and build exit 0. controls-crosscut verified five Black Box presets and Технокуб. show-crosscut-rec stock missed REC at 68.96 s. No opening and no kicks escaped the closed shell. Trying a separate stock take at 460.73 s.
 - **2026-12-22 Кач on music** 52fc6eb1 +56ef3170 show-hatbeat, Micron 2 700.53 s. Stock trigger +.354 s, 40/40 detected hat frames at full reveal gave >2% change, 39 independent of kick, 2.51% max, p95 3.63 ms. Sent Atletika-Hats. Local six-hatbeat, next verify the face rotation.
 - **2026-12-22 Hat trace** six_capture delivered hat-motion.mjs, observing raw hits, hats before and after gain, bound hats and shader scale. gate-hatbeat lint/types, 1,925 tests and build exit 0. controls-hatbeat passed, including custom Cyrillic. Running a stock Micron 2 take.
 - **2026-12-22 Playback instrumentation** six_capture resumed in the isolated scratch tree for hat-motion.mjs. Compare detector hats, bound hats, depth and fractional cap height on the same live frame with no forced cue.
@@ -40,11 +43,13 @@
 - **2026-12-22 Motion checks** Resumed six_capture for a separate scratch-only harness recording Red Shift cut width and Кач tremor with their live sources. No forced events. Artist catalog confirmed six earlier and four approved concepts, B-Side excluded.
 - **2026-12-22 Catalog repair** techno_cube 17d7ac9 preserves exclusive native/lasers mapping and checks Techno separately. Lead running gate-gridfix, controls-gridfix and show-techno-final.
 - **2026-12-22 Groove hold** Artist reiterates Tesla-style hold for all new looks through the agreed cutoff before SLIT VISION. Repeat the operator sweep with all additions, verify moving state and release. Reconcile approved reference list.
-- **2026-12-22 Techno test** gate-techno on f82fc0d + 6e04dc5 failed lasers.test.ts T-R9 overbroad ID match. show-techno-live native +.377 s. Aborted pending merge and resumed techno_cube for the precise catalog assertion.
-- **2026-12-22 Tuning candidates** negative_max c1b9596 adds Кач, a horizontal sway with adjustable reeseLevel tremor. black_box 0f976d3 adds bass-driven red seam width and 1.38-beat opening. Both await lead checks.
-- **2026-12-22 2.4 verified** 302420b +455115d gate-circuit24 lint/types, 1,916 tests, build and controls-circuit24 exit 0. show-tesla-new Micron 2 native +.337 s, release +20.652. GPU matte replies 1,526, p95 26.03 ms, 55 late of 3,232 while recording. show-circuit24 at Micron 3 70.55 had no detector event.
 
 ## TAIL
+
+- **2026-12-22 Techno test** gate-techno on f82fc0d + 6e04dc5 failed lasers.test.ts T-R9 overbroad ID match. show-techno-live native +.377 s. Aborted pending merge and resumed techno_cube for the precise catalog assertion.
+- **2026-12-22 Tuning candidates** negative_max c1b9596 adds Кач, a horizontal sway with adjustable reeseLevel tremor. black_box 0f976d3 adds bass-driven red seam width and 1.38-beat opening. Both await lead checks.
+
+- **2026-12-22 2.4 verified** 302420b +455115d gate-circuit24 lint/types, 1,916 tests, build and controls-circuit24 exit 0. show-tesla-new Micron 2 native +.337 s, release +20.652. GPU matte replies 1,526, p95 26.03 ms, 55 late of 3,232 while recording. show-circuit24 at Micron 3 70.55 had no detector event.
 
 - **2026-12-22 Techno integration** techno_cube 6e04dc5 combines both cube IDs cleanly. black_box resumed on scene/red-shift-bass at 302420b to tune Red Shift rim response and 1.38-beat attack only.
 

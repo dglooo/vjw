@@ -7,9 +7,11 @@ uniform vec3 uExtent[core+1], uRest[core+1];
 uniform bool uMono;
 uniform float uCutWidth;
 #if TESSERACT == 16
-#define MIDCUT
+#define CROSSCUT
 uniform float uStroke;
-uniform vec4 uLayers[16];
+uniform vec4 uTurns[4];
+uniform vec2 uPocket;
+uniform vec3 uSliceHalf;
 #endif
 #else
 const int core = 4;
@@ -103,18 +105,26 @@ vec3 extent(int i) {
 }
 
 vec3 surface(vec3 p, vec3 n, int i, float px) {
-#ifdef MIDCUT
-  float sliceRim = 10.;
-  bool inside = false;
-  if (i > core) {
-    // Return to the parent rail's uncut coordinates for all material
-    // samples. Only a newly exposed face or rim changes the finish.
-    int k = i-core-1;
-    float h = uLayers[k].w;
-    sliceRim = h-abs(p.y);
-    p.y += (2.*float(k%4)-3.)*h;
-    i = 2+k/4;
-    inside = abs(p.y) < 3.*h;
+#ifdef CROSSCUT
+  if (i == core+1) {
+    // Recess walls catch the bounce from the cut. The back stays dark.
+    float light = (1.-abs(n.z)) * falloff(p.z*21.);
+    return (.022*silver + red*(.036+.24*light))*graphite(p.xy).x;
+  }
+  if (i > core+1) {
+    // These coordinates rotate with the steel. Wear stays registered
+    // across the two pieces and the softbox sweeps over them as they turn.
+    vec3 wear = graphite(p.xy+vec2(0.,i == core+2 ? .04 : -.04));
+    if (abs(n.z) < .5) {
+      float bounce = .12+.29*falloff((p.z-.024)*32.)+.13*wear.y;
+      return .025*silver*wear.x + red*bounce*wear.x;
+    }
+    vec2 rim = uSliceHalf.xy-abs(p.xy);
+    float bevel = falloff(min(rim.x,rim.y)/(.0015+.38*px));
+    float card = falloff((p.x+.24*p.y-.074+.148*uStroke)*16.);
+    float steel = (.072+.109*card)*wear.x+.18*wear.y*wear.y+.31*bevel;
+    float cut = .48*falloff(rim.y*237./sqrt(uCutWidth))+.13*falloff(rim.x*95.);
+    return silver*steel + red*cut*wear.x;
   }
 #endif
   vec3 halfSize = extent(i);
@@ -128,15 +138,9 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
     level *= (.22 + .78*falloff((uv.x-uv.y+.65)*1.7));
     level += .3*falloff(edge*16. / (i == core ? 1. : uCutWidth)) + .3*wear.z;
     float bounce = level * (.68*wear.x+.35*wear.y) * (.96+.23*uSpark);
-#ifdef MIDCUT
-    if (inside) bounce = .13 + .78*bounce;
-#endif
     return .018 * silver * wear.x + uOpen * (red * bounce + vec3(.28,.14,.11)*max(0.,bounce-.59));
   }
   vec2 rim = vec2(w,h)-abs(st);
-#ifdef MIDCUT
-  rim.y = mix(rim.y,min(rim.y,sliceRim),smoothstep(.01,.33,uStroke));
-#endif
   float edge = max(0.,min(rim.x, rim.y));
 #ifdef TESSERACT
   vec3 rest = uRest[i];
@@ -230,6 +234,27 @@ void intersectBox(inout Hit hit, int id, vec3 ro, vec3 rd, vec3 inv, vec3 halfSi
   }
 }
 
+#ifdef CROSSCUT
+// The rail is disjoint from the other solids. Only rays entering the
+// square opening can see the interior. Start them at the front plane.
+vec3 crosscut(vec2 p, vec3 rd, vec4 turn, float px) {
+  vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
+  vec3 farT = vec3(uPocket.x*abs(inv.xy)-p*inv.xy,-uPocket.y*inv.z);
+  float wall = min(farT.x,min(farT.y,farT.z));
+  Hit hit = Hit(wall,core+1,vec3(p,0.)+wall*rd,-sign(rd)*step(farT,vec3(wall)));
+
+  // Inverse in-plane rotation. Both ends stay .002 inside the opening
+  // and backed against the recess for the whole quarter turn.
+  mat2 unturn = mat2(turn.x,-turn.y,turn.y,turn.x);
+  rd.xy = unturn*rd.xy;
+  inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
+  float depth = uPocket.y-uSliceHalf.z;
+  intersectBox(hit,core+2,vec3(unturn*(p-turn.zw),depth),rd,inv,uSliceHalf);
+  intersectBox(hit,core+3,vec3(unturn*(p+turn.zw),depth),rd,inv,uSliceHalf);
+  return surface(hit.point,hit.normal,hit.id,px);
+}
+#endif
+
 void main() {
   vec2 screen = (gl_FragCoord.xy - .5*uRes) / min(uRes.y, uRes.x*.93);
   vec2 q = (screen + vec2(0.,.032+.014*uOpen)) / uView.y;
@@ -240,22 +265,22 @@ void main() {
     vec3 ro = local(origin-uBody[i].xyz,uSpin[i]);
     vec3 rd = local(ray,uSpin[i]);
     vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
-#ifdef MIDCUT
-    // Substitute the four real solids for the parent while the cut opens.
-    if (uStroke > 0. && i >= 2 && i <= 5) {
-      vec3 size = extent(i);
-      for (int j = 0; j < 4; ++j) {
-        int k = 4*(i-2)+j;
-        size.y = uLayers[k].w;
-        intersectBox(hit,core+1+k,ro-uLayers[k].xyz,rd,inv,size);
-      }
-      continue;
-    }
-#endif
     intersectBox(hit,i,ro,rd,inv,extent(i));
   }
   float px = hit.t/(uView.y*min(uRes.y,uRes.x*.93));
   vec3 c = hit.id < 0 ? chamber(screen) : surface(hit.point,hit.normal,hit.id,px);
+#ifdef CROSSCUT
+  if (uOpen > .35 && hit.id >= 2 && hit.id <= 5) {
+    bool left = (hit.id & 1) == 0;
+    vec2 p = left ? hit.point.xy : hit.point.zy;
+    float front = left ? hit.normal.z : -hit.normal.x;
+    if (front > .5 && max(abs(p.x),abs(p.y)) < uPocket.x) {
+      vec3 d = local(ray,uSpin[hit.id]);
+      vec3 cut = crosscut(p,left ? d : vec3(d.zy,-d.x),uTurns[hit.id-2],px);
+      c = mix(c,cut,smoothstep(.35,.95,uOpen));
+    }
+  }
+#endif
 #ifdef TESSERACT
   if (uMono) {
     // Separate the cutting light from the steel. Keep its fine white

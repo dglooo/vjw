@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { cutStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
 
-test('only fresh kicks after opening split the middle, including a fast repeat at 30 and 60 Hz', () => {
+test('only fresh kicks after opening turn the middle, including a fast repeat at 30 and 60 Hz', () => {
   function run(fps: number) {
     const press = cutStroke()
     return Array.from({ length: fps+1 }, (_, i) => {
@@ -43,50 +43,47 @@ test('the cuts settle on release, silence and a stalled clock, and clear on seek
   expect(at(.18,1)).toBe(0)
 })
 
-test('each foreground rail reseats as four contiguous layers with exactly half its volume in motion', () => {
+test('four pairs pivot in place from horizontal to vertical, then retrace to the same seats', () => {
   const pose = tesseractPose(true)
-  const layers = (stroke: number) => pose(0,1,.5,1,16/9,false,stroke).uLayers!.slice()
-  const flush = layers(0), mid = layers(.5), full = layers(1)
-  const { uExtent: e } = pose(0,1,.5,1,16/9)
-  expect(flush).toHaveLength(4*4*4)
-  for (let rail = 2; rail <= 5; ++rail) {
-    const h = e[rail*3+1]
-    for (let j = 0; j < 4; ++j) {
-      const k = 16*(rail-2)+4*j
-      expect(Math.hypot(flush[k],flush[k+2])).toBe(0)
-      expect(flush[k+3]).toBe(h/4)
-      expect(flush[k+1]).toBeCloseTo((2*j-3)*h/4,6)
-      expect(mid[k+1]).toBe(flush[k+1])
-      if (j === 0 || j === 3) expect(full.slice(k,k+4)).toEqual(flush.slice(k,k+4))
-      else expect(Math.abs(full[k+(rail%2)*2])).toBeGreaterThan(.34)
-    }
-    const k = 16*(rail-2)
-    expect(full[k+9]-full[k+5]-h/2).toBeGreaterThan(.12)
+  const turn = (stroke: number) => pose(0,1,.5,1,16/9,false,stroke).uTurns!.slice()
+  const body = pose(0,1,.5,1,16/9).uBody.slice()
+  const start = turn(0), mid = turn(.5), end = turn(1)
+  expect(end).toHaveLength(4*4)
+  for (let k = 0; k < end.length; k += 4) {
+    expect(start[k]).toBe(1)
+    expect(start[k+2]).toBeCloseTo(0)
+    expect(mid[k]).toBeCloseTo(Math.SQRT1_2,6)
+    expect(end[k]).toBeCloseTo(0,6)
+    expect(Math.abs(end[k+1])).toBe(1)
+    expect(Math.abs(end[k+2])).toBeCloseTo(start[k+3],6)
+    expect(end[k+3]).toBeCloseTo(0,6)
   }
-  expect(layers(0)).toEqual(flush)
+  expect(pose(0,1,.5,1,16/9,false,1).uBody).toEqual(body)
+  expect(turn(.5)).toEqual(mid)
+  expect(turn(0)).toEqual(start)
+  expect(tesseractPose()(0,1,.5,1,16/9,true,1).uTurns).toBeUndefined()
 })
 
-test('the middle layers clear both fixed lips before spreading and never cross the opposite rail', () => {
+test('the rigid pair clears the recess and stays behind the original face throughout the turn', () => {
   const pose = tesseractPose(true)
-  for (let n = 0; n <= 40; ++n) {
-    const { uBody: b, uExtent: e, uLayers } = pose(0,1,.7,1,16/9,false,n/40)
-    const layers = uLayers!
-    for (let rail = 2; rail <= 5; ++rail) {
-      const start = 16*(rail-2), h = e[3*rail+1]
-      for (const j of [1,2]) {
-        const k = start+4*j
-        const travel = layers[k+1]-(2*j-3)*h/4
-        if (Math.abs(travel) > 1e-6) {
-          const axis = 2*(rail%2)
-          expect(Math.abs(layers[k+axis])).toBeGreaterThan(2*e[3*rail+axis])
-        }
-      }
-      expect(layers[start+9]-layers[start+5]).toBeGreaterThanOrEqual(h/2-1e-6)
-      if (rail < 4) {
-        const upper = b[4*rail+1]+layers[start+5]-layers[start+7]
-        const lower = b[4*(rail+2)+1]+layers[start+32+9]+layers[start+32+11]
-        expect(upper-lower).toBeGreaterThan(.09)
-      }
+  const { uPocket: [radius,depth], uSliceHalf: [w,h,d], uExtent } = pose(0,1,.5,1,16/9)
+  expect(2*d).toBeLessThan(depth)
+  for (let i = 2; i <= 5; i++) {
+    expect(radius).toBeLessThan(Math.min(uExtent[i*3+(i%2)*2],uExtent[i*3+1]))
+    expect(depth).toBeLessThan(2*uExtent[i*3+(1-i%2)*2])
+  }
+  for (let n = 0; n <= 60; ++n) {
+    const turns = pose(0,1,.7,1,16/9,false,n/60).uTurns!
+    for (let k = 0; k < turns.length; k += 4) {
+      const [c,s,x,y] = turns.subarray(k,k+4)
+      expect(Math.hypot(c,s)).toBeCloseTo(1,6)
+      // In the moving frame both centres stay equidistant from the
+      // pivot, with a gap along the short axis. Check the corner sweep.
+      expect(c*x+s*y).toBeCloseTo(0,6)
+      expect(c*y-s*x).toBeGreaterThan(h)
+      expect(Math.hypot(w,h+Math.hypot(x,y))).toBeLessThan(radius)
+      expect(Math.abs(x)+Math.abs(c)*w+Math.abs(s)*h).toBeLessThan(radius)
+      expect(Math.abs(y)+Math.abs(s)*w+Math.abs(c)*h).toBeLessThan(radius)
     }
   }
 })
