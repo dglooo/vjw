@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { cutStroke, redCutWidth, tesseractPose } from './blackBoxTesseract'
 
-test('only fresh kicks after opening turn the middle, including a fast repeat at 30 and 60 Hz', () => {
+test('only fresh kicks after opening swing the shutters, including a fast repeat at 30 and 60 Hz', () => {
   function run(fps: number) {
     const press = cutStroke()
     return Array.from({ length: fps+1 }, (_, i) => {
@@ -43,47 +43,50 @@ test('the cuts settle on release, silence and a stalled clock, and clear on seek
   expect(at(.18,1)).toBe(0)
 })
 
-test('four pairs pivot in place from horizontal to vertical, then retrace to the same seats', () => {
+test('only an open shutter can flex with the hats, and it seats flush on return', () => {
   const pose = tesseractPose(true)
-  const turn = (stroke: number) => pose(0,1,.5,1,16/9,false,stroke).uTurns!.slice()
-  const body = pose(0,1,.5,1,16/9).uBody.slice()
-  const start = turn(0), mid = turn(.5), end = turn(1)
-  expect(end).toHaveLength(4*4)
-  for (let k = 0; k < end.length; k += 4) {
-    expect(start[k]).toBe(1)
-    expect(start[k+2]).toBeCloseTo(0)
-    expect(mid[k]).toBeCloseTo(Math.SQRT1_2,6)
-    expect(end[k]).toBeCloseTo(0,6)
-    expect(Math.abs(end[k+1])).toBe(1)
-    expect(Math.abs(end[k+2])).toBeCloseTo(start[k+3],6)
-    expect(end[k+3]).toBeCloseTo(0,6)
+  function angle(stroke: number, hats: number, time = 0) {
+    const [c,s] = pose(time,1,.5,1,16/9,false,stroke,hats).uHinge!
+    return Math.atan2(s,c)*180/Math.PI
   }
+  const body = pose(0,1,.5,1,16/9).uBody.slice()
+  expect(angle(0,1)).toBe(0)
+  expect(angle(.25,1)).toBe(angle(.25,0))
+  expect(angle(1,0)).toBeCloseTo(50)
+  expect(angle(1,1)-angle(1,0)).toBeCloseTo(2.5)
+  expect(angle(1,3)).toBe(angle(1,1))
+  expect(angle(1,.5,7)).toBe(angle(1,.5))
+  expect(angle(0,1)).toBe(0)
   expect(pose(0,1,.5,1,16/9,false,1).uBody).toEqual(body)
-  expect(turn(.5)).toEqual(mid)
-  expect(turn(0)).toEqual(start)
-  expect(tesseractPose()(0,1,.5,1,16/9,true,1).uTurns).toBeUndefined()
+  expect(tesseractPose()(0,1,.5,1,16/9,true,1).uHinge).toBeUndefined()
 })
 
-test('the rigid pair clears the recess and stays behind the original face throughout the turn', () => {
+test('each diagonal stays fixed as the tips swing out of plane and their bevels clear the centre', () => {
   const pose = tesseractPose(true)
-  const { uPocket: [radius,depth], uSliceHalf: [w,h,d], uExtent } = pose(0,1,.5,1,16/9)
-  expect(2*d).toBeLessThan(depth)
+  const { uLeaf: [w,h,d,slope], uExtent } = pose(0,1,.5,1,16/9)
   for (let i = 2; i <= 5; i++) {
-    expect(radius).toBeLessThan(Math.min(uExtent[i*3+(i%2)*2],uExtent[i*3+1]))
-    expect(depth).toBeLessThan(2*uExtent[i*3+(1-i%2)*2])
+    expect(w).toBeLessThan(uExtent[i*3+(i%2)*2])
+    expect(h).toBeLessThan(uExtent[i*3+1])
   }
+  const b = slope*d
+  // Three vertices of the front triangle and the smaller one behind it.
+  const corners = [[0,0,0],[w,0,0],[0,h,0],[b,b,-d],[w-b*w/h,b,-d],[b,h-b*h/w,-d]]
   for (let n = 0; n <= 60; ++n) {
-    const turns = pose(0,1,.7,1,16/9,false,n/60).uTurns!
-    for (let k = 0; k < turns.length; k += 4) {
-      const [c,s,x,y] = turns.subarray(k,k+4)
-      expect(Math.hypot(c,s)).toBeCloseTo(1,6)
-      // In the moving frame both centres stay equidistant from the
-      // pivot, with a gap along the short axis. Check the corner sweep.
-      expect(c*x+s*y).toBeCloseTo(0,6)
-      expect(c*y-s*x).toBeGreaterThan(h)
-      expect(Math.hypot(w,h+Math.hypot(x,y))).toBeLessThan(radius)
-      expect(Math.abs(x)+Math.abs(c)*w+Math.abs(s)*h).toBeLessThan(radius)
-      expect(Math.abs(y)+Math.abs(s)*w+Math.abs(c)*h).toBeLessThan(radius)
+    const [c,s,nx,ny] = pose(0,1,.7,1,16/9,false,n/60,1).uHinge!
+    expect(Math.hypot(nx,ny)).toBeCloseTo(1,6)
+    for (const [x,y,z] of corners) {
+      const q = nx*(w-x)-ny*y
+      const sweep = q*(1-c)+z*s
+      const rise = q*s+z*c
+      expect(x+nx*sweep).toBeGreaterThanOrEqual(-1e-6)
+      expect(y+ny*sweep).toBeGreaterThanOrEqual(-1e-6)
+      if (x === w || y === h || !n) {
+        expect(sweep).toBeCloseTo(0,6)
+        expect(rise).toBeCloseTo(z,6)
+      } else if (n === 60 && !x && !y) {
+        expect(rise).toBeGreaterThan(.10)
+        expect(nx*sweep).toBeGreaterThan(.035)
+      }
     }
   }
 })

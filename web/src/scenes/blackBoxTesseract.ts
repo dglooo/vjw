@@ -69,33 +69,21 @@ const splitRest = Float32Array.of(
   0,0,0,
 )
 
-// The two full-depth slices share a pivot in the end face. Their swept
-// radius is .159, clear of the .165 pocket even between the stops.
-const pocket = Float32Array.of(.165,.114) // half-width and depth
-const sliceHalf = Float32Array.of(.141,.033,.056)
-function turnSlices(turns: Float32Array, stroke: number) {
-  const a = Math.PI/2*stroke
-  const c = Math.cos(a), s = Math.sin(a)
-  for (let i = 0; i < 4; i++) {
-    const sin = i === 0 || i === 3 ? s : -s
-    // Rotation basis, then one centre. Its mate lies exactly opposite.
-    turns[i*4] = c
-    turns[i*4+1] = sin
-    turns[i*4+2] = -.04*sin
-    turns[i*4+3] = .04*c
-  }
-}
+// Four mirrored pairs. Each leaf pivots on the hypotenuse of its
+// triangle. The two free edges taper so their backs clear the centre.
+const leaf = Float32Array.of(.167,.235,.031,.78) // width, height, thickness, bevel slope
+const diagonal = Math.hypot(leaf[0],leaf[1])
 
 export function tesseractPose(split = false) {
   const extent = split ? splitExtent : shellExtent, rest = split ? splitRest : shellRest
   const core = split ? 16 : 12
   const body = new Float32Array((core+1)*4), spin = new Float32Array((core+1)*4)
-  const turns = split ? new Float32Array(16) : undefined
+  const hinge = split ? Float32Array.of(1,0,leaf[1]/diagonal,leaf[0]/diagonal) : undefined
   function box(i: number, x: number, y: number, z: number, yaw: number, roll = 0) {
     body.set([x,y,z,extent[i*3+1]],4*i)
     spin.set([Math.cos(yaw),Math.sin(yaw),Math.cos(roll),Math.sin(roll)],4*i)
   }
-  return (t: number, open: number, bass: number, orbit: number, aspect: number, mono = false, stroke = 0) => {
+  return (t: number, open: number, bass: number, orbit: number, aspect: number, mono = false, stroke = 0, hats = 0) => {
     const sway = orbit*Math.sin(.52*t), hover = .022*Math.sin(1.3*t)
     const yaw = Math.PI/4 + .23*sway*(1-.87*open)
     const lift = (1-open)*hover, push = open*bass
@@ -151,10 +139,16 @@ export function tesseractPose(split = false) {
     // Leave the closed shot intact. A shorter push and wider lens
     // keep the front sliders in view and frame the open core at 80% scale.
     const pull = mono || split ? open : 0
-    if (turns) turnSlices(turns,stroke)
+    if (hinge) {
+      // The existing hats envelope can flex an open leaf by at most 2.5°.
+      const flex = 2.5*smooth(hats)*smooth((stroke-.3)/.6)
+      const a = (50*stroke+flex)*Math.PI/180
+      hinge[0] = Math.cos(a)
+      hinge[1] = Math.sin(a)
+    }
     return {
       uBody: body, uSpin: spin, uExtent: extent, uRest: rest,
-      uTurns: turns, uPocket: pocket, uSliceHalf: sliceHalf,
+      uHinge: hinge, uLeaf: leaf,
       uView: [5.3-1.35*open+.35*pull,(1.705+.415*open)*(1-.13*pull),Math.sin(pitch),Math.cos(pitch)],
     }
   }
