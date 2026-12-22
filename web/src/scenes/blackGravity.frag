@@ -8,8 +8,7 @@ in vec2 vArt, vStage;
 in vec3 vNormal, vRest;
 out vec4 color;
 
-// The oil leaves the photographed shoulders here. Replace the baked tails,
-// including the one over the hand, with the independently drawn free surfaces.
+// Keep the original cast only above the outlets. All tails are drawn separately.
 float seam(float x) {
   if (x<275.) return 128.;
   if (x<390.) return 311.;
@@ -81,8 +80,7 @@ void main() {
   vec3 art = texture(uArt,vArt/vec2(1672.,941.)).rgb;
   vec3 paper = vec3(1.);
   vec3 ink = paper;
-  if (vArt.y>=800. && abs(vArt.x-836.)<120.) ink = art;
-  else if (vArt.y<785.) {
+  if (vArt.y<785.) {
     float cut = seam(vArt.x);
     if (uLive<1. && vArt.y<cut) ink = mix(obsidian(art),paper,smoothstep(cut-4.,cut,vArt.y));
     if (uLive>0.) ink = mix(ink,liveCast(),uLive);

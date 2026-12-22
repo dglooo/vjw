@@ -1,4 +1,4 @@
-// ЧЁРНАЯ ГРАВИТАЦИЯ · VeeJay Wizard. Original oil portrait and booth.
+// ЧЁРНАЯ ГРАВИТАЦИЯ · VeeJay Wizard. Original oil portrait.
 // The hanging threads are separate surfaces, including in the camera mode.
 import { createTexture, setUniforms } from 'twgl.js'
 import { cam } from '../camera/camera'
@@ -74,7 +74,7 @@ export const blackGravity: NativeDef = {
           uFit: live?.fit ?? [0, 0, 0, 0], uMask: live ? cam.mask : texture,
           uOffset: [(13 - 7 * open) * Math.sin(.85 * time), 6 * Math.sin(.91 * time) + 13 * bass - 9 * kick + 23 * open],
         }
-        // Full live uses the matte for relief. Only the booth reads the study.
+        // Full live uses the matte for relief.
         const grid = live?.mix === 1 ? [1, 1] : mesh
         gl.useProgram(cast.program)
         setUniforms(cast, { ...uniforms, uGrid: grid, uArt: texture, uCamera: live ? cam.tex : texture })

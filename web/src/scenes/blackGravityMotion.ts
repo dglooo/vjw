@@ -2,10 +2,10 @@ import { AREA_MAX, type MaskStats } from '../camera/smooth'
 import { smooth } from './flight'
 import { musicTail, type MusicFrame } from './musicTail'
 
-// Original study coordinates, y down. The first outlet is directly over the
-// outstretched hand. [x, y, lip radius, bead radius, rest tip, full-flow tip].
+// Original study coordinates, y down. The centre opens first.
+// [x, y, lip radius, bead radius, rest tip, full-flow tip].
 const outlets = [
-  [836, 611, 6, 6.8, 652, 801],
+  [836, 611, 6, 6.8, 652, 822],
   [267, 128, 1.4, 3.9, 249, 556],
   [365, 311, 8, 7.8, 556, 901],
   [376, 311, 4, 4.2, 448, 689],
@@ -47,13 +47,13 @@ export function gravityMotion() {
       const phase = (cycle - .68) * period
       const age = phase < 0 ? period + phase : phase
       const growth = smooth(cycle / .68) - smooth((cycle - .68) / .32)
-      const extension = rest + (full - rest) * flow
-      const reach = y + (extension - y) * (.68 + .32 * growth)
+      const amount = i === 0 ? open : flow
+      const extension = rest + (full - rest) * amount
       if (age < elapsed) origin[i] = extension
       const k = i * 4
-      drops[k] = i ? reach : rest + (full - rest) * open
+      drops[k] = y + (extension - y) * (.68 + .32 * growth)
       drops[k + 1] = origin[i] + 72 * age + 846 * age * age
-      drops[k + 2] = radius * (.78 + .22 * flow)
+      drops[k + 2] = radius * (.78 + .22 * amount)
       drops[k + 3] = cycle
     }
     return { time, open, flow, drops }

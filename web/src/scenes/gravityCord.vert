@@ -5,7 +5,7 @@ precision highp float;
 const int count = __COUNT__;
 uniform vec4 uLip[count], uDrop[count], uFit;
 uniform vec2 uOffset;
-uniform float uView, uOpen, uLive, uSpan;
+uniform float uView, uLive, uSpan;
 uniform highp sampler2D uMask;
 out vec2 vP;
 flat out vec4 vLip, vDrop;
@@ -56,11 +56,11 @@ void main() {
   } else if (abs(a.x-836.)<90.) {
     a.xy += uOffset;
     d.x += uOffset.y;
+    if (i==0) d.y += uOffset.y;
   }
-  if (i==0) d.x = uDrop[i].x + (a.y-uLip[i].y)*(1.-uOpen);
   vLip = a;
   vDrop = d;
-  float halfWidth = i==0 ? 40.+abs(a.x-836.) : a.w>5.5 ? 78. : 29.;
+  float halfWidth = i!=0 && a.w>5.5 ? 78. : 29.;
   float side = gl_VertexID%2==0 ? -1. : 1.;
   vP = vec2(a.x+halfWidth*side,gl_VertexID<2 ? a.y-12. : 941.);
   gl_Position = vec4(2.*(vP.x-836.)/uView,1.-vP.y/470.5,0.,1.);

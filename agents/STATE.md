@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Session close · A04 solo** Master includes d2dfc28d from 98e58c1b. Upper cast preserved. Lower performer and booth removed in both modes. solo-isolated and solo-camera exited 0 with stock triggers at +0.331 and +0.324 s. No GL errors on either isolated run. Black-Gravity-Solo.mp4 delivered. See scratchpad/roots-dec22/RUN.md §9. Next review the artist's feedback. No push.
+- **2026-12-22 A04 solo handoff** black_gravity d2dfc28d. Lower booth layer and hand anchor removed. Central oil sheds droplets. 98e58c1b + d2dfc28d gate-gravity-solo and controls-gravity-solo exit 0, 1,945 tests. First music trial concurrent with the build logged GL 1281. Repeat separately before delivery.
+- **2026-12-22 A04 artist revision** Remove the tiny lower performer and booth from ЧЁРНАЯ ГРАВИТАЦИЯ. Keep the inverted top figure, camera and timing. Let the center strand hang freely. Same black_gravity coder reactivated on scene/gravity-solo from 98e58c1b. Lead checks the control poses and stereo playback in both modes.
 - **2026-12-22 Session close** Master 10baff7e includes all five scenes and stage-only fullscreen. stage-final passed 13 checks on that commit. Dev Vite started on localhost:5173, HTTP 200 and all five built-ins visible in the served module. Original scenes/ left untracked. No push. Next get artist feedback on the two new camera looks and check on a physical display.
 - **2026-12-22 СТЕНА ГЛАЗ integrated** 2674a409 + 16a99f35. gate-wall exit 0 (1,944 tests), controls and music passed. Wall-of-Eyes.mp4 delivered. Stock +0.352 s autonomous, +0.366 s with recorded camera input. All 900 post-drop poses in the measured window use the tracked face target. See scratchpad/roots-dec22/RUN.md §8. No physical camera test.
 - **2026-12-22 Operator** КОРНИ approved and locked. Five new presets and the fullscreen control are integrated. Use F next to REC or Esc to restore. Keep the scene camera performance and isolated GL startup report in agents/hardening.md. Next collect the artist's feedback from the local app.
@@ -40,11 +43,14 @@
 - **2026-12-22 КОРНИ** Dispatched roots_live on scene/roots-live from e3828c67. Separate live kick and bass controls on one diaphragm, with roots and poppies. Lead verifies playback and gates.
 - **2026-12-22 Artist picked 05 КОРНИ** Build one new scene to match scratchpad/techno-studies-dec22/05-roots.png. A distinct kick throw and sustained bass movement must combine on the same woofer. Retain the music-driven drop. Leave the six unpicked ideas on hold.
 - **2026-12-22 Techno selection** Delivered seven stills. 01 ПОСЛЕСЛЕД, 02 РАЗЛОМ, 03 РАЗГОН, 04 ОБРАТНАЯ ОРБИТА, 05 КОРНИ, 06 ДЕВЯТЬ ТОНН, 07 МЕМБРАНА. Frames, cues, sources and prompts in scratchpad/techno-studies-dec22/CONCEPTS.md §§1–2. Await numbers before building. Local Black Box checkpoint ec4c10f4.
-- **2026-12-22 Checkpoint** Local six-cleanfaces. 522b34dd +8eb6a46c gate-cleanfaces, controls-cleanfaces and show-cleanfaces exit 0. 1,925 tests. Micron 2 native +.329 s, 18 groove peaks and held to +18. Sent Red-Shift-Clean. See RUN.md §21.
-- **2026-12-22 Artist direction** Seven new independent scenes inspired by live techno artist visuals. Research and generate a separate concept image per option, then wait for the artist’s selection before any implementation.
-- **2026-12-22 Red Shift candidate** black_box 8eb6a46c removed the V scores and shutter geometry from Red Shift. The lower seams still widen on the same kick envelope. Running gate-cleanfaces, controls-cleanfaces and a musical hold check with the performer video. Artist requested 5–7 techno effect concepts only. Keep the current Технокуб unchanged.
 
 ## TAIL
+
+- **2026-12-22 Checkpoint** Local six-cleanfaces. 522b34dd +8eb6a46c gate-cleanfaces, controls-cleanfaces and show-cleanfaces exit 0. 1,925 tests. Micron 2 native +.329 s, 18 groove peaks and held to +18. Sent Red-Shift-Clean. See RUN.md §21.
+
+- **2026-12-22 Artist direction** Seven new independent scenes inspired by live techno artist visuals. Research and generate a separate concept image per option, then wait for the artist’s selection before any implementation.
+
+- **2026-12-22 Red Shift candidate** black_box 8eb6a46c removed the V scores and shutter geometry from Red Shift. The lower seams still widen on the same kick envelope. Running gate-cleanfaces, controls-cleanfaces and a musical hold check with the performer video. Artist requested 5–7 techno effect concepts only. Keep the current Технокуб unchanged.
 
 - **2026-12-22 Clean faces** Artist rejected the triangular inserts and wants the rest of Black Box · Red Shift unchanged. Keep lower horizontal grooves, kick response, camera, red bass modulation, opening and hold. No changes to Технокуб or Кач.
 
