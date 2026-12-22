@@ -81,7 +81,16 @@ export function posterLines(text: string) {
 export const scarletHats = { ...firstLightBind.spray, attack: .008, release: .012 }
 
 export function scarletPulse(hats: number, depth: number, reveal: number) {
-  return reveal * Math.min(.05, .028 * depth * hats)
+  return (.4 + .6 * reveal) * Math.min(.05, .028 * depth * hats)
+}
+
+// Ease back to the still poster on silence. Reserve the outer margin at high gain.
+export function swayDepth() {
+  let active = 0
+  return (depth: number, playing: boolean, dt: number) => {
+    active += (Number(playing) - active) * (1 - Math.exp(-dt / .09))
+    return active * Math.min(depth, .75 + .25 * depth)
+  }
 }
 
 // Rebuild only on edit. The blank gutter between rows lets the shader move
@@ -89,7 +98,7 @@ export function scarletPulse(hats: number, depth: number, reveal: number) {
 export function printPoster(canvas: OffscreenCanvas, text: string, style: number) {
   const ctx = canvas.getContext('2d')!
   const rows = posterLines(text)
-  const pulse = style === 9 && rows.join(' ') === headline
+  const pulse = (style === 9 || style === 10) && rows.join(' ') === headline
   const marks = style >= 3 ? advisory : style ? poster : cuts
   const w = canvas.width, h = canvas.height / rows.length
   ctx.resetTransform()

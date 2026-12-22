@@ -3,6 +3,17 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Artist review** Artist accepted Кач after seeing Atletika-Live-Eyes. show-eyes-idle now responds on all 97 hat frames with zero reveal in the same no-drop segment. Tags for both before/after versions remain local.
+- **2026-12-22 Shutter angle** black_box 5b3479ec and 27803482 widen eight triangular shutters to 79.5° with up to 2.5° of additional hat response. Tests sample 61 positions. Lower courses use shading only. Next check the combined tree with recorded camera and a separate hold run.
+- **2026-12-22 First shutter preview** show-petals-early failed on a GLSL struct ternary in Chrome. black_box corrected it in 5b3479ec. show-petals-early2 now renders on the same Return music. A 50° opening still reads as a narrow crack in the wide shot. Requested a wider physical hinge with a glancing edge and upper-frame clearance. Lower stripes remain a subtle shadow effect.
+- **2026-12-22 Live eyes music** show-live-eyes Micron 3 371.08 s automatic Return at +.255 s. Eye photo held, 2,761 observed frames. Sent Atletika-Live-Eyes. Rerunning stock no-trigger segment on the staged tree.
+- **2026-12-22 Live eyes checks** gate-live-eyes passed lint/types, 1,927 tests and build. controls-live-eyes passed four presets and edited Cyrillic. show-eyes-early on the isolated render files changed each sample with no trigger, 97 hat frames. six_capture delivered hinge-motion.mjs using the original pose call. Checking Red Shift now.
+- **2026-12-22 Кач build** negative_max a595e03d keeps the eyes through the full drop. Lateral movement at 36% and hat response at 40% prior to the reveal. Zero depth locks the stencil. The built-in supports staggered lettering, custom text uses continuous motion.
+- **2026-12-22 Angle trace** six_capture resumed on hinge-motion.mjs in the same isolated capture worktree. Compare the rendered hinge angle to measured hats, kicks and uStroke without injecting audio events.
+- **2026-12-22 Before checks** 964e433e show-eyes-reference, m3-614-30, recorded 97 hat frames with no stock trigger and a static intro, exit 1. Ensure audio can animate the letters on quiet sections before the drop. show-petals-reference uses m2-261-30, automatic Return at +.250 s, 18 detected kick frames with the shell open, exit 0.
+- **2026-12-22 Artist reference** New photo in scratchpad/live-dec22/face-opening-reference.jpg. Artist clarified the upper triangles should unfold outward with a little sound-driven flutter. Try restrained lower seams. Retire the in-plane rotating rectangles. Restore lively АТЛЕТИКА motion and retain the monochrome eyes throughout the drop.
+- **2026-12-22 Hinges** black_box resumed on scene/red-shift-petals from 964e433e. Use real triangular flaps cut from the graphite housing. Keep camera, opening, rhythm and hold. Only Red Shift changes.
+- **2026-12-22 Live eyes** negative_max resumed on scene/atletika-live-eyes from 964e433e. Bring back side movement with gentle lift and Advisory-inspired separation. Keep the eyes inside the moving upper type and red grooves below. Only Кач changes.
 - **2026-12-22 Checkpoint** Local master tags six-hatbeat (ddf5513d) and six-crosscut. Sent both 720p60 music previews and the five-step face crop. Технокуб unchanged. Next review with the artist on physical DJ and camera inputs. The REC 68.96 s detector miss remains separate from these visual edits.
 - **2026-12-22 Quarter turns on music** ddf5513d +5f3bcfff show-crosscut REC 460.73 s, stock +.366 s. 20 rotations from 21 kick frames, one 69 ms double inside the guard. p95 5.73 ms, zero late frames. show-hat-crosscut-hold all seven presets held through +18 and returned by +23. Both exit 0. See RUN.md §19.
 - **2026-12-22 Red Shift check** ddf5513d +5f3bcfff gate-crosscut lint, types, 1,925 tests and build exit 0. controls-crosscut verified five Black Box presets and Технокуб. show-crosscut-rec stock missed REC at 68.96 s. No opening and no kicks escaped the closed shell. Trying a separate stock take at 460.73 s.
@@ -32,19 +43,25 @@
 - **2026-12-22 Test handoff** techno_cube 0090841d retractable trusses, 1,000 LEDs, tilted moving core. gate-lattice running. controls-lattice exit 0. Red Shift worktree controls-kick-try1 exit 0 on four variants. Live kick preview pending.
 - **2026-12-22 Light sculpture preview** dbc1b208 show-lattice-base, Micron 2 at 413.10, native +.360 s after 30 s of playback. controls-lattice-try1 failed on an undeclared yaw. techno_cube restored orbit math and controls-lattice-try2 passed on :5227. Reviewed the aperture, 1,000 pin lights and inner cube and sent feedback.
 - **2026-12-22 Two cube revisions** Artist requests more modeled depth, visible points and light sources in Технокуб, and a faster opening with tiny transverse plates on kick in the ordinary cube. Apply both to their existing IDs, interpreting ordinary as Black Box · Red Shift per the previous review. Keep other versions.
+
+## TAIL
+
 - **2026-12-22 Red Shift** black_box resumed in scene/red-shift-kick from dbc1b208. Restore the 0.72 beat attack, add up to eight small opposing kick-driven plates at open ends. Keep camera and red bass response. Verify live on the prior REC excerpt.
 - **2026-12-22 Технокуб** techno_cube resumed in scene/techno-lattice-depth from dbc1b208. Rework the depth, metal and luminous lattice of the independent installation. Verify parallax in both silver and red states.
+
 - **2026-12-22 Final checkpoint** six-redbass on local master. All ten approved ideas and the separate Технокуб are in the catalog. Three clips and the six-row timing comparison sent. Next check on the target rig with a direct DJ input and physical camera. The physics A/B experiment stays on its own branch.
 - **2026-12-22 Release proof** show-sweep-final on 2cad0e53 +0f976d3 exit 0. Micron 2 native trigger 30.336871 s with 30 s lead, no injected pulse. 34/34 renderers × 3,358 frames. 32 sustained actions and the sign pose full at +7 to +18, all quiet by +23. Two intended turns returned once. No GL or flash errors. See RUN.md §§15–16. SLIT VISION unchanged.
+
 - **2026-12-22 Red Shift verification** 2cad0e53 +0f976d3 gate-redbass lint, types, 1,921 tests, build, controls-redbass, show-redbass and show-sway-motion exit 0. REC @547.74 native +.383 s, fully open +1.101 to +16.016. Width 1.00–2.80, 2,762 frames. Кач Return +.265, 2,642 frames. Sent Red Shift. Running show-sweep-final for all 34 presets.
+
 - **2026-12-22 Capture handoff** six_capture delivered pulse-motion.mjs under .claude/worktrees/six-capture/scratchpad. MOTION=1 observes live uniforms and rejects PULSE. Lead testing Red Shift against REC and Кач against Micron 2. Технокуб and Кач clips delivered.
 - **2026-12-22 Кач verified** 506ccaa +c1b9596 gate-sway lint, types, 1,919 tests, build and controls-sway exit 0. show-sway-test on m2-744-30 automatic Return +.271 s, billed p95 3.82 ms. Fixed baselines and no eyes after drop. Previous Пульс retained. Logged camera timing and detector variance in hardening.
+
 - **2026-12-22 Технокуб verified** f82fc0d +17d7ac9 gate-gridfix lint, types, 1,917 tests, build and controls-gridfix exit 0. show-techno-final REC @460.73 after 30 s preroll native +.372 s, p95 2.82 ms, flash peak 3, GL clean. Separate camera-free 81-bar generator.
+
 - **2026-12-22 Motion checks** Resumed six_capture for a separate scratch-only harness recording Red Shift cut width and Кач tremor with their live sources. No forced events. Artist catalog confirmed six earlier and four approved concepts, B-Side excluded.
 - **2026-12-22 Catalog repair** techno_cube 17d7ac9 preserves exclusive native/lasers mapping and checks Techno separately. Lead running gate-gridfix, controls-gridfix and show-techno-final.
 - **2026-12-22 Groove hold** Artist reiterates Tesla-style hold for all new looks through the agreed cutoff before SLIT VISION. Repeat the operator sweep with all additions, verify moving state and release. Reconcile approved reference list.
-
-## TAIL
 
 - **2026-12-22 Techno test** gate-techno on f82fc0d + 6e04dc5 failed lasers.test.ts T-R9 overbroad ID match. show-techno-live native +.377 s. Aborted pending merge and resumed techno_cube for the precise catalog assertion.
 - **2026-12-22 Tuning candidates** negative_max c1b9596 adds Кач, a horizontal sway with adjustable reeseLevel tremor. black_box 0f976d3 adds bass-driven red seam width and 1.38-beat opening. Both await lead checks.

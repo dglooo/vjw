@@ -4,7 +4,7 @@ precision highp float;
 uniform sampler2D uPlate, uInk, uNoise;
 uniform vec4 uXf;
 uniform vec2 uRes;
-uniform float uTravel, uSwap, uBass, uSpark, uRows, uSwing, uKick, uTremor;
+uniform float uTravel, uSwap, uBass, uSpark, uRows, uSwing, uKick, uTremor, uSway;
 uniform int uStyle;
 uniform bool uReady, uLive, uRedline, uHeadline;
 out vec4 outColor;
@@ -266,25 +266,54 @@ float pulseInk(vec2 uv, float dy) {
   return ink;
 }
 
-// All glyphs share their line's cap height. Leave room for the strongest hat
-// and stretch both edges equally around each centre. Ribs stay screen-locked.
-vec3 scarletPoster(vec2 p) {
-  vec2 uv = .5+(p-.5)*vec2(1.044,1.08);
-  float scale = .95*(1.+uTremor);
-  float row = floor(uv.y*uRows);
-  float y = (uv.y*uRows-row-.5)/scale;
-  uv.y = (row+.5+y)/uRows;
-  float mask = textureGrad(uInk,uv,vec2(1.044/uRes.x,0.),vec2(0.,1.08/(scale*uRes.y))).a;
-  if (abs(y) > .5 || any(greaterThan(abs(uv-.5),vec2(.5)))) mask = 0.;
-  vec3 red = ribs(p.y);
-  if (uSwap >= 1.) return red*mask;
+// Stagger the small vertical rebound across the interlocking letterforms.
+// Edited words use the same continuous motion without guessing their widths.
+float swayInk(vec2 local, float row, float phase, float hop, float scale, float width) {
+  float count = row == 0. ? 8. : 5.;
+  float slot = floor(local.x*count-.5);
+  float ink = 0.;
+  for (int i = 0; i < 2; i++) {
+    float x = uHeadline ? (slot+.5)/count : local.x;
+    float y = (local.y+hop*sin(1.85*phase-5.2*x))/scale;
+    vec2 uv = vec2(local.x,(row+.5+y)/uRows);
+    vec4 mark = textureGrad(uInk,uv,vec2(width/uRes.x,0.),vec2(0.,1.08/(scale*uRes.y)));
+    if (abs(y) <= .5 && (!uHeadline || mod(slot,2.) == step(mark.r,mark.b))) ink = max(ink,mark.a);
+    if (!uHeadline) break;
+    slot += 1.;
+  }
+  return abs(local.x-.5) > .5 ? 0. : ink;
+}
 
-  vec2 pos = vec2(.505,.312)+(p-vec2(.487,.276))*.93*(uRes/uRes.x);
+vec3 scarletPoster(vec2 p) {
+  float beat = min(1.,.74*uBass+.87*uKick);
+  float drive = uSway*(.36+.64*uSwap);
+  float recoil = 4.*uSwap*(1.-uSwap);
+  float gap = uRows == 1. ? 0. : uSway*(.034*uSwap+.025*recoil)+.016*drive*beat;
+  float cut = uRows == 1. ? .5 : floor(.5*uRows);
+  float line = (.5+(p.y-.5)*1.08)*uRows;
+  bool lower = line >= cut;
+  line += lower ? -gap : gap;
+  float row = clamp(floor(line),0.,uRows-1.);
+  float y = line-row-.5;
+
+  float t = 3.45*uTravel, phase = t+2.55*row;
+  float width = 1.044+.085*drive;
+  float slide = .033*drive*(.72+.28*beat);
+  float x = .5+(p.x-.5)*width-slide*sin(phase)+.031*drive*y*sin(phase-.4);
+  float hop = .018*drive*(.42+.58*beat);
+  float scale = (.95-.04*uSway*uSwap)*(1.+uTremor);
+  float mask = swayInk(vec2(x,y),row,phase,hop,scale,width);
+  if (uRows > 1. && lower != (row >= cut)) mask = 0.;
+  if (lower) return ribs(p.y)*mask;
+
+  // One undistorted photograph follows the upper line. The strokes move over it.
+  float eyes = .276-gap/(1.08*uRows);
+  vec2 offset = (p-vec2(.5,eyes))*width-vec2(slide*sin(t),0.);
+  vec2 pos = vec2(.505,.312)+(offset/1.044+vec2(.013,0.))*.93*(uRes/uRes.x);
   float gray = uReady ? texture(uPlate,pos).r : .58;
   float lift = .15+.20*smoothstep(.26,.47,abs(p.x-.5));
   float photo = mix(lift,.99,mix(gray,smoothstep(.015,.94,gray),.45));
-  float cut = uRows == 1. ? .5 : floor(.5*uRows)/uRows;
-  return mix(vec3(photo),red,max(step(cut,uv.y),uSwap))*mask;
+  return vec3(photo)*mask;
 }
 
 // Lift the headline first, then let the eyes open above it.
