@@ -3,6 +3,13 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 МОЛНИЯ integration** 30a5a36c + 0f555169. gate-unzip-rev passed lint, typecheck, 1,972 tests and build. Unzip.mp4 sent with stock trigger at 4.34 s. Next matched camera run and the ТАБЛО partial-opening revision.
+- **2026-12-22 LR-7 fix returned** 0f555169 only changes the straight-alpha title and list. Same image path as 394fce54. Rechecking the merge and the camera.
+- **2026-12-22 МОЛНИЯ gate** 30a5a36c + 394fce54. 1,971 passed. LR-7 expected generator list lacked native/unzip. Merge aborted cleanly. Reopened unzip for the straight-alpha contract, retaining the compositor proof. Lead reruns all gates.
+- **2026-12-22 Artist revision · ТАБЛО** Keep brief glimpses through the cards. Remove the full board turnover into a woman's portrait. Same split_flap coder reopened on 904422ca. both manual and musical poses must retain the title. Four_observer's two-title check passed with zero pixels changed after restoration.
+- **2026-12-22 МОЛНИЯ handoff** unzip 394fce54 on 54ffa156. unzip-final on Micron 2 at 437.50 s passed, stock +0.336 s, p95 4.69 ms and zero late frames. Lead integrates and checks the camera.
+- **2026-12-22 Finishing touches** split_flap 904422ca on e973f680 removes the repeated В fragment. four_observer resumed to check both rows with РИТМ НОЧИ. Unzip now at 394fce54 for the final wide check.
+- **2026-12-22 Composition check** four_observer handed off four-controls.mjs. On 54ffa156 dual-controls passed, including the lower board visible through the opened zip. Reopened split_flap for stray pigment after text edits and unzip for cloth overlaps. Default artwork stays intact.
 - **2026-12-22 ТАБЛО integration** b3bb7749 + e973f680. gate-flap exit 0, 1,968 tests, including seven Split Flap cases. Next check camera playback with m2-480-30 and integrate the raised МОЛНИЯ pull.
 - **2026-12-22 ТАБЛО handoff** split_flap e973f680, tree bdc64047. All 14 hashes match flap-wide-rev, p95 3.78 ms. Clip sent. four_observer resumed to adapt the local control capture for text and the transparent zip. Lead runs checks.
 - **2026-12-22 First renders** split_flap passed 7 motion tests and the second 4:3 trial. On Micron 3 the Return detector opened at +0.260 s. Awaiting text and finish. Unzip passed four tests and its 4:3 trial. Pin corrected before wide playback.
@@ -36,15 +43,21 @@
 - **2026-12-22 A01 handoff** wall_eyes committed 16a99f35. Rendered all 20 spheres, lid occlusion, focus wave and black tears. Final solo controls and wall-hold passed, 3,367 observed frames at p95 2.46 ms, 0 late, held +0.51 to +19.84 s. Initial isolated worktree lacked the hand model, now linked. One concurrent boot GL warning, isolated controls passed. Verify integrated camera and gates.
 - **2026-12-22 Wall instrumentation** wall_proof delivered ignored wall-proof.mjs with synchronized 20-eye poses, target and tracking data plus 1/10/20/28 s frames. First manual controls render passed, 4:3 edge texture refinement requested. Provisioned the additional hand model required by the shared points worker in the isolated worktree.
 - **2026-12-22 Fullscreen landed** stage_full 72b89ed3 integrated on 27df0ee2. Clean canvas button next to REC or F, Esc/F restore. The fallback hides the UI inside the window if the browser refuses fullscreen. gate-stage and stage-h1 on eb752ca1 both exit 0, 1,941 tests and 13 browser checks. See agents/planner/plan_stage_fullscreen.md §4. Physical projector untested.
-- **2026-12-22 A01 preview** wall_proof dispatched to prepare an isolated observation-only capture harness for the 20 poses and tracked gaze. A04 Black-Gravity-Camera.mp4 delivered.
-- **2026-12-22 A04 integrated** 0c18f3de + 7fd80ff3, gate-gravity exit 0, 1,941 tests, controls OK. Black-Gravity.mp4 delivered. Stock event +0.354 s, sustained through +21 s, p95 4.89 ms. Live camera on recorded input costs p95 27.85 ms. One missed Return under load, isolated repeat hit +0.261 s. See scratchpad/roots-dec22/RUN.md §6.
-- **2026-12-22 Stage H1** stage-probe isolated Tab focus loss before repeat F. stage-green4 passed all 13 H1 cases on 72b89ed3 including shift-Tab, native re-entry, fallback, recording and camera editor. Repeat on integrated tree.
-- **2026-12-22 A01 dispatched** wall_eyes on scene/wall-of-eyes at 7fd80ff3. Independent eye gaze, sculpted lids and a face-driven drop with autonomous fallback. Use the original twenty-eye study.
-- **2026-12-22 A04 handoff** black_gravity 7fd80ff3 adds original obsidian figure, optional inverted camera with optimized live shading, 17 oil outlets and an audio-sustained hand connection. Lead reruns camera, controls, default music and gates.
-- **2026-12-22 Integration** Orbit landed 0c18f3de, tag techno-orbit. Stage candidate ffc45091 passes the button and browser exit, fails F with input menu open, returned to stage_full. A04 optional camera dev uses real multiclass masks on the performer recording, 2,674 frames, Return +0.261 s. Tuning reflections and camera cost before integration.
-- **2026-12-22 Orbit accepted for preview** 0bc402c7 + 2be8d4f1 gate-orbit exit 0, 1,935 tests. Micron 2 stock detector +0.352 s, held to +25 s. Separate breakdown at +20.03 s released smoothly. Reverse-Orbit.mp4 sent. See scratchpad/roots-dec22/RUN.md §5.
 
 ## TAIL
+
+- **2026-12-22 A01 preview** wall_proof dispatched to prepare an isolated observation-only capture harness for the 20 poses and tracked gaze. A04 Black-Gravity-Camera.mp4 delivered.
+
+- **2026-12-22 A04 integrated** 0c18f3de + 7fd80ff3, gate-gravity exit 0, 1,941 tests, controls OK. Black-Gravity.mp4 delivered. Stock event +0.354 s, sustained through +21 s, p95 4.89 ms. Live camera on recorded input costs p95 27.85 ms. One missed Return under load, isolated repeat hit +0.261 s. See scratchpad/roots-dec22/RUN.md §6.
+
+- **2026-12-22 Stage H1** stage-probe isolated Tab focus loss before repeat F. stage-green4 passed all 13 H1 cases on 72b89ed3 including shift-Tab, native re-entry, fallback, recording and camera editor. Repeat on integrated tree.
+
+- **2026-12-22 A01 dispatched** wall_eyes on scene/wall-of-eyes at 7fd80ff3. Independent eye gaze, sculpted lids and a face-driven drop with autonomous fallback. Use the original twenty-eye study.
+- **2026-12-22 A04 handoff** black_gravity 7fd80ff3 adds original obsidian figure, optional inverted camera with optimized live shading, 17 oil outlets and an audio-sustained hand connection. Lead reruns camera, controls, default music and gates.
+
+- **2026-12-22 Integration** Orbit landed 0c18f3de, tag techno-orbit. Stage candidate ffc45091 passes the button and browser exit, fails F with input menu open, returned to stage_full. A04 optional camera dev uses real multiclass masks on the performer recording, 2,674 frames, Return +0.261 s. Tuning reflections and camera cost before integration.
+
+- **2026-12-22 Orbit accepted for preview** 0bc402c7 + 2be8d4f1 gate-orbit exit 0, 1,935 tests. Micron 2 stock detector +0.352 s, held to +25 s. Separate breakdown at +20.03 s released smoothly. Reverse-Orbit.mp4 sent. See scratchpad/roots-dec22/RUN.md §5.
 
 - **2026-12-22 Checks** User explicitly approved КОРНИ. Preserve the shipped version. Stage baseline at 0bc402c7 reproduced full HTML issue, exit 1 as expected. Black Gravity control poses render and camera check is running.
 
