@@ -9,7 +9,7 @@ import { store } from '../store'
 import { advisoryFlip } from './advisoryMotion'
 import { alterEgoBind, alterTurn } from './alterEgoMotion'
 import { frameMusic, weakHold } from './musicTail'
-import { headline, printPoster, reeseTremor } from './negativeLettering'
+import { headline, printPoster, scarletPulse } from './negativeLettering'
 import fs from './negativeType.frag?raw'
 import photoURL from './negativeType.png'
 import noirURL from './negativeNoir.png'
@@ -30,7 +30,8 @@ export const negativeType: NativeDef = {
     { name: 'rate', label: 'swap speed', type: 'float', min: .5, max: 2, default: 1 },
     { ...weakHold, label: 'weak beats / 180° cooldown (8–16, default 12)' },
     { name: 'reveal', label: 'reveal', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
-    { name: 'tremor', label: 'Кач · Reese tremor', type: 'float', min: 0, max: 2, default: 1, bindable: false },
+    // Keep the stored key and range for existing Кач presets.
+    { name: 'tremor', label: 'Кач · Глубина пульсации', type: 'float', min: 0, max: 2, default: 1, bindable: false },
     ...Object.keys(alterEgoBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
   bind: alterEgoBind, flash: ['snare'],
@@ -42,6 +43,7 @@ export const negativeType: NativeDef = {
     })
     const plates: WebGLTexture[] = []
     const draw = fullscreenProgram(fs), swap = alterTurn(), flip = advisoryFlip(), swing = advisoryFlip()
+    const pulse = scarletPulse()
     const width = size ? Math.max(64, Math.min(1024, size[0] * 2)) : 2364
     const canvas = new OffscreenCanvas(width, Math.ceil(width * .47))
     const ink = gl.createTexture()
@@ -53,14 +55,14 @@ export const negativeType: NativeDef = {
     return {
       draw(f, v, _src, s) {
         const time = f.layerTime ?? f.time
+        const music = frameMusic(f, s)
         // 180° shares the editor input but retains its one-bar out-and-back and original cooldown.
         const reveal = v.style === 4
           ? flip(time, f.sync.bpm, +v.drop, +v.rate, +v.hold === weakHold.default ? 12 : Math.max(8, +v.hold), +v.reveal)
-          : swap(time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, frameMusic(f, s))
+          : swap(time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const graphic = !!v.style
-        const kinetic = v.style === 9 || v.style === 10
-        const kick = kinetic ? (s?.kick ?? 0) * reveal : 0
+        const kick = v.style === 9 ? music.kick * reveal : 0
         clock += f.dt * (.55 + .65 * +v.bass + .95 * +v.hats + .7 * kick) * (graphic ? +v.rate : 1)
         const live = !graphic && !size && cam.live && cam.video && !cam.error && cam.w > 0 && cam.h > 0
         const keep = glState(gl, state)
@@ -77,7 +79,7 @@ export const negativeType: NativeDef = {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
           gl.generateMipmap(gl.TEXTURE_2D)
         }
-        const portrait = v.style === 7 || v.style === 8 || kinetic ? 3 : v.style === 5 ? 2 : v.portrait === 1 ? 1 : 0
+        const portrait = +v.style >= 7 ? 3 : v.style === 5 ? 2 : v.portrait === 1 ? 1 : 0
         if (portrait === 3 && !photos[portrait]) {
           photos[portrait] = new Image()
           photos[portrait].src = redFaceURL
@@ -92,7 +94,7 @@ export const negativeType: NativeDef = {
           uSwing: v.style === 6 ? swing(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, 0, +v.reveal) : 0,
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uKick: kick, uHeadline: poster.pulse,
-          uTremor: v.style === 10 ? reeseTremor(time, s?.reeseLevel ?? 0, +v.tremor) : 0,
+          uTremor: v.style === 10 ? pulse(music.silent ? 0 : +v.bass, music.silent ? 0 : music.kick, +v.tremor, music.dt) : 0,
           uPlate: live ? cam.tex : plate ?? noise, uReady: live || !!plate, uLive: live, uXf: cam.xf,
           uNoise: noise, uInk: ink, uRows: poster.rows, uStyle: v.style, uRedline: v.redline,
         })
