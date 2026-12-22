@@ -2072,6 +2072,14 @@ const MEMBRANE: SceneDoc = {
   }],
 }
 
+const BLACK_GRAVITY: SceneDoc = {
+  v: 1, id: 'builtin:black-gravity', name: 'ЧЁРНАЯ ГРАВИТАЦИЯ', star: false,
+  layers: [{
+    gen: { ref: 'native/black-gravity', bind: membraneBind },
+    fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
+  }],
+}
+
 const PRESSURE: SceneDoc = {
   v: 1, id: 'builtin:pressure', name: 'Pressure', star: false,
   layers: [{
@@ -3027,4 +3035,4 @@ const EMERALD_GATE: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PRIMITIV_LOGIK_V2, PLUS_ORIGINAL, WIREFORM_ORIGINAL, THE_CHOIR, MEMBRANE, PRESSURE, FALSE_FLAT, SUB_MOTH, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PRIMITIV_LOGIK_V2, PLUS_ORIGINAL, WIREFORM_ORIGINAL, THE_CHOIR, MEMBRANE, BLACK_GRAVITY, PRESSURE, FALSE_FLAT, SUB_MOTH, CALIBRATION]
