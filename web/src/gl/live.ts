@@ -11,7 +11,8 @@
 import { bindFramebufferInfo, createTexture, type ProgramInfo } from 'twgl.js'
 import { ctx } from '../audio/input'
 import type { PresetId } from '../audio/presets'
-import { analysis, bindable, idle, level, pointBits, type Binding, type BindState, type Sources } from '../bind'
+import type { AudioSettings } from '../audio/settings'
+import { analysis, bindable, gain, idle, level, pointBits, type Binding, type BindState, type Sources } from '../bind'
 import { cam } from '../camera/camera'
 import * as users from '../camera/users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { CODE_MAX, defaults, LAYERS_MAX, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from '../doc'
@@ -131,6 +132,23 @@ const LAYER_INPUTS: readonly Input[] = ['opacity', 'speed', 'x', 'y', 'scale', '
  *  fade). ponytail: hidden layers and a fade's outgoing scene spend it too, and two flashes in one frame count twice;
  *  both stricter, harmless. */
 export const flashOnsets: number[] = []
+
+// A pad and the keyboard share one request. Measure its age on the same clock at both ends, even at 30 Hz.
+let requested: { id: SceneId; at: number } | undefined
+let gesture: { id: SceneId; time: number; level: number } | undefined
+export const manualDrop = {
+  get pending() { return !!requested },
+  press(id: SceneId, at = performance.now()) { requested ??= { id, at } },
+  cancel() { requested = gesture = undefined },
+  frame(id: SceneId | null, time: number, { mute, sens }: Pick<AudioSettings, 'mute' | 'sens'>, now = performance.now()) {
+    const request = requested
+    requested = undefined
+    gesture = undefined
+    if (!request || !id || request.id !== id || now < request.at || now - request.at > 250) return
+    const level = gain({ drop: 1 }, { mute, sens }).drop
+    if (level > 0) gesture = { id, time, level }
+  },
+}
 
 const SIZE = new Float32Array(2) // the shots' size: `inputImage`'s, even from a gen drawn at res < 1 (it is upscaled)
 const IRES = new Float32Array([0, 0, 1]) // a toy's iResolution: RENDERSIZE, z = 1 (Shadertoy's pixel aspect)
@@ -755,6 +773,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   }
 
   const paidDrops = new Set<object>()
+  let handAt = -Infinity, heldDrop = false, afterOffDrop = false
+  let drawTarget: FrameInput['dropTarget']
   let portrait: ProgramClip | undefined, treated: Node | undefined
   const advance = beatClock()
   let fxBeat = 0
@@ -776,7 +796,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.layerTime = l.layerTime
       fl.fxRate = own ? 1 : motion.rate
       fl.maskPaid = paidDrops.has(n.u)
-      if (f.dropTarget !== undefined && (own || f.dropTarget !== id)) fl.dropTarget = null
+      fl.dropTarget = drawTarget
       fl.width = dst.width
       fl.height = dst.height
       fl.hdr = !!post
@@ -947,18 +967,31 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
       const pace = own ? 1 : motion.rate
       if (f.sync) fxBeat = advance(synValue('syn_BeatTime', f.sync.beat, s, w), pace)
-      const spent = f.dropTarget !== undefined && (own || f.dropTarget !== id)
+      const hand = !own && gesture?.id === id && gesture.time === f.time && f.time - handAt >= 2 ? gesture.level : 0
+      if (hand) handAt = f.time
+      // A late automatic duplicate cannot replay, even if held beyond the two-second visual gap.
+      const limited = f.time - handAt < 2 || heldDrop
+      heldDrop = limited && s.drop > .25
+      const spent = !hand && (limited || (f.dropTarget !== undefined && (own || f.dropTarget !== id)))
+      drawTarget = hand ? id : spent ? null : f.dropTarget
+      const local = hand ? { ...s, drop: Math.max(s.drop ?? 0, hand) } : s
       paidDrops.clear()
       for (const x of bound) {
-        const rising = x.name === 'drop' && x.flash && x.flash.prev < .5
-        const ceiling = spent && x.b.source === 'drop' && !x.b.clock ? x.y ?? 0 : Infinity
-        const y = boundStep(x, s, w, onsets, f.dt, f.time, analysis.off, ceiling) // ours / donor crossfade, the flash gate last
+        const direct = x.b.source === 'drop' && !x.b.clock
+        const once = analysis.off && hand && direct
+        // Off keeps the live smoothing state frozen. Only the gesture spends the normal shared budget.
+        const chain: Bound = once ? { ...x, state: { y: 0 }, flash: x.flash && { prev: 0, blocked: false },
+          donor: x.donor && { b: x.donor.b, state: { y: 0 } } } : x
+        const rising = x.name === 'drop' && chain.flash && chain.flash.prev < .5
+        const ceiling = spent && direct ? (afterOffDrop ? 0 : x.y ?? 0) : Infinity
+        const y = boundStep(chain, direct ? local : s, w, onsets, f.dt, f.time, analysis.off && !once, ceiling)
         if (rising && y >= .5) paidDrops.add(x.u)
         x.y = y
         if (x.i >= 0) (x.u[x.name] as number[])[x.i] = y
-        else if (x.type === 'bool' || x.type === 'event') [x.u[x.name], x.state.held] = level(x.type, y, x.state.held, pointBits(x.b.source) ? 0.1 : 0) // C6: a points trigger's hysteresis
+        else if (x.type === 'bool' || x.type === 'event') [x.u[x.name], chain.state.held] = level(x.type, y, chain.state.held, pointBits(x.b.source) ? 0.1 : 0) // C6: a points trigger's hysteresis
         else x.u[x.name] = x.type === 'long' ? Math.round(y) : y
       }
+      afterOffDrop = analysis.off && !!hand // show the gesture for one draw, even on an immediate return to On
       const acc = post ? (own ? (hdrOwn ??= renderTarget(true)) : hdr) : out // the layers' destination: a post scene's is float
       if (post) {
         acc.fit(out.width, out.height)
@@ -1010,7 +1043,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
         for (let k = 0; k < l.nodes.length; k++) {
           const end = k === l.nodes.length - 1
           const dst = direct && end ? acc : k === 0 && small ? small : kept && end ? kept : tmp[k % 2]
-          src = run(l.nodes[k]!, l, f, dt, src, dst, s, w)
+          src = run(l.nodes[k]!, l, f, dt, src, dst, local, w)
           if (src === null) return
           if (k === 0 && video && gen.native?.hidden?.()) continue drawLayers // no FX, linked picture, mask or composite
         }

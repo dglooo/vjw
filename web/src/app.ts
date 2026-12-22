@@ -31,7 +31,7 @@ import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
 import { caps, renderer } from './gl/caps'
 import { gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
-import { builds, cuePresetGuard, flashOnsets, gpu, live, panel, prepare, warm } from './gl/live'
+import { builds, cuePresetGuard, flashOnsets, gpu, live, manualDrop, panel, prepare, warm } from './gl/live'
 import { postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
@@ -98,6 +98,7 @@ export function resumeAi() {
 let onStage: Shot | null = null // the director's shot as the last frame left it
 stage.addEventListener('webglcontextlost', () => {
   gpu.end()
+  manualDrop.cancel()
   playback.clear()
   paused = true
   const ids = onStage ? [onStage.from, ...(onStage.to ? [onStage.to] : [])] : []
@@ -330,6 +331,13 @@ addEventListener('keydown', (e) => {
 // Physical keys (e.code), so they work in any layout. Modifier chords stay the browser's (Cmd+F = Find), and a focused
 // picker or text field keeps its own keys.
 let vHeld = false
+document.addEventListener('visibilitychange', manualDrop.cancel)
+function dropAllowed() {
+  const { editor, shader, rehearsal } = store.getSnapshot()
+  const el = document.activeElement // a learned MIDI pad dispatches its key on window
+  return !document.hidden && !editor && !shader && !rehearsal && !waitingForPick && !tiles.inStudio() &&
+    !(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable))
+}
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
 addEventListener('blur', () => { vHeld = false })
 addEventListener('keydown', (e) => {
@@ -401,6 +409,9 @@ addEventListener('keydown', (e) => {
     case 'KeyB':
       resetCue()
       sync.downbeat(heard())
+      break
+    case 'KeyD':
+      if (onStage && !e.shiftKey && dropAllowed()) manualDrop.press(onStage.to ?? onStage.from)
       break
     case 'KeyM':
       masks.toggle()
@@ -634,7 +645,10 @@ export function markCue() {
   store.patch({ cuePosition: point.position, cueBeat: sync.at(t).bpm ? 0 : null })
 }
 
-const resetDrums = () => playback.drums.reset(ctx.currentTime)
+const resetDrums = () => {
+  manualDrop.cancel()
+  playback.drums.reset(ctx.currentTime)
+}
 let programAnalysis = program.audio(settings.get()).analyser
 function trackAnalysis() {
   const next = program.audio(settings.get()).analyser
@@ -989,6 +1003,7 @@ function frame(now: number) {
   fs.dropTarget = trial ? (liveDrop?.permit && src.drop > 0 ? id : null) : undefined
   const stageCue = currentCue?.suspended ? undefined : clip?.fragment ?? currentCue?.of
   stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue, strength)
+  if (manualDrop.pending) manualDrop.frame(dropAllowed() ? id : null, f.time, st)
   render(shot, fs, src, styled, post, clip, playback.outgoing) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {
