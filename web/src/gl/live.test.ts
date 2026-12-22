@@ -11,6 +11,7 @@ import type { Target } from './engine'
 import { beatClock, motion, Pattern } from '../scenes/liveMotion'
 import { masks, stageMask } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
+import { frameMusic, musicTail } from '../scenes/musicTail'
 import { docs, flashOnsets, live, manualDrop, tile } from './live'
 import type { ProgramClip } from '../programFrame'
 import type { NativeDef } from './scene'
@@ -317,6 +318,75 @@ test('MD2–3: one direct drop, shared budget, no retry on veto or release, Off 
     flashOnsets.splice(0, flashOnsets.length, ...previous)
     scene.dispose()
     docs.delete(id)
+    catalog.delete(ref)
+  }
+})
+
+test('D1–3 the incoming tails toggle together, retrigger only on a fresh admitted edge and leave one-shots alone', () => {
+  const id = 'u:toggle', ref = 'native/test-tail'
+  const seen: unknown[] = []
+  const def: NativeDef = {
+    ...slitVisionII, id: ref, flash: ['drop'], inputs: [{ name: 'drop', type: 'float', default: 0 }],
+    create() {
+      const tail = musicTail()
+      return { draw(f, v, _src, s) {
+        const on = tail({ ...frameMusic(f, s), bpm: 120, drop: +v.drop, hold: 1 })
+        seen.push([v.drop, on, f.manualDrop?.action, s?.drop])
+      } }
+    },
+  }
+  const gen = { ref, bind: { drop: { ...b('drop'), release: .8 } } }
+  const layer = { gen, fx: [], blend: 'normal' as const, opacity: 1, speed: 1, res: 1 }
+  const once = { ref: 't/gate', bind: { on: b('drop') } }
+  const doc: SceneDoc = { v: 1, id, name: id, star: false, layers: [layer, layer, { ...layer, gen: once }] }
+  catalog.set(ref, def)
+  docs.set(id, doc)
+  docs.set('u:away', { ...doc, id: 'u:away' })
+  const scene = live(id), outgoing = live('u:away'), preview = tile(doc, 8, 8)
+  const previous = flashOnsets.splice(0)
+  const controls = { mute: [] as string[], sens: {} }
+  const draw = (time: number, press = false, drop = 0, target = scene) => {
+    if (press) manualDrop.press(id, time * 1000)
+    manualDrop.frame(id, time, controls, time * 1000)
+    const level = { bass: .6, mid: .3, treb: .2 }
+    const f = { time, audioNow: time, dt: 1 / 30, onsets: [], energy: { level, att: level } } as unknown as FrameInput
+    seen.length = 0
+    target.render(Object.freeze(f), Object.freeze({ drop, bass: .6, energy: .5 }),
+      { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+    return [...seen]
+  }
+  try {
+    const idle = [0, false, undefined, 0], start = [1, true, 'start', 1]
+    expect(draw(.8, true, 0, preview)).toEqual([idle, idle])
+    expect(draw(.9, true, 0, outgoing)).toEqual([idle, idle])
+    expect(draw(1, true)).toEqual([start, start])
+    const release = [0, false, 'release', 0]
+    expect(draw(1.03, true, 1)).toEqual([release, release])
+    expect(draw(1.06, true)[0]).toEqual(start)
+    expect(scene.read({ layer: 2, node: 'gen' }, 'on')).toBe(0)
+    expect(flashOnsets).toEqual([1, 1, 1.06])
+    expect(draw(1.09, true)[0]).toEqual(release)
+    expect(draw(1.12, true)[0]).toEqual([0, false, 'start', 1])
+    draw(1.5)
+    draw(1.9)
+    expect(draw(2.07)[0]).toEqual(idle)
+    analysis.off = true
+    controls.mute = ['drop']
+    expect(draw(2.1, true)[0]).toEqual(idle)
+    controls.mute = []
+    expect(draw(2.13, true)).toEqual([start, start])
+    expect(draw(2.16, true)).toEqual([release, release])
+    analysis.off = false
+    for (let i = 0; i < 75; i++) draw(2.2 + i / 30, false, 1)
+    expect(draw(4.7)[0]).toEqual(idle)
+    expect(draw(4.74)[0]).toEqual(idle) // no rise from the spent automatic input's smoothing residue
+  } finally {
+    analysis.off = false
+    manualDrop.cancel()
+    flashOnsets.splice(0, flashOnsets.length, ...previous)
+    for (const l of [scene, outgoing, preview]) l.dispose()
+    docs.delete(id)
+    docs.delete('u:away')
     catalog.delete(ref)
   }
 })

@@ -1007,7 +1007,7 @@ function frame(now: number) {
   fs.dropTarget = drop.permit === undefined ? undefined : drop.permit && src.drop > 0 ? id : null
   const stageCue = currentCue?.suspended ? undefined : clip?.fragment ?? currentCue?.of
   stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue, strength)
-  if (manualDrop.pending) manualDrop.frame(dropAllowed() ? id : null, f.time, st)
+  manualDrop.frame(manualDrop.pending && !dropAllowed() ? null : id, f.time, st)
   render(shot, fs, src, styled, post, clip, playback.outgoing) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {
