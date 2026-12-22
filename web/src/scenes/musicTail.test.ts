@@ -1,7 +1,69 @@
 import { expect, test } from 'vitest'
+import type { ManualDrop } from '../frame'
+import { alterTurn } from './alterEgoMotion'
 import { musicTail } from './musicTail'
 
 const pulse = { now: 0, dt: .05, bpm: 120, drop: 1, kick: 1, bass: .64, energy: .56, hold: 3, silent: false }
+
+test('D1 a manual release halfway into a turn closes from the displayed pose and can reverse again', () => {
+  const turn = alterTurn()
+  let owned = false
+  const step = (now: number, action?: ManualDrop['action'], reveal = 0) => {
+    const manualDrop = { action, owned, reversible: false, active: false }
+    const value = turn(now, 120, +(action === 'start'), 1, 3, reveal, { ...pulse, now, manualDrop })
+    owned = manualDrop.active
+    return value
+  }
+  expect(step(0, 'start')).toBe(0)
+  expect(step(.18)).toBeCloseTo(.5)
+  expect(step(.2, 'release')).toBeLessThanOrEqual(.5)
+  const closing = step(.36)
+  expect(closing).toBeGreaterThan(.3)
+  expect(closing).toBeLessThan(.5)
+  expect(step(.38, 'start')).toBeLessThanOrEqual(closing)
+  expect(step(.56)).toBeGreaterThan(.6)
+  expect(step(.58, 'release', .9)).toBe(.9)
+})
+
+test('D2 a tail only owns an accepted manual rise, and forgets it on weak beats or a seek', () => {
+  const tail = musicTail()
+  let owned = false
+  const step = (now: number, drop = 0, action?: ManualDrop['action']) => {
+    const manualDrop = { action, owned, reversible: false, active: false }
+    const held = tail({ ...pulse, now, drop, hold: 1, manualDrop })
+    owned = manualDrop.active
+    return [held, owned]
+  }
+  expect(step(0, 1)).toEqual([true, false])
+  expect(step(.05, 1, 'start')).toEqual([true, false]) // held automatic high
+  expect(step(.3)).toEqual([true, false])
+  expect(step(.6, .49, 'start')).toEqual([false, false])
+  expect(step(.65, 1, 'start')).toEqual([true, true])
+  expect(step(.95)).toEqual([true, true])
+  expect(step(1.25)).toEqual([false, false])
+  expect(step(1.3, 1, 'start')).toEqual([true, true])
+  expect(step(.2)).toEqual([false, false])
+})
+
+test('D2 only a fresh press can reopen an expired gesture while smoothing is still high', () => {
+  const tail = musicTail(), turn = alterTurn()
+  let owned = false
+  const step = (now: number, start = false) => {
+    const manualDrop: ManualDrop = { action: start ? 'start' : undefined, owned, reversible: false, active: false }
+    const music = { ...pulse, now, drop: start ? 1 : .65, hold: 1, manualDrop }
+    const held = tail(music)
+    owned = manualDrop.active
+    const pose = turn(now, 120, music.drop, 1, 1, 0, { ...music, manualDrop: { ...manualDrop, active: false } })
+    return { held, owned, pose }
+  }
+  expect(step(0, true).owned).toBe(true)
+  step(.3)
+  expect(step(.6).owned).toBe(false)
+  expect(step(.9).held).toBe(false)
+  const restart = step(1, true)
+  expect(restart.owned).toBe(true)
+  expect(step(1.2).pose).toBeGreaterThan(restart.pose)
+})
 
 test('a live drop lasts through a long groove and a fill, then releases on a weaker section', () => {
   const held = musicTail()

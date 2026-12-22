@@ -2,6 +2,15 @@ import type { Energy } from './audio/energy'
 import type { Onset } from './audio/onset'
 import type { Sync } from './audio/sync'
 
+// One node, one draw. Consumers only set flags to true. Only a continuing
+// gesture that actually started by hand owns the next press.
+export interface ManualDrop {
+  readonly action: 'start' | 'release' | undefined
+  readonly owned: boolean
+  reversible: boolean
+  active: boolean
+}
+
 // What every scene reads each frame (frozen contract CP1 / design S8). CP1 fills energy, audioNow,
 // time, dt, width, height; onsets stay [] and lastOnset null until CP2, sync stays ZERO_SYNC until CP5.
 export interface FrameInput {
@@ -21,6 +30,7 @@ export interface FrameInput {
   fxRate?: number
   maskDt?: number // layer delta before the live effects rate
   dropTarget?: string | null // undefined in ordinary mode, null without a live score start
+  manualDrop?: ManualDrop
   portrait?: 'photo' | 'phrase' // program draw of the stock SLIT II generator only
   portraitBars?: number // fractional bars since fragment entry
   portraitLook?: number // timed phrase yaw, -1…1
