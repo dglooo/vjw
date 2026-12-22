@@ -80,7 +80,7 @@ export const galaxyTrip = (version: 1 | 2, { SHEET, ICE, STAR, NEBULA }: Shaders
     }
     return {
       draw(f, v) {
-        const pose = advance(f.dt, f.sync.bpm, +v.bass, +v.kick, +v.hats, +v.build, +v.drop, +v.camera)
+        const pose = advance(f.dt, f.sync.bpm, +v.bass, +v.kick, +v.hats, +v.build, +v.drop, +v.camera, f.dt, f.manualDrop)
         const w = f.width, h = f.height
         u.uRes[0] = w
         u.uRes[1] = h

@@ -1,3 +1,4 @@
+import type { ManualDrop } from '../frame'
 import { firstLightBind, smooth } from './flight'
 
 const { buoyancy, swell, spray, fold, soar } = firstLightBind
@@ -12,13 +13,16 @@ export function galaxyFlight() {
   let age = 20, armed = 0, dropping = false, clock = 0, travel = 0, wave = 0, roll = 0
   let pressure = 0
   let confirmed = false, kicking = false, repeated = false, kickGap = 20
+  let from = 0, glide = -1
   const pose = {
     trigger: '', travel, wave, roll, clock, pressure, surge: 0, load: 0, speed: 0,
     trail: 0, lens: 0, x: 0, y: 0, aimX: 0, aimY: 0,
   }
-  return (dt: number, bpm: number, bass: number, kick: number, hats: number, build: number, drop: number, camera: number, elapsed = dt) => {
-    if (elapsed < 0 || elapsed > .5) {
+  return (dt: number, bpm: number, bass: number, kick: number, hats: number, build: number, drop: number, camera: number, elapsed = dt, hand?: ManualDrop) => {
+    const reset = elapsed < 0 || elapsed > .5
+    if (reset) {
       age = kickGap = 20
+      glide = -1
       armed = pressure = 0
       confirmed = repeated = false
       dropping = drop > .25
@@ -38,14 +42,29 @@ export function galaxyFlight() {
     dropping = drop > .25
     const returning = armed > 0 && bass > .84
     if (returning || edge) armed = 0
-    pose.trigger = age > 5 && (returning || edge) ? edge ? 'drop' : 'bass return' : ''
-    // A drop inside the bass launch guard confirms the same flight.
-    confirmed = edge || (confirmed && age <= 5)
-    if (pose.trigger) {
+    const release = !reset && hand?.owned && hand.action === 'release'
+    const start = edge && hand?.action === 'start'
+    const restart = start && glide >= 0
+    const launch = !release && (restart || (age > 5 && (returning || edge)))
+    pose.trigger = launch ? edge ? 'drop' : 'bass return' : ''
+    if (hand) {
+      hand.reversible = true
+      // A drop inside the bass launch guard can confirm the same flight.
+      const accepted = start && (launch || !confirmed)
+      if (accepted || (hand.owned && !launch && !release && age < 2.6 + 7.2)) hand.active = true
+    }
+    if (release) {
+      // Leave the five-beat launch guard on its original clock.
+      from = pose.surge
+      glide = 0
+    } else if (launch) {
+      from = restart ? pose.surge : 0
+      glide = -1
       age = 0
       kickGap = 20
       repeated = false
     }
+    confirmed = glide < 0 && (edge || (confirmed && !launch && age <= 5))
 
     // Count fresh attacks on the bound kick envelope, never a held level.
     kickGap += beats
@@ -58,7 +77,10 @@ export function galaxyFlight() {
     if (confirmed && repeated && kickGap <= 4 && age > 2.6) {
       age = Math.max(2.6, age - 2 * beats)
     }
-    const surge = smooth(age / .48) * (1 - smooth((age - 2.6) / 7.2))
+    if (glide >= 0) glide += beats
+    const surge = glide >= 0
+      ? from * (1 - smooth(glide / 7.2))
+      : (from + (1 - from) * smooth(age / .48)) * (1 - smooth((age - 2.6) / 7.2))
     const load = unit(3 * build) * (1 - surge)
     const speed = .83 - .47 * load + .74 * bass + .89 * kick + 3.8 * surge
     travel = (travel + dt * speed) % 64
