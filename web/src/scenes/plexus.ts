@@ -10,7 +10,7 @@ import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, renderTarget } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { SETS } from './animals'
-import { morphStep, shapePoints, stagger, type Morph } from './shapes'
+import { morphStep, morphSweep, shapePoints, stagger, type Morph } from './shapes'
 import { COMPOSITE_FS, LINEAR_FS } from './particles'
 
 const N = 400 // knob: node count (the design's < 0.1 ms CPU budget)
@@ -164,11 +164,12 @@ export const plexus: NativeDef = {
           if (!morph || morphSet !== shapeK) { morph = { from: 0, to: 0, mix: 1, slot: NaN, dur: 1 }; morphSet = shapeK }
           const edge = !!v.next && !held
           held = !!v.next
-          morph = morphStep(morph, ids.length, edge, f.sync.bar, v.hold as number, dt)
-          const A = shapePoints(ids[morph.from], n) // the stroke samples, n×4 [x, y, z, edge] (xy only here)
-          const B = shapePoints(ids[morph.to], n)
+          morph = morphStep(morph, ids.length, edge, f.sync.bar, v.hold as number, dt, f.manualDrop, shapeK)
+          const { a, b, mix } = morphSweep(morph, ids[morph.from], ids[morph.to])
+          const A = shapePoints(a, n) // the stroke samples, n×4 [x, y, z, edge] (xy only here)
+          const B = shapePoints(b, n)
           for (let i = 0; i < n; i++) { // the staggered home A → B per point (no spring on the CPU: the lerp is the easing)
-            const s = stagger(morph.mix, i / n)
+            const s = stagger(mix, i / n)
             hx[i] = A[4 * i] + (B[4 * i] - A[4 * i]) * s
             hy[i] = A[4 * i + 1] + (B[4 * i + 1] - A[4 * i + 1]) * s
           }
