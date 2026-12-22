@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 СТЕНА ГЛАЗ integrated** 2674a409 + 16a99f35. gate-wall exit 0 (1,944 tests), controls and music passed. Wall-of-Eyes.mp4 delivered. Stock +0.352 s autonomous, +0.366 s with recorded camera input. All 900 post-drop poses in the measured window use the tracked face target. See scratchpad/roots-dec22/RUN.md §8. No physical camera test.
+- **2026-12-22 Operator** КОРНИ approved and locked. Five new presets and the fullscreen control are integrated. Use F next to REC or Esc to restore. Keep the scene camera performance and isolated GL startup report in agents/hardening.md. Next collect the artist's feedback from the local app.
+- **2026-12-22 A01 handoff** wall_eyes committed 16a99f35. Rendered all 20 spheres, lid occlusion, focus wave and black tears. Final solo controls and wall-hold passed, 3,367 observed frames at p95 2.46 ms, 0 late, held +0.51 to +19.84 s. Initial isolated worktree lacked the hand model, now linked. One concurrent boot GL warning, isolated controls passed. Verify integrated camera and gates.
+- **2026-12-22 Wall instrumentation** wall_proof delivered ignored wall-proof.mjs with synchronized 20-eye poses, target and tracking data plus 1/10/20/28 s frames. First manual controls render passed, 4:3 edge texture refinement requested. Provisioned the additional hand model required by the shared points worker in the isolated worktree.
 - **2026-12-22 Fullscreen landed** stage_full 72b89ed3 integrated on 27df0ee2. Clean canvas button next to REC or F, Esc/F restore. Modal native fallback hides UI inside the window if the browser refuses. gate-stage and stage-h1 on eb752ca1 both exit 0, 1,941 tests and 13 browser checks. See agents/planner/plan_stage_fullscreen.md §4. Physical projector untested.
 - **2026-12-22 A01 preview** wall_proof dispatched to prepare an isolated observation-only capture harness for the 20 poses and tracked gaze. A04 Black-Gravity-Camera.mp4 delivered.
 - **2026-12-22 A04 integrated** 0c18f3de + 7fd80ff3, gate-gravity exit 0, 1,941 tests, controls OK. Black-Gravity.mp4 delivered. Stock event +0.354 s, sustained through +21 s, p95 4.89 ms. Live camera on recorded input costs p95 27.85 ms. One missed Return under load, isolated repeat hit +0.261 s. See scratchpad/roots-dec22/RUN.md §6.
@@ -39,12 +43,15 @@
 - **2026-12-22 Artist direction** Seven new independent scenes inspired by live techno artist visuals. Research and generate a separate concept image per option, then wait for the artist’s selection before any implementation.
 - **2026-12-22 Red Shift candidate** black_box 8eb6a46c removed the V scores and shutter geometry from Red Shift. The lower seams still widen on the same kick envelope. Running gate-cleanfaces, controls-cleanfaces and a musical hold check with the performer video. Artist requested 5–7 techno effect concepts only. Keep the current Технокуб unchanged.
 - **2026-12-22 Clean faces** Artist rejected the triangular inserts and wants the rest of Black Box · Red Shift unchanged. Keep lower horizontal grooves, kick response, camera, red bass modulation, opening and hold. No changes to Технокуб or Кач.
-- **2026-12-22 Removal** black_box resumed on scene/red-shift-clean-faces from 522b34dd. Remove all V marks, flap surfaces and motion. Verify the six existing presets and run a recorded performer on the music detector.
-- **2026-12-22 Checkpoint** Local master tags six-live-eyes (e078a1cb) and six-petals. Sent both music previews and Red-Shift-Wing.jpg. Artist approved Кач. Next artist review of the Red Shift hinge look, then physical camera and DJ check when available. No changes to Технокуб or the detector. See RUN.md §20.
-- **2026-12-22 Hinge verification** e078a1cb +27803482 gate-petals, controls-petals, show-petals and show-live-petals-hold exit 0. 1,927 tests. Recorded camera with Return on Micron 2, 22 complete openings, max 81.56°, billed p95 6.93 ms. Seven presets held through +18 and settled by +23 on a separate stock trigger.
-- **2026-12-22 Artist review** Artist accepted Кач after seeing Atletika-Live-Eyes. show-eyes-idle now responds on all 97 hat frames with zero reveal in the same no-drop segment. Tags for both before/after versions remain local.
 
 ## TAIL
+
+- **2026-12-22 Removal** black_box resumed on scene/red-shift-clean-faces from 522b34dd. Remove all V marks, flap surfaces and motion. Verify the six existing presets and run a recorded performer on the music detector.
+- **2026-12-22 Checkpoint** Local master tags six-live-eyes (e078a1cb) and six-petals. Sent both music previews and Red-Shift-Wing.jpg. Artist approved Кач. Next artist review of the Red Shift hinge look, then physical camera and DJ check when available. No changes to Технокуб or the detector. See RUN.md §20.
+
+- **2026-12-22 Hinge verification** e078a1cb +27803482 gate-petals, controls-petals, show-petals and show-live-petals-hold exit 0. 1,927 tests. Recorded camera with Return on Micron 2, 22 complete openings, max 81.56°, billed p95 6.93 ms. Seven presets held through +18 and settled by +23 on a separate stock trigger.
+
+- **2026-12-22 Artist review** Artist accepted Кач after seeing Atletika-Live-Eyes. show-eyes-idle now responds on all 97 hat frames with zero reveal in the same no-drop segment. Tags for both before/after versions remain local.
 
 - **2026-12-22 Shutter angle** black_box 5b3479ec and 27803482 widen eight triangular shutters to 79.5° with up to 2.5° of additional hat response. Tests sample 61 positions. Lower courses use shading only. Next check the combined tree with recorded camera and a separate hold run.
 - **2026-12-22 First shutter preview** show-petals-early failed on a GLSL struct ternary in Chrome. black_box corrected it in 5b3479ec. show-petals-early2 now renders on the same Return music. A 50° opening still reads as a narrow crack in the wide shot. Requested a wider physical hinge with a glancing edge and upper-frame clearance. Lower stripes remain a subtle shadow effect.

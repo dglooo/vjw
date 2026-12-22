@@ -9,6 +9,8 @@
 
 ## Ledger
 
+- 2026-12-22 Wall of Eyes. One concurrent Chrome startup (controls-wall-rev) hit GL_INVALID_VALUE on glGetProgramiv before the controls inspection. controls-wall-solo on the same files and controls-wall on the staged merge passed, as did both autonomous playbacks. Compare the Wireform report below. Trace startup program lifetimes if reproducible. Evidence in scratchpad/roots-dec22.
+- 2026-12-22 Black Gravity. The default figure measured 4.89 ms billed p95 in gravity-rec. With the multiclass camera path, the recorded performer cost 27.85 ms with 26 late warm frames in 1,115 on gravity-camera3. The Live Return detector missed one concurrent build trial. Check the physical camera at venue resolution with and without recording. See scratchpad/roots-dec22/RUN.md §6.
 - 2026-12-22 Short Circuit 2.4. In scratchpad/six/show-tesla-new at 1280×720 with recording and a segmented video feed, billed p95 reached 26.03 ms, with 55 late frames in 3,232. Compare on the target iPhone or Osmo feed with capture off and on before promising a steady 60 Hz.
 - 2026-12-22 Live drop admission. On 01 micron3.wav around 197.82 s, two Return trials saw four occupied 100 ms bins and fired. A third saw five and rejected the same passage. See scratchpad/live-dec22/RUN.md §13. Repeat against the mix corpus with negative controls before changing the busy-break threshold. A sustained visual requires an admitted event.
 

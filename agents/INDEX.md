@@ -2,9 +2,9 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `agents/planner/plan_stage_fullscreen.md` — Single stage-only fullscreen action, browser fallback and playback/recording continuity, 2026-12-22.
+- `agents/planner/plan_stage_fullscreen.md` — Stage-only fullscreen, browser fallback and playback/recording continuity. §4 includes 13 headless checks and the Tab regression, 2026-12-22.
 - `scratchpad/anyma-dec22/STUDIES.md` — Original A04 and A01 art, prompts and live performance notes, 2026-12-22.
-- `scratchpad/roots-dec22/RUN.md` — Selected techno scenes. Music, control, camera, render and build checks for the 22 December studies.
+- `scratchpad/roots-dec22/RUN.md` — Music, control, camera and build checks for five visual studies. §§6 and 8 cover Black Gravity and Wall of Eyes, 2026-12-22.
 - `agents/research/_adhoc/anyma_2026-12-22.md` — Anyma show research A01–A10. Artist and studio links, local frames and separate VJ proposals, 2026-12-22.
 - `scratchpad/techno-studies-dec22/CONCEPTS.md` — Seven numbered techno scene stills, show references, audio cues and generation prompts for artist selection, 2026-12-22.
 - `agents/scene_drop_rule.md` — Artist rule for sustained drop effects and operator checks with 30 seconds of lead-in, 2026-12-22.
