@@ -2,6 +2,11 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/research/comparison_product_2026-12-22.md` — Product audit synthesis, 7 direct matches, one shared objective, verified missing-video text on program and REC, five detector replays, AP-T10 and proposed sequence at 5cf7d3ed.
+- `agents/research/product_review_a_2026-12-22.md` — Independent Astra Max ranking A, evidence for media fallback, detector timing, paired transitions and three performance ideas at 5cf7d3ed.
+- `agents/research/product_review_b_2026-12-22.md` — Independent Astra Max ranking B, transport continuity, final-frame light, stage performance, accents-only Return and three performance ideas at 5cf7d3ed.
+- `agents/research/brief_product_audit_2026-12-22.md` — Identical independent product audit brief, evidence scope, exclusions and ranking contract for both reviewers.
+- `scratchpad/audit-dec22/VeeJay-Audit-RU-22-12-2026.txt` — Russian artist report, priorities, checks and six proposed moments. Evidence in sibling folders clip, perf, audio-* and gates.
 - `scratchpad/breaks-dec22/VeeJay-21-22-dec-2026.txt` — Artist-facing numbered scene list for 21–22 December. 46 additions and 29 reworks. Stage-only fullscreen verified in `scratchpad/roots-dec22/stage-summary-U8pkuU/h1.json` with the §4 check from `agents/planner/plan_stage_fullscreen.md`, 2026-12-22.
 - `scratchpad/breaks-dec22/RUN.md` — Playback, camera and render checks for ПАУТИНА, СТЕРЕО, ЖАБРЫ, СДВИГ, ТАБЛО and МОЛНИЯ. §13 compares the upper card motion on ТАБЛО, 2026-12-22.
 - `scratchpad/breaks-dec22/CONCEPTS.md` — Ten DnB and techno proposals, sources, cues and prompts. Selected 01, 03, 05, 06, 08 and 10. §3 includes the closed board and independent portrait layers, 2026-12-22.

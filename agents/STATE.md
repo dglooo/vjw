@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Twin audit close** Sent the Russian TXT and five-file ZIP with the shared brief, two intact reviews and comparison. Seven direct matches and one related pair. No implementation requested. Next, on artist approval, contain video hints in the editor, repeat the saved-output/REC probe and check Set dependencies. Loud-to-loud transport test and venue rig remain open.
+- **2026-12-22 Twin audit checks** 5cf7d3ed. Lint, types, 1,978 tests and build exit 0. AP-T10 exit 1 with 0/0 late at 60 full and 17/17 at 30. Offline 3 mixes at 60 Hz, 8/20 native, 16/20 with Return and 15/20 hot. Confirmed missing clip name and diagnostic on clean output and MP4 in an isolated profile. See scratchpad/audit-dec22/.
+- **2026-12-22 Twin audit A delivered** audit_1222_a reviewed 5cf7d3ed. Preserved agents/research/product_review_a_2026-12-22.md unchanged. Verify the missing-video path on the final canvas, Return timing and mixed-scene pacing. Both reviews complete. Next align proposals and rank experiments.
+- **2026-12-22 Twin audit B delivered** audit_1222_b reviewed 5cf7d3ed. Preserved agents/research/product_review_b_2026-12-22.md unchanged. First verify loud-to-loud seeks, then examine final-frame flash warnings and transition timing. A continues independently.
+- **2026-12-22 Twin audit B** audit_1222_b on gpt-6.3-astra max, fresh fork and isolated snapshot at 5cf7d3ed. Same written task as A. Await both final rankings before matching.
+- **2026-12-22 Twin audit A** Artist requested two independent evaluations of the complete product with identical prompts. audit_1222_a on gpt-6.3-astra max, fresh fork in a separate snapshot at 5cf7d3ed. Advisory only.
 - **2026-12-22 Catalog handoff** Artist requested text only. Compared 733215b1 to d7aefa81 and sent VeeJay-21-22-dec-2026.txt. Use 01–46 for catalog additions (including three restored originals), 47–75 for reworks (72–75 still in trash). Stage H1 passed all 13 checks on d7aefa81. Next apply the artist's numbered tasks. No scene edits.
 - **2026-12-22 Session close · ТАБЛО** 5612c339 + 17446357. gate-air passed lint, types, 1,978 tests and build. Sent Tablo-Air.mp4 with an automatic Micron 2 trigger at 4.35 s. Upper gust 0–1.5, default 1. Lower peeks and manual poses unchanged. Next artist review in Studio. Local master only.
 - **2026-12-22 ТАБЛО wind handoff** split_flap delivered 17446357, five hashes identical to air-wide-rev. 13 targeted tests, manual pose comparison and matched playback passed. Maximum 18.33° over the groove, p95 3.74 ms at 1280×720. Lead runs merged gates.
@@ -37,14 +43,19 @@
 - **2026-12-22 СТЕРЕО rebased** stereo_lenses b831690f on 2d4a6935 preserves both scene registrations. Lead runs final gates and checks camera timing next. Sent the checked 27 s Silk-Web.mp4 with the stock Micron 2 trigger at 4.33 s into the excerpt.
 - **2026-12-22 Catalog integration** 2d4a6935 contains ПАУТИНА, local dnb-silk-web. Same stereo_lenses coder reopened to replay 2246ed52 on this commit and preserve both catalog entries. Lead retains all checks.
 - **2026-12-22 ПАУТИНА integrated** 4d058286 + a0d560da. gate-silk, controls-silk and silk-wide exited 0. Stock trigger +0.331 s with Micron 2 at 480.89 s. Spider remained forward at +18 s and retreated by +22 s. No GL errors. Next integrate СТЕРЕО, verify both with telemetry, deliver the clips.
-- **2026-12-22 Clip checks** breaks_probe dispatched on capture/breaks-probe for a scratch observer of both reveals and captured source time in the right lens. Lead runs the previews and checks. gate-silk passed 1,950 tests on the merge tree. Final 4:3 controls passed on both scenes.
-- **2026-12-22 СТЕРЕО handoff** stereo_lenses 2246ed52 ready for rebase after silk-web. Original art, two-beat GPU camera delay and musicTail. Lead camera playback on 137d0bc9 exited 0, warm p95 3.54 ms, no late frames or GL errors.
-- **2026-12-22 ПАУТИНА handoff** silk_web a0d560da adds eight articulated legs, selective hat plucks, snare waves and a music-sustained lunge. Preliminary controls and wide playback passed. Lead checks the final merge and clip. All ten reference images delivered.
-- **2026-12-22 СТЕРЕО** stereo_lenses dispatched on scene/stereo-lenses from 4d058286. Original B&W face, masked crimson lenses, optional camera or clip with a two-beat right-eye delay. Preserve original two poses as the no-camera look. Two active art lanes.
-- **2026-12-22 Artist picks** 03 ПАУТИНА and 01 СТЕРЕО explicitly selected for implementation. Continue 05–10 references independently. silk_web dispatched on scene/silk-web from 4d058286 for a real 8-leg rig, silk waves, hat plucks and a drop lunge.
-- **2026-12-22 Reference handoff** dnb_visual_sources verified Noisia, Pendulum, Dimension, Chase & Status and Camo & Krooked, see agents/research/_adhoc/dnb_show_visuals_2026-12-22.md §1. Delivered 01 СТЕРЕО, 02 ИГЛА, 03 ПАУТИНА, 04 ДЕВЯТЫЙ ВАЛ as original keyframes. Artist says to build a pick, clarification requested because the reply lacks an image link.
 
 ## TAIL
+
+- **2026-12-22 Clip checks** breaks_probe dispatched on capture/breaks-probe for a scratch observer of both reveals and captured source time in the right lens. Lead runs the previews and checks. gate-silk passed 1,950 tests on the merge tree. Final 4:3 controls passed on both scenes.
+
+- **2026-12-22 СТЕРЕО handoff** stereo_lenses 2246ed52 ready for rebase after silk-web. Original art, two-beat GPU camera delay and musicTail. Lead camera playback on 137d0bc9 exited 0, warm p95 3.54 ms, no late frames or GL errors.
+
+- **2026-12-22 ПАУТИНА handoff** silk_web a0d560da adds eight articulated legs, selective hat plucks, snare waves and a music-sustained lunge. Preliminary controls and wide playback passed. Lead checks the final merge and clip. All ten reference images delivered.
+
+- **2026-12-22 СТЕРЕО** stereo_lenses dispatched on scene/stereo-lenses from 4d058286. Original B&W face, masked crimson lenses, optional camera or clip with a two-beat right-eye delay. Preserve original two poses as the no-camera look. Two active art lanes.
+
+- **2026-12-22 Artist picks** 03 ПАУТИНА and 01 СТЕРЕО explicitly selected for implementation. Continue 05–10 references independently. silk_web dispatched on scene/silk-web from 4d058286 for a real 8-leg rig, silk waves, hat plucks and a drop lunge.
+- **2026-12-22 Reference handoff** dnb_visual_sources verified Noisia, Pendulum, Dimension, Chase & Status and Camo & Krooked, see agents/research/_adhoc/dnb_show_visuals_2026-12-22.md §1. Delivered 01 СТЕРЕО, 02 ИГЛА, 03 ПАУТИНА, 04 ДЕВЯТЫЙ ВАЛ as original keyframes. Artist says to build a pick, clarification requested because the reply lacks an image link.
 
 - **2026-12-22 New visual picks** Interpreted the voice request as ten DnB and techno visual proposals to shortlist two. Preview only, no new presets before selection. dnb_visual_sources dispatched for five DnB show sources. Lead handles techno references, original images and cues.
 
