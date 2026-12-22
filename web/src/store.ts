@@ -11,7 +11,7 @@ export interface UiSnapshot {
   source: { kind: 'device'; id: string } | { kind: 'file'; name: string } | null
   needsStart: boolean
   sceneName: string
-  liveReturn: boolean // experimental, session only
+  liveReturn: boolean | 'fx' // session only: false = ordinary, true = legacy Return
   gazeActive: boolean
   gazeFace: number
   gazeAuto: boolean
