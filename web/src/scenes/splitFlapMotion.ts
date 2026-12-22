@@ -10,6 +10,14 @@ export const splitFlapBind = { drop, bass, kick, hats }
 const tip = [.438, .36, .412], peak = [.65, .473, .434]
 const wink = (t: number) => smooth(t / .61) * (1 - smooth((t - 1.07) / .72))
 
+// Small differences in hinge response break up the travelling crest. A leaf
+// springs back once, much less than its initial lift, before it seats.
+const lag = [0, .24, .56, .78, 1.09, 1.35, 1.59, 1.89]
+function gust(t: number) {
+  return smooth(t/.54) * (1-smooth((t-.6)/.74))
+    + .26 * smooth((t-1.28)/.29) * (1-smooth((t-1.57)/.44))
+}
+
 function peek(slot: number, t: number, manual: number, lift: number) {
   if (t < 4) {
     const enter = manual ? 2*manual : t / 1.16
@@ -30,6 +38,7 @@ export function splitFlapMotion() {
   const angles = new Float32Array(13)
   let armed = false, phase = 0, level = 0, last = NaN
   let tap = 0, age = 1, previous = 0, stroke = 0
+  let travel = 0, pressure = 0
   return (music: MusicFrame, dt: number, bpm: number, v: Readonly<Record<string, Value>>, live: number) => {
     const drop = +v.drop, manual = +v.reveal, intensity = +v.intensity
     // Ignore an already high binding when a scene enters during a drop.
@@ -42,9 +51,15 @@ export function splitFlapMotion() {
     if (!level) phase = 0
     const open = smooth(level)
 
-    const playing = !music.silent && music.now > last && music.now - last < .5
+    const elapsed = music.now - last
+    const playing = !music.silent && elapsed > 0 && elapsed < .5
+    if (elapsed < 0 || elapsed > .5) travel = pressure = 0
     last = music.now
     const hit = playing ? Math.max(+v.hats, +v.kick * .86) : 0
+    const body = playing ? smooth((Math.max(music.energy, music.bass)-.09)/.47) : 0
+    const push = body * (.47 + .25*open + .22*hit + .14*+v.kick)
+    pressure += (push-pressure) * (1-Math.exp(-9*music.dt))
+    if (playing) travel = (travel + dt * (.56 + .53*step + .38*pressure)) % 8
     age += music.dt
     if (age > .34 && hit > .28 && hit - previous > .08) {
       tap = (tap + 5) % 8
@@ -61,7 +76,15 @@ export function splitFlapMotion() {
     const lift = manual ? smooth(2*manual-1) : smooth((t-1.48)/.5) * (1 - smooth((t-2.6)/.91))
     const gain = manual ? 1 : intensity * open
     angles.fill(0)
-    if (!manual) angles[tap] = Math.PI * click * (1-open)
+    if (!manual) {
+      angles[tap] = Math.PI * click * (1-open)
+      if (+v.air && pressure > .001) {
+        for (let i = 0; i < 8; i++) {
+          const lift = gust(travel-lag[i]) + .9*gust((travel-3.88-(1.89-lag[i])*.92)*.93)
+          angles[i] = Math.min(.355, angles[i] + .345 * +v.air * pressure * lift)
+        }
+      }
+    }
     for (let slot = 0; slot < 3; ++slot) {
       const index = 8 + first + (mirror ? 2-slot : slot)
       angles[index] = Math.PI * Math.min(.65, gain * peek(slot, t, manual, lift))
