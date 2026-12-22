@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Catalog handoff** Artist requested text only. Compared 733215b1 to d7aefa81 and sent VeeJay-21-22-dec-2026.txt. Use 01–46 for catalog additions (including three restored originals), 47–75 for reworks (72–75 still in trash). Stage H1 passed all 13 checks on d7aefa81. Next apply the artist's numbered tasks. No scene edits.
 - **2026-12-22 Session close · ТАБЛО** 5612c339 + 17446357. gate-air passed lint, types, 1,978 tests and build. Sent Tablo-Air.mp4 with an automatic Micron 2 trigger at 4.35 s. Upper gust 0–1.5, default 1. Lower peeks and manual poses unchanged. Next artist review in Studio. Local master only.
 - **2026-12-22 ТАБЛО wind handoff** split_flap delivered 17446357, five hashes identical to air-wide-rev. 13 targeted tests, manual pose comparison and matched playback passed. Maximum 18.33° over the groove, p95 3.74 ms at 1280×720. Lead runs merged gates.
 - **2026-12-22 ТАБЛО air trial** Original top row at 0° for 1,020 groove samples. split_flap first pass reached 18.3°, 13 targeted cases passed, resting and manual poses matched. Asked the same coder for more visible tip lift on the central letters without increasing the angles.
@@ -42,9 +43,10 @@
 - **2026-12-22 СТЕРЕО** stereo_lenses dispatched on scene/stereo-lenses from 4d058286. Original B&W face, masked crimson lenses, optional camera or clip with a two-beat right-eye delay. Preserve original two poses as the no-camera look. Two active art lanes.
 - **2026-12-22 Artist picks** 03 ПАУТИНА and 01 СТЕРЕО explicitly selected for implementation. Continue 05–10 references independently. silk_web dispatched on scene/silk-web from 4d058286 for a real 8-leg rig, silk waves, hat plucks and a drop lunge.
 - **2026-12-22 Reference handoff** dnb_visual_sources verified Noisia, Pendulum, Dimension, Chase & Status and Camo & Krooked, see agents/research/_adhoc/dnb_show_visuals_2026-12-22.md §1. Delivered 01 СТЕРЕО, 02 ИГЛА, 03 ПАУТИНА, 04 ДЕВЯТЫЙ ВАЛ as original keyframes. Artist says to build a pick, clarification requested because the reply lacks an image link.
-- **2026-12-22 New visual picks** Interpreted the voice request as ten DnB and techno visual proposals to shortlist two. Preview only, no new presets before selection. dnb_visual_sources dispatched for five DnB show sources. Lead handles techno references, original images and cues.
 
 ## TAIL
+
+- **2026-12-22 New visual picks** Interpreted the voice request as ten DnB and techno visual proposals to shortlist two. Preview only, no new presets before selection. dnb_visual_sources dispatched for five DnB show sources. Lead handles techno references, original images and cues.
 
 - **2026-12-22 Session close · A04 solo** Master includes d2dfc28d from 98e58c1b. Upper cast preserved. Lower performer and booth removed in both modes. solo-isolated and solo-camera exited 0 with stock triggers at +0.331 and +0.324 s. No GL errors on either isolated run. Black-Gravity-Solo.mp4 delivered. See scratchpad/roots-dec22/RUN.md §9. Next review the artist's feedback. No push.
 

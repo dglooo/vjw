@@ -2,6 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/breaks-dec22/VeeJay-21-22-dec-2026.txt` — Artist-facing numbered scene list for 21–22 December. 46 additions and 29 reworks. Stage-only fullscreen verified in `scratchpad/roots-dec22/stage-summary-U8pkuU/h1.json` with the §4 check from `agents/planner/plan_stage_fullscreen.md`, 2026-12-22.
 - `scratchpad/breaks-dec22/RUN.md` — Playback, camera and render checks for ПАУТИНА, СТЕРЕО, ЖАБРЫ, СДВИГ, ТАБЛО and МОЛНИЯ. §13 compares the upper card motion on ТАБЛО, 2026-12-22.
 - `scratchpad/breaks-dec22/CONCEPTS.md` — Ten DnB and techno proposals, sources, cues and prompts. Selected 01, 03, 05, 06, 08 and 10. §3 includes the closed board and independent portrait layers, 2026-12-22.
 - `agents/research/_adhoc/dnb_show_visuals_2026-12-22.md` — DnB references by Noisia, Pendulum, Dimension, Chase & Status and Camo & Krooked with production credits and stills, 2026-12-22.
