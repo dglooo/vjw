@@ -1,5 +1,46 @@
 import { expect, test } from 'vitest'
-import { createLiveRoute } from './liveReturn'
+import { createDropOutput, createLiveRoute } from './liveReturn'
+
+const fire = { fired: .8, confirmed: null, drop: .8 }
+const rise = { fired: null, confirmed: null, drop: .56 }
+const accent = { event: 'return', permit: true, level: .56 } as const
+
+test('M1 · Manual clears the flash and blocks every automatic output while keeping the measurement', () => {
+  const draw = createDropOutput()
+  expect(draw(false, false, fire)).toMatchObject({ fired: true, eligibleFire: true, level: .8, permit: undefined })
+  for (const measured of [rise, fire, { ...rise, confirmed: .8 }]) {
+    expect(draw('manual', false, measured)).toMatchObject({
+      clearFlash: true, muteBang: true, fired: false, eligibleFire: false, confirmed: null, level: 0, permit: false,
+    })
+  }
+  expect(fire).toEqual({ fired: .8, confirmed: null, drop: .8 })
+})
+
+test('M1 · FX preserves native Set edges and Return pools them. Off and visual veto stay independent', () => {
+  const draw = createDropOutput()
+  expect(draw('fx', false, fire)).toMatchObject({ eligibleFire: true, permit: false })
+  expect(draw('fx', false, rise, accent)).toMatchObject({ eligibleFire: false, permit: true })
+  expect(draw(true, false, fire).eligibleFire).toBe(false)
+  expect(draw(true, false, rise, accent).eligibleFire).toBe(true)
+  for (const mode of [false, true, 'fx', 'manual'] as const) expect(draw(mode, true, fire).eligibleFire).toBe(false)
+})
+
+test('M2 · leaving Manual discards a held rise, hidden bang and delayed cut until fresh events', () => {
+  const draw = createDropOutput()
+  draw('fx', false, fire)
+  draw('manual', false, rise)
+  expect(draw(false, false, rise)).toMatchObject({ permit: false, level: 0 })
+  draw('manual', false, fire)
+  expect(draw(false, false, { ...rise, confirmed: .8 })).toMatchObject({
+    level: 0, permit: false, muteBang: true, confirmed: null, fired: false,
+  })
+  expect(draw(false, false, { ...rise, drop: .1 }).level).toBe(0)
+  expect(draw(false, false, rise)).toMatchObject({ level: .56, permit: undefined, muteBang: true })
+  expect(draw(false, false, fire)).toMatchObject({ clearFlash: false, muteBang: false, fired: true, eligibleFire: true, level: .8 })
+  expect(draw(false, false, { ...rise, confirmed: .8 }).confirmed).toBe(.8)
+  draw('manual', false, fire)
+  expect(draw(true, false, rise, accent)).toMatchObject({ eligibleFire: true, permit: true, level: .56 })
+})
 
 // 21 s of music, depleted low during the last 3 s, then a coincident kick and snare.
 function prepared(fps: number, mode?: 'fx', { quiet = false, steady = false, attacks = 0,

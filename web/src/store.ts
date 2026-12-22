@@ -1,4 +1,5 @@
 import type { Drum } from './audio/drums'
+import type { DropMode } from './audio/liveReturn'
 import { AUTOPILOT, type Autopilot } from './director'
 import type { Genre, PresetId } from './audio/presets'
 import type { SceneId } from './doc'
@@ -11,7 +12,7 @@ export interface UiSnapshot {
   source: { kind: 'device'; id: string } | { kind: 'file'; name: string } | null
   needsStart: boolean
   sceneName: string
-  liveReturn: boolean | 'fx' // session only: false = ordinary, true = legacy Return
+  liveReturn: DropMode // session only: false = ordinary, true = legacy Return
   gazeActive: boolean
   gazeFace: number
   gazeAuto: boolean
