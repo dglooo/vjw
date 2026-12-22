@@ -25,6 +25,12 @@ export interface LayerDoc { gen: NodeDoc; world?: WorldSpec; fx: NodeDoc[]; blen
 export interface SceneDoc { v: 1; id: SceneId; name: string; star: boolean; created?: number; genre?: PresetId; layers: LayerDoc[]; post?: NodeDoc; ai?: true }
 export interface LibraryFile { v: 1; scenes: SceneDoc[] }
 
+// Keep the retired width in old scenes and presets without offering or driving a local shutter.
+export function legacySlits(ref: string, key: string): Input | undefined {
+  if (key === 'slits' && (ref === 'native/slit-vision' || ref === 'native/slit-vision-ii'))
+    return { name: key, type: 'float', min: 0, max: 1.55 }
+}
+
 export const CODE_MAX = 65536 // knob: chars of inline shader code per node
 export const TEXT_MAX = 200 // knob: chars of a text input's value (native/text)
 export const LAYERS_MAX = 8 // knob (GPU engine D7): the panel's "+ layer" and edit.ts's insertLayer read it too

@@ -1,4 +1,4 @@
-import { defaults, type SceneDoc, type SceneId } from './doc'
+import { defaults, legacySlits, type SceneDoc, type SceneId } from './doc'
 import { scoreError, SLIT_LOOP_SCENE, type Score } from './composition'
 import type { NodePath } from './edit'
 import type { EffectDef, Input, Value } from './fx/types'
@@ -49,7 +49,7 @@ export function fragmentPresets(t: Target) {
   const eligible = new Map(inputs(t).map(i => [i.name, i]))
   return t.list.filter(p => p.name.trim() && t.list.filter(q => q.name === p.name).length === 1 &&
     Object.entries(p.values).every(([key, v]) => {
-      const i = eligible.get(key)
+      const i = eligible.get(key) ?? legacySlits(t.ref, key)
       return !!i && accepts(i, v)
     }))
 }

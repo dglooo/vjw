@@ -2,7 +2,7 @@
 // The one scene validator for Import, the relay and the AI (design_gpu_engine_2026-12-04 §5.4 steps 1-5, L782 rule 7,
 // C6 b, C8 b, C9's fallback; plan_gpu_engine step 8.1), pure: no GL. Step 6 (every pass compiles) needs the page.
 import { bindable, type Binding } from './bind'
-import { defaults, parseScene, type NodeDoc, type SceneDoc } from './doc'
+import { defaults, legacySlits, parseScene, type NodeDoc, type SceneDoc } from './doc'
 import { BUFFER_BYTES_MAX, bufferBytes, splitToy, type Issue } from './fx/toy'
 import { lib, toyDef } from './fx/toydef'
 import type { EffectDef, Input } from './fx/types'
@@ -65,10 +65,11 @@ export function checkScene(x: unknown, known: { refs: ReadonlyMap<string, Effect
       errors.push({ at: `${at}.ref`, msg: fits ? `${n.ref} (${def.kind}) goes in ${fits}, not ${slot}` : `${n.ref} (${def.kind}) is the app's fade between scenes: it goes in no slot` })
       return
     }
-    for (const k of Object.keys(n.values ?? {})) if (!def.inputs.some((x) => x.name === k)) warnings.push({ at: `${at}.values.${k}`, msg: `${n.ref} has no input ${k}` }) // 3 values
+    for (const k of Object.keys(n.values ?? {})) if (!def.inputs.some((x) => x.name === k) && !legacySlits(n.ref, k)) warnings.push({ at: `${at}.values.${k}`, msg: `${n.ref} has no input ${k}` }) // 3 values
     const values = { ...defaults(def), ...n.values }
     for (const [k, b] of Object.entries(n.bind ?? {})) { // 4 bindings
       source(b, `${at}.bind.${k}`)
+      if (legacySlits(n.ref, k)) continue
       const why = unbindable(k, def.inputs, values)
       if (why) errors.push({ at: `${at}.bind.${k}`, msg: why })
       if (def.flash?.includes(k.split('.')[0])) flashes.push(`${at}.bind.${k}`)

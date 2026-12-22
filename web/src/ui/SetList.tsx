@@ -7,10 +7,10 @@ import { adjustForSource, insertIndex } from '../editor/dnd'
 import { transitions } from '../fx/catalog'
 import { panel } from '../gl/live'
 import { download, library } from '../library'
-import { maskModes, stageMask } from '../scenes/stageMask'
+import { maskModes } from '../scenes/stageMask'
 import { BARS, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from '../setlist'
 import { clock, store } from '../store'
-import { maskModeName, press, REASONS } from './bar'
+import { press, programMaskName, REASONS } from './bar'
 import { BarLength } from './BarLength'
 import { Icon, Pop } from './Pop'
 import './setList.css'
@@ -289,7 +289,7 @@ export function SetMenu() {
           </>}
           <strong className="set-condition">{nextCondition}</strong>
           {snap.hold && status.phase !== 'hold' && <span>Автосмена приостановлена · {lock.reason}.</span>}
-          {current.of.mask && !current.suspended && <span>Маска сцены · {maskModeName[stageMask.mode]}{stageMask.mode !== current.of.mask && ` → ${maskModeName[current.of.mask]}`}</span>}
+          {snap.setMask && <span>Общая маска · {snap.setMask}</span>}
           {current.suspended && <span>Ручная сцена · оформление строки вернётся при следующем входе.</span>}
           {status.skipped.length > 0 && <span>Пропуск недоступных строк · {status.skipped.map((row) => `#${row + 1}`).join(', ')}</span>}
           {status.drop === 'unavailable' ? <span>Цель дропа недоступна. Переход по дропу пропускается.</span>
@@ -355,7 +355,7 @@ export function SetMenu() {
                       draggable
                       onDragStart={(e) => dragStart(e, k)}
                       onClick={() => setExpanded(expandedHere ? -1 : k)}
-                      title={c.composition ? `${c.composition.name} · ${sceneName(c.scene) ?? c.scene} · ${c.composition.fragments.length} фрагм. · ${length(c.bars)}` : `${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска · ${c.mask ? maskModeName[c.mask] : 'текущая'} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
+                      title={c.composition ? `${c.composition.name} · ${sceneName(c.scene) ?? c.scene} · ${c.composition.fragments.length} фрагм. · ${length(c.bars)}` : `${sceneName(c.scene) ?? c.scene} · ${c.preset ?? 'Как сейчас'} · Маска в сете · ${programMaskName[c.mask ?? 'Scene']} · Эффект ${c.stageFx ? fxNames[c.stageFx] : 'текущий'} · перетащите для перестановки`}
                     >
                       <span className="cue-number">#{k + 1}</span>
                       <span className="cue-name">{c.composition?.name ?? c.preset ?? sceneName(c.scene) ?? c.scene}{!available(c.scene) && ' · недоступна'}</span>
@@ -458,15 +458,15 @@ export function CueFields({ set, k, save, studio }: {
         <option value="next">Следующая строка</option>
         {set.cues.map((row, j) => j !== k && <option key={j} value={j}>{studio ? '#' + (j + 1) + ' ' + (row.composition?.name ?? library.get(row.scene)?.name ?? row.scene) + (row.preset ? ' · ' + row.preset : '') : cueLabel(row, j)}{!available(row.scene) && ' (недоступна)'}</option>)}
       </select></label>
-      <label>Маска сцены<select value={c.mask ?? ''} onChange={(e) => {
+      <label>Маска в сете<select value={c.mask === 'Scene' ? '' : c.mask ?? ''} onChange={(e) => {
         const next = { ...c }
         const mode = maskModes.find((m) => m === e.target.value)
         if (mode) next.mask = mode
         else delete next.mask
         edit(k, next)
       }}>
-        <option value="">Текущая маска</option>
-        {maskModes.map((mode) => <option key={mode} value={mode}>{maskModeName[mode]}</option>)}
+        <option value="">{programMaskName.Scene}</option>
+        {maskModes.filter(mode => mode !== 'Scene').map(mode => <option key={mode} value={mode}>{programMaskName[mode]}</option>)}
       </select></label>
       <label>Эффект сцены<select value={c.stageFx ?? ''} onChange={(e) => {
         const next = { ...c }

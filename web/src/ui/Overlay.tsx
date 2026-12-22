@@ -15,7 +15,7 @@ import { showText } from '../scenes/text'
 import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
 import { AutoChip } from './Autopilot'
-import { audioSummary, inputLabel, maskModeName, press } from './bar'
+import { audioSummary, inputLabel, maskModeName, maskStatus, press } from './bar'
 import { CameraFrame } from './CameraFrame'
 import { Bpm, Cue } from './Bpm'
 import { AllowClips, ClipsFolder } from './Clips'
@@ -501,46 +501,58 @@ export function Overlay() {
   )
 }
 
-const shapes = { chevron: 'Шевроны', bars: 'Полосы', fine: 'Частые щели', grid: 'Сетка' }
+const shapes = [['chevron', 'Chevron On'], ['bars', 'Vertical'], ['fine', 'Fine slits'], ['grid', 'Grid']] as const
 
 function MaskControls() {
   const [, refresh] = useReducer(n => n + 1, 0)
-  const { frame, hold, pinned } = masks
+  const { pinned, held } = stageMask.status
+  const selected = pinned ? '' : stageMask.manual
   const fixed = !!motion.active && motion.active === motion.pinned
-  const pin = pinned ? 'Вернуть авто' : 'Закрепить сетку'
-  const scope = frame.kind === 'stage' ? 'Весь экран с камерой' : 'Сцена без камеры'
-  const status = frame.opacity ? shapes[frame.shape] : 'Сейчас открыто'
-  const target = hold ? hold.opacity ? shapes[hold.shape] : 'Открыть' : maskModeName[stageMask.requested]
-  const title = `${pinned ? 'Закреплено' : hold ? 'Вручную' : 'Авто'} · ${status}${stageMask.pending ? ' → ' + target : ''}`
+  const pin = pinned ? 'По сету' : 'Закрепить маску'
+  const title = maskStatus(stageMask.status)
   const toggle = () => { masks.toggle(); refresh() }
-  const open = () => { masks.select(); refresh() }
+  const select = (mode: typeof maskModes[number]) => { stageMask.mode = mode; refresh() }
   return <>
     <button id="mask-pin" className="tool" aria-label={pin} aria-keyshortcuts="M" title={`${pin} · M · ${title}`} aria-pressed={pinned} onClick={toggle}>
       <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h6l-1 5 3 3H3l3-3ZM8 10v5" /></svg>
       <span className="label">{pin}</span><kbd>M</kbd>
     </button>
-    <Pop id="pop-mask" aria-label="Маска сцены" className={hold || stageMask.mode !== 'Scene' ? 'tool on' : 'tool'} title={`Маска сцены · ${title}`}
+    <Pop id="pop-mask" aria-label="Общая маска" className={held || stageMask.mode !== 'Scene' ? 'tool on' : 'tool'} title={`Общая маска · ${title}`}
       label={<>
         <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13 5 3l3 8 3-8 4 10M5 13l1-2m5 2-1-2" /></svg>
-        <span className="label">Маска сцены</span>
+        <span className="label">Общая маска</span>
       </>}>
       <h3 role="status">{title}</h3>
-      <p>{scope} · {hold || !['Scene', 'Chevron Auto'].includes(stageMask.mode) ? 'Смена фигур приостановлена' : 'Смена по ритму'}</p>
+      <p>Весь экран, камера и запись</p>
+      <label>Общая маска
+        <select value={selected} onChange={e => {
+          const mode = maskModes.find(m => m === e.target.value)
+          if (mode) select(mode)
+          e.currentTarget.blur()
+        }}>
+          {pinned && <option disabled value="">Закреплено</option>}
+          {maskModes.map(m => <option key={m} value={m}>{maskModeName[m]}</option>)}
+        </select>
+      </label>
       <div className="line">
         <button aria-pressed={pinned} onClick={toggle}>{pin} · M</button>
-        <button id="mask-open" onClick={open}>Открыть</button>
-        {hold && !pinned && <button onClick={() => { masks.release(); refresh() }}>Вернуть авто</button>}
+        <button id="mask-open" aria-pressed={selected === 'Off'} onClick={() => select('Off')}>Открыть</button>
+        {held && !pinned && <button onClick={() => select('Scene')}>По сету</button>}
       </div>
-      <div className="seg"><span>На весь экран с камерой</span>
-        {(['chevron', 'bars', 'fine', 'grid'] as const).map(shape =>
-          <button key={shape} id={`mask-${shape}`} aria-pressed={hold?.kind === 'stage' && hold.shape === shape} onClick={() => { masks.select(shape); refresh() }}>{shapes[shape]}</button>)}
+      <div className="seg"><span>Фигура вручную</span>
+        {shapes.map(([shape, mode]) =>
+          <button key={shape} id={`mask-${shape}`} aria-pressed={selected === mode} onClick={() => select(mode)}>{maskModeName[mode]}</button>)}
       </div>
       <div className="seg" role="group" aria-label="Длительность фигуры"><span>Длительность фигуры</span>
         {[.5, 1, 2, 4, 8].map(n => <button key={n} aria-pressed={masks.duration === n} onClick={() => { masks.duration = n; refresh() }}>{n === .5 ? '½' : n}×</button>)}
       </div>
-      <div className="seg" role="group" aria-label="Плавность"><span>Плавность открытия и закрытия</span>
-        {[0, .2, .6, 1.2].map(n => <button key={n} aria-pressed={masks.seconds === n} onClick={() => { masks.seconds = n; refresh() }}>{n ? n.toLocaleString('ru') + ' с' : 'Авто'}</button>)}
+      <div className="seg" role="group" aria-label="Смена маски"><span>Смена маски</span>
+        <button aria-pressed={!masks.seconds} onClick={() => { masks.seconds = 0; refresh() }}>Сразу</button>
+        <button aria-pressed={!!masks.seconds} onClick={() => { masks.seconds ||= .6; refresh() }}>Через чёрный</button>
       </div>
+      {!!masks.seconds && <div className="seg" role="group" aria-label="Время в одну сторону"><span>Время в одну сторону</span>
+        {[.2, .6, 1.2].map(n => <button key={n} aria-pressed={masks.seconds === n} onClick={() => { masks.seconds = n; refresh() }}>{n.toLocaleString('ru')} с</button>)}
+      </div>}
       <div className="seg" role="group" aria-label="Темп эффектов"><span>Темп эффектов</span>
         {[.25, .5, 1, 2].map(n => <button key={n} id={`fx-rate-${n * 100}`} aria-pressed={motion.rate === n} onClick={() => { motion.rate = n; refresh() }}>{n === .25 ? '¼' : n === .5 ? '½' : n}×</button>)}
       </div>
@@ -548,17 +560,8 @@ function MaskControls() {
         <span>{motion.active.label} · только в этой сцене</span>
         <button id="pattern-pin" aria-pressed={fixed} onClick={() => { motion.toggle(); refresh() }}>{fixed ? 'Отпустить рисунок' : 'Закрепить рисунок'}</button>
       </div>}
-      <button id="motion-reset" onClick={() => { masks.duration = 1; masks.seconds = 0; motion.rate = 1; refresh() }}>Сбросить темп и плавность</button>
-      <label>Авто вне команд сета
-        <select value={stageMask.manual} onChange={e => {
-          const mode = maskModes.find(m => m === e.target.value)
-          if (mode) { stageMask.mode = mode; refresh() }
-          e.currentTarget.blur()
-        }}>
-          {maskModes.map(m => <option key={m} value={m}>{maskModeName[m]}</option>)}
-        </select>
-      </label>
-      <p className="hint">M меняет только сетку. Глаза и фон продолжают двигаться. «Вернуть авто» следует текущей команде сета.</p>
+      <button id="motion-reset" onClick={() => { masks.duration = 1; masks.seconds = 0; motion.rate = 1; refresh() }}>Сбросить темп и переход</button>
+      <p className="hint">M (Ь) закрепляет только маску. Глаза и фон продолжают двигаться. «По сету» возвращает управление сету.</p>
     </Pop>
   </>
 }

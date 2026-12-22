@@ -12,7 +12,7 @@ import { maskModes } from '../scenes/stageMask'
 import { appendComposition, compositionCue, readBars, recipeKey, replaceComposition, staleConflict, type Cue, type Draft } from '../setlist'
 import { store } from '../store'
 import { SceneAutomation } from './SceneAutomation'
-import { maskModeName } from './bar'
+import { maskStatus, programMaskName } from './bar'
 
 type Target = { key: number; cue: Cue }
 type Session = ScoreDraft & { target?: Target; pending?: string }
@@ -23,7 +23,6 @@ const mime = 'application/x-vjw-clip'
 const num = (n: number) => String(n + 1).padStart(2, '0')
 const look = (f: Fragment) => f.portrait === 'photo' ? 'Фото' : f.portrait ? 'Phaser' : f.preset ?? 'Исходный вид'
 const fx = { scanlines: 'Строки развёртки', vignette: 'Виньетка' }
-const shape = { chevron: 'Шевроны', bars: 'Полосы', fine: 'Частые щели', grid: 'Сетка' }
 
 function unload(e: BeforeUnloadEvent) {
   e.preventDefault()
@@ -40,7 +39,6 @@ export function CompositionStatus({ solo }: { solo?: number }) {
   const { active, fading, portrait, camera, mask } = programStatus()
   const cue = director.cue()
   const f = active?.fragment
-  const visible = mask.frame.opacity && mask.frame.gap ? shape[mask.frame.shape] : 'Без маски'
   return <div className="sb-output">
     {cue?.of.composition && <strong className="st-clip" title={cue.of.composition.name}>
       {cue.suspended ? 'Оформление приостановлено' : f && active ? num(solo ?? active.ordinal) + ' · ' + look(f) : 'Исходный вид'}
@@ -49,8 +47,7 @@ export function CompositionStatus({ solo }: { solo?: number }) {
     <span className="st-clip">
       {fading && 'Переход · '}
       {portrait && portrait !== 'ready' && (portrait === 'failed' ? 'Ошибка фото · ' : 'Загрузка фото · ')}
-      {visible}{mask.pinned ? ' · закреплено' : mask.held ? ' · вручную' : ''}
-      {mask.pending && ' → ' + maskModeName[mask.requested]}
+      Общая маска · {maskStatus(mask)}
       {' · Камера '}{camera.visible ? Math.round(100 * camera.opacity) + '%' : !camera.manual ? 'выкл.' : camera.suppressed ? 'скрыта' : camera.ready ? '0%' : 'нет сигнала'}
     </span>
     {camera.manual && <button onClick={() => setCamOverlay(false)}>Выключить слой камеры</button>}
@@ -271,7 +268,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
             end()
           }}>
             {fragments.map((clip, j) => {
-              const label = look(clip) + (clip.mask && clip.mask !== 'Off' ? ' · ' + maskModeName[clip.mask] : '')
+              const label = look(clip) + (clip.mask ? ' · ' + programMaskName[clip.mask] : '')
               const full = 'Такты ' + range(j) + ' · ' + label
               return <button key={keys[j]} data-clip={j} title={full} aria-label={full}
                 className={line === j ? 'st-before' : line === fragments.length && j === line - 1 ? 'st-after' : ''}
@@ -343,14 +340,14 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
           {choice < 0 && <option disabled value={-1}>{look(f)} · недоступен</option>}
           {choices.map((c, j) => <option key={j} value={j}>{c.label}</option>)}
         </select></label> : <p>Исходный вид · нет доступных пресетов</p>}
-        <label>Маска<select value={f.mask ?? ''} onChange={e => {
+        <label>Маска в сете<select value={f.mask === 'Scene' ? '' : f.mask ?? ''} onChange={e => {
           const next = { ...f }, mask = maskModes.find(m => m === e.target.value)
           if (mask) next.mask = mask
           else delete next.mask
           revise(next)
         }}>
-          <option value="">Текущая маска</option>
-          {maskModes.map(m => <option key={m} value={m}>{maskModeName[m]}</option>)}
+          <option value="">{programMaskName.Scene}</option>
+          {maskModes.filter(m => m !== 'Scene').map(m => <option key={m} value={m}>{programMaskName[m]}</option>)}
         </select></label>
         <label>Эффект<select value={f.stageFx ?? ''} onChange={e => {
           const next = { ...f }, mode = e.target.value
