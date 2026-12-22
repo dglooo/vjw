@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 A04 integrated** 0c18f3de + 7fd80ff3, gate-gravity exit 0, 1,941 tests, controls OK. Black-Gravity.mp4 delivered. Stock event +0.354 s, sustained through +21 s, p95 4.89 ms. Live camera on recorded input costs p95 27.85 ms. One missed Return under load, isolated repeat hit +0.261 s. See scratchpad/roots-dec22/RUN.md §6.
+- **2026-12-22 Stage H1** stage-probe isolated Tab focus loss before repeat F. stage-green4 passed all 13 H1 cases on 72b89ed3 including shift-Tab, native re-entry, fallback, recording and camera editor. Repeat on integrated tree.
+- **2026-12-22 A01 dispatched** wall_eyes on scene/wall-of-eyes at 7fd80ff3. Independent eye gaze, sculpted lids and a face-driven drop with autonomous fallback. Use the original twenty-eye study.
+- **2026-12-22 A04 handoff** black_gravity 7fd80ff3 adds original obsidian figure, optional inverted camera with optimized live shading, 17 oil outlets and an audio-sustained hand connection. Lead reruns camera, controls, default music and gates.
+- **2026-12-22 Integration** Orbit landed 0c18f3de, tag techno-orbit. Stage candidate ffc45091 passes the button and browser exit, fails F with input menu open, returned to stage_full. A04 optional camera dev uses real multiclass masks on the performer recording, 2,674 frames, Return +0.261 s. Tuning reflections and camera cost before integration.
 - **2026-12-22 Orbit accepted for preview** 0bc402c7 + 2be8d4f1 gate-orbit exit 0, 1,935 tests. Micron 2 stock detector +0.352 s, held to +25 s. Separate breakdown at +20.03 s released smoothly. Reverse-Orbit.mp4 sent. See scratchpad/roots-dec22/RUN.md §5.
 - **2026-12-22 Checks** User explicitly approved КОРНИ. Preserve the shipped version. Stage baseline at 0bc402c7 reproduced full HTML issue, exit 1 as expected. Black Gravity control poses render and camera check is running.
 - **2026-12-22 Fullscreen CP1** stage_plan delivered plan_stage_fullscreen.md §§1–3. Stage-only button and KeyF with restore and failed-permission fallback. stage_full dispatched on ui/stage-fullscreen from 0bc402c7. Lead runs baseline, H1 and gates.
@@ -38,13 +43,16 @@
 - **2026-12-22 Artist review** Artist accepted Кач after seeing Atletika-Live-Eyes. show-eyes-idle now responds on all 97 hat frames with zero reveal in the same no-drop segment. Tags for both before/after versions remain local.
 - **2026-12-22 Shutter angle** black_box 5b3479ec and 27803482 widen eight triangular shutters to 79.5° with up to 2.5° of additional hat response. Tests sample 61 positions. Lower courses use shading only. Next check the combined tree with recorded camera and a separate hold run.
 - **2026-12-22 First shutter preview** show-petals-early failed on a GLSL struct ternary in Chrome. black_box corrected it in 5b3479ec. show-petals-early2 now renders on the same Return music. A 50° opening still reads as a narrow crack in the wide shot. Requested a wider physical hinge with a glancing edge and upper-frame clearance. Lower stripes remain a subtle shadow effect.
-- **2026-12-22 Live eyes music** show-live-eyes Micron 3 371.08 s automatic Return at +.255 s. Eye photo held, 2,761 observed frames. Sent Atletika-Live-Eyes. Rerunning stock no-trigger segment on the staged tree.
-- **2026-12-22 Live eyes checks** gate-live-eyes passed lint/types, 1,927 tests and build. controls-live-eyes passed four presets and edited Cyrillic. show-eyes-early on the isolated render files changed each sample with no trigger, 97 hat frames. six_capture delivered hinge-motion.mjs using the original pose call. Checking Red Shift now.
-- **2026-12-22 Кач build** negative_max a595e03d keeps the eyes through the full drop. Lateral movement at 36% and hat response at 40% prior to the reveal. Zero depth locks the stencil. The built-in supports staggered lettering, custom text uses continuous motion.
-- **2026-12-22 Angle trace** six_capture resumed on hinge-motion.mjs in the same isolated capture worktree. Compare the rendered hinge angle to measured hats, kicks and uStroke without injecting audio events.
-- **2026-12-22 Before checks** 964e433e show-eyes-reference, m3-614-30, recorded 97 hat frames with no stock trigger and a static intro, exit 1. Ensure audio can animate the letters on quiet sections before the drop. show-petals-reference uses m2-261-30, automatic Return at +.250 s, 18 detected kick frames with the shell open, exit 0.
 
 ## TAIL
+
+- **2026-12-22 Live eyes music** show-live-eyes Micron 3 371.08 s automatic Return at +.255 s. Eye photo held, 2,761 observed frames. Sent Atletika-Live-Eyes. Rerunning stock no-trigger segment on the staged tree.
+- **2026-12-22 Live eyes checks** gate-live-eyes passed lint/types, 1,927 tests and build. controls-live-eyes passed four presets and edited Cyrillic. show-eyes-early on the isolated render files changed each sample with no trigger, 97 hat frames. six_capture delivered hinge-motion.mjs using the original pose call. Checking Red Shift now.
+
+- **2026-12-22 Кач build** negative_max a595e03d keeps the eyes through the full drop. Lateral movement at 36% and hat response at 40% prior to the reveal. Zero depth locks the stencil. The built-in supports staggered lettering, custom text uses continuous motion.
+- **2026-12-22 Angle trace** six_capture resumed on hinge-motion.mjs in the same isolated capture worktree. Compare the rendered hinge angle to measured hats, kicks and uStroke without injecting audio events.
+
+- **2026-12-22 Before checks** 964e433e show-eyes-reference, m3-614-30, recorded 97 hat frames with no stock trigger and a static intro, exit 1. Ensure audio can animate the letters on quiet sections before the drop. show-petals-reference uses m2-261-30, automatic Return at +.250 s, 18 detected kick frames with the shell open, exit 0.
 
 - **2026-12-22 Artist reference** New photo in scratchpad/live-dec22/face-opening-reference.jpg. Artist clarified the upper triangles should unfold outward with a little sound-driven flutter. Try restrained lower seams. Retire the in-plane rotating rectangles. Restore lively АТЛЕТИКА motion and retain the monochrome eyes throughout the drop.
 - **2026-12-22 Hinges** black_box resumed on scene/red-shift-petals from 964e433e. Use real triangular flaps cut from the graphite housing. Keep camera, opening, rhythm and hold. Only Red Shift changes.
