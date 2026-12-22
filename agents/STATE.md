@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 Techno selection** Delivered seven stills. 01 ПОСЛЕСЛЕД, 02 РАЗЛОМ, 03 РАЗГОН, 04 ОБРАТНАЯ ОРБИТА, 05 КОРНИ, 06 ДЕВЯТЬ ТОНН, 07 МЕМБРАНА. Frames, cues, sources and prompts in scratchpad/techno-studies-dec22/CONCEPTS.md §§1–2. Await numbers before building. Local Black Box checkpoint ec4c10f4.
 - **2026-12-22 Checkpoint** Local six-cleanfaces. 522b34dd +8eb6a46c gate-cleanfaces, controls-cleanfaces and show-cleanfaces exit 0. 1,925 tests. Micron 2 native +.329 s, 18 groove peaks and held to +18. Sent Red-Shift-Clean. See RUN.md §21.
 - **2026-12-22 Artist direction** Seven new independent scenes inspired by live techno artist visuals. Research and generate a separate concept image per option, then wait for the artist’s selection before any implementation.
 - **2026-12-22 Red Shift candidate** black_box 8eb6a46c removed the V scores and shutter geometry from Red Shift. The lower seams still widen on the same kick envelope. Running gate-cleanfaces, controls-cleanfaces and a musical hold check with the performer video. Artist requested 5–7 techno effect concepts only. Keep the current Технокуб unchanged.
@@ -42,9 +43,10 @@
 - **2026-12-22 Type revision** negative_max resumed in scene/atletika-scarlet-pulse from 70bca5dc for builtin:atletika-sway, the latest Кач. Keep the eye intro and adjustable depth, leave style 9 Пульс and other looks unchanged.
 - **2026-12-22 Red Shift revision** black_box resumed on scene/red-shift-midcut from 70bca5dc. Compared 2591dfcd and show-tess12 with the previous kick shot. Center-half cuts, stepped transverse release and flush return under the same music. Check the actual geometry on REC.
 - **2026-12-22 Cube checkpoint** Local master tags six-lattice (6cc3a47d) and six-red-keys. Sent Techno-Cube-1000 and Red-Shift-Kicks in 720p60. Next verify with a direct DJ feed and the physical camera when available. Existing presets remain selectable. No changes to the drop detector or the physics experiment.
-- **2026-12-22 Verified** 6cc3a47d +3636d6e3 gate-red-keys lint/types, 1,924 tests and build, controls-red-keys, show-red-keys and show-cube-hold all exit 0. REC camera fixture 17/17 detected kicks produced strokes. Attack .349 s vs .701 s before, p95 5.99 ms. Shared native trace 7/7 through +18, both updated cubes back to ≤10% at +20.567. See RUN.md §17.
 
 ## TAIL
+
+- **2026-12-22 Verified** 6cc3a47d +3636d6e3 gate-red-keys lint/types, 1,924 tests and build, controls-red-keys, show-red-keys and show-cube-hold all exit 0. REC camera fixture 17/17 detected kicks produced strokes. Attack .349 s vs .701 s before, p95 5.99 ms. Shared native trace 7/7 through +18, both updated cubes back to ≤10% at +20.567. See RUN.md §17.
 
 - **2026-12-22 Camera validation** six_capture delivered kick-motion.mjs in the existing isolated capture tree. MOTION=1 retains detector edge, source kick and silence, uOpen, uStroke and uCutWidth. Running gate-red-keys, controls-red-keys and a no-override camera-video take.
 - **2026-12-22 Технокуб on music** dbc1b208 +0090841d gate-lattice lint/types, 1,921 tests and build exit 0. controls-lattice and show-lattice exit 0. Micron 2 413.10 after 30 s lead, stock +.343 s, still red through +16 s. 720p billed p95 3.82 ms vs 3.43 ms, one late frame each of 1,199, no GL errors.

@@ -2,6 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/techno-studies-dec22/CONCEPTS.md` — Seven numbered techno scene stills, show references, audio cues and generation prompts for artist selection, 2026-12-22.
 - `agents/scene_drop_rule.md` — Artist rule for sustained drop effects and operator checks with 30 seconds of lead-in, 2026-12-22.
 - `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares the two cubes. §20 covers moving type with eyes. §21 removes the Red Shift triangles and retains the horizontal grooves, 2026-12-22.
 - `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
