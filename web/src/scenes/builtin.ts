@@ -2268,6 +2268,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/short-circuit', values: { corona: true, portrait: .94, overhead: .94, ringSize: .7, braid: true }, bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:slick', name: 'СЛИК', star: false,
+    layers: [{ gen: { ref: 'native/slick', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:reverse-orbit', name: 'ОБРАТНАЯ ОРБИТА', star: false,
     layers: [{ gen: { ref: 'native/reverse-orbit', bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
