@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { gravityCamera, gravityMotion } from './blackGravityMotion'
 
-test.each([30, 60])('the hand catches first, the curtain holds through a fill then drains at %i Hz', fps => {
+test.each([30, 60])('the centre stretches first and drips freely while the curtain holds through a fill at %i Hz', fps => {
   const move = gravityMotion(), dt = 1 / fps
-  let lastTime = 0
+  let lastTime = 0, shortest = Infinity, longest = 0
   for (let i = 0; i <= 24 * fps; i++) {
     const now = i * dt, silent = now >= 8 && now < 8.45
     const play = !silent && (now < 20 || now >= 23)
@@ -13,15 +13,24 @@ test.each([30, 60])('the hand catches first, the curtain holds through a fill th
     const { open, flow, time, drops } = move(music, dt, 120, i === fps ? .68 : 0, 3, 0, 1, bass)
     expect(time).toBeGreaterThan(lastTime)
     lastTime = time
-    if (now < 1 || now >= 23) expect([open, flow, drops[0]]).toEqual([0, 0, 652])
+    if (now < 1 || now >= 23) {
+      expect([open, flow]).toEqual([0, 0])
+      expect(drops[0]).toBeLessThanOrEqual(652)
+    }
     if (i === fps) expect(open).toBeGreaterThan(0)
-    if (flow > 0) expect([open, drops[0]]).toEqual([1, 801])
+    if (flow > 0) {
+      expect(open).toBe(1)
+      expect(drops[0]).toBeGreaterThan(750)
+      shortest = Math.min(shortest, drops[0])
+      longest = Math.max(longest, drops[0])
+    }
     if (now >= 1.35 && now < 1.68) {
       expect(open).toBe(1)
       expect(flow).toBeLessThan(1)
     }
     if (now >= 2 && now < 21.4) expect(flow).toBe(1)
   }
+  expect(longest - shortest).toBeGreaterThan(60)
 })
 
 test.each(['seek', 'stop'])('%s releases the cord even if the last audio frame is strong', mode => {
@@ -36,15 +45,17 @@ test.each(['seek', 'stop'])('%s releases the cord even if the last audio frame i
   expect(step(2).open).toBe(0)
 })
 
-test('a detached bead accelerates independently while the manual curtain changes length', () => {
+test.each([
+  { outlet: 'centre', channel: 1, close: 73, frame: 105 },
+  { outlet: 'leftmost', channel: 5, close: 26, frame: 26 },
+])('the detached $outlet bead accelerates independently during retraction', ({ channel, close, frame }) => {
   const move = gravityMotion(), dt = .02
   const height = (now: number, reveal: number) => move(
-    { now, dt, bass: 0, kick: 0, energy: 0, silent: true }, dt, 120, 0, 3, reveal, 1, 0).drops[5]
-  // Follow the leftmost bead through pinch-off and into free flight.
-  const samples = Array.from({ length: 31 }, (_, i) => height(i * dt, i < 26 ? 1 : 0))
-  const velocity = samples[28] - samples[27]
+    { now, dt, bass: 0, kick: 0, energy: 0, silent: true }, dt, 120, 0, 3, reveal, 1, 0).drops[channel]
+  const samples = Array.from({ length: frame + 5 }, (_, i) => height(i * dt, i < close ? 1 : 0))
+  const velocity = samples[frame] - samples[frame - 1]
   expect(velocity).toBeGreaterThan(0)
-  for (const i of [26, 28, 30]) {
+  for (let i = frame; i <= frame + 4; i++) {
     expect(samples[i] - 2 * samples[i - 1] + samples[i - 2]).toBeCloseTo(1692 * (.87 * dt) ** 2, 3)
   }
 })

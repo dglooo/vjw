@@ -44,32 +44,24 @@ void main() {
   float swing = (2.+6.5*force)*(.36+.086*vLip.w);
   float axis = vLip.x+swing*sin(3.141593*t)*sin(.3*wave+.85*travel+id)*(1.-.56*uKick);
   if (centre) {
-    axis += (836.-vLip.x)*smoothstep(0.,1.,t)*uOpen;
-    // A compression travels from the hand back to the crown.
-    float returnWave = bell(7.*sin(3.141593*(1.-t-1.16*uTime)));
-    r += feed*uOpen*(.52+(1.+2.4*uKick)*returnWave);
+    float pulse = bell(7.*sin(3.141593*(t-1.16*uTime)));
+    r += feed*uOpen*(.52+(1.+2.4*uKick)*pulse);
   }
   float rim = vLip.z*exp2(-max(0.,y)/max(4.,vLip.z*2.6));
   float strand = r*(1.+.13*sin(wave)+(.6+.86*uBass)*belly);
   strand *= 1.-.26*uKick*sin(3.141593*t);
   float dy = y-len;
   float pinch = smoothstep(.55,.68,phase)*(1.-smoothstep(.685,.87,phase));
-  if (!centre) strand *= 1.-.95*pinch*bell((dy+1.92*bulb)/max(.1,.94*bulb));
+  strand *= 1.-.95*pinch*bell((dy+1.92*bulb)/max(.1,.94*bulb));
   float shaft = mix(strand,rim,exp2(-max(y,0.)/max(1.,vLip.z*.76)));
   shaft = max(shaft,rim);
   shaft *= 1.-smoothstep(-max(.1,r),.1,dy);
 
-  float tip, detached = 0.;
-  if (centre) {
-    tip = bead(dy,bulb*mix(.69,.42,uOpen),1.75);
-    tip += uOpen*feed*(.73+2.1*uKick)*bell(dy/5.);
-  } else {
-    float growing = .23+.77*smoothstep(.04,.67,phase);
-    tip = bead(dy,bulb*(phase<.68 ? growing : .23),2.15);
-    float fall = vP.y-vDrop.y;
-    detached = bead(fall,bulb,1.32+.86*bell((vDrop.y-vDrop.x)/47.));
-    detached += bead(fall+4.9*bulb,.34*bulb,1.46)*smoothstep(11.,60.,vDrop.y-vDrop.x);
-  }
+  float growing = .23+.77*smoothstep(.04,.67,phase);
+  float tip = bead(dy,bulb*(phase<.68 ? growing : .23),2.15);
+  float fall = vP.y-vDrop.y;
+  float detached = bead(fall,bulb,1.32+.86*bell((vDrop.y-vDrop.x)/47.));
+  detached += bead(fall+4.9*bulb,.34*bulb,1.46)*smoothstep(11.,60.,vDrop.y-vDrop.x);
   float radius = sqrt(sq(shaft)+sq(tip)+sq(detached));
   float px = max(.1,abs(dFdy(vP.y)));
   float w = max(.1,abs(dFdx(vP.x)));
