@@ -1,6 +1,6 @@
 // The rAF loop (Variant A): read (a) → drain (b) → (c) phase → director → engine.render. Per-frame data never goes
 // through React: the store hears about scene and lock changes, and gets the badge and the BPM at most 4×/s.
-import { createLiveRoute } from './audio/liveReturn'
+import { createDropOutput, createLiveRoute } from './audio/liveReturn'
 import { createArrangement, dropKick, shouldCut, SILENT_RMS, type ArrangeOut } from './audio/arrange'
 import { createDonor, mixStep, type DonorIn } from './audio/donor'
 import { BAND_COUNT, createEnergy, rms } from './audio/energy'
@@ -598,6 +598,7 @@ const style = createStyle()
 // S5.3: the arrangement detector (build/drop/heat) runs every frame; its output drives the post pass, the frame's
 // heat speed, and the drop cut. `dropAt` = seconds since the last confident drop (-Infinity = none yet).
 const arrangement = createArrangement()
+const dropOutput = createDropOutput()
 let trial: ReturnType<typeof createLiveRoute> | undefined
 let arrangeOut: ArrangeOut = { build: 0, drop: 0, heat: 0, energy: 0, sparse: false, fired: null, confirmed: null }
 let dropAt = -Infinity
@@ -674,7 +675,8 @@ store.subscribe(() => {
   if (!program.cues()) playback.clear()
   trackAnalysis()
   const { source: next, liveReturn } = store.getSnapshot()
-  if (liveReturn !== (trial?.mode ?? false)) trial = liveReturn ? createLiveRoute(liveReturn) : undefined
+  const detector = liveReturn === true || liveReturn === 'fx' ? liveReturn : undefined
+  if (detector !== trial?.mode) trial = detector ? createLiveRoute(detector) : undefined
   if (next === source) return
   source = next
   resetDrums()
@@ -773,6 +775,7 @@ function frame(now: number) {
   analyserR.getFloatTimeDomainData(waveR)
   // This snapshot governs the entire draw, including gain() after a cue changes analysis.
   const st = program.audio(settings.get())
+  const dropMode = store.getSnapshot().liveReturn
   const off = st.analyser === 'off'
   if (off) setAudio(IDLE_DB, FLAT, FLAT, FLAT)
   else setAudio(magDb, wave, waveL, waveR)
@@ -822,10 +825,10 @@ function frame(now: number) {
   for (let i = highStart; i < BAND_COUNT; i++) high += eb[i]
   arrangeOut = arrangement.update({ low: PRESETS[song].low === 'sub' ? features.raw.sub : features.raw.sub + features.raw.reese, high, total: frameRms, kick: kickThisFrame, beat: f.sync.confidence >= 0.3 ? f.sync.beat : null, cuts: cutsOn(PRESETS[song], tempo.free()), now: f.time })
   const liveDrop = route?.update(f.time, kickThisFrame, otherHit, eb[0] + eb[5], frameRms, high, arrangeOut.fired !== null, arrangeOut.drop)
-  // A native fire after an FX accent still reaches the Set inside the visual lockout.
-  const eligibleFire = trial?.mode === true ? !!liveDrop?.event : !off && arrangeOut.fired !== null
+  const drop = dropOutput(dropMode, off, arrangeOut, liveDrop)
+  const { eligibleFire } = drop
   if (arrangeOut.fired !== null) {
-    director.fired(f.time) // the preset autopilot leaves the drop its bar, cut or not
+    if (drop.fired) director.fired(f.time) // the preset autopilot leaves the drop its bar, cut or not
     // R1: the drop's kick is the downbeat (as B; on a grid at the arrangement's lock, ≥ .3), before this frame's phase
     const k = dropKick(hits8, f.audioNow)
     if (k !== null && f.sync.confidence >= 0.3) sync.downbeat(k)
@@ -956,18 +959,19 @@ function frame(now: number) {
   const wallDt = f.dt // the stage mask follows the beat before heat speeds the layers
   if (!off) f.dt *= 1 + 0.5 * arrangeOut.heat // heat speeds the frame; fill and remap above used the unscaled dt (recomputed next frame)
   const photo = clip?.fragment.portrait === 'photo'
-  dropAt = postEpoch(dropAt, f.time, arrangeOut.fired !== null, photo)
+  dropAt = postEpoch(dropAt, f.time, drop.fired, photo || drop.clearFlash)
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
   // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact); a fade begun on the
   // drop's line already shows its change (director.drop)
-  if (!safeStart && !armedCues && !off && shouldCut(arrangeOut.confirmed, store.getSnapshot().hold)) director.drop(kickAt)
+  if (!safeStart && !armedCues && !off && shouldCut(drop.confirmed, store.getSnapshot().hold)) director.drop(kickAt)
   // S5.3: the live heat post pass (postFor at rest = identity: the engine skips it).
   const post = off || photo ? REST : postFor(arrangeOut.heat, dropAt > 0 ? f.time - dropAt : Infinity, f.sync.beat, f.sync.bpm, f.sync.confidence)
   sources(f, src)
   // the analysis screen's frame: the detectors as they read it, before the user's gain and mute and Off (a file's own
   // clock while it plays: the overview); ⚡ as the previous render's budget left it
   history.frame(f.time, src, f.sync, arrangeOut, flashOnsets, store.getSnapshot().source?.kind === 'file' && !player.paused ? player : null)
-  if (liveDrop) src.drop = liveDrop.level
+  src.drop = drop.level
+  if (drop.muteBang) src.syn_PrimeBang = 0
   gain(src, st) // the Sources tab's gain and mute, on every source once all are in, before anything reads them; off: all 0
   apply(rx, src) // S3.2 funnel 1 (reactions.ts): the muted reactions' sources × their g, after gain() so both multiply; at rest it writes nothing
   const strength = clip && playback.sample(src, !off && !cueDisabled(), st.mute, wallDt)
@@ -1000,7 +1004,7 @@ function frame(now: number) {
   }
   const gazeActive = id === 'builtin:slit-vision' && doc.layers.some(l => l.gen.ref === 'native/slit-vision' && l.gen.values?.gaze && !l.gen.values.gazeMode)
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
-  fs.dropTarget = trial ? (liveDrop?.permit && src.drop > 0 ? id : null) : undefined
+  fs.dropTarget = drop.permit === undefined ? undefined : drop.permit && src.drop > 0 ? id : null
   const stageCue = currentCue?.suspended ? undefined : clip?.fragment ?? currentCue?.of
   stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue, strength)
   if (manualDrop.pending) manualDrop.frame(dropAllowed() ? id : null, f.time, st)

@@ -1,3 +1,8 @@
+import type { ArrangeOut } from './arrange'
+
+export type DropMode = boolean | 'fx' | 'manual'
+interface LiveDrop { event: 'native' | 'return' | null; permit: boolean; level: number }
+
 // Four-bin calibration in agents/audio-dsp/audio_mixes_trial.md §1. FX uses audio_live_drop_v2.md §2.
 // Each slot stores 100 ms. Compare bin means so a slow frame doesn't skew a bar.
 export function createLiveReturn(mode: true | 'fx' = true) {
@@ -120,7 +125,7 @@ export function createLiveReturn(mode: true | 'fx' = true) {
 // including when no eligible layer draws. Only legacy Return can add a Set advance.
 export function createLiveRoute(mode: true | 'fx' = true) {
   const detector = createLiveReturn(mode)
-  const frame = { event: null as 'native' | 'return' | null, permit: false, level: 0 }
+  const frame: LiveDrop = { event: null, permit: false, level: 0 }
   let accent = -Infinity, lastPermit = -Infinity, above = true
 
   function reset() {
@@ -150,4 +155,28 @@ export function createLiveRoute(mode: true | 'fx' = true) {
     return frame
   }
   return { mode, reset, update }
+}
+
+// Keep the measurement intact for history and the grid. A hand gesture is local to the incoming scene.
+export function createDropOutput() {
+  const out = {
+    clearFlash: false, muteBang: false, fired: false, eligibleFire: false, confirmed: null as number | null,
+    level: 0, permit: undefined as boolean | undefined,
+  }
+  let held = 0
+  return (mode: DropMode, off: boolean, a: Pick<ArrangeOut, 'fired' | 'confirmed' | 'drop'>, live?: LiveDrop) => {
+    const manual = mode === 'manual'
+    out.clearFlash = manual
+    out.fired = !manual && a.fired !== null
+    // Only a fresh native fire can own a delayed cut or donor bang after Manual.
+    if (manual || out.fired) out.muteBang = manual
+    out.confirmed = out.muteBang ? null : a.confirmed
+    out.eligibleFire = !off && (mode === true ? !!live?.event : out.fired)
+    // Both native and visual-only envelopes decay. Avoid reintroducing even a weak tail before gain.
+    const suppress = manual || (held > 0 && a.drop <= held && !out.fired && !live?.event)
+    held = suppress ? a.drop : 0
+    out.level = suppress ? 0 : live?.level ?? a.drop
+    out.permit = suppress ? false : mode === false ? undefined : !!live?.permit
+    return out
+  }
 }
