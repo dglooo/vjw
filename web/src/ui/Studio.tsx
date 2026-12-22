@@ -1,12 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
 import { director, program, settings } from '../app'
+import { clips } from '../clips'
 import type { SceneDoc } from '../doc'
 import { Still } from '../editor/Library'
 import { hasMilk, tiles, visible } from '../editor/tiles'
 import { fitStage } from '../gl/engine'
 import { library } from '../library'
 import { insertIndex } from '../editor/dnd'
-import { cuePresetGuard } from '../gl/live'
+import { cuePresetGuard, docs, panel } from '../gl/live'
+import { ClipsFolder, ClipWarning } from './Clips'
 import { CompositionStatus, SceneBuilder } from './SceneBuilder'
 import { Pads } from './Midi'
 import { CueFields } from './SetList'
@@ -174,6 +176,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const rehearsal = useSyncExternalStore(store.subscribe, () => store.getSnapshot().rehearsal)
   const recording = useSyncExternalStore(store.subscribe, () => store.getSnapshot().recording)
   const setWarning = useSyncExternalStore(store.subscribe, () => store.getSnapshot().setWarning)
+  useSyncExternalStore(clips.onChange, () => clips.rev)
   const scenes = useSyncExternalStore(library.onChange, catalogSnapshot)
   const sets = library.sets()
   const [draft, update] = useState(() => library.ready() ?
@@ -205,6 +208,11 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const stale = !!base && index < 0
   const row = draft?.keys.indexOf(draft.selected ?? -1) ?? -1
   const selected = !scene ? set?.cues[row] : undefined
+  const missing = set?.cues.map(c => {
+    const source = docs.get(c.scene) ?? library.get(c.scene)
+    const target = c.preset && source ? panel.presetNode(source) : undefined
+    return clips.unavailable(source, c.preset, target)
+  }) ?? []
   const id = scene || selected?.scene || ''
   const doc = library.get(id)
   const running = useSyncExternalStore(store.subscribe, program.running)
@@ -423,7 +431,10 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             e.dataTransfer.setData('application/x-vjw-studio', String(key))
             e.dataTransfer.effectAllowed = 'move'
           }}><i aria-hidden="true">⠿</i>{number(i)}</span>
-          <strong className="st-clip" title={c.composition?.name ?? name(c)}>{c.composition?.name ?? name(c)}</strong>
+          <strong className="st-clip" title={c.composition?.name ?? name(c)}>
+            {missing[i].length > 0 && <b style={{ color: 'var(--alarm)' }}>⚠ Видео · </b>}
+            {c.composition?.name ?? name(c)}
+          </strong>
           <span className="st-clip" title={c.composition ? name(c) : c.preset}>{c.composition ? c.composition.fragments.length + ' фр. · ' + name(c) : c.preset ?? '—'}</span>
           <span className="st-clip" title={length(c)}>{length(c)}</span>
           <span>{!program.playable(c) ? 'Недоступно' : on ? 'В эфире' : queued ? '→ ' + number(i) : selected === c ? 'Выбрано' : ''}</span>
@@ -441,6 +452,10 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       </> : <p>Выберите сцену и нажмите «+», чтобы добавить её в сет.</p>}
       {scene && doc && <button className="st-primary" disabled={frozen || pending} onClick={() => add(scene)}>+ Добавить в сет</button>}
       {selected && draft && set && <>
+        {missing[row].length > 0 && <div className="clips">
+          {missing[row].map(name => <ClipWarning key={name} name={name} />)}
+          <ClipsFolder repair />
+        </div>}
         {selected.composition && <button disabled={frozen || pending} onClick={() =>
           switchView(true, { key: draft.keys[row], cue: selected })}>Открыть копию в конструкторе</button>}
         {!playable && <p role="alert">Строка недоступна</p>}
