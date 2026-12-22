@@ -5,7 +5,7 @@ precision highp float;
 const int core = TESSERACT;
 uniform vec3 uExtent[core+1], uRest[core+1];
 uniform bool uMono;
-uniform float uCutWidth;
+uniform float uCutWidth, uBass;
 #if TESSERACT == 16
 #define RED_SHIFT
 uniform float uStroke;
@@ -52,6 +52,53 @@ vec3 graphite(vec2 p) {
   float chip = smoothstep(.52,.94, .45*fleck.y + .32*grit.y + .23*mill.y);
   return vec3(albedo, chip, scratch);
 }
+
+#ifdef TESSERACT
+// On a box face the middle clearance is the distance to its closest edge.
+float rimDistance(vec3 d) {
+  return max(min(d.x,d.y),min(max(d.x,d.y),d.z));
+}
+
+// Trace the entrance and return reflections of three silvered edges
+// through one continuous pane. All depths share the same local ray.
+vec3 glassCore(vec3 p, vec3 n, vec3 rd, float px) {
+  vec3 inv = (step(vec3(0.),rd)*2.-1.) / max(abs(rd),vec3(1e-6));
+  vec3 c = vec3(.007,.009,.014);
+  for (int k = 0; k < 3; ++k) {
+    float h = .205 + .119*float(k);
+    vec3 a = -p*inv - h*abs(inv), b = -p*inv + h*abs(inv);
+    float front = max(a.x,max(a.y,a.z)), back = min(b.x,min(b.y,b.z));
+    if (back <= front) continue;
+    vec3 q = p + front*rd;
+    float d = rimDistance(h-abs(q));
+    float farEdge = rimDistance(h-abs(p+back*rd));
+    float line = .0014 + .49*px;
+    float run = q.x + q.z + .64*q.y;
+    float travel = .5 + .5*sin(run*6. - 1.45*uDrift + float(k)*1.7);
+    if (k == 0) {
+      vec3 finish = graphite(vec2(q.x+q.z,q.y));
+      float belt = abs(q.y-.016);
+      c += silver*(.029+.16*falloff((q.y-.18)*14.))*finish.x;
+      c += (red+.36*silver)*falloff(belt/line) + red*.48*falloff(belt*68.);
+    }
+    float metal = (.15+.46*travel)*falloff(d/line);
+    float redLip = falloff((d-.016)/line) + .22*falloff((d-.016)*37.);
+    float shadow = .65*falloff((d-.033)*62.);
+    c *= 1.-shadow;
+    c += silver*metal + red*(.31+.46*travel)*redLip;
+    c += vec3(.34,.094,.096)*falloff(farEdge/line)*smoothstep(.01,.14,back-front);
+  }
+  float edge = rimDistance(uExtent[core]-abs(p));
+  vec3 r = reflect(rd,n);
+  float x = r.x*n.z-r.z*n.x + .28*r.y;
+  float window = falloff((abs(x)-.72)*8.)*falloff((r.y-.24)*6.);
+  float strip = falloff((abs(x)-.64)*54.);
+  float glint = .6*falloff(edge/(.002+.46*px)) + .17*falloff((edge-.018)*270.);
+  return c*(.44+.56*smoothstep(.0,.055,edge))
+    + silver*(glint + .14*window + .058*strip)
+    + red*(.29*falloff(edge*29.) + .15*falloff((p.y+.51)*17.));
+}
+#endif
 
 vec3 portrait(vec2 uv, vec3 n, float edge, float px, vec3 wear, vec3 p) {
 #ifdef TESSERACT
@@ -118,6 +165,43 @@ vec3 scores(vec3 c, float y, int i, float wear, float px) {
 }
 #endif
 
+#ifdef TESSERACT
+vec3 machined(vec3 c, vec3 p, vec3 n, int i, vec3 wear, float px) {
+  vec3 eye = uView.x*vec3(0.,-uView.z,uView.w);
+  vec3 rd = normalize(p-local(eye-uBody[i].xyz,uSpin[i]));
+  vec3 gap = uExtent[i]-abs(p);
+  float edge = rimDistance(gap);
+  float exposed = max(uOpen,1.-smoothstep(.003,.03,rimDistance(1.-abs(p+uRest[i]))));
+  float radius = .016+.009*wear.y;
+  vec3 lip = (1.-smoothstep(vec3(0.),vec3(radius),gap))*(1.-abs(n));
+  vec3 normal = normalize(n + sign(p)*lip*exposed);
+  vec3 r = reflect(rd,normal);
+  vec3 axis = local(vec3(1.,0.,0.),uSpin[i]);
+  float flag = dot(r,axis) - .26*r.y + .12*p.y;
+  float card = falloff((abs(flag)-.84)*12.)*falloff((r.y-.16)*3.);
+  float skim = .5+.5*sin(8.*flag+1.7*r.y + .63*uDrift);
+  float satin = .022+.16*card+.052*skim;
+  float edgeLight = (.14+.43*skim+.4*card)*exposed;
+  float polish = falloff((edge-.008)/(.002+.34*px));
+  float joint = smoothstep(0.,.042,edge);
+  c *= .54+.46*joint;
+  c += silver*(satin*joint*(.39*wear.x+.58*wear.y+.54*wear.z)
+    + edgeLight*polish*(.39+.56*wear.y+.16*wear.x));
+
+  // Upper and lower rails shade the cavity as they slide past the core.
+  vec3 toCore = local(uBody[core].xyz-uBody[i].xyz,uSpin[i])-p;
+  float inward = max(0.,dot(normal,normalize(toCore)));
+  float bounce = inward*falloff((length(toCore)-.68)*1.72);
+  float shade = 1.-.55*bounce;
+  float wave = abs(p.y+uRest[i].y-.08) - .07 - .13*uBass;
+  float reflection = falloff(wave*26.)*(.38+.62*skim);
+  c *= mix(1.,shade,uOpen);
+  c += red * wear.x * (uOpen*(.28*bounce + .18*inward*polish)
+    + (1.-uOpen)*(.11*reflection+.065*falloff(wave*7.)));
+  return c;
+}
+#endif
+
 vec3 surface(vec3 p, vec3 n, int i, float px) {
   vec3 halfSize = extent(i);
   float h = halfSize.y, w = abs(n.x)>.5 ? halfSize.z : halfSize.x;
@@ -130,7 +214,11 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
     level *= (.22 + .78*falloff((uv.x-uv.y+.65)*1.7));
     level += .3*falloff(edge*16. / (i == core ? 1. : uCutWidth)) + .3*wear.z;
     float bounce = level * (.68*wear.x+.35*wear.y) * (.96+.23*uSpark);
-    return .018 * silver * wear.x + uOpen * (red * bounce + vec3(.28,.14,.11)*max(0.,bounce-.59));
+    vec3 c = .018 * silver * wear.x + uOpen * (red * bounce + vec3(.28,.14,.11)*max(0.,bounce-.59));
+#ifdef TESSERACT
+    if (!uMono && i != core) c = machined(c,p,n,i,wear,px);
+#endif
+    return c;
   }
   vec2 rim = vec2(w,h)-abs(st);
   float edge = max(0.,min(rim.x, rim.y));
@@ -180,6 +268,9 @@ vec3 surface(vec3 p, vec3 n, int i, float px) {
   }
   float cut = falloff(rim.y*64. / uCutWidth) * (.47 + .25*wear.y) + .083*falloff(rim.y*6.);
   c += red * uOpen * (cut + .082*falloff(rim.x*8. / mix(1.,uCutWidth,.3))) * wear.x;
+#ifdef TESSERACT
+  if (!uMono) c = machined(c,p,n,i,wear,px);
+#endif
 #ifdef RED_SHIFT
   if (i >= 2 && i <= 5 && ((i&1)==0 ? n.z : -n.x) > .5) {
     vec3 scored = scores(c,st.y,i,wear.x,px);
@@ -206,6 +297,35 @@ float dust(vec2 p, float grid, float depth) {
   float cover = 1. - smoothstep(max(0.,size-.45*px),size+.42*px,d);
   return cover*(.15+.72*scatter.y)*smoothstep(.49,.97,seed.x);
 }
+
+#ifdef TESSERACT
+// Camera-space sheets move through the actual gaps between the plates.
+vec3 shavings(vec2 q, float hitT, float depth, float grid, float speed) {
+  float t = uView.x-depth;
+  if (t >= hitT) return vec3(0.);
+  vec2 p = q*t;
+  float time = uDrift*speed;
+  float flow = p.y-.045 + .21*abs(p.x);
+  vec2 curl = vec2(sin(3.*p.y-.61*time),cos(2.2*p.x+.4*time));
+  vec2 uv = (p + (.062+.019*uBass)*curl - vec2(.073,.123)*time)*grid;
+  vec2 cell = floor(uv);
+  vec2 seed = grain(cell+.5);
+  vec2 spec = grain(cell.yx+vec2(17.5,89.5));
+  vec2 v = fract(uv) - .2 - .6*seed;
+  v.x -= v.y*(.5+.68*(spec.y-.5));
+  v.y *= .53+.61*spec.y;
+  float pixel = grid*t/(uView.y*min(uRes.y,uRes.x*.93));
+  float size = (.0009+.0041*spec.x*spec.x)*grid*(1.+.21*uBass) + .4*pixel;
+  float d = length(v);
+  float coreLight = 1.-smoothstep(max(0.,size-.56*pixel),size+.63*pixel,d);
+  float halo = .14*falloff(d/(size*1.8))*(1.-smoothstep(.1,.18,d));
+  float bright = smoothstep(.56,.94,seed.y)*(.32+.8*spec.x);
+  float hot = falloff(flow*6.) + .43*falloff((length(p)-.88)*3.);
+  float glint = .65+.35*sin(time*2.9+seed.x*19.);
+  vec3 metal = mix(silver,vec3(1.,.17,.085),smoothstep(.25,.8,spec.y+.35*hot));
+  return metal*(coreLight+halo)*bright*(.78+hot+.35*uSpark)*glint;
+}
+#endif
 
 vec3 chamber(vec2 p) {
   float ray = p.y - p.x*.525 + .032;
@@ -245,7 +365,13 @@ void main() {
     intersectBox(hit,i,ro,rd,inv,extent(i));
   }
   float px = hit.t/(uView.y*min(uRes.y,uRes.x*.93));
-  vec3 c = hit.id < 0 ? chamber(screen) : surface(hit.point,hit.normal,hit.id,px);
+  vec3 c;
+#ifdef TESSERACT
+  if (hit.id == core && !uLive && !uMono)
+    c = glassCore(hit.point,hit.normal,normalize(local(ray,uSpin[core])),px);
+  else
+#endif
+    c = hit.id < 0 ? chamber(screen) : surface(hit.point,hit.normal,hit.id,px);
 #ifdef TESSERACT
   if (uMono) {
     // Separate the cutting light from the steel. Keep its fine white
@@ -254,6 +380,11 @@ void main() {
     float cut = max(0., c.r-steel);
     float level = steel + cut * (.29 + .26*smoothstep(.40,1.35,cut));
     c = level * mix(vec3(.948,.976,1.),vec3(1.),smoothstep(.26,.81,level));
+  } else if (uDust > 0.) {
+    vec3 motes = shavings(q,hit.t,-.45,11.,.4)
+               + shavings(q,hit.t,1.16,8.,.73)
+               + shavings(q,hit.t,2.42,5.8,1.22);
+    c += uDust * (hit.id == core && uLive ? .32 : 1.88) * motes;
   }
 #else
   if (hit.t > 2.55) {
