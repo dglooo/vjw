@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 ТАБЛО peeks integration** dba89852 + 556a56c2. gate-peek passed lint, typecheck, all 1,974 tests and build. Sent Tablo-Peeks.mp4 on the same Micron 3 Return passage. Next lower-layer and matched camera checks.
+- **2026-12-22 ТАБЛО revision returned** split_flap 556a56c2 on 904422ca. Four render files match flap-peek. Nine tests and both preview modes passed. 0 of 1,065 groove samples showed a full portrait, three cards maximum. Lead integrates and checks both camera paths.
 - **2026-12-22 МОЛНИЯ integration** 30a5a36c + 0f555169. gate-unzip-rev passed lint, typecheck, 1,972 tests and build. Unzip.mp4 sent with stock trigger at 4.34 s. Next matched camera run and the ТАБЛО partial-opening revision.
 - **2026-12-22 LR-7 fix returned** 0f555169 only changes the straight-alpha title and list. Same image path as 394fce54. Rechecking the merge and the camera.
 - **2026-12-22 МОЛНИЯ gate** 30a5a36c + 394fce54. 1,971 passed. LR-7 expected generator list lacked native/unzip. Merge aborted cleanly. Reopened unzip for the straight-alpha contract, retaining the compositor proof. Lead reruns all gates.
@@ -41,10 +43,12 @@
 - **2026-12-22 СТЕНА ГЛАЗ integrated** 2674a409 + 16a99f35. gate-wall exit 0 (1,944 tests), controls and music passed. Wall-of-Eyes.mp4 delivered. Stock +0.352 s autonomous, +0.366 s with recorded camera input. All 900 post-drop poses in the measured window use the tracked face target. See scratchpad/roots-dec22/RUN.md §8. No physical camera test.
 - **2026-12-22 Operator** КОРНИ approved and locked. Five new presets and the fullscreen control are integrated. Use F next to REC or Esc to restore. Keep the scene camera performance and isolated GL startup report in agents/hardening.md. Next collect the artist's feedback from the local app.
 - **2026-12-22 A01 handoff** wall_eyes committed 16a99f35. Rendered all 20 spheres, lid occlusion, focus wave and black tears. Final solo controls and wall-hold passed, 3,367 observed frames at p95 2.46 ms, 0 late, held +0.51 to +19.84 s. Initial isolated worktree lacked the hand model, now linked. One concurrent boot GL warning, isolated controls passed. Verify integrated camera and gates.
-- **2026-12-22 Wall instrumentation** wall_proof delivered ignored wall-proof.mjs with synchronized 20-eye poses, target and tracking data plus 1/10/20/28 s frames. First manual controls render passed, 4:3 edge texture refinement requested. Provisioned the additional hand model required by the shared points worker in the isolated worktree.
-- **2026-12-22 Fullscreen landed** stage_full 72b89ed3 integrated on 27df0ee2. Clean canvas button next to REC or F, Esc/F restore. The fallback hides the UI inside the window if the browser refuses fullscreen. gate-stage and stage-h1 on eb752ca1 both exit 0, 1,941 tests and 13 browser checks. See agents/planner/plan_stage_fullscreen.md §4. Physical projector untested.
 
 ## TAIL
+
+- **2026-12-22 Wall instrumentation** wall_proof delivered ignored wall-proof.mjs with synchronized 20-eye poses, target and tracking data plus 1/10/20/28 s frames. First manual controls render passed, 4:3 edge texture refinement requested. Provisioned the additional hand model required by the shared points worker in the isolated worktree.
+
+- **2026-12-22 Fullscreen landed** stage_full 72b89ed3 integrated on 27df0ee2. Clean canvas button next to REC or F, Esc/F restore. The fallback hides the UI inside the window if the browser refuses fullscreen. gate-stage and stage-h1 on eb752ca1 both exit 0, 1,941 tests and 13 browser checks. See agents/planner/plan_stage_fullscreen.md §4. Physical projector untested.
 
 - **2026-12-22 A01 preview** wall_proof dispatched to prepare an isolated observation-only capture harness for the 20 poses and tracked gaze. A04 Black-Gravity-Camera.mp4 delivered.
 

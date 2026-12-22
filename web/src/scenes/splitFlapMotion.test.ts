@@ -12,19 +12,21 @@ test('the original name keeps the photo and edits respect the eight and five car
   expect(inscription('ABCDEFGHIJKLMNOP')).toEqual([...'ABCDEFGHIJKLM'])
 })
 
-test('manual travel has a seated stop, a three-card peek and one aligned portrait', () => {
+test('manual travel keeps the selected three-card peek and ends at the first musical crest', () => {
   const motion = splitFlapMotion()
   const pose = (reveal: number) => Array.from(motion(song, song.dt, 120, { ...knobs, reveal }, 0).uAngles)
   expect(pose(0)).toEqual(Array(13).fill(0))
-  const peek = pose(.5)
-  expect(peek.slice(0,10)).toEqual(Array(10).fill(0))
-  expect(peek.slice(10).every(a => a > .8 && a < Math.PI/2)).toBe(true)
-  expect(pose(1).every(a => Math.abs(a-Math.PI) < 1e-6)).toBe(true)
+  for (const [reveal, ...tips] of [[.5, .438, .36, .412], [1, .65, .473, .434]]) {
+    const peek = pose(reveal)
+    expect(peek.slice(0,10)).toEqual(Array(10).fill(0))
+    tips.forEach((angle, i) => expect(peek[10+i]).toBeCloseTo(angle*Math.PI, 5))
+  }
 })
 
-test.each([30, 60])('a fresh drop rolls across both rows and survives a fill at %i Hz', fps => {
+test.each([30, 60])('a fresh drop varies the peeks across a long groove and fill at %i Hz', fps => {
   const move = splitFlapMotion(), dt = 1/fps
-  let faces = 0, names = 0, moving = 0
+  const widths = new Set<number>(), slots = new Set<number>()
+  let last = 2, gap = 0
   for (let frame = 0; frame < 24 * fps; frame++) {
     const now = frame*dt
     const groove = now < 20 && (now < 10 || now > 10.5)
@@ -35,14 +37,34 @@ test.each([30, 60])('a fresh drop rolls across both rows and survives a fill at 
     if (now < 2 || now > 22.8) expect([pose.uOpen, pose.uPhase]).toEqual([0, 0])
     if (now >= 2.3 && now < 21.4) {
       expect(pose.uOpen).toBe(1)
-      if (pose.uAngles.every(a => Math.abs(a-Math.PI) < .01)) faces++
-      if (pose.uAngles.every(a => Math.cos(a) > .999)) names++
-      if (pose.uAngles.some(a => Math.abs(Math.sin(a)) > .82)) moving++
+      let visible = 0
+      pose.uAngles.forEach((angle, i) => {
+        if (angle > .38*Math.PI) {
+          visible++
+          slots.add(i)
+        }
+      })
+      widths.add(visible)
+      if (visible) last = now
+      gap = Math.max(gap, now-last)
     }
   }
-  expect(faces).toBeGreaterThan(fps)
-  expect(names).toBeGreaterThan(fps/2)
-  expect(moving).toBeGreaterThan(fps)
+  expect(widths).toEqual(new Set([0, 1, 2, 3]))
+  expect(slots).toEqual(new Set([8, 9, 10, 11, 12]))
+  expect(gap).toBeLessThan(1.5)
+})
+
+test.each([30, 60])('neither full controls nor a live drop can turn the sign into a portrait at %i Hz', fps => {
+  const move = splitFlapMotion(), dt = 1/fps
+  for (let i = 0; i < 16*fps; i++) {
+    const now = i*dt, kick = Number(now % .5 < .1)
+    const music = { ...song, now, dt, kick, bass: .62 + .14*Math.sin(17*now) }
+    const reveal = now < 8 ? 0 : Math.min(1, (now-8)/4)
+    const v = { ...knobs, drop: Number(i === 1), kick, reveal, intensity: 1.5, rate: 2 }
+    const { uAngles } = move(music, dt, 174, v, 1)
+    expect(uAngles.every((a, j) => a >= 0 && a <= (j < 8 ? .36 : .651*Math.PI))).toBe(true)
+    expect(uAngles.slice(8).filter(Boolean).length).toBeLessThanOrEqual(3)
+  }
 })
 
 test.each(['stop', 'seek', 'silence'])('%s releases a long hold without a second trigger', event => {

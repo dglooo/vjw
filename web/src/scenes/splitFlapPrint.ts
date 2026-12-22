@@ -17,27 +17,23 @@ export function inscription(text: string) {
   return [...row([...top], 8), ...row(rest.length ? [...rest.join('')] : [...top].slice(8), 5)]
 }
 
-// Only an edited inscription needs printing. Borrow the pigments from the
-// bare card and the stem of Т, then put the original hardware back on top.
+// Keep untouched cards photographic. The four paints are median RGB samples
+// from the plate, so no edge of the old glyph repeats across a new one.
 export function printFlaps(plate: HTMLImageElement, text: string) {
   const letters = inscription(text)
   if (!letters) return plate
+  const original = headline.replace(' ', '')
   const canvas = new OffscreenCanvas(plate.width, plate.height)
   const c = canvas.getContext('2d')!
   c.drawImage(plate, 0, 0)
-  const paint = (x: number, y: number, w: number, h: number) => {
-    const swatch = new OffscreenCanvas(w, h)
-    swatch.getContext('2d')!.drawImage(plate, x, y, w, h, 0, 0, w, h)
-    return c.createPattern(swatch, 'repeat')!
-  }
-  const black = paint(381, 216, 45, 116), cream = paint(326, 215, 40, 131), gold = paint(485, 724, 42, 87)
   c.font = '900 128px "Arial Black", Arial, sans-serif'
   c.lineJoin = 'bevel'
   c.lineWidth = 5
   letters.forEach((letter, i) => {
+    if (letter === original[i]) return
     const x = bounds[2*i], w = bounds[2*i+1]-x, lower = i >= 8
     const y = lower ? 460 : 57, h = lower ? 439 : 294, pin = lower ? 664 : 203
-    c.fillStyle = lower ? gold : black
+    c.fillStyle = lower ? '#f2b102' : '#171717'
     c.fillRect(x+8, y-6, w-16, h+13)
     if (letter) {
       const m = c.measureText(letter)
@@ -46,7 +42,7 @@ export function printFlaps(plate: HTMLImageElement, text: string) {
       const sx = Math.min((w - 35)/width, h/height * 1.23)
       c.save()
       c.setTransform(sx, 0, 0, h/height, x+(w-sx*width)/2, y)
-      c.fillStyle = c.strokeStyle = lower ? black : cream
+      c.fillStyle = c.strokeStyle = lower ? '#121212' : '#e7d8c6'
       c.strokeText(letter, m.actualBoundingBoxLeft+2.5, m.actualBoundingBoxAscent+2.5)
       c.fillText(letter, m.actualBoundingBoxLeft+2.5, m.actualBoundingBoxAscent+2.5)
       c.restore()
