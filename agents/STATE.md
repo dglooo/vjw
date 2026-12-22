@@ -3,6 +3,10 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 СДВИГ integration** 66c9e94f + 83a633b0, gate-shift exited 0 with 1,961 tests. Revised 4:3 and 16:9 trials passed, all 8 hashes match the branch commit. Keep the slit horizontal. Next verify on the shared 480.89 s breakdown.
+- **2026-12-22 МОЛНИЯ dispatched** unzip on scene/unzip from 66c9e94f. Physical separating foreground over the approved full portrait, optional camera and an opening onto the lower layer. Finish after ТАБЛО and handle camera registrations serially.
+- **2026-12-22 ТАБЛО dispatched** split_flap on scene/split-flap from 66c9e94f. Thirteen separate split flaps with original closed plate and optional unified camera image. Lead gates and actual renders to follow.
+- **2026-12-22 СДВИГ handoff** shift_city 83a633b0. 1280×720 revised wide +.366 s at 13.35 ms p95. No GL errors. Verify sustained hold after merge. Four_observer handed off .claude/worktrees/four-observer/scratchpad/four-motion.mjs for recording actual poses of all four scenes.
 - **2026-12-22 ЖАБРЫ integration** 13a51a30 + adf7ccae passed gate-gills, 1,957 tests. Revised wide render matches all 8 committed product file hashes. Next integrate СДВИГ, measure the matched release, build split-flap and unzip independently.
 - **2026-12-22 Playback telemetry** four_observer dispatched on capture/four-observer to add the four new pose measurements to the local, read-only preview harness. Lead retains execution. Meter drops and motion separately.
 - **2026-12-22 ЖАБРЫ handoff** bass_gills adf7ccae. 616 filaments, woven driver with separate kick/bass response and sustained tissue opening. gills-wide-rev stock +.343 s with no GL errors. Sent Bass-Gills.mp4 after one upload timeout. Earlier 767.65 s music trial missed on the default detector.
@@ -39,12 +43,15 @@
 - **2026-12-22 Checks** User explicitly approved КОРНИ. Preserve the shipped version. Stage baseline at 0bc402c7 reproduced full HTML issue, exit 1 as expected. Black Gravity control poses render and camera check is running.
 - **2026-12-22 Fullscreen CP1** stage_plan delivered plan_stage_fullscreen.md §§1–3. Stage-only button and KeyF with restore and failed-permission fallback. stage_full dispatched on ui/stage-fullscreen from 0bc402c7. Lead runs baseline, H1 and gates.
 - **2026-12-22 Stage plan** stage_plan dispatched for a one-checkpoint fullscreen refinement. Existing F and toolbar must present just the running canvas and restore UI without interrupting audio or recording.
-- **2026-12-22 Orbit handoff** reverse_orbit 2be8d4f1 on scene/reverse-orbit, folded night skyline, bass bend and banked 3D dive. Corrected controls passed. Take through gates and final wide music check.
-- **2026-12-22 Fullscreen choice** Tier 2 enhancement to existing KeyF in app.ts. Use stage-only native fullscreen, accessible Russian toolbar action and clean window fallback if the browser refuses. Exit without resetting playback, panel state or recording. Keep debug hotkey and input guards. Plan a single checkpoint.
-- **2026-12-22 Orbit framing** Initial banked dive exposed a mirrored horizon seam. Corrected controls-orbit-rev manual poses show a clear flight path, more layers of windows and roof equipment. Awaiting merge and final wide playback.
-- **2026-12-22 Approved КОРНИ** 9bc55b2f + a644fffd, lint, types, 1,932 tests and build passed. REC 547.74 s, 56 detected kicks and 56 same-frame cone impulses, 1,599 bass-only frames >.02. Sent Roots-Live. Both 05 and 07 held +7 to +18 and released by +20.54 on the separate Micron 2 breakdown. RUN.md §§3–4.
 
 ## TAIL
+
+- **2026-12-22 Orbit handoff** reverse_orbit 2be8d4f1 on scene/reverse-orbit, folded night skyline, bass bend and banked 3D dive. Corrected controls passed. Take through gates and final wide music check.
+
+- **2026-12-22 Fullscreen choice** Tier 2 enhancement to existing KeyF in app.ts. Use stage-only native fullscreen, accessible Russian toolbar action and clean window fallback if the browser refuses. Exit without resetting playback, panel state or recording. Keep debug hotkey and input guards. Plan a single checkpoint.
+
+- **2026-12-22 Orbit framing** Initial banked dive exposed a mirrored horizon seam. Corrected controls-orbit-rev manual poses show a clear flight path, more layers of windows and roof equipment. Awaiting merge and final wide playback.
+- **2026-12-22 Approved КОРНИ** 9bc55b2f + a644fffd, lint, types, 1,932 tests and build passed. REC 547.74 s, 56 detected kicks and 56 same-frame cone impulses, 1,599 bass-only frames >.02. Sent Roots-Live. Both 05 and 07 held +7 to +18 and released by +20.54 on the separate Micron 2 breakdown. RUN.md §§3–4.
 
 - **2026-12-22 Artist request** Add a stage-only fullscreen control to the service. Current KeyF targets the whole page. Retain shortcuts, audio/REC, restore after Esc, support a clean window fallback. Continue Orbit, A04 and A01. A01-wall-of-eyes.png was generated with twenty detailed eyes.
 
