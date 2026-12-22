@@ -3,6 +3,14 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 ПАУТИНА integrated** 4d058286 + a0d560da. gate-silk, controls-silk and silk-wide exited 0. Stock trigger +0.331 s with Micron 2 at 480.89 s. Spider remained forward at +18 s and retreated by +22 s. No GL errors. Next integrate СТЕРЕО, verify both with telemetry, deliver the clips.
+- **2026-12-22 Clip checks** breaks_probe dispatched on capture/breaks-probe for a scratch observer of both reveals and captured source time in the right lens. Lead runs the previews and checks. gate-silk passed 1,950 tests on the merge tree. Final 4:3 controls passed on both scenes.
+- **2026-12-22 СТЕРЕО handoff** stereo_lenses 2246ed52 ready for rebase after silk-web. Original art, two-beat GPU camera delay and musicTail. Lead camera playback on 137d0bc9 exited 0, warm p95 3.54 ms, no late frames or GL errors.
+- **2026-12-22 ПАУТИНА handoff** silk_web a0d560da adds eight articulated legs, selective hat plucks, snare waves and a music-sustained lunge. Preliminary controls and wide playback passed. Lead checks the final merge and clip. All ten reference images delivered.
+- **2026-12-22 СТЕРЕО** stereo_lenses dispatched on scene/stereo-lenses from 4d058286. Original B&W face, masked crimson lenses, optional camera or clip with a two-beat right-eye delay. Preserve original two poses as the no-camera look. Two active art lanes.
+- **2026-12-22 Artist picks** 03 ПАУТИНА and 01 СТЕРЕО explicitly selected for implementation. Continue 05–10 references independently. silk_web dispatched on scene/silk-web from 4d058286 for a real 8-leg rig, silk waves, hat plucks and a drop lunge.
+- **2026-12-22 Reference handoff** dnb_visual_sources verified Noisia, Pendulum, Dimension, Chase & Status and Camo & Krooked, see agents/research/_adhoc/dnb_show_visuals_2026-12-22.md §1. Delivered 01 СТЕРЕО, 02 ИГЛА, 03 ПАУТИНА, 04 ДЕВЯТЫЙ ВАЛ as original keyframes. Artist says to build a pick, clarification requested because the reply lacks an image link.
+- **2026-12-22 New visual picks** Interpreted the voice request as ten DnB and techno visual proposals to shortlist two. Preview only, no new presets before selection. dnb_visual_sources dispatched for five DnB show sources. Lead handles techno references, original images and cues.
 - **2026-12-22 Session close · A04 solo** Master includes d2dfc28d from 98e58c1b. Upper cast preserved. Lower performer and booth removed in both modes. solo-isolated and solo-camera exited 0 with stock triggers at +0.331 and +0.324 s. No GL errors on either isolated run. Black-Gravity-Solo.mp4 delivered. See scratchpad/roots-dec22/RUN.md §9. Next review the artist's feedback. No push.
 - **2026-12-22 A04 solo handoff** black_gravity d2dfc28d. Lower booth layer and hand anchor removed. Central oil sheds droplets. 98e58c1b + d2dfc28d gate-gravity-solo and controls-gravity-solo exit 0, 1,945 tests. First music trial concurrent with the build logged GL 1281. Repeat separately before delivery.
 - **2026-12-22 A04 artist revision** Remove the tiny lower performer and booth from ЧЁРНАЯ ГРАВИТАЦИЯ. Keep the inverted top figure, camera and timing. Let the center strand hang freely. Same black_gravity coder reactivated on scene/gravity-solo from 98e58c1b. Lead checks the control poses and stereo playback in both modes.
@@ -35,16 +43,23 @@
 - **2026-12-22 Telemetry** roots_probes dispatched on capture/roots-probes to adapt the local recorder for observed kick, bass, diaphragm, pose and drop state. Lead runs the single-scene playbacks. At Micron 3 262.85 s the video camera trial did not produce a Return on its first pass.
 - **2026-12-22 Orbit** reverse_orbit dispatched on scene/reverse-orbit, base e3828c67. Build folded night city around a dark horizon, real geometry and looping street dive per study 04.
 - **2026-12-22 Hand-offs** membrane_live 4ff5d327 and f3d2d33d implement cloth relief, optional head tracking, improved reflections and held bass waves. roots_live a644fffd implements six blooming flowers, kick throw and additive bass on one cone. Final branches need gates and music checks.
-- **2026-12-22 Trials** roots-rev p95 5.67ms and no late frames. Micron 3 70.55 s no native event. At 511.86 s no automatic Return, 118 samples with tracked face on the recorded input. A further 262.85 s capture uses Return. No manual pulses.
-- **2026-12-22 First checks** Headless five-controls passed separate worktree 0/0.5/1 checks on both initial scenes. REC 547.74 stock event +.378 s, 5.11 ms p95, visible black flower cutouts in the intermediate pose. roots_live adjusting. Membrane worktree needed ignored local camera models, now copied. Retest from start.
-- **2026-12-22 Anyma references** Sent A01–A10 with photos, studio frames and one linked video thumbnail. Sources and proposed treatments in agents/research/_adhoc/anyma_2026-12-22.md §1. Current build remains independent scenes 05, 07 and 04.
-- **2026-12-22 МЕМБРАНА** Dispatched membrane_live on scene/membrane-live at e3828c67. Camera-driven face relief, autonomous audio fallback, persistent waves. Lead checks a recorded face and musical transitions. Orbit follows when a slot opens.
-- **2026-12-22 Scope** Artist also picked 07 МЕМБРАНА and appears to want 04 ОБРАТНАЯ ОРБИТА. Build 05/07 first, then 04. Other four on hold. Concurrent request for ten sourced Anyma visual references.
-- **2026-12-22 КОРНИ** Dispatched roots_live on scene/roots-live from e3828c67. Separate live kick and bass controls on one diaphragm, with roots and poppies. Lead verifies playback and gates.
-- **2026-12-22 Artist picked 05 КОРНИ** Build one new scene to match scratchpad/techno-studies-dec22/05-roots.png. A distinct kick throw and sustained bass movement must combine on the same woofer. Retain the music-driven drop. Leave the six unpicked ideas on hold.
-- **2026-12-22 Techno selection** Delivered seven stills. 01 ПОСЛЕСЛЕД, 02 РАЗЛОМ, 03 РАЗГОН, 04 ОБРАТНАЯ ОРБИТА, 05 КОРНИ, 06 ДЕВЯТЬ ТОНН, 07 МЕМБРАНА. Frames, cues, sources and prompts in scratchpad/techno-studies-dec22/CONCEPTS.md §§1–2. Await numbers before building. Local Black Box checkpoint ec4c10f4.
 
 ## TAIL
+
+- **2026-12-22 Trials** roots-rev p95 5.67ms and no late frames. Micron 3 70.55 s no native event. At 511.86 s no automatic Return, 118 samples with tracked face on the recorded input. A further 262.85 s capture uses Return. No manual pulses.
+
+- **2026-12-22 First checks** Headless five-controls passed separate worktree 0/0.5/1 checks on both initial scenes. REC 547.74 stock event +.378 s, 5.11 ms p95, visible black flower cutouts in the intermediate pose. roots_live adjusting. Membrane worktree needed ignored local camera models, now copied. Retest from start.
+- **2026-12-22 Anyma references** Sent A01–A10 with photos, studio frames and one linked video thumbnail. Sources and proposed treatments in agents/research/_adhoc/anyma_2026-12-22.md §1. Current build remains independent scenes 05, 07 and 04.
+
+- **2026-12-22 МЕМБРАНА** Dispatched membrane_live on scene/membrane-live at e3828c67. Camera-driven face relief, autonomous audio fallback, persistent waves. Lead checks a recorded face and musical transitions. Orbit follows when a slot opens.
+
+- **2026-12-22 Scope** Artist also picked 07 МЕМБРАНА and appears to want 04 ОБРАТНАЯ ОРБИТА. Build 05/07 first, then 04. Other four on hold. Concurrent request for ten sourced Anyma visual references.
+
+- **2026-12-22 КОРНИ** Dispatched roots_live on scene/roots-live from e3828c67. Separate live kick and bass controls on one diaphragm, with roots and poppies. Lead verifies playback and gates.
+
+- **2026-12-22 Artist picked 05 КОРНИ** Build one new scene to match scratchpad/techno-studies-dec22/05-roots.png. A distinct kick throw and sustained bass movement must combine on the same woofer. Retain the music-driven drop. Leave the six unpicked ideas on hold.
+
+- **2026-12-22 Techno selection** Delivered seven stills. 01 ПОСЛЕСЛЕД, 02 РАЗЛОМ, 03 РАЗГОН, 04 ОБРАТНАЯ ОРБИТА, 05 КОРНИ, 06 ДЕВЯТЬ ТОНН, 07 МЕМБРАНА. Frames, cues, sources and prompts in scratchpad/techno-studies-dec22/CONCEPTS.md §§1–2. Await numbers before building. Local Black Box checkpoint ec4c10f4.
 
 - **2026-12-22 Checkpoint** Local six-cleanfaces. 522b34dd +8eb6a46c gate-cleanfaces, controls-cleanfaces and show-cleanfaces exit 0. 1,925 tests. Micron 2 native +.329 s, 18 groove peaks and held to +18. Sent Red-Shift-Clean. See RUN.md §21.
 

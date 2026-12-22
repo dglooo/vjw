@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/breaks-dec22/CONCEPTS.md` — Ten DnB and techno proposals, sources, cues, generated images and prompts. The artist selected 03 ПАУТИНА and 01 СТЕРЕО, 2026-12-22.
+- `agents/research/_adhoc/dnb_show_visuals_2026-12-22.md` — DnB references by Noisia, Pendulum, Dimension, Chase & Status and Camo & Krooked with production credits and stills, 2026-12-22.
 - `agents/planner/plan_stage_fullscreen.md` — Stage-only fullscreen, browser fallback and playback/recording continuity. §4 includes 13 headless checks and the Tab regression, 2026-12-22.
 - `scratchpad/anyma-dec22/STUDIES.md` — Original A04 and A01 art, prompts and live performance notes, 2026-12-22.
 - `scratchpad/roots-dec22/RUN.md` — Five visual studies. §§6 and 8 cover Black Gravity and Wall of Eyes. §9 removes the lower DJ and frees the central strand in Black Gravity, 2026-12-22.

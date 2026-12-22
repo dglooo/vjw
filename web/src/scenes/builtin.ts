@@ -17,6 +17,7 @@ import { subMothBind } from './subMothMotion'
 import { firstLightBind } from './flight'
 import { galaxyBind } from './galaxyFlight'
 import { mantisBind } from './mantisMotion'
+import { silkWebBind } from './silkWebMotion'
 import { wildBind } from './wildformData'
 import { rootsBind } from './rootsMotion'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
@@ -1028,6 +1029,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   {
     v: 1, id: 'builtin:mantis', name: 'Mantis', star: true,
     layers: [{ gen: { ref: 'native/mantis', bind: mantisBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:silk-web', name: 'ПАУТИНА', star: false,
+    layers: [{ gen: { ref: 'native/silk-web', bind: silkWebBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:galaxy-trip-v1', name: 'Galaxy Trip V1', star: true,
