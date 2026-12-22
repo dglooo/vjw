@@ -3,6 +3,11 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-22 ЖАБРЫ integration** 13a51a30 + adf7ccae passed gate-gills, 1,957 tests. Revised wide render matches all 8 committed product file hashes. Next integrate СДВИГ, measure the matched release, build split-flap and unzip independently.
+- **2026-12-22 Playback telemetry** four_observer dispatched on capture/four-observer to add the four new pose measurements to the local, read-only preview harness. Lead retains execution. Meter drops and motion separately.
+- **2026-12-22 ЖАБРЫ handoff** bass_gills adf7ccae. 616 filaments, woven driver with separate kick/bass response and sustained tissue opening. gills-wide-rev stock +.343 s with no GL errors. Sent Bass-Gills.mp4 after one upload timeout. Earlier 767.65 s music trial missed on the default detector.
+- **2026-12-22 Expanded artist picks** Add 05 ЖАБРЫ, 06 ТАБЛО (black/yellow АТЛЕТИКА ЗВУКА) and 08 МОЛНИЯ (the zipper) as separate scenes alongside 10 СДВИГ. bass_gills on scene/bass-gills from 13a51a30 uses the approved subwoofer and layered reactive arches. Two product lanes active, then the board and zipper.
+- **2026-12-22 Artist decision · 10 СДВИГ** Add the third selection from breaks-dec22/CONCEPTS.md §1. shift_city dispatched to scene/shift-city from 13a51a30. Opposed brutalist cities, amber horizon, a music-sustained 3D flight, separate controls for speed and pressure. Preserve the earlier two. Lead will run gates and send a real drop preview.
 - **2026-12-22 Session close · 01 + 03** Master integrates b831690f over 2d4a6935. gate-stereo passed lint, types, 1,954 tests and build. 4:3 controls and both 16:9 modes checked. Sent Silk-Web.mp4, Stereo.mp4 and Stereo-Camera.mp4. On matched Micron 2 drops both stayed open through +18 s and eased out at +20.4–20.6 s. Right lens averaged 2.02 beats. See scratchpad/breaks-dec22/RUN.md §§1–4. Dev localhost:5173 HTTP 200, both IDs present. No push. Next get artist feedback and check a physical camera when connected.
 - **2026-12-22 Preview observer ready** breaks_probe handed off .claude/worktrees/breaks-probe/scratchpad/breaks-motion.mjs with per-frame poses, right-lens source age, intro frames and no pulse injection. No product changes. Lead running playback checks.
 - **2026-12-22 СТЕРЕО rebased** stereo_lenses b831690f on 2d4a6935 preserves both scene registrations. Lead runs final gates and checks camera timing next. Sent the checked 27 s Silk-Web.mp4 with the stock Micron 2 trigger at 4.33 s into the excerpt.
@@ -38,13 +43,17 @@
 - **2026-12-22 Fullscreen choice** Tier 2 enhancement to existing KeyF in app.ts. Use stage-only native fullscreen, accessible Russian toolbar action and clean window fallback if the browser refuses. Exit without resetting playback, panel state or recording. Keep debug hotkey and input guards. Plan a single checkpoint.
 - **2026-12-22 Orbit framing** Initial banked dive exposed a mirrored horizon seam. Corrected controls-orbit-rev manual poses show a clear flight path, more layers of windows and roof equipment. Awaiting merge and final wide playback.
 - **2026-12-22 Approved КОРНИ** 9bc55b2f + a644fffd, lint, types, 1,932 tests and build passed. REC 547.74 s, 56 detected kicks and 56 same-frame cone impulses, 1,599 bass-only frames >.02. Sent Roots-Live. Both 05 and 07 held +7 to +18 and released by +20.54 on the separate Micron 2 breakdown. RUN.md §§3–4.
-- **2026-12-22 Artist request** Add a stage-only fullscreen control to the service. Current KeyF targets the whole page. Retain shortcuts, audio/REC, restore after Esc, support a clean window fallback. Continue Orbit, A04 and A01. A01-wall-of-eyes.png was generated with twenty detailed eyes.
-- **2026-12-22 ЧЁРНАЯ ГРАВИТАЦИЯ** black_gravity dispatched from 9bc55b2f. Tension and pinch-off at the hanging edges, center cord meets the stage, optional inverted live camera. A01 follows within the two-agent limit.
-- **2026-12-22 A04** Created original A04-black-gravity.png of an inverted liquid obsidian figure, white void and tiny performer. Use original texture only. Selected subject differs from the wild creature and earlier cube studies.
-- **2026-12-22 Probe handoff** roots_probes finished the isolated, ignored roots-drop.mjs. Now measuring bound and raw music against each rendered uniform. Master 9bc55b2f tagged techno-membrane, Membrane-Live delivered. Gate-roots passed 1,932 tests on 9bc55b2f plus a644fffd.
-- **2026-12-22 Artist selection** Confirmed A04 Чёрная гравитация and A01 Стена глаз for two independent scenes, with details comparable to the reference. Original assets and live camera features. No other Anyma references selected. Build alongside earlier selections as slots open.
 
 ## TAIL
+
+- **2026-12-22 Artist request** Add a stage-only fullscreen control to the service. Current KeyF targets the whole page. Retain shortcuts, audio/REC, restore after Esc, support a clean window fallback. Continue Orbit, A04 and A01. A01-wall-of-eyes.png was generated with twenty detailed eyes.
+
+- **2026-12-22 ЧЁРНАЯ ГРАВИТАЦИЯ** black_gravity dispatched from 9bc55b2f. Tension and pinch-off at the hanging edges, center cord meets the stage, optional inverted live camera. A01 follows within the two-agent limit.
+- **2026-12-22 A04** Created original A04-black-gravity.png of an inverted liquid obsidian figure, white void and tiny performer. Use original texture only. Selected subject differs from the wild creature and earlier cube studies.
+
+- **2026-12-22 Probe handoff** roots_probes finished the isolated, ignored roots-drop.mjs. Now measuring bound and raw music against each rendered uniform. Master 9bc55b2f tagged techno-membrane, Membrane-Live delivered. Gate-roots passed 1,932 tests on 9bc55b2f plus a644fffd.
+
+- **2026-12-22 Artist selection** Confirmed A04 Чёрная гравитация and A01 Стена глаз for two independent scenes, with details comparable to the reference. Original assets and live camera features. No other Anyma references selected. Build alongside earlier selections as slots open.
 
 - **2026-12-22 МЕМБРАНА** e3828c67 + f3d2d33d, gate-membrane, controls-membrane and membrane-371 all exit 0. 1,928 tests. Automatic Live Return +.249 s on Micron 3 371.08 with camera playback and no manual pulse. See scratchpad/roots-dec22/RUN.md §2.
 
