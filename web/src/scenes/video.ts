@@ -6,8 +6,8 @@
 // `speed` is the playbackRate (bindable: motion only). ⚡ `jump` is an event that seeks forward to a seeded random
 // point (jumpTime): a hard cut is a luma step, so its binding is flash-gated (≤ 3 onsets/s). `fit` cover / contain,
 // `x`, `y`, `zoom`: fitXf. A user's clip may strobe: live.ts runs this layer under the toy limiter (post.ts toyLimit),
-// which leaves a clip with steady light as it is. No clip, or one not in the library: a hint («drop a clip»). A tile
-// plays nothing: it shows the hint with the clip's name.
+// which leaves a clip with steady light as it is. Until the current file has a picture the layer is absent. Only
+// non-playing tiles draw a hint.
 // Straight alpha under normal (as native/text): an alpha webm lies over the layers below; premultiplied else.
 import { createTexture } from 'twgl.js'
 import { copyFrame, hiddenVideo } from '../camera/camera'
@@ -92,50 +92,51 @@ export const video: NativeDef = {
   create(gl, size) {
     const out = fullscreenProgram(FS)
     const tex = createTexture(gl, { minMag: gl.LINEAR, wrap: gl.CLAMP_TO_EDGE, auto: false })
-    const hintTex = createTexture(gl, { minMag: gl.LINEAR, wrap: gl.CLAMP_TO_EDGE, auto: false })
     const dims = { w: 0, h: 0 } // tex's size, 0: no frame of this clip yet
-    const hintDims = { w: 0, h: 0 }
     let canvas: OffscreenCanvas | null = null
     let el: HTMLVideoElement | null = null
-    let rvfc = false // the element has requestVideoFrameCallback
-    let cb = 0 // its pending callback
+    let cb: number | undefined // the pending requestVideoFrameCallback, if supported
     let file: File | undefined // the clip in the element
     let url = '' // its object URL
     let want: string | null = null // the clip name the last lookup was for
     let rev = -1 // clips.rev at that lookup
-    let shown = '' // the hint's text in hintTex
     let fresh = false // a frame came since the last upload
     let drawn = 0 // performance.now() of the last draw
     let jumps = 0 // jumpTime's seed
-    const onFrame = () => {
-      fresh = true
-      if (performance.now() - drawn > IDLE) el!.pause()
-      cb = el!.requestVideoFrameCallback(onFrame)
-    }
-    /** `next` into the element (none: the hint). The last frame stays up until the next clip's first. */
-    function play(next: File | undefined) {
-      file = next
-      if (url) URL.revokeObjectURL(url)
-      url = ''
+    function stop() {
+      if (el) {
+        if (cb !== undefined) el.cancelVideoFrameCallback(cb)
+        el.pause()
+        el.removeAttribute('src')
+        el.load()
+        el.remove()
+        URL.revokeObjectURL(url)
+        el = null
+      }
+      cb = undefined
       fresh = false
-      if (!next) {
-        dims.w = dims.h = 0
-        if (el) {
-          el.removeAttribute('src')
-          el.load()
+      dims.w = dims.h = 0
+    }
+    function play(next: File | undefined) {
+      stop()
+      file = next
+      if (!next) return
+      const player = el = hiddenVideo()
+      player.loop = true
+      player.src = url = URL.createObjectURL(next)
+      if ('requestVideoFrameCallback' in player) {
+        const onFrame = () => {
+          if (el !== player) return
+          fresh = true
+          if (performance.now() - drawn > IDLE) player.pause()
+          cb = player.requestVideoFrameCallback(onFrame)
         }
-        return
+        cb = player.requestVideoFrameCallback(onFrame)
       }
-      if (!el) {
-        el = hiddenVideo()
-        el.loop = true
-        rvfc = 'requestVideoFrameCallback' in el
-        if (rvfc) cb = el.requestVideoFrameCallback(onFrame)
-      }
-      el.src = url = URL.createObjectURL(next)
-      el.play().catch(() => {}) // an AbortError: the next clip came first
+      player.play().catch(() => {}) // an AbortError: the next clip came first
     }
     return {
+      hidden: () => !size && !dims.w,
       draw(f, v, _src, _s, blend) {
         drawn = performance.now()
         const name = v.clip as string
@@ -144,41 +145,36 @@ export const video: NativeDef = {
           const next = name ? clips.get(name)?.file : undefined
           if (next !== file) play(next)
         }
-        if (el && file && !el.error) {
+        if (el?.error && file) {
+          stop() // remember the failed File until the selection or the library entry changes
+          clips.playback(file, true)
+        }
+        if (el && file) {
           const r = Math.min(16, Math.max(0.0625, v.speed as number)) // Chrome's range; outside it the setter throws
           if (Math.abs(el.playbackRate - r) >= RATE) el.playbackRate = r // the load resets it: sent again after a switch
           if (v.jump && el.duration > 0 && Number.isFinite(el.duration)) el.currentTime = jumpTime(el.currentTime, el.duration, ++jumps)
           if (el.paused) el.play().catch(() => {}) // after IDLE
-          if (!rvfc) fresh = true
-          if (fresh && el.readyState >= el.HAVE_CURRENT_DATA) {
+          if ((cb === undefined || fresh) && el.readyState >= el.HAVE_CURRENT_DATA && el.videoWidth && el.videoHeight) {
             fresh = false
+            const first = !dims.w
             copyFrame(tex, el, el.videoWidth, el.videoHeight, dims)
+            if (first) clips.playback(file, false)
           }
         }
         const u = { uTex: tex, uRes: [f.width, f.height], uXf: NONE, uPremul: blend && blend !== 'normal' ? 1 : 0 }
-        if (dims.w && file && !el?.error) u.uXf = fitXf(f.width, f.height, dims.w, dims.h, v.fit === 1, v.x as number, v.y as number, v.zoom as number)
-        else {
-          const [a, b] = !name ? ['Перетащите клип', 'mp4 · webm · mov'] : size ? [name, 'video clip'] : !file ? [name, 'Клип не найден. Перетащите файл или откройте доступ к папке'] : el?.error ? [name, 'this file does not play here'] : ['', ''] // '': loading
-          if (a && `${a}\n${b}` !== shown) {
-            shown = `${a}\n${b}`
-            hint((canvas ??= new OffscreenCanvas(HINT_W, HINT_H)), a, b)
-            copyFrame(hintTex, canvas, HINT_W, HINT_H, hintDims)
+        if (size) {
+          if (want !== name) {
+            want = name
+            hint((canvas ??= new OffscreenCanvas(HINT_W, HINT_H)), name || 'Перетащите клип', name ? 'video clip' : 'mp4 · webm · mov')
+            copyFrame(tex, canvas, HINT_W, HINT_H, dims)
           }
-          if (a) Object.assign(u, { uTex: hintTex, uXf: fitXf(f.width, f.height, HINT_W, HINT_H, true, 0.5, 0.5, 0.6) })
-        }
+          u.uXf = fitXf(f.width, f.height, HINT_W, HINT_H, true, 0.5, 0.5, 0.6)
+        } else if (dims.w) u.uXf = fitXf(f.width, f.height, dims.w, dims.h, v.fit === 1, v.x as number, v.y as number, v.zoom as number)
         out(u)
       },
       dispose() {
-        if (el) {
-          if (rvfc) el.cancelVideoFrameCallback(cb)
-          el.pause()
-          el.removeAttribute('src')
-          el.load()
-          el.remove()
-        }
-        if (url) URL.revokeObjectURL(url)
+        stop()
         gl.deleteTexture(tex)
-        gl.deleteTexture(hintTex)
       },
     }
   },

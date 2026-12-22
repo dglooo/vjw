@@ -7,7 +7,7 @@
 // A clip is known by its file name: a scene saves the name, and the same folder brings the same clip back. A dropped
 // clip hides the folder's clip of its name. ponytail: the folder's top level only; recurse when clips live in subfolders.
 
-export interface Clip { name: string; file: File; duration: number; folder: boolean } // duration s, NaN until probed
+export interface Clip { name: string; file: File; duration: number; folder: boolean; failed?: boolean } // duration s, NaN until known
 
 /** The platform: the folder handle's one IndexedDB record, the directory picker, a clip's duration. Tests fake it. */
 export interface ClipsIo {
@@ -38,8 +38,13 @@ export function createClips(io: ClipsIo) {
   /** Each clip's duration, one at a time, published as it lands. */
   async function probe(list: Clip[]) {
     for (const c of list) {
-      c.duration = await io.duration(c.file).catch(() => NaN)
-      changed()
+      try {
+        c.duration = await io.duration(c.file)
+      } catch {
+        if (c.failed !== undefined) continue // the player already delivered a frame or reported this error
+        c.failed = true
+      }
+      if (clips.get(c.name) === c) changed()
     }
   }
   /** The folder's video files, by name. A folder gone or unreadable is logged and changes nothing. */
@@ -62,6 +67,14 @@ export function createClips(io: ClipsIo) {
     /** Every clip: the dropped ones first, then the folder's that no dropped one hides. */
     all: (): Clip[] => [...drops, ...dir.filter((c) => !drops.some((d) => d.name === c.name))],
     get: (name: string): Clip | undefined => drops.find((c) => c.name === name) ?? dir.find((c) => c.name === name),
+    /** First decoded frame or media error. A prior player can outlive a same-name replacement. */
+    playback(file: File, failed: boolean) {
+      const c = clips.get(file.name)
+      if (c?.file !== file) return
+      const notify = !!c.failed !== failed
+      c.failed = failed
+      if (notify) changed()
+    },
     folder: () => folder?.name ?? null,
     ask: () => ask?.name ?? null,
     /** Dropped files: the video ones join for this session, a name already dropped replaced. Returns their names. */
@@ -131,15 +144,15 @@ function kv<T>(mode: IDBTransactionMode, req: (s: IDBObjectStore) => IDBRequest)
   })
 }
 
-/** A clip's duration from its metadata (a throwaway <video>); NaN when it does not decode. */
+/** A clip's metadata probe. Unknown duration is distinct from a media error. */
 function duration(f: File) {
   const v = document.createElement('video')
   const url = URL.createObjectURL(f)
   v.preload = 'metadata'
   v.muted = true
-  return new Promise<number>((ok) => {
+  return new Promise<number>((ok, fail) => {
     v.onloadedmetadata = () => ok(v.duration)
-    v.onerror = () => ok(NaN)
+    v.onerror = () => fail(v.error)
     v.src = url
   }).finally(() => {
     URL.revokeObjectURL(url)
