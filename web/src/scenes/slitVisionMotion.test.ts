@@ -1,7 +1,77 @@
 import { expect, test } from 'vitest'
+import type { ManualDrop } from '../frame'
 import { store } from '../store'
 import { cleanPlateMix, slitGazeMotion, slitPhaserMotion, stepGaze, timedPhaser } from './slitGazeMotion'
 import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
+
+const hand = (action?: ManualDrop['action'], owned = action !== 'start'): ManualDrop =>
+  ({ action, owned, reversible: false, active: false })
+
+test('D5 Clean reports only an admitted 16-beat manual window and leaves timed phrases alone', () => {
+  const phase = slitPhaserMotion()
+  const at = (t: number, drop: number, h: ManualDrop, enabled = true) => phase(t, 120, drop, enabled, 1, 1, h)
+  const muted = hand('start')
+  at(0, .1, muted)
+  expect(muted).toMatchObject({ reversible: true, active: false })
+  const start = hand('start'), busy = hand(), end = hand()
+  expect(at(.1, 1, start)?.trigger).toBe(true)
+  expect(start.active).toBe(true)
+  at(.2, 0, hand())
+  expect(at(4, 1, busy)?.trigger).toBe(false)
+  expect(busy.active).toBe(true)
+  expect(at(8.1, 0, end)?.beat).toBe(16)
+  expect(end.active).toBe(false)
+  const timed = hand('start')
+  expect(at(9, 1, timed, false)).toBeUndefined()
+  expect(timed.reversible).toBe(false)
+  expect(timedPhaser(.25, 120)).toMatchObject({ trigger: false, look: -1 })
+})
+
+test('D5 Gaze returns from a fixation without a second face step and can restart inside the busy window', () => {
+  const gaze = slitGazeMotion()
+  const step = (h: ManualDrop, drop = +(h.action === 'start')) => gaze(.05, 120, drop, .05, 1, h)
+  const start = hand('start'), stop = hand('release')
+  expect(step(start).trigger).toBe(true)
+  expect(start.active).toBe(true)
+  for (let i = 0; i < 8; i++) step(hand())
+  expect(step(stop)).toMatchObject({ trigger: false })
+  expect(stop.active).toBe(false)
+  const closing = step(hand(undefined, false)).look
+  expect(closing).toBeGreaterThan(-1)
+  expect(closing).toBeLessThan(0)
+  expect(step(hand(undefined, false), 1).trigger).toBe(false)
+  expect(step(hand('start')).trigger).toBe(true)
+  const end = hand()
+  for (let i = 0; i < 45; i++) step(hand())
+  step(end)
+  expect(end.active).toBe(false)
+})
+
+test('D5 circuit closes from a partial opening, keeps scrolling and releases ownership after the rush', () => {
+  const circuit = slitVisionMotion()
+  const step = (h: ManualDrop) => circuit(.05, 120, 0, 0, 0, +(h.action === 'start'), 0, 0, 1, .05, 1, h)
+  const start = hand('start'), stop = hand('release')
+  step(start)
+  expect(start.active).toBe(true)
+  step(hand())
+  const before = step(hand())
+  step(stop)
+  const after = step(hand(undefined, false))
+  expect(after.reveal).toBeLessThan(before.reveal)
+  expect(after.reveal).toBeGreaterThan(0)
+  expect(after.open).toBeLessThan(before.open)
+  expect(after.time).toBeGreaterThan(before.time)
+  expect(stop.active).toBe(false)
+  const again = hand('start'), late = hand(), end = hand()
+  step(again)
+  expect(again.active).toBe(true)
+  for (let i = 0; i < 60; i++) step(hand())
+  step(late)
+  expect(late.active).toBe(true)
+  for (let i = 0; i < 6; i++) step(hand())
+  step(end)
+  expect(end.active).toBe(false)
+})
 
 test('Journey follows the grille clock through etched eyes, skin, alternating close-ups and back', () => {
   const motion = slitVisionMotion()
@@ -22,6 +92,14 @@ test('an early drop preempts the grille once and yields even if held', () => {
   expect(held[9]).toMatchObject({ reveal: 1, print: 1, open: 1 })
   expect(held[40].reveal).toBe(1)
   expect(held.at(-1)?.reveal).toBe(0)
+})
+
+test('D5 the next automatic circuit rise keeps the original attack even during the last rush', () => {
+  const circuit = slitVisionMotion()
+  const step = (drop: number) => circuit(.05, 120, 0, 0, 0, drop, 0, 0, 1)
+  const first = step(1)
+  for (let i = 0; i < 60; i++) step(0)
+  expect(step(1).reveal).toBe(first.reveal)
 })
 
 test('camera and FILE frame the same pair, preserve source detail and never sample outside an edge', () => {
