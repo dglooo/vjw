@@ -13,6 +13,7 @@ import { negativeType } from '../scenes/negativeType'
 import { blackBoxLive } from '../scenes/blackBoxLive'
 import { blackBox, blackBoxTesseract } from '../scenes/blackBox'
 import { reverseOrbit } from '../scenes/reverseOrbit'
+import { shiftCity } from '../scenes/shiftCity'
 import { technoCube } from '../scenes/technoCube'
 import { echoSkin } from '../scenes/echoSkin'
 import { acidWeave } from '../scenes/acidWeave'
@@ -94,6 +95,7 @@ catalog.set(blackBoxLive.id, blackBoxLive)
 catalog.set(blackBoxTesseract.id, blackBoxTesseract)
 catalog.set(blackBox.id, blackBox)
 catalog.set(reverseOrbit.id, reverseOrbit)
+catalog.set(shiftCity.id, shiftCity)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
