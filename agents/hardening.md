@@ -9,6 +9,7 @@
 
 ## Ledger
 
+- 2026-12-23 СЛИК profile, c9cae859. Two development starts reported GL_INVALID_VALUE on glGetProgramiv. The isolated control run and five traced starts including paired original and revised scenes were clean. Keep on the shared Chrome startup investigation below. Also repeat 32:9 manual hold under load at the venue. One early release with 31 late draws did not recur on the clean repeat. See scratchpad/slick911-23/RUN.md §§3–4.
 - 2026-12-22 Black Gravity, d2dfc28d. The same glGetProgramiv error as Wall of Eyes and Wireform appeared in solo-music while running the build checks. Unchanged tree passed solo-isolated. See scratchpad/roots-dec22/RUN.md §9. Include this path in the shared startup trace.
 - 2026-12-22 Wall of Eyes. One concurrent Chrome startup (controls-wall-rev) hit GL_INVALID_VALUE on glGetProgramiv before the controls inspection. controls-wall-solo on the same files and controls-wall on the staged merge passed, as did both autonomous playbacks. Compare the Wireform report below. Trace startup program lifetimes if reproducible. Evidence in scratchpad/roots-dec22.
 - 2026-12-22 Black Gravity. The default figure measured 4.89 ms billed p95 in gravity-rec. With the multiclass camera path, the recorded performer cost 27.85 ms with 26 late warm frames in 1,115 on gravity-camera3. The Live Return detector missed one concurrent build trial. Check the physical camera at venue resolution with and without recording. See scratchpad/roots-dec22/RUN.md §6.
