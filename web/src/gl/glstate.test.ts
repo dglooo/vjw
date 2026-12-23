@@ -1,20 +1,26 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { diff, glState, KEYS, label, PASS_LIST, restore } from './glstate'
 
 /** A fake context: every enum is its own name, so `TEXTURE0 + 3` is the key 'TEXTURE03'. State is a flat record; the
  *  setters glState/restore need for the checked fields write it, every other method is a no-op. */
-function fakeGl() {
+function fakeGl(binds: unknown[][] = []) {
   const st: Record<string, unknown> = { ACTIVE_TEXTURE: 'TEXTURE00', VIEWPORT: [0, 0, 8, 8] }
+  const deleted = new Set<WebGLTexture>()
   const unitKey = (pname: string) => `${st.ACTIVE_TEXTURE}:${pname}`
   const impl: Record<string, (...a: never[]) => unknown> = {
     getParameter: (p: string) => (p.startsWith('TEXTURE_BINDING') || p === 'SAMPLER_BINDING' ? (st[unitKey(p)] ?? null) : (st[p] ?? 0)),
     getIndexedParameter: () => null,
-    isTexture: () => false,
+    createTexture: () => ({}),
+    deleteTexture: (x: WebGLTexture) => deleted.add(x),
+    isTexture: vi.fn((x: WebGLTexture) => !deleted.has(x)),
     isEnabled: (c: string) => !!st[`en:${c}`],
     enable: (c: string) => (st[`en:${c}`] = true),
     disable: (c: string) => (st[`en:${c}`] = false),
     activeTexture: (u: string) => (st.ACTIVE_TEXTURE = u),
-    bindTexture: (t: string, x: unknown) => (st[unitKey(`TEXTURE_BINDING_${t.replace('TEXTURE_', '')}`)] = x),
+    bindTexture: (t: string, x: unknown) => {
+      binds.push([st.ACTIVE_TEXTURE, t, x])
+      st[unitKey(`TEXTURE_BINDING_${t.replace('TEXTURE_', '')}`)] = x
+    },
     viewport: (...v: number[]) => (st.VIEWPORT = v),
     pixelStorei: (p: string, v: number) => (st[p] = v),
   }
@@ -58,9 +64,52 @@ describe('glstate (S1-T instrument 1)', () => {
   it('T6 never rebinds a deleted history ring left in a Chrome array binding', () => {
     const gl = fakeGl()
     const key = 'unit1.TEXTURE_2D_ARRAY'
-    const snapshot = new Map([[key, {} as WebGLTexture]])
+    const ring = gl.createTexture()
+    const snapshot = new Map([[key, ring]])
+    gl.deleteTexture(ring)
     restore(gl, snapshot)
     expect(glState(gl, [key]).get(key)).toBeNull()
+  })
+
+  it.each(['TEXTURE_2D', 'TEXTURE_CUBE_MAP', 'TEXTURE_3D', 'TEXTURE_2D_ARRAY'] as const)(
+    'full restore clears a deleted %s binding and preserves live and empty units',
+    (target) => {
+      const binds: unknown[][] = []
+      const gl = fakeGl(binds)
+      const dead = gl.createTexture()
+      const live = gl.createTexture()
+      gl.activeTexture(gl.TEXTURE0 + 3)
+      gl.bindTexture(gl[target], dead)
+      gl.activeTexture(gl.TEXTURE0 + 5)
+      gl.bindTexture(gl[target], live)
+      const before = glState(gl)
+
+      gl.deleteTexture(dead)
+      gl.bindTexture(gl[target], null)
+      gl.activeTexture(gl.TEXTURE0 + 7)
+      gl.bindTexture(gl[target], live)
+      binds.length = 0
+      restore(gl, before)
+
+      expect(binds.map(([, , tex]) => tex)).not.toContain(dead)
+      expect(binds).toContainEqual([gl.TEXTURE0 + 3, gl[target], null])
+      expect(gl.isTexture).toHaveBeenCalledTimes(2)
+      const after = glState(gl)
+      expect(after.get(`unit5.${target}`)).toBe(live)
+      expect(after.get(`unit7.${target}`)).toBeNull()
+      expect(after.get('ACTIVE_TEXTURE')).toBe(gl.TEXTURE0 + 5)
+    },
+  )
+
+  it('restores live PASS_LIST textures without querying isTexture on each draw', () => {
+    const gl = fakeGl()
+    const live = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, live)
+    const before = glState(gl, PASS_LIST)
+    gl.bindTexture(gl.TEXTURE_2D, null)
+    restore(gl, before)
+    expect(gl.getParameter(gl.TEXTURE_BINDING_2D)).toBe(live)
+    expect(gl.isTexture).not.toHaveBeenCalled()
   })
 
   it('labels GL objects by identity, values as they are', () => {
