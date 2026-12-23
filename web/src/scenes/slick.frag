@@ -258,7 +258,12 @@ vec4 cloud(vec2 q, float t) {
 
 vec3 smoke(vec2 pos, float h) {
   float x = pos.x+.08;
-  float arm = max(.0,x);
+  // Preserve the contact cloud at wheel scale, then let the wake grow
+  // toward the height available above the road on this screen.
+  vec2 room = runway();
+  float travel = max(0.,x-1.18);
+  float spread = travel*travel/(travel+.78);
+  float arm = max(.0,x+(.99*room.y-room.x)*spread/(room.x-1.96));
   float lift = .48+.79*uOpen;
   float y = h/lift;
   float source = smoothstep(-.49,.28,x)*smoothstep(-.015,.052,h);
@@ -273,7 +278,11 @@ vec3 smoke(vec2 pos, float h) {
   vec2 pivot = vec2(1.28+.227*sin(1.55*t),.46+.134*sin(1.34*t));
   vec2 offset = vec2(x,y)-pivot;
   vec2 q = pivot+turn(1.39*exp(-5.14*dot(offset,offset)))*offset;
-  q -= vec2(.77*t,.39*q.x);
+  vec2 roll = vec2(.51*room.x+.75*sin(.61*t),.31*room.y+.4*cos(.9*t));
+  vec2 radius = q-roll;
+  q = roll+turn(1.52*exp(-.68*dot(radius,radius)))*radius;
+  q.x -= .33*spread+.92*t;
+  q.y = (q.y-.39*arm)*mix(1.,clamp(4.24/room.y,.56,1.),smoothstep(1.5,6.,x));
   q.y += .14*sin(2.6*q.x-.4*t);
   vec4 n = cloud(q,t);
   vec4 shadow = cloud(q+vec2(.031,.058),t);

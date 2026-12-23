@@ -74,7 +74,7 @@ vec3 sideDoor(vec2 p, vec3 paint) {
   float seam = 1.-smoothstep(1.144,1.166,y);
   paint = mix(paint,vec3(.008),seam*cover(abs(closure)-.008));
   paint += seam*band(closure,.012,.0036)*(.09+.33*band(y,.98,.21));
-  vec2 lever = p-vec2(-2.045,.811);
+  vec2 lever = p-vec2(-1.936,.811);
   lever -= vec2(lever.y*.31,lever.x*.049);
   float handle = inset(lever,vec2(.221,.056),.045);
   if (handle<.024) {

@@ -16,13 +16,15 @@ mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 vec4 grit(vec2 p) { return textureLod(uNoise,p/256.,0.); }
 
 // One unit is a tyre radius. All passes share the projected rear axle.
-float scale() { return min(.212*uRes.y, .142*uRes.x); }
+float scale() { return min(.082*uRes.x,.266*uRes.y); }
 vec2 framing() {
-  // Leave headroom and place the tail (1.87 projected radii from the hub)
-  // at 61.7% of the stage. Hold the door crop on ultrawide stages.
-  float s = scale();
-  float x = min(.617*uRes.x-1.87*s,3.29*s);
-  return vec2(x,.5*uRes.y) - s*vec2(.44*uYaw.y,.535+uLoad);
+  // Keep the door seam just in view and the tail (1.87 projected radii
+  // from the hub) inside the left third, including the full yaw range.
+  return vec2(1.986*scale(),.388*uRes.y)-scale()*vec2(.44*uYaw.y,uLoad-.038);
+}
+// Air available to the right and above the rear contact patch, in radii.
+vec2 runway() {
+  return (uRes-framing())/scale()+vec2(0.,1.055-uLoad);
 }
 float shoulder(float x) { return .976+.296*band(x,.016,1.15)-.095*smoothstep(.85,1.72,x); }
 float arch(vec2 p) { return length(vec2(p.x,max(0.,p.y+.008)))-1.043+.036*min(0.,p.y); }
