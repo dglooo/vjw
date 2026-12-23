@@ -404,3 +404,6 @@
 - `agents/test-architect/coverage_world_places.md` — S4 coverage of R4–7, C5–6 and C9–10 across the five planned steps.
 - `agents/tester/test_report_world_places.md` — S6 chat 5 at 81eee95. Six technical passes, 5 ms GPU target missed in all modes and late frames on Mountain. Creative sign-off separate.
 - `agents/research/_adhoc/camera_overlay_hotkey_2026-12-18.md` — Camera source, picture visibility, physical C, toolbar, look picker and editor guards at 295d5dd. Current.
+- `thoughts/spec_multicam.md` — Camera Mixer: several angles, virtual crops, takes by key / MIDI, safe fallback. R1–R8, later releases in §3. 2026-12-23.
+- `agents/system-designer/design_multicam.md` — Camera Mixer variants A / B / C, decisions MC1–MC9, gaps G1–G6. 2026-12-23. Awaiting skeptic.
+- `agents/architecture-skeptic/challenge_multicam.md` — Camera Mixer review, BLOCKED: C1–C4 HIGH, spikes S1–S4. 2026-12-24.

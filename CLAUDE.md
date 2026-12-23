@@ -81,17 +81,17 @@ Definitions live in `.claude/agents/<name>.md`. Dispatch with `subagent_type: "<
 | Agent | SDLC v1.2 roles | Runs | Internet | Model | Effort |
 |---|---|---|---|---|---|
 | lead (main session) | Team Lead / Orchestrator; Test Runner (runs gates + harnesses) | always | ✅ | the user's `/model` | — |
-| `researcher` | Codebase Researcher, Visual R&D Researcher | Tier 3 S1, donor scans, ad-hoc | ✅ | Opus 5.5 | high |
-| `audio-dsp` | Audio/DSP Specialist | Tier 3 S1 when audio matters; detector changes (SDLC §4) | ✅ DSP docs | Opus 5.5 | max |
+| `researcher` | Codebase Researcher, Visual R&D Researcher | Tier 3 S1, donor scans, ad-hoc | ✅ | Opus 5.6 | high |
+| `audio-dsp` | Audio/DSP Specialist | Tier 3 S1 when audio matters; detector changes (SDLC §4) | ✅ DSP docs | Opus 5.6 | max |
 | `creative-director` | Creative Director | Tier 3 S2: new scenes, major visual changes | ✅ refs | Fable 5.2 | max |
 | `system-designer` | System Designer | Tier 3 S2 | ✅ | Fable 5.2 | max |
-| `architecture-skeptic` | Architecture Skeptic (independent) | Tier 3 S2 + recheck | ✅ bugs/docs | Opus 5.5 | max |
+| `architecture-skeptic` | Architecture Skeptic (independent) | Tier 3 S2 + recheck | ✅ bugs/docs | Opus 5.6 | max |
 | `test-architect` | Test Architect (independent) | Tier 3 S2 matrix, S4 coverage | ❌ | Haiku 5.5 | high |
 | `planner` | Planner | Tier 2–3 | ❌ | Fable 5.2 | max |
-| `frontend-coder` | Coders, Shader/Graphics Engineer, spike builder. **Primary coder.** | every code step; Tier 3 S3 spike | ✅ docs | Opus 5.5 (**scenes: Fable 5.2**, user 2026-11-17) | max |
+| `frontend-coder` | Coders, Shader/Graphics Engineer, spike builder. **Primary coder.** | every code step; Tier 3 S3 spike | ✅ docs | Opus 5.6 (**scenes: Fable 5.2**, user 2026-11-17) | max |
 | `creative-qa` | Creative QA / Devil's Advocate (independent) | Tier 3 S3 | ❌ | Haiku 5.5 | high |
 | `tester` | Independent AV QA | Tier 3 S6 | ❌ | Haiku 5.5 | high |
-| `backend-coder` | — | 💤 **Dormant** — no server in the pilot (spec §3). Definition is written when a server or Electron main-process work appears. | ✅ docs | Opus 5.5 | max |
+| `backend-coder` | — | 💤 **Dormant** — no server in the pilot (spec §3). Definition is written when a server or Electron main-process work appears. | ✅ docs | Opus 5.6 | max |
 | `security-auditor` | — | ⛔ **Disabled** (user 2026-11-15), parked at `agents/_archive/agents/security-auditor.md` | — | — | — |
 | the user | Human Creative Approver | Tier S: orders scenes, looks in the app → fix list (Tier 3 S3 + S7 stills for software features / hardening) | — | — | — |
 
@@ -103,9 +103,9 @@ Definitions live in `.claude/agents/<name>.md`. Dispatch with `subagent_type: "<
 
 **Independent roles run on big changes only (user 2026-11-15; narrowed 2026-11-16).** `architecture-skeptic`, `test-architect`, `creative-qa` and `tester` (AV QA) run inside Tier 3 architecture work (new architecture, radical feature introductions) and in the hardening phase. New scenes go Tier S without them. Refinements of existing scenes/effects (Tier 1–2) skip them: coders write tests alongside their code and the lead runs the gates, as before. The user can still ask for any of them outside Tier 3.
 
-**Model roster (user revision 2026-11-15; scenes 2026-11-17: the scene coder runs on Fable 5.2 max, dispatch override `model: "fable"`, `effort: "max"`).** Max model + max reasoning where the architectural and creative catches come from: `system-designer`, `planner`, `creative-director` on **Fable 5.2** (`model: fable`; the alias resolves to `claude-fable-5-2`, seen in the subagent transcripts 2026-11-15). **Opus 5.5** (`model: opus`) at max for the builders and the challenger: `frontend-coder`, `audio-dsp`, `architecture-skeptic` (a different model from the designer on purpose, for an independent challenge); `researcher` at high. The checkers run on the smallest model: `test-architect`, `creative-qa`, `tester` on **Haiku 5.5** (`model: haiku`, ⚠️ resolved id unverified until the first dispatch; ≈40× cheaper than Opus) at high; move one to Sonnet 5.5 only if its output proves too generic. The definitions carry model and effort, so a dispatch passes no override. **Fable briefs (planner, designer, creative-director): exact line ranges to read + incremental writes (≤5 KB per call)**: Fable planner runs on 2026-10-29 stalled in API timeouts on big single responses.
+**Model roster (user revision 2026-11-15; scenes 2026-11-17: the scene coder runs on Fable 5.2 max, dispatch override `model: "fable"`, `effort: "max"`).** Max model + max reasoning where the architectural and creative catches come from: `system-designer`, `planner`, `creative-director` on **Fable 5.2** (`model: fable`; the alias resolves to `claude-fable-5-2`, seen in the subagent transcripts 2026-11-15). **Opus 5.6** (`model: opus`) at max for the builders and the challenger: `frontend-coder`, `audio-dsp`, `architecture-skeptic` (a different model from the designer on purpose, for an independent challenge); `researcher` at high. The checkers run on the smallest model: `test-architect`, `creative-qa`, `tester` on **Haiku 5.5** (`model: haiku`, ⚠️ resolved id unverified until the first dispatch; ≈40× cheaper than Opus) at high; move one to Sonnet 5.5 only if its output proves too generic. The definitions carry model and effort, so a dispatch passes no override. **Fable briefs (planner, designer, creative-director): exact line ranges to read + incremental writes (≤5 KB per call)**: Fable planner runs on 2026-10-29 stalled in API timeouts on big single responses.
 
-**🔒 A session-wide token-economy instruction NEVER changes the max tier: `system-designer`, `planner`, `creative-director` (Fable 5.2, max) and `architecture-skeptic` (Opus 5.5, max).** "This run, everything on Sonnet" applies to **coders and researchers only** unless the user names those roles explicitly. They are where the architectural and creative catches come from.
+**🔒 A session-wide token-economy instruction NEVER changes the max tier: `system-designer`, `planner`, `creative-director` (Fable 5.2, max) and `architecture-skeptic` (Opus 5.6, max).** "This run, everything on Sonnet" applies to **coders and researchers only** unless the user names those roles explicitly. They are where the architectural and creative catches come from.
 
 **🐴 Ponytail skill — MANDATORY for ALL code work.** Every coder dispatch brief MUST instruct the coder to invoke the `ponytail` skill (full) BEFORE writing code — no exceptions (also baked into the `frontend-coder`, `tester` and `audio-dsp` definitions). The lead invokes `ponytail` whenever it writes or edits code itself. Laziest-that-works discipline (YAGNI → reuse what's here → stdlib → native → one line → minimal diff, root-cause not symptom) governs every coding task. It shortens the solution, never the problem-reading.
 
