@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_pad_texture.md` — Cue 52 and 64 transition diagnostics, saved texture lifetime and full SMC-PAD replay, 2026-12-23.
+- `agents/planner/plan_smc_pad_input.md` — USB SMC-PAD mirrored input handling, explicit button bindings, physical capture and operator replay, 2026-12-23.
+- `docs/SMC-PAD-Live-RU.pdf` — Russian performance guide, banks A–D and the 64 manual cues from `docs/SMC-PAD-64.json`, 2026-12-23.
+- `docs/SMC-PAD-Bindings-RU.pdf` — Russian operator guide to editing sets, learning controls and restoring mappings, 2026-12-23.
 - `scratchpad/trio-23/RUN.md` — ВОРОН, ИГЛА and ПЕЛАГИЯ. Real Chrome playback, automatic and operator cues, global masks, frame timing and integrated checks, 2026-12-23.
 - `scratchpad/trio-23/CONCEPTS.md` — Three artist-approved reference stills and ImageGen prompts for ВОРОН, ИГЛА and ПЕЛАГИЯ, 2026-12-23.
 - `scratchpad/slick911-23/RUN.md` — СЛИК coupe in the left third. §§7–9 cover the earlier profile, REC, the final crop, wheel clearance on six displays and Micron 2 playback. 2026-12-23.

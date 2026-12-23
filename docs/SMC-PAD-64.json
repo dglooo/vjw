@@ -1,0 +1,266 @@
+{
+  "v": 1,
+  "sets": [
+    {
+      "name": "SMC-PAD · 64",
+      "cues": [
+        {
+          "scene": "builtin:raven",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:needle",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:pelagia",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:membrane",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:roots",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:bass-gills",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:unzip",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:slick",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:tension",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:uppour",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:silk-web",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:stereo-lenses",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:shift-city",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:short-circuit-24",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:techno-cube",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:black-box-tesseract",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:slit-vision",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:slit-vision-ii",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:wall-of-eyes",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:iris-core",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:black-gravity",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:alter-ego",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:pressure",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:sub-moth",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:infernal-echo",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:wildform-director",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:dead-signal",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:echo-skin",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:the-choir",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:dj-inside",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:ghost-circuit",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:split-voltage",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:acid-weave",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vector-rush",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:primitiv-logik",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:primitiv-chroma",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:primitiv-type",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:false-flat",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:wireform",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:reverse-orbit",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:galaxy-trip-v2",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:galaxy-trip-v3",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:cosmic-portal-hdr",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:emerald-drift",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:atletika-sway",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:split-flap",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:negative-noir",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:negative-redline",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-wisp",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-limitless",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-limitless3d",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-synapse",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-ink",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-mandala",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-tendril",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-anemone",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-aurora",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-flow",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-crystal",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-pearl",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-spiral",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-fluid",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-lasers",
+          "bars": "hold"
+        },
+        {
+          "scene": "builtin:vs3-chorus",
+          "bars": "hold"
+        }
+      ]
+    }
+  ]
+}
