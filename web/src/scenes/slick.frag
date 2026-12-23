@@ -46,19 +46,37 @@ vec3 rubber(vec3 p, vec3 ray) {
   float rubberLight = .028+.073*max(n.y,0.)+.058*side*(.5+.5*radial.y)
                     + tread+.41*grazing+.54*band(grazing,.76,.24);
   rubberLight += side*(.065*mould-.064*groove)+1.37*wear*pow(grain.g,5.)+.76*pow(wear*bead.g,4.);
+  // Mould seams and alternating fine ribs on the raised sidewall.
+  float flank = band(r,.927,.043);
+  float ribs = fract(a*112./tau+abs(r-.92)*8.);
+  float blocks = smoothstep(-.67,-.22,cos(a*8.));
+  rubberLight += side*(.074*band(r,.888,.005)+.039*band(r,.958,.004));
+  rubberLight += flank*blocks*(.091*band(ribs,.42,.181)-.038*band(ribs,.19,.106))*(1.-.66*uRev);
+  rubberLight += .041*side*grain.r;
   rubberLight *= abrasion*(1.-.7*wear);
   vec3 col = vec3(.97,.97,1.)*max(.009,rubberLight);
   float stripes = band(r,.814,.0075)+.32*band(r,.827,.003);
   col += side*sulphur*stripes*(.83+.12*radial.y+.18*scuff.r);
+  col += sulphur*flank*.29*pow(grain.r,12.)*blocks;
   col += sulphur*(.095+.29*uOpen)*(smoothstep(.6,1.,-p.y)+grazing*max(0.,p.x));
   return col*(.18+.82*smoothstep(-1.,-.68,p.y));
 }
 
 // Three diameters form the six swept, bevelled spokes. The web retreats
 // into the dish as it reaches the hub. The brake is on a deeper plane.
+float shaft(vec2 q) { return min(abs(q.y),abs(abs(q.x)*.8660254-abs(q.y)*.5)); }
+
+vec3 milled(vec3 metal, vec2 q, float r, float grain) {
+  // Narrow tapered channel cut into the front face of each forging.
+  float cut = fillet(shaft(q)-.024-.014*smoothstep(.46,.634,r),abs(r-.472)-.174,.042);
+  float edge = band(cut,.003,.0048);
+  float floorLight = .037+.047*grain+.077*band(r,.53,.081);
+  vec3 recessed = mix(metal,metal*.198+floorLight,cover(cut))+.33*edge;
+  return mix(recessed,metal,.79*smoothstep(.08,.96,uRev));
+}
+
 float blade(vec2 q, float r) {
-  float spoke = min(abs(q.y),abs(abs(q.x)*.8660254-abs(q.y)*.5));
-  return spoke-.066-.039*smoothstep(.49,.75,r)-.028*smoothstep(.608,.725,r);
+  return shaft(q)-.066-.039*smoothstep(.49,.75,r)-.028*smoothstep(.608,.725,r);
 }
 
 float dish(float r) {
@@ -82,13 +100,16 @@ vec3 hubCap(vec2 q, vec3 col) {
   vec2 bolt = vec2(r*cos(b)-.171,r*sin(b));
   float d = length(bolt);
   float hex = max(abs(bolt.x),dot(abs(bolt),vec2(.5,.866)));
-  if (d<.039) {
-    float rim = band(d,.035,.0025)+band(hex,.024,.003);
-    return vec3(.017+(.66-.31*sin(atan(bolt.y,bolt.x)))*rim+.13*band(d,.02,.005));
+  if (d<.043) {
+    float ang = atan(bolt.y,bolt.x);
+    float facet = sin(floor(ang*6./tau+.5)*tau/6.+a);
+    float head = .204+.125*facet+.43*band(hex,.02,.0044);
+    float rim = (.42-.29*sin(ang+a))*band(d,.039,.0031);
+    return vec3(.015+rim+head*cover(hex-.024)*smoothstep(.008,.012,d));
   }
-  if (r>.124) return col;
-  float cap = .105+.58*pow(abs(cos(a+.92)),10.)+.19*band(sin(a-.15),.11,.22);
-  cap *= .96+.04*sin(433.*r);
+  if (r>.124) return col*(1.-.74*band(r,.126,.006))+.21*band(r,.132,.004);
+  float cap = .079+.54*pow(abs(cos(a+.92)),10.)+.19*band(sin(a-.15),.11,.22);
+  cap *= .81+.074*sin(433.*r)+.15*band(r,.073,.008)-.57*band(r,.061,.0038);
   return vec3(cap*(1.-smoothstep(.092,.104,r))+.61*band(r,.112,.003)+.045);
 }
 
@@ -102,7 +123,15 @@ vec3 rotor(vec2 q, float r) {
   float heat = (.42+.65*uOpen)*band(r,.47,.091);
   vec3 iron = vec3(.078,.06,.046)+vec3(1.44,.311,.04)*heat+vec3(.15,.186,.02)*heat*heat;
   iron *= (.77+.29*grit(vec2(482.*r,a)).g)*(1.-drill*(1.-smoothstep(.097,.20,hole)));
-  return vec3(.012)+disc*iron+vec3(.29,.048,.002)*heat*band(r,.475,.167);
+  // Curved slots between drilled rows and a steel bell on the hub.
+  float slot = abs(fract(a*12./tau+1.71*(r-.47)+.48)-.5);
+  float vent = band(slot,.0,.021)*smoothstep(.344,.392,r)*(1.-smoothstep(.543,.571,r));
+  iron *= 1.-.78*vent;
+  float carrier = .057+.186*band(r,.335,.007)+.101*band(r,.282,.004);
+  float stud = length(vec2(r-.32,(fract(a*12./tau)-.5)*.151));
+  carrier += .33*band(stud,.014,.003);
+  return vec3(.012+carrier*(1.-smoothstep(.33,.365,r)))+disc*iron
+       + vec3(.24,.043,.002)*heat*band(r,.475,.167);
 }
 
 vec3 brake(vec2 p, mat2 spin) {
@@ -110,9 +139,13 @@ vec3 brake(vec2 p, mat2 spin) {
   // Fixed upright and caliper in front of the spinning, drilled rotor.
   float pad = fillet(abs(p.y)-.261,abs(r-.535)-.089,.061);
   if (p.x<0. && pad<0.) {
-    float pins = length(vec2(r-.528,abs(p.y)-.147));
-    float flank = band(pad,-.017,.006)+.71*band(r,.519,.027);
-    return vec3(.034+.153*flank+.41*band(pins,.015,.004));
+    float pins = length(vec2(r-.531,abs(p.y)-.156));
+    float flank = band(pad,-.013,.006)+.65*band(r,.528,.044);
+    float bridge = inset(vec2(r-.565,p.y),vec2(.031,.096),.016);
+    float rib = band(bridge,-.005,.006)+.47*band(r,.575,.006);
+    float steel = .056+.177*flank+.21*rib+.58*band(pins,.018,.005);
+    steel *= (1.-.82*cover(pins-.013))*(1.-.66*cover(bridge));
+    return vec3(.92,.959,1.)*steel+vec3(.47,.075,.007)*band(r,.451,.008)*(.32+uOpen);
   }
   return rotor(spin*p,r);
 }
@@ -120,7 +153,8 @@ vec3 brake(vec2 p, mat2 spin) {
 vec3 lip(vec3 p, vec3 ray, float r) {
   float cut = band(r,.73,.012)-band(r,.748,.01)+.68*band(r,.767,.007);
   vec3 n = normalize(vec3(p.xy*cut*1.6,1.));
-  return brushed(n,ray,grit(vec2(535.*r,2.)).g)+.52*band(r,.752,.0055)+.23*band(r,.728,.0035);
+  vec3 steel = brushed(n,ray,grit(vec2(535.*r,2.)).g);
+  return steel*(.79-.48*band(r,.745,.004))+.41*band(r,.752,.006)+.17*band(r,.728,.004);
 }
 
 vec3 alloy(vec3 p, vec3 ray) {
@@ -157,7 +191,7 @@ vec3 alloy(vec3 p, vec3 ray) {
       float slope = (dish(radius+.003)-dish(radius-.003))/.006;
       vec3 n = normalize(vec3(-slope*face/radius,1.));
       vec3 metal = brushed(n,ray,brush)*(.32+.68*n.z);
-      exposure = mix(exposure,metal,coverage);
+      exposure = mix(exposure,milled(metal,spin*face,radius,brush),coverage);
     }
     if (blur>=1.) return exposure;
   }
@@ -170,6 +204,7 @@ vec3 alloy(vec3 p, vec3 ray) {
   vec3 col = brushed(n,ray,brush)*(.32+.68*max(n.z,0.));
   col += vec3(.43,.061,.003)*(.28+uOpen)*band(r,.476,.093)*max(0.,.98-n.z);
   if (r<.218 && p.z>.24) col = hubCap(q,col);
+  else col = milled(col,q,r,brush);
   return mix(col,exposure,blur);
 }
 

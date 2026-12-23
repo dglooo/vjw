@@ -9,17 +9,19 @@ float stamping(vec2 p) {
   float s = y - shoulder(x);
   float archRoll = band(arch(p),.025,.076);
   float quarter = band(x,.04,1.07);
-  float waist = .158 * quarter + .077 * band(s,-.123,.252);
+  float waist = .167*quarter + .073*band(s,-.118,.297);
+  float scallop = .057*band(y,.316+.078*x,.362)*smoothstep(1.03,2.91,-x);
+  float crease = .032*band(y,-.29+.066*band(x,-1.66,.574),.092);
   float recess = .093 * band(x,-1.77,.466)*band(y,.143,.433);
   float sill = .054*band(y,-.489,.094)-.087*smoothstep(.48,.719,-y);
   float wrap = max(0.,x-1.13);
-  return .343 + waist + sill + .029*archRoll - recess - .48*wrap*wrap
+  return .343 + waist + sill + crease - scallop + .024*archRoll - recess - .48*wrap*wrap
     - .31*smoothstep(-.073,.76,s) - .064*band(y,.65,.16)*smoothstep(1.16,1.68,x);
 }
 
 void panel() {
   vec2 uv = vec2(gl_VertexID>>1,gl_InstanceID+(gl_VertexID&1))/uGrid;
-  vec2 p = mix(vec2(-3.12,-.82),vec2(1.95,2.19),uv);
+  vec2 p = mix(vec2(-3.77,-.82),vec2(1.95,2.19),uv);
   vPanel = vec3(p,stamping(p));
   vec2 e = vec2(.008,0.);
   float dx = stamping(p-e.xy)-stamping(p+e.xy);
@@ -61,8 +63,10 @@ void main() {
   // Ballistic strips, rolling dust and desiccated droplets. Every kick bank
   // keeps its own phase so a second throw cannot rewind debris in flight.
   float speed = (.56+2.4*r.y) * (1.02 + .78*uOpen);
+  float reach = smoothstep(.32,.94,seed.w);
+  speed *= 1.+.36*reach;
   float side = seed.z<.039 ? -.55 : 1.;
-  float lift = pow(seed.y,2.7) * (.92+1.15*uOpen) + .035;
+  float lift = pow(seed.y,2.7) * (.97+(1.15+.38*reach)*uOpen) + .035;
   float drag = 1.-.3*t;
   float x = .1 + (r.w-.5)*.7 + side*speed*t*drag;
   float h = t*(lift*(1.5-.86*t) - .31*t);
@@ -73,7 +77,7 @@ void main() {
   float alpha = smoothstep(0.,.034,t) * (1.-smoothstep(.57,1.,t));
   if (z<.72) alpha *= smoothstep(.74,1.08,length(pos*vec2(1.,1.06)));
   float foreground = smoothstep(1.25,2.5,z);
-  float width = (chip ? .0036+.016*r.x*r.x : .001+.0021*r.w) * eye/(eye-z);
+  float width = (chip ? .004+.018*r.x*r.x : .001+.0021*r.w) * eye/(eye-z);
   float w = max(spark ? .86 : .44,width*scale());
   if (chip && r.z<.012) w *= 1.36;
   float tail = chip ? 1.4+1.4*seed.x : 1.1+(spark ? 4.+9.*uOpen : uDust)*speed*.39;
