@@ -47,6 +47,7 @@ import { scope } from '../scenes/scope'
 import { riptide } from '../scenes/riptide'
 import { roots } from '../scenes/roots'
 import { bassGills } from '../scenes/bassGills'
+import { pelagia } from '../scenes/pelagia'
 import { serpent } from '../scenes/serpent'
 import { shatter } from '../scenes/shatter'
 import { spectrum } from '../scenes/spectrum'
@@ -97,6 +98,7 @@ catalog.set(silkWeb.id, silkWeb)
 catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
 catalog.set(bassGills.id, bassGills)
+catalog.set(pelagia.id, pelagia)
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
 catalog.set(shortCircuit.id, shortCircuit)
