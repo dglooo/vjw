@@ -12,7 +12,7 @@ S1 (crop) and S2 (two software sources) PASS on Chrome 159, MacBook Air M4, fake
 4. Close the base, the crop and every clone once, also on errors. The fake camera stopped at 15 unclosed frames and recovered only through a new `getUserMedia`, with the track still `live` and no `mute` / `ended`.
 5. A source is warm at its first `requestVideoFrameCallback`; an earlier grab throws `InvalidStateError`.
 6. After a crop take the first points reply can miss the face; the second (about 80 ms) is right.
-7. Working helper: `cropInit` in `scratchpad/multicam-spike/s1f.mjs`.
+7. Working helper: `cropInit` in `scratchpad/multicam-spike/s1h.mjs`.
 ## §3 Existing defect, not fixed
 `web/src/camera/camera.ts:713` grabs without a display size. On a track that Chrome scales (fake 1920×1080-only camera, app's own request) face and hand points land about 25 % of the frame off. Rule 2 fixes it (mean error 0.02–0.04 %). Which real cameras trigger it is unknown.
 ## §4 Not proven
