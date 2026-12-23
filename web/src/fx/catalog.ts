@@ -32,6 +32,7 @@ import { isobars } from '../scenes/isobars'
 import { lasers } from '../scenes/lasers'
 import { mantis } from '../scenes/mantis'
 import { tension } from '../scenes/tension'
+import { raven } from '../scenes/raven'
 import { silkWeb } from '../scenes/silkWeb'
 import { model } from '../scenes/model'
 import { orb } from '../scenes/orb'
@@ -90,6 +91,7 @@ for (const [path, src] of Object.entries(files)) {
 }
 
 catalog.set(tension.id, tension)
+catalog.set(raven.id, raven)
 catalog.set(silkWeb.id, silkWeb)
 catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
