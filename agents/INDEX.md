@@ -2,7 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `scratchpad/slick911-23/RUN.md` — СЛИК unbranded sports coupe, rear half in profile. Side concept, music cue alignment, Chrome playback and operator footage, 2026-12-23.
+- `scratchpad/slick911-23/RUN.md` — СЛИК coupe in the left third. §§7–9 cover the earlier profile, REC, the final crop, wheel clearance on six displays and Micron 2 playback. 2026-12-23.
 - `scratchpad/rave-23/RUN.md` — НАТЯГ, ОБРАТНЫЙ ДОЖДЬ and СЛИК. Local reference images, prompts, WebGL checks, live song excerpts, automatic vs manual launch evidence and release behavior, 2026-12-23.
 - `agents/planner/plan_live_toggles.md` — D and learned pad release, animal pairs, live Slit, Galaxy Trip and global mask H/N actions, 2026-12-23. Operator notes in `agents/scene_drop_rule.md` §4.
 - `scratchpad/drop-toggle-dec23/RUN.md` — Local gates and Chrome file replays of manual return, global masks, simulated MIDI Learn and real scene motion, 2026-12-23.

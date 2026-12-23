@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-23 · СЛИК left-third revision complete on local master 72f40374.** Tag slick-left-third-23. The artist received the Full HD frame and the full 27 s Micron 2 clip. Width ≤32.24% across 222 sampled poses, Full HD ≤618 px. No clipping. Ordinary playback fired at +0.340 s, held through +18 s and returned to rest at +20.689 s without keys. Two late draws in 3,172 warm frames. No audio underruns or GL errors.
+- **Verification and next step.** third-gates passed lint, typecheck, all 2,049 tests in 176 files and build. Existing bundle warnings remain. See scratchpad/slick911-23/RUN.md §9. No push. Artist can review the new composition on the venue display with the DJ line and pad. Keep the earlier right-extent studies as history only. No running agents or required code tasks.
+- **2026-12-23 · slick completed dc84bd35 and merged at 72f40374.** Four shader files changed. Lead third-scope passed 18 tests and scoped lint/types. third-desktop in Full HD billed p95 7.36 ms for 716 warm draws with none late. Still sent. third-final passed all 222 positions. 16:9 max extent 618 px, tyre at least 146 px clear of left. Next verify the merged Micron 2 recording, gates and delivery.
 - **2026-12-23 · rave_film delivered LIMIT=third with wheel clearance.** Lead third-red on e3962118 failed as expected, 1,196 px vs 640 in Full HD, 511 px of unused space left of tyre. micron-baseline triggered once at 30.332 and crossed halfway back at 50.297 on 01 micron2.wav. No override.
 - **2026-12-23 · rave_film resumed for measurement only.** Add a one-third threshold and separate wheel margins to the ignored silhouette tool. For e3962118 the repeated 32:9 run on Full Send held from D until the second D, both at the intended markers. Superseded view retained for comparison.
 - **2026-12-23 · ARTIST CORRECTION supersedes the two-thirds cap.** Maximum one third of frame width from left, only a sliver of the door, full rear wheel and tail. Preserve the new detailing, dense plume and droplet reach. Same slick coder resumed in slick911-23 on 4233ef0c. Previous e3962118 passed all 2,049 tests, was filmed with automatic REC and sent, now superseded.
@@ -40,11 +43,13 @@
 - **2026-12-23 · S1.4 merged.** drop_flight d7be828a in 7a3f5784. Lead flight-green 15 tests lint/types and Chrome galaxy-1, galaxy-2 and galaxy-3 10/10 each MATCH. g5 full gates and bundle running, no deployment.
 - **2026-12-23 · S1.2 and S1.3 green.** g3 bb39662c lint/types 2,023 tests exit 0. g4 f77fc8f7 lint/types 2,027 tests exit 0. S1.4 flight-red 6 failures and 9 passes on the S1.1 base. V2 before held over .99 through the second press on Micron 2.
 - **2026-12-23 · S1.3 ready.** drop_slit 651f0d05. Lead slit-final lint, types and 27 tests, slit-after 9/9 Chrome checks exit 0 including stable face and continuous background motion. Merge after g3.
-- **2026-12-23 · S1.2 merged.** drop_pairs e0a18645 in bb39662c custom tails and pair reversal. pairs-green 49 tests lint/types exit 0, abyss-after MATCH on Elevate D/pad/D in 1.155 s. g3 running. drop_flight Astra max in drop-flight-23 at green S1.1 95af1999 for independent S1.4.
-- **2026-12-23 · H/N final verification, D4–5 RED.** hn-merged 95af1999 all 13 checks MATCH incl focused menu buttons, MIDI, both transitions, cue conflict and repeat on Russian keys. In isolation abyss-before received 3 presses in 1.145 s but only one switch. pairs-red and slit-red reproduced missing actions. Added points-red for mid-sweep continuity.
-- **2026-12-23 · S1.1 green.** g2 95af1999 lint, types, 2,016 tests in 172 files and d-merged Chrome MATCH exit 0. toggle_check extended the same script for buttons, pairs, Slit II, Galaxy V1–V3. Astra max drop_pairs S1.2 in drop-pairs-23 and drop_slit S1.3 in drop-slit-23 on 95af1999, independent scene files.
 
 ## TAIL
+
+- **2026-12-23 · S1.2 merged.** drop_pairs e0a18645 in bb39662c custom tails and pair reversal. pairs-green 49 tests lint/types exit 0, abyss-after MATCH on Elevate D/pad/D in 1.155 s. g3 running. drop_flight Astra max in drop-flight-23 at green S1.1 95af1999 for independent S1.4.
+- **2026-12-23 · H/N final verification, D4–5 RED.** hn-merged 95af1999 all 13 checks MATCH incl focused menu buttons, MIDI, both transitions, cue conflict and repeat on Russian keys. In isolation abyss-before received 3 presses in 1.145 s but only one switch. pairs-red and slit-red reproduced missing actions. Added points-red for mid-sweep continuity.
+
+- **2026-12-23 · S1.1 green.** g2 95af1999 lint, types, 2,016 tests in 172 files and d-merged Chrome MATCH exit 0. toggle_check extended the same script for buttons, pairs, Slit II, Galaxy V1–V3. Astra max drop_pairs S1.2 in drop-pairs-23 and drop_slit S1.3 in drop-slit-23 on 95af1999, independent scene files.
 
 - **2026-12-23 · S2.1 green, S1.1 merged.** g1 at 1d20c183 lint, types, 2,012 tests in 172 files exit 0. g2 at 95af1999 running. toggle_plan confirmed a dedicated sustained launch in Galaxy Trip V1–V3, added S1.4 D6 to return from manual surge with normal flight intact.
 
