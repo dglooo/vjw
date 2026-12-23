@@ -12,7 +12,21 @@ S1 (crop) and S2 (two software sources) PASS on Chrome 159, MacBook Air M4, fake
 4. Close the base, the crop and every clone once, also on errors. The fake camera stopped at 15 unclosed frames and recovered only through a new `getUserMedia`, with the track still `live` and no `mute` / `ended`.
 5. A source is warm at its first `requestVideoFrameCallback`; an earlier grab throws `InvalidStateError`.
 6. After a crop take the first points reply can miss the face; the second (about 80 ms) is right.
-7. Working helper: `cropInit` in `scratchpad/multicam-spike/s1h.mjs`.
+7. Working helper (`er` = the crop in shown pixels), copied from `scratchpad/multicam-spike/s1.page.js:349`:
+```js
+const info = (f) => ({ visible: f.visibleRect, display: [f.displayWidth, f.displayHeight], rotation: f.rotation, flip: f.flip })
+const even = (x) => 2 * Math.round(x / 2)
+function cropInit(probe, er) {
+  const [W, H] = probe.display, v = probe.visible
+  let [u0, v0, u1, v1] = [er.x / W, er.y / H, (er.x + er.width) / W, (er.y + er.height) / H]
+  if (probe.flip) [u0, u1] = [1 - u1, 1 - u0] // shown = the coded picture turned, then mirrored
+  const [s0, t0, s1, t1] = { 0: [u0, v0, u1, v1], 90: [v0, 1 - u1, v1, 1 - u0], 180: [1 - u1, 1 - v1, 1 - u0, 1 - v0], 270: [1 - v1, u0, 1 - v0, u1] }[probe.rotation]
+  const width = even((s1 - s0) * v.width), height = even((t1 - t0) * v.height)
+  const visibleRect = { x: v.x + even(s0 * v.width), y: v.y + even(t0 * v.height), width, height }
+  // 90 / 270: no explicit size. Chrome 159 reads it as the coded orientation, the spec's text as the shown one (s1c variants)
+  return probe.rotation % 180 ? { visibleRect } : { visibleRect, displayWidth: width, displayHeight: height }
+}
+```
 ## §3 Existing defect, not fixed
 `web/src/camera/camera.ts:713` grabs without a display size. On a track that Chrome scales (fake 1920×1080-only camera, app's own request) face and hand points land about 25 % of the frame off. Rule 2 fixes it (mean error 0.02–0.04 %). Which real cameras trigger it is unknown.
 ## §4 Not proven
