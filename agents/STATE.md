@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-24 · СТАНОК delivered.** a88de1f1, local tag loom-24. Integrated lint, types, 2,094 tests, build and mask/MIDI checks passed. Sent real Monty manual and Kanine auto clips. No-key 1080p60 p95 11.848 ms. Kanine held ~34 s through the groove and returned during the musical breakdown. See scratchpad/loom-24/RUN.md. Next, artist reviews the look in the app. No push, no changes to personal bindings.
+- **2026-12-24 · loom completed, 5207edce.** Lead approved stronger satin highlights, separate moving bundles, lower metal exposure and final local GL guards. Branch passed 2,094 tests, lint, typecheck, build and final 4:3 / 21:9 checks. Merged to a88de1f1 on local master. Integrated tests and recordings next.
+- **2026-12-24 · СТАНОК first stage review.** art1 caught mismatched shader uniform precision. Corrected art2 and hd2 rendered live. 10.614 ms p95 at 1080p. scope2 lint, types, 23 tests and midi2 passed. Lead requested a softer cloth join, better-lit satin and metal, more coherent drop strands and a readable loom throughout.
+- **2026-12-24 · loom_film complete.** Private loom-film-24/scratchpad/loom.mjs observes audio triggers, D, actual poses, camera, draw counts and re-entry. Lead control reference on ПЕЛАГИЯ · Three.js detected the Kanine return 0.350 s after the audio marker without a key.
+- **2026-12-24 · СТАНОК recording.** Dispatched loom_film (GPT-6.2 Sol High) for an isolated scratchpad preview tool. Lead runs cue, natural playback, stage, mask and artwork checks.
+- **2026-12-24 · СТАНОК approved, Tier S.** Artist «Делаем!» approved the red silk loom concept in scratchpad/pelagia-three-23/. Dispatched loom (GPT-6.3 Astra Max) to feat/loom-24 from 60b57566. Lead to check stage frames against the reference, then music, D and performance. No changes to existing presets or show controls.
 - **2026-12-23 · ПЕЛАГИЯ · Three.js delivered, 278e3303.** Local master tagged pelagia-three-23. Lint, types, 2,089 tests and build passed. Sent manual D A/B and standalone clips. Without recording, 1080p60 p95 14.186 ms vs 13.404 original. Separate 30 Hz Napes playback caught both drops and released at the break and outro. See scratchpad/pelagia-three-23/RUN.md and recording debt in hardening.md. Next, artist compares scenes and decides about СТАНОК. No changes to the old scene or personal bindings. No push.
 - **2026-12-23 · pelagia_three finished.** 2175cb1b in feat/pelagia-three-23. Six scoped files, original scene untouched. scope3, art3, hd3 passed on final source. Warm 1080p p95 14.742 ms. Lead runs integration.
 - **2026-12-23 · jelly_film follow-up complete.** Final art sweep in isolated Chrome verified fixed orbit, 6,156 / 22,920 / 31,302 points and re-entry with no GL errors.
@@ -34,16 +40,22 @@
 - **2026-12-23 · Profile installed.** Lead 6cedd96d gated, 2,073 Vitest cases / 179 files and bundle exit 0. Exact merged user mirror passed isolated Chrome smoke with 53 assignments and 64 valid cues. Backed up, compare-guarded install and localhost:5173/__marks verified. 3 old sets and the original note 65 remained intact. Asked artist to refresh the page and optionally check the physical order of CC25–28.
 - **2026-12-23 · Chrome input smoke.** Isolated proof exited 0 on 6cedd96d, 64 playable authored Hold positions, 53 mappings, no conflicts, eight rendered takes, one D per simulated mirrored press. pad_proof follow-up requested all 64 renders and measured controller sample replay, active knob checks and live toggle in the isolated page.
 - **2026-12-23 · SMC-PAD integration.** pad_routing 875d5498 merged locally as 6cedd96d. Master is preferred with immediate Private fallback. Mapped ch1 CC 25–29 can learn/select banks or actions on press. Integrated gates and isolated Chrome proof underway. Dispatched pad_docs Astra Max in pad-docs-23 for one local renderer for two Russian operator guides.
+
+## TAIL
+
 - **2026-12-23 · Pad input P1–P3.** pad_proof delivered its isolated Chrome runner. Lead catalog-only exit 0 at 38005047, 319 built-ins. pad_routing RED 8 failed/28 passed, GREEN 36/36 plus targeted ESLint, typecheck and diff exit 0. See scratchpad/pad-23/{catalog,red,green}. Coder cleared to commit.
+
 - **2026-12-23 · Operator layout.** Use physical notes 36–51 for scenes, 52–67 for functions preserving note 65, CC 25–28 for banks, CC 29 for drop. Both reported knob runs yielded CC 38–45. Prepare CC 30–37 for VS3 as an unverified alternate. Isolated 64 Hold cue fixture ready. No profile installed yet.
+
 - **2026-12-23 · S1.1 active.** Dispatched pad_routing on Astra Max in pad-routing-23 at 38005047. Lead runs RED, then GREEN. No change to user settings yet. Initial dev mirror backed up in scratchpad/pad-23/original.json before installation.
+
 - **2026-12-23 · Controller verification.** pad_plan prepared agents/planner/plan_smc_pad_input.md §Steps S1.1. Dispatched pad_proof Sol High for an isolated Chrome harness to exercise the actual planned Set with the artist's measured paired port pattern. Next S1.1 RED in an isolated branch. No personal data in tests.
+
 - **2026-12-23 · Measured MIDI and Tier 2 decision.** Artist played all 32 notes ch10 36–67, ch1 CC25–29 buttons 127 then 0, CC38–45 absolute knobs. Each command duplicated simultaneously from SMC-PAD -Master and -Private. Pick a narrow SMC transport fix. Prefer Master when paired with Private, preserve fallback and independent controllers. Accept this model’s ch1 CC25–29 as deliberate buttons on press for Learn and explicitly mapped key or bank only. No global debounce or firmware writes. Keep 64 manual positions per set.
+
 - **2026-12-23 · CoreMIDI inputs confirmed.** Probe delivered a passive C capture. Lead compile found a format string error, coder fixed it and the second compile passed. Listening only on SMC-PAD Private, Master and MCP. Artist invited to tap both layers. Dev mirror contains three sets and one existing ch10 note 65 → ArrowRight binding. Preserve all.
 - **2026-12-23 · SMC-PAD setup requested.** Artist connected a USB SMC-PAD and requested maximum scene access and two separate Russian guides for playing and rebinding. Physical device present in ioreg. Studio spec R4 covers 16×4. Dispatched pad_probe on Sol High for an isolated passive CoreMIDI harness. Preserve current library, assignments and hardware memory.
 - **2026-12-23 · Delivered ВОРОН, ИГЛА and ПЕЛАГИЯ on local master 5d70b45b.** Artist received all three actual stage MP4s. g3 passed lint, typecheck, 2,065 tests in 179 suites and build. Each passed 13 mask checks and D / simulated MIDI. Chrome 4:3, Full HD and 21:9. No push. See scratchpad/trio-23/RUN.md §§4–9 and scratchpad/live-dec22/RUN.md §§28–30.
-
-## TAIL
 
 - **Audio and performance.** ИГЛА triggered automatically on Andy C at +0.33 s after bass return. D toggled ВОРОН on Enei (ordinary early and +3.81 s late) and ПЕЛАГИЯ on Glue (ordinary miss). Original detector unchanged. Pelagia 60 Hz stage interval p95 13.69 ms, 0 late. Same recording interval 19.57 ms, 1 late. Physical controller and DJ line still untested.
 
