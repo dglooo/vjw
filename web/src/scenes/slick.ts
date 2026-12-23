@@ -1,4 +1,4 @@
-// СЛИК · original analytic wheel, wet asphalt and tyre smoke.
+// СЛИК · original fastback, analytic wheel, wet asphalt and tyre smoke.
 import { createTexture, setUniforms } from 'twgl.js'
 import { program } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
@@ -9,13 +9,14 @@ import { rootsBind } from './rootsMotion'
 import { slickMotion } from './slickMotion'
 import rig from './slick.glsl?raw'
 import vs from './slick.vert?raw'
+import body from './slickBody.glsl?raw'
 import fs from './slick.frag?raw'
 
 const state = [...PASS_LIST, 'BLEND', 'VERTEX_ARRAY_BINDING', 'CULL_FACE', 'DEPTH_TEST']
 
 export const slick: NativeDef = {
   id: 'native/slick', name: 'СЛИК', kind: 'generator', category: 'geometry',
-  credit: 'VeeJay Wizard', tags: ['колесо', 'дым', 'гонки', 'burnout', 'techno', '3D'],
+  credit: 'VeeJay Wizard', tags: ['купе', 'колесо', 'дым', 'гонки', 'burnout', 'techno', '3D'],
   inputs: [
     { name: 'drive', label: 'Бас · разгон', type: 'float', min: 0, max: 1.5, default: 1 },
     { name: 'particles', label: 'Искры и крошка', type: 'float', min: 0, max: 1.5, default: 1, bindable: false },
@@ -27,7 +28,8 @@ export const slick: NativeDef = {
   ],
   bind: rootsBind, flash: ['drop'],
   create(gl, size) {
-    const scene = program(rig + vs, rig + fs), motion = slickMotion()
+    const scene = program(rig + vs, rig + body + fs), motion = slickMotion()
+    const grid = size ? [72, 48] : [208, 136]
     const initial = glState(gl, ['unit0.TEXTURE_2D', 'ACTIVE_TEXTURE', 'UNPACK_ALIGNMENT', 'UNPACK_ROW_LENGTH',
       'UNPACK_IMAGE_HEIGHT', 'UNPACK_SKIP_PIXELS', 'UNPACK_SKIP_ROWS', 'UNPACK_SKIP_IMAGES'])
     gl.activeTexture(gl.TEXTURE0)
@@ -45,9 +47,11 @@ export const slick: NativeDef = {
         gl.useProgram(scene.program)
         setUniforms(scene, { ...pose, uRes: [f.width, f.height], uNoise: noise, uPart: 0 })
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        gl.enable(gl.BLEND)
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+        setUniforms(scene, { uPart: 2, uGrid: grid })
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (grid[0] + 1), grid[1])
         if (+v.particles > 0) {
-          gl.enable(gl.BLEND)
-          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
           setUniforms(scene, { uPart: 1 })
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.round((size ? 880 : 14000) * +v.particles))
         }

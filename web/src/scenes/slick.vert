@@ -1,15 +1,48 @@
 
-uniform sampler2D uNoise;
+uniform vec2 uGrid;
+out vec3 vPanel, vNormal;
+
+// Continuous outer stamping across the door, quarter and bumper. Roll the
+// shoulder back into the glass, then turn the lower edge under the rocker.
+float stamping(vec2 p) {
+  float x = p.x, y = p.y;
+  float s = y - shoulder(x);
+  float archRoll = band(arch(p),.025,.076);
+  float quarter = band(x,.04,1.07);
+  float waist = .158 * quarter + .077 * band(s,-.123,.252);
+  float recess = .093 * band(x,-1.77,.466)*band(y,.143,.433);
+  float sill = .054*band(y,-.489,.094)-.087*smoothstep(.48,.719,-y);
+  float wrap = max(0.,x-1.13);
+  return .343 + waist + sill + .029*archRoll - recess - .48*wrap*wrap
+    - .31*smoothstep(-.073,.76,s) - .064*band(y,.65,.16)*smoothstep(1.16,1.68,x);
+}
+
+void panel() {
+  vec2 uv = vec2(gl_VertexID>>1,gl_InstanceID+(gl_VertexID&1))/uGrid;
+  vec2 p = mix(vec2(-3.12,-.82),vec2(1.95,2.19),uv);
+  vPanel = vec3(p,stamping(p));
+  vec2 e = vec2(.008,0.);
+  float dx = stamping(p-e.xy)-stamping(p+e.xy);
+  float dy = stamping(p-e.yx)-stamping(p+e.yx);
+  vNormal = normalize(vec3(dx-.145*uSquat*dy,dy,2.*e.x));
+  vec3 pos = vPanel + vec3(uRock,-uSquat*(.84+.145*p.x),0.);
+  float w = 1.-dot(pos.xz,vec2(-uYaw.y,uYaw.x))/eye;
+  vec2 q = vec2(dot(pos.xz,uYaw),pos.y);
+  gl_Position = vec4(2.*(framing()*w+q*scale())/uRes-w,0.,w);
+}
+
 uniform vec4 uChips;
 out vec2 vLocal;
 out vec4 vGrain;
 
 void main() {
   vec2 uv = vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  vPanel = vNormal = vec3(0.);
   vLocal = uv;
   vGrain = vec4(0.);
   gl_Position = vec4(uv,0.,1.);
   if (uPart==0) return;
+  if (uPart==2) { panel(); return; }
 
   int id = gl_InstanceID;
   vec4 seed = texelFetch(uNoise,ivec2(id&255,id>>8),0);
@@ -28,7 +61,7 @@ void main() {
   // Ballistic strips, rolling dust and desiccated droplets. Every kick bank
   // keeps its own phase so a second throw cannot rewind debris in flight.
   float speed = (.56+2.4*r.y) * (1.02 + .78*uOpen);
-  float side = seed.z<.083 ? -.55 : 1.;
+  float side = seed.z<.039 ? -.55 : 1.;
   float lift = pow(seed.y,2.7) * (.92+1.15*uOpen) + .035;
   float drag = 1.-.3*t;
   float x = .1 + (r.w-.5)*.7 + side*speed*t*drag;
@@ -36,14 +69,14 @@ void main() {
   float wind = (chip ? .01 : .044+.047*uDust)*t;
   float z = .27 + t*(4.4*seed.z*seed.z-1.84) + (r.x-.5)*.26;
   float y = -1.+uLoad + abs(h) + wind*sin(t*11.+r.y*6.);
-  float dz = z*(uYaw.y-.68);
-  vec2 pos = vec2(x+dz,y)*eye/(eye-z);
+  vec2 pos = vec2(dot(vec2(x,z),uYaw),y)*eye/(eye-z*uYaw.x+x*uYaw.y);
   float alpha = smoothstep(0.,.034,t) * (1.-smoothstep(.57,1.,t));
   if (z<.72) alpha *= smoothstep(.74,1.08,length(pos*vec2(1.,1.06)));
   float foreground = smoothstep(1.25,2.5,z);
-  float width = (chip ? .003+.012*r.x*r.x : .001+.0017*r.w) * eye/(eye-z);
-  float w = max(.43,width*scale());
-  float tail = chip ? 1.4+1.4*seed.x : 1.1+(spark ? 6.+15.*uOpen : uDust)*speed*.41;
+  float width = (chip ? .0036+.016*r.x*r.x : .001+.0021*r.w) * eye/(eye-z);
+  float w = max(spark ? .86 : .44,width*scale());
+  if (chip && r.z<.012) w *= 1.36;
+  float tail = chip ? 1.4+1.4*seed.x : 1.1+(spark ? 4.+9.*uOpen : uDust)*speed*.39;
   float direction = chip ? seed.x*6.28+t*9. : atan(lift*(1.5-1.72*t)-.62*t,side*speed*(1.-.6*t));
   vec2 q = turn(direction)*(uv*vec2(tail,1.))*w*(1.+foreground*1.3);
   gl_Position.xy = (framing()+pos*scale()+q)/uRes*2.-1.;

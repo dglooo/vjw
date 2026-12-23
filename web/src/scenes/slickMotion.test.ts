@@ -84,3 +84,37 @@ test('pausing a loud source releases the tyre even if the last levels remain hig
   expect(end.uLoad).toBeCloseTo(.038)
   expect(Math.min(...end.uChips)).toBeGreaterThan(1)
 })
+
+test.each([30, 60])('throttle squats the sprung body without lifting the tyre at %i Hz', fps => {
+  const move = slickMotion()
+  let owned = false, spin = 0, released = 0
+  const at = (i: number, action?: ManualDrop['action']) => {
+    const manualDrop = { action, owned, reversible: false, active: false }
+    const pose = move(i/fps, 120, { ...music, now: i/fps, dt: 1/fps, manualDrop },
+      { ...controls, drop: Number(action === 'start') })
+    owned = manualDrop.active
+    const speed = ((pose.uSpin - spin + 2*Math.PI) % (2*Math.PI)) * fps
+    spin = pose.uSpin
+    return { ...pose, speed }
+  }
+  at(0)
+  const idle = at(1)
+  expect(idle.uRev).toBe(0)
+  expect(idle.uSquat).toBeCloseTo(0)
+  at(2, 'start')
+  for (let i = 3; i <= fps*3; i++) {
+    const pose = at(i, i === fps ? 'release' : undefined)
+    expect(pose.uLoad).toBeCloseTo(idle.uLoad)
+    if (i === fps) {
+      expect(pose.speed).toBeGreaterThan(7*idle.speed)
+      expect(pose.uSquat).toBeGreaterThan(.043)
+      released = pose.uSquat
+    }
+    if (i === fps+1) expect(Math.abs(pose.uSquat-released)).toBeLessThan(.012)
+    if (i === fps*3) {
+      expect(pose.speed).toBeCloseTo(idle.speed)
+      expect(pose.uRev).toBe(0)
+      expect(pose.uSquat).toBeCloseTo(0)
+    }
+  }
+})
