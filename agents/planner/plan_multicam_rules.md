@@ -73,3 +73,18 @@ New scenes land in `scenes/builtin.ts`, `library.ts` and new scene files; no ste
 - **Lane A:** S1.1 → S1.2 → S2.1 → S2.6 → S3.1 → S3.2 → S3.3 → S4.3 → S4.4 → S5.1 → S5.2 → S5.3 → S5.4 → S5.5 → S6.2 → S6.3 → S6.4 → S6.5 → S6.6.
 - **Lane B:** S2.2 → S2.3 → S2.4 → S2.5 → S4.1 (after S3.1) → S4.2 → S6.1 (after S3.3, merged before S5.4).
 - A lane B step shares no file with the lane A step that runs beside it. The critical path to the first real try is S1.1, S2.1, S2.6, S3.1–S3.3, S4.1–S4.4, S5.1, S5.2: 12 steps.
+
+## §7 Lead amendments after the coverage pass (2026-12-24; they override the steps and §4)
+Source: `agents/test-architect/coverage_multicam.md` G1–G15.
+| Gap | Step | Amendment |
+|---|---|---|
+| G1 | S4.4 | Q5 overruled: `LOST_STARVE.device = 1` s. It acts only while main is warm, so N1 holds. Test: device stub, `starve` 1.0, main warm → forced take to main; main not warm → nothing closes. |
+| G2 | S2.1 | Q4 overruled: a drop admitted by `scenes/stageMask.ts` counts as a `drop` input and keeps the full cap. T10 gets a stageMask arm, 100 % admitted when the take is pressed ≥ 1 s ahead. `stageMask.ts` joins the files of S2.1. |
+| G3 | S5.1 | A set and a scene JSON saved at the base commit load and round-trip unchanged, with no new camera key. |
+| G4 | S5.4 | Runner row `standby2`: mask rate with one and with two warm software sources, balanced order. Reported; a loss above 10 % is repeated and explained before CP5 is shown to the user. |
+| G5 | S6.1 | Runner arm `rotate`: files with 90° and 180° metadata. A phone turned on a live track stays unproven. |
+| G6 | S6.1 | Arm `zoom2` also checks colour, mean error ≤ 3/255 against a 2D-canvas crop, with the mutant `noVisibleRect`. |
+| G7 | S5.4 | Keep the mutant `cutNoOnset` next to `noGate`. |
+| G8 | S3.1 | The cold-grab stub throws until the first `requestVideoFrameCallback`. |
+| G9 | S5.3 | A learned pad's note-on dispatches its key once on `window`. |
+| G10–G15 | S4.3, S2.6, S5.4, S3.3, S6.1, S2.1 | Add the small assertion named in the coverage file to the step it names. |
