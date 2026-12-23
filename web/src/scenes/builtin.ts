@@ -2324,6 +2324,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/pelagia', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:filings', name: 'ОПИЛКИ', star: false,
+    layers: [{ gen: { ref: 'native/filings', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:techno-cube', name: 'Технокуб', star: false,
     layers: [{ gen: { ref: 'native/techno-cube', bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
