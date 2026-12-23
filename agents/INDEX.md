@@ -407,3 +407,4 @@
 - `thoughts/spec_multicam.md` — Camera Mixer: several angles, virtual crops, takes by key / MIDI, safe fallback. R1–R8, later releases in §3. 2026-12-23.
 - `agents/system-designer/design_multicam.md` — Camera Mixer variants A / B / C, decisions MC1–MC9, gaps G1–G6. 2026-12-23. Awaiting skeptic.
 - `agents/architecture-skeptic/challenge_multicam.md` — Camera Mixer review, BLOCKED: C1–C4 HIGH, spikes S1–S4. 2026-12-24.
+- `agents/system-designer/design_multicam_response.md` — Camera Mixer variant A, final contracts after the skeptic; overrides design_multicam.md. 2026-12-24.
