@@ -4,7 +4,7 @@
 // (2D, cube, 3D, 2D array, sampler). Values stay raw (GL objects by identity) so restore() can set them back.
 export type GLState = Map<string, unknown>
 type GL = WebGL2RenderingContext
-interface Field { key: string; get(gl: GL): unknown; set(gl: GL, v: unknown): void }
+interface Field { key: string; get(gl: GL): unknown; set(gl: GL, v: unknown, full: boolean): void }
 
 const p = (gl: GL, name: keyof GL) => gl.getParameter(gl[name] as GLenum)
 const n = (v: unknown) => v as number
@@ -66,11 +66,11 @@ const FIELDS: Field[] = [
     ...TEX.map(([target, binding]): Field => ({
       key: `unit${u}.${target}`,
       get: (gl) => (gl.activeTexture(gl.TEXTURE0 + u), p(gl, binding)),
-      set: (gl, v) => {
+      set: (gl, v, full) => {
         gl.activeTexture(gl.TEXTURE0 + u)
-        // Chrome can report Echo's deleted warm-up ring in TEXTURE_BINDING_2D_ARRAY.
+        // Disposal can invalidate a full snapshot. Partial draws only guard Echo's deleted array ring.
         const tex = v as WebGLTexture | null
-        gl.bindTexture(gl[target], target === 'TEXTURE_2D_ARRAY' && tex && !gl.isTexture(tex) ? null : tex)
+        gl.bindTexture(gl[target], (full || target === 'TEXTURE_2D_ARRAY') && tex && !gl.isTexture(tex) ? null : tex)
       },
     })),
     { key: `unit${u}.SAMPLER`, get: (gl) => (gl.activeTexture(gl.TEXTURE0 + u), p(gl, 'SAMPLER_BINDING')), set: (gl, v) => gl.bindSampler(u, v as WebGLSampler | null) } satisfies Field,
@@ -107,7 +107,8 @@ export function diff(a: GLState, b: GLState): Record<string, [unknown, unknown]>
 /** Sets every field of `s` back, in table order (VAO before its element buffer, units before ACTIVE_TEXTURE). */
 export function restore(gl: GL, s: GLState) {
   const unit = s.has('ACTIVE_TEXTURE') ? null : gl.getParameter(gl.ACTIVE_TEXTURE) // a unit field moves it
-  for (const f of FIELDS) if (s.has(f.key)) f.set(gl, s.get(f.key))
+  const full = s.size === KEYS.length
+  for (const f of FIELDS) if (s.has(f.key)) f.set(gl, s.get(f.key), full)
   if (unit !== null) gl.activeTexture(unit)
 }
 
