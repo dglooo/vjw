@@ -409,3 +409,4 @@
 - `agents/architecture-skeptic/challenge_multicam.md` — Camera Mixer review, BLOCKED: C1–C4 HIGH, spikes S1–S4. 2026-12-24.
 - `agents/system-designer/design_multicam_response.md` — Camera Mixer variant A, final contracts after the skeptic; overrides design_multicam.md. 2026-12-24.
 - `agents/test-architect/tests_multicam.md` — Camera Mixer test matrix T01–T46, user script for two real cameras in §4. 2026-12-24.
+- `agents/research/_adhoc/multicam_spike_2026-12-24.md` — Camera crop and two-source spike, PASS; rules for the plan in §2. 2026-12-24.
