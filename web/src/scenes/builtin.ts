@@ -2308,6 +2308,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/tension', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:raven', name: 'ВОРОН', star: false,
+    layers: [{ gen: { ref: 'native/raven', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:roots', name: 'КОРНИ', star: false,
     layers: [{ gen: { ref: 'native/roots', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
