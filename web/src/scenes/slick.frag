@@ -1,18 +1,15 @@
 
-uniform sampler2D uNoise;
 in vec2 vLocal;
 in vec4 vGrain;
 out vec4 colour;
 
-vec4 grit(vec2 p) { return textureLod(uNoise,p/256.,0.); }
-float band(float x, float radius, float width) { return bell((x-radius)/width); }
-
 vec3 brushed(vec3 n, vec3 ray, float grain) {
   vec3 h = reflect(ray,n);
-  float soft = h.y+.19*h.x;
+  float soft = h.y+.31*h.x-.063*uSweep;
   float key = band(soft,.52,.12)+.67*band(soft,-.42,.11);
   float edge = band(soft,.56,.029)+band(h.x,-.84,.06)+band(soft,-.38,.048);
-  float white = .094+.12*max(n.y,0.)+.44*key+.69*edge+.17*band(h.x,-.69,.23);
+  float white = .136+.134*max(n.y,0.)+.58*key+.78*edge+.28*band(h.x,-.69,.23);
+  white += .18*band(soft,-.14,.038)*band(h.x,.04,.48);
   vec3 tint = sulphur * (.11+.27*uOpen) * (band(h.y,-.71,.21)+.41*band(h.x,.95,.1));
   return (white*vec3(.97,.975,1.)+tint)*(.86+.25*grain);
 }
@@ -51,26 +48,30 @@ vec3 rubber(vec3 p, vec3 ray) {
   rubberLight += side*(.065*mould-.064*groove)+1.37*wear*pow(grain.g,5.)+.76*pow(wear*bead.g,4.);
   rubberLight *= abrasion*(1.-.7*wear);
   vec3 col = vec3(.97,.97,1.)*max(.009,rubberLight);
-  float stripes = band(r,.916,.006)+.32*band(r,.931,.0028);
-  col += side*sulphur*stripes*(.46+.18*radial.y+.13*scuff.r);
+  float stripes = band(r,.814,.0075)+.32*band(r,.827,.003);
+  col += side*sulphur*stripes*(.83+.12*radial.y+.18*scuff.r);
   col += sulphur*(.095+.29*uOpen)*(smoothstep(.6,1.,-p.y)+grazing*max(0.,p.x));
   return col*(.18+.82*smoothstep(-1.,-.68,p.y));
 }
 
 // Three diameters form the six swept, bevelled spokes. The web retreats
 // into the dish as it reaches the hub. The brake is on a deeper plane.
-float forged(vec3 p, mat2 spin) {
-  vec2 q = spin*p.xy;
-  float r = length(q);
+float blade(vec2 q, float r) {
   float spoke = min(abs(q.y),abs(abs(q.x)*.8660254-abs(q.y)*.5));
-  // Flare into the inner barrel and sweep the ends up towards the lip.
-  float root = smoothstep(.608,.725,r);
-  float edge = spoke-.066-.039*smoothstep(.49,.75,r)-.028*root;
+  return spoke-.066-.039*smoothstep(.49,.75,r)-.028*smoothstep(.608,.725,r);
+}
+
+float dish(float r) {
+  return .25+.133*smoothstep(.18,.7,r)+.041*smoothstep(.608,.725,r);
+}
+
+float forged(vec3 p, mat2 spin) {
+  float r = length(p.xy);
+  float edge = blade(spin*p.xy,r);
   float hub = r-.223;
   float fillet = max(.068-abs(edge-hub),0.);
   float web = min(edge,hub)-fillet*fillet/.272;
-  float front = .25+.133*smoothstep(.18,.7,r)+.041*root;
-  vec2 d = vec2(web,abs(p.z-front+.05)-.05)+.022;
+  vec2 d = vec2(web,abs(p.z-dish(r)+.05)-.05)+.022;
   return length(max(d,0.))+min(max(d.x,d.y),0.)-.022;
 }
 
@@ -98,10 +99,22 @@ vec3 rotor(vec2 q, float r) {
   float hole = length(vec2(h*1.27,fract(b+.5)-.5));
   float drill = 1.-step(1.5,abs(b));
   float disc = smoothstep(.31,.39,r)*(1.-smoothstep(.574,.586,r));
-  float heat = (.29+1.05*uOpen)*band(r,.47,.086);
-  vec3 iron = vec3(.078,.06,.046)+vec3(1.48,.215,.017)*heat+vec3(.15,.32,.045)*heat*heat;
-  iron *= (.86+.14*grit(vec2(674.*r,a)).g)*(1.-drill*(1.-smoothstep(.097,.20,hole)));
+  float heat = (.42+.65*uOpen)*band(r,.47,.091);
+  vec3 iron = vec3(.078,.06,.046)+vec3(1.44,.311,.04)*heat+vec3(.15,.186,.02)*heat*heat;
+  iron *= (.77+.29*grit(vec2(482.*r,a)).g)*(1.-drill*(1.-smoothstep(.097,.20,hole)));
   return vec3(.012)+disc*iron+vec3(.29,.048,.002)*heat*band(r,.475,.167);
+}
+
+vec3 brake(vec2 p, mat2 spin) {
+  float r = length(p);
+  // Fixed upright and caliper in front of the spinning, drilled rotor.
+  float pad = fillet(abs(p.y)-.261,abs(r-.535)-.089,.061);
+  if (p.x<0. && pad<0.) {
+    float pins = length(vec2(r-.528,abs(p.y)-.147));
+    float flank = band(pad,-.017,.006)+.71*band(r,.519,.027);
+    return vec3(.034+.153*flank+.41*band(pins,.015,.004));
+  }
+  return rotor(spin*p,r);
 }
 
 vec3 lip(vec3 p, vec3 ray, float r) {
@@ -127,7 +140,28 @@ vec3 alloy(vec3 p, vec3 ray) {
     float joint = 1.-.74*exp(-44.*max(0.,forged(p,spin)));
     return joint*(brushed(n,ray,brush)*(.11+.91*smoothstep(.19,.46,p.z)) + .17*band(p.z,.415,.005));
   }
-  if (p.z<.089) return rotor(q,r);
+  // Resolve the edge travelled during the shutter interval against the
+  // deeper brake plane. Sample the same dished surface across the entire
+  // sweep so the specular reflection remains continuous along each spoke.
+  float sweep = .094*uRev*r*smoothstep(.216,.316,r)*(1.-smoothstep(.618,.711,r));
+  float blur = smoothstep(.003,.021,sweep);
+  vec3 exposure = vec3(0.);
+  if (blur>0.) {
+    vec2 face = p.xy+ray.xy*((dish(r)-p.z)/ray.z);
+    float radius = length(face);
+    float d = blade(spin*face,radius);
+    vec2 rear = p.xy+ray.xy*((.082-p.z)/ray.z);
+    float coverage = 1.-smoothstep(-sweep,sweep,d);
+    if (coverage<1.) exposure = brake(rear,spin);
+    if (coverage>0.) {
+      float slope = (dish(radius+.003)-dish(radius-.003))/.006;
+      vec3 n = normalize(vec3(-slope*face/radius,1.));
+      vec3 metal = brushed(n,ray,brush)*(.32+.68*n.z);
+      exposure = mix(exposure,metal,coverage);
+    }
+    if (blur>=1.) return exposure;
+  }
+  if (p.z<.089) return mix(brake(p.xy,spin),exposure,blur);
   vec2 e = vec2(.002,0.);
   vec3 n = vec3(forged(p+e.xyy,spin)-forged(p-e.xyy,spin),
                 forged(p+e.yxy,spin)-forged(p-e.yxy,spin),
@@ -136,7 +170,7 @@ vec3 alloy(vec3 p, vec3 ray) {
   vec3 col = brushed(n,ray,brush)*(.32+.68*max(n.z,0.));
   col += vec3(.43,.061,.003)*(.28+uOpen)*band(r,.476,.093)*max(0.,.98-n.z);
   if (r<.218 && p.z>.24) col = hubCap(q,col);
-  return col;
+  return mix(col,exposure,blur);
 }
 
 bool wheel(vec2 pos, out vec3 col) {
@@ -187,17 +221,24 @@ vec4 cloud(vec2 q, float t) {
   return n;
 }
 
-vec3 smoke(vec2 pos, float h, bool inFront) {
+vec3 smoke(vec2 pos, float h) {
   float x = pos.x+.08;
   float arm = max(.0,x);
-  float lift = .43+.77*uOpen;
+  float lift = .48+.79*uOpen;
   float y = h/lift;
   float source = smoothstep(-.49,.28,x)*smoothstep(-.015,.052,h);
-  if (inFront) source *= smoothstep(.09,.93,x+.23)*(1.-smoothstep(.05,.36+.19*uOpen,h));
+  // Foreground spray and drifting vapour share a continuous fade across
+  // the wheel well, including the air between the contact and the bumper.
+  float occlusion = smoothstep(.044,.46+.147*uOpen,h)*(1.-smoothstep(.75,1.19,pos.x));
+  source *= (1.-occlusion)*smoothstep(-.19,.28,x);
   if (source<.001 || y>1.62*arm+.53) return vec3(0.);
 
   float t = uFlow;
-  vec2 q = vec2(x-.77*t,y-.39*x);
+  y -= .28*(uLoad-.038)*band(x,.95,.62);
+  vec2 pivot = vec2(1.28+.227*sin(1.55*t),.46+.134*sin(1.34*t));
+  vec2 offset = vec2(x,y)-pivot;
+  vec2 q = pivot+turn(1.39*exp(-5.14*dot(offset,offset)))*offset;
+  q -= vec2(.77*t,.39*q.x);
   q.y += .14*sin(2.6*q.x-.4*t);
   vec4 n = cloud(q,t);
   vec4 shadow = cloud(q+vec2(.031,.058),t);
@@ -215,9 +256,10 @@ vec3 smoke(vec2 pos, float h, bool inFront) {
   light = mix(light,scatter.z,opacity.z*.84);
   light = mix(light,scatter.w*.72,opacity.w*.93);
   float core = band(y,.165*arm,.052+.087*arm)*band(x,.56,.96);
-  float lightPath = .44+.72*uOpen;
+  float lightPath = .49+.97*uOpen;
   light *= lightPath*(1.-smoothstep(1.,1.73,abs(y-.4*arm)/(.54*arm+.26)));
-  light += .71*core*(.8+.42*n.r+.41*facing.b);
+  light += .76*core*(.8+.42*n.r+.41*facing.b);
+  light += band(x,1.21,.446)*band(y,.39,.34)*(.14+.24*opacity.y);
   light = 1.-exp(-1.47*source*uMist*light);
   return vec3(.87,1.,.016)*light + vec3(.095,.04,.27)*pow(light,5.);
 }
@@ -232,10 +274,12 @@ vec3 asphalt(vec2 pos, float h) {
   float water = smoothstep(.51,.81,pools);
   float wet = .048+water*1.3+.16*rough*rough;
   float x = pos.x+.31*(gritB.g-.5);
-  float shadow = smoothstep(.38,.95,length(xz*vec2(.84,.87)));
-  float white = .042+.67*band(x,-1.03,.13)+.25*band(x,.58,.074);
+  float shadow = smoothstep(.35,1.,length(xz*vec2(.84,.87)));
+  shadow *= .09+.91*smoothstep(.36,1.48,xz.y+.77*smoothstep(.85,2.,pos.x));
+  float white = .068+.38*band(x,-1.14,.176)+.26*band(x,.58,.074);
   vec3 spec = vec3(.95,.96,1.)*white;
-  spec += vec3(1.,.18,.021)*band(x,.15,.18)*(.27+.6*uOpen);
+  spec += vec3(1.,.16,.013)*band(x,.064,.16)*(.33+.54*uOpen);
+  spec += vec3(1.,.027,.016)*(.88*band(x,1.456,.288)+.26*band(x,1.662,.091));
   float pool = band(x,.66,.32)+.47*band(x,-.52,.17)+.48*smoothstep(.3,1.25,x);
   spec += sulphur*pool*(.33+.57*uOpen)*uMist;
   return ((spec*wet+.095*pow(gritA.g,4.))*shadow+.007)*(1.-smoothstep(.045,.34,h));
@@ -261,11 +305,25 @@ void main() {
     return;
   }
   vec2 pos = (gl_FragCoord.xy-framing())/scale();
-  float h = pos.y+1.-uLoad+.071;
+  float h = pos.y+1.-uLoad+.055;
+  if (uPart==2) {
+    colour = fastback();
+    float veil = smoothstep(.83,1.28,pos.x)*(1.-smoothstep(.3,.9+.87*uOpen,h));
+    if (veil>.001) {
+      vec3 mist = smoke(pos,h)*veil;
+      colour.rgb = colour.rgb*(1.-mist.g*.66)+mist;
+    }
+    return;
+  }
   vec3 col;
   bool hit = wheel(pos,col);
-  if (!hit) col = asphalt(pos,h);
-  col += smoke(pos,h,hit);
+  if (!hit) {
+    col = asphalt(pos,h);
+    // A recessed dark inner liner behind the visible gap around the wheel.
+    float liner = smoothstep(-.94,-.62,pos.y)*(1.-smoothstep(1.,1.24,length(pos)));
+    col = mix(col,vec3(.009),liner);
+  }
+  col += smoke(pos,h);
   float contact = band(h,.061,.053)*band(pos.x,.06,.78);
   col += sulphur*contact*uMist*(.16+.34*uOpen);
   colour = vec4(max(col,vec3(0.)),1.);
