@@ -1,0 +1,75 @@
+# plan_multicam · rules, rulings, matrix deltas, open questions
+
+Part of `agents/planner/plan_multicam.md`.
+
+## §1 Rules for every step
+- The step text is the brief: one step, one fresh coder, own worktree, about 45 min, at most one targeted browser check.
+- First action: invoke the `ponytail` skill (full). Ask `graphify query` before reading code.
+- Line anchors were true at 91d925c8. Another team merges scenes, so find each anchor again by the quoted symbol.
+- Order: write the RED test, see it fail for the stated reason, make the change, see GREEN.
+- Targeted command: `cd web && npx vitest run <the step's test files>`.
+- Done-check: `cd web && npm run lint && npm run typecheck && npm test && LC_ALL=en_US.UTF-8 npm run build`, every exit code 0.
+- No existing assertion changes (T30). Two declared exceptions: `lightGate.test.ts:203` (S4.3, ruling O5) and `midi.test.ts:212–214` (S5.3, Q2). Rig additions are allowed.
+- No physical camera, ever. Browser checks go through `overlay-runner.mjs` or `multicam-runner.mjs` (fake-device flags).
+- Frame time and late frames are reported, never a gate (O1). The thresholds that the matrix marks "proposed" (T07, T09, T10, T35, T38) are provisional (O6): report a near miss, do not tune the code to it.
+- No new npm dependency and no donor code in any step. The crop table is our own spike code.
+- UI copy is Russian, in the style of the camera panel (`web/src/ui/Overlay.tsx:301–339`).
+- Report drift as `**Changed during implementation:** <what and why>`.
+- Out of scope in every step: spec §3 releases 2 and 3, `gl/live.ts`, `gl/scene.ts`, `library.ts`, `scenes/builtin.ts`, both workers.
+
+## §2 Plan rulings (settled by the order of authority, or by the planner where marked)
+| ID | Rule | Source → what it replaces |
+|---|---|---|
+| P1 | Crop geometry comes from each grabbed frame: `rotation`, `flip`, `visibleRect`, coded size. Rotated sources can be cropped. No open-time probe, no `Src.visible`, no `Src.rotated`, no `sourceStatus().rotated`; crop controls stay on. | spike §2.1–2.3 → response M5, §7 |
+| P2 | Explicit display size on every 0° / 180° grab, none at 90° / 270°. Every frame is closed once, also on errors. | spike §2.2, §2.4 |
+| P3 | A pending take holds two flash slots until 0.1 s after its cut. `drop` bindings keep the full cap. Other admissions: ≤ 1 per closed 1 s. Total ≤ 3. | STATE N2, O2 → response M2.2 |
+| P4 | A drop and a take may share a boundary. If only one fits, the drop is admitted and the take waits one boundary. | STATE O4 |
+| P5 | Only `ended` (device) or `error` (file) may close the camera, and never while main is warm. `mute` and a stall close nothing. | STATE N1, recheck condition 1 → response M3 |
+| P6 | `takeStep` tests `gate.last` as read before this frame's write. | recheck condition 2 |
+| P7 | A take never expires. A failover is a forced pending take through the same gates, with the last frame held. A press for a dead angle leaves it running. | response M2, M3; STATE O3 → design MC3.3, MC5, MC7 |
+| P8 | Storage holds device sources only, written after a successful open. | response M6 → design MC6 |
+| P9 | Accepted; no test may fail on these: feedback that fades after a take (class E, `native/vs3-limitless` included), ring effects that restart on a take, Face Cuts bright until its first lock, a cutout hidden for about 0.45–0.65 s after a take. | STATE rulings; response §3 E, §4 |
+| P10 | Planner: `camera.ts` closes by itself only when the lost source is the only open one (today's path). With several open it only marks, and `takeStep` decides. | keeps master shippable between S3.2 and S4.4 |
+| P11 | Planner: `sourceStatus()` also returns `starve` and `muted`, and `fallback()` takes `lost`. `takeStep` needs them to tell a lost source from a slow one. | response M3 triggers → response §7, design `fallback` |
+| P12 | Planner: a device source opens only while its angle is enabled; a file pick enables its angle. The row on air cannot be disabled or removed. | spec R3, R7; design MC5 "Privacy" |
+
+## §3 Matrix deltas (for the S4 coverage pass)
+1. T20 is rewritten by P1: the rotation × flip table; a rotated source keeps its crop. It lives in `crop.test.ts`.
+2. T41 stays as the one regression row, `cropcolor`: arm `scaled` (S1.2, the defect) and arm `zoom2` (S6.1, landmarks only). The colour arms and the mutant `noVisibleRect` were Chrome facts measured in spike S1; they are not repeated.
+3. T42 has no runner row: T20 pins the table, the spike measured Chrome. T43 has no gate row: `frametime` reports its two numbers. Real devices are T46.
+4. T44 is reported, not a gate (O1). T40, T44 and T45 share the row `frametime`.
+5. T35 runs inside the row `keys`; its mutant `cutNoOnset` is named `noGate`.
+6. The note-on half of T34 is T03: a learned pad dispatches its key once on `window` (`app.ts:337`). The runner presses keys only.
+7. T06: the series is recorded at the step's base commit, not at fcfcb1b0, because scene modules change on master.
+8. Split rows: T19 (S4.1 pure, S5.1 storage) · T21 (S2.6 `cut()`, S3.3 `air()`) · T28 (a S3.1, b S4.4, c S5.1) · T11 (S2.1; the release arm again in S4.3).
+9. T05 runs on `takeStep` with `./camera` mocked, because the forced bookkeeping lives in the wrapper.
+10. T07: arm A holds two slots (P3); the control arm holds none.
+11. T04: `fallback` takes `lost` as an argument (P11). A file source is lost at `starve ≥ 1 s`, but warm ends at 0.25 s.
+12. Plan tests without a matrix row: D1, D2 (S1.1) · H1 (S3.2, `holdAir`) · A1 (S6.3, per-angle mask; R1 has no row for it) · A2 (S6.2, crop edit on air).
+
+## §4 Open questions (the default is applied; the plan does not wait)
+- **Q1 Home of the crop mapping.** Response §7 puts `cropRect` in `camera/angles.ts`. Design MC1 forbids an import from `camera.ts` into `angles.ts`. Spike rule 3 needs the mapping at the grab, inside `camera.ts`. Default: the new leaf `web/src/camera/crop.ts`, the 21st product file.
+- **Q2 `KEYS` count pin.** Response ruling 6 and T03 speak of 28 pinned codes. `midi.test.ts:214` pins 23 today; five new codes make 28. O5 allows one assertion edit. Default: the pin and its title change in S5.3 as a second declared edit.
+- **Q3 Donor mode under two held slots.** With `DONOR_WCAG` = 2 a donor-fed flash gets 0 while a take waits. Response M2.2 promised 1 of 2; N2 names no donor case. Default: the literal N2 rule; S2.1 records the donor numbers.
+- **Q4 What a `drop` input is.** Default: a binding with `source === 'drop'` in `boundStep` (`gl/post.ts:86`). `scenes/stageMask.ts:159–180` also admits on a drop; it is not in response §5 and stays a normal admitter.
+- **Q5 A stalled device that raises no `mute`.** Recheck condition 7 then wants `starve ≥ 1 s` for devices too. Only T46 can show it. Default: the knob `LOST_STARVE.device = Infinity` (S4.4); set it to 1 if answer b of T46 reads "frozen".
+- **Q6 Long frames and the gate hold.** Recheck condition 7 wants an explicit `hold` field if frames ≥ 0.1 s come more often than one per 10 s. The spike note gives the standby gap (83 ms), not the rAF gap. Default: no `hold` field; S6.6 reports the rAF numbers and the lead decides.
+- **Q7 Which takes hold slots.** The recheck says "a quantised take"; the lead ruling says "a waiting take". Default: every pending take, also `now` and forced ones. An immediate take then holds the slots for 0.1 s after its cut.
+
+## §5 Shared files (another team merges scenes into master)
+| File | Steps | Edit |
+|---|---|---|
+| `web/src/app.ts` | S5.1, S5.3 | 1 line at :208; ≤ 8 lines in the key switch; 1 step in `keys`; 1 import |
+| `web/src/midi.ts`, `midi.test.ts` | S5.3 | 1 line in `KEYS`; the count pin collides with any other new key: rebase, then recount |
+| `web/src/store.ts` | S5.1 | one block: 5 fields, 5 defaults |
+| `web/src/ui/Overlay.tsx` | S5.1, S5.2 | 2 call sites; 1 mount line |
+| `web/src/gl/post.ts` | S2.1 | about 10 lines |
+| `web/src/scenes/` history, echo, portal, faceCuts, faceCutsMotion, echoSkin, echoSkinMotion, alterEgo | S2.2–S2.5 | ≤ 10 lines each; run them early, before a scene retune lands |
+| `web/src/lightGate.test.ts` | S4.3 | T-LG1 only |
+
+New scenes land in `scenes/builtin.ts`, `library.ts` and new scene files; no step touches those. Before each merge the lead rebases the step branch on master. Merges stay one at a time.
+
+## §6 Lanes (at most two agents at once)
+- **Lane A:** S1.1 → S1.2 → S2.1 → S2.6 → S3.1 → S3.2 → S3.3 → S4.3 → S4.4 → S5.1 → S5.2 → S5.3 → S5.4 → S5.5 → S6.2 → S6.3 → S6.4 → S6.5 → S6.6.
+- **Lane B:** S2.2 → S2.3 → S2.4 → S2.5 → S4.1 (after S3.1) → S4.2 → S6.1 (after S3.3, merged before S5.4).
+- A lane B step shares no file with the lane A step that runs beside it. The critical path to the first real try is S1.1, S2.1, S2.6, S3.1–S3.3, S4.1–S4.4, S5.1, S5.2: 12 steps.
