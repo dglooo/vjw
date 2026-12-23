@@ -9,6 +9,7 @@
 
 ## Ledger
 
+- 2026-12-23 ПЕЛАГИЯ · Three.js, 278e3303. Stage-only billed p95 14.186 ms at 1080p60. With the recorder on, p95 reached 21.447 ms during the 12 s clip, with one interval over 25 ms and no audio underruns. Measure capture overhead on the show GPU before promising sustained 60 fps while recording. See scratchpad/pelagia-three-23/RUN.md §5.
 - 2026-12-23 СЛИК profile, c9cae859. Two development starts reported GL_INVALID_VALUE on glGetProgramiv. The isolated control run and five traced starts including paired original and revised scenes were clean. Keep on the shared Chrome startup investigation below. Also repeat 32:9 manual hold under load at the venue. One early release with 31 late draws did not recur on the clean repeat. See scratchpad/slick911-23/RUN.md §§3–4.
 - 2026-12-22 Black Gravity, d2dfc28d. The same glGetProgramiv error as Wall of Eyes and Wireform appeared in solo-music while running the build checks. Unchanged tree passed solo-isolated. See scratchpad/roots-dec22/RUN.md §9. Include this path in the shared startup trace.
 - 2026-12-22 Wall of Eyes. One concurrent Chrome startup (controls-wall-rev) hit GL_INVALID_VALUE on glGetProgramiv before the controls inspection. controls-wall-solo on the same files and controls-wall on the staged merge passed, as did both autonomous playbacks. Compare the Wireform report below. Trace startup program lifetimes if reproducible. Evidence in scratchpad/roots-dec22.

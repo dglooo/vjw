@@ -2,6 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/pelagia-three-23/RUN.md` — ПЕЛАГИЯ and ПЕЛАГИЯ · Three.js. Matched Napes playback, camera sweep, stage timing, D and automatic cues. §3 holds the separate СТАНОК concept.
 - `agents/research/_adhoc/multicam_inputs_2026-12-23.md` — Single camera path, additional live angles, tracking boundaries, hardware checks and an optional OBS rehearsal at 1d85f870, 2026-12-23.
 - `agents/planner/plan_pad_texture.md` — Cue 52 and 64 transition diagnostics, saved texture lifetime and full SMC-PAD replay, 2026-12-23.
 - `agents/planner/plan_smc_pad_input.md` — USB SMC-PAD mirrored input handling, explicit button bindings, physical capture and operator replay, 2026-12-23.
