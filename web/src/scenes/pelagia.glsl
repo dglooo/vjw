@@ -34,4 +34,3 @@ float swell(vec2 p){
     float b = sin(q.y*1.32 - q.x*.84 - .29*uClock + .78*a);
     return .33*(a + b + sin(q.x*1.7 - .45*q.y + .5*b - .35*uClock));
 }
-
