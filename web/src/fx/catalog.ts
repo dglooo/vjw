@@ -48,6 +48,7 @@ import { riptide } from '../scenes/riptide'
 import { roots } from '../scenes/roots'
 import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
+import { pelagiaThree } from '../scenes/pelagiaThree'
 import { filings } from '../scenes/filings'
 import { serpent } from '../scenes/serpent'
 import { shatter } from '../scenes/shatter'
@@ -100,6 +101,7 @@ catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
 catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)
+catalog.set(pelagiaThree.id, pelagiaThree)
 catalog.set(filings.id, filings)
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
