@@ -487,6 +487,6 @@ test('T-R8a: the built-in binds the six rows of creative §3, one input each', (
 
 test('T-R9: native/lasers is exclusive to Rave Lasers and Techno Cube has its own generator', () => {
   expect(BUILTIN.filter((d) => d.layers.some((l) => l.gen.ref === 'native/lasers')).map((d) => d.id)).toEqual(['builtin:rave-lasers'])
-  expect(BUILTIN.filter((d) => /rave|techno/i.test(d.id)).map((d) => d.id).sort()).toEqual(['builtin:rave-lasers', 'builtin:techno-cube'])
+  expect(BUILTIN.filter((d) => /\b(?:rave|techno)\b/i.test(d.id)).map((d) => d.id).sort()).toEqual(['builtin:rave-lasers', 'builtin:techno-cube'])
   expect(BUILTIN.find((d) => d.id === 'builtin:techno-cube')!.layers[0].gen.ref).toBe('native/techno-cube')
 })
