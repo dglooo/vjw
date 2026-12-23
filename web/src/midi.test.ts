@@ -366,19 +366,176 @@ describe('Studio T7–8,12–14 pads', () => {
     ({ ctl: { ...PAD36, num }, target: { kind, index } })
   function setup(initial: Mapping[]) {
     let stored = initial, ready = true, blocked = false, quota = false
+    let saves = 0
     const calls: (number | string)[] = []
     const midi = createMidi({
       load: () => stored, ready: () => ready, save: next => {
         if (quota) return 'quota'
         stored = next
+        saves++
       },
     }, {
       scene: () => 's1', layers: () => [], key: code => calls.push(code), param: t => calls.push(t.input),
       take: pos => { calls.push(pos + 1); return null }, padMode: () => !blocked,
     })
-    return { midi, calls, hit: (n: number) => midi.message([144, n, 1]), stored: () => stored,
+    return { midi, calls, hit: (n: number) => midi.message([144, n, 1]), stored: () => stored, saves: () => saves,
       ready: (v: boolean) => { ready = v }, block: (v: boolean) => { blocked = v }, fail: (v: boolean) => { quota = v } }
   }
+
+  const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private'
+  const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
+
+  test.each([[master, mirror], [mirror, master]])('P1 · paired inputs with %s first deliver each gesture once, even rapid hits', async (first, second) => {
+    const pad = { ...note(36, 0), ctl: { ...PAD36, ch: 10 } }
+    const { midi, calls, saves } = setup([pad, key, button(38, P)])
+    const { a, send, inputs } = access(first, second)
+    await midi.start(async () => a)
+    const both = (...bytes: number[]) => { send(0, ...bytes); send(1, ...bytes) }
+    both(0x99, 36, 108)
+    both(0x99, 36, 108)
+    both(0x90, 36, 1)
+    both(0xb0, 38, 60)
+    expect(calls).toEqual([1, 1, 'KeyT', 'zoom'])
+    midi.setLearn(true)
+    midi.arm(note(37, 1).target)
+    both(0x90, 37, 100)
+    expect(saves()).toBe(1)
+    expect(calls).toHaveLength(4)
+    midi.stop()
+    for (const port of inputs.values()) expect(port.onmidimessage).toBeNull()
+  })
+
+  test('P1 · Private falls back immediately, a stale Master stays silent, MCP and other notes remain independent', async () => {
+    const { midi, calls } = setup([note(36, 0)])
+    const { a, inputs, send, plug } = access(master, mirror, 'SMC-PAD -MCP', 'Other')
+    await midi.start(async () => a)
+    const port = inputs.get('0')!, stale = port.onmidimessage!
+    const hit = (i: number) => send(i, 0x90, 36, 1)
+    hit(1)
+    expect(calls).toEqual([])
+    port.state = 'disconnected'
+    hit(1)
+    midi.setLearn(true)
+    plug()
+    expect(midi.get().learn).toBe(false)
+    hit(1)
+    port.state = 'connected'
+    plug()
+    stale({ data: new Uint8Array([0x90, 36, 1]) } as MIDIMessageEvent)
+    hit(1)
+    expect(calls).toEqual([1, 1])
+    for (const i of [0, 2, 3]) hit(i)
+    expect(calls).toHaveLength(5)
+  })
+
+  test.each([master, mirror])('P2 · %s alone learns and reloads only explicit ch1 CC25–29 bank and key presses', async name => {
+    const { midi, calls, stored, block, ready } = setup([note(36, 0)])
+    const { a, send } = access(name, 'SMC-PAD -MCP', master + ' 2', 'Other')
+    await midi.start(async () => a)
+    const ignored = () => {
+      for (const i of [1, 2, 3]) send(i, 0xb0, 29, 127)
+      for (const num of [24, 30, 38, 39, 40, 41, 42, 43, 44, 45]) send(0, 0xb0, num, 127)
+      send(0, 0xb1, 29, 127)
+      send(0, 0xb0, 29, 126)
+      send(0, 0xb0, 29, 0)
+      midi.message([0xb0, 29, 127])
+    }
+    send(0, 0xb0, 29, 127) // unassigned
+    midi.setLearn(true)
+    midi.arm(note(37, 1).target)
+    send(0, 0xb0, 29, 127)
+    expect(midi.get().armed).toEqual(note(37, 1).target)
+    const maps = [button(29, key.target), ...[25, 26, 27, 28].map((num, index) => button(num, { kind: 'bank', index }))]
+    for (const { ctl, target } of maps) {
+      midi.arm(target)
+      ignored()
+      expect(midi.get().armed).toEqual(target)
+      send(0, 0xb0, ctl.num, 127)
+      send(0, 0xb0, 29, 127) // still learning
+    }
+    expect(stored()).toEqual([note(36, 0), ...maps])
+    midi.load()
+    expect(midi.get().maps).toEqual(stored())
+    ignored()
+    block(true)
+    send(0, 0xb0, 26, 127)
+    block(false)
+    ready(false)
+    send(0, 0xb0, 29, 127)
+    ready(true)
+    expect(midi.get().bank).toBe(0)
+    expect(calls).toEqual([])
+    send(0, 0xb0, 26, 127)
+    send(0, 0xb0, 25, 0)
+    send(0, 0x90, 36, 108)
+    for (const value of [127, 0, 127, 0]) send(0, 0xb0, 29, value)
+    expect(calls).toEqual([17, 'KeyT', 'KeyT'])
+  })
+
+  test('P2 · a CC on a parameter still learns zero and scales the complete range', async () => {
+    const { midi, calls } = rig()
+    const { a, send } = access(master, mirror)
+    await midi.start(async () => a)
+    midi.setLearn(true)
+    midi.arm(P)
+    send(0, 0xb0, 25, 0)
+    midi.setLearn(false)
+    for (const value of [0, 64, 127]) for (const i of [0, 1]) send(i, 0xb0, 25, value)
+    expect(calls.param).toEqual([['zoom', 0.5], ['zoom', scale(64, 0.5, 2)], ['zoom', 2]])
+  })
+
+  test('P3 · CC actions preserve legacy mappings and conflict by tuple or target in either order', async () => {
+    const param = button(25, P), toggle = button(25, key.target)
+    const bank = note(26, 1, 'bank'), clash = button(26, bank.target)
+    const pairs = [param, key, toggle, { ...toggle }, bank, clash, { ...clash }, note(27, 0), button(27, { kind: 'bank', index: 2 })]
+    for (const original of [pairs, [...pairs].reverse()]) {
+      const { midi, calls, saves } = setup(original)
+      const { a, send } = access(master)
+      await midi.start(async () => a)
+      expect(midi.get().maps).toHaveLength(7)
+      expect(midi.get().disabled).toEqual(new Set([toggle, bank, clash]))
+      send(0, 0xb0, 25, 127)
+      send(0, 0x90, 36, 100)
+      send(0, 0xb0, 26, 127)
+      send(0, 0x90, 26, 100)
+      expect(midi.get().bank).toBe(0)
+      send(0, 0xb0, 27, 127)
+      send(0, 0x90, 27, 100)
+      expect(calls).toEqual(['zoom', 'KeyT', 33])
+      expect(saves()).toBe(0)
+    }
+    expect(mappingsOf([button(24, key.target), button(30, bank.target), button(38, key.target),
+      { ...toggle, ctl: { ...toggle.ctl, ch: 2 } }, button(25, note(36, 0).target), button(25, { kind: 'key', code: 'KeyF' })])).toEqual([])
+  })
+
+  test('P3 · Learn requires explicit unbind in both directions, quota failure keeps the old binding', async () => {
+    const toggle = button(29, key.target)
+    const { midi, calls, fail, saves } = setup([key])
+    const { a, send } = access(master, mirror)
+    await midi.start(async () => a)
+    const learn = (m: Mapping) => {
+      midi.setLearn(true)
+      midi.arm(m.target)
+      for (const i of [1, 0]) send(i, 0xb0, 29, 127)
+    }
+    learn(toggle)
+    expect(midi.get().conflict).toEqual([toggle, key])
+    midi.remove(0)
+    learn(toggle)
+    learn(toggle)
+    expect(saves()).toBe(2)
+    learn(button(29, P))
+    expect(midi.get().conflict).toEqual([button(29, P), toggle])
+    fail(true)
+    midi.remove(0)
+    expect(midi.get().error).toBe('quota')
+    for (const value of [127, 0]) for (const i of [1, 0]) send(i, 0xb0, 29, value)
+    expect(calls).toEqual(['KeyT'])
+    fail(false)
+    midi.remove(0)
+    learn(button(29, P))
+    expect(midi.get().maps).toEqual([button(29, P)])
+  })
 
   test('all distinct pairs participate before exclusion, regardless of load order', () => {
     const a = note(36, 0), b = note(37, 0), c = note(37, 1, 'bank'), d = note(38, 2)

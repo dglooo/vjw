@@ -102,7 +102,8 @@ function Feedback({ s }: { s: MidiState }) {
   return <>
     {s.error && <span role="alert" className="err">{s.error === 'MIDI blocked: allow it in the address bar' ? 'Разрешите доступ к MIDI в адресной строке' : s.error === 'no Web MIDI in this browser' ? 'Браузер не поддерживает Web MIDI' : s.error}</span>}
     {!!s.conflict.length && <span role="alert" className="err">Конфликт. {s.conflict.map(describe).join(' / ')}. Сначала отвяжите прежнее назначение.</span>}
-    {t && <span role="status">{targetText(t)} · {current || 'не назначено'}. {t.kind === 'param' ? 'Поверните ручку или сдвиньте фейдер' : 'Нажмите пэд на контроллере'}</span>}
+    {t && <span role="status">{targetText(t)} · {current || 'не назначено'}. {t.kind === 'param' ? 'Поверните ручку или сдвиньте фейдер'
+      : t.kind === 'pad' ? 'Нажмите пэд на контроллере' : 'Нажмите пэд или кнопку SMC-PAD (CC 25–29)'}</span>}
   </>
 }
 
@@ -168,7 +169,7 @@ export function Midi({ studio }: { studio: boolean }) {
 
 function binding(s: MidiState, t: PadTarget) {
   const m = s.maps.find(m => sameTarget(m.target, t))
-  return !m ? '—' : s.disabled.has(m) ? 'Конфликт' : `♪ ${m.ctl.num} · к.${m.ctl.ch}`
+  return !m ? '—' : s.disabled.has(m) ? 'Конфликт' : `${m.ctl.kind === 'cc' ? 'CC' : '♪'} ${m.ctl.num} · к.${m.ctl.ch}`
 }
 
 export function Banks({ compact = false }: { compact?: boolean }) {

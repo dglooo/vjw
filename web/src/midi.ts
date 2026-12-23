@@ -52,6 +52,13 @@ const isPad = (t: Target): t is PadTarget => t.kind === 'bank' || t.kind === 'pa
 const targetId = (t: Target) => (isPad(t) ? t.kind + t.index : t.kind === 'key' ? t.code : t.scene === '*' ? `* ${t.input}` : `${t.scene} ${paramId(t)}`)
 const same = (a: Control, b: Control) => a.kind === b.kind && a.ch === b.ch && a.num === b.num
 
+const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private'
+function compatible(c: Control, t: Target, allowButton: boolean) {
+  if (t.kind === 'param') return c.kind === 'cc'
+  return c.kind === 'note' || (allowButton && t.kind !== 'pad' && c.ch === 1 && c.num >= 25 && c.num <= 29)
+}
+const requiresUnbind = ({ ctl, target }: Mapping) => isPad(target) || (ctl.kind === 'cc' && target.kind === 'key')
+
 const rec = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const int = (x: unknown, lo: number, hi: number) => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi
 const finite = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
@@ -71,9 +78,9 @@ export function mappingsOf(x: unknown): Mapping[] {
   return x.filter((m): m is Mapping => {
     if (!rec(m) || !control(m.ctl) || !target(m.target)) return false
     const c = m.ctl as Control, t = m.target as Target
-    if ((t.kind === 'param') !== (c.kind === 'cc')) return false
-    if (!isPad(t)) return true
-    const id = `${c.ch}/${c.num}/${targetId(t)}`
+    if (!compatible(c, t, true)) return false
+    if (!requiresUnbind({ ctl: c, target: t })) return true
+    const id = `${c.kind}/${c.ch}/${c.num}/${targetId(t)}`
     if (seen.has(id)) return false
     seen.add(id)
     return true
@@ -86,7 +93,7 @@ function overlaps(a: Mapping, b: Mapping) {
 
 // Evaluate the full collection before excluding anything, even for chains of conflicts.
 function bindings(maps: Mapping[]) {
-  const disabled = new Set(maps.filter(m => isPad(m.target) && maps.some(n => m !== n && overlaps(m, n))))
+  const disabled = new Set(maps.filter(m => requiresUnbind(m) && maps.some(n => m !== n && overlaps(m, n))))
   return { maps, disabled, conflict: [] }
 }
 
@@ -124,17 +131,18 @@ export function createMidi(
     if (error !== state.error) set({ error })
   }
 
-  function message(d: ArrayLike<number>) {
+  function dispatch(d: ArrayLike<number>, smc: boolean) {
     if (!ready()) return
     const m = parse(d)
     if (!m) return
     const ctl: Control = { kind: m.kind, ch: m.ch, num: m.num }
+    const button = smc && m.val === 127
     const { armed } = state
     if (armed) {
-      if ((armed.kind === 'param') !== (m.kind === 'cc')) return // a knob for a slider, a pad for an action
+      if (!compatible(ctl, armed, button)) return
       const next = { ctl, target: armed }
       const shared = state.maps.filter(x => overlaps(x, next))
-      if (isPad(armed) || shared.some(x => isPad(x.target))) {
+      if (requiresUnbind(next) || shared.some(requiresUnbind)) {
         const different = shared.filter(x => !same(x.ctl, ctl) || targetId(x.target) !== targetId(armed))
         if (different.length) return set({ armed: null, conflict: [next, ...different] })
         if (shared.length) return set({ armed: null })
@@ -145,10 +153,11 @@ export function createMidi(
     }
     if (state.learn) return
     const t = state.maps.find((x) => !state.disabled.has(x) && same(x.ctl, ctl))?.target
-    if (t && isPad(t)) return press(t)
-    if (t?.kind === 'key') app.key(t.code)
-    else if (t?.scene === '*') look(t, m.val)
-    else if (t && t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
+    if (!t || !compatible(ctl, t, button)) return
+    if (isPad(t)) return press(t)
+    if (t.kind === 'key') app.key(t.code)
+    else if (t.scene === '*') look(t, m.val)
+    else if (t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
   }
   /** A '*' CC (C7): onto the first vs3 native of the scene on stage, layer by layer, its gen, then its fx; none there:
    *  dropped (no write, no undo step). mirror (the fold count) and lensStyle are longs: a whole number in the range. */
@@ -171,9 +180,14 @@ export function createMidi(
       if (ports.has(i)) return
       const handle = (e: MIDIMessageEvent) => {
         if (!e.data || i.onmidimessage !== handle || i.state !== 'connected') return
-        let present = false
-        access?.inputs.forEach(port => { if (i === port) present = true })
-        if (present) message(e.data)
+        // The SMC-PAD mirrors every message. Check the live ports so Private can take over before a rescan.
+        let present = false, hasMaster = false
+        access?.inputs.forEach(port => {
+          if (i === port) present = true
+          if (port.name === master && port.state === 'connected') hasMaster = true
+        })
+        if (!present || (i.name === mirror && hasMaster)) return
+        dispatch(e.data, i.name === master || i.name === mirror)
       }
       i.onmidimessage = handle
     })
@@ -232,6 +246,6 @@ export function createMidi(
     clear() {
       save([])
     },
-    message, press,
+    message: (bytes: ArrayLike<number>) => dispatch(bytes, false), press,
   }
 }
