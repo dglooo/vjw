@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/trio-23/RUN.md` — ВОРОН, ИГЛА and ПЕЛАГИЯ. Real Chrome playback, automatic and operator cues, global masks, frame timing and integrated checks, 2026-12-23.
+- `scratchpad/trio-23/CONCEPTS.md` — Three artist-approved reference stills and ImageGen prompts for ВОРОН, ИГЛА and ПЕЛАГИЯ, 2026-12-23.
 - `scratchpad/slick911-23/RUN.md` — СЛИК coupe in the left third. §§7–9 cover the earlier profile, REC, the final crop, wheel clearance on six displays and Micron 2 playback. 2026-12-23.
 - `scratchpad/rave-23/RUN.md` — НАТЯГ, ОБРАТНЫЙ ДОЖДЬ and СЛИК. Local reference images, prompts, WebGL checks, live song excerpts, automatic vs manual launch evidence and release behavior, 2026-12-23.
 - `agents/planner/plan_live_toggles.md` — D and learned pad release, animal pairs, live Slit, Galaxy Trip and global mask H/N actions, 2026-12-23. Operator notes in `agents/scene_drop_rule.md` §4.
