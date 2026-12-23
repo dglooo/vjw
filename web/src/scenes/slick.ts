@@ -29,7 +29,7 @@ export const slick: NativeDef = {
   bind: rootsBind, flash: ['drop'],
   create(gl, size) {
     const scene = program(rig + vs, rig + body + fs), motion = slickMotion()
-    const grid = size ? [72, 48] : [208, 136]
+    const grid = size ? [72, 48] : [232, 136]
     const initial = glState(gl, ['unit0.TEXTURE_2D', 'ACTIVE_TEXTURE', 'UNPACK_ALIGNMENT', 'UNPACK_ROW_LENGTH',
       'UNPACK_IMAGE_HEIGHT', 'UNPACK_SKIP_PIXELS', 'UNPACK_SKIP_ROWS', 'UNPACK_SKIP_IMAGES'])
     gl.activeTexture(gl.TEXTURE0)
