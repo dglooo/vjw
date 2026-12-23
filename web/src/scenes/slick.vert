@@ -58,15 +58,19 @@ void main() {
   vec4 r = texelFetch(uNoise,(ivec2(id>>8,id) + int(floor(age))*37 + 83)&255,0);
   float t = fract(age);
   bool chip = r.z < (burst ? .48 : .026);
-  bool spark = !chip && r.z>.928;
+  bool spark = !chip && r.z>.905;
 
   // Ballistic strips, rolling dust and desiccated droplets. Every kick bank
   // keeps its own phase so a second throw cannot rewind debris in flight.
   float speed = (.56+2.4*r.y) * (1.02 + .78*uOpen);
-  float reach = smoothstep(.32,.94,seed.w);
-  speed *= 1.+.36*reach;
+  // Keep the short spray on the tyre. Longer-lived sparks cross the
+  // rest of the stage independently of the car's apparent size.
+  vec2 room = runway();
+  float reach = smoothstep(.19,.86,seed.w);
+  speed *= mix(1.,room.x*.316,reach);
   float side = seed.z<.039 ? -.55 : 1.;
-  float lift = pow(seed.y,2.7) * (.97+(1.15+.38*reach)*uOpen) + .035;
+  float lift = pow(seed.y,2.3) * (.97+(1.15+.38*reach)*uOpen);
+  lift = lift*mix(1.,.54*uOpen+room.y*.262,reach)+.035;
   float drag = 1.-.3*t;
   float x = .1 + (r.w-.5)*.7 + side*speed*t*drag;
   float h = t*(lift*(1.5-.86*t) - .31*t);
@@ -77,10 +81,10 @@ void main() {
   float alpha = smoothstep(0.,.034,t) * (1.-smoothstep(.57,1.,t));
   if (z<.72) alpha *= smoothstep(.74,1.08,length(pos*vec2(1.,1.06)));
   float foreground = smoothstep(1.25,2.5,z);
-  float width = (chip ? .004+.018*r.x*r.x : .001+.0021*r.w) * eye/(eye-z);
+  float width = (chip ? .005+.021*r.x*r.x : .001+.0021*r.w) * eye/(eye-z);
   float w = max(spark ? .86 : .44,width*scale());
   if (chip && r.z<.012) w *= 1.36;
-  float tail = chip ? 1.4+1.4*seed.x : 1.1+(spark ? 4.+9.*uOpen : uDust)*speed*.39;
+  float tail = chip ? 1.4+1.4*seed.x : 1.1+(spark ? 4.+9.*uOpen : uDust)*min(3.36,.31*speed);
   float direction = chip ? seed.x*6.28+t*9. : atan(lift*(1.5-1.72*t)-.62*t,side*speed*(1.-.6*t));
   vec2 q = turn(direction)*(uv*vec2(tail,1.))*w*(1.+foreground*1.3);
   gl_Position.xy = (framing()+pos*scale()+q)/uRes*2.-1.;
