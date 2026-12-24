@@ -48,11 +48,12 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T13. T06 for this module: before the first edit, record 600 frames of output at the step's base commit and pin the checksum; after the edit the values are identical (`Object.is`) with `generation` omitted and with a constant one.
 - **Depends on:** nothing.
 
-### S2.5 [ ] Echo Skin and Alter Ego: `cut` clears the pose ring only (C8) — lane B
+### S2.5 [x] Echo Skin and Alter Ego: `cut` clears the pose ring only (C8) — lane B
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/scenes/echoSkinMotion.ts` (:31–44) · `web/src/scenes/echoSkin.ts` (:201–202) · `web/src/scenes/alterEgo.ts` (:126–128) · `echoSkinMotion.test.ts`.
 - **Contract.** `(time, bpm, drop, input, tracking?, follow?, pace?, fxTime?, cut?: number)`.
 - **Behaviour.** A changed `cut` clears `ring`, `i` and `sampled` only. Both scenes pass `clipStatus().generation` as `cut`, drop the stream id from `source` and no longer import `video`.
+- **Changed during implementation:** the scenes pass the generation only while a face is tracked; otherwise the second head would jump and freeze on every camera off or re-pick. A re-pick from the panel still restarts Echo Skin's drop, as before.
 - **RED first.** T17: with today's `source` key a take resets `age`, `high` and `swap`, and two crops of one device do not clear the ring.
 - **Tests.** T17. T06 for this module, as in S2.4.
 - **Depends on:** nothing.
