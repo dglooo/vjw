@@ -49,6 +49,7 @@ async function rig(source = SOURCE) {
     args: [src?: unknown, init?: VideoFrameInit]
     constructor(...args: [src?: unknown, init?: VideoFrameInit]) {
       const [src, init] = this.args = args
+      if (src instanceof Video && !src.shown) throw new DOMException('no current frame', 'InvalidStateError')
       if (src instanceof Frame) {
         if (src.closes) throw new Error('the source frame is closed')
         this.displayWidth = src.displayWidth
@@ -105,18 +106,45 @@ async function rig(source = SOURCE) {
     bindFramebufferInfo: vi.fn(), resizeFramebufferInfo: vi.fn(),
   }))
   vi.doMock('./segment.worker.ts?worker', () => ({ default: WorkerStub }))
-  let callback: VideoFrameRequestCallback
-  const video = {
-    style: {}, requestVideoFrameCallback: (fn: VideoFrameRequestCallback) => { callback = fn },
-    pause: vi.fn(), play: vi.fn(), removeAttribute: vi.fn(), load: vi.fn(),
+  class Video {
+    style = {}
+    #media: unknown = null
+    abort: (e: DOMException) => void = () => {} // rejects the play() in flight
+    get srcObject() { return this.#media }
+    set srcObject(m) {
+      this.#media = m
+      this.abort(new DOMException('', 'AbortError')) // as a new or a removed source does in a browser
+    }
+    shown = false // a frame was presented since play(): until then a grab throws, as in Chrome (multicam_spike §2.5)
+    callback!: VideoFrameRequestCallback
+    requestVideoFrameCallback(fn: VideoFrameRequestCallback) { this.callback = fn }
+    pause = vi.fn()
+    play = vi.fn(async () => { this.shown = false })
+    removeAttribute = vi.fn()
+    load = vi.fn()
+    remove = vi.fn()
   }
+  const videos: Video[] = [] // [0]: the page's own, the one a single camera plays in
+  const track = (id: string) => ({
+    id, label: id, live: true, onended: () => {}, stop() { this.live = false },
+    getSettings: () => ({ deviceId: id }), getCapabilities: () => ({}),
+  })
+  const tracks: ReturnType<typeof track>[] = [] // every one that getUserMedia gave
+  const getUserMedia = vi.fn(async (c: { video: { deviceId: { exact: string } } }) => {
+    const t = track(c.video.deviceId.exact)
+    tracks.push(t)
+    return { getTracks: () => [t], getVideoTracks: () => [t] }
+  })
+  const saved = new Map<string, string>()
   vi.stubGlobal('VideoFrame', Frame)
   vi.stubGlobal('location', { search: '' })
-  vi.stubGlobal('document', { createElement: () => video, body: { appendChild: () => video } })
+  vi.stubGlobal('document', { createElement: () => videos[videos.push(new Video()) - 1], body: { appendChild: (v: Video) => v } })
   vi.stubGlobal('window', { addEventListener: vi.fn() })
-  vi.stubGlobal('navigator', { mediaDevices: { addEventListener: vi.fn(), enumerateDevices: () => [] } })
+  vi.stubGlobal('navigator', { mediaDevices: { addEventListener: vi.fn(), enumerateDevices: async () => ['a', 'b'].map((id) => ({ kind: 'videoinput', deviceId: id, label: id })), getUserMedia } })
+  vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v), removeItem: (k: string) => saved.delete(k) })
   const c = await import('./camera')
   const users = await import('./users')
+  const { store } = await import('../store')
   const reset = async () => {
     await c.selectCamera(new File([], 'stub.mp4'))
     c.demandPair(true)
@@ -126,14 +154,16 @@ async function rig(source = SOURCE) {
   c.camAlign.on = false
   c.tick(now)
   hosts[0].ready()
-  const frame = (ms: number) => {
+  const frame = (ms: number, v: unknown = videos[0]) => {
     now = ms
     decoded++
-    callback(now, { mediaTime: 0 } as VideoFrameCallbackMetadata)
+    ;(v as Video).shown = true
+    ;(v as Video).callback(now, { mediaTime: 0 } as VideoFrameCallbackMetadata)
   }
   return {
     ...c, hosts, gl, pass, reset, frame, open: () => open, at: (ms: number) => c.tick(now = ms),
-    users, video, frames, received, uploaded, fail: (what: typeof fault) => { fault = what },
+    users, video: videos[0], frames, received, uploaded, fail: (what: typeof fault) => { fault = what },
+    videos, tracks, getUserMedia, saved, store,
   }
 }
 
@@ -320,4 +350,150 @@ test.each(['geometry', 'constructor'] as const)('D2: a grab whose %s throws clos
   expect(c.uploaded.map(size)).toEqual([{ shown: [1920, 1080], pixels: [1920, 1080] }])
   expect(c.frames.map((f) => f.closes)).toEqual([1, 1, 1, 1, 1]) // + the next grab, its regrab, the two clones
   expect(c.open()).toBe(0)
+})
+
+// S3.1 (plan_multicam_cp3). One camera first: what the operator sees and what stays on, through the API as it was before.
+const settle = () => new Promise((r) => setTimeout(r)) // every microtask is done
+/** A getUserMedia that answers when told to: a slow camera, a permission prompt. */
+function slow(c: Awaited<ReturnType<typeof rig>>) {
+  const now = c.getUserMedia.getMockImplementation()!
+  let go = () => {}
+  c.getUserMedia.mockImplementationOnce(async (q) => {
+    await new Promise<void>((r) => { go = r })
+    return now(q)
+  })
+  return () => { go(); return settle() }
+}
+
+test('one camera: a pick, a switch, a late answer, a refusal, an unplug, a clip, Start and Off', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const camera = () => c.store.getSnapshot().camera
+  const on = () => c.tracks.filter((t) => t.live).map((t) => t.id) // the camera lights
+  await c.selectCamera('a')
+  c.frame(1)
+  expect([c.cam.live, c.cam.xf[0] < 0, camera(), c.saved.get('vjw.camera'), on()]).toEqual([true, true, { kind: 'device', id: 'a' }, 'a', ['a']])
+  await c.selectCamera('b')
+  expect([c.cam.live, c.saved.get('vjw.camera'), on()]).toEqual([true, 'b', ['b']])
+
+  const late = slow(c)
+  void c.selectCamera('a')
+  await c.selectCamera('b')
+  await late()
+  expect([c.cam.live, camera(), c.saved.get('vjw.camera'), on()]).toEqual([true, { kind: 'device', id: 'b' }, 'b', ['b']]) // the last pick wins
+
+  c.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotReadableError'))
+  await c.selectCamera('a')
+  expect([c.cam.live, camera(), c.store.getSnapshot().camFail, c.saved.get('vjw.camera'), on()]).toEqual([false, null, 'NotReadableError', 'b', []])
+
+  await c.startCamera() // the remembered one
+  c.frame(2)
+  const { generation } = c.clipStatus()
+  const [gone] = c.tracks.slice(-1)
+  gone.onended()
+  expect([c.cam.live, c.cam.w, c.clipStatus().generation, camera(), c.store.getSnapshot().camFail, c.saved.get('vjw.camera'), on()])
+    .toEqual([false, 0, generation + 1, null, null, 'b', []])
+
+  const back = slow(c)
+  void c.startCamera() // it is plugged in again
+  gone.onended() // the old track's late event
+  await back()
+  expect([c.cam.live, camera(), on()]).toEqual([true, { kind: 'device', id: 'b' }, ['b']])
+
+  await c.selectCamera(new File([], 'clip.mp4'))
+  await c.startCamera() // a source was picked: Start leaves it
+  c.frame(3)
+  expect([c.cam.live, c.cam.xf[0] > 0, camera(), c.saved.get('vjw.camera'), on()]).toEqual([true, true, { kind: 'file', name: 'clip.mp4' }, 'b', []])
+
+  await c.selectCamera('a')
+  await c.selectCamera('off')
+  expect([c.cam.live, camera(), c.saved.has('vjw.camera'), on(), c.videos.length]).toEqual([false, null, false, [], 1])
+  expect(c.getUserMedia.mock.calls.map(([q]) => q.video.deviceId.exact)).toEqual(['a', 'b', 'a', 'b', 'a', 'b', 'b', 'a']) // one per pick
+})
+
+test('one camera: unplugged before it plays, it is off and the line says so', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.video.play.mockImplementationOnce(() => new Promise((_, no) => { c.video.abort = no }))
+  const pick = c.selectCamera('a')
+  await settle()
+  c.tracks[0].onended()
+  await pick
+  const { camera, camLive, camFail } = c.store.getSnapshot()
+  expect([camera, camLive, camFail, c.tracks[0].live]).toEqual([null, false, 'AbortError', false])
+})
+
+test('T23: a cold open grabs no frame, and the first frame airs', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await c.selectCamera('a')
+  expect([c.cam.live, c.cam.w, c.frames.length]).toEqual([true, 0, 0])
+  expect(() => new VideoFrame(c.video as unknown as HTMLVideoElement)).toThrow('no current frame') // the control: a grab here throws
+  c.frame(1)
+  c.at(2)
+  expect([c.uploaded.length, c.cam.w, c.clipStatus().rawId, log.mock.calls]).toEqual([1, 640, 1, []])
+})
+
+const A = { kind: 'device', id: 'a', label: 'A' } as const, B = { kind: 'device', id: 'b', label: 'B' } as const
+const WARM = { state: 'warm', fail: null, starve: 0, muted: false }
+
+test('T28a, open accounting: one getUserMedia per device, and the air stays', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  const air = () => [c.clipStatus().generation, c.cam.live, c.store.getSnapshot().camera, c.tracks.filter((t) => !t.live)]
+  const before = air()
+  const answer = slow(c)
+  const opens = [c.openSource(A), c.openSource(A)] // two angles of one device
+  expect(c.sourceStatus('a')).toEqual({ ...WARM, state: 'opening' })
+  await answer()
+  expect(await Promise.all(opens)).toEqual(['a', 'a'])
+  expect([await c.openSource(B), await c.openSource(A)]).toEqual(['b', 'a'])
+  expect(c.getUserMedia).toHaveBeenCalledTimes(2)
+  expect([c.sourceStatus('a'), c.sourceStatus('b'), c.sourceStatus('file'), c.sourceStatus('c')]).toEqual([WARM, WARM, WARM, null])
+  expect([c.sourceVideo('file'), c.sourceVideo('a'), c.sourceVideo('b'), c.sourceVideo('c')]).toEqual([...c.videos, undefined])
+  c.frame(1)
+  c.frame(2, c.sourceVideo('a'))
+  c.frame(3, c.sourceVideo('b'))
+  expect([c.uploaded.map((f) => f.id), c.received.length]).toEqual([[1], 1]) // off air: no upload, no worker
+
+  c.closeSource('a')
+  expect([c.tracks[0].live, c.sourceStatus('a'), c.videos[1].srcObject]).toEqual([false, null, null])
+  c.tracks[1].onended() // beside the source on air an unplugged one is only marked (P10)
+  expect(c.sourceStatus('b')).toEqual({ ...WARM, state: 'ended' })
+  c.closeSource('b')
+  expect(air()).toEqual([...before.slice(0, 3), c.tracks])
+  expect(c.videos.map((v) => v.remove.mock.calls.length)).toEqual([0, 0, 1]) // one spare is kept, no more
+})
+
+test('T28a, open accounting: a rejected open is null with its reason, and leaves the air', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const before = c.clipStatus()
+  c.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotReadableError'))
+  expect(await c.openSource(A)).toBeNull()
+  expect(c.sourceStatus('a')).toEqual({ ...WARM, state: 'ended', fail: 'NotReadableError' })
+  c.videos[1].play.mockRejectedValueOnce(new DOMException('', 'NotSupportedError'))
+  expect(await c.openSource(A)).toBeNull() // this one had its camera
+  expect([c.sourceStatus('a')?.fail, c.tracks.map((t) => t.live)]).toEqual(['NotSupportedError', [false]])
+  expect([c.clipStatus(), c.cam.live, c.store.getSnapshot().camFail]).toEqual([before, true, null])
+  expect([await c.openSource(A), c.sourceStatus('a')]).toEqual(['a', WARM])
+})
+
+test('T28a, open accounting: Off leaves no live track and no source, also of an open in flight', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotFoundError'))
+  await c.openSource({ ...A, id: 'c' })
+  await c.openSource(A)
+  const answer = slow(c)
+  const late = c.openSource(B)
+  await c.selectCamera('off')
+  await answer()
+  expect([await late, c.tracks.length, c.tracks.filter((t) => t.live)]).toEqual([null, 2, []])
+  expect(['a', 'b', 'c', 'file'].map((k) => c.sourceStatus(k))).toEqual([null, null, null, null])
 })

@@ -1,5 +1,6 @@
-// Camera/clip source + the segmentation host (plan_camera S0.1–S0.4, S1.2b; the CP1 contract rev 2). A device or a
-// clip plays in one hidden <video> attached to the document. Each new frame (requestVideoFrameCallback) uploads into
+// Camera/clip sources + the segmentation host (plan_camera S0.1–S0.4, S1.2b; the CP1 contract rev 2). Each open source, a
+// device or a clip, plays in its own hidden <video> attached to the document; at most one is on air (plan_multicam S3.1).
+// Each new frame of that one (requestVideoFrameCallback) uploads into
 // cam.tex at once while no host is ready; with a ready host a clone goes to it when it is idle (the worker closes it),
 // and host.ts shows() picks the frames that upload: with ALIGN (D2) the ones sent, so the image runs at most one mask
 // ahead of its mask and never waits for it (the Osmo lag, 2026-12-13). tick(), once per rAF in app.ts before render(),
@@ -666,10 +667,17 @@ export function hiddenVideo() {
   v.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none' // hidden, still decoding
   return document.body.appendChild(v)
 }
-export const video = DOM ? hiddenVideo() : (null as unknown as HTMLVideoElement)
+export let video: HTMLVideoElement = DOM ? hiddenVideo() : (null as unknown as HTMLVideoElement) // the source on air's (the last one's while none is)
+let spareVideo: HTMLVideoElement | null = video // a closed source's, for the next open: one camera always plays in the same one
 
+export type SourceRef = { kind: 'device'; id: string; label: string } | { kind: 'file'; name: string }
+/** An open source. `gen` moves on when it closes: its chain, its track's late `ended` and an open still in flight see that
+ *  they are stale (K-7). `opening`: that open; then `live` = it plays. Neither: its device is gone. */
+type Src = { video: HTMLVideoElement; stream: MediaStream | null; url: string | null; gen: number; live: boolean; starve: number; opening: Promise<string | null> | null }
+const sources = new Map<string, Src>() // by key: the device id, or 'file' for the one local clip
+const fails = new Map<string, string>() // key → why its last open failed, until it opens again or closes
+let on: Src | null = null // the source on air: cam.*, the masks and the points are its picture's
 let mirror = false // a webcam preview is mirrored (like a mirror); a clip is not
-let clipUrl: string | null = null
 
 /** The copy rule, for every <video> frame upload (cam.tex, native/video): sub-image while the size `at` holds, else a
  *  reallocation, which records the new size in `at`. */
@@ -747,34 +755,33 @@ function upload(stamp: Stamp) {
   if (camStat.ms.push(ms) > 600) camStat.ms.shift()
 }
 
-/** K-4: no source. resetMask() + every track stopped + srcObject null + cam.live false (the host retires at the next
- *  tick) + no image (cam.w 0). Callers: selectCamera (its start, a failed pick) and track onended (unplugged). */
+/** K-4: no source on air. resetMask() + cam.live false (the host retires at the next tick) + no image (cam.w 0).
+ *  Callers: selectCamera (its start, a failed pick) and closeSource (the source on air: closed, unplugged). */
 function resetStream() {
+  on = null
   ++rvcGen
   imageFresh = false
   raw = null
   demandPair(false)
   resetMask()
-  ;(video.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop())
-  video.srcObject = null
   cam.live = false
   cam.w = cam.h = 0 // nothing camera-shaped is drawn (the probe's base-0); the next frame reallocates
   publish()
 }
 
 // requestVideoFrameCallback has no cancel API, so a stale chain cannot be un-armed — only made inert.
-// Each selectCamera() bumps the generation; a stale chain's next callback sees the mismatch, does not
+// Closing a source bumps its generation; a stale chain's next callback sees the mismatch, does not
 // upload, and does not re-arm, so it dies there. Without this, re-selecting the clip (the probe's
 // base-0 → base-cam) revives the boot chain: two upload chains, and on the main host two sends per
-// frame (mask rate up to 2× video rate).
-let rvcGen = 0
-function arm() {
-  const gen = rvcGen
+// frame (mask rate up to 2× video rate). One chain per open source; only the one on air uploads.
+let rvcGen = 0 // the air's generation: every change of the source on air (the frames' stamps, clipStatus)
+function arm(src: Src) {
+  const { video, gen } = src
   const cb = (_t: number, meta: VideoFrameCallbackMetadata) => {
-    if (gen !== rvcGen) return
+    if (gen !== src.gen) return
     camStat.captureTime ||= typeof meta.captureTime === 'number'
     try {
-      upload({ id: ++frameId, gen, epoch, at: performance.now(), mediaTime: meta.mediaTime })
+      if (src === on) upload({ id: ++frameId, gen: rvcGen, epoch, at: performance.now(), mediaTime: meta.mediaTime })
     } catch (e) {
       invalidateUpload()
       // one bad frame (a VideoFrame op threw) must not kill the feed: log, drop the frame, keep the chain
@@ -831,75 +838,143 @@ export function cameraConstraints(id: string, label = ''): MediaTrackConstraints
   }
 }
 
-let selGen = 0 // K-7: selectCamera's generation, as rvcGen is the rVFC chain's
-/** K-7: the last call wins. Each call begins with resetStream(); after each await a superseded call stops its own
- *  tracks and resolves, its errors (the AbortError of an interrupted play()) dropped. A failure never throws (D7): its
- *  name reads on the camera line. A device pick is saved (reopened at Start, decision 7); Off forgets it. */
-export async function selectCamera(sel: string | 'off' | File) {
-  const gen = ++selGen
-  resetStream()
-  video.pause()
-  if (clipUrl) {
-    URL.revokeObjectURL(clipUrl)
-    clipUrl = null
-    video.removeAttribute('src')
-    video.load() // drop the element's reference to the just-revoked blob (a pending load of it logs ERR_FILE_NOT_FOUND)
-  }
-  mirror = false
-  camSource.kind = 'off'
-  camSource.settings = null
-  camSource.caps = null
-  publish({ camera: sel === 'off' ? null : sel instanceof File ? { kind: 'file', name: sel.name } : { kind: 'device', id: sel }, camFail: null })
-  if (sel === 'off') return localStorage.removeItem(CAM_KEY)
+/** Opens a source beside the others and never puts it on air: its key, or null (sourceStatus().fail says why). A device
+ *  that is open or opening is shared, so two angles of it cost one getUserMedia; a clip replaces the clip before it. Only
+ *  this and allowCameras() ask for a device. */
+export async function openSource(ref: SourceRef, file?: File): Promise<string | null> {
+  const key = ref.kind === 'device' ? ref.id : 'file'
+  const was = sources.get(key)
+  if (ref.kind === 'device' && (was?.opening || was?.live)) return was.opening ?? key
+  closeSource(key)
+  const src: Src = { video: spareVideo ?? hiddenVideo(), stream: null, url: null, gen: 0, live: false, starve: 0, opening: null }
+  spareVideo = null
+  sources.set(key, src)
+  return (src.opening = acquire(key, src, ref, file))
+}
+
+/** openSource()'s work. After each await a superseded open (K-7) stops its own tracks and resolves null, its errors (the
+ *  AbortError of an interrupted play()) dropped. A failure never throws (D7): its name goes to `fails`. */
+async function acquire(key: string, src: Src, ref: SourceRef, file?: File): Promise<string | null> {
+  const { video, gen } = src
   try {
-    if (sel instanceof File) {
-      camSource.kind = 'clip'
-      clipUrl = URL.createObjectURL(sel)
+    if (ref.kind === 'file') {
+      src.url = URL.createObjectURL(file!)
       video.loop = true
-      video.src = clipUrl
+      video.src = src.url
     } else {
-      mirror = true
       const media = navigator.mediaDevices
-      let label = store.getSnapshot().cameras.find((d) => d.id === sel)?.label
+      let label = ref.label || store.getSnapshot().cameras.find((d) => d.id === key)?.label
       if (!label) {
         const devices = await media.enumerateDevices().catch(() => [])
-        if (gen !== selGen) return
-        label = devices.find((d) => d.kind === 'videoinput' && d.deviceId === sel)?.label
+        if (gen !== src.gen) return null
+        label = devices.find((d) => d.kind === 'videoinput' && d.deviceId === key)?.label
       }
-      const ms = await media.getUserMedia({ video: cameraConstraints(sel, label) })
-      if (gen !== selGen) return ms.getTracks().forEach((t) => t.stop()) // superseded: its own tracks stop
+      const ms = await media.getUserMedia({ video: cameraConstraints(key, label) })
+      if (gen !== src.gen) {
+        ms.getTracks().forEach((t) => t.stop()) // superseded: its own tracks stop
+        return null
+      }
+      src.stream = ms
       const t = ms.getVideoTracks()[0]
       t.onended = () => {
-        if (gen !== selGen) return // a replaced source's late event
-        resetStream() // unplugged: the camera layer goes empty, presence 0
-        publish({ camera: null })
+        if (gen !== src.gen) return // a closed source's late event
+        src.live = false
+        if (src.opening) video.srcObject = null // unplugged before it played: play() rejects, so the open fails
+        else if (![...sources.values()].some((s) => s.live)) closeSource(key) // P10: beside another open source it is only marked
       }
-      camSource.kind = 'camera'
-      camSource.settings = t.getSettings()
-      camSource.caps = t.getCapabilities()
-      console.info('camera', camSource.settings) // as selectDevice logs its track's settings
+      const settings = t.getSettings()
+      console.info('camera', settings) // as selectDevice logs its track's settings
       video.srcObject = ms
       // Permission can hide the saved camera's label until its track opens. Keep playback independent of the upgrade.
-      if (!label && OSMO_ACTION_6.test(t.label) && (camSource.settings.width !== 1920 || camSource.settings.height !== 1080)) {
-        void t.applyConstraints(cameraConstraints(sel, t.label)).then(() => {
-          if (gen === selGen && video.srcObject === ms) camSource.settings = t.getSettings()
+      if (!label && OSMO_ACTION_6.test(t.label) && (settings.width !== 1920 || settings.height !== 1080)) {
+        void t.applyConstraints(cameraConstraints(key, t.label)).then(() => {
+          if (src === on) camSource.settings = t.getSettings()
         }).catch(() => undefined)
       }
     }
     await video.play()
   } catch (e) {
-    if (gen !== selGen) return
-    resetStream() // a play() failure after getUserMedia would leave its tracks live
-    publish({ camera: null, camFail: failName(e) })
+    if (gen !== src.gen) return null
+    closeSource(key) // a play() failure after getUserMedia would leave its tracks live
+    fails.set(key, failName(e))
+    return null
+  }
+  if (gen !== src.gen) return null
+  src.live = true
+  src.opening = null
+  arm(src)
+  if (src.stream) void listCameras() // the labels appear once a camera is granted (as selectDevice's listDevices)
+  return key
+}
+
+/** The source lets go of its device or clip: every track stops, so the camera's light goes off. On air it leaves no
+ *  camera: the layer goes empty, presence 0. */
+export function closeSource(key: string): void {
+  fails.delete(key)
+  const src = sources.get(key)
+  if (!src) return
+  sources.delete(key)
+  src.gen++
+  src.stream?.getTracks().forEach((t) => t.stop())
+  src.video.srcObject = null
+  src.video.pause()
+  if (src.url) {
+    URL.revokeObjectURL(src.url)
+    src.video.removeAttribute('src')
+    src.video.load() // drop the element's reference to the just-revoked blob (a pending load of it logs ERR_FILE_NOT_FOUND)
+  }
+  if (spareVideo) src.video.remove()
+  else spareVideo = src.video
+  if (src !== on) return
+  resetStream()
+  publish({ camera: null })
+}
+
+/** null: never opened, or closed. `starve` and `muted` are S3.2's. */
+export function sourceStatus(key: string): { state: 'opening' | 'warm' | 'stalled' | 'ended'; fail: string | null; starve: number; muted: boolean } | null {
+  const src = sources.get(key), fail = fails.get(key) ?? null
+  if (!src && !fail) return null
+  return { state: src?.live ? 'warm' : src?.opening ? 'opening' : 'ended', fail, starve: src?.starve ?? 0, muted: false }
+}
+
+export function sourceVideo(key: string): HTMLVideoElement | undefined {
+  return sources.get(key)?.video
+}
+
+let selGen = 0 // K-7: selectCamera's generation
+/** One camera: every source closes, `sel` opens and goes on air cold. K-7: the last call wins, a superseded one resolves
+ *  without a trace. A failure reads on the camera line (D7). A device pick is saved (reopened at Start, decision 7); Off
+ *  forgets it. */
+export async function selectCamera(sel: string | 'off' | File) {
+  const gen = ++selGen
+  on = null // resetStream() below empties the air once; the tracks stop first
+  for (const key of [...sources.keys(), ...fails.keys()]) closeSource(key)
+  resetStream()
+  camSource.kind = 'off'
+  camSource.settings = null
+  camSource.caps = null
+  publish({ camera: sel === 'off' ? null : sel instanceof File ? { kind: 'file', name: sel.name } : { kind: 'device', id: sel }, camFail: null })
+  if (sel === 'off') return localStorage.removeItem(CAM_KEY)
+  const key = sel instanceof File ? 'file' : sel
+  await (sel instanceof File ? openSource({ kind: 'file', name: sel.name }, sel) : openSource({ kind: 'device', id: sel, label: '' }))
+  if (gen !== selGen) return
+  const src = sources.get(key)
+  if (!src?.live) {
+    resetStream()
+    publish({ camera: null, camFail: fails.get(key) ?? null })
     return
   }
-  if (gen !== selGen) return
+  // cold: no grab, which throws before the first frame callback (N4); that frame is the first on air
+  const t = src.stream?.getVideoTracks()[0]
+  on = src
+  video = src.video
+  mirror = !!t
+  camSource.kind = t ? 'camera' : 'clip'
+  camSource.settings = t?.getSettings() ?? null
+  camSource.caps = t?.getCapabilities() ?? null
   cam.live = true
   publish()
-  arm()
-  if (sel instanceof File) return
-  localStorage.setItem(CAM_KEY, sel)
-  await listCameras() // the labels appear once a camera is granted (as selectDevice's listDevices)
+  if (t) localStorage.setItem(CAM_KEY, key)
 }
 
 if (DOM) {
