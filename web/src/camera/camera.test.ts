@@ -39,6 +39,7 @@ async function rig(source = SOURCE) {
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   class Frame {
     id = decoded
+    timestamp = 0
     closes = 0
     displayWidth = source.display[0]
     displayHeight = source.display[1]
@@ -50,9 +51,19 @@ async function rig(source = SOURCE) {
     args: [src?: unknown, init?: VideoFrameInit]
     constructor(...args: [src?: unknown, init?: VideoFrameInit]) {
       const [src, init] = this.args = args
-      if (src instanceof Video && !src.shown) throw new DOMException('no current frame', 'InvalidStateError')
+      if (src instanceof Video) {
+        if (!src.shown) throw new DOMException('no current frame', 'InvalidStateError')
+        this.id = src.picture
+        this.timestamp = src.picture * 1e6 // µs: picture 7 is the one at 7 s
+        if (src.size) {
+          const [width, height] = [this.displayWidth, this.displayHeight] = [this.codedWidth, this.codedHeight] = src.size
+          this.visibleRect = { x: 0, y: 0, width, height }
+        }
+      }
       if (src instanceof Frame) {
         if (src.closes) throw new Error('the source frame is closed')
+        this.id = src.id
+        this.timestamp = src.timestamp
         this.displayWidth = src.displayWidth
         this.displayHeight = src.displayHeight
         this.visibleRect = src.visibleRect
@@ -82,23 +93,32 @@ async function rig(source = SOURCE) {
     }
     terminate = vi.fn()
     ready() { this.onmessage({ data: { type: 'ready' } }) }
-    reply(id = this.id) {
-      this.onmessage({ data: { type: 'mask', id, w: 4, h: 4, data: new Uint8Array(16), stats: { area: 0 } } })
+    reply(id = this.id, area = 0) {
+      this.onmessage({ data: { type: 'mask', id, w: 4, h: 4, data: new Uint8Array(16), stats: { area } } })
     }
   }
-  let texture: { id?: number }
-  const upload = (...args: unknown[]) => {
-    const src = args.at(-1)
-    if (src instanceof Frame) {
-      texture.id = src.id
+  let texture: { id?: number; size?: string; points?: Float32Array }
+  // `errors`: raised and not read yet. `refuse`: the next picture ('picture') or points raise one. A refused command changes nothing.
+  const gpu = { errors: [] as number[], refuse: '' as '' | 'picture' | 'points', lost: false, aim: {} } // `aim`: the last picture's texture
+  const upload = (whole: boolean) => (...args: unknown[]) => {
+    const src = args.at(-1), points = src instanceof Float32Array
+    if (gpu.lost || !(points || src instanceof Frame)) return
+    const size = points ? '' : `${src.displayWidth} × ${src.displayHeight}`
+    if (!points) gpu.aim = texture
+    if (gpu.refuse === (points ? 'points' : 'picture') || (!points && !whole && size !== texture.size)) {
+      gpu.refuse = ''
+      gpu.errors.push(1282)
+    } else if (points) texture.points = src.slice()
+    else {
+      Object.assign(texture, { id: src.id, size })
       uploaded.push(src)
     }
   }
   const gl = {
-    NO_ERROR: 0, getError: vi.fn(() => 0), isContextLost: () => false, getExtension: () => ({}),
+    NO_ERROR: 0, getError: vi.fn(() => gpu.errors.shift() ?? 0), isContextLost: () => gpu.lost, getExtension: () => ({}),
     bindTexture: (_: number, t: object) => { texture = t },
     bindFramebuffer: vi.fn(), clearBufferfv: vi.fn(), deleteTexture: vi.fn(),
-    texImage2D: upload, texSubImage2D: upload,
+    texImage2D: upload(true), texSubImage2D: upload(false),
   }
   const pass = vi.fn()
   vi.doMock('../gl/engine', () => ({ gl, fullscreenProgram: () => pass, stage: { clientWidth: 640, clientHeight: 360 } }))
@@ -117,6 +137,8 @@ async function rig(source = SOURCE) {
       this.abort(new DOMException('', 'AbortError')) // as a new or a removed source does in a browser
     }
     shown = false // a frame was presented since play(): until then a grab throws, as in Chrome (multicam_spike §2.5)
+    picture = 0 // that frame
+    size?: [number, number] // of its frames, when it is not `source`'s
     callback!: VideoFrameRequestCallback
     first = false
     requestVideoFrameCallback(fn: VideoFrameRequestCallback) {
@@ -173,11 +195,11 @@ async function rig(source = SOURCE) {
   const frame = (ms: number, v: unknown = videos[0]) => {
     now = ms
     decoded++
-    ;(v as Video).shown = true
+    Object.assign(v as Video, { shown: true, picture: decoded })
     ;(v as Video).callback(now, { mediaTime: 0 } as VideoFrameCallbackMetadata)
   }
   return {
-    ...c, hosts, gl, pass, reset, frame, open: () => open, at: (ms: number) => c.tick(now = ms),
+    ...c, module: c, hosts, gl, gpu, pass, reset, frame, open: () => open, at: (ms: number) => c.tick(now = ms),
     users, video: videos[0], frames, received, uploaded, fail: (what: typeof fault) => { fault = what },
     quiet: () => { prompt = false },
     videos, tracks, getUserMedia, saved, store,
@@ -682,4 +704,251 @@ test('H1: a held picture stays valid until the next upload; without a hold it la
   c.hosts[0].reply()
   c.at(5010)
   expect([...ready(), c.clipStatus().pairId]).toEqual([true, true, 4])
+})
+
+// S3.3 (plan_multicam_cp3): air() puts an open source on air; with the light gate it is a warm take.
+const VIEW = { crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true }
+
+/** The clip has been on air from 10 s to `until` ms, with a mask and every point, and the camera 'a' is warm beside it (its
+ *  pictures are `size`). `take`: a warm take to it. `seen`: all that a refused take must leave as it was. */
+async function beside(size?: [number, number], until = 10_500) {
+  const c = await both(SOURCE), gate = { last: 9 }
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  await c.openSource(A)
+  const a = c.sourceVideo('a') as unknown as typeof c.video
+  a.size = size
+  const points = () => c.hosts[1].onmessage({ data: { type: 'points', id: c.hosts[1].id, ms: 1, hands: new Float32Array(126).fill(.5), handed: [0, 1], face: new Float32Array(1434).fill(.5) } })
+  for (let ms = 10_000; ms < until; ms += 33) {
+    c.frame(ms)
+    c.hosts[0].reply(undefined, .3)
+    points()
+    c.frame(ms + 1, a)
+    c.at(ms + 2)
+  }
+  const slots = () => [c.pts.handL, c.pts.handR, c.pts.face].map(({ on, dir, want, seen, last }) => ({ on, dir, want, seen, last }))
+  const shown = () => [c.cam.hands, c.cam.face].map((t) => Math.max(...(t as { points: Float32Array }).points.filter((_, i) => i % 4 === 3))) // the `a` that the shaders read
+  return {
+    ...c, a, gate, points, slots, shown,
+    take: (ms: number) => c.air('a', VIEW, { t: ms / 1000, gate }),
+    seen: () => structuredClone({
+      status: c.clipStatus(), cam: { ...c.cam, hands: 0, face: 0 }, paired: c.paired, mask: c.camGate, points: [slots(), shown()], light: gate, kind: c.camSource.kind, onAir: c.module.video === (c.video as unknown),
+      store: c.store.getSnapshot(), sent: c.received.length, cleared: c.gl.clearBufferfv.mock.calls.length, open: c.open(), asked: c.getUserMedia.mock.calls.length, hosts: c.hosts.length,
+    }),
+  }
+}
+type Beside = Awaited<ReturnType<typeof beside>>
+
+test('T26, take: the warm picture is on air in the same call, at the same hosts, and no device opens', async () => {
+  const c = await beside()
+  c.frame(10_510, c.a)
+  c.at(10_512)
+  c.holdAir() // a take away from a lost source waits like this
+  const { status, sent, cleared, asked, hosts } = c.seen(), { picture } = c.a
+  expect([status.take, c.take(10_512)]).toEqual([-1, true])
+  expect(c.cam.tex).toMatchObject({ id: picture })
+  expect(c.clipStatus()).toMatchObject({
+    videoReady: true, maskReady: false, generation: status.generation + 1, take: status.generation + 1, epoch: status.epoch + 1, visibility: status.visibility, rawMediaTime: picture,
+  })
+  expect([c.module.video === (c.a as unknown), c.cam.xf[0] < 0, c.camSource, c.gate.last]).toEqual([true, true, { kind: 'camera', settings: { deviceId: 'a' }, caps: {} }, 10.512])
+  expect([c.cam.stats, c.camGate]).toEqual([{ area: 0, cx: 0, cy: 0, box: [0, 0, 0, 0] }, { area: 0, held: 0 }])
+  expect(c.received.slice(sent).map((f) => f.id)).toEqual([picture, picture])
+  expect(c.seen()).toMatchObject({ cleared: cleared + 3, asked, hosts }) // both averages of the mask and the refined one are zero
+
+  c.hosts[0].reply(undefined, .2) // the first mask of the new source
+  c.at(10_520)
+  expect([c.cam.stats, c.clipStatus().maskReady, c.paired.tex, c.open()]).toMatchObject([{ area: .2 }, true, { id: picture }, 0]) // on its own picture
+  c.at(10_761)
+  expect(c.clipStatus().videoReady).toBe(true)
+  c.at(10_762)
+  expect(c.clipStatus().videoReady).toBe(false) // the take ended the hold: the clock runs
+})
+
+test('T26, take: what is under way from the old source is dropped, and its chain only keeps its clock', async () => {
+  const c = await beside()
+  c.frame(10_505) // the clip's: at both hosts
+  c.frame(10_510, c.a)
+  c.at(10_512)
+  expect(c.take(10_512)).toBe(true)
+  const after = c.seen()
+  c.hosts[0].reply(undefined, .3)
+  c.points()
+  c.at(10_512)
+  expect(c.seen()).toEqual(after)
+  c.frame(10_520) // the clip plays on
+  expect([c.cam.tex, c.received.length, c.sourceStatus('file')]).toMatchObject([{ id: c.a.picture }, after.sent, WARM])
+  c.frame(10_540, c.a)
+  expect(c.received.slice(after.sent).map((f) => f.id)).toEqual([c.a.picture, c.a.picture]) // both hosts are free again
+  c.points()
+  expect(c.slots().map((o) => o.seen)).toEqual([1, 1, 1]) // the new source's count
+
+  c.camAlign.on = true // the app's rule: a busy mask host drops the frame. A take's shows, and goes to the free host
+  c.frame(10_545)
+  expect(c.air('file', { ...VIEW, mirror: false }, { t: 10.546, gate: c.gate })).toBe(true)
+  expect([c.cam.tex, c.received.slice(after.sent + 2).map((f) => f.id)]).toMatchObject([{ id: c.video.picture }, [c.video.picture]])
+})
+
+test('T26, take: onto an empty air, after its source closed', async () => {
+  const c = await beside()
+  c.closeSource('file')
+  c.at(10_505)
+  expect([c.cam.live, c.take(10_505), c.cam.live, c.store.getSnapshot().camLive, c.clipStatus().videoReady]).toEqual([false, true, true, true, true])
+})
+
+test.each([['lit', 10_500, 1], ['half way up', 10_130, .5]])('T21, cut: with every point %s a take leaves none on in its own frame, and the light reference is the new picture', async (_, until, on) => {
+  const c = await beside(undefined, until)
+  c.at(until)
+  expect([...c.shown(), ...c.slots().map((o) => o.on)]).toEqual(Array(5).fill(expect.closeTo(on, 1)))
+  const { ref } = c.cam
+  c.pass.mockClear()
+  expect(c.take(until)).toBe(true)
+  expect(c.shown()).toEqual([0, 0])
+  expect(c.slots()).toEqual(Array(3).fill({ on: 0, dir: 0, want: false, seen: 0, last: -Infinity }))
+  expect(c.pass.mock.calls).toEqual([[{ uCam: c.cam.tex, uRef: ref, uK: expect.closeTo(1, 3) }]])
+  expect(c.cam.ref).not.toBe(ref)
+  c.at(until + 16)
+  expect(c.slots().map((o) => o.on)).toEqual([0, 0, 0])
+})
+
+test.each<[string, boolean, [number, number]?]>([
+  ['the texture on air', false], ['the texture on air, at another size', false, [1280, 720]],
+  ['the spare one beside a pinned pair', true], ['the spare one, at another size', true, [1280, 720]],
+])('T22, GL error: a take into %s that fails changes nothing: the old source goes on, or the next try lands', async (_, pinned, size) => {
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const breaks: Record<string, (c: Beside) => void> = {
+    'GL refuses the upload': (c) => { c.gpu.refuse = 'picture' },
+    'the grab has no geometry': (c) => c.fail('geometry'),
+    'the regrab throws': (c) => c.fail('constructor'),
+    'the element has no picture': (c) => { c.a.shown = false },
+  }
+  for (const [why, fail] of Object.entries(breaks)) for (const again of [false, true]) {
+    const c = await beside(size)
+    if (!pinned) c.frame(10_505) // a picture beside the pinned pair, at both hosts
+    c.frame(10_510, c.a)
+    c.at(10_512)
+    c.holdAir() // the clip is lost, a take waits: the picture must stay held through a failed one
+    c.at(10_900)
+    const before = c.seen()
+    expect([c.paired.tex === c.cam.tex, before.status.rawAgeMs < 20]).toEqual([pinned, true])
+    log.mockClear()
+    c.gpu.aim = {}
+    fail(c)
+    expect([c.take(10_900), c.seen(), log.mock.calls.length], why).toEqual([false, before, 1])
+    expect([c.gpu.aim === c.paired.tex, Math.max(...c.frames.map((f) => f.closes))], why).toEqual([false, 1]) // a pinned picture is not even tried
+    c.fail('none')
+    c.a.shown = true
+    if (again) {
+      expect([c.take(10_916), c.cam.tex, c.cam.w], why).toMatchObject([true, { id: c.a.picture }, size?.[0] ?? 640])
+      continue
+    }
+    if (pinned) c.frame(10_920) // it is back after all
+    c.hosts[0].reply(undefined, .4)
+    c.at(10_921)
+    expect([c.clipStatus(), c.cam.stats], why).toMatchObject([{ videoReady: true, maskReady: true, generation: before.status.generation, take: -1 }, { area: .4 }])
+  }
+})
+
+test('T22, GL error: a lost context makes no take; the tick takes the picture away (D7), and after the restore it comes back whole', async () => {
+  const c = await beside()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  c.demandPair(false) // no cutout: every picture is checked
+  c.frame(10_510, c.a)
+  c.at(10_512)
+  const before = c.seen(), state = () => [c.clipStatus().videoReady, c.cam.w, log.mock.calls.length]
+  c.gpu.lost = true
+  c.gpu.errors.push(37442) // CONTEXT_LOST_WEBGL, read once
+  expect([c.take(10_512), c.seen()]).toEqual([false, before])
+  c.frame(10_520)
+  c.at(10_521)
+  expect(state()).toEqual([false, 0, 1])
+  c.gpu.lost = false
+  c.frame(10_550)
+  c.frame(10_551, c.a)
+  c.at(10_552)
+  expect([...state(), c.take(10_552)]).toEqual([true, 640, 1, true])
+})
+
+test.each<[string, (c: Beside) => void]>([
+  ['a worker refuses the frame', (c) => { vi.spyOn(c.hosts[0], 'postMessage').mockImplementationOnce(() => { throw new DOMException('', 'DataCloneError') }) }],
+  ['GL refuses the points', (c) => { c.gpu.refuse = 'points' }],
+])('T22, GL error after the commit: %s: the take stands, the picture goes by the next tick (D7) and comes back whole', async (_, fail) => {
+  const c = await beside()
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  c.demandPair(false)
+  c.frame(10_510, c.a)
+  c.at(10_512)
+  fail(c)
+  expect(c.take(10_512)).toBe(true)
+  c.at(10_528)
+  const { generation, take, videoReady } = c.clipStatus()
+  expect([take === generation, videoReady, c.cam.w, c.gate.last, log.mock.calls.length]).toEqual([true, false, 0, 10.512, 1])
+  expect([c.open(), Math.max(...c.frames.map((f) => f.closes))]).toEqual([0, 1])
+  c.frame(10_540, c.a)
+  c.at(10_541)
+  expect([c.clipStatus().videoReady, c.cam.tex]).toMatchObject([true, { id: c.a.picture }])
+})
+
+test('T24, old error: errors from before a take do not refuse it; its own does', async () => {
+  const c = await beside()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.frame(10_510, c.a)
+  c.at(10_512)
+  const before = c.seen()
+  c.gpu.errors.push(1280, 1281)
+  c.gpu.refuse = 'picture'
+  expect([c.take(10_512), c.seen()]).toEqual([false, before]) // the control
+  c.gpu.errors.push(1280, 1281)
+  expect([c.take(10_512), c.cam.tex, c.gpu.errors]).toMatchObject([true, { id: c.a.picture }, []])
+})
+
+test('air: a source that is not open, or has no picture to show, changes nothing and asks for no device', async () => {
+  const c = await beside()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const made = c.frames.length
+  const refused = (key: string, cold = true) => {
+    const before = c.seen()
+    for (const light of [{ t: 10.6, gate: c.gate }, ...(cold ? [undefined] : [])]) expect([c.air(key, VIEW, light), c.seen()], key).toEqual([false, before])
+  }
+  refused('never opened')
+  c.tracks[0].mute(true)
+  refused('a', false)
+  c.tracks[0].mute(false)
+  idle(c, 10_516, 10_800)
+  refused('a', false) // no picture for 0.25 s
+  c.frame(10_810, c.a)
+  c.tracks[0].onended()
+  refused('a')
+  c.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotReadableError'))
+  await c.openSource(B)
+  refused('b')
+  const answer = slow(c)
+  const late = c.openSource(B)
+  refused('b') // it still opens
+  c.quiet()
+  await answer()
+  expect([await late, c.sourceStatus('b')!.state]).toEqual(['b', 'stalled'])
+  refused('b', false) // no picture yet
+  expect(c.frames.length).toBe(made)
+  expect([c.air('b', VIEW), c.cam.live, c.cam.w]).toEqual([true, true, 0]) // cold it may: a pick airs a source before its first picture
+})
+
+test('air without the light gate is a cold change: no grab, an empty air until the next picture, and no take', async () => {
+  const c = await beside()
+  c.frame(10_505) // the clip's: at both hosts
+  c.at(10_506)
+  const { status, hosts } = c.seen(), made = c.frames.length, points = c.slots()
+  expect(c.air('a', VIEW)).toBe(true)
+  expect([c.frames.length, c.cam.live, c.cam.w, c.gate.last]).toEqual([made, true, 0, 9])
+  expect(c.clipStatus()).toMatchObject({ videoReady: false, generation: status.generation + 1, take: -1 })
+  c.frame(10_520, c.a)
+  c.points() // the clip's, on the camera's first picture
+  expect(c.slots()).toEqual(points)
+  c.at(10_521)
+  expect([c.cam.tex, c.cam.xf[0] < 0, c.hosts.length]).toMatchObject([{ id: c.a.picture }, true, hosts])
+
+  c.frame(10_530)
+  expect(c.air('file', { ...VIEW, mirror: false }, { t: 10.53, gate: c.gate })).toBe(true) // back, warm
+  expect([c.clipStatus().take, c.cam.tex, c.cam.xf[0] > 0]).toMatchObject([status.generation + 2, { id: c.video.picture }, true])
+  c.closeSource('file')
+  expect(c.clipStatus().take).toBe(-1)
 })
