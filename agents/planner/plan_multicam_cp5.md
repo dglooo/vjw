@@ -30,7 +30,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Commands.** Targeted Vitest, the done-check, then `cd web && node scripts/overlay-runner.mjs smoke` → exit 0.
 - **Out of scope.** The angle rows, keys. **Depends on:** S4.4.
 
-### S5.2 [ ] `ui/Angles.tsx`: the angle list appears
+### S5.2 [x] `ui/Angles.tsx`: the angle list appears
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/ui/Angles.tsx` (new) · `web/src/ui/Overlay.tsx` (one mount line after the camera error line :316–320).
 - **Behaviour.** Heading `Ракурсы`. One row per angle, at most 4:

@@ -133,3 +133,7 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | From S5.1 | S5.3 | `takeStep` is wired with `f.sync`. Only the key codes and MIDI remain: `takeAngle(i)`, `takeMain()`. |
 | From S5.1 | S5.4 | Boot through `setAngle` / `setSource`; runners that call `selectCamera()` directly still work. `scratchpad/multicam-s51/check.mjs` can start the runner. Cover reload and Start with two cameras, and beat and bar takes through the app: only unit tests hold them today. |
 | From S5.1 | S6 validation | `startCamera()` has no caller in the app: delete it with its tests or say why it stays. |
+| From S5.2 | S5.3 | `web/src/ui/Angles.tsx` joins the step's files: add the keys U, I, O, J to the title of «В эфир» and K to the title of «Основной». S5.2 left them out because the keys did not work yet. |
+| From S5.2 | S5.4 | Controls are found by name, for example `В эфир · ракурс 2`. Two `input[type=file][accept="video/*"]` exist: use the `filechooser` event. The bar fades after 2.5 s: send a `mousemove` every second. `--use-fake-device-for-media-stream=device-count=3` gives several cameras. `scratchpad/multicam-s52/check.mjs` covers reload with two cameras and a bar take. |
+| From S5.2 | S6.2 | At 1280 × 720 four rows leave about 150 px in the right column. A waiting view edit on the row on air still reads «В эфире»: give it its own label. |
+| From S5.2 | user try | The old picker edits angle 1 only, also while angle 2 is on air. Change it only if the user stumbles on it. After a camera is plugged in again its row must be switched off and on. |
