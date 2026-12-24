@@ -30,6 +30,9 @@ void main() {
   vec2 d = len > .001 ? axis / len : vec2(1.,0.);
   channel = int(current.y);
   float r = max(.34, res.y * (channel > 1 ? .00135 : .00352) * current.x * current.x);
+  if (channel == 4) r = max(.40, res.y * (.00016 + .00311 * current.x * current.x));
+  if (channel == 5) r = max(1., res.y * .078 * current.x);
+  if (channel == 6) r = max(.46, res.y * (.00026 + .00087 * current.x));
   rod = vec3(len, r, current.x);
   p = vec2((gl_VertexID & 1)==0 ? -r-1. : len+r+1., (gl_VertexID & 2)==0 ? -r-1. : r+1.);
   vec2 pos = a + mat2(d, vec2(-d.y, d.x)) * p;
@@ -45,6 +48,21 @@ out vec4 color;
 void main() {
   float dist = length(p - vec2(clamp(p.x, 0., rod.x), 0.));
   float c = clamp(rod.y + .67 - dist, 0., 1.) * rod.z;
+  if (channel == 4) {
+    // Independent ionised channel and hairline core under the MAX blend.
+    float hot = clamp(.66 + min(.68,rod.y*.21) - dist, 0., 1.);
+    color = vec4(c, hot*rod.z, 0., 0.);
+    return;
+  }
+  if (channel == 5) {
+    float d = dist/rod.y;
+    color = vec4(0., 0., clamp(.69+.046*rod.y-dist,0.,1.), rod.z*max(0.,1.-d)/(1.+19.*d*d));
+    return;
+  }
+  if (channel == 6) {
+    color = vec4(0., 0., 2.16*c, 0.);
+    return;
+  }
   if (channel < 2) c *= 1. + .42 * (1. - smoothstep(.1, .72, rod.z));
   if (channel == 1) c *= 1. - .43 * smoothstep(.12, 1., dist/max(1.,rod.y));
   color = vec4(channel == 0 ? c : 0., channel == 1 ? c : 0.,
@@ -68,6 +86,7 @@ export const atletikaDj: NativeDef = {
     { name: 'rate', label: 'Скорость раскрытия', type: 'float', min: .5, max: 2, default: 1 },
     { ...weakHold, label: 'Слабых долей до спада', bindable: false },
     ...Object.entries(rhythm).map(([name, label]) => ({ name, label, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
+    { name: 'tesla', label: 'Разряд Теслы', type: 'bool', bindable: false, default: false },
   ],
   create(gl, size) {
     const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS)
@@ -113,7 +132,7 @@ export const atletikaDj: NativeDef = {
         const w = f.width, h = f.height
         clock += f.dt * (.63 + .68 * +v.bass + .32 * +v.hats)
         voltage += f.dt * +v.speed * (.74 + hit.snap * .64 + .26 * +v.bass)
-        const data = strikes(voltage, w / h, layout, +v.hats, !!xf)
+        const data = strikes(voltage, w / h, layout, +v.hats, !!xf, !!v.tesla)
         const before = glState(gl, state)
         try {
           gl.activeTexture(gl.TEXTURE0)
@@ -137,6 +156,7 @@ export const atletikaDj: NativeDef = {
           draw({
             uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
             uPlasma: v.plasma, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
+            uTesla: v.tesla, uVoltage: voltage,
             uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: field.attachments[0], uNoise: noise,
             uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],
           })

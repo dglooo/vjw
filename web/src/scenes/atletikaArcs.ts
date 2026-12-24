@@ -6,6 +6,24 @@ const crowns = [80, 164, 277, 375, 558, 611, 737, 868]
 const gaps = [155, 221, 364, 487, 563, 697, 807]
 const feet = [141, 233, 357, 504, 545, 705, 810]
 
+// Tesla channels 4 and 5 each light two components of the same RGBA field.
+const wire = 4, terminal = 5, hair = 6
+// Height at the centre and flank of each crossing, then stagger and current.
+const canopy = [
+  [.033, .28, -.043, .86], [.17, .29, .085, 1.07],
+  [.245, .51, -.082, .78], [.384, .43, .05, .65],
+]
+// Start and end of one conducting edge per glyph in the 940 × 224 print.
+const conductors = [
+  [109, 0, 149, 224], [171, 49, 171, 224], [267, 0, 249, 162], [370, 0, 370, 224],
+  [545, 49, 545, 224], [620, 111, 654, 0], [771, 107, 802, 224], [896, 0, 936, 224],
+]
+// Facing edges and the height where the gap closes, e.g. the middle of Е.
+const jumps = [
+  [132, 171, 130], [213, 255, 110], [359, 370, 158], [463, 504, 106],
+  [545, 583, 136], [692, 703, 85], [782, 820, 150],
+]
+
 // xy → xy, current and field channel. All the cold arcs, hot welds and
 // ballistic spatter share one instanced draw. No per-point objects.
 export function djArcs() {
@@ -17,7 +35,7 @@ export function djArcs() {
   const signed = () => 2 * rand() - 1
 
   function stroke(ax: number, ay: number, bx: number, by: number, n: number, power: number,
-    channel: number, rough: number, reach: number, taper: number) {
+    channel: number, rough: number, reach: number, taper: number, bend = 0) {
     const base = cursor, end = base + 6 * n
     data[base] = ax
     data[base + 1] = ay
@@ -29,6 +47,7 @@ export function djArcs() {
         const f = .5 + .12 * signed(), a = i - step, b = i + step
         data[i] = data[a] * (1 - f) + data[b] * f + signed() * amp / aspect
         data[i + 1] = data[a + 1] * (1 - f) + data[b + 1] * f + signed() * amp
+        if (bend && step === n * 3) data[i + 1] += bend
       }
       amp *= .57
     }
@@ -37,7 +56,7 @@ export function djArcs() {
       data[i + 2] = data[i + 6]
       data[i + 3] = data[i + 7]
       const lit = Math.min(1, Math.max(0, (reach - t) * n))
-      data[i + 4] = power * (1 - taper * t) * (.93 + .18 * rand()) * lit
+      data[i + 4] = channel === terminal ? power : power * (1 - taper * t) * (.93 + .18 * rand()) * lit
       data[i + 5] = channel
     }
     cursor = end
@@ -59,13 +78,16 @@ export function djArcs() {
       const u = dx * a - dy * b / aspect, v = dy * a + dx * b * aspect
       const k = n / 4, age = (reach - i / n) / d
       const weight = power * (long ? .93 : .49 + .25 * rand()) * (1 - (depth ? .48 : .12) * i / n)
-      const hue = !depth && (j === 1 || rand() < .22) ? 1 - channel : channel
+      let hue = channel
+      if (channel < 2 && !depth && (j === 1 || rand() < .22)) hue = 1 - channel
+      // Draw the same random numbers as the canopy sways across the length limit.
+      if (channel >= wire && k <= 16 && rand() < (k === 2 ? .14 : .36) && (u * aspect) ** 2 + v * v < .0049) hue = hair
       const from = stroke(x, y, x + u, y + v, k, weight, hue, .17 + .013 * depth, age, long ? .72 : .85)
       if (k >= 8) split(from, k, u, v, depth + 1, weight, hue, age)
     }
   }
 
-  return (time: number, screen: number, layout: ReturnType<typeof djType>, hats: number, live: boolean) => {
+  return (time: number, screen: number, layout: ReturnType<typeof djType>, hats: number, live: boolean, tesla = false) => {
     aspect = screen
     cursor = 0
     const [top, silver, red, low] = layout.rows
@@ -74,7 +96,7 @@ export function djArcs() {
 
     // Phase the channels separately. A leader reaches its destination in
     // 60 ms. Keep the last path as a decaying trace through the hand-off.
-    function bolt(ax: number, ay: number, bx: number, by: number, power: number, n: number, channel = 0) {
+    function bolt(ax: number, ay: number, bx: number, by: number, power: number, n: number, channel = 0, bend = 0) {
       const period = .215 + (lane * 7 % 11) * .014
       const t = time / period + lane * .618034
       const cycle = Math.floor(t), age = period * (t - cycle), fade = age / .085
@@ -84,9 +106,56 @@ export function djArcs() {
         const gain = past ? 1 - fade * fade * (3 - 2 * fade) : 1
         const w = power * gain * (.89 + .23 * rand())
         const reach = past ? 3 : age / .061
-        const base = stroke(ax, ay, bx, by, n, w, channel, .123, reach, .19)
+        const rough = channel === wire ? (n === 128 ? .084 : n === 16 ? .21 : .101) : .123
+        const base = stroke(ax, ay, bx, by, n, w, channel, rough, reach, channel === hair ? .83 : .19, bend)
         split(base, n, bx - ax, by - ay, 0, w, channel, reach)
       }
+    }
+
+    if (tesla) {
+      // Even with every tail present, 2 * (12*876 + 11*176 + 8*60 + 71*20) + 23 fits.
+      for (const side of [-1, 1]) {
+        const X = (u: number) => .5 + side * u
+        const outer = x(side < 0 ? crowns[0] : crowns[7])
+        const next = x(side < 0 ? crowns[1] : crowns[6])
+        const inner = x(side < 0 ? crowns[2] : crowns[5])
+        // Short Circuit's braided bridge. Both halves share the moving apex.
+        for (const [height, flank, cross, power] of canopy) {
+          const apex = top * (height + .021 * Math.sin(time * 2.7 + height * 20))
+          const knee = top * (flank + side * cross + .038 * Math.sin(time * 3.1 + flank * 32 + side))
+          bolt(.5, apex, outer, top, power, 128, wire, knee - .5 * (apex + top))
+        }
+        bolt(X(.32 + .065 * side), -.026, next, top, 1.05, 128, wire)
+        bolt(X(.52), top * (.38 + side * .13), live ? X(.012) : inner, live ? top * .66 : top, .78, 128, wire)
+        bolt(X(.52), top * .72, outer, top, .78, 64, wire)
+        bolt(X(.175), -.02, inner, top, .67, 64, wire)
+      }
+
+      for (let i = 0; i < crowns.length; i++) {
+        const px = x(crowns[i])
+        const phase = 5.3 * time - 1.49 * i
+        const hot = (i === 0 || i === 7 ? 1.09 : .7) + .17 * Math.cos(phase)
+        stroke(px, top, px, top, 1, hot, terminal, 0, 1, 0)
+        // Streamers stay attached to the terminal. Hats spread the blue tips.
+        for (let j = 0; j < 8; j++) {
+          const a = j * 2.4 + i * 1.7 + .39 * Math.sin(phase + j)
+          const white = j % 3 === 0
+          const r = hot * (white ? .034 : (.047 + .032 * hats) * (1 + .43 * Math.cos(phase + j)))
+          bolt(px, top, px + r * Math.cos(a) / aspect, top + r * Math.sin(a), white ? .66 : .54, 16, white ? hair : wire)
+        }
+        const [a, b, c, d] = conductors[i]
+        const y = top + silver * d / 224
+        bolt(x(a), top + silver * b / 224, x(c), y, .59 + .13 * Math.cos(phase), 32, wire)
+        stroke(x(c), y, x(c), y, 1, .46, terminal, 0, 1, 0)
+        if (i === 7) break
+        bolt(px, top, x(crowns[i + 1]), top, .74, 64, wire, -.087 * silver)
+        // Jump across the real gaps in the lower half of the steel.
+        const [from, to, height] = jumps[i]
+        const h = top + silver * height / 224, drift = silver * .047 * Math.sin(phase)
+        bolt(x(from), h + drift, x(to), h - drift, .65, 16, wire)
+        stroke(x(to), h - drift, x(to), h - drift, 1, .38, terminal, 0, 1, 0)
+      }
+      return data.subarray(0, cursor)
     }
 
     // Hot fragments accelerate downwards. Short incandescent strokes at
