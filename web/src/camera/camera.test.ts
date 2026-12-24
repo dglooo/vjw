@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import type { Angle } from './angles'
 import { cameraConstraints } from './camera'
 
 vi.mock('../gl/engine', () => ({}))
@@ -30,7 +31,10 @@ afterEach(() => {
 // Drive the actual callback → worker → tick path. A texture records the decoded ID it contains.
 // `source`: the <video>'s frames. Chrome scales a camera track by its display size only: `visible` keeps the camera's pixels.
 const SOURCE = { visible: [640, 360], display: [640, 360], rotation: 0 }
-async function rig(source = SOURCE) {
+// `saved`: a page that has just loaded, with that in its storage: nothing is picked, no mask is wanted.
+async function rig(source = SOURCE, saved?: Map<string, string>) {
+  const loaded = !!saved
+  saved ??= new Map()
   vi.resetModules()
   let now = 0, decoded = 0, open = 0
   let fault: 'none' | 'geometry' | 'constructor' = 'none' // what throws in the next grabs
@@ -173,7 +177,6 @@ async function rig(source = SOURCE) {
     tracks.push(t)
     return { getTracks: () => [t], getVideoTracks: () => [t] }
   })
-  const saved = new Map<string, string>()
   vi.stubGlobal('VideoFrame', Frame)
   vi.stubGlobal('location', { search: '' })
   vi.stubGlobal('document', { createElement: () => videos[videos.push(new Video()) - 1], body: { appendChild: (v: Video) => v } })
@@ -181,17 +184,20 @@ async function rig(source = SOURCE) {
   vi.stubGlobal('navigator', { mediaDevices: { addEventListener: vi.fn(), enumerateDevices: async () => ['a', 'b'].map((id) => ({ kind: 'videoinput', deviceId: id, label: id })), getUserMedia } })
   vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v), removeItem: (k: string) => saved.delete(k) })
   const c = await import('./camera')
+  const angles = await import('./angles')
   const users = await import('./users')
   const { store } = await import('../store')
   const reset = async () => {
     await c.selectCamera(new File([], 'stub.mp4'))
     c.demandPair(true)
   }
-  users.use(true)
-  await reset()
-  c.camAlign.on = false
-  c.tick(now)
-  hosts[0].ready()
+  if (!loaded) {
+    users.use(true)
+    await reset()
+    c.camAlign.on = false
+    c.tick(now)
+    hosts[0].ready()
+  }
   const frame = (ms: number, v: unknown = videos[0]) => {
     now = ms
     decoded++
@@ -202,7 +208,7 @@ async function rig(source = SOURCE) {
     ...c, module: c, hosts, gl, gpu, pass, reset, frame, open: () => open, at: (ms: number) => c.tick(now = ms),
     users, video: videos[0], frames, received, uploaded, fail: (what: typeof fault) => { fault = what },
     quiet: () => { prompt = false },
-    videos, tracks, getUserMedia, saved, store,
+    videos, tracks, getUserMedia, saved, store, angles,
   }
 }
 
@@ -1066,4 +1072,199 @@ test('crop: with no host ready a cropped view uploads its cut frames, a whole on
   await c.selectCamera(new File([], 'next.mp4'))
   c.frame(4)
   expect(c.frames.length).toBe(4) // the element needs no frame
+})
+
+// S5.1 (plan_multicam_cp5): the angle list on the real sources.
+const device = (id: string) => ({ kind: 'device', id, label: id }) as const
+const CLIP = { kind: 'file', name: 'clip.mp4' } as const, file = (name = 'clip.mp4') => new File([], name)
+const LIST = 'vjw.camAngles.v1'
+/** A page that has just loaded with `saved` in its storage. `on()`: the cameras whose light is on. `tick()`: a frame of the app. */
+async function page(saved = new Map<string, string>()) {
+  const c = await rig(SOURCE, saved), gate = { last: -Infinity }
+  let now = 0
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.camStat.path = 'frame'
+  return {
+    ...c,
+    on: () => c.tracks.filter((t) => t.live).map((t) => t.id),
+    asked: () => c.getUserMedia.mock.calls.map(([q]) => q.video.deviceId.exact),
+    state: () => c.store.getSnapshot(),
+    tick: () => { c.at(now += 16); c.angles.takeStep(now / 1000, gate, { bpm: 0, beat: 0, bar: 0, confidence: 0 }, () => true) },
+    shoot: (key: string) => c.frame(now += 16, c.sourceVideo(key)),
+  }
+}
+type Page = Awaited<ReturnType<typeof page>>
+const angle = (source: Angle['source'], p: Partial<Angle> = {}): Angle => ({ name: '', source, enabled: true, crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true, ...p })
+const stored = (angles: Angle[], main = 0) => new Map([[LIST, JSON.stringify({ v: 1, angles, main, timing: 'now' })]])
+
+/** An operator with one camera at a time: what the page shows, stores and has on after every act, and before a camera answers.
+ *  `panel`: the picks as the camera panel makes them now, through the angle list; else as it made them before the list. */
+async function oneCamera(panel: boolean) {
+  const saved = new Map<string, string>(), log: object[] = []
+  let c!: Page
+  const see = (what: string) => {
+    const { camera, camLive, camVideo, camError, camFail } = c.state()
+    log.push({ what, camera, camLive, camVideo, camError, camFail, saved: saved.get('vjw.camera'), on: c.on(), asked: c.getUserMedia.mock.calls.map(([q]) => q),
+      picture: [c.cam.w, c.uploaded.length, c.cam.xf[0] < 0], video: c.sourceVideo('a') ?? c.sourceVideo('b') ?? c.sourceVideo('file') ? c.videos.indexOf(c.video) : null, players: c.videos.length })
+  }
+  const act = async (what: string, does: () => unknown) => {
+    does()
+    see(`${what}: at once`)
+    await settle()
+    c.tick()
+    see(what)
+    const key = ['a', 'b', 'file'].find((k) => c.sourceStatus(k)?.starve === Infinity)
+    if (!key) return
+    c.shoot(key)
+    c.tick()
+    see(`${what}: its picture`)
+  }
+  const load = async () => { c = await page(saved) }
+  const pick = (id: string) => panel ? c.angles.setAngle(0, { source: device(id), enabled: true }) : void c.selectCamera(id)
+  const clip = () => void (panel ? c.angles.setSource(0, CLIP, file()) : c.selectCamera(file()))
+  const off = () => panel ? c.angles.allOff() : void c.selectCamera('off')
+  const start = () => void (panel ? c.angles.startAngles() : c.startCamera())
+  const refuse = (name: string) => c.getUserMedia.mockRejectedValueOnce(new DOMException('', name))
+
+  await load()
+  await act('Start, nothing saved', start)
+  await act('a refused first pick', () => (refuse('NotAllowedError'), pick('a')))
+  await act('a', () => pick('a'))
+  await act('b', () => pick('b'))
+  const late = slow(c)
+  await act('a, slow', () => pick('a'))
+  await act('b before a answers', () => pick('b'))
+  await act('a answers late', late)
+  await act('a, refused', () => (refuse('NotReadableError'), pick('a')))
+  await load()
+  await act('reload, Start', start)
+  await act('unplugged', () => c.tracks.at(-1)!.onended())
+  await act('its late event', () => c.tracks.at(-1)!.onended())
+  await act('plugged in, picked again', () => pick('b'))
+  await act('a clip', clip)
+  await act('Start again', start)
+  await act('the clip breaks', () => c.video.onerror!())
+  await act('a clip once more', clip)
+  await load()
+  await act('reload after a clip, Start', start)
+  await act('a clip on air', clip)
+  await act('Off', off)
+  await act('b after Off', () => pick('b'))
+  const slower = slow(c)
+  await act('a, slow again', () => pick('a'))
+  await act('Off before a answers', off)
+  await act('a answers after Off', slower)
+  await load()
+  await act('reload after Off, Start', start)
+  await act('b', () => pick('b'))
+  await load()
+  await act('a before Start', () => pick('a'))
+  await act('Start after a pick', start)
+  await load()
+  await act('reload, Start, a is gone', () => (refuse('OverconstrainedError'), start()))
+  await act('b in its place', () => pick('b'))
+  return log
+}
+
+test('one camera, through the angle list: at every step the operator sees, stores and has on what they did before it', async () => {
+  const before = await oneCamera(false)
+  expect(before.length).toBeGreaterThan(50)
+  expect(await oneCamera(true)).toEqual(before)
+})
+
+test('T28c, open accounting: Start asks once for each enabled camera, never for one that is off, and airs main alone', async () => {
+  const c = await page(stored([angle(device('a')), angle(device('a'), { mirror: false }), angle(device('c'), { enabled: false }), angle(device('b'))], 3))
+  const answers = [slow(c)]
+  const start = c.angles.startAngles()
+  expect([c.state().camera, c.state().camAir, c.state().angles.map((a) => a.state)]).toEqual([{ kind: 'device', id: 'b' }, 3, ['opening', 'opening', 'off', 'opening']])
+  await settle()
+  expect([c.asked(), c.on(), c.cam.live, c.cam.xf[0]]).toEqual([['a', 'b'], ['b'], true, 0]) // main airs as soon as it is open, whatever the others do
+  await answers[0]()
+  await start
+  c.shoot('b')
+  c.tick()
+  expect([c.asked(), c.on(), c.cam.xf[0] < 0, c.state().camAir]).toEqual([['a', 'b'], ['b', 'a'], true, 3])
+
+  // the camera that is off: no choice, name, main, press or lost main opens it; its button does
+  await c.angles.setSource(2, device('d'))
+  c.angles.setAngle(2, { name: 'Зал' })
+  c.angles.takeAngle(2)
+  c.tick()
+  c.angles.setMain(2)
+  c.tracks[1].onended()
+  c.tick()
+  await settle()
+  expect([c.asked(), c.sourceStatus('c'), c.sourceStatus('d')]).toEqual([['a', 'b'], null, null])
+  c.angles.setAngle(2, { enabled: true })
+  await settle()
+  expect(c.asked()).toEqual(['a', 'b', 'd'])
+})
+
+test('T28c, open accounting: a main that does not open leaves the air empty, whatever else is open', async () => {
+  const c = await page(stored([angle(device('a')), angle(device('b'))]))
+  c.getUserMedia.mockRejectedValueOnce(new DOMException('', 'OverconstrainedError'))
+  await c.angles.startAngles()
+  for (let i = 0; i < 99; i++) c.tick()
+  expect([c.on(), c.cam.live, c.state().camera, c.state().camAir, c.state().camFail]).toEqual([['b'], false, null, -1, 'OverconstrainedError'])
+  c.shoot('b')
+  c.tick()
+  expect(c.state().angles.map(({ state, fail }) => [state, fail])).toEqual([['failed', 'OverconstrainedError'], ['warm', null]])
+  c.angles.takeAngle(1)
+  c.tick()
+  expect([c.cam.live, c.state().camAir]).toEqual([true, 1])
+})
+
+test('T28c, open accounting: Off stops every track, one that is still opening too, and nothing comes back, also after a reload', async () => {
+  const saved = stored([angle(device('a')), angle(device('b'))])
+  let c = await page(saved)
+  await c.angles.startAngles()
+  c.shoot('a')
+  c.shoot('b')
+  c.angles.takeAngle(1)
+  c.tick()
+  c.tracks[1].onended() // the one on air is lost, its failover is due
+  const late = slow(c)
+  c.angles.setAngle(2, { source: device('c'), enabled: true })
+  c.angles.allOff()
+  await late()
+  for (let i = 0; i < 99; i++) c.tick()
+  expect([c.on(), c.cam.live, ['a', 'b', 'c'].map((k) => c.sourceStatus(k)), saved.has('vjw.camera')]).toEqual([[], false, [null, null, null], false])
+  expect([c.state().camera, c.state().camAir, c.state().camPending, c.state().angles.map((a) => a.state)]).toEqual([null, -1, null, ['off', 'off', 'off']])
+  c = await page(saved)
+  await c.angles.startAngles()
+  expect([c.asked(), c.state().angles.map((a) => a.enabled)]).toEqual([[], [false, false, false]])
+})
+
+test('setSource: a new camera for the angle on air takes the old one off at once, also when another angle keeps it open; refused, it leaves the air empty', async () => {
+  const c = await page(stored([angle(device('a')), angle(device('a'), { mirror: false })]))
+  await c.angles.startAngles()
+  c.getUserMedia.mockRejectedValueOnce(new DOMException('', 'NotReadableError'))
+  const done = c.angles.setSource(0, device('b'))
+  expect([c.on(), c.cam.live, c.state().camAir, c.state().camera]).toEqual([['a'], false, 0, { kind: 'device', id: 'b' }])
+  await done
+  c.tick()
+  expect([c.on(), c.cam.live, c.state().camAir, c.state().camera, c.state().camFail]).toEqual([['a'], false, -1, null, 'NotReadableError'])
+})
+
+test('setSource: the last of two picks wins, and no source stays open without an angle', async () => {
+  const c = await page()
+  const NEXT = { ...CLIP, name: 'next.mp4' }
+  for (const [first, last, opens] of [
+    [device('a'), device('b'), 2], [device('b'), CLIP, 1], [CLIP, device('a'), 1], [CLIP, NEXT, 0], [device('a'), device('a'), 1], [device('b'), null, 1],
+  ] as const) {
+    c.angles.allOff()
+    c.angles.setAngle(0, { source: null, enabled: true })
+    const late = first.kind === 'device' ? slow(c) : settle, asked = c.asked().length
+    const done = [first, last].map((ref) => c.angles.setSource(0, ref, ref?.kind === 'file' ? file(ref.name) : undefined))
+    await settle()
+    await late()
+    await Promise.all(done)
+    const key = last && (last.kind === 'device' ? last.id : 'file')
+    expect(['a', 'b', 'file'].filter((k) => c.sourceStatus(k))).toEqual(key ? [key] : [])
+    expect([c.on(), c.cam.live, c.state().angles[0].source, c.state().camFail]).toEqual([last?.kind === 'device' ? [last.id] : [], !!last, last, null])
+    expect(c.asked().length - asked).toBe(opens)
+    c.tick()
+    expect(c.state().camera).toEqual(last && (last.kind === 'device' ? { kind: 'device', id: last.id } : last))
+  }
 })

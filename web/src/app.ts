@@ -18,7 +18,8 @@ import { createStyle, styleIn, type StyleOut } from './audio/style'
 import { type Hit } from './audio/drums'
 import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
-import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, startCamera, tick as camTick } from './camera/camera'
+import { startAngles, takeStep } from './camera/angles'
+import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, tick as camTick } from './camera/camera'
 import { camOverlayFrame, camOverlayStatus, checkPicture, setCamOverlay } from './camera/overlay'
 import { fill } from './camera/points'
 import { presence } from './camera/smooth'
@@ -32,7 +33,7 @@ import { catalog, transitions } from './fx/catalog'
 import { caps, renderer } from './gl/caps'
 import { gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
 import { builds, cuePresetGuard, flashOnsets, gpu, live, manualDrop, panel, prepare, warm } from './gl/live'
-import { postFor } from './gl/post'
+import { admitTake, postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
 import { createProgram } from './program'
@@ -205,7 +206,7 @@ if (lost)
 // the user scenes one at a time, each in flight while it compiles (C16: a loss names at most one). The start after a
 // loss skips it. plan_camera S1.4 (decision 7): the saved camera reopens at the same moment.
 const warmUp = () => {
-  void startCamera()
+  void startAngles()
   if (lost) return
   void loaded
     .then(async () => {
@@ -565,7 +566,8 @@ const reactFrame: Step = (t, gate) => {
   const analyser = reactTick(rx, t, { editing: editor || shader, analyser: settings.get().analyser }, gate)
   if (analyser) settings.patch({ analyser })
 }
-const keys: Step[] = [reactFrame, (t, gate) => camOverlayFrame(t, gate, hideOverlay())]
+const keys: Step[] = [reactFrame, (t, gate) => camOverlayFrame(t, gate, hideOverlay()),
+  (t, gate) => takeStep(t, gate, f.sync, () => admitTake(flashOnsets, t))] // this frame's grid: frame() sets f.sync before lightFrame
 let camNow = 0
 const camPoints = () => camTick(camNow, lightGate, checkPicture)
 if (DEBUG) Object.assign(window, { __src: src, __settings: settings, __flash: flashOnsets, __lightGate: lightGate, __reactions: rx, __transition: () => transition }) // ?debug: the live binding sources, settings, the flash budget's onsets, the light gate's record, the reactions' state and the fades' transition, for DevTools and browser checks

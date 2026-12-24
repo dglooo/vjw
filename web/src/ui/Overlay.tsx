@@ -2,7 +2,8 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 import { DEBUG, director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
-import { allowCameras, selectCamera, setCamPoints, setVideo } from '../camera/camera'
+import { allOff, setAngle, setSource } from '../camera/angles'
+import { allowCameras, setCamPoints, setVideo } from '../camera/camera'
 import { LOOKS, setCamLook, setCamOverlay } from '../camera/overlay'
 import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
@@ -303,7 +304,7 @@ export function Overlay() {
             {[{ id: 'off', label: 'Выключить' }, ...s.cameras].map((x) => {
               const on = x.id === 'off' ? !s.camera : s.camera?.kind === 'device' && s.camera.id === x.id
               return (
-                <button key={x.id} className="opt" aria-pressed={on} onClick={() => !on && void selectCamera(x.id)}>
+                <button key={x.id} className="opt" aria-pressed={on} onClick={() => !on && (x.id === 'off' ? allOff() : setAngle(0, { source: { kind: 'device', ...x }, enabled: true }))}>
                   <Icon name="check" />
                   {x.label}
                 </button>
@@ -356,7 +357,7 @@ export function Overlay() {
             onChange={(e) => {
               const f = e.target.files?.[0]
               e.target.value = '' // the same clip can be picked again
-              if (f) void selectCamera(f)
+              if (f) void setSource(0, { kind: 'file', name: f.name }, f)
             }}
           />
           <AllowClips />
