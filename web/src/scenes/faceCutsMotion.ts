@@ -10,11 +10,19 @@ export const faceCutsBind = {
 // flash-gated drum inputs can trip the shutters. Leave a rest after each four.
 export function faceCutsMotion() {
   let time = 0, age = 20, armed = 0, high = false, drum = false, edits = 0, rest = 0
+  let source: number | undefined, fresh = false
   const groups = Array.from({ length: 4 }, () => ({ at: -10, take: 0 }))
-  return (dt: number, bpm: number, cut: number, reply: number, build: number, drop: number, bass: number, face?: { on: number, want: boolean }) => {
+  return (dt: number, bpm: number, cut: number, reply: number, build: number, drop: number, bass: number,
+    face?: { on: number, want: boolean, last?: number }, generation?: number) => {
     dt = Math.max(0, Math.min(.08, dt))
     const beat = 60 / Math.min(200, Math.max(100, bpm || 150))
     time += dt
+    // A new camera source: read no face until its first lock, so the light and the portraits stay. `want` tells that
+    // lock from the old source's, whose `on` the light gate can hold at 1 for another .55 s.
+    if (source !== undefined && generation !== source) fresh = true
+    source = generation
+    if (face?.want && face.on === 1) fresh = false
+    if (fresh) face = undefined
     // Never start a portrait without a lock. A lost face closes a running join
     // with the points ramp, then cancels it so a return cannot reopen it halfway.
     age = face?.on === 0 ? 20 : age + dt
@@ -41,6 +49,9 @@ export function faceCutsMotion() {
     // On the second edit of each four, two windows briefly slide over their neighbours.
     const t = time - groups[1].at
     const overlap = smooth(t / .09) * (1 - smooth((t - .21) / .23))
-    return { groups, time, trigger, join, overlap }
+    // Dark without a lock. It moves with `on`, whose ramps the light gate starts, or steps up on a new source's first
+    // frame, together with the picture.
+    const light = face ? .08 + .92 * (face.last === -Infinity ? 0 : face.on) : 1
+    return { groups, time, trigger, join, overlap, light }
   }
 }
