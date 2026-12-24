@@ -98,3 +98,6 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | From S2.6 | S5.4 | `web/scripts/camera-frames-runner.mjs` waits for the English label "Edit camera frame"; the UI is Russian. Existing defect: fix the labels when that runner is needed. |
 | Gates | all | Run `npm test` alone, after lint, typecheck and build: in parallel with another coder it hits 20 s timeouts (T-A10 and audio tests). |
 | From S1.2 | S3.1 on | Rerun `node scripts/multicam-runner.mjs cropcolor` and its control (`--control --mutant noDisplaySize`) after every merge that touches `camera.ts` or `crop.ts`. The control needs the text `export function grabInit(` in `crop.ts`. A new row = one `ROWS` entry (`fixture`, `run`, `mutants`). |
+| From S3.1 | S3.2 | The P10 half of a device's `ended` is already in `acquire()`. `Src` has an extra `opening`; failure reasons live in the map `fails`. |
+| From S3.1 | S5.1 | Opening a new file replaces the old one under the key `file`; if the old file is on air, the air goes empty. Handle it in the list. |
+| Gates | all | In a worktree whose `node_modules` is a symlink, use `npx tsc -b --force`: the build-info cache is shared, so a plain `tsc -b` may skip files. |

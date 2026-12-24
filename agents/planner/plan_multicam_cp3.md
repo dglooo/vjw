@@ -4,7 +4,7 @@ Part of `agents/planner/plan_multicam.md`. Rules: `plan_multicam_rules.md` §1. 
 
 ## Steps
 
-### S3.1 [ ] Sources map; `selectCamera` rebuilt on it (MC1, N4)
+### S3.1 [x] Sources map; `selectCamera` rebuilt on it (MC1, N4)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal.** `camera.ts` can hold several open sources. One camera behaves as today.
 - **Files.** `web/src/camera/camera.ts` (`hiddenVideo` and `video` :660–667, `resetStream` :735–746, `arm` :753–769, `startCamera` :800–803, `selectCamera` :821–886) · `web/src/camera/crop.ts` (one type) · `web/src/camera/camera.test.ts` (rig :31–105: an optional second video stub).
