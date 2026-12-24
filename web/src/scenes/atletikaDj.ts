@@ -1,0 +1,156 @@
+// АТЛЕТИКА ЗВУКА · DJ / Плазма. Original VeeJay Wizard camera and type rig.
+import { bindFramebufferInfo, createTexture, setUniforms } from 'twgl.js'
+import { cam, clipStatus } from '../camera/camera'
+import * as users from '../camera/users'
+import { fullscreenProgram, program, renderTarget } from '../gl/engine'
+import { glState, PASS_LIST, restore } from '../gl/glstate'
+import type { NativeDef } from '../gl/scene'
+import { alterTurn } from './alterEgoMotion'
+import { djArcs } from './atletikaArcs'
+import { djCrop, djType } from './atletikaMotion'
+import { irisCoreBind, irisDischarge } from './irisCoreMotion'
+import { frameMusic, weakHold } from './musicTail'
+import { headline, printPoster } from './negativeLettering'
+import fs from './atletikaDj.frag?raw'
+
+const state = [...PASS_LIST, 'unit2.TEXTURE_2D', 'unit3.TEXTURE_2D', 'unit4.TEXTURE_2D',
+  'BLEND', 'blendEquation', 'VERTEX_ARRAY_BINDING', 'VIEWPORT', 'DRAW_FRAMEBUFFER_BINDING', 'READ_FRAMEBUFFER_BINDING']
+
+const arcVS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 ends;
+layout(location=1) in vec2 current;
+uniform vec2 res;
+out vec2 p;
+flat out vec3 rod;
+flat out highp int channel;
+void main() {
+  vec2 a = ends.xy * res, axis = ends.zw * res - a;
+  float len = length(axis);
+  vec2 d = len > .001 ? axis / len : vec2(1.,0.);
+  channel = int(current.y);
+  float r = max(.34, res.y * (channel > 1 ? .00135 : .00286) * current.x * current.x);
+  rod = vec3(len, r, current.x);
+  p = vec2((gl_VertexID & 1)==0 ? -r-1. : len+r+1., (gl_VertexID & 2)==0 ? -r-1. : r+1.);
+  vec2 pos = a + mat2(d, vec2(-d.y, d.x)) * p;
+  gl_Position = vec4(pos * 2. / res - 1., 0., 1.);
+}`
+
+const arcFS = `#version 300 es
+precision highp float;
+in vec2 p;
+flat in vec3 rod;
+flat in highp int channel;
+out vec4 color;
+void main() {
+  float dist = length(p - vec2(clamp(p.x, 0., rod.x), 0.));
+  float c = clamp(rod.y + .67 - dist, 0., 1.) * rod.z;
+  color = vec4(channel == 0 ? c : 0., channel == 1 ? c : 0.,
+               channel == 2 ? c : 0., channel == 3 ? c : 0.);
+}`
+
+const rhythm = { drop: 'Дроп', snare: 'Малый барабан', kick: 'Бочка', bass: 'Бас', hats: 'Хэты' }
+
+export const atletikaDj: NativeDef = {
+  id: 'native/atletika-dj', name: 'АТЛЕТИКА ЗВУКА · DJ', kind: 'generator', credit: 'VeeJay Wizard',
+  tags: ['camera', 'text', 'DJ', 'lightning', 'плазма'],
+  bind: irisCoreBind, flash: ['drop', 'snare'],
+  inputs: [
+    { name: 'plasma', label: 'Солнечная плазма', type: 'bool', bindable: false, default: false },
+    { name: 'brightness', label: 'Яркость плазмы', type: 'float', bindable: false, min: 0, max: 2, default: 1 },
+    { name: 'edge', label: 'Толщина контура', type: 'float', bindable: false, min: 0, max: 2, default: 1 },
+    { name: 'zoom', label: 'Масштаб DJ', type: 'float', bindable: false, min: .7, max: 1.6, default: 1 },
+    { name: 'bolts', label: 'Сила молний', type: 'float', bindable: false, min: 0, max: 2, default: 1 },
+    { name: 'speed', label: 'Скорость молний', type: 'float', bindable: false, min: .25, max: 2, default: 1 },
+    { name: 'reveal', label: 'Раскрытие вручную', type: 'float', bindable: false, min: 0, max: 1, default: 0 },
+    { name: 'rate', label: 'Скорость раскрытия', type: 'float', min: .5, max: 2, default: 1 },
+    { ...weakHold, label: 'Слабых долей до спада', bindable: false },
+    ...Object.entries(rhythm).map(([name, label]) => ({ name, label, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
+  ],
+  create(gl, size) {
+    const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS)
+    const turn = alterTurn(), fit = djCrop(), strikes = djArcs(), drum = irisDischarge()
+    const width = size ? Math.max(128, Math.min(1024, size[0] * 2)) : 2256
+    const canvas = new OffscreenCanvas(width, width / 2)
+    printPoster(canvas, headline, 1)
+
+    const keep = glState(gl, [...state, 'UNPACK_FLIP_Y_WEBGL', 'UNPACK_PREMULTIPLY_ALPHA_WEBGL'])
+    gl.activeTexture(gl.TEXTURE0)
+    const field = renderTarget(false, false, { min: gl.LINEAR_MIPMAP_LINEAR, wrap: gl.CLAMP_TO_EDGE })
+    const ink = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, ink)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
+    gl.generateMipmap(gl.TEXTURE_2D)
+
+    let seed = 4361, clock = 0, voltage = 0
+    const src = Uint8Array.from({ length: 256 * 256 * 2 }, () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24)
+    const noise = createTexture(gl, { width: 256, height: 256, internalFormat: gl.RG8, format: gl.RG, src, wrap: gl.REPEAT, minMag: gl.LINEAR })
+    const vao = gl.createVertexArray(), buffer = gl.createBuffer()
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    for (let i = 0; i < 2; i++) {
+      gl.enableVertexAttribArray(i)
+      gl.vertexAttribPointer(i, i ? 2 : 4, gl.FLOAT, false, 24, i * 16)
+      gl.vertexAttribDivisor(i, 1)
+    }
+    restore(gl, keep)
+    const release = users.use(!size)
+    return {
+      draw(f, v, _src, s) {
+        const music = frameMusic(f, s)
+        const reveal = turn(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
+        const hit = drum(music.dt, +v.kick, +v.snare)
+        const layout = djType(reveal, +v.bass, hit.recoil)
+        const live = !size && cam.live && cam.video && !cam.error && cam.w && cam.h
+        const xf = fit(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, music.dt, live ? clipStatus().generation : -1, +v.zoom)
+        const w = f.width, h = f.height
+        clock += f.dt * (.63 + .68 * +v.bass + .32 * +v.hats)
+        voltage += f.dt * +v.speed * (.74 + hit.snap * .64 + .26 * +v.bass)
+        const data = strikes(voltage, w / h, layout, +v.hats, !!xf)
+        const before = glState(gl, state)
+        try {
+          gl.activeTexture(gl.TEXTURE0)
+          field.fit(w, h)
+          bindFramebufferInfo(gl, field)
+          gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0])
+          gl.enable(gl.BLEND)
+          gl.blendEquation(gl.MAX)
+          gl.useProgram(arc.program)
+          gl.bindVertexArray(vao)
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+          gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW)
+          setUniforms(arc, { res: [w, h] })
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / 6)
+          gl.disable(gl.BLEND)
+          gl.bindVertexArray(null)
+          gl.bindFramebuffer(gl.FRAMEBUFFER, before.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
+          gl.viewport(...(before.get('VIEWPORT') as [number, number, number, number]))
+          gl.bindTexture(gl.TEXTURE_2D, field.attachments[0])
+          gl.generateMipmap(gl.TEXTURE_2D)
+          draw({
+            uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
+            uPlasma: v.plasma, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
+            uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: field.attachments[0], uNoise: noise,
+            uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],
+          })
+        } finally {
+          restore(gl, before)
+        }
+      },
+      dispose() {
+        release()
+        gl.deleteVertexArray(vao)
+        gl.deleteBuffer(buffer)
+        gl.deleteTexture(ink)
+        gl.deleteTexture(noise)
+        gl.deleteTexture(field.attachments[0])
+        gl.deleteFramebuffer(field.framebuffer)
+      },
+    }
+  },
+}

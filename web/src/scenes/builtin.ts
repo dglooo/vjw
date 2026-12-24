@@ -2404,6 +2404,14 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/negative-type', values: { style: 10, text: 'АТЛЕТИКА ЗВУКА' }, bind: { bass: alterEgoBind.bass, hats: scarletHats, drop: alterEgoBind.drop } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:atletika-dj', name: 'АТЛЕТИКА ЗВУКА · DJ', star: false,
+    layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: false }, bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:atletika-plasma', name: 'АТЛЕТИКА ЗВУКА · Плазма', star: false,
+    layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: true }, bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:split-flap', name: 'АТЛЕТИКА ЗВУКА · Табло', star: false,
     layers: [{ gen: { ref: 'native/split-flap', bind: splitFlapBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
