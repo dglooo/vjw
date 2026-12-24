@@ -2,6 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/atletika-cross-24/RUN.md` — Two-way Tesla strikes, live upper lettering and Iris Core orange halo, stage checks with manual D, 2026-12-24.
 - `scratchpad/atletika-tesla-24/RUN.md` — Tesla variants of АТЛЕТИКА ЗВУКА, blue discharge along the letters, original preset comparisons and manual D stage checks, 2026-12-24.
 - `scratchpad/voltage-24/RUN.md` — Blue and white DJ and Plasma lightning, controlled comparison and manual D on Fearless and Release Me VIP, 2026-12-24.
 - `scratchpad/eye-24/RUN.md` — Iris Core full camera framing and both АТЛЕТИКА ЗВУКА live presets. GPU segmentation, four clips, manual playback and a repeatable early Napes cue in §9, 2026-12-24.
