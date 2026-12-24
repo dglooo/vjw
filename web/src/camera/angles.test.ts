@@ -1,31 +1,52 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { rng } from '../audio/synth'
 import { ZERO_SYNC, type Sync } from '../audio/sync'
 import { admitOnset, admitTake, flashGate, held } from '../gl/post'
 import { lightFrame, type LightGate, type Step } from '../lightGate'
 import { faceCutsMotion } from '../scenes/faceCutsMotion'
-import { angleState, fallback, HOLD_AHEAD, parseAngles, press, setList, stepTake, stored, TAKE_GAP, takeAngle, takeMain, takeStep, type Angle, type AngleList, type Pending, type TakeIn, type Timing } from './angles'
-import type { View } from './camera'
+import { store } from '../store'
+import { allOff, angleState, fallback, HOLD_AHEAD, parseAngles, press, setAngle, setList, setMain, setSource, setTiming, startAngles, stepTake, stored, TAKE_GAP, takeAngle, takeMain, takeStep, type Angle, type AngleList, type Pending, type TakeIn, type Timing } from './angles'
+import type { SourceRef, View } from './camera'
 import { stepSwitch, type Switch } from './overlay'
 import * as points from './points'
 
 // The engine takes the page's canvas at import. camera.ts as takeStep needs it: `cold` sources are not warm, `says` holds any
 // other status, and a take does to the light what the real one does (camera.test.ts): the gate, a new generation, no points,
-// and it ends the hold; or nothing while it fails. A closed source has no status.
+// and it ends the hold; or nothing while it fails. `playing` is on air. A closed source has no status. An open answers when told.
 const airs: { key: string; view: View; t: number }[] = [], cold = new Set<string>(), faces = points.create()
 const says = new Map<string, ReturnType<typeof status> | null>(), closed: string[] = []
-let fails = false, generation = 1, hold = false, opened = 0
+const opens: { key: string; answer(fail?: string): Promise<void> }[] = []
+let fails = false, generation = 1, hold = false, opened = 0, playing = ''
 vi.mock('../gl/engine', () => ({ VS: '', program: () => null, draw: () => {}, setStageOverlay: () => {} }))
 vi.mock('./camera', async (real: () => Promise<object>) => ({
   ...(await real()),
   sourceStatus: (key: string) => (says.has(key) ? says.get(key) : status(cold.has(key) ? 'stalled' : 'warm')),
-  closeSource: (key: string) => void (closed.push(key), says.set(key, null)),
+  cam: { get live() { return !!playing } },
+  get video() { return playing },
+  sourceVideo: (key: string) => key,
+  closeSource: (key: string) => void (closed.push(key), says.set(key, null), playing = playing === key ? '' : playing),
   holdAir: (on = true) => void (hold = on),
-  openSource: () => void opened++,
-  air(key: string, view: View, { t, gate }: { t: number; gate: LightGate }) {
+  resetStream: () => void (playing = ''),
+  async selectCamera() { // Off
+    playing = ''
+    for (const key of says.keys()) says.set(key, null)
+  },
+  openSource(ref: SourceRef) {
+    opened++
+    const key = ref.kind === 'device' ? ref.id : 'file'
+    if (key === 'file' && playing === key) playing = '' // the clip before it closes
+    says.set(key, status('opening'))
+    return new Promise((done) => opens.push({ key, async answer(fail) {
+      says.set(key, status(fail ? 'ended' : 'warm', fail))
+      done(fail ? null : key)
+      await 0
+    } }))
+  },
+  air(key: string, view: View, { t, gate }: { t: number; gate: LightGate } = { t: NaN, gate: { last: 0 } }) { // no light: a cold change
     airs.push({ key, view, t })
     if (fails) return false
     hold = false
+    playing = key
     generation++
     points.cut(faces)
     gate.last = t
@@ -35,9 +56,11 @@ vi.mock('./camera', async (real: () => Promise<object>) => ({
 beforeEach(() => {
   says.clear()
   cold.clear()
-  closed.length = 0
+  closed.length = opens.length = 0
   hold = fails = false
+  playing = ''
 })
+afterEach(() => vi.unstubAllGlobals())
 
 const angle = (id: string, p: Partial<Angle> = {}): Angle => ({
   name: '', source: { kind: 'device', id, label: `Camera ${id}` }, enabled: true, crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true, ...p,
@@ -124,6 +147,7 @@ test('angleState: off, the source as it runs, and why it does not', () => {
     expect(read(dj, [], s)).toBe(s) // the device list is empty until a camera is allowed, also under one that plays
     expect(read({ ...dj, enabled: false }, ['dj'], s)).toBe('off') // another angle holds the device open
   }
+  expect(angleState(dj, ['dj'], { ...status('stalled'), starve: Infinity })).toBe('opening') // open, its first picture is on the way
   expect([read(dj, ['dj'], 'ended', 'NotReadableError'), read(clip, [], 'ended', 'NotSupportedError')]).toEqual(['failed', 'failed'])
   expect([read(dj, ['dj'], 'ended'), read(clip, [], 'ended')]).toEqual(['missing', 'failed']) // unplugged; a clip that broke
   expect(angleState(angle('', { source: null }), [], null)).toBe('missing')
@@ -478,9 +502,9 @@ test.each<[string, Status, Angle?]>([
 
 test('T05, forced: a source on air that only stutters, or has yet to show its first picture, stays; so does main with a lost one beside it', () => {
   const s = stage('now')
-  for (const state of [{ ...FROZEN, starve: .99 }, { ...FROZEN, starve: Infinity }, status('opening'), status('warm')]) {
+  for (const [state, hold] of [[{ ...FROZEN, starve: .99 }, true], [{ ...FROZEN, starve: Infinity }, false], [status('opening'), false], [status('warm'), false]] as const) {
     says.set('b', state)
-    expect([s.frame(100), s.light(), s.gate.last]).toEqual([[], RESTS, T0 - 9])
+    expect([s.frame(100), s.light(), s.gate.last]).toEqual([[], [0, hold], T0 - 9]) // its picture is held from the stall on (S5.1), nothing else
   }
   takeMain()
   expect(s.frame()).toEqual(['a'])
@@ -645,4 +669,296 @@ test('T28b, open accounting: a main that is warm but gives no take is tried agai
   while (!s.frame().length);
   expect(s.now() - back).toBeLessThanOrEqual(1 + DT)
   expect([hold, s.frame(300)]).toEqual([false, []])
+})
+
+test.each<[string, Angle?]>([['a camera'], ['a clip', clip]])('T05, a frozen source: while main can take over, the last picture of %s stays from .1 s, before it lapses (.25 s), to the cut at 1 s', (_, on = angle('b')) => {
+  const s = stage('bar', [angle('a'), on, angle('c')]), key = on === clip ? 'file' : 'b'
+  const starves = (starve: number) => says.set(key, { ...status(starve < .25 ? 'warm' : 'stalled'), starve })
+  const frame = () => [s.frame(), hold]
+  starves(.09)
+  expect(frame()).toEqual([[], false])
+  for (const x of [.1, .25, .5, .99]) {
+    starves(x)
+    expect([frame(), held.n, s.gate.last]).toEqual([[[], true], 0, T0 - 9]) // it only waits: no slot, no gate
+  }
+  starves(0) // a picture came
+  expect(frame()).toEqual([[], false])
+  starves(.5)
+  frame()
+  starves(1)
+  expect(frame()).toEqual([['a'], false])
+  starves(Infinity) // open, with no picture yet
+  takeAngle(1)
+  expect(frame()).toEqual([[], false])
+})
+
+test('T05, a frozen source: with no main to go to nothing is held: main on air, off, not warm, or one camera', () => {
+  const stall = (key: string) => says.set(key, { ...status('stalled'), starve: .5 })
+  const s = stage('now', [angle('a', { enabled: false }), angle('b')])
+  stall('b')
+  expect([s.frame(9), hold]).toEqual([[], false])
+  cold.add('a')
+  setList(list(angle('a'), angle('b')))
+  takeAngle(1)
+  says.delete('b')
+  expect(s.frame(60)).toEqual(['b'])
+  stall('b')
+  expect([s.frame(9), hold]).toEqual([[], false])
+  cold.clear()
+  says.clear()
+  takeMain()
+  expect(s.frame(60)).toEqual(['a'])
+  stall('a')
+  expect([s.frame(9), hold]).toEqual([[], false])
+  setList(ONE)
+  says.clear()
+  takeAngle(0)
+  expect(s.frame(60)).toEqual(['dj'])
+  stall('dj')
+  expect([s.frame(9), hold]).toEqual([[], false])
+})
+
+// ---- S5.1, Start, the edits, what is stored and what the panel reads
+const KEY = 'vjw.camAngles.v1', VIDEO = clip.source!, FILE = new File([], 'crowd.mp4')
+const X = { kind: 'device', id: 'x', label: 'Camera x' } as const, Y = { ...X, id: 'y', label: 'Camera y' }
+const shown = () => store.getSnapshot()
+
+/** A page with nothing open, `saved` in its storage; Start reads it. `reload()`: the next one; its answer: the cameras that Start opened. */
+async function start(saved: Record<string, unknown> = {}) {
+  const disk = new Map(Object.entries(saved).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]))
+  vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => disk.set(k, v), removeItem: (k: string) => disk.delete(k) })
+  const reload = async (fail?: string) => {
+    for (const k of ['x', 'y', 'z', 'file']) says.set(k, null)
+    opens.length = 0
+    setList(list()) // a new page has none
+    store.patch({ camera: null })
+    void startAngles()
+    for (const o of opens) await o.answer(fail)
+    return opens.map((o) => o.key)
+  }
+  await reload()
+  return { disk, reload, angles: (): Angle[] => JSON.parse(disk.get(KEY)!).angles, answer: (fail?: string) => opens.at(-1)!.answer(fail) }
+}
+
+test('T19, storage: a camera is stored when it has opened, not before', async () => {
+  const s = await start()
+  setAngle(0, { source: X, enabled: true })
+  expect(s.disk.size).toBe(0)
+  await s.answer()
+  expect([s.angles(), s.disk.get('vjw.camera')]).toEqual([[angle('x')], 'x'])
+})
+
+test('T19, storage: a clip and a failed pick store nothing: after a reload Start opens the last camera that opened', async () => {
+  const s = await start({ [KEY]: list(angle('x')), 'vjw.camera': 'x' }), before = [...s.disk]
+  void setSource(0, Y)
+  await s.answer('NotReadableError')
+  expect([shown().camera, shown().camFail, await s.reload()]).toEqual([null, 'NotReadableError', ['x']])
+  void setSource(0, VIDEO, FILE)
+  await s.answer()
+  expect([shown().camera, await s.reload(), [...s.disk]]).toEqual([VIDEO, ['x'], before]) // Start edits nothing
+})
+
+test('T19, storage: the camera saved before the list is its first angle, and nothing is written until an edit', async () => {
+  const s = await start({ 'vjw.camera': 'x' })
+  expect([opens.map((o) => o.key), shown().angles.map((a) => a.source), [...s.disk]]).toEqual([['x'], [{ ...X, label: '' }], [['vjw.camera', 'x']]])
+  setTiming('bar')
+  expect(JSON.parse(s.disk.get(KEY)!)).toEqual({ v: 1, angles: [angle('x', { source: { ...X, label: '' } })], main: 0, timing: 'bar' } as AngleList)
+})
+
+test('T19, storage: an edit beside a clip, a failed camera or one not opened yet keeps the last camera of the angle, on or off as it was', async () => {
+  const s = await start({ [KEY]: list(angle('x', { mirror: false })), 'vjw.camera': 'x' })
+  void setSource(0, VIDEO, FILE)
+  await s.answer()
+  setAngle(0, { name: 'Клип' })
+  expect(s.angles()).toEqual([angle('x', { name: 'Клип', mirror: false })]) // the camera's own mirror too
+  void setSource(0, Y)
+  setAngle(0, { name: 'Зал' })
+  expect(s.angles()).toEqual([angle('x', { name: 'Зал' })])
+  await s.answer('NotFoundError')
+  setAngle(0, { name: 'Бар' })
+  expect([s.angles()[0].source, await s.reload()]).toEqual([X, ['x']])
+
+  setAngle(1, { source: Y, enabled: true }) // beside the one on air
+  await s.answer()
+  setAngle(1, { enabled: false })
+  void setSource(1, VIDEO, FILE) // a clip turns its angle on, not the camera that was there
+  await s.answer()
+  setAngle(1, { name: 'Экран' })
+  expect(s.angles()[1]).toMatchObject({ name: 'Экран', source: Y, enabled: false })
+  expect(await s.reload()).toEqual(['x'])
+  void setSource(1, null) // the operator's word: no camera here
+  expect(s.angles()[1].source).toBeNull()
+})
+
+test('storage: the key of the saved camera follows the main one, and goes when that is off', async () => {
+  const s = await start({ [KEY]: list(angle('x'), angle('y')) }), key = () => s.disk.get('vjw.camera')
+  setMain(1)
+  expect(key()).toBe('y')
+  setAngle(1, { enabled: false })
+  expect([key(), s.angles()[1].enabled]).toEqual([undefined, false])
+  setMain(0)
+  expect(key()).toBe('x')
+  allOff()
+  expect([key(), s.angles().map((a) => [a.source, a.enabled])]).toEqual([undefined, [[X, false], [Y, false]]])
+})
+
+test('setSource: the new source is in the list before the old one closes, so no frame takes main for it', async () => {
+  const s = await start({ [KEY]: list(angle('x'), angle('y')) }), gate = { last: -Infinity }
+  let t = T0
+  const frame = () => takeStep((t += 1), gate, ZERO_SYNC, () => true)
+  takeAngle(1)
+  frame()
+  const n = airs.length
+  void setSource(1, angle('z').source)
+  expect(closed).toEqual(['y'])
+  for (let i = 0; i < 9; i++) frame()
+  expect([airs.length, shown().camAir, shown().angles[1].state]).toEqual([n, 1, 'opening'])
+  await s.answer()
+  expect([airs.length, airs.at(-1)!.key]).toEqual([n + 1, 'z'])
+  void setSource(1, Y) // and when it does not open, main is there
+  await s.answer('NotReadableError')
+  frame()
+  expect([airs.at(-1)!.key, shown().camAir, shown().camera]).toEqual(['x', 0, { kind: 'device', id: 'x' }])
+})
+
+test('setSource: angles that share a camera leave it to each other; the mirror goes with the kind of source', async () => {
+  const s = await start({ [KEY]: list(angle('x'), angle('x', { mirror: false })) }), n = airs.length
+  setAngle(1, { enabled: false })
+  expect(closed).toEqual([])
+  setAngle(1, { enabled: true })
+  await s.answer()
+  expect([closed, airs.length]).toEqual([[], n]) // on air all the while
+  void setSource(1, Y)
+  await s.answer()
+  expect([closed, airs.length, shown().angles[1].mirror]).toEqual([[], n, false])
+  void setSource(1, VIDEO, FILE)
+  await s.answer()
+  setAngle(1, { mirror: true })
+  void setSource(1, Y)
+  await s.answer()
+  expect([closed, shown().angles[1].mirror]).toEqual([['y', 'file'], true])
+  void setSource(0, VIDEO, FILE)
+  await s.answer()
+  expect([closed, airs.at(-1), shown().angles[0].mirror]).toEqual([['y', 'file', 'x'], { key: 'file', view: { crop: clip.crop, mirror: false }, t: NaN }, false])
+})
+
+test('one local clip: a new file replaces it in every angle, on air too, and an angle turned on again gets it back', async () => {
+  const s = await start({ [KEY]: list(angle('x'), angle('y')) }), NEXT: SourceRef = { kind: 'file', name: 'next.mp4' }
+  void setSource(0, VIDEO, FILE)
+  await s.answer()
+  const n = airs.length, many = opens.length
+  void setSource(1, NEXT, FILE)
+  await s.answer()
+  expect([shown().angles.map((a) => a.source), airs.slice(n).map((a) => a.key), shown().camAir, shown().camera]).toEqual([[NEXT, NEXT], ['file'], 0, NEXT])
+  setAngle(1, { enabled: false })
+  setAngle(1, { enabled: true })
+  expect([closed, opens.length]).toEqual([['x', 'y'], many + 1]) // it still plays in angle 1
+  allOff()
+  setAngle(1, { enabled: true })
+  await s.answer()
+  expect([opens.length, shown().camera]).toEqual([many + 2, NEXT])
+})
+
+test('setAngle: an angle turned on with no source in it opens nothing and takes no air', async () => {
+  const s = await start({ [KEY]: { ...list(angle('x', { enabled: false }), angle('y')), main: 1 } })
+  setAngle(0, { source: null })
+  allOff()
+  setAngle(1, { enabled: true })
+  const n = airs.length
+  setAngle(0, { enabled: true, name: 'door' })
+  expect([shown().camAir, shown().angles[0].state, opens.length, airs.length]).toEqual([1, 'missing', 2, n])
+  expect(s.angles()[0].name).toBe('door') // nothing is to open, so it is stored at once
+  await s.answer()
+  allOff()
+  setAngle(0, { enabled: true })
+  expect([shown().camAir, shown().camera, opens.length]).toEqual([-1, null, 2])
+})
+
+test('setAngle: a new angle goes to the end, four at most; the one on air stays on and in the list', async () => {
+  const s = await start({ [KEY]: list(angle('x')) }), names = () => shown().angles.map((a) => a.name)
+  for (const i of [2, -1, .5, NaN]) setAngle(i, { name: 'no' })
+  setAngle(3, null)
+  for (let i = 1; i < 6; i++) setAngle(i, { name: `${i}` })
+  expect([names(), s.angles().length, shown().angles[3]]).toEqual([['', '1', '2', '3'], 4, { ...angle(''), source: null, enabled: false, name: '3', state: 'off', fail: null }])
+  setAngle(0, { enabled: false, name: 'Диджей' })
+  setAngle(0, null)
+  expect([names(), shown().angles[0].enabled, s.angles()[0].enabled, closed]).toEqual([['Диджей', '1', '2', '3'], true, true, []])
+})
+
+test('setAngle: an angle that is removed closes its camera and moves the ones after it: on air, main, the take that waits', async () => {
+  const gate = { last: -Infinity }
+  let t = T0
+  const frame = () => takeStep((t += 1), gate, sync(174, 8.5), () => true)
+  const s = await start({ [KEY]: { ...list(angle('w'), angle('x'), angle('y'), angle('z')), main: 1, timing: 'bar' } })
+  takeAngle(2)
+  takeStep(T0, gate, ZERO_SYNC, () => true)
+  expect(airs.at(-1)!.key).toBe('y')
+  frame()
+  takeAngle(3)
+  frame()
+  expect([shown().camAir, shown().camMain, shown().camPending]).toEqual([2, 1, 3])
+  setAngle(0, null)
+  expect([closed, shown().camAir, shown().camMain, shown().camPending, s.angles().map((a) => a.name || (a.source as { id: string }).id)]).toEqual([['w'], 1, 0, 2, ['x', 'y', 'z']])
+  frame()
+  setAngle(2, null) // the take that waits has nowhere to go
+  expect([shown().camAir, shown().camPending]).toEqual([1, null])
+  frame()
+  setAngle(0, null) // main: the one on air is it now
+  expect([closed, shown().camAir, shown().camMain, s.angles().length, s.disk.get('vjw.camera')]).toEqual([['w', 'z', 'x'], 0, 0, 1, 'y'])
+  frame()
+  frame()
+})
+
+test('the store: a cut, a loss and a source that changes show in the frame that sees them, and a frame that changes nothing patches nothing', async () => {
+  await start({ [KEY]: list(angle('x'), angle('y')) })
+  const gate = { last: -Infinity }
+  let t = T0, patches = 0
+  const frames = (n = 1) => { for (; n > 0; n--) takeStep((t += DT), gate, sync(174, 8 + (t - T0) * 2.9), () => true) }
+  frames()
+  const off = store.subscribe(() => patches++)
+  frames(600)
+  expect(patches).toBe(0)
+  takeAngle(1)
+  frames()
+  expect([shown().camAir, shown().camera, shown().camPending, patches]).toEqual([1, { kind: 'device', id: 'y' }, null, 1])
+  setTiming('bar')
+  takeMain()
+  frames(9)
+  expect([shown().camAir, shown().camPending, shown().camTiming, patches]).toEqual([1, 0, 'bar', 3])
+  takeAngle(1)
+  frames(9)
+  says.set('x', { ...status('stalled'), starve: .3 })
+  frames(9)
+  expect([shown().camPending, shown().angles.map((a) => a.state), patches]).toEqual([null, ['stalled', 'warm'], 5])
+  says.set('y', GONE) // no warm main: it closes
+  frames(9)
+  expect([shown().camAir, shown().camera, shown().angles.map((a) => a.state), closed, patches]).toEqual([-1, null, ['stalled', 'missing'], ['y'], 6])
+  off()
+})
+
+test('Start: nothing when a source was picked before: open in any angle, though none is on air, or past the list', async () => {
+  await start({ [KEY]: list(angle('x', { enabled: false }), angle('y', { enabled: false })) })
+  setAngle(0, { enabled: true })
+  void setSource(1, VIDEO, FILE)
+  await opens[1].answer()
+  await opens[0].answer('NotReadableError')
+  expect(shown().camera).toBe(null)
+  void startAngles()
+  expect([opens.length, shown().angles[1].source, shown().angles[1].state]).toEqual([2, VIDEO, 'warm'])
+
+  const s = await start()
+  s.disk.set(KEY, JSON.stringify(list(angle('x'))))
+  store.patch({ camera: X }) // picked past the list: selectCamera(), as the runners do
+  void startAngles()
+  expect(opens).toEqual([])
+})
+
+test('the store: a lone camera that is unplugged leaves the air', async () => {
+  await start({ [KEY]: list(angle('x')) })
+  expect([shown().camAir, shown().camera]).toEqual([0, { kind: 'device', id: 'x' }])
+  says.set('x', null) // camera.ts closed it
+  setTiming('beat') // whatever publishes before the next frame does not bring it back
+  expect(shown().camera).toBe(null)
+  takeStep(T0, { last: 0 }, ZERO_SYNC, () => true)
+  expect([shown().camAir, shown().camera, shown().angles[0].state]).toEqual([-1, null, 'missing'])
 })

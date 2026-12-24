@@ -170,7 +170,7 @@ export const cam = {
   w: 0,
   h: 0,
 }
-const CAM_KEY = 'vjw.camera' // the saved camera id, as audio/input.ts's 'vjw.device' (decision 7)
+export const CAM_KEY = 'vjw.camera' // the saved camera id, as audio/input.ts's 'vjw.device' (decision 7)
 
 /** The overlay's camera line (S1.4): cam.live, cam.video and cam.error into the UI store, + p. store.patch skips a
  *  no-change, so onMask may call it per mask. */
@@ -786,8 +786,9 @@ function upload(stamp: Stamp) {
 }
 
 /** K-4: no source on air. resetMask() + cam.live false (the host retires at the next tick) + no image (cam.w 0).
- *  Callers: selectCamera (its start, a failed pick) and closeSource (the source on air: closed, unplugged). */
-function resetStream() {
+ *  Callers: selectCamera (its start, a failed pick), closeSource (the source on air: closed, unplugged) and angles.ts (the
+ *  angle on air gets another source, and a second angle keeps the old one open). */
+export function resetStream() {
   on = null
   ++rvcGen
   take = -1

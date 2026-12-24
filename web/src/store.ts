@@ -1,5 +1,6 @@
 import type { Drum } from './audio/drums'
 import type { DropMode } from './audio/liveReturn'
+import type { Angle, AngleState, Timing } from './camera/angles'
 import { AUTOPILOT, type Autopilot } from './director'
 import type { Genre, PresetId } from './audio/presets'
 import type { SceneId } from './doc'
@@ -51,6 +52,13 @@ export interface UiSnapshot {
   camVideo: boolean
   camError: string | null
   camFail: string | null
+  // The Camera Mixer (camera/angles.ts publishes it): its angles, each with what its source does and why its last open failed;
+  // the index of the one on air (-1: none), of the main one and of the one that a take waits for; when a take cuts
+  angles: (Angle & { state: AngleState; fail: string | null })[]
+  camAir: number
+  camMain: number
+  camPending: number | null
+  camTiming: Timing
   // The input meter (dsp_linein_2026-11-16 fix 5), 4×/s: CLIP lit (a sample ≥ −0.3 dBFS in the last 1.5 s), and the
   // hint (clips spread over > 1 s). The level itself never goes through React: the overlay reads app.ts `meter` per frame.
   clip: boolean
@@ -88,6 +96,7 @@ let snap: UiSnapshot = {
   hold: false, recording: false, quality: '60-adaptive', scale: 1, drops: 0, compiling: null, debug: null, debugSync: null,
   panel: false, worldRev: 0, editRev: 0, edited: '', sceneGenre: null, gpuMs: null, nodeErrors: [], style: { detected: null, confidence: 0 },
   editor: false, shader: false, cameras: [], camera: null, camLive: false, camVideo: true, camError: null, camFail: null,
+  angles: [], camAir: -1, camMain: 0, camPending: null, camTiming: 'now',
   clip: false, clipHint: false, muted: [], text: true, camOverlay: false, camLook: '', camPoints: false, ptsError: null, armedSet: null, rehearsal: false, setWarning: '', setMask: '', cue: '', browse: false,
   analysisView: false, autopilot: AUTOPILOT, due: Infinity, notice: null, profile: 'light', profilePicked: false, reactOff: [],
 }
