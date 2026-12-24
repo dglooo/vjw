@@ -291,6 +291,7 @@ export function clipStatus() {
     maskReady: shown && pair?.gen === rvcGen && pair.epoch === epoch && pair.id === refinedId && ageMs < 250,
     rawId: raw?.id ?? 0, rgbId: pair?.id ?? 0, pairId: pair ? refinedId : 0,
     rawAgeMs, ageMs, rawMediaTime: raw?.mediaTime ?? -1, mediaTime: pair?.mediaTime ?? -1, generation: rvcGen, epoch, visibility,
+    take: -1, // the generation that the last warm take made; -1 = none, which no generation equals (plan_multicam: air() sets it, S3.3)
   }
 }
 
