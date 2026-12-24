@@ -3,6 +3,14 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-24 · First two dark scenes green.** 38a7c1c9 tagged shroud-24 after integrated lint, typecheck, 2,369 tests in 187 files and build. Both artist previews delivered with manually pressed D. Next confirm live scene switching and finish the 03 bell.
+- **2026-12-24 · Combined playback.** 845e7b86 tagged thicket-24 after 2,369 tests and build. a2fefd63 merged at 38a7c1c9. Both scenes passed four 21:9 poses on master. mantle_stage has a follow-up for an isolated player scene-switch trace without D, to check lower-level reactions to live playback.
+- **2026-12-24 · Shroud ready.** shroud committed a2fefd63 on tree c3fefd0a. Lead lint, typecheck, 2,366 tests, build, art3 and manual D on Godzilla passed. Billed p95 8.75 ms, two late intervals in 1,134 samples. Delivered Shroud-Godzilla.mp4. Merge after the integrated forest checks.
+- **2026-12-24 · Toll dispatch.** toll on Astra Max in feat/toll-24 from 2f21d64f. Match 03-toll using a real Three.js bell and chains, lit crack, water ripples and reflected phantoms. Lead will test on Rumble.
+- **2026-12-24 · ЧАЩА merged.** thicket committed 244dea2f on tree db098a08, merged at 845e7b86. Gates including 2,363 tests, all poses and manual D in Chrome passed on that branch. Place 2b — Escape at 1080p30 reached 16.75 ms billed p95, zero late draws. Sent Thicket-Escape.mp4. Fine twigs can stipple at 720p.
+- **2026-12-24 · Forest and fabric review.** Thicket revision 685cf539 at 16.48 ms billed p95 had horizon artifacts. db098a08 fixes those on the four new Chrome poses. Shroud 3a244d40 renders all three faces and fingers with raking light. Requested a final refinement to interrupt regular lines on the silk.
+- **2026-12-24 · Forest probe, cloth light.** thicket-liveProbe cleared the D round trip at 1080p30 with 17.44 ms billed p95 and zero late draws. First shroud-art1 poses showed a clear central skull but excessively dark folds. Asked shroud for brighter grazing light, more organic anatomy and textured tension.
+- **2026-12-24 · Forest composition.** Initial four Chrome poses show the spirit forming and receding with no shared-context state drift. Requested softer background branches, silvery strand contrast and a less metallic bank from thicket. thicket-liveProbe uses staged tree 628b2a60.
 - **2026-12-24 · Mantle 3D verified.** Tag mantle-three-24 on 2f21d64f. Integrated lint, typecheck, 2,366 tests and build exited 0. 44 earlier images byte-identical. Master camera playback had 155/155 Three.js frames during hold, GPU p95 2.31 ms, one late frame. Earlier Мантия drew zero Three.js calls. See scratchpad/mantle-three-24/RUN.md §3.
 - **2026-12-24 · Shroud dispatch.** shroud on Astra Max in feat/shroud-24 for native/shroud. Use original 02 as the goal for real shader relief, raking light and tension with independent hand and face responses. Lead will test on Godzilla.
 - **2026-12-24 · Dark recording handoff.** mantle_stage finished the common ignored dark.mjs harness for four poses and a live two-press D recording. Lead will exercise the browser in each branch.
@@ -35,16 +43,23 @@
 - **2026-12-24 · Control verification.** cross_clip delivered the isolated toggle harness. Lead toggles passed 75 checks at 38 poses, including video loss, both settings independently and solid metal on lowering.
 - **2026-12-24 · Control replay.** After Iris integration at 54b656ba, matched DJ cue dj-final at 30.010 s opened and closed with a 3/s peak. New Sol High capture task cross_clip in cross-film-24 for independent switch positions, transition and video loss. No product edits.
 - **2026-12-24 · Iris integrated.** iris_surge committed af74856f after all 2,348 tests, lint, types, build and nine pose checks passed. Planet Dust fitted 374/374 at 1080p30, zero late, GPU p95 3.36 ms. Sent the Iris clip. No duplicate preset.
-- **2026-12-24 · Tesla collision verified.** priority-red on 3b3175d7 showed snare won the last flash slot on both Tesla presets. priority-green on 785f54d8 passed all four checks after ordering drop first locally. No changes to the global gate, other presets or the audio engine. Replaying the original cue.
-- **2026-12-24 · Cross2 and D.** Sent the tested DJ clip on Left To Right, manual D 110 ms before the hit. cross2 on 9dfbfc96 passed all 13 controls and 2,348 tests. On dj1 a snare took the third slot at the same frame as D. Same coder to verify and prioritise drop on the two Tesla presets within the existing flash gate.
-- **2026-12-24 · Iris art.** eye1 caught a stray brace fixed by iris_surge. eye2 and eye3 passed nine camera checks. eye3 on b239bfd4 adds warm ballistic spark trails and tests for connected strikes, retained arc geometry and spark motion. All 9 focused checks passed, 1.3 ms isolated p95 at 720p. Recording the real stage.
-- **2026-12-24 · First crossing render.** Lead cross1 on 8e6ab1df passed 13 controls with 1.5 ms isolated p95 at 720p. Raised word passes the subject, lowered word returns to metal. Reviewing real footage before a final judgement on cyan and readability. Iris channel geometry in progress.
-- **2026-12-24 · Tesla dispatch.** atletika_cross on Astra Max owns feat/atletika-cross-24 from 54c59cc1. Two-way white and coloured strikes, retained Tesla corona and a camera window only as the word rises. Lead will compare pre, hold and return.
-- **2026-12-24 · Iris dispatch.** iris_surge on Astra Max owns feat/iris-surge-24 from 54c59cc1. Independent pass on orange discharges, impact sparks and ring geometry with the existing live cutout. Lead retains all browser checks and gates.
-- **2026-12-24 · Orange halo and eye.** Artist wants many more orange lightning strikes on the halo and sprays of sparks. The eye scene with this halo is Iris Core. Rework it in place with no duplicate versions. Keep the camera fitting and the manual entry and exit. No new preset copies for the Tesla pass.
-- **2026-12-24 · Tesla crossing arcs, Tier S.** Artist wants the previous left-to-right and right-to-left lightning from the edges in white, blue, cyan and a little red while retaining Tesla glow. Refine both Tesla presets and keep previous looks accessible.
 
 ## TAIL
+
+- **2026-12-24 · Tesla collision verified.** priority-red on 3b3175d7 showed snare won the last flash slot on both Tesla presets. priority-green on 785f54d8 passed all four checks after ordering drop first locally. No changes to the global gate, other presets or the audio engine. Replaying the original cue.
+
+- **2026-12-24 · Cross2 and D.** Sent the tested DJ clip on Left To Right, manual D 110 ms before the hit. cross2 on 9dfbfc96 passed all 13 controls and 2,348 tests. On dj1 a snare took the third slot at the same frame as D. Same coder to verify and prioritise drop on the two Tesla presets within the existing flash gate.
+
+- **2026-12-24 · Iris art.** eye1 caught a stray brace fixed by iris_surge. eye2 and eye3 passed nine camera checks. eye3 on b239bfd4 adds warm ballistic spark trails and tests for connected strikes, retained arc geometry and spark motion. All 9 focused checks passed, 1.3 ms isolated p95 at 720p. Recording the real stage.
+
+- **2026-12-24 · First crossing render.** Lead cross1 on 8e6ab1df passed 13 controls with 1.5 ms isolated p95 at 720p. Raised word passes the subject, lowered word returns to metal. Reviewing real footage before a final judgement on cyan and readability. Iris channel geometry in progress.
+- **2026-12-24 · Tesla dispatch.** atletika_cross on Astra Max owns feat/atletika-cross-24 from 54c59cc1. Two-way white and coloured strikes, retained Tesla corona and a camera window only as the word rises. Lead will compare pre, hold and return.
+
+- **2026-12-24 · Iris dispatch.** iris_surge on Astra Max owns feat/iris-surge-24 from 54c59cc1. Independent pass on orange discharges, impact sparks and ring geometry with the existing live cutout. Lead retains all browser checks and gates.
+
+- **2026-12-24 · Orange halo and eye.** Artist wants many more orange lightning strikes on the halo and sprays of sparks. The eye scene with this halo is Iris Core. Rework it in place with no duplicate versions. Keep the camera fitting and the manual entry and exit. No new preset copies for the Tesla pass.
+
+- **2026-12-24 · Tesla crossing arcs, Tier S.** Artist wants the previous left-to-right and right-to-left lightning from the edges in white, blue, cyan and a little red while retaining Tesla glow. Refine both Tesla presets and keep previous looks accessible.
 
 - **Camera timing clarified.** When the upper word sits high, the live subject should show through its letters. As АТЛЕТИКА drops, restore the solid metal face. Restore the camera window as the word rises. Keep ribbed ЗВУКА and the unmasked camera above the lettering.
 
