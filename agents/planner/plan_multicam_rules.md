@@ -92,3 +92,5 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | Order | S1.2 | Not on the critical path: runs when a lane is free, before S5.4. |
 | From S2.4 | S4.3, S6.5 | Face Cuts can step from 8 % to full light on the first frame of a new source when the old lock was already lost. Accepted for a manual pick today. Prove that on a take this step falls on the take's own admitted onset, never as a second one. |
 | From S2.4 | S6.5 | In S2.4's app runs the face in `tracking.mjpeg` locked at camera frame 157–159; S1.1 used the still at frame 540. Check the frame each row needs. |
+| From S2.1 | S4.3 | `own` is narrower than the plan: a binding whose source is the drop, but not a clock on it nor a donor hit in its place. In donor mode a donor-fed flash gets none while a take waits. |
+| From S2.1 | CP5 | Accepted: under Chevron Auto one drop asks for two onsets, the mask's and the scene's. The mask wins, and beside a waiting take the scene's own flash is refused in 13–99 % of modelled cases (often refused today without a take). Revisit if the user notices. |

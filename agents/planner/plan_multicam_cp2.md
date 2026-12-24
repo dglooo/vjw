@@ -4,7 +4,7 @@ Part of `agents/planner/plan_multicam.md`. Rules: `plan_multicam_rules.md` §1. 
 
 ## Steps
 
-### S2.1 [ ] Flash budget: two held slots for a waiting take (N2 option 2, O2, O4)
+### S2.1 [x] Flash budget: two held slots for a waiting take (N2 option 2, O2, O4)
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal.** The budget can keep two slots for a take. Nothing sets them yet, so today's output is bit-identical.
 - **Files.** `web/src/gl/post.ts` (`admitOnset` :45–50, `flashGate` :58–66, `boundStep` :86) · `web/src/gl/post.test.ts`.
