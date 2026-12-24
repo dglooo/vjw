@@ -11,6 +11,7 @@ import { alterEgo } from '../scenes/alterEgo'
 import { irisCore } from '../scenes/irisCore'
 import { atletikaDj } from '../scenes/atletikaDj'
 import { negativeType } from '../scenes/negativeType'
+import { shroud } from '../scenes/shroud'
 import { splitFlap } from '../scenes/splitFlap'
 import { blackBoxLive } from '../scenes/blackBoxLive'
 import { blackBox, blackBoxTesseract } from '../scenes/blackBox'
@@ -115,6 +116,7 @@ catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(uppour.id, uppour)
 catalog.set(negativeType.id, negativeType)
+catalog.set(shroud.id, shroud)
 catalog.set(atletikaDj.id, atletikaDj)
 catalog.set(splitFlap.id, splitFlap)
 catalog.set(blackBoxLive.id, blackBoxLive)
