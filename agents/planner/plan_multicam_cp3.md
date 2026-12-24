@@ -38,7 +38,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T18 (a 1.2 s rAF gap adds 0.05 ± 0.001 s; 20 capped frames without rVFC reach ≥ 1 s) · T25 · T27 (two warm sources, 300 frames: 0 uploads and 0 worker messages from the standby) · H1 (held: `videoReady` stays true 1 s after the last frame; not held: false after 250 ms).
 - **Out of scope.** Forced takes, `air()`. **Depends on:** S3.1.
 
-### S3.3 [ ] `air()`: the warm take in two phases (M4, C12, N7)
+### S3.3 [x] `air()`: the warm take in two phases (M4, C12, N7)
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/camera.ts` (`resetMask` :427, `onPoints` :468, `refPass` :543, `uploadPts` :554, `uploadTex` :683–695) · `camera.test.ts`.
 - **Contract.**
