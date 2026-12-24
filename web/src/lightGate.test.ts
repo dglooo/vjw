@@ -6,6 +6,7 @@ import { expect, test, vi } from 'vitest'
 import { mixStep } from './audio/donor'
 import type { AudioSettings } from './audio/settings'
 import { rng } from './audio/synth'
+import { setList, TAKE_GAP, takeAngle, takeStep, type Angle } from './camera/angles'
 import { GAP, RAMP, stepSwitch, type Switch } from './camera/overlay'
 import * as P from './camera/points'
 import { lightFrame, turn, type LightGate, type Step } from './lightGate'
@@ -13,6 +14,16 @@ import * as R from './reactions'
 
 // the engine takes the page's canvas + WebGL at import (overlay.test.ts mocks it the same way)
 vi.mock('./gl/engine', () => ({ VS: '', program: () => null, draw: () => {}, setStageOverlay: () => {} }))
+// camera.ts for takeStep: every source is warm and every take cuts, which starts a run (as air() does, camera.test.ts)
+let cut = NaN
+vi.mock('./camera/camera', async (real: () => Promise<object>) => ({
+  ...(await real()),
+  sourceStatus: () => ({ state: 'warm' }),
+  air: (_key: string, _view: object, light: { t: number; gate: LightGate }) => {
+    cut = light.gate.last = light.t
+    return true
+  },
+}))
 
 type Start = { who: string; t: number }
 const fresh = (): LightGate => ({ last: -Infinity })
@@ -174,14 +185,23 @@ function reactions(log: Start[], s: R.ReactState): Step {
   }
 }
 
-test('T-LG1 (B1, N2): the real points.tick, reactions.tick and stepSwitch on ONE record, seeds 1–10, seeded wants on all three, 60 s with random frames up to 0.5 s: starts ≥ 0.5 s apart, never 4 within 1.16 s, never two in one frame; every GAP ≥ 0.39', () => {
+/** The real takeStep as a key step, 174 BPM. A start = a cut. */
+const take = (log: Start[]): Step => (t, gate) => {
+  takeStep(t, gate, { bpm: 174, beat: (t * 174) / 60, bar: (t * 174) / 240, confidence: 1 }, () => true)
+  if (cut === t) log.push({ who: 'take', t })
+}
+const ANGLES = ['a', 'b', 'c', 'd'].map((id): Angle => ({ name: '', source: { kind: 'device', id, label: '' }, enabled: true, crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true }))
+
+test('T-LG1 (B1, N2): the real points.tick, reactions.tick and stepSwitch on ONE record, seeds 1–20, seeded wants on all three, 60 s with random frames up to 0.5 s: starts ≥ 0.5 s apart, never 4 within 1.16 s, never two in one frame; every GAP ≥ 0.39. T12: the same with the real takeStep, a take ≥ 0.4 s after any start', () => {
   expect(Math.min(GAP, P.GAP, R.GAP)).toBeGreaterThanOrEqual(0.39)
-  const n: Record<string, number> = { points: 0, reactions: 0, overlay: 0 } // starts per feature, all seeds
-  let worst = { gap: Infinity, at: '' }, most = 0, same = 0
-  for (let seed = 1; seed <= 10; seed++) {
+  expect(TAKE_GAP).toBeGreaterThanOrEqual(0.39)
+  const n: Record<string, number> = { points: 0, reactions: 0, overlay: 0, take: 0 } // starts per feature, all seeds
+  let worst = { gap: Infinity, at: '' }, least = Infinity, most = 0, same = 0 // least: before a take
+  for (const timing of [null, 'now', 'beat', 'bar'] as const) for (let seed = 1; seed <= 20; seed++) { // null: no take, as before S4.3
     const rand = rng(seed), gate = fresh(), log: Start[] = [], rs = R.create(), seen = [false, false, false]
     let on = false // the store's camOverlay
-    const react = reactions(log, rs), cam = overlay(log, () => on)
+    setList({ v: 1, angles: ANGLES, main: 0, timing: timing ?? 'now' })
+    const react = reactions(log, rs), cam = overlay(log, () => on), takes = take(log)
     const pts = points(log, [], (s, t) => [s.handL, s.handR, s.face].forEach((o, k) => {
       if (rand() < 0.05) seen[k] = !seen[k] // a hand or the face enters or leaves the camera frame
       P.ran(o, seen[k], t) // one run of its family (as points.test.ts drives the slots)
@@ -189,18 +209,22 @@ test('T-LG1 (B1, N2): the real points.tick, reactions.tick and stepSwitch on ONE
     for (let t = 0; t <= 60; t += rand() < 0.02 ? Math.max(1 / 60, 0.5 * rand()) : 1 / 60) { // 60 fps, 2 % long frames
       while (rand() < 0.08) act(rs, ACTS[Math.floor(rand() * ACTS.length)])
       if (rand() < 0.03) on = !on
-      lightFrame(gate, t, 0, 0, RAMP, () => pts(t, gate), [react, cam]) // the points step, then turn(), as in app.ts
+      if (timing && rand() < 0.05) takeAngle(Math.floor(4 * rand()))
+      lightFrame(gate, t, 0, 0, RAMP, () => pts(t, gate), [react, cam, takes]) // the points step, then turn(), as in app.ts
     }
     for (const [k, x] of log.entries()) {
       n[x.who]++
       const gap = k ? x.t - log[k - 1].t : Infinity
       if (gap === 0) same++
-      if (gap < worst.gap) worst = { gap, at: `seed ${seed}: ${log[k - 1].who} at ${log[k - 1].t.toFixed(3)} s, then ${x.who}` }
+      if (x.who === 'take') least = Math.min(least, gap)
+      else if (gap < worst.gap) worst = { gap, at: `seed ${seed}: ${log[k - 1].who} at ${log[k - 1].t.toFixed(3)} s, then ${x.who}` }
       most = Math.max(most, log.filter((y) => y.t >= x.t && y.t - x.t <= 1.16).length)
     }
   }
   expect(same).toBe(0) // no two features start in one frame
   expect(worst.gap, worst.at).toBeGreaterThanOrEqual(0.5 - 1e-9) // B1
+  expect(least).toBeGreaterThanOrEqual(0.4 - 1e-9) // a take waits less (rule 6; N6)
   expect(most).toBeLessThanOrEqual(3) // no 4 starts within 1.16 s
   expect(Math.min(n.points, n.reactions, n.overlay)).toBeGreaterThan(150) // all three really start (≈ 90 starts per 60 s)
+  expect(n.take).toBeGreaterThan(150)
 })
