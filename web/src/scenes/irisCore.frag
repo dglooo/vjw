@@ -1,10 +1,10 @@
 #version 300 es
 precision highp float;
 uniform vec2 uRes;
-uniform float uTime,uDive,uBass,uSpark,uHats;
-uniform float uPower,uShake,uPhase,uRecoil,uSnap,uFlare;
-uniform sampler2D uNoise,uPlate,uMask;
-uniform vec4 uXf;
+uniform float uTime,uDive,uBass,uSpark,uPower,uCharge,uFlare,uPupil;
+uniform sampler2D uNoise,uPlate,uMask,uField;
+uniform vec4 uXf,uHousing;
+uniform vec3 uBore,uEye;
 uniform bool uReady;
 out vec4 color;
 
@@ -12,7 +12,7 @@ const float TAU = 6.2831853;
 const vec3 fire = vec3(1.,.218,.026);
 const vec3 gold = vec3(1.,.58,.19);
 const vec3 steel = vec3(.79,.8,.86);
-float px,rumble,stroke;
+float px;
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
 float bell(float x){return exp(-x*x);}
@@ -20,59 +20,20 @@ float line(float d,float w){return 1.-smoothstep(w,w+px,abs(d));}
 mat2 rot(float t){float c=cos(t),s=sin(t);return mat2(c,s,-s,c);}
 vec2 noise2d(vec2 p){return textureLod(uNoise,(p+.5)/256.,0.).rg*2.-1.;}
 
-// Each tip follows the electrode. The secondary traces share the low frequencies
-// with the leader until they fork off it.
-vec3 arc(vec2 p,float start,float end,float size){
-  float x=(abs(p.x)-start)/(end-start);
-  if(x<0. || x>1. || abs(p.y)>.2*size)return vec3(0.);
-  float t=2.4*uTime+sign(p.x)*43.;
-  float a=x*5.;
-  vec2 wave=noise2d(vec2(a,t))*.05 + noise2d(vec2(a*3.,.8*t+17.))*.021
-           +noise2d(vec2(a*10.,1.5*t))*.012 + noise2d(vec2(a*28.,t*2.))*.005
-           +noise2d(vec2(a*74.,t*3.))*.002;
-  float y=p.y/size;
-  float tail=smoothstep(0.,.32,x);
-  float path=wave.x*(.79+.36*uHats)*smoothstep(0.,.14,1.-x)*tail;
-  float split=smoothstep(.27,.92,x), split2=smoothstep(.54,1.,x);
-  float d=abs(y-path);
-  float branches=min(abs(y-path+split*(.072+wave.y*1.2)),abs(y-path-split2*(.113+wave.y)));
-  float width=.0015+px*.47;
-  float filament=bell(d/width)+.42*bell(branches/(width*.62));
-  float envelope=(1.-smoothstep(.65,1.,x));
-  vec3 glow=fire*(.76*bell(d/.011)+.27*bell(branches/.006)+.23*bell(d/.049));
-  return (filament*vec3(3.,2.28,1.91)+glow)*(.82+.6*uSpark)*mix(envelope,1.,smoothstep(.83,1.,size));
-}
-
-// x runs from the contact into the material, inward from the coil or
-// outward from the pupil. Both sides of the portal share the same stroke.
-vec3 discharge(vec2 p,float x){
-  if(x<0. || x>1. || abs(p.y)>.38)return vec3(0.);
-  float t=uPhase+sign(p.x)*69.+3.7*uTime;
-  vec2 w=noise2d(vec2(4.*x,t))*.059+noise2d(vec2(13.*x,t*1.2))*.029
-        +noise2d(vec2(35.*x,t*1.6))*.013+noise2d(vec2(94.*x,t*2.1))*.006
-        +noise2d(vec2(208.*x,t*3.))*.0027;
-  float spread=smoothstep(0.,.16,x);
-  w*=spread*(.79+.35*uHats+.89*uSnap);
-  float trunk=w.x+sign(p.x)*uRecoil*.063*sin(x*4.8);
-  float a=max(0.,x-.13), b=max(0.,x-.32), c=max(0.,x-.44);
-  float upper=trunk+.36*a+sat(a*5.)*(w.y-.76*trunk);
-  float lower=trunk-.41*b-sat(b*6.)*(.81*w.y+.57*trunk);
-  float twig=upper-.42*c+sat(c*6.)*(.72*w.x-.52*w.y);
-  float d=abs(p.y-trunk);
-  float fork=min(abs(p.y-upper),abs(p.y-lower));
-  float width=.0021+px*.72+.0038*uFlare;
-  float tail=1.-smoothstep(.69,1.,x);
-  float tips=1.-smoothstep(.61,.9,x);
-  float core=bell(d/width)*tail;
-  core=max(core,bell(fork/(width*.65))*tips*(.58+.82*uFlare));
-  core=max(core,.41*bell((p.y-twig)/(width*.45))*tips);
-  vec3 corona=gold*(.58*bell(d/.012)*tail+.32*bell(fork/.008)*tips)
-             +fire*(.32*bell(d/.046)*tail+.17*bell(fork/.026)*tips);
-  return uPower*(vec3(3.,2.64,2.3)*core+corona*(1.+2.4*uFlare));
-}
-
-vec3 contactGlow(float socket){
-  return uPower*uFlare*(vec3(3.,2.72,2.31)*bell(socket/.034)+fire*1.56*bell(socket/.104));
+// The four channels hold the wire, impact, spatter and eye. Only the
+// admitted snare turns up the local light. Kick moves the conductors.
+vec4 filament,nearby,bloom,haze;
+vec3 discharge(){
+  float contact=filament.g;
+  float sparks=filament.b;
+  float core=filament.r;
+  vec3 c=vec3(2.86,1.58,.47)*core + vec3(.9,1.19,1.72)*core*core;
+  c+=fire*(2.16*nearby.r+1.54*bloom.r+.94*haze.r);
+  c+=vec3(1.,.295,.027)*(2.23*sparks+1.33*nearby.b+.74*bloom.b)
+    +gold*(1.84*sq(sparks));
+  c+=fire*(1.29*bloom.g+1.04*haze.g)+vec3(3.42,2.16,.69)*contact
+    +vec3(1.38,1.57,2.82)*sq(contact);
+  return c*uPower*(.29+.71*uCharge)*(1.+.83*uFlare);
 }
 
 vec3 eye(vec2 p,float pupil){
@@ -90,13 +51,8 @@ vec3 eye(vec2 p,float pupil){
   c+=fire*max(0.,.56+fibre)*bell((d-.055)/.066)*smoothstep(-.006,.015,d);
   float g=abs(d+.0021*fibre);
   c+=(fire*(.76*bell(g/.019)+.31*bell(g/.054))+gold*1.7*bell(g/(.0025+px)))*(1.+.48*fibre+.42*uSpark);
-  if(uPower<1.)c+=arc(p,pupil,.483,.735)*(1.-uPower);
-  if(uPower>0. && d>-.006 && r<.49){
-    // Rock the contacts on the moving rim. Radial distance keeps the forks in the iris.
-    float y=p.y+p.x*(.08*stroke+.045*rumble*sin(67.*uTime));
-    c+=discharge(vec2(p.x,y/.69),d/(.49-pupil));
-    c+=contactGlow(1.92*length(vec2(d-.012,y)))*smoothstep(-.006,.006,d);
-  }
+  float voltage=uPower*mix(.48,1.,uCharge)*smoothstep(-.005,.002,d)*(1.-smoothstep(.391,.47,r));
+  c+=voltage*(1.+uFlare)*(vec3(2.73,2.36,1.86)*filament.a+fire*(1.8*nearby.a+1.46*bloom.a));
   return c;
 }
 
@@ -299,41 +255,37 @@ vec3 foreground(vec3 bg,vec2 p){
 }
 
 vec3 reactor(vec2 p){
-  float distanceToBore=1.+1.25*(1.-uDive)+.012*sin(uTime*.81)-.023*uBass;
-  vec2 offset=vec2(.049*sin(.72*uTime),.022*sin(.59*uTime));
+  float distanceToBore=uHousing.z;
+  vec2 offset=uHousing.xy;
   // Keep the portrait plane steady while the axle and housing take the hit.
   vec2 dj=(p*distanceToBore-.45*(p-offset/distanceToBore))/.55;
   dj.y+=.54*(1.-uDive);
   // Keep the live cutout planted at the bottom throughout the dive, clear of the bore's sway.
   if(uXf.y!=0.)dj=p+(p+vec2(0.,.5))*(1.25/.55)*(1.-uDive);
-  vec2 vibration=sin(vec2(51.,67.)*uTime)+.37*sin(vec2(83.,43.)*uTime);
-  p+=vibration*(.007*rumble+.009*uShake*uSnap);
-  distanceToBore-=.014*rumble*sin(58.*uTime)+.032*stroke;
-  vec3 origin=vec3(offset,-distanceToBore);
-  vec3 ray=vec3(p-offset/distanceToBore,1.);
-  vec2 q=p*distanceToBore;
-  float reach=mix(.465,.623,smoothstep(1.29,1.78,uRes.x/uRes.y))-.016*uBass;
-  reach-=.013*rumble*sin(65.*uTime)+.063*stroke;
+  vec2 q=p*uBore.z+uBore.xy;
+  vec3 origin=vec3(offset,-uBore.z);
+  vec3 ray=vec3((q-offset)/uBore.z,1.);
+  float reach=uHousing.w;
   vec3 c=chamber(origin,ray,q);
   if(abs(q.x)>reach-.22)c=coil(origin,ray,c,reach);
-  vec2 tip=q+.044*ray.xy*(1.-2.*sat(uPower));
-  if(uPower<1.)c+=arc(tip,.253,reach,1.)*(1.-uPower);
-  if(uPower>0.)c+=discharge(tip,(reach-abs(tip.x))/(reach-.152));
+  vec2 tip=q-.044*ray.xy;
   float socket=length(vec2(abs(tip.x)-reach,tip.y));
   c+=gold*.81*bell(socket/.018)+fire*(.68+.39*uSpark)*bell(socket/.061);
-  c+=contactGlow(socket);
+  c+=discharge()+uPower*uCharge*uFlare*(vec3(3.,2.72,2.31)*bell(socket/.034)+fire*1.56*bell(socket/.104));
   return foreground(c,dj);
 }
 
 void main(){
   px=1./uRes.y;
-  rumble=uShake*smoothstep(.23,.89,uBass);
-  stroke=uShake*uRecoil;
+  vec2 uv=gl_FragCoord.xy/uRes;
+  float lod=log2(uRes.y/720.);
+  filament=textureLod(uField,uv,0.);
+  nearby=textureLod(uField,uv,1.66+lod);
+  bloom=textureLod(uField,uv,3.53+lod);
+  haze=textureLod(uField,uv,5.23+lod);
   vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;
-  float scale=.924-1.25*uDive-.009*sin(uTime*.63);
-  vec2 iris=p*max(.0,scale)+vec2(.008*sin(uTime*.54),.016+.005*sin(uTime*.82));
-  float pupil=.173+.01*sin(uTime*.91)+.017*uBass;
-  pupil+=.0048*rumble*sin(65.*uTime)+.012*stroke;
+  vec2 iris=p*uEye.z+uEye.xy;
+  float pupil=uPupil;
   float window=1.-smoothstep(pupil-.013,pupil+.001,length(iris));
   float portal=window*smoothstep(.021,.43,uDive);
   vec3 c=vec3(0.);
