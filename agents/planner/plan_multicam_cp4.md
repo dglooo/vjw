@@ -46,7 +46,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T02 · T08 (a bpm step 128 → 174; a gate closed for 6 s: still pending, 0 expiries).
 - **Out of scope.** Forced bookkeeping, `gate` writes, `held`. **Depends on:** S4.1.
 
-### S4.3 [ ] `takeStep` on the shared light record (M2.2–M2.3, N3, N6)
+### S4.3 [x] `takeStep` on the shared light record (M2.2–M2.3, N3, N6)
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/angles.ts` · `angles.test.ts` · `web/src/lightGate.ts` (header comment :1–13: add rule 6) · `web/src/lightGate.test.ts` (T-LG1 :177–204).
 - **Contract.**

@@ -4,7 +4,7 @@ Part of `agents/planner/plan_multicam.md`. Rules: `plan_multicam_rules.md` §1. 
 
 ## Steps
 
-### S6.1 [ ] Crop mapping and the cropped grab (MC2, ruling P1)
+### S6.1 [x] Crop mapping and the cropped grab (MC2, ruling P1)
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/crop.ts` · `crop.test.ts` · `web/src/camera/camera.ts` (`grab`, its two calls in `upload()`, the arm test at :703, `air()` phase 1) · `camera.test.ts` · `web/scripts/multicam-runner.mjs` (arm `zoom2`).
 - **Contract.**
