@@ -62,6 +62,46 @@ test('the seeded leaders hold their shape, fork from an actual joint and re-stri
   expect(draw(.10, wide, type, .4, true).slice(0, head.length)).toEqual(head)
 })
 
+test('white and blue strikes each carry heavy channels and fine filaments beside the full spark load', () => {
+  const draw = djArcs()
+  for (const live of [true, false]) {
+    const data = draw(.14, wide, djType(1, 1, .92), 1, live)
+    const thick = [0, 0], fine = [0, 0]
+    let sparks = 0
+    for (let i = 4; i < data.length; i += 6) {
+      const power = data[i], channel = data[i + 1]
+      if (channel >= 2) sparks++
+      else if (power > 1) thick[channel]++
+      else if (power > .08 && power < .35) fine[channel]++
+    }
+    expect(Math.min(...thick)).toBeGreaterThan(25)
+    expect(Math.min(...fine)).toBeGreaterThan(500)
+    expect(sparks).toBe(2477)
+    expect(data.byteLength).toBeLessThan(data.buffer.byteLength)
+    expect(data.every(Number.isFinite)).toBe(true)
+  }
+})
+
+test('the complete old tree fades through a re-strike while new forks wait for their junction', () => {
+  const draw = djArcs(), type = djType(1, .6, 0)
+  const size = 876 * 6 // first trunk plus its three levels of forks
+  const before = draw(.2149, wide, type, 1, true).slice(0, size)
+  const start = draw(.215, wide, type, 1, true)
+  expect(start.subarray(size, 2 * size)).toEqual(before)
+  expect(start.subarray(0, size).every((v, i) => i % 6 !== 4 || v === 0)).toBe(true)
+
+  const mid = draw(.246, wide, type, 1, true)
+  expect(mid.subarray(size, 2 * size).every((v, i) =>
+    i % 6 === 4 ? v > 0 && v < before[i] : v === before[i])).toBe(true)
+  const lit = new Set<string>()
+  for (let i = 0; i < size; i += 6) {
+    if (!mid[i + 4]) continue
+    if (i) expect(lit.has(`${mid[i]},${mid[i + 1]}`)).toBe(true)
+    lit.add(`${mid[i + 2]},${mid[i + 3]}`)
+  }
+  expect(lit.size).toBeGreaterThan(128)
+})
+
 test('camera-off still strikes both rows and stays within the shared instance buffer', () => {
   const draw = djArcs()
   for (const reveal of [0, 1]) {

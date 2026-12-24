@@ -170,13 +170,14 @@ void main() {
   float ignition = smoothstep(.11,.76,uReveal);
   float volts = uBolts*mix(uFit.y>0. ? .032 : .077, 1., ignition)*(1.+.46*uFlare);
   vec4 glow = (1.03*local+.97*bloom+.76*flare)*volts;
-  vec4 light = line*vec4(2.09,2.41,2.36,2.68)*volts + glow;
-  light.zw *= ignition;
-  const vec3 ice = vec3(.949,.967,1.);
-  vec3 c = ice*light.x;
-  if (uFit.y>0. && uv.y<uRows.x+.04) c = performer(p,c,glow.x);
+  vec2 sparks = (line.zw*vec2(2.36,2.68)*volts + glow.zw)*ignition;
+  // Separate blue and white cores survive the MAX blend even where forks meet.
+  vec3 blue = mix(vec3(.043,.49,2.22),vec3(.32,.69,1.72),smoothstep(.69,1.,line.y));
+  vec3 arcs = (vec3(1.98,2.03,2.09)*line.x + blue*line.y)*volts
+            + vec3(.57,.68,.90)*glow.x + vec3(.012,.103,.67)*glow.y;
+  vec3 c = arcs;
+  if (uFit.y>0. && uv.y<uRows.x+.04) c = performer(p,c,max(glow.x,glow.y));
 
-  float ink = 0.;
   if (uv.y > uRows.x-.016) {
     bool lower = uv.y > uRows.z-.005;
     vec2 row = lower ? uRows.zw : uRows.xy;
@@ -186,7 +187,7 @@ void main() {
     vec2 delta = vec2(1./w,.49/row.y)/uRes;
     float level = log2(delta.x*float(textureSize(uInk,0).x));
     float bound = smoothstep(-.6,.6,min(q.y,1.-q.y)*row.y*uRes.y);
-    ink = textureLod(uInk,st,level).a*bound;
+    float ink = textureLod(uInk,st,level).a*bound;
     float soft = textureLod(uInk,st,level+3.7).a;
     float bevel = textureLod(uInk,st+delta*1.44,level).a - textureLod(uInk,st-delta*1.44,level).a;
     vec2 excess = max(vec2(0.),abs(q-.5)-.5)*vec2(w*uRes.x,row.y*uRes.y);
@@ -194,11 +195,10 @@ void main() {
     if (lower) c += vec3(.78,.01,.006)*soft;
     if (ink>0.) {
       vec3 paint = lower ? neon(q,row.y) : steel(q,bevel);
-      c = mix(c,paint,ink);
+      c = mix(c,paint + min(arcs,vec3(1.6))*(lower ? .08 : .24),ink);
     }
   }
-  c += ice*light.y*(1.-.69*ink);
-  c += vec3(1.93,.17,.079)*light.z + vec3(.88,.9,.98)*smoothstep(.72,1.7,light.z);
-  c += vec3(1.51,.073,.038)*light.w;
+  c += vec3(1.93,.17,.079)*sparks.x + vec3(.88,.9,.98)*smoothstep(.72,1.7,sparks.x);
+  c += vec3(1.51,.073,.038)*sparks.y;
   color = vec4(max(c,vec3(0.)),1.);
 }
