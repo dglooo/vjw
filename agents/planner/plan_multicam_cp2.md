@@ -21,7 +21,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T10 and T11 in `post.test.ts -t 'camera take'`. The take is a short model inside the test: `held.n = 2` from the press to cut + 0.1 s, the cut is `admitTake`. T10's control arm = one held slot and drops at `cap − 1`. `afterEach` resets `held.n`. One more arm records the numbers at `DONOR_WCAG` (Q3). T11's release arm runs again on the real `takeStep` in S4.3.
 - **Out of scope.** `takeStep`, `scenes/stageMask.ts` (Q4), `gl/live.ts`. **Depends on:** nothing.
 
-### S2.2 [ ] `Ring.cut` and the three ring natives (C2, M1) — lane B
+### S2.2 [x] `Ring.cut` and the three ring natives (C2, M1) — lane B
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal.** A ring empties when the camera generation changes, so no reader shows the old angle.
 - **Files.** `web/src/scenes/history.ts` (`Ring` :20, `ring()` :23–46, the three `draw`s that pass `uFilled` at :101, :151, :195) · `web/src/scenes/history.test.ts`.
