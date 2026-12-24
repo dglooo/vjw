@@ -39,7 +39,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T15, T16.
 - **Out of scope.** Iris Core, Short Circuit, Black Gravity (they hold, response §3). **Depends on:** S2.2.
 
-### S2.4 [ ] Face Cuts stays bright until its first lock (C1) — lane B
+### S2.4 [x] Face Cuts stays bright until its first lock (C1) — lane B
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/scenes/faceCutsMotion.ts` (:11–28) · `web/src/scenes/faceCuts.ts` (the `motion(…)` call :90, the light factor :141) · `faceCutsMotion.test.ts`.
 - **Contract.** `(dt, bpm, cut, reply, build, drop, bass, face?, generation?: number) => { groups, time, trigger, join, overlap, light: number }`.

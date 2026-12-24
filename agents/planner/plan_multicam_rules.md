@@ -90,3 +90,5 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | G10–G15 | S4.3, S2.6, S5.4, S3.3, S6.1, S2.1 | Add the small assertion named in the coverage file to the step it names. |
 | From S1.1 | S6.1 | `grabInit` returns `null` for non-square pixels too: that must not drop a crop; use the rect without a display size and measure it. An odd coded size clamps to an odd width, so "every value even" holds only for even coded sizes. |
 | Order | S1.2 | Not on the critical path: runs when a lane is free, before S5.4. |
+| From S2.4 | S4.3, S6.5 | Face Cuts can step from 8 % to full light on the first frame of a new source when the old lock was already lost. Accepted for a manual pick today. Prove that on a take this step falls on the take's own admitted onset, never as a second one. |
+| From S2.4 | S6.5 | In S2.4's app runs the face in `tracking.mjpeg` locked at camera frame 157–159; S1.1 used the still at frame 540. Check the frame each row needs. |
