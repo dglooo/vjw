@@ -29,7 +29,7 @@ void main() {
   float len = length(axis);
   vec2 d = len > .001 ? axis / len : vec2(1.,0.);
   channel = int(current.y);
-  float r = max(.34, res.y * (channel > 1 ? .00135 : .00286) * current.x * current.x);
+  float r = max(.34, res.y * (channel > 1 ? .00135 : .00352) * current.x * current.x);
   rod = vec3(len, r, current.x);
   p = vec2((gl_VertexID & 1)==0 ? -r-1. : len+r+1., (gl_VertexID & 2)==0 ? -r-1. : r+1.);
   vec2 pos = a + mat2(d, vec2(-d.y, d.x)) * p;
@@ -45,6 +45,8 @@ out vec4 color;
 void main() {
   float dist = length(p - vec2(clamp(p.x, 0., rod.x), 0.));
   float c = clamp(rod.y + .67 - dist, 0., 1.) * rod.z;
+  if (channel < 2) c *= 1. + .42 * (1. - smoothstep(.1, .72, rod.z));
+  if (channel == 1) c *= 1. - .43 * smoothstep(.12, 1., dist/max(1.,rod.y));
   color = vec4(channel == 0 ? c : 0., channel == 1 ? c : 0.,
                channel == 2 ? c : 0., channel == 3 ? c : 0.);
 }`
