@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { irisCharge, irisDischarge, irisPortrait } from './irisCoreMotion'
+import { irisRig, irisStorm } from './irisCoreStorm'
 import type { MaskStats } from '../camera/smooth'
 
 test('only a complete dive keeps the bolts active through pullback and at rest', () => {
@@ -38,6 +39,66 @@ test('the gated snare ignites independently and a kick cannot relight its tail',
   expect(kick.flare).toBeLessThan(tail.flare)
   expect(step(.016, .9, 1).flare).toBeGreaterThan(kick.flare)
   expect(step(.016, 0, 0).flare).toBe(0)
+})
+
+test('lightning starts on the moving electrodes and forks only from lit joints to all ten halo sectors', () => {
+  const draw = irisStorm()
+  for (const aspect of [4 / 3, 16 / 9]) {
+    const rig = irisRig(1.5, aspect, 1, .95, 1.3, .9, .7)
+    const [cx, cy, , reach] = rig.housing
+    const data = draw(1.5, rig, 1, .7, .9)
+    const lit = new Set<string>(), sectors = new Set<string>()
+    for (let i = 0; i < data.length; i += 6) {
+      const x = data[i], y = data[i + 1], kind = data[i + 5]
+      if (!data[i + 4] || kind === 2) continue
+      if (kind === 1) {
+        expect(lit.has(`${x},${y}`)).toBe(true)
+        expect(Math.hypot(x, y)).toBeCloseTo(.416, 6)
+        const arc = Math.round(Math.atan2(y, Math.abs(x)) / .56)
+        sectors.add(`${Math.sign(x)},${arc}`)
+      } else {
+        if (!lit.has(`${x},${y}`)) {
+          expect(Math.abs(x - .044 * (x - cx) / rig.bore[2])).toBeCloseTo(reach, 6)
+          expect(y - .044 * (y - cy) / rig.bore[2]).toBeCloseTo(0, 6)
+        }
+        lit.add(`${data[i + 2]},${data[i + 3]}`)
+      }
+    }
+    expect(sectors.size).toBe(10)
+    expect(lit.size).toBeGreaterThan(3200)
+  }
+})
+
+test('the impact sprays cool and accelerate downwards independently of later strikes', () => {
+  const draw = irisStorm(), rig = irisRig(0, 16 / 9, 1, 0, 0, 0, 0)
+  // The first spray has emitted all its sparks at 124 ms, before any expire.
+  const head = (age: number) => {
+    const data = draw(.054 + age, rig, 1, 0, 0)
+    const i = data.findIndex((v, j) => j % 6 === 5 && v === 2)
+    expect(i).toBeGreaterThan(0)
+    return data.slice(i - 3, i)
+  }
+  const a = head(.124), b = head(.128), c = head(.132)
+  expect(c[0] - b[0]).toBeCloseTo(b[0] - a[0], 6)
+  expect(c[1] - b[1]).toBeLessThan(b[1] - a[1])
+  expect(c[2]).toBeLessThan(a[2])
+  // At 288 ms the replacement channel begins, while the old sparks keep moving.
+  const before = head(.233999), after = head(.234)
+  expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeLessThan(.000003)
+})
+
+test('a re-strike keeps the previous tree intact at the coil and on the returning pupil', () => {
+  const draw = irisStorm(), size = 480 * 6 // one trunk and three levels of connected forks
+  for (const reveal of [1, 0]) {
+    const rig = irisRig(.288, 16 / 9, reveal, .8, 1, .5, .5)
+    const prior = draw(.28799, rig, reveal, .5, .6).slice(0, size)
+    if (!reveal) expect(Math.hypot(prior[0], prior[1])).toBeCloseTo(rig.pupil, 6)
+    const start = draw(.288, rig, reveal, .5, .6)
+    expect(start.subarray(0, size).every((v, i) => i % 6 !== 4 || v === 0)).toBe(true)
+    expect(start.subarray(size, 2 * size)).toEqual(prior)
+    const tail = draw(.319, rig, reveal, .5, .6).subarray(size, 2 * size)
+    expect(tail.every((v, i) => i % 6 === 4 ? v > 0 && v < prior[i] : v === prior[i])).toBe(true)
+  }
 })
 
 test('a mirrored DJ keeps their proportions and centre, with no stale crop after reacquisition', () => {
