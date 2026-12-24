@@ -1,6 +1,7 @@
-// The Camera Mixer's angle list (design_multicam MC1, MC5, MC6; response M3, M6), pure: what is stored, what a damaged or
-// missing store reads as, where the picture goes when its source is lost, and what each angle's row says. camera.ts owns
-// the sources and never imports this module.
+// The Camera Mixer's angle list (design_multicam MC1, MC5, MC6; response M2, M3, M6), pure: what is stored, what a damaged
+// or missing store reads as, where the picture goes when its source is lost, what each angle's row says, and when a press
+// cuts. camera.ts owns the sources and never imports this module.
+import type { Sync } from '../audio/sync'
 import type { SourceRef, sourceStatus } from './camera'
 import type { Crop } from './crop'
 import { ranges, type Axis } from './frameSettings'
@@ -66,4 +67,33 @@ export function angleState(a: Angle, deviceIds: readonly string[], status: Retur
   if (status.state !== 'ended') return status.state
   if (a.source.kind === 'file') return 'failed'
   return status.fail && deviceIds.includes(a.source.id) ? 'failed' : 'missing'
+}
+
+/** s, the take on the one light record (lightGate.ts). It waits TAKE_GAP after the last light move. From HOLD_AHEAD before
+ *  its line it keeps the others out: they need .5 s. Its flash slots stay held for HOLD_AFTER past the cut (takeStep). */
+export const HOLD_AHEAD = 0.5, TAKE_GAP = 0.4, HOLD_AFTER = 0.1
+/** A take that waits, however long. `beat`, `bar`: the counts on its last frame. `forced`: a failover (M3). */
+export type Pending = { angle: number; beat: number; bar: number; forced: boolean }
+/** Its frame. `last`: gate.last as it was before this frame's write (N3). `admit` spends a flash: a yes must cut. */
+export interface TakeIn { t: number; sync: Sync; timing: Timing; air: number; warm(i: number): boolean; last: number; admit(): boolean }
+
+/** The last press wins, whatever waited (`_p`). One for the angle on air takes it back. */
+export function press(_p: Pending | null, angle: number, i: Pick<TakeIn, 'sync' | 'air'>): Pending | null {
+  return angle === i.air ? null : { angle, beat: Math.floor(i.sync.beat), bar: Math.floor(i.sync.bar), forced: false }
+}
+
+/** One frame of the take that waits (M2). `commit`: the angle to cut to now, or null; the one on air is legal, for a view
+ *  edit. `refused`: its line came and the angle is not warm, the shot stays (R7). `hold`: keep the gate, also as it cuts. */
+export function stepTake(p: Pending | null, i: TakeIn): { pending: Pending | null; commit: number | null; hold: boolean; refused: boolean } {
+  const out = { pending: null, commit: null, hold: false, refused: false }
+  if (!p) return out
+  const { timing, sync: { bpm, beat, bar } } = i
+  const next = { ...p, beat: Math.floor(beat), bar: Math.floor(bar) } // on every frame: the timing can change while it waits
+  const now = p.forced || timing === 'now' || !bpm
+  if (now || next[timing] !== p[timing]) { // its line; a grid that jumps, back too, is one
+    if (!i.warm(p.angle)) return { ...out, refused: true }
+    if (i.t - i.last >= TAKE_GAP && i.admit()) return { ...out, commit: p.angle, hold: true }
+  }
+  const left = timing === 'beat' ? next.beat + 1 - beat : 4 * (next.bar + 1 - bar) // beats to the next line
+  return { ...out, pending: next, hold: now || (left * 60) / bpm <= HOLD_AHEAD }
 }
