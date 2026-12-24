@@ -1,10 +1,40 @@
 // native/echo (Infernal Echo, user order 2026-12-05): the recursion's math, the person's cover, the def and the built-in.
+// plan_multicam_cp2.md S2.3 (T15, T16): a new camera generation leaves nothing of the old angle, and the next box snaps.
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from '../bind'
+import { cam } from '../camera/camera'
 import { defaults, parseScene } from '../doc'
+import type { FrameInput } from '../frame'
 import { BUILTIN } from './builtin'
+import { slot } from './history'
 
-vi.mock('../gl/engine', () => ({})) // takes the page's canvas + WebGL at import, as in the scene tests
+// A GL stub that knows which camera generation drew each target and each ring slot.
+let generation = 1, bound: unknown, layer = 0, stamps = 0, clears = 0, stale = 0
+const by = new Map<unknown, number>(), slots: number[] = [] // no entry: cleared, or never drawn
+const u: Record<string, unknown> = {} // every uniform's last value
+vi.mock('../gl/engine', () => ({ // takes the page's canvas + WebGL at import, as in the scene tests
+  copy: () => void (stamps++, slots[layer] = generation), // the ring's push
+  fullscreenProgram: () => (now: Record<string, unknown>) => {
+    Object.assign(u, now)
+    for (const x of Object.values(now)) if ((by.get(x) ?? generation) !== generation) stale++
+    for (let i = 0; i < Number(now.uN ?? 0); i++) if (slots[slot(Number(now.uHead), i, 32)] !== generation) stale++
+    by.set(bound, generation)
+  },
+  renderTarget: () => {
+    const both = {} // the framebuffer and its texture
+    return { framebuffer: both, attachments: [both], fit() {} }
+  },
+}))
+vi.mock('../camera/camera', async (real: () => Promise<object>) => ({ ...(await real()), clipStatus: () => ({ generation }) }))
+vi.mock('twgl.js', async (real: () => Promise<object>) => ({ ...(await real()), createTexture: () => ({}) }))
+const impl: Record<string, (...a: unknown[]) => unknown> = {
+  getParameter: () => bound, // the scene asks for the bound framebuffer only
+  bindFramebuffer: (_, fb) => void (bound = fb),
+  framebufferTextureLayer: (...a) => void (layer = Number(a[4])),
+  clearBufferfv: () => void (clears++, by.delete(bound)),
+}
+const gl = new Proxy({}, { get: (_, k: string) => impl[k] ?? (() => ({})) }) as WebGL2RenderingContext
+const F = { dt: 1 / 60, time: 0, width: 1728, height: 1118, hdr: true } as FrameInput
 
 const near = (xs: readonly number[]) => xs.map((x) => expect.closeTo(x, 9))
 
@@ -57,4 +87,43 @@ test('the def: the order\'s twelve knobs, ⚡ hit its only flash input; the buil
     expect(Math.min(bind[k].attack, bind[k].release), k).toBeGreaterThan(0) // smoothed: nothing steps
   }
   expect(bind.high.release).toBeGreaterThanOrEqual(0.3) // its light is slow
+})
+
+test('T15 a new camera generation: no copy, thread or figure of the old angle is read from that frame on', async () => {
+  const { echo } = await import('./echo')
+  const stage = {} // the engine's target
+  for (let cut = 160; cut < 180; cut++) { // at every phase of a copy's 20 frames
+    generation = 1
+    const node = echo.create(gl, [64, 36])
+    const frame = () => {
+      bound = stage
+      stamps = clears = stale = 0
+      node.draw(F, defaults(echo))
+      return { kept: Number(u.uN) - stamps, clears, stale, stage: bound === stage } // kept: copies stamped before this frame
+    }
+    frame() // a new ring has no key: its first cut clears what is empty anyway
+    for (let i = 1; i < cut; i++) expect(frame()).toMatchObject({ clears: 0, stale: 0, stage: true })
+    expect(frame().kept).toBeGreaterThanOrEqual(5) // the column is up
+    generation = 2
+    expect(frame(), `cut at ${cut}`).toEqual({ kept: 0, clears: 4, stale: 0, stage: true }) // out was read before the clears
+    for (let i = 0; i < 160; i++) expect(frame()).toMatchObject({ clears: 0, stale: 0, stage: true })
+    expect(frame().kept).toBeGreaterThanOrEqual(5) // and it is back, the new angle's
+  }
+})
+
+test('T16 another camera angle: the figure stands where its first box says; the same angle glides on', async () => {
+  const { echo, stand } = await import('./echo')
+  const cover = (next: number, at: number) => { // angle 1 for a second, 3 empty frames, then angle 2's box: its first frame
+    generation = 1
+    const node = echo.create(gl, [64, 36])
+    for (let i = -60; i <= 3; i++) {
+      if (i === at) generation = next
+      cam.stats = i < 0 ? { area: 0.2, cx: 0.3, cy: 0.5, box: [0.2, 0.2, 0.4, 0.9] } : i < 3 ? { area: 0, cx: 0, cy: 0, box: [0, 0, 0, 0] } : { area: 0.2, cx: 0.7, cy: 0.6, box: [0.6, 0.4, 0.8, 0.95] }
+      node.draw(F, defaults(echo))
+    }
+    return u.uXf
+  }
+  const way = (k: number) => near(stand(0.3 + 0.4 * k, 0.2 + 0.2 * k, 0.9 + 0.05 * k, 16 / 9, 1728 / 1118, false)) // k of the way from box 1 to box 2
+  expect(cover(1, 0)).toEqual(way(1 - Math.exp(-1 / 60 / 0.5))) // no cut: 3 % of it, as ever
+  for (const at of [0, 3]) expect(cover(2, at), `the generation moves at frame ${at}`).toEqual(way(1))
 })

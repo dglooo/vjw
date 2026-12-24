@@ -1,10 +1,19 @@
 // native/portal (Cosmic Portal, user order 2026-12-04): the person's cover, the def's contract and the built-in.
+// plan_multicam_cp2.md S2.3 (T16): after a new camera generation the next box snaps.
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from '../bind'
+import { cam } from '../camera/camera'
 import { defaults, parseScene } from '../doc'
+import type { FrameInput } from '../frame'
 import { BUILTIN } from './builtin'
 
-vi.mock('../gl/engine', () => ({})) // takes the page's canvas + WebGL at import, as in the scene tests
+let generation = 1
+const u: Record<string, unknown> = {} // every uniform's last value
+vi.mock('../gl/engine', () => ({ // takes the page's canvas + WebGL at import, as in the scene tests
+  fullscreenProgram: () => (now: object) => void Object.assign(u, now),
+  program: () => ({}), renderTarget: () => ({ attachments: [{}], fit() {} }), tint() {},
+}))
+vi.mock('../camera/camera', async (real: () => Promise<object>) => ({ ...(await real()), clipStatus: () => ({ generation }) }))
 
 test('standXf: the mask box spans the head line to the feet line, its centroid stands under the apex', async () => {
   const { standXf } = await import('./portal')
@@ -73,4 +82,22 @@ test('T-TW1 the twin: Cosmic Portal\'s layers + native/finish, unstarred, after 
   expect([twin.name, twin.star, twin.post?.ref]).toEqual(['Cosmic Portal HDR', false, 'native/finish'])
   expect(parseScene(JSON.parse(JSON.stringify(twin)))).toStrictEqual(twin)
   expect([at('builtin:infernal-echo'), at('builtin:cosmic-portal-hdr')]).toEqual([at('builtin:cosmic-portal') + 1, at('builtin:cosmic-portal') + 2])
+})
+
+test('T16 another camera angle: the figure stands where its first box says; the same angle glides on', async () => {
+  const { portal, standXf } = await import('./portal')
+  const gl = new Proxy({}, { get: () => () => ({}) }) as WebGL2RenderingContext
+  const cover = (next: number, at: number) => { // angle 1 for a second, 3 empty frames, then angle 2's box: its first frame
+    generation = 1
+    const node = portal.create(gl, [64, 36])
+    for (let i = -60; i <= 3; i++) {
+      if (i === at) generation = next
+      cam.stats = i < 0 ? { area: 0.2, cx: 0.3, cy: 0.5, box: [0.2, 0.2, 0.4, 0.9] } : i < 3 ? { area: 0, cx: 0, cy: 0, box: [0, 0, 0, 0] } : { area: 0.2, cx: 0.7, cy: 0.6, box: [0.6, 0.4, 0.8, 0.95] }
+      node.draw({ dt: 1 / 60, time: 0, width: 1728, height: 1118, hdr: true } as FrameInput, defaults(portal))
+    }
+    return u.uXf
+  }
+  const way = (k: number) => standXf(0.3 + 0.4 * k, 0.2 + 0.2 * k, 0.9 + 0.05 * k, 16 / 9, 1728 / 1118, false).map((x) => expect.closeTo(x, 9)) // k of the way from box 1 to box 2
+  expect(cover(1, 0)).toEqual(way(1 - Math.exp(-1 / 60 / 0.5))) // no cut: 3 % of it, as ever
+  for (const at of [0, 3]) expect(cover(2, at), `the generation moves at frame ${at}`).toEqual(way(1))
 })
