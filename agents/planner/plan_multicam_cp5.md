@@ -4,7 +4,7 @@ Part of `agents/planner/plan_multicam.md`. Rules: `plan_multicam_rules.md` §1. 
 
 ## Steps
 
-### S5.1 [ ] Store fields, list state, Start, picker (MC6 rev 2)
+### S5.1 [x] Store fields, list state, Start, picker (MC6 rev 2)
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/store.ts` (camera block :46–53, defaults :90) · `web/src/camera/angles.ts` · `web/src/app.ts` (:208, one line) · `web/src/ui/Overlay.tsx` (two call sites: :306 for the devices and «Выключить», :359 for the file) · `angles.test.ts`.
 - **Contract.**
