@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import type { MaskStats } from '../camera/smooth'
+import type { ManualDrop } from '../frame'
 import { alterTurn } from './alterEgoMotion'
 import { djArcs } from './atletikaArcs'
-import { djCrop, djType } from './atletikaMotion'
+import { djCrop, djMantle, djType } from './atletikaMotion'
 
 const dj: MaskStats = { area: .21, cx: .61, cy: .61, box: [.4, .18, .81, 1] }
 const wide = 16 / 9
@@ -66,6 +67,35 @@ test('the live window closes as the upper row descends, stays metal and retraces
   expect(windowAt(1.485)).toBeCloseTo(halfway)
   expect(windowAt(1.87)).toBeGreaterThan(halfway)
   expect(windowAt(2.12)).toBe(1)
+})
+
+test.each([30, 60])('Mantle reverses a partial attack, holds through the groove and returns to the manual floor at %i Hz', fps => {
+  const turn = alterTurn(), mantle = djMantle()
+  const dt = 1 / fps, floor = .125
+  let frame = 0, owned = false
+  const draw = (action?: ManualDrop['action']) => {
+    const manualDrop = { action, owned, active: false, reversible: false }
+    const now = frame * dt, kick = Number(frame++ % (fps / 3) === 0)
+    const music = { now, dt, kick, bass: .7, energy: .6, silent: false, manualDrop }
+    const reveal = turn(now, 174, Number(action === 'start'), 1, 3, floor, music)
+    owned = manualDrop.active
+    return mantle(reveal, floor, 1, music)
+  }
+  for (let i = 0; i < fps / 5; i++) draw()
+  expect(draw('start')).toBe(floor)
+  for (let i = 0; i < fps / 5; i++) draw()
+  const partial = draw()
+  expect(partial).toBeGreaterThan(floor)
+  expect(partial).toBeLessThan(.5)
+  expect(draw('release')).toBeCloseTo(partial - dt / .8)
+  expect(draw('start')).toBeCloseTo(partial)
+  for (let i = 0; i < 3 * fps; i++) {
+    const fire = draw()
+    if (i >= fps) expect(fire).toBe(1)
+  }
+  expect(draw('release')).toBeCloseTo(1 - dt / .8)
+  for (let i = 0; i < fps; i++) draw()
+  expect(draw()).toBe(floor)
 })
 
 test('the seeded leaders hold their shape, fork from an actual joint and re-strike', () => {

@@ -5,8 +5,8 @@ uniform sampler2D uInk, uNoise, uCamera, uMask, uField;
 uniform vec2 uRes, uWidths;
 uniform vec4 uRows, uFit;
 uniform float uTime, uReveal, uBass, uHats, uFlare, uBolts, uEdge, uBrightness;
-uniform bool uPlasma, uTesla, uCrossing;
-uniform float uVoltage, uThrough;
+uniform bool uPlasma, uTesla, uCrossing, uMonoThrough;
+uniform float uVoltage, uThrough, uMantle;
 out vec4 color;
 
 vec2 grain(vec2 p) { return textureLod(uNoise, (p+.5)/256., 0.).rg; }
@@ -121,6 +121,23 @@ vec3 mono(vec2 uv) {
   return vec3(max(0.,contrast + 1.33*(c-soft)));
 }
 
+// The two shoulders catch first. Lift the ripples with the hot gas, even
+// when the front itself is receding. Positive distance is the solar side.
+vec2 fireline(vec2 p) {
+  float s = uMantle;
+  float envelope = smoothstep(0.,.15,s)*(1.-smoothstep(.857,1.,s));
+  float height = .61 - .674*s + .18*exp(-15.*s);
+  float wings = .14*smoothstep(.024,.265,abs(p.x))*(1.-smoothstep(.26,.76,s));
+  vec2 q = p*vec2(1.,.61) + vec2(.074,.29)*uTime;
+  vec2 gust = cloud(q*7.3);
+  q += .084*gust;
+  vec2 curl = cloud(q*23.);
+  q += .026*curl;
+  float ripple = .112*gust.y + .056*curl.x + .024*cloud(q*74.).y + .009*cloud(q*193.).x;
+  float distanceToFire = p.y - height + envelope*(wings+ripple);
+  return vec2(distanceToFire,envelope*uBrightness*(1.+.68*curl.y));
+}
+
 vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
   subject = vec4(0.);
   vec2 uv = p*uFit.xy + uFit.zw;
@@ -128,7 +145,14 @@ vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
   if (min(border.x,border.y) <= 0.) return bg;
   float crop = smoothstep(.0,.038,border.x)*smoothstep(0.,.012,border.y);
   float m = matte(uv);
+  vec2 front = vec2(-1.,0.);
+  float solar = uPlasma ? 1. : 0.;
   float radius = (uPlasma ? .0078 : .00275)*uEdge;
+  if (uMantle>0. && uMantle<1.) {
+    front = fireline(p);
+    solar = smoothstep(-.006,.006,front.x);
+    radius = mix(.00275,.0078,smoothstep(-.024,.024,front.x))*uEdge;
+  }
   vec2 stepUV = radius * uFit.xy;
   float hi = m, lo = m, inside = m, ambient = 0.;
   const vec2 offsets[8] = vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),
@@ -147,14 +171,23 @@ vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
   float light = abs(ambient-m);
   vec3 head = bg;
   if (m>0.) {
-    vec3 face = uPlasma ? plasma(p) : mono(uv);
-    if (uThrough>0. && !uPlasma) {
+    vec3 face = solar<1. ? mono(uv) : vec3(0.);
+    if (uThrough>0. && solar<1.) {
       float tint = mix(.37,.96,smoothstep(.31,.54,p.y));
-      face = mix(face,textureLod(uCamera,uv,0.).rgb,tint*uThrough);
+      vec3 camera = uMonoThrough ? vec3(luma(uv)) : textureLod(uCamera,uv,0.).rgb;
+      face = mix(face,camera,tint*uThrough);
+    }
+    if (solar>0.) face = mix(face,plasma(p),solar);
+    if (front.y>0.) {
+      float white = exp(-182.*abs(front.x));
+      float gold = exp(-42.*abs(front.x));
+      float wake = smoothstep(-.006,.018,front.x)*exp(-17.*max(0.,front.x));
+      face *= 1.-vec3(.04,.43,.79)*gold*min(1.,front.y);
+      face += front.y*(vec3(2.1,1.61,.86)*white + vec3(1.02,.291,.014)*gold + vec3(.67,.082,.004)*wake);
     }
     head = mix(bg,face,m);
   }
-  if (uPlasma) {
+  if (solar>=.5) {
     head = mix(head, vec3(1.,.289,.007), .84*wrap);
     head += vec3(1.42,.439,.018)*light;
     head = mix(head, vec3(1.55,1.22,.87), core);

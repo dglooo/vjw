@@ -273,7 +273,7 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
   }
 })
 
-test.each([['dj', 2], ['plasma', 2], ['dj', 3], ['plasma', 3]] as const)(
+test.each([['dj', 2], ['plasma', 2], ['mantle', 2], ['dj', 3], ['plasma', 3], ['mantle', 3]] as const)(
   'Tesla %s prioritises D over a simultaneous snare with %i flash slots spent', (slug, spent) => {
     const doc = BUILTIN.find(scene => scene.id === `builtin:atletika-${slug}-tesla`)!
     const id = `${doc.id}-test-${spent}`

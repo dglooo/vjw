@@ -7,7 +7,7 @@ import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
 import { alterTurn } from './alterEgoMotion'
 import { djArcs } from './atletikaArcs'
-import { djCrop, djType } from './atletikaMotion'
+import { djCrop, djMantle, djType } from './atletikaMotion'
 import { irisCoreBind, irisDischarge } from './irisCoreMotion'
 import { frameMusic, weakHold } from './musicTail'
 import { headline, printPoster } from './negativeLettering'
@@ -98,10 +98,11 @@ export const atletikaDj: NativeDef = {
     { name: 'tesla', label: 'Разряд Теслы', type: 'bool', bindable: false, default: false },
     { name: 'crossing', label: 'Встречные молнии', type: 'bool', bindable: false, default: true },
     { name: 'through', label: 'Камера в буквах', type: 'bool', bindable: false, default: true },
+    { name: 'mantle', label: 'Мантия на дропе', type: 'bool', bindable: false, default: false },
   ],
   create(gl, size) {
     const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS)
-    const turn = alterTurn(), fit = djCrop(), strikes = djArcs(), drum = irisDischarge()
+    const turn = alterTurn(), fit = djCrop(), strikes = djArcs(), drum = irisDischarge(), mantle = djMantle()
     const width = size ? Math.max(128, Math.min(1024, size[0] * 2)) : 2256
     const canvas = new OffscreenCanvas(width, width / 2)
     printPoster(canvas, headline, 1)
@@ -140,6 +141,8 @@ export const atletikaDj: NativeDef = {
         const layout = djType(reveal, +v.bass, hit.recoil)
         const live = !size && cam.live && cam.video && !cam.error && cam.w && cam.h
         const xf = fit(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, music.dt, live ? clipStatus().generation : -1, +v.zoom)
+        const front = mantle(reveal, +v.reveal, +v.rate, music)
+        const sweep = xf && v.mantle && !v.plasma ? Math.fround(front) : 0
         const w = f.width, h = f.height
         clock += f.dt * (.63 + .68 * +v.bass + .32 * +v.hats)
         voltage += f.dt * +v.speed * (.74 + hit.snap * .64 + .26 * +v.bass)
@@ -167,9 +170,9 @@ export const atletikaDj: NativeDef = {
           gl.generateMipmap(gl.TEXTURE_2D)
           draw({
             uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
-            uPlasma: v.plasma, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
+            uPlasma: v.plasma || sweep === 1, uMantle: sweep, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
             uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing,
-            uThrough: xf && v.tesla && v.through ? layout.through : 0,
+            uThrough: xf && v.tesla && v.through ? layout.through : 0, uMonoThrough: v.mantle,
             uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: field.attachments[0], uNoise: noise,
             uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],
           })
