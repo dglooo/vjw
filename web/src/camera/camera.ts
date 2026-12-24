@@ -270,7 +270,14 @@ let fresh: (Request & { mask: MaskMsg }) | null = null
 let raw: Stamp | null = null, pair: Stamp | null = null
 let frameId = 0, epoch = 0, visibility = 0, refinedId = 0
 let pairing = false, rawChecked = false
-const expires = (s: Stamp) => performance.now() - s.at >= 250
+let heldAt: number | null = null // holdAir(): when the clock of the picture on air stopped
+const airNow = () => heldAt ?? performance.now()
+/** The picture on air stays as valid as it is now, with its mask, while a take away from a lost source waits (response M3).
+ *  More calls change nothing; the next upload, or no source on air, starts its clock again. */
+export function holdAir() {
+  heldAt = airNow()
+}
+const expires = (s: Stamp) => airNow() - s.at >= 250
 const current = (r: Request) => r.host === mask.slot && r.stamp.gen === rvcGen && r.stamp.epoch === epoch &&
   r.stamp.id > refinedId && !expires(r.stamp)
 
@@ -283,7 +290,7 @@ function otherTexture() {
 }
 
 export function clipStatus() {
-  const now = performance.now()
+  const now = airNow()
   const rawAgeMs = raw ? now - raw.at : Infinity
   const ageMs = pair ? now - pair.at : Infinity
   const shown = cam.live && cam.video
@@ -563,8 +570,12 @@ function uploadPts() {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 4, gl.RGBA, gl.FLOAT, PF)
 }
 
-/** Publish before checking the picture, so GL failure takes priority over points and key starts. */
+let tickAt = 0 // ms: the last tick
+/** The sources' clocks, then publish before checking the picture, so GL failure takes priority over points and key starts. */
 export function tick(now: number, gate?: { last: number }, beforePoints?: (t: number, gate?: { last: number }) => void) {
+  const dt = Math.min((now - tickAt) / 1000, 0.05) // a blocked page is one frame late, not a dead source
+  tickAt = now
+  for (const src of sources.values()) src.starve += dt
   publishCamera(now)
   beforePoints?.(now / 1000, gate)
   if (P.tick(pts, now / 1000, gate) || ptsFresh) uploadPts()
@@ -671,8 +682,9 @@ export let video: HTMLVideoElement = DOM ? hiddenVideo() : (null as unknown as H
 let spareVideo: HTMLVideoElement | null = video // a closed source's, for the next open: one camera always plays in the same one
 
 export type SourceRef = { kind: 'device'; id: string; label: string } | { kind: 'file'; name: string }
-/** An open source. `gen` moves on when it closes: its chain, its track's late `ended` and an open still in flight see that
- *  they are stale (K-7). `opening`: that open; then `live` = it plays. Neither: its device is gone. */
+/** An open source. `gen` moves on when it closes: its chain, a late `ended` or `error` and an open still in flight see that
+ *  they are stale (K-7). `opening`: that open; then `live` = it plays. Neither: its device is gone, or its clip broke.
+ *  `starve`: the render seconds since its last frame (tick), Infinity before the first. */
 type Src = { video: HTMLVideoElement; stream: MediaStream | null; url: string | null; gen: number; live: boolean; starve: number; opening: Promise<string | null> | null }
 const sources = new Map<string, Src>() // by key: the device id, or 'file' for the one local clip
 const fails = new Map<string, string>() // key → why its last open failed, until it opens again or closes
@@ -700,6 +712,7 @@ function uploadTex(src: TexImageSource, w: number, h: number, stamp: Stamp) {
   cam.xf.set(coverFit(stage.clientWidth, stage.clientHeight, cam.w, cam.h, mirror))
   rawChecked = false
   raw = stamp
+  heldAt = null
   imageFresh = true
   if (camStat.at.push(performance.now()) > 20000) camStat.at.shift()
 }
@@ -762,6 +775,7 @@ function resetStream() {
   ++rvcGen
   imageFresh = false
   raw = null
+  heldAt = null
   demandPair(false)
   resetMask()
   cam.live = false
@@ -779,6 +793,7 @@ function arm(src: Src) {
   const { video, gen } = src
   const cb = (_t: number, meta: VideoFrameCallbackMetadata) => {
     if (gen !== src.gen) return
+    src.starve = 0
     camStat.captureTime ||= typeof meta.captureTime === 'number'
     try {
       if (src === on) upload({ id: ++frameId, gen: rvcGen, epoch, at: performance.now(), mediaTime: meta.mediaTime })
@@ -846,10 +861,18 @@ export async function openSource(ref: SourceRef, file?: File): Promise<string | 
   const was = sources.get(key)
   if (ref.kind === 'device' && (was?.opening || was?.live)) return was.opening ?? key
   closeSource(key)
-  const src: Src = { video: spareVideo ?? hiddenVideo(), stream: null, url: null, gen: 0, live: false, starve: 0, opening: null }
+  const src: Src = { video: spareVideo ?? hiddenVideo(), stream: null, url: null, gen: 0, live: false, starve: Infinity, opening: null }
   spareVideo = null
   sources.set(key, src)
   return (src.opening = acquire(key, src, ref, file))
+}
+
+/** A source that plays no more: its device ended, or its clip raised an error. Only these two come here (N1): after a mute
+ *  or a stall the source stays open and its next frame shows. The only open source closes, as an unplugged camera always
+ *  did; beside another it is only marked, and the take step decides (P10). */
+function lost(key: string, src: Src) {
+  src.live = false
+  if (![...sources.values()].some((s) => s.live)) closeSource(key)
 }
 
 /** openSource()'s work. After each await a superseded open (K-7) stops its own tracks and resolves null, its errors (the
@@ -860,6 +883,9 @@ async function acquire(key: string, src: Src, ref: SourceRef, file?: File): Prom
     if (ref.kind === 'file') {
       src.url = URL.createObjectURL(file!)
       video.loop = true
+      video.onerror = () => {
+        if (gen === src.gen && src.live) lost(key, src) // while it opens, play() rejects and names the reason
+      }
       video.src = src.url
     } else {
       const media = navigator.mediaDevices
@@ -878,9 +904,8 @@ async function acquire(key: string, src: Src, ref: SourceRef, file?: File): Prom
       const t = ms.getVideoTracks()[0]
       t.onended = () => {
         if (gen !== src.gen) return // a closed source's late event
-        src.live = false
         if (src.opening) video.srcObject = null // unplugged before it played: play() rejects, so the open fails
-        else if (![...sources.values()].some((s) => s.live)) closeSource(key) // P10: beside another open source it is only marked
+        else lost(key, src)
       }
       const settings = t.getSettings()
       console.info('camera', settings) // as selectDevice logs its track's settings
@@ -930,11 +955,15 @@ export function closeSource(key: string): void {
   publish({ camera: null })
 }
 
-/** null: never opened, or closed. `starve` and `muted` are S3.2's. */
+/** null: never opened, or closed. `warm`: it has a picture to show. `stalled`: it plays, but its device is muted, or no
+ *  frame came for 0.25 s, or none yet. `starve` counts while it plays. `muted`: the track's own flag, read here because a
+ *  track that starts muted fires no event. */
 export function sourceStatus(key: string): { state: 'opening' | 'warm' | 'stalled' | 'ended'; fail: string | null; starve: number; muted: boolean } | null {
   const src = sources.get(key), fail = fails.get(key) ?? null
   if (!src && !fail) return null
-  return { state: src?.live ? 'warm' : src?.opening ? 'opening' : 'ended', fail, starve: src?.starve ?? 0, muted: false }
+  const starve = src?.live ? src.starve : 0, muted = !!src?.stream?.getVideoTracks()[0].muted
+  const state = src?.live ? (muted || starve >= 0.25 ? 'stalled' : 'warm') : src?.opening ? 'opening' : 'ended'
+  return { state, fail, starve, muted }
 }
 
 export function sourceVideo(key: string): HTMLVideoElement | undefined {
