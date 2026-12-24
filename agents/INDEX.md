@@ -2,6 +2,9 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/dark-live-24/RUN.md` — Чаща, Саван and Набат. Visual development and real-time playback at three manual cues, 2026-12-24.
+- `scratchpad/mantle-three-24/RUN.md` — Three.js lightning for the separate Мантия 3D preset and matched playback against Мантия, 2026-12-24.
+- `scratchpad/dark-refs-24/REFERENCES.md` — Original dark music concepts for visual selection, 2026-12-24.
 - `scratchpad/iris-and-tesla-24/RUN.md` — Iris Core discharge density and the separate DJ-to-solar material transition, 2026-12-24.
 - `scratchpad/atletika-cross-24/RUN.md` — Two-way Tesla strikes, live upper lettering and Iris Core orange halo, stage checks with manual D, 2026-12-24.
 - `scratchpad/atletika-tesla-24/RUN.md` — Tesla variants of АТЛЕТИКА ЗВУКА, blue discharge along the letters, original preset comparisons and manual D stage checks, 2026-12-24.

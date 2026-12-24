@@ -3,6 +3,19 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-24 · Mantle 3D verified.** Tag mantle-three-24 on 2f21d64f. Integrated lint, typecheck, 2,366 tests and build exited 0. 44 earlier images byte-identical. Master camera playback had 155/155 Three.js frames during hold, GPU p95 2.31 ms, one late frame. Earlier Мантия drew zero Three.js calls. See scratchpad/mantle-three-24/RUN.md §3.
+- **2026-12-24 · Shroud dispatch.** shroud on Astra Max in feat/shroud-24 for native/shroud. Use original 02 as the goal for real shader relief, raking light and tension with independent hand and face responses. Lead will test on Godzilla.
+- **2026-12-24 · Dark recording handoff.** mantle_stage finished the common ignored dark.mjs harness for four poses and a live two-press D recording. Lead will exercise the browser in each branch.
+- **2026-12-24 · Dark recording.** Same Sol High agent mantle_stage in capture/dark-stage-24 for a shared manual D and art observer. All three presets will expose the same pelagiaMotion open value. The lead will record real player clips after viewing the scenes.
+- **2026-12-24 · Mantle 3D integrated.** mantle_three committed 1755bca1 on 1aaf94e7 after lead lint, typecheck, 2,366 tests, build and 38 art checks. Delivered the 1152×648 Andy C clip after a large upload timed out. Reference and new scene share the exact music cue.
+- **2026-12-24 · Thicket dispatch.** thicket on Astra Max in feat/thicket-24 from d953e69d for one native/thicket. Match 01-thicket.png with Three.js, spatial root strands, perspective and rippling water. Lead holds testing and review.
+- **2026-12-24 · Dark approval.** The artist selected 01 Чаща, 02 Саван and 03 Набат, with technology at lead discretion. Chosen Three.js + shaders for the forest and bell, depth and lighting shaders for the textile. 04 and 05 remain references. Keep them separate from Мантия 3D.
+- **2026-12-24 · Three.js preview.** mantle_stage delivered two ignored harnesses. Art1 38 checks across 20 poses. On Andy C the lead measured 155/155 held frames with true Three.js draws on the same framebuffer texture, zero leaked GL state, 383/383 fitted, GPU p95 1.65 ms and no late frames. Visual files match staged 1aaf94e7. Focus 100 tests passed.
+- **2026-12-24 · Dark shortlist sent.** Five original widescreen stills and their prompts are in scratchpad/dark-refs-24. 01 Чаща, 02 Саван, 03 Набат, 04 Дом напротив, 05 Хоровод. Await the artist's choices before any horror build. Мантия 3D remains active.
+- **2026-12-24 · Reference and baseline.** Started the five original dark stills as visual proposals only. Lead recorded the existing Мантия on Andy C — Who Like The What. The mantle_stage observer verified 379/379 fitted frames and zero Three.js draws on the old mode. Requested the mode switches, video loss, thumbnail and reacquisition check in the same isolated checkout.
+- **2026-12-24 · Three.js recording.** mantle_stage on Sol High adapts the measured player in capture/mantle-stage-24. The same camera file and manual D will compare both versions. New option storm3d and builtin:atletika-mantle-three use the original camera path, with actual Three.js draw calls to verify.
+- **2026-12-24 · Dark references.** The artist wants five horror looks for dark music, including a dark forest and ghosts. References and selection first, no horror implementation until approved. Asked who is providing the first references.
+- **2026-12-24 · Three.js version.** Artist asks for a separate version of the approved Мантия on Three.js with powerful discharges like Iris Core. Keep all earlier scenes untouched. mantle_three on Astra Max in feat/mantle-three-24 from d953e69d. Lead will check actual Three rendering, held D and release, camera fit and the two prior looks.
 - **2026-12-24 · Artist approval.** The artist approved the latest preview after the Мантия and Iris Core deliveries. Keep the reversible monochrome-to-solar transition as shown in mantle-tg2. No further edits requested.
 - **2026-12-24 · Delivered.** Local master d409c986 with tags iris-overload-24 and tesla-mantle-24. Integrated lint, types, all 2,360 tests in 185 files and build passed. All 53 frame comparisons and 75 control checks passed. Both previews sent. No push. Evidence in scratchpad/iris-and-tesla-24/RUN.md §§1–4.
 - **Next check.** Rehearse АТЛЕТИКА ЗВУКА · Мантия with the physical DJ camera, press D twice and adjust Скорость раскрытия. Review the denser Iris Core alongside it. The two recordings used manual D and prerecorded input. Automatic cues remain untested in this pass.
@@ -30,22 +43,30 @@
 - **2026-12-24 · Iris dispatch.** iris_surge on Astra Max owns feat/iris-surge-24 from 54c59cc1. Independent pass on orange discharges, impact sparks and ring geometry with the existing live cutout. Lead retains all browser checks and gates.
 - **2026-12-24 · Orange halo and eye.** Artist wants many more orange lightning strikes on the halo and sprays of sparks. The eye scene with this halo is Iris Core. Rework it in place with no duplicate versions. Keep the camera fitting and the manual entry and exit. No new preset copies for the Tesla pass.
 - **2026-12-24 · Tesla crossing arcs, Tier S.** Artist wants the previous left-to-right and right-to-left lightning from the edges in white, blue, cyan and a little red while retaining Tesla glow. Refine both Tesla presets and keep previous looks accessible.
+
+## TAIL
+
 - **Camera timing clarified.** When the upper word sits high, the live subject should show through its letters. As АТЛЕТИКА drops, restore the solid metal face. Restore the camera window as the word rises. Keep ribbed ЗВУКА and the unmasked camera above the lettering.
+
 - **2026-12-24 · Tesla variants delivered.** Local master 5f8cf01f tagged atletika-tesla-24. Integrated lint, types, 2,345 tests, build and 26 frame comparisons with reviewed renders passed. Both Telegram clips use manual D and local performer video. Full Send and Sandstorm held camera fit on 690/690 samples. No push. See scratchpad/atletika-tesla-24/RUN.md §§1–5.
 - **Next check.** Artist can compare DJ Тесла and Плазма Тесла beside the originals with the physical DJ camera. Original presets remain separate. No change to Short Circuit, MIDI mappings or the drop detector.
+
 - **2026-12-24 · Tesla pair integrated locally.** Lead merged atletika_storm 5a34bc65 at 5f8cf01f after branch lint, types, 2,345 tests, build and controls passed. Actual camera input is a local clip. Next finish the Plasma Tesla stage capture on Sandstorm and repeat integration checks.
 - **2026-12-24 · Tesla test handoff.** atletika_storm staged d04ca47d, rendering unchanged from 505ee751. Lead focused checks passed 76 tests, including eight moving contacts, short white forks, switching back and both presets. Full Send clip sent, 343/343 fitted frames at 1080p30. The final old2 comparison repeats the tiny rounding differences in three Plasma outputs.
+
 - **2026-12-24 · Tesla art2.** Staged renderer 505ee751 keeps long channels blue with tapered white tips. Lead tesla2 passes all 13 controls and p95 is 1.1 ms at 720p. A blue gain now reaches 95.9% of the sampled steel, while the lower ribs keep their colour. Recording Full Send and Sandstorm.
 - **2026-12-24 · Tesla art1.** Lead tesla1 on 45566b97 passes 13 cases, isolated p95 1.2 ms. Steel responds strongly but white hairs fade at phone size. Same coder to bring out small tips and local cobalt bloom. Legacy comparison on old1 identified only 13 individual channel roundings across three Plasma renders. Catalog passed 66 tests.
 - **2026-12-24 · Tesla capture kit ready.** tesla_film delivered two ignored tools. Lead kit-before confirms 13 legacy frames match. Original playback on Full Send and Sandstorm fitted 345/345 and 346/346 samples respectively. Next check conductor coverage and the rendered variants.
+
 - **2026-12-24 · Capture dispatch.** tesla_film on Sol High adapts the isolated stage tools to check actual tesla mode and record both camera variants. Lead retains the original capture tools to compare previous looks and runs all checks.
+
 - **2026-12-24 · Storm follow-up.** Same Astra Max coder in feat/atletika-tesla-24 from b4ea3bac for opt-in tesla on native/atletika-dj. New slugs atletika-dj-tesla and atletika-plasma-tesla. Keep every previous preset unchanged and check against 13 old frames.
+
 - **2026-12-24 · Tesla lettering, Tier S.** Artist wants realistic primary blue lightning and tiny white branches to electrify АТЛЕТИКА like the Short Circuit coils. Preserve both previous looks. Add a separate pair of camera presets for monochrome DJ and solar Plasma, with the original control paths.
+
 - **2026-12-24 · DJ lightning shipped locally.** Master 48398ba1 tagged atletika-storm-24. Integrated lint, types, 2,341 tests, build and all 13 matched frames passed. Both manual D clips on local tracks sent to Telegram. Plasma kept the mask on 341/341 samples. No push or device changes. Evidence in scratchpad/voltage-24/RUN.md §§1–4.
 - **Next visual check.** Compare DJ and Plasma on the preferred physical camera at show distance. The recorded input used local video through GPU person segmentation. Automatic drop timing remains a separate issue.
 - **2026-12-24 · Storm code integrated.** atletika_storm committed a502fa15 after lint, typecheck, 2,341 tests and build passed on b757f784. Merged at 48398ba1. Three fork levels follow the blue and white trunks through the 85 ms hand-off. DJ clip sent, Plasma recording on master. Next run integrated gates and match the 13 frames.
-
-## TAIL
 
 - **2026-12-24 · Storm tests ready.** Staged tree b757f784 adds two checks for both colours, the full spark count, continuity through a re-strike and connected growth. All six focused tests passed. DJ clip on T>I — Fearless fitted 344/344 samples at 1080p30, manual D twice. Full branch gates running.
 - **2026-12-24 · Storm art1.** atletika_storm delivered the first render pass, tree dd480f65. All 13 lead controls checks passed at 720p, isolated p95 1.4 ms. Visible strong blue and white trunks, three branching levels, matte contact and a restrained pre-drop. Recording the DJ stage on Fearless while the coder finishes tests.
