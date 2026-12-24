@@ -2,7 +2,7 @@ import type { djType } from './atletikaMotion'
 
 // Terminals on the 940-unit upper cut in negativeLettering. The second set
 // leads current through the gaps and out to the lower row.
-const crowns = [80, 164, 277, 375, 558, 611, 737, 868]
+export const crowns = [80, 164, 277, 375, 558, 611, 737, 868]
 const gaps = [155, 221, 364, 487, 563, 697, 807]
 const feet = [141, 233, 357, 504, 545, 705, 810]
 
