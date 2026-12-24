@@ -88,3 +88,5 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | G8 | S3.1 | The cold-grab stub throws until the first `requestVideoFrameCallback`. |
 | G9 | S5.3 | A learned pad's note-on dispatches its key once on `window`. |
 | G10–G15 | S4.3, S2.6, S5.4, S3.3, S6.1, S2.1 | Add the small assertion named in the coverage file to the step it names. |
+| From S1.1 | S6.1 | `grabInit` returns `null` for non-square pixels too: that must not drop a crop; use the rect without a display size and measure it. An odd coded size clamps to an odd width, so "every value even" holds only for even coded sizes. |
+| Order | S1.2 | Not on the critical path: runs when a lane is free, before S5.4. |
