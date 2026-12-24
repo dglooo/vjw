@@ -9,6 +9,7 @@ import { echo } from '../scenes/echo'
 import { deadSignal } from '../scenes/deadSignal'
 import { alterEgo } from '../scenes/alterEgo'
 import { irisCore } from '../scenes/irisCore'
+import { atletikaDj } from '../scenes/atletikaDj'
 import { negativeType } from '../scenes/negativeType'
 import { splitFlap } from '../scenes/splitFlap'
 import { blackBoxLive } from '../scenes/blackBoxLive'
@@ -112,6 +113,7 @@ catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(uppour.id, uppour)
 catalog.set(negativeType.id, negativeType)
+catalog.set(atletikaDj.id, atletikaDj)
 catalog.set(splitFlap.id, splitFlap)
 catalog.set(blackBoxLive.id, blackBoxLive)
 catalog.set(blackBoxTesseract.id, blackBoxTesseract)

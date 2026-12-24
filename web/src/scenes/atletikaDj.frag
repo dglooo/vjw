@@ -1,0 +1,204 @@
+#version 300 es
+// АТЛЕТИКА ЗВУКА · original VeeJay Wizard brushed print and magnetic corona.
+precision highp float;
+uniform sampler2D uInk, uNoise, uCamera, uMask, uField;
+uniform vec2 uRes, uWidths;
+uniform vec4 uRows, uFit;
+uniform float uTime, uReveal, uBass, uHats, uFlare, uBolts, uEdge, uBrightness;
+uniform bool uPlasma;
+out vec4 color;
+
+vec2 grain(vec2 p) { return textureLod(uNoise, (p+.5)/256., 0.).rg; }
+
+vec2 cloud(vec2 p) {
+  vec2 f = fract(p);
+  return grain(floor(p) + f*f*(3.-2.*f)) - .5;
+}
+
+vec3 steel(vec2 uv, float bevel) {
+  // The lapping marks and pitting stay attached to the stock. A long strip
+  // light rakes across them independently of both moving baselines.
+  vec2 q = uv * vec2(1680., 291.);
+  float sweep = q.x * .018 - q.y * .026 + uTime * 2.5;
+  vec2 broad = grain(q * vec2(.014, .021));
+  vec2 brush = grain(q * vec2(.021, 1.2));
+  vec2 fine = grain(q * vec2(.064, 2.1));
+  vec2 pits = grain(q * .64);
+  float band = .5 + .5*sin(sweep + 1.6*broad.x + .82*sin(q.x*.042 - uTime*1.7));
+  float v = .605 + .324*band + .15*(broad.y-.5);
+  v += .32*(brush.x-.5) + .24*(fine.x-.5) + .16*(pits.x-.5);
+  v += .28 * smoothstep(.72,.93,brush.y) - .25 * smoothstep(.76,.96,fine.y);
+  float wear = .51*pits.y + .26*grain(q*.168).x + .23*broad.y;
+  v *= 1. - .97*smoothstep(.722, .827, wear);
+  v *= 1. - .78*smoothstep(.855, .954, pits.x);
+  return v*vec3(.976,.99,1.) + bevel*.46;
+}
+
+vec3 neon(vec2 uv, float height) {
+  float phase = .094*sin(uTime*3.) + .09*uHats;
+  float ribs = 22.*uv.y + phase;
+  float d = abs(fract(ribs)-.5);
+  float aa = smoothstep(1.95,4.,height*uRes.y/22.);
+  float hot = mix(.32, exp(-36.*d*d), aa);
+  float core = mix(.105, exp(-254.*d*d), aa);
+  vec2 glints = grain(vec2(uv.x*616. - uTime*30.,floor(ribs)*11.));
+  float wave = .5+.5*cos(uv.x*21. - uTime*4. + uv.y*2.5);
+  vec3 c = vec3(.293,.001,.004) + vec3(1.16,.025,.017)*hot;
+  c += core * (.31+.6*wave+.59*glints.x) * vec3(.97,.31,.17);
+  c += vec3(.47,.45,.34) * hot * smoothstep(.71,.95,glints.y);
+  return c;
+}
+
+// Twist a flux surface in place. The pole pairs below share field lines,
+// so the filaments fan out from each footpoint and converge at the next.
+vec2 eddy(vec2 p, vec2 center, float turn) {
+  vec2 r = p-center;
+  float a = turn * exp(-dot(r,r)*81.);
+  return center + mat2(cos(a),sin(a),-sin(a),cos(a))*r;
+}
+
+vec2 pairPhase(vec2 a, vec2 b) { return vec2(dot(a,b), a.x*b.y-a.y*b.x); }
+vec2 product(vec2 a, vec2 b) { return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x); }
+
+vec3 plasma(vec2 p) {
+  float t = uTime * .64;
+  vec2 flow = vec2(.38,-.63)*t;
+  vec2 q = p + (.043+.024*uBass)*cloud(p*8. + flow);
+  q += .016*cloud(p*31. - flow*1.7) + .0057*cloud(p*86. + flow*3.);
+  q = eddy(q,vec2(-.254,.397), 1.32 + .64*sin(t));
+  q = eddy(q,vec2(.197,.363), -1.67 + .55*cos(t));
+  q = eddy(q,vec2(-.028,.15), .91 + .75*cos(1.32*t));
+  q = eddy(q*1.84,vec2(.105,.429), -1.62 + .85*sin(1.4*t))/1.84;
+  q = eddy(q*2.33,vec2(-.184,.857), 1.39 + .62*cos(.96*t))/2.33;
+  q += .0029*cloud(q*221. - flow*5.);
+
+  vec2 a = q-vec2(.044*cos(t),.151+.036*sin(t));
+  vec2 b = q-vec2(-.024,.417+.027*cos(t));
+  vec2 c = q-vec2(-.19,.361+.041*cos(t));
+  vec2 d = q-vec2(-.442,.451+.044*sin(t));
+  vec2 e = q-vec2(.268,.302+.036*sin(t));
+  vec2 f = q-vec2(.456,.469+.026*cos(t));
+  vec2 g = q-vec2(-.142,.226+.047*sin(t));
+  vec2 h = q-vec2(.137,.263+.032*cos(t));
+  vec2 flux = product(product(pairPhase(a,b), pairPhase(g,h)), product(pairPhase(c,d), pairPhase(e,f)));
+  float angle = atan(flux.y, flux.x+1e-10);
+  float path = q.y*14. + q.x*8. + t + .64*cloud(p*38.+flow).y;
+  float pole = min(min(dot(a,a),dot(b,b)), min(min(dot(c,c),dot(d,d)),min(dot(e,e),dot(f,f))));
+  pole = min(pole, min(dot(g,g),dot(h,h)));
+  float foot = .00082/(pole+.00082);
+  // One turn is exactly one period of the repeating texture.
+  float uv = angle * 40.743665;
+  vec2 filaments = grain(vec2(uv + .86*sin(path),path*.76));
+  vec2 hair = grain(vec2(uv*2. + 1.4*cos(path),path*2.35));
+  float storm = cloud(p*73. - flow*3.).x + .65*cloud(q*178.+flow*7.).y;
+  float fan = .355 + .31*cos(angle*4. + t) + .22*sin(angle*7. - t*1.4) + .22*cos(2.*angle - path);
+  float nest = abs(cloud(q*57. + flow).x + .32*storm);
+  float filigree = 1.-smoothstep(.016,.072,nest);
+  float threads = smoothstep(.52,.94,filaments.x) + .64*smoothstep(.62,.956,hair.y);
+  float strand = mix(threads, .35, smoothstep(.095,.63,foot));
+  float heat = (.19 + .16*storm + .243*filaments.y + 1.02*strand) * max(.07,.18 + .87*fan);
+  heat += .165*filigree*(.3+.76*hair.x);
+  heat += foot*(.62+.53*filaments.x) + .20*smoothstep(.21,.82,storm);
+  heat = max(.015, heat);
+  vec3 fire = vec3(1.79*heat, .61*heat*heat, .178*pow(heat,4.));
+  return fire * uBrightness;
+}
+
+float matte(vec2 uv) {
+  return smoothstep(.34,.68, textureLod(uMask,uv,0.).r);
+}
+
+float luma(vec2 uv) {
+  return dot(textureLod(uCamera,uv,0.).rgb, vec3(.25,.64,.11));
+}
+
+vec3 mono(vec2 uv) {
+  vec2 d = uFit.xy * .00196;
+  float c = luma(uv);
+  float soft = .25*(luma(uv+d) + luma(uv-d) + luma(uv+vec2(d.x,-d.y)) + luma(uv+vec2(-d.x,d.y)));
+  float contrast = smoothstep(.058,.918,c) * .84 + .19*c;
+  return vec3(max(0.,contrast + 1.33*(c-soft)));
+}
+
+vec3 performer(vec2 p, vec3 bg, float strike) {
+  vec2 uv = p*uFit.xy + uFit.zw;
+  vec2 border = min(uv, 1.-uv);
+  if (min(border.x,border.y) <= 0.) return bg;
+  float crop = smoothstep(.0,.038,border.x)*smoothstep(0.,.012,border.y);
+  float m = matte(uv);
+  float radius = (uPlasma ? .0078 : .00275)*uEdge;
+  vec2 stepUV = radius * uFit.xy;
+  float hi = m, lo = m, inside = m, ambient = 0.;
+  const vec2 offsets[8] = vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),
+    vec2(.707,.707),vec2(-.707,.707),vec2(.707,-.707),vec2(-.707,-.707));
+  for(int i=0; i<8; i++) {
+    vec2 d = offsets[i]*stepUV;
+    float a = matte(uv+d);
+    hi = max(hi,a);
+    lo = min(lo,a);
+    float b = matte(uv+1.83*d);
+    inside = min(inside,b);
+    ambient += b*.125;
+  }
+  float core = smoothstep(.07,.85,hi-lo);
+  float wrap = max(0.,m-inside);
+  float light = abs(ambient-m);
+  vec3 head = bg;
+  if (m>0.) head = mix(bg, uPlasma ? plasma(p) : mono(uv), m);
+  if (uPlasma) {
+    head = mix(head, vec3(1.,.289,.007), .84*wrap);
+    head += vec3(1.42,.439,.018)*light;
+    head = mix(head, vec3(1.55,1.22,.87), core);
+  } else {
+    head += vec3(.813,.854,.91)*(.46*wrap + light);
+    head = mix(head, vec3(1.34,1.35,1.38), core);
+  }
+  // A channel's exit is hidden by the real matte. Heat only the contact.
+  head += vec3(2.32,1.69,1.39)*strike*(core+light);
+  return mix(bg,head,crop*(1.-smoothstep(uRows.x-.006,uRows.x+.04,p.y)));
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy/uRes;
+  uv.y = 1.-uv.y;
+  vec2 p = vec2((uv.x-.5)*uRes.x/uRes.y,uv.y);
+  float lod = log2(uRes.y/940.);
+  vec4 line = textureLod(uField,uv,0.);
+  vec4 local = textureLod(uField,uv,lod+1.73);
+  vec4 bloom = textureLod(uField,uv,lod+3.61);
+  vec4 flare = textureLod(uField,uv,lod+5.23);
+  float ignition = smoothstep(.11,.76,uReveal);
+  float volts = uBolts*mix(uFit.y>0. ? .032 : .077, 1., ignition)*(1.+.46*uFlare);
+  vec4 glow = (1.03*local+.97*bloom+.76*flare)*volts;
+  vec4 light = line*vec4(2.09,2.41,2.36,2.68)*volts + glow;
+  light.zw *= ignition;
+  const vec3 ice = vec3(.949,.967,1.);
+  vec3 c = ice*light.x;
+  if (uFit.y>0. && uv.y<uRows.x+.04) c = performer(p,c,glow.x);
+
+  float ink = 0.;
+  if (uv.y > uRows.x-.016) {
+    bool lower = uv.y > uRows.z-.005;
+    vec2 row = lower ? uRows.zw : uRows.xy;
+    float w = lower ? uWidths.y : uWidths.x;
+    vec2 q = vec2(.5+(uv.x-.5)/w,(uv.y-row.x)/row.y);
+    vec2 st = vec2(q.x,.5*((lower ? 1. : 0.)+.01+.98*clamp(q.y,-.009,1.009)));
+    vec2 delta = vec2(1./w,.49/row.y)/uRes;
+    float level = log2(delta.x*float(textureSize(uInk,0).x));
+    float bound = smoothstep(-.6,.6,min(q.y,1.-q.y)*row.y*uRes.y);
+    ink = textureLod(uInk,st,level).a*bound;
+    float soft = textureLod(uInk,st,level+3.7).a;
+    float bevel = textureLod(uInk,st+delta*1.44,level).a - textureLod(uInk,st-delta*1.44,level).a;
+    vec2 excess = max(vec2(0.),abs(q-.5)-.5)*vec2(w*uRes.x,row.y*uRes.y);
+    soft *= exp(-.142*length(excess));
+    if (lower) c += vec3(.78,.01,.006)*soft;
+    if (ink>0.) {
+      vec3 paint = lower ? neon(q,row.y) : steel(q,bevel);
+      c = mix(c,paint,ink);
+    }
+  }
+  c += ice*light.y*(1.-.69*ink);
+  c += vec3(1.93,.17,.079)*light.z + vec3(.88,.9,.98)*smoothstep(.72,1.7,light.z);
+  c += vec3(1.51,.073,.038)*light.w;
+  color = vec4(max(c,vec3(0.)),1.);
+}
