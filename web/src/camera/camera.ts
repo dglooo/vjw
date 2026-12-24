@@ -1,5 +1,6 @@
 // Camera/clip sources + the segmentation host (plan_camera S0.1–S0.4, S1.2b; the CP1 contract rev 2). Each open source, a
-// device or a clip, plays in its own hidden <video> attached to the document; at most one is on air (plan_multicam S3.1).
+// device or a clip, plays in its own hidden <video> attached to the document; at most one is on air, where air() puts it
+// (plan_multicam S3.1, S3.3).
 // Each new frame of that one (requestVideoFrameCallback) uploads into
 // cam.tex at once while no host is ready; with a ready host a clone goes to it when it is idle (the worker closes it),
 // and host.ts shows() picks the frames that upload: with ALIGN (D2) the ones sent, so the image runs at most one mask
@@ -12,8 +13,9 @@
 // into cam.hands / cam.face (S4.3).
 import { bindFramebufferInfo, createFramebufferInfo, createTexture, resizeFramebufferInfo } from 'twgl.js'
 import { fullscreenProgram, gl, stage } from '../gl/engine'
+import type { LightGate } from '../lightGate'
 import { store, type UiSnapshot } from '../store'
-import { geomOf, grabInit } from './crop'
+import { geomOf, grabInit, type Crop } from './crop'
 import { RECYCLE_MS, route } from './host'
 import { accept, idle, life, type Host, type Lane } from './lane'
 import { halfToU8 } from './metrics'
@@ -299,7 +301,7 @@ export function clipStatus() {
     maskReady: shown && pair?.gen === rvcGen && pair.epoch === epoch && pair.id === refinedId && ageMs < 250,
     rawId: raw?.id ?? 0, rgbId: pair?.id ?? 0, pairId: pair ? refinedId : 0,
     rawAgeMs, ageMs, rawMediaTime: raw?.mediaTime ?? -1, mediaTime: pair?.mediaTime ?? -1, generation: rvcGen, epoch, visibility,
-    take: -1, // the generation that the last warm take made; -1 = none, which no generation equals (plan_multicam: air() sets it, S3.3)
+    take, // the generation that the last warm take made (air()); -1 after a cold change, which no generation equals
   }
 }
 
@@ -483,8 +485,8 @@ function onPoints(h: Host, m: P.PointsMsg) {
   h.masked = true
   // RECYCLE's incoming: tick swaps it in, this first reply is dropped. No image (K-4, a reply after the stream stopped):
   // no frame size, so no step (a 0 size makes NaN points). need() 0 (the switch off, or no claim): the lane retires at
-  // the next tick, and a reply before it would undo L12's reset
-  if (h !== ptsLane.slot || !cam.w || !need()) return
+  // the next tick, and a reply before it would undo L12's reset. Sent before the air changed: another source's points
+  if (h !== ptsLane.slot || !cam.w || !need() || m.id <= staleId) return
   ptsLane.failAt = null // a good reply (K-1)
   camPts.error = null
   store.patch({ ptsError: null }) // a no-change patch is skipped
@@ -689,7 +691,7 @@ type Src = { video: HTMLVideoElement; stream: MediaStream | null; url: string | 
 const sources = new Map<string, Src>() // by key: the device id, or 'file' for the one local clip
 const fails = new Map<string, string>() // key → why its last open failed, until it opens again or closes
 let on: Src | null = null // the source on air: cam.*, the masks and the points are its picture's
-let mirror = false // a webcam preview is mirrored (like a mirror); a clip is not
+let mirror = false // the view on air's. selectCamera(): a webcam preview is mirrored (like a mirror), a clip is not
 
 /** The copy rule, for every <video> frame upload (cam.tex, native/video): sub-image while the size `at` holds, else a
  *  reallocation, which records the new size in `at`. */
@@ -701,20 +703,27 @@ export function copyFrame(tex: WebGLTexture, src: TexImageSource, w: number, h: 
   at.h = h
 }
 
-/** cam.tex by the copy rule, then the xf's refresh. */
-function uploadTex(src: TexImageSource, w: number, h: number, stamp: Stamp) {
-  if (pair && paired.tex === cam.tex) {
-    const next = otherTexture()
+/** Where the next picture goes by the copy rule: cam's texture, or the spare while the mask's pair pins cam's. */
+const target = () => (pair && paired.tex === cam.tex ? otherTexture() : cam)
+
+/** The picture just copied into `at` (target()'s) is cam's from now on; then the xf's refresh. */
+function show(at: typeof paired, stamp: Stamp) {
+  if (at !== cam) {
     spare = { tex: cam.tex, w: cam.w, h: cam.h }
-    Object.assign(cam, next)
+    Object.assign(cam, at)
   }
-  copyFrame(cam.tex, src, w, h, cam)
   cam.xf.set(coverFit(stage.clientWidth, stage.clientHeight, cam.w, cam.h, mirror))
   rawChecked = false
   raw = stamp
   heldAt = null
   imageFresh = true
   if (camStat.at.push(performance.now()) > 20000) camStat.at.shift()
+}
+
+function uploadTex(src: TexImageSource, w: number, h: number, stamp: Stamp) {
+  const at = target()
+  copyFrame(at.tex, src, w, h, at)
+  show(at, stamp)
 }
 
 /** The <video>'s current frame, shown at the size of its pixels (crop.ts grabInit). The caller closes it. */
@@ -730,6 +739,18 @@ function grab(v: HTMLVideoElement): VideoFrame {
     base.close() // an unclosed frame starves the camera
     throw e
   }
+}
+
+/** The frame's clones to the hosts that take it: `r` = route()'s answer. */
+function feed(vf: VideoFrame, stamp: Stamp, r: ReturnType<typeof route>) {
+  if (r.mask && mask.slot) {
+    send(mask.slot, vf.clone())
+    sent = { host: mask.slot, request: mask.slot.inFlight, stamp, rgb: pairing ? vf.clone() : undefined }
+  }
+  const run = r.points && P.runBits(need(), store.getSnapshot().profile, ptsK++) // only a shown frame (route)
+  if (run) send(ptsLane.slot!, vf.clone(), run)
+  // RECYCLE's incoming builds its first reply at video rate, beside its lane's ready slot
+  for (const l of [mask, ptsLane]) if (l.slot?.ready && l.next?.ready && !l.next.inFlight) send(l.next, vf.clone(), l === ptsLane ? need() : undefined)
 }
 
 /** The rVFC callback: the raw upload, or the frame's clones to the idle hosts and into cam.tex by route(). */
@@ -750,14 +771,7 @@ function upload(stamp: Stamp) {
     // With a host the frame is a VideoFrame, so the &upload= A/B applies only to the base arms (S0.3).
     const vf = grab(video)
     try {
-      if (r.mask && mask.slot) {
-        send(mask.slot, vf.clone())
-        sent = { host: mask.slot, request: mask.slot.inFlight, stamp, rgb: pairing ? vf.clone() : undefined }
-      }
-      const run = r.points && P.runBits(need(), store.getSnapshot().profile, ptsK++) // only a shown frame (route)
-      if (run) send(ptsLane.slot!, vf.clone(), run)
-      // RECYCLE's incoming builds its first reply at video rate, beside its lane's ready slot
-      for (const l of [mask, ptsLane]) if (l.slot?.ready && l.next?.ready && !l.next.inFlight) send(l.next, vf.clone(), l === ptsLane ? need() : undefined)
+      feed(vf, stamp, r)
       if (r.show) uploadTex(vf, vf.displayWidth, vf.displayHeight, stamp)
     } finally {
       vf.close()
@@ -773,6 +787,8 @@ function upload(stamp: Stamp) {
 function resetStream() {
   on = null
   ++rvcGen
+  take = -1
+  staleId = nextId
   imageFresh = false
   raw = null
   heldAt = null
@@ -789,6 +805,8 @@ function resetStream() {
 // base-0 → base-cam) revives the boot chain: two upload chains, and on the main host two sends per
 // frame (mask rate up to 2× video rate). One chain per open source; only the one on air uploads.
 let rvcGen = 0 // the air's generation: every change of the source on air (the frames' stamps, clipStatus)
+let take = -1 // clipStatus()'s
+let staleId = 0 // the last frame that a host got before this generation: a reply up to it is another source's
 function arm(src: Src) {
   const { video, gen } = src
   const cb = (_t: number, meta: VideoFrameCallbackMetadata) => {
@@ -970,6 +988,72 @@ export function sourceVideo(key: string): HTMLVideoElement | undefined {
   return sources.get(key)?.video
 }
 
+export type View = { crop: Crop; mirror: boolean } // the crop is not mapped until S6.1
+
+function putOnAir(src: Src, view: View) {
+  const t = src.stream?.getVideoTracks()[0]
+  on = src
+  video = src.video
+  mirror = view.mirror
+  camSource.kind = t ? 'camera' : 'clip'
+  camSource.settings = t?.getSettings() ?? null
+  camSource.caps = t?.getCapabilities() ?? null
+  cam.live = true
+  publish()
+}
+
+/** Puts an open source on air; it never opens one. False: nothing changed.
+ *  Without `light` a cold change, as a pick makes: the air is empty until the source's next picture. No grab, which throws
+ *  before the first one (N4).
+ *  With `light` a warm take (plan_multicam M4): the new picture is on stage in this frame, with no mask and no points yet.
+ *  Phase 1 is all that can fail, and nothing shows it: a failed upload leaves its texture as it was. Phase 2 is the take:
+ *  an error there takes the picture away, as any other does (D7). */
+export function air(key: string, view: View, light?: { t: number; gate: LightGate }): boolean {
+  const src = sources.get(key)
+  if (!src?.live || (light && sourceStatus(key)!.state !== 'warm')) return false
+  if (!light) {
+    if (on) resetStream()
+    putOnAir(src, view)
+    return true
+  }
+  const at = target(), { w, h } = at
+  let frame: VideoFrame | undefined
+  try {
+    while (gl.getError() !== gl.NO_ERROR); // the older errors are not this picture's (N7)
+    frame = grab(src.video)
+    copyFrame(at.tex, frame, frame.displayWidth, frame.displayHeight, at)
+    const error = gl.getError()
+    if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error('Camera GL failure ' + error)
+  } catch (e) {
+    at.w = w
+    at.h = h
+    frame?.close()
+    console.warn('cam: no take, the picture on air stays:', e)
+    return false
+  }
+  take = ++rvcGen
+  staleId = nextId
+  try {
+    putOnAir(src, view)
+    resetMask()
+    const stamp = { id: ++frameId, gen: rvcGen, epoch, at: performance.now(), mediaTime: frame.timestamp / 1e6 }
+    show(at, stamp) // the next tick checks the GL below, as after any new picture
+    rawChecked = true
+    P.cut(pts)
+    uploadPts()
+    refAt = 0
+    refPass(light.t * 1000)
+    feed(frame, stamp, route(mask.slot, ptsLane.slot, false)) // this frame shows, whatever the hosts do
+  } catch (e) {
+    invalidateUpload()
+    console.error('cam: a take threw after its cut (D7):', e)
+  } finally {
+    frame.close()
+  }
+  light.gate.last = light.t
+  return true
+}
+
 let selGen = 0 // K-7: selectCamera's generation
 /** One camera: every source closes, `sel` opens and goes on air cold. K-7: the last call wins, a superseded one resolves
  *  without a trace. A failure reads on the camera line (D7). A device pick is saved (reopened at Start, decision 7); Off
@@ -987,23 +1071,13 @@ export async function selectCamera(sel: string | 'off' | File) {
   const key = sel instanceof File ? 'file' : sel
   await (sel instanceof File ? openSource({ kind: 'file', name: sel.name }, sel) : openSource({ kind: 'device', id: sel, label: '' }))
   if (gen !== selGen) return
-  const src = sources.get(key)
-  if (!src?.live) {
+  const clip = sel instanceof File
+  if (!air(key, { crop: { zoom: 1, panX: 0, panY: 0 }, mirror: !clip })) {
     resetStream()
     publish({ camera: null, camFail: fails.get(key) ?? null })
     return
   }
-  // cold: no grab, which throws before the first frame callback (N4); that frame is the first on air
-  const t = src.stream?.getVideoTracks()[0]
-  on = src
-  video = src.video
-  mirror = !!t
-  camSource.kind = t ? 'camera' : 'clip'
-  camSource.settings = t?.getSettings() ?? null
-  camSource.caps = t?.getCapabilities() ?? null
-  cam.live = true
-  publish()
-  if (t) localStorage.setItem(CAM_KEY, key)
+  if (!clip) localStorage.setItem(CAM_KEY, key)
 }
 
 if (DOM) {
