@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-24 · Dark trio complete.** ЧАЩА, САВАН and НАБАТ on local master 859b736b, tags thicket-24, shroud-24, shroud-frame-24 and toll-24. Integrated lint, typecheck, 2,371 tests in 188 files and build green. At 1440×810 the three 39 s 60-full probes had no late samples. Rumble and Godzilla scene switches with no D stayed closed over 1,100 measured frames while responding to 31 kick events. See scratchpad/dark-live-24/RUN.md §§3–7. All three manual D clips delivered. Next artist review. Keep 04 and 05 as concepts.
+- **2026-12-24 · НАБАТ merged.** toll committed 7a20eed8, exact tree 2323c032 merged at 859b736b. Fixed distant crest alias at 21:9. All branch checks and 2,368 tests passed. 1080p Rumble at 30 fps measured 8.47 ms billed p95 with zero late frames. Sent final Toll-Rumble.mp4 after a Telegram timeout on the older export. Integrated checks next.
+- **2026-12-24 · Framing fixed.** shroud committed 23d4aa67 on 58b8720a and merged unchanged at 583ea2a7. 2,369 tests in 187 files, lint, typecheck and build passed. Verified the side faces and hands on 4:3, 16:10 and 16:9. Toll revision 9347ebb5 added chain sockets and crown geometry. Checking Rumble.
+- **2026-12-24 · 4:3 composition.** A 960×720 projector check on 3a148125 exposed clipped side profiles in САВАН. The same shroud coder is revising narrow framing only on fix/shroud-frame-24. 16:9 and wide compositions must stay unchanged. Чаща fits both formats.
+- **2026-12-24 · Continuous playback and bell.** chain-two on Escape held uOpen at zero with 9/7/7 kicks across thicket → shroud → thicket. toll-art1 and toll-liveProbe at b14abedb measured 8.25 ms p95, 0 late, 30.04 fps. Requested joined chain ends, more soot and stronger highlights on droplets.
+- **2026-12-24 · Performance and switches.** On 3a148125 at 1440×810 in 60-full, the 39-second thicket and shroud probes measured 10.79 and 7.56 ms billed p95, no late draws in 2,277 warm samples each. mantle_stage delivered the ignored chain.mjs observer to check continuous music before and after scene changes without D. Testing across the cues.
 - **2026-12-24 · First two dark scenes green.** 38a7c1c9 tagged shroud-24 after integrated lint, typecheck, 2,369 tests in 187 files and build. Both artist previews delivered with manually pressed D. Next confirm live scene switching and finish the 03 bell.
 - **2026-12-24 · Combined playback.** 845e7b86 tagged thicket-24 after 2,369 tests and build. a2fefd63 merged at 38a7c1c9. Both scenes passed four 21:9 poses on master. mantle_stage has a follow-up for an isolated player scene-switch trace without D, to check lower-level reactions to live playback.
 - **2026-12-24 · Shroud ready.** shroud committed a2fefd63 on tree c3fefd0a. Lead lint, typecheck, 2,366 tests, build, art3 and manual D on Godzilla passed. Billed p95 8.75 ms, two late intervals in 1,134 samples. Delivered Shroud-Godzilla.mp4. Merge after the integrated forest checks.
@@ -37,14 +43,19 @@
 - **2026-12-24 · Mantle dispatch.** tesla_mantle on Astra Max in feat/tesla-mantle-24 from f3e7cbe8. Working assumption from the consecutive clips, merge DJ Tesla and Plasma Tesla into a third Мантия scene, a reversible material front from the shoulders to crown on one live mask. Leave both source presets intact. Independent of Iris.
 - **2026-12-24 · Iris follow-up.** Same Astra Max iris_surge coder in feat/iris-overload-24 at f3e7cbe8 for denser orange branches and spark spray. Preserve silhouette, original drop controls and flash limit. Lead will check along the same 9 poses.
 - **2026-12-24 · Combined scene requested.** Keep both source presets and create a third with a transition from monochrome. Asked which two looks the artist meant. Hold the independent Iris change in its own worktree pending clarification.
-- **2026-12-24 · Tesla and Iris updates delivered locally.** b8e53b6b, tags iris-surge-24 and atletika-cross-24. Integrated lint, types, 2,355 tests and build passed. Matched 9 Iris, 13 Tesla and 13 unchanged original frames. See scratchpad/atletika-cross-24/RUN.md §§3–6 for the three manual D recordings and collision retest. No push.
-- **Next check.** Try Встречные молнии and Камера в буквах independently with the artist's physical camera. Manual D still observes the shared three-onset limit. Automatic cues and hardware were not tested.
-- **2026-12-24 · Cross integrated.** atletika_cross committed 1b31d3c8 on 785f54d8 after lint, types, 2,352 tests, build and both clip checks. Merged at b8e53b6b. Plasma on Glue kept the mask for 373/373 samples, no late frames. All three clips sent.
-- **2026-12-24 · Control verification.** cross_clip delivered the isolated toggle harness. Lead toggles passed 75 checks at 38 poses, including video loss, both settings independently and solid metal on lowering.
-- **2026-12-24 · Control replay.** After Iris integration at 54b656ba, matched DJ cue dj-final at 30.010 s opened and closed with a 3/s peak. New Sol High capture task cross_clip in cross-film-24 for independent switch positions, transition and video loss. No product edits.
-- **2026-12-24 · Iris integrated.** iris_surge committed af74856f after all 2,348 tests, lint, types, build and nine pose checks passed. Planet Dust fitted 374/374 at 1080p30, zero late, GPU p95 3.36 ms. Sent the Iris clip. No duplicate preset.
 
 ## TAIL
+
+- **2026-12-24 · Tesla and Iris updates delivered locally.** b8e53b6b, tags iris-surge-24 and atletika-cross-24. Integrated lint, types, 2,355 tests and build passed. Matched 9 Iris, 13 Tesla and 13 unchanged original frames. See scratchpad/atletika-cross-24/RUN.md §§3–6 for the three manual D recordings and collision retest. No push.
+
+- **Next check.** Try Встречные молнии and Камера в буквах independently with the artist's physical camera. Manual D still observes the shared three-onset limit. Automatic cues and hardware were not tested.
+
+- **2026-12-24 · Cross integrated.** atletika_cross committed 1b31d3c8 on 785f54d8 after lint, types, 2,352 tests, build and both clip checks. Merged at b8e53b6b. Plasma on Glue kept the mask for 373/373 samples, no late frames. All three clips sent.
+
+- **2026-12-24 · Control verification.** cross_clip delivered the isolated toggle harness. Lead toggles passed 75 checks at 38 poses, including video loss, both settings independently and solid metal on lowering.
+- **2026-12-24 · Control replay.** After Iris integration at 54b656ba, matched DJ cue dj-final at 30.010 s opened and closed with a 3/s peak. New Sol High capture task cross_clip in cross-film-24 for independent switch positions, transition and video loss. No product edits.
+
+- **2026-12-24 · Iris integrated.** iris_surge committed af74856f after all 2,348 tests, lint, types, build and nine pose checks passed. Planet Dust fitted 374/374 at 1080p30, zero late, GPU p95 3.36 ms. Sent the Iris clip. No duplicate preset.
 
 - **2026-12-24 · Tesla collision verified.** priority-red on 3b3175d7 showed snare won the last flash slot on both Tesla presets. priority-green on 785f54d8 passed all four checks after ordering drop first locally. No changes to the global gate, other presets or the audio engine. Replaying the original cue.
 
