@@ -1,4 +1,4 @@
-import type { MaskStats } from '../camera/smooth'
+import { AREA_MAX, type MaskStats } from '../camera/smooth'
 import { heatStep } from '../gl/post'
 import { alterEgoBind } from './alterEgoMotion'
 import { firstLightBind, smooth } from './flight'
@@ -32,19 +32,29 @@ export function irisDischarge() {
   }
 }
 
-// Fit the mask to the portrait plane in reactor space. Its top stays just above
-// the axle and its lower crop stays out of frame, even with an off-centre DJ.
+// Iris Core fits the whole cutout to the stage. Short Circuit keeps its axle crop.
 export function irisPortrait() {
-  let cx = .5, top = 0, scale = 0
-  return (s: MaskStats, aspect: number, mirror: boolean, dt: number) => {
-    const h = s.box[3] - s.box[1]
-    if (aspect <= 0 || s.area < .01 || h < .16) {
+  let cx = .5, top = 0, scale = 0, source = -1
+  return (s: MaskStats, aspect: number, mirror: boolean, dt: number, stage?: number, generation = 0) => {
+    const [x0, y0, x1, y1] = s.box
+    const h = y1 - y0
+    if (aspect <= 0 || s.area < .01 || s.area > AREA_MAX || h < .16 || x1 <= x0) {
       scale = 0
       return null
     }
-    const k = scale ? 1 - Math.exp(-dt / .22) : 1
+    const k = scale && source === generation ? 1 - Math.exp(-dt / .22) : 1
+    source = generation
     cx += k * (s.cx - cx)
-    top += k * (s.box[1] - top)
+    if (stage) {
+      // Ease into a tighter shot, but widen immediately for a raised hand or a quick step.
+      const span = stage / aspect
+      const fit = Math.max(h, (x1 - x0) / span)
+      scale = Math.max(fit / .99, scale + k * (fit / .965 - scale))
+      const half = .495 * scale * span
+      cx = Math.max(x1 - half, Math.min(x0 + half, cx))
+      return [(mirror ? -scale : scale) / aspect, -scale, cx, y1 - .5 * scale]
+    }
+    top += k * (y0 - top)
     scale += k * (h / .66 - scale)
     return [(mirror ? -scale : scale) / aspect, -scale, cx, top + .085 * scale]
   }

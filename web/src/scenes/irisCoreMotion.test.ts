@@ -53,3 +53,37 @@ test('a mirrored DJ keeps their proportions and centre, with no stale crop after
   expect(step({ ...mask, area: 0 }, 2, true, .02)).toBeNull()
   expect(step(mask, 2, false, .02)![2]).toBeCloseTo(.8)
 })
+
+test('Iris Core fits a live DJ from the bottom to just below the top in either camera orientation', () => {
+  const mask: MaskStats = { cx: .32, cy: .58, area: .18, box: [.14, .17, .46, 1] }
+  for (const aspect of [16 / 9, 9 / 16]) {
+    for (const mirror of [false, true]) {
+      const [x, y, cx, cy] = irisPortrait()(mask, aspect, mirror, 0, 16 / 9, 1)!
+      expect(x * aspect).toBeCloseTo(mirror ? y : -y)
+      expect(cx).toBeCloseTo(mask.cx)
+      expect(cy - .5 * y).toBeCloseTo(mask.box[3])
+      const crown = (mask.box[1] - cy) / y
+      expect(crown).toBeGreaterThan(.45)
+      expect(crown).toBeLessThan(.5)
+    }
+  }
+})
+
+test('a fast movement, a wide pose and a change of angle keep the entire cutout in frame', () => {
+  const step = irisPortrait()
+  const stage = 4 / 3, camera = 16 / 9
+  const start: MaskStats = { cx: .22, cy: .58, area: .1, box: [.12, .45, .32, 1] }
+  const moved: MaskStats = { ...start, cx: .75, box: [.51, .02, .96, 1] }
+  const wide: MaskStats = { ...start, cx: .42, box: [0, .21, .94, .88] }
+  step(start, camera, true, 0, stage, 1)
+  for (const mask of [moved, wide]) {
+    const [x, y, cx, cy] = step(mask, camera, true, .016, stage, 1)!
+    for (const edge of [mask.box[0], mask.box[2]]) expect(Math.abs((edge - cx) / x)).toBeLessThan(stage / 2)
+    expect((mask.box[1] - cy) / y).toBeLessThan(.5)
+    expect(cy - .5 * y).toBeCloseTo(mask.box[3])
+  }
+  const fresh = irisPortrait()(start, camera, true, 0, stage, 2)!
+  expect(step(start, camera, true, .016, stage, 2)).toEqual(fresh.map(v => expect.closeTo(v, 9)))
+  expect(step({ ...start, area: 1 }, camera, true, .016, stage, 2)).toBeNull()
+  expect(step(moved, camera, true, .016, stage, 2)![2]).toBeCloseTo(moved.cx)
+})

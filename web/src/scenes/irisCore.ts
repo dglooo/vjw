@@ -1,6 +1,6 @@
 // Iris Core · VeeJay Wizard. Original shader and generated close-up.
 import { createTexture } from 'twgl.js'
-import { cam } from '../camera/camera'
+import { cam, clipStatus } from '../camera/camera'
 import * as users from '../camera/users'
 import { fullscreenProgram } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
@@ -47,7 +47,7 @@ export const irisCore: NativeDef = {
         const pulse = discharge(dt, +v.kick, +v.snare)
         spark = heatStep(spark, +v.snare, dt)
         const live = !size && cam.live && cam.video && !cam.error && cam.w && cam.h
-        const xf = portrait(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, dt)
+        const xf = portrait(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, dt, f.width / f.height, live ? clipStatus().generation : 0)
         const keep = glState(gl, state)
         // Upload only during draw. A late decode cannot resurrect a disposed scene.
         if (!plate && photo.complete && photo.naturalWidth) {

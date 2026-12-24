@@ -278,15 +278,16 @@ float performer(vec2 p){
 }
 
 vec3 foreground(vec3 bg,vec2 p){
-  if(p.y>.17 || abs(p.x)>.75)return bg;
   float alpha,rim;
   if(uXf.y!=0.){
     vec2 c=p*uXf.xy+uXf.zw;
-    vec2 edge=min(c,1.-c);
+    float edge=min(c.y,min(c.x,1.-c.x));
+    if(edge<=0. || c.y>1.)return bg;
     float m=textureLod(uMask,c,0.).r;
-    alpha=smoothstep(.33,.66,m)*smoothstep(.0,.024,min(edge.x,edge.y));
+    alpha=smoothstep(.33,.66,m)*smoothstep(.0,.024,edge);
     rim=bell((m-.56)/.17)*alpha;
   }else{
+    if(p.y>.17 || abs(p.x)>.75)return bg;
     float d=performer(p);
     alpha=1.-smoothstep(-px,px,d);
     rim=bell(d/(.0021+px));
@@ -303,6 +304,8 @@ vec3 reactor(vec2 p){
   // Keep the portrait plane steady while the axle and housing take the hit.
   vec2 dj=(p*distanceToBore-.45*(p-offset/distanceToBore))/.55;
   dj.y+=.54*(1.-uDive);
+  // Keep the live cutout planted at the bottom throughout the dive, clear of the bore's sway.
+  if(uXf.y!=0.)dj=p+(p+vec2(0.,.5))*(1.25/.55)*(1.-uDive);
   vec2 vibration=sin(vec2(51.,67.)*uTime)+.37*sin(vec2(83.,43.)*uTime);
   p+=vibration*(.007*rumble+.009*uShake*uSnap);
   distanceToBore-=.014*rumble*sin(58.*uTime)+.032*stroke;
