@@ -12,6 +12,7 @@
 import { bindFramebufferInfo, createFramebufferInfo, createTexture, resizeFramebufferInfo } from 'twgl.js'
 import { fullscreenProgram, gl, stage } from '../gl/engine'
 import { store, type UiSnapshot } from '../store'
+import { geomOf, grabInit } from './crop'
 import { RECYCLE_MS, route } from './host'
 import { accept, idle, life, type Host, type Lane } from './lane'
 import { halfToU8 } from './metrics'
@@ -694,6 +695,21 @@ function uploadTex(src: TexImageSource, w: number, h: number, stamp: Stamp) {
   if (camStat.at.push(performance.now()) > 20000) camStat.at.shift()
 }
 
+/** The <video>'s current frame, shown at the size of its pixels (crop.ts grabInit). The caller closes it. */
+function grab(v: HTMLVideoElement): VideoFrame {
+  const base = new VideoFrame(v)
+  try {
+    const init = grabInit(geomOf(base))
+    if (!init) return base
+    const frame = new VideoFrame(base, init)
+    base.close()
+    return frame
+  } catch (e) {
+    base.close() // an unclosed frame starves the camera
+    throw e
+  }
+}
+
 /** The rVFC callback: the raw upload, or the frame's clones to the idle hosts and into cam.tex by route(). */
 function upload(stamp: Stamp) {
   const t0 = performance.now()
@@ -701,7 +717,7 @@ function upload(stamp: Stamp) {
   if (!mask.slot?.ready && !ptsLane.slot?.ready) {
     // no host ready (none wanted, or still initialising): the image runs at video rate, no mask
     if (camStat.path === 'frame') {
-      const vf = new VideoFrame(video) // the A arm: a copy out of the element, then the upload
+      const vf = grab(video) // the A arm: a copy out of the element, then the upload
       try {
         uploadTex(vf, vf.displayWidth, vf.displayHeight, stamp)
       } finally {
@@ -710,7 +726,7 @@ function upload(stamp: Stamp) {
     } else uploadTex(video, video.videoWidth, video.videoHeight, stamp)
   } else {
     // With a host the frame is a VideoFrame, so the &upload= A/B applies only to the base arms (S0.3).
-    const vf = new VideoFrame(video)
+    const vf = grab(video)
     try {
       if (r.mask && mask.slot) {
         send(mask.slot, vf.clone())

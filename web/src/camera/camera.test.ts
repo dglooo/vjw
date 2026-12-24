@@ -28,17 +28,43 @@ afterEach(() => {
 })
 
 // Drive the actual callback → worker → tick path. A texture records the decoded ID it contains.
-async function rig() {
+// `source`: the <video>'s frames. Chrome scales a camera track by its display size only: `visible` keeps the camera's pixels.
+const SOURCE = { visible: [640, 360], display: [640, 360], rotation: 0 }
+async function rig(source = SOURCE) {
   vi.resetModules()
   let now = 0, decoded = 0, open = 0
+  let fault: 'none' | 'geometry' | 'constructor' = 'none' // what throws in the next grabs
+  const frames: Frame[] = [], received: Frame[] = [], uploaded: Frame[] = [] // every frame made; a worker's; a texture's
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   class Frame {
     id = decoded
-    displayWidth = 640
-    displayHeight = 360
-    constructor() { open++ }
-    clone() { return new Frame() }
-    close() { open-- }
+    closes = 0
+    displayWidth = source.display[0]
+    displayHeight = source.display[1]
+    codedWidth = source.visible[0]
+    codedHeight = source.visible[1]
+    visibleRect: DOMRectInit | null = { x: 0, y: 0, width: source.visible[0], height: source.visible[1] }
+    rotation = source.rotation
+    flip = false
+    args: [src?: unknown, init?: VideoFrameInit]
+    constructor(...args: [src?: unknown, init?: VideoFrameInit]) {
+      const [src, init] = this.args = args
+      if (src instanceof Frame) {
+        if (src.closes) throw new Error('the source frame is closed')
+        this.displayWidth = src.displayWidth
+        this.displayHeight = src.displayHeight
+        this.visibleRect = src.visibleRect
+      } else if (fault === 'geometry') this.visibleRect = null
+      if (init && fault === 'constructor') throw new TypeError('a refused visibleRect')
+      Object.assign(this, init)
+      open++
+      frames.push(this)
+    }
+    clone() { return new Frame(this) }
+    close() {
+      this.closes++
+      open--
+    }
   }
   const hosts: WorkerStub[] = []
   class WorkerStub {
@@ -48,6 +74,7 @@ async function rig() {
     postMessage(m: { frame?: Frame; id: number }) {
       if (m.frame) {
         this.id = m.id
+        received.push(m.frame)
         m.frame.close()
       }
     }
@@ -60,7 +87,10 @@ async function rig() {
   let texture: { id?: number }
   const upload = (...args: unknown[]) => {
     const src = args.at(-1)
-    if (src instanceof Frame) texture.id = src.id
+    if (src instanceof Frame) {
+      texture.id = src.id
+      uploaded.push(src)
+    }
   }
   const gl = {
     NO_ERROR: 0, getError: vi.fn(() => 0), isContextLost: () => false, getExtension: () => ({}),
@@ -101,7 +131,10 @@ async function rig() {
     decoded++
     callback(now, { mediaTime: 0 } as VideoFrameCallbackMetadata)
   }
-  return { ...c, hosts, gl, pass, reset, frame, open: () => open, at: (ms: number) => c.tick(now = ms) }
+  return {
+    ...c, hosts, gl, pass, reset, frame, open: () => open, at: (ms: number) => c.tick(now = ms),
+    users, video, frames, received, uploaded, fail: (what: typeof fault) => { fault = what },
+  }
 }
 
 test('T9: seven intervening images, zero mask, exact guide, expiry from arrival, then reuse matching raw', async () => {
@@ -201,4 +234,90 @@ test('T12: hide and show between ticks closes the retained frame and rejects its
   c.hosts[0].reply()
   c.at(5)
   expect(c.clipStatus()).toMatchObject({ maskReady: true, pairId: 2 })
+})
+
+// D2 (plan_multicam_cp1 S1.1). MediaPipe sizes its input by a frame's display size but gets all its pixels: where the two
+// differ, the face and hand points land off the picture.
+const SCALED = { visible: [1920, 1080], display: [1280, 720], rotation: 0 }
+const PLAIN = { visible: [1280, 720], display: [1280, 720], rotation: 0 }
+const TURNED = { visible: [1280, 720], display: [720, 1280], rotation: 90 }
+
+/** The rig with its mask host and a points host ready. */
+async function both(source: typeof SOURCE) {
+  const c = await rig(source)
+  c.setCamPoints(true)
+  c.users.usePoints(c.users.HANDS | c.users.FACE)
+  c.at(0)
+  c.hosts[1].ready()
+  return c
+}
+const size = (f: { displayWidth: number; displayHeight: number; visibleRect: DOMRectInit | null }) =>
+  ({ shown: [f.displayWidth, f.displayHeight], pixels: [f.visibleRect?.width, f.visibleRect?.height] })
+
+test.each([
+  ['a track that Chrome scales: the size of its pixels', SCALED, [1920, 1080]],
+  ['the control, a track that is not scaled: its size as before', PLAIN, [1280, 720]],
+  ['the control, a source turned by 90°: its size as before', TURNED, [720, 1280]],
+  ['the control, a clip whose pixels are not square: its shape as before', { visible: [1440, 1080], display: [1920, 1080], rotation: 0 }, [1920, 1080]],
+])('D2: both workers and the upload get %s', async (_, source, shown) => {
+  const c = await both(source)
+  c.frame(1)
+  const frame = { shown, pixels: source.visible }
+  expect(c.received.map(size)).toEqual([frame, frame]) // the mask's, the points'
+  expect(c.uploaded.map(size)).toEqual([frame])
+  expect([c.cam.w, c.cam.h]).toEqual(shown)
+})
+
+test('D2: with no host ready the <video> uploads as before, and the &upload=frame arm uploads the regrab', async () => {
+  const c = await rig(SCALED)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.hosts[0].onmessage({ data: { type: 'error', msg: 'gone' } })
+  c.frame(1)
+  expect(c.frames).toEqual([])
+  c.camStat.path = 'frame'
+  c.frame(2)
+  expect(c.uploaded.map(size)).toEqual([{ shown: [1920, 1080], pixels: [1920, 1080] }])
+  expect(c.frames.map((f) => f.closes)).toEqual([1, 1])
+})
+
+test('D2: the grab, its regrab and the three clones are closed once each', async () => {
+  const c = await both(SCALED)
+  c.frame(1)
+  const [base, regrab] = c.frames
+  expect(base.args).toEqual([c.video])
+  expect(regrab.args[0]).toBe(base) // not the <video> again: it may show a later frame by then
+  expect(regrab.args[1]).toEqual({ visibleRect: { x: 0, y: 0, width: 1920, height: 1080 }, displayWidth: 1920, displayHeight: 1080 })
+  expect(c.open()).toBe(1) // the cutout's own picture, until its mask is in
+  c.hosts[0].reply()
+  c.at(2)
+  expect(c.frames.map((f) => f.closes)).toEqual([1, 1, 1, 1, 1])
+  c.demandPair(false)
+  c.frame(3)
+  expect(c.frames.map((f) => f.closes)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]) // + a grab, its regrab, the mask's clone
+  expect(c.open()).toBe(0)
+})
+
+test('D2: a turned source is grabbed once, and that frame is closed once', async () => {
+  const c = await both(TURNED)
+  c.demandPair(false)
+  c.frame(1)
+  expect(c.frames.map((f) => f.closes)).toEqual([1, 1, 1]) // the grab, the mask's clone, the points' clone
+  expect(c.open()).toBe(0)
+})
+
+test.each(['geometry', 'constructor'] as const)('D2: a grab whose %s throws closes its frame once and the feed goes on', async (what) => {
+  const c = await both(SCALED)
+  c.demandPair(false)
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  c.fail(what)
+  c.frame(1)
+  expect(log).toHaveBeenCalledOnce()
+  expect(c.received).toEqual([])
+  expect(c.frames.map((f) => f.closes)).toEqual([1])
+  expect(c.open()).toBe(0)
+  c.fail('none')
+  c.frame(2)
+  expect(c.uploaded.map(size)).toEqual([{ shown: [1920, 1080], pixels: [1920, 1080] }])
+  expect(c.frames.map((f) => f.closes)).toEqual([1, 1, 1, 1, 1]) // + the next grab, its regrab, the two clones
+  expect(c.open()).toBe(0)
 })
