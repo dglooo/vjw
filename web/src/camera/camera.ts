@@ -692,6 +692,7 @@ const sources = new Map<string, Src>() // by key: the device id, or 'file' for t
 const fails = new Map<string, string>() // key → why its last open failed, until it opens again or closes
 let on: Src | null = null // the source on air: cam.*, the masks and the points are its picture's
 let mirror = false // the view on air's. selectCamera(): a webcam preview is mirrored (like a mirror), a clip is not
+let crop: Crop = { zoom: 1, panX: 0, panY: 0 } // the view on air's too
 
 /** The copy rule, for every <video> frame upload (cam.tex, native/video): sub-image while the size `at` holds, else a
  *  reallocation, which records the new size in `at`. */
@@ -726,11 +727,12 @@ function uploadTex(src: TexImageSource, w: number, h: number, stamp: Stamp) {
   show(at, stamp)
 }
 
-/** The <video>'s current frame, shown at the size of its pixels (crop.ts grabInit). The caller closes it. */
-function grab(v: HTMLVideoElement): VideoFrame {
+/** The <video>'s current frame, or the crop's part of it, shown at the size of its pixels (crop.ts grabInit). The caller
+ *  closes it. */
+function grab(v: HTMLVideoElement, c: Crop): VideoFrame {
   const base = new VideoFrame(v)
   try {
-    const init = grabInit(geomOf(base))
+    const init = grabInit(geomOf(base), c)
     if (!init) return base
     const frame = new VideoFrame(base, init)
     base.close()
@@ -759,8 +761,8 @@ function upload(stamp: Stamp) {
   const r = route(mask.slot, ptsLane.slot, camAlign.on)
   if (!mask.slot?.ready && !ptsLane.slot?.ready) {
     // no host ready (none wanted, or still initialising): the image runs at video rate, no mask
-    if (camStat.path === 'frame') {
-      const vf = grab(video) // the A arm: a copy out of the element, then the upload
+    if (camStat.path === 'frame' || crop.zoom !== 1) { // an upload of the element cannot crop
+      const vf = grab(video, crop) // the A arm: a copy out of the element, then the upload
       try {
         uploadTex(vf, vf.displayWidth, vf.displayHeight, stamp)
       } finally {
@@ -769,7 +771,7 @@ function upload(stamp: Stamp) {
     } else uploadTex(video, video.videoWidth, video.videoHeight, stamp)
   } else {
     // With a host the frame is a VideoFrame, so the &upload= A/B applies only to the base arms (S0.3).
-    const vf = grab(video)
+    const vf = grab(video, crop)
     try {
       feed(vf, stamp, r)
       if (r.show) uploadTex(vf, vf.displayWidth, vf.displayHeight, stamp)
@@ -988,13 +990,14 @@ export function sourceVideo(key: string): HTMLVideoElement | undefined {
   return sources.get(key)?.video
 }
 
-export type View = { crop: Crop; mirror: boolean } // the crop is not mapped until S6.1
+export type View = { crop: Crop; mirror: boolean }
 
 function putOnAir(src: Src, view: View) {
   const t = src.stream?.getVideoTracks()[0]
   on = src
   video = src.video
   mirror = view.mirror
+  crop = view.crop
   camSource.kind = t ? 'camera' : 'clip'
   camSource.settings = t?.getSettings() ?? null
   camSource.caps = t?.getCapabilities() ?? null
@@ -1020,7 +1023,7 @@ export function air(key: string, view: View, light?: { t: number; gate: LightGat
   let frame: VideoFrame | undefined
   try {
     while (gl.getError() !== gl.NO_ERROR); // the older errors are not this picture's (N7)
-    frame = grab(src.video)
+    frame = grab(src.video, view.crop)
     copyFrame(at.tex, frame, frame.displayWidth, frame.displayHeight, at)
     const error = gl.getError()
     if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error('Camera GL failure ' + error)

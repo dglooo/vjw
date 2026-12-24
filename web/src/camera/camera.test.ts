@@ -952,3 +952,54 @@ test('air without the light gate is a cold change: no grab, an empty air until t
   c.closeSource('file')
   expect(c.clipStatus().take).toBe(-1)
 })
+
+// S6.1 (plan_multicam_cp6): a view's crop, here the top right quarter of a picture of 1920 × 1080 pixels.
+const QUARTER = { crop: { zoom: 2, panX: 1, panY: 1 }, mirror: false }, CUT = { x: 960, y: 0, width: 960, height: 540 }, WHOLE = { x: 0, y: 0, width: 1920, height: 1080 }
+
+test('crop: a take cuts its own picture, then every upload and every worker frame, until the next view; a refused one changes nothing', async () => {
+  const c = await both(SCALED), gate = { last: 0 }
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  let ms = 1000
+  const take = (view: typeof VIEW) => c.air('file', view, { t: ms / 1000, gate })
+  const whole = [[WHOLE, WHOLE], [WHOLE, WHOLE]], cut = [[CUT, CUT], [CUT, CUT]]
+  /** The parts that one more picture brings to the textures (the raw one, the cutout's own of the picture before) and to the two workers. */
+  const next = () => {
+    const from = [c.uploaded.length, c.received.length]
+    for (const at of [0, 1]) c.hosts[at].onmessage({ data: { type: at ? 'points' : 'mask', id: c.hosts[at].id, w: 4, h: 4, data: new Uint8Array(16), stats: { area: 0 }, ms: 1 } })
+    c.frame(ms += 33)
+    c.at(ms)
+    return [c.uploaded.slice(from[0]), c.received.slice(from[1])].map((a) => a.map((f) => f.visibleRect))
+  }
+  next()
+  expect(next()).toEqual(whole)
+  expect([take(QUARTER), c.uploaded.at(-1)!.visibleRect, c.cam.w, c.cam.h]).toEqual([true, CUT, 960, 540])
+  expect(size(c.uploaded.at(-1)!)).toEqual({ shown: [960, 540], pixels: [960, 540] })
+  next()
+  expect(next()).toEqual(cut)
+  c.fail('constructor')
+  expect(take(VIEW)).toBe(false)
+  c.fail('none')
+  expect(next()).toEqual(cut)
+  expect([take(VIEW), c.uploaded.at(-1)!.visibleRect]).toEqual([true, WHOLE])
+  next()
+  expect(next()).toEqual(whole)
+  c.demandPair(false)
+  expect([c.open(), c.frames.every((f) => f.closes === 1)]).toEqual([0, true])
+})
+
+test('crop: with no host ready a cropped view uploads its cut frames, a whole one the <video>, as a pick does', async () => {
+  const c = await rig(SCALED)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.hosts[0].onmessage({ data: { type: 'error', msg: 'gone' } })
+  c.air('file', QUARTER) // cold: the next picture is the first
+  c.frame(1)
+  c.frame(2)
+  expect(c.uploaded.map((f) => f.visibleRect)).toEqual([CUT, CUT])
+  expect(c.frames.map((f) => f.closes)).toEqual([1, 1, 1, 1]) // a grab and its cut, twice
+  c.air('file', VIEW)
+  c.frame(3)
+  c.air('file', QUARTER)
+  await c.selectCamera(new File([], 'next.mp4'))
+  c.frame(4)
+  expect(c.frames.length).toBe(4) // the element needs no frame
+})
