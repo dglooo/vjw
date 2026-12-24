@@ -273,9 +273,9 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
   }
 })
 
-test.each([['dj', 2], ['plasma', 2], ['mantle', 2], ['dj', 3], ['plasma', 3], ['mantle', 3]] as const)(
+test.each(['dj-tesla', 'plasma-tesla', 'mantle-tesla', 'mantle-three'].flatMap(slug => [2, 3].map(n => [slug, n] as const)))(
   'Tesla %s prioritises D over a simultaneous snare with %i flash slots spent', (slug, spent) => {
-    const doc = BUILTIN.find(scene => scene.id === `builtin:atletika-${slug}-tesla`)!
+    const doc = BUILTIN.find(scene => scene.id === `builtin:atletika-${slug}`)!
     const id = `${doc.id}-test-${spent}`
     const seen: number[][] = []
     const def: NativeDef = { ...atletikaDj, create: () => ({ draw(_f, v) { seen.push([+v.drop, +v.snare]) } }) }

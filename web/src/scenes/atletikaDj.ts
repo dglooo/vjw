@@ -80,6 +80,12 @@ void main() {
 
 const rhythm = { drop: 'Дроп', snare: 'Малый барабан', kick: 'Бочка', bass: 'Бас', hats: 'Хэты' }
 
+type Rig = typeof import('../three/mantle')
+let rig: Rig | undefined, loading: Promise<void> | undefined
+const load = () => loading ??= import('../three/mantle').then(m => { rig = m }, (e: unknown) => {
+  console.error('Мантия 3D: using the Tesla field after a load failure', e)
+})
+
 export const atletikaDj: NativeDef = {
   id: 'native/atletika-dj', name: 'АТЛЕТИКА ЗВУКА · DJ', kind: 'generator', credit: 'VeeJay Wizard',
   tags: ['camera', 'text', 'DJ', 'lightning', 'плазма'],
@@ -99,6 +105,7 @@ export const atletikaDj: NativeDef = {
     { name: 'crossing', label: 'Встречные молнии', type: 'bool', bindable: false, default: true },
     { name: 'through', label: 'Камера в буквах', type: 'bool', bindable: false, default: true },
     { name: 'mantle', label: 'Мантия на дропе', type: 'bool', bindable: false, default: false },
+    { name: 'storm3d', label: 'Гроза 3D · Three.js', type: 'bool', bindable: false, default: false },
   ],
   create(gl, size) {
     const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS)
@@ -133,8 +140,10 @@ export const atletikaDj: NativeDef = {
     }
     restore(gl, keep)
     const release = users.use(!size)
+    let storm: ReturnType<Rig['mantle']> | undefined
     return {
       draw(f, v, _src, s) {
+        if (gl.isContextLost()) return
         const music = frameMusic(f, s)
         const reveal = turn(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
         const hit = drum(music.dt, +v.kick, +v.snare)
@@ -147,33 +156,47 @@ export const atletikaDj: NativeDef = {
         clock += f.dt * (.63 + .68 * +v.bass + .32 * +v.hats)
         voltage += f.dt * +v.speed * (.74 + hit.snap * .64 + .26 * +v.bass)
         const crossing = !!v.tesla && !!v.crossing
-        const data = strikes(voltage, w / h, layout, +v.hats, !!xf, !!v.tesla, crossing)
+        let stormField: WebGLTexture | undefined
+        if (v.storm3d && v.tesla && +v.bolts > 0) {
+          // Keep the existing Tesla field until Three.js is available.
+          if (!rig) void load()
+          else {
+            storm ??= rig.mantle(gl)
+            stormField = storm.render(w, h, voltage, layout, xf, cam.mask, crossing, hit.snap, +v.hats)
+          }
+        }
         const before = glState(gl, state)
         try {
-          gl.activeTexture(gl.TEXTURE0)
-          field.fit(w, h)
-          bindFramebufferInfo(gl, field)
-          gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0])
-          gl.enable(gl.BLEND)
-          gl.blendEquation(gl.MAX)
-          gl.useProgram(arc.program)
-          gl.bindVertexArray(vao)
-          gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-          gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW)
-          setUniforms(arc, { res: [w, h], uCrossing: crossing })
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / 6)
-          gl.disable(gl.BLEND)
-          gl.bindVertexArray(null)
-          gl.bindFramebuffer(gl.FRAMEBUFFER, before.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
-          gl.viewport(...(before.get('VIEWPORT') as [number, number, number, number]))
-          gl.bindTexture(gl.TEXTURE_2D, field.attachments[0])
-          gl.generateMipmap(gl.TEXTURE_2D)
+          if (!stormField) {
+            const data = strikes(voltage, w / h, layout, +v.hats, !!xf, !!v.tesla, crossing)
+            gl.activeTexture(gl.TEXTURE0)
+            field.fit(w, h)
+            bindFramebufferInfo(gl, field)
+            gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0])
+            gl.enable(gl.BLEND)
+            gl.blendEquation(gl.MAX)
+            gl.useProgram(arc.program)
+            gl.bindVertexArray(vao)
+            gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+            gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW)
+            setUniforms(arc, { res: [w, h], uCrossing: crossing })
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / 6)
+            gl.disable(gl.BLEND)
+            gl.bindVertexArray(null)
+            gl.bindFramebuffer(gl.FRAMEBUFFER, before.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
+            gl.viewport(...(before.get('VIEWPORT') as [number, number, number, number]))
+            gl.bindTexture(gl.TEXTURE_2D, field.attachments[0])
+            gl.generateMipmap(gl.TEXTURE_2D)
+          } else {
+            gl.disable(gl.BLEND)
+            gl.bindVertexArray(null)
+          }
           draw({
             uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
             uPlasma: v.plasma || sweep === 1, uMantle: sweep, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
-            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing,
+            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing, uStorm3d: !!stormField,
             uThrough: xf && v.tesla && v.through ? layout.through : 0, uMonoThrough: v.mantle,
-            uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: field.attachments[0], uNoise: noise,
+            uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: stormField ?? field.attachments[0], uNoise: noise,
             uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],
           })
         } finally {
@@ -182,6 +205,7 @@ export const atletikaDj: NativeDef = {
       },
       dispose() {
         release()
+        storm?.dispose()
         gl.deleteVertexArray(vao)
         gl.deleteBuffer(buffer)
         gl.deleteTexture(ink)

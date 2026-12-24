@@ -5,7 +5,7 @@ uniform sampler2D uInk, uNoise, uCamera, uMask, uField;
 uniform vec2 uRes, uWidths;
 uniform vec4 uRows, uFit;
 uniform float uTime, uReveal, uBass, uHats, uFlare, uBolts, uEdge, uBrightness;
-uniform bool uPlasma, uTesla, uCrossing, uMonoThrough;
+uniform bool uPlasma, uTesla, uCrossing, uMonoThrough, uStorm3d;
 uniform float uVoltage, uThrough, uMantle;
 out vec4 color;
 
@@ -251,7 +251,16 @@ void main() {
     float air = mist*(haze+.095*smoothstep(.016,.177,flare.r+.41*haze));
     arcs = vec3(.023,.21,1.37)*line.r*volts + vec3(.34,.57,.92)*min(1.,line.g*volts)
          + vec3(.016,.074,.62)*glow.r + vec3(.18,.35,1.61)*air*volts;
-    if (uCrossing) {
+    if (uStorm3d) {
+      // A cold sheath around the white leaders, a separate amber return
+      // stroke. Keep its heat out of the monochrome print until ignition.
+      vec3 ice = vec3(.041,.231,1.69)*line.r + vec3(.018,.86,1.41)*line.g;
+      vec3 hot = vec3(2.76,.74,.073)*line.a + vec3(1.16,1.38,.94)*line.a*line.a;
+      arcs = (ice + vec3(.11,.24,1.31)*air)*volts + vec3(.014,.094,.78)*glow.r;
+      arcs += vec3(.017,.48,.88)*glow.g;
+      arcs += ignition*((vec3(1.86,2.07,2.31)*line.b+hot)*volts
+            + vec3(.29,.45,.96)*glow.b + vec3(1.37,.253,.019)*glow.a);
+    } else if (uCrossing) {
       float cyan = max(0.,line.g-line.r);
       arcs += vec3(-.32,.78,1.) * min(1.,cyan*volts) + vec3(.02,.56,.95)*max(0.,glow.g-glow.r);
       arcs += ignition*(vec3(1.86,1.98,2.25)*line.b*volts + vec3(.42,.56,.93)*glow.b);
