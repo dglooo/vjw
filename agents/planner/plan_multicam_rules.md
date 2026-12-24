@@ -97,3 +97,4 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | From S2.6 | S3.3 | `clipStatus().take` is a literal −1: `air()` must replace it with real state. The accept rule covers whole-picture looks only; a cutout always falls in the take's frame. |
 | From S2.6 | S5.4 | `web/scripts/camera-frames-runner.mjs` waits for the English label "Edit camera frame"; the UI is Russian. Existing defect: fix the labels when that runner is needed. |
 | Gates | all | Run `npm test` alone, after lint, typecheck and build: in parallel with another coder it hits 20 s timeouts (T-A10 and audio tests). |
+| From S1.2 | S3.1 on | Rerun `node scripts/multicam-runner.mjs cropcolor` and its control (`--control --mutant noDisplaySize`) after every merge that touches `camera.ts` or `crop.ts`. The control needs the text `export function grabInit(` in `crop.ts`. A new row = one `ROWS` entry (`fixture`, `run`, `mutants`). |

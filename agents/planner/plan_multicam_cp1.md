@@ -27,7 +27,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Changed during implementation:** `grabInit` also returns `null` for a frame with non-square pixels (display shape differs from the visible shape by more than 1 %). The literal contract squeezed an anamorphic clip; its points stay 12 % off, as before.
 - ⚠️ Assumption, needs confirmation: TypeScript 6.0 `lib.dom` may not type `VideoFrame.rotation` and `.flip`. Read both through a local narrowed type.
 
-### S1.2 [ ] Runner seed: `multicam-runner.mjs` with the row `cropcolor`, arm `scaled`
+### S1.2 [x] Runner seed: `multicam-runner.mjs` with the row `cropcolor`, arm `scaled`
 Invoke the `ponytail` skill (full) before writing code.
 - **Goal.** Prove S1.1 in headless Chrome on a track that Chrome scales. The runner exists from this step on.
 - **Files.** `web/scripts/multicam-runner.mjs` (new, in git). No product file.

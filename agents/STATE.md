@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-24 · Camera Mixer S1.2 merged, 9a03c725; CP1 closed.** `web/scripts/multicam-runner.mjs`, row `cropcolor`. Lead ran it on master: face points 0.021 % off (exit 0), control `noDisplaySize` caught at 26.29 % (exit 0). Lint, typecheck, build, 2,165 tests exit 0. **8 of 26 steps in** (CP1, CP2). Running: S3.1 alone; every open step waits for it (S3.2 and S4.1 next).
 - **2026-12-24 · Camera Mixer S2.5 merged, 2f6712f3; CP2 closed.** On a new camera generation Echo Skin and Alter Ego drop the old head and keep a running drop (only while a face is tracked). Lead gates: lint, typecheck, build, 2,165 tests exit 0. **7 of 26 steps in** (S1.1, S2.1–S2.6). Running: S3.1; dispatched S1.2 (headless runner). This block: 4 coder dispatches.
 - **2026-12-24 · Camera Mixer S2.6 merged, ea131e12.** A whole-picture overlay will hold through a warm take; a cutout always falls in the take's frame; `points.cut()` added; no visible change yet. Lead gates: lint, typecheck, build exit 0; `npm test` first exit 1 (T-A10 timed out, load 54), rerun at load 13 exit 0, 2,154 tests. **6 of 26 steps in.** Running: S2.5; dispatched S3.1.
 - **2026-12-24 10:04 · Camera Mixer resumed** on the user's word after the usage-limit pause. Dispatched S2.6 (lane A) and S2.5 (lane B), both on Opus 5.6. **Next:** merge both (closes CP2), then S3.1 and S1.2.
