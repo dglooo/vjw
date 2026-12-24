@@ -4,7 +4,7 @@ Part of `agents/planner/plan_multicam.md`. Rules: `plan_multicam_rules.md` §1. 
 
 ## Steps
 
-### S4.1 [ ] Angle list model: parse, stored form, fallback, state (pure) — lane B
+### S4.1 [x] Angle list model: parse, stored form, fallback, state (pure) — lane B
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/angles.ts` (new) · `web/src/camera/angles.test.ts` (new, with `vi.mock('./camera')`).
 - **Contract.**

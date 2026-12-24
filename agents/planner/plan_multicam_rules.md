@@ -101,3 +101,6 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | From S3.1 | S3.2 | The P10 half of a device's `ended` is already in `acquire()`. `Src` has an extra `opening`; failure reasons live in the map `fails`. |
 | From S3.1 | S5.1 | Opening a new file replaces the old one under the key `file`; if the old file is on air, the air goes empty. Handle it in the list. |
 | Gates | all | In a worktree whose `node_modules` is a symlink, use `npx tsc -b --force`: the build-info cache is shared, so a plain `tsc -b` may skip files. |
+| From S4.1 | S5.1 | `stored()` writes `source: null` for a clip. When a clip replaces a device in an angle, keep that angle's last stored device when writing the list; otherwise C10 returns: a one-camera user loses the camera after an edit and a reload. |
+| From S4.1 | S4.3, S4.4 | `warm(i)` passed to `fallback()` must be false for a disabled angle, or the picture can go to a camera the operator turned off instead of to 'off'. |
+| From S4.1 | S5.1, S5.2 | Accepted drift: an open source's own state wins over the device list; an enabled angle that never opened reads `missing`. |
