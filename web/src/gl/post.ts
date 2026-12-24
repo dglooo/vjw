@@ -41,25 +41,37 @@ const ON = 0.5 // a bool/event binding's on-level (bind.ts level); a float flash
  *  falls below ON. */
 export interface FlashState { prev: number; blocked: boolean }
 
-/** A single onset, including an automated change of stage geometry. */
-export function admitOnset(onsets: number[], t: number, cap = WCAG) {
+/** Slots of the budget kept free while a camera take waits (plan_multicam P3): 2 from the press to 0.1 s after the cut,
+ *  one for the take's own onset and one for the drop. Any other flash gets ≤ 1 per closed 1 s, a donor-fed one
+ *  (DONOR_WCAG) none. Else 0.
+ *  ponytail: one count for every budget, so the library tiles' own flashes thin too: stricter, harmless. */
+export const held = { n: 0 }
+
+/** A single onset, including an automated change of stage geometry. `own`: the onset a held slot is kept for, the drop's or
+ *  the take's. The slots can only refuse more: `cap` stands whatever they hold. */
+export function admitOnset(onsets: number[], t: number, cap = WCAG, own = false) {
   while (onsets.length && onsets[0] < t - 1) onsets.shift()
   if (onsets.length >= cap) return false
+  if (!own && onsets.length >= cap - held.n) return false
   onsets.push(t)
   return true
 }
 
+/** The take's onset. It leaves one slot, so where only one more fits the drop has it and the take waits (P4): the take
+ *  steps first in a frame (app.ts lightFrame), the drop's flashes after it. */
+export const admitTake = (onsets: number[], t: number) => admitOnset(onsets, t, WCAG - 1, true)
+
 /** WCAG 2.3.1 for the bound flashes (polish §3): an onset (`y` rising to ON) is allowed while fewer than `cap` of
  *  `onsets` (the allowed onsets' times, oldest first; one array = one shared budget) lie in the closed window
  *  [`t` − 1, `t`] (s). A refused one holds the last output; between allowed onsets the output never rises, so a
- *  refused flash never leaks later. NaN reads 0.
+ *  refused flash never leaks later. NaN reads 0. `own`: the drop's flash (admitOnset).
  *  ponytail: a sub-0.5 swell on a user-bound float is held, then steps at 0.5 (a counted onset); trough-relative
  *  hysteresis if that bites. */
-export function flashGate(y: number, s: FlashState, onsets: number[], t: number, cap = WCAG, prepaid = false): number {
+export function flashGate(y: number, s: FlashState, onsets: number[], t: number, cap = WCAG, prepaid = false, own = false): number {
   if (!(y >= 0)) y = 0
   if (y < ON) s.blocked = false
   else if (s.prev < ON && !s.blocked) {
-    if (prepaid || admitOnset(onsets, t, cap)) return (s.prev = y)
+    if (prepaid || admitOnset(onsets, t, cap, own)) return (s.prev = y)
     s.blocked = true
   }
   return (s.prev = Math.min(y, s.prev))
@@ -83,7 +95,10 @@ export function boundStep(x: Chain & { donor?: Chain; flash?: FlashState; rest?:
   }
   // A spent live drop can keep decaying but cannot buy another flash or start.
   if (ceiling !== Infinity) y = Math.min(ceiling, y)
-  return x.flash ? flashGate(y, x.flash, onsets, t, x.donor && w > 0 ? DONOR_WCAG : WCAG) : y
+  const donor = x.donor && w > 0
+  // The drop's own flash, for a waiting take: not a clock's turn on it (live.ts `direct`), nor a donor hit in its place.
+  const own = x.b.source === 'drop' && !x.b.clock && !donor
+  return x.flash ? flashGate(y, x.flash, onsets, t, donor ? DONOR_WCAG : WCAG, false, own) : y
 }
 
 // knob: the toy limiter's (live.ts) largest frame-mean luma step per frame: under H2's .10 even through the post pass's

@@ -173,7 +173,9 @@ export const stageMask = {
 
     if (!auto || pinned) return
     const before = gate.prev
-    const hit = flashGate(Math.min(1, 2 * drop), gate, onsets, time, undefined, paid)
+    // The one onset here that the drop causes, so it keeps the full budget beside a waiting camera take. The others, a
+    // changed mode, the return from black and the quiet opening, are ordinary, also when a drop falls on their frame.
+    const hit = flashGate(Math.min(1, 2 * drop), gate, onsets, time, undefined, paid, true)
     const opacity = 1 - auto(dt, bpm, hit, masks.duration).wall
     const reveal = opacity < shown.opacity
     // The quiet rhythmic opening needs its own onset unless this draw already paid.

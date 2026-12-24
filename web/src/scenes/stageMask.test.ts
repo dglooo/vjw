@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { ZERO_SYNC } from '../audio/sync'
 import { createDirector } from '../director'
-import { flashGate } from '../gl/post'
+import { flashGate, held } from '../gl/post'
 import { masks, slitPatterns, stageMask as mask } from './stageMask'
 
 afterEach(() => {
@@ -307,4 +307,66 @@ test('GM2 a pin stops an Auto opening. Resuming the same mode needs fresh admiss
   mask.step(.05, 120, 0, 11.001, budget, cue)
   expect(masks.frame.opacity).toBeLessThan(partial.opacity)
   expect(budget).toEqual([11.001])
+})
+
+// plan_multicam S2.1 (G2): each place that admits an onset, brought to its frame for free and then stepped at t = 10 on
+// `budget`. True: it got through. Only the drop's own onset is the drop's; a change is a change, also on the drop's frame.
+const auto = { mask: 'Chevron Auto' } as const
+const admitters: [string, (budget: number[]) => boolean][] = [
+  ['a manual change', (budget) => {
+    masks.select('grid')
+    mask.step(.05, 120, 0, 0, [])
+    masks.select('bars')
+    mask.step(.05, 120, 0, 10, budget)
+    return mask.mode === 'Vertical'
+  }],
+  ['a cue change', (budget) => {
+    mask.step(.05, 120, 0, 0, [], { mask: 'Grid' })
+    mask.step(.05, 120, 0, 10, budget, auto)
+    return mask.mode === 'Chevron Auto'
+  }],
+  ['a cue change on the drop’s frame', (budget) => {
+    mask.step(.05, 120, 0, 0, [], { mask: 'Grid' })
+    mask.step(.05, 120, 1, 10, budget, auto)
+    return mask.mode === 'Chevron Auto' && mask.opacity < 1
+  }],
+  ['the return from black', (budget) => {
+    masks.seconds = .2
+    masks.select('grid')
+    for (const t of [0, 1]) mask.step(.2, 120, 0, t, [])
+    masks.select('bars')
+    mask.step(.2, 120, 0, 2, [])
+    expect(mask.black).toBe(1)
+    mask.step(.1, 120, 0, 10, budget)
+    return mask.black < 1
+  }],
+  ['the quiet opening on beat 10', (budget) => {
+    for (let i = 0; i <= 99; i++) mask.step(.05, 120, 0, 0, [], auto)
+    expect(mask.opacity).toBe(1)
+    mask.step(.08, 240, 0, 10, budget, auto)
+    return mask.opacity < 1
+  }],
+  ['the drop', (budget) => {
+    mask.step(.05, 120, 0, 0, [], auto)
+    mask.step(.05, 120, 1, 10, budget, auto)
+    return mask.opacity < 1
+  }],
+]
+
+test.each(admitters)('S2.1 the budget beside a waiting camera take: %s', (name, admitted) => {
+  try {
+    for (const slots of [0, 2])
+      for (const budget of [[], [9.5], [9.5, 9.6], [9.5, 9.6, 9.7]]) {
+        const spent = budget.length, fits = spent < 3 - (name === 'the drop' ? 0 : slots)
+        held.n = slots
+        expect(admitted(budget), `${slots} held, ${spent} spent`).toBe(fits)
+        expect(budget).toHaveLength(spent + Number(fits))
+        held.n = 0
+        masks.seconds = 0
+        masks.release()
+        mask.step(0, 0, 0, 0, [])
+      }
+  } finally {
+    held.n = 0
+  }
 })

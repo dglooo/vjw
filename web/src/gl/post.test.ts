@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'vitest'
-import { masks, stageMask } from '../scenes/stageMask'
+import { afterEach, describe, expect, test } from 'vitest'
+import { maskModes, masks, stageMask } from '../scenes/stageMask'
 import { evaluate, type Binding, type Sources } from '../bind'
 import { donorChain, SYN_BIND } from '../fx/syn'
 import { create, tick, toggle } from '../reactions'
-import { boundStep, flashGate, limitFade, postFor, TOY_STEP, toyLimit, toyStep, type Chain, type FlashState } from './post'
+import { admitOnset, admitTake, boundStep, flashGate, held, limitFade, postFor, TOY_STEP, toyLimit, toyStep, type Chain, type FlashState } from './post'
 
 const NONE = Infinity // no drop yet
 const gain = (heat: number, beat: number, conf: number, bpm = 60) => postFor(heat, NONE, beat, bpm, conf).gain // 60 BPM: eighths (2/s) stay under the WCAG cap
@@ -291,6 +291,198 @@ describe('boundStep: the read point (design rev 2, C1)', () => {
     expect(ups(g).length).toBeGreaterThan(1) // the presses move g: the check is not vacuous
     expect(ups(out)).toEqual(ups(g)) // each rise of g through .5 is one counted onset: none refused, none the held source's own
     expect(maxPerSecond(ups(out))).toBeLessThanOrEqual(3)
+  })
+
+  // plan_multicam S2.1 (rulings P3, P4; matrix T10, T11): a waiting camera take holds two of the three slots, one for its
+  // own onset and one for the drop. The take is a model here: `held.n` is 2 from the press to 0.1 s after the cut. S4.3 runs
+  // the release again on the real takeStep. Each frame keeps app.ts's order: the take, the stage mask, the scene's ⚡ inputs.
+  describe('camera take', () => {
+    afterEach(() => {
+      held.n = 0
+      masks.seconds = 0
+      masks.release()
+      stageMask.step(0, 0, 0, 0, [])
+    })
+
+    const raw = (source: string): Binding => ({ source, amount: 1, attack: 0, release: 0, min: 0, max: 1 })
+    /** The onsets that `step` admits at `t`: 0 or 1. */
+    const spent = (onsets: number[], t: number, step: () => unknown) => {
+      const before = onsets.filter((o) => o === t).length
+      step()
+      return onsets.filter((o) => o === t).length - before
+    }
+
+    type Arm = { slots: number; own: boolean; take: (onsets: number[], t: number) => boolean }
+    const TWO: Arm = { slots: 2, own: true, take: admitTake }
+    // The control, design rev 2 as written: one held slot, a scene's drop an ordinary flash, the take at the full cap.
+    const ONE: Arm = { slots: 1, own: false, take: (onsets, t) => admitOnset(onsets, t, 3, true) }
+    type Bar = readonly (readonly [beat: number, drum: string])[]
+    const GROOVE: Bar = [[0, 'kick'], [1, 'snare'], [2.5, 'kick'], [3, 'snare']]
+    const ROLL: Bar = Array.from({ length: 8 }, (_, i) => [i / 2, 'snare'] as const) // 1/8 notes
+    // the two bars before the drop, and the scene's other ⚡ inputs, which step before its drop
+    const PATTERNS: readonly (readonly [name: string, bars: readonly Bar[], inputs: readonly string[]])[] = [
+      ['two kicks + drop', [GROOVE, GROOVE], ['kick', 'kick']],
+      ['two kicks + drop after a bar without them', [GROOVE, []], ['kick', 'kick']],
+      ['1/8 snare roll + drop', [ROLL, ROLL], ['snare']],
+      ['drop only', [GROOVE, GROOVE], []],
+    ]
+    const DROPS = 200
+
+    /** DROPS drops, each 5 to 35 ms after a bar line that a take waits for, pressed ≥ 1 s ahead. The drop lights the scene's
+     *  ⚡ drop input or opens the stage mask (`mask`, Chevron Auto at a random beat of its cycle). `shut`: the wall is not
+     *  fully open 0.4 s after the drop. `late`: the take did not cut on that line. */
+    function drops(bpm: number, bars: readonly Bar[], inputs: readonly string[], arm: Arm, mask: boolean) {
+      const rnd = mulberry(bpm), beat = 60 / bpm, bar = 4 * beat, line = bars.length * bar
+      const n = { refused: 0, shut: 0, late: 0 }
+      for (let i = 0; i < DROPS; i++) {
+        const drop = line + 0.005 + 0.03 * rnd(), press = line - 1 - (bar - 1) * rnd(), lag = 0.005 + 0.03 * rnd()
+        const hits: [t: number, drum: string][] = [[drop, 'kick'], [drop, 'drop']]
+        bars.forEach((b, k) => b.forEach(([x, drum]) => rnd() > 0.05 && hits.push([(4 * k + x) * beat + lag + 0.01 * rnd(), drum])))
+        hits.sort((a, b) => a[0] - b[0])
+        if (mask) {
+          stageMask.mode = 'Off'
+          stageMask.step(DT, bpm, 0, 0, [])
+          stageMask.mode = 'Chevron Auto'
+          for (let x = 16 * rnd(); x >= 0; x -= 0.08 / beat) stageMask.step(0.08, bpm, 0, 0, [])
+        }
+        const others = inputs.map((x) => chain(x, raw(x), true)), flash = chain('drop', raw(arm.own ? 'drop' : 'copy'), true)
+        const s: Sources = {}, onsets: number[] = [], last: Record<string, number> = { kick: -9, snare: -9, drop: -9 }
+        let cut = Infinity, was = Math.floor(press / bar), done = false
+        for (let t = DT * rnd(), h = 0; t < drop + 0.4; t += DT) {
+          if (t >= press && cut === Infinity && Math.floor(t / bar) !== was) {
+            was = Math.floor(t / bar)
+            if (arm.take(onsets, t)) cut = t
+          }
+          held.n = t >= press && t < cut + 0.1 ? arm.slots : 0
+          for (; h < hits.length && hits[h][0] <= t; h++) last[hits[h][1]] = hits[h][0]
+          for (const x in last) s[x] = Math.exp((last[x] - t) / (x === 'drop' ? 1 : 0.1))
+          s.copy = s.drop
+          let got = mask ? spent(onsets, t, () => stageMask.step(DT, bpm, s.drop, t, onsets)) : 0
+          for (const x of others) boundStep(x, s, 0, onsets, DT, t)
+          if (!mask) got = spent(onsets, t, () => boundStep(flash, s, 0, onsets, DT, t))
+          if (t < drop || done) continue
+          done = true // the drop's first frame
+          n.refused += 1 - got
+          n.late += Number(!(cut >= line && cut <= t))
+        }
+        if (mask && stageMask.opacity > 0) n.shut++
+      }
+      return n
+    }
+
+    test.each([174, 140, 128])('T10 at %i BPM: with a take pressed ≥ 1 s ahead every drop is admitted, a scene’s and the stage mask’s; one held slot refuses some', (bpm) => {
+      for (const mask of [false, true]) {
+        let control = 0
+        for (const [name, bars, inputs] of PATTERNS) {
+          const two = drops(bpm, bars, inputs, TWO, mask), one = drops(bpm, bars, inputs, ONE, mask)
+          console.log(`T10: ${bpm} BPM, ${mask ? 'stage mask' : 'scene'}, ${name}: refused ${two.refused} of ${DROPS} with two slots held, ${one.refused} with one`)
+          expect(two, `${name}, mask ${mask}`).toEqual({ refused: 0, shut: 0, late: 0 })
+          control += one.refused
+        }
+        expect(control, `one slot, mask ${mask}`).toBeGreaterThanOrEqual(0.01 * DROPS * PATTERNS.length)
+      }
+    })
+
+    test('P4: a drop and a take share a line while at most one onset is in the window; where one more fits, the drop has it and the take waits', () => {
+      const line = (onsets: number[]) => {
+        held.n = 2
+        const s = { drop: 1, kick: 1 }
+        const got = [admitTake(onsets, 10), ...['drop', 'kick'].map((x) => boundStep(chain(x, raw(x), true), s, 0, onsets, DT, 10) === 1)]
+        return { got, onsets }
+      }
+      expect(line([])).toEqual({ got: [true, true, false], onsets: [10, 10] })
+      expect(line([9])).toEqual({ got: [true, true, false], onsets: [9, 10, 10] }) // the window is closed: 9 counts at 10
+      expect(line([9.2, 9.6])).toEqual({ got: [false, true, false], onsets: [9.2, 9.6, 10] })
+      expect(line([9.2, 9.6, 9.8])).toEqual({ got: [false, false, false], onsets: [9.2, 9.6, 9.8] })
+    })
+
+    // six rises in 1 s of one ⚡ input: the onsets admitted with nothing held, and while a take waits
+    test.each<[string, string, Binding, number, number, number]>([
+      ['a kick', 'hit', raw('kick'), 0, 3, 1],
+      ['the drop', 'hit', raw('drop'), 0, 3, 3],
+      ['the drop, donor mode on', 'hit', raw('drop'), 1, 3, 3],
+      ['a donor hit (Q3: its cap of 2, less the 2 held)', 'syn_BassHits', SYN_BIND.syn_BassHits, 1, 2, 0],
+      ['a donor hit on an input bound to the drop', 'syn_BassHits', raw('drop'), 1, 2, 0],
+      ['a clock bound to the drop, 6 turns a second', 'hit', { ...raw('drop'), clock: { base: 6, k: 0, wrap: true } }, 0, 3, 1],
+    ])('T10, what counts as the drop: %s', (_, name, b, w, free, waiting) => {
+      const count = (slots: number) => {
+        held.n = slots
+        const x = chain(name, b, true), onsets: number[] = []
+        const out = Array.from({ length: FPS }, (_, k) => {
+          const hit = k % 10 ? 0 : 1
+          return boundStep(x, { kick: hit, drop: hit, syn_BassHits: hit }, w, onsets, DT, k * DT)
+        })
+        expect(ups(out)).toHaveLength(onsets.length) // each rise is a counted onset
+        return onsets.length
+      }
+      expect([count(0), count(2)]).toEqual([free, waiting])
+    })
+
+    /** 60 s of random takes, drops, hits and mask changes on one budget (seeds 1 to 10, odd ones in donor mode): every
+     *  admitted onset, who spent it, and whether slots were held. A mask onset with the drop off is surely not the drop's. */
+    function minute(seed: number, slots: number) {
+      const rnd = mulberry(seed), often = (perSecond: number) => rnd() < perSecond / FPS
+      const w = seed % 2, onsets: number[] = [], s: Sources = {}, last: Record<string, number> = { kick: -9, snare: -9, hats: -9, drop: -9 }
+      const log: { t: number; who: 'take' | 'drop' | 'other'; held: boolean }[] = []
+      const inputs = [chain('kick', raw('kick'), true), chain('snare', raw('snare'), true), chain('hats', raw('hats'), true), chain('syn_BassHits', SYN_BIND.syn_BassHits, true)]
+      const drop = chain('drop', raw('drop'), true)
+      const spend = (t: number, who: 'take' | 'drop' | 'other', step: () => unknown) => {
+        if (spent(onsets, t, step)) log.push({ t, who, held: held.n > 0 })
+      }
+      let pending = false, cut = -Infinity
+      for (let k = 0; k < 60 * FPS; k++) {
+        const t = k / FPS
+        for (const x in last) {
+          if (often(x === 'drop' ? 0.3 : 4)) last[x] = t
+          s[x] = Math.exp((last[x] - t) / (x === 'drop' ? 1 : 0.1))
+        }
+        s.syn_BassHits = s.kick
+        if (often(0.5)) pending = true
+        if (pending && k % 83 === 0) spend(t, 'take', () => { if (admitTake(onsets, t)) [pending, cut] = [false, t] }) // a bar at 174 BPM
+        held.n = pending || t < cut + 0.1 ? slots : 0
+        if (often(1)) stageMask.mode = maskModes[Math.floor(maskModes.length * rnd())]
+        if (often(0.2)) masks.seconds = masks.seconds ? 0 : 0.2
+        spend(t, s.drop < 0.25 ? 'other' : 'drop', () => stageMask.step(DT, 174, s.drop, t, onsets))
+        for (const x of inputs) spend(t, 'other', () => boundStep(x, s, w, onsets, DT, t))
+        spend(t, 'drop', () => boundStep(drop, s, w, onsets, DT, t))
+      }
+      return log
+    }
+
+    test('T11: ≤ 3 onsets in any closed 1 s, and ≤ 1 that is neither the drop nor the take while one waits; one held slot lets 2 through', () => {
+      const n = { take: 0, drop: 0, other: 0 }
+      for (let seed = 1; seed <= 10; seed++)
+        for (const slots of [2, 1]) {
+          const log = minute(seed, slots)
+          expect(maxPerSecond(log.map((x) => x.t)), `seed ${seed}`).toBe(3)
+          expect(maxPerSecond(log.filter((x) => x.held && x.who === 'other').map((x) => x.t)), `seed ${seed}, ${slots} held`).toBe(slots === 2 ? 1 : 2)
+          if (slots === 2) for (const x of log) if (x.held || x.who === 'take') n[x.who]++
+        }
+      expect(Math.min(...Object.values(n)), JSON.stringify(n)).toBeGreaterThan(50) // every kind was admitted beside a take
+    })
+
+    test('T11: the slots come back 0.1 s after the cut, within 0.02 s; kept, they shut out an ordinary flash for a second', () => {
+      const back = (after: number) => {
+        const onsets = [9.5, 10] // a flash, then the cut
+        for (let t = 10; ; t += DT) {
+          held.n = t < 10 + after ? 2 : 0
+          if (admitOnset(onsets, t)) return t - 10
+        }
+      }
+      expect(back(0.1)).toBeGreaterThanOrEqual(0.1)
+      expect(back(0.1)).toBeLessThanOrEqual(0.12)
+      expect(back(Infinity)).toBeGreaterThan(1)
+    })
+
+    test('the cap of 3 stands whatever `held.n` holds: a slot count can only refuse', () => {
+      for (const n of [0, 1, 2, 3, -1, NaN])
+        for (const own of [false, true]) {
+          held.n = n
+          const onsets: number[] = []
+          const got = Array.from({ length: 5 * FPS }, (_, k) => (admitOnset(onsets, k / FPS, undefined, own) ? [k / FPS] : [])).flat()
+          expect(maxPerSecond(got), `held ${n}, own ${own}`).toBe(own ? 3 : Math.min(3, 3 - (n || 0)))
+        }
+    })
   })
 })
 
