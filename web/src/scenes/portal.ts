@@ -24,7 +24,7 @@
 // McEwan, Ashima Arts, MIT: points.ts NOISE keeps its header); gl/bloom.ts; MediaPipe's mask (web/THIRD_PARTY.md).
 // HDR twin: the same lattices surround a solar gate reflected in a shallow pool. Only the post path draws this look.
 import { bindFramebufferInfo, setUniforms } from 'twgl.js'
-import { cam } from '../camera/camera'
+import { cam, clipStatus } from '../camera/camera'
 import * as users from '../camera/users'
 import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, program, renderTarget, tint } from '../gl/engine'
@@ -379,7 +379,7 @@ export const portal: NativeDef = {
     const release = users.use(!size) // a tile takes no camera user (K-11)
     const wave = [99, 99, 99] // s since the last three hits
     const box = { cx: 0.5, y0: 0, y1: 1 } // the mask box, smoothed
-    let spin = 0, flow = 0, fly = 0, held = 0, next = 0, gone = Infinity
+    let spin = 0, flow = 0, fly = 0, held = 0, next = 0, gone = Infinity, gen = -1
     return {
       draw(f, v) {
         const dt = Math.min(f.dt, 0.05), w = f.width, h = f.height
@@ -391,7 +391,9 @@ export const portal: NativeDef = {
         if (hit >= 0.5 && held < 0.5) wave[next++ % 3] = 0 // flashGate's on-line: one wave per allowed hit (≤ 3/s)
         held = hit
         // ponytail: the box of one mask's > 50 % pixels, eased; a stray blob moves it. A torso tracker if that bites.
-        const s = cam.stats
+        const s = cam.stats, { generation } = clipStatus()
+        if (generation !== gen) gone = Infinity // another camera angle: its first box snaps
+        gen = generation
         if (s.area > 0.01 && s.box[3] - s.box[1] > 0.08) {
           const k = gone > 1 ? 1 : 1 - Math.exp(-dt / FRAME_TAU) // back after a second away: no glide from the old place
           box.cx += k * (s.cx - box.cx)

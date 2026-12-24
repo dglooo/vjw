@@ -12,14 +12,15 @@
 //    carries upward and dissolves.
 //  · the space: a halo behind the head, a tunnel of streaky filaments (a tiling noise in log-polar coordinates,
 //    mirrored left to right, brightest at the frame's sides), a floor under a low horizon with circles under the feet.
-// No camera, or nobody in frame: the mask is all-zero, the trail flows out and the space plays alone.
+// No camera, or nobody in frame: the mask is all-zero, the trail flows out and the space plays alone. A new camera
+// generation (another angle, or the camera switched off) takes the copies and the trail at once.
 // Audio: bass swells the halo and the floor circles and speeds the tunnel, mid sways the trail and stirs the plasma,
 // the highs (hats) heat the contours and twinkle the dust (random phases: the mean luma stays flat). Light on a hit
 // only through ⚡ `hit` (flashGate ≤ 3/s, I-FL1); its rising edge also pushes the recursion one copy ahead (motion), so
 // a pose is stamped on the hit.
 // Credits: VeeJay Wizard; gl/bloom.ts; MediaPipe's mask (web/THIRD_PARTY.md). No third-party code.
 import { bindFramebufferInfo, createTexture } from 'twgl.js'
-import { cam } from '../camera/camera'
+import { cam, clipStatus } from '../camera/camera'
 import * as users from '../camera/users'
 import { createBloom } from '../gl/bloom'
 import { copy, fullscreenProgram, renderTarget } from '../gl/engine'
@@ -325,6 +326,14 @@ export const echo: NativeDef = {
     let clock = 0, flow = 0, here = 0, flip = 0, held = 0, next = 0, gone = Infinity
     return {
       draw(f, v) {
+        const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target: read before a clear binds another
+        if (r.cut(clipStatus().generation)) { // nothing of the old angle: its copies, threads and box
+          for (const t of [...fig, ...trail]) {
+            bindFramebufferInfo(gl, t)
+            gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]) // leaves the engine's clearColor alone
+          }
+          gone = Infinity
+        }
         const dt = Math.min(f.dt, 0.05), w = f.width, h = f.height
         const poseDt = Math.min(f.maskDt ?? f.dt, .05)
         const n = (k: string) => v[k] as number
@@ -354,7 +363,6 @@ export const echo: NativeDef = {
         flow = (flow + dt * (0.25 + 0.9 * bass)) % 100 // the tunnel's: every read of the noise wraps whole at 100
         for (let k = 0; k < r.filled; k++) sims[slot(r.head, k, DEPTH)] = recede(sims[slot(r.head, k, DEPTH)], adv, s, turn, c)
 
-        const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
         const now = fig[flip], plasma = trail[flip]
         flip = 1 - flip
         const detail = cam.live && cam.video && cam.w ? 1 : 0 // Video off hides the picture; the mask's silhouette stays
