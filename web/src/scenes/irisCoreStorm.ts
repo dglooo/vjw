@@ -23,15 +23,15 @@ export function irisRig(time: number, aspect: number, reveal: number, bass: numb
 const wire = 0, contact = 1, spark = 2, iris = 3
 const angles = [-1.12, -.54, 0, .55, 1.14]
 export function irisStorm() {
-  // Allow all 20 trees and their fading predecessors during a dive.
-  // 2 * (20 * 480 + 10 * (65 + 110)) capsules, plus a scratch endpoint.
-  const data = new Float32Array(24576 * 6)
+  // The outer set starts after the pupil leaves. At most 20 live trees and
+  // their tails: 2 * 20 * (480 + 65 + 110) capsules, plus a scratch endpoint.
+  const data = new Float32Array(26624 * 6)
   let cursor = 0, seed = 0
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const signed = () => 2 * rand() - 1
 
   function stroke(ax: number, ay: number, bx: number, by: number, n: number, power: number,
-    kind: number, growth: number, taper: number, rough: number, bend = 0) {
+    kind: number, growth: number, taper: number, rough: number, bend = 0, bow = 0) {
     const base = cursor, end = base + n * 6
     data[base] = ax
     data[base + 1] = ay
@@ -41,7 +41,7 @@ export function irisStorm() {
     for (let s = n * 3; s >= 6; s /= 2) {
       for (let j = base + s; j < end; j += s * 2) {
         const f = .5 + .14 * signed()
-        data[j] = (1 - f) * data[j - s] + f * data[j + s] + amp * signed()
+        data[j] = (1 - f) * data[j - s] + f * data[j + s] + amp * signed() + (s === n * 3 ? bow : 0)
         data[j + 1] = (1 - f) * data[j - s + 1] + f * data[j + s + 1] + amp * signed() + (s === n * 3 ? bend : 0)
       }
       amp *= .56
@@ -76,7 +76,7 @@ export function irisStorm() {
     }
   }
 
-  function impact(x: number, y: number, angle: number, age: number, gain: number, power: number, snap: number) {
+  function impact(x: number, y: number, angle: number, age: number, gain: number, power: number, snap: number, strength: number) {
     if (age < 0) return
     const id = seed
     if (gain > 0) {
@@ -109,7 +109,7 @@ export function irisStorm() {
       data[cursor++] = y + vy * back - .72 * tail * tail
       data[cursor++] = x + vx * front
       data[cursor++] = y + vy * front - .72 * t * t
-      data[cursor++] = heat * (1 - smooth(t / life)) * (.46 + .54 * power)
+      data[cursor++] = heat * (1 - smooth(t / life)) * (.46 + .54 * power) * strength
       data[cursor++] = spark
     }
   }
@@ -118,32 +118,39 @@ export function irisStorm() {
     cursor = 0
     const [x, y, , reach] = rig.housing
     const near = .044 / rig.bore[2]
-    for (let lane = 0; lane < 10; lane++) {
-      const side = lane < 5 ? -1 : 1, i = lane % 5
+    const spread = smooth((reveal - .67) / .26)
+    for (let lane = 0; lane < (spread > 0 ? 20 : 10); lane++) {
+      const outer = lane >= 10, strength = outer ? spread : 1
+      const side = lane % 10 < 5 ? -1 : 1, i = lane % 5
       const ax = (side * reach - x * near) / (1 - near), ay = -y * near / (1 - near)
       const period = .288 + (lane * 7 % 11) * .013
       const t = time / period + lane * .618034, cycle = Math.floor(t)
       const elapsed = (t - cycle) * period
       for (let past = 0; past <= 1; past++) {
         const age = elapsed + past * period
-        const gain = past ? 1 - smooth(elapsed / .098) : 1
+        const gain = strength * (past ? 1 - smooth(elapsed / .098) : 1)
         const key = Math.imul(lane + 1, 0x69c13) ^ Math.imul(cycle - past, 0x369dea0f)
         seed = key
-        const pitch = angles[i] + .197 * signed()
+        // Thread a second, wider arc into each gap. Keep the impact points
+        // apart even when two neighbours re-strike on the same frame.
+        const jitter = signed(), original = angles[i] + .197 * jitter
+        const sector = -1.125 + i * .5 + (outer ? .25 : 0) + .082 * jitter
+        const pitch = original + spread * (sector - original)
         const angle = side > 0 ? pitch : Math.PI - pitch
         const nx = Math.cos(angle), ny = Math.sin(angle)
-        const power = (i % 2 ? .71 : .96) * (.84 + rand() * .31)
+        const power = (outer ? .78 : i % 2 ? .71 : .96) * (.84 + rand() * .31)
         const growth = age / .054
         if (reveal > .021) {
           const bx = .416 * nx, by = .416 * ny
           if (gain > 0) {
-            const bend = ny * (.085 + .098 * rand() + .052 * snap) + .061 * signed()
+            const bend = ny * ((outer ? .154 : .085) + .098 * rand() + .052 * snap) + .061 * signed()
+            const bow = outer ? side * Math.abs(ny) * (.079 + .074 * rand()) : 0
             const w = power * gain
-            const main = stroke(ax, ay, bx, by, 64, w, wire, growth, .13, .086 + .019 * hats, bend)
+            const main = stroke(ax, ay, bx, by, 64, w, wire, growth, .13, .086 + .019 * hats, bend, bow)
             forks(main, 64, bx - ax, by - ay, w, wire, growth)
           }
           seed = key ^ 0x44ab65
-          impact(bx, by, angle, age - .054, gain, power, snap)
+          impact(bx, by, angle, age - .054, gain, power, snap, strength)
         }
         if (reveal < .67 && gain > 0) {
           seed = key ^ 0xe5b7
