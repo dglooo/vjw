@@ -15,6 +15,7 @@ import { gazeFaces, stepGaze } from '../scenes/slitGazeMotion'
 import { showText } from '../scenes/text'
 import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
+import { Angles } from './Angles'
 import { AutoChip } from './Autopilot'
 import { audioSummary, inputLabel, maskModeName, maskStatus, press } from './bar'
 import { CameraFrame } from './CameraFrame'
@@ -325,6 +326,7 @@ export function Overlay() {
                 Изображение {s.camVideo ? 'видно' : 'скрыто'}
               </button>
             )}
+            <Angles s={s} why={(camFail) => camLine({ ...s, camFail })} />
             {/* plan_camera_overlay S2.2: the overlay's look (the Camera button and C switch it on); no key steps them */}
             <h3>Слой камеры</h3>
             <button onClick={editFrame}>Кадр камеры…</button>
