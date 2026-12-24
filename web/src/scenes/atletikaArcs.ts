@@ -87,7 +87,8 @@ export function djArcs() {
     }
   }
 
-  return (time: number, screen: number, layout: ReturnType<typeof djType>, hats: number, live: boolean, tesla = false) => {
+  return (time: number, screen: number, layout: ReturnType<typeof djType>, hats: number, live: boolean,
+    tesla = false, crossing = false) => {
     aspect = screen
     cursor = 0
     const [top, silver, red, low] = layout.rows
@@ -113,20 +114,34 @@ export function djArcs() {
     }
 
     if (tesla) {
-      // Even with every tail present, 2 * (12*876 + 11*176 + 8*60 + 71*20) + 23 fits.
+      // With all tails, 2 * (12*876 + 13*176 + 8*60 + 71*20) + 23 contacts + <600 sparks.
       for (const side of [-1, 1]) {
         const X = (u: number) => .5 + side * u
         const outer = x(side < 0 ? crowns[0] : crowns[7])
         const next = x(side < 0 ? crowns[1] : crowns[6])
         const inner = x(side < 0 ? crowns[2] : crowns[5])
-        // Short Circuit's braided bridge. Both halves share the moving apex.
+        // Keep the blue crest above the incoming leaders.
         for (const [height, flank, cross, power] of canopy) {
           const apex = top * (height + .021 * Math.sin(time * 2.7 + height * 20))
           const knee = top * (flank + side * cross + .038 * Math.sin(time * 3.1 + flank * 32 + side))
           bolt(.5, apex, outer, top, power, 128, wire, knee - .5 * (apex + top))
+          if (crossing) break
         }
         bolt(X(.32 + .065 * side), -.026, next, top, 1.05, 128, wire)
-        bolt(X(.52), top * (.38 + side * .13), live ? X(.012) : inner, live ? top * .66 : top, .78, 128, wire)
+        if (crossing) {
+          // Swap white and cyan across the stage. The head catches two channels,
+          // the others dive under the shoulders and terminate on the lettering.
+          const edge = X(.514), hue = side < 0 ? 0 : 1
+          const swing = .09 * Math.sin(time * 2.2 + side)
+          const middle = x(side < 0 ? crowns[3] : crowns[4])
+          bolt(edge, top * (.14 + swing), live ? X(.006) : middle, live ? top * (.43 + side * .12) : top, 1.28, 128, hue)
+          bolt(edge, top * (.73 - swing), live ? X(.01) : inner, live ? top * (.63 - side * .11) : top, 1.21, 128, 1 - hue)
+          bolt(edge, top * (.34 - side * .08), middle, top, 1.19, 128, wire)
+          bolt(edge, top * (.91 + swing), inner, top, .97, 128, hue)
+          bolt(edge, top * (.58 + swing), outer, top, .82, 64, 3)
+        } else {
+          bolt(X(.52), top * (.38 + side * .13), live ? X(.012) : inner, live ? top * .66 : top, .78, 128, wire)
+        }
         bolt(X(.52), top * .72, outer, top, .78, 64, wire)
         bolt(X(.175), -.02, inner, top, .67, 64, wire)
       }
@@ -136,6 +151,7 @@ export function djArcs() {
         const phase = 5.3 * time - 1.49 * i
         const hot = (i === 0 || i === 7 ? 1.09 : .7) + .17 * Math.cos(phase)
         stroke(px, top, px, top, 1, hot, terminal, 0, 1, 0)
+        if (crossing && (i === 0 || i === 2 || i === 5 || i === 7)) weld(px, top, hot * .66, i)
         // Streamers stay attached to the terminal. Hats spread the blue tips.
         for (let j = 0; j < 8; j++) {
           const a = j * 2.4 + i * 1.7 + .39 * Math.sin(phase + j)

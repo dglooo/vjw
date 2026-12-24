@@ -44,6 +44,7 @@ precision highp float;
 in vec2 p;
 flat in vec3 rod;
 flat in highp int channel;
+uniform bool uCrossing;
 out vec4 color;
 void main() {
   float dist = length(p - vec2(clamp(p.x, 0., rod.x), 0.));
@@ -57,6 +58,7 @@ void main() {
   if (channel == 5) {
     float d = dist/rod.y;
     color = vec4(0., 0., clamp(.69+.046*rod.y-dist,0.,1.), rod.z*max(0.,1.-d)/(1.+19.*d*d));
+    if (uCrossing) color = vec4(.68*color.a, color.a, color.b, 0.);
     return;
   }
   if (channel == 6) {
@@ -65,6 +67,13 @@ void main() {
   }
   if (channel < 2) c *= 1. + .42 * (1. - smoothstep(.1, .72, rod.z));
   if (channel == 1) c *= 1. - .43 * smoothstep(.12, 1., dist/max(1.,rod.y));
+  if (uCrossing) {
+    // Keep the blue ionisation field in R. Cyan leaders use G, white B and red sparks A.
+    float core = clamp(.64 + min(.78,rod.y*.24) - dist,0.,1.)*rod.z;
+    float white = channel == 0 ? .29*c+.88*core : channel == 1 ? .46*core : 0.;
+    color = vec4(.23*c, channel == 1 ? c : 0., white, channel >= 2 ? c : 0.);
+    return;
+  }
   color = vec4(channel == 0 ? c : 0., channel == 1 ? c : 0.,
                channel == 2 ? c : 0., channel == 3 ? c : 0.);
 }`
@@ -87,6 +96,8 @@ export const atletikaDj: NativeDef = {
     { ...weakHold, label: 'Слабых долей до спада', bindable: false },
     ...Object.entries(rhythm).map(([name, label]) => ({ name, label, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
     { name: 'tesla', label: 'Разряд Теслы', type: 'bool', bindable: false, default: false },
+    { name: 'crossing', label: 'Встречные молнии', type: 'bool', bindable: false, default: true },
+    { name: 'through', label: 'Камера в буквах', type: 'bool', bindable: false, default: true },
   ],
   create(gl, size) {
     const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS)
@@ -132,7 +143,8 @@ export const atletikaDj: NativeDef = {
         const w = f.width, h = f.height
         clock += f.dt * (.63 + .68 * +v.bass + .32 * +v.hats)
         voltage += f.dt * +v.speed * (.74 + hit.snap * .64 + .26 * +v.bass)
-        const data = strikes(voltage, w / h, layout, +v.hats, !!xf, !!v.tesla)
+        const crossing = !!v.tesla && !!v.crossing
+        const data = strikes(voltage, w / h, layout, +v.hats, !!xf, !!v.tesla, crossing)
         const before = glState(gl, state)
         try {
           gl.activeTexture(gl.TEXTURE0)
@@ -145,7 +157,7 @@ export const atletikaDj: NativeDef = {
           gl.bindVertexArray(vao)
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
           gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW)
-          setUniforms(arc, { res: [w, h] })
+          setUniforms(arc, { res: [w, h], uCrossing: crossing })
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, data.length / 6)
           gl.disable(gl.BLEND)
           gl.bindVertexArray(null)
@@ -156,7 +168,8 @@ export const atletikaDj: NativeDef = {
           draw({
             uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
             uPlasma: v.plasma, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
-            uTesla: v.tesla, uVoltage: voltage,
+            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing,
+            uThrough: xf && v.tesla && v.through ? layout.through : 0,
             uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: field.attachments[0], uNoise: noise,
             uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],
           })

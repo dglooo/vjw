@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import type { MaskStats } from '../camera/smooth'
+import { alterTurn } from './alterEgoMotion'
 import { djArcs } from './atletikaArcs'
 import { djCrop, djType } from './atletikaMotion'
 
@@ -49,6 +50,22 @@ test('both lines compress down without clipping or touching during a kick', () =
       expect(Math.max(...widths)).toBeLessThan(.98)
     }
   }
+})
+
+test('the live window closes as the upper row descends, stays metal and retraces the same fade', () => {
+  const turn = alterTurn()
+  // At 120 bpm: .36 s down, one beat held, 1.25 s back up.
+  const windowAt = (time: number) => djType(turn(time, 120, Number(time === 0), 1, 1, 0), 1, 0).through
+  expect(windowAt(0)).toBe(1)
+  const halfway = windowAt(.18)
+  expect(halfway).toBeGreaterThan(0)
+  expect(halfway).toBeLessThan(1)
+  expect(windowAt(.36)).toBe(0)
+  expect(windowAt(.76)).toBe(0)
+  expect(windowAt(1.12)).toBe(0)
+  expect(windowAt(1.485)).toBeCloseTo(halfway)
+  expect(windowAt(1.87)).toBeGreaterThan(halfway)
+  expect(windowAt(2.12)).toBe(1)
 })
 
 test('the seeded leaders hold their shape, fork from an actual joint and re-strike', () => {
@@ -128,6 +145,40 @@ test('Tesla connects every moving crown and reserves white for short filaments',
     expect(data.byteLength).toBeLessThan(data.buffer.byteLength)
     expect(data.every(Number.isFinite)).toBe(true)
   }
+})
+
+test('white, cyan and blue leaders reach deep from both borders with live and fallback targets', () => {
+  const draw = djArcs(), layout = djType(1, 1, 1.48)
+  for (const live of [true, false]) for (const time of [0, .11, .215, .364]) {
+    const data = draw(time, live ? wide : 4 / 3, layout, 1, live, true, true)
+    const left = new Set<number>(), right = new Set<number>()
+    let red = 0
+    for (let i = 0; i < data.length; i += 6) {
+      const x = data[i], channel = data[i + 5]
+      if (channel === 3 && data[i + 4] > .3) red++
+      if (x !== Math.fround(-.014) && x !== Math.fround(1.014)) continue
+      if (channel !== 0 && channel !== 1 && channel !== 4) continue
+      const tip = i + 127 * 6
+      if (Math.abs(data[tip + 2] - .5) > .22 || data[tip + 4] < .08) continue
+      const side = x < 0 ? left : right
+      side.add(channel)
+    }
+    expect(left).toEqual(new Set([0, 1, 4]))
+    expect(right).toEqual(left)
+    expect(red).toBeGreaterThan(20)
+    expect(data.byteLength).toBeLessThan(data.buffer.byteLength)
+    expect(data.every(Number.isFinite)).toBe(true)
+  }
+})
+
+test('switching crossing leaders off and back restores each seeded Tesla field', () => {
+  const draw = djArcs(), layout = djType(1, .6, 0)
+  const frame = (crossing: boolean) => draw(.12, wide, layout, 1, true, true, crossing)
+  const original = frame(false).slice()
+  const incoming = frame(true).slice()
+  expect(incoming.length).toBeGreaterThan(original.length)
+  expect(frame(false).every((v, i) => v === original[i])).toBe(true)
+  expect(frame(true).every((v, i) => v === incoming[i])).toBe(true)
 })
 
 test('switching Tesla off restores the original seeded branches and welds', () => {

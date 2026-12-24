@@ -5,8 +5,8 @@ uniform sampler2D uInk, uNoise, uCamera, uMask, uField;
 uniform vec2 uRes, uWidths;
 uniform vec4 uRows, uFit;
 uniform float uTime, uReveal, uBass, uHats, uFlare, uBolts, uEdge, uBrightness;
-uniform bool uPlasma, uTesla;
-uniform float uVoltage;
+uniform bool uPlasma, uTesla, uCrossing;
+uniform float uVoltage, uThrough;
 out vec4 color;
 
 vec2 grain(vec2 p) { return textureLod(uNoise, (p+.5)/256., 0.).rg; }
@@ -121,7 +121,8 @@ vec3 mono(vec2 uv) {
   return vec3(max(0.,contrast + 1.33*(c-soft)));
 }
 
-vec3 performer(vec2 p, vec3 bg, float strike) {
+vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
+  subject = vec4(0.);
   vec2 uv = p*uFit.xy + uFit.zw;
   vec2 border = min(uv, 1.-uv);
   if (min(border.x,border.y) <= 0.) return bg;
@@ -145,7 +146,14 @@ vec3 performer(vec2 p, vec3 bg, float strike) {
   float wrap = max(0.,m-inside);
   float light = abs(ambient-m);
   vec3 head = bg;
-  if (m>0.) head = mix(bg, uPlasma ? plasma(p) : mono(uv), m);
+  if (m>0.) {
+    vec3 face = uPlasma ? plasma(p) : mono(uv);
+    if (uThrough>0. && !uPlasma) {
+      float tint = mix(.37,.96,smoothstep(.31,.54,p.y));
+      face = mix(face,textureLod(uCamera,uv,0.).rgb,tint*uThrough);
+    }
+    head = mix(bg,face,m);
+  }
   if (uPlasma) {
     head = mix(head, vec3(1.,.289,.007), .84*wrap);
     head += vec3(1.42,.439,.018)*light;
@@ -156,6 +164,7 @@ vec3 performer(vec2 p, vec3 bg, float strike) {
   }
   // A channel's exit is hidden by the real matte. Heat only the contact.
   head += vec3(2.32,1.69,1.39)*strike*(core+light);
+  subject = vec4(head,crop*max(m,core));
   return mix(bg,head,crop*(1.-smoothstep(uRows.x-.006,uRows.x+.04,p.y)));
 }
 
@@ -209,13 +218,24 @@ void main() {
     float air = mist*(haze+.095*smoothstep(.016,.177,flare.r+.41*haze));
     arcs = vec3(.023,.21,1.37)*line.r*volts + vec3(.34,.57,.92)*min(1.,line.g*volts)
          + vec3(.016,.074,.62)*glow.r + vec3(.18,.35,1.61)*air*volts;
-    arcs += ignition*(vec3(.042,.28,.96)*glow.a + vec3(.109,.39,.97)*line.a*volts
-          + vec3(1.86,1.98,2.25)*line.b*volts + vec3(.13,.28,.66)*glow.b);
+    if (uCrossing) {
+      float cyan = max(0.,line.g-line.r);
+      arcs += vec3(-.32,.78,1.) * min(1.,cyan*volts) + vec3(.02,.56,.95)*max(0.,glow.g-glow.r);
+      arcs += ignition*(vec3(1.86,1.98,2.25)*line.b*volts + vec3(.42,.56,.93)*glow.b);
+      float hot = ignition*(line.a*volts+.67*glow.a);
+      arcs += vec3(2.41,.052,.009)*hot + vec3(.91,.44,.21)*smoothstep(.8,1.61,hot);
+    } else {
+      arcs += ignition*(vec3(.042,.28,.96)*glow.a + vec3(.109,.39,.97)*line.a*volts
+            + vec3(1.86,1.98,2.25)*line.b*volts + vec3(.13,.28,.66)*glow.b);
+    }
     arcs *= 1.-smoothstep(uRows.z-.01,uRows.z,uv.y);
     sparks = vec2(0.);
   }
   vec3 c = arcs;
-  if (uFit.y>0. && uv.y<uRows.x+.04) c = performer(p,c,max(glow.x,glow.y));
+  vec4 subject = vec4(0.);
+  if (uFit.y>0. && (uv.y<uRows.x+.04 || (uThrough>0. && uv.y<uRows.z-.005))) {
+    c = performer(p,c,max(glow.x,glow.y),subject);
+  }
 
   if (uv.y > uRows.x-.016) {
     bool lower = uv.y > uRows.z-.005;
@@ -237,6 +257,13 @@ void main() {
     } else if (ink>0.) {
       vec3 paint = lower ? neon(q,row.y) : steel(q,bevel);
       c = mix(c,paint + min(arcs,vec3(1.6))*(lower ? .08 : .24),ink);
+    }
+    if (uThrough>0. && !lower) {
+      // Bridge the face over the counters. Keep the shoulder image strongest inside the print.
+      float torso = smoothstep(.18,.57,q.y);
+      float frame = min(1.,abs(bevel)+1.44*abs(ink-soft));
+      float pane = mix(.99-.06*frame,mix(.24,.94,ink)*(1.-.69*frame),torso);
+      c = mix(c,subject.rgb,uThrough*subject.a*pane);
     }
   }
   c += vec3(1.93,.17,.079)*sparks.x + vec3(.88,.9,.98)*smoothstep(.72,1.7,sparks.x);

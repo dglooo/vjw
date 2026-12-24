@@ -1,4 +1,5 @@
 import { AREA_MAX, type MaskStats } from '../camera/smooth'
+import { smooth } from './flight'
 
 // Top-down stage heights → top-down camera UVs. Track a moving crown faster on
 // the way up so the head cannot overshoot the top during the framing ease.
@@ -30,6 +31,8 @@ export function djType(reveal: number, bass: number, recoil: number) {
   const silver = (bottom - top - .01) * (.563 - .018 * recoil)
   const red = top + silver + .01
   return {
+    // Restore solid steel at the same pose on attack and release, independent of kick recoil.
+    through: 1 - smooth(reveal / .76),
     rows: [top, silver, red, bottom - red] as const,
     widths: [.928 + .016 * bass + .007 * recoil, .946 + .019 * bass - .009 * recoil] as const,
   }
