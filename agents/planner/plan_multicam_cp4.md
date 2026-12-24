@@ -61,7 +61,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T07 (real `admitOnset`, `flashGate`, `turn`, points `tick`, overlay step; the control arm holds no slot) · T09 (page times 0.5, 10, 600, 1200, 7200 s) · T12 · the release arm of T11 (a non-drop at cut + 0.12 s is admitted). T12 carries the one declared assertion edit, at `lightGate.test.ts:203`: a take needs ≥ 0.4 s before it, every other start ≥ 0.5 s, never 4 starts in 1.16 s.
 - **Out of scope.** Failover (S4.4), the store, keys. **Depends on:** S4.2, S3.3, S2.1.
 
-### S4.4 [ ] Forced take to main: failover through the same gates (M3, N1, N8, O3)
+### S4.4 [x] Forced take to main: failover through the same gates (M3, N1, N8, O3)
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/angles.ts` · `angles.test.ts`.
 - **Contract.** `const LOST_STARVE = { file: 1, device: Infinity } // s, knob (Q5)`. No new export.
