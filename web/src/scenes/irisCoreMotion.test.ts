@@ -41,7 +41,7 @@ test('the gated snare ignites independently and a kick cannot relight its tail',
   expect(step(.016, 0, 0).flare).toBe(0)
 })
 
-test('lightning starts on the moving electrodes and forks only from lit joints to all ten halo sectors', () => {
+test('lightning starts on the moving electrodes and forks only from lit joints to all twenty halo sectors', () => {
   const draw = irisStorm()
   for (const aspect of [4 / 3, 16 / 9]) {
     const rig = irisRig(1.5, aspect, 1, .95, 1.3, .9, .7)
@@ -54,7 +54,7 @@ test('lightning starts on the moving electrodes and forks only from lit joints t
       if (kind === 1) {
         expect(lit.has(`${x},${y}`)).toBe(true)
         expect(Math.hypot(x, y)).toBeCloseTo(.416, 6)
-        const arc = Math.round(Math.atan2(y, Math.abs(x)) / .56)
+        const arc = Math.floor(Math.atan2(y, Math.abs(x)) / .25)
         sectors.add(`${Math.sign(x)},${arc}`)
       } else {
         if (!lit.has(`${x},${y}`)) {
@@ -64,8 +64,8 @@ test('lightning starts on the moving electrodes and forks only from lit joints t
         lit.add(`${data[i + 2]},${data[i + 3]}`)
       }
     }
-    expect(sectors.size).toBe(10)
-    expect(lit.size).toBeGreaterThan(3200)
+    expect(sectors.size).toBe(20)
+    expect(lit.size).toBeGreaterThan(6400)
   }
 })
 
