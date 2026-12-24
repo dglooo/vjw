@@ -3,6 +3,7 @@
 // 1.00 limit doesn't apply. Allocated in create() (prepare-ahead runs it mid-scene), never refit by the governor (a step
 // costs nothing and the history survives it), freed in dispose(). A mode change takes effect at the next instance.
 // Look: TD rgbaDelay.tox, Time Machine TOP and slit scan (studied, rewritten). No third-party code.
+import { clipStatus } from '../camera/camera'
 import { copy, fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 
@@ -17,7 +18,10 @@ export function ringSize(w: number, h: number, depth = 32, cap = 64 << 20): [num
   return [w, h]
 }
 
-export interface Ring { tex: WebGLTexture; depth: number; head: number; filled: number; push(src: WebGLTexture): void; dispose(): void }
+/** cut(key), first in each draw: a key (the camera's generation) other than the last call's empties the ring and answers true,
+ *  as the first call does. Readers clamp to `filled`, so that frame shows the live input, never the old angle.
+ *  ponytail: a ring on a layer without the camera restarts too (accepted: plan_multicam P9); upgrade: a per-layer key. */
+export interface Ring { tex: WebGLTexture; depth: number; head: number; filled: number; cut(key: number): boolean; push(src: WebGLTexture): void; dispose(): void }
 
 /** Sized from the stage (G1: the drawing buffer is the stage), not the governed internal size; a tile's from its `size`. */
 export function ring(gl: WebGL2RenderingContext, size?: readonly [number, number], depth = 32): Ring {
@@ -30,8 +34,15 @@ export function ring(gl: WebGL2RenderingContext, size?: readonly [number, number
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   const fb = gl.createFramebuffer()
+  let last: number | undefined
   const r: Ring = {
     tex, depth, head: 0, filled: 0,
+    cut(key) {
+      if (key === last) return false
+      last = key
+      r.filled = 0
+      return true
+    },
     push(src) { // src, at any size, into the next slot: linear
       r.head = slot(r.head, -1, depth)
       r.filled = Math.min(r.filled + 1, depth)
@@ -92,6 +103,7 @@ export const rgbaDelay: NativeDef = {
     let held = false
     return {
       draw(f, v, src) {
+        r.cut(clipStatus().generation)
         const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
         if (src) r.push(src) // null only in a generator slot: it then draws black
         if (v.rotate && !held) order = (order + 1) % 3 // on the rising edge: bound, it stays true while the envelope does
@@ -143,6 +155,7 @@ export const timeMachine: NativeDef = {
     let n = 0
     return {
       draw(f, v, src) {
+        r.cut(clipStatus().generation)
         const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
         const lag = n++ & 1 // stride 2: frames since the last push
         if (src && !lag) r.push(src)
@@ -187,6 +200,7 @@ export const slitScan: NativeDef = {
     let n = 0
     return {
       draw(f, v, src) {
+        r.cut(clipStatus().generation)
         const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
         const lag = n++ & 1 // stride 2, as time-machine
         if (src && !lag) r.push(src)
