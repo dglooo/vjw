@@ -3,6 +3,7 @@
 // pixels. MediaPipe sizes its input by the display size and gets the pixels, so the face and hand points land about a
 // quarter of the frame off. grabInit() makes the two sizes equal.
 export type Rect = { x: number; y: number; width: number; height: number }
+export type Crop = { zoom: number; panX: number; panY: number } // identity { 1, 0, 0 }; mapped in S6.1
 export type Geom = { visible: Rect; coded: [number, number]; display: [number, number]; rotation: number; flip: boolean }
 
 export const geomOf = (f: VideoFrame): Geom => {
