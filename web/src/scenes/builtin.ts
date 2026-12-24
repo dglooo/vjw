@@ -2422,6 +2422,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: true, tesla: true }, bind: TESLA_BIND }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:atletika-mantle-tesla', name: 'АТЛЕТИКА ЗВУКА · Мантия', star: false,
+    layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: false, tesla: true, mantle: true }, bind: TESLA_BIND }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:split-flap', name: 'АТЛЕТИКА ЗВУКА · Табло', star: false,
     layers: [{ gen: { ref: 'native/split-flap', bind: splitFlapBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

@@ -1,5 +1,6 @@
 import { AREA_MAX, type MaskStats } from '../camera/smooth'
 import { smooth } from './flight'
+import type { MusicFrame } from './musicTail'
 
 // Top-down stage heights → top-down camera UVs. Track a moving crown faster on
 // the way up so the head cannot overshoot the top during the framing ease.
@@ -20,6 +21,22 @@ export function djCrop() {
     cx += k * (s.cx - cx)
     top = Math.min(y0 + .009 * scale, top + k * (y0 - top))
     return [(mirror ? -scale : scale) / aspect, scale, cx, top - .031 * scale]
+  }
+}
+
+// Follow the admitted reveal. Reverse with the letters even if the fire is
+// still catching up to them when the operator releases D.
+export function djMantle() {
+  let front = 0, last = 0, audio = NaN
+  return (reveal: number, manual: number, rate: number, { now, dt, manualDrop }: MusicFrame) => {
+    if (now < audio || now - audio > .5) front = 0
+    audio = now
+    const closing = !manualDrop?.active && (reveal < last || (manualDrop?.owned && manualDrop.action === 'release'))
+    last = reveal
+    const target = closing ? manual : reveal
+    const step = dt / Math.max(.56, Math.min(.95, .8 / rate))
+    front += Math.max(-step, Math.min(step, target - front))
+    return front
   }
 }
 
