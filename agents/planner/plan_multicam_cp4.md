@@ -23,7 +23,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T01 · T04 · the pure half of T19 (`stored` never returns a file source).
 - **Out of scope.** Takes, storage writes, the store. **Depends on:** S3.1 (types).
 
-### S4.2 [ ] `press` and `stepTake`: pending, due, hold, commit (M2 rev 2, pure) — lane B
+### S4.2 [x] `press` and `stepTake`: pending, due, hold, commit (M2 rev 2, pure) — lane B
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/angles.ts` · `angles.test.ts`.
 - **Contract.**
