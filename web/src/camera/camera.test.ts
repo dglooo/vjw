@@ -34,6 +34,7 @@ async function rig(source = SOURCE) {
   vi.resetModules()
   let now = 0, decoded = 0, open = 0
   let fault: 'none' | 'geometry' | 'constructor' = 'none' // what throws in the next grabs
+  let prompt = true // a source's first frame callback comes while it opens, off air: nothing uploads. quiet(): it is still due
   const frames: Frame[] = [], received: Frame[] = [], uploaded: Frame[] = [] // every frame made; a worker's; a texture's
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   class Frame {
@@ -117,9 +118,18 @@ async function rig(source = SOURCE) {
     }
     shown = false // a frame was presented since play(): until then a grab throws, as in Chrome (multicam_spike §2.5)
     callback!: VideoFrameRequestCallback
-    requestVideoFrameCallback(fn: VideoFrameRequestCallback) { this.callback = fn }
+    first = false
+    requestVideoFrameCallback(fn: VideoFrameRequestCallback) {
+      this.callback = fn
+      if (this.first) queueMicrotask(() => fn(now, { mediaTime: 0 } as VideoFrameCallbackMetadata))
+      this.first = false
+    }
+    onerror: (() => void) | null = null
     pause = vi.fn()
-    play = vi.fn(async () => { this.shown = false })
+    play = vi.fn(async () => {
+      this.shown = false
+      this.first = prompt
+    })
     removeAttribute = vi.fn()
     load = vi.fn()
     remove = vi.fn()
@@ -127,6 +137,12 @@ async function rig(source = SOURCE) {
   const videos: Video[] = [] // [0]: the page's own, the one a single camera plays in
   const track = (id: string) => ({
     id, label: id, live: true, onended: () => {}, stop() { this.live = false },
+    muted: false, onmute: () => {}, onunmute: () => {},
+    mute(on: boolean) { // the flag, then its event, as in Chrome
+      this.muted = on
+      if (on) this.onmute()
+      else this.onunmute()
+    },
     getSettings: () => ({ deviceId: id }), getCapabilities: () => ({}),
   })
   const tracks: ReturnType<typeof track>[] = [] // every one that getUserMedia gave
@@ -163,6 +179,7 @@ async function rig(source = SOURCE) {
   return {
     ...c, hosts, gl, pass, reset, frame, open: () => open, at: (ms: number) => c.tick(now = ms),
     users, video: videos[0], frames, received, uploaded, fail: (what: typeof fault) => { fault = what },
+    quiet: () => { prompt = false },
     videos, tracks, getUserMedia, saved, store,
   }
 }
@@ -496,4 +513,173 @@ test('T28a, open accounting: Off leaves no live track and no source, also of an 
   await answer()
   expect([await late, c.tracks.length, c.tracks.filter((t) => t.live)]).toEqual([null, 2, []])
   expect(['a', 'b', 'c', 'file'].map((k) => c.sourceStatus(k))).toEqual([null, null, null, null])
+})
+
+// S3.2 (plan_multicam_cp3): the source clock, what may close a source (N1), the held picture.
+/** Render frames from `from` to `to` ms, none with a new picture. */
+const idle = (c: Awaited<ReturnType<typeof rig>>, from: number, to: number) => { for (let t = from; t <= to; t += 16) c.at(t) }
+
+test('T18: the source clock counts render time, at most 0.05 s a frame: a blocked page is no dead source', async () => {
+  const c = await rig()
+  const file = () => c.sourceStatus('file')!
+  c.at(100)
+  c.frame(100)
+  c.at(1300) // the main thread was blocked for 1.2 s
+  expect(file().starve).toBeCloseTo(0.05, 3)
+  for (let i = 2; i <= 4; i++) c.at(1200 * i + 100)
+  expect(file().state).toBe('warm')
+  c.at(6100)
+  expect(file().state).toBe('stalled') // 0.25 s
+  for (let i = 6; i <= 20; i++) c.at(1200 * i + 100)
+  expect(file().starve).toBeGreaterThanOrEqual(1)
+  c.frame(24_200)
+  expect(file()).toEqual(WARM)
+})
+
+test('T18: a source that has shown no frame yet is not warm', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  c.quiet()
+  await c.openSource(A)
+  c.at(16)
+  expect(c.sourceStatus('a')).toEqual({ ...WARM, state: 'stalled', starve: Infinity })
+  c.frame(20, c.sourceVideo('a'))
+  expect(c.sourceStatus('a')).toEqual(WARM)
+})
+
+test('T25, mute and loss: the only camera gives nothing for 3 s, stays open, and comes back by itself', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  await c.selectCamera('a')
+  c.frame(1000)
+  c.at(1000)
+  const [track] = c.tracks, { generation } = c.clipStatus()
+  const air = () => [track.live, c.cam.live, c.store.getSnapshot().camera, c.clipStatus().generation, c.clipStatus().videoReady]
+  const open = [true, true, { kind: 'device', id: 'a' }, generation]
+  expect(air()).toEqual([...open, true])
+  track.mute(true)
+  expect(c.sourceStatus('a')).toMatchObject({ state: 'stalled', muted: true })
+  idle(c, 1016, 4000)
+  expect(air()).toEqual([...open, false]) // the picture lapses, as before; nothing closes
+  expect(c.sourceStatus('a')).toEqual({ state: 'stalled', fail: null, starve: expect.closeTo(3, 1), muted: true })
+  track.mute(false)
+  c.frame(4010)
+  c.at(4016)
+  expect(air()).toEqual([...open, true])
+  expect(c.sourceStatus('a')).toMatchObject({ state: 'warm', muted: false })
+})
+
+test('T25, mute and loss: a clip that stalls stays open; one that breaks closes when it is alone, as an unplugged camera does', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  c.demandPair(false)
+  const air = () => [c.cam.live, c.store.getSnapshot().camera, c.sourceStatus('file')?.state, c.clipStatus().videoReady]
+  const clip = { kind: 'file', name: 'stub.mp4' }
+  c.frame(1000)
+  idle(c, 1000, 3000)
+  expect(c.sourceStatus('file')!.starve).toBeGreaterThan(1)
+  expect(air()).toEqual([true, clip, 'stalled', false])
+  c.frame(3010)
+  c.at(3016)
+  expect(air()).toEqual([true, clip, 'warm', true])
+
+  const late = c.video.onerror!
+  const pick = c.selectCamera(new File([], 'next.mp4'))
+  late() // the closed clip's event, while the next one opens
+  await pick
+  c.frame(3030)
+  c.at(3032)
+  expect(air()).toEqual([true, { kind: 'file', name: 'next.mp4' }, 'warm', true])
+
+  const { generation } = c.clipStatus()
+  c.video.onerror!()
+  expect([...air(), c.cam.w, c.clipStatus().generation]).toEqual([false, null, undefined, false, 0, generation + 1])
+
+  await c.selectCamera('a')
+  expect(air()).toEqual([true, { kind: 'device', id: 'a' }, undefined, false])
+  c.tracks[0].onended()
+  expect([...air(), c.sourceStatus('a')]).toEqual([false, null, undefined, false, null])
+})
+
+test('T25, mute and loss: beside another open source a broken clip or an unplugged camera on air is only marked', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  const air = () => [c.clipStatus().generation, c.cam.live, c.store.getSnapshot().camera]
+  await c.openSource(A)
+  let before = air()
+  c.video.onerror!()
+  expect([c.sourceStatus('file'), air()]).toEqual([{ ...WARM, state: 'ended' }, before])
+
+  await c.selectCamera('b')
+  await c.openSource({ kind: 'file', name: 'clip.mp4' }, new File([], 'clip.mp4'))
+  before = air()
+  c.tracks.at(-1)!.onended()
+  expect([c.sourceStatus('b'), air()]).toEqual([{ ...WARM, state: 'ended' }, before])
+})
+
+test('one camera: a clip that Chrome cannot play is refused with its reason', async () => {
+  const c = await rig()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.video.play.mockImplementationOnce(async () => {
+    await null
+    c.video.onerror?.() // Chrome fires it before play() rejects
+    throw new DOMException('', 'NotSupportedError')
+  })
+  await c.selectCamera(new File([], 'notes.txt'))
+  const { camera, camFail } = c.store.getSnapshot()
+  expect([camera, camFail]).toEqual([null, 'NotSupportedError'])
+})
+
+test('T27: a warm standby gives no grab, no upload and no worker message in 300 frames', async () => {
+  const c = await both(SOURCE)
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  await c.openSource(A)
+  const standby = c.sourceVideo('a')
+  for (let i = 1; i <= 300; i++) {
+    c.frame(33 * i) // on air: pictures 1, 3, 5 …
+    c.frame(33 * i + 1, standby) // the standby's: 2, 4, 6 …
+    c.hosts[0].reply()
+    c.hosts[1].onmessage({ data: { type: 'points', id: c.hosts[1].id, ms: 1 } })
+    c.at(33 * i + 2)
+  }
+  expect([c.uploaded.length, c.received.length > 300]).toEqual([300, true])
+  expect([...c.frames, ...c.uploaded, ...c.received].filter((f) => f.id % 2 === 0)).toEqual([])
+  expect(c.sourceStatus('a')!.state).toBe('warm')
+  expect(c.sourceStatus('file')!.state).toBe('warm')
+})
+
+test('H1: a held picture stays valid until the next upload; without a hold it lapses after 250 ms', async () => {
+  const c = await rig()
+  const ready = () => [c.clipStatus().videoReady, c.clipStatus().maskReady]
+  const show = (ms: number) => {
+    c.frame(ms)
+    c.hosts[0].reply()
+    c.at(ms)
+  }
+  show(1000)
+  c.at(1249)
+  expect(ready()).toEqual([true, true])
+  c.at(1250)
+  expect(ready()).toEqual([false, false])
+
+  show(2000)
+  c.at(2100)
+  c.holdAir()
+  c.at(3000)
+  c.holdAir() // a waiting take holds on every frame
+  expect([...ready(), c.clipStatus().rawAgeMs, c.clipStatus().ageMs]).toEqual([true, true, 100, 100])
+
+  show(3100) // the source is back: the clock runs again
+  c.at(3349)
+  expect(ready()).toEqual([true, true])
+  c.at(3350)
+  expect(ready()).toEqual([false, false])
+
+  c.frame(4000) // at the mask host when the source is lost: its mask still counts
+  c.at(4100)
+  c.holdAir()
+  c.at(5000)
+  c.hosts[0].reply()
+  c.at(5010)
+  expect([...ready(), c.clipStatus().pairId]).toEqual([true, true, 4])
 })
