@@ -379,6 +379,77 @@ test.each(['visibility', 'generation', 'epoch'] as const)('T12: even an already 
   expect(o.camOverlaySwitch().dir).toBe(1)
 })
 
+// plan_multicam_cp2 S2.6 (design MC3.7). The source changes at 1 s among the frame's key steps (`late`: after the overlay's
+// own step, so the draw sees it first) and charges the gate itself. A new mask is in 0.1 s later. One row per frame, after
+// its draw: k, the picture drawn (`raw`: cam.tex, the whole room) and the gate's record.
+type Rig = Awaited<ReturnType<typeof reload>>
+const TAKE = 1
+const took = ({ sample: s }: Rig) => { // a warm take: a generation that `take` names, its picture checked, the mask reset
+  s.take = ++s.generation
+  s.epoch++
+  s.maskReady = false
+}
+const bare = ({ sample: s }: Rig) => { // the least that a take can show: the mask still reads ready, the generation alone tells
+  s.take = ++s.generation
+}
+async function through(look: string, background: 'scene' | 'camera', land: (o: Rig) => void, late: boolean) {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', look]]))
+  o.setFrame({ background })
+  Object.assign(o.cam, { tex: 'raw' })
+  Object.assign(o.paired, { tex: 'matched', w: 1280, h: 720 })
+  const gate = { last: -Infinity }
+  return Array.from({ length: 151 }, (_, n) => {
+    const t = n / 60
+    if (n === 66) o.sample.maskReady = true
+    o.checkPicture(t, gate) // the camera's tick
+    if (late) o.camOverlayFrame(t, gate)
+    if (t === TAKE) {
+      land(o)
+      gate.last = t
+    }
+    if (!late) o.camOverlayFrame(t, gate)
+    engine.draw.mockClear()
+    engine.setStageOverlay.mock.lastCall?.[0]?.([1280, 720], 'scene')
+    return { t, k: o.camOverlaySwitch().k, pic: engine.draw.mock.lastCall?.[1].uCam as string | undefined, last: gate.last }
+  })
+}
+
+test.each([['corner', 'scene'], ['custom', 'camera']] as const)('T29: a take keeps a whole picture (%s, background %s) at k 1 and is one charge', async (look, background) => {
+  for (const late of [false, true]) {
+    const out = await through(look, background, took, late), after = out.filter((f) => f.t >= TAKE)
+    expect(Math.min(...after.map((f) => f.k))).toBeGreaterThanOrEqual(.999)
+    expect(new Set(after.map((f) => f.pic))).toEqual(new Set(['raw'])) // drawn on every frame, the take's own too
+    expect([...new Set(out.map((f) => f.last))]).toEqual([0, TAKE]) // the rise at 0 s, the take
+  }
+})
+
+test.each(['card', 'cutout', 'custom'])('T29: a take drops a cutout (%s) in its own frame, a mask that reads ready or not; full again ≥ 0.7 s later, never the room', async look => {
+  for (const land of [took, bare])
+    for (const late of [false, true]) {
+      const out = await through(look, 'scene', land, late)
+      const fell = out.find((f) => f.t >= TAKE && f.k === 0)!.t, back = out.find((f) => f.t > fell && f.k === 1)!.t
+      expect(fell - TAKE).toBe(0) // at once (G11: ≤ .7 s)
+      expect(back - TAKE).toBeGreaterThanOrEqual(.7 - 1e-9) // G11: the gate's .5 s, then the whole ramp
+      expect(out.filter((f) => f.t >= TAKE && f.t < TAKE + .5).every((f) => f.k === 0 && !f.pic)).toBe(true)
+      expect(new Set(out.map((f) => f.pic))).toEqual(new Set([undefined, 'matched']))
+      expect([...new Set(out.map((f) => f.last))]).toEqual([0, TAKE, TAKE + .5]) // one charge at the take, then the rise
+    }
+})
+
+test.each<[string, (o: Rig) => void, string?]>([
+  ['a cold change', (o) => { expect(o.sample.take).toBe(-1); o.sample.generation++ }, 'raw'], // −1: the real clipStatus()'s
+  ['a cold change after a take', (o) => { took(o); o.sample.generation++ }, 'raw'],
+  ['a take without its picture', (o) => { took(o); o.sample.videoReady = false }],
+  ['a take beside a picture hidden and shown', (o) => { took(o); o.sample.visibility++ }, 'raw'],
+  ['a take beside a request for a cutout', (o) => { took(o); o.setCamLook('cutout') }, 'matched'],
+])('T29: %s still drops a whole picture in its own frame, for one charge', async (_, land, then) => {
+  for (const late of [false, true]) {
+    const after = (await through('corner', 'scene', land, late)).filter((f) => f.t >= TAKE)
+    expect(after[0]).toEqual({ t: TAKE, k: 0, pic: undefined, last: TAKE })
+    expect(new Set(after.map((f) => f.pic))).toEqual(new Set([undefined, then])) // what comes back later, if anything
+  }
+})
+
 test('T5: a person-off plate survives missing input and source changes for overlay-rec', async () => {
   const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]))
   o.LOOKS.card.person = 'off'

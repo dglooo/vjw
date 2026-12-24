@@ -6,7 +6,7 @@
 // flashes/s; the app's cap is WCAG = 3, post.ts). A message (frame time) changes `want` only; tick (render clock)
 // moves `on`. S2.3 (rule P4): hands stick to slots by wrist position, One Euro per hand coordinate, hold-last-valid.
 // S2.4 (rule P6 rev 2, P9): fill() writes the 15 named sources, anchor() the face's place for the overlay. L12 (S4.4):
-// reset() at the switch-off idles them.
+// reset() at the switch-off idles them. cut() on a camera take is the one exception to the ramps (plan_multicam S2.6).
 // S2.5 (P7 rev 2, design _g "Rate"): pack() the texel rows, setEdges() the package's edge lists, runBits() the rate.
 import type { Sources } from '../bind'
 import type { Profile } from '../quality'
@@ -139,6 +139,13 @@ export function reset(s: PointsState) {
   }
   s.spread = 0
   Object.assign(s, REST)
+}
+
+/** A warm take to another angle (plan_multicam C12c): reset(), and every `on` is 0 in this frame with no ramp left, so the
+ *  old angle's points never sit on the new picture. The step is part of the take's own run on the light gate (I-LG1). */
+export function cut(s: PointsState) {
+  reset(s)
+  for (const o of slots(s)) o.on = o.dir = 0
 }
 
 /** One render frame, `now` = real seconds (rule 5). The running ramps advance. At a gate opening the slots whose

@@ -10,7 +10,7 @@ import { expect, test } from 'vitest'
 import type { Sources } from '../bind'
 import type { Profile } from '../quality'
 import { euro } from './euro'
-import { anchor, create, fill, GAP, pack, ran, reset, runBits, setEdges, step, stop, tick, type PointsMsg, type PointsState } from './points'
+import { anchor, create, cut, fill, GAP, pack, ran, reset, runBits, setEdges, step, stop, tick, type PointsMsg, type PointsState } from './points'
 import { FACE as FACE_BIT, HANDS } from './users'
 import { coverFit } from './xf'
 
@@ -378,6 +378,18 @@ test('T-PT9 (L12, the switch off): reset() idles the 13 values at once, hands an
   reset(r)
   hands(r, 1, [0.6, 0.2, 0, 0.9]) // the switch on again before the fall
   expect([r.handL.on, r.handL.pts[0], r.handL.pts[1]]).toEqual([1, Math.fround(0.6), Math.fround(0.2)])
+})
+
+// plan_multicam_cp2 S2.6 (C12c): what camera.ts's air() calls on a warm take; T21's other half is there.
+test.each([['lit', 1, [1, 0]], ['mid-ramp', .2, [expect.closeTo(2 / 3, 6), 1]]])('T21: cut() with every slot %s: on 0, dir 0, seen 0 at once, the 15 sources idle, no ramp left', (_, secs, was) => {
+  const s = create(), row = () => [s.handL, s.handR, s.face].map((o) => [o.on, o.dir, o.seen])
+  feed(s, 0, secs, { hands: Float32Array.from([...AT(0.3, 0.6), ...AT(0.7, 0.4)]), handed: Uint8Array.of(0, 1), score: Float32Array.of(0.9, 0.9), world: Float32Array.from([...turned(PINCH, 0), ...turned(FIST, 0)]), face: FACE, mouth: 0.7 })
+  expect(row()).toEqual(Array(3).fill([...was, secs * 30]))
+  cut(s)
+  expect(row()).toEqual(Array(3).fill([0, 0, 0]))
+  expect(src(s)).toEqual(src(create())) // P-SRC1's idle, hands and face too: reset() leaves those two to a ramp
+  expect(tick(s, secs + 1)).toBe(false)
+  expect(row()).toEqual(Array(3).fill([0, 0, 0]))
 })
 
 test('P-ANC1: anchor() = the face box centre and height in camera uv (y down, not mirrored) and the face slot’s on (as fill()’s `face`); it holds after a loss', () => {

@@ -275,6 +275,9 @@ export function checkPicture(t: number, gate = { last: sw.started }) {
   }
   const s = clipStatus()
   const mode = person(sw.shown, applied)
+  // A warm take comes with its own checked picture, so the whole picture goes on (plan_multicam S2.6). Only the generation
+  // is excused. A cutout always falls: its mask is the old angle's, and the new one starts from zero.
+  if (mode === 'full' && s.take === s.generation) appliedSource.generation = s.generation
   const changed = mode !== 'off' && (s.generation !== appliedSource.generation || s.visibility !== appliedSource.visibility ||
     (mode === 'cut' && s.epoch !== appliedSource.epoch))
   if (veto || changed || !ready(mode, s)) {
