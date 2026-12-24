@@ -1,7 +1,31 @@
-import { expect, test } from 'vitest'
-import type { Sync } from '../audio/sync'
-import type { Step } from '../lightGate'
-import { angleState, fallback, parseAngles, press, stepTake, stored, TAKE_GAP, type Angle, type AngleList, type Pending, type TakeIn, type Timing } from './angles'
+import { expect, test, vi } from 'vitest'
+import { rng } from '../audio/synth'
+import { ZERO_SYNC, type Sync } from '../audio/sync'
+import { admitOnset, admitTake, flashGate, held } from '../gl/post'
+import { lightFrame, type LightGate, type Step } from '../lightGate'
+import { faceCutsMotion } from '../scenes/faceCutsMotion'
+import { angleState, fallback, HOLD_AHEAD, parseAngles, press, setList, stepTake, stored, TAKE_GAP, takeAngle, takeMain, takeStep, type Angle, type AngleList, type Pending, type TakeIn, type Timing } from './angles'
+import type { View } from './camera'
+import { stepSwitch, type Switch } from './overlay'
+import * as points from './points'
+
+// The engine takes the page's canvas at import. camera.ts as takeStep needs it: `cold` sources are not warm, and a take does
+// to the light what the real one does (camera.test.ts): the gate, a new generation, no points; or nothing while it fails.
+const airs: { key: string; view: View; t: number }[] = [], cold = new Set<string>(), faces = points.create()
+let fails = false, generation = 1
+vi.mock('../gl/engine', () => ({ VS: '', program: () => null, draw: () => {}, setStageOverlay: () => {} }))
+vi.mock('./camera', async (real: () => Promise<object>) => ({
+  ...(await real()),
+  sourceStatus: (key: string) => status(cold.has(key) ? 'stalled' : 'warm'),
+  air(key: string, view: View, { t, gate }: { t: number; gate: LightGate }) {
+    airs.push({ key, view, t })
+    if (fails) return false
+    generation++
+    points.cut(faces)
+    gate.last = t
+    return true
+  },
+}))
 
 const angle = (id: string, p: Partial<Angle> = {}): Angle => ({
   name: '', source: { kind: 'device', id, label: `Camera ${id}` }, enabled: true, crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true, ...p,
@@ -240,4 +264,159 @@ test.each([['now', 0], ['beat', 1], ['bar', 4]] as const)('T08, tempo: a %s take
   const spent = frames(T0 + .01, timing, grid, { flash: (t) => t >= T0 + 6 })
   expect(wrong(spent, line(T0 + 6))).toEqual([])
   expect([shut, spent].map((run) => run.reduce((n, r) => n + r.asked, 0))).toEqual([1, beats ? Math.floor(6 / period) + 1 : 361])
+})
+
+// ---- S4.3, takeStep on the real light gate and flash budget
+const HITS = {
+  174: [[0, 'kick'], [1, 'snare'], [2.5, 'kick'], [3, 'snare']],
+  128: [[0, 'kick'], [1, 'kick'], [1, 'snare'], [2, 'kick'], [3, 'kick'], [3, 'snare']],
+} as const
+type Show = { bpm: 174 | 128; timing: Timing; presses: number; from?: number; seed?: number; ahead?: boolean; arm?: 'no slots' | 'write first'; each?(t: number): void }
+
+/** Takes between two angles in app.ts's frames, on the real parts: a light frame (a face that comes and goes, the overlay's
+ *  key, takeStep), then a scene's ⚡ inputs on the same budget: two on the kick, one on the snare, a hit 5 to 35 ms late,
+ *  1 in 20 missed. A press comes at any phase of the bar, or ≥ 1 s `ahead` of its line. `late`: the takes with no cut on a
+ *  line by the first one ≥ 1 s after the press; they are called back. `cuts`: the admitted takes. `most`: onsets in a closed 1 s. */
+function show({ bpm, timing, presses, from = T0, seed = bpm, ahead, arm, each }: Show) {
+  const rnd = rng(seed), beat = 60 / bpm, bar = 4 * beat, period = { now: 0, beat, bar }[timing]
+  const gate: LightGate = { last: -Infinity }, onsets: number[] = [], all: number[] = [], cuts: number[] = []
+  const inputs = (['kick', 'kick', 'snare'] as const).map((drum) => ({ drum, prev: 0, blocked: false })), hit = { kick: -Infinity, snare: -Infinity }
+  let t = from + DT * rnd(), line = Infinity, late = 0, shot = 0, seen = true, on = false
+  let sw: Switch = { k: 0, shown: 'window', held: false, started: -Infinity, dir: 0 }
+  let bars = 0, hits: { drum: 'kick' | 'snare'; at: number }[] = []
+  const keys: Step[] = [
+    (t, g) => void (sw = stepSwitch(sw, { on, pick: 'window', editing: false, picture: true }, t, g)),
+    (t, g) => {
+      if (arm === 'write first' && line - t <= HOLD_AHEAD) g.last = Math.max(g.last, t - TAKE_GAP) // N3's trap
+      takeStep(t, g, sync(bpm, (t - from) / beat), () => admitTake(onsets, t) && cuts.push(t) > 0)
+      if (arm === 'no slots') held.n = 0
+    },
+  ]
+  const frame = () => {
+    if (rnd() < DT) seen = !seen
+    if (rnd() < DT / 2) on = !on
+    points.ran(faces.face, seen, t)
+    lightFrame(gate, t, 0, 0, .2, () => points.tick(faces, t, gate), keys)
+    if (t >= from + bars * bar) {
+      hits = HITS[bpm].filter(() => rnd() > .05).map(([x, drum]) => ({ drum, at: from + bars * bar + x * beat + .005 + .03 * rnd() }))
+      bars++
+    }
+    for (const h of hits) if (h.at <= t) hit[h.drum] = h.at
+    for (const x of inputs) flashGate(Math.exp((hit[x.drum] - t) / .1), x, onsets, t)
+    all.push(...onsets.filter((o) => o === t))
+    each?.(t)
+    t += DT
+  }
+  Object.assign(faces, points.create())
+  setList({ ...list(angle('a'), angle('b')), timing })
+  takeAngle(shot)
+  takeStep(from - 9, { last: -Infinity }, ZERO_SYNC, () => true) // no grid: angle 0 is on air at once
+  for (let i = 0; i < presses; i++) {
+    const at = from + (Math.ceil((t - from) / bar) + rnd() * (ahead ? 1 - 1 / bar : 1)) * bar, n = cuts.length
+    while (t < at) frame()
+    takeAngle(1 - shot)
+    line = period ? from + Math.ceil((at + 1 - from) / period) * period : at + 1
+    while (cuts.length === n && t < line + DT) frame()
+    line = Infinity
+    if (!(cuts.length > n && (!period || (cuts[n] - from) % period < DT))) late++
+    if (cuts.length > n) shot = 1 - shot
+    takeAngle(shot)
+  }
+  return { late, cuts, most: Math.max(...all.map((x, i) => all.slice(Math.max(0, i - 5), i + 1).filter((o) => o >= x - 1).length)) }
+}
+
+test.each([174, 128] as const)('T07, bound: at %i BPM a take pressed ≥ 1 s ahead cuts on its line, any other by the first line ≥ 1 s after the press; with no slot held it comes late', (bpm) => {
+  const run = (o: Partial<Show>) => {
+    const { late, most } = show({ bpm, timing: 'bar', presses: 200, ...o })
+    return { late, most }
+  }
+  const held2 = [run({ ahead: true }), run({ timing: 'now' }), run({ timing: 'beat' }), run({})], none = run({ ahead: true, arm: 'no slots' })
+  console.log(`T07: ${bpm} BPM, late of 200: ${held2[0].late} pressed ≥ 1 s ahead, ${held2.slice(1).map((r) => r.late)} at any phase (now, beat, bar); ${none.late} with no slot held`)
+  expect(held2).toEqual(Array(4).fill({ late: 0, most: 3 }))
+  expect(none.late).toBeGreaterThanOrEqual(80)
+  expect(none.most).toBe(3)
+})
+
+test('T09, page time: a bar take cuts on its line however long the page is open; where the hold is written before the gate is read it does not', () => {
+  const pages = [.5, 10, 600, 1200, 7200], seeds = Array.from({ length: 10 }, (_, i) => i + 1)
+  const late = (arm?: 'write first') => pages.map((from) =>
+    seeds.reduce((n, seed) => n + show({ bpm: 174, timing: 'bar', presses: 5, ahead: true, from, seed, arm }).late, 0))
+  const control = late('write first')
+  console.log(`T09: late of 50 bar takes at page time ${pages.join(', ')} s: ${late()}; the hold written first: ${control}`)
+  expect(late()).toEqual([0, 0, 0, 0, 0])
+  expect(control[2]).toBeGreaterThanOrEqual(25)
+})
+
+test('Face Cuts (S2.4): on a take its one step, from the dark to all its light, falls on the take’s own onset, and none follows', () => {
+  const motion = faceCutsMotion(), steps: { t: number; from: number; to: number }[] = []
+  let light = .08 // no lock yet
+  const { cuts } = show({
+    bpm: 174, timing: 'bar', presses: 200, each(t) {
+      const from = light
+      light = motion(DT, 174, 0, 0, 0, 0, 0, faces.face, generation).light
+      if (Math.abs(light - from) > .1) steps.push({ t, from, to: light }) // the light gate's ramps move < .08 a frame
+    },
+  })
+  expect(steps.length).toBeGreaterThan(20)
+  for (const s of steps) expect(s).toMatchObject({ from: expect.closeTo(.08, 9), to: 1 })
+  expect(steps.filter(({ t }) => !cuts.includes(t))).toEqual([])
+})
+
+test('T11, release: an ordinary flash gets no slot from the press to .1 s after the cut, and has one by .12 s', () => {
+  const gate = { last: T0 - .2 }, onsets = [T0 - .3] // another light move and a flash, just before the press
+  setList(list(angle('a'), angle('b')))
+  takeAngle(1)
+  let t = T0 - DT
+  do takeStep((t += DT), gate, ZERO_SYNC, () => admitTake(onsets, t))
+  while (!admitOnset(onsets, t))
+  const cut = airs.at(-1)!.t
+  expect(cut - T0).toBeCloseTo(.2, 1)
+  expect(t - cut).toBeGreaterThanOrEqual(.1)
+  expect(t - cut).toBeLessThanOrEqual(.12)
+})
+
+test('takeStep: with one camera and no take it writes nothing; a press counts from the last frame all the same', () => {
+  const gate = { last: T0 - 9 }, n = airs.length, beats = () => ((t - T0) * 174) / 60
+  let t = T0
+  const frame = () => takeStep((t += DT), gate, sync(174, beats()), () => true)
+  setList({ ...list(angle('a')), timing: 'beat' })
+  held.n = 2
+  while (t < T0 + 3) {
+    frame()
+    expect([gate.last, held.n]).toEqual([T0 - 9, 0])
+  }
+  takeAngle(0) // at beat 8.7; nothing is on air yet
+  while (airs.length === n && beats() < 10) frame()
+  expect(beats()).toBeGreaterThanOrEqual(9)
+  expect(beats()).toBeLessThan(9 + (DT * 174) / 60)
+})
+
+test('takeAngle, takeMain: a press picks the angle; its source, and air(), decide whether the shot changes', () => {
+  const crop = { zoom: 2, panX: .5, panY: 0 }, gate: LightGate = { last: -Infinity }
+  let t = T0
+  /** The presses, then a frame without a grid, 1 s after the last one: the sources that takeStep tried to put on air. */
+  const take = (...is: number[]) => {
+    const n = airs.length
+    is.forEach(takeAngle)
+    takeStep((t += 1), gate, ZERO_SYNC, () => true)
+    return airs.slice(n).map((a) => a.key)
+  }
+  setList({ ...list(angle('a'), angle('b', { crop, mirror: false }), clip, angle('off', { enabled: false })), main: 2 })
+  expect(take(1)).toEqual(['b'])
+  expect(airs.at(-1)).toEqual({ key: 'b', view: { crop, mirror: false }, t })
+  expect([take(1), take(2), take(0), take(0)]).toEqual([[], ['file'], ['a'], []]) // on air already: nothing
+  expect(take(1, 4, -1, NaN)).toEqual(['b']) // no such angles: the press before them stands
+  takeMain()
+  expect(take()).toEqual(['file'])
+  expect(take(3)).toEqual([]) // off
+  cold.add('b')
+  expect([take(1), held.n]).toEqual([[], 0])
+  cold.clear()
+  fails = true
+  expect([take(1), take()]).toEqual([['b'], []]) // tried once
+  fails = false
+  expect([take(2), take(1)]).toEqual([[], ['b']]) // the clip had stayed on air
+  takeAngle(0)
+  setList(list(angle('a'), angle('b')))
+  expect([take(), take(1)]).toEqual([[], ['b']]) // a new list: nothing waits, nothing is on air
 })

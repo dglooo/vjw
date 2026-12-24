@@ -10,7 +10,14 @@
 //    opens 0.3 s after the mix rests, as after a ramp. Every cause counts: a key, a pad, the mouse (lightFrame).
 // 4. At an opening, of the two key features the one that started less recently steps first (turn). The points wait
 //    GAP + YIELD (0.05 s), so a waiting key goes first.
-// 5. Each module keeps its own RAMP and GAP. Every GAP is ≥ 0.39 s; today all three are 0.5 s. No constant lives here.
+// 5. Each module keeps its own RAMP and GAP. Every GAP is ≥ 0.39 s; today they are 0.5 s, the camera take's 0.4 s. No
+//    constant lives here.
+// 6. A camera take (camera/angles.ts takeStep; plan_multicam S4.3) is a run without a ramp: its cut writes gate.last = now.
+//    While one waits, on every frame from HOLD_AHEAD (0.5 s) before its line, or from the press if it waits for no line,
+//    it writes gate.last = max(gate.last, now − TAKE_GAP). So the others, who need 0.5 s, wait until 0.5 s after the cut, and
+//    the take, which needs 0.4 s, finds the gate open. It reads the gate before that write. turn() counts the write as a
+//    start, so a take that holds the gate steps last. A frame of 0.1 s or more can let another start in; the take then
+//    waits for its next line.
 
 /** `last`: the start of the last light run, real seconds; -Infinity before the first. */
 export type LightGate = { last: number }

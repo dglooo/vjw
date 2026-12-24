@@ -1,8 +1,11 @@
 // The Camera Mixer's angle list (design_multicam MC1, MC5, MC6; response M2, M3, M6), pure: what is stored, what a damaged
 // or missing store reads as, where the picture goes when its source is lost, what each angle's row says, and when a press
-// cuts. camera.ts owns the sources and never imports this module.
-import type { Sync } from '../audio/sync'
-import type { SourceRef, sourceStatus } from './camera'
+// cuts. Then the list in use and its take (S4.3), which cuts through camera.ts air(). camera.ts owns the sources and never
+// imports this module.
+import { ZERO_SYNC, type Sync } from '../audio/sync'
+import { held } from '../gl/post'
+import type { LightGate } from '../lightGate'
+import { air, sourceStatus, type SourceRef } from './camera'
 import type { Crop } from './crop'
 import { ranges, type Axis } from './frameSettings'
 
@@ -96,4 +99,53 @@ export function stepTake(p: Pending | null, i: TakeIn): { pending: Pending | nul
   }
   const left = timing === 'beat' ? next.beat + 1 - beat : 4 * (next.bar + 1 - bar) // beats to the next line
   return { ...out, pending: next, hold: now || (left * 60) / bpm <= HOLD_AHEAD }
+}
+
+let list = parseAngles(null, null)
+let onAir = -1 // its angle on air, -1: none of them
+let pending: Pending | null = null
+let cutAt = -Infinity // s, the last cut
+let grid = ZERO_SYNC // the last frame's: a press comes between two frames
+
+/** A new list, at Start: none of its angles is on air yet, and nothing waits. */
+export function setList(l: AngleList) {
+  list = l
+  onAir = -1
+  pending = null
+}
+
+/** camera.ts's key of an angle's source; '' = it has none. */
+const key = (i: number) => {
+  const { source: s } = list.angles[i]
+  return s?.kind === 'file' ? 'file' : (s?.id ?? '')
+}
+/** The angle can go on air: enabled, and its source has a picture to show. */
+const warm = (i: number) => angleState(list.angles[i], [], sourceStatus(key(i))) === 'warm'
+
+/** The take's one entry: keys, pads, the panel. An index without an angle does nothing. */
+export function takeAngle(i: number) {
+  if (list.angles[i]) pending = press(pending, i, { sync: grid, air: onAir })
+}
+export const takeMain = () => takeAngle(list.main)
+
+/** The take's frame, a key step on the light gate (lightGate.ts rule 6): after the camera tick, before the scenes spend the
+ *  flash budget. `admit` = post.ts admitTake. One angle and no take waiting: the gate is left alone. */
+export function takeStep(t: number, gate: LightGate, sync: Sync, admit: () => boolean) {
+  grid = sync // before the return: a press counts from here
+  if (list.angles.length < 2 && !pending) {
+    held.n = 0
+    return
+  }
+  const { last } = gate // before the hold's write (N3): t − (t − .4) rounds below .4 for minutes on end, and nothing would cut
+  const r = stepTake(pending, { t, sync, timing: list.timing, air: onAir, warm, last, admit })
+  pending = r.pending
+  if (r.hold) gate.last = Math.max(last, t - TAKE_GAP)
+  if (r.commit !== null) {
+    const { crop, mirror } = list.angles[r.commit]
+    if (air(key(r.commit), { crop, mirror }, { t, gate })) {
+      onAir = r.commit
+      cutAt = t
+    }
+  }
+  held.n = pending || t < cutAt + HOLD_AFTER ? 2 : 0
 }
