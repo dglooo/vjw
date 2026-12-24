@@ -103,7 +103,7 @@ async function rig(source = SOURCE) {
   const upload = (whole: boolean) => (...args: unknown[]) => {
     const src = args.at(-1), points = src instanceof Float32Array
     if (gpu.lost || !(points || src instanceof Frame)) return
-    const size = points ? '' : `${src.displayWidth} × ${src.displayHeight}`
+    const size = points ? '' : `${src.visibleRect!.width} × ${src.visibleRect!.height}` // the pixels it gets, whatever size the frame shows (measured in Chrome, S6.1)
     if (!points) gpu.aim = texture
     if (gpu.refuse === (points ? 'points' : 'picture') || (!points && !whole && size !== texture.size)) {
       gpu.refuse = ''
@@ -706,13 +706,29 @@ test('H1: a held picture stays valid until the next upload; without a hold it la
   expect([...ready(), c.clipStatus().pairId]).toEqual([true, true, 4])
 })
 
+test('H1: a hold that is let go starts the clock again: an old picture lapses at once, a young one goes on', async () => {
+  const c = await rig()
+  const ready = () => [c.clipStatus().videoReady, c.clipStatus().maskReady]
+  for (const [held, age, still] of [[900, 1000, false], [100, 200, true]] as const) {
+    c.frame(1000)
+    c.hosts[0].reply()
+    c.at(1000)
+    c.at(1000 + age - held)
+    c.holdAir()
+    c.at(1000 + age)
+    expect([...ready(), c.clipStatus().rawAgeMs]).toEqual([true, true, 100])
+    c.holdAir(false)
+    expect([...ready(), c.clipStatus().rawAgeMs]).toEqual([still, still, age])
+  }
+})
+
 // S3.3 (plan_multicam_cp3): air() puts an open source on air; with the light gate it is a warm take.
 const VIEW = { crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true }
 
 /** The clip has been on air from 10 s to `until` ms, with a mask and every point, and the camera 'a' is warm beside it (its
  *  pictures are `size`). `take`: a warm take to it. `seen`: all that a refused take must leave as it was. */
-async function beside(size?: [number, number], until = 10_500) {
-  const c = await both(SOURCE), gate = { last: 9 }
+async function beside(size?: [number, number], until = 10_500, source = SOURCE) {
+  const c = await both(source), gate = { last: 9 }
   vi.spyOn(console, 'info').mockImplementation(() => {})
   await c.openSource(A)
   const a = c.sourceVideo('a') as unknown as typeof c.video
@@ -899,6 +915,54 @@ test('T24, old error: errors from before a take do not refuse it; its own does',
   expect([c.take(10_512), c.seen()]).toEqual([false, before]) // the control
   c.gpu.errors.push(1280, 1281)
   expect([c.take(10_512), c.cam.tex, c.gpu.errors]).toMatchObject([true, { id: c.a.picture }, []])
+})
+
+test('H1: the last frame of a camera that is unplugged beside another source, a black one, never airs: the held picture stays', async () => {
+  const c = await beside()
+  c.frame(10_510, c.a)
+  c.at(10_512)
+  expect(c.take(10_512)).toBe(true)
+  const { picture } = c.a
+  c.tracks[0].onended()
+  c.holdAir()
+  c.frame(10_520, c.a) // Chrome 159 presents it some 10 ms after the track ended
+  c.at(11_500)
+  expect([c.sourceStatus('a')!.state, c.cam.tex, c.clipStatus().videoReady, c.clipStatus().rawAgeMs]).toMatchObject(['ended', { id: picture }, true, 0])
+})
+
+test.each([['pinned by its pair', true], ['free', false]])('T22, GL error: the pixels of a clip are not square and it shows the size of the camera: takes land both ways and the picture stays, with the texture on air %s', async (_, pinned) => {
+  const c = await beside([1280, 720], 10_500, { visible: [960, 720], display: [1280, 720], rotation: 0 })
+  const log = [vi.spyOn(console, 'warn').mockImplementation(() => {}), vi.spyOn(console, 'error').mockImplementation(() => {})]
+  let ms = 10_500
+  if (!pinned) c.frame(ms) // a picture beside the pinned pair
+  for (const [key, video, pixels] of [['a', c.a, '1280 × 720'], ['file', c.video, '960 × 720']] as const) {
+    c.frame(ms += 33, video)
+    const seen: unknown[] = [c.air(key, VIEW, { t: ms / 1000, gate: c.gate })]
+    for (let i = 0; i < 6; i++) {
+      seen.push([c.cam.w, (c.cam.tex as { size?: string }).size])
+      c.frame(ms += 33, video)
+      c.hosts[0].reply(undefined, .3)
+      c.at(ms + 1)
+    }
+    expect(seen, key).toEqual([true, ...Array(6).fill([1280, pixels])])
+    expect(c.clipStatus().maskReady, key).toBe(true)
+  }
+  expect(log.flatMap((l) => l.mock.calls)).toEqual([])
+})
+
+test('air: a source refused again and again, as a failover tries it, says so once, until a source goes on air', async () => {
+  const c = await beside()
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  c.frame(10_510, c.a)
+  c.at(10_512)
+  const lines = (key: string, refuse = true) => {
+    if (refuse) c.gpu.refuse = 'picture'
+    expect(c.air(key, VIEW, { t: 10.512, gate: c.gate })).toBe(!refuse)
+    return log.mock.calls.length
+  }
+  expect([lines('a'), lines('a'), lines('a'), lines('file'), lines('file')]).toEqual([1, 1, 1, 2, 2])
+  lines('file', false)
+  expect([lines('file'), lines('file')]).toEqual([3, 3])
 })
 
 test('air: a source that is not open, or has no picture to show, changes nothing and asks for no device', async () => {

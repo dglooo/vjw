@@ -275,9 +275,10 @@ let pairing = false, rawChecked = false
 let heldAt: number | null = null // holdAir(): when the clock of the picture on air stopped
 const airNow = () => heldAt ?? performance.now()
 /** The picture on air stays as valid as it is now, with its mask, while a take away from a lost source waits (response M3).
- *  More calls change nothing; the next upload, or no source on air, starts its clock again. */
-export function holdAir() {
-  heldAt = airNow()
+ *  More calls change nothing; the next upload, no source on air, or `false`, when no take waits any more, starts its clock
+ *  again. */
+export function holdAir(on = true) {
+  heldAt = on ? airNow() : null
 }
 const expires = (s: Stamp) => airNow() - s.at >= 250
 const current = (r: Request) => r.host === mask.slot && r.stamp.gen === rvcGen && r.stamp.epoch === epoch &&
@@ -816,7 +817,8 @@ function arm(src: Src) {
     src.starve = 0
     camStat.captureTime ||= typeof meta.captureTime === 'number'
     try {
-      if (src === on) upload({ id: ++frameId, gen: rvcGen, epoch, at: performance.now(), mediaTime: meta.mediaTime })
+      // `live`: Chrome (159) presents one more frame, black, when a camera's track ends. The last real one stays on air (holdAir)
+      if (src === on && src.live) upload({ id: ++frameId, gen: rvcGen, epoch, at: performance.now(), mediaTime: meta.mediaTime })
     } catch (e) {
       invalidateUpload()
       // one bad frame (a VideoFrame op threw) must not kill the feed: log, drop the frame, keep the chain
@@ -991,9 +993,11 @@ export function sourceVideo(key: string): HTMLVideoElement | undefined {
 }
 
 export type View = { crop: Crop; mirror: boolean }
+let refused = '' // the source of the last refused take: a failover tries it on and on, the log tells it once
 
 function putOnAir(src: Src, view: View) {
   const t = src.stream?.getVideoTracks()[0]
+  refused = ''
   on = src
   video = src.video
   mirror = view.mirror
@@ -1024,6 +1028,7 @@ export function air(key: string, view: View, light?: { t: number; gate: LightGat
   try {
     while (gl.getError() !== gl.NO_ERROR); // the older errors are not this picture's (N7)
     frame = grab(src.video, view.crop)
+    at.w = 0 // a new allocation: the record is the size that the old source showed, its pixels may differ (crop.ts grabInit)
     copyFrame(at.tex, frame, frame.displayWidth, frame.displayHeight, at)
     const error = gl.getError()
     if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error('Camera GL failure ' + error)
@@ -1031,7 +1036,8 @@ export function air(key: string, view: View, light?: { t: number; gate: LightGat
     at.w = w
     at.h = h
     frame?.close()
-    console.warn('cam: no take, the picture on air stays:', e)
+    if (refused !== key) console.warn('cam: no take, the picture on air stays:', e)
+    refused = key
     return false
   }
   take = ++rvcGen
@@ -1041,6 +1047,7 @@ export function air(key: string, view: View, light?: { t: number; gate: LightGat
     resetMask()
     const stamp = { id: ++frameId, gen: rvcGen, epoch, at: performance.now(), mediaTime: frame.timestamp / 1e6 }
     show(at, stamp) // the next tick checks the GL below, as after any new picture
+    if (spare) spare.w = 0 // the old source's too, as `at` was
     rawChecked = true
     P.cut(pts)
     uploadPts()
