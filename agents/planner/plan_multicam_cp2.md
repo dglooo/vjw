@@ -31,7 +31,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T14. The test mocks `../camera/camera`.
 - **Out of scope.** Persistent shader buffers in `gl/live.ts` (class E, P9). **Depends on:** nothing.
 
-### S2.3 [ ] Infernal Echo and Cosmic Portal (C2, C7) — lane B
+### S2.3 [x] Infernal Echo and Cosmic Portal (C2, C7) — lane B
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/scenes/echo.ts` (state :325, box ease :335–342, `out` :357, copies loop :374, `uWas` :382) · `web/src/scenes/portal.ts` (state :382, box ease :394–401) · `echo.test.ts` · `portal.test.ts`.
 - **Behaviour.** Infernal Echo: first in `draw`, `if (r.cut(generation))` clears both `fig` targets and both `trail` targets and sets `gone = Infinity`. Read `out` (the engine's target, :357) before the clear and bind it again after (recheck condition 6). In that frame the copies loop draws 0 copies. Cosmic Portal: a generation change sets `gone = Infinity`, so the first seen box snaps.
