@@ -1,11 +1,11 @@
 // The Camera Mixer's angle list (design_multicam MC1, MC5, MC6; response M2, M3, M6), pure: what is stored, what a damaged
 // or missing store reads as, where the picture goes when its source is lost, what each angle's row says, and when a press
-// cuts. Then the list in use and its take (S4.3), which cuts through camera.ts air(). camera.ts owns the sources and never
-// imports this module.
+// cuts. Then the list in use, its take (S4.3), which cuts through camera.ts air(), and its failover to the main angle (S4.4).
+// camera.ts owns the sources and never imports this module.
 import { ZERO_SYNC, type Sync } from '../audio/sync'
 import { held } from '../gl/post'
 import type { LightGate } from '../lightGate'
-import { air, sourceStatus, type SourceRef } from './camera'
+import { air, closeSource, holdAir, sourceStatus, type SourceRef } from './camera'
 import type { Crop } from './crop'
 import { ranges, type Axis } from './frameSettings'
 
@@ -80,9 +80,10 @@ export type Pending = { angle: number; beat: number; bar: number; forced: boolea
 /** Its frame. `last`: gate.last as it was before this frame's write (N3). `admit` spends a flash: a yes must cut. */
 export interface TakeIn { t: number; sync: Sync; timing: Timing; air: number; warm(i: number): boolean; last: number; admit(): boolean }
 
-/** The last press wins, whatever waited (`_p`). One for the angle on air takes it back. */
-export function press(_p: Pending | null, angle: number, i: Pick<TakeIn, 'sync' | 'air'>): Pending | null {
-  return angle === i.air ? null : { angle, beat: Math.floor(i.sync.beat), bar: Math.floor(i.sync.bar), forced: false }
+/** The last press wins, whatever waited. One for the angle on air takes it back; one for the angle that a failover waits for
+ *  leaves it a failover, which waits for no line. */
+export function press(p: Pending | null, angle: number, i: Pick<TakeIn, 'sync' | 'air'>): Pending | null {
+  return angle === i.air ? null : { angle, beat: Math.floor(i.sync.beat), bar: Math.floor(i.sync.bar), forced: p?.angle === angle && p.forced }
 }
 
 /** One frame of the take that waits (M2). `commit`: the angle to cut to now, or null; the one on air is legal, for a view
@@ -106,12 +107,14 @@ let onAir = -1 // its angle on air, -1: none of them
 let pending: Pending | null = null
 let cutAt = -Infinity // s, the last cut
 let grid = ZERO_SYNC // the last frame's: a press comes between two frames
+let lost = false // the source on air was, on the last frame; one that closed stays so until a take lands
 
 /** A new list, at Start: none of its angles is on air yet, and nothing waits. */
 export function setList(l: AngleList) {
   list = l
   onAir = -1
   pending = null
+  lost = false
 }
 
 /** camera.ts's key of an angle's source; '' = it has none. */
@@ -128,14 +131,38 @@ export function takeAngle(i: number) {
 }
 export const takeMain = () => takeAngle(list.main)
 
+const LOST_STARVE = { file: 1, device: 1 } // s with no new picture until a source is lost, knob (Q5)
+
+/** The failover (M3, N1, N8): the take to main that a lost source on air calls for, or null. It passes the light gate and the
+ *  flash budget as any take does, but waits for no line. It is due on every frame until a take lands, so nothing can lose it;
+ *  only a press for another angle, after the loss, goes before it. With no warm main a dead source closes, as a lone camera
+ *  does, and main still cuts in once it is warm; a muted or a frozen source stays open: it may come back. */
+function failover(): Pending | null {
+  const was = lost, s = onAir < 0 ? null : sourceStatus(key(onAir))
+  if (onAir >= 0) {
+    lost = !s || s.state === 'ended' || s.muted ||
+      (s.starve >= LOST_STARVE[list.angles[onAir].source!.kind] && s.starve < Infinity) // Infinity: just opened, its first picture is on the way
+  }
+  const to = fallback(list, onAir, lost, warm)
+  if (to === 'off' && (!s || s.state === 'ended')) {
+    if (s && !s.fail) closeSource(key(onAir)) // a failed open holds no device: it keeps its reason
+    onAir = -1
+  }
+  const forced = typeof to === 'number' ? { angle: to, beat: 0, bar: 0, forced: true } : null
+  if (pending?.forced || (forced && (!was || !pending))) pending = forced
+  return forced
+}
+
 /** The take's frame, a key step on the light gate (lightGate.ts rule 6): after the camera tick, before the scenes spend the
  *  flash budget. `admit` = post.ts admitTake. One angle and no take waiting: the gate is left alone. */
 export function takeStep(t: number, gate: LightGate, sync: Sync, admit: () => boolean) {
   grid = sync // before the return: a press counts from here
   if (list.angles.length < 2 && !pending) {
     held.n = 0
+    holdAir(false)
     return
   }
+  let forced = failover()
   const { last } = gate // before the hold's write (N3): t − (t − .4) rounds below .4 for minutes on end, and nothing would cut
   const r = stepTake(pending, { t, sync, timing: list.timing, air: onAir, warm, last, admit })
   pending = r.pending
@@ -145,7 +172,10 @@ export function takeStep(t: number, gate: LightGate, sync: Sync, admit: () => bo
     if (air(key(r.commit), { crop, mirror }, { t, gate })) {
       onAir = r.commit
       cutAt = t
+      forced = null
     }
   }
+  pending ??= forced // still lost: a refused press or an air() that failed leaves the failover waiting, with its slots
+  holdAir(!!forced) // until the cut the last picture stays, also while a press for another angle waits
   held.n = pending || t < cutAt + HOLD_AFTER ? 2 : 0
 }

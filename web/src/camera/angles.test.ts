@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { rng } from '../audio/synth'
 import { ZERO_SYNC, type Sync } from '../audio/sync'
 import { admitOnset, admitTake, flashGate, held } from '../gl/post'
@@ -9,23 +9,35 @@ import type { View } from './camera'
 import { stepSwitch, type Switch } from './overlay'
 import * as points from './points'
 
-// The engine takes the page's canvas at import. camera.ts as takeStep needs it: `cold` sources are not warm, and a take does
-// to the light what the real one does (camera.test.ts): the gate, a new generation, no points; or nothing while it fails.
+// The engine takes the page's canvas at import. camera.ts as takeStep needs it: `cold` sources are not warm, `says` holds any
+// other status, and a take does to the light what the real one does (camera.test.ts): the gate, a new generation, no points,
+// and it ends the hold; or nothing while it fails. A closed source has no status.
 const airs: { key: string; view: View; t: number }[] = [], cold = new Set<string>(), faces = points.create()
-let fails = false, generation = 1
+const says = new Map<string, ReturnType<typeof status> | null>(), closed: string[] = []
+let fails = false, generation = 1, hold = false, opened = 0
 vi.mock('../gl/engine', () => ({ VS: '', program: () => null, draw: () => {}, setStageOverlay: () => {} }))
 vi.mock('./camera', async (real: () => Promise<object>) => ({
   ...(await real()),
-  sourceStatus: (key: string) => status(cold.has(key) ? 'stalled' : 'warm'),
+  sourceStatus: (key: string) => (says.has(key) ? says.get(key) : status(cold.has(key) ? 'stalled' : 'warm')),
+  closeSource: (key: string) => void (closed.push(key), says.set(key, null)),
+  holdAir: (on = true) => void (hold = on),
+  openSource: () => void opened++,
   air(key: string, view: View, { t, gate }: { t: number; gate: LightGate }) {
     airs.push({ key, view, t })
     if (fails) return false
+    hold = false
     generation++
     points.cut(faces)
     gate.last = t
     return true
   },
 }))
+beforeEach(() => {
+  says.clear()
+  cold.clear()
+  closed.length = 0
+  hold = fails = false
+})
 
 const angle = (id: string, p: Partial<Angle> = {}): Angle => ({
   name: '', source: { kind: 'device', id, label: `Camera ${id}` }, enabled: true, crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true, ...p,
@@ -193,6 +205,7 @@ test('T02, press and stepTake: the last press wins, one for the angle on air tak
   expect(press(null, 2, i)).toEqual(P)
   expect(press({ ...P, angle: 1 }, 2, i)).toEqual(P)
   expect(press({ ...P, angle: 0, forced: true }, 2, { ...i, air: 3 })).toEqual(P) // also over a failover (M3)
+  expect(press({ angle: 2, beat: 9, bar: 9, forced: true }, 2, i)).toEqual({ ...P, forced: true }) // one to that very angle goes on
   expect([press(P, 0, i), press(null, 0, i)]).toEqual([null, null])
   expect(stepTake(null, input({ timing: 'now' }))).toEqual(NONE)
   expect(stepTake(press(P, 0, { ...i, air: 3 }), input({ timing: 'now', air: 3 })).commit).toBe(0) // main, angle 0
@@ -271,13 +284,14 @@ const HITS = {
   174: [[0, 'kick'], [1, 'snare'], [2.5, 'kick'], [3, 'snare']],
   128: [[0, 'kick'], [1, 'kick'], [1, 'snare'], [2, 'kick'], [3, 'kick'], [3, 'snare']],
 } as const
-type Show = { bpm: 174 | 128; timing: Timing; presses: number; from?: number; seed?: number; ahead?: boolean; arm?: 'no slots' | 'write first'; each?(t: number): void }
+type Show = { bpm: 174 | 128; timing: Timing; presses: number; from?: number; seed?: number; ahead?: boolean; arm?: 'no slots' | 'write first'; lose?: boolean; each?(t: number): void }
 
 /** Takes between two angles in app.ts's frames, on the real parts: a light frame (a face that comes and goes, the overlay's
  *  key, takeStep), then a scene's ⚡ inputs on the same budget: two on the kick, one on the snare, a hit 5 to 35 ms late,
  *  1 in 20 missed. A press comes at any phase of the bar, or ≥ 1 s `ahead` of its line. `late`: the takes with no cut on a
- *  line by the first one ≥ 1 s after the press; they are called back. `cuts`: the admitted takes. `most`: onsets in a closed 1 s. */
-function show({ bpm, timing, presses, from = T0, seed = bpm, ahead, arm, each }: Show) {
+ *  line by the first one ≥ 1 s after the press; they are called back. `cuts`: the admitted takes. `most`: onsets in a closed 1 s.
+ *  `lose`: nobody presses for main, the angle on air is lost instead: main must cut in within 1 s, on no line. */
+function show({ bpm, timing, presses, from = T0, seed = bpm, ahead, arm, lose, each }: Show) {
   const rnd = rng(seed), beat = 60 / bpm, bar = 4 * beat, period = { now: 0, beat, bar }[timing]
   const gate: LightGate = { last: -Infinity }, onsets: number[] = [], all: number[] = [], cuts: number[] = []
   const inputs = (['kick', 'kick', 'snare'] as const).map((drum) => ({ drum, prev: 0, blocked: false })), hit = { kick: -Infinity, snare: -Infinity }
@@ -314,12 +328,15 @@ function show({ bpm, timing, presses, from = T0, seed = bpm, ahead, arm, each }:
   for (let i = 0; i < presses; i++) {
     const at = from + (Math.ceil((t - from) / bar) + rnd() * (ahead ? 1 - 1 / bar : 1)) * bar, n = cuts.length
     while (t < at) frame()
-    takeAngle(1 - shot)
-    line = period ? from + Math.ceil((at + 1 - from) / period) * period : at + 1
+    const forced = lose && shot === 1
+    if (forced) says.set('b', GONE)
+    else takeAngle(1 - shot)
+    line = period && !forced ? from + Math.ceil((at + 1 - from) / period) * period : at + 1
     while (cuts.length === n && t < line + DT) frame()
     line = Infinity
-    if (!(cuts.length > n && (!period || (cuts[n] - from) % period < DT))) late++
+    if (!(cuts.length > n && (!period || forced || (cuts[n] - from) % period < DT))) late++
     if (cuts.length > n) shot = 1 - shot
+    says.clear()
     takeAngle(shot)
   }
   return { late, cuts, most: Math.max(...all.map((x, i) => all.slice(Math.max(0, i - 5), i + 1).filter((o) => o >= x - 1).length)) }
@@ -389,6 +406,9 @@ test('takeStep: with one camera and no take it writes nothing; a press counts fr
   while (airs.length === n && beats() < 10) frame()
   expect(beats()).toBeGreaterThanOrEqual(9)
   expect(beats()).toBeLessThan(9 + (DT * 174) / 60)
+  says.set('a', status('ended')) // the only camera is lost: camera.ts closes it
+  while (beats() < 20) frame()
+  expect([airs.length, closed, held.n]).toEqual([n + 1, [], 0])
 })
 
 test('takeAngle, takeMain: a press picks the angle; its source, and air(), decide whether the shot changes', () => {
@@ -419,4 +439,210 @@ test('takeAngle, takeMain: a press picks the angle; its source, and air(), decid
   takeAngle(0)
   setList(list(angle('a'), angle('b')))
   expect([take(), take(1)]).toEqual([[], ['b']]) // a new list: nothing waits, nothing is on air
+})
+
+// ---- S4.4, the failover
+type Status = ReturnType<typeof status> | null
+const GONE = status('ended'), MUTED = { ...status('stalled'), muted: true }, FROZEN = { ...status('stalled'), starve: 1 }
+
+/** Angle 1 of `angles` is on air, main is angle 0, the gate and the budget are free. `frame()`: app frames on a 174 BPM grid;
+ *  its answer: what they tried to put on air. `shut()`: another light move, so a failover waits .4 s. */
+function stage(timing: Timing = 'bar', angles = [angle('a'), angle('b'), angle('c')]) {
+  const gate: LightGate = { last: -Infinity }, onsets: number[] = []
+  const l = { ...list(...angles), timing }
+  let t = T0
+  setList(l)
+  takeAngle(1)
+  takeStep(T0 - 9, gate, ZERO_SYNC, () => true) // no grid: at once
+  expect(airs.at(-1)!.t).toBe(T0 - 9)
+  const frame = (n = 1) => {
+    const from = airs.length
+    for (; n > 0; n--) takeStep((t += DT), gate, sync(174, 8 + ((t - T0) * 174) / 60), () => admitTake(onsets, t))
+    return airs.slice(from).map((a) => a.key)
+  }
+  frame() // the presses count from its grid
+  return { l, gate, onsets, frame, shut: () => void (gate.last = t), now: () => t, light: () => [held.n, hold] }
+}
+const WAITS = [2, true], RESTS = [0, false] // stage().light(): the slots held, the picture held
+
+test.each<[string, Status, Angle?]>([
+  ['an unplugged camera', GONE], ['a muted one', MUTED], ['one that gives no picture for 1 s', FROZEN], ['a clip that broke', GONE, clip],
+  ['a clip that gives none for 1 s', FROZEN, clip], ['one that closed', null], ['one that did not open again', status('ended', 'NotReadableError')],
+])('T05, forced: %s on air: main cuts in on the frame that sees it, on no line, and nothing closes', (_, state, on = angle('b')) => {
+  const s = stage('bar', [angle('a'), on, angle('c')])
+  expect(s.frame(30)).toEqual([])
+  says.set(on === clip ? 'file' : 'b', state)
+  expect(s.frame()).toEqual(['a'])
+  expect([s.frame(300), closed, s.light()]).toEqual([[], [], RESTS])
+})
+
+test('T05, forced: a source on air that only stutters, or has yet to show its first picture, stays; so does main with a lost one beside it', () => {
+  const s = stage('now')
+  for (const state of [{ ...FROZEN, starve: .99 }, { ...FROZEN, starve: Infinity }, status('opening'), status('warm')]) {
+    says.set('b', state)
+    expect([s.frame(100), s.light(), s.gate.last]).toEqual([[], RESTS, T0 - 9])
+  }
+  takeMain()
+  expect(s.frame()).toEqual(['a'])
+  says.set('b', GONE)
+  expect([s.frame(300), s.light(), closed]).toEqual([[], RESTS, []])
+})
+
+test.each<[string, number[], string, number]>([
+  ['none', [], 'a', 0], ['one for the dead angle', [1], 'a', 0], ['one for main', [0], 'a', 0],
+  ['one for another angle', [2], 'c', 1], ['one for another, then the dead one', [2, 1], 'a', 0], ['one for an angle that is not warm', [3], 'a', 1],
+])('T05, forced: while the failover waits for the gate, a press: %s', (_, presses, to, bars) => {
+  const s = stage('bar', [angle('a'), angle('b'), angle('c'), angle('d')])
+  cold.add('d')
+  s.frame(20)
+  says.set('b', GONE)
+  s.shut()
+  const lost = s.now(), seen = [s.frame()] // it waits for the .4 s of the gate, the next bar is 1.05 s away
+  expect([seen, s.light()]).toEqual([[[]], WAITS])
+  for (const i of presses) {
+    takeAngle(i)
+    expect([s.frame(), s.light()]).toEqual([[], WAITS]) // a refused press too: no frame without a take, main warm and the dead angle on air
+  }
+  while (!seen.at(-1)!.length && s.now() < lost + 3) {
+    seen.push(s.frame())
+    if (!seen.at(-1)!.length) expect(s.light()).toEqual(WAITS)
+  }
+  expect(seen.at(-1)).toEqual([to])
+  const due = bars ? T0 + (60 / 174) * 4 : lost + TAKE_GAP
+  expect(s.now()).toBeGreaterThanOrEqual(due)
+  expect(s.now()).toBeLessThan(due + 2 * DT)
+  takeMain() // on the very next frame: an ordinary take, or main is on air already
+  expect([s.frame(), s.light(), s.frame(300), closed]).toEqual([[], [2, false], to === 'a' ? [] : ['a'], []])
+})
+
+test.each([174, 128] as const)('T05, forced: at %i BPM, in the light of a show, main is on air ≤ 1 s after the loss, with ≤ 3 onsets in any 1 s', (bpm) => {
+  const { late, cuts, most } = show({ bpm, timing: 'bar', presses: 400, lose: true })
+  expect([late, cuts.length, most, closed]).toEqual([0, 400, 3, []])
+})
+
+test('T05, forced: a take pressed before the loss gives way to the failover', () => {
+  const s = stage()
+  takeAngle(2)
+  expect(s.frame(10)).toEqual([])
+  says.set('b', MUTED)
+  expect([s.frame(), s.frame(300)]).toEqual([['a'], []])
+})
+
+test('T05, forced: it goes to the main angle of the frame', () => {
+  const s = stage()
+  says.set('b', GONE)
+  s.shut()
+  s.frame(5)
+  s.l.main = 2
+  expect([s.frame(60), closed]).toEqual([['c'], []])
+})
+
+test('T05, forced: a source on air that comes back in time keeps the shot, and its clock runs again', () => {
+  const s = stage()
+  for (const state of [MUTED, FROZEN]) {
+    says.set('b', state)
+    s.shut()
+    s.frame(5)
+    expect(s.light()).toEqual(WAITS)
+    says.delete('b')
+    expect([s.frame(), s.light(), s.frame(300)]).toEqual([[], RESTS, []])
+  }
+  takeAngle(2) // a take that somebody pressed waits on
+  s.frame()
+  says.set('b', FROZEN)
+  s.shut()
+  s.frame()
+  takeAngle(2)
+  says.delete('b')
+  expect(s.frame(150)).toEqual(['c'])
+})
+
+test.each<[string, Status, string[]]>([['unplugged', GONE, ['b']], ['muted', MUTED, []], ['frozen', FROZEN, []], ['closed already', null, []], ['not open again', status('ended', 'NotReadableError'), []]])(
+  'T05, forced: with no warm main an angle that is %s goes to no other; only a dead source closes, once; main cuts in as soon as it is warm', (_, state, closes) => {
+    for (const main of ['not warm', 'not warm in time', 'off'] as const) {
+      says.clear()
+      closed.length = 0
+      const s = stage('bar', [angle('a', { enabled: main !== 'off' }), angle('b'), angle('c')])
+      says.set('b', state)
+      if (main === 'not warm in time') { // it goes while the failover waits
+        s.shut()
+        s.frame(5)
+        expect([s.light(), closed]).toEqual([WAITS, []])
+      }
+      cold.add('a')
+      const { last } = s.gate
+      expect([s.frame(), s.light(), s.frame(300), s.light(), s.gate.last, closed]).toEqual([[], RESTS, [], RESTS, last, closes])
+      cold.clear()
+      expect([s.frame(), s.frame(300), closed]).toEqual([main === 'off' ? [] : ['a'], [], closes])
+    }
+  })
+
+test('T05, forced: with no warm main a press still brings another angle, on its line, and a lost main closes too', () => {
+  const s = stage('bar', [angle('a'), angle('b'), angle('c')])
+  cold.add('a')
+  says.set('b', GONE)
+  takeAngle(2)
+  expect([s.frame(80), closed]).toEqual([[], ['b']])
+  expect(s.frame(10)).toEqual(['c'])
+  cold.clear()
+  expect(s.frame(300)).toEqual([]) // angle 2 is on air and well: main does not cut in
+  takeMain()
+  expect(s.frame(150)).toEqual(['a'])
+  says.set('a', GONE)
+  expect([s.frame(300), closed]).toEqual([[], ['b', 'a']])
+  setList(s.l)
+  says.clear()
+  expect(s.frame(300)).toEqual([]) // a new list has lost nothing
+})
+
+test('T05, forced: an angle that closed on air is not on air: opened again, a press brings it back', () => {
+  const s = stage('now')
+  cold.add('a')
+  says.set('b', GONE)
+  expect([s.frame(60), closed]).toEqual([[], ['b']])
+  says.delete('b')
+  expect(s.frame(60)).toEqual([])
+  takeAngle(1)
+  expect([s.frame(), s.frame(60), s.light()]).toEqual([['b'], [], RESTS])
+})
+
+test('T05, forced: the hold ends also where the failover is dropped with its list', () => {
+  const s = stage()
+  says.set('b', GONE)
+  s.shut()
+  s.frame()
+  expect(s.light()).toEqual(WAITS)
+  setList(ONE)
+  expect([s.frame(), s.light()]).toEqual([[], RESTS])
+})
+
+test('T28b, open accounting: a take to an angle that is off opens nothing and leaves the shot', () => {
+  const s = stage('now', [angle('a', { enabled: false }), angle('b'), angle('c', { source: null })])
+  for (const state of [status('warm'), MUTED, FROZEN]) for (const i of [0, 2]) {
+    says.set('b', state)
+    takeAngle(i)
+    expect([s.frame(300), s.light()]).toEqual([[], RESTS])
+  }
+  expect([opened, closed]).toEqual([0, []])
+})
+
+test('T28b, open accounting: a main that is warm but gives no take is tried again as the flash budget allows; nothing closes, and it lands', () => {
+  const s = stage(), tries: number[] = []
+  says.set('b', GONE)
+  fails = true
+  const lost = s.now()
+  while (s.now() < lost + 10) {
+    if (s.frame().length) tries.push(s.now())
+    expect(s.light()).toEqual(WAITS)
+  }
+  expect(tries[0]).toBeCloseTo(lost + DT, 6)
+  expect(tries.length).toBeGreaterThanOrEqual(18) // 2 a second
+  expect(tries.length).toBeLessThanOrEqual(20)
+  expect(tries.filter((x) => tries.filter((o) => o > x - 1 && o <= x).length > 2)).toEqual([])
+  expect(closed).toEqual([])
+  fails = false
+  const back = s.now()
+  while (!s.frame().length);
+  expect(s.now() - back).toBeLessThanOrEqual(1 + DT)
+  expect([hold, s.frame(300)]).toEqual([false, []])
 })
