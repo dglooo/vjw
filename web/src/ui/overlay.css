@@ -361,7 +361,8 @@
   scrollbar-width: thin;
   scrollbar-color: #ffffff2e transparent;
 }
-.pop:popover-open {
+.pop:popover-open,
+.pop .angles {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -517,6 +518,59 @@
 .add:has(+ .pop-layer:popover-open) {
   color: var(--ink);
   border-color: #ffffff59;
+}
+
+/* The Camera Mixer's angles (Angles.tsx): beside the Sources popover's other controls, so that none of them moves; on a
+   narrow window under the camera's. Solid amber is on air, seen at once among the lit toggles; dashed, its take waits. */
+.pop .angles {
+  margin-top: 6px;
+}
+.pop .angle {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pop .angle :is(input, select, p) {
+  flex: 1;
+  min-width: 0;
+}
+.pop .angle select {
+  flex-grow: 1.5; /* a camera's name is longer than an angle's */
+}
+.pop .angle ::placeholder {
+  color: var(--ink-2); /* it is the row's number */
+}
+.pop .acts button {
+  flex: 1;
+  justify-content: center;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.pop .angle .air {
+  color: #111;
+  background: var(--accent);
+}
+.pop .angle .waits {
+  color: var(--accent);
+  border: 1px dashed;
+}
+@media (width >= 640px) {
+  .pop-input {
+    max-width: 690px;
+    padding-right: 358px;
+  }
+  .pop-input > .err {
+    contain: inline-size; /* a long reason wraps: it must not push the angles sideways */
+  }
+  .pop .angles {
+    position: absolute;
+    inset: 8px 8px 8px auto;
+    width: 332px;
+    margin: 0;
+    padding-left: 8px;
+    border-left: 1px solid var(--line);
+  }
 }
 
 /* The MIDI menu (Midi.tsx) */
