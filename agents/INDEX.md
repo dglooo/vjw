@@ -2,7 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `scratchpad/eye-24/RUN.md` — Iris Core camera framing, before and after captures, АТЛЕТИКА ЗВУКА DJ and plasma art direction, 2026-12-24.
+- `scratchpad/eye-24/RUN.md` — Iris Core full camera framing and both АТЛЕТИКА ЗВУКА live presets. GPU segmentation, four clips, manual playback and a repeatable early Napes cue in §9, 2026-12-24.
 - `scratchpad/loom-24/RUN.md` — СТАНОК. Three.js silk and steel, control sweeps, real playback with manual D on Monty and automatic cues on Kanine, performance and clips.
 - `scratchpad/pelagia-three-23/RUN.md` — ПЕЛАГИЯ and ПЕЛАГИЯ · Three.js. Matched Napes playback, camera sweep, stage timing, D and automatic cues. §3 holds the separate СТАНОК concept.
 - `agents/research/_adhoc/multicam_inputs_2026-12-23.md` — Single camera path, additional live angles, tracking boundaries, hardware checks and an optional OBS rehearsal at 1d85f870, 2026-12-23.
