@@ -216,10 +216,12 @@ void main(){
   float wave=dot(exp(-front*front)*sin(2.19*front),vec4(1.))*uTide;
   float jaw=.135+.036*uOpen+.013*uPressure+.006*breath;
   float z=mask(q/scale,jaw)*scale;
-  vec2 edge=vec2(.729-abs(p.x),p.y-.293-.024*side);
+  // Fit the outer impressions uniformly about nose and knuckle height.
+  float fit=min(1.,9.*uRes.x/(16.*uRes.y));
+  vec2 edge=vec2(.729-abs(p.x)/fit,(p.y-.293-.024*side)/fit);
   edge+=vec2(.012*sin(.74*t+3.7*side),.018*cos(t*.67+1.7*side));
-  z+=profile(edge,side);
-  z+=hand(vec2(abs(p.x),p.y),side);
+  z+=fit*profile(edge,side);
+  z+=fit*hand(vec2(abs(p.x),p.y-.8*(1.-fit))/fit,side);
   float folds=pleats(q,edge,r,wave);
   z+=folds+.007*wave*(.21+.79*loose);
   vec3 n=normalize(vec3(-dFdx(z)*uRes.y,dFdy(z)*uRes.y,1.));
