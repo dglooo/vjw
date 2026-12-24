@@ -102,6 +102,43 @@ test('the complete old tree fades through a re-strike while new forks wait for t
   expect(lit.size).toBeGreaterThan(128)
 })
 
+test('Tesla connects every moving crown and reserves white for short filaments', () => {
+  const draw = djArcs()
+  for (const live of [false, true]) for (const reveal of [0, 1]) {
+    const layout = djType(reveal, 1, 1.48), aspect = live ? wide : 4 / 3
+    const data = draw(.215, aspect, layout, 1, live, true)
+    const top = Math.fround(layout.rows[0])
+    const contacts = new Set<number>(), strikes = new Set<number>()
+    let hairs = 0, longest = 0
+    for (let i = 0; i < data.length; i += 6) {
+      if (data[i + 5] === 5 && data[i + 1] === top) contacts.add(data[i])
+      if (data[i + 5] === 4 && data[i + 3] === top && data[i + 4] > 0) strikes.add(data[i + 2])
+      if (data[i + 5] !== 6) continue
+      const x = data[i], y = data[i + 1]
+      while (data[i + 11] === 6 && data[i + 2] === data[i + 6] && data[i + 3] === data[i + 7]) i += 6
+      longest = Math.max(longest, Math.hypot((data[i + 2] - x) * aspect, data[i + 3] - y))
+      hairs++
+    }
+    for (const u of [80, 164, 277, 375, 558, 611, 737, 868]) {
+      const x = Math.fround(.5 + (u / 940 - .5) * layout.widths[0])
+      expect(contacts.has(x) && strikes.has(x)).toBe(true)
+    }
+    expect(hairs).toBeGreaterThan(100)
+    expect(longest).toBeLessThan(.071)
+    expect(data.byteLength).toBeLessThan(data.buffer.byteLength)
+    expect(data.every(Number.isFinite)).toBe(true)
+  }
+})
+
+test('switching Tesla off restores the original seeded branches and welds', () => {
+  const draw = djArcs(), layout = djType(1, .6, 0)
+  const original = draw(.12, wide, layout, 1, true).slice()
+  draw(.12, wide, layout, 1, true, true)
+  const back = draw(.12, wide, layout, 1, true, false)
+  expect(back.length).toBe(original.length)
+  expect(back.every((v, i) => v === original[i])).toBe(true)
+})
+
 test('camera-off still strikes both rows and stays within the shared instance buffer', () => {
   const draw = djArcs()
   for (const reveal of [0, 1]) {

@@ -5,7 +5,8 @@ uniform sampler2D uInk, uNoise, uCamera, uMask, uField;
 uniform vec2 uRes, uWidths;
 uniform vec4 uRows, uFit;
 uniform float uTime, uReveal, uBass, uHats, uFlare, uBolts, uEdge, uBrightness;
-uniform bool uPlasma;
+uniform bool uPlasma, uTesla;
+uniform float uVoltage;
 out vec4 color;
 
 vec2 grain(vec2 p) { return textureLod(uNoise, (p+.5)/256., 0.).rg; }
@@ -158,6 +159,32 @@ vec3 performer(vec2 p, vec3 bg, float strike) {
   return mix(bg,head,crop*(1.-smoothstep(uRows.x-.006,uRows.x+.04,p.y)));
 }
 
+// A bent copy of the actual print edge, including the counters of both As.
+float streamer(vec2 q, float level) {
+  float edge = textureLod(uInk,vec2(q.x,.005+.49*clamp(q.y,0.,1.)),level+1.18).a;
+  edge *= smoothstep(-.004,.004,min(q.y,1.-q.y));
+  return 1.-smoothstep(.035,.41,abs(edge-.5));
+}
+
+vec3 conductor(vec2 q, float level, float ink, float soft, float bevel, vec3 bg, vec3 arcs, float power) {
+  vec2 cut = vec2(940.,224.);
+  vec2 pos = q*cut;
+  vec2 flow = vec2(-3.8,2.6)*uVoltage;
+  vec2 warp = cloud(pos*.059+flow) + .48*cloud(pos*.153-flow*1.35)
+            + .22*cloud(pos*.42+flow*2.7);
+  float run = .5+.5*cos(20.*q.x-6.3*uVoltage+q.y*3.9+warp.x);
+  float tip = streamer(q + warp*11./cut,level);
+  float fork = streamer(q - warp.yx*19./cut,level);
+  float rim = min(1.,abs(ink-soft)*2.45);
+  float charge = min(1.,power);
+  float reflection = clamp(.1+.43*run*run+.81*rim+.36*arcs.b,0.,1.);
+  vec3 metal = steel(q,bevel)*mix(vec3(1.),vec3(.075,.29,.97),charge*reflection);
+  vec3 c = mix(bg,metal+min(arcs,vec3(1.45))*.68,ink);
+  c += vec3(.026,.19,.86)*rim*power*(.48+.82*run);
+  c += vec3(.17,.59,1.92)*power*(.34+.66*run)*(tip+.61*fork);
+  return c;
+}
+
 void main() {
   vec2 uv = gl_FragCoord.xy/uRes;
   uv.y = 1.-uv.y;
@@ -175,6 +202,18 @@ void main() {
   vec3 blue = mix(vec3(.043,.49,2.22),vec3(.32,.69,1.72),smoothstep(.69,1.,line.y));
   vec3 arcs = (vec3(1.98,2.03,2.09)*line.x + blue*line.y)*volts
             + vec3(.57,.68,.90)*glow.x + vec3(.012,.103,.67)*glow.y;
+  if (uTesla) {
+    float haze = textureLod(uField,uv,lod+6.38).r;
+    float mist = .97 + cloud(p*5.+uTime*.39).x + .54*cloud(p*14.-uTime*.72).y
+               + .21*cloud(p*36.+uTime*.51).x;
+    float air = mist*(haze+.095*smoothstep(.016,.177,flare.r+.41*haze));
+    arcs = vec3(.023,.21,1.37)*line.r*volts + vec3(.34,.57,.92)*min(1.,line.g*volts)
+         + vec3(.016,.074,.62)*glow.r + vec3(.18,.35,1.61)*air*volts;
+    arcs += ignition*(vec3(.042,.28,.96)*glow.a + vec3(.109,.39,.97)*line.a*volts
+          + vec3(1.86,1.98,2.25)*line.b*volts + vec3(.13,.28,.66)*glow.b);
+    arcs *= 1.-smoothstep(uRows.z-.01,uRows.z,uv.y);
+    sparks = vec2(0.);
+  }
   vec3 c = arcs;
   if (uFit.y>0. && uv.y<uRows.x+.04) c = performer(p,c,max(glow.x,glow.y));
 
@@ -193,7 +232,9 @@ void main() {
     vec2 excess = max(vec2(0.),abs(q-.5)-.5)*vec2(w*uRes.x,row.y*uRes.y);
     soft *= exp(-.142*length(excess));
     if (lower) c += vec3(.78,.01,.006)*soft;
-    if (ink>0.) {
+    if (uTesla && !lower && ignition*volts>0.) {
+      c = conductor(q,level,ink,soft,bevel,c,arcs,ignition*volts);
+    } else if (ink>0.) {
       vec3 paint = lower ? neon(q,row.y) : steel(q,bevel);
       c = mix(c,paint + min(arcs,vec3(1.6))*(lower ? .08 : .24),ink);
     }
