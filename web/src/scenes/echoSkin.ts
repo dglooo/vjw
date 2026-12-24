@@ -1,7 +1,7 @@
 // Echo Skin · VeeJay Wizard. A pair of meridian scans sharing one bust.
 // Only the flash-gated snare and drop can light extra particles.
 import { bindFramebufferInfo, setUniforms } from 'twgl.js'
-import { cam, camPts, pts, video } from '../camera/camera'
+import { cam, camPts, clipStatus, pts } from '../camera/camera'
 import * as users from '../camera/users'
 import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, program, renderTarget } from '../gl/engine'
@@ -198,8 +198,9 @@ export const echoSkin: NativeDef = {
         const lock = tracking && pts.face.last > -Infinity
         const follow = lock ? pts.face.on * +v.follow : 0
         const tracked = follow > 0 ? facePose(pts.face.pts, aspect, mirror, pts.mouth) : undefined
-        const source = picture ? Number(tracking) + ((video.srcObject as MediaStream | null)?.id ?? video.src) : null
-        const { live, echo, surge, swap, travel } = motion(f.layerTime ?? f.time, f.sync.bpm, +v.drop, source, tracked?.pose, follow, f.fxRate, f.time)
+        const source = picture ? String(tracking) : null
+        const angle = tracking ? clipStatus().generation : undefined // no tracker: both heads only sway, there is no angle to forget
+        const { live, echo, surge, swap, travel } = motion(f.layerTime ?? f.time, f.sync.bpm, +v.drop, source, tracked?.pose, follow, f.fxRate, f.time, angle)
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const keep = glState(gl, STATE)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING)

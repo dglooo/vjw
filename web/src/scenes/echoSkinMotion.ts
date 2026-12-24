@@ -31,8 +31,8 @@ export function facePose(p: Float32Array, aspect: number, mirror: boolean, jaw: 
 export function echoMotion() {
   const ring: { beat: number, pose: number[] }[] = []
   let last = -Infinity, source: string | null, sampled = -Infinity, i = 0, beat = 0
-  let travel = 0, age = 99, progress = 99, high = false, swap = false
-  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time) => {
+  let travel = 0, age = 99, progress = 99, high = false, swap = false, angle: number | undefined
+  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time, cut?: number) => {
     if (input !== source || time < last || time - last > .5) {
       source = input
       last = time
@@ -41,6 +41,12 @@ export function echoMotion() {
       progress = age = 99
       travel = 0
       high = swap = false
+    }
+    // Another camera angle: its first pose starts a new ring. The drop on stage plays on.
+    if (cut !== angle) {
+      angle = cut
+      ring.length = i = 0
+      sampled = -Infinity
     }
     const dt = time - last
     last = time
