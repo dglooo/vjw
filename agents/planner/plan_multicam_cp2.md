@@ -57,7 +57,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T17. T06 for this module, as in S2.4.
 - **Depends on:** nothing.
 
-### S2.6 [ ] Points `cut()`, overlay accept rule, `clipStatus().take` (C12c, design MC3.7)
+### S2.6 [x] Points `cut()`, overlay accept rule, `clipStatus().take` (C12c, design MC3.7)
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/points.ts` (`reset` :134–142) · `web/src/camera/overlay.ts` (`checkPicture` :271–287) · `web/src/camera/camera.ts` (`clipStatus` :283–294, one field) · `points.test.ts` · `overlay.test.ts`.
 - **Contract.** `export function cut(s: PointsState): void` = `reset(s)`, then `on = 0`, `dir = 0`, `seen = 0` on every slot. `clipStatus()` gains `take: number`: the generation made by the last warm take. It is −1 until S3.3 sets it.

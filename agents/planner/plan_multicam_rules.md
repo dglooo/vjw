@@ -94,3 +94,6 @@ Source: `agents/test-architect/coverage_multicam.md` G1–G15.
 | From S2.4 | S6.5 | In S2.4's app runs the face in `tracking.mjpeg` locked at camera frame 157–159; S1.1 used the still at frame 540. Check the frame each row needs. |
 | From S2.1 | S4.3 | `own` is narrower than the plan: a binding whose source is the drop, but not a clock on it nor a donor hit in its place. In donor mode a donor-fed flash gets none while a take waits. |
 | From S2.1 | CP5 | Accepted: under Chevron Auto one drop asks for two onsets, the mask's and the scene's. The mask wins, and beside a waiting take the scene's own flash is refused in 13–99 % of modelled cases (often refused today without a take). Revisit if the user notices. |
+| From S2.6 | S3.3 | `clipStatus().take` is a literal −1: `air()` must replace it with real state. The accept rule covers whole-picture looks only; a cutout always falls in the take's frame. |
+| From S2.6 | S5.4 | `web/scripts/camera-frames-runner.mjs` waits for the English label "Edit camera frame"; the UI is Russian. Existing defect: fix the labels when that runner is needed. |
+| Gates | all | Run `npm test` alone, after lint, typecheck and build: in parallel with another coder it hits 20 s timeouts (T-A10 and audio tests). |
