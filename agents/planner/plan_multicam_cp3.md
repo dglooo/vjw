@@ -27,7 +27,7 @@ Invoke the `ponytail` skill (full) before writing code.
 - **Tests.** T23, T28a. Every existing test in `camera.test.ts` passes with no assertion changed: that is the R8 proof.
 - **Out of scope.** The clock, `mute`, `air()`, crop mapping, `angles.ts`. **Depends on:** S1.1.
 
-### S3.2 [ ] Source clock, track events, `holdAir()` (M5, C9, N1)
+### S3.2 [x] Source clock, track events, `holdAir()` (M5, C9, N1)
 Invoke the `ponytail` skill (full) before writing code.
 - **Files.** `web/src/camera/camera.ts` (`tick` :564–568, `expires` :271, the `clipStatus` ages :284–290, the `onended` handler :855–859) · `camera.test.ts`.
 - **Contract.** `Src.starve` in seconds, `Infinity` until the first rVFC callback (spike rule 5). `export function holdAir(): void`.
