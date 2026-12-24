@@ -1,7 +1,7 @@
 // Alter Ego · VeeJay Wizard. ICT FaceKit by USC Institute for Creative
 // Technologies (MIT, public/vs3/visage/LICENSE.txt).
 import { bindFramebufferInfo, setUniforms } from 'twgl.js'
-import { cam, camPts, pts, video } from '../camera/camera'
+import { cam, camPts, clipStatus, pts } from '../camera/camera'
 import * as users from '../camera/users'
 import { createBloom } from '../gl/bloom'
 import { fullscreenProgram, program, renderTarget } from '../gl/engine'
@@ -123,9 +123,10 @@ export const alterEgo: NativeDef = {
         const lock = picture && !!(users.need() & users.FACE) && !camPts.error && trackedFace(pts.face, performance.now()/1000)
         const follow = lock ? pts.face.on * +v.follow : 0
         const pose = follow ? facePose(pts.face.pts, cam.w/cam.h, cam.xf[0]<0, 0).pose : undefined
-        const source = lock ? (video.srcObject as MediaStream | null)?.id ?? video.src : null
+        const source = lock ? 'face' : null
         const time = f.layerTime ?? f.time
-        const { live,echo } = motion(time,f.sync.bpm,0,source,pose,follow,f.fxRate,f.time)
+        const angle = lock ? clipStatus().generation : undefined // no face: both heads only sway, there is no angle to forget
+        const { live,echo } = motion(time,f.sync.bpm,0,source,pose,follow,f.fxRate,f.time,angle)
         const reveal = turn(time,f.sync.bpm,+v.drop,+v.rate,+v.hold,+v.reveal, frameMusic(f, s))
         spark = heatStep(spark,+v.snare,f.maskDt ?? f.dt)
         const keep = glState(gl,STATE), out = gl.getParameter(gl.FRAMEBUFFER_BINDING)
