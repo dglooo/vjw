@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-24 · Artist approval.** The artist approved the latest preview after the Мантия and Iris Core deliveries. Keep the reversible monochrome-to-solar transition as shown in mantle-tg2. No further edits requested.
 - **2026-12-24 · Delivered.** Local master d409c986 with tags iris-overload-24 and tesla-mantle-24. Integrated lint, types, all 2,360 tests in 185 files and build passed. All 53 frame comparisons and 75 control checks passed. Both previews sent. No push. Evidence in scratchpad/iris-and-tesla-24/RUN.md §§1–4.
 - **Next check.** Rehearse АТЛЕТИКА ЗВУКА · Мантия with the physical DJ camera, press D twice and adjust Скорость раскрытия. Review the denser Iris Core alongside it. The two recordings used manual D and prerecorded input. Automatic cues remain untested in this pass.
 - **2026-12-24 · Mantle integrated.** tesla_mantle committed 81f0cd57 after lead lint, types, 2,360 tests, build and recording on e54f81ff passed. Lead merged it at d409c986 after Iris. New camera preset АТЛЕТИКА ЗВУКА · Мантия, toggle Мантия на дропе, follows Скорость раскрытия. Existing DJ and Plasma remain available.
