@@ -17,6 +17,8 @@ import type { ProgramClip } from '../programFrame'
 import type { NativeDef } from './scene'
 import type { Value } from '../fx/types'
 import { catalog } from '../fx/catalog'
+import { atletikaDj } from '../scenes/atletikaDj'
+import { BUILTIN } from '../scenes/builtin'
 import { slitVisionII } from '../scenes/slitVision'
 
 /** A stub WebGL2 (an enum reads 0, a call does nothing); R.u: the uniforms of each twgl setUniforms since the last reset. */
@@ -270,6 +272,42 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
     globalThis.Image = image
   }
 })
+
+test.each([['dj', 2], ['plasma', 2], ['dj', 3], ['plasma', 3]] as const)(
+  'Tesla %s prioritises D over a simultaneous snare with %i flash slots spent', (slug, spent) => {
+    const doc = BUILTIN.find(scene => scene.id === `builtin:atletika-${slug}-tesla`)!
+    const id = `${doc.id}-test-${spent}`
+    const seen: number[][] = []
+    const def: NativeDef = { ...atletikaDj, create: () => ({ draw(_f, v) { seen.push([+v.drop, +v.snare]) } }) }
+    const original = catalog.get(def.id)
+    catalog.set(def.id, def)
+    docs.set(id, { ...doc, id })
+    const scene = live(id)
+    const previous = flashOnsets.splice(0, flashOnsets.length, ...[.1, .2, .3].slice(0, spent))
+    const draw = (time: number) => {
+      manualDrop.frame(id, time, { mute: [], sens: {} }, time * 1000)
+      const f = { time, audioNow: time, dt: 1 / 30, onsets: [] } as unknown as FrameInput
+      scene.render(f, { drop: 0, snare: 1 }, { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+    }
+    try {
+      manualDrop.press(id, 990)
+      draw(1)
+      expect(seen).toEqual([[spent === 2 ? 1 : 0, 0]])
+      expect(flashOnsets).toHaveLength(3)
+      if (spent === 3) {
+        draw(2.1)
+        expect(seen[1]).toEqual([0, 0])
+      }
+    } finally {
+      manualDrop.cancel()
+      flashOnsets.splice(0, flashOnsets.length, ...previous)
+      scene.dispose()
+      docs.delete(id)
+      if (original) catalog.set(def.id, original)
+      else catalog.delete(def.id)
+    }
+  },
+)
 
 test('MD2–3: one direct drop, shared budget, no retry on veto or release, Off leaves other controls idle', () => {
   const ref = 't/manual', id = 'u:manual'
