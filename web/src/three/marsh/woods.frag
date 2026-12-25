@@ -1,6 +1,6 @@
 precision highp float;
 uniform sampler2D uPlate, uNoise;
-uniform float uFog, uClock, uFlow, uPressure, uSnare;
+uniform float uFog, uClock, uFlow, uPressure, uSnare, uWide;
 in vec3 vPoint;
 in vec2 vFilm;
 out vec4 frag;
@@ -18,6 +18,12 @@ void main() {
     vec3 behind = texture(uPlate,abs(far)/film).rgb;
     vec3 front = texture(uPlate,vec2(x,y)/film).rgb;
     vec3 c = mix(front,behind,stand);
+    // Extend the grove with a leaning stand, clear of the foreground reeds.
+    if (uWide>0. && p.x<19.) {
+        vec2 grove = vec2(796.+.90*p.x+.08*y,28.+.79*y);
+        vec3 trunks = textureLod(uPlate,grove/film,0.).rgb;
+        c = mix(c,.82*trunks,uWide*(1.-smoothstep(0.,19.,p.x)));
+    }
     float depth = smoothstep(3760.,5710.,-vPoint.z);
     vec2 q = p*vec2(.000033,.000077)+vec2(-.0016*uFlow,.00071*uClock);
     vec2 cloud = texture(uNoise,q).rg;
