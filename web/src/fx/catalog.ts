@@ -55,6 +55,7 @@ import { loom } from '../scenes/loom'
 import { thicket } from '../scenes/thicket'
 import { ridgeline } from '../scenes/ridgeline'
 import { bison } from '../scenes/bison'
+import { canopy, canopyCam } from '../scenes/canopy'
 import { filings } from '../scenes/filings'
 import { serpent } from '../scenes/serpent'
 import { shatter } from '../scenes/shatter'
@@ -115,6 +116,8 @@ catalog.set(loom.id, loom)
 catalog.set(thicket.id, thicket)
 catalog.set(ridgeline.id, ridgeline)
 catalog.set(bison.id, bison)
+catalog.set(canopy.id, canopy)
+catalog.set(canopyCam.id, canopyCam)
 catalog.set(filings.id, filings)
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
