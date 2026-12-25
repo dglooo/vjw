@@ -64,12 +64,18 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
     ...common, vertexShader: cloth, fragmentShader: silk,
   }))
   const body = stranger(tile)
-  const woolMaterial = (mirror: number) => new RawShaderMaterial({
+  const woolMaterial = (mirror: number, rig = dance) => new RawShaderMaterial({
     ...common, vertexShader: figure, fragmentShader: wool,
-    uniforms: { ...uniforms, ...(mirror ? dance.uniforms(true) : bank), uMirror: { value: mirror } },
+    uniforms: { ...uniforms, ...(mirror ? rig.uniforms(true) : bank), uMirror: { value: mirror } },
   })
   const shadows = woolMaterial(1)
-  virtual.add(...mirrored(shadows,body))
+  const cast = mirrored(shadows,body)
+  const pair = [-1,1].map((side,i) => {
+    const rig = twoStep(side), material = woolMaterial(1,rig)
+    cast[i*2].material = material
+    return { rig, material }
+  })
+  virtual.add(...cast)
   const traveller = new Mesh(body,woolMaterial(0))
   rise(traveller,0,0)
   const particles = new BufferGeometry()
@@ -100,6 +106,7 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
     render(w: number, h: number, pose: Pose, v: Readonly<Record<string, Value>>, sync: Sync, music: MusicFrame) {
       track(camera,w/h,pose.uClock,pose.uWake,+v.orbit)
       dance.update(sync,music,pose,v)
+      for (const { rig } of pair) rig.update(sync,music,pose,v)
       rise(traveller,pose.uClock,pose.uWake,bank.uDance.value)
       if (bank.uDance.value>0) {
         traveller.updateMatrix()
@@ -118,6 +125,7 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
           o.material.dispose()
         }
         shadows.dispose()
+        for (const { material } of pair) material.dispose()
         plate.dispose()
         noise.dispose()
         reflection.dispose()
