@@ -3,6 +3,8 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-25 · Dark Forest refs sent.** 01 За кромкой, 02 Встречные, 03 Рогач, 04 Просвет, 05 Отрыв. The five 1672×941 ImageGen stills, full prompts and motion ideas are in scratchpad/dark-forest-25/REFERENCES.md. Next wait for artist numbers from this set. No changes to the player or presets.
+- **2026-12-25 · Dark Forest selection.** The artist asked for more dark forest references, with spatial silhouettes emerging in the woods and quiet tension. Five new visual proposals only. Await selection before any implementation. Keep ЧАЩА, САВАН and НАБАТ unchanged.
 - **2026-12-24 · Dark trio complete.** ЧАЩА, САВАН and НАБАТ on local master 859b736b, tags thicket-24, shroud-24, shroud-frame-24 and toll-24. Integrated lint, typecheck, 2,371 tests in 188 files and build green. At 1440×810 the three 39 s 60-full probes had no late samples. Rumble and Godzilla scene switches with no D stayed closed over 1,100 measured frames while responding to 31 kick events. See scratchpad/dark-live-24/RUN.md §§3–7. All three manual D clips delivered. Next artist review. Keep 04 and 05 as concepts.
 - **2026-12-24 · НАБАТ merged.** toll committed 7a20eed8, exact tree 2323c032 merged at 859b736b. Fixed distant crest alias at 21:9. All branch checks and 2,368 tests passed. 1080p Rumble at 30 fps measured 8.47 ms billed p95 with zero late frames. Sent final Toll-Rumble.mp4 after a Telegram timeout on the older export. Integrated checks next.
 - **2026-12-24 · Framing fixed.** shroud committed 23d4aa67 on 58b8720a and merged unchanged at 583ea2a7. 2,369 tests in 187 files, lint, typecheck and build passed. Verified the side faces and hands on 4:3, 16:10 and 16:9. Toll revision 9347ebb5 added chain sockets and crown geometry. Checking Rumble.
@@ -41,10 +43,12 @@
 - **2026-12-24 · Iris overload integrated.** iris_surge committed aa3b9f51 on tree b4b63aa4. Lead passed lint, types, 2,355 tests and build. Merged at 393ccc72 with exactly the same tree. All nine integrated browser poses match. Twenty staggered contacts and their sparks, one Iris Core entry.
 - **2026-12-24 · Iris overload preview.** Staged b4b63aa4 passed all 9 focused tests and browser poses. Native 720p p95 2.0 ms, unchanged eye and mid-dive. Sent Enei — Stoned with manual D, 376/376 fitted, GPU p95 3.09 ms and three late frames at 1080p30. Mantle API confirmed, uMantle 0→1 on the same subject.
 - **2026-12-24 · Mantle dispatch.** tesla_mantle on Astra Max in feat/tesla-mantle-24 from f3e7cbe8. Working assumption from the consecutive clips, merge DJ Tesla and Plasma Tesla into a third Мантия scene, a reversible material front from the shoulders to crown on one live mask. Leave both source presets intact. Independent of Iris.
-- **2026-12-24 · Iris follow-up.** Same Astra Max iris_surge coder in feat/iris-overload-24 at f3e7cbe8 for denser orange branches and spark spray. Preserve silhouette, original drop controls and flash limit. Lead will check along the same 9 poses.
-- **2026-12-24 · Combined scene requested.** Keep both source presets and create a third with a transition from monochrome. Asked which two looks the artist meant. Hold the independent Iris change in its own worktree pending clarification.
 
 ## TAIL
+
+- **2026-12-24 · Iris follow-up.** Same Astra Max iris_surge coder in feat/iris-overload-24 at f3e7cbe8 for denser orange branches and spark spray. Preserve silhouette, original drop controls and flash limit. Lead will check along the same 9 poses.
+
+- **2026-12-24 · Combined scene requested.** Keep both source presets and create a third with a transition from monochrome. Asked which two looks the artist meant. Hold the independent Iris change in its own worktree pending clarification.
 
 - **2026-12-24 · Tesla and Iris updates delivered locally.** b8e53b6b, tags iris-surge-24 and atletika-cross-24. Integrated lint, types, 2,355 tests and build passed. Matched 9 Iris, 13 Tesla and 13 unchanged original frames. See scratchpad/atletika-cross-24/RUN.md §§3–6 for the three manual D recordings and collision retest. No push.
 
