@@ -2283,6 +2283,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/coils', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:underbridge', name: 'ПОД МОСТОМ', star: false,
+    layers: [{ gen: { ref: 'native/underbridge', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:slick', name: 'СЛИК', star: false,
     layers: [{ gen: { ref: 'native/slick', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
