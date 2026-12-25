@@ -22,6 +22,7 @@ import { slick } from '../scenes/slick'
 import { needle } from '../scenes/needle'
 import { reverseOrbit } from '../scenes/reverseOrbit'
 import { shiftCity } from '../scenes/shiftCity'
+import { inversion } from '../scenes/inversion'
 import { technoCube } from '../scenes/technoCube'
 import { echoSkin } from '../scenes/echoSkin'
 import { acidWeave } from '../scenes/acidWeave'
@@ -151,6 +152,7 @@ catalog.set(slick.id, slick)
 catalog.set(needle.id, needle)
 catalog.set(reverseOrbit.id, reverseOrbit)
 catalog.set(shiftCity.id, shiftCity)
+catalog.set(inversion.id, inversion)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
