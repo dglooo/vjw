@@ -76,6 +76,7 @@ import { shadow } from '../scenes/shadow'
 import { shortCircuit } from '../scenes/shortCircuit'
 import { toll } from '../scenes/toll'
 import { encounter } from '../scenes/encounter'
+import { coils } from '../scenes/coils'
 import { falseFlat } from '../scenes/falseFlat'
 import { subMoth } from '../scenes/subMoth'
 import { wireform, wireformOriginal } from '../scenes/wireform'
@@ -118,6 +119,7 @@ catalog.set(shadow.id, shadow)
 catalog.set(shortCircuit.id, shortCircuit)
 catalog.set(toll.id, toll)
 catalog.set(encounter.id, encounter)
+catalog.set(coils.id, coils)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(uppour.id, uppour)
