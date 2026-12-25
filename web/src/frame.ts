@@ -31,6 +31,8 @@ export interface FrameInput {
   maskDt?: number // layer delta before the live effects rate
   dropTarget?: string | null // undefined in ordinary mode, null without a live score start
   manualDrop?: ManualDrop
+  // A timed native flash must use the owning scene's budget on the unscaled stage clock.
+  flashBudget?: { readonly time: number; admit(): boolean }
   portrait?: 'photo' | 'phrase' // program draw of the stock SLIT II generator only
   portraitBars?: number // fractional bars since fragment entry
   portraitLook?: number // timed phrase yaw, -1…1

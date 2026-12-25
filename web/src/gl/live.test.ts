@@ -18,6 +18,8 @@ import type { NativeDef } from './scene'
 import type { Value } from '../fx/types'
 import { catalog } from '../fx/catalog'
 import { atletikaDj } from '../scenes/atletikaDj'
+import { ridgeline } from '../scenes/ridgeline'
+import { ridgeStorm } from '../scenes/ridgelineMotion'
 import { BUILTIN } from '../scenes/builtin'
 import { slitVisionII } from '../scenes/slitVision'
 
@@ -48,6 +50,47 @@ vi.mock('../fx/catalog', () => ({
 }))
 
 const b = (source: string): Binding => ({ source, amount: 1, attack: 0, release: 0, min: 0, max: 1 })
+
+test('Ridgeline ignores D and the analyser, admits by stage time and keeps tile onsets local', () => {
+  const doc = BUILTIN.find(d => d.id === 'builtin:ridgeline')!
+  const id = 'u:test-ridge'
+  const seen: number[] = []
+  const def: NativeDef = { ...ridgeline, create() {
+    const storm = ridgeStorm(() => 0)
+    return { draw(f,v) {
+      expect(f.manualDrop).toBeUndefined()
+      seen.push(storm(f.flashBudget,v,1).uReveal)
+    } }
+  } }
+  expect(def.flash).toEqual(['lightning'])
+  expect(Object.keys(doc.layers[0].gen.bind!).sort()).toEqual(['bass','hats','kick','sub'])
+  const copy = { ...doc, id, layers: [{ ...doc.layers[0], speed: .3 }] }
+  catalog.set(def.id,def)
+  docs.set(id,copy)
+  const stage = live(id), preview = tile(copy,8,8)
+  const previous = flashOnsets.splice(0,flashOnsets.length,22,22.3,22.55)
+  try {
+    for (let t = 20; t <= 30; t += .25) {
+      if (t === 21) manualDrop.press(id,t*1000)
+      manualDrop.frame(id,t,{ mute: [], sens: {} },t*1000)
+      const f = { time: t, dt: .25, onsets: [], audioNow: 11 - t } as unknown as FrameInput
+      const out = { attachments: [{}], width: 8, height: 8 } as unknown as Target
+      stage.render(f,{ kick: 1, bass: .94, sub: 1, hats: 1, drop: t === 22 ? 1 : 0 },out)
+      preview.render(f,{},out)
+      if (t <= 23.5) expect(seen.slice(-2)).toEqual([0,t >= 23 ? 1 : 0])
+      if (t === 23) expect(flashOnsets).toEqual([22,22.3,22.55])
+    }
+    expect(seen.slice(-2)).toEqual([1,1])
+    expect(flashOnsets).toEqual([30])
+  } finally {
+    manualDrop.cancel()
+    flashOnsets.splice(0,flashOnsets.length,...previous)
+    stage.dispose()
+    preview.dispose()
+    docs.delete(id)
+    catalog.delete(def.id)
+  }
+})
 
 test('P-CL1: an owner claims the OR of its bindings; a rebind claims the new bits and frees the old; dispose frees all (G7); a bound bool: h .1 on a points source, 0 else', () => {
   setPoints(true)
