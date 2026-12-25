@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import type { MusicFrame } from '../../scenes/musicTail'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { dancer, passage, track } from './motion'
+import { figure } from './figure'
 
 function cue(hz: number) {
   const motion = pelagiaMotion(), turn = passage()
@@ -91,4 +92,36 @@ test('both wrists meet their hands while the two index tips stay on axis and ank
   }
   expect(drift).toBeLessThan(1e-7)
   expect(edge).toBeLessThan(.97)
+})
+
+test('her profile clears the reaching arm and looks at his face in her own gravity', ()=>{
+  const woman=dancer(true), man=dancer(false)
+  const geometry=figure(true,false), { position, rig }=geometry.attributes
+  // Measure the actual forehead, nose and jaw, excluding windblown hair.
+  let nose=0, crown=Infinity, chin=-Infinity
+  for (let i=0;i<position.count;i++) {
+    if (rig.getX(i)!==2 || rig.getZ(i)!==0) continue
+    if (position.getX(i)>position.getX(nose)) nose=i
+    crown=Math.min(crown,position.getY(i))
+    chin=Math.max(chin,position.getY(i))
+  }
+  expect(chin-crown).toBeGreaterThan(38)
+  for (let i=0;i<=48;i++) {
+    const t=i*.28, reach=Math.min(1,(24-Math.abs(i-24))/9)
+    const p={ uClock:t,uOpen:reach,uWake:reach,uWave:t,uFlow:t*1.7,
+      uPressure:.96,uStrokes:new Float32Array([.04,2,2,2]),uFlutter:.84 }
+    man.update(p,reach,1.5)
+    woman.update(p,reach,1.5)
+    const head=woman.bones[2]
+    const noseTip=new Vector3().fromBufferAttribute(position,nose).applyMatrix4(head)
+    const arm=new Vector3(699,511,-2).applyMatrix4(woman.bones[3])
+    const jaw=new Vector3(position.getX(nose),chin,0).applyMatrix4(head)
+    expect(jaw.y).toBeLessThan(arm.y-5)
+    const eye=new Vector3(657,490,0).applyMatrix4(man.bones[2])
+    const target=new Vector3(1632-eye.x,940-eye.y,0).sub(noseTip).normalize()
+    const look=new Vector3(1,0,0).transformDirection(head)
+    expect(look.y).toBeLessThan(0)
+    expect(look.dot(target)).toBeGreaterThan(.992)
+  }
+  geometry.dispose()
 })
