@@ -2,8 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/mountain-25/RUN.md` — Three.js Хребет and Кольца. Manual D on two local tracks, geometry review, forest lighting, timing evidence and checks, 2026-12-25.
 - `scratchpad/ridgeline-25/RUN.md` — Three.js forest playback. Random masked portrait in За кромкой and head turns on manual D in Встречные, 2026-12-25.
-- `scratchpad/dark-forest-25/REFERENCES.md` — Ten Dark Forest concepts, original stills, prompts and proposed motion. Artist selected За кромкой and Встречные, 2026-12-25.
+- `scratchpad/woodwalk-25/REFERENCES.md` — Five original forest walk references 11–15, including the widescreen bridge, exact prompts and suggested transitions, 2026-12-25.
+- `scratchpad/dark-forest-25/REFERENCES.md` — Ten Dark Forest concepts. Artist selected За кромкой, Встречные, Хребет and Кольца, 2026-12-25.
 - `scratchpad/dark-live-24/RUN.md` — Чаща, Саван and Набат. Visual development and real-time playback at three manual cues, 2026-12-24.
 - `scratchpad/mantle-three-24/RUN.md` — Three.js lightning for the separate Мантия 3D preset and matched playback against Мантия, 2026-12-24.
 - `scratchpad/dark-refs-24/REFERENCES.md` — Original dark music concepts for visual selection, 2026-12-24.
