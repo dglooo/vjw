@@ -2,6 +2,9 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/crimson-forest-25/REFERENCES.md` — Current Встречные lighting direction, 19 Топь, 20 Дрезина, 21 Излом, 22 Изнанка and 23 Лес смотрит. Still files, prompts and cues, 2026-12-25.
+- `scratchpad/cubes-three-25/RUN.md` — Three.js Технокуб, Black Box · Red Shift 3D and ПОД МОСТОМ figure eights. Music checks, video sources, captures, gates and six swaps, 2026-12-25.
+- `scratchpad/red-forest-25/REFERENCES.md` — Superseded after artist review. Red bulbs 16–18. Use the atmospheric direction in crimson-forest-25 instead, 2026-12-25.
 - `scratchpad/woodwalk-live-25/RUN.md` — Forest scenes 12, 14, 14 with camera and 15. Dancer joint traces, manual drops, camera modes and scene switches, 2026-12-25.
 - `scratchpad/bison-rise-25/RUN.md` — Хребет revision. Resting under the forest, adjustable 1–12 s rise on D, measured movement on Fearless and return, 2026-12-25.
 - `scratchpad/mountain-25/RUN.md` — First Three.js Хребет and Кольца. Manual D on two local tracks, geometry review, forest lighting, timing evidence and checks, 2026-12-25.
