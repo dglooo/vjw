@@ -20,6 +20,35 @@ function pivot(matrix: typeof Matrix4.prototype, from: typeof neck, to: typeof n
   return matrix.setPosition(to.clone().sub(from.clone().applyMatrix4(matrix)))
 }
 
+// Follow the admitted gesture's direction. Only the animal's pose uses this clock.
+export function ascent() {
+  let last = NaN, sound = NaN, previous = 0, phase = 0, speed = 0, editing = false
+  return (time: number, audio: number, open: number, seconds: number, reveal: number) => {
+    const dt = time-last, delta = audio-sound
+    last = time
+    sound = audio
+    const scrub = reveal>0 && open===reveal
+    if (scrub || (editing && open===0)) {
+      phase = reveal
+      speed = 0
+    } else if (!Number.isFinite(dt) || dt<0 || dt>.5 || delta<0 || delta>.5) {
+      phase = speed = 0
+    } else {
+      const up = 1/seconds, down = 1/2.5
+      const target = open>0 && open>=previous ? up : -down
+      // Gait eases both endpoints. Brake through zero when reversing in mid-air.
+      if (phase===0 || phase===1) speed = target
+      const limit = dt*(up+down)/.18
+      const next = speed+Math.max(-limit,Math.min(limit,target-speed))
+      phase = Math.max(0,Math.min(1,phase+dt*(speed+next)*.5))
+      speed = next
+    }
+    previous = open
+    editing = scrub
+    return phase
+  }
+}
+
 export function gait(p: Pose, wind: number) {
   const { uClock: t, uOpen: open, uWake: wake, uPressure: bass, uFlow: flow } = p
   const hit = Math.min(...p.uStrokes)
@@ -27,9 +56,9 @@ export function gait(p: Pose, wind: number) {
   const stride = Math.sin(1.24*t+.17*flow)
   const chest = Math.sin(1.91*t) + 1.12*bass
   // The head moves first. Body mass follows the slower envelope even on a reversal.
-  const alert = smooth(Math.max(open,wake)/.84)
+  const alert = smooth(wake/.33)
   const plant = smooth((wake-.024)/.362)
-  const rise = smooth((wake-.085)/.90)
+  const rise = smooth(wake)
   const fold = 1-rise, strain = alert*fold, strength = .29+.71*rise
   const pitch = -.022-.176*fold + .046*plant*strain + .004*stride*strength
   const body = new Matrix4().makeRotationZ(pitch)

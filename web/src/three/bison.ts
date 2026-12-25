@@ -8,7 +8,7 @@ import type { Value } from '../fx/types'
 import { noiseBytes } from '../scenes/echo'
 import { MODEL_SPIKE } from '../scenes/model'
 import { fit, RENDER_LIST, three } from './host'
-import { type Pose, distance, gait } from './bison/gait'
+import { type Pose, ascent, distance, gait } from './bison/gait'
 import { wisent } from './bison/wisent'
 import { valley, valleyVertex } from './bison/valley'
 import { breath } from './bison/vapor'
@@ -58,7 +58,7 @@ export function bisonStage(gl: WebGL2RenderingContext, tile: boolean) {
   const material = (vertexShader: string, fragmentShader: string, transparent = false, defines = {}) =>
     new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader, uniforms, defines,
       transparent, side: DoubleSide, depthWrite: !transparent, forceSinglePass: true })
-  const mist = breath(tile)
+  const mist = breath(tile), progress = ascent()
   const powder = new BufferGeometry(), flakes = new BufferGeometry()
   powder.setDrawRange(0,tile ? 46 : 194)
   flakes.setDrawRange(0,tile ? 1400 : 19600)
@@ -108,9 +108,8 @@ export function bisonStage(gl: WebGL2RenderingContext, tile: boolean) {
       guard('upload', () => draw(16,16,{ uClock: 0, uOpen: 0, uWake: 0, uFlow: 0, uWave: 0,
         uPressure: 0, uFlutter: 0, uStrokes: new Float32Array(4).fill(2) },1,1,0))
     },
-    render(w: number, h: number, p: Pose, v: Readonly<Record<string, Value>>) {
-      // The editor's pose control can inspect a joint angle without waiting for the live lag.
-      const pose = +v.reveal>0 && p.uOpen===+v.reveal ? { ...p, uWake: p.uOpen } : p
+    render(w: number, h: number, p: Pose, v: Readonly<Record<string, Value>>, time: number, audio: number) {
+      const pose = { ...p, uWake: progress(time,audio,p.uOpen,+v.riseSeconds,+v.reveal) }
       return guard('render',() => draw(w,h,pose,+v.orbit,+v.stroke,+v.snare),
         target.width===w && target.height===h ? state : undefined)
     },

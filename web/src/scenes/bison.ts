@@ -24,6 +24,7 @@ export const bison: NativeDef = {
     { name: 'rate', label: 'Скорость', type: 'float', min: .35, max: 2, default: 1 },
     { name: 'stroke', label: 'Ветер и снег', type: 'float', min: 0, max: 1.5, default: 1 },
     { name: 'reveal', label: 'Подъём', type: 'float', min: 0, max: 1, default: 0, bindable: false },
+    { name: 'riseSeconds', label: 'Время подъёма, с', type: 'float', min: 1, max: 12, default: 4, bindable: false },
     { name: 'orbit', label: 'Ход камеры', type: 'float', min: 0, max: 1.6, default: 1, bindable: false },
     { ...weakHold, label: 'Слабых долей до возврата', bindable: false },
     ...Object.keys(tensionBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
@@ -49,8 +50,9 @@ export const bison: NativeDef = {
           stage = (!size && prepared) || rig.bisonStage(gl, !!size)
           if (!size) prepared = undefined
         }
-        const pose = motion(f.layerTime ?? f.time, f.sync.bpm, frameMusic(f, s), v)
-        const src = stage.render(f.width, f.height, pose, v)
+        const time = f.layerTime ?? f.time, music = frameMusic(f,s)
+        const pose = motion(time, f.sync.bpm, music, v)
+        const src = stage.render(f.width, f.height, pose, v, time, music.now)
         const keep = glState(gl, size || bloom ? state : undefined)
         try {
           gl.bindVertexArray(null)
