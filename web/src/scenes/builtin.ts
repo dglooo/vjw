@@ -23,6 +23,7 @@ import { mantisBind } from './mantisMotion'
 import { silkWebBind } from './silkWebMotion'
 import { wildBind } from './wildformData'
 import { rootsBind } from './rootsMotion'
+import { ridgeBind } from './ridgelineMotion'
 import { tensionBind } from './tensionMotion'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
 
@@ -2344,6 +2345,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:thicket', name: 'ЧАЩА', star: false,
     layers: [{ gen: { ref: 'native/thicket', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:ridgeline', name: 'ЗА КРОМКОЙ', star: false,
+    layers: [{ gen: { ref: 'native/ridgeline', bind: ridgeBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:filings', name: 'ОПИЛКИ', star: false,

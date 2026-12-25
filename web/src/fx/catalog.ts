@@ -53,6 +53,7 @@ import { pelagia } from '../scenes/pelagia'
 import { pelagiaThree } from '../scenes/pelagiaThree'
 import { loom } from '../scenes/loom'
 import { thicket } from '../scenes/thicket'
+import { ridgeline } from '../scenes/ridgeline'
 import { filings } from '../scenes/filings'
 import { serpent } from '../scenes/serpent'
 import { shatter } from '../scenes/shatter'
@@ -109,6 +110,7 @@ catalog.set(pelagia.id, pelagia)
 catalog.set(pelagiaThree.id, pelagiaThree)
 catalog.set(loom.id, loom)
 catalog.set(thicket.id, thicket)
+catalog.set(ridgeline.id, ridgeline)
 catalog.set(filings.id, filings)
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)

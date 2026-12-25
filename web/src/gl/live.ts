@@ -45,7 +45,7 @@ import { audioTex, copy, draw, engineFrame, fullscreenProgram, gl, holdToy, prog
 import { finish } from './finish'
 import { drawGeo } from './geo'
 import { newest } from './newest'
-import { boundStep, limitFade, toyStep, type Chain, type FlashState } from './post'
+import { admitOnset, boundStep, limitFade, toyStep, type Chain, type FlashState } from './post'
 import { straight, type Native, type NativeDef } from './scene'
 import { orbitVP } from './view'
 
@@ -563,6 +563,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     for (const x of bound) if (x.u === u && x.name === input) x.rest = rest(v, x.i) // a bound input's slider: its value with the analysis off
   }
   const onsets = own ? [] : flashOnsets // a tile never spends the preview's flash budget
+  const flashBudget = { time: 0, admit: (): boolean => admitOnset(onsets, flashBudget.time) }
   const held: Held = { n: 0 } // Live.limited
   // A post scene (doc.post, GPU engine 2.4): `post` its built native/finish (null: none, or it failed: the scene draws as
   // before), `sl` its scene limiter (made at its first frame; a tile has none), `hdrOwn` a tile's composite target, `pf`
@@ -804,6 +805,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.layerTime = l.layerTime
       fl.fxRate = own ? 1 : motion.rate
       fl.manualDrop = hands.get(n.u)
+      flashBudget.time = f.time
+      fl.flashBudget = flashBudget
       fl.dropTarget = fl.manualDrop?.action === 'start' ? id : drawTarget
       fl.width = dst.width
       fl.height = dst.height
