@@ -20,6 +20,9 @@ void main() {
     p += mix(pull,hair,rig.z)*fold*gust;
   }
   vPaint=vec3(vec2(816.,470.)+uBank*(position.xy-vec2(816.,470.)),rig.z);
+  // The study painted her face on the other side of the sleeve.
+  if (uBank<0. && rig.x>1. && rig.x<=2.)
+    vPaint.xy=vec2(934.,386.)+vec2(-1.,1.)*(position.xy-vec2(681.,478.));
   p.xy=(p.xy-vec2(816.,470.))*vec2(uBank,-uBank)*(1.-p.z/1900.);
   vPoint=p;
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);

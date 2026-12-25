@@ -64,7 +64,7 @@ function pivot(m: InstanceType<typeof Matrix4>, a: Point, b: Point) {
 export function dancer(inverted: boolean) {
   const bones = Array.from({length:11},()=>new Matrix4())
   const hips = inverted ? point(623,622) : point(611,637)
-  const neck = inverted ? point(678,548) : point(642,523)
+  const neck = inverted ? point(675,496) : point(642,523)
   const shoulder = inverted ? point(674,537) : point(654,541)
   const wrist = inverted ? point(781,478) : point(775,491)
   const tip = point(816,470)
@@ -112,8 +112,12 @@ export function dancer(inverted: boolean) {
     const lean = -.117*rest+.019*sway+.014*load
     pivot(bones[1].makeRotationZ(lean),hips,hip)
     const hinge = neck.clone().applyMatrix4(bones[1])
-    const look = .041*sin(1.47*t+phase)+.031*breath+(inverted ? .031 : .114)*rest
-    pivot(bones[2].makeRotationZ(look+lean),neck,hinge)
+    // His eyes are near (979,440) in her bank. Counter the torso lean so
+    // her gaze stays on him as the camera circles their fingertips.
+    const look = inverted
+      ? Math.atan2(440-(hinge.y-19),979-hinge.x)+.023*breath
+      : .041*sin(1.47*t+phase)+.031*breath+.114*rest+lean
+    pivot(bones[2].makeRotationZ(look),neck,hinge)
     const hold = point(816-rest*(34+5*sway),470+rest*(10+7*breath))
     const joint = shoulder.clone().applyMatrix4(bones[1])
     const aim = Math.atan2(hold.y-joint.y,hold.x-joint.x)
