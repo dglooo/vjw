@@ -2,7 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `scratchpad/crimson-live-25/RUN.md` — Crimson forest 19, 21, 23, 22. Source cues, manual drop and return, Chrome playback, scene switching and wide frames, 2026-12-25–26.
+- `scratchpad/crimson-live-25/RUN.md` — Crimson forest 19, 21, 23, 22. Source cues, manual drop and return, Chrome playback, scene switching, wide frames and the ИЗНАНКА head correction (§8), 2026-12-25–26.
 - `scratchpad/crimson-forest-25/REFERENCES.md` — Current Встречные lighting direction, 19 Топь, 20 Дрезина, 21 Излом, 22 Изнанка and 23 Лес смотрит. Still files, prompts and cues, 2026-12-25.
 - `scratchpad/cubes-three-25/RUN.md` — Three.js Технокуб, Black Box · Red Shift 3D and ПОД МОСТОМ figure eights. Music checks, video sources, captures, gates and six swaps, 2026-12-25.
 - `scratchpad/red-forest-25/REFERENCES.md` — Superseded after artist review. Red bulbs 16–18. Use the atmospheric direction in crimson-forest-25 instead, 2026-12-25.
