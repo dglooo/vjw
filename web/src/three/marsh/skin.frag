@@ -1,6 +1,6 @@
 precision highp float;
 uniform sampler2D uPlate, uNoise;
-uniform float uClock, uFlow, uRunoff, uRain, uFlutter;
+uniform float uClock, uFlow, uRunoff, uRain, uFlutter, uWide;
 in vec3 vPoint;
 in vec2 vFilm;
 out vec4 frag;
@@ -36,7 +36,9 @@ void main() {
     if (vPoint.y < -1.8) discard;
     vec2 p = vFilm;
     float back = max(0.,p.x-1671.);
-    vec2 src = vec2(p.x-2.*back,min(p.y-.43*back,539.));
+    // On wide screens carry the strands over the crown along their tangent.
+    float slope = .176+.00052*back+1.16*smoothstep(85.,440.,p.y);
+    vec2 src = vec2(p.x-(2.-uWide)*back,min(p.y-mix(.43,slope,uWide)*back,539.));
     vec3 c = texture(uPlate,src/vec2(1672.,941.)).rgb;
     float fade = 1.-smoothstep(1460.,1780.,p.x);
     float wet = min(1.,.66*uRain+.81*uRunoff);

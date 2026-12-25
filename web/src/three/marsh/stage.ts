@@ -42,7 +42,7 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
 
   const uMirror = { value: 1 }, uRes = { value: [16,16] }
   const uStrokes = { value: new Float32Array(4).fill(2) }
-  const floats = ['uClock','uFlow','uFlutter','uPressure','uStroke','uRain','uFog','uSnare','uRunoff']
+  const floats = ['uClock','uFlow','uFlutter','uPressure','uStroke','uRain','uFog','uSnare','uRunoff','uWide']
   const levels = Object.fromEntries(floats.map(k => [k,{ value: 0 }]))
   const uniforms = {
     ...levels, uRes, uStrokes, uMirror,
@@ -106,6 +106,7 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
       const inputs = {
         uClock, uFlow, uFlutter, uPressure, uStroke: +v.stroke, uRain: +v.rain, uFog: +v.fog, uSnare: +v.snare,
         uRunoff: p.uOpen*(.19+.88*Math.sin(Math.PI*phase)),
+        uWide: Math.min(1,Math.max(0,5*w/h-9)),
       }
       for (const [name,x] of Object.entries(inputs)) levels[name].value = x
 
