@@ -1,8 +1,11 @@
 precision highp float;
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
 uniform float uClock, uFlow, uPressure, uWake, uFlutter, uStroke, uMirror;
+uniform float uDance;
+uniform mat4 uBones[15];
+uniform vec4 uDrape;
 in vec3 position, normal;
-in float part;
+in vec2 section;
 out vec3 vP, vN, vLocal;
 flat out float vPart, vCentre;
 
@@ -10,8 +13,29 @@ mat2 tilt(float a) {
   return mat2(cos(a),sin(a),-sin(a),cos(a));
 }
 
+mat4 joint(int a, int b, float t) {
+  return uBones[a]*(1.-t)+uBones[b]*t;
+}
+
+mat4 skin(float part) {
+  float y = position.y;
+  int upper = section.y<0. ? 3 : 9;
+  if (part == 0.) {
+    if (y<.24) return joint(upper+5,upper+4,smoothstep(.08,.217,y));
+    return joint(upper+4,upper+3,smoothstep(.393,.585,y));
+  }
+  if (part == 1.) return joint(0,1,smoothstep(.87,1.24,y));
+  if (part == 2. || part == 3.) {
+    if (y<.91) return joint(upper+2,upper+1,smoothstep(.684,.814,y));
+    if (y<1.25) return joint(upper+1,upper,smoothstep(1.032,1.183,y));
+    return joint(upper,1,smoothstep(1.398,1.53,y));
+  }
+  return joint(1,2,smoothstep(1.46,1.565,y));
+}
+
 void main() {
   vec3 p = position, n = normal;
+  float part = section.x;
   float bank = 1.-uMirror;
   float seed = modelMatrix[3].x*.019;
   float wind = sin(1.47*uFlow+seed);
@@ -55,6 +79,20 @@ void main() {
   n.yz = bend*n.yz;
   p.y += upright*(.008*breath-.009*weight);
   p.x += upright*(.012*wind+bank*(.038+.019*sin(.81*uClock)));
+  if (uDance>0.) {
+    mat4 bone = skin(part);
+    p = (bone*vec4(mix(p,position,uDance),1.)).xyz;
+    n = mat3(bone)*mix(n,normal,uDance);
+    if (part == 1.) {
+      // The skirt lags the turn and folds over the leading knee.
+      float skirt = uDance*(1.-smoothstep(.52,.91,position.y));
+      vec2 knee = mix(uDrape.xy,uDrape.zw,smoothstep(-.17,.17,position.x));
+      float front = smoothstep(-.186,.101,position.z);
+      p.x = mix(p.x,knee.x+.65*position.x+.024*wind,skirt);
+      p.z += skirt*front*(knee.y+.105);
+      p.y += skirt*(.02*wind+.28*front*knee.y);
+    }
+  }
   vCentre = float(modelMatrix[3].x > 0. && modelMatrix[3].x < 150.);
   vP = (modelMatrix*vec4(p,1.)).xyz;
   vLocal = position;

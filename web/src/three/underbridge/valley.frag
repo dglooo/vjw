@@ -1,6 +1,8 @@
 uniform vec2 uRes;
 uniform sampler2D uPlate, uNoise, uReflection;
 uniform float uFog, uSnare, uFlutter;
+uniform float uShelf;
+uniform vec4 uSoles[2];
 in vec3 vPoint;
 in float vWater;
 out vec4 frag;
@@ -89,11 +91,35 @@ vec3 stream(vec2 p) {
   return c;
 }
 
+// A submerged lip of the mossy bank. Each step shades the contact patch
+// and sends a short ripple through the shallows around the planted sole.
+vec3 footing(vec3 water) {
+  vec2 q = vPoint.xz-vec2(-173.,-563.);
+  vec2 grain = texture(uNoise,q*.00061).rg;
+  float d = length(q/vec2(69.,45.))+.225*(grain.r-.47)+.127*(grain.g-.5);
+  vec3 rock = textureLod(uPlate,(vec2(1383.,786.)+q*vec2(-1.54,1.18))/film,.29).rgb;
+  float ledge = 1.-smoothstep(.83,1.08,d);
+  vec3 c = mix(water,rock*.84+vec3(.004,.012,.018),.86*ledge);
+  c += frost*.104*grain.g*bell((d-.989)/.031);
+  for (int i=0;i<2;i++) {
+    vec4 boot = uSoles[i];
+    vec2 delta = vPoint.xz-boot.xy;
+    float shade = length((delta-vec2(-2.,3.))/vec2(13.,19.));
+    c *= 1.-(.33+.61*boot.z)*bell(shade);
+    float wave = length(delta)+grain.r-12.-boot.w*36.;
+    float crest = ring(wave,1.14,8.1).z;
+    float life = smoothstep(0.,.11,boot.w)*(1.-smoothstep(.3,1.23,boot.w));
+    c += frost*crest*life*boot.z*(.13+.17*grain.g)*(1.-.76*ledge);
+  }
+  return mix(water,c,uShelf*vWater);
+}
+
 void main() {
   vec2 p = film*.5 + vec2(vPoint.x,-vPoint.y)*(-1190./vPoint.z);
   vec3 c = bank(p);
   float x = p.x, y = p.y;
   if (vWater > .0) c = mix(c,stream(p),vWater);
+  if (uShelf>0. && vWater>0. && x<734. && y>652. && y<847.) c = footing(c);
   float lamp = bell((x-638.)/36.)*bell((y-454.)/31.);
   c += gold*lamp*flame()*.125;
 

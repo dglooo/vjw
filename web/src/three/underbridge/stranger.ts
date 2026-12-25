@@ -10,11 +10,11 @@ export function stranger(tile: boolean) {
   const point: number[] = [], part: number[] = [], index: number[] = []
   const { sin, cos, abs } = Math
   function ring(kind: number, n: number, join: number,
-    sample: (a: number) => number[]) {
-    const k = part.length
+    sample: (a: number) => number[], side = 0) {
+    const k = part.length/2
     for (let j = 0; j < n; j++) {
       point.push(...sample(2*Math.PI*j/n))
-      part.push(kind)
+      part.push(kind,side)
       if (!join) continue
       const u = k+j, v = k+(j+1)%n
       index.push(u-n,v-n,u,u,v-n,v)
@@ -33,7 +33,7 @@ export function stranger(tile: boolean) {
         const hem = kind === 1 ? (1-ease(.32,.61,h))*(.036*sin(2*a)+.016*sin(7*a)+.018*crease+.054*cos(a)) : 0
         const cuff = kind === 2 ? (1-ease(.77,.93,h))*(.027*cos(a)-.042*side*sin(a)+.012*crease) : 0
         return [side*x + w*k*sin(a),h+hem+cuff,z+r*k*cos(a)]
-      })
+      },side)
     }
   }
 
@@ -106,7 +106,7 @@ export function stranger(tile: boolean) {
   ])
   const geometry = new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(point,3))
-  geometry.setAttribute('part',new Float32BufferAttribute(part,1))
+  geometry.setAttribute('section',new Float32BufferAttribute(part,2))
   geometry.setIndex(index)
   geometry.computeVertexNormals()
   return geometry
@@ -126,12 +126,12 @@ export function mirrored(material: InstanceType<typeof Mesh>['material'], geomet
   })
 }
 
-export function rise(body: Body, t: number, wake: number) {
+export function rise(body: Body, t: number, wake: number, dance = 0) {
   const climb = ease(.12,.965,wake), approach = ease(.47,1,wake)
-  const x = -185+32*approach+2.3*Math.sin(.71*t)
-  const z = -712+145*approach + 6*Math.sin(.961*t)
+  const x = -185+32*approach+(1-dance)*2.3*Math.sin(.71*t)
+  const z = -712+145*approach + (1-dance)*6*Math.sin(.961*t)
   body.position.set(x,-462+338*climb,z)
   body.scale.setScalar(127)
-  body.rotation.y = Math.atan2(-x,-z) - .46*(1-approach) + .038*Math.sin(.88*t)
+  body.rotation.y = Math.atan2(-x,-z) - .46*(1-approach) + (1-dance)*.038*Math.sin(.88*t)
   body.frustumCulled = false
 }

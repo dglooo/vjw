@@ -23,6 +23,7 @@ export const underbridge: NativeDef = {
     { name: 'rate', label: 'Скорость', type: 'float', min: .35, max: 2, default: 1 },
     { name: 'stroke', label: 'Сила волн', type: 'float', min: 0, max: 1.5, default: 1 },
     { name: 'reveal', label: 'Фигура на берегу', type: 'float', min: 0, max: 1, default: 0, bindable: false },
+    { name: 'dance', label: 'Танец', type: 'float', min: 0, max: 1, default: 1, bindable: false },
     { name: 'orbit', label: 'Ход камеры', type: 'float', min: 0, max: 1.6, default: 1, bindable: false },
     { name: 'fog', label: 'Туман', type: 'float', min: 0, max: 1.6, default: 1, bindable: false },
     { ...weakHold, label: 'Слабых долей до возврата', bindable: false },
@@ -48,8 +49,9 @@ export const underbridge: NativeDef = {
           rig = (!size && prepared) || stage(gl, !!size)
           if (!size) prepared = undefined
         }
-        const pose = motion(f.layerTime ?? f.time, f.sync.bpm, frameMusic(f, s), v)
-        const uImage = rig.render(f.width, f.height, pose, v)
+        const music = frameMusic(f, s)
+        const pose = motion(f.layerTime ?? f.time, f.sync.bpm, music, v)
+        const uImage = rig.render(f.width, f.height, pose, v, f.sync, music)
         const keep = glState(gl, state)
         try {
           gl.bindVertexArray(null)
