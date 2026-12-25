@@ -2275,6 +2275,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/toll', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:encounter', name: 'ВСТРЕЧНЫЕ', star: false,
+    layers: [{ gen: { ref: 'native/encounter', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:slick', name: 'СЛИК', star: false,
     layers: [{ gen: { ref: 'native/slick', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
