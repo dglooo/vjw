@@ -16,6 +16,7 @@ import { farSide } from '../scenes/farSide'
 import { splitFlap } from '../scenes/splitFlap'
 import { blackBoxLive } from '../scenes/blackBoxLive'
 import { blackBox, blackBoxTesseract } from '../scenes/blackBox'
+import { blackBoxRedThree } from '../scenes/blackBoxRedThree'
 import { slick } from '../scenes/slick'
 import { needle } from '../scenes/needle'
 import { reverseOrbit } from '../scenes/reverseOrbit'
@@ -137,6 +138,7 @@ catalog.set(farSide.id, farSide)
 catalog.set(atletikaDj.id, atletikaDj)
 catalog.set(splitFlap.id, splitFlap)
 catalog.set(blackBoxLive.id, blackBoxLive)
+catalog.set(blackBoxRedThree.id, blackBoxRedThree)
 catalog.set(blackBoxTesseract.id, blackBoxTesseract)
 catalog.set(blackBox.id, blackBox)
 catalog.set(slick.id, slick)
