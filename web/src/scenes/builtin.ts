@@ -2363,6 +2363,14 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/bison', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:canopy', name: 'ВЫШЕ КРОН', star: false,
+    layers: [{ gen: { ref: 'native/canopy', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:canopy-cam', name: 'ВЫШЕ КРОН · КАМЕРА', star: false,
+    layers: [{ gen: { ref: 'native/canopy-cam', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:filings', name: 'ОПИЛКИ', star: false,
     layers: [{ gen: { ref: 'native/filings', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
