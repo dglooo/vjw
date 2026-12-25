@@ -2355,6 +2355,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/ridgeline', bind: ridgeBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:bison', name: 'ХРЕБЕТ', star: false,
+    layers: [{ gen: { ref: 'native/bison', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:filings', name: 'ОПИЛКИ', star: false,
     layers: [{ gen: { ref: 'native/filings', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
