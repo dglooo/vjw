@@ -14,7 +14,7 @@ const ids = (cat: Cat, text = '') => pickList(catalog.values(), cat, text).map((
 test('every generator of the catalog sits in exactly one category, no filter or transition in any', () => {
   const seen = cats.flatMap((c) => ids(c))
   for (const d of catalog.values()) expect(seen.filter((id) => id === d.id), d.id).toHaveLength(d.kind === 'generator' ? 1 : 0)
-  expect(ids('camera')).toEqual(['native/alter-ego', 'native/black-box', 'native/black-box-live', 'native/black-box-tesseract', 'native/camera', 'native/dead-signal', 'native/echo-skin', 'native/face-cuts', 'native/iris-core', 'native/outline', 'native/shadow', 'native/short-circuit', 'native/slit-vision', 'native/the-choir', 'native/atletika-dj', 'native/canopy-cam', 'native/ridgeline', 'native/membrane', 'native/unzip', 'native/wall-of-eyes', 'native/stereo-lenses', 'native/split-flap', 'native/black-gravity'])
+  expect(ids('camera')).toEqual(['native/alter-ego', 'native/black-box', 'native/black-box-live', 'native/black-box-red-shift-three', 'native/black-box-tesseract', 'native/camera', 'native/dead-signal', 'native/echo-skin', 'native/face-cuts', 'native/iris-core', 'native/outline', 'native/shadow', 'native/short-circuit', 'native/slit-vision', 'native/the-choir', 'native/atletika-dj', 'native/canopy-cam', 'native/ridgeline', 'native/membrane', 'native/unzip', 'native/wall-of-eyes', 'native/stereo-lenses', 'native/split-flap', 'native/black-gravity'])
   expect([ids('text'), ids('frame'), ids('video')]).toEqual([['native/negative-type', 'native/primitiv-type', 'native/text'], ['native/frame'], ['native/video']])
   expect(ids('background').length).toBeGreaterThan(150) // MilkDrop, ours, vs2, vs3
 })
