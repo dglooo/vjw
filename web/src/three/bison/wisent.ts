@@ -114,20 +114,14 @@ export function wisent(tile: boolean) {
   fringe(1,[[1092,477],[1119,527],[1164,549],[1199,528],[1225,470]],63,34)
   fringe(4,[[851,556],[874,608],[925,627],[971,617],[997,654],[1021,692]],252,26)
 
-  // Intersect the actual girth of the ridge at each pine's root.
-  for (const [x,top,h] of pines) {
-    const i = trunk.findIndex(r => r[0]>=x)
-    const l = trunk[i-1], r = trunk[i]
-    const [,lo,hi,z,d] = l.map((v,k) => v+(r[k]-v)*(x-l[0])/(r[0]-l[0]))
-    const y = top+h
-    const anchor = z+d*Math.sqrt(Math.max(0,1-((2*y-lo-hi)/(hi-lo))**2))-8
+  function spruce(x: number, y: number, h: number, anchor: number, part: number) {
     const twig = (dx: number, dy: number, dz: number, light: number) =>
-      point(x+dx,y-dy,anchor+dz,5,(dy/h)**2,light)
+      point(x+dx,y-dy,anchor+dz,part,(dy/h)**2,light)
     const root = twig(-.018*h,-.06*h,0,.27)
     twig(.018*h,-.06*h,0,.18)
     twig(0,h,0,.82)
     faces.push(root,root+1,root+2)
-    const count = tile ? 24 : 71
+    const count = tile ? 24 : part===6 ? 46 : 71
     for (let j = 0; j < count; j++) {
       const a = j*2.399+rand()*.37, c = Math.cos(a), s = Math.sin(a)
       const t = (j+rand())/count, u = h*(1-.86*t)
@@ -152,6 +146,22 @@ export function wisent(tile: boolean) {
         faces.push(tip,tip+1,tip+2)
       }
     }
+  }
+  // Intersect the actual girth of the ridge at each pine's root.
+  for (const [x,top,h] of pines) {
+    const i = trunk.findIndex(r => r[0]>=x)
+    const l = trunk[i-1], r = trunk[i]
+    const [,lo,hi,z,d] = l.map((v,k) => v+(r[k]-v)*(x-l[0])/(r[0]-l[0]))
+    const y = top+h
+    const anchor = z+d*Math.sqrt(Math.max(0,1-((2*y-lo-hi)/(hi-lo))**2))-8
+    spruce(x,y,h,anchor,5)
+  }
+  // A separate stand on the valley floor breaks the sleeping silhouette.
+  for (let i=0; i<42; i++) {
+    const x = 514+24*(i+rand())
+    const offset = (x-1230)/104
+    const cluster = Math.exp(-offset*offset)
+    spruce(x,742+22*rand(),42+48*rand()+cluster*(76+49*rand()),376+40*rand(),6)
   }
   const g = new BufferGeometry()
   g.setAttribute('position',new Float32BufferAttribute(pos,3))

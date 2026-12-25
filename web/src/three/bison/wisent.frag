@@ -1,7 +1,7 @@
 precision highp float;
 uniform vec3 cameraPosition;
 uniform sampler2D uArt;
-uniform float uClock,uFlow,uOpen,uFlutter,uBlast;
+uniform float uClock,uFlow,uOpen,uFlutter,uBlast,uRise,uAlert;
 in vec3 vP,vN,vRig;
 in vec2 vUv;
 out vec4 frag;
@@ -23,6 +23,12 @@ void main() {
         float shine = max(0.,dot(n,normalize(vec3(.52,.76,.33))));
         float snow = smoothstep(.38,.94,dew)*(.33+.67*shine);
         float glint = sin(vP.x*.168+uFlow)*uFlutter;
+        if (part>5.5) {
+            vec3 pine = ice*(.048+.039*dew+snow*(.19+.06*glint));
+            float haze = .16+.22*uRise+.26*smoothstep(560.,721.,y);
+            frag = vec4(mix(pine,vec3(.237,.286,.332),haze),1.);
+            return;
+        }
         vec3 needle = ice*(.054+.052*dew+snow*(.48+.16*glint));
         needle += .14*sun*snow*smoothstep(716.,910.,x);
         needle = mix(needle,min(coat(vUv),vec3(.39)),.22+.26*(1.-vRig.y));
@@ -46,7 +52,7 @@ void main() {
         float cheek = smoothstep(443.,485.,y);
         if (cheek>.5 && c.r>.31 && c.r>1.14*c.b && y>493.) discard;
         vec2 eyelid = (q-vec2(1200.,320.))/vec2(11.,7.);
-        float lid = smoothstep(.989,1.,cos(1.11*uClock+sin(.64*uClock)));
+        float lid = max(1.-uAlert,smoothstep(.989,1.,cos(1.11*uClock+sin(.64*uClock))));
         float aperture = 1.-smoothstep(.5,1.13,length(eyelid));
         c *= 1.-.82*aperture*lid;
         vec2 fleck = eyelid*vec2(7.,5.)-vec2(.45,-.86);
@@ -65,6 +71,10 @@ void main() {
         c = min(c,vec3(.16));
         vec3 light = part<2. ? vec3(.235,.178,.143) : vec3(.162,.181,.214);
         c = mix(c,light,.68*vRig.z);
+    }
+    if (part>3.5) {
+        float snow = smoothstep(.75,.99,vRig.y)*smoothstep(470.,575.,y);
+        c = mix(c,min(c,vec3(.32,.361,.41)),snow*(1.-.66*uRise));
     }
     float edge = 1.-clamp(dot(n,eye),0.,1.);
     vec3 light = normalize(vec3(.66,.66,-.37));
@@ -87,9 +97,17 @@ void main() {
         c = mix(c,coat(q),join*.82);
         float throat = smoothstep(902.,984.,x);
         veil = smoothstep(.828+.107*throat,1.,vRig.y)*(1.-join);
+        // Wind-scoured snow merges the silver lip into the moving cloud bank.
+        float wisp = .48+.17*sin(.139*x+1.6*uFlow)+.11*sin(.34*x-.87*uFlow);
+        veil += wisp*smoothstep(.964,.999,-vRig.y);
     }
     if (part>3.5 && x<993.) veil = smoothstep(.69,.99,-vRig.y)*smoothstep(515.,604.,y);
     if (vRig.z>0.) veil = vRig.z*.46+(part<.5 ? .32 : 0.);
     if (veil>.99) discard;
+    if (part>.5 && part<2.5) {
+        float level = 470.5-vP.y/(1.-vP.z/2600.);
+        float haze = (1.-uAlert)*smoothstep(376.,590.,level);
+        c = mix(c,vec3(.104,.135,.158),.8*haze);
+    }
     frag = vec4(c,1.-veil);
 }

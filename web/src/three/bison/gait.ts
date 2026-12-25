@@ -1,4 +1,5 @@
 import { Matrix4, Vector3 } from 'three'
+import { smooth } from '../../scenes/flight'
 import type { pelagiaMotion } from '../../scenes/pelagiaMotion'
 
 export type Pose = ReturnType<ReturnType<typeof pelagiaMotion>>
@@ -25,28 +26,38 @@ export function gait(p: Pose, wind: number) {
   const kick = Math.exp(-6.4*hit)*Math.sin(.26+13*hit)
   const stride = Math.sin(1.24*t+.17*flow)
   const chest = Math.sin(1.91*t) + 1.12*bass
-  const lift = Math.sin(open*Math.PI)
-  const load = open * (1-wake)
-  const body = new Matrix4().makeRotationZ(-.022*open + .004*stride)
-    .setPosition(43*open + 8*stride + 3*bass,
-      -30*open + 12*lift - 5*kick + 4.7*chest, 12*wake + 4*chest)
-  const nod = .043*lift - .14*wake - .053*load + .026*Math.sin(1.46*t) - .025*kick + .013*chest
-  const look = .032*Math.sin(.74*t) - .096*open
+  // The head moves first. Body mass follows the slower envelope even on a reversal.
+  const alert = smooth(Math.max(open,wake)/.84)
+  const plant = smooth((wake-.024)/.362)
+  const rise = smooth((wake-.085)/.90)
+  const fold = 1-rise, strain = alert*fold, strength = .29+.71*rise
+  const pitch = -.022-.176*fold + .046*plant*strain + .004*stride*strength
+  const body = new Matrix4().makeRotationZ(pitch)
+    .setPosition(43-92*fold+20*strain+strength*(8*stride+3*bass),
+      -30-199*fold-8*strain+7*Math.sin(Math.PI*rise)+strength*(4.7*chest-5*kick),
+      12-19*fold+4*chest)
+  const nod = -.47+.33*alert+.205*strain+strength*(.026*Math.sin(1.46*t)-.025*kick+.013*chest)
+  const look = .032*strength*Math.sin(.74*t)-.048*(1+alert)
+  const hinge = neck.clone().applyMatrix4(body)
+  hinge.x -= 26*(1-alert)
+  hinge.y += 32*(1-alert)
   const head = pivot(new Matrix4().makeRotationY(look).multiply(new Matrix4().makeRotationZ(nod)),
-    neck,neck.clone().applyMatrix4(body))
+    neck,hinge)
   const muzzle = nostril.clone().applyMatrix4(head)
 
-  // Inverse kinematics keeps the fetlock planted even while the rib cage sinks.
+  // The forefoot unfolds from under the chest before it bears the climbing mass.
   const joint = elbow.clone().applyMatrix4(body)
+  joint.x += 19*fold
+  joint.y += 64*fold
   const goal = foot.clone()
-  goal.x += 15*open + 20*lift + (1-open)*6*stride
-  goal.y += -38*open + 55*lift + (1-open)*(8*stride - 3*kick)
+  goal.x += 15-229*(1-plant)
+  goal.y += -38+19*Math.sin(Math.PI*plant)
   const d = Math.min(a+b,Math.hypot(goal.x-joint.x,goal.y-joint.y))
   const bend = Math.acos(Math.min(1,(a*a+d*d-b*b)/(2*a*d)))
   const upper = pivot(new Matrix4().makeRotationZ(angle(joint,goal)+bend-first),elbow,joint)
   const wrist = knee.clone().applyMatrix4(upper)
   const lower = pivot(new Matrix4().makeRotationZ(angle(wrist,goal)-second),knee,wrist)
   const hoof = foot.clone().applyMatrix4(lower)
-  const blast = wind*(.25 + .37*bass + .34*kick + .89*wake + 1.62*load)
-  return { body, head, upper, lower, muzzle, hoof, blast }
+  const blast = wind*(.25+.37*bass+.34*kick+.89*rise+2.1*Math.max(0,open-wake)+.45*strain)
+  return { body, head, upper, lower, muzzle, hoof, blast, alert, rise }
 }

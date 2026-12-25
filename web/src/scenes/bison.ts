@@ -23,7 +23,7 @@ export const bison: NativeDef = {
   inputs: [
     { name: 'rate', label: 'Скорость', type: 'float', min: .35, max: 2, default: 1 },
     { name: 'stroke', label: 'Ветер и снег', type: 'float', min: 0, max: 1.5, default: 1 },
-    { name: 'reveal', label: 'Шаг и выдох', type: 'float', min: 0, max: 1, default: 0, bindable: false },
+    { name: 'reveal', label: 'Подъём', type: 'float', min: 0, max: 1, default: 0, bindable: false },
     { name: 'orbit', label: 'Ход камеры', type: 'float', min: 0, max: 1.6, default: 1, bindable: false },
     { ...weakHold, label: 'Слабых долей до возврата', bindable: false },
     ...Object.keys(tensionBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),

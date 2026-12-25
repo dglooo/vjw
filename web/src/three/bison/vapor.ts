@@ -12,7 +12,7 @@ export function breath(tile: boolean) {
   puffs.setAttribute('aJet',plume)
   puffs.setDrawRange(0,count)
   let last = -Infinity
-  function emit(p: Pose, { muzzle, head }: ReturnType<typeof gait>) {
+  function emit(p: Pose, { muzzle, head, alert }: ReturnType<typeof gait>) {
     const end = Math.floor(p.uClock*frequency)
     if (last === end) return
     for (let i = Math.max(last+1,end-count+1); i<=end; i++) {
@@ -22,7 +22,8 @@ export function breath(tile: boolean) {
       const heave = Math.max(0,Math.sin(3.48*p.uWave+.35))
       const lungs = (calm+(heave-calm)*p.uOpen)**.73
       origin.setXYZW(k,muzzle.x,muzzle.y,muzzle.z,s)
-      plume.setXYZ(k,.063+.92*lungs+.117*p.uPressure,p.uOpen*(.13+.87*lungs),head.elements[1])
+      const jet = (.063+.92*lungs+.117*p.uPressure)*(.023+.977*alert)
+      plume.setXYZ(k,jet,p.uOpen*(.13+.87*lungs),head.elements[1])
     }
     last = end
     origin.needsUpdate = plume.needsUpdate = true
