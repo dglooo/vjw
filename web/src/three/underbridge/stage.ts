@@ -5,12 +5,15 @@ import {
   Mesh, PerspectiveCamera, Points, RawShaderMaterial, RepeatWrapping, Scene, Texture,
 } from 'three'
 import type { Value } from '../../fx/types'
+import type { Sync } from '../../audio/sync'
+import type { MusicFrame } from '../../scenes/musicTail'
 import { noiseBytes } from '../../scenes/echo'
 import { MODEL_SPIKE } from '../../scenes/model'
 import type { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { fit, RENDER_LIST, three } from '../host'
 import { terrain, track } from './valley'
 import { mirrored, rise, stranger } from './stranger'
+import { twoStep } from './dance'
 import { marker } from './marker'
 import plateUrl from './12-mirror-wide.png'
 import waves from './waves.glsl?raw'
@@ -47,7 +50,9 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
   const uRes = { value: [16,16] }, uStrokes = { value: new Float32Array(4).fill(2) }
   const floats = ['uClock','uFlow','uOpen','uWake','uWave','uFlutter','uPressure','uStroke','uSnare','uFog']
   const levels = Object.fromEntries(floats.map(k => [k,{ value: 0 }]))
+  const dance = twoStep(), bank = dance.uniforms(false)
   const uniforms = {
+    uShelf: bank.uDance, uSoles: { value: dance.soles },
     ...levels, uRes, uStrokes,
     uPlate: { value: plate }, uNoise: { value: noise }, uReflection: { value: reflection.texture },
   }
@@ -61,7 +66,7 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
   const body = stranger(tile)
   const woolMaterial = (mirror: number) => new RawShaderMaterial({
     ...common, vertexShader: figure, fragmentShader: wool,
-    uniforms: { ...uniforms, uMirror: { value: mirror } },
+    uniforms: { ...uniforms, ...(mirror ? dance.uniforms(true) : bank), uMirror: { value: mirror } },
   })
   const shadows = woolMaterial(1)
   virtual.add(...mirrored(shadows,body))
@@ -92,9 +97,14 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
 
   return {
     warm() { guard('upload', () => draw(16,16)) },
-    render(w: number, h: number, pose: Pose, v: Readonly<Record<string, Value>>) {
+    render(w: number, h: number, pose: Pose, v: Readonly<Record<string, Value>>, sync: Sync, music: MusicFrame) {
       track(camera,w/h,pose.uClock,pose.uWake,+v.orbit)
-      rise(traveller,pose.uClock,pose.uWake)
+      dance.update(sync,music,pose,v)
+      rise(traveller,pose.uClock,pose.uWake,bank.uDance.value)
+      if (bank.uDance.value>0) {
+        traveller.updateMatrix()
+        dance.contact(traveller.matrix)
+      }
       const { uStrokes: ages, ...motion } = pose
       uStrokes.value = ages
       const inputs = { ...motion, uStroke: +v.stroke, uSnare: +v.snare, uFog: +v.fog }
