@@ -24,6 +24,7 @@ export const underbridge: NativeDef = {
     { name: 'stroke', label: 'Сила волн', type: 'float', min: 0, max: 1.5, default: 1 },
     { name: 'reveal', label: 'Фигура на берегу', type: 'float', min: 0, max: 1, default: 0, bindable: false },
     { name: 'dance', label: 'Танец', type: 'float', min: 0, max: 1, default: 1, bindable: false },
+    { name: 'eights', label: 'Восьмёрки теней', type: 'float', min: 0, max: 1, default: 1, bindable: false },
     { name: 'orbit', label: 'Ход камеры', type: 'float', min: 0, max: 1.6, default: 1, bindable: false },
     { name: 'fog', label: 'Туман', type: 'float', min: 0, max: 1.6, default: 1, bindable: false },
     { ...weakHold, label: 'Слабых долей до возврата', bindable: false },
