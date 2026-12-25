@@ -1,6 +1,6 @@
 uniform sampler2D uArt;
 uniform mat4 uBody;
-uniform float uClock,uFlow,uOpen,uBlast,uSpan;
+uniform float uClock,uFlow,uOpen,uRise,uSpan;
 in vec2 vUv;
 out vec4 frag;
 vec3 art(vec2 q){return texture(uArt,q/vec2(1672.,941.)).rgb;}
@@ -33,9 +33,12 @@ void main(){
     float fogHeight = y+54.*mist+16.*sin(x*.014+t*.55);
     float cover = smoothstep(543.,758.,fogHeight);
     cover = max(cover,.32*smoothstep(494.,705.,fogHeight+35.*mist));
+    float driftbank = smoothstep(438.,637.,fogHeight+20.*sin(x*.022+t*.31));
+    cover = max(cover,(1.-uRise)*.71*driftbank*smoothstep(428.,482.,y));
     frag = vec4(trees,max(cover,bank));
 #else
-    vec2 p = vUv+vec2(-uBody[3].x,uBody[3].y);
+    vec2 local = transpose(mat2(uBody))*(vec2(x-836.,470.5-y)-uBody[3].xy);
+    vec2 p = vec2(836.+local.x,470.5-local.y);
     float ridge = 72.+.00064*sq(min(970.,p.x)-900.);
     ridge = min(ridge,430.-.492*p.x+max(0.,p.x-451.));
     ridge += max(0.,p.x-961.)*.48;
@@ -46,6 +49,8 @@ void main(){
     float corona = exp2(-abs(p.y-ridge-6.-26.*(vapor-.5))/36.)*(1.-smoothstep(984.,1416.,x));
     vec3 sky = mix(vec3(.084,.123,.151),vec3(.022,.045,.068),smoothstep(100.,1390.,x));
     sky += .09*(vapor-.32);
+    float blizzard = exp2(-sq((x-782.)/606.)-sq((y-214.+68.*veil)/181.));
+    sky += (1.-uRise)*blizzard*vec3(.095,.14,.164)*smoothstep(.21,.78,vapor);
     sky += mix(vec3(.49,.56,.65),vec3(.77,.63,.57),smoothstep(866.,1120.,x))*corona*(.19+.67*wind);
     float slit = exp2(-sq((x-1120.)/262.));
     float copper = exp2(-abs(y-551.+16.*(vapor-.51))*.016)*slit;

@@ -1,7 +1,7 @@
 precision highp float;
 uniform mat4 modelViewMatrix,projectionMatrix,uBody;
 uniform vec3 uHoof;
-uniform float uClock,uFlow,uHeight,uFlutter,uBlast,uOpen,uSnare;
+uniform float uClock,uFlow,uHeight,uFlutter,uBlast,uOpen,uWake,uSnare;
 out vec4 vFlake;
 void main(){
     float i = float(gl_VertexID);
@@ -21,6 +21,7 @@ void main(){
         float y = 343.-.00059*(x-74.)*(x-74.);
         vec3 start = (uBody*vec4(x,y+27.*h.w,126.-96.*h.z,1.)).xyz;
         p = start+vec3(-f*(129.+157.*h.w), 24.*f-(110.+220.*h.x)*f*f, 42.+f*339.);
+        p.y -= 181.*max(0.,uOpen-uWake)*f;
         if (tail>.5) {
             p = uHoof+vec3((h.x-.36)*f*329., f*(41.+432.*h.w)*(1.-f),92.+f*49.);
         }

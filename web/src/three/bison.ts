@@ -92,6 +92,7 @@ export function bisonStage(gl: WebGL2RenderingContext, tile: boolean) {
     const inputs = {
       uBody: rig.body, uHead: rig.head, uUpper: rig.upper, uLower: rig.lower,
       uMuzzle: rig.muzzle, uHoof: rig.hoof, uBlast: rig.blast, uSnare: snare,
+      uRise: rig.rise, uAlert: rig.alert,
       uHeight: h, uSpan: height*camera.aspect, uClock: t, uFlow: p.uFlow,
       uFlutter: p.uFlutter, uOpen: p.uOpen, uWake: p.uWake,
     }
@@ -108,7 +109,9 @@ export function bisonStage(gl: WebGL2RenderingContext, tile: boolean) {
         uPressure: 0, uFlutter: 0, uStrokes: new Float32Array(4).fill(2) },1,1,0))
     },
     render(w: number, h: number, p: Pose, v: Readonly<Record<string, Value>>) {
-      return guard('render',() => draw(w,h,p,+v.orbit,+v.stroke,+v.snare),
+      // The editor's pose control can inspect a joint angle without waiting for the live lag.
+      const pose = +v.reveal>0 && p.uOpen===+v.reveal ? { ...p, uWake: p.uOpen } : p
+      return guard('render',() => draw(w,h,pose,+v.orbit,+v.stroke,+v.snare),
         target.width===w && target.height===h ? state : undefined)
     },
     dispose() {

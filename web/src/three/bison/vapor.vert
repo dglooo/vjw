@@ -30,6 +30,7 @@ void main() {
     vec3 start = (uBody*vec4(source,1.)).xyz;
     float ridge = step(.59,h.y);
     float rise = mix(-93.*f-263.*f*f,42.+87.*f-169.*f*f,ridge);
+    rise -= 227.*max(0.,uOpen-uWake)*f;
     p = start+vec3(-232.*f+39.*dx*sin(7.*f),rise+16.*dx,99.+298.*f+76.*dz);
     diameter = 22.+119.*f;
     float cloud = (.121+.229*uBlast)*(.65+.51*h.z);
@@ -53,7 +54,7 @@ void main() {
           -5.-19.*age/(.29+age)+jet*aJet.z*.55+38.*age*age+spread*(curl*.6+h.x-.5),
           15.+age*(31.+88.*d+32.*h.y));
     diameter = 13.+age*(151.+165.*d)*(.79+.38*h.w)*(.59+.46*gust);
-    float alpha = (.081+.78*gust+.21*d)*(1.-smoothstep(.52,2.62,age));
+    float alpha = (.012+.85*gust+.21*d)*(1.-smoothstep(.52,2.62,age));
     vFog = vec4(age,alpha,gust,d);
     vSwirl = vec2(1.+.51*exp(-3.*age),.56*uClock+6.28*h.z);
 #endif
