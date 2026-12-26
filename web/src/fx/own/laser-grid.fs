@@ -102,6 +102,7 @@ float glow(float l) { return l * (HALO_W + 0.5 * HALO_R * l); }
 // The 16-step pattern: beam n is lit iff mod(n·hits, 16) < hits (hf = hits/16; the half step keeps off the edges).
 float lit(float n, float hf) { return 1.0 - step(hf, fract(n * hf + 0.03125)); }
 
+uniform float vjOpen; // D keeps the admitted beam pattern after the white core fades.
 void main() {
     float ar = RENDERSIZE.x / RENDERSIZE.y;
     vec2 p = (isf_FragNormCoord - 0.5) * vec2(ar, 1.0);
@@ -115,7 +116,8 @@ void main() {
     float hf = float(hits) / 16.0;
     vec4 mi = vec4(0.0);
     if (PASSINDEX == 1) mi = IMG_NORM_PIXEL(mist, isf_FragNormCoord);
-    float dots = dash * (1.0 - burst); // a burst holds the cores solid
+    float flood = max(burst, vjOpen);
+    float dots = dash * (1.0 - flood); // a burst holds the cores solid
     vec2 sum = vec2(0.0); // per colour pair: the halos (mist pass) or the cores (final pass)
     float near = 0.0; // mist.a: 1 on a lit beam, 0 from its reach away
     float px = (PASSINDEX == 0 ? 0.25 : 1.0) / RENDERSIZE.y; // a full-res pixel
@@ -144,7 +146,7 @@ void main() {
             if (PASSINDEX == 1 && b > 2) break;
             float fb = k + float(b);
             float l = lit(n0 + fb, hf);
-            float on = max(l, burst);
+            float on = max(l, flood);
             float d = r * min(abs(u - (fb - 3.5) * pitch), 1.0); // the arc to the beam, capped behind the emitter
             float x = d * iw;
             if (PASSINDEX == 0) {
@@ -154,7 +156,7 @@ void main() {
                 float th = aim + m * (fb - 3.5) * pitch;
                 float len = min((EM_Y + 0.5) / max(cos(th), 0.1),
                                 (0.5 * ar - sign(th) * ex) / max(abs(sin(th)), 0.001));
-                s += max(l, FLOOD * burst) * glow(EM_Y + 0.5) / (glow(len) * (1.0 + x * x));
+                s += max(l, FLOOD * flood) * glow(EM_Y + 0.5) / (glow(len) * (1.0 + x * x));
                 near = max(near, step(0.001, on) * (1.0 - d * ir));
             } else {
                 x = max(1.0 - 0.25 * x * x, 0.0);

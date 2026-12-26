@@ -16,13 +16,18 @@ import { alterTurn } from '../scenes/alterEgoMotion'
 import { docs, flashOnsets, live, manualDrop, panel, tile } from './live'
 import type { ProgramClip } from '../programFrame'
 import type { NativeDef } from './scene'
-import type { Value } from '../fx/types'
+import type { EffectDef, ShaderDef, Value } from '../fx/types'
 import { catalog } from '../fx/catalog'
 import { atletikaDj } from '../scenes/atletikaDj'
 import { ridgeline } from '../scenes/ridgeline'
 import { ridgeStorm } from '../scenes/ridgelineMotion'
 import { BUILTIN } from '../scenes/builtin'
 import { slitVisionII } from '../scenes/slitVision'
+import { parseIsf } from '../fx/isf'
+import { parseSyn } from '../fx/syn'
+import laserGrid from '../fx/own/laser-grid.fs?raw'
+import { lasers, type LaserState } from '../scenes/lasers'
+import { isobars } from '../scenes/isobars'
 
 /** A stub WebGL2 (an enum reads 0, a call does nothing); R.u: the uniforms of each twgl setUniforms since the last reset. */
 const R = vi.hoisted(() => {
@@ -681,4 +686,188 @@ test('SB-T11 a thrown program draw restores vector identity, rests and reused fr
     docs.delete(doc.id)
     catalog.delete(def.id)
   }
+})
+
+let levelScene = 0
+function withLevels(def: EffectDef, check: (draw: (i: number, press?: boolean, drop?: number, donorMix?: number) => Record<string, unknown>, scene: ReturnType<typeof live>) => void, fx?: EffectDef) {
+  const id = 'u:stock-' + ++levelScene
+  const gen = { ref: def.id, bind: def.bind }
+  const doc: SceneDoc = { v: 1, id, name: id, star: false,
+    layers: [{ gen, fx: fx ? [{ ref: fx.id, bind: fx.bind }] : [], blend: 'normal', opacity: 1, speed: 1, res: 1 }] }
+  if (fx) catalog.set(fx.id, fx)
+  catalog.set(def.id, def)
+  docs.set(id, doc)
+  const scene = live(id), previous = flashOnsets.splice(0)
+  try {
+    check((i, press = false, drop = 0, donorMix = 0) => {
+      if (press) manualDrop.press(id, i * 100)
+      manualDrop.frame(id, i / 10, { mute: [], sens: { drop: .8 } }, i * 100)
+      const f = { time: i / 10, dt: .1, audioNow: 0, onsets: [], sync: { beat: i / 5, bar: i / 20, bpm: 120, confidence: 1 } } as unknown as FrameInput
+      R.u.length = 0
+      scene.render(f, Object.freeze({ drop, donorMix, syn_Intensity: .2, energy: .3 }),
+        { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+      return R.u[0]
+    }, scene)
+  } finally {
+    manualDrop.cancel()
+    analysis.off = false
+    flashOnsets.splice(0, flashOnsets.length, ...previous)
+    scene.dispose()
+    docs.delete(id)
+    catalog.delete(def.id)
+    if (fx) catalog.delete(fx.id)
+  }
+}
+
+const bloomLevel: ShaderDef = {
+  ...catalog.get('t/gate')! as ShaderDef, id: 'own/bloom', flash: ['level'],
+  inputs: [{ name: 'level', type: 'float', default: 0 }],
+  bind: { level: { ...b('drop'), release: 1.5 } },
+}
+
+test('O6 one admitted Bloom level survives silence and Off, decays on release and reverses', () => {
+  withLevels(bloomLevel, draw => {
+    expect(draw(0, true, 1).level).toBe(.8)
+    for (let i = 1; i <= 40; i++) {
+      analysis.off = i > 25 && i < 35
+      expect(draw(i, false, i > 37 ? 1 : 0).level).toBe(.8)
+    }
+    expect(draw(41, true, 1).level).toBeCloseTo(.8 * Math.exp(-.1 / 1.5))
+    expect(draw(42, true, 1).level).toBe(.8)
+    expect(flashOnsets).toEqual([4.2])
+    manualDrop.cancel()
+    expect(draw(43).level).toBe(0)
+  })
+})
+
+test('O6 automatic decay ignores D until visibly back at rest, without shifting onsets', () => {
+  withLevels(bloomLevel, draw => {
+    expect(draw(0, false, 1).level).toBe(1)
+    for (let i = 1; i < 130; i++) {
+      expect(draw(i, i === 1 || i === 30).level).toBeCloseTo(Math.exp(-i / 15), 6)
+    }
+    expect(flashOnsets).toEqual([0])
+    expect(draw(130, true).level).toBe(.8)
+  })
+})
+
+test('O6 denied level does not leak or consume a second press to release', () => {
+  withLevels(bloomLevel, draw => {
+    flashOnsets.push(0, .3, .6)
+    expect(draw(7, true).level).toBe(0)
+    expect(draw(40).level).toBe(0)
+    expect(draw(41, true).level).toBe(.8)
+    expect(draw(42).level).toBe(.8)
+    expect(flashOnsets).toEqual([4.1])
+  })
+})
+
+test('O6 a separate feedback reset fires once and leaves Bloom free to reverse', () => {
+  const reset: ShaderDef = { ...bloomLevel, id: 'own/td-feedback', flash: [],
+    inputs: [{ name: 'reset', type: 'bool', default: false }],
+    bind: { reset: { ...b('drop'), release: 1.5 } } }
+  withLevels(reset, draw => {
+    expect(draw(0, true).reset).toBe(true)
+    expect(draw(1, true).reset).toBe(false)
+    expect(draw(2, true).reset).toBe(false)
+    expect(flashOnsets).toEqual([0, .2])
+    expect(R.u.at(-1)?.level).toBe(.8)
+  }, bloomLevel)
+})
+
+test('O6 a hidden manual grid clears its open pattern and cannot spend a second onset', () => {
+  withLevels(parseIsf(laserGrid, 'own/laser-grid'), (draw, scene) => {
+    expect(draw(0, true).vjOpen).toBe(.8)
+    scene.mute(0, true)
+    draw(1, true)
+    scene.mute(0, false)
+    expect(draw(2).vjOpen).toBe(0)
+    expect(flashOnsets).toEqual([0])
+  })
+})
+
+test('O6 stepped controls and inverse ranges hold and return toward mapped zero, reset fires once', () => {
+  const shader: ShaderDef = { ...bloomLevel, id: 'own/td-feedback', flash: [],
+    inputs: [
+      { name: 'map', type: 'long', default: 0 }, { name: 'inverse', type: 'bool', default: false },
+      { name: 'pulse_pillars', type: 'float', default: 1 }, { name: 'reset', type: 'bool', default: false },
+    ],
+    bind: { map: { ...b('drop'), max: 2 }, inverse: b('drop'),
+      pulse_pillars: { ...b('drop'), min: 1, max: 0, attack: .04, release: .5 },
+      reset: { ...b('drop'), release: 1.5 } } }
+  withLevels(shader, draw => {
+    expect(draw(0)).toMatchObject({ map: 0, inverse: false, pulse_pillars: 1, reset: false })
+    expect(draw(1, true)).toMatchObject({ map: 2, inverse: true, reset: true })
+    expect(draw(2)).toMatchObject({ map: 2, inverse: true, reset: false })
+    const steady = draw(40, false, 1)
+    expect(steady.pulse_pillars).toBeLessThan(.3)
+    const held = Number(steady.pulse_pillars)
+    const released = draw(41, true, 1)
+    expect(released).toMatchObject({ map: 0, inverse: false, reset: false })
+    expect(released.pulse_pillars).toBeCloseTo(1 - (1 - held) * Math.exp(-.2))
+    for (let i = 42; i < 100; i++) draw(i, false, 1)
+    expect(draw(100).pulse_pillars).toBeCloseTo(1)
+  })
+})
+
+test('O6 raw SYN intensity toggles only the drop contribution, respecting donor mix', () => {
+  const shader = parseSyn('/*{"TITLE":"Test","CREDIT":"test"}*/\nvec4 renderMain(){ return vec4(syn_Intensity); }', 'syn/quicksand')
+  withLevels(shader, draw => {
+    expect(draw(0).syn_Intensity).toBe(.3)
+    expect(draw(1, false, 1).syn_Intensity).toBe(1)
+    expect(draw(2, true).syn_Intensity).toBe(.3)
+    expect(draw(3, true, 1, .5).syn_Intensity).toBeCloseTo(.5)
+    expect(draw(40, false, 1, .5).syn_Intensity).toBeCloseTo(.5)
+    expect(draw(41, true, 1, .5).syn_Intensity).toBeCloseTo(.25)
+  })
+})
+
+test('O6 manual grid and isobars keep the geometry open, never the hot burst', () => {
+  withLevels(parseIsf(laserGrid, 'own/laser-grid'), draw => {
+    expect(draw(0, true).burst).toBe(.8)
+    for (let i = 1; i <= 30; i++) draw(i)
+    expect(draw(31).burst).toBeLessThan(.001)
+    expect(draw(32).vjOpen).toBe(.8)
+    expect(flashOnsets).toEqual([0])
+  })
+  withLevels(isobars, draw => {
+    expect(draw(0, true).uK).toBe(6)
+    for (let i = 1; i <= 30; i++) draw(i)
+    expect(draw(31).uK).toBe(6)
+    expect(draw(32).uBurst).toBeLessThan(.001)
+    expect(flashOnsets).toEqual([0])
+  })
+})
+
+test('O6 disposing a preview preserves pending D, replacing the active instance drops it', () => {
+  withLevels(bloomLevel, (draw, scene) => {
+    draw(0)
+    manualDrop.press(scene.doc.id, 10)
+    tile(scene.doc, 8, 8).dispose()
+    expect(manualDrop.pending).toBe(true)
+    scene.dispose()
+    expect(manualDrop.pending).toBe(false)
+  })
+})
+
+test('O6 lasers ignore D through both automatic bars and hold only the manual climax', () => {
+  let state!: () => LaserState
+  const def: NativeDef = { ...lasers, create(...args) {
+    const native = lasers.create(...args)
+    state = (native as unknown as { laserState(): LaserState }).laserState
+    return native
+  } }
+  withLevels(def, (draw, scene) => {
+    draw(0, false, 1)
+    for (let i = 1; i <= 40; i++) draw(i, i === 25)
+    expect(state()).toMatchObject({ mode: 'loud', onsets: 1 })
+    draw(41, true)
+    for (let i = 42; i <= 90; i++) draw(i)
+    expect(state()).toMatchObject({ mode: 'drop', onsets: 2 })
+    expect(scene.read({ layer: 0, node: 'gen' }, 'burst')).toBeLessThan(.001)
+    expect(flashOnsets).toEqual([4.1])
+    draw(91, true)
+    for (let i = 92; i <= 125; i++) draw(i)
+    expect(state().mode).not.toBe('drop')
+  })
 })

@@ -123,7 +123,77 @@ interface Layer { blend: Blend; mask?: MaskMode; clip?: Clip; release: () => voi
 /** `y`: the value it evaluated last (Live.read). `donor`: a SYN input's donor chain (fx/syn.ts donorChain; none on a
  *  tile), mixed in by `src.donorMix` (post.ts boundStep). `rest`: its stored value (the slider's, as a number), what
  *  it reads with the analysis off; a SYN level's is its binding's idle value (bind.ts idle). */
-interface Bound { u: Record<string, unknown>; name: string; i: number; type: InputType; b: Binding; state: BindState; flash?: FlashState; donor?: Chain; y?: number; rest: number }
+interface Bound { u: Record<string, unknown>; name: string; i: number; type: InputType; b: Binding; state: BindState; flash?: FlashState; donor?: Chain; y?: number; rest: number; drop?: StockDrop }
+interface StockDrop {
+  kind: 'level' | 'open' | 'climax' | 'accent' | 'reset'
+  zero: number
+  held?: number
+  manual?: Chain & { flash?: FlashState; donor?: Chain }
+}
+
+// Native motion controllers and Split Voltage own their inputs. The two rigs below
+// expose steady geometry separately from a short, flash-gated white accent.
+function stockDrop(ref: string, name: string, type: InputType, b: Binding, flash?: FlashState): StockDrop | undefined {
+  if (b.source !== 'drop' || b.clock || type === 'event') return
+  if (ref === 'native/lasers' && name === 'climax') return { kind: 'climax', zero: idle(b) }
+  if ((ref === 'native/isobars' || ref === 'own/laser-grid') && name === 'burst') return { kind: 'open', zero: idle(b) }
+  if (ref === 'own/split-voltage' && name === 'surge') return
+  if (ref !== 'layer' && !/^(own|isf|syn|toy)\//.test(ref)) return
+  const bang = ref.startsWith('syn/') && ['anger_shake', 'jump_forward', 'manual_animation', 'pulser'].includes(name)
+  const accent = bang || (flash && !(ref === 'own/bloom' && name === 'level'))
+  return { kind: name === 'reset' ? 'reset' : accent ? 'accent' : 'level', zero: idle(b) }
+}
+
+function dropVisible(x: Bound, d: StockDrop, y: number) {
+  if (x.flash && !y) return false
+  if (d.kind === 'climax') return y >= .5
+  if (x.type === 'bool') return (y >= .5) !== (d.zero >= .5)
+  if (x.type === 'long') return Math.round(y) !== Math.round(d.zero)
+  // Ignore less than one part in 1024 of the authored range in a one-pole tail.
+  return Math.abs(y - d.zero) > Math.abs(x.b.max - x.b.min) / 1024
+}
+
+function stockValue(x: Bound, d: StockDrop, h: ManualDrop | undefined, s: Sources, w: number, onsets: number[], f: FrameInput, start: boolean, reset: boolean) {
+  if (reset || !h || start) {
+    d.held = d.manual = undefined
+    if (d.kind === 'open') x.u.vjOpen = 0
+    if (reset) {
+      x.state = { y: 0 }
+      if (x.flash) x.flash = { prev: 0, blocked: false }
+      if (x.donor) x.donor.state = { y: 0 }
+    }
+  }
+  // A private chain buys the onset once, preserves Off's frozen state, and later
+  // releases from the accepted value using the original mapping, even in reverse.
+  if (start) d.manual = { b: x.b, state: { y: 0 }, flash: x.flash && { prev: 0, blocked: false },
+    donor: x.donor && { b: x.donor.b, state: { y: 0 } } }
+  if (h?.action === 'release') {
+    d.held = undefined
+    if (d.kind === 'climax') d.manual = undefined
+  }
+  const chain = d.manual ?? x
+  const off = analysis.off && !d.manual
+  const y = d.held !== undefined && d.kind !== 'open' ? d.held : boundStep(chain, s, w, onsets, f.dt, f.time, off)
+  const visible = !off && dropVisible(x, d, y)
+  if (d.kind === 'reset') {
+    // A feedback wipe lasts one draw. Its smoothing tail only rearms the edge.
+    const fire = visible && !chain.state.held
+    if (!off) chain.state.held = visible
+    if (h && fire) h.busy = true
+    d.manual = undefined
+    return fire || off ? y : d.zero
+  }
+  if (start && visible && d.kind !== 'accent') d.held = y
+  if (d.kind === 'open') {
+    const tail = x.b.release > 0 ? Number(x.u.vjOpen ?? 0) * Math.exp(-f.dt / x.b.release) : 0
+    x.u.vjOpen = d.held ?? Math.max(y, tail)
+  }
+  if (h && d.held !== undefined) h.active = true
+  const busy = visible || (d.kind === 'open' && dropVisible(x, d, Number(x.u.vjOpen)))
+  if (h && busy) h.busy = true
+  if (!busy) d.manual = undefined
+  return y
+}
 /** A stored value (or its component `i`) as a bound input's `rest`: a bool 0 / 1, anything else not a number 0. */
 const rest = (v: unknown, i: number) => Number(i < 0 ? v : (v as number[])[i]) || 0
 // bindable; x … rot only on a layer with an xf (without one: "layer: cannot bind x")
@@ -670,7 +740,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
    *  2.3.1) are gated by flashGate. A SYN input off a tile also gets its donor chain (state kept the same way). The
    *  owner (a layer, a node, the post) claims the points families its bindings read (tracking P1 site 2; a tile none). */
   function bindInto(u: Record<string, unknown>, inputs: readonly Input[], base: Record<string, unknown>, binds: Record<string, Binding> = {}, ref: string, old: Bound[], flashes?: readonly string[]) {
-    for (const x of old) if (x.u === u) u[x.name] = base[x.name]
+    for (const x of old) if (x.u === u) {
+      u[x.name] = base[x.name]
+      if (x.drop?.kind === 'open') u.vjOpen = 0
+    }
     let bits = 0, direct = false
     for (const [key, b] of Object.entries(binds)) {
       if (legacySlits(ref, key)) continue
@@ -689,7 +762,8 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const was = old.find((x) => x.u === u && x.name === name && x.i === i)
       const flash = flashes?.includes(name) ? (was?.flash ?? { prev: 0, blocked: false }) : undefined // kept like `state`: a rebind mid-flash neither re-counts nor leaks
       const d = own ? undefined : donorChain(name, b) // a tile stays ours (w 0)
-      bound.push({ u, name, i, type: input.type, b, state: was?.state ?? { y: 0 }, flash, donor: d && { b: d, state: was?.donor?.state ?? { y: 0 } }, rest: Object.hasOwn(SYN_BIND, name) ? idle(b) : rest(base[name], i) })
+      const drop = own ? undefined : stockDrop(ref, name, input.type, b, flash)
+      bound.push({ u, name, i, type: input.type, b, drop, state: was?.state ?? { y: 0 }, flash, donor: d && { b: d, state: was?.donor?.state ?? { y: 0 } }, rest: Object.hasOwn(SYN_BIND, name) ? idle(b) : rest(base[name], i) })
     }
     if (bits && !own) claims.push(users.usePoints(bits))
     return direct
@@ -698,22 +772,24 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   /** The doc's bindings (design E3) onto the built layers and nodes: at build, and after the panel's setBinding. */
   function bindAll() {
     hands.clear()
+    const watch = (u: object, layer: Layer) => hands.set(u, {
+      layer, visible: false, manual: false,
+      state: { action: undefined, owned: false, active: false, reversible: false },
+    })
     const old = bound, was = claims
     bound = []
     claims = []
     doc().layers.forEach((ld, i) => {
       const l = layers[i]
-      bindInto(l.v, LAYER_INPUTS, { opacity: ld.opacity, speed: ld.speed, ...ld.xf }, ld.bind, 'layer', old)
+      if (bindInto(l.v, LAYER_INPUTS, { opacity: ld.opacity, speed: ld.speed, ...ld.xf }, ld.bind, 'layer', old) && !own) watch(l.v, l)
       ;[ld.gen, ...ld.fx].forEach((n, k) => {
         const x = l.nodes[k]
         if (!x) return
         const direct = bindInto(x.u, x.def.inputs, { ...defaults(x.def), ...n.values }, n.bind, n.ref, old, x.def.flash)
         // These generators read the source directly, even without a drop binding.
         const raw = n.ref === 'native/fluid' || n.ref === 'native/world' || n.ref === 'native/slit-vision' || n.ref === 'native/slit-vision-ii'
-        if (!own && (direct || raw)) hands.set(x.u, {
-          layer: l, visible: false, manual: false,
-          state: { action: undefined, owned: false, active: false, reversible: false },
-        })
+        const intensity = (x.def as ShaderDef).raws?.some(([name]) => name === 'syn_Intensity')
+        if (!own && (direct || raw || intensity)) watch(x.u, l)
       })
     })
     const p = doc().post
@@ -794,7 +870,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   // One packet per node. Only the controller changes the inputs. Keep the manual
   // origin through a visible return, when active and owned are already false.
   const hands = new Map<object, {
-    layer: Layer; visible: boolean; manual: boolean
+    layer: Layer; visible: boolean; manual: boolean; intensity?: number; steady?: boolean
     state: { -readonly [K in keyof ManualDrop]: ManualDrop[K] }
   }>()
   let lastVisit = -1, lastAudio = NaN
@@ -808,7 +884,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     let out = dst
     const slot = hands.get(n.u)
     const hand = slot?.visible ? slot.state : undefined
-    if (hand) hand.reversible = false
+    if (hand) hand.reversible = !!slot?.steady
     const m = post ? undefined : n.lim // a post scene runs no node limiter: its scene limiter stands behind every node (design §7)
     if (n.native) {
       const was = m?.fade
@@ -854,7 +930,25 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const { clocks, raws } = n.def as ShaderDef // a synScene's audio clocks (on the layer's clock) and frame values
       if (clocks) for (const c of clocks) n.u[c.u] = synClock((n.u[c.u] as number | undefined) ?? 0, c, n.u, c.frame ? 1 : dt, w) // an event reads 1 on its draw; a SYN clock blends to its donor rate by the mix
       if (raws) for (const [k, read] of raws) {
-        n.u[k] = k === 'syn_BeatTime' ? Math.floor(fxBeat) : synValue(k, read(f, s), s, w)
+        if (k === 'syn_BeatTime') {
+          n.u[k] = Math.floor(fxBeat)
+          continue
+        }
+        let value = read(f, s)
+        if (k === 'syn_Intensity' && hand && slot) {
+          // Only drop belongs to D. The build, track energy and donor crossfade stay live.
+          const base = Math.max(s.energy ?? 0, s.build ?? 0)
+          const audible = w < 1 || s[k] === undefined
+          hand.reversible = true
+          if (!hand.owned || hand.action === 'release') slot.intensity = undefined
+          if (hand.action === 'start' && audible) slot.intensity = s.drop
+          if (slot.intensity !== undefined) {
+            value = Math.max(base, slot.intensity)
+            hand.active = hand.busy = true
+          } else if (drawTarget === null) value = base
+          else if (audible && value > base + .001) hand.busy = true
+        }
+        n.u[k] = synValue(k, value, s, w)
       }
       if (n.pattern) {
         const p = n.pattern, u = n.u
@@ -956,6 +1050,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   }
 
   function dispose() {
+    if (!own && cache.get(id) === running) {
+      if (requested?.id === id) requested = undefined
+      if (gesture?.id === id) gesture = undefined
+    }
     claims.forEach((f) => f())
     claims = []
     if (!own && edit.dirty.has(id) && layers.some(l => l.nodes[0]?.native?.world)) trackDraft(id, doc())
@@ -1036,9 +1134,24 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       // Don't charge smoothing with a held duplicate that will surface when the guard expires.
       const quiet = limited && s.drop ? { ...s, drop: 0 } : s
       const local = hand ? { ...s, drop: hand } : quiet
+      const stock = spent && quiet.drop ? { ...quiet, drop: 0 } : quiet
       for (const x of bound) {
         const direct = x.b.source === 'drop' && !x.b.clock
-        const h = direct ? hands.get(x.u)?.state : undefined
+        const slot = direct ? hands.get(x.u) : undefined
+        const h = slot?.state
+        const d = x.drop
+        if (d && slot) {
+          const steady = d.kind !== 'reset' && d.kind !== 'accent'
+          if (steady && slot.visible) slot.steady = slot.state.reversible = true
+          const start = slot.state.action === 'start' && (!rapid || steady)
+          const clear = reset || (slot.visible && !!slot.state.reset)
+          x.y = stockValue(x, d, slot.visible ? h : undefined, start ? local : stock, w, onsets, f, start, clear)
+          if (d.manual) slot.manual = true
+          if (x.i >= 0) (x.u[x.name] as number[])[x.i] = x.y
+          else if (x.type === 'bool') x.u[x.name] = x.y >= .5
+          else x.u[x.name] = x.type === 'long' ? Math.round(x.y) : x.y
+          continue
+        }
         const start = !!hand && direct && (h ? h.action === 'start' : !rapid)
         const stop = h?.action === 'release'
         // A release is a zero edge. A new rise must earn its own flash, even inside the old smoothing tail.
