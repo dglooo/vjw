@@ -1,5 +1,5 @@
 import { smooth } from './flight'
-import type { MusicFrame } from './musicTail'
+import { visibleReturn, type MusicFrame } from './musicTail'
 import { maskTail } from './stageMask'
 
 // A session control. Only the presented branch can offer a selector to the operator.
@@ -33,7 +33,7 @@ export function beatClock() {
 
 // Only the gated surge can start the bolt. Keep the shader's light pulse independent.
 export function splitVoltageMotion() {
-  const sustain = maskTail()
+  const sustain = maskTail(), returning = visibleReturn()
   let high = false, strength = 0
   return (surge: number, bpm: number, music?: MusicFrame) => {
     const { held } = sustain(music, bpm, surge >= .5 && !high)
@@ -41,6 +41,7 @@ export function splitVoltageMotion() {
     if (!music) return strength = 0
     const beats = music.dt * Math.min(240, Math.max(60, bpm || 150)) / 60
     strength = held ? 1 : Math.max(0, strength - beats / 2)
+    returning(music.manualDrop, strength > 0)
     return smooth(strength)
   }
 }

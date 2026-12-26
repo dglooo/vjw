@@ -5,6 +5,7 @@ import {
   Points, RawShaderMaterial, RepeatWrapping, Scene, Texture,
 } from 'three'
 import type { Value } from '../fx/types'
+import type { MusicFrame } from '../scenes/musicTail'
 import { noiseBytes } from '../scenes/echo'
 import { MODEL_SPIKE } from '../scenes/model'
 import { fit, RENDER_LIST, three } from './host'
@@ -108,8 +109,8 @@ export function bisonStage(gl: WebGL2RenderingContext, tile: boolean) {
       guard('upload', () => draw(16,16,{ uClock: 0, uOpen: 0, uWake: 0, uFlow: 0, uWave: 0,
         uPressure: 0, uFlutter: 0, uStrokes: new Float32Array(4).fill(2) },1,1,0))
     },
-    render(w: number, h: number, p: Pose, v: Readonly<Record<string, Value>>, time: number, audio: number) {
-      const pose = { ...p, uWake: progress(time,audio,p.uOpen,+v.riseSeconds,+v.reveal) }
+    render(w: number, h: number, p: Pose, v: Readonly<Record<string, Value>>, time: number, music: MusicFrame) {
+      const pose = { ...p, uWake: progress(time,music.now,p.uOpen,+v.riseSeconds,+v.reveal,music.manualDrop) }
       return guard('render',() => draw(w,h,pose,+v.orbit,+v.stroke,+v.snare),
         target.width===w && target.height===h ? state : undefined)
     },

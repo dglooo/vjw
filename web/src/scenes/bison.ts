@@ -52,7 +52,7 @@ export const bison: NativeDef = {
         }
         const time = f.layerTime ?? f.time, music = frameMusic(f,s)
         const pose = motion(time, f.sync.bpm, music, v)
-        const src = stage.render(f.width, f.height, pose, v, time, music.now)
+        const src = stage.render(f.width, f.height, pose, v, time, music)
         const keep = glState(gl, size || bloom ? state : undefined)
         try {
           gl.bindVertexArray(null)

@@ -5,6 +5,7 @@ import {
   Mesh, PerspectiveCamera, Points, RawShaderMaterial, RepeatWrapping, Scene, Texture,
 } from 'three'
 import type { Value } from '../../fx/types'
+import type { MusicFrame } from '../../scenes/musicTail'
 import { noiseBytes } from '../../scenes/echo'
 import { MODEL_SPIKE } from '../../scenes/model'
 import { fit, RENDER_LIST, three } from '../host'
@@ -97,8 +98,8 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
 
   return {
     warm() { guard('upload', () => draw(16,16)) },
-    render(w: number, h: number, p: Pose, v: Readonly<Record<string, Value>>, time: number, audio: number) {
-      const phase = progress(time,audio,p.uOpen,+v.riseSeconds,+v.reveal)
+    render(w: number, h: number, p: Pose, v: Readonly<Record<string, Value>>, time: number, music: MusicFrame) {
+      const phase = progress(time,music.now,p.uOpen,+v.riseSeconds,+v.reveal,music.manualDrop)
       const { uClock, uFlow, uFlutter, uPressure } = p
       head.matrix.copy(bearing(p,phase))
       head.matrixWorldNeedsUpdate = true

@@ -8,7 +8,7 @@ import { glState, PASS_LIST, restore } from '../gl/glstate'
 import { heatStep } from '../gl/post'
 import type { NativeDef } from '../gl/scene'
 import { liveBoxBind, liveShell } from './blackBoxLiveMotion'
-import { musicTail } from './musicTail'
+import { musicTail, visibleReturn } from './musicTail'
 import vs from './blackBoxLive.vert?raw'
 import fs from './blackBoxLive.frag?raw'
 import air from './blackBoxAir.frag?raw'
@@ -32,7 +32,7 @@ export const blackBoxLive: NativeDef = {
   ],
   bind: liveBoxBind, flash: ['snare'],
   create(gl, size) {
-    const metal = program(vs, fs), finish = fullscreenProgram(air), tail = musicTail()
+    const metal = program(vs, fs), finish = fullscreenProgram(air), tail = musicTail(), returning = visibleReturn()
     const initial = glState(gl, state)
     gl.activeTexture(gl.TEXTURE0)
     const attachments = [{ format: gl.RGBA }, { format: gl.DEPTH_COMPONENT24, samples: 1 }]
@@ -55,6 +55,7 @@ export const blackBoxLive: NativeDef = {
         const dt = Math.min(.1, f.dt) * +v.rate
         open = Math.max(0, Math.min(1, open + dt * (sustained ? 2.17 : -.88)))
         const uOpen = Math.max(open, +v.reveal), uRes = [f.width, f.height]
+        returning(f.manualDrop, open > +v.reveal)
         clock += dt
         drift += dt * (.61 + 2.8 * +v.hats)
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)

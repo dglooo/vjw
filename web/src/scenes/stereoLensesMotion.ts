@@ -1,6 +1,6 @@
 import { alterEgoBind } from './alterEgoMotion'
 import { firstLightBind, smooth } from './flight'
-import { musicTail, type MusicFrame } from './musicTail'
+import { musicTail, visibleReturn, type MusicFrame } from './musicTail'
 
 // Bindings consume the shared flash budget in order. A simultaneous snare
 // should never take the last slot from the entrance.
@@ -44,13 +44,14 @@ export function stereoDelay() {
 }
 
 export function stereoMotion() {
-  const tail = musicTail()
+  const tail = musicTail(), returning = visibleReturn()
   let phase = 0, advance = 0
   return (music: MusicFrame, dt: number, bpm: number, drop: number, hold: number, reveal: number, rate: number) => {
     const held = tail({ ...music, bpm, drop, hold })
     const step = tempo(bpm) * rate
     advance = Math.min(1, Math.max(0, advance + music.dt * step * (held ? 2.4 : -.5)))
     const open = Math.max(reveal, smooth(advance))
+    returning(music.manualDrop, open > reveal)
     phase = open ? phase + dt * step : 0
     return { open, phase }
   }

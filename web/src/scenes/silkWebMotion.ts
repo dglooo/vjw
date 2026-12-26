@@ -1,7 +1,7 @@
 import type { Value } from '../fx/types'
 import { smooth } from './flight'
 import { irisCoreBind } from './irisCoreMotion'
-import { musicTail, type MusicFrame } from './musicTail'
+import { musicTail, visibleReturn, type MusicFrame } from './musicTail'
 
 export const silkWebBind = { ...irisCoreBind, hats: { ...irisCoreBind.hats, attack: 0, release: 0 } }
 
@@ -9,7 +9,7 @@ export const silkWebBind = { ...irisCoreBind, hats: { ...irisCoreBind.hats, atta
 // the web lets the other seven feet keep their grip during a fast break.
 const sequence = [1, 5, 0, 6, 2, 7, 3, 4]
 export function silkWebMotion() {
-  const sustain = musicTail()
+  const sustain = musicTail(), returning = visibleReturn()
   const ages = new Float64Array(8).fill(2)
   let previous = NaN, audio = NaN, held = false, dropped = false, age = 2, start = 0
   let position = 0, step = -1, kick = 2, shock = 2, hatLevel = 0, drum = 0, snare = 0
@@ -35,6 +35,7 @@ export function silkWebMotion() {
     } else age += dt * +v.rate
     held = on
     position = on ? start + (1 - start) * smooth(age / .145) : start * (1 - smooth(age / .93))
+    returning(music.manualDrop, position > +v.reveal)
     // A short elastic overshoot ends on the hunting pose. Only musicTail can
     // start its release. Manual framing never fires an impact.
     const t = Math.max(0, age - .075)

@@ -1,6 +1,6 @@
 import type { Value } from '../fx/types'
 import { smooth } from './flight'
-import { musicTail, type MusicFrame } from './musicTail'
+import { musicTail, visibleReturn, type MusicFrame } from './musicTail'
 import { stereoBind } from './stereoLensesMotion'
 
 const { drop, bass, kick, hats } = stereoBind
@@ -34,7 +34,7 @@ function peek(slot: number, t: number, manual: number, lift: number) {
 }
 
 export function splitFlapMotion() {
-  const tail = musicTail()
+  const tail = musicTail(), returning = visibleReturn()
   const angles = new Float32Array(13)
   let armed = false, phase = 0, level = 0, last = NaN
   let tap = 0, age = 1, previous = 0, stroke = 0
@@ -42,7 +42,7 @@ export function splitFlapMotion() {
   return (music: MusicFrame, dt: number, bpm: number, v: Readonly<Record<string, Value>>, live: number) => {
     const drop = +v.drop, manual = +v.reveal, intensity = +v.intensity
     // Ignore an already high binding when a scene enters during a drop.
-    if (drop < .15) armed = true
+    if (drop < .15 || music.manualDrop?.action === 'start') armed = true
     const held = tail({ ...music, bpm, hold: +v.hold, drop: armed ? drop : 0 })
     const tempo = Math.min(240, Math.max(60, bpm || 150)) / 60
     const step = Math.min(4.2, tempo * +v.rate)
@@ -50,6 +50,7 @@ export function splitFlapMotion() {
     level = Math.max(0, Math.min(1, level + music.dt * (held ? step * 2.5 : -Math.max(.75, step / 2.35))))
     if (!level) phase = 0
     const open = smooth(level)
+    returning(music.manualDrop, !manual && open > 0)
 
     const elapsed = music.now - last
     const playing = !music.silent && elapsed > 0 && elapsed < .5

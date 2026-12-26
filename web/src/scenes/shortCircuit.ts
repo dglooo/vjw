@@ -8,7 +8,7 @@ import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
 import { smooth } from './flight'
 import { irisCoreBind, irisDischarge, irisPortrait } from './irisCoreMotion'
-import { musicTail } from './musicTail'
+import { musicTail, visibleReturn } from './musicTail'
 import { circuitTree } from './shortCircuitMotion'
 import fs from './shortCircuit.frag?raw'
 
@@ -68,7 +68,7 @@ export const shortCircuit: NativeDef = {
   bind: irisCoreBind, flash: ['snare'],
   create(gl, size) {
     const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS)
-    const tail = musicTail(), portrait = irisPortrait(), tree = circuitTree()
+    const tail = musicTail(), returning = visibleReturn(), portrait = irisPortrait(), tree = circuitTree()
     const spark = irisDischarge(), jolt = irisDischarge()
     const release = users.use(!size)
     const keep = glState(gl, [...state, ...target])
@@ -99,6 +99,7 @@ export const shortCircuit: NativeDef = {
         const beats = Math.min(.1, dt) * Math.min(240, Math.max(60, f.sync.bpm || 150)) / 60 * +v.rate
         dive = Math.max(0, Math.min(1, dive + beats / (sustained ? .72 : -2.5)))
         const reveal = Math.max(smooth(dive), +v.reveal)
+        returning(f.manualDrop, reveal > +v.reveal)
         const hit = spark(dt, 0, +v.snare), kick = jolt(dt, +v.kick, 0)
         const live = !size && v.camera && cam.live && cam.video && !cam.error && cam.stats.area <= AREA_MAX && cam.w && cam.h
         const xf = portrait(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, dt)
