@@ -48,3 +48,19 @@ test('the two-sided sign rejects extra edges in flight and rearms immediately on
   expect(at(5.5, 1)).toBe(0)
   expect(at(6.5, 1)).toBeCloseTo(.5)
 })
+
+test('O7 the timed sign reports just the moving stroke, excluding the reveal floor and cooldown', () => {
+  const flip = advisoryFlip()
+  const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+  const at = (time: number, drop = 0) => {
+    hand.busy = false
+    flip(time, 120, drop, 1, 12, .25, hand)
+    return hand.busy
+  }
+  expect(at(0)).toBe(false)
+  expect(at(.5, 1)).toBe(true)
+  expect([1, 1.5, 2, 2.49].every(t => at(t))).toBe(true)
+  expect(at(2.5)).toBe(false)
+  expect(at(3, 1)).toBe(false)
+  expect(hand.active).toBe(false)
+})

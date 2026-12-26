@@ -1,5 +1,6 @@
 // Night Shift • Wolf by Quaternius, CC0 (web/THIRD_PARTY.md).
 import { CatmullRomCurve3, Vector3 } from 'three'
+import type { ManualDrop } from '../frame'
 import { inspect } from '../three/worldAsset'
 import { parseWorld, type Shot, type Vec3 } from './spec'
 import { interpolateShot, type createTravel } from './travel'
@@ -77,16 +78,17 @@ type Travel = ReturnType<ReturnType<typeof createTravel>>
 
 export function nightMotion(seed?: { gait: number; idle: number; t: number }) {
   let bass = 0, dropAt = Infinity, lastDrop = 0, gait = seed?.gait ?? .43, idle = seed?.idle ?? 0, previous = seed?.t ?? 0
-  return (travel: Travel, dt: number, low: number, drop: number, directed = false) => {
+  return (travel: Travel, dt: number, low: number, drop: number, directed = false, hand?: ManualDrop) => {
     const { to, progress, duration, from, end } = travel
     const elapsed = progress * duration
-    if (!duration || !progress) dropAt = Infinity
+    if (!duration || !progress || hand?.reset) dropAt = Infinity
     if (duration && drop > lastDrop && dropAt === Infinity) dropAt = elapsed
     lastDrop = drop
     bass += (low - bass) * (1 - Math.exp(-dt / (low > bass ? .05 : .22)))
     const p = nightPhase(progress, duration)
     const age = elapsed - dropAt
     const pull = Math.min(.06, .19 / duration) * smooth(age / .12) * (1 - smooth((age - .12) / .5))
+    if (hand && progress < 1 && (age === 0 || pull > 0)) hand.busy = true
     const advanced = p + (1 - p) * pull
     const t = to ? advanced : 1 - advanced
     const a = to ? from : end, b = to ? end : from

@@ -48,7 +48,7 @@ export const mantis: NativeDef = {
 
     return {
       draw(f, v) {
-        const pose = advance(f.dt, f.sync.bpm, +v.build, +v.growl, +v.kick, +v.snare, +v.hats, +v.drop)
+        const pose = advance(f.dt, f.sync.bpm, +v.build, +v.growl, +v.kick, +v.snare, +v.hats, +v.drop, f.manualDrop)
         const w = f.width, h = f.height
         const { age, side, time, lean, load, kick, snare } = pose
         const { sin, cos } = Math

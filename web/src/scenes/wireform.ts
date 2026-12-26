@@ -326,7 +326,7 @@ function renderer(original: boolean): NativeDef['create'] {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts)
     let morph: Morph = { from: 0, to: 0, mix: 1, slot: NaN, dur: 1 } // opens assembled on kind 0
     let fillFrom = 0, fillTo = 0
-    let held = false // the `next` rising edge, as points'/plexus'
+    let held = false, dropMorph = false
     return {
       morphState: () => ({ ...morph }), // the bench reads the morph clock's CPU truth (plexus' nodes precedent)
       draw(f, v) {
@@ -334,6 +334,8 @@ function renderer(original: boolean): NativeDef['create'] {
         const edge = !!v.next && !held
         held = !!v.next
         const m = morphStep(morph, SURFACE_KINDS.length, edge, f.sync.bar, v.hold as number, dt)
+        if (m.to !== morph.to || f.manualDrop?.reset) dropMorph = edge
+        if (dropMorph && m.mix < 1 && f.manualDrop) f.manualDrop.busy = true
         morph = m
         if (m.from !== fillFrom || m.to !== fillTo) { // the CPU refill, at a morph only (not per frame)
           fill(m.from, m.to)

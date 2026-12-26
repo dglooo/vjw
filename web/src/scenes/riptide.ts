@@ -388,7 +388,7 @@ export const riptide: NativeDef = {
   inputs: Object.keys(firstLightBind).map(name => ({ name, type: 'float', min: 0, max: 1, default: 0 })),
   bind: firstLightBind,
   create(gl, size) {
-    const advance = flight()
+    const advance = flight(15) // splash and camera pitch settle three beats after the jump
     const cue = riptideCue()
     const sky = fullscreenProgram(SKY), finish = fullscreenProgram(FINISH)
     const orca = program(WHALE, SKIN), sea = program(SEA, WATER), drops = program(DROPS, SPRAY)
@@ -406,7 +406,7 @@ export const riptide: NativeDef = {
     return {
       draw(f, v) {
         const launch = cue(f.dt, +v.fold, +v.buoyancy, +v.swell, +v.soar)
-        const { beat, age, wind, fold } = advance(f.dt, f.sync.bpm, f.sync.beat, launch, +v.spray, +v.fold)
+        const { beat, age, wind, fold } = advance(f.dt, f.sync.bpm, f.sync.beat, launch, +v.spray, +v.fold, f.manualDrop)
         const { sin, cos, PI } = Math
         const phase = PI * beat / 6
         const air = 1 - smooth((age - 10.7) / 2)

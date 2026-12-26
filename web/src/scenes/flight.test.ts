@@ -22,3 +22,19 @@ test('First Light also climbs every six bars without a detector or grid', () => 
   for (let i = 0; i < 479; i++) frame()
   expect(frame().age).toBeCloseTo(lift.age)
 })
+
+test('O7 scheduled flight remains independent, an admitted soar is busy until touchdown', () => {
+  const step = flight()
+  const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+  const at = (seconds: number, drop = 0) => {
+    hand.busy = false
+    return step(seconds, 120, 0, drop, 0, 0, hand)
+  }
+  expect(at(6).age).toBe(0)
+  expect(hand.busy).toBe(false)
+  expect(at(6, 1).age).toBe(0)
+  expect(at(5.95).age).toBeCloseTo(11.9)
+  expect(hand).toMatchObject({ active: false, busy: true })
+  expect(at(.05).age).toBe(12)
+  expect(hand.busy).toBe(false)
+})

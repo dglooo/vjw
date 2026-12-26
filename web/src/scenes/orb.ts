@@ -164,8 +164,10 @@ export const orb: NativeDef = {
       draw(f, v) {
         const edge = !!v.shatter && !held
         held = !!v.shatter
+        if (f.manualDrop?.reset) shatT = null
         if (edge) { shatT = f.time; edges++ }
         age = shatT === null ? Infinity : f.time - shatT
+        if (f.manualDrop && age >= 0 && age < T) f.manualDrop.busy = true
         shat = shatterEnv(age)
         const dt = Math.min(f.dt, 0.05)
         const keep = trailKeep(TRAIL, dt)

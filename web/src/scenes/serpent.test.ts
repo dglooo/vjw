@@ -158,3 +158,15 @@ test('fix 1 (F-01, F-03): Groove reads w 7.8–9 % FH at angle A; the whip loop 
   expect(seen).toBeGreaterThanOrEqual(15) // the loop lasts 1 beat (≈ 20 frames at 174 BPM)
   expect(out).toBeLessThanOrEqual(1) // inside the frame (the pan box is ±0.8); no pan (PAN_BOX 99): 3.5
 })
+
+test('O7 the tip sparks outlast the whip, unrelated snare sparks never extend its busy time', () => {
+  const rig = createSerpent(), rings = new Float32Array(RINGS * RING), parts = new Float32Array(MAXP * PART)
+  const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+  for (let i = 0; i <= 60; i++) {
+    hand.busy = false
+    const v = { drop: +(i === 0), build: .4, snare: +(i === 59) }
+    rig.step({ v, beat: i / 20, bpm: 180, now: i / 60, dt: 1 / 60, aspect: ASPECT, manualDrop: hand }, rings, parts)
+    if (i <= 42) expect(hand.busy).toBe(true)
+  }
+  expect(hand).toMatchObject({ busy: false, active: false })
+})

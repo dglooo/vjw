@@ -236,6 +236,7 @@ export const swarm: NativeDef = {
       draw(f, v) {
         const spawn = !!v.spawn && !held // the rising edge: bound, it stays true while the envelope does
         held = !!v.spawn
+        if (spawn && f.manualDrop) f.manualDrop.busy = true
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target
         trail.fit(f.width, f.height)
         bindFramebufferInfo(gl, trail)
@@ -344,6 +345,7 @@ export const scatter: NativeDef = {
       draw(f, v, src) {
         const explode = !!v.explode && !held // the rising edge, as the swarm's spawn
         held = !!v.explode
+        if (explode && f.manualDrop) f.manualDrop.busy = true
         const dots = (v.dots as number) > 0.5 // S2.2: the pointillize mode (order-independent additive; TD's random order skipped)
         gl.clearColor(0, 0, 0, 1) // opaque squares on black, or the dots' additive field
         gl.clear(gl.COLOR_BUFFER_BIT)

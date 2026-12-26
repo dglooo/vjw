@@ -5,6 +5,7 @@
 // kick shove, the slice table, the roll, the drop recipe) writes two 16 × 10 tables per frame; one full-screen pass
 // evaluates the plate at the relocated uv, adds HDR seams and shadows, tone-maps and dithers. Own code, credit
 // VeeJay Wizard; HASH (lowbias32) through points.ts.
+import type { ManualDrop } from '../frame'
 import { fullscreenProgram } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import type { Value } from '../fx/types'
@@ -78,6 +79,7 @@ export function compose(bands: Int8Array, layout: readonly number[], strips: Int
 }
 
 export interface ShatterIn {
+  manualDrop?: ManualDrop; silent?: boolean
   beat: number; bpm: number; conf: number; now: number; audioNow: number // f.sync raw; now = performance.now() / 1000 (A-4)
   kick: number; snare: number; hats: number // bound floats, release 0: the core finds the rises
   build: number; drop: number; bass: number; sub: number; seams: number
@@ -120,6 +122,7 @@ export function createShatter(seed = S3_SEED): Shatter {
   let slams = 0, shatterU = -1, shatterF = -1, shatterT = -Infinity, b0 = 0, t0 = -Infinity, holdFree = false, holdEndU = 0, beat0 = 0
   let wideU = 0, wideT = 0, prevSnareU = -99, densU = -99, b8 = false, b16 = false, fringeT = -Infinity, fringeF = -1, hatsT = -Infinity
   let slamF = -1, slamT = -Infinity, freeN = 0, held = false // held: this frame's hits are guarded (N-1, judged once per frame)
+  let manual = false, dropSlam = false, quiet = 0
   const lastMove = new Float64Array(4).fill(-1) // per seam type: the frame of its latest move
   const born = new Int32Array(2 * CELLS), key = new Int32Array(2 * CELLS).fill(-1), meta = new Uint8Array(2 * CELLS), fade = new Uint8Array(2 * CELLS)
 
@@ -236,11 +239,11 @@ export function createShatter(seed = S3_SEED): Shatter {
     hatsT = now
     move('tick', 'hats')
   }
-  function slam(cause: 'kick' | 'snare', now: number) {
-    const was = st.recipe === 'shattered'
+  function slam(cause: 'kick' | 'snare' | 'drop' | 'quiet', now: number) {
+    dropSlam = st.recipe !== 'none'
     home(cause, now, false)
     move('slam', cause)
-    if (was) {
+    if (dropSlam) {
       st.recipe = 'none'
       st.tier = 'wide'
       wideU = last
@@ -432,29 +435,48 @@ export function createShatter(seed = S3_SEED): Shatter {
         st.crossed = true
       }
     }
+    const hand = x.manualDrop
+    if (hand) hand.reversible = true
+    quiet = x.silent || x.audioNow === prevAudio ? quiet + dNow : 0
     prevBeat = x.beat
     prevAudio = x.audioNow
     prevBpm = x.bpm
     prevNow = now
     // (2) mode: bpm = 0 returns any state to free; free → quiet on a grid
     const mode = locked ? 'locked' : 'free'
-    if (mode !== st.mode && st.frame > 1 && mode === 'free') {
+    if (hand?.reset) {
+      manual = dropSlam = false
+      t0 = -Infinity
+      fade.fill(0)
+    }
+    if (hand?.reset || (!manual && mode !== st.mode && st.frame > 1 && mode === 'free')) {
       home('quiet', now)
       st.recipe = 'none'
       st.tier = 'quiet'
     }
     st.mode = mode
     // (3) the drop rise (E1: from prev 0)
-    const dropRise = prevDrop < 0.5 && x.drop >= 0.5
+    const dropRise = (prevDrop < 0.5 || hand?.action === 'start') && x.drop >= 0.5
     prevDrop = x.drop
-    if (dropRise && st.recipe !== 'hold') T0(x)
+    if (!manual && !hand?.reset && dropRise && st.recipe !== 'hold') {
+      T0(x)
+      quiet = 0
+      manual = hand?.action === 'start'
+    }
+    // A stopped grid cannot finish the prelude or supply the two returning snares.
+    if (manual && (!locked || quiet >= HOLD_FREE)) holdFree = true
+    const release = manual ? hand?.owned && hand.action === 'release' : st.recipe !== 'none' && quiet > .72
+    if (release) {
+      slam(manual ? 'drop' : 'quiet', now)
+      manual = false
+    }
     // the roll rate (hysteresis .05; signal 6 density for 1 beat)
     b8 = x.build >= (b8 ? 0.1 : 0.15)
     b16 = x.build >= (b16 ? 0.35 : 0.4)
     st.roll = locked && st.tier !== 'quiet' && st.recipe === 'none' ? (b16 || last - densU <= 4 ? 16 : b8 ? 8 : 0) : 0
     if (!st.roll) stamps.fill(-1) // F-3 (lead ruling): stamps clear to the live plate once the roll stops
     // (4) the crossing; the free hold on the wall clock
-    if (st.crossed) onCrossing(x)
+    if (st.crossed && !release) onCrossing(x)
     if (st.recipe === 'hold' && holdFree && now - t0 >= HOLD_FREE) shatter(x)
     if (st.tier === 'wide' && st.recipe === 'none' && !locked && now - wideT >= WIDE_FREE) st.tier = 'quiet'
     expire(false, now)
@@ -472,9 +494,11 @@ export function createShatter(seed = S3_SEED): Shatter {
       lastDrumT = now
     }
     held = guard(now)
-    if (kr) onKick(x)
-    if (sr) onSnare(x)
-    if (hr) onHats(x)
+    if (!manual && !release) {
+      if (kr) onKick(x)
+      if (sr) onSnare(x)
+      if (hr) onHats(x)
+    }
     if (st.mode === 'free' && st.recipe === 'none' && now - lastDrumT > 3) st.tier = 'quiet' // free QUIET: 3 s without drums
     // (6) compose, the plate and the tables
     st.layout = layout()
@@ -496,6 +520,8 @@ export function createShatter(seed = S3_SEED): Shatter {
     st.hair += (hairTo - st.hair) * (1 - Math.exp(-dNow / (hairTo > st.hair ? 0.5 : 1)))
     if (st.recipe === 'hold') st.hair = 0
     st.shock = now - t0 < 2 ? now - t0 : -1
+    if (hand && manual) hand.active = true
+    if (hand && (st.recipe !== 'none' || st.shock >= 0)) hand.busy = true
     // F-2: a stamp's rings sit on the beat grid, ¼ spacing further out per 16th (creative §3.2), whatever `build` does
     // to the live ring speed (§3 row 7); with the shader's bar ring (1 ring in 4) the 16 stamps of a bar all differ
     for (let c = 0; c < 16; c++) if (stamps[c] === st.frame) stampP.set([(last - (st.rho ?? 0)) / 4, plate.sheen, plate.bright, plate.pal], 4 * c)
@@ -553,6 +579,7 @@ export function createShatter(seed = S3_SEED): Shatter {
             m = type | (shadow ? 4 : 0) | (ring && born[j] >= fringeF ? 8 : 0)
             meta[j] = m
           } else if (fade[j]) {
+            if (dropSlam && x.manualDrop) x.manualDrop.busy = true
             level = slamFade
             m = (meta[j] & 3) | (ring ? 8 : 0)
             if (slamFade < 0.02) fade[j] = 0
@@ -775,7 +802,9 @@ export const shatter: NativeDef = {
         const s = Math.round(num(v, 'seed', S3_SEED))
         if (s !== seed) core = createShatter((seed = s))
         frame = (frame + 1) >>> 0
+        const { level } = f.energy
         st = core.step({
+          manualDrop: f.manualDrop, silent: level.bass + level.mid + level.treb === 0,
           beat: f.sync.beat, bpm: f.sync.bpm, conf: f.sync.confidence, now: performance.now() / 1000, audioNow: f.audioNow,
           kick: num(v, 'kick'), snare: num(v, 'snare'), hats: num(v, 'hats'), build: num(v, 'build'), drop: num(v, 'drop'), bass: num(v, 'bass', 0.5), sub: num(v, 'sub'),
           seams: num(v, 'seams', 1), burst: num(v, 'burst'), kickFlare: num(v, 'kickFlare'), snareFlare: num(v, 'snareFlare'),

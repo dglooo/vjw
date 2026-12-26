@@ -58,7 +58,7 @@ export const negativeType: NativeDef = {
         const music = frameMusic(f, s)
         // 180° shares the editor input but retains its one-bar out-and-back and original cooldown.
         const reveal = v.style === 4
-          ? flip(time, f.sync.bpm, +v.drop, +v.rate, +v.hold === weakHold.default ? 12 : Math.max(8, +v.hold), +v.reveal)
+          ? flip(time, f.sync.bpm, +v.drop, +v.rate, +v.hold === weakHold.default ? 12 : Math.max(8, +v.hold), +v.reveal, f.manualDrop)
           : swap(time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
         spark = heatStep(spark, +v.snare, f.maskDt ?? f.dt)
         const graphic = !!v.style
@@ -94,7 +94,7 @@ export const negativeType: NativeDef = {
         }
         const plate = plates[portrait]
         draw({
-          uSwing: v.style === 6 ? swing(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, 0, +v.reveal) : 0,
+          uSwing: v.style === 6 ? swing(time, f.sync.bpm, +v.drop, +v.rate, 0, +v.reveal, f.manualDrop) : 0,
           uRes: [f.width, f.height], uTravel: clock, uSwap: reveal, uBass: v.bass, uSpark: spark,
           uKick: kick, uHeadline: poster.pulse,
           uSway: kinetic ? sway(+v.tremor, !music.silent || +v.reveal > 0, music.dt) : 0,

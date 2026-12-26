@@ -68,6 +68,7 @@ export function splats(s: Readonly<Sources>, f: FrameInput, v: Readonly<Record<s
   }
   if (rise('hats')) out.push({ x: at(4), y: at(5), dx: 0, dy: 0, rgb: hue(r(6)), radius: HAT_SCALE * radius })
   if (f.dropTarget !== null && rise('drop')) {
+    if (f.manualDrop) f.manualDrop.busy = true
     const cx = at(7), cy = at(8), rgb = hue(r(9)), m = SPEED * force * s.drop, ar = f.width / f.height || 1
     for (let i = 0; i < RING_N; i++) {
       const a = (2 * Math.PI * i) / RING_N, c = Math.cos(a), sn = Math.sin(a)

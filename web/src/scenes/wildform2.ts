@@ -1,6 +1,7 @@
 // Wildform 2.0 — two views of the same displaced beads, direct and through water.
 import { bindFramebufferInfo, m4, setUniforms } from 'twgl.js'
 import type { Sync } from '../audio/sync'
+import type { ManualDrop } from '../frame'
 import { fullscreenProgram, program, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { FOCAL, orbitVP } from '../gl/view'
@@ -13,16 +14,17 @@ import { bodies } from './wildformData'
 export function flight() {
   let from = 0, to = 0, age = 0, duration = 0, slot = NaN, held = false
   let dropFlight = false, pendingDrop = false
-  return (dt: number, sync: Sync, drop: boolean, hold: number) => {
+  return (dt: number, sync: Sync, drop: boolean, hold: number, hand?: ManualDrop) => {
     age += dt
+    if (hand?.reset) pendingDrop = dropFlight = false
     const bar = Math.floor(sync.bar)
     const grid = sync.confidence >= 0.3 && sync.bpm > 0
     if (!grid) slot = NaN
     else if (!Number.isFinite(slot) || bar < slot) slot = bar
     const left = grid ? (slot + hold - sync.bar) * 240 / sync.bpm : 2.5 * hold - age
     const ready = age >= duration + 0.65
-    // A one-frame drop outranks the timer. Finish a scheduled flight, then skip its resting hold.
-    const latched = drop && !held && !pendingDrop && (!dropFlight || ready)
+    // Only a musical cue can wait for a scheduled landing. A key never queues.
+    const latched = drop && !held && !pendingDrop && (!dropFlight || ready) && (hand?.action !== 'start' || age >= duration)
     if (latched) pendingDrop = true
     if ((pendingDrop && age >= duration) || (ready && left <= 0)) {
       dropFlight = pendingDrop
@@ -35,6 +37,7 @@ export function flight() {
     }
     held = drop
     const progress = duration ? Math.min(1, age / duration) : 1
+    if (hand && (pendingDrop || (dropFlight && progress < 1))) hand.busy = true
     return { from, to, progress, latched, dropFlight, windup: progress === 1 ? Math.max(0, 1 - Math.max(0, left)) : 0 }
   }
 }
@@ -196,7 +199,7 @@ export const wildform2: NativeDef = {
     return {
       draw(f, v) {
         const dt = Math.min(f.dt, 0.1)
-        const path = step(dt, f.sync, !!v.next, v.hold as number)
+        const path = step(dt, f.sync, !!v.next, v.hold as number, f.manualDrop)
         const { from, to, progress, windup } = path
         build += (Math.max(v.scatter as number, windup) - build) * (1 - Math.exp(-dt * 6))
         const travel = Math.sin(Math.PI * progress)

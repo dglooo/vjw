@@ -175,3 +175,25 @@ test('R1: only Wildform Director opts in and adds a camera energy binding', () =
     }],
   })
 })
+
+test('O7 no manual queue in a scheduled flight, a musical drop still gets the next flight', () => {
+  const step = flight()
+  const hand = { action: undefined as 'start' | undefined, owned: false, active: false, busy: false, reversible: false }
+  const at = (dt: number, drop = false, manual = false) => {
+    hand.action = manual ? 'start' : undefined
+    hand.busy = false
+    return step(dt, ZERO_SYNC, drop, 2, hand)
+  }
+  expect(at(5).to).toBe(1)
+  expect(hand.busy).toBe(false)
+  expect(at(.875, true, true).latched).toBe(false)
+  expect(at(.875)).toMatchObject({ to: 1, progress: 1 })
+  expect(at(3.25).to).toBe(2)
+  expect(at(.5, true).latched).toBe(true)
+  expect(hand.busy).toBe(true)
+  expect(at(1.25)).toMatchObject({ to: 3, progress: 0 })
+  expect(at(1.7).progress).toBeLessThan(1)
+  expect(hand.busy).toBe(true)
+  expect(at(.1).progress).toBe(1)
+  expect(hand).toMatchObject({ busy: false, active: false })
+})

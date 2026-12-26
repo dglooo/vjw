@@ -156,8 +156,10 @@ export const vortex: NativeDef = {
       draw(f, v) {
         const edge = !!v.nova && !held // the rising edge, as the swarm's spawn
         held = !!v.nova
+        if (f.manualDrop?.reset) novaT = null
         if (edge) { novaT = f.time; edges++ }
         age = novaT === null ? Infinity : f.time - novaT
+        if (f.manualDrop && age >= 0 && age < T) f.manualDrop.busy = true
         nova = novaPull(age)
         const dt = Math.min(f.dt, 0.05)
         const keep = trailKeep(v.trail as number, dt || 1 / 60)

@@ -133,3 +133,30 @@ test('T13 the scene: a new source brings all the light back, the same source doe
   node.dispose!()
   setPoints(false)
 })
+
+test('O7 the manual portrait reverses mid-join, survives silence and clears on lock loss', () => {
+  const step = faceCutsMotion()
+  let owned = false
+  const tick = (action?: 'start' | 'release', on = 1, drop = +(action === 'start')) => {
+    const hand = { action, owned, active: false, busy: false, reversible: false }
+    const shot = step(.05, 150, 0, 0, 0, drop, 0, { on, want: on === 1 }, 1, hand)
+    owned = hand.active
+    return { ...shot, ...hand }
+  }
+  expect(tick('start', 0)).toMatchObject({ active: false, busy: false })
+  tick()
+  expect(tick('start')).toMatchObject({ active: true, busy: true, reversible: true })
+  for (let i = 0; i < 4; i++) tick()
+  const partial = tick().join
+  expect(tick('release')).toMatchObject({ active: false, busy: true })
+  expect(tick().join).toBeLessThan(partial)
+  expect(tick('start').join).toBeLessThan(partial)
+  for (let i = 0; i < 200; i++) tick()
+  expect(tick()).toMatchObject({ join: 1, active: true, busy: true })
+  expect(tick(undefined, .5).join).toBe(.5)
+  expect(tick(undefined, 0)).toMatchObject({ join: 0, busy: false, active: false })
+  expect(tick().join).toBe(0)
+  expect(tick(undefined, 1, 1)).toMatchObject({ trigger: 'drop', active: false, busy: true })
+  for (let i = 1; i <= 35; i++) expect(tick().busy).toBe(true)
+  expect(tick().busy).toBe(false)
+})
