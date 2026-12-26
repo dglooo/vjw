@@ -2,10 +2,13 @@
 
 An operator can select a scene well before the next drop. Show a live resting state immediately.
 An accepted musical drop launches the reveal once. Keep the effect moving throughout the groove.
-Return to the resting state when the music weakens. A timer since entry must never close a sustained effect.
+Automatic drops return as the music weakens or the authored gesture completes. A manual reveal stays open until a second press.
+The active source owns its return. A key or learned pad cannot take over an automatic gesture.
 Keep short light accents within the shared flash gate.
 
 ## Freshness
+
+Operator revision, 2026-12-26. Apply the live control rules to every scene with a drop, including older presets and both Slit versions. See `agents/planner/plan_drop_ownership.md` §Steps and `scratchpad/drop-ownership-26/RUN.md` §§1–2. This supersedes the manual expiry examples in `agents/planner/plan_live_toggles.md`.
 
 Artist direction, 2026-12-22. The original hold review covered looks created after the first SLIT VISION (`19e6d5f`), excluding both SLIT VISION versions. The 2026-12-23 motion direction in §3 applies to new scenes and commissioned revisions. See `thoughts/spec_veejay_wizard.md` §§2.1–2.2, `thoughts/spec_live_controls.md` §2 and `agents/planner/plan_live_tuning.md` §6.
 
@@ -14,10 +17,14 @@ Artist direction, 2026-12-22. The original hold review covered looks created aft
 1. Enter with the initial image visible. Arm the normal drop binding. A loud passage in progress or a scene change alone does not start a new entrance.
 2. Use the bound drop after its admission check. Leave operator overrides, cue timing and the global flash budget intact.
 3. Keep the triggered state active while the bass and body keep changing or renewed kicks confirm that the groove is still playing. Continue animating the material inside that state.
-4. Use the shared `web/src/scenes/musicTail.ts` logic. The default release starts after three consecutive weak beats. A short drum fill should not close the effect. A stopped source, silence or a seek must not leave the scene latched.
+4. Use the shared `web/src/scenes/musicTail.ts` logic. The default automatic release starts after three consecutive weak beats. Keep the automatic watchdog for sustained silence or stopped playback. A manual hold survives these conditions and a pause in the same file. Leaving the scene, replacing the source or seeking clears the old gesture.
 5. Preserve deliberate single gestures such as one turn of a sign and its return. Keep a sustained pose separate from a short flash, whoosh, glint or turn.
 
 ## §2 Operator check
+
+Compare an untouched automatic run with one where the operator presses D during the attack, the sustain and the return. Check the rendered pose even after the detector level has fallen. An ignored press must never cause a flash, delayed entrance or extra cue change. Once back at rest, D works again.
+
+In a separate run, launch manually before the detected event. Let the track play through another automatic edge, a breakdown and at least five seconds of silence. Verify the pose stays open and keeps moving. Release from the displayed pose using the learned pad. Verify a held automatic signal cannot reopen it. Record whether a real or simulated port sent the note.
 
 Use the original stereo music. Start the scene and playback 30 seconds before a marked return. Keep the scene selected. Leave the drop source unmodified. Record the selected detector mode.
 
@@ -39,8 +46,8 @@ Check the same short excerpt twice. In a natural run without a trigger identify 
 
 Follow `agents/planner/plan_live_toggles.md` §Steps and `thoughts/spec_reaction_hotkeys.md` §Triggers. The physical key and a learned MIDI note use the same action. To exclude automatic launches, select «Дроп → Вручную · D» for this session.
 
-- **D (В)** starts the current scene's gesture. During an active manual reveal the next press starts the return from the displayed pose. A new press can reverse the return. The music can still end the gesture naturally. A discrete event, such as a sign flip, keeps its own timing.
+- **D (В)** starts the current scene's gesture when idle. The next deliberate press starts the return from the displayed pose. A fresh press can reverse a manual return. Ignore key repeat. During an automatic gesture, ignore D and its learned pad until the visible return finishes. A discrete event, such as a sign flip, keeps its own timing.
 - **H (Р)** hides the global mask or restores the last figure. **N (Т)** cycles through chevrons, vertical bars, fine slits and the grid. While hidden, N selects the next figure for H to show. Both actions use the operator's direct or through-black transition and share the light limit.
 - **M (Ь)** pins the current mask or returns control to the Set. A manual shape choice overrides the pin. «По сету» gives control back to the Set.
 
-When adding a sustained scene, forward the draw's `manualDrop` through `frameMusic` or the custom motion input. Report ownership only for a successful manual launch while it remains active. A release must not advance a cue, synthesize a beat or stop the groove. Test a keyboard start, a pad return during the attack, a fresh start, a rejected launch and a natural release. Keep intentional camera, reveal and programmed timeline choices intact.
+When adding a sustained scene, forward the draw's `manualDrop` through `frameMusic` or the custom motion input. Report `active` only for an admitted manual hold. Report `busy` during either gesture through its last visible return frame. Exclude a static reveal slider and independent rhythm or idle motion. Keep automatic arrivals out of a manual entrance, hold and return. A release must preserve cue timing, beat detection and the underlying groove. Keep intentional camera, reveal and programmed timeline choices intact.

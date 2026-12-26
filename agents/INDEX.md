@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/planner/plan_drop_ownership.md` — Controller rules for manual holds, independent automatic drops and local return curves, 2026-12-26.
+- `scratchpad/drop-ownership-26/RUN.md` — Manual holds and independent automatic effects. Baseline, regression checks and Chrome runs, 2026-12-26.
 - `scratchpad/crimson-live-25/RUN.md` — Crimson forest 19, 21, 23, 22. Source cues, manual drop and return, Chrome playback, scene switching, wide frames and the ИЗНАНКА head correction (§8), 2026-12-25–26.
 - `scratchpad/crimson-forest-25/REFERENCES.md` — Current Встречные lighting direction, 19 Топь, 20 Дрезина, 21 Излом, 22 Изнанка and 23 Лес смотрит. Still files, prompts and cues, 2026-12-25.
 - `scratchpad/cubes-three-25/RUN.md` — Three.js Технокуб, Black Box · Red Shift 3D and ПОД МОСТОМ figure eights. Music checks, video sources, captures, gates and six swaps, 2026-12-25.
@@ -57,7 +59,7 @@
 - `scratchpad/roots-dec22/RUN.md` — Five visual studies. §§6 and 8 cover Black Gravity and Wall of Eyes. §9 removes the lower DJ and frees the central strand in Black Gravity, 2026-12-22.
 - `agents/research/_adhoc/anyma_2026-12-22.md` — Anyma show research A01–A10. Artist and studio links, local frames and separate VJ proposals, 2026-12-22.
 - `scratchpad/techno-studies-dec22/CONCEPTS.md` — Seven numbered techno scene stills, show references, audio cues and generation prompts for artist selection, 2026-12-22.
-- `agents/scene_drop_rule.md` — Continuous motion, sustained drops and operator checks with 30 seconds of lead-in, updated 2026-12-23.
+- `agents/scene_drop_rule.md` — Continuous movement, manual holds, automatic returns and checks with keyboard and learned pad, updated 2026-12-26.
 - `scratchpad/live-dec22/RUN.md` — DnB drop timing, camera playback and typography. §§15–16 cover 34 presets. §17 compares the two cubes. §§20–21 cover moving type and Red Shift. §§23–25 cover all six selected DnB and techno scenes, 2026-12-22.
 - `thoughts/spec_world_physics.md` — S0 opt-in engine simulation, assembled rigid parts, floor contacts and repeatable return. Black Box deferred. 2026-12-21.
 - `agents/creative-qa/critique_world_physics.md §4` — Follow-up review of 120c1a1. Bounce and silhouette resolved for review. Minor dark edges remain. 2026-12-21.
