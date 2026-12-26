@@ -13,18 +13,18 @@ export function galaxyFlight() {
   let age = 20, armed = 0, dropping = false, clock = 0, travel = 0, wave = 0, roll = 0
   let pressure = 0
   let confirmed = false, kicking = false, repeated = false, kickGap = 20
-  let from = 0, glide = -1
+  let from = 0, glide = -1, manual = false, busy = false
   const pose = {
     trigger: '', travel, wave, roll, clock, pressure, surge: 0, load: 0, speed: 0,
     trail: 0, lens: 0, x: 0, y: 0, aimX: 0, aimY: 0,
   }
   return (dt: number, bpm: number, bass: number, kick: number, hats: number, build: number, drop: number, camera: number, elapsed = dt, hand?: ManualDrop) => {
-    const reset = elapsed < 0 || elapsed > .5
+    const reset = hand?.reset || elapsed < 0 || elapsed > .5
     if (reset) {
       age = kickGap = 20
       glide = -1
       armed = pressure = 0
-      confirmed = repeated = false
+      manual = busy = confirmed = repeated = false
       dropping = drop > .25
       kicking = kick > .45
     }
@@ -37,34 +37,31 @@ export function galaxyFlight() {
     camera = unit(camera)
     clock += dt
     age += beats
-    armed = build > .025 && bass < .32 ? 2 : Math.max(0, armed - elapsed)
-    const edge = drop > .25 && !dropping
-    dropping = drop > .25
+    // Only a deliberate restart can interrupt a manual glide. D cannot confirm a bass launch.
+    const press = hand?.action === 'start'
+    const start = press && !reset && drop > .25 && (!busy || glide >= 0)
+    const automatic = !manual && glide < 0
+    armed = automatic && build > .025 && bass < .32 ? 2 : Math.max(0, armed - elapsed)
+    const edge = automatic && !press && drop > .25 && !dropping
+    dropping = !press && drop > .25
     const returning = armed > 0 && bass > .84
-    if (returning || edge) armed = 0
-    const release = !reset && hand?.owned && hand.action === 'release'
-    const start = edge && hand?.action === 'start'
-    const restart = start && glide >= 0
-    const launch = !release && (restart || (age > 5 && (returning || edge)))
-    pose.trigger = launch ? edge ? 'drop' : 'bass return' : ''
-    if (hand) {
-      hand.reversible = true
-      // A drop inside the bass launch guard can confirm the same flight.
-      const accepted = start && (launch || !confirmed)
-      if (accepted || (hand.owned && !launch && !release && age < 2.6 + 7.2)) hand.active = true
-    }
-    if (release) {
-      // Leave the five-beat launch guard on its original clock.
+    if (start || returning || edge) armed = 0
+    const launch = start || (age > 5 && (returning || edge))
+    pose.trigger = launch ? start || edge ? 'drop' : 'bass return' : ''
+    if (manual && hand?.owned && hand.action === 'release') {
+      manual = false
+      age = 20
       from = pose.surge
       glide = 0
     } else if (launch) {
-      from = restart ? pose.surge : 0
+      manual = start
+      from = glide >= 0 ? pose.surge : 0
       glide = -1
       age = 0
       kickGap = 20
       repeated = false
     }
-    confirmed = glide < 0 && (edge || (confirmed && !launch && age <= 5))
+    confirmed = edge || (confirmed && !launch && age <= 5)
 
     // Count fresh attacks on the bound kick envelope, never a held level.
     kickGap += beats
@@ -77,10 +74,18 @@ export function galaxyFlight() {
     if (confirmed && repeated && kickGap <= 4 && age > 2.6) {
       age = Math.max(2.6, age - 2 * beats)
     }
+    if (manual) age = Math.min(age, .48)
     if (glide >= 0) glide += beats
     const surge = glide >= 0
       ? from * (1 - smooth(glide / 7.2))
       : (from + (1 - from) * smooth(age / .48)) * (1 - smooth((age - 2.6) / 7.2))
+    busy = age === 0 || surge > 0
+    if (!busy) glide = -1
+    if (hand) {
+      hand.reversible = true
+      if (manual) hand.active = true
+      if (busy) hand.busy = true
+    }
     const load = unit(3 * build) * (1 - surge)
     const speed = .83 - .47 * load + .74 * bass + .89 * kick + 3.8 * surge
     travel = (travel + dt * speed) % 64
