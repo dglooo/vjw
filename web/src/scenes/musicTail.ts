@@ -10,6 +10,16 @@ export interface MusicFrame {
 
 interface Pulse extends MusicFrame { bpm: number; drop: number; hold: number }
 
+// A slider or an idle animation may move the same pose. Only continue a
+// gesture reported by the latch, until this local return reaches rest.
+export function visibleReturn() {
+  let pending = false
+  return (hand: ManualDrop | undefined, visible: boolean) => {
+    pending = !!hand && !hand.reset && (!!hand.busy || (pending && visible))
+    if (pending && hand) hand.busy = true
+  }
+}
+
 // Read the analyser independently of the scene's saved knob mappings. Only
 // the caller's bound drop can start the motion, never these level sources.
 export function frameMusic(f: FrameInput, s?: Readonly<Sources>, manualDrop = f.manualDrop): MusicFrame {

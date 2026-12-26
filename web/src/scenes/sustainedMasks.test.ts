@@ -1,9 +1,28 @@
 import { expect, test } from 'vitest'
+import type { ManualDrop } from '../frame'
 import { acidWeaveMotion } from './acidWeaveMotion'
 import { smooth } from './flight'
 import { splitVoltageMotion } from './liveMotion'
 import { chevronMotion } from './stageMask'
 import { vectorRushMotion } from './vectorRushMotion'
+
+test.each([30, 60])('O2 only the launched return, including slower mask travel, stays busy at %i Hz', fps => {
+  const acid = acidWeaveMotion(), vector = vectorRushMotion(), voltage = splitVoltageMotion()
+  const dt = 1 / fps
+  for (let i = 0; i <= fps * 12; i++) {
+    const now = i / fps, drop = +(i === 0)
+    const hand: ManualDrop = { action: undefined, owned: false, active: false, reversible: false }
+    const m = { now, dt, silent: true, kick: 0, bass: 0, energy: 0, manualDrop: hand }
+    const a = acid(dt, 120, drop, 0, 0, 0, 0, dt, 2, m)
+    expect(!!hand.busy).toBe(now < 4 && (a.open > 0 || a.shutter > 0))
+    hand.busy = false
+    const v = vector(dt, 120, drop, 0, 0, 0, 0, 1, dt, 2, m)
+    expect(!!hand.busy).toBe(now < 4 && (v.rush > 0 || v.wall > 0))
+    hand.busy = false
+    const bolt = voltage(drop, 120, m)
+    expect(!!hand.busy).toBe(bolt > 0)
+  }
+})
 
 test.each([30, 60])('Acid, Vector and Split hold through a groove and silent fill, then release once at %i Hz', fps => {
   const acid = acidWeaveMotion(), vector = vectorRushMotion(), voltage = splitVoltageMotion()

@@ -1,5 +1,5 @@
 import { firstLightBind, smooth } from './flight'
-import type { MusicFrame } from './musicTail'
+import { visibleReturn, type MusicFrame } from './musicTail'
 import { maskTail } from './stageMask'
 
 const { swell, flutter, spray, buoyancy, soar } = firstLightBind
@@ -9,7 +9,7 @@ export const acidWeaveBind = {
 }
 
 export function acidWeaveMotion() {
-  const sustain = maskTail()
+  const sustain = maskTail(), returning = visibleReturn()
   let beat = 0, age = 20, high = false, travel = 0, spin = 0, gear = 0, step = 0
   let maskBeat = 0, maskAge = 20
   let kickOn = false, snareOn = false
@@ -36,7 +36,9 @@ export function acidWeaveMotion() {
     spin += dt * (.36 + 2.6 * hats)
     const contour = smooth((beat - 3) / 1.25) * smooth((6 - beat) / 1.25) * (1 - open)
     const wall = Math.max(open, smooth((beat - 9) / 2) * smooth((17 - beat) / 2))
-    const shutter = Math.max(1 - smooth((maskAge - 14) / 2), smooth((maskBeat - 9) / 2) * smooth((17 - maskBeat) / 2))
+    const idle = smooth((maskBeat - 9) / 2) * smooth((17 - maskBeat) / 2)
+    const shutter = Math.max(1 - smooth((maskAge - 14) / 2), idle)
+    returning(music?.manualDrop, open > 0 || shutter > idle)
     return { open, contour, wall, shutter, travel, spin, gear }
   }
 }

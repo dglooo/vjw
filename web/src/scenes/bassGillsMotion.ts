@@ -16,7 +16,7 @@ export function bassGillsMotion() {
       armed = false
     }
     // A drop already high when we select this scene belongs to the old one.
-    if (+v.drop <= .15) armed = true
+    if (+v.drop <= .15 || music.manualDrop?.action === 'start') armed = true
     const pose = driver(time, bpm, music, armed ? v : { ...v, drop: 0 })
     stalled = delta === 0 ? stalled + music.dt : 0
     const dt = delta > 0 && !seek ? delta : music.dt

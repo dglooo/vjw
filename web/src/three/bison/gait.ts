@@ -1,4 +1,5 @@
 import { Matrix4, Vector3 } from 'three'
+import type { ManualDrop } from '../../frame'
 import { smooth } from '../../scenes/flight'
 import type { pelagiaMotion } from '../../scenes/pelagiaMotion'
 
@@ -23,7 +24,7 @@ function pivot(matrix: typeof Matrix4.prototype, from: typeof neck, to: typeof n
 // Follow the admitted gesture's direction. Only the animal's pose uses this clock.
 export function ascent() {
   let last = NaN, sound = NaN, previous = 0, phase = 0, speed = 0, editing = false
-  return (time: number, audio: number, open: number, seconds: number, reveal: number) => {
+  return (time: number, audio: number, open: number, seconds: number, reveal: number, hand?: ManualDrop) => {
     const dt = time-last, delta = audio-sound
     last = time
     sound = audio
@@ -31,11 +32,12 @@ export function ascent() {
     if (scrub || (editing && open===0)) {
       phase = reveal
       speed = 0
-    } else if (!Number.isFinite(dt) || dt<0 || dt>.5 || delta<0 || delta>.5) {
+    } else if (hand?.reset || !Number.isFinite(dt) || dt<0 || dt>.5 || delta<0 || delta>.5) {
       phase = speed = 0
     } else {
       const up = 1/seconds, down = 1/2.5
-      const target = open>0 && open>=previous ? up : -down
+      const closing = hand?.owned && hand.action==='release'
+      const target = open>0 && open>=previous && !closing ? up : -down
       // Gait eases both endpoints. Brake through zero when reversing in mid-air.
       if (phase===0 || phase===1) speed = target
       const limit = dt*(up+down)/.18
@@ -45,6 +47,7 @@ export function ascent() {
     }
     previous = open
     editing = scrub
+    if (hand && !scrub && phase>0) hand.busy = true
     return phase
   }
 }

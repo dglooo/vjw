@@ -13,7 +13,7 @@ export function shiftCityMotion() {
     audio = music.now
     // An already high drop on entry or at the new playhead isn't a cue.
     if (skip) armed = false
-    if (+v.drop <= .15) armed = true
+    if (+v.drop <= .15 || music.manualDrop?.action === 'start') armed = true
     const open = plunge(time, bpm, armed ? +v.drop : 0, +v.rate, +v.hold, +v.reveal, music, .62)
     if (skip || music.silent) kickAge = 2
     else if (!kicking && +v.kick >= .5) kickAge = 0

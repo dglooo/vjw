@@ -1,6 +1,6 @@
 import { AREA_MAX, type MaskStats } from '../camera/smooth'
 import { smooth } from './flight'
-import { musicTail, type MusicFrame } from './musicTail'
+import { musicTail, visibleReturn, type MusicFrame } from './musicTail'
 
 // Original study coordinates, y down. The centre opens first.
 // [x, y, lip radius, bead radius, rest tip, full-flow tip].
@@ -28,7 +28,7 @@ export const lips = new Float32Array(outlets.flatMap(row => row.slice(0, 4)))
 // Cache the release position. A detached bead keeps its trajectory even if
 // the whole curtain starts to retract in mid-flight.
 export function gravityMotion() {
-  const tail = musicTail()
+  const tail = musicTail(), returning = visibleReturn()
   const drops = new Float32Array(lips.length)
   const origin = outlets.map(row => row[4])
   let act = 0, time = 0
@@ -37,6 +37,7 @@ export function gravityMotion() {
     const held = tail({ ...music, bpm, drop, hold })
     const goal = held ? 1 : reveal
     act += Math.max(-music.dt * .96, Math.min(goal - act, music.dt * (held ? 1.25 : .88)))
+    returning(music.manualDrop, act > reveal)
     const open = smooth(act / .37), flow = smooth((act - .37) / .63)
     const elapsed = dt * rate * (.87 + .32 * bass)
     time += elapsed

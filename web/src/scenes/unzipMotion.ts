@@ -1,20 +1,21 @@
 import type { Value } from '../fx/types'
 import { echoSkinBind } from './echoSkinMotion'
 import { firstLightBind, smooth } from './flight'
-import { musicTail, type MusicFrame } from './musicTail'
+import { musicTail, visibleReturn, type MusicFrame } from './musicTail'
 
 export const unzipBind = { drop: firstLightBind.soar, kick: firstLightBind.swell, bass: echoSkinBind.bass }
 
 export function unzipMotion() {
-  const tail = musicTail()
+  const tail = musicTail(), returning = visibleReturn()
   let armed = false, travel = 0, time = 0, phase = 0, pitch = 0, speed = 0, last = 0
   return (music: MusicFrame, dt: number, bpm: number, v: Readonly<Record<string, Value>>) => {
     // A drop already high when this layer comes in belongs to the previous shot.
-    if (+v.drop < .15) armed = true
+    if (+v.drop < .15 || music.manualDrop?.action === 'start') armed = true
     const held = tail({ ...music, bpm, drop: armed ? +v.drop : 0, hold: +v.hold })
     const rate = +v.rate, step = Math.min(240, Math.max(60, bpm || 150)) * rate / 60
     travel = Math.min(1, Math.max(0, travel + music.dt * step * (held ? 1.58 : -.46)))
     const uOpen = Math.max(+v.reveal, smooth(travel))
+    returning(music.manualDrop, uOpen > +v.reveal)
     time += dt * rate
     phase = uOpen ? phase + dt*step : 0
     const kick = +v.kick * +v.tension, bass = +v.bass * +v.tension

@@ -1,7 +1,7 @@
 import type { FaceShapes, PointsState } from '../camera/points'
 import { faceMuscles, trackedFace } from './faceKit'
 import { firstLightBind, smooth } from './flight'
-import { musicTail, type MusicFrame } from './musicTail'
+import { musicTail, visibleReturn, type MusicFrame } from './musicTail'
 
 const { buoyancy, spray, soar } = firstLightBind
 export const choirBind = { bass: buoyancy, hats: spray, drop: soar }
@@ -37,7 +37,7 @@ function angles({ face: { pts: p, on }, aspect, mirror, follow }: Tracking) {
 }
 
 export function choirMotion() {
-  const tail = musicTail()
+  const tail = musicTail(), returning = visibleReturn()
   let phase = 0, open = 0
   let last = -Infinity
   const head = new Float32Array(3)
@@ -60,6 +60,7 @@ export function choirMotion() {
     // The shared gate admits the drop. Manual exposure and release always slew slowly.
     const goal = held ? 1 : reveal
     open += Math.max(-dt * 1.55, Math.min(goal - open, dt * (held ? 6.5 : 1.75)))
+    returning(music.manualDrop, open > reveal)
     return { phase, head, muscles, lift: smooth(open * 1.45), eyes: smooth((open - .44) / .56) }
   }
 }

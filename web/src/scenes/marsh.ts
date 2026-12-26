@@ -52,7 +52,7 @@ export const marsh: NativeDef = {
         }
         const time = f.layerTime ?? f.time, music = frameMusic(f, s)
         const pose = motion(time, f.sync.bpm, music, v)
-        const uImage = rig.render(f.width, f.height, pose, v, time, music.now)
+        const uImage = rig.render(f.width, f.height, pose, v, time, music)
         const keep = glState(gl, state)
         try {
           gl.bindVertexArray(null)

@@ -7,7 +7,7 @@ export function reverseOrbitMotion() {
   return (music: MusicFrame, time: number, dt: number, bpm: number, rate: number, hold: number,
     reveal: number, drop: number, bass: number, kick: number, hats: number) => {
     // A drop already in progress at scene selection belongs to the previous shot.
-    if (drop <= .15) armed = true
+    if (drop <= .15 || music.manualDrop?.action === 'start') armed = true
     const open = dive(time, bpm, armed ? drop : 0, rate, hold, reveal, music, 2.18)
     const seconds = Math.min(.1, Math.max(0, dt)) * rate
     const speed = .33 + .17 * bass + .25 * kick

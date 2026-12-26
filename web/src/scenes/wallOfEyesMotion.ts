@@ -2,7 +2,7 @@ import type { PointsState } from '../camera/points'
 import { trackedFace } from './faceKit'
 import { firstLightBind, smooth } from './flight'
 import { membraneBind } from './membraneMotion'
-import { musicTail, type MusicFrame } from './musicTail'
+import { musicTail, visibleReturn, type MusicFrame } from './musicTail'
 
 export const eyesBind = { ...membraneBind, hats: firstLightBind.spray }
 
@@ -42,13 +42,14 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const { exp, sin, cos, tanh } = Math
 
 export function wallOfEyesMotion() {
-  const tail = musicTail(), pose = new Float32Array(sockets.length * 4)
+  const tail = musicTail(), returning = visibleReturn(), pose = new Float32Array(sockets.length * 4)
   let time = 0, beats = 0, open = 0, age = 0, tracking = 0, x = 0, y = 0
   return (music: MusicFrame, dt: number, bpm: number, drop: number, hold: number, reveal: number,
     rate: number, gaze: number, bass: number, kick: number, hats: number, live?: Live) => {
     const held = tail({ ...music, bpm, drop, hold })
     const goal = held ? 1 : reveal
     open += Math.max(-music.dt * 1.2, Math.min(goal - open, music.dt * 5))
+    returning(music.manualDrop, open > reveal)
     if (open === 0) age = 0
     else age += dt * rate
     time += dt * rate

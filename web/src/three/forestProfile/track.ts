@@ -1,4 +1,5 @@
 import type { PerspectiveCamera } from 'three'
+import type { ManualDrop } from '../../frame'
 import { smooth } from '../../scenes/flight'
 import type { pelagiaMotion } from '../../scenes/pelagiaMotion'
 
@@ -9,15 +10,15 @@ export const lens = 1930, horizon = 780, eye = 308000/lens
 // seconds and retain the exact rail position if D interrupts a repeat.
 export function dolly() {
   let last = NaN, audio = NaN, previous = 0, rail = 0, cycle = 0, editing = false
-  return (time: number, sound: number, open: number, seconds: number, period: number, reveal: number) => {
+  return (time: number, sound: number, open: number, seconds: number, period: number, reveal: number, hand?: ManualDrop) => {
     const dt = time-last, delta = sound-audio
     const scrub = reveal>0 && open===reveal
     if (scrub || (editing && open===0)) {
       rail = reveal
       cycle = 0
-    } else if (!Number.isFinite(dt) || dt<0 || dt>.5 || delta<0 || delta>.5) {
+    } else if (hand?.reset || !Number.isFinite(dt) || dt<0 || dt>.5 || delta<0 || delta>.5) {
       rail = cycle = 0
-    } else if (!open || open<previous) {
+    } else if (!open || open<previous || (hand?.owned && hand.action==='release')) {
       rail = Math.max(0,rail-dt/2.8)
       cycle = 0
     } else if (period>0 && (rail===1 || cycle>0)) {
@@ -32,6 +33,7 @@ export function dolly() {
     audio = sound
     previous = open
     editing = scrub
+    if (hand && !scrub && rail>0) hand.busy = true
     return smooth(rail)
   }
 }
