@@ -26,32 +26,38 @@ export function frameMusic(f: FrameInput, s?: Readonly<Sources>, manualDrop = f.
 // Latch a drop through the groove. Hold counts consecutive weak beats, never
 // time since the trigger. Only the watchdog needs visual dt if audio stops.
 export function musicTail() {
-  let last = NaN, on = false, dropping = false, kicking = false
+  let last = NaN, on = false, manual = false, dropping = false, kicking = false
   let gap = 0, stopped = 0, quiet = 0, bassRef = 0, energyRef = 0, sample = 0
   return ({ now, dt, bpm, drop, kick, bass, energy, hold, silent, manualDrop }: Pulse) => {
     const elapsed = now - last
     last = now
-    const skipped = elapsed < 0 || elapsed > .5
+    const skipped = manualDrop?.reset || elapsed < 0 || elapsed > .5
     const restart = !on && manualDrop?.action === 'start'
     const launch = (!dropping || restart) && drop >= .5 && !skipped
     const attack = !kicking && kick > .42
     dropping = drop >= .5 || (dropping && drop > .15)
     kicking = kick > .42 || (kicking && kick > .22)
-    if (manualDrop) {
-      manualDrop.reversible = true
-      if (manualDrop.owned && manualDrop.action === 'release') {
-        on = dropping = false
-        return false
-      }
+    if (manualDrop) manualDrop.reversible = true
+    if (skipped) {
+      manual = on = false
+      return false
     }
-    if (skipped) on = false
+    if (manual && manualDrop?.owned && manualDrop.action === 'release') {
+      manual = on = dropping = false
+      return false
+    }
     if (launch) {
+      if (restart) manual = true
       on = true
       gap = stopped = quiet = 0
       bassRef = sample = bass
       energyRef = energy
     }
     if (!on) return false
+    if (manual) {
+      if (manualDrop) manualDrop.active = manualDrop.busy = true
+      return true
+    }
     const seconds = elapsed > 0 ? elapsed : 0
     stopped = seconds > 0 ? 0 : stopped + dt
     quiet = silent ? quiet + seconds : 0
@@ -60,7 +66,7 @@ export function musicTail() {
       return false
     }
     if (!seconds || launch) {
-      if (manualDrop && (launch ? manualDrop.action === 'start' : manualDrop.owned)) manualDrop.active = true
+      if (manualDrop) manualDrop.busy = true
       return true
     }
 
@@ -76,7 +82,7 @@ export function musicTail() {
     const beats = seconds * Math.min(240, Math.max(60, bpm || 150)) / 60
     gap = !silent && (hit || (body && moved)) ? 0 : gap + beats
     if (gap >= hold) on = false
-    if (manualDrop?.owned && on) manualDrop.active = true
+    if (manualDrop && on) manualDrop.busy = true
     return on
   }
 }

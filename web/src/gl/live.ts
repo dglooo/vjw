@@ -140,6 +140,7 @@ let incoming: SceneId | null = null, visit = 0
 export const manualDrop = {
   get pending() { return !!requested },
   press(id: SceneId, at = performance.now()) { requested ??= { id, at } },
+  discard() { requested = undefined },
   cancel() { requested = gesture = undefined; visit++ },
   frame(id: SceneId | null, time: number, { mute, sens }: Pick<AudioSettings, 'mute' | 'sens'>, now = performance.now()) {
     if (id !== incoming) {
@@ -670,7 +671,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
    *  owner (a layer, a node, the post) claims the points families its bindings read (tracking P1 site 2; a tile none). */
   function bindInto(u: Record<string, unknown>, inputs: readonly Input[], base: Record<string, unknown>, binds: Record<string, Binding> = {}, ref: string, old: Bound[], flashes?: readonly string[]) {
     for (const x of old) if (x.u === u) u[x.name] = base[x.name]
-    let bits = 0
+    let bits = 0, direct = false
     for (const [key, b] of Object.entries(binds)) {
       if (legacySlits(ref, key)) continue
       const [name, idx] = key.split('.')
@@ -684,12 +685,14 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       }
       if (i >= 0) u[name] = [...(v as number[])] // our own copy: never write into the def's or the doc's array
       bits |= pointBits(b.source)
+      direct ||= b.source === 'drop' && !b.clock
       const was = old.find((x) => x.u === u && x.name === name && x.i === i)
       const flash = flashes?.includes(name) ? (was?.flash ?? { prev: 0, blocked: false }) : undefined // kept like `state`: a rebind mid-flash neither re-counts nor leaks
       const d = own ? undefined : donorChain(name, b) // a tile stays ours (w 0)
       bound.push({ u, name, i, type: input.type, b, state: was?.state ?? { y: 0 }, flash, donor: d && { b: d, state: was?.donor?.state ?? { y: 0 } }, rest: Object.hasOwn(SYN_BIND, name) ? idle(b) : rest(base[name], i) })
     }
     if (bits && !own) claims.push(users.usePoints(bits))
+    return direct
   }
 
   /** The doc's bindings (design E3) onto the built layers and nodes: at build, and after the panel's setBinding. */
@@ -703,7 +706,14 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       bindInto(l.v, LAYER_INPUTS, { opacity: ld.opacity, speed: ld.speed, ...ld.xf }, ld.bind, 'layer', old)
       ;[ld.gen, ...ld.fx].forEach((n, k) => {
         const x = l.nodes[k]
-        if (x) bindInto(x.u, x.def.inputs, { ...defaults(x.def), ...n.values }, n.bind, n.ref, old, x.def.flash)
+        if (!x) return
+        const direct = bindInto(x.u, x.def.inputs, { ...defaults(x.def), ...n.values }, n.bind, n.ref, old, x.def.flash)
+        // These generators read the source directly, even without a drop binding.
+        const raw = n.ref === 'native/fluid' || n.ref === 'native/world' || n.ref === 'native/slit-vision' || n.ref === 'native/slit-vision-ii'
+        if (!own && (direct || raw)) hands.set(x.u, {
+          layer: l, visible: false, manual: false,
+          state: { action: undefined, owned: false, active: false, reversible: false },
+        })
       })
     })
     const p = doc().post
@@ -781,7 +791,12 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   }
 
   let handAt = -Infinity, heldDrop = false, afterOffDrop = false
-  const hands = new Map<object, ManualDrop>() // by node uniforms, never shared across layers or live instances
+  // One packet per node. Only the controller changes the inputs. Keep the manual
+  // origin through a visible return, when active and owned are already false.
+  const hands = new Map<object, {
+    layer: Layer; visible: boolean; manual: boolean
+    state: { -readonly [K in keyof ManualDrop]: ManualDrop[K] }
+  }>()
   let lastVisit = -1, lastAudio = NaN
   let drawTarget: FrameInput['dropTarget']
   let portrait: ProgramClip | undefined, treated: Node | undefined
@@ -791,6 +806,9 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
   /** One node into `dst` on its layer's clock; returns the texture it produced: dst's, or its last pass's TARGET. */
   function run(n: Node, l: Layer, f: FrameInput, dt: number, src: WebGLTexture | null, dst: Target, s: Sources, w: number) {
     let out = dst
+    const slot = hands.get(n.u)
+    const hand = slot?.visible ? slot.state : undefined
+    if (hand) hand.reversible = false
     const m = post ? undefined : n.lim // a post scene runs no node limiter: its scene limiter stands behind every node (design §7)
     if (n.native) {
       const was = m?.fade
@@ -804,7 +822,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       fl.maskDt = f.dt * l.v.speed
       fl.layerTime = l.layerTime
       fl.fxRate = own ? 1 : motion.rate
-      fl.manualDrop = hands.get(n.u)
+      fl.manualDrop = hand
       flashBudget.time = f.time
       fl.flashBudget = flashBudget
       fl.dropTarget = fl.manualDrop?.action === 'start' ? id : drawTarget
@@ -848,7 +866,6 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           if (p.voltage) {
             const binding = doc().layers[cur].gen.bind?.surge
             const auto = !own && n !== treated && binding?.source === 'drop' && !binding.clock && s.energy !== undefined
-            const hand = hands.get(u)
             if (auto && hand) hand.reversible = true
             const hold = p.voltage(+u.surge!, f.sync.bpm, auto ? frameMusic(f, s, hand) : undefined)
             if (step) u.vjHold = hold
@@ -981,40 +998,56 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
       const pace = own ? 1 : motion.rate
       if (f.sync) fxBeat = advance(synValue('syn_BeatTime', f.sync.beat, s, w), pace)
-      if (lastVisit !== visit || f.audioNow < lastAudio || f.audioNow - lastAudio > .5) hands.clear()
+      const reset = lastVisit >= 0 && (lastVisit !== visit || f.audioNow < lastAudio || f.audioNow - lastAudio > .5)
+      if (reset) {
+        handAt = -Infinity
+        heldDrop = afterOffDrop = false
+      }
+      // Decide against the last displayed pose before touching the edge, clock or budget.
+      let active = false, manual = false, automatic = false, reversible = false
+      for (const slot of hands.values()) {
+        const { state: h, layer } = slot
+        h.reset = reset || (!slot.visible && lastVisit >= 0)
+        slot.visible = incoming === id && !layer.muted && !layer.nodes.includes(null) && !layer.nodes[0]?.native?.hidden?.()
+        if (h.reset || !slot.visible) h.active = h.busy = h.reversible = false
+        slot.manual = h.active || (slot.manual && !!h.busy)
+        active ||= h.active
+        manual ||= slot.manual
+        automatic ||= !!h.busy && !slot.manual
+        reversible ||= h.reversible
+      }
       lastVisit = visit
       lastAudio = f.audioNow
       const press = !own && gesture?.id === id && gesture.time === f.time ? gesture.level : 0
-      const release = !!press && [...hands.values()].some(h => h.active)
+      const release = !!press && active
       const rapid = f.time - handAt < 2
-      const hand = press && !release && (!rapid || [...hands.values()].some(h => h.reversible)) ? press : 0
+      const hand = press && !release && !automatic && (!rapid || reversible) ? press : 0
+      for (const { state: h, visible } of hands.values()) {
+        h.owned = h.active
+        h.action = release && h.owned ? 'release' : hand && visible && (!rapid || h.reversible) ? 'start' : undefined
+        h.active = h.busy = false
+      }
       if (hand) handAt = f.time
       // A late automatic duplicate cannot replay, even if held beyond the two-second visual gap.
-      const limited = release || f.time - handAt < 2 || heldDrop
+      const limited = manual || f.time - handAt < 2 || heldDrop || (reset && incoming === id)
       heldDrop = limited && s.drop > .25
       const spent = limited || (f.dropTarget !== undefined && (own || f.dropTarget !== id))
       drawTarget = hand && !rapid ? id : spent ? null : f.dropTarget
       // Don't charge smoothing with a held duplicate that will surface when the guard expires.
       const quiet = limited && s.drop ? { ...s, drop: 0 } : s
-      const local = hand ? { ...s, drop: Math.max(s.drop ?? 0, hand) } : release ? quiet : s
+      const local = hand ? { ...s, drop: hand } : quiet
       for (const x of bound) {
         const direct = x.b.source === 'drop' && !x.b.clock
-        const responds = direct && (x.name === 'drop' || x.name === 'next' || x.name === 'surge')
-        const was = responds ? hands.get(x.u) : undefined
-        const start = !!hand && direct && (!rapid || was?.reversible)
-        const stop = release && was?.reversible
-        if (responds && (start || was)) {
-          if (start || was?.active || (rapid && was?.reversible)) {
-            hands.set(x.u, { action: start ? 'start' : stop ? 'release' : undefined,
-              owned: !!was?.active, reversible: false, active: false })
-          } else hands.delete(x.u)
-        }
+        const h = direct ? hands.get(x.u)?.state : undefined
+        const start = !!hand && direct && (h ? h.action === 'start' : !rapid)
+        const stop = h?.action === 'release'
         // A release is a zero edge. A new rise must earn its own flash, even inside the old smoothing tail.
-        if (!analysis.off && (start || stop)) {
+        if (!analysis.off && direct && (start || stop || reset)) {
           if (x.flash) x.flash = { prev: 0, blocked: false }
-          if (was?.reversible) {
+          if (h?.reversible || reset) {
             x.state = { y: 0 }
             if (x.donor) x.donor.state = { y: 0 }
+            x.y = 0
           }
         }
         const once = analysis.off && (start || stop)
@@ -1085,7 +1118,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           const end = k === l.nodes.length - 1
           const dst = direct && end ? acc : k === 0 && small ? small : kept && end ? kept : tmp[k % 2]
           const n = l.nodes[k]!
-          const raw = hand && rapid && hands.get(n.u)?.action !== 'start' ? s : local
+          const raw = hand && hands.get(n.u)?.state.action !== 'start' ? quiet : local
           src = run(n, l, f, dt, src, dst, raw, w)
           if (src === null) return
           if (k === 0 && video && gen.native?.hidden?.()) continue drawLayers // no FX, linked picture, mask or composite

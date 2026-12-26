@@ -332,7 +332,7 @@ addEventListener('keydown', (e) => {
 // Physical keys (e.code), so they work in any layout. Modifier chords stay the browser's (Cmd+F = Find), and a focused
 // picker or text field keeps its own keys.
 let vHeld = false
-document.addEventListener('visibilitychange', manualDrop.cancel)
+document.addEventListener('visibilitychange', manualDrop.discard)
 function dropAllowed() {
   const { editor, shader, rehearsal } = store.getSnapshot()
   const el = document.activeElement // a learned MIDI pad dispatches its key on window
@@ -340,7 +340,7 @@ function dropAllowed() {
     !(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable))
 }
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
-addEventListener('blur', () => { vHeld = false })
+addEventListener('blur', () => { vHeld = false; manualDrop.discard() })
 addEventListener('keydown', (e) => {
   if (tiles.inStudio() || waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.isComposing || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
@@ -655,7 +655,6 @@ export function markCue() {
 }
 
 const resetDrums = () => {
-  manualDrop.cancel()
   playback.drums.reset(ctx.currentTime)
 }
 let programAnalysis = program.audio(settings.get()).analyser
@@ -676,7 +675,9 @@ ctx.addEventListener('statechange', () => {
 // event may be skipped just because the player is already playing again.
 for (const event of ['pause', 'play', 'seeking', 'seeked']) {
   player.addEventListener(event, () => {
-    if (source?.kind === 'file') resetDrums()
+    if (source?.kind !== 'file') return
+    if (event === 'seeking' || event === 'seeked') manualDrop.cancel()
+    resetDrums()
   })
 }
 store.subscribe(() => {
@@ -687,6 +688,7 @@ store.subscribe(() => {
   if (detector !== trial?.mode) trial = detector ? createLiveRoute(detector) : undefined
   if (next === source) return
   source = next
+  manualDrop.cancel()
   resetDrums()
   generation++
   trial?.reset()
@@ -1015,7 +1017,8 @@ function frame(now: number) {
   fs.dropTarget = drop.permit === undefined ? undefined : drop.permit && src.drop > 0 ? id : null
   const stageCue = currentCue?.suspended ? undefined : clip?.fragment ?? currentCue?.of
   stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue, strength)
-  manualDrop.frame(manualDrop.pending && !dropAllowed() ? null : id, f.time, st)
+  if (manualDrop.pending && !dropAllowed()) manualDrop.discard()
+  manualDrop.frame(id, f.time, st)
   render(shot, fs, src, styled, post, clip, playback.outgoing) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {

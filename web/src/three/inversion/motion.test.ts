@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { expect, test } from 'vitest'
+import type { ManualDrop } from '../../frame'
 import type { MusicFrame } from '../../scenes/musicTail'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { dancer, passage, track } from './motion'
@@ -7,25 +8,26 @@ import { figure } from './figure'
 
 function cue(hz: number) {
   const motion = pelagiaMotion(), turn = passage()
-  let step = 0
-  return (action?: 'start'|'release', weak = false) => {
+  let step = 0, owned = false
+  return (action?: 'start'|'release'|'auto', weak = false) => {
     const t = step++/hz
-    const manualDrop = { action,owned: action!=='start',active:false,reversible:false }
+    const manualDrop: ManualDrop = { action: action==='auto' ? undefined : action,owned,active:false,reversible:false }
     const music: MusicFrame = {
       now:t, dt:1/hz, silent:false,kick:0,bass:weak ? .1 : .61+.11*Math.sin(8*t),
       energy:weak ? .1 : .69, manualDrop,
     }
-    const v = { drop:Number(action==='start'),kick:0,hats:0,sub:0,subBody:0,
+    const v = { drop:Number(action==='start'||action==='auto'),kick:0,hats:0,sub:0,subBody:0,
       rate:1,hold:6,reveal:0,bass:music.bass }
     const pose = motion(t,150,music,v)
-    return { ...turn(t,music,pose,3.9,0), active:manualDrop.active }
+    owned = manualDrop.active
+    return { ...turn(t,music,pose,3.9,0), active:owned, busy:!!manualDrop.busy }
   }
 }
 
-test.each([30,60])('fingers land before the turn and only weak music brings them back at %i fps', hz=>{
+test.each([30,60])('automatic reach stays busy through the full return after weak music at %i fps', hz=>{
   const tick=cue(hz)
   for (let i=0;i<2*hz;i++) expect(tick().reach).toBe(0)
-  expect(tick('start').active).toBe(true)
+  expect(tick('auto')).toMatchObject({ active:false, busy:true })
   for (let i=0;i<8*hz;i++) {
     const state=tick()
     if (i>hz*1.15 && i<hz*1.45) {
@@ -35,8 +37,24 @@ test.each([30,60])('fingers land before the turn and only weak music brings them
     if (i>hz*5.6) expect(state.roll).toBe(1)
   }
   for (let i=0;i<hz;i++) expect(tick(undefined,true).roll).toBe(1)
-  for (let i=0;i<8*hz;i++) tick(undefined,true)
-  expect(tick().reach).toBe(0)
+  for (let i=0;i<8*hz;i++) {
+    const pose=tick(undefined,true)
+    if (pose.reach>0) expect(pose.busy).toBe(true)
+  }
+  expect(tick()).toMatchObject({ reach:0, busy:false })
+})
+
+test('manual inversion holds through a long breakdown and unwinds only at the second press', ()=>{
+  const tick=cue(30)
+  tick()
+  expect(tick('start').active).toBe(true)
+  for (let i=0;i<15*30;i++) tick(undefined,true)
+  expect(tick()).toMatchObject({ active:true, roll:1 })
+  tick('release')
+  for (let i=0;i<3*30;i++) tick(undefined,true)
+  expect(tick()).toMatchObject({ active:false, busy:true, reach:1 })
+  for (let i=0;i<3*30;i++) tick(undefined,true)
+  expect(tick()).toMatchObject({ active:false, busy:false, reach:0 })
 })
 
 test('operator can unwind a partial roll, catch it again and return from the held inversion', ()=>{
