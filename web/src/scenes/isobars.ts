@@ -391,7 +391,7 @@ export const isobars: NativeDef = {
         const burst = v.burst as number
         // The full open holds while the drop's level is over the flash ON line (½), then releases with it: K_OPEN
         // bands (not the build source's reset), every level lit, full width, the widest pose, the chase stopped.
-        const open = Math.min(1, 2 * burst)
+        const open = Math.min(1, 2 * Math.max(burst, Number(v.vjOpen ?? 0)))
         const kv = v.K as number
         const K = Math.min(8, Math.max(2, Math.round(kv + Math.max(0, K_OPEN - kv) * open)))
         const steps = Math.min(8, Math.max(2, (v.steps as number) | 0))
@@ -476,7 +476,7 @@ export const isobars: NativeDef = {
         gl.bindVertexArray(vao)
         gl.useProgram(terrain.program)
         setUniforms(terrain, {
-          uGrid: G, uSway: sway, uK: K, uLevelA, uBurst: open,
+          uGrid: G, uSway: sway, uK: K, uLevelA, uBurst: Math.min(1, 2 * burst),
           uPop: wPop * Math.max(0.68, f.height / 540),
           uFlow: 0.37 * f.time + chaseT, uWhite: Math.min(1, (v.hue as number) / 0.25),
         })

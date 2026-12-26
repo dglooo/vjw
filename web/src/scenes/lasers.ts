@@ -578,7 +578,7 @@ export const lasers: NativeDef = {
     hit: { source: 'kick', amount: 1, attack: 0, release: 0.14, min: 0, max: 1 },
   },
   create(gl) {
-    const rig = createRig(7)
+    let rig = createRig(7)
     const buf = new Float32Array(MAX_INST * STRIDE)
     const beams = program(VS, FS) // the engine's cache: compiled once per source pair, never per prepare (T-L11)
     const blur = fullscreenProgram(BLUR), smoke = fullscreenProgram(SMOKE), composite = fullscreenProgram(COMPOSITE)
@@ -598,7 +598,9 @@ export const lasers: NativeDef = {
       laserState: () => rig.state(), // the harness's CPU truth (the isobarState() precedent)
       draw(f: Parameters<ReturnType<NativeDef['create']>['draw']>[0], v: Readonly<Record<string, Value>>) {
         frame = (frame + 1) >>> 0
+        if (f.manualDrop?.reset && rig.state().mode === 'drop') rig = createRig(7)
         const r = rig.step({ v, bar: f.sync.bar, bpm: f.sync.bpm, conf: f.sync.confidence, time: performance.now() / 1000, width: f.width, height: f.height }, buf)
+        if (f.manualDrop && rig.state().mode === 'drop') f.manualDrop.busy = true
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
         const lw = Math.max(1, Math.round(f.width / HAZE_NEAR_DIV)), lh = Math.max(1, Math.round(f.height / HAZE_NEAR_DIV))
         tA.fit(f.width, f.height)
