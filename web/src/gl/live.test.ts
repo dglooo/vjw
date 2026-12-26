@@ -12,7 +12,8 @@ import { beatClock, motion, Pattern } from '../scenes/liveMotion'
 import { masks, stageMask } from '../scenes/stageMask'
 import { slitGazeMotion } from '../scenes/slitGazeMotion'
 import { frameMusic, musicTail } from '../scenes/musicTail'
-import { docs, flashOnsets, live, manualDrop, tile } from './live'
+import { alterTurn } from '../scenes/alterEgoMotion'
+import { docs, flashOnsets, live, manualDrop, panel, tile } from './live'
 import type { ProgramClip } from '../programFrame'
 import type { NativeDef } from './scene'
 import type { Value } from '../fx/types'
@@ -492,6 +493,99 @@ test('D1–3 the incoming tails toggle together, retrigger only on a fresh admit
     docs.delete('u:away')
     catalog.delete(ref)
   }
+})
+
+interface TurnSample { pose: number; raw: number; mapped: number; secondary: number; action?: string; active: boolean }
+
+// Real shared turn, a second direct binding, and a separate one-shot.
+function withTurn(rawOnly: boolean, run: (step: (i: number, press?: boolean, drop?: number, now?: number) => TurnSample & { once?: number }) => void) {
+  const id = 'u:turn', ref = rawOnly ? 'native/fluid' : 'native/test-turn'
+  let state!: TurnSample
+  const def: NativeDef = {
+    ...slitVisionII, id: ref, flash: ['drop'],
+    inputs: ['drop', 'surge'].map(name => ({ name, type: 'float' as const, default: 0 })),
+    create() {
+      const turn = alterTurn()
+      return { draw(f, v, _src, s) {
+        const raw = s?.drop ?? 0
+        const pose = turn(f.time, 120, rawOnly ? raw : +v.drop, 1, 1, 0, frameMusic(f, s))
+        state = { pose, raw, mapped: +v.drop, secondary: +v.surge, action: f.manualDrop?.action, active: !!f.manualDrop?.active }
+      } }
+    },
+  }
+  const bind = rawOnly ? undefined : { drop: b('drop'), surge: b('drop') }
+  const layer = { gen: { ref, bind }, fx: [], blend: 'normal' as const, opacity: 1, speed: 1, res: 1 }
+  catalog.set(ref, def)
+  docs.set(id, { v: 1, id, name: id, star: false, layers: [layer,
+    { ...layer, gen: { ref: 't/gate', bind: { on: b('drop') } } }] })
+  const scene = live(id), previous = flashOnsets.splice(0)
+  try {
+    run((i, press = false, drop = 0, now = i / 10) => {
+      if (press) manualDrop.press(id, i * 100)
+      manualDrop.frame(id, i / 10, { mute: [], sens: { drop: .7 } }, i * 100)
+      const level = { bass: i < 30 ? .7 : 0, mid: 0, treb: 0 }
+      const f = { time: i / 10, audioNow: now, dt: .1, onsets: [], energy: { level, att: level } } as unknown as FrameInput
+      scene.render(f, Object.freeze({ drop, bass: i < 30 ? .6 + (i % 2) * .1 : 0, energy: level.bass }),
+        { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+      return { ...state, once: scene.read({ layer: 1, node: 'gen' }, 'on') }
+    })
+  } finally {
+    manualDrop.cancel()
+    flashOnsets.splice(0, flashOnsets.length, ...previous)
+    panel.forget(id)
+    docs.delete(id)
+    catalog.delete(ref)
+  }
+}
+
+test.each([false, true])('O1 automatic entrance, groove and visible return ignore D, raw-only %s', rawOnly => {
+  const playback = (press: boolean) => {
+    const frames: unknown[] = []
+    withTurn(rawOnly, step => {
+      for (let i = 0; i <= 48; i++) {
+        const s = step(i, press && [3, 27, 40, 46].includes(i), i === 2 ? 1 : 0)
+        if (i === 40) expect(s.pose).toBeGreaterThan(0)
+        if (i === 48) expect(s.pose).toBe(0)
+        frames.push([s, ...flashOnsets])
+      }
+      expect(step(49, true)).toMatchObject({ action: 'start', raw: .7, active: true, once: .7 })
+    })
+    return frames
+  }
+  expect(playback(true)).toEqual(playback(false))
+})
+
+test('O1 manual gain wins, quiets fresh and held edges through return and rearms at low', () => {
+  withTurn(false, step => {
+    step(0)
+    expect(step(1, true, 1)).toMatchObject({ mapped: .7, secondary: .7, raw: .7, active: true })
+    for (let i = 2; i < 50; i++) {
+      const pose = step(i, false, i === 25 || i === 47 ? 1 : 0, Math.min(i / 10, 3.5))
+      expect(pose).toMatchObject({ active: true, mapped: 0, secondary: 0, raw: 0, once: 0 })
+    }
+    expect(step(50, true, 1, 3.5)).toMatchObject({ action: 'release', active: false, pose: 1, raw: 0 })
+    for (let i = 51; i < 72; i++) {
+      expect(step(i, false, i >= 55 ? 1 : 0, 3.5)).toMatchObject({ raw: 0, mapped: 0, once: 0 })
+    }
+    expect(flashOnsets).toEqual([.1])
+    expect(step(72, false, 0, 3.6).pose).toBe(0)
+    expect(step(73, false, 1, 3.7)).toMatchObject({ mapped: 1, active: false })
+  })
+})
+
+test('O1 true cancellation and scene changes clear held poses, the next press after a seek starts fresh', () => {
+  withTurn(false, step => {
+    step(0, true)
+    expect(step(1).active).toBe(true)
+    manualDrop.cancel()
+    expect(step(2)).toMatchObject({ pose: 0, active: false })
+    expect(step(3, true).active).toBe(true)
+    manualDrop.frame('u:other', .35, { mute: [], sens: {} }, 350)
+    expect(step(4)).toMatchObject({ pose: 0, active: false })
+    expect(step(5, true).active).toBe(true)
+    expect(step(6, false, 0, 0)).toMatchObject({ pose: 0, active: false })
+    expect(step(17, true, 0, .1)).toMatchObject({ action: 'start', active: true })
+  })
 })
 
 test('SB-T11 a thrown program draw restores vector identity, rests and reused frame. Glide continues under a partial look', () => {

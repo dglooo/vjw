@@ -20,7 +20,7 @@ test('СТАНОК starts woven and the built-in drives its gated input, drum an
   expect(defaults(loom)).toMatchObject({ hold: 3, reveal: 0, orbit: 1, tide: 1, stroke: 1 })
 })
 
-test('an interrupted flight reverses in place, reopens and settles on silence', () => {
+test('an interrupted flight reverses in place, reopens and holds through silence', () => {
   const camera = new PerspectiveCamera(), motion = pelagiaMotion(), v = defaults(loom)
   let owned = false
   function at(now: number, action?: ManualDrop['action'], silent = false) {
@@ -43,7 +43,10 @@ test('an interrupted flight reverses in place, reopens and settles on silence', 
   expect(owned).toBe(true)
   expect(at(1.15).uOpen).toBeGreaterThan(mid.uOpen)
   for (let i = 0; i < 68; ++i) at(1.2 + .05*i, undefined, true)
-  expect(at(4.6, undefined, true).uOpen).toBe(0)
+  expect(at(4.6, undefined, true).uOpen).toBe(1)
+  at(4.65, 'release', true)
+  for (let i=0; i<30; i++) at(4.7 + .05*i, undefined, true)
+  expect(at(6.2, undefined, true).uOpen).toBe(0)
 })
 
 test.each([4/3, 16/9, 21/9])('the flying camera keeps the middle pair of eyes at %f', aspect => {

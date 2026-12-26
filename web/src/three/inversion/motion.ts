@@ -13,7 +13,7 @@ export function passage() {
   let last = NaN, sound = NaN, previous = 0, progress = 0, scrubbing = false, rain = 0
   return (time: number, music: MusicFrame, p: Pose, seconds: number, reveal: number) => {
     const dt = time-last, delta = music.now-sound
-    const reset = !Number.isFinite(dt) || dt<0 || dt>.5 || delta<0 || delta>.5
+    const reset = music.manualDrop?.reset || !Number.isFinite(dt) || dt<0 || dt>.5 || delta<0 || delta>.5
     const scrub = reveal>0 && p.uOpen===reveal
     const hand = music.manualDrop
     const closing = hand?.owned && hand.action==='release'
@@ -26,6 +26,7 @@ export function passage() {
     sound = music.now
     previous = p.uOpen
     scrubbing = scrub
+    if (hand && !scrub && progress>0) hand.busy = true
     const age = progress*duration
     const reach = smooth(age/1.1)
     const roll = smooth((age-1.55)/seconds)

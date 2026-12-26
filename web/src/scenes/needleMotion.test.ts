@@ -24,7 +24,7 @@ test('the record plays before a drop, with independent kick wakes and controlled
   expect(next.uWakes[1]).toBeCloseTo(.1)
 })
 
-test.each([30, 60])('the crest reverses from its visible height, restarts, holds and falls after a lull at %i Hz', fps => {
+test.each([30, 60])('the crest reverses from its visible height, restarts and holds through a lull at %i Hz', fps => {
   const move = needleMotion()
   let owned = false
   const at = (i: number, action?: ManualDrop['action'], drop = Number(action === 'start'), kick = 0) => {
@@ -51,8 +51,11 @@ test.each([30, 60])('the crest reverses from its visible height, restarts, holds
   }
   expect(owned).toBe(true)
   for (let i = fps * 20 + 1; i < fps * 23; i++) at(i)
-  expect(at(fps * 23)).toBe(0)
+  expect(at(fps * 23)).toBe(1)
+  at(fps * 23 + 1, 'release')
   expect(owned).toBe(false)
+  for (let i = fps * 23 + 2; i < fps * 25; i++) at(i)
+  expect(at(fps * 25)).toBe(0)
 })
 
 test('a running drop is ignored on entry and seek, and a paused source releases without losing the reveal setting', () => {

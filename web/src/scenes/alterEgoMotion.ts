@@ -18,7 +18,8 @@ export function alterTurn() {
   const tail = musicTail()
   return (time: number, bpm: number, drop: number, rate: number, hold: number, reveal: number, music?: MusicFrame, attackBeats = .72) => {
     const dt = time - last
-    const skipped = music && (music.now < audio || music.now - audio > .5)
+    const hand = music?.manualDrop
+    const skipped = music && (hand?.reset || music.now < audio || music.now - audio > .5)
     if (dt < 0 || dt > .5 || skipped) {
       age = releaseAt = Infinity
       high = !!music && Number.isFinite(last) && drop >= .5
@@ -27,7 +28,6 @@ export function alterTurn() {
     } else age += dt * Math.min(240, Math.max(60, bpm || 150)) / 60
     last = time
     audio = music?.now ?? NaN
-    const hand = music?.manualDrop
     const restart = hand?.action === 'start' && releaseAt !== Infinity
     const launch = drop >= .5 && (restart || (!high && age >= hold))
     if (music) {
@@ -49,6 +49,7 @@ export function alterTurn() {
       age = 0
     }
     high = drop >= .5 || (high && drop > .15)
+    if (hand && pose > reveal) hand.busy = true
     return Math.max(reveal, pose)
   }
 }

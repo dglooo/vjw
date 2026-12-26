@@ -7,8 +7,10 @@ import type { Sync } from './audio/sync'
 export interface ManualDrop {
   readonly action: 'start' | 'release' | undefined
   readonly owned: boolean
+  readonly reset?: boolean // a new visit or transport discontinuity invalidates any cached gesture
   reversible: boolean
-  active: boolean
+  active: boolean // accepted manual hold, until the press that starts its return
+  busy?: boolean // either origin, from the admitted rise through the last visible return frame
 }
 
 // What every scene reads each frame (frozen contract CP1 / design S8). CP1 fills energy, audioNow,

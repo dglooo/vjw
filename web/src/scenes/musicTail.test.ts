@@ -25,12 +25,12 @@ test('D1 a manual release halfway into a turn closes from the displayed pose and
   expect(step(.58, 'release', .9)).toBe(.9)
 })
 
-test('D2 a tail only owns an accepted manual rise, and forgets it on weak beats or a seek', () => {
+test('D2 only an admitted manual rise survives weak beats, silence and a paused clock until release or seek', () => {
   const tail = musicTail()
   let owned = false
-  const step = (now: number, drop = 0, action?: ManualDrop['action']) => {
+  const step = (now: number, drop = 0, action?: ManualDrop['action'], silent = false) => {
     const manualDrop = { action, owned, reversible: false, active: false }
-    const held = tail({ ...pulse, now, drop, hold: 1, manualDrop })
+    const held = tail({ ...pulse, now, drop, hold: 1, manualDrop, silent })
     owned = manualDrop.active
     return [held, owned]
   }
@@ -40,12 +40,28 @@ test('D2 a tail only owns an accepted manual rise, and forgets it on weak beats 
   expect(step(.6, .49, 'start')).toEqual([false, false])
   expect(step(.65, 1, 'start')).toEqual([true, true])
   expect(step(.95)).toEqual([true, true])
-  expect(step(1.25)).toEqual([false, false])
-  expect(step(1.3, 1, 'start')).toEqual([true, true])
+  expect(step(1.25)).toEqual([true, true])
+  for (let i = 1; i <= 40; i++) expect(step(Math.min(2.25, 1.25 + i / 20), 0, undefined, true)).toEqual([true, true])
+  expect(step(2.25, 1, 'release')).toEqual([false, false])
+  expect(step(2.25, 1, 'start')).toEqual([true, true])
   expect(step(.2)).toEqual([false, false])
 })
 
-test('D2 only a fresh press can reopen an expired gesture while smoothing is still high', () => {
+test('D2 automatic decay cannot be captured by stale ownership or replayed by a held high', () => {
+  const tail = musicTail()
+  const step = (now: number, drop: number, owned = false) => {
+    const manualDrop: ManualDrop = { action: undefined, owned, reversible: false, active: false }
+    const on = tail({ ...pulse, now, drop, hold: 1, manualDrop })
+    return [on, manualDrop.active, !!manualDrop.busy]
+  }
+  expect(step(0, 0, true)).toEqual([false, false, false])
+  expect(step(.1, 1)).toEqual([true, false, true])
+  expect(step(.4, .75, true)).toEqual([true, false, true])
+  expect(step(.7, .65, true)).toEqual([false, false, false])
+  expect(step(.8, .65)).toEqual([false, false, false])
+})
+
+test('D2 only a fresh press can reopen the automatic tail while smoothing is still high', () => {
   const tail = musicTail(), turn = alterTurn()
   let owned = false
   const step = (now: number, start = false) => {
@@ -56,13 +72,29 @@ test('D2 only a fresh press can reopen an expired gesture while smoothing is sti
     const pose = turn(now, 120, music.drop, 1, 1, 0, { ...music, manualDrop: { ...manualDrop, active: false } })
     return { held, owned, pose }
   }
-  expect(step(0, true).owned).toBe(true)
+  expect(step(0).owned).toBe(false)
   step(.3)
   expect(step(.6).owned).toBe(false)
   expect(step(.9).held).toBe(false)
   const restart = step(1, true)
   expect(restart.owned).toBe(true)
   expect(step(1.2).pose).toBeGreaterThan(restart.pose)
+})
+
+test('O1 the actual turning pose counts as busy on the way back, the static reveal floor does not', () => {
+  const turn = alterTurn()
+  const sample = (now: number) => {
+    const manualDrop: ManualDrop = { action: undefined, owned: false, reversible: false, active: false }
+    const pose = turn(now, 120, Number(now === 0), 1, 1, .1, { ...pulse, now, manualDrop })
+    return [pose, !!manualDrop.busy]
+  }
+  expect(sample(0)).toEqual([.1, true])
+  sample(.4)
+  expect(sample(.5)).toEqual([1, true])
+  sample(.9)
+  expect(sample(1.125)).toEqual([.5, true])
+  sample(1.5)
+  expect(sample(1.75)).toEqual([.1, false])
 })
 
 test('a live drop lasts through a long groove and a fill, then releases on a weaker section', () => {
