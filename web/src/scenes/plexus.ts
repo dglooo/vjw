@@ -173,6 +173,9 @@ export const plexus: NativeDef = {
             hx[i] = A[4 * i] + (B[4 * i] - A[4 * i]) * s
             hy[i] = A[4 * i + 1] + (B[4 * i + 1] - A[4 * i + 1]) * s
           }
+        } else {
+          morph = undefined
+          held = false
         }
         // Squared scale of the orbit radii: at .15 the orbit (≤ .01 scene) is under the node spacing, so the shape
         // holds (the contract's .15); at 1 it is exactly today's drift (bit-identical: rad × 1).

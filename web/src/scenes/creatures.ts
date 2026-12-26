@@ -280,9 +280,8 @@ export const creatures: NativeDef = {
         held = !!v.next
         const dt = Math.min(f.dt, 0.05)
         const { name, ids } = SETS[v.set as number] ?? SETS[0]
-        // A loose cloud pauses the bar clock (hold 0): a calm morph nobody sees would turn the drop's animal back.
-        const hold = (v.scatter as number) > LOOSE ? 0 : (v.hold as number)
-        morph = morphStep(morph, ids.length, next, f.sync.bar, hold, dt, f.manualDrop, v.set as number)
+        const loose = (v.scatter as number) > LOOSE
+        morph = morphStep(morph, ids.length, next, f.sync.bar, v.hold as number, dt, f.manualDrop, v.set as number, loose)
         // Shorten Chase's exposure so successive paw placements stay separate.
         const keep = trailKeep(v.trail as number, name === 'chase' ? dt * 4 : dt)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null // the engine's target

@@ -113,7 +113,7 @@ export function shapePoints(id: string, n: number): Float32Array {
  *  `to` (the rest still at `from`: the staggered switch); `slot` is the bar the hold counts from, NaN = unset. */
 export interface Morph {
   from: number; to: number; mix: number; slot: number; dur: number
-  manualSet?: number
+  drop?: { set: number; phase: 'manual' | 'release' | 'auto' | 'sweep' }
   reverse?: boolean
 }
 const SLAM = 0.12 // knob: s, the drop's switch: every point retargets within it (the spring is the flight)
@@ -124,30 +124,42 @@ const PHASE = 1.5 // knob: s, the calm morph's sweep through the points
  *  always gets its full hold. hold 0 = off: the count is forgotten, and an unset count (or a grid that restarted)
  *  starts at this bar — a scene cut to mid-track opens assembled, and the bars that pass while the clock is off
  *  (creatures: the build's loose cloud) are not made up for. */
-export function morphStep(m: Morph, len: number, next: boolean, bar: number, hold: number, dt: number, manual?: ManualDrop, set = 0): Morph {
-  const since = hold > 0 ? (bar >= m.slot ? m.slot : bar) : NaN
+export function morphStep(m: Morph, len: number, next: boolean, bar: number, hold: number, dt: number, manual?: ManualDrop, set = 0, loose = false): Morph {
+  // Scatter suspends the count, but an automatic pair still has a scheduled return.
+  const slot = hold > 0 && !loose ? bar : NaN
   const hand = len === 2 ? manual : undefined
   if (hand) hand.reversible = true
-  const owned = hand?.owned && m.manualSet === set
-  const release = owned && hand.action === 'release'
-  if (release || next || bar - since >= hold) {
-    const target: Morph = { from: m.to, to: release ? m.from : (m.to + 1) % len,
-      mix: 0, slot: hold > 0 ? bar : NaN, dur: release || next ? SLAM : PHASE }
-    if (next && hand?.action === 'start') {
-      hand.active = true
-      target.manualSet = set
-    }
+  if (manual?.reset) return { from: 0, to: 0, mix: 1, slot, dur: 1 }
+  if (m.drop && m.drop.set !== set) m = { from: m.to, to: m.to, mix: 1, slot, dur: 1 }
+  const since = slot >= m.slot ? m.slot : slot
+  const held = m.drop?.phase === 'manual'
+  const release = held && hand?.owned && hand.action === 'release'
+  const start = !held && next && hand?.action === 'start'
+  let target: Morph
+  const locked = held || m.drop?.phase === 'release'
+  if (release || start || (!locked && (next || bar - since >= hold))) {
+    target = { from: m.to, to: release ? m.from : (m.to + 1) % len,
+      mix: 0, slot, dur: release || next ? SLAM : PHASE }
+    if (release) target.drop = { set, phase: 'release' }
+    else if (start) target.drop = { set, phase: 'manual' }
+    else if (hand && next && hold > 0) target.drop = { set, phase: 'auto' }
+    else if (manual && (next || m.drop?.phase === 'auto')) target.drop = { set, phase: 'sweep' }
     // Reverse the sweep at its current point. Unswitched points must not jump to the far animal.
-    if ((release || target.manualSet !== undefined) && m.mix < 1 && m.from === target.to) {
+    if ((release || start) && m.mix < 1 && m.from === target.to) {
       target.mix = 1 - m.mix
       target.reverse = !m.reverse
     }
-    return target
+  } else {
+    target = { ...m, slot: since, mix: Math.min(1, m.mix + dt / m.dur) }
+    if (target.drop && !manual) delete target.drop
   }
-  const moving = { ...m, slot: since, mix: Math.min(1, m.mix + dt / m.dur) }
-  if (owned) hand.active = true
-  else if (m.manualSet !== undefined) delete moving.manualSet
-  return moving
+  if (target.drop && manual) {
+    const phase = target.drop.phase
+    if (phase === 'manual') manual.active = true
+    if (phase === 'manual' || (phase === 'auto' && hold > 0) || target.mix < 1) manual.busy = true
+    else delete target.drop
+  }
+  return target
 }
 
 // Keep the original point order while the selected target moves back toward the beginning of a sweep.
