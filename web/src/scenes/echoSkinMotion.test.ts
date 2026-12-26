@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { cam, pts } from '../camera/camera'
 import { setPoints } from '../camera/users'
 import { defaults } from '../doc'
-import type { FrameInput } from '../frame'
+import type { FrameInput, ManualDrop } from '../frame'
 import type { NativeDef } from '../gl/scene'
 import { alterEgo } from './alterEgo'
 import { echoSkin } from './echoSkin'
@@ -74,6 +74,32 @@ test('one sustained gated drop sends one wave and leaves the colours exchanged',
     const d = (poses[i].travel - poses[i-1].travel + 1) % 1
     expect(d).toBeLessThan(.012)
   }
+})
+
+test.each([8, 300])('O7 D releases the current surge on frame %i while the portraits exchange once', release => {
+  const motion = echoMotion()
+  let owned = false
+  const tick = (i: number, action?: ManualDrop['action'], reset = false) => {
+    const hand = { action, owned, reset, active: false, busy: false, reversible: false }
+    const pose = motion(i / 30, 120, +(action === 'start'), 'camera', Array(8).fill(i / 300), 1, .25, i / 120, 1, hand)
+    owned = hand.active
+    return { ...pose, active: hand.active, busy: hand.busy }
+  }
+  let pose = tick(0, 'start')
+  for (let i = 1; i < release; i++) pose = tick(i)
+  expect(pose).toMatchObject({ active: true, busy: true })
+  if (release === 300) {
+    expect(pose).toMatchObject({ swap: 1, surge: 1 })
+    expect(pose.live[0]).toBeGreaterThan(pose.echo[0])
+    expect(pose.echo[0]).toBeGreaterThan(.8)
+  } else expect(pose.surge).toBeLessThan(1)
+  const exit = tick(release, 'release')
+  expect(exit).toMatchObject({ active: false, busy: true, surge: pose.surge })
+  expect(tick(release + 1).surge).toBeLessThan(exit.surge)
+  for (let i = release + 2; i <= release + 100; i++) pose = tick(i)
+  expect(pose).toMatchObject({ swap: 1, surge: 0, busy: false })
+  tick(release + 101, 'start')
+  expect(tick(release + 102, undefined, true)).toMatchObject({ active: false, busy: false, surge: 0 })
 })
 
 test('LC-T2 FX slows the exchange, preserving captured gesture history and the drop guard', () => {

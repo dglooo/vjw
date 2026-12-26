@@ -4,10 +4,64 @@
 // the def's bind). The GL itself is the browser check.
 import { expect, test, vi } from 'vitest'
 import { SOURCE_IDS } from '../bind'
+import type { FrameInput, ManualDrop } from '../frame'
 import { BUILTIN } from './builtin'
 import { orb, orbN, orbPoints, shatterEnv } from './orb'
+import { novaPull, vortex } from './vortex'
 
-vi.mock('../gl/engine', () => ({})) // takes the page's canvas + WebGL at import; the def and the seams need neither
+let value: number
+vi.mock('../gl/engine', () => ({
+  fullscreenProgram: () => () => {}, renderTarget: () => ({ attachments: [{}], fit() {} }), tint() {},
+}))
+vi.mock('../gl/bloom', () => ({ createBloom: () => ({}) }))
+vi.mock('twgl.js', async (real: () => Promise<object>) => ({
+  ...(await real()), createProgramInfo: () => ({}), bindFramebufferInfo() {},
+  setUniforms: (_: object, u: { uShat: number }) => { value = u.uShat },
+}))
+vi.mock('./points', async (real: () => Promise<object>) => ({
+  ...(await real()), tfPoints: () => ({ run(u: { uNova: number }) { value = u.uNova } }),
+}))
+
+function particles(event: 'shatter' | 'nova') {
+  const gl = new Proxy({}, { get: () => () => ({}) }) as WebGL2RenderingContext
+  const node = (event === 'shatter' ? orb : vortex).create(gl, [320, 180])
+  let owned = false
+  return (time: number, action?: ManualDrop['action'], pulse = action === 'start', reset = false) => {
+    const hand = { action, owned, reset, active: false, busy: false, reversible: false }
+    node.draw({ time, manualDrop: hand, dt: 1 / 30, width: 320, height: 180, hdr: true } as FrameInput,
+      { [event]: pulse, pitch: 0, yaw: 0, trail: .9 })
+    owned = hand.active
+    return { value, active: hand.active, busy: hand.busy }
+  }
+}
+
+test.each([
+  ['shatter', shatterEnv, 2], ['nova', novaPull, 3],
+] as const)('O7 %s holds a single manual blast through silence and preserves automatic timing', (event, envelope, end) => {
+  const tick = particles(event)
+  tick(0, undefined, true)
+  tick(end / 2)
+  expect(tick(end - .5, 'start')).toEqual({ value: envelope(end - .5), active: false, busy: true })
+  expect(tick(end - .25)).toEqual({ value: envelope(end - .25), active: false, busy: true })
+  expect(tick(end)).toEqual({ value: envelope(end), active: false, busy: false })
+  expect(tick(4, 'start').active).toBe(true)
+  const peak = tick(14)
+  expect(peak).toEqual({ value: envelope(event === 'nova' ? 0 : .5), active: true, busy: true })
+  expect(tick(14.1, 'release')).toEqual({ ...peak, active: false })
+  expect(tick(14.6).value).toBeGreaterThan(event === 'nova' ? peak.value : 0)
+  expect(tick(18)).toEqual({ value: envelope(end), active: false, busy: false })
+  tick(19, 'start')
+  expect(tick(19.1, undefined, false, true)).toEqual({ value: envelope(end), active: false, busy: false })
+})
+
+test('O7 releasing an expanding orb contracts it from the current radius', () => {
+  const tick = particles('shatter')
+  tick(0, 'start')
+  const partial = tick(.26)
+  expect(partial.value).toBeCloseTo(shatterEnv(.26))
+  expect(tick(.29, 'release').value).toBeCloseTo(partial.value)
+  expect(tick(.42).value).toBeLessThan(partial.value)
+})
 
 test('orbPoints: n×3 unit vectors (±1e-5), deterministic (same n twice → identical)', () => {
   for (const n of [1, 1000, orbN()]) {

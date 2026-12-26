@@ -42,6 +42,7 @@ const GA = Math.PI * (3 - Math.sqrt(5)) // the golden angle
 const T = 2 // knob: s (layer clock): the blow out and the fall back (the drop still is at the peak ≈ +.5 s,
 // the rebuild still ≈ +1.6 s is the sphere back — the shatter and the re-form must read as two pictures;
 // T 3 put the rebuild at 92 % of the peak: no story)
+const OPEN = .2 * T, CLOSE = .55 * T
 const PEAK = 0.2 // knob: the shatter's peak: the mean blow ≈ +15 %; the per-point mix(0.3, 1.5, hash) scatters
 // the debris to +30 % — a broken core with a sparse shell. At 0.3–0.6 the cloud left the frame and the drop
 // read as a darkening, not a shatter (the vortex BURST_K hollow-ring lesson)
@@ -51,9 +52,8 @@ const ss = (a: number, b: number, x: number) => { const t = Math.min(Math.max((x
  *  (peak PEAK at u .2–.45), then exactly 0. age = Infinity: no drop yet. */
 export function shatterEnv(age: number): number {
   if (!Number.isFinite(age) || age < 0) return 0
-  const u = age / T
-  if (u >= 1) return 0
-  return PEAK * ss(0, 0.2, u) * (1 - ss(0.45, 1, u))
+  if (age >= T) return 0
+  return PEAK * ss(0, OPEN, age) * (1 - ss(T - CLOSE, T, age))
 }
 
 /** n×3 unit vectors, a Fibonacci lattice (PURE, the CP3 contract): y walks pole to pole, the golden angle
@@ -157,17 +157,34 @@ export const orb: NativeDef = {
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
     gl.bindVertexArray(null)
     let held = false // the `shatter` rising edge, as the swarm's spawn
-    let shatT: number | null = null // the shatter edge's draw time (the layer clock); null: no drop yet
+    let shatT = -Infinity, manual = false, closing = false
     let edges = 0, age = Infinity, shat = 0
     return {
       shatterState: () => ({ edges, age, shat }), // the bench reads the shatter clock's CPU truth (novaState's precedent)
       draw(f, v) {
-        const edge = !!v.shatter && !held
+        const hand = f.manualDrop
+        if (hand) hand.reversible = true
+        const start = hand?.action === 'start' && !!v.shatter && (age >= T || closing)
+        const edge = !!v.shatter && !held && !hand?.action
         held = !!v.shatter
-        if (f.manualDrop?.reset) shatT = null
-        if (edge) { shatT = f.time; edges++ }
-        age = shatT === null ? Infinity : f.time - shatT
-        if (f.manualDrop && age >= 0 && age < T) f.manualDrop.busy = true
+        // Both ramps use smoothstep. Mirror their phase to reverse at the last drawn radius.
+        if (hand?.reset) {
+          shatT = -Infinity
+          manual = closing = false
+        } else if (manual && hand?.owned && hand.action === 'release') {
+          shatT = f.time - T + age * CLOSE / OPEN
+          manual = false
+          closing = true
+        } else if (start || (edge && !manual && !closing)) {
+          shatT = f.time - (closing ? (T - age) * OPEN / CLOSE : 0)
+          manual = start
+          closing = false
+          edges++
+        }
+        age = manual ? Math.min(OPEN, f.time - shatT) : f.time - shatT
+        if (age >= T) closing = false
+        if (hand && manual) hand.active = true
+        if (hand && age >= 0 && age < T) hand.busy = true
         shat = shatterEnv(age)
         const dt = Math.min(f.dt, 0.05)
         const keep = trailKeep(TRAIL, dt)
