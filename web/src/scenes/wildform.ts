@@ -2,6 +2,7 @@
 // quantile through the procession, entering and leaving on the same helix.
 import { bindFramebufferInfo, setUniforms } from 'twgl.js'
 import type { Sync } from '../audio/sync'
+import type { ManualDrop } from '../frame'
 import { fullscreenProgram, program, renderTarget, tint } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { FOCAL, orbitVP } from '../gl/view'
@@ -12,8 +13,10 @@ import { bodies, wildBind, wildPoints } from './wildformData'
 
 export function procession() {
   let from = 0, to = 0, age = 0, duration = 0, slot = NaN
-  return (dt: number, sync: Sync, drop: boolean, hold: number) => {
+  let dropFlight = false
+  return (dt: number, sync: Sync, drop: boolean, hold: number, hand?: ManualDrop) => {
     age += dt
+    if (hand?.reset) dropFlight = false
     const bar = Math.floor(sync.bar)
     const locked = sync.confidence >= 0.3 && sync.bpm > 0
     if (!locked) slot = NaN
@@ -24,9 +27,11 @@ export function procession() {
       from = to
       to = (to + 1) % bodies.length
       duration = drop ? 0.95 : 1.25
+      dropFlight = drop
       age = 0
       slot = locked ? bar : NaN
     }
+    if (hand && dropFlight && age < duration) hand.busy = true
     return { from, to, progress: duration ? Math.min(1, age / duration) : 1 }
   }
 }
@@ -193,7 +198,7 @@ export const wildform: NativeDef = {
     return {
       draw(f, v) {
         const dt = Math.min(f.dt, 0.1)
-        const { from, to, progress } = step(dt, f.sync, !!v.next, v.hold as number)
+        const { from, to, progress } = step(dt, f.sync, !!v.next, v.hold as number, f.manualDrop)
         const keep = trailKeep(0.45 + 0.19 * Math.sin(Math.PI * progress), dt)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
         trail.fit(f.width, f.height)

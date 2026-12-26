@@ -22,3 +22,26 @@ test('a fast bass return fires before the drums and the following global drop ca
   for (let i = 0; i < 3; i++) tick(.1, 150, .3, 1, 0, 0, 0, 0)
   expect(tick(.1, 150, 0, 1, 1, 1, 0, 1)).toMatchObject({ trigger: '', swing: 1, age: 1 })
 })
+
+test('O7 a drop or bass strike owns the final lean, while a snare and patrol stay independent', () => {
+  const step = ambush()
+  const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+  const tick = (bass = 0, build = 0, snare = 0, drop = 0) => {
+    hand.busy = false
+    return step(.1, 150, build, bass, 0, snare, 0, drop, hand)
+  }
+  for (let i = 0; i < 11; i++) tick()
+  expect(tick(0, 0, 1).trigger).toBe('snare')
+  expect(hand.busy).toBe(false)
+  for (let i = 1; i < 40; i++) tick()
+  expect(tick().trigger).toBe('patrol')
+  expect(hand.busy).toBe(false)
+  for (let i = 0; i < 12; i++) tick(.1, .3)
+  expect(tick(.9).trigger).toBe('bass return')
+  for (let i = 0; i < 14; i++) tick()
+  expect(hand).toMatchObject({ busy: true, active: false })
+  expect(tick().lean).toBe(0)
+  expect(hand.busy).toBe(false)
+  expect(tick(0, 0, 0, 1).trigger).toBe('drop')
+  expect(hand.busy).toBe(true)
+})

@@ -87,7 +87,7 @@ export const faceCuts: NativeDef = {
       draw(f, v) {
         const lock = !size && (users.need() & users.FACE) && !camPts.error ? pts.face : undefined
         const follow = lock && lock.last > -Infinity ? lock.on : 0
-        const { groups, time, join, overlap, light } = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, lock, clipStatus().generation)
+        const { groups, time, join, overlap, light } = motion(f.dt, f.sync.bpm, +v.cut, +v.reply, +v.build, +v.drop, +v.bass, lock, clipStatus().generation, f.manualDrop)
         const count = Math.min(cuts.length, Math.max(3, Math.round(+v.strips)))
         const mirror = cam.xf[0] < 0, dx = (mirror ? -1 : 1) * cam.h / cam.w
         const aspect = dx * f.width / f.height

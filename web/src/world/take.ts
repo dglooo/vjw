@@ -284,7 +284,7 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
     glide('Preroll', { shot, cast, lane: sampler.staged ? 1 : pose.lane })
   }
 
-  function begin(bpm: number, bass: number, drop: number) {
+  function begin(bpm: number, bass: number, drop: number, hand: FrameInput['manualDrop']) {
     try {
       const live = snapshot(current())
       if (binding?.stamp !== live.stamp || binding.spec !== live.spec) throw Error('World changed. Preview again')
@@ -300,7 +300,7 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
     run = take?.staged ? nightMotion(pose.cast) : undefined
     // Latch a drop that landed on beat zero itself.
     const [a, b] = world().shots
-    run?.({ from: a, end: b, shot: a, to: 1, progress: 0, duration }, 0, bass, drop, true)
+    run?.({ from: a, end: b, shot: a, to: 1, progress: 0, duration }, 0, bass, drop, true, hand)
   }
 
   function stop() {
@@ -313,7 +313,7 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
     if (cast) pose = { ...pose, cast: { ...cast, gait: cast.gait + dt, idle: cast.idle + dt } }
   }
 
-  function frame(f: Pick<FrameInput, 'time' | 'dt' | 'width' | 'height' | 'sync'>, bass: number, drop: number, manual: boolean) {
+  function frame(f: Pick<FrameInput, 'time' | 'dt' | 'width' | 'height' | 'sync' | 'manualDrop'>, bass: number, drop: number, manual: boolean) {
     const spec = world()
     if (width !== f.width || height !== f.height) {
       invalidate()
@@ -339,7 +339,7 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
       fresh = false
       destination = step.to
       traveling = step.progress < 1
-      const cast = night?.(step, f.dt, bass, drop)
+      const cast = night?.(step, f.dt, bass, drop, false, f.manualDrop)
       if (cast) {
         cast.gait += gaitOffset
         cast.idle += idleOffset
@@ -347,13 +347,13 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
       pose = { shot: cast?.shot ?? step.shot, cast, lane: 0 }
     } else if (mode === 'Held' || mode === 'Armed') {
       wait(dt)
-      if (mode === 'Armed' && (!armed || cue(f.sync))) begin(armed ? f.sync.bpm : 120, bass, drop)
+      if (mode === 'Armed' && (!armed || cue(f.sync))) begin(armed ? f.sync.bpm : 120, bass, drop, f.manualDrop)
     } else {
       const p = Math.max(0, Math.min(1, (now - start + 1e-9) / duration))
       if (mode === 'Take') {
         const next = 32 * p
         const [a, b] = spec.shots
-        const cast = run?.({ from: a, end: b, shot: a, to: 1, progress: p, duration }, dt, bass, drop, true)
+        const cast = run?.({ from: a, end: b, shot: a, to: 1, progress: p, duration }, dt, bass, drop, true, f.manualDrop)
         const shot = take!.sample(next, cast)
         if (take!.failed) {
           error = 'Camera held at the last safe pose'
@@ -370,7 +370,7 @@ export function createDirector(world: () => WorldSpec, ready: ReadonlyMap<string
           const crossed = armed && cue(f.sync)
           if (p === 1) {
             if (armed && !crossed) mode = 'Armed'
-            else begin(armed ? f.sync.bpm : 120, bass, drop)
+            else begin(armed ? f.sync.bpm : 120, bass, drop, f.manualDrop)
           }
         } else if (p === 1) {
           if (mode === 'Travel') {

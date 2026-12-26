@@ -100,7 +100,10 @@ describe('T9 directed staging', () => {
     for (let i = 0; i <= 160; i++) {
       const step = { from, end, to: 1 as const, shot: from, progress: i / 160, duration: 16 }
       const a = dry(step, .1, 0, 0, true)
-      const b = wet(step, .1, 1, Number(i === 80 || i === 90), true)
+      const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+      const b = wet(step, .1, 1, Number(i === 80 || i === 90), true, hand)
+      expect(hand.busy).toBe(i >= 80 && i <= 86) // only the first pull, through its final .6 s sample
+      expect(hand.active).toBe(false)
       expect(once(step, .1, 1, Number(i === 80), true).t).toBe(b.t)
       if (i === 70) {
         expect(b.at.x).toBeGreaterThan(0)

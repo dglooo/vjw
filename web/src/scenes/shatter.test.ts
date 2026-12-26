@@ -521,3 +521,35 @@ describe('Amen Shatter core: tiles (A-10)', () => {
     expect(worst).toBeLessThanOrEqual(3)
   })
 })
+
+test('O7 manual shatter survives a stopped grid and real snares, then slams home once', () => {
+  const hands = Array.from({ length: 450 }, (_, i) => ({
+    action: i === 0 ? 'start' as const : i === 400 ? 'release' as const : undefined,
+    active: false, owned: i > 0 && i <= 400, busy: false, reversible: false,
+  }))
+  const f = drive(hands.length, {
+    audioNow: i => Math.max(0, i - 120) / FPS,
+    bpm: (_, i) => i >= 120 && i < 210 ? 0 : BPM,
+    x: i => ({ manualDrop: hands[i], drop: +(i === 0), snare: +(i % 25 === 0) }),
+  })
+  expect(f[60].st.recipe).toBe('shattered')
+  expect(f[399].st.recipe).toBe('shattered')
+  expect(hands.slice(0, 400).every(h => h.busy && h.active && h.reversible)).toBe(true)
+  expect(all(f.slice(0, 401)).filter(m => m.kind === 'shatter')).toHaveLength(1)
+  expect(all(f.slice(0, 401)).filter(m => m.kind === 'slam')).toHaveLength(1)
+  expect(whole(f[400])).toBe(true)
+  expect(hands[400]).toMatchObject({ active: false, busy: true })
+  expect(hands[449].busy).toBe(false)
+})
+
+test('O7 the automatic shatter clears on stopped playback and stays busy through the shock rings', () => {
+  const hands = Array.from({ length: 200 }, () => ({ action: undefined, active: false, owned: false, busy: false, reversible: false }))
+  const f = drive(hands.length, {
+    bpm: 0, audioNow: i => Math.min(i, 30) / FPS,
+    x: i => ({ manualDrop: hands[i], drop: +(i === 0) }),
+  })
+  expect(f[30].st.recipe).toBe('shattered')
+  expect(whole(f[150])).toBe(true)
+  expect(hands.slice(0, 120).every(h => h.busy && !h.active)).toBe(true)
+  expect(hands[150].busy).toBe(false)
+})

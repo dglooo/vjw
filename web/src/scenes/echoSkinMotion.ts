@@ -1,3 +1,4 @@
+import type { ManualDrop } from '../frame'
 import { firstLightBind, smooth } from './flight'
 
 const { buoyancy, flutter, soar } = firstLightBind
@@ -32,8 +33,8 @@ export function echoMotion() {
   const ring: { beat: number, pose: number[] }[] = []
   let last = -Infinity, source: string | null, sampled = -Infinity, i = 0, beat = 0
   let travel = 0, age = 99, progress = 99, high = false, swap = false, angle: number | undefined
-  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time, cut?: number) => {
-    if (input !== source || time < last || time - last > .5) {
+  return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time, cut?: number, hand?: ManualDrop) => {
+    if (hand?.reset || input !== source || time < last || time - last > .5) {
       source = input
       last = time
       ring.length = i = beat = 0
@@ -88,6 +89,7 @@ export function echoMotion() {
     }
     const exchange = smooth((Math.max(progress, age - 3) - .5) / 2.5)
     const surge = smooth(age / .65) * (1 - smooth((age - 2) / 2))
+    if (hand && (exchange < 1 || surge > 0)) hand.busy = true
     travel = (travel + dt*pace*(.26 + .43*surge)) % 1
     return { live, echo, swap: swap ? exchange : 1 - exchange, surge, travel }
   }

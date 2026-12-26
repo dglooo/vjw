@@ -258,7 +258,7 @@ export const firstLight: NativeDef = {
     const vao = gl.createVertexArray()
     return {
       draw(f, v) {
-        const { beat, age, wind, fold } = advance(f.dt, f.sync.bpm, f.sync.beat, +v.soar, +v.spray, +v.fold)
+        const { beat, age, wind, fold } = advance(f.dt, f.sync.bpm, f.sync.beat, +v.soar, +v.spray, +v.fold, f.manualDrop)
         const { sin, cos, PI } = Math
         const rise = smooth(age / 4.7) * (1 - smooth((age - 6.2) / 5.8))
         const phase = beat * PI / 6

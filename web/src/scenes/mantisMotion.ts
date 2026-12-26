@@ -1,3 +1,4 @@
+import type { ManualDrop } from '../frame'
 import { firstLightBind, smooth } from './flight'
 
 const { buoyancy, swell, flutter, spray, fold, soar } = firstLightBind
@@ -11,7 +12,12 @@ export const mantisBind = {
 export function ambush() {
   let armed = 0, tension = 0
   let age = 4, side = -1, high = false, drum = false, time = 0, wind = 0
-  return (dt: number, bpm: number, build: number, bass: number, kick: number, snare: number, hats: number, drop: number) => {
+  let strike = false
+  return (dt: number, bpm: number, build: number, bass: number, kick: number, snare: number, hats: number, drop: number, hand?: ManualDrop) => {
+    if (hand?.reset) {
+      strike = false
+      armed = 0
+    }
     const step = dt * Math.max(100, Math.min(200, bpm || 174)) / 60
     time += step
     age += step
@@ -29,6 +35,7 @@ export function ambush() {
     high = rising
     drum = accent
     if (trigger) {
+      strike = trigger === 'drop' || trigger === 'bass return'
       tension = Math.max(build, smooth((age - 4.7) / 2.8))
       age = 0
       side = -side
@@ -37,6 +44,7 @@ export function ambush() {
     const swing = smooth(age) * (1 - smooth((age - 1.6) / 1.7))
     const sweep = smooth((age - .6) / 1.02)
     const lean = smooth(age / .78) * (1 - smooth((age - 1) / 2.7))
+    if (hand && strike && (age === 0 || lean > 0)) hand.busy = true
     return { age, time, side, wind, trigger, load, swing, sweep, lean, bass, kick, snare }
   }
 }

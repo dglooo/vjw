@@ -180,3 +180,15 @@ test.each([['Echo Skin', echoSkin], ['Alter Ego', alterEgo]])('%s with the track
   await loadHead()
   expect(pass(def, 78, 'b', false)).toEqual(pass(def, Infinity, 'a', false))
 })
+
+test('O7 Echo Skin protects the last slow exchange sample after the wave has ended', () => {
+  const motion = echoMotion()
+  const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+  for (let i = 0; i <= 12; i++) {
+    hand.busy = false
+    const pose = motion(i / 4, 120, +(i === 0), null, undefined, 0, .25, i / 4, undefined, hand)
+    expect(hand.busy).toBe(i < 12)
+    expect(hand.active).toBe(false)
+    if (i >= 8) expect(pose.surge).toBe(0)
+  }
+})

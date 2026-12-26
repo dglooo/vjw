@@ -44,3 +44,18 @@ test('Wildform cycles in silence, relocks without a jump and ignores stale bars 
   expect(step(2, { ...grid, bar: 1 }, false, 2).to).toBe(0)
   expect(step(4, { ...grid, bar: 3 }, false, 2).to).toBe(1)
 })
+
+test('O7 the scheduled change stays independent and a drop is busy only until landing', () => {
+  const step = procession()
+  const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+  expect(step(5, ZERO_SYNC, false, 2, hand).progress).toBe(0)
+  expect(hand.busy).toBe(false)
+  expect(step(2, ZERO_SYNC, true, 2, hand).progress).toBe(0)
+  expect(hand.busy).toBe(true)
+  hand.busy = false
+  step(.94, ZERO_SYNC, false, 2, hand)
+  expect(hand.busy).toBe(true)
+  hand.busy = false
+  step(.02, ZERO_SYNC, false, 2, hand)
+  expect(hand).toMatchObject({ busy: false, active: false })
+})

@@ -61,3 +61,14 @@ test('F-U4: a kick or drop at strength 100 (and ∞) → every impulse component
   }
   expect(Math.max(...all.map((p) => Math.abs(p.dx)))).toBe(V_MAX) // the clamp engaged
 })
+
+test('O7 only the admitted ring injection is busy, independent of musical splats and dye lifetime', () => {
+  const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+  const f = { ...frame(1), manualDrop: hand }
+  expect(splats({ drop: 1 }, f, v, {})).toHaveLength(RING_N)
+  expect(hand).toMatchObject({ active: false, busy: true })
+  hand.busy = false
+  expect(splats({ drop: 1, kick: 1 }, f, v, { drop: 1 })).toHaveLength(1)
+  expect(splats({ drop: 1 }, { ...f, dropTarget: null }, v, {})).toHaveLength(0)
+  expect(hand.busy).toBe(false)
+})

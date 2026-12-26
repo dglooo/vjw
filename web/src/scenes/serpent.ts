@@ -8,6 +8,7 @@
 // Fallback (lead ruling): `W` winds from `build` + a time-since-last-drop floor; the whip launches on the `drop` rise.
 // Own code, credit VeeJay Wizard. The studio follows the env() structure of own/liquid-chrome.fs (ours, deleted 2026-11-21); BLUR is isobars'.
 import { bindFramebufferInfo, createFramebufferInfo, resizeFramebufferInfo, setUniforms, type AttachmentOptions, type FramebufferInfo } from 'twgl.js'
+import type { ManualDrop } from '../frame'
 import { fullscreenProgram, program, renderTarget } from '../gl/engine'
 import type { NativeDef } from '../gl/scene'
 import { FOCAL, orbitVP } from '../gl/view'
@@ -58,7 +59,7 @@ const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b
 /** §R5 travel rule: ripple lengths per beat, the fastest of {1/8, 1 beat, 2 beats} that keeps the rate ≤ 3 Hz. */
 export const ripplePerBeat = (bpm: number) => (bpm <= 90 ? 2 : bpm <= 180 ? 1 : 0.5)
 
-export interface StepIn { v: Readonly<Record<string, Value>>; beat: number; bpm: number; now: number; dt: number; aspect: number; perBeat?: number } // perBeat: a ripple-rate override (T-S5 arm)
+export interface StepIn { v: Readonly<Record<string, Value>>; beat: number; bpm: number; now: number; dt: number; aspect: number; perBeat?: number; manualDrop?: ManualDrop } // perBeat: a ripple-rate override (T-S5 arm)
 export interface SerpentOut {
   rings: number; parts: number; vp: Float32Array; eye: number[]; cam: number[]; nearDist: number
   glow: number; shock: number; shockR: number; key: number; ripple: number; rippleH: number; burst: number; w: number
@@ -89,7 +90,8 @@ export function createSerpent(seed = 1, n = RINGS) {
   let shT = -Infinity, shSign = 1, nGlints = 0, nSp = 0, nGl = 0, cx = 0, cy = 0, cz = 0, fit = 1, sparked = false, nearK = n >> 1
   let st: SerpentState = { phase: 'coil', W: 0, B: 0, turns: 0.8, twist: 0.25, ripple: 0, ripplePhase: 0, spanFW: 0, speed: 0, whips: 0, pumps: 0, rings: 0, snaps: 0, snapSide: side, glints: 0, flares: 0, coverage: 0, fit: 1, heat: 0, loop: -1, crack: -1, wFH: 0, silFH: 0 }
 
-  const spark = (x: number, y: number, z: number, dx: number, dy: number, dz: number, w: number, now: number) => {
+  let crackEnd = -Infinity
+  const spark = (x: number, y: number, z: number, dx: number, dy: number, dz: number, w: number, now: number, crack = false) => {
     if (nSp >= SPARK_MAX) return
     const o = nSp++ * 9, sv = (6 + 6 * rnd()) * w // 6–12 w/s
     let vx = dx + (rnd() - 0.5) * 1.2, vy = dy + (rnd() - 0.5) * 1.2, vz = dz + (rnd() - 0.5) * 1.2
@@ -97,6 +99,7 @@ export function createSerpent(seed = 1, n = RINGS) {
     vx *= sv / l; vy *= sv / l; vz *= sv / l
     sp[o] = x; sp[o + 1] = y; sp[o + 2] = z; sp[o + 3] = vx; sp[o + 4] = vy; sp[o + 5] = vz
     sp[o + 6] = now; sp[o + 7] = 0.25 + 0.15 * rnd(); sp[o + 8] = (rnd() - 0.5) * 1.2
+    if (crack) crackEnd = Math.max(crackEnd, sp[o + 6] + sp[o + 7])
   }
 
   return {
@@ -119,6 +122,10 @@ export function createSerpent(seed = 1, n = RINGS) {
       const target = Math.max(build, FLOOR_W * Math.min(1, bars / FLOOR_BARS))
       W = target >= W ? target : W + (target - W) * (1 - Math.exp(-db / (4 * W_TAU_BARS)))
       // the drop rise (T8 under the fallback; cold entry A-3: prevDrop starts at 0) → a whip outside the 2-s latch
+      if (i.manualDrop?.reset) {
+        whipOn = false
+        lastWhip = shockT = crackEnd = -Infinity
+      }
       if (drop >= 0.5 && prevDrop < 0.5 && now - lastWhip >= LATCH) {
         W0 = W
         pump = W0 < WHIP_MIN
@@ -279,7 +286,7 @@ export function createSerpent(seed = 1, n = RINGS) {
       }
       for (let j = 0; j < n; j++) { const o = j * 3; for (let e = 0; e < 3; e++) P[o + e] += panR * right[e] + panU * up[e] }
       const sc = fitNow, wf = w * sc, pz = sc * zoom // pz: the parts' world size → the lens-zoomed pixels
-      if (crackDir) for (let q = 80 + Math.floor(rnd() * 41); q > 0; q--) spark(P[h], P[h + 1], P[h + 2], crackDir[0], crackDir[1], crackDir[2], wf, now)
+      if (crackDir) for (let q = 80 + Math.floor(rnd() * 41); q > 0; q--) spark(P[h], P[h + 1], P[h + 2], crackDir[0], crackDir[1], crackDir[2], wf, now, true)
       let speed = 0, xmin = Infinity, xmax = -Infinity
       cov = project(P, vp, n, i.aspect, X0, (j, x, y) => {
         if (!first && dtw > 0) speed += Math.hypot(x - X0[j * 2], y - X0[j * 2 + 1])
@@ -384,6 +391,7 @@ export function createSerpent(seed = 1, n = RINGS) {
         put(axisP[0] + Z[0] * zz, axisP[1] + Z[1] * zz, axisP[2] + Z[2] * zz, Math.max(2.4 * wf, 0.08 * z * sc) * zoom, 0, 0, 0, 2, 1, 0.54, 0.12, glow)
       }
       const shockAge = now - shockT
+      if (i.manualDrop && (whipOn || now < crackEnd || shockAge < .4)) i.manualDrop.busy = true
       st = {
         phase: whipOn ? 'release' : whips && Wg < WHIP_MIN ? 'groove' : 'coil', W: Wg, B, turns, twist, ripple: 0.07 * B * (1 + 0.5 * burst), ripplePhase: rip,
         spanFW: xmax > xmin ? (clamp(xmax, -i.aspect, i.aspect) - clamp(xmin, -i.aspect, i.aspect)) / (2 * i.aspect) : 0, speed,
@@ -741,7 +749,7 @@ export const serpent: NativeDef = {
       serpentInfo: () => ({ samples, half, msaa: !size && SERPENT_GL.msaa > 1 && samples.some((x) => x >= SERPENT_GL.msaa) ? SERPENT_GL.msaa : 0 }),
       draw(f: Parameters<ReturnType<NativeDef['create']>['draw']>[0], v: Readonly<Record<string, Value>>) {
         frame = (frame + 1) >>> 0
-        const r = rig.step({ v, beat: f.sync.beat, bpm: f.sync.bpm, now: performance.now() / 1000, dt: f.dt, aspect: f.width / f.height, perBeat: SERPENT_GL.perBeat }, ringBuf, partBuf)
+        const r = rig.step({ v, beat: f.sync.beat, bpm: f.sync.bpm, now: performance.now() / 1000, dt: f.dt, aspect: f.width / f.height, perBeat: SERPENT_GL.perBeat, manualDrop: f.manualDrop }, ringBuf, partBuf)
         const out = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null
         const W = f.width, H = f.height, M = native.serpentInfo().msaa
         if (M) {

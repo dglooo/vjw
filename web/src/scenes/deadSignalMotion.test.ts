@@ -63,3 +63,49 @@ test('LC-T2 slow glass returns before the next launch. Faster FX cannot admit a 
     if (i === 255) expect(a.glass).toBeGreaterThan(.95)
   }
 })
+
+test('O7 D holds the open pane through silence and bass returns, closes from here and can reopen', () => {
+  const step = deadSignalMotion()
+  let owned = false
+  const tick = (action?: 'start' | 'release', build = 0, bass = 0, reset = false) => {
+    const hand = { action, owned, reset, active: false, busy: false, reversible: false }
+    const shot = step(.05, 150, build, +(action === 'start'), 0, bass, 0, 0, .05, hand)
+    owned = hand.active
+    return { ...shot, ...hand }
+  }
+  expect(tick('start')).toMatchObject({ trigger: true, busy: true, active: true, reversible: true })
+  for (let i = 0; i < 200; i++) tick()
+  const held = tick(undefined, .8)
+  expect(held).toMatchObject({ reveal: 1, glass: 0, flight: 0, active: true })
+  expect(tick(undefined, 0, 1)).toMatchObject({ trigger: false, active: true, reveal: 1 })
+  expect(tick().time).toBeGreaterThan(held.time)
+  expect(tick('release')).toMatchObject({ active: false, busy: true })
+  for (let i = 0; i < 24; i++) tick()
+  const current = tick().reveal
+  expect(current).toBeGreaterThan(0)
+  expect(current).toBeLessThan(1)
+  expect(tick('start').reveal).toBeCloseTo(current, 1)
+  expect(tick()).toMatchObject({ active: true, busy: true })
+  tick('release')
+  for (let i = 0; i < 60; i++) tick()
+  expect(tick()).toMatchObject({ reveal: 0, glass: 1, active: false, busy: false })
+  tick('start')
+  for (let i = 0; i < 5; i++) tick()
+  const early = tick()
+  expect(tick('release').flight).toBe(early.flight)
+  expect(tick().reveal).toBeLessThan(early.reveal)
+  expect(tick(undefined, 0, 0, true)).toMatchObject({ reveal: 0, active: false, busy: false })
+})
+
+test('O7 the natural bass shot owns through the last closing sample, independently of FX speed', () => {
+  const step = deadSignalMotion()
+  const tick = (build = 0, bass = 0) => {
+    const hand = { action: undefined, owned: false, active: false, busy: false, reversible: false }
+    const shot = step(.05, 150, build, 0, .1, bass, 0, 0, .025, hand)
+    return { ...shot, ...hand }
+  }
+  tick(.8)
+  expect(tick(0, 1)).toMatchObject({ trigger: true, busy: true, active: false })
+  for (let i = 1; i < 128; i++) expect(tick().busy).toBe(true)
+  expect(tick()).toMatchObject({ reveal: 0, glass: 1, busy: false })
+})
