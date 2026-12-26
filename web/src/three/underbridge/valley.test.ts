@@ -1,8 +1,39 @@
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from 'three'
 import { expect, test } from 'vitest'
+import type { ManualDrop } from '../../frame'
+import { visibleReturn } from '../../scenes/musicTail'
+import { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { unproject } from '../coils/anatomy'
 import { mirrored, rise, stranger } from './stranger'
 import { river, terrain, track } from './valley'
+
+test.each([30,60])('the traveller completes the automatic descent after the common pose at %i Hz', hz => {
+  const motion = pelagiaMotion(), returning = visibleReturn(), body = new Mesh()
+  rise(body,0,0)
+  const rest = body.position.y
+  let late = 0
+  for (let i = -1; i < 6*hz; i++) {
+    const now = i/hz
+    const hand: ManualDrop = { action: undefined, owned: false, active: false, reversible: false }
+    const music = { now, dt: 1/hz, bass: .72, energy: .7, kick: +(i%10===0 && now<2), silent: now>=2, manualDrop: hand }
+    const p = motion(now,200,music,{ rate: 1, hold: 3, reveal: 0, drop: +(i===0),
+      kick: music.kick, hats: 0, bass: .72, sub: 0, subBody: 0 })
+    returning(hand,rise(body,p.uClock,p.uWake,0,0))
+    if (i > 0 && !p.uOpen) {
+      if (body.position.y>rest) late++
+      expect(!!hand.busy).toBe(body.position.y>rest)
+    }
+  }
+  expect(late).toBeGreaterThan(0)
+  expect(body.position.y).toBe(rest)
+})
+
+test('the manual traveller pose is a floor, even after a long fall', () => {
+  const body = new Mesh()
+  expect(rise(body,0,.5,0,.5)).toBe(false)
+  expect(rise(body,1,.5+Number.EPSILON,0,.5)).toBe(false)
+  expect(rise(body,2,.6,0,.5)).toBe(true)
+})
 
 test('three inverted figures stand in the river throughout the camera sweep', () => {
   const camera = new PerspectiveCamera(44,16/9,22,9300)
