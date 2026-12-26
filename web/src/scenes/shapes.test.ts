@@ -141,19 +141,84 @@ test('D4 reversing a sweep preserves each point’s spring target and staggered 
   expect(points(morphStep(closing, 2, true, 0, 32, .03, hand('start')))).toEqual(points(closing))
 })
 
-test('D4 a denied manual edge stays available, natural changes and set changes relinquish ownership', () => {
+test.each([0, 1])('O5 manual holds past 32 bars and ignores new pulses until released to %i', from => {
+  const launch = hand('start')
+  let m = morphStep({ ...M0, from, to: from }, 2, true, 2, 32, .03, launch)
+  for (const [bar, next] of [[35, false], [36, true], [70, false]] as const) {
+    const held = hand(undefined, true)
+    m = morphStep(m, 2, next, bar, 32, .2, held)
+    expect(m).toMatchObject({ from, to: 1 - from, mix: 1 })
+    expect(held).toMatchObject({ active: true, busy: true })
+  }
+  expect(launch).toMatchObject({ active: true, busy: true })
+  const release = hand('release', true)
+  m = morphStep(m, 2, true, 70, 32, .03, release)
+  expect(release).toMatchObject({ active: false, busy: true })
+  const closing = hand()
+  m = morphStep(m, 2, true, 70, 32, .06, closing)
+  expect(m).toMatchObject({ to: from, mix: .5 })
+  expect(closing.busy).toBe(true)
+  const done = hand()
+  m = morphStep(m, 2, false, 71, 32, .06, done)
+  expect(done.busy).toBeFalsy()
+  expect(morphStep(m, 2, false, 102, 32, .05, hand())).toMatchObject({ to: 1 - from, dur: 1.5 })
+})
+
+test('D4 a denied edge stays available and a changed set cannot inherit the release', () => {
   const denied = hand('start')
   morphStep(M0, 2, false, 0, 32, .05, denied)
   expect(denied).toMatchObject({ reversible: true, active: false })
   const m = morphStep(M0, 2, true, 2, 32, .05, hand('start'), 2)
-  const natural = hand(undefined, true)
-  expect(morphStep(m, 2, false, 34, 32, .05, natural, 2)).toMatchObject({ to: 0, dur: 1.5 })
-  expect(natural.active).toBe(false)
-  expect(morphStep(m, 2, false, 3, 32, .05, hand('release', true), 1).to).toBe(1)
+  const changed = hand('release', true)
+  expect(morphStep(m, 2, false, 3, 32, .05, changed, 1).to).toBe(1)
+  expect(changed.active || changed.busy).toBeFalsy()
   expect(morphStep(m, 2, false, 3, 32, .05, hand('release'), 2).to).toBe(1)
   const many = hand('start')
   expect(morphStep(M0, 3, true, 0, 32, .05, many).to).toBe(1)
   expect(many).toMatchObject({ reversible: false, active: false })
+})
+
+test('O5 automatic ownership lasts through scatter, the resumed hold and the calm return only', () => {
+  let m = M0
+  function step(bar: number, dt: number, next = false, loose = false) {
+    const auto = hand()
+    m = morphStep(m, 2, next, bar, 32, dt, auto, 2, loose)
+    expect(auto.active).toBe(false)
+    return auto.busy
+  }
+  expect(step(2, .03, true)).toBe(true)
+  expect(step(3, .2)).toBe(true)
+  expect(step(31, .2, false, true)).toBe(true)
+  expect(step(42, .2)).toBe(true)
+  expect(step(73, .2)).toBe(true)
+  expect(m.to).toBe(1)
+  expect(step(74, .2)).toBe(true)
+  expect(m).toMatchObject({ to: 0, mix: 0, dur: 1.5 })
+  expect(step(74, 1.49)).toBe(true)
+  expect(step(75, .02)).toBeFalsy()
+  expect(step(106, .1)).toBeFalsy() // ordinary scheduled change
+  expect(m.to).toBe(1)
+})
+
+test.each([[2, 0], [3, 32]])('O5 %i animals, hold %i: a one-shot occupies just its visible sweep', (len, hold) => {
+  const launch = hand(), moving = hand(), done = hand()
+  let m = morphStep(M0, len, true, 2, hold, .03, launch)
+  m = morphStep(m, len, false, 2, hold, .1, moving)
+  m = morphStep(m, len, false, 2, hold, .03, done)
+  expect(m).toMatchObject({ to: 1, mix: 1 })
+  expect(launch.busy && moving.busy).toBe(true)
+  expect(done.busy).toBeFalsy()
+})
+
+test.each(['start', undefined] as const)('O5 reset cancels a cached %s gesture even on a fresh pulse', action => {
+  const m = morphStep(M0, 2, true, 0, 32, .03, hand(action))
+  const reset = { ...hand(), reset: true }
+  const fresh = morphStep(m, 2, true, 90, 32, .03, reset)
+  expect(reset.active || reset.busy).toBeFalsy()
+  expect(fresh).toMatchObject({ to: 0, mix: 1, slot: 90 })
+  const steady = hand()
+  morphStep(fresh, 2, false, 91, 32, .03, steady)
+  expect(steady.busy).toBeFalsy()
 })
 
 test('morphStep: an edge slams to the next animal and wraps at len; mix reaches 1 after SLAM', () => {
