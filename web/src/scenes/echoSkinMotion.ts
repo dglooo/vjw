@@ -33,6 +33,7 @@ export function echoMotion() {
   const ring: { beat: number, pose: number[] }[] = []
   let last = -Infinity, source: string | null, sampled = -Infinity, i = 0, beat = 0
   let travel = 0, age = 99, progress = 99, high = false, swap = false, angle: number | undefined
+  let wave = 0, manual = false, closing = false, busy = false
   return (time: number, bpm: number, drop: number, input: string | null, tracking?: number[], follow = 0, pace = 1, fxTime = time, cut?: number, hand?: ManualDrop) => {
     if (hand?.reset || input !== source || time < last || time - last > .5) {
       source = input
@@ -42,6 +43,8 @@ export function echoMotion() {
       progress = age = 99
       travel = 0
       high = swap = false
+      wave = 0
+      manual = closing = busy = false
     }
     // Another camera angle: its first pose starts a new ring. The drop on stage plays on.
     if (cut !== angle) {
@@ -55,10 +58,22 @@ export function echoMotion() {
     beat += beats
     age += beats
     progress += beats * pace
-    if (drop >= .5 && !high && age > 6) {
+    if (hand) hand.reversible = true
+    const start = hand?.action === 'start' && !hand.reset && drop >= .5 && (!busy || closing)
+    const automatic = !manual && !closing && !hand?.reset && !hand?.action && drop >= .5 && !high && age > 6
+    if (automatic || (start && !closing)) {
       progress = age = 0
       swap = !swap
     }
+    // Only the surge reverses. The portraits finish their exchange on the original clocks.
+    if (start) {
+      manual = true
+      closing = false
+    } else if (manual && hand?.owned && hand.action === 'release') {
+      manual = false
+      closing = true
+    } else if (manual) wave = Math.min(1, wave + beats / .65)
+    else if (closing) wave = Math.max(0, wave - beats / 2)
     high = drop >= .5
     const sin = Math.sin
     const live = [.65 * sin(.94*fxTime), .55 * sin(1.33*fxTime), .1 + .09 * sin(2.4*fxTime), 0, 0, 0,
@@ -88,8 +103,14 @@ export function echoMotion() {
       for (let j = 0; j < echo.length; j++) echo[j] += k * (ring[b].pose[j] - echo[j])
     }
     const exchange = smooth((Math.max(progress, age - 3) - .5) / 2.5)
-    const surge = smooth(age / .65) * (1 - smooth((age - 2) / 2))
-    if (hand && (exchange < 1 || surge > 0)) hand.busy = true
+    const surge = manual || closing ? smooth(wave) : smooth(age / .65) * (1 - smooth((age - 2) / 2))
+    busy = manual || exchange < 1 || surge > 0
+    if (closing && !busy) {
+      closing = false
+      age = Math.max(4, age)
+    }
+    if (hand && manual) hand.active = true
+    if (hand && busy) hand.busy = true
     travel = (travel + dt*pace*(.26 + .43*surge)) % 1
     return { live, echo, swap: swap ? exchange : 1 - exchange, surge, travel }
   }

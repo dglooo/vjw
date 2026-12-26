@@ -149,17 +149,34 @@ export const vortex: NativeDef = {
     const trail = renderTarget(true, true) // persistent: the trails survive a governor step
     const pts = tfPoints(gl, prog, vortexN(size)) // zero states: the first frame seeds every point inside the disc
     let held = false
-    let novaT: number | null = null // the nova edge's draw time (the layer clock); null: no drop yet
+    let novaT = -Infinity, manual = false, closing = false
     let edges = 0, age = Infinity, nova = 1
     return {
       novaState: () => ({ edges, age, nova }), // the bench reads the nova clock's CPU truth (wireform's morphState precedent)
       draw(f, v) {
-        const edge = !!v.nova && !held // the rising edge, as the swarm's spawn
+        const hand = f.manualDrop
+        if (hand) hand.reversible = true
+        const start = hand?.action === 'start' && !!v.nova && (age >= T || closing)
+        const edge = !!v.nova && !held && !hand?.action
         held = !!v.nova
-        if (f.manualDrop?.reset) novaT = null
-        if (edge) { novaT = f.time; edges++ }
-        age = novaT === null ? Infinity : f.time - novaT
-        if (f.manualDrop && age >= 0 && age < T) f.manualDrop.busy = true
+        if (hand?.reset) {
+          novaT = -Infinity
+          manual = closing = false
+        } else if (manual && hand?.owned && hand.action === 'release') {
+          novaT = f.time
+          manual = false
+          closing = true
+        } else if (start || (edge && !manual && !closing)) {
+          novaT = f.time
+          manual = start
+          closing = false
+          edges++
+        }
+        // Hold only the outward field. The stream still integrates velocity and wraps below.
+        age = manual ? 0 : f.time - novaT
+        if (age >= T) closing = false
+        if (hand && manual) hand.active = true
+        if (hand && age >= 0 && age < T) hand.busy = true
         nova = novaPull(age)
         const dt = Math.min(f.dt, 0.05)
         const keep = trailKeep(v.trail as number, dt || 1 / 60)
