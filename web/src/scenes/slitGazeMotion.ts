@@ -17,31 +17,43 @@ export function slitGazeMotion() {
   let beat = 0, age = 10, high = false, side = -1
   let maskBeat = 0, maskAge = 10, busy = 10
   let state = { macro: 0, print: 0, open: 0, mask: 'fine', look: 0 }
-  let before = state, closing = false
-  return (dt: number, bpm: number, drop: number, maskDt = dt, duration = 1, hand?: ManualDrop) => {
+  let before = state, closing = false, holding = false, shutter = false
+  return (dt: number, bpm: number, drop: number, maskDt = dt, duration = 1, hand?: ManualDrop, enabled = true) => {
     dt = Math.max(0, Math.min(.08, dt))
-    const stop = !!hand?.owned && hand.action === 'release'
-    const restart = hand?.action === 'start' && (closing || age >= 2.25)
-    const trigger = !stop && drop > .25 && (restart || (!high && busy > 3))
+    const reset = !enabled || hand?.reset
+    if (reset) {
+      holding = closing = shutter = false
+      maskAge = age = busy = 10
+    }
+    const stop = holding && !!hand?.owned && hand.action === 'release'
+    const restart = hand?.action === 'start'
+    const trigger = !reset && !holding && drop > .25 && (restart || (!high && busy > 3))
     high = drop > .25
     if (trigger || stop) {
       before = state
+      holding = trigger && restart
       closing = stop
       maskAge = age = 0
-      if (trigger) busy = 0
+      if (trigger) {
+        busy = 0
+        shutter = true
+      }
     }
     const elapsed = Math.max(0, Math.min(.08, maskDt))
     busy += elapsed
     const delta = elapsed / duration
     maskAge += delta
-    if (!closing && maskAge < 2.25) maskBeat = 14
+    if (holding || (!closing && maskAge < 2.25)) maskBeat = 14
     else maskBeat = (maskBeat + delta * Math.min(200, Math.max(100, bpm || 155)) / 60) % 32
+    // Only the first chevron closure belongs to this drop. Later windows are the idle score.
+    if (maskBeat >= 16) shutter = false
     age += dt
     // Resume at the chevrons after both fixations. Never replay the drop on a held input.
-    const glancing = !closing && age < 2.25
-    if (hand) {
+    const glancing = holding || (!closing && age < 2.25)
+    if (hand && enabled) {
       hand.reversible = true
-      if (glancing && (trigger ? hand.action === 'start' : hand.owned)) hand.active = true
+      if (holding) hand.active = true
+      if (glancing || shutter || (closing && age < .46)) hand.busy = true
     }
     if (glancing) beat = 14
     else beat += dt * Math.min(200, Math.max(100, bpm || 155)) / 60
@@ -81,23 +93,33 @@ const paths = [
 export function slitPhaserMotion() {
   let maskBeat = 16, heard = 0, offset = 0
   let beat = 16, high = false, path = 1, rate = 1, start = 0
+  let holding = false, paused = 0, lastAudio = NaN
   let state: ReturnType<typeof phaserSample> | undefined, before: typeof state, changed = 0
-  return (audioNow: number, bpm: number, drop: number, enabled: boolean, duration = 1, pace = 1, hand?: ManualDrop) => {
+  return (audioNow: number, bpm: number, drop: number, enabled: boolean, duration = 1, pace = 1, hand?: ManualDrop, dt = 0) => {
     // Observe the detector even outside Phaser so a preset change cannot replay a held drop.
-    const stop = !!hand?.owned && hand.action === 'release'
-    const trigger = enabled && !stop && (!high || hand?.action === 'start') && drop > .25 && beat >= 16
-    high = drop > .25
-    if (!enabled) {
+    if (!enabled || hand?.reset) {
+      holding = false
+      offset = 0
       maskBeat = beat = 16
       before = state = undefined
-      return
     }
+    const stop = holding && !!hand?.owned && hand.action === 'release'
+    const trigger = !hand?.reset && !holding && (!high || hand?.action === 'start') && drop > .25 && beat >= 16
+    high = drop > .25
+    if (!enabled) return
+    // Keep manual eyes and their return moving if the heard clock stalls during a pause.
+    if (!holding && !before) paused = 0
+    else if (audioNow === lastAudio) paused += dt
+    lastAudio = audioNow
+    audioNow += paused
     if (stop || (trigger && before)) {
+      holding = false
       before = state
       changed = audioNow
       maskBeat = beat = 16
     }
     if (trigger) {
+      holding = hand?.action === 'start'
       offset = 0
       heard = start = audioNow
       maskBeat = beat = 0
@@ -106,15 +128,13 @@ export function slitPhaserMotion() {
     }
     // Both layer clocks accelerate with heat. Use the heard beat, ignoring tiny timestamp regressions.
     const previous = beat
-    beat = Math.min(16, Math.max(beat, (audioNow - start) * rate))
+    beat = Math.min(holding ? Infinity : 16, Math.max(beat, (audioNow - start) * rate))
     offset += (beat - previous) * (pace - 1)
-    maskBeat = Math.min(16, maskBeat + Math.max(0, audioNow - heard) * rate / duration)
+    maskBeat = Math.min(holding ? 14 : 16, maskBeat + Math.max(0, audioNow - heard) * rate / duration)
     heard = Math.max(heard, audioNow)
-    if (hand) {
-      hand.reversible = true
-      if (beat < 16 && (trigger ? hand.action === 'start' : hand.owned)) hand.active = true
-    }
-    state = phaserSample(path, beat, offset, maskBeat, rate, trigger)
+    // Hold the envelope before its fade. The same dart path keeps looping at the live FX rate.
+    const envelope = holding ? Math.min(14, beat) : beat
+    state = phaserSample(path, envelope, offset + (beat - envelope), maskBeat, rate, trigger)
     if (before) {
       // Return the current fixation without jumping to the final path or changing the next one.
       const elapsed = heard - changed
@@ -131,6 +151,11 @@ export function slitPhaserMotion() {
         state.shutter = before.shutter * (1 - mix) + state.shutter * mix
         state.photo = before.photo * (1 - dissolve) + state.photo * dissolve
       }
+    }
+    if (hand) {
+      hand.reversible = true
+      if (holding) hand.active = true
+      if (holding || beat < 16 || maskBeat < 16 || before) hand.busy = true
     }
     return state
   }

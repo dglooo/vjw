@@ -7,9 +7,9 @@ import { eyeCrop, slitVisionMotion } from './slitVisionMotion'
 const hand = (action?: ManualDrop['action'], owned = action !== 'start'): ManualDrop =>
   ({ action, owned, reversible: false, active: false })
 
-test('D5 Clean reports only an admitted 16-beat manual window and leaves timed phrases alone', () => {
+test('D5 Clean keeps a live dart after 16 beats without a new path, leaving timed phrases alone', () => {
   const phase = slitPhaserMotion()
-  const at = (t: number, drop: number, h: ManualDrop, enabled = true) => phase(t, 120, drop, enabled, 1, 1, h)
+  const at = (t: number, drop: number, h: ManualDrop, enabled = true) => phase(t, 120, drop, enabled, 2, 1, h)
   const muted = hand('start')
   at(0, .1, muted)
   expect(muted).toMatchObject({ reversible: true, active: false })
@@ -19,12 +19,37 @@ test('D5 Clean reports only an admitted 16-beat manual window and leaves timed p
   at(.2, 0, hand())
   expect(at(4, 1, busy)?.trigger).toBe(false)
   expect(busy.active).toBe(true)
-  expect(at(8.1, 0, end)?.beat).toBe(16)
-  expect(end.active).toBe(false)
+  expect(at(16.6, 0, end)).toMatchObject({ look: -1, open: 1, shutter: 1, wave: 1, photo: 0 })
+  expect(end).toMatchObject({ active: true, busy: true })
+  expect(at(17.1, 1, hand())).toMatchObject({ trigger: false, look: .96 })
+  const stop = hand('release')
+  expect(at(17.2, 1, stop)?.look).toBeCloseTo(.96)
+  expect(stop).toMatchObject({ active: false, busy: true })
+  expect(at(17.32, 0, hand(undefined, false))?.look).toBeCloseTo(.48)
+  expect(at(17.4, 1, hand('start'))?.trigger).toBe(true)
+  expect(at(17.9, 0, hand())?.look).toBe(.98)
   const timed = hand('start')
-  expect(at(9, 1, timed, false)).toBeUndefined()
+  expect(at(18, 1, timed, false)).toBeUndefined()
   expect(timed.reversible).toBe(false)
   expect(timedPhaser(.25, 120)).toMatchObject({ trigger: false, look: -1 })
+})
+
+test('O4 only a manual Clean gesture advances and returns with a frozen audio clock', () => {
+  const phase = slitPhaserMotion()
+  const tick = (h: ManualDrop, drop = +(h.action === 'start')) => phase(12, 120, drop, true, 1, 1, h, .05)!
+  tick(hand('start'))
+  for (let i = 0; i < 9; i++) tick(hand())
+  expect(tick(hand())).toMatchObject({ photo: 0, look: -1 })
+  expect(tick(hand('release'))).toMatchObject({ photo: 0, look: -1 })
+  const fading = tick(hand(undefined, false))
+  expect(fading.photo).toBeGreaterThan(0)
+  expect(fading.photo).toBeLessThan(1)
+  for (let i = 0; i < 4; i++) tick(hand(undefined, false))
+  const idle = hand(undefined, false)
+  expect(tick(idle)).toMatchObject({ photo: 1, look: 0 })
+  expect(idle.busy).toBeFalsy()
+  expect(tick(hand(undefined, false), 1).trigger).toBe(true)
+  expect(tick(hand(undefined, false)).beat).toBe(0)
 })
 
 test('D5 Gaze returns from a fixation without a second face step and can restart inside the busy window', () => {
@@ -42,12 +67,16 @@ test('D5 Gaze returns from a fixation without a second face step and can restart
   expect(step(hand(undefined, false), 1).trigger).toBe(false)
   expect(step(hand('start')).trigger).toBe(true)
   const end = hand()
-  for (let i = 0; i < 45; i++) step(hand())
-  step(end)
-  expect(end.active).toBe(false)
+  for (let i = 0; i < 180; i++) step(hand())
+  expect(step(end, 1)).toMatchObject({ open: 1, macro: 0, print: 1, trigger: false })
+  expect(end).toMatchObject({ active: true, busy: true })
+  step(hand('release'))
+  const shutter = hand(undefined, false)
+  expect(step(shutter).open).toBeGreaterThan(0)
+  expect(shutter.busy).toBe(true)
 })
 
-test('D5 circuit closes from a partial opening, keeps scrolling and releases ownership after the rush', () => {
+test('D5 circuit closes from a partial opening, keeps scrolling and sustains the rush', () => {
   const circuit = slitVisionMotion()
   const step = (h: ManualDrop) => circuit(.05, 120, 0, 0, 0, +(h.action === 'start'), 0, 0, 1, .05, 1, h)
   const start = hand('start'), stop = hand('release')
@@ -69,8 +98,50 @@ test('D5 circuit closes from a partial opening, keeps scrolling and releases own
   step(late)
   expect(late.active).toBe(true)
   for (let i = 0; i < 6; i++) step(hand())
-  step(end)
-  expect(end.active).toBe(false)
+  expect(step(end)).toMatchObject({ open: 1, shutter: 1, reveal: 1 })
+  expect(end).toMatchObject({ active: true, busy: true })
+  step(hand('release'))
+  for (let i = 0; i < 18; i++) step(hand(undefined, false))
+  const tail = hand(undefined, false)
+  expect(step(tail).reveal).toBeGreaterThan(0)
+  expect(tail.busy).toBe(true)
+  for (let i = 0; i < 6; i++) step(hand(undefined, false))
+  const rest = hand(undefined, false)
+  expect(step(rest).reveal).toBe(0)
+  expect(rest.busy).toBeFalsy()
+})
+
+test('O4 Slit reports automatic motion through the slow shutter, excluding idle animation', () => {
+  const phase = slitPhaserMotion(), gaze = slitGazeMotion(), circuit = slitVisionMotion()
+  const busy = (i: number) => {
+    const a = hand(undefined, false), b = hand(undefined, false), c = hand(undefined, false)
+    const drop = +(i === 0)
+    phase(i * .05, 120, drop, true, 2, 1, a)
+    gaze(.05, 120, drop, .05, 2, b)
+    circuit(.05, 120, 0, 0, 0, drop, 0, i * .05, 0, .05, 2, c)
+    return [a, b, c].map(h => !!h.busy && !h.active)
+  }
+  const seen = Array.from({ length: 340 }, (_, i) => busy(i))
+  expect(seen[0]).toEqual([true, true, true])
+  expect(seen[75]).toEqual([true, true, true]) // circuit's regular band has closed
+  expect(seen[110]).toEqual([true, true, false]) // Gaze's shutter is returning
+  expect(seen[260]).toEqual([true, false, false]) // Clean has dissolved
+  expect(seen[320]).toEqual([false, false, false])
+})
+
+test('O4 transport reset clears Slit ownership and motion without a synthetic drop', () => {
+  const phase = slitPhaserMotion(), gaze = slitGazeMotion(), circuit = slitVisionMotion()
+  const run = (start: boolean, reset = false) => {
+    const next = () => ({ ...hand(start ? 'start' : undefined), reset })
+    const a = next(), b = next(), c = next()
+    const p = phase(start ? 0 : .5, 120, +start, true, 1, 1, a)
+    const g = gaze(.05, 120, +start, .05, 1, b)
+    const m = circuit(.05, 120, 0, 0, 0, +start, 0, 0, 1, .05, 1, c)
+    return [!!a.active, !!b.active, !!c.active, p?.photo, g.trigger, m.open]
+  }
+  run(true)
+  run(false)
+  expect(run(false, true)).toEqual([false, false, false, 1, false, 0])
 })
 
 test('Journey follows the grille clock through etched eyes, skin, alternating close-ups and back', () => {

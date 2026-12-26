@@ -283,9 +283,29 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
     expect(draw(5, 10, 0, null)).toEqual([1, 0])
     expect(draw(5, 10.5, 0, null)).toEqual([0, 1])
     expect(draw(5, 11, .8, id)).toEqual([0, 2])
-    expect(draw(5, 18, .8)).toEqual([0, 16]) // held duplicate stays spent
-    expect(draw(5, 18.1, 0)).toEqual([0, 16])
-    expect(draw(5, 18.2, .8)).toEqual([.8, 0])
+    const clean = (time: number, drop = 0, hit = false) => {
+      if (hit) manualDrop.press(id, time * 1000)
+      manualDrop.frame(id, time, { mute: [], sens: {} }, time * 1000)
+      return draw(5, time, drop)
+    }
+    for (let t = 11.5; t < 18; t += .5) clean(t)
+    expect(clean(18, .8)[0]).toBe(0)
+    clean(18.1)
+    expect(clean(18.2, .8)[0]).toBe(0) // no replay after 16 beats
+    expect(R.u.find(u => 'uPhoto' in u)?.uPhoto).toBe(0)
+    clean(18.3, 0, true)
+    clean(18.6)
+    expect(R.u.find(u => 'uPhoto' in u)?.uPhoto).toBe(1)
+
+    // Automatic Clean owns the binding and raw path through its final dissolve.
+    expect(clean(19, .8)).toEqual([.8, 0])
+    for (let i = 1; i < 80; i++) {
+      const [bound, dart] = clean(19 + i / 10, 0, i === 1 || i === 30 || i === 79)
+      expect(bound).toBe(0)
+      expect(dart).toBeCloseTo(i / 5)
+    }
+    expect(clean(27)).toEqual([0, 16])
+    expect(clean(27.1, 0, true)).toEqual([1, 0])
 
     // D5: release the raw Clean glance mid-fixation. The hidden bound score cannot own the next press.
     const press = (time: number) => {
@@ -307,6 +327,16 @@ test('LC-T12 only the incoming scene starts. Raw Phaser and its binding spend th
     expect(press(20.9)).toEqual([1, 0])
     draw(6, 21.3, 0, null)
     expect(portrait().uLook).toBe(.98)
+
+    const node = { layer: 0, node: 'gen' as const }
+    scenes[6].set(node, 'gazeMode', 1)
+    draw(6, 21.4, 0, null)
+    expect(press(21.7)[0]).toBe(1) // Gaze starts on its bound input, no inherited manual release
+    for (let i = 1; i <= 200; i++) draw(6, 21.7 + i / 60, 0, null)
+    expect(portrait()).toMatchObject({ uPhoto: -1, uMacro: 0, uPrint: 1 })
+    scenes[6].set(node, 'gazeMode', 3)
+    expect(draw(6, 25.1, 0, null)).toEqual([0, 16])
+    expect(press(25.4)).toEqual([1, 0])
   } finally {
     manualDrop.cancel()
     preview.dispose()
