@@ -6,7 +6,7 @@ import {
 } from 'three'
 import type { Value } from '../../fx/types'
 import type { Sync } from '../../audio/sync'
-import type { MusicFrame } from '../../scenes/musicTail'
+import { visibleReturn, type MusicFrame } from '../../scenes/musicTail'
 import { noiseBytes } from '../../scenes/echo'
 import { MODEL_SPIKE } from '../../scenes/model'
 import type { pelagiaMotion } from '../../scenes/pelagiaMotion'
@@ -77,6 +77,7 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
   })
   virtual.add(...cast)
   const traveller = new Mesh(body,woolMaterial(0))
+  const returning = visibleReturn()
   rise(traveller,0,0)
   const particles = new BufferGeometry()
   particles.setDrawRange(0,tile ? 184 : 1472)
@@ -107,7 +108,8 @@ function stage(gl: WebGL2RenderingContext, tile: boolean, image: HTMLImageElemen
       track(camera,w/h,pose.uClock,pose.uWake,+v.orbit)
       dance.update(sync,music,pose,v)
       for (const { rig } of pair) rig.update(sync,music,pose,v)
-      rise(traveller,pose.uClock,pose.uWake,bank.uDance.value)
+      const raised = rise(traveller,pose.uClock,pose.uWake,bank.uDance.value,+v.reveal)
+      returning(music.manualDrop,raised)
       if (bank.uDance.value>0) {
         traveller.updateMatrix()
         dance.contact(traveller.matrix)

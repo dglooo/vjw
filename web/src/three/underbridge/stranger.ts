@@ -126,7 +126,7 @@ export function mirrored(material: InstanceType<typeof Mesh>['material'], geomet
   })
 }
 
-export function rise(body: Body, t: number, wake: number, dance = 0) {
+export function rise(body: Body, t: number, wake: number, dance = 0, reveal = 0) {
   const climb = ease(.12,.965,wake), approach = ease(.47,1,wake)
   const x = -185+32*approach+(1-dance)*2.3*Math.sin(.71*t)
   const z = -712+145*approach + (1-dance)*6*Math.sin(.961*t)
@@ -134,4 +134,6 @@ export function rise(body: Body, t: number, wake: number, dance = 0) {
   body.scale.setScalar(127)
   body.rotation.y = Math.atan2(-x,-z) - .46*(1-approach) + (1-dance)*.038*Math.sin(.88*t)
   body.frustumCulled = false
+  // The exponential wake can settle a fraction above the slider at double precision.
+  return climb>0 && Math.fround(wake)>Math.fround(reveal)
 }
