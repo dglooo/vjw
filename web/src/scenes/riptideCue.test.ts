@@ -30,3 +30,13 @@ test('an explicit drop wins and a second cue cannot restart an airborne orca', (
   step(cue(.1, .2, .3, .1, 0))
   expect(step(cue(.1, .02, .9, .8, 0))).toBeCloseTo(.58)
 })
+
+test('O7 an explicit D outranks a local return, then clears the build through landing', () => {
+  const cue = riptideCue()
+  cue(.1, .2, .2, .1, 0)
+  expect(cue(.1, 0, 1, 1, .4, true)).toBe(.4)
+  cue(.1, .2, .2, .1, 0, true)
+  expect(cue(.1, 0, 1, 1, 0)).toBe(0)
+  cue(.1, .2, .2, .1, 0)
+  expect(cue(.1, 0, 1, 1, 0)).toBe(1)
+})

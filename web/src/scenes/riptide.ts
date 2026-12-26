@@ -10,7 +10,7 @@ import { riptideCue } from './riptideCue'
 const VIEW = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform float uAspect, uTravel, uAge, uWind, uKick, uSnare, uBarrel, uLens;
+uniform float uAspect, uTravel, uAge, uStroke, uWind, uKick, uSnare, uBarrel, uLens;
 uniform vec3 uEye, uOrca;
 uniform mat3 uCam;
 uniform sampler2D uGrain;
@@ -201,7 +201,7 @@ vec3 swim(vec3 p,float t){
   float bank=smoothstep(.0,3.6,t)-smoothstep(3.8,7.7,t);
   float twist=smoothstep(5.1,7.9,t);
   p.yz=rot(air*(-.08-.34*bank+.46*twist+.81*bank*tail))*p.yz;
-  p.y+=tail*(.59*sin(1.18*t-.68*p.x)+air*.47*sin(t-4.))
+  p.y+=tail*(.59*sin(1.18*(t+uStroke)-.68*p.x)+air*.47*sin(t+uStroke-4.))
     -.032*p.x*p.x*air;
   p.xy=rot(air*(-.63+.13*t)*smoothstep(.0,.83,t))*p.xy;
   p.xz=rot(mix(-.58,.07+1.38*smoothstep(4.6,8.1,t),smoothstep(.0,2.8,t)*air))*p.xz;
@@ -224,7 +224,7 @@ vec3 form(float u,float angle){
   }
   if(part<=3){
     float width=tip*(.42+.31*sin(2.86*u));
-    float sweep=.35*sin(.81*min(uAge,10.)-.66*side)*u*u;
+    float sweep=.35*sin(.81*(min(uAge,10.)+uStroke)-.66*side)*u*u;
     return vec3(-2.52+.52*u+1.11*u*u+width*c+sweep,
       -.33-1.56*u+.18*s*tip-.22*sweep,side*(.41+2.51*u-.72*u*u+.18*s*tip));
   }
@@ -260,7 +260,7 @@ void main(){
   vec3 n=normalize(normal);
   if(dot(n,view)>0.) n=-n;
   vec2 uv=skin.xy+skin.z*vec2(.28,.79);
-  vec2 film=noise2(uv*vec2(22.,6.)+min(uAge,10.)*vec2(.0,1.6));
+  vec2 film=noise2(uv*vec2(22.,6.)+(min(uAge,10.)+uStroke)*vec2(.0,1.6));
   vec2 beads=noise2(uv*vec2(107.,71.)+.63*film);
   float wet=smoothstep(-1.8,1.,uOrca.y)*(1.-smoothstep(5.,9.,uAge));
   float bead=wet*smoothstep(.29,.49,beads.y+.23*film.x);
@@ -343,7 +343,7 @@ void main(){
     // Groups of droplets peel from the same patch, then fall behind the roll.
     float group=floor(c*248.);
     float angle=TAU*rnd(group+5.71);
-    float dt=1.3*fract(d+.77*uAge);
+    float dt=1.3*fract(d+.77*(uAge+uStroke));
     float t=max(.0,uAge-dt);
     vec3 source=body(.02+.91*rnd(group+2.53),angle);
     source.yz*=1.025;
@@ -390,6 +390,7 @@ export const riptide: NativeDef = {
   create(gl, size) {
     const advance = flight(15) // splash and camera pitch settle three beats after the jump
     const cue = riptideCue()
+    let manual = false
     const sky = fullscreenProgram(SKY), finish = fullscreenProgram(FINISH)
     const orca = program(WHALE, SKIN), sea = program(SEA, WATER), drops = program(DROPS, SPRAY)
     const bloom = createBloom(gl)
@@ -405,8 +406,11 @@ export const riptide: NativeDef = {
     const vao = gl.createVertexArray()
     return {
       draw(f, v) {
-        const launch = cue(f.dt, +v.fold, +v.buoyancy, +v.swell, +v.soar)
-        const { beat, age, wind, fold } = advance(f.dt, f.sync.bpm, f.sync.beat, launch, +v.spray, +v.fold, f.manualDrop)
+        const hand = f.manualDrop
+        const launch = cue(f.dt, +v.fold, +v.buoyancy, +v.swell, +v.soar, manual || hand?.reset || hand?.action === 'start')
+        const pose = advance(f.dt, f.sync.bpm, f.sync.beat, launch, +v.spray, +v.fold, hand)
+        const { beat, age, wind, fold, stroke } = pose
+        manual = pose.manual
         const { sin, cos, PI } = Math
         const phase = PI * beat / 6
         const air = 1 - smooth((age - 10.7) / 2)
@@ -421,7 +425,7 @@ export const riptide: NativeDef = {
         const cy = cos(yaw), sy = sin(yaw), cp = cos(pitch), sp = sin(pitch), cr = cos(roll), sr = sin(roll)
         const w = f.width, h = f.height
         const u = {
-          uAspect: w / h, uTravel: beat * 8, uAge: age, uWind: wind, uKick: v.swell, uSnare: v.flutter,
+          uAspect: w / h, uTravel: beat * 8, uAge: age, uStroke: stroke, uWind: wind, uKick: v.swell, uSnare: v.flutter,
           uLens: 1.64 * Math.min(1, w / h * .68), uRes: [w, h], uGrain: grain, uOrca: [x, y, z],
           uEye: [.86 * sin(phase) * (1 - lift), .94 + .14 * sin(phase * 3) - .22 * fold, 0],
           uBarrel: (.69 + .31 * fold) * (1 - .84 * lift),
