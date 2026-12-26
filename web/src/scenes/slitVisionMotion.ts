@@ -3,9 +3,9 @@ import { smooth } from './flight'
 
 export function slitVisionMotion() {
   let time = 0, beat = 0, shift = 0, target = 0, dropAge = 10, maskAge = 10, busy = 10
-  let drum = false, dropHigh = false, closing = false
+  let drum = false, dropHigh = false, holding = false, closing = false
   let open = 0, rush = 0, shutter = 0, fromOpen = 0, fromRush = 0, fromShutter = 0
-  return (dt: number, bpm: number, cut: number, reply: number, build: number, drop: number, bass: number, layerTime = 0, passage = 0, maskDt = dt, duration = 1, hand?: ManualDrop) => {
+  return (dt: number, bpm: number, cut: number, reply: number, build: number, drop: number, bass: number, layerTime = 0, passage = 0, maskDt = dt, duration = 1, hand?: ManualDrop, enabled = true) => {
     dt = Math.min(.08, Math.max(0, dt))
     time += dt
     beat = (beat + dt * (bpm ? Math.min(200, Math.max(90, bpm)) / 60 : 1.35)) % 64
@@ -13,15 +13,20 @@ export function slitVisionMotion() {
     if (accent && !drum) target += reply >= .5 ? -1.54 : 1.07
     drum = accent
     shift += (target - shift) * (1 - Math.exp(-13 * dt))
-    const stop = !!hand?.owned && hand.action === 'release'
-    const end = passage ? 3.3 : 2.15
-    const restart = hand?.action === 'start' && (closing || dropAge >= end)
-    const trigger = !stop && drop > .25 && (restart || (!dropHigh && busy > 3))
+    const reset = !enabled || hand?.reset
+    if (reset) {
+      holding = closing = false
+      maskAge = dropAge = busy = 10
+    }
+    const stop = holding && !!hand?.owned && hand.action === 'release'
+    const restart = hand?.action === 'start'
+    const trigger = !reset && !holding && drop > .25 && (restart || (!dropHigh && busy > 3))
     if (trigger || stop) {
       const carry = stop || restart
       fromOpen = carry ? open : 0
       fromRush = carry ? rush : 0
       fromShutter = carry ? shutter : 0
+      holding = trigger && restart
       closing = stop
       maskAge = dropAge = 0
       if (trigger) busy = 0
@@ -32,12 +37,8 @@ export function slitVisionMotion() {
     busy += entryDt
     maskAge += entryDt / duration
     // The drop opens every band together. Drum accents scroll only the circuits.
-    if (hand) {
-      hand.reversible = true
-      if (!closing && dropAge < end && (trigger ? hand.action === 'start' : hand.owned)) hand.active = true
-    }
     const band = (from: number, age: number) => closing ? from * (1 - smooth(age / .8))
-      : (from + (1 - from) * smooth(age / .4)) * (1 - smooth((age - 1.35) / .8))
+      : (from + (1 - from) * smooth(age / .4)) * (holding ? 1 : 1 - smooth((age - 1.35) / .8))
     open = band(fromOpen, dropAge)
     shutter = band(fromShutter, maskAge)
     const at = beat % 32
@@ -54,7 +55,12 @@ export function slitVisionMotion() {
     const age = elapsed % 12
     const eyes = smooth(age / 1.7) * smooth((6.2 - age) / 1.55)
     rush = closing ? fromRush * (1 - smooth(dropAge / 1.2))
-      : (fromRush + (1 - fromRush) * smooth(dropAge / .48)) * smooth((3.3 - dropAge) / 1.2)
+      : (fromRush + (1 - fromRush) * smooth(dropAge / .48)) * (holding ? 1 : smooth((3.3 - dropAge) / 1.2))
+    if (hand && enabled) {
+      hand.reversible = true
+      if (holding) hand.active = true
+      if (trigger || holding || open || shutter || (passage && rush)) hand.busy = true
+    }
     const reveal = Math.max(eyes, rush)
     const tone = Math.max(smooth((age - 1.9) / 1.45) * smooth(7.2 - age), rush, open)
     const side = Math.floor(elapsed / 12) % 2 ? -1 : 1
