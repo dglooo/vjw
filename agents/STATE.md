@@ -3,12 +3,25 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-28 · Delivered · 01, 02, 04, 05.** Four stage MP4s sent to the artist in Telegram. The artist requested manual D on the drop. Trusted browser D at the chosen hit and after eight bars, 53 s artist cuts and ~21 s exports. 02 sent in 720p after a 1080p transfer timeout. All 1080p copies kept locally. See scratchpad/abstract-clips-28/RUN.md §§1–2.
+- **2026-12-28 · Checks.** Lead ran four manual captures and reviewed motion and decodes on b2d9a060. All four reached the hold and returned. No underruns, no extra activation from the Napes detector event. webGates passed lint, types and 2,508 tests. Export level adjustments affect only video copies.
+- **2026-12-28 · References 06–15 delivered.** Ten original stills with motion notes sent for selection. See scratchpad/abstract-rave-28/REFERENCES.md §§06–15 and same-stem TXT prompts. No additional implementation ordered. Next, match the artist’s selections by number and dispatch only the chosen scenes under Tier S. Retain the manual D behavior.
+- **2026-12-28 · Library · 01, 02, 04, 05 + camera.** Local master web tree 4fb0a5e0. L → Все → Все группы. СДВИГ ФАЗ, РТУТЬ, УЗЛЫ, ПРЕЛОМЛЕНИЕ. Local tags phase-shift-28, mercury-28, gold-nodes-28, prism-fold-28. 03 Шахта remains a concept. No changes to sets, favourites or audio. No push.
+- **2026-12-28 · Verification.** scratchpad/abstract-live-28/RUN.md §§1–6. Lint, types, 2508 tests and bundle passed with Vite warnings. Napes auto and D/D reached and released all four poses, silent holds 30/30 on each. Billed p95 4.57–8.79 ms in 1080p automatic runs. The Kanine Release Me VIP cut had no arrangement event. D worked. Shared detection unchanged.
+- **2026-12-28 · Camera.** Visible camera imagery on either drawn branch vetoes the global plate immediately. Preserve C, restore when eligible. Each of four scenes passed seven checks in each of two looks (56/56) with simulated input. The T12 fault check recovered with a scratch copy adapted to the current upload hook and Russian labels. See scratchpad/camera-overlay-28/RUN.md §§1–4.
+- **2026-12-28 · Rehearsal.** Check the four scenes on the live DJ input, real camera and learned physical pad. Local scratch harnesses remain in camera-check-28 and abstract-check-28. User feedback goes to the same coder per scene.
+
+## TAIL
+
+- **2026-12-28 · Manual D confirmed.** At the artist’s request keep manual mode for all four previews. Send a D key press at the selected musical drop and another eight bars later via the browser. Do not use automatic detection.
+- **2026-12-28 · clips28 delivered.** Sol supplied the stage-only manual capture harness. node --check succeeded. Lead copied it to scratchpad/abstract-clips-28/record.mjs to run on b2d9a060 and audit media, D timing and motion before sending.
+- **2026-12-28 · References 06–15 requested.** Artist asked for ten more abstract rave VJ references alongside the four live previews. Scope is original visual concepts for selection. No new scene implementations ordered.
+- **2026-12-28 · Video request.** Artist wants Telegram videos of all four approved abstracts. Lead chose four existing local 53 s music cuts, ~21 s live stage captures, operator D at the musical hit and eight bars later. No changes to the visualizer, music library or saved sets.
+- **2026-12-28 · clips28 started.** Sol high on check/abstract-clips-28 adapts the prior stage-only capture to four native scenes. Lead runs and checks all four before sending. See scratchpad/crimson-live-25/RUN.md §1 and scratchpad/abstract-live-28/RUN.md §§1–6.
 - **2026-12-28 · COMPLETE · 01, 02, 04, 05 + camera.** Local master web tree 4fb0a5e0. L → Все → Все группы. СДВИГ ФАЗ, РТУТЬ, УЗЛЫ, ПРЕЛОМЛЕНИЕ. Local tags phase-shift-28, mercury-28, gold-nodes-28, prism-fold-28. 03 Шахта remains a concept. No changes to sets, favourites or audio. No push.
 - **2026-12-28 · Verification.** scratchpad/abstract-live-28/RUN.md §§1–6. Lint, types, 2508 tests and bundle passed with Vite warnings. Napes auto and D/D reached and released all four poses, silent holds 30/30 on each. Billed p95 4.57–8.79 ms in 1080p automatic runs. The Kanine Release Me VIP cut had no arrangement event. D worked. Shared detection unchanged.
 - **2026-12-28 · Camera.** Visible camera imagery on either drawn branch vetoes the global plate immediately. Preserve C, restore when eligible. Each of four scenes passed seven checks in each of two looks (56/56) with simulated input. The T12 fault check recovered with a scratch copy adapted to the current upload hook and Russian labels. See scratchpad/camera-overlay-28/RUN.md §§1–4.
 - **2026-12-28 · Next.** No code pending. At rehearsal check the four scenes on the live DJ input, real camera and learned physical pad. Five merged product worktrees retired. Local scratch harnesses remain in camera-check-28 and abstract-check-28. User feedback goes to the same coder per scene.
-
-## TAIL
 
 - **2026-12-28 · 05 merged.** a3f6a870 → 4fb0a5e0 after prismGates3 and prismAuto3 with corrected tail and p95 billed 7.27 ms. Lead T12 passed on integrated master with the documented synthetic fixture and scratch-only selector adaptation. Confirm manual launch, camera and integrated gates.
 
