@@ -3,16 +3,63 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
-- **2026-12-28 · Scene implementation clarified.** 01, 02, 04 and 05 are native TypeScript and GLSL generators on the WebGL2 stage using TWGL. ImageGen provided still references. Web tree unchanged. Next, use the artist's selected numbers from 06–15 for any new Tier S work.
-- **2026-12-28 · Delivered · 01, 02, 04, 05.** Four stage MP4s sent to the artist in Telegram. The artist requested manual D on the drop. Trusted browser D at the chosen hit and after eight bars, 53 s artist cuts and ~21 s exports. 02 sent in 720p after a 1080p transfer timeout. All 1080p copies kept locally. See scratchpad/abstract-clips-28/RUN.md §§1–2.
-- **2026-12-28 · Checks.** Lead ran four manual captures and reviewed motion and decodes on b2d9a060. All four reached the hold and returned. No underruns, no extra activation from the Napes detector event. webGates passed lint, types and 2,508 tests. Export level adjustments affect only video copies.
-- **2026-12-28 · References 06–15 delivered.** Ten original stills with motion notes sent for selection. See scratchpad/abstract-rave-28/REFERENCES.md §§06–15 and same-stem TXT prompts. No additional implementation ordered. Next, match the artist’s selections by number and dispatch only the chosen scenes under Tier S. Retain the manual D behavior.
+- **2026-12-28 · Next.** All ordered scenes and previews delivered. Route any artist revisions to the original scene coder. At rehearsal check the learned pad and DJ input with a physical camera, starting cold with cutout on ПРОБОЙ. Keep the Telegram demo rule for future scenes.
+- **2026-12-28 · Telegram demo rule.** The artist wants an individual stage video in Telegram as each scene is finished. Use manual D on the chosen musical drop and release after eight bars. Record the actual app in Chrome. Keep music and video local and out of Git.
+- **2026-12-28 · 06–15 sent.** Ten successful MP4 deliveries, a different supplied cut for each, D near 4 s. 06 delivered at 540p after two larger transfers timed out. 07–15 at 720p. All 1080p originals kept. See scratchpad/rave-clips-28/RUN.md §§1–2.
+- **2026-12-28 · Camera follow-up.** All ten scenes passed the duplicate-camera checks with both looks on simulated input. Two ПРОБОЙ starts lost a raw sample before the silhouette first appeared. Three retries and five traced runs passed. GL 1281 caller unresolved, logged in agents/hardening.md. See scratchpad/rave-live-28/RUN.md §17.
+- **2026-12-28 · Library · 06–15.** Local master d173fde4 and per-scene tags. L → Все → Все группы. ПОРШНИ, ТУШЬ, МУАР, ПРОБОЙ, МЕМБРАНА · РОЗОВАЯ, РАЗЛОМ, ПРИЛИВ, ПРЕСС, ХРАПОВИК, ЗАТМЕНИЕ. Three.js for 06, 09, 12, 13. Native WebGL2 for the other six. D, automatic motion, return and scene switches verified in dev Chrome. See scratchpad/rave-live-28/RUN.md §§1–16. No changes to artist audio or sets, no push.
+- **2026-12-28 · 15 merged.** 61c2c795 integrated as d173fde4, tag eclipse-r28. Clean circular void and two white jets in 15q. All ten selected entries registered. Lint, types, 2,514 tests and build passed with existing Vite warnings.
+- **2026-12-28 · Rave order.** Artist picked 06, 07 and 09–15 for native live scenes and encouraged Three.js where useful, then explicitly added 08. All ten 06–15 selected (scratchpad/abstract-rave-28/REFERENCES.md). Tier S, two independent worktrees max. Keep the existing МЕМБРАНА and use a distinct ID for 10.
 - **2026-12-28 · Library · 01, 02, 04, 05 + camera.** Local master web tree 4fb0a5e0. L → Все → Все группы. СДВИГ ФАЗ, РТУТЬ, УЗЛЫ, ПРЕЛОМЛЕНИЕ. Local tags phase-shift-28, mercury-28, gold-nodes-28, prism-fold-28. 03 Шахта remains a concept. No changes to sets, favourites or audio. No push.
-- **2026-12-28 · Verification.** scratchpad/abstract-live-28/RUN.md §§1–6. Lint, types, 2508 tests and bundle passed with Vite warnings. Napes auto and D/D reached and released all four poses, silent holds 30/30 on each. Billed p95 4.57–8.79 ms in 1080p automatic runs. The Kanine Release Me VIP cut had no arrangement event. D worked. Shared detection unchanged.
 - **2026-12-28 · Camera.** Visible camera imagery on either drawn branch vetoes the global plate immediately. Preserve C, restore when eligible. Each of four scenes passed seven checks in each of two looks (56/56) with simulated input. The T12 fault check recovered with a scratch copy adapted to the current upload hook and Russian labels. See scratchpad/camera-overlay-28/RUN.md §§1–4.
-- **2026-12-28 · Rehearsal.** Check the four scenes on the live DJ input, real camera and learned physical pad. Local scratch harnesses remain in camera-check-28 and abstract-check-28. User feedback goes to the same coder per scene.
 
 ## TAIL
+
+- **2026-12-28 · Camera trace delivered.** `camera_trace_r28` prepared a scratch-only diagnostic at `d173fde4`. Syntax passed. Lead to reproduce with program lifetime, active shot and Chrome event timestamps.
+- **2026-12-28 · Camera diagnostic started.** camera_trace_r28 (Sol high) isolates a one-frame raw camera loss in 09cutout and 09cutoutfinal. Same builds also passed, including 09cutouttest1–2. No frame with both camera sources drawn.
+- **2026-12-28 · 14 merged.** 967e8122, tag ratchet-r28. Serrations close and roll in 14q and separate on second D. 2,514 tests. 15 gates running.
+- **2026-12-28 · raveclips delivered.** Sol checked syntax at c6861855. Copied ignored recorder to scratchpad/rave-clips-28/record.mjs. Lead started 06 with operator R/D/D/R and measured cue.
+- **2026-12-28 · 14 candidate.** ratchet_r28 delivered c1e3376b, one shader and snare stepping tests. Lead checks D, serrations and 1080p timing.
+- **2026-12-28 · 15 candidate.** eclipse_r28 delivered 61c2c795. Native instanced spark jets and a contracting rim. Lead checks red details, manual and automatic return.
+- **2026-12-28 · Recording step started.** raveclips, Sol high, check/rave-clips-28 from c6861855. Adapt the prior recorder for 06–15. Ten supplied cuts prepared and measured in scratchpad/rave-clips-28/audio, cue at 10 s.
+- **2026-12-28 · Video demo order.** Artist requests one Telegram video per new scene when completed, like 01–05. Begin with 06–13, send 14 and 15 on green checks. Use manual D on musical impact, the selected local music cuts, and stereo audio on copies.
+- **2026-12-28 · 13 merged.** c6861855, tag impact-press-r28, 2,511 tests. 13q2 on 87107aa4 removed the gray rectangles at the same return as 13q.
+- **2026-12-28 · 15 started.** eclipse_r28, Astra max on scene/eclipse-r28 from c6861855. Black disc with two diagonal white sprays and red ignition points.
+- **2026-12-28 · 12 merged.** c75de3f4, tag undertow-r28. Mint strands visible through the held vortex in 12q2. 2,511 tests passed.
+- **2026-12-28 · 14 started.** ratchet_r28, Astra max on scene/ratchet-r28 from c75de3f4. Graphic opposing blue and yellow combs. One step per snare.
+- **2026-12-28 · 13 repair.** press_r28 delivered 87107aa4. Bound interpolation at edge-on MSAA samples before glow expansion. Recheck the exact 13q fragment and automatic tail.
+- **2026-12-28 · 10 merged.** 4ee81ec2, tag pink-membrane-r28. The Y junction breaks into moving tethers in 10q. Lead gates passed 2,511 tests.
+- **2026-12-28 · 11 merged.** b5940c37, tag shear-fault-r28. Stepped black split clearly visible in 11q. Lead gates passed 2,511 tests.
+- **2026-12-28 · 09 merged.** 7d0ddd11, tag discharge-r28. Clear gap, moving contact through D and full separation after release. 2,511 tests passed.
+- **2026-12-28 · 08 merged.** 387f164c, tag moire-r28, 2,510 tests. Two black apertures merged into a moving spiral, manual return at 33.50 s, auto p95 2.95 ms.
+- **2026-12-28 · 07 merged.** 9e4133f1, tag ink-plume-r28, 2,510 tests. Three red-field curls in manual hold, D at 24.07 and 31.64, release settled at 32.53 s.
+- **2026-12-28 · 06 merged.** c4544f5e, tag pistons-r28, 2,510 tests. Lead D at 24.11 and 31.74, no drop leak, automatic event at 30.35 s, p95 5.06 ms.
+- **2026-12-28 · Delivered · 01, 02, 04, 05.** Four stage MP4s sent to the artist in Telegram. The artist requested manual D on the drop. Trusted browser D at the chosen hit and after eight bars, 53 s artist cuts and ~21 s exports. 02 sent in 720p after a 1080p transfer timeout. All 1080p copies kept locally. See scratchpad/abstract-clips-28/RUN.md §§1–2.
+- **2026-12-28 · Rehearsal.** Check the four scenes on the live DJ input, real camera and learned physical pad. Local scratch harnesses remain in camera-check-28 and abstract-check-28. User feedback goes to the same coder per scene.
+
+- **2026-12-28 · 13 visual failure.** Solid gray blocks on closed stack at 13q/05-detail.jpg after D release despite a clean GL trace. Reopened with press_r28 before merge.
+- **2026-12-28 · 12 polish.** undertow_r28 delivered 000533ca, raising the wave lip and defining curving mint filaments. Recheck visuals and timing.
+- **2026-12-28 · 13 candidate.** press_r28 delivered e16ed2f5. Three.js instancing and depth-masked beams. Lead checks rim detail, D compression and cost of 4× MSAA.
+- **2026-12-28 · 12 art revision.** D/D passed on f564ab09, p95 7.42 ms. Asked undertow_r28 to increase fiber definition on the wave and inside the moving curl while retaining deep gaps.
+- **2026-12-28 · 12 candidate.** undertow_r28 delivered f564ab09. 14,400 Three.js fibers with a lens pass. Lead checking curl, moving tips, D and 1080p budget.
+- **2026-12-28 · 13 started.** press_r28, Astra max in scene/impact-press-r28 from 4ee81ec2. Shared Three.js host and elastic pressure through grooved plates.
+- **2026-12-28 · 12 started.** undertow_r28, Astra max on scene/undertow-r28 from b5940c37. Sea-green fiber tips and an overhanging crest above black negative space.
+- **2026-12-28 · 10 candidate.** pink_r28 delivered e82ee7a1, one GLSL pass for film, opening lips and tethers. Lead to check geometry, D/D and existing membrane on integrated master.
+- **2026-12-28 · 11 candidate.** shear_r28 delivered 5ab72147. Opposing amber strips, tensionMotion on manual and automatic drops. Lead reviewing dark trench and seam contrast.
+- **2026-12-28 · 11 started.** shear_r28 in scene/shear-fault-r28 from 7d0ddd11, Astra max. Opposing slit-scan bands and a stepped fault through the frame.
+- **2026-12-28 · 09 candidate.** discharge_r28 delivered 8121e901. Three.js arcs and secondary twigs, GPU bloom and tree connectivity test. Lead reviewing the center gap and D contact.
+- **2026-12-28 · 10 started.** pink_r28 in scene/pink-membrane-r28, Astra max. A separate entry МЕМБРАНА · РОЗОВАЯ. Keep existing builtin:membrane unchanged.
+- **2026-12-28 · 08 candidate.** moire_r28 delivered a03a1827. One full-screen GLSL pass, diagonal pinch and opposing spiral wells. Lead to check antialiasing, D hold and merged gates.
+- **2026-12-28 · 09 started.** discharge_r28, Astra max in scene/discharge-r28 from 9e4133f1. Opposing blue leaders with a sustained D bridge.
+- **2026-12-28 · 08 started.** moire_r28 (Astra max) on scene/moire-r28 from c4544f5e. Two optical wells fold into one.
+- **2026-12-28 · 07 candidate.** ink_r28 delivered 61dfbca1. Overlapping ink sheets and large curls, reused tensionMotion and noiseBytes. Lead checking 07q and gates.
+- **2026-12-28 · 06 candidate.** pistons_r28 delivered 31e32b99. One shared Three.js instanced draw across 46 × 41 pistons. Lead checking D/D, audio and merged gates.
+- **2026-12-28 · 06 started.** pistons_r28, Astra max, scene/pistons-r28 at 0391f0ff. Three.js shared host for the travelling plate field. Lead to run browser and gates.
+- **2026-12-28 · 07 started.** ink_r28, Astra max, scene/ink-plume-r28 from 0391f0ff. Ink curls and a reversible D split. Separate scene files and registration points.
+- **2026-12-28 · Scene implementation clarified.** 01, 02, 04 and 05 are native TypeScript and GLSL generators on the WebGL2 stage using TWGL. ImageGen provided still references. Web tree unchanged. Next, use the artist's selected numbers from 06–15 for any new Tier S work.
+- **2026-12-28 · Checks.** Lead ran four manual captures and reviewed motion and decodes on b2d9a060. All four reached the hold and returned. No underruns, no extra activation from the Napes detector event. webGates passed lint, types and 2,508 tests. Export level adjustments affect only video copies.
+- **2026-12-28 · References 06–15 delivered.** Ten original stills with motion notes sent for selection. See scratchpad/abstract-rave-28/REFERENCES.md §§06–15 and same-stem TXT prompts. No additional implementation ordered. Next, match the artist’s selections by number and dispatch only the chosen scenes under Tier S. Retain the manual D behavior.
+- **2026-12-28 · Verification.** scratchpad/abstract-live-28/RUN.md §§1–6. Lint, types, 2508 tests and bundle passed with Vite warnings. Napes auto and D/D reached and released all four poses, silent holds 30/30 on each. Billed p95 4.57–8.79 ms in 1080p automatic runs. The Kanine Release Me VIP cut had no arrangement event. D worked. Shared detection unchanged.
 
 - **2026-12-28 · Manual D confirmed.** At the artist’s request keep manual mode for all four previews. Send a D key press at the selected musical drop and another eight bars later via the browser. Do not use automatic detection.
 - **2026-12-28 · clips28 delivered.** Sol supplied the stage-only manual capture harness. node --check succeeded. Lead copied it to scratchpad/abstract-clips-28/record.mjs to run on b2d9a060 and audit media, D timing and motion before sending.

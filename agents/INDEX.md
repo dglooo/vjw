@@ -2,7 +2,9 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `scratchpad/abstract-rave-28/REFERENCES.md` — Ten new abstract rave studies 06–15, exact prompts and proposed motion for live sound and D, 2026-12-28.
+- `scratchpad/rave-clips-28/RUN.md` — Ten delivered Telegram previews, artist-supplied excerpts, measured cue positions, operator D, trims and decode checks, 2026-12-28.
+- `scratchpad/rave-live-28/RUN.md` — 06–15 development, scene IDs, 1080p Chrome frames, D, automatic return, camera checks and integrated gates, 2026-12-28.
+- `scratchpad/abstract-rave-28/REFERENCES.md` — Ten original rave studies 06–15. Artist selected all ten, including 08 Муар. Full prompts and proposed motion for live sound and D, 2026-12-28.
 - `scratchpad/abstract-clips-28/RUN.md` — Manual D and release for 01, 02, 04 and 05. Chrome recordings, press times, Telegram copies and checks, 2026-12-28.
 - `scratchpad/abstract-28/REFERENCES.md` — Five original ImageGen frames, prompts and proposed motion. Artist chose 01 Сдвиг фаз, 02 Ртуть, 04 Узлы and 05 Преломление, 2026-12-28.
 - `scratchpad/abstract-live-28/RUN.md` — Live Chrome observations, 1080p frame costs, motion at rest, automatic gestures and D on the four chosen scenes, 2026-12-28.
