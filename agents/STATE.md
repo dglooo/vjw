@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-28 · T12 second stale selector.** uploadRecovery on e639e7d8 reached the editor interaction and timed out before fault injection. camera_probe28 resumed only for the obsolete selector in the scratch copy.
+- **2026-12-28 · 04 complete.** 908670e6 → e639e7d8 tagged gold-nodes-28. Lead nodesMaster passed lint, types and 2508 tests. nodesAuto (7.87ms p95 at 1080p) and nodesQuick both held the second figure and returned, peak 1 in the shared flash count.
+- **2026-12-28 · 05 polish.** prism28 matched the selector precision in a86c1e46. prismQuick D/D returned correctly, billed p95 7.23 ms. Same coder to refine coverage of bright glass, darker facets and thin edges.
+- **2026-12-28 · 05 initial check and T12 recovery.** Chrome on 499988bb failed linking with inconsistent uPart precision. prism28 asked to correct. camera_probe28 delivered check-t12.mjs. Lead diff shows one observation literal changed to match current uploadTex, assertions preserved.
+- **2026-12-28 · Camera harness follow-up.** camera_probe28 delivered PLAIN scene selection. Same Sol agent prepares a scratch-only adaptation of the old T12 upload observation hook. Next run without any product changes.
+- **2026-12-28 · 04 revised and 05 candidate ready.** nodes28 908670e6 makes the snare positional. nodesDCheck now holds correctly and uses one flash slot. prism28 499988bb ready for live art check. camera_probe28 resumed to check the actual abstract scenes with cutout and corner.
 - **2026-12-28 · 02 complete.** 9a04ed23 → 22ee4b27 tagged mercury-28 after 2506 tests, lint and types passed. mercuryAuto2 p95 billed 8.79 ms at 1080p. mercuryQuick2 D/D, mercurySilent 30/30 held samples, no scene-switch leak.
 - **2026-12-28 · 04 first pass and feedback.** nodes28 delivered 1bbeb8dc, 153600 grains. Two 1080p manual traces show a rejected first D with all three flash slots used, then a start on second D. nodesGate1 passed. Same coder to keep snare positional and improve depth.
 - **2026-12-28 · 05 started.** prism28 (Astra max, scene/prism-fold-28) builds pleated glass, a transmitted white ray and a spectral fan. Next compare to 05-prism.png in Chrome.
@@ -19,6 +25,9 @@
 - **2026-12-28 · Camera integrated.** 3e755213 passed lint, types, 2501 tests and all 7 masterChrome checks. Extra T10 passed with local segmentation. Optional legacy T12 stopped before app start on a pre-existing camera.ts probe anchor. See scratchpad/camera-overlay-28.
 - **2026-12-28 · abstract_probe28 started.** Sol high on check/abstract-28 prepares a reusable local Chrome check for the four scenes, manual and music-driven. Lead runs on actual candidates.
 - **2026-12-28 · camera_fix28 delivered.** 3e755213 fast-forwarded to master. Live branch ownership suppresses the global plate, with existing gates on recovery. Green 86 scoped tests, lint, types and initial Chrome check. Verify with models on master.
+
+## TAIL
+
 - **2026-12-28 · 01 started.** phase28 (Astra max, scene/phase-shift-28) builds the approved twin filament curl independently from the camera lane. Next compare actual Chrome against 01-phase.png.
 - **2026-12-28 · Camera baseline.** camera_probe28 delivered check.mjs. Lead before 02882939 exit 1 reproduced a plate on Iris entry and all three fade paths. red 43b0bf90 exit 1, all five X1–3 failed, including first-frame opacity 1. camera_fix28 cleared for product changes.
 - **2026-12-28 · Selection extends to 04 and 05.** All five 1672×941 concepts delivered, saved and verified. Build 01 Сдвиг фаз, 02 Ртуть, 04 Узлы and 05 Преломление. 03 Шахта remains a reference. See scratchpad/abstract-28/REFERENCES.md §§1–5.
@@ -33,8 +42,6 @@
 - **2026-12-26 · COMPLETE — manual and automatic drops.** Local master 59111b04. D/В or learned pad holds the manual pose to the next press, even in silence. Ignore presses during automatic motion including return. A seek, input replacement or scene exit clears the pose. No detector or set rewrite.
 - **Evidence.** scratchpad/drop-ownership-26/RUN.md §§2–4. Chrome exercised 132 distinct stock entries in groups, 113 sustained and released, 19 discrete. Integrated ИЗНАНКА on Napes passed manual then detected and detected then manual with simulated MIDI. 2496/2496 tests, lint, typecheck and build passed. Vite bundle warnings. Eight clean merged coding worktrees retired. Harness remains in drop-probe-26.
 - **Next.** No pending code step. At the next hardware rehearsal check one learned physical pad against D on the live DJ feed. Camera and MIDI test inputs here were simulated. Local only, no push.
-
-## TAIL
 
 - **2026-12-26 · S1.7 complete.** drop_crests26 51ab0362 merged as 59111b04. 86 scoped green incl premature release during contact. Four more manually sustainable motions passed both Chrome repeats. flightsMaster 53e37efd 2489 tests passed. Final master gates and two real audio probes in progress.
 - **2026-12-26 · Flight follow-up merged.** drop_gestures 66a14f3c brought live motion at 5.5 beats and manual landings. Scoped 54 tests, both Chrome cases held and released. pairsMaster 16478459 passed 2484. crestsRed 66c00007 seven failing tests, implementation cleared.
