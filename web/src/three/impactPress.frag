@@ -3,8 +3,9 @@ precision highp float;
 uniform sampler2D uNoise;
 uniform vec3 cameraPosition;
 uniform vec4 uPhase, uRhythm;
-in vec3 vWorld;
-in vec2 vDisc, vSlope, vEdge;
+// An edge-on plate can cover an MSAA sample while missing the pixel centre.
+centroid in vec3 vWorld;
+centroid in vec2 vDisc, vSlope, vEdge;
 flat in vec2 vLayer;
 out vec4 colour;
 
@@ -18,8 +19,9 @@ float streak(vec3 tangent, vec3 eye, vec3 light) {
 void main() {
     float plate = vLayer.x, centre = vLayer.y;
     float row = floor(plate*.5), side = 1.-2.*mod(plate,2.);
-    float radius = length(vDisc);
-    vec2 spoke = vDisc / max(.0001,radius);
+    vec2 disc = clamp(vDisc,-1.,1.);
+    float radius = length(disc);
+    vec2 spoke = disc / max(.0001,radius);
     vec2 along = vec2(spoke.y,-spoke.x);
     vec3 tangent = vec3(along.x,dot(along,vSlope),along.y);
     tangent /= max(.001,length(tangent));
@@ -33,13 +35,13 @@ void main() {
 
     // Mip-filter radial chatter and retire each groove frequency just before Nyquist.
     float width = fwidth(radius);
-    vec2 grain = texture(uNoise,vec2(radius*.91,plate*.131+.015*vDisc.x+.002*time)).rg;
+    vec2 grain = texture(uNoise,vec2(radius*.91,plate*.131+.015*disc.x+.002*time)).rg;
     float cut = radius*6.283185+.0013*sin(45.*spoke.x-.84*time);
     float rings = .23*cos(41.*cut+grain.r)*(1.-smoothstep(.23,.5,41.*width))
                 + .39*cos(83.*cut+.77*sin(12.*cut))*(1.-smoothstep(.23,.5,83.*width))
                 + .26*cos(171.*cut+grain.g)*(1.-smoothstep(.23,.5,171.*width));
     float polish = max(.1,.54+.84*grain.r+.42*(grain.g-.5)+rings);
-    float shadow = mix(exp2(-(6.6+1.19*row)*(1.-radius)),.93,centre);
+    float shadow = mix(exp2(-(6.6+1.19*row)*max(0.,1.-radius)),.93,centre);
     shadow *= smoothstep(.006,.18,radius);
     float light = spots*polish*shadow;
     vec3 c = vec3(.006,.002,.01)+vec3(.071,.018,.125)*polish*shadow*(1.+.71*centre);
@@ -50,7 +52,7 @@ void main() {
     float sky = .36+.23*sin(6.4*spoke.x+.48*time)+.68*spots;
     vec3 edge = (.43+.57*centre+sky)*vec3(.128,.052,.21);
     edge += vec3(1.,.84,1.1)*(bevel*(.36+sky)+.57*pow(max(0.,sky),4.));
-    c = mix(c,edge,vEdge.x);
+    c = mix(c,edge,clamp(vEdge.x,0.,1.));
     // 0 is sky, 1 is behind the light sheets, 2 blocks them.
     float front = smoothstep(.82,1.15,vWorld.z+1.53*vWorld.x);
     colour = vec4(c,1.+front);

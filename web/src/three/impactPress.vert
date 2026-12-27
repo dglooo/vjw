@@ -4,8 +4,8 @@ uniform mat4 projectionMatrix, viewMatrix;
 uniform vec4 uPhase, uRhythm, uStrokes;
 in vec3 position;
 in float plate;
-out vec3 vWorld;
-out vec2 vDisc, vSlope, vEdge;
+centroid out vec3 vWorld;
+centroid out vec2 vDisc, vSlope, vEdge;
 flat out vec2 vLayer;
 
 float peak(vec4 x) {
