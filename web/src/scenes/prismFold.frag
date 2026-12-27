@@ -99,6 +99,17 @@ void main() {
     split += pink*(.73*bell((dy+p.x*(.236+spread))/(6.+.041*abs(p.x)))
       +.48*bell((dy-p.x*(.347+spread))/(7.+.033*abs(p.x))));
     body += split*range*(.54+.76*vent+.24*fresnel)*(1.-.63*uOpen);
+    if (!rear && vId>135.) {
+      // Two near folds catch a wide image of the key and its warm displaced rim.
+      float drift = sin(.82*uFlow);
+      float catchLight = bell((vId-143.8-1.46*drift)*.81)
+        + .79*bell((vId-152.3+.93*drift)*.95);
+      float arc0 = uv.y-.62+.096*R.x+.09*sin(3.*uv.x+theta+.51*uFlow)+.036*lens;
+      vec3 pool = ice*(.73*bell(arc0*6.)+1.41*bell((arc0+.04)*19.));
+      pool += vec3(2.1,.91,.38)*bell((arc0-.047)*34.);
+      pool += white*.61*bell((arc0-.017)*47.);
+      body += pool*catchLight*(1.-.54*uOpen);
+    }
   }
 
   // Distances to a polished bevel in design pixels. Limit its optical weight
@@ -121,6 +132,6 @@ void main() {
   vec3 rim = (edge*(.15+.31*shine)+white*(.22+2.25*glint+.33*fresnel))*(line+.76*cap);
   rim += (.036*white+(.04+.45*shine)*mix(violet,ice,1.-hue))*bevel;
   rim += (white+edge)*(2.+5.*shine)*line*cap;
-  float depth = rear ? .66 : 1.;
+  float depth = silk ? smoothstep(0.,.15,uv.y) : (rear ? .66 : 1.);
   color = vec4(depth*(body+coverage*rim),depth*(.5+.29*fresnel));
 }
