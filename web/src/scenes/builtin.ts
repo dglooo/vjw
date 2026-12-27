@@ -2296,6 +2296,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/phase-shift', bind: phaseShiftBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:shear-fault', name: 'РАЗЛОМ', star: false,
+    layers: [{ gen: { ref: 'native/shear-fault', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:marsh', name: 'ТОПЬ', star: false,
     layers: [{ gen: { ref: 'native/marsh', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
