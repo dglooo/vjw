@@ -5,6 +5,7 @@
 // S1.6b: design rev 3 (_response2), k as one mix weight uK (T-OV9).
 // S2.3: a KeyC pad train through the midi path (T-OV7b, D9).
 import { afterEach, expect, test, vi } from 'vitest'
+import { splitToy } from '../fx/toy'
 import { createMidi } from '../midi'
 import { cam, paired } from './camera'
 import { defaults, transform } from './frameSettings'
@@ -12,9 +13,9 @@ import { lightFrame } from '../lightGate'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
 
-const engine = vi.hoisted(() => ({ copy: vi.fn(), draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
+const engine = vi.hoisted(() => ({ frame: 0, copy: vi.fn(), draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
 // the engine takes the page's canvas + WebGL at import; program() records the FS it gets (T-OV9)
-vi.mock('../gl/engine', () => ({ VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, copy: engine.copy, setStageOverlay: engine.setStageOverlay }))
+vi.mock('../gl/engine', () => ({ VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, copy: engine.copy, setStageOverlay: engine.setStageOverlay, engineFrame: () => engine.frame }))
 
 const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
 const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
@@ -242,6 +243,7 @@ test('P-DRAW1: the slot draws the plate program with the uniforms, cam.tex, cam.
  *  localStorage stub over `kv`. `linked` false: program() answers null at import (C7). */
 async function reload(kv: Map<string, string>, linked = true) {
   vi.resetModules()
+  engine.frame = 0
   vi.stubGlobal('localStorage', { getItem: (k: string) => kv.get(k) ?? null, setItem: (k: string, v: string) => void kv.set(k, v) })
   engine.info = linked ? { program: 'plate' } : null
   engine.setStageOverlay.mockClear()
@@ -254,6 +256,103 @@ async function reload(kv: Map<string, string>, linked = true) {
   }))
   return { ...overlay, store, cam, users, sample, paired: camera.paired }
 }
+
+const native = (id: string, u: Record<string, unknown> = {}) => ({ def: { id: 'native/' + id }, u })
+const ordinary = native('canopy'), portrait = native('canopy-cam')
+const toy = (channel: string) => ({
+  def: { id: 'toy/saved' }, u: {}, toy: splitToy(`// @channel0 ${channel}\nvoid mainImage() {}`, new Map()).passes,
+})
+
+test('X1: camera art follows the rendered nodes and modes, including copies, layer masks and Toy FX', async () => {
+  const o = await reload(new Map()) // even with C off
+  const owns = (nodes: ReturnType<typeof native>[], mask?: 'person' | 'background') => {
+    engine.frame++
+    o.users.stageLayer?.({ nodes, mask })
+    return o.camOverlayStatus(false).suppressed
+  }
+  for (const id of ['camera', 'outline', 'face-cuts', 'echo-skin', 'portal', 'echo', 'iris-core', 'atletika-dj', 'ridgeline',
+    'canopy-cam', 'black-box', 'black-box-tesseract', 'black-box-live', 'black-box-red-shift-three']) {
+    expect(owns([native(id)]), id).toBe(true)
+  }
+  for (const id of ['canopy', 'video', 'slit-vision-ii', 'alter-ego', 'the-choir', 'wall-of-eyes', 'membrane']) {
+    expect(owns([native(id)]), id).toBe(false)
+  }
+  for (const [id, key, on, off] of [
+    ['negative-type', 'style', 0, 1], ['slit-vision', 'gaze', false, true], ['dead-signal', 'reflection', .1, 0],
+    ['shadow', 'camera', true, false], ['short-circuit', 'camera', true, false],
+    ...['black-gravity', 'stereo-lenses', 'split-flap', 'unzip'].map(id => [id, 'camera', .1, 0] as const),
+  ] as const) {
+    const node = native(id, { [key]: on })
+    expect(owns([node]), id).toBe(true)
+    node.u[key] = off
+    expect(owns([node]), id).toBe(false)
+  }
+  expect(owns([ordinary], 'person')).toBe(true)
+  expect(owns([ordinary], 'background')).toBe(true)
+  expect(owns([toy('camera')])).toBe(true)
+  expect(owns([ordinary, toy('mask')])).toBe(true)
+  expect(owns([toy('hands'), toy('face')])).toBe(false)
+})
+
+test.each([['corner', .25, true], ['cutout', .125, false], ['custom', .25, false]] as const)(
+  'X2: %s yields to a camera on either branch before the stage pass, even mid-rise', async (look, t, incoming) => {
+    const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', look]]))
+    o.setFrame({ background: 'scene' })
+    const gate = { last: -Infinity }
+    const release = o.users.use(true) // the scene's own lease, including prepare()
+    o.camOverlayFrame(0, gate)
+    engine.frame++
+    o.users.stageLayer?.({ nodes: [ordinary] })
+    o.camOverlayFrame(t, gate)
+    expect(o.camOverlayDrawn()).toBe(true)
+    expect(o.users.count()).toBe(look === 'corner' ? 1 : 2)
+    engine.frame++
+    for (const node of incoming ? [ordinary, portrait] : [portrait, ordinary]) o.users.stageLayer?.({ nodes: [node] })
+    expect(o.camOverlayStatus(false)).toMatchObject({ suppressed: true, visible: false, opacity: 0, manual: true })
+    expect(engine.setStageOverlay.mock.lastCall).toEqual([null])
+    expect(o.users.count()).toBe(1)
+    expect(gate.last).toBe(t)
+    o.camOverlayFrame(t + .01, gate)
+    engine.frame++ // first clear frame
+    expect(o.camOverlayStatus(false).suppressed).toBe(false)
+    o.camOverlayFrame(t + .499, gate)
+    expect(o.camOverlaySwitch().dir).toBe(0)
+    o.camOverlayFrame(t + .5, gate)
+    expect(o.camOverlaySwitch().dir).toBe(1)
+    release()
+  })
+
+test('X3: sustained ownership never reacquires or recharges, then respects manual off, fragment hide and mask readiness', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'cutout']]))
+  const gate = { last: -Infinity }
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 480 })
+  o.camOverlayFrame(0, gate)
+  for (let n = 0; n <= 120; n++) {
+    if (n === 30 || n === 110) o.setCamOverlay(false)
+    if (n === 40) o.setCamLook('card')
+    if (n === 50) o.setCamOverlay(true)
+    o.camOverlayFrame(.25 + n / 60, gate)
+    if (n) expect(o.users.count()).toBe(0)
+    engine.frame++
+    o.users.stageLayer?.({ nodes: [portrait] })
+    expect(o.camOverlayStatus(false)).toMatchObject({ suppressed: true, visible: false, opacity: 0 })
+    expect(gate.last).toBe(.25)
+  }
+  engine.frame++
+  o.camOverlayFrame(3, gate)
+  expect(o.camOverlayStatus(false)).toMatchObject({ suppressed: false, manual: false, visible: false })
+  o.setCamOverlay(true)
+  o.camOverlayFrame(4, gate, true)
+  expect(o.camOverlayStatus(true).suppressed).toBe(true)
+  o.sample.maskReady = false
+  o.camOverlayFrame(5, gate)
+  expect([o.users.count(), o.camOverlayDrawn(), gate.last]).toEqual([1, false, .25])
+  o.sample.maskReady = true
+  o.camOverlayFrame(6, gate)
+  o.camOverlayFrame(6.25, gate)
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uCam: 'matched', uK: 1 })
+})
 
 test.each([
   ['unset', {}, false, 'corner'], // off by default, the first row
