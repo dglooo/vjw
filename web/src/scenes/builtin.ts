@@ -2416,6 +2416,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/filings', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:pink-membrane', name: 'МЕМБРАНА · РОЗОВАЯ', star: false,
+    layers: [{ gen: { ref: 'native/pink-membrane', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:mercury', name: 'РТУТЬ', star: false,
     layers: [{ gen: { ref: 'native/mercury', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
