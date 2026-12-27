@@ -3,6 +3,18 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-28 · COMPLETE · 01, 02, 04, 05 + camera.** Local master web tree 4fb0a5e0. L → Все → Все группы. СДВИГ ФАЗ, РТУТЬ, УЗЛЫ, ПРЕЛОМЛЕНИЕ. Local tags phase-shift-28, mercury-28, gold-nodes-28, prism-fold-28. 03 Шахта remains a concept. No changes to sets, favourites or audio. No push.
+- **2026-12-28 · Verification.** scratchpad/abstract-live-28/RUN.md §§1–6. Lint, types, 2508 tests and bundle passed with Vite warnings. Napes auto and D/D reached and released all four poses, silent holds 30/30 on each. Billed p95 4.57–8.79 ms in 1080p automatic runs. The Kanine Release Me VIP cut had no arrangement event. D worked. Shared detection unchanged.
+- **2026-12-28 · Camera.** Visible camera imagery on either drawn branch vetoes the global plate immediately. Preserve C, restore when eligible. Each of four scenes passed seven checks in each of two looks (56/56) with simulated input. The T12 fault check recovered with a scratch copy adapted to the current upload hook and Russian labels. See scratchpad/camera-overlay-28/RUN.md §§1–4.
+- **2026-12-28 · Next.** No code pending. At rehearsal check the four scenes on the live DJ input, real camera and learned physical pad. Five merged product worktrees retired. Local scratch harnesses remain in camera-check-28 and abstract-check-28. User feedback goes to the same coder per scene.
+
+## TAIL
+
+- **2026-12-28 · 05 merged.** a3f6a870 → 4fb0a5e0 after prismGates3 and prismAuto3 with corrected tail and p95 billed 7.27 ms. Lead T12 passed on integrated master with the documented synthetic fixture and scratch-only selector adaptation. Confirm manual launch, camera and integrated gates.
+
+- **2026-12-28 · 05 final candidate.** prism28 delivered a3f6a870. Fade-in over the first 15% of the glass tail and two localized glints. T12 scratch copy on 32831b53 caught and recovered the simulated upload error but the music excerpt produced no flash samples in that probe window. Rerun with the documented T12 fixture.
+- **2026-12-28 · 05 visual recheck.** 851bdac0 passed prismGates and prismAuto2 with an automatic fan at 30.33s, p95 billed 7.26ms, zero underruns. Lead and prism28 saw a visible start to a glass sheet on the open fan. Same coder smoothing it and varying highlights.
+- **2026-12-28 · Camera 3/4.** 7/7 checks each with matched cutouts on phase-shift (e639e7d8), mercury and gold-nodes (32831b53). camera_probe28 adapted seven Russian labels in isolated T12. prism28 submitted 851bdac0 for final 1080p and gate checks.
 - **2026-12-28 · T12 second stale selector.** uploadRecovery on e639e7d8 reached the editor interaction and timed out before fault injection. camera_probe28 resumed only for the obsolete selector in the scratch copy.
 - **2026-12-28 · 04 complete.** 908670e6 → e639e7d8 tagged gold-nodes-28. Lead nodesMaster passed lint, types and 2508 tests. nodesAuto (7.87ms p95 at 1080p) and nodesQuick both held the second figure and returned, peak 1 in the shared flash count.
 - **2026-12-28 · 05 polish.** prism28 matched the selector precision in a86c1e46. prismQuick D/D returned correctly, billed p95 7.23 ms. Same coder to refine coverage of bright glass, darker facets and thin edges.
@@ -25,8 +37,6 @@
 - **2026-12-28 · Camera integrated.** 3e755213 passed lint, types, 2501 tests and all 7 masterChrome checks. Extra T10 passed with local segmentation. Optional legacy T12 stopped before app start on a pre-existing camera.ts probe anchor. See scratchpad/camera-overlay-28.
 - **2026-12-28 · abstract_probe28 started.** Sol high on check/abstract-28 prepares a reusable local Chrome check for the four scenes, manual and music-driven. Lead runs on actual candidates.
 - **2026-12-28 · camera_fix28 delivered.** 3e755213 fast-forwarded to master. Live branch ownership suppresses the global plate, with existing gates on recovery. Green 86 scoped tests, lint, types and initial Chrome check. Verify with models on master.
-
-## TAIL
 
 - **2026-12-28 · 01 started.** phase28 (Astra max, scene/phase-shift-28) builds the approved twin filament curl independently from the camera lane. Next compare actual Chrome against 01-phase.png.
 - **2026-12-28 · Camera baseline.** camera_probe28 delivered check.mjs. Lead before 02882939 exit 1 reproduced a plate on Iris entry and all three fade paths. red 43b0bf90 exit 1, all five X1–3 failed, including first-frame opacity 1. camera_fix28 cleared for product changes.
