@@ -1,5 +1,6 @@
 #version 300 es
 precision highp float;
+precision highp int;
 uniform vec2 uRes;
 uniform int uPart;
 uniform float uOpen, uFlow, uFlutter, uRed, uSnare, uMid;
