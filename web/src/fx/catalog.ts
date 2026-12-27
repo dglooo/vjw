@@ -24,6 +24,7 @@ import { slick } from '../scenes/slick'
 import { needle } from '../scenes/needle'
 import { reverseOrbit } from '../scenes/reverseOrbit'
 import { shiftCity } from '../scenes/shiftCity'
+import { pinkMembrane } from '../scenes/pinkMembrane'
 import { mercury } from '../scenes/mercury'
 import { inkPlume } from '../scenes/inkPlume'
 import { inversion } from '../scenes/inversion'
@@ -168,6 +169,7 @@ catalog.set(slick.id, slick)
 catalog.set(needle.id, needle)
 catalog.set(reverseOrbit.id, reverseOrbit)
 catalog.set(shiftCity.id, shiftCity)
+catalog.set(pinkMembrane.id, pinkMembrane)
 catalog.set(mercury.id, mercury)
 catalog.set(inkPlume.id, inkPlume)
 catalog.set(inversion.id, inversion)
