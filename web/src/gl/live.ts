@@ -1236,6 +1236,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           if (src === null) return
           if (k === 0 && video && gen.native?.hidden?.()) continue drawLayers // no FX, linked picture, mask or composite
         }
+        if (!own) users.stageLayer(l)
         l.out = src // a kept layer's is its own: `kept`, its `small` (a lone generator) or its last pass's TARGET
         if (grab?.layer === i) take(grab.buffer ? l.nodes[0]?.u[grab.buffer] : src) // before acc gets the layers above
         if (direct) continue

@@ -1,5 +1,8 @@
 // The mask-user counter (CP1 contract rev 2, K-3 + K-11): pure, no page, no GL. camera.ts's tick() wants a host while
 // count() > 0 && cam.live; a take and a release inside one task never reach tick and spawn nothing.
+import type { MaskMode } from '../doc'
+import { readsCamera, type ToyPass } from '../fx/toy'
+
 let n = 0
 
 /** One mask consumer's claim (`mask` false claims nothing); the returned release is idempotent. */
@@ -42,3 +45,35 @@ export function setPoints(v: boolean) {
 
 /** The families wanted now: 0 while the switch is off, else the OR of the live claims. */
 export const need = () => (on ? (hands > 0 ? HANDS : 0) | (face > 0 ? FACE : 0) : 0)
+
+// A prepared scene can hold leases off stage. Only a drawn layer reserves the picture, using this draw's
+// uniforms (defaults, bindings, glides and temporary cue values), regardless of person presence or opacity.
+type StageNode = { def: { id: string }; u: Record<string, unknown>; toy?: readonly ToyPass[] }
+function cameraImage(node: StageNode | null) {
+  if (!node) return false
+  if (node.toy) return readsCamera(node.toy)
+  const { def, u } = node
+  switch (def.id) {
+    case 'native/negative-type': return u.style === 0
+    case 'native/slit-vision': return u.gaze === false
+    case 'native/dead-signal': return Number(u.reflection) > 0
+    case 'native/black-gravity': case 'native/stereo-lenses': case 'native/split-flap':
+    case 'native/unzip': case 'native/shadow': case 'native/short-circuit':
+      return Number(u.camera) > 0
+    case 'native/camera': case 'native/outline': case 'native/face-cuts': case 'native/echo-skin':
+    case 'native/portal': case 'native/echo': case 'native/iris-core': case 'native/atletika-dj':
+    case 'native/ridgeline': case 'native/canopy-cam': case 'native/black-box': case 'native/black-box-tesseract':
+    case 'native/black-box-live': case 'native/black-box-red-shift-three':
+      return true
+    default: return false
+  }
+}
+
+let claim: (() => void) | undefined
+export function onStageCamera(fn: () => void) {
+  claim = fn
+}
+
+export function stageLayer(layer: { mask?: MaskMode; nodes: readonly (StageNode | null)[] }) {
+  if (layer.mask || layer.nodes.some(cameraImage)) claim?.()
+}

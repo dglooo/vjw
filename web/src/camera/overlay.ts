@@ -7,7 +7,7 @@
 // which joins the shared chunks of native/frame and native/camera (G5) and reads the mixed scene.
 // S1.5: the wiring. The store's switch and look (kept in localStorage), and camOverlayFrame: app.ts calls it every frame
 // before render(); it steps the switch, keeps the mask handle and sets the engine's stage slot while k > 0.
-import { copy, draw, program, setStageOverlay, VS } from '../gl/engine'
+import { copy, draw, engineFrame, program, setStageOverlay, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
@@ -263,6 +263,8 @@ let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
 let drawn = false // the engine's slot is set
 let veto = false
 let drawTime = 0, drawGate = { last: -Infinity }
+let cameraFrame = -1
+const sceneCamera = () => cameraFrame === engineFrame()
 let appliedSource = clipStatus()
 const ready = (mode: OverlayLook['person'], s: ReturnType<typeof clipStatus>) =>
   mode === 'off' || (mode === 'cut' ? s.maskReady : s.videoReady)
@@ -289,6 +291,20 @@ export function checkPicture(t: number, gate = { last: sw.started }) {
   veto = false
 }
 
+// Both branches draw before the engine tests its stage slot. Cut immediately on either claim and keep
+// the stamp through the next pre-render tick so a long camera scene never reopens a mask lease.
+users.onStageCamera(() => {
+  cameraFrame = engineFrame()
+  if (sw.k || sw.dir) {
+    veto = true
+    checkPicture(drawTime, drawGate)
+  }
+  if (sw.held) {
+    hold(false)
+    sw.held = false
+  }
+})
+
 function plate(uRes: number[], scene: WebGLTexture) {
   checkPicture(drawTime, drawGate)
   if (!sw.k) return copy({ uSrc: scene, uRes })
@@ -303,7 +319,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
   if (!info) return
   checkPicture(t, gate)
   const s = store.getSnapshot()
-  const on = s.camOverlay && !hide && !s.editor && !s.shader
+  const on = s.camOverlay && !hide && !s.editor && !s.shader && !sceneCamera()
   const mode = person(s.camLook, requested)
   const need = () => cam.live && cam.video && ((on && mode === 'cut') ||
     ((sw.k > 0 || sw.dir !== 0) && person(sw.shown, applied) === 'cut'))
@@ -331,7 +347,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
 }
 export function camOverlayStatus(suppressed: boolean) {
   const { camOverlay: manual, camLook } = store.getSnapshot()
-  return { manual, suppressed, visible: drawn, opacity: sw.k, ready: !!info && ready(person(camLook, requested), clipStatus()) }
+  return { manual, suppressed: suppressed || sceneCamera(), visible: drawn, opacity: sw.k, ready: !!info && ready(person(camLook, requested), clipStatus()) }
 }
 /** Some part of the overlay is on the stage: the slot is set (the AI still waits for false, _response_f). */
 export const camOverlayDrawn = () => drawn

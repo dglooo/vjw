@@ -267,7 +267,7 @@ test('X1: camera art follows the rendered nodes and modes, including copies, lay
   const o = await reload(new Map()) // even with C off
   const owns = (nodes: ReturnType<typeof native>[], mask?: 'person' | 'background') => {
     engine.frame++
-    o.users.stageLayer?.({ nodes, mask })
+    o.users.stageLayer({ nodes, mask })
     return o.camOverlayStatus(false).suppressed
   }
   for (const id of ['camera', 'outline', 'face-cuts', 'echo-skin', 'portal', 'echo', 'iris-core', 'atletika-dj', 'ridgeline',
@@ -302,12 +302,12 @@ test.each([['corner', .25, true], ['cutout', .125, false], ['custom', .25, false
     const release = o.users.use(true) // the scene's own lease, including prepare()
     o.camOverlayFrame(0, gate)
     engine.frame++
-    o.users.stageLayer?.({ nodes: [ordinary] })
+    o.users.stageLayer({ nodes: [ordinary] })
     o.camOverlayFrame(t, gate)
     expect(o.camOverlayDrawn()).toBe(true)
     expect(o.users.count()).toBe(look === 'corner' ? 1 : 2)
     engine.frame++
-    for (const node of incoming ? [ordinary, portrait] : [portrait, ordinary]) o.users.stageLayer?.({ nodes: [node] })
+    for (const node of incoming ? [ordinary, portrait] : [portrait, ordinary]) o.users.stageLayer({ nodes: [node] })
     expect(o.camOverlayStatus(false)).toMatchObject({ suppressed: true, visible: false, opacity: 0, manual: true })
     expect(engine.setStageOverlay.mock.lastCall).toEqual([null])
     expect(o.users.count()).toBe(1)
@@ -334,7 +334,7 @@ test('X3: sustained ownership never reacquires or recharges, then respects manua
     o.camOverlayFrame(.25 + n / 60, gate)
     if (n) expect(o.users.count()).toBe(0)
     engine.frame++
-    o.users.stageLayer?.({ nodes: [portrait] })
+    o.users.stageLayer({ nodes: [portrait] })
     expect(o.camOverlayStatus(false)).toMatchObject({ suppressed: true, visible: false, opacity: 0 })
     expect(gate.last).toBe(.25)
   }
