@@ -52,6 +52,7 @@ import { portal } from '../scenes/portal'
 import { scope } from '../scenes/scope'
 import { riptide } from '../scenes/riptide'
 import { roots } from '../scenes/roots'
+import { goldNodes } from '../scenes/goldNodes'
 import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
 import { pelagiaThree } from '../scenes/pelagiaThree'
@@ -116,6 +117,7 @@ catalog.set(raven.id, raven)
 catalog.set(silkWeb.id, silkWeb)
 catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
+catalog.set(goldNodes.id, goldNodes)
 catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)
 catalog.set(pelagiaThree.id, pelagiaThree)
