@@ -17,7 +17,7 @@ vec3 thread(int id,vec2 uv,out float size,out vec2 axis) {
   float flight=uPins[i].z;
   vec2 span=bead.xy*(1.-uOpen*.32)+length(bead.xy)*swing;
   span+=flight*vec2(.052*sin(k*7.4+uPins[i].w*2.),.096+.035*cos(k));
-  span.y+=.023*uOpen;
+  span.y=mix(span.y,min(span.y+.016,max(.021,.948-tip.y)),uOpen);
   vec2 bend=vec2(-span.x,.6*span.y)*(.36+.14*sin(k*6.8+uFlow));
   size=bead.z*uBeads;
   float t=1.;
@@ -37,7 +37,9 @@ vec3 thread(int id,vec2 uv,out float size,out vec2 axis) {
     vec2 across=vec2(-axis.y,axis.x)*side;
     float radius=.00046+.0025*exp(-18.*t)+.17*size*exp(-17.*(1.-t));
     radius*=1.-.85*flight;
-    p.xy+=across*radius;
+    float spread=radius+1./uRes.y;
+    p.xy+=across*spread;
+    vFilm=vec2(side*spread,radius)*uRes.y;
     if (uv.x==0.) p-=.013*d;
     vN=vec3(across,.24);
   }
@@ -86,6 +88,7 @@ void main() {
   int row=gl_InstanceID%uRows;
   vec2 uv=vec2(gl_VertexID/2,row+gl_VertexID%2)/vec2(uSteps,uRows);
   vBlur=0.;
+  vFilm=vec2(0.);
   vec3 p;
   if (uPart<=2) p=liquid(id,uv);
   else if (uPart==3) {

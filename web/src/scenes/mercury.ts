@@ -11,7 +11,7 @@ import vs from './mercury.vert?raw'
 import metal from './mercury.frag?raw'
 import lens from './mercuryLens.frag?raw'
 
-const state = [...PASS_LIST, 'BLEND', 'CULL_FACE', 'DEPTH_TEST', 'DEPTH_FUNC', 'DEPTH_WRITEMASK',
+const state = [...PASS_LIST, 'BLEND', 'blendEquation', 'CULL_FACE', 'DEPTH_TEST', 'DEPTH_FUNC', 'DEPTH_WRITEMASK',
   'DEPTH_CLEAR_VALUE', 'RENDERBUFFER_BINDING', 'VERTEX_ARRAY_BINDING', 'VIEWPORT', 'DRAW_FRAMEBUFFER_BINDING', 'READ_FRAMEBUFFER_BINDING']
 
 export const mercury: NativeDef = {
@@ -63,7 +63,13 @@ export const mercury: NativeDef = {
         strip(0, size ? 18 : 50, size ? 22 : 54, 13) // primary crest
         strip(1, size ? 12 : 32, size ? 16 : 32, 13) // far curl
         strip(2, size ? 68 : 220, size ? 16 : 44, 1) // near wave
+        gl.enable(gl.BLEND)
+        gl.blendEquation(gl.FUNC_ADD)
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE)
+        gl.depthMask(false)
         strip(3, size ? 12 : 36, 1, 13) // necks
+        gl.depthMask(true)
+        gl.disable(gl.BLEND)
         strip(4, size ? 10 : 24, size ? 6 : 12, 72) // drops
         gl.disable(gl.DEPTH_TEST)
         gl.bindFramebuffer(gl.FRAMEBUFFER, keep.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)

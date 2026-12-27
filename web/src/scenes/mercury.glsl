@@ -9,6 +9,7 @@ uniform float uClock, uFlow, uSub, uBass, uOpen, uNeedles, uBeads;
 
 out vec3 vN, vPoint;
 out float vBlur;
+out vec2 vFilm;
 
 // x along the pool, draw height and horizontal pull.
 const vec3 peaks[13] = vec3[](
@@ -74,7 +75,7 @@ vec3 pull(int i,int layer) {
   float height=peak.y*(.95+.076*sin(a))+.014*peakWave;
   float lean=peak.z+swing;
   // During the release the same roots stay welded to the retreating wave.
-  float openHeight=.826+.08*sin(k*3.75+uFlow)+.041*sin(k+uFlow*2.);
+  float openHeight=.767+.071*sin(k*3.75+uFlow)+.041*sin(k+uFlow*2.);
   float goal=clamp(openHeight-pool(peak.x,layer).x,.22,.49);
   float spread=clamp(peak.x*2.,-.84,.84);
   if (layer==1) {
@@ -97,7 +98,9 @@ vec3 liquid(int i,vec2 uv) {
   vec3 dx,dt;
   float t=uv.y*3.-1.;
   t*=.245+.47*abs(t);
+  vFilm=vec2(uv.x,t);
   if (uPart==2) {
+    vFilm.x=2.7*(uv.x-.5);
     vec3 p=surface(2.7*(uv.x-.5),t,2,dx,dt);
     vN=normalize(cross(dt,dx));
     return p;
@@ -108,7 +111,8 @@ vec3 liquid(int i,vec2 uv) {
   float q=2.*uv.x-1.;
   q*=.14+.86*abs(q);
   vec2 span=vec2(q<0. ? a-left : right-a,.53+.12*sin(float(i)*1.67));
-  vec3 p=surface(a+span.x*q,t,uPart,dx,dt);
+  vFilm.x=a+span.x*q;
+  vec3 p=surface(vFilm.x,t,uPart,dx,dt);
 
   // Compact pointed displacement, flat with zero slope at the neighbouring patch.
   vec2 local=vec2(q,t/span.y);
