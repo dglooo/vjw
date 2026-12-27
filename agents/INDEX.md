@@ -2,6 +2,9 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/abstract-28/REFERENCES.md` — Five original ImageGen frames, prompts and proposed motion. Artist chose 01 Сдвиг фаз, 02 Ртуть, 04 Узлы and 05 Преломление, 2026-12-28.
+- `agents/planner/plan_camera_exclusion.md` — Single global camera overlay yields to live camera imagery on both sides of a transition. X1–X4, 2026-12-28.
+- `scratchpad/camera-overlay-28/RUN.md` — Before and after checks for the camera rule. Entry, fade, C override, matched cutout and recovery, 2026-12-28.
 - `agents/planner/plan_drop_ownership.md` — Controller rules for manual holds, independent automatic drops and local return curves, 2026-12-26.
 - `scratchpad/drop-ownership-26/RUN.md` — Manual holds and independent automatic effects. Baseline, regression checks and Chrome runs, 2026-12-26.
 - `scratchpad/crimson-live-25/RUN.md` — Crimson forest 19, 21, 23, 22. Source cues, manual drop and return, Chrome playback, scene switching, wide frames and the ИЗНАНКА head correction (§8), 2026-12-25–26.
