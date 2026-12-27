@@ -49,6 +49,7 @@ vec3 knot(float t, float side) {
   vec2 q = mat2(cos(drift),sin(drift),-sin(drift),cos(drift))*loop;
   q *= vec2(.083,.116)*(1.+.09*z+.12*bass);
   q += vec2(.68*cos(3.*a),sin(3.*a))*width;
+  q += s*vec2(.013*sin(p+8.*a),.019*cos(p-5.*a))*sin(p+a+time);
   q.y += s*(.021*kick(t)+jitter*sin(43.*t+time));
   return vec3(centre+q,z);
 }
@@ -57,7 +58,7 @@ vec3 knot(float t, float side) {
 // enclose a hollow. Their moving tangents fan into striations in the shoulder.
 vec3 curl(float t) {
   float r = strand;
-  float e = r*r*(2.76-1.76*r);
+  float e = r*r*(2.76-1.76*r)+.007*sin(PI*r)*sin(78.*r-1.35*uFlow+9.*t);
   float z = sin(TAU*r-.9*t+.32*time);
   vec2 peak = mix(vec2(.540,.296),vec2(.378,-.107),e);
   vec2 tip = mix(vec2(.625,.438),vec2(.675,.412),e);
@@ -108,8 +109,8 @@ vec3 fan(float t) {
   float a = TAU*strand + 4.*t - .43*uFlow;
   float r = .5-.5*cos(a), z = sin(a);
   vec2 start = mix(pivot,centre,uOpen);
-  vec2 p = bez(start, vec2(.23,.552+.223*r),vec2(.171,.582+.071*z),
-               vec2(-.273,-.015+.908*r),t);
+  vec2 p = bez(start, vec2(.23,.531+.162*r),vec2(.171,.53+.049*z),
+               vec2(-.273,-.047+.921*r),t);
   p.x += .041*sin(PI*t)*z;
   p.y += sin(PI*t)*(.02*sin(8.*t+uFlow+2.*r)-.062*bass+.044*kick(t));
   p.y += jitter*t*sin(61.*t+1.5*time+7.*r);
@@ -122,7 +123,7 @@ vec3 wake(float t) {
   float a = TAU*strand+5.*x+.49*sin(12.*x-uFlow)-.6*uFlow;
   float z = sin(a);
   float width = .071+.29*shift*shift+.236*exp2(-12.*(x+.075)*(x+.075));
-  float y = .811+.089*sin(4.8*shift)+.022*sin(6.*x-.69*time);
+  float y = .787+.077*sin(4.8*shift)+.022*sin(6.*x-.69*time);
   y += width*(.76*cos(a)+.29*sin(2.*a+5.*x)-.12*z);
   y += .043*kick(abs(x-.343))-.072*bass*cos(5.*x+z);
   y += jitter*sin(58.*x-3.*uFlow+seed);
@@ -133,19 +134,50 @@ vec3 fire(float t, vec2 start) {
   float l = t*1.57;
   float a = TAU*strand + 4.1*l + .43*red;
   float w = 18.*l + red;
-  float p = a + .75*sin(w+.7*uReese) + .32*sin(2.*w-.3*red);
+  float p = a + .64*sin(w+.7*uReese) + .23*sin(2.*w-.3*red);
   float z = sin(p);
   float width = (.174+.042*uTide*uMid)*l+.011*sin(PI*t);
   float y = .607-.03*l+.032*sin(w*.42)*l;
-  y += width*(.62*cos(p)+.22*sin(2.*p+3.*l)+.40*sin(w+3.*a+.86*sin(2.*w+a)));
+  y += width*(.64*cos(p)+.21*sin(2.*p+3.*l)+.37*sin(w+3.*a+.58*sin(2.*w+a)));
   y += l*(.036+.041*uReese*uTide)*sin(w+.49*z+.48*sin(2.*w));
   y += .057*uTide*uMid*l*cos(7.*l+.52*red);
   float spread = smoothstep(0.,.155,t);
   y += spread*(.049*kick(t)-.024*uSnare*cos(17.*l-red+z))*uTide;
   y += spread*jitter*sin(l*68.+seed+red*2.);
-  vec2 p0 = vec2(.352+.648*l+.037*z*l,y);
+  vec2 p0 = vec2(.352+.648*l+.024*z*l,y);
   p0 += (start-vec2(.352,.607))*(1.-smoothstep(0.,.74,t));
   return vec3(p0,z);
+}
+
+// Strands which miss the pinch keep travelling under the other wave.
+vec3 undertow(float t) {
+  float a = TAU*strand+.56*uFlow+5.*t;
+  float z = sin(a), r = .5+.5*cos(a);
+  vec2 eye = mix(pivot,centre,uOpen) + vec2(.024*z,.039*cos(a))*(.27+seed);
+  vec2 p;
+  if (t < .39) {
+    p = bez(vec2(-.16,.28+.32*r),vec2(.137+.04*z,.146+.424*r),
+      eye-vec2(.069+.081*r,.158-.094*r),eye,t/.39);
+  } else {
+    p = bez(eye,eye+vec2(.062+.117*r,.164-.12*r),vec2(.545+.087*z,.905-.242*r),
+      vec2(1.23,.854+.236*z),(t-.39)/.61);
+  }
+  float d = abs(t-.39);
+  p.y += (.018*sin(25.*t-2.*uFlow+z)+.027*kick(d)-.053*bass)*smoothstep(0.,.2,d);
+  p.y += jitter*sin(61.*t-3.*uFlow+5.*a+seed);
+  return vec3(p,z);
+}
+
+// A few of the closest filaments sweep through focus together.
+vec3 sweep(float t) {
+  float x = mix(-.20,1.21,t);
+  float r = strand*2.-1.;
+  float a = .54*uFlow+3.*r+5.*x;
+  float y = .852+.25*(x-.46)+.028*sin(5.*x-.6*time);
+  y += .40*(1.-smoothstep(-.24,.465,x))*(r+.33*r*r);
+  y += smoothstep(.28,1.,x)*(.225*sin(a)-.089);
+  y += .019*kick(abs(x-.36))-.042*bass+.28*jitter*sin(31.*t+3.*r-uFlow);
+  return vec3(x,y,sin(a));
 }
 
 vec3 curve(float t) {
@@ -157,6 +189,8 @@ vec3 curve(float t) {
   if (uPart == 1) return roof(t);
   if (uPart == 2) return fan(t);
   if (uPart == 3) return wake(t);
+  if (uPart == 6) return undertow(t);
+  if (uPart == 7) return sweep(t);
   vec3 p = fire(t,pivot);
   if (uOpen > 0.) {
     vec3 braid;
@@ -190,33 +224,49 @@ void main() {
   if (uPart == 5) {
     // Constant stream of shards. Drums redirect them away from the contact.
     float age = fract(.72*time + hash(id+83.));
-    float direction = -.58 + .29*sin(19.*seed+time) + uDetail*(.61*uSnare+.23*uFlutter)*cos(id*4.);
+    bool trail = id < 3.;
+    float direction = trail ? -.54+.15*id+.06*sin(time+id*2.) : -.58+.29*sin(19.*seed+time);
+    direction += uDetail*(.61*uSnare+.23*uFlutter)*cos(id*4.)*(trail ? .18 : 1.);
     vec2 ray = vec2(cos(direction)*.61,sin(direction));
     float length0 = mix(.021,.32,seed*seed);
-    float dist = (age*age+.11*t)*length0;
+    float dist = trail ? t*(.282-.057*id+.036*sin(2.*time+id)) : (age*age+.11*t)*length0;
     p = mix(pivot,centre,uOpen)+ray*dist;
     tangent = ray;
-    vLight = vec3(0.,0.,energy*2.1*sin(PI*age)*sin(PI*t));
+    width *= trail ? .86 : 1.;
+    float line = trail ? (1.12+.75*sin(17.*t-5.*time+id))*(1.-smoothstep(.79,1.,t)) : 2.1*sin(PI*age)*sin(PI*t);
+    vLight = vec3(0.,0.,energy*line);
   } else {
     vec3 pos = curve(t);
     p = pos.xy;
     tangent = (t>.999 ? p-curve(t-.0008).xy : curve(t+.0008).xy-p);
     float focus = .65+.35*pos.z;
-    float density = (.40+.76*focus)*(.61+.63*seed);
+    float density = (.28+.86*focus)*(.31+1.61*seed*seed);
     float falloff = uPart==0 ? 1.-.83*smoothstep(.83,1.,t)*(1.-uOpen) : 1.;
     if (uPart==1) {
-      density *= .74;
+      density *= .64;
       falloff *= 1.-smoothstep(.92,1.,t);
     }
     if (uPart==3) {
       float soft = (1.-smoothstep(.0,.41,p.x))*smoothstep(.50,.90,p.y);
       width *= 1.+2.55*soft;
-      density *= (.83-.56*smoothstep(.25,1.,p.x))*(1.-.42*soft);
+      density *= (.73-.46*smoothstep(.25,1.,p.x))*(1.-.57*soft);
     }
-    float grain = .84+.16*sin(47.*t-3.*uFlow+seed*53.);
+    if (uPart==6) {
+      density *= (.37+.19*seed)*(1.-.74*smoothstep(.53,.91,t));
+      width *= .86;
+    }
+    if (uPart==7) {
+      float near = 1.-smoothstep(.0,.47,p.x);
+      width *= 1.+near*(1.6+2.7*strand);
+      density = (.34+1.11*near)*(.66+.53*focus)*(1.-.69*smoothstep(.39,.81,p.x));
+    }
+    float grain = .80+.20*sin(47.*t-3.*uFlow+seed*53.);
     float gain = density * energy * grain * falloff;
-    float fray = 1.-smoothstep(.0,.063,length((p-mix(pivot,centre,uOpen))*vec2(1.78,1.)));
-    vLight = vec3(uPart==4 ? 0. : gain*.75, uPart==4 ? gain*1.07 : 0., .09*gain*fray*fray);
+    float dist = length((p-mix(pivot,centre,uOpen))*vec2(1.78,1.));
+    float fray = 1.-smoothstep(.0,.083,dist);
+    float hot = uPart==4 ? 1. : 0.;
+    if (uPart==6) hot = smoothstep(.62,.93,seed)*(1.-smoothstep(.045,.217,dist));
+    vLight = gain*vec3((1.-hot)*.80, hot*1.06, .19*fray*fray);
   }
 
   vec2 n = tangent.yx*scale.yx*vec2(-1.,1.);

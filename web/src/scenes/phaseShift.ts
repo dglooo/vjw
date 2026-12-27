@@ -68,6 +68,8 @@ export const phaseShift: NativeDef = {
           strip(3, 192, 90) // foreground sweep
           strip(4, 336, 84) // vermilion
           strip(5, 10, 15) // ivory fragments
+          strip(6, 176, 75) // wisps through the pinch
+          strip(7, 144, 24) // broad foreground strokes
           gl.disable(gl.BLEND)
           const uLight = light.attachments[0]
           const uGlow = bloom?.apply(uLight, f.width, f.height, 1.35) ?? uLight
