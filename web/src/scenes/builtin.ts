@@ -2336,6 +2336,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/prism-fold', bind: phaseShiftBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:undertow', name: 'ПРИЛИВ', star: false,
+    layers: [{ gen: { ref: 'native/undertow', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:moire', name: 'МУАР', star: false,
     layers: [{ gen: { ref: 'native/moire', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

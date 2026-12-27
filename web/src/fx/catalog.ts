@@ -13,6 +13,7 @@ import { atletikaDj } from '../scenes/atletikaDj'
 import { negativeType } from '../scenes/negativeType'
 import { shroud } from '../scenes/shroud'
 import { prismFold } from '../scenes/prismFold'
+import { undertow } from '../scenes/undertow'
 import { moire } from '../scenes/moire'
 import { forestProfile } from '../scenes/forestProfile'
 import { farSide } from '../scenes/farSide'
@@ -155,6 +156,7 @@ catalog.set(uppour.id, uppour)
 catalog.set(negativeType.id, negativeType)
 catalog.set(shroud.id, shroud)
 catalog.set(prismFold.id, prismFold)
+catalog.set(undertow.id, undertow)
 catalog.set(moire.id, moire)
 catalog.set(forestProfile.id, forestProfile)
 catalog.set(farSide.id, farSide)
