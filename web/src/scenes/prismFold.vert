@@ -19,7 +19,7 @@ const vec2 centre = vec2(836.,470.5);
 // Cross sections of the loop in the hero view, clockwise. The inner lip pinches
 // into the incident beam. The crest turns under and continues along the back.
 const vec3 lip[] = vec3[](
-  vec3(210,341,174),vec3(248,354,200),vec3(348,405,189),vec3(535,505,136),
+  vec3(210,341,174),vec3(248,369,200),vec3(348,444,189),vec3(522,543,136),
   vec3(700,366,74),vec3(851,271,24),vec3(930,254,-82),vec3(1031,319,-162),
   vec3(1123,395,-182),vec3(1193,470,-148),vec3(1208,458,-86),vec3(1192,484,-7),
   vec3(1163,524,35),vec3(1115,560,90),vec3(1058,583,141),vec3(970,597,196),
@@ -98,7 +98,7 @@ vec3 fold(int index, float v, out vec3 tangent) {
   r = mix(r,vec3(rim+vec2(82.,76.)*dir,q.z-265.),uOpen);
 
   float valley = float(index&1);
-  float ridge = (.049+.051*seed+.043*band)*valley;
+  float ridge = (.036+.041*seed+.029*band)*valley;
   float flex = .046*sweep+pulse+(.035+.087*band)*(seed-.35)
     +.058*band*sin(5.*angle-uRed);
   vec3 offset = vec3(14.*sin(angle*2.+.78*uFlow),17.*sin(3.*angle-.81*uFlow),0.);
@@ -118,12 +118,12 @@ vec3 fold(int index, float v, out vec3 tangent) {
 
 vec3 silk(float t, float edge) {
   float id = vId-2.5;
-  float x = 816.+1470.*t;
-  float swell = smoothstep(.035,.61,t);
-  float phase = 13.*t-.98*uFlow+id*1.19;
-  float y = 204.+.054*(x-982.)+swell*(80.*id+64.*sin(phase)+34.*cos(phase*1.78+id));
+  float x = 878.+1470.*t;
+  float swell = smoothstep(.055,.54,t);
+  float phase = (11.3+.75*id)*t-.84*uFlow+id*.78;
+  float y = 203.+.043*(x-982.)+swell*(77.*id+79.*sin(phase)+27.*cos(phase*1.78+id));
   y += uOpen*(207.+swell*(49.*id-141.*sin(phase*.76)));
-  y += (edge-.5)*(.12+swell)*(86.+67.*sin(phase+id+.51*uFlow));
+  y += (edge-.5)*(.18+swell)*(116.+72.*sin(phase+id+.51*uFlow));
   float z = -211.+swell*(131.*cos(phase+edge*1.3)+85.*sin(id*1.5+phase*.5));
   return world(vec3(x,y,z));
 }

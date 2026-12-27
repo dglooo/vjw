@@ -21,7 +21,8 @@ out vec4 color;
 void main() {
   vec2 uv = gl_FragCoord.xy/uRes;
   vec3 light = texture(uLight,uv).rgb + uBloom*texture(uGlow,uv).rgb;
-  color = vec4(1.-exp2(-1.43*light),1.);
+  float peak = max(max(light.r,light.g),light.b);
+  color = vec4(1.-exp2(-light*(.91+.58*smoothstep(.2,1.1,peak))),1.);
 }`
 
 export const prismFold: NativeDef = {
@@ -76,7 +77,7 @@ export const prismFold: NativeDef = {
           const uGlow = bloom?.apply(uLight, f.width, f.height, 1.5) ?? uLight
           gl.bindFramebuffer(gl.FRAMEBUFFER, saved.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
           gl.viewport(...(saved.get('VIEWPORT') as [number, number, number, number]))
-          finish({ uRes, uLight, uGlow, uBloom: bloom ? .38 : 0 })
+          finish({ uRes, uLight, uGlow, uBloom: bloom ? .15 : 0 })
         } finally {
           restore(gl, saved)
         }
