@@ -3,6 +3,12 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-28 · 02 complete.** 9a04ed23 → 22ee4b27 tagged mercury-28 after 2506 tests, lint and types passed. mercuryAuto2 p95 billed 8.79 ms at 1080p. mercuryQuick2 D/D, mercurySilent 30/30 held samples, no scene-switch leak.
+- **2026-12-28 · 04 first pass and feedback.** nodes28 delivered 1bbeb8dc, 153600 grains. Two 1080p manual traces show a rejected first D with all three flash slots used, then a start on second D. nodesGate1 passed. Same coder to keep snare positional and improve depth.
+- **2026-12-28 · 05 started.** prism28 (Astra max, scene/prism-fold-28) builds pleated glass, a transmitted white ray and a spectral fan. Next compare to 05-prism.png in Chrome.
+- **2026-12-28 · 02 delivered.** mercury28 refined the reflections and crown in 9a04ed23. Checking actual Napes playback and gates before integration.
+- **2026-12-28 · Second track.** 6db71cdb, phaseKanine and phaseKanineD. On the Kanine Release Me VIP cut the arrangement detector gave no drop, as previously reported on ТОПЬ. Movement continued. D started and released correctly. No detector edits.
+- **2026-12-28 · 02 art review.** mercury28 first pass 2ed353f9. Lead 3/3 motion tests. Working copy mercuryStudy D/D held 7.55s and released, p95 6.33 ms. Same coder to break uniform droplet rings, soften edges and improve reflective depth.
 - **2026-12-28 · 01 complete.** 5bd8502e → a2bbc337, phase-shift-28. Lead phaseMaster passed lint, types and 2503 tests. phaseAuto2 p95 billed 4.57 ms at 1080p, stage clear before the main event, returned after EOF. phaseQuick2 D held/released and phaseSilent 30/30 held, no switch leak.
 - **2026-12-28 · 04 started.** nodes28 (Astra max, scene/gold-nodes-28) builds macro brass grains in a standing wave. Next verify scattering, second figure and return.
 - **2026-12-28 · phase28 delivered polish.** 5bd8502e adds crossing wisps, blue sweeps and crimson edges. Control run on ИЗНАНКА at d6dcca6c had early accent at 24.97 and detector fire at 30.34. Compare natural and D on the same WAV.
