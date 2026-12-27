@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-28 · Scene implementation clarified.** 01, 02, 04 and 05 are native TypeScript and GLSL generators on the WebGL2 stage using TWGL. ImageGen provided still references. Web tree unchanged. Next, use the artist's selected numbers from 06–15 for any new Tier S work.
 - **2026-12-28 · Delivered · 01, 02, 04, 05.** Four stage MP4s sent to the artist in Telegram. The artist requested manual D on the drop. Trusted browser D at the chosen hit and after eight bars, 53 s artist cuts and ~21 s exports. 02 sent in 720p after a 1080p transfer timeout. All 1080p copies kept locally. See scratchpad/abstract-clips-28/RUN.md §§1–2.
 - **2026-12-28 · Checks.** Lead ran four manual captures and reviewed motion and decodes on b2d9a060. All four reached the hold and returned. No underruns, no extra activation from the Napes detector event. webGates passed lint, types and 2,508 tests. Export level adjustments affect only video copies.
 - **2026-12-28 · References 06–15 delivered.** Ten original stills with motion notes sent for selection. See scratchpad/abstract-rave-28/REFERENCES.md §§06–15 and same-stem TXT prompts. No additional implementation ordered. Next, match the artist’s selections by number and dispatch only the chosen scenes under Tier S. Retain the manual D behavior.
