@@ -3,6 +3,9 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-28 · 01 complete.** 5bd8502e → a2bbc337, phase-shift-28. Lead phaseMaster passed lint, types and 2503 tests. phaseAuto2 p95 billed 4.57 ms at 1080p, stage clear before the main event, returned after EOF. phaseQuick2 D held/released and phaseSilent 30/30 held, no switch leak.
+- **2026-12-28 · 04 started.** nodes28 (Astra max, scene/gold-nodes-28) builds macro brass grains in a standing wave. Next verify scattering, second figure and return.
+- **2026-12-28 · phase28 delivered polish.** 5bd8502e adds crossing wisps, blue sweeps and crimson edges. Control run on ИЗНАНКА at d6dcca6c had early accent at 24.97 and detector fire at 30.34. Compare natural and D on the same WAV.
 - **2026-12-28 · phase28 polish.** abstract_probe28 delivered abstract.mjs and lead ran it at 1080p. a73dbe27 clean, lint, types and 2498 tests passed. Billed p95 5.91 ms during quick D/D. Requested red edges, blue sweeps and organic crossover detail from same coder.
 - **2026-12-28 · 02 started.** mercury28 (Astra max, scene/mercury-28) builds the approved red field, fluid mass, moving crown and droplets independently of 01.
 - **2026-12-28 · Camera complete.** camera_probe28 added cutout mode. Lead saw 7/7 checks with matched segmentation in Chrome and 7/7 with corner, C respected across cuts and fades. Local simulated camera. Evidence scratchpad/camera-overlay-28/RUN.md §§1–3.
