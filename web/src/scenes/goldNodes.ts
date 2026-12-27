@@ -21,10 +21,12 @@ uniform sampler2D uGrains, uGlow;
 out vec4 pixel;
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  vec3 c = texture(uGrains, uv).rgb;
+  vec2 d = vec2(.16, .16) / uRes;
+  vec3 c = .25 * (texture(uGrains, uv+d).rgb + texture(uGrains, uv-d).rgb
+                 + texture(uGrains, uv+vec2(d.x,-d.y)).rgb + texture(uGrains, uv-vec2(d.x,-d.y)).rgb);
   vec3 g = texture(uGlow, uv).rgb;
   float rim = dot(uv-.5, uv-.5);
-  c += g * vec3(.57, .40, .29) + vec3(.019, .012, .006);
+  c += g * vec3(.50, .43, .35) + vec3(.019, .012, .006);
   pixel = vec4(c * (1.04 - .58 * rim), 1.);
 }`
 
@@ -39,7 +41,7 @@ export const goldNodes: NativeDef = {
     { ...weakHold, label: 'Слабых долей до возврата', bindable: false },
     ...Object.keys(tensionBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
-  bind: tensionBind, flash: ['drop', 'snare'],
+  bind: tensionBind, flash: ['drop'],
   create(gl, size) {
     const motion = filingsMotion(), modes = goldNodesModes()
     const grains = program('#version 300 es\nprecision highp float;\nprecision highp int;\n' + HASH + vertex, fragment)

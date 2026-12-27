@@ -63,20 +63,18 @@ float note(float x) {
   return mix(uModes[i],uModes[i+1],smoothstep(0.,1.,fract(u)));
 }
 
-// A kick propagates radially. The snare crosses it in opposite directions.
+// A kick propagates radially.
 vec2 vibration(vec2 p, float time, out float lift) {
   vec2 q = p*vec2(.85,1.06);
   float r = length(q);
   vec4 ds = (r - 105.)*.010 - uStrokes*14.;
   float front = dot(exp(-ds*ds),vec4(1.));
-  float z = p.x*.006 - uBand.z*(4.5 - 9.*uBand.y);
-  float crossWave = exp(-z*z) * smoothstep(0.,.12,uBand.y);
-  lift = front + crossWave;
+  lift = front;
   vec2 axis = p / max(length(p),1.);
   vec2 standing = sin(.009*q + vec2(.2,0)) * cos(.006*q.yx);
   vec2 fine = vec2(note(r*.035),note(abs(q.x)*.025+abs(q.y)*.029));
   vec2 pulse = 28.*uSwell*standing + 19.*fine*sin(.016*q.yx + time);
-  return 22.*front*axis + vec2(7.,20.)*crossWave + uResonance*pulse
+  return 22.*front*axis + uResonance*pulse
     + vec2(12.,9.)*sin(.006*q.yx-.64*time)*sin(.007*q+time);
 }
 
@@ -108,10 +106,12 @@ void main() {
   other.y += 38.*sin(7.*a+.8*time);
   float hop = 4.*uOpen*(1.-uOpen);
   p = mix(p,other,smoothstep(.13,.87,uOpen));
+  // Pick the optical depth before applying any percussion displacement.
+  float far = smoothstep(.0,870.,p.x);
+  float zone = abs(p.y)*.00214 + abs(p.x)*.00036;
   float impact;
   p += vibration(p,time,impact);
   float chance = hash(i+6u);
-  float far = smoothstep(.0,870.,p.x);
   float wind = uLift * far * (.83+.58*uGlint);
   float loose = pow(chance,3.9);
   vec2 dust = vec2(hash(i+7u),hash(i+8u))-.5;
@@ -123,10 +123,9 @@ void main() {
 
   // An oblique focus plane, a few large chips near the lens and distant grit.
   float chip = hash(i+11u);
-  float nearChip = (wind+.55*hop)*pow(chance,240.)*chip;
-  float zone = abs(p.y)*.00196 + abs(p.x)*.00039;
-  float blur = .08 + 1.45*smoothstep(.63,1.29,zone) + 12.*nearChip*hash(i+12u);
-  float diameter = 1.28 + 1.93*chip*chip + 18.*nearChip + .64*hop;
+  float nearChip = (far+.55*hop)*pow(chance,240.)*chip;
+  float blur = .12 + 2.35*smoothstep(.59,1.34,zone) + nearChip*(1.4 + 17.*hash(i+12u));
+  float diameter = 1.40 + 2.06*chip*chip + 16.*nearChip + .45*hop;
   float scale = uRes.y/941.;
   float focus = diameter*scale;
   if (uTile) focus = max(.95,2.7*focus);
@@ -135,7 +134,11 @@ void main() {
   float face = .5+.5*sin(roll*.77+phase);
   float crest = smoothstep(.24,.48,abs(b));
   vChip = vec4((focus+blur*scale)/size,softness,.74+.46*hash(i+13u),face);
-  vFacet = vec3(.48+.46*hash(i+14u)+.24*crest,2.*phase+.4*roll,nearChip);
+  float light = (.38+.56*hash(i+14u)+.29*crest)*(1.045-.20*far);
+  vFacet = vec3(light,2.*phase+.4*roll,nearChip);
+  // Snare is a shear only. All grains in each column move by the same amount.
+  float z = p.x*.006 - uBand.z*(4.5 - 9.*uBand.y);
+  p.y += 22.*exp(-z*z)*smoothstep(0.,.12,uBand.y);
   float aspect = sqrt(uRes.x/uRes.y*.5625);
   vec2 extents = vec2(836.*clamp(aspect,.74,1.11),470.*clamp(1./aspect,.94,1.13));
   gl_Position = vec4(p/extents,0.,1.);
