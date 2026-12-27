@@ -60,6 +60,7 @@ import { riptide } from '../scenes/riptide'
 import { roots } from '../scenes/roots'
 import { goldNodes } from '../scenes/goldNodes'
 import { discharge } from '../scenes/discharge'
+import { impactPress } from '../scenes/impactPress'
 import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
 import { pelagiaThree } from '../scenes/pelagiaThree'
@@ -129,6 +130,7 @@ catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
 catalog.set(goldNodes.id, goldNodes)
 catalog.set(discharge.id, discharge)
+catalog.set(impactPress.id, impactPress)
 catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)
 catalog.set(pelagiaThree.id, pelagiaThree)
