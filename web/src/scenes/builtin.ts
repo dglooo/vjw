@@ -2444,6 +2444,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/mercury', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:eclipse', name: 'ЗАТМЕНИЕ', star: false,
+    layers: [{ gen: { ref: 'native/eclipse', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:ink-plume', name: 'ТУШЬ', star: false,
     layers: [{ gen: { ref: 'native/ink-plume', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
