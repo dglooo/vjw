@@ -2356,6 +2356,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/roots', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:gold-nodes', name: 'УЗЛЫ', star: false,
+    layers: [{ gen: { ref: 'native/gold-nodes', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:bass-gills', name: 'ЖАБРЫ', star: false,
     layers: [{ gen: { ref: 'native/bass-gills', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
