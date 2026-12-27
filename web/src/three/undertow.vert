@@ -52,9 +52,13 @@ vec3 strand(float q) {
     vec2 radius = vec2(.411+.089*d, .21+d*(.068+.238*lip));
     radius = mix(radius, vec2(.287,.202)+vec2(.88,.72)*d,roll);
     radius += (.01+.027*fan)*sin(2.65*a+5.1*d-.84*flow);
+    radius += .046*roll*fan*sin(3.6*a-16.*d+.92*flow);
     radius += ripple*(1.-.59*q);
     vec2 p = center + radius*vec2(cos(arc),sin(arc));
     p.x += (1.-roll)*(1.25*d + fan*(.177*sin(comb)+.085*sin(2.4*a-12.*d+t)));
+    // The lip curls down over the hollow, but the ranks behind it stand up.
+    float tuft = smoothstep(.015,.21,bank)*(1.-smoothstep(.37,.86,bank));
+    p += (1.-roll)*lip*tuft*vec2(-.135*reach,.083-.15*reach);
     p.y += lip*(lift+.041*sin(17.*d+3.2*a-1.21*flow))*(1.-.71*roll);
     p.y += .024*fan*sin(3.7*a+10.*d+1.08*t);
     p.y += min(0.,a+1.57)*.113*(1.-roll);
@@ -74,7 +78,7 @@ void main() {
     bool lip = gl_InstanceID >= 10100;
     bank = gl_InstanceID < 7900 ? 1.17*(7900.-id)/6500. : (lip ? .48 : .145)*seed.y*seed.y;
     if (floorRow) bank = (id-12800.)/1600.;
-    angle = mix(lip ? .64 : -1.83, 1.88, seed.x);
+    angle = mix(lip ? .94 : -1.83, 1.88, seed.x);
     angle += .082*sin(2.7*angle-1.11*flow+3.*bank) + .044*cos(8.3*bank-1.9*t);
     float lane = 16.*bank+4.4*angle;
     // A hat walks the specular band along the tips without turning the field up.
@@ -95,11 +99,11 @@ void main() {
     float scatter = nearBlur*nearBlur;
     float crest = smoothstep(.5,1.58,angle);
     float rim = exp2(-10.*bank);
-    float light = .36 + .52*rim + crest*(.36+.28*rim);
-    float shine = .11 + .29*rim + .18*crest;
+    float light = .61 + .62*rim + crest*(.58+.24*rim);
+    float shine = .295 + .31*rim + .23*crest;
     if (floorRow) {
         light = .88;
-        shine = .117;
+        shine = .185;
     }
     if (gl_InstanceID < 1400) {
         light = .24;
@@ -107,7 +111,10 @@ void main() {
     }
     float fleck = fract(17.91*seed.z+31.*seed.w);
     light *= (.32+.85*fleck)*(.93+.24*glint);
-    shine *= (.4+.86*seed.w)*(.86+.24*sin(1.83*lane-2.*flow));
+    // A travelling reflection follows neighbouring strands. Leave dark cuts
+    // between bundles and give each shaft a different amount of polish.
+    float band = 63.*bank+2.1*angle-.78*flow+1.6*sin(13.*bank+.83*t);
+    shine *= (.17+1.34*seed.w)*(.91+.59*sin(band));
     vLight = vec4(light,shine,blur,float(pin));
     vec2 shift;
     if (pin) {
@@ -119,7 +126,7 @@ void main() {
         vec4 prev = lens*vec4(strand(q+.014),1.);
         vec2 dir = (p.xy/p.w-prev.xy/prev.w)*uRes;
         vec2 normal = vec2(-dir.y,dir.x)/max(.00001,length(dir));
-        float width = 1.22+.83*seed.z+.51*blur+17.*scatter;
+        float width = 1.61+1.04*seed.z+.51*blur+17.*scatter;
         shift = normal*vLocal.y*max(.88,width*uRes.y/1080.);
     }
     p.xy += 2.*shift*p.w/uRes;
