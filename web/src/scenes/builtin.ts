@@ -2288,6 +2288,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/underbridge', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:pistons', name: 'ПОРШНИ', star: false,
+    layers: [{ gen: { ref: 'native/pistons', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:phase-shift', name: 'СДВИГ ФАЗ', star: false,
     layers: [{ gen: { ref: 'native/phase-shift', bind: phaseShiftBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
