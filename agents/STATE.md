@@ -3,6 +3,7 @@
 > Owner / single writer: the lead (main session). Read HEAD at every session start; update after every sub-agent call, user decision and at session end. Rules: `CLAUDE.md` § 📌 STATE.md.
 
 ## HEAD
+- **2026-12-27 · Git handoff.** User requested a push of integrated master to origin/master. Fast-forward from ac79d4d2 through f4de468f plus this record. The web tree matches 59111b04 (lint, types, 2496 tests and build passed). Keep tags and the three untracked scenes/ exports local. Next at rehearsal verify a physical MIDI pad against D on the live DJ feed.
 - **2026-12-26 · COMPLETE — manual and automatic drops.** Local master 59111b04. D/В or learned pad holds the manual pose to the next press, even in silence. Ignore presses during automatic motion including return. A seek, input replacement or scene exit clears the pose. No detector or set rewrite.
 - **Evidence.** scratchpad/drop-ownership-26/RUN.md §§2–4. Chrome exercised 132 distinct stock entries in groups, 113 sustained and released, 19 discrete. Integrated ИЗНАНКА on Napes passed manual then detected and detected then manual with simulated MIDI. 2496/2496 tests, lint, typecheck and build passed. Vite bundle warnings. Eight clean merged coding worktrees retired. Harness remains in drop-probe-26.
 - **Next.** No pending code step. At the next hardware rehearsal check one learned physical pad against D on the live DJ feed. Camera and MIDI test inputs here were simulated. Local only, no push.
