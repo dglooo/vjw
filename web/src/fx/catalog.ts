@@ -85,6 +85,7 @@ import { toll } from '../scenes/toll'
 import { encounter } from '../scenes/encounter'
 import { coils } from '../scenes/coils'
 import { underbridge } from '../scenes/underbridge'
+import { phaseShift } from '../scenes/phaseShift'
 import { marsh } from '../scenes/marsh'
 import { falseFlat } from '../scenes/falseFlat'
 import { subMoth } from '../scenes/subMoth'
@@ -134,6 +135,7 @@ catalog.set(toll.id, toll)
 catalog.set(encounter.id, encounter)
 catalog.set(coils.id, coils)
 catalog.set(underbridge.id, underbridge)
+catalog.set(phaseShift.id, phaseShift)
 catalog.set(marsh.id, marsh)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
