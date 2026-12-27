@@ -12,6 +12,7 @@ import { irisCore } from '../scenes/irisCore'
 import { atletikaDj } from '../scenes/atletikaDj'
 import { negativeType } from '../scenes/negativeType'
 import { shroud } from '../scenes/shroud'
+import { prismFold } from '../scenes/prismFold'
 import { forestProfile } from '../scenes/forestProfile'
 import { farSide } from '../scenes/farSide'
 import { splitFlap } from '../scenes/splitFlap'
@@ -142,6 +143,7 @@ catalog.set(irisCore.id, irisCore)
 catalog.set(uppour.id, uppour)
 catalog.set(negativeType.id, negativeType)
 catalog.set(shroud.id, shroud)
+catalog.set(prismFold.id, prismFold)
 catalog.set(forestProfile.id, forestProfile)
 catalog.set(farSide.id, farSide)
 catalog.set(atletikaDj.id, atletikaDj)
