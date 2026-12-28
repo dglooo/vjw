@@ -4,7 +4,8 @@ export const stride = 12
 type Point = [number, number, number]
 
 export function dischargeTree() {
-  const data: number[] = []
+  const data: number[] = [], fringe: number[] = []
+  let striking = false
   let seed = 92423
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const signed = () => 2 * rand() - 1
@@ -29,16 +30,17 @@ export function dischargeTree() {
     for (let i = 1; i < knots.length; i++) {
       const a = knots[i - 1], b = knots[i]
       const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-      const n = 2 ** Math.round(Math.log2(1 + len * 508))
+      const n = 2 ** Math.round(Math.log2(1 + len * (striking ? 218 : 508)))
       fracture(a, b, n, len * (leader ? .103 : tier ? .186 : .138))
     }
 
     const n = points.length - 1
-    const bud = tier === 3 ? 1 + 6 * rand() : 0
+    const bud = tier === (striking ? 2 : 3) ? 1 + 6 * rand() : 0
+    const target = tier === 3 ? fringe : data
     let weight = charge
     for (let i = 1; i <= n; i++) {
       const next = charge * (1 - (leader ? .055 : tier ? .84 : .62) * i / n) * (1 + .055 * signed())
-      data.push(...points[i - 1], weight, ...points[i], next, ...root, bud)
+      target.push(...points[i - 1], weight, ...points[i], next, ...root, bud)
       weight = next
     }
     if (bud) return
@@ -91,5 +93,30 @@ export function dischargeTree() {
   branch([right[4], [.277,-.059,.027], [.373,-.004,.08], [.417,.07,.135]], .408)
   branch([right[8], [.726,-.236,.09], [.682,-.168,.1], [.768,-.098,-.008], [.958,.014,-.078]], .529)
   branch([right[7], [.526,-.37,.056], [.371,-.41,.061], [.241,-.542,.036]], .445)
-  return new Float32Array(data)
+
+  // At full power trade the finest filaments for a second, much deeper
+  // tree. The two forward channels pass in front of the long side strikes.
+  const leaders = data.length / stride
+  striking = true
+  const east: Point = [.236,.084,.095], rise: Point = [.485,.243,.164]
+  const west: Point = [-.211,-.048,-.112], dive: Point = [-.498,-.202,-.051]
+  branch([contact, [.067,.052,.01], [.157,.038,.04], east, [.338,.197,.086], rise,
+    [.591,.222,.14], [.698,.348,.126], [.918,.343,.069], [1.154,.51,.087]], 1.03)
+  branch([east, [.255,.21,-.106], [.372,.276,-.181], [.319,.431,-.127], [.475,.703,-.196]], .897)
+  branch([rise, [.524,.1,.089], [.673,.117,.07], [.806,-.032,-.044], [1.188,.008,.128]], .878)
+  branch([east, [.377,-.007,.204], [.486,.031,.253], [.678,-.144,.381]], .747)
+  branch([contact, [-.099,-.087,-.037], west, [-.339,-.18,-.138], dive,
+    [-.653,-.316,-.123], [-.834,-.285,.023], [-1.238,-.392,.073]], -1.018)
+  branch([west, [-.224,-.227,.084], [-.38,-.283,.119], [-.438,-.411,.254], [-.689,-.692,.17]], -.917)
+  branch([dive, [-.561,-.068,.08], [-.698,-.047,.18], [-.767,.077,.177], [-1.174,.051,.048]], -.872)
+  branch([dive, [-.566,-.34,-.191], [-.837,-.464,-.177], [-.905,-.684,-.143]], -.769)
+  branch([contact, [-.044,.079,.104], [-.024,.172,.261], [.039,.193,.41],
+    [.107,.321,.55], [.081,.553,.609]], -.945)
+  branch([contact, [.047,-.108,.156], [-.056,-.172,.302], [-.031,-.248,.461],
+    [.119,-.308,.532], [.201,-.615,.581]], .914)
+  const storm = data.length / stride
+  const tree = new Float32Array(data.length + fringe.length)
+  tree.set(data)
+  tree.set(fringe, data.length)
+  return { tree, leaders, storm }
 }

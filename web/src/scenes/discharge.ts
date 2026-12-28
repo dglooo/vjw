@@ -2,8 +2,9 @@
 import { fullscreenProgram, gl as stageGl } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
+import { dischargeMotion } from './dischargeMotion'
 import { frameMusic, weakHold } from './musicTail'
-import { tensionBind, tensionMotion } from './tensionMotion'
+import { tensionBind } from './tensionMotion'
 import lens from './discharge.frag?raw'
 
 type Stage = typeof import('../three/discharge').dischargeStage
@@ -34,7 +35,7 @@ export const discharge: NativeDef = {
   },
   create(gl, size) {
     void load()
-    const motion = tensionMotion(), finish = fullscreenProgram(lens)
+    const motion = dischargeMotion(), finish = fullscreenProgram(lens)
     let rig: ReturnType<Stage> | undefined
     return {
       hidden: () => !stage,
@@ -50,7 +51,7 @@ export const discharge: NativeDef = {
         try {
           gl.bindVertexArray(null)
           gl.activeTexture(gl.TEXTURE0)
-          finish({ uRes: [f.width, f.height], uImage })
+          finish({ uRes: [f.width, f.height], uImage, uImpact: pose.impact })
         } finally {
           restore(gl, keep)
         }
