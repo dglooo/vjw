@@ -102,6 +102,49 @@ export const GROUPS = {
 export type Group = 'all' | keyof typeof GROUPS
 const GROUP = 'vjw.group'
 
+/** Browser-only. An absent list stays selected and empty until the operator chooses another source. */
+const ROTATION = 'vjw.rotation.v1'
+export interface Rotation {
+  readonly source: 'all' | 'favourite' | `group:${keyof typeof GROUPS}` | `list:${string}`
+  readonly order: 'ordered' | 'shuffle'
+  readonly privateIds: readonly SceneId[]
+  readonly lists: readonly { readonly id: string; readonly name: string; readonly ids: readonly SceneId[] }[]
+}
+const defaultRotation = (view: View = 'all'): Rotation => ({
+  source: view === 'favourite' ? view : 'all', order: 'ordered', privateIds: [], lists: [],
+})
+
+function rotationOf(x: unknown): Rotation {
+  const validId = (id: unknown): id is string => typeof id === 'string' && !!id.trim()
+  const unique = (a: unknown) => {
+    if (!Array.isArray(a) || !a.every(validId)) throw Error('Проверьте идентификаторы сцен.')
+    return [...new Set(a)]
+  }
+  const source = (s: unknown): s is Rotation['source'] =>
+    s === 'all' || s === 'favourite' || (typeof s === 'string' && (
+      (s.startsWith('group:') && Object.hasOwn(GROUPS, s.slice(6))) || (s.startsWith('list:') && validId(s.slice(5)))
+    ))
+  if (!rec(x) || !source(x.source) || (x.order !== 'ordered' && x.order !== 'shuffle') || !Array.isArray(x.lists))
+    throw Error('Проверьте настройки ротации.')
+  const keys = new Set<string>(), names = new Set<string>()
+  const lists = x.lists.map((list) => {
+    if (!rec(list) || !validId(list.id) || keys.has(list.id)) throw Error('Проверьте идентификаторы списков.')
+    if (!validId(list.name)) throw Error('Введите название списка.')
+    const name = list.name.trim()
+    if (names.has(name.toLowerCase())) throw Error('Список с таким названием уже есть.')
+    keys.add(list.id)
+    names.add(name.toLowerCase())
+    return { id: list.id, name, ids: unique(list.ids) }
+  })
+  return { source: x.source, order: x.order, privateIds: unique(x.privateIds), lists }
+}
+
+/** Saving a star or a title republishes a saved scene without changing the active render. */
+export function sameRender(a: SceneDoc, b: SceneDoc) {
+  return a === b || (a.id === b.id && a.genre === b.genre &&
+    JSON.stringify(a.layers) === JSON.stringify(b.layers) && JSON.stringify(a.post) === JSON.stringify(b.post))
+}
+
 const LEGACY_FX = new Set(['isf/Mirror', 'isf/Kaleidoscope', 'own/feedback-zoom'])
 /** The refs deleted with the user's trash built-ins (2026-11-21): a stored user scene on one is left out at load. */
 const GONE = new Set(['own/fractal', 'own/liquid-chrome', 'own/sdf-shapes', 'own/tunnel-mesh', 'own/wave-landscape', 'isf/Worley Cells', 'milk/flexi-martin-geiss-painterly-rogue-wave-strike-color-emboss-mix'])
@@ -275,6 +318,28 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   let view = (typeof v === 'string' && Object.hasOwn(MARKS, v) ? v : 'all') as View
   const g = stored(GROUP)
   let group = (typeof g === 'string' && Object.hasOwn(GROUPS, g) ? g : 'all') as Group
+  let rotation = defaultRotation()
+  let rotationError: string | null = null
+  function readRotation() {
+    try {
+      const raw = kv.getItem(ROTATION)
+      const next = raw === null ? defaultRotation(view) : rotationOf(JSON.parse(raw))
+      // Migrate once. Browsing Favourites later must never change the live source on reload.
+      if (raw === null) kv.setItem(ROTATION, JSON.stringify(next))
+      rotation = next
+      rotationError = null
+    } catch (e) {
+      rotationError = `Не удалось загрузить ротацию. ${reason(e)}`
+    }
+  }
+  function writeRotation(next: Rotation) {
+    const error = persist(ROTATION, next)
+    if (error) return error
+    rotation = next
+    rotationError = null
+    notify()
+    return null
+  }
   // The built-ins with their stars: our own shallow copies, so a star changes in place.
   const builtin = new Map<SceneId, SceneDoc>(BUILTIN.map((b) => [b.id, { ...b }]))
   /** Each built-in's star: the user's, else the build's default, else its own. */
@@ -288,13 +353,29 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   const all = () => [...user.values()].sort(byCreated)
   const get = (id: SceneId): SceneDoc | undefined => user.get(id) ?? builtin.get(id)
   /** The scenes view `w` lists of group `g`, built-in and user alike, in the list's order. */
-  function listed(w: View = view, g: Group = group) {
+  function listed(w: View = view, g: Group = group, visible?: (id: SceneId) => boolean) {
     const { trash } = marks
     const shows = (d: SceneDoc) => (w === 'trash' ? trash.has(d.id) : !trash.has(d.id) && (w === 'all' || marks[w].has(d.id)))
-    return [...builtin.values(), ...user.values()].filter((d) => shows(d) && (g === 'all' || GROUPS[g](d))).sort(byName)
+    return [...builtin.values(), ...user.values()].filter((d) =>
+      (!visible || visible(d.id)) && shows(d) && (g === 'all' || GROUPS[g](d))).sort(byName)
   }
   // Runtime exclusion survives mark edits, the Rework view and the last-resort playlist.
   const quarantine = new Set<SceneId>()
+  const isPublic = (id: SceneId) => ready() && !rotationError && !!get(id) && !rotation.privateIds.includes(id)
+  const publicListed = (w: View = view, g: Group = group) => listed(w, g, isPublic)
+  // Explicit tile takes may open offline camera scenes for editing. Only automatic choices require hardware.
+  const canTake = (id: SceneId) => isPublic(id) && !quarantine.has(id)
+  const available = (d: SceneDoc, camLive: boolean, ptsOn: boolean) =>
+    (camLive || !needsCamera(d)) && ((camLive && ptsOn) || !needsPoints(d))
+  const opened = (p: SceneId[]) => (p.includes(OPENER) ? [OPENER, ...p.filter((id) => id !== OPENER)] : p)
+  function pool(camLive: boolean, ptsOn: boolean): SceneId[] {
+    const { source, lists } = rotation
+    const playable = (id: SceneId) => canTake(id) && !marks.trash.has(id) && !marks.rework.has(id) && available(get(id)!, camLive, ptsOn)
+    if (source.startsWith('list:')) return lists.find(l => l.id === source.slice(5))?.ids.filter(playable) ?? []
+    const g = source.startsWith('group:') ? source.slice(6) as Group : 'all'
+    const scenes = publicListed(source === 'favourite' ? 'favourite' : 'all', g)
+    return opened(scenes.filter(d => (source !== 'all' || d.star) && playable(d.id)).map(d => d.id))
+  }
   /** The autopilot's and ←/→'s order: the list of the view and the group (user 2026-11-19, 2026-11-20) less the scenes
    *  out of rotation. View All: in every group the starred scenes (a built-in starred off, the heavy and utility ones,
    *  stays out), in one group all its scenes; a mark's view: its scenes, starred or not; the trash's: All's. A scene
@@ -306,12 +387,11 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
    *  one remains (stage S: a suspect of a GPU loss stays out), else marked or not, as the director needs a non-empty
    *  playlist (plan S2.1). The OPENER, when in it, stands first (the show starts on it, → goes on by name). */
   function playlist(camLive = true, ptsOn = true): SceneId[] {
-    const on = (d: SceneDoc) => !quarantine.has(d.id) && (camLive || !needsCamera(d)) && ((camLive && ptsOn) || !needsPoints(d))
+    const on = (d: SceneDoc) => !quarantine.has(d.id) && available(d, camLive, ptsOn)
     const rotation = (w: View, g: Group) =>
       listed(w, g)
         .filter((d) => on(d) && (w === 'rework' || !marks.rework.has(d.id)) && (w === 'all' ? g !== 'all' || d.star : w !== 'trash'))
         .map((d) => d.id)
-    const opened = (p: SceneId[]) => (p.includes(OPENER) ? [OPENER, ...p.filter((id) => id !== OPENER)] : p)
     for (const [w, g] of [[view, group], ['all', group], ['all', 'all']] as const) {
       const p = rotation(w, g)
       if (p.length) return opened(p)
@@ -404,6 +484,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
         if (loadError !== null) throw Error(loadError)
         reloadMidi?.()
         status = 'ready'
+        readRotation()
         if (f === null || (rec(f) && !rec(f.stars))) save()
       } catch (e) {
         status = 'failed'
@@ -545,6 +626,23 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       notify()
       return null
     },
+    rotation: () => rotation,
+    rotationError: () => rotationError,
+    setRotation(next: Rotation) {
+      if (rotationError) return rotationError
+      let checked: Rotation
+      try { checked = rotationOf(next) } catch (e) { return reason(e) }
+      return writeRotation(checked)
+    },
+    retryRotation() {
+      if (!ready()) return loadError ?? 'Библиотека загружается.'
+      readRotation()
+      notify()
+      return rotationError
+    },
+    /** Only after the operator confirms that all lists and exclusions will be lost. */
+    resetRotation: () => writeRotation(defaultRotation()),
+    isPublic, publicListed, canTake, pool,
     /** The list's view, kept over a reload; the playlist follows it. */
     view: () => view,
     setView(w: View) {

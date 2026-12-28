@@ -6,7 +6,7 @@ import { docs, MUSIC_TIME, newShader, toyCode } from './edit'
 import { catalog } from './fx/catalog'
 import { DRAW_REF, readsPoints, splitToy } from './fx/toy'
 import { finish } from './gl/finish'
-import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, type Db, type Disk } from './library'
+import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints, OPENER, sameRender, type Db, type Disk } from './library'
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
 import { posterLines } from './scenes/negativeLettering'
@@ -294,6 +294,170 @@ test('stars: the starred scenes, built-in and user alike, in the list order; bui
   expect((await loaded(b)).playlist()).toEqual(inOrder(again, [...STARRED, 'u-early']))
   again.setStar('nope', true) // unknown: nothing
   expect(again.playlist()).toEqual(inOrder(again, [...STARRED, 'u-early']))
+})
+
+const ROTATION = 'vjw.rotation.v1'
+
+test('ROT T1/T11 privacy follows exact IDs through every source, reload and replacement without touching the mirror', async () => {
+  const ids = ['u', 'builtin:tunnel']
+  const set = { name: 'Show', cues: ids.map(scene => ({ scene, bars: 4 })) }
+  const disk = { text: JSON.stringify({ favourite: ids, stars: {}, sets: [set], midi: ['pad'] }) }
+  const b = browser(disk)
+  b.rows.set('u', scene('u', { star: true }))
+  b.rows.set('twin', scene('twin', { star: true }))
+  const lib = await loaded(b)
+  const before = disk.text
+  const lists = [{ id: 'custom', name: '  Show  ', ids: ['absent', ...ids, OPENER, 'u'] }]
+  expect(lib.setRotation({ ...lib.rotation(), lists, privateIds: [...ids, 'absent', 'u'] })).toBeNull()
+  expect(lib.rotation()).toMatchObject({
+    source: 'all', privateIds: [...ids, 'absent'], lists: [{ id: 'custom', name: 'Show', ids: ['absent', ...ids, OPENER] }],
+  })
+  expect(lib.publicListed('all', 'mine').map(d => d.id)).toEqual(['twin'])
+  expect(lib.publicListed('favourite', 'all')).toEqual([])
+  for (const source of ['all', 'favourite', 'group:ours', 'list:custom'] as const) {
+    expect(lib.setRotation({ ...lib.rotation(), source, order: 'shuffle' })).toBeNull()
+    for (const id of ids) {
+      expect(lib.pool(true, true)).not.toContain(id)
+      expect(lib.canTake(id)).toBe(false)
+      expect(lib.get(id)?.star).toBe(true)
+    }
+  }
+  const again = await loaded(b)
+  expect(again.rotation()).toEqual(lib.rotation())
+  expect(again.sets()).toEqual([set])
+  expect(again.midi()).toEqual(['pad'])
+  expect(again.marks().favourite).toEqual(new Set(ids))
+  await again.put(scene('u', { name: 'Replacement' }))
+  await again.put(scene('absent'))
+  expect(again.pool(true, true)).toEqual([OPENER])
+  expect(again.setRotation({ ...again.rotation(), privateIds: [] })).toBeNull()
+  expect(again.pool(true, true)).toEqual(['absent', ...ids, OPENER])
+  expect(disk.text).toBe(before)
+})
+
+test('ROT T1 legacy favourite migrates once, filters only browse, explicit group includes unstarred scenes', async () => {
+  const b = browser()
+  b.kv.set('vjw.view', '"favourite"')
+  b.kv.set('vjw.group', '"milk"')
+  b.rows.set('u', scene('u'))
+  const lib = await loaded(b)
+  expect(lib.rotation()).toMatchObject({ source: 'favourite', order: 'ordered' })
+  expect(lib.pool(true, true)).toEqual([])
+  lib.setView('all')
+  lib.setGroup('mine')
+  expect((await loaded(b)).pool(true, true)).toEqual([])
+  lib.mark('favourite', 'u', true)
+  lib.mark('favourite', OPENER, true)
+  expect(lib.pool(true, true)).toEqual([OPENER, 'u'])
+  lib.setRotation({ ...lib.rotation(), source: 'all' })
+  expect(lib.pool(true, true)).toEqual(STARRED)
+  lib.setRotation({ ...lib.rotation(), source: 'group:mine' })
+  lib.setGroup('all')
+  expect(lib.pool(true, true)).toEqual(['u'])
+  await lib.del('u')
+  expect(lib.pool(true, true)).toEqual([])
+})
+
+test('ROT T4 named order has no fallback through unavailable, marked, missing or deleted entries', async () => {
+  const b = browser()
+  const lib = await loaded(b)
+  const camera = 'builtin:dj-inside', points = 'builtin:the-choir'
+  const ids = ['u', camera, points, 'missing', 'builtin:tunnel', 'builtin:spectrum', OPENER]
+  await lib.put(scene('u'))
+  lib.mark('trash', 'builtin:tunnel', true)
+  lib.mark('rework', 'builtin:spectrum', true)
+  lib.quarantine.add(OPENER)
+  lib.setRotation({ ...lib.rotation(), source: 'list:x', lists: [{ id: 'x', name: 'X', ids }] })
+  expect(lib.pool(true, true)).toEqual(['u', camera, points])
+  expect(lib.pool(true, false)).toEqual(['u', camera])
+  expect(lib.pool(false, true)).toEqual(['u'])
+  expect(lib.canTake(camera)).toBe(true)
+  expect(lib.canTake(OPENER)).toBe(false)
+  expect(lib.canTake('missing')).toBe(false)
+  await lib.del('u')
+  expect(lib.pool(false, false)).toEqual([])
+  expect(lib.rotation().lists[0].ids).toEqual(ids)
+  expect(lib.setRotation({ ...lib.rotation(), lists: [] })).toBeNull()
+  const again = await loaded(b)
+  expect(again.rotation().source).toBe('list:x')
+  expect(again.pool(true, true)).toEqual([])
+})
+
+test('ROT T8 a saved star or title changes metadata only, changed render content invalidates the shot', async () => {
+  const lib = await loaded()
+  await lib.put(scene('u'))
+  const first = lib.get('u')!
+  const saved = changed(lib)
+  lib.setStar('u', true)
+  await saved
+  expect(lib.get('u')).not.toBe(first)
+  expect(sameRender(first, lib.get('u')!)).toBe(true)
+  expect(lib.pool(true, true)).toContain('u')
+  await lib.put(scene('u', { name: 'Changed title' }))
+  expect(sameRender(first, lib.get('u')!)).toBe(true)
+  await lib.put(scene('u', { layers: [{ ...first.layers[0], opacity: 0.4 }] }))
+  expect(sameRender(first, lib.get('u')!)).toBe(false)
+})
+
+test('ROT T11 malformed and unreadable data blocks public reads until successful retry or explicit reset', async () => {
+  const b = browser()
+  const lib = b.open()
+  expect(lib.canTake(OPENER)).toBe(false)
+  expect(lib.publicListed()).toEqual([])
+  expect(lib.pool(true, true)).toEqual([])
+  expect(lib.resetRotation()).toBeTruthy()
+  const settings = { ...lib.rotation(), privateIds: [OPENER] }
+  b.kv.set(ROTATION, JSON.stringify(settings))
+  const get = b.kv.get.bind(b.kv)
+  const read = vi.spyOn(b.kv, 'get').mockImplementation(k => {
+    if (k === ROTATION) throw Error('storage')
+    return get(k)
+  })
+  await lib.load()
+  expect(lib.ready()).toBe(true)
+  expect(lib.rotationError()).toMatch(/storage/)
+  expect(lib.publicListed()).toEqual([])
+  read.mockRestore()
+  expect(lib.retryRotation()).toBeNull()
+  expect(lib.canTake(OPENER)).toBe(false)
+  const previous = lib.rotation()
+  for (const raw of ['{', 'null', '{}', JSON.stringify({ ...settings, privateIds: [1] }),
+    JSON.stringify({ ...settings, source: 'group:constructor' }), JSON.stringify({ ...settings, order: 'random' })]) {
+    b.kv.set(ROTATION, raw)
+    expect(lib.retryRotation()).toBeTruthy()
+    expect(lib.rotation()).toBe(previous)
+    expect(lib.setRotation(settings)).toBeTruthy()
+    expect(lib.pool(true, true)).toEqual([])
+    expect(b.kv.get(ROTATION)).toBe(raw)
+  }
+  expect(lib.resetRotation()).toBeNull()
+  expect(lib.rotationError()).toBeNull()
+  expect((await loaded(b)).pool(true, true)).toEqual(STARRED)
+})
+
+test('ROT T11 failed writes and invalid list edits never publish, all-private stays empty on cold start', async () => {
+  const b = browser()
+  const lib = await loaded(b)
+  const list = { id: 'show', name: 'Main', ids: [OPENER] }
+  const privateIds = BUILTIN.map(d => d.id)
+  expect(lib.setRotation({ ...lib.rotation(), privateIds, lists: [list] })).toBeNull()
+  const again = await loaded(b)
+  const prior = again.rotation()
+  const raw = b.kv.get(ROTATION)
+  const notify = vi.fn()
+  again.onChange(notify)
+  expect(again.pool(true, true)).toEqual([])
+  expect(again.publicListed()).toEqual([])
+  for (const [id, name] of [['show', 'Other'], ['x', ' mAIN '], ['y', ' '], ['', 'Other']]) {
+    expect(again.setRotation({ ...prior, lists: [list, { id, name, ids: [] }] })).toBeTruthy()
+  }
+  vi.spyOn(b.kv, 'set').mockImplementation(() => { throw Error('quota') })
+  expect(again.setRotation({ ...prior, source: 'favourite', lists: [], privateIds: [] })).toMatch(/quota/)
+  expect(again.resetRotation()).toMatch(/quota/)
+  expect(again.rotation()).toBe(prior)
+  expect(again.rotationError()).toBeNull()
+  expect(b.kv.get(ROTATION)).toBe(raw)
+  expect(notify).not.toHaveBeenCalled()
 })
 
 test('nothing starred: the playlist falls back to the built-ins starred by default, never empty', async () => {
@@ -1055,6 +1219,9 @@ test('ST-T8 first run opens, failed sources stay closed even on later changes', 
     await lib.load()
     expect(lib.status()).toBe('failed')
     expect(lib.loadError()).toBeTruthy()
+    expect(lib.publicListed()).toEqual([])
+    expect(lib.pool(true, true)).toEqual([])
+    expect(lib.canTake(OPENER)).toBe(false)
     expect(lib.setMidi([])).toBeTruthy()
     expect(lib.setSets([])).toBeTruthy()
     lib.mark('trash', 'u', true)
