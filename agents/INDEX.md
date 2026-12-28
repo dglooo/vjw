@@ -2,6 +2,14 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `agents/tester/test_report_scene_rotation.md` — Independent T1–T12 review of ordered and shuffled navigation, private scenes, personal Sets and Russian controls, 2026-12-28.
+- `agents/planner/plan_scene_rotation.md` — Two checkpoints covering source preferences, safe traversal, catalog guards and operator controls, 2026-12-28.
+- `agents/test-architect/tests_scene_rotation.md` — T1–12 for source identity, manual and automatic changes, Studio and recovery, 2026-12-28.
+- `agents/architecture-skeptic/challenge_scene_rotation.md` — Review of A, no blocking findings, Builder, star writes, queued next and group continuity, 2026-12-28.
+- `agents/system-designer/design_scene_rotation.md` — Public lists, exact-ID exclusions and Director traversal variants A and B, 2026-12-28.
+- `scratchpad/rotation28/RUN.md` — Lead test and isolated Chrome records for catalogue, rotation and shuffle, 2026-12-28.
+- `agents/research/research_donor_scene_rotation.md` — Library, director, app startup, public cut paths and deliberate Set routes at 7faecfd3, 2026-12-28.
+- `thoughts/spec_scene_rotation.md` — Scene exclusion, named rotation, shuffle and private Set access criteria, 2026-12-28.
 - `docs/SMC-PAD-Hardware.json` — Start here for the artist's M-VAVE SMC-PAD USB control IDs. Reuse the measured map before requesting presses, 2026-12-28.
 - `agents/research/_adhoc/smc_pad_gaps_2026-12-28.md` — MIDI Learn omissions, true CUE and downbeat, Studio scope and knob coverage on the SMC-PAD · 64 Set, 2026-12-28.
 - `docs/SMC-PAD-Map-RU.pdf` — Current USB map and live controls in Russian. Includes two pad layers, both knob banks, transport, the 64-slot launch procedure and scene 17 example, 2026-12-28.
