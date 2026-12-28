@@ -2,6 +2,9 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `docs/Studio.md` § M-VAVE SMC-PAD · 64 — Russian Windows setup, automatic MIDI routing and the calibrated pad, bank, transport and knob assignments.
+- `scratchpad/smc-connect28/RUN.md` — Lead MIDI tests, clean-install and Chrome replay receipts, 2026-12-28.
+- `agents/planner/plan_smc_connect28.md` — Automatic SMC-PAD USB assignments on a clean checkout, previous mappings, MIDI permission, reconnect and 64-cue Set, 2026-12-28.
 - `agents/tester/test_report_scene_rotation.md` — Independent T1–T12 review of ordered and shuffled navigation, private scenes, personal Sets and Russian controls, 2026-12-28.
 - `agents/planner/plan_scene_rotation.md` — Two checkpoints covering source preferences, safe traversal, catalog guards and operator controls, 2026-12-28.
 - `agents/test-architect/tests_scene_rotation.md` — T1–12 for source identity, manual and automatic changes, Studio and recovery, 2026-12-28.
