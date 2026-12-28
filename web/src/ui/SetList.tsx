@@ -80,7 +80,8 @@ export function SetMenu() {
   const on = playing?.authoredIndex ?? -1
   const first = open ? set?.cues.find((c) => available(c.scene)) : undefined
   const analyser = useSyncExternalStore(settings.onChange, () => settings.get().analyser)
-  const starterNode = open && available(SLIT_LOOP_SCENE) ? presetsFor(SLIT_LOOP_SCENE) : undefined
+  const canStartExample = useSyncExternalStore(library.onChange, () => library.canTake(SLIT_LOOP_SCENE))
+  const starterNode = open && canStartExample ? presetsFor(SLIT_LOOP_SCENE) : undefined
   const starter = open && slitLoop(sets, starterNode?.ref, starterNode?.list.map((p) => p.name) ?? [])
   const eyes = open && eyesStarter(sets, starterNode?.ref, starterNode?.list.map((p) => p.name) ?? [])
   const lock = snap.panel ? { label: 'Закрыть эффекты', action: () => setPanel(false), reason: 'открыта панель эффектов' }
@@ -307,13 +308,13 @@ export function SetMenu() {
           <button disabled={!hydrated} onClick={create}>Новый сет</button>
           {set && !naming && <button onClick={() => setNaming(true)}>Переименовать</button>}
           {set && !naming && <button data-confirm={sure || undefined} onClick={() => (sure ? remove() : setSure(true))}>{sure ? 'Да, удалить сет' : 'Удалить сет'}</button>}
-          <button className="set-start" disabled={!hydrated || !eyes} title="Создать редактируемый сет: хэты → бочка" onClick={() => {
-            if (eyes && write([...sets, eyes])) choose(sets.length)
+          {canStartExample && <><button className="set-start" disabled={!hydrated || !eyes} title="Создать редактируемый сет: хэты → бочка" onClick={() => {
+            if (eyes && library.canTake(SLIT_LOOP_SCENE) && write([...sets, eyes])) choose(sets.length)
           }}>Добавить «Глаза · 32 такта»</button>
           <button disabled={!hydrated || !starter} title={starter ? 'Создать редактируемую копию сета' : 'Нужна сцена SLIT VISION II с пресетами Clean Drop, Original и Phaser'} onClick={() => {
-            if (!starter) return
+            if (!starter || !library.canTake(SLIT_LOOP_SCENE)) return
             if (write([...sets, starter])) choose(sets.length)
-          }}>Добавить цикл SLIT VISION II</button>
+          }}>Добавить цикл SLIT VISION II</button></>}
         </div>
         {set && (
           <>

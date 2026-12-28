@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { director } from '../app'
 import { cam } from '../camera/camera'
 import { library, type Group, type Mark, type View } from '../library'
-import { BUILTIN } from '../scenes/builtin'
 import { store } from '../store'
 import { H, tiles, visible, W } from './tiles'
 
@@ -56,8 +55,7 @@ export function Still({ id, observe = true }: { id: string; observe?: boolean })
 export function Library() {
   useSyncExternalStore(library.onChange, () => rev)
   const playing = useSyncExternalStore(store.subscribe, () => store.getSnapshot().edited)
-  const every = [...BUILTIN.map((b) => library.get(b.id)!), ...library.all()]
-  useEffect(() => tiles.want(every.map((d) => ({ id: d.id, scene: d })))) // every scene bakes, the listed or not
+  useEffect(() => tiles.want(library.publicScenes().map((d) => ({ id: d.id, scene: d }))))
   useEffect(() => () => {
     clearTimeout(wait)
     tiles.pause()
@@ -66,7 +64,7 @@ export function Library() {
   const view = library.view()
   const marks = library.marks()
   const t = text.trim().toLowerCase()
-  const shown = library.listed(view).filter((d) => d.name.toLowerCase().includes(t))
+  const shown = library.publicListed(view).filter((d) => d.name.toLowerCase().includes(t))
   const rotation = new Set(library.pool(cam.live, store.getSnapshot().camPoints))
   return (
     <aside className="library" aria-label="Библиотека сцен">
@@ -109,8 +107,7 @@ export function Library() {
             }}
           >
             <button className="pick" title={rotation.has(d.id) ? d.name : `${d.name} · вне автопилота`} onClick={() => {
-                tiles.hover(d.id)
-                director.cut(d.id)
+                if (director.cut(d.id)) tiles.hover(d.id)
               }}
             >
               <Still id={d.id} />

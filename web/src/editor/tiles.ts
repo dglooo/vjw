@@ -213,7 +213,16 @@ export const tiles = {
     }
   },
   /** A tile's still, rows bottom-up; undefined until its first bake lands. */
-  get: (id: string) => cache.get(id),
+  get: (id: string): ImageData | undefined => tiles.allow(id) ? cache.get(id) : undefined,
+  /** A hidden scene may already be baking or hovered, even after its button unmounts. */
+  prune() {
+    if (hot && !tiles.allow(hot.id)) tiles.hover(null)
+    for (const j of queue.filter(job => !tiles.allow(job.id))) {
+      j.live?.dispose()
+      queue.splice(queue.indexOf(j), 1)
+      docs.delete(j.id)
+    }
+  },
   /** C16 in the editor (backlog L69): the scene whose tile instance lives, the hovered one's first, else the started
    *  bake's, for app.ts's loss handler (restorePlan never marks a built-in).
    *  ponytail: one name, so a hovered built-in hides a baking user scene; name both if a loss there ever goes unmarked. */

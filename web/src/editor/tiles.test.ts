@@ -210,6 +210,34 @@ test('T6 excluded previews cannot queue, re-bake or start on hover', async () =>
   } finally { tiles.allow = allow }
 })
 
+test('ROT T1/T10 hiding a scene drops queued and hovered work, including stale Studio selections', async () => {
+  const id = 'builtin:slit-vision-ii'
+  const doc = { ...scene('native/slow'), id }
+  const allow = tiles.allow
+  try {
+    tiles.want([{ id, scene: doc }])
+    tiles.hover(id)
+    await flush()
+    run(1)
+    expect(tiles.flight()).toBe(id)
+    const count = vi.mocked(tile).mock.calls.length
+    tiles.allow = candidate => candidate !== id
+    tiles.prune()
+    expect(tiles.flight()).toBeUndefined()
+    tiles.hover(id)
+    run(1)
+    const lookup = vi.fn(() => doc)
+    tiles.studio(lookup)
+    tiles.selected = id
+    run(1)
+    expect(lookup).not.toHaveBeenCalled()
+    expect(vi.mocked(tile).mock.calls).toHaveLength(count)
+  } finally {
+    tiles.studio(null)
+    tiles.allow = allow
+  }
+})
+
 test('Studio T15 disposes started and hovered MilkDrop jobs and leaves them for the editor', async () => {
   const milk = (id: string) => ({ ...scene('milk/one', 'native/slow'), id })
   const docs = [milk('milk-a'), milk('milk-b')]

@@ -4,7 +4,6 @@ import type { SceneId } from '../doc'
 import { fitStage } from '../gl/engine'
 import { live, panel } from '../gl/live'
 import { download, library } from '../library'
-import { BUILTIN } from '../scenes/builtin'
 import { safeName } from '../shaderfile'
 import { store } from '../store'
 import { Gpu, LibraryIo, SceneHead, type Say } from '../ui/Panel'
@@ -26,8 +25,9 @@ library.onChange(() => libRev++)
  *  (S1.2). */
 function Head({ id, say }: { id: SceneId; say: Say }) {
   useSyncExternalStore(library.onChange, () => libRev)
-  const scenes = [...BUILTIN.map((b) => library.get(b.id)!), ...library.all()]
-  if (!library.get(id)) scenes.push(live(id).doc) // New's draft, until it is saved
+  const scenes = library.publicScenes()
+  if (!library.get(id) && library.canTake(id)) scenes.push(live(id).doc) // New's draft, until it is saved
+  const current = scenes.some(d => d.id === id)
   async function exportScene(bundle: boolean) {
     const action = bundle ? 'Экспорт сцены с моделями' : 'Экспорт сцены'
     try {
@@ -46,7 +46,8 @@ function Head({ id, say }: { id: SceneId; say: Say }) {
         <button title="Создать сцену со слоем Spectrum" onClick={() => director.cut(panel.newScene())}>
           Новая сцена
         </button>
-        <select aria-label="Открыть сцену" value={id} onChange={(e) => director.cut(e.target.value)}>
+        <select aria-label="Открыть сцену" value={current ? id : ''} onChange={(e) => director.cut(e.target.value)}>
+          {!current && <option value="" disabled>Открыть сцену</option>}
           {scenes.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}

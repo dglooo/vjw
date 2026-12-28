@@ -12,7 +12,7 @@ import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
 import { posterLines } from './scenes/negativeLettering'
-import { type Composition } from './composition'
+import { builderDraft, openScore, SLIT_LOOP_SCENE, type Composition } from './composition'
 import { compositionCue, type Cue, duplicateCue, importSets, setFile } from './setlist'
 import { chainState, frame, type LookValues } from './vs3/chain'
 import type { Signal } from './vs3/host'
@@ -299,6 +299,31 @@ test('stars: the starred scenes, built-in and user alike, in the list order; bui
 })
 
 const ROTATION = 'vjw.rotation.v1'
+
+test('ROT T1/T2/T9/T10 hidden Builder example never seeds a fresh or reset picker but authored drafts survive', async () => {
+  const lib = await loaded()
+  const demo = builderDraft(lib.canTake)
+  expect(demo.value.scene).toBe(SLIT_LOOP_SCENE)
+  const saved = { ...demo.value, id: 'saved' }
+  const draft = openScore(saved, saved)
+  const cue = compositionCue(saved)
+  const d = createDirector([OPENER], { canTake: lib.canTake })
+  const stale = lib.publicScenes().find(doc => doc.id === SLIT_LOOP_SCENE)!
+  const privateIds = BUILTIN.map(doc => doc.id)
+  expect(lib.setRotation({ ...lib.rotation(), privateIds })).toBeNull()
+  expect(lib.publicScenes()).toEqual([])
+  expect(lib.publicListed('all', 'all')).toEqual([])
+  expect(d.cut(stale.id)).toBe(false)
+  expect(d.update(1, ZERO_SYNC)?.from).toBe(OPENER)
+  expect(builderDraft(lib.canTake).value.scene).toBe('')
+  expect(builderDraft(lib.canTake, demo).value.scene).toBe('')
+  expect(builderDraft(lib.canTake, draft)).toBe(draft)
+  expect(lib.renderable(cue.scene)).toBe(true)
+  d.arm([cue])
+  expect(d.update(2, ZERO_SYNC)?.to).toBe(cue.scene)
+  expect(lib.setRotation({ ...lib.rotation(), privateIds: [] })).toBeNull()
+  expect(builderDraft(lib.canTake).value).toEqual(demo.value)
+})
 
 test('ROT T3 pending mirror, loaded private opener and a generated draft share the public cut boundary', async () => {
   const b = browser({})

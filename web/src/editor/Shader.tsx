@@ -120,9 +120,8 @@ const toyLayers = (d: SceneDoc) => d.layers.flatMap((_, i) => (edit.toyCode(d, i
 /** The AI's saves this session (aisave.ts saveTarget): each draft's AI copy. */
 const made = new Map<SceneId, SceneId>()
 const saves: Saves = { lib: library, ring, made }
-/** The editor cuts to scene `sid`; resolves false when the app drew no frame for 3 s (a hidden tab): it lands later. */
-const cutTo = async (sid: SceneId) => {
-  director.cut(sid)
+/** After an accepted cut, a hidden tab may take longer than 3 s to draw the next frame. */
+const waitForScene = async (sid: SceneId) => {
   for (let t = 0; store.getSnapshot().edited !== sid; t += 50) {
     if (t >= 3000) return false
     await sleep(50)
@@ -387,12 +386,13 @@ function Open({ id }: { id: SceneId }) {
       },
       // scene.open (design C5 rule 4): refused over unsaved hand edits; answers as scene.get once the cut lands
       open: async (sceneId) => {
-        if (!library.listed('all', 'all').some((d) => d.id === sceneId)) return { ok: false, error: `no scene ${sceneId} to open: take an id from scene.list` }
+        if (!library.canTake(sceneId) || !library.publicListed('all', 'all').some((d) => d.id === sceneId)) return { ok: false, error: `no scene ${sceneId} to open: take an id from scene.list` }
         if (sceneId !== id) {
           const d = live(id).doc
           if (handEdits(d, { dirty: edit.dirty.has(id), rev: edit.rev(), aiRev, stored: library.get(id), undo: !!edits.top() })) return { ok: false, error: HAND(d.name), rev: edit.rev() }
+          if (!director.cut(sceneId)) return { ok: false, error: 'Scene unavailable for a public take' }
           drafted.current = true // a scene without a shader stays: no New draft over it
-          if (!(await cutTo(sceneId))) return { ok: false, error: NO_FRAME }
+          if (!(await waitForScene(sceneId))) return { ok: false, error: NO_FRAME }
         }
         return getOf(sceneId)
       },
@@ -405,8 +405,9 @@ function Open({ id }: { id: SceneId }) {
         const to = await aiSave(d, name ?? d.name, asNew, saves)
         let late = false
         if (to !== d.id) {
+          if (!director.cut(to)) return { ok: false, error: 'Saved, but the scene is unavailable for a public take' }
           panel.forget(d.id) // its live instance was built from the AI's draft
-          late = !(await cutTo(to))
+          late = !(await waitForScene(to))
         }
         aiRev = edit.rev()
         tiles.invalidate(to, library.get(to)) // L's tile of an AI copy saved over
@@ -425,7 +426,7 @@ function Open({ id }: { id: SceneId }) {
       // `mine` (plan 10.7): no built-in
       list: async (mine) => ({
         ok: true,
-        scenes: await Promise.all(library.listed('all', 'all').filter((d) => !mine || !isBuiltin(d.id)).map(async (d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true, versions: (await ring.list(d.id)).length }) }))),
+        scenes: await Promise.all(library.publicListed('all', 'all').filter((d) => !mine || !isBuiltin(d.id)).map(async (d) => ({ id: d.id, name: d.name, star: d.star, ...(d.created !== undefined && { created: d.created }), ...(d.ai && { ai: true, versions: (await ring.list(d.id)).length }) }))),
       }),
       export: (name) => ({ ok: true, file: exportFile(name), status: "Downloaded in the user's browser" }), // remote only: the dev server writes its own
       // stats and still (plan 10.5): the stats line's numbers; a still of the stage, a layer alone or a buffer

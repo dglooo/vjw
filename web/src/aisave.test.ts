@@ -91,6 +91,7 @@ test('T-C5c a put whose draft moved during its compile, or while the user types,
 
 test('T-C5b a hand Save of an AI scene clears ai; the next AI save makes a new id and leaves the hand-saved scene as it was', async () => {
   const { rows, l } = lib()
+  await l.load()
   const made = new Map<string, string>()
   const draft = { ...(scene() as unknown as SceneDoc), id: 'u-hand', star: false }
   await l.put(draft) // a hand-made scene
@@ -115,6 +116,22 @@ test('T-C5b a hand Save of an AI scene clears ai; the next AI save makes a new i
   expect(JSON.stringify(rows.get(to))).toBe(hand)
   expect(l.get('u-hand')!.ai).toBeUndefined()
   expect(aiName('X (AI)')).toBe('X (AI)')
+})
+
+test('ROT T1/T2 a private AI copy cannot be reused, overwritten or versioned by a public save', async () => {
+  const { rows, l } = lib(), ring = createRing(ringStore())
+  await l.load()
+  const draft = newShader(MAIN)
+  const s: Saves = { lib: l, ring, made: new Map() }
+  const to = await aiSave(draft, 'First', false, s)
+  const before = structuredClone(rows.get(to))
+  l.setRotation({ ...l.rotation(), privateIds: [to] })
+  await expect(aiSave(draft, 'Second', false, s)).rejects.toThrow('not available')
+  await expect(versionSave(draft, s)).rejects.toThrow('not available')
+  expect(await ring.list(to)).toEqual([])
+  expect(rows.get(to)).toEqual(before)
+  expect(l.publicScenes().some(d => d.id === to)).toBe(false)
+  expect(l.renderable(to)).toBe(true)
 })
 
 test('T-C10 an AI-saved scene is listed and stays out of every rotation even when browsing Rework', async () => {
@@ -142,6 +159,7 @@ test('a put warns when the flash limiter held back more than 10 % of its frames,
 
 test('T-C5a scene.open S (hand-made), one scene.save, 20 version.save: S\'s stored document is byte-equal and in no ring; the saved scene has a new id; a save over it rings the AI document it replaces', async () => {
   const r = createRing(ringStore()), { rows, l } = lib(r.drop), s: Saves = { lib: l, ring: r, made: new Map() }
+  await l.load()
   await l.put({ ...(scene() as unknown as SceneDoc), id: 'u-S', name: 'Hand', star: false })
   const before = JSON.stringify(rows.get('u-S'))
   const to = await aiSave(l.get('u-S')!, 'Hand', false, s) // scene.open S: its draft is the stored doc
@@ -173,6 +191,7 @@ test('T-RING1 a ring keeps the newest 20 versions per id: the 21st save drops th
 
 test('T-RING2 deleting a scene deletes its ring, no other; version.restore is a put of the version: one undo step, nothing saved', async () => {
   const r = createRing(ringStore()), { rows, l } = lib(r.drop), s: Saves = { lib: l, ring: r, made: new Map() }
+  await l.load()
   for (const id of ['u-1', 'u-2']) {
     await l.putAi({ ...(scene() as unknown as SceneDoc), id })
     await r.save(id, l.get(id)!)
@@ -206,6 +225,7 @@ test('T-RING2 deleting a scene deletes its ring, no other; version.restore is a 
 
 test('10.3 must-fix: an AI save that lands in another scene puts the draft\'s scene back to its stored doc, clean, so the user\'s Save there stores his scene, not the AI\'s', async () => {
   const { rows, l } = lib(), s: Saves = { lib: l, ring: createRing(ringStore()), made: new Map() }
+  await l.load()
   await l.put({ ...(scene(MAIN, { layers: [layer(MAIN)] }) as unknown as SceneDoc), id: 'u-H', name: 'Hand', star: false })
   const row = JSON.stringify(rows.get('u-H'))
   // scene.open H, then the AI's put: H's draft holds the AI's scene, unsaved
@@ -223,6 +243,7 @@ test('10.3 must-fix: an AI save that lands in another scene puts the draft\'s sc
 
 test('10.8: a re-save over the draft\'s own AI scene answers rev + 1 and leaves the draft as stored: saved, ai, the new content', async () => {
   const { l } = lib(), s: Saves = { lib: l, ring: createRing(ringStore()), made: new Map() }
+  await l.load()
   await l.putAi({ ...(scene() as unknown as SceneDoc), id: 'ai-X', name: 'Neon rain (AI)' }) // the first save's AI scene, open
   expect(await scenePut(scene(`${MAIN}\n// v2`), rev(), page(l.get('ai-X')!))).toMatchObject({ ok: true }) // the next put
   expect(dirty.has('ai-X')).toBe(true)

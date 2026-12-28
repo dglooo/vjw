@@ -372,6 +372,8 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   }()
   const visible = (id: SceneId) => ready() && !rotationError && !rotation.privateIds.includes(id)
   const isPublic = (id: SceneId) => visible(id) && !!get(id)
+  // Editor, its thumbnails and Panel keep the original order, including public trash.
+  const publicScenes = () => [...builtin.values(), ...all()].filter(d => isPublic(d.id))
   const publicListed = (w: View = view, g: Group = group) => listed(w, g, isPublic)
   const renderable = (id: SceneId) => !quarantine.has(id) &&
     (!!get(id) || (!isBuiltin(id) && !removed.has(id) && dirty.has(id) && docs.has(id)))
@@ -637,7 +639,9 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     },
     /** Only after the operator confirms that all lists and exclusions will be lost. */
     resetRotation: () => writeRotation(defaultRotation()),
-    isPublic, publicListed, canTake, renderable, pool,
+    isPublic, publicScenes, publicListed, canTake, renderable, pool,
+    // A generated ID or relay copy may not have a document yet.
+    canSaveCopy: (id: SceneId) => visible(id) && !quarantine.has(id),
     /** The browsing view and group are independent of playback. */
     view: () => view,
     setView(w: View) {
