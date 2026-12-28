@@ -31,8 +31,8 @@ import { tiles } from './editor/tiles'
 import { heardAt, type FrameInput } from './frame'
 import { catalog, transitions } from './fx/catalog'
 import { caps, renderer } from './gl/caps'
-import { gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
-import { builds, cuePresetGuard, flashOnsets, gpu, live, manualDrop, panel, prepare, warm } from './gl/live'
+import { gl, gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
+import { builds, cuePresetGuard, evict, flashOnsets, gpu, live, manualDrop, panel, prepare, warm } from './gl/live'
 import { admitTake, postFor } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
@@ -108,33 +108,39 @@ stage.addEventListener('webglcontextlost', () => {
   const d = [...ids, fl].find((id) => id !== undefined && dirty.has(id))
   recordLoss(ids, fl, d === undefined ? undefined : docs.get(d))
 })
-// The playlist is the editor list's view in the list's order (library.ts playlist, user 2026-11-19), in step with the
-// library. It starts with the built-ins; the user's join once IndexedDB is read. With no camera playing, the scenes that
-// need one sit out, and the points scenes unless the points switch is on too (tracking C10); frame() re-sets it when
-// either changes. A scene opened off it goes on from its place in the list (slot).
+// Only the first successful projection may start playback. An empty source stays idle through later edits.
 let playLive = cam.live, playPts = store.getSnapshot().camPoints // the camera and switch states the director's playlist was made for
-const playlist = () => library.playlist((playLive = cam.live), (playPts = store.getSnapshot().camPoints))
+let pool: readonly SceneId[] | undefined
+export const rotationCount = () => pool?.length ?? 0
 const manual = { ...store.getSnapshot().autopilot, mode: 'off' as const, presets: 0 }
-const director = createDirector(playlist(), {
+const director = createDirector(safeStart ? [] : null, {
   marked: () => !!sync.point(),
+  canTake: library.canTake,
   confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive, playPts),
   auto: () => safeStart ? manual : store.getSnapshot().autopilot,
   presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1),
 })
 /** A compact loss marker has no suspects. Only a hand pick may start rendering. */
 export function startSafeScene(id: SceneId) {
-  if (!waitingForPick || !library.get(id)) return
-  director.cut(id)
+  if (!waitingForPick || !library.get(id) || !director.cut(id)) return
   waitingForPick = false
 }
-library.onChange(() => director.setPlaylist(playlist()))
+function project(invalid: readonly SceneId[] = []) {
+  playLive = cam.live
+  playPts = store.getSnapshot().camPoints
+  if (!pool && (!library.ready() || library.rotationError())) return
+  pool = library.pool(playLive, playPts)
+  director.setPlaylist(pool, library.rotation(), invalid)
+  if (invalid.includes(store.getSnapshot().edited)) clearSelection()
+  for (const id of invalid) evict(id)
+}
+library.onChange(project)
 // The set list (setlist.ts, user 2026-11-20): the armed set's cues play in place of the playlist (director.arm), each
 // fading in with its own transition, preset and switches (frame()); ←/→ step through them, a time-code cue starts at its
 // track time. A cue whose scene is gone (a deleted user scene, New's draft after a reload) sits out: `live` throws on an
 // unknown id. An edit of the armed set re-arms it (the same cue objects: the cue on stage plays on); a set with no
 // playable cue disarms.
-export const program = createProgram(director, library,
-  (c) => !safeStart && !library.quarantine.has(c.scene) && (docs.has(c.scene) || !!library.get(c.scene)), cuePresetGuard)
+export const program = createProgram(director, library, (c) => !safeStart && library.renderable(c.scene), cuePresetGuard)
 export const armSet = program.armSet
 library.onChange(program.rearm)
 const playback = programFrame()
@@ -159,26 +165,40 @@ export function programStatus() {
 }
 
 let presetDue: Pick<Cue, 'scene' | 'preset'> | null = null // the cue a fade just began (or cutTo's pick), whose preset goes on once its scene is the edited one
+function clearSelection() {
+  const s = store.getSnapshot()
+  if (s.shader) setShader(false)
+  if (s.panel) setPanel(false)
+  presetDue = null
+  edits.clear()
+  nextScene()
+  manualDrop.cancel()
+  store.patch({ edited: '', sceneName: '', sceneGenre: null, gazeActive: false, gpuMs: null, nodeErrors: [], due: Infinity, browse: false })
+}
 /** The preset browser's pick of another scene's preset (ui/Presets.tsx): a cut to that scene, as the Library's, and the
  *  preset (by name) on it once it is the edited one, as a cue's. */
 export function cutTo(scene: SceneId, preset: string) {
-  if (store.getSnapshot().rehearsal) return
-  director.cut(scene)
+  if (store.getSnapshot().rehearsal || waitingForPick || !director.cut(scene)) return
   presetDue = { scene, preset }
 }
 // Only the snapshot matched by readLoss can be offered. Never guess from the newest parked row.
 let parkedWorld: SceneDoc | undefined
-export const hasParkedWorld = () => !!parkedWorld
+export const hasParkedWorld = () => !!parkedWorld && library.ready() && !library.rotationError() &&
+  !library.rotation().privateIds.includes(parkedWorld.id)
 export function recoverWorld() {
-  if (!parkedWorld) return
+  if (!parkedWorld || !hasParkedWorld()) return
   // A fresh draft keeps the suspect quarantined and cannot overwrite a saved scene.
   const id = crypto.randomUUID()
   docs.set(id, { ...parkedWorld, id, star: false })
   dirty.add(id)
+  if (!director.cut(id)) {
+    docs.delete(id)
+    dirty.delete(id)
+    return
+  }
   parkedWorld = undefined
   setShader(false)
   waitingForPick = false
-  director.cut(id)
   // G on the outgoing scene could create its own shader draft before the cut lands.
   const off = store.subscribe(() => {
     if (store.getSnapshot().edited !== id) return
@@ -187,7 +207,7 @@ export function recoverWorld() {
   })
 }
 
-const loaded = library.load().catch((e: unknown) => console.error('library', e)) // no IndexedDB: the built-ins only
+const loaded = library.load().catch((e: unknown) => console.error('library', e))
 if (lost)
   void loaded.then(async () => {
     let plan = restorePlan(lost, library)
@@ -210,10 +230,12 @@ const warmUp = () => {
   if (lost) return
   void loaded
     .then(async () => {
-      const ids = library.playlist()
+      const ids = library.pool(cam.live, store.getSnapshot().camPoints)
+      if (!ids.length) return
       await warm(ids.filter(isBuiltin), (n, of) => store.patch({ compiling: `Подготовка ${n}/${of}` }))
       for (const id of ids.filter((id) => !isBuiltin(id))) {
         if (gpu.ended()) break
+        if (!pool?.includes(id)) continue
         await warm([id])
       }
     })
@@ -687,6 +709,7 @@ for (const event of ['pause', 'play', 'seeking', 'seeked']) {
   })
 }
 store.subscribe(() => {
+  if (cam.live !== playLive || store.getSnapshot().camPoints !== playPts) project()
   if (!program.cues()) playback.clear()
   trackAnalysis()
   const { source: next, liveReturn } = store.getSnapshot()
@@ -902,7 +925,6 @@ function frame(now: number) {
     } else if (toConfident === null && firstOnset !== null && f.sync.confidence >= CONFIDENT) toConfident = t - firstOnset
     locked = f.sync.bpm > 0
   }
-  if (cam.live !== playLive || store.getSnapshot().camPoints !== playPts) director.setPlaylist(playlist()) // the camera / points scenes join or leave the rotation
   // A time-code cue (setlist.ts `time`): the playing file crossing its track time (a seek forward too) starts it at once
   const tt = store.getSnapshot().source?.kind === 'file' ? player.currentTime : -1
   const armedCues = program.cues()
@@ -915,6 +937,18 @@ function frame(now: number) {
   if (director.switches() !== switched) store.patch({ setWarning: '' })
   const previous = program.treatment()
   program.afterUpdate(currentCue)
+  onStage = shot
+  if (!shot) {
+    if (store.getSnapshot().edited) clearSelection()
+    playback.clear()
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.disable(gl.SCISSOR_TEST)
+    gl.colorMask(true, true, true, true)
+    gl.clearColor(0, 0, 0, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    if (safeStart) waitingForPick = true
+    return
+  }
   const clip = playback.step(shot, currentCue, director.switches(), program.treatment(), previous, program.cues())
   if (director.switches() !== switched) {
     switched = director.switches()
@@ -926,12 +960,11 @@ function frame(now: number) {
     if (cue) program.switches(cue, settings, showText)
     trackAnalysis()
   }
-  onStage = shot
   // Between fades: the next scene built, the others freed (E2). The editor holds, so no next scene (a ring costs 62 MB).
   // A user scene built ahead is the one in flight (C16).
   if (!shot.to) {
     const next = safeStart || store.getSnapshot().editor ? undefined : director.peek()
-    prepare(next === undefined ? [shot.from] : [shot.from, next])
+    prepare(!next || next === shot.from ? [shot.from] : [shot.from, next])
     if (gpu.ended()) return
   }
   // S4.3: Auto-style. The built-ins' bindings are remapped through the active preset's map with a 2 s crossfade;

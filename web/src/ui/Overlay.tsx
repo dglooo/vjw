@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { DEBUG, director, hasParkedWorld, meter, recoverWorld, resumeAi, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
+import { DEBUG, director, hasParkedWorld, meter, recoverWorld, resumeAi, rotationCount, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allOff, setAngle, setSource } from '../camera/angles'
@@ -186,6 +186,10 @@ function measureToolbar(bar: HTMLDivElement | null) {
 export function Overlay() {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const a = useSyncExternalStore(settings.onChange, settings.get)
+  const status = useSyncExternalStore(library.onChange, library.status)
+  const rotationError = useSyncExternalStore(library.onChange, library.rotationError)
+  const count = useSyncExternalStore(library.onChange, rotationCount)
+  const [resetError, setResetError] = useState<string | null>(null)
   const [shown, setShown] = useState(true)
   const [studio, setStudio] = useState(false)
   const studioButton = useRef<HTMLButtonElement>(null)
@@ -233,12 +237,32 @@ export function Overlay() {
       <button onClick={resumeAi}>Возобновить удалённый ИИ</button>
     </p>
   )
+  const recovery = !s.rehearsal && s.armedSet === null && (
+    status === 'failed' ? (
+      <>{library.loadError()} <button onClick={() => location.reload()}>Перезагрузить страницу</button></>
+    ) : rotationError ? (
+      <>
+        {resetError ?? rotationError}
+        <button onClick={() => { setResetError(null); library.retryRotation() }}>Повторить</button>
+        <button onClick={() => {
+          if (confirm('Сбросить ротацию? Все списки и отметки «Только для сетов» будут удалены. Сцены снова станут общедоступными. Сеты сохранятся.'))
+            setResetError(library.resetRotation())
+        }}>Сбросить ротацию</button>
+      </>
+    ) : status === 'ready' && !safeStart && (!count || !s.edited) && (
+      <>
+        {count ? 'Нажмите →, чтобы начать показ.' : 'Нет сцен в ротации. В выбранном списке нет доступных сцен.'}
+        <button onClick={() => setEditor(true)}>Выбрать список</button>
+      </>
+    )
+  )
+  const hint = recovery && <div role="status" className="notice" style={{ top: 'calc(var(--toolbar-bottom, 54px) + 12px)' }}>{recovery}</div>
   if (safeStart && !s.edited) return (
     <>
-      {notice}
+      {hint || notice}
       <select className="start" aria-label="Безопасный запуск · выберите сцену вручную" title="Автосмена сцен отключена в безопасном режиме" value="" onChange={e => startSafeScene(e.target.value)}>
         <option value="" disabled>Безопасный запуск · выберите сцену</option>
-        {library.listed('all', 'all').map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+        {library.publicListed('all', 'all').filter(d => library.canTake(d.id)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
       </select>
     </>
   )
@@ -263,7 +287,7 @@ export function Overlay() {
       {studio && <Studio close={closeStudio} />}
       <div hidden={studio} inert={studio}>
       {frame && <CameraFrame recording={s.recording} close={() => setFrame(false)} />}
-      <div ref={measureToolbar} className={shown || frame ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
+      <div ref={measureToolbar} className={shown || frame || !s.edited ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
         <div className="group src" role="group" aria-label="Источники">
           <Pop
             id="pop-input" aria-label="Источники"
@@ -491,7 +515,7 @@ export function Overlay() {
           <pre>{JSON.stringify(d.settings, null, 1)}</pre>
         </div>
       )}
-      {notice}
+      {notice || hint}
       <Presets />
       <Analysis />
       {s.needsStart && (

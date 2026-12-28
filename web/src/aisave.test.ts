@@ -117,8 +117,9 @@ test('T-C5b a hand Save of an AI scene clears ai; the next AI save makes a new i
   expect(aiName('X (AI)')).toBe('X (AI)')
 })
 
-test('T-C10 an AI-saved scene is listed but out of the rotation: playlist() for view All with groups All, Ours and Mine holds none; its Rework view plays it', async () => {
+test('T-C10 an AI-saved scene is listed and stays out of every rotation even when browsing Rework', async () => {
   const { l } = lib()
+  await l.load()
   await l.put({ ...(scene() as unknown as SceneDoc), id: 'u-mine', name: 'Mine', star: true })
   await l.putAi({ ...(scene() as unknown as SceneDoc), id: 'u-ai', name: 'Neon rain (AI)', star: true })
   expect(l.get('u-ai')).toMatchObject({ ai: true, star: false })
@@ -129,7 +130,8 @@ test('T-C10 an AI-saved scene is listed but out of the rotation: playlist() for 
   }
   expect(l.playlist()).toContain('u-mine') // group Mine: the hand-saved one rotates
   l.setView('rework')
-  expect(l.playlist()).toContain('u-ai')
+  expect(l.listed().map(d => d.id)).toContain('u-ai')
+  expect(l.playlist()).not.toContain('u-ai')
 })
 
 test('a put warns when the flash limiter held back more than 10 % of its frames, naming the fix; never about ms', () => {

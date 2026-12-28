@@ -1,5 +1,5 @@
 // The scene library (design E4, contract CP6): the user's scenes in IndexedDB, the user's stars over the built-ins and
-// the list's marks, view and group in localStorage, the autopilot's playlist from the list, and JSON files out and in:
+// the list's marks, view and group in localStorage, the autopilot's public pool, and JSON files out and in:
 // every user scene in one, or one scene (GPU engine 8.2). The browser side is six seams (`Db`, `Kv`, `download`,
 // `Disk`, `known`, `drop`), so the logic runs in Vitest without a browser.
 import { ring } from './aidb'
@@ -7,7 +7,7 @@ import { pointBits, SOURCE_IDS } from './bind'
 import { checkScene } from './check'
 import { parseCompositions, type Composition, type SourceScore } from './composition'
 import { inFile, parseScene, type LibraryFile, type SceneDoc, type SceneId } from './doc'
-import { docs } from './edit'
+import { dirty, docs } from './edit'
 import { DRAW_REF, readsPoints, splitToy, type Issue } from './fx/toy'
 import type { Value } from './fx/types'
 import type { Preset } from './presets'
@@ -216,8 +216,8 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   const base = rec(baked) ? baked : {}
   const baseStars = rec(base.stars) ? base.stars : {}
   const user = new Map<SceneId, SceneDoc>()
-  const subs = new Set<() => void>()
-  const notify = () => subs.forEach((cb) => cb())
+  const subs = new Set<(invalid: readonly SceneId[]) => void>()
+  const notify = (invalid: readonly SceneId[] = []) => subs.forEach((cb) => cb(invalid))
   let status: 'loading' | 'ready' | 'failed' = 'loading'
   let loadError: string | null = null
   let reloadMidi: (() => void) | undefined
@@ -359,55 +359,48 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     return [...builtin.values(), ...user.values()].filter((d) =>
       (!visible || visible(d.id)) && shows(d) && (g === 'all' || GROUPS[g](d))).sort(byName)
   }
-  // Runtime exclusion survives mark edits, the Rework view and the last-resort playlist.
-  const quarantine = new Set<SceneId>()
-  const isPublic = (id: SceneId) => ready() && !rotationError && !!get(id) && !rotation.privateIds.includes(id)
+  // A deleted saved scene must never reappear as a New draft via the editor's in-memory copy.
+  const removed = new Set<SceneId>()
+  const quarantine = new class extends Set<SceneId> {
+    override add(id: SceneId) {
+      if (!this.has(id)) {
+        super.add(id)
+        notify([id])
+      }
+      return this
+    }
+  }()
+  const visible = (id: SceneId) => ready() && !rotationError && !rotation.privateIds.includes(id)
+  const isPublic = (id: SceneId) => visible(id) && !!get(id)
   const publicListed = (w: View = view, g: Group = group) => listed(w, g, isPublic)
-  // Explicit tile takes may open offline camera scenes for editing. Only automatic choices require hardware.
-  const canTake = (id: SceneId) => isPublic(id) && !quarantine.has(id)
+  const renderable = (id: SceneId) => !quarantine.has(id) &&
+    (!!get(id) || (!isBuiltin(id) && !removed.has(id) && dirty.has(id) && docs.has(id)))
+  // New drafts and offline camera scenes can be opened explicitly. Pools require stored documents.
+  const canTake = (id: SceneId) => visible(id) && renderable(id)
   const available = (d: SceneDoc, camLive: boolean, ptsOn: boolean) =>
     (camLive || !needsCamera(d)) && ((camLive && ptsOn) || !needsPoints(d))
   const opened = (p: SceneId[]) => (p.includes(OPENER) ? [OPENER, ...p.filter((id) => id !== OPENER)] : p)
   function pool(camLive: boolean, ptsOn: boolean): SceneId[] {
     const { source, lists } = rotation
-    const playable = (id: SceneId) => canTake(id) && !marks.trash.has(id) && !marks.rework.has(id) && available(get(id)!, camLive, ptsOn)
+    const playable = (id: SceneId) => isPublic(id) && !quarantine.has(id) && !marks.trash.has(id) && !marks.rework.has(id) && available(get(id)!, camLive, ptsOn)
     if (source.startsWith('list:')) return lists.find(l => l.id === source.slice(5))?.ids.filter(playable) ?? []
     const g = source.startsWith('group:') ? source.slice(6) as Group : 'all'
     const scenes = publicListed(source === 'favourite' ? 'favourite' : 'all', g)
     return opened(scenes.filter(d => (source !== 'all' || d.star) && playable(d.id)).map(d => d.id))
   }
-  /** The autopilot's and ←/→'s order: the list of the view and the group (user 2026-11-19, 2026-11-20) less the scenes
-   *  out of rotation. View All: in every group the starred scenes (a built-in starred off, the heavy and utility ones,
-   *  stays out), in one group all its scenes; a mark's view: its scenes, starred or not; the trash's: All's. A scene
-   *  marked rework sits out of every view but its own (user 2026-11-21: «те, что стоят на реворк, убираем сейчас из
-   *  прокрутки»); the list still shows it. `camLive` false: a scene that needs the camera sits out (user 2026-11-16: it
-   *  played as a duplicate); a points scene (needsPoints) sits out unless the camera is live and `ptsOn`, the points
-   *  switch (tracking C10). A manual pick (director.cut) still opens either. An empty view plays the group's All, an
-   *  empty group every group's; nothing there: the built-ins starred by default less the marked rework or trash while
-   *  one remains (stage S: a suspect of a GPU loss stays out), else marked or not, as the director needs a non-empty
-   *  playlist (plan S2.1). The OPENER, when in it, stands first (the show starts on it, → goes on by name). */
-  function playlist(camLive = true, ptsOn = true): SceneId[] {
-    const on = (d: SceneDoc) => !quarantine.has(d.id) && available(d, camLive, ptsOn)
-    const rotation = (w: View, g: Group) =>
-      listed(w, g)
-        .filter((d) => on(d) && (w === 'rework' || !marks.rework.has(d.id)) && (w === 'all' ? g !== 'all' || d.star : w !== 'trash'))
-        .map((d) => d.id)
-    for (const [w, g] of [[view, group], ['all', group], ['all', 'all']] as const) {
-      const p = rotation(w, g)
-      if (p.length) return opened(p)
-    }
-    const last = [...BUILTIN].sort(byName).filter((d) => d.star && on(d))
-    const unmarked = last.filter((d) => !marks.rework.has(d.id) && !marks.trash.has(d.id))
-    return opened((unmarked.length ? unmarked : last).map((d) => d.id))
-  }
-
   /** Publish the entire batch only after the database commits. */
   async function store(batch: SceneDoc[], blobs?: WorldAssets) {
     if (db.commit) await db.commit(batch, blobs)
     else if (batch.length === 1) await db.put(batch[0], blobs)
     else throw Error('This library does not support atomic imports')
-    for (const d of batch) user.set(d.id, d)
-    notify()
+    const invalid: SceneId[] = []
+    for (const d of batch) {
+      const old = user.get(d.id), draft = docs.get(d.id)
+      if (old && !sameRender(old, d) && !(draft && sameRender(draft, d))) invalid.push(d.id)
+      user.set(d.id, d)
+      removed.delete(d.id)
+    }
+    notify(invalid)
     try {
       if (!kv.getItem(PERSISTED)) void globalThis.navigator?.storage?.persist().then((ok) => ok && kv.setItem(PERSISTED, '1')).catch(() => {})
     } catch {
@@ -468,7 +461,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       } catch (e) {
         loadError = reason(e)
       }
-      // Ordinary playback can still use the user's scenes when the dev mirror fails.
+      // Keep user documents available for recovery even when the dev mirror fails.
       try {
         for (const x of await db.all()) {
           try {
@@ -512,8 +505,10 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     /** Deletes a user scene, then its AI versions (design §5.5). */
     async del(id: SceneId) {
       await db.del(id)
-      user.delete(id)
-      notify()
+      if (user.delete(id)) {
+        removed.add(id)
+        notify([id])
+      }
       await drop(id)
     },
     setStar(id: SceneId, on: boolean) {
@@ -642,15 +637,14 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     },
     /** Only after the operator confirms that all lists and exclusions will be lost. */
     resetRotation: () => writeRotation(defaultRotation()),
-    isPublic, publicListed, canTake, pool,
-    /** The list's view, kept over a reload; the playlist follows it. */
+    isPublic, publicListed, canTake, renderable, pool,
+    /** The browsing view and group are independent of playback. */
     view: () => view,
     setView(w: View) {
       view = w
       kv.setItem(VIEW, JSON.stringify(w))
       notify()
     },
-    /** The list's group, kept over a reload; the playlist follows it. */
     group: () => group,
     setGroup(g: Group) {
       group = g
@@ -659,14 +653,15 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     },
     listed,
     quarantine,
-    playlist,
-    /** Where `id` stands in `playlist(camLive, ptsOn)`, for director.cut: its index, or off the playlist the index of
+    /** Existing dev fixtures (world3d-storage.mjs) assume both inputs. Live callers pass actual flags to pool. */
+    playlist: (camLive = true, ptsOn = true) => pool(camLive, ptsOn),
+    /** Where `id` stands in `pool(camLive, ptsOn)`, for director.cut: its index, or off the playlist the index of
      *  the first scene after it in the list (past the end: the first), so ←/→ go on from its place in the list.
      *  Undefined: not a library scene (New's draft). */
     slot(id: SceneId, camLive = true, ptsOn = true) {
       const d = get(id)
       if (!d) return undefined
-      const p = playlist(camLive, ptsOn)
+      const p = pool(camLive, ptsOn)
       const i = p.findIndex((x) => x === id || (x !== OPENER && byName(get(x)!, d) >= 0)) // the opener stands first, out of the name order
       return i < 0 ? p.length : i
     },
@@ -711,7 +706,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
         return (e as Error).message
       }
     },
-    onChange(cb: () => void) {
+    onChange(cb: (invalid: readonly SceneId[]) => void) {
       subs.add(cb)
       return () => subs.delete(cb)
     },

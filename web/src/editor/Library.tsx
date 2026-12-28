@@ -50,7 +50,7 @@ export function Still({ id, observe = true }: { id: string; observe?: boolean })
 
 /** The editor's library (user 2026-11-19: scenes only): the view on top (All, the favourites, the trash, the rework
  *  marks), the group (user 2026-11-20: one compact control, library.ts GROUPS) and a name search over the scenes, by
- *  name, the order ←/→ and the autopilot walk (library.playlist). A tile
+ *  name. A tile
  *  opens its scene (it plays on after L), its ★ 🗑️ 🔧 mark it; one out of the rotation is dimmed, the one on stage
  *  outlined. Each a grey name tile until its still lands (S3.3); the hovered one moves (S3.4). */
 export function Library() {
@@ -67,7 +67,7 @@ export function Library() {
   const marks = library.marks()
   const t = text.trim().toLowerCase()
   const shown = library.listed(view).filter((d) => d.name.toLowerCase().includes(t))
-  const rotation = new Set(library.playlist(cam.live, store.getSnapshot().camPoints))
+  const rotation = new Set(library.pool(cam.live, store.getSnapshot().camPoints))
   return (
     <aside className="library" aria-label="Библиотека сцен">
       <div className="top">

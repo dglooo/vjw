@@ -21,10 +21,11 @@ function lib() {
 
 test('T-C3a a loss record with a draft, a user scene and a built-in: no suspect starts or rotates, the view is All, the draft is parked', async () => {
   const l = lib()
+  await l.load()
   const mine = scene('mine', true) // starred: in All's rotation
   await l.put(mine)
   l.setView('rework')
-  expect(l.playlist()[0]).toBe(OPENER) // no mark yet: Rework plays All's rotation, which starts on the opener
+  expect(l.playlist()[0]).toBe(OPENER) // viewing Rework keeps the explicit All source
   const draft = scene('draft')
   const plan = restorePlan({ stage: [OPENER, draft.id], flight: mine.id, draft }, l)
   expect(plan.marks.sort()).toEqual([OPENER, mine.id].sort()) // the unsaved draft has nothing to mark: it is parked
@@ -57,8 +58,9 @@ test('T-PARK1 a 6th parked draft drops the oldest', async () => {
   expect((await ai.parked()).map((d) => d.id)).toEqual(['d6', 'd5', 'd4', 'd3', 'd2'])
 })
 
-test('T6 stage and flight stay quarantined in Rework, after clearing marks and at fallback', async () => {
+test('T6 stage and flight stay quarantined in Rework, after clearing marks and when the pool is empty', async () => {
   const l = lib()
+  await l.load()
   const suspects = [OPENER, 'mine', BUILTIN.find(d => d.star && d.id !== OPENER)!.id]
   await l.put(scene('mine', true))
   for (const id of suspects) {
@@ -74,5 +76,5 @@ test('T6 stage and flight stay quarantined in Rework, after clearing marks and a
   for (const id of suspects) l.mark('rework', id, false)
   checked()
   for (const d of l.listed('all', 'all')) l.mark('trash', d.id, true)
-  checked()
+  expect(l.playlist()).toEqual([])
 })

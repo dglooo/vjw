@@ -22,7 +22,7 @@ function setup(...fragments: Fragment[]) {
   const row = compositionCue({ scene: SLIT_LOOP_SCENE, name: 'Test', fragments })
   const d = createDirector([row.scene])
   d.arm([row])
-  const shot = d.update(0, ZERO_SYNC)
+  const shot = d.update(0, ZERO_SYNC)!
   const frame = programFrame()
   let entry = { switches: d.switches(), cue: row, check: () => true }
   const src = { kick: .5, hats: 1, snare: .25 }

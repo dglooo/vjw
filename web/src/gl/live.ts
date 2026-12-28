@@ -1441,6 +1441,11 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
 }
 
 const cache = new Map<SceneId, Live>()
+/** A removed or replaced scene can already be in the prepare-ahead cache. */
+export function evict(id: SceneId) {
+  cache.get(id)?.dispose()
+  cache.delete(id)
+}
 const find = (id: SceneId) => edit.docs.get(id) ?? library.get(id) // the panel's copy first (edit.ts)
 const resolvePreset = (doc: SceneDoc) => presetNode(doc, catalog, library.presets)
 export const cuePresetGuard = (cue: Cue) => presetGuard(cue, library.get, find, resolvePreset)
@@ -1683,8 +1688,7 @@ export const panel = {
     const swap = (d: SceneDoc) => {
       const old = edit.setDoc(live(id).doc, d)
       trackDraft(id, d)
-      cache.get(id)?.dispose()
-      cache.delete(id)
+      evict(id)
       live(id)
       rerender()
       return old
@@ -1769,8 +1773,7 @@ export const panel = {
   /** Scene `id`'s live instance, built from a draft gone under another id (Save as; an AI save into its copy, aisave.ts
    *  aiSave): freed, so the scene is built again from its doc when next shown. The undo steps were that draft's. */
   forget(id: SceneId) {
-    cache.get(id)?.dispose()
-    cache.delete(id)
+    evict(id)
     edits.clear() // app.ts clears again when the cut lands
   },
   toggleStar() {
@@ -1782,11 +1785,7 @@ export const panel = {
 /** Prepare-ahead (design E2), between fades: builds these scenes now and disposes every other live instance, so a
  *  fade into the next scene neither builds nor frees anything. */
 export function prepare(keep: readonly SceneId[]) {
-  for (const [id, l] of cache) {
-    if (keep.includes(id)) continue
-    l.dispose()
-    cache.delete(id)
-  }
+  for (const id of cache.keys()) if (!keep.includes(id)) evict(id)
   for (const id of keep) {
     if (gpu.ended()) break
     live(id)

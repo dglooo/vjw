@@ -43,6 +43,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   }
 
   function rearm() {
+    if (!armed && store.getSnapshot().armedSet === null) return
     if (rehearsal) {
       if (!playable(rehearsal)) {
         director.arm(null)
