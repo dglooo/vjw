@@ -2401,6 +2401,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/gold-nodes', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:counterflow', name: 'ПРОТИВОТОК', star: false,
+    layers: [{ gen: { ref: 'native/counterflow', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:discharge', name: 'ПРОБОЙ', star: false,
     layers: [{ gen: { ref: 'native/discharge', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
