@@ -99,6 +99,7 @@ import { phaseShift } from '../scenes/phaseShift'
 import { ratchet } from '../scenes/ratchet'
 import { shearFault } from '../scenes/shearFault'
 import { pistons } from '../scenes/pistons'
+import { fold } from '../scenes/fold'
 import { marsh } from '../scenes/marsh'
 import { falseFlat } from '../scenes/falseFlat'
 import { subMoth } from '../scenes/subMoth'
@@ -155,6 +156,7 @@ catalog.set(phaseShift.id, phaseShift)
 catalog.set(ratchet.id, ratchet)
 catalog.set(shearFault.id, shearFault)
 catalog.set(pistons.id, pistons)
+catalog.set(fold.id, fold)
 catalog.set(marsh.id, marsh)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
