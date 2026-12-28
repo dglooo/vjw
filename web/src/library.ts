@@ -242,7 +242,10 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   }
   const stored = (key: string): unknown => {
     try {
-      return JSON.parse(kv.getItem(key) ?? 'null')
+      const text = kv.getItem(key)
+      // Only a missing MIDI profile may activate the connected device's defaults.
+      if (key === MIDI && text === null) return base.midi
+      return JSON.parse(text ?? 'null')
     } catch (e) {
       if (key === SETS || key === MIDI) loadError = `Не удалось прочитать ${key}. ${reason(e)}`
       return null
@@ -251,7 +254,8 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   let marks = Object.fromEntries(MARK_IDS.map((m) => [m, ids(stored(MARKS[m]) ?? base[m])])) as Record<Mark, ReadonlySet<string>>
   const keep = (m: Mark) => kv.setItem(MARKS[m], JSON.stringify([...marks[m]]))
   let presets = presetsOf(stored(PRESETS) ?? base.presets)
-  let midi = stored(MIDI) ?? base.midi
+  let midi = stored(MIDI)
+  let preserveInvalidMidi = false
   /** The sets of a stored or filed value; a bad one or a bad cue (`has`: on a scene it says no to) is left out with a
    *  console warning. */
   const setsOf = (x: unknown, has?: (id: SceneId) => unknown) => {
@@ -288,7 +292,8 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
    *  user's presets, MIDI mappings, sets and preset favourites when there are any. */
   const file = () => {
     const on = Object.entries(stars).filter(([, s]) => typeof s === 'boolean').sort(([a], [b]) => (a < b ? -1 : 1))
-    const f = { ...Object.fromEntries(MARK_IDS.map((m) => [m, [...marks[m]].sort()])), stars: Object.fromEntries(on), ...(Object.keys(presets).length && { presets }), ...(Array.isArray(midi) && midi.length && { midi }), ...(sets.length && { sets }), ...(compositions && { compositions }), ...(Object.keys(presetFavs).length && { presetFavs }) }
+    const includeMidi = Array.isArray(midi) ? midi.length > 0 : preserveInvalidMidi
+    const f = { ...Object.fromEntries(MARK_IDS.map((m) => [m, [...marks[m]].sort()])), stars: Object.fromEntries(on), ...(Object.keys(presets).length && { presets }), ...(includeMidi && { midi }), ...(sets.length && { sets }), ...(compositions && { compositions }), ...(Object.keys(presetFavs).length && { presetFavs }) }
     return `${JSON.stringify(f, null, 2)}\n`
   }
   /** Dev: load() reads the file first, as it wins; a change before that is not written, so a hand edit survives. */
@@ -452,6 +457,10 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
           if (Array.isArray(f.midi)) {
             kv.setItem(MIDI, JSON.stringify(f.midi))
             midi = f.midi
+          } else if (midi === undefined && 'midi' in f) {
+            // Dropping an unreadable field on a Set edit would enable the default at the next load.
+            midi = f.midi
+            preserveInvalidMidi = true
           }
           if (Array.isArray(f.sets)) {
             const restored = setsOf(f.sets)

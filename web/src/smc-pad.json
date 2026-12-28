@@ -1,0 +1,681 @@
+[
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 25
+    },
+    "target": {
+      "kind": "key",
+      "code": "ArrowLeft"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 26
+    },
+    "target": {
+      "kind": "key",
+      "code": "ArrowRight"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 27
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiPlay"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 28
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiStop"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 29
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyR"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 36
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyD"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 37
+    },
+    "target": {
+      "kind": "pad",
+      "index": 1
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 38
+    },
+    "target": {
+      "kind": "pad",
+      "index": 2
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 39
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyC"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 40
+    },
+    "target": {
+      "kind": "pad",
+      "index": 4
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 41
+    },
+    "target": {
+      "kind": "pad",
+      "index": 5
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 42
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyN"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 43
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyH"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 44
+    },
+    "target": {
+      "kind": "pad",
+      "index": 8
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 45
+    },
+    "target": {
+      "kind": "pad",
+      "index": 9
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 46
+    },
+    "target": {
+      "kind": "pad",
+      "index": 10
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 47
+    },
+    "target": {
+      "kind": "pad",
+      "index": 11
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 48
+    },
+    "target": {
+      "kind": "pad",
+      "index": 12
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 49
+    },
+    "target": {
+      "kind": "pad",
+      "index": 13
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 50
+    },
+    "target": {
+      "kind": "pad",
+      "index": 14
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 51
+    },
+    "target": {
+      "kind": "pad",
+      "index": 15
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 52
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyD"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 53
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyT"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 54
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyM"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 55
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyC"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 56
+    },
+    "target": {
+      "kind": "key",
+      "code": "Digit1"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 57
+    },
+    "target": {
+      "kind": "key",
+      "code": "Digit2"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 58
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyN"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 59
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyH"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 60
+    },
+    "target": {
+      "kind": "pad",
+      "index": 0
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 61
+    },
+    "target": {
+      "kind": "pad",
+      "index": 3
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 62
+    },
+    "target": {
+      "kind": "pad",
+      "index": 6
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 63
+    },
+    "target": {
+      "kind": "pad",
+      "index": 7
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 64
+    },
+    "target": {
+      "kind": "bank",
+      "index": 0
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 65
+    },
+    "target": {
+      "kind": "bank",
+      "index": 1
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 66
+    },
+    "target": {
+      "kind": "bank",
+      "index": 2
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 67
+    },
+    "target": {
+      "kind": "bank",
+      "index": 3
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 38
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:raven",
+      "node": "gen",
+      "layer": 0,
+      "input": "stroke",
+      "lo": 0,
+      "hi": 1.4,
+      "label": "Размах крыльев · ВОРОН"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 39
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:needle",
+      "node": "gen",
+      "layer": 0,
+      "input": "lift",
+      "lo": 0.4,
+      "hi": 1.2,
+      "label": "Высота гребня · ИГЛА"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 40
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:pelagia",
+      "node": "gen",
+      "layer": 0,
+      "input": "stroke",
+      "lo": 0,
+      "hi": 1.5,
+      "label": "Сжатие на бочку · ПЕЛАГИЯ"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 41
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:membrane",
+      "node": "gen",
+      "layer": 0,
+      "input": "drive",
+      "lo": 0,
+      "hi": 1.5,
+      "label": "Высота волн · МЕМБРАНА"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 42
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:raven",
+      "node": "gen",
+      "layer": 0,
+      "input": "rate",
+      "lo": 0.5,
+      "hi": 2,
+      "label": "Скорость · ВОРОН"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 43
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:needle",
+      "node": "gen",
+      "layer": 0,
+      "input": "rpm",
+      "lo": 0.2,
+      "hi": 2,
+      "label": "Обороты пластинки · ИГЛА"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 44
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:pelagia",
+      "node": "gen",
+      "layer": 0,
+      "input": "tide",
+      "lo": 0,
+      "hi": 1.5,
+      "label": "Извив шлейфа · ПЕЛАГИЯ"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 45
+    },
+    "target": {
+      "kind": "param",
+      "scene": "builtin:membrane",
+      "node": "gen",
+      "layer": 0,
+      "input": "rate",
+      "lo": 0.25,
+      "hi": 2,
+      "label": "Скорость волн · МЕМБРАНА"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 30
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "zoom",
+      "lo": 0.9,
+      "hi": 1.3,
+      "label": "Зум · VS3"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 31
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "spin",
+      "lo": -3,
+      "hi": 3,
+      "label": "Вращение · VS3"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 32
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "mirror",
+      "lo": 0,
+      "hi": 12,
+      "label": "Зеркала · VS3"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 33
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "tiles",
+      "lo": 0,
+      "hi": 6,
+      "label": "Плитка · VS3"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 34
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "hueDrift",
+      "lo": 0,
+      "hi": 1,
+      "label": "Сдвиг цвета · VS3"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 35
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "twist",
+      "lo": -3,
+      "hi": 3,
+      "label": "Скручивание · VS3"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 36
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "slice",
+      "lo": 0,
+      "hi": 1,
+      "label": "Нарезка · VS3"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "cc",
+      "ch": 1,
+      "num": 37
+    },
+    "target": {
+      "kind": "param",
+      "scene": "*",
+      "node": "gen",
+      "layer": 0,
+      "input": "trails",
+      "lo": 0,
+      "hi": 1,
+      "label": "Шлейфы · VS3"
+    }
+  }
+]

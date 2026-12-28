@@ -389,7 +389,7 @@ describe('Studio T7–8,12–14 pads', () => {
   const cc: Mapping = { ctl: CC21, target: P }
   const note = (num: number, index: number, kind: 'bank' | 'pad' = 'pad'): Mapping =>
     ({ ctl: { ...PAD36, num }, target: { kind, index } })
-  function setup(initial: Mapping[]) {
+  function setup(initial: unknown, preferences?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
     let stored = initial, ready = true, blocked = false, quota = false
     let saves = 0
     const calls: (number | string)[] = []
@@ -402,13 +402,201 @@ describe('Studio T7–8,12–14 pads', () => {
     }, {
       scene: () => 's1', layers: () => [], key: code => calls.push(code), param: t => calls.push(t.input),
       take: pos => { calls.push(pos + 1); return null }, padMode: () => !blocked,
-    })
+    }, preferences)
     return { midi, calls, hit: (n: number) => midi.message([144, n, 1]), stored: () => stored, saves: () => saves,
       ready: (v: boolean) => { ready = v }, block: (v: boolean) => { blocked = v }, fail: (v: boolean) => { quota = v } }
   }
 
   const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private'
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
+
+  test('C1 · a clean SMC uses exactly the calibrated USB controls without saving or firing on connection', async () => {
+    const { midi, calls, saves, block } = setup(undefined)
+    const { a, send } = access(master)
+    await midi.start(async () => a)
+    const { maps, disabled } = midi.get()
+    expect(maps).toHaveLength(53)
+    expect(mappingsOf(maps)).toEqual(maps)
+    expect(disabled.size).toBe(0)
+    const addresses = new Set(maps.map(({ ctl: c }) => [c.kind, c.ch, c.num].join('/')))
+    expect(addresses).toEqual(new Set([
+      ...Array.from({ length: 21 }, (_, i) => 'cc/1/' + (25 + i)),
+      ...Array.from({ length: 32 }, (_, i) => 'note/10/' + (36 + i)),
+    ]))
+    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([17, 16, 4, 16])
+    expect(calls).toEqual([])
+    block(true)
+    send(0, 0x99, 36, 90)
+    send(0, 0xb0, 27, 127)
+    block(false)
+    for (const n of [25, 26, 27, 28, 29]) for (const v of [127, 64, 0]) send(0, 0xb0, n, v)
+    for (const n of [36, 52, 39, 55, 42, 58, 43, 59, 60, 51, 65, 60, 67, 51]) {
+      send(0, 0x99, n, 1)
+      send(0, 0x89, n, 64)
+      send(0, 0x99, n, 0)
+    }
+    expect(calls).toEqual(['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiStop', 'KeyR',
+      'KeyD', 'KeyD', 'KeyC', 'KeyC', 'KeyN', 'KeyN', 'KeyH', 'KeyH', 1, 16, 17, 64])
+    expect(saves()).toBe(0)
+  })
+
+  test.each(['SMC-PAD', 'M-VAVE SMC-PAD', ' mvave   smc pad ', 'SMC-PAD - Master', 'smc-pad private',
+    'MIDIIN2 (SMC-PAD)', 'MIDIIN2(SMC-PAD)', 'MIDIIN(SMC-PAD)', '2- SMC-PAD'])(
+    'C2 · %s supplies a default only while present', async name => {
+      const { midi, calls } = setup(undefined)
+      const { a, inputs, send, plug } = access('Other', 'SMC-PAD -MCP', master + ' 2', 'MIDIIN3 (SMC-PAD)', 'other SMC-PAD')
+      await midi.start(async () => a)
+      expect(midi.get().maps).toEqual([])
+      inputs.set('5', { name, state: 'connected', onmidimessage: null })
+      plug()
+      expect(midi.get().maps).toHaveLength(53)
+      for (let i = 0; i <= 5; i++) {
+        send(i, 0x99, 36, 100)
+        send(i, 0xb0, 27, 127)
+      }
+      midi.message([0x99, 36, 100])
+      expect(calls).toEqual(['KeyD', 'MidiPlay'])
+      inputs.delete('5')
+      plug()
+      expect(midi.get().maps).toEqual([])
+    })
+
+  test('C2 · prefer Master, then MIDIIN2, then bare, with rapid notes, immediate fallback and stale handlers', async () => {
+    const { midi, calls } = setup(undefined)
+    const { a, inputs, send, plug } = access('SMC-PAD', 'MIDIIN2 (SMC-PAD)', master)
+    await midi.start(async () => a)
+    for (const i of [0, 1, 2]) send(i, 0x99, 36 + i, 88)
+    expect(calls).toEqual([3])
+    inputs.delete('2')
+    const primary = inputs.get('1')!, stale = primary.onmidimessage!
+    for (const i of [0, 1, 1, 0]) send(i, 0x99, 37 - i, 88)
+    expect(calls).toEqual([3, 'KeyD', 'KeyD'])
+    primary.state = 'disconnected'
+    send(0, 0xb0, 25, 127)
+    plug()
+    primary.state = 'connected'
+    plug()
+    stale({ data: new Uint8Array([0x99, 36, 88]) } as MIDIMessageEvent)
+    expect(calls).toEqual([3, 'KeyD', 'KeyD', 'ArrowLeft'])
+    midi.stop()
+    expect(midi.get().maps).toEqual([])
+  })
+
+  test('C3 · library reload before ready supersedes the default, saved Learn still works globally', async () => {
+    const { midi, calls, kept } = rig()
+    kept.v = undefined
+    midi.load()
+    const { a, send } = access(master, 'Other')
+    await midi.start(async () => a)
+    expect(midi.get().maps).toHaveLength(53)
+    kept.v = [key]
+    midi.load()
+    for (const i of [0, 1]) {
+      send(i, 0x90, 36, 1)
+      send(i, 0x99, 36, 1)
+    }
+    expect(calls.key).toEqual(['KeyT', 'KeyT'])
+    for (const raw of [[], null, 'bad', {}, [{}]]) {
+      kept.v = raw
+      midi.load()
+      expect(midi.get().maps).toEqual([])
+      send(0, 0x99, 36, 1)
+    }
+    expect(calls.key).toHaveLength(2)
+  })
+
+  test('C3 · gate edits and dispatch on readiness, failed clear retains default, clear survives reconnect', async () => {
+    const { midi, calls, saves, ready, fail, stored } = setup(undefined)
+    const { a, send } = access(master)
+    ready(false)
+    await midi.start(async () => a)
+    midi.load()
+    send(0, 0x99, 36, 99)
+    midi.clear()
+    midi.setLearn(true, true)
+    expect(midi.get().learn).toBe(false)
+    expect(saves()).toBe(0)
+    ready(true)
+    fail(true)
+    midi.clear()
+    expect(midi.get().error).toBe('quota')
+    send(0, 0x99, 36, 99)
+    fail(false)
+    midi.clear()
+    midi.stop()
+    await midi.start(async () => a)
+    send(0, 0x99, 36, 99)
+    expect(calls).toEqual(['KeyD'])
+    expect(stored()).toEqual([])
+    expect(saves()).toBe(1)
+  })
+
+  test('C3 · hotplug cancels old Learn, copying the preset to a global profile requires consent and an edit', async () => {
+    const { midi, saves, stored } = setup(undefined)
+    const { a, inputs, send, plug } = access('Other')
+    await midi.start(async () => a)
+    midi.setLearn(true)
+    midi.arm(P)
+    inputs.set('1', { name: master, state: 'connected', onmidimessage: null })
+    plug()
+    expect(midi.get().learn).toBe(false)
+    midi.setLearn(true)
+    midi.arm(P)
+    send(0, 0xb0, 21, 70)
+    midi.remove(0)
+    expect(saves()).toBe(0)
+    midi.setLearn(true, true)
+    midi.arm(P)
+    expect(saves()).toBe(0)
+    send(0, 0xb0, 21, 70)
+    expect(stored()).toHaveLength(54)
+    expect(saves()).toBe(1)
+  })
+
+  test('C4 · only successful opt-in restores ordinary granted MIDI, never in safe start or after Off', async () => {
+    let value: string | null = null, requests = 0, checks = 0
+    const prefs = { getItem: () => value, setItem: (_: string, v: string) => { value = v }, removeItem: () => { value = null } }
+    const { midi } = setup(undefined, prefs)
+    const grant = { safeStart: false, permission: async (): Promise<PermissionState> => { checks++; return 'granted' } }
+    const request = async () => { requests++; return access(master).a }
+    await midi.start(request, grant)
+    expect([checks, requests]).toEqual([0, 0])
+    await midi.start(async () => { throw Error('denied') })
+    expect(value).toBeNull()
+    await midi.start(request)
+    expect(value).toBe('1')
+    const reload = setup(undefined, prefs)
+    await reload.midi.start(request, { ...grant, safeStart: true })
+    expect(checks).toBe(0)
+    for (const state of ['prompt', 'denied'] as const) await reload.midi.start(request, { safeStart: false, permission: async () => state })
+    await reload.midi.start(request, { safeStart: false, permission: async () => { throw Error('unsupported') } })
+    const broken = setup(undefined, { ...prefs, getItem() { throw Error('unreadable') } })
+    await broken.midi.start(request, grant)
+    expect(requests).toBe(1)
+    await reload.midi.start(request, grant)
+    expect(reload.midi.get().on).toBe(true)
+    expect(reload.calls).toEqual([])
+    reload.midi.stop()
+    expect(value).toBeNull()
+    await setup(undefined, prefs).midi.start(request, grant)
+    expect([checks, requests]).toEqual([1, 2])
+  })
+
+  test('C4 · Off cancels pending grant checks and access requests', async () => {
+    const { midi } = setup(undefined, { getItem: () => '1', setItem() {}, removeItem() {} })
+    const { a } = access(master)
+    let requests = 0
+    const request = async () => { requests++; return a }
+    const restoring = midi.start(request, { safeStart: false, permission: async () => 'granted' })
+    midi.stop()
+    await restoring
+    expect(requests).toBe(0)
+    const pending = midi.start(request)
+    midi.stop()
+    await pending
+    expect(midi.get().on).toBe(false)
+    expect(a.onstatechange).toBeNull()
+  })
 
   test('L1 · learn and reload live buttons, only the deliberate Master press fires', async () => {
     const codes = ['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiStop', 'KeyR']
