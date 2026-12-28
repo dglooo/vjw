@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type 
 import { mapsError } from '../automation'
 import { director, program, programStatus } from '../app'
 import { setCamOverlay } from '../camera/overlay'
-import { eyesExample, openScore, prepareScore, reviseClip, SLIT_LOOP_SCENE, span, type Fragment, type ScoreDraft } from '../composition'
+import { builderDraft, openScore, prepareScore, reviseClip, SLIT_LOOP_SCENE, span, type Fragment, type ScoreDraft } from '../composition'
 import { adjustForSource, insertIndex } from '../editor/dnd'
 import { tiles } from '../editor/tiles'
 import { cuePresetGuard, panel } from '../gl/live'
@@ -18,7 +18,7 @@ type Target = { key: number; cue: Cue }
 type Session = ScoreDraft & { target?: Target; pending?: string }
 type Prompt = { open: Session } | { copy: string } | 'delete'
 let retained: Session | undefined
-const example = () => openScore(eyesExample())
+const example = () => builderDraft(library.canTake)
 const mime = 'application/x-vjw-clip'
 const num = (n: number) => String(n + 1).padStart(2, '0')
 const look = (f: Fragment) => f.portrait === 'photo' ? 'Фото' : f.portrait ? 'Phaser' : f.preset ?? 'Исходный вид'
@@ -81,7 +81,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
     ...openScore({ ...request.cue.composition, scene: request.cue.scene }), target: request,
   }))
   const [draft, update] = useState<Session>(() => retained?.dirty || retained?.pending != null
-    ? retained : embedded ?? retained ?? example())
+    ? retained : embedded ?? (retained?.target ? retained : builderDraft(library.canTake, retained)))
   const [prompt, ask] = useState<Prompt | null>(() => embedded && draft !== embedded ? { open: embedded } : null)
   const [error, warn] = useState<string | null>(null)
   const [zoom, scale] = useState(1)
@@ -91,6 +91,8 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
   const track = useRef<HTMLDivElement>(null)
   const { value, keys, selected, base, target, dirty, pending } = draft
   const { scene, fragments } = value
+  const allowed = !!base || !!target || library.canTake(scene)
+  const preview = tiles.allow(scene) ? scene : ''
   const i = keys.indexOf(selected), f = fragments[i]
   const total = span(value).total
   const starts: number[] = []
@@ -115,19 +117,19 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
   const live = rehearsal && active ? solo ?? ordinal : match ? ordinal : undefined
   const choices = choicesFor(scene)
   const choice = choices.findIndex(c => c.portrait === f.portrait && c.preset === f.preset)
-  const unavailable = !program.playable(cue) ? 'Источник недоступен.'
+  const unavailable = !allowed || !program.playable(cue) ? 'Источник недоступен.'
     : choice < 0 ? 'Пресет недоступен. Выберите другой вид.'
     : value.name.trim() && !cuePresetGuard({ ...cue, composition: { name: value.name.trim(), fragments } })()
       ? 'Проверьте источник и пресеты фрагментов. Для портрета нужен исходный SLIT VISION II.' : null
   const step = Math.max(1, 2 ** Math.ceil(Math.log2(total / (8 * zoom))))
   const storage = library.compositionError()
   const warning = error || storage || notice || (pending != null && 'Введите целое число тактов от 1 или отмените ввод.')
-    || (typeof source === 'string' && source) || unavailable || (destStale && staleConflict)
+    || (scene && (typeof source === 'string' ? source : unavailable)) || (destStale && staleConflict)
   const audition = blocked || !!running || recording || !!unavailable || typeof source === 'string'
   useLayoutEffect(() => {
     retain(draft)
-    tiles.selected = scene
-  }, [draft, scene])
+    tiles.selected = preview
+  }, [draft, preview])
   useLayoutEffect(() => {
     if (prompt) dialog.current!.showModal()
     else dialog.current!.close()
@@ -185,6 +187,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
   }
   function play(index?: number) {
     if (audition || typeof source === 'string') return
+    if (!base && !target && !library.canTake(scene)) return
     setSolo(index)
     report(program.rehearse(compositionCue(source), index))
   }
@@ -199,8 +202,8 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
   }
   function end() { drag.current = null; mark(-1) }
   const controls = <>
-    <div className="st-flex"><strong>Мои сцены</strong><button disabled={blocked} onClick={() =>
-      choose(openScore({ name: 'Новая сцена', scene, fragments: [{ bars: 8 }] }))}>+ Новая</button></div>
+    <div className="st-flex"><strong>Мои сцены</strong><button disabled={blocked || !scene} onClick={() =>
+      choose(library.canTake(scene) ? openScore({ name: 'Новая сцена', scene, fragments: [{ bars: 8 }] }) : example())}>+ Новая</button></div>
     <select aria-label="Открыть сцену" value={base ? all.indexOf(base) : -1} disabled={rehearsal || pending != null}
       onChange={e => {
         const item = all[Number(e.target.value)]
@@ -209,7 +212,8 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
       <option disabled value={-1}>{stale ? 'Открыть заново' : 'Открыть сцену'}</option>
       {all.map((item, j) => <option value={j} key={item.id}>{num(j)} · {item.name}</option>)}
     </select>
-    <button className="sb-demo" disabled={blocked} onClick={() => choose(example())}>Глаза · 32 такта</button>
+    {library.canTake(SLIT_LOOP_SCENE) && <button className="sb-demo" disabled={blocked} onClick={() => choose(example())}>Глаза · 32 такта</button>}
+    {scene && <>
     {target && <p>Отдельная копия из сета. Для сохранения в «Мои сцены» укажите свободное имя.</p>}
     <label>Название сцены
       <input aria-label="Название сцены" value={value.name} disabled={locked} onChange={e => {
@@ -238,6 +242,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
       Заменить строку в сете
     </button>}
     <p>Одна копия занимает один пэд. При запуске используются текущие пресеты и источник.</p>
+    </>}
   </>
   return <>
     <nav aria-label="Конструктор">
@@ -245,8 +250,9 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
         <button key={key} aria-pressed={key === (compact && pane === 'rows' ? 'catalog' : pane)} onClick={() => view(key)}>{label}</button>)}
     </nav>
     {catalog(scene, id => {
-      if (id !== scene) choose(openScore({ scene: id, name: library.get(id)?.name ?? 'Новая сцена', fragments: [{ bars: 8 }] }))
+      if (id !== scene && library.canTake(id)) choose(openScore({ scene: id, name: library.get(id)?.name ?? 'Новая сцена', fragments: [{ bars: 8 }] }))
     }, blocked, controls)}
+    {!scene ? <section className="st-rows sb-timeline"><p>Выберите источник в каталоге или откройте сохранённую сцену.</p></section> : <>
     <section className="st-rows sb-timeline" aria-label="Шкала тактов" data-mapped={!!f.maps}>
       <div className="st-flex sb-summary">
         <strong className="st-clip" title={value.name}>{value.name || 'Без названия'}</strong>
@@ -370,6 +376,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
       </fieldset>
       <p>Слой виден, только если камера уже включена в шоу.</p>
     </aside>
+    </>}
     {warning && !prompt && <div className="st-warning" role="alert">{warning}</div>}
     <dialog ref={dialog} className="sb-prompt" onCancel={() => { ask(null); warn(null) }}>
       {prompt && (prompt === 'delete' ? <>

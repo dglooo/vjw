@@ -82,10 +82,11 @@ setTransition(transition)
 const lost = readLoss()
 export const safeStart = !!lost?.safe
 let waitingForPick = safeStart
+tiles.allow = id => !safeStart && library.canTake(id)
+library.onChange(tiles.prune)
 if (lost) {
   for (const id of lost.stage) library.quarantine.add(id)
   if (lost.flight !== undefined) library.quarantine.add(lost.flight)
-  tiles.allow = id => !safeStart && !library.quarantine.has(id)
   // setView and mark update memory before attempting to persist to the possibly full store.
   try { library.setView('all') } catch (e) { console.warn('loss view', e) }
 }
@@ -189,6 +190,7 @@ export function recoverWorld() {
   if (!parkedWorld || !hasParkedWorld()) return
   // A fresh draft keeps the suspect quarantined and cannot overwrite a saved scene.
   const id = crypto.randomUUID()
+  if (!library.canSaveCopy(id) || library.get(id) || docs.has(id)) return
   docs.set(id, { ...parkedWorld, id, star: false })
   dirty.add(id)
   if (!director.cut(id)) {

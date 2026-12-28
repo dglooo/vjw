@@ -46,15 +46,17 @@ export const aiName = (name: string) => (name.endsWith(' (AI)') ? name : `${name
  *  New one never stored) saves into the AI copy made for it before (`made`: draft id → copy id; version.save makes it
  *  before the first save) while that copy is still the AI's or not stored yet, else a new id. `asNew`: a new id. Never a
  *  stored scene without `ai`. */
-export function saveTarget(draft: SceneDoc, lib: { get(id: SceneId): SceneDoc | undefined }, made: ReadonlyMap<SceneId, SceneId>, asNew = false): SceneId {
-  if (asNew) return crypto.randomUUID()
-  if (lib.get(draft.id)?.ai) return draft.id
+export function saveTarget(draft: SceneDoc, lib: Saves['lib'], made: ReadonlyMap<SceneId, SceneId>, asNew = false): SceneId {
+  if (!lib.canSaveCopy(draft.id)) throw Error('The draft is not available for public editing')
   const copy = made.get(draft.id), was = copy === undefined ? undefined : lib.get(copy)
-  return copy !== undefined && (!was || was.ai) ? copy : crypto.randomUUID()
+  const reusable = lib.get(draft.id)?.ai ? draft.id : copy !== undefined && (!was || was.ai) ? copy : undefined
+  const to = asNew || !reusable ? crypto.randomUUID() : reusable
+  if (!lib.canSaveCopy(to)) throw Error('The AI copy is not available for public editing')
+  return to
 }
 
 /** What the AI's saves need: the library's get and putAi, the versions' ring (aidb.ts), each draft's AI copy (`made`). */
-export interface Saves { lib: { get(id: SceneId): SceneDoc | undefined; putAi(doc: SceneDoc): Promise<unknown> }; ring: Pick<Ring, 'save'>; made: Map<SceneId, SceneId> }
+export interface Saves { lib: { get(id: SceneId): SceneDoc | undefined; canSaveCopy(id: SceneId): boolean; putAi(doc: SceneDoc): Promise<unknown> }; ring: Pick<Ring, 'save'>; made: Map<SceneId, SceneId> }
 /** The note on the version a scene.save replaced. */
 export const REPLACED = 'the stored AI scene that a scene.save replaced'
 
@@ -76,7 +78,9 @@ export async function versionSave(d: SceneDoc, s: Saves, note?: string) {
 export async function aiSave(d: SceneDoc, name: string, asNew: boolean, s: Saves) {
   const to = saveTarget(d, s.lib, s.made, asNew), was = s.lib.get(to)
   if (was) await s.ring.save(to, was, REPLACED)
+  if (!s.lib.canSaveCopy(to)) throw Error('The AI copy is not available for public editing')
   await s.lib.putAi({ ...d, id: to, name: aiName(name) })
+  if (!s.lib.canSaveCopy(to)) throw Error('The saved copy is unavailable. The draft was kept.')
   s.made.set(d.id, to)
   if (s.lib.get(d.id)) docs.delete(d.id)
   dirty.delete(d.id)

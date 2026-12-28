@@ -120,6 +120,12 @@ export function openScore({ name, scene, fragments }: SourceScore, base: Composi
 }
 export type ScoreDraft = ReturnType<typeof openScore>
 
+/** A fresh Builder may suggest the example, but never a private source or a substitute take. */
+export function builderDraft(canTake: (id: SceneId) => boolean, previous?: ScoreDraft): ScoreDraft {
+  if (previous && (previous.base || previous.dirty || canTake(previous.value.scene))) return previous
+  return openScore(canTake(SLIT_LOOP_SCENE) ? eyesExample() : { scene: '', name: 'Новая сцена', fragments: [{ bars: 8 }] })
+}
+
 export function reviseClip(draft: ScoreDraft, key: number, action: 'add' | 'copy' | 'delete' | number | Fragment): ScoreDraft {
   const keys = draft.keys.slice(), fragments = draft.value.fragments.slice()
   const from = keys.indexOf(key)

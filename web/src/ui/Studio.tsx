@@ -26,7 +26,7 @@ const onTabletChange = (notify: () => void) => {
 
 let catalog: SceneDoc[] | undefined
 library.onChange(() => { catalog = undefined })
-const catalogSnapshot = () => catalog ??= library.listed('all', 'all')
+const catalogSnapshot = () => catalog ??= library.publicListed('all', 'all')
 const number = (i: number) => String(i + 1).padStart(2, '0')
 const name = (c: Cue) => library.get(c.scene)?.name ?? c.scene
 const length = (c: Cue) => c.bars === 'hold' ? 'Удержание' : c.bars + ' такт.'
@@ -186,7 +186,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   useLayoutEffect(() => {
     if (draft) retain({ draft, bars, time })
   }, [draft, bars, time])
-  const [scene, browse] = useState('')
+  const [browsed, browse] = useState('')
+  const scene = browsed && scenes.some(d => d.id === browsed) ? browsed : ''
   const [pads, setPads] = useState(false)
   const [builder, build] = useState(false)
   const [request, embed] = useState<{ key: number; cue: Cue }>()
@@ -214,6 +215,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     return clips.unavailable(source, c.preset, target)
   }) ?? []
   const id = scene || selected?.scene || ''
+  const preview = tiles.allow(id) ? id : ''
   const doc = library.get(id)
   const running = useSyncExternalStore(store.subscribe, program.running)
   const current = useSyncExternalStore(store.subscribe, () => {
@@ -240,9 +242,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     }
   }, [])
   useLayoutEffect(() => {
-    if (!builder) tiles.selected = id
+    if (!builder) tiles.selected = preview
     inspector.current?.scrollTo(0, 0)
-  }, [id, draft?.selected, builder])
+  }, [preview, draft?.selected, builder])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.querySelector(':modal, :popover-open')) return
@@ -295,7 +297,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     })
   }
   const add = useCallback((scene: string) => {
-    if (!draft || frozen || pending) return
+    if (!draft || frozen || pending || !library.isPublic(scene)) return
     const next = appendScene(draft, scene)
     update(next)
     report(null)

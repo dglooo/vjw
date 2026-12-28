@@ -33,14 +33,13 @@ export function Presets() {
   const t = panel.presetNode()
   const close = () => store.patch({ browse: false })
   function pick(ref: string, p: Preset) {
+    const scene = sceneOf(ref)
+    if (view !== 'scene' && scene && !library.canTake(scene.id)) return
     const at = panel.presetNode()
     if (at?.ref === ref) {
       panel.setValues(at.path, p.values, true)
       director.handPreset() // the preset autopilot counts its phrase again from here
-    } else {
-      const s = sceneOf(ref)
-      if (s) cutTo(s.id, p.name)
-    }
+    } else if (scene) cutTo(scene.id, p.name)
     close()
   }
   const grid = (ref: string, ps: readonly Preset[]) => (
@@ -63,11 +62,13 @@ export function Presets() {
   )
   const byScene = (refs: readonly string[], keep: (ref: string, p: Preset) => boolean) =>
     refs.map((ref) => {
+      const scene = sceneOf(ref)
+      if (scene && !library.canTake(scene.id)) return null
       const ps = listOf(ref).filter((p) => keep(ref, p))
       return (
         ps.length > 0 && (
           <section key={ref}>
-            <h3>{sceneOf(ref)?.name ?? ref}</h3>
+            <h3>{scene?.name ?? ref}</h3>
             {grid(ref, ps)}
           </section>
         )

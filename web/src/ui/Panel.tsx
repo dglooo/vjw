@@ -19,7 +19,6 @@ import { paramLabel, sourceGroupsRu, sourceLabel } from './editorLabels'
 import { pickList, type Cat } from './pick'
 import { Pop } from './Pop'
 import { SourcesTab } from './SourcesTab'
-import { BUILTIN } from '../scenes/builtin'
 import { DJ, dj } from '../scenes/text'
 import { CLIP } from '../scenes/video'
 import { store, type UiSnapshot } from '../store'
@@ -659,6 +658,7 @@ export function SceneHead({ id, say, children }: { id: SceneId; say: Say; childr
             if (!as) return
             setNaming(false)
             const to = crypto.randomUUID()
+            if (!library.canSaveCopy(to)) return say('Сцена недоступна.', 'Сохранение копии', '')
             const err = await panel.saveAs(as, to)
             if (!err) director.cut(to) // on screen at once: the panel edits the new scene
             say(err, 'Сохранение копии', `Сохранено как «${as}»`)
@@ -865,7 +865,7 @@ function Open({ id }: { id: SceneId }) {
           <LibraryIo say={say} />
         </div>
         <ul>
-          {[...BUILTIN.map((b) => library.get(b.id)!), ...library.all()].map((d) => (
+          {library.publicScenes().map((d) => (
             <li key={d.id} className={d.id === id ? 'on' : undefined}>
               <button className={d.star ? 'star on' : 'star'} aria-pressed={d.star} aria-label={`Избранное · ${d.name}`} onClick={() => library.setStar(d.id, !d.star)}>
                 {d.star ? '★' : '☆'}
