@@ -3,6 +3,7 @@
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
 - `docs/SMC-PAD-Hardware.json` — Start here for the artist's M-VAVE SMC-PAD USB control IDs. Reuse the measured map before requesting presses, 2026-12-28.
+- `agents/research/_adhoc/smc_pad_gaps_2026-12-28.md` — MIDI Learn omissions, true CUE and downbeat, Studio scope and knob coverage on the SMC-PAD · 64 Set, 2026-12-28.
 - `docs/SMC-PAD-Map-RU.pdf` — Current USB map and live controls in Russian. Includes two pad layers, both knob banks, transport, the 64-slot launch procedure and scene 17 example, 2026-12-28.
 - `agents/research/smc_pad_hardware.md` — Hardware layers, USB identity, port selection, measured messages, exceptions and evidence for future assignments, 2026-12-28.
 - `agents/planner/plan_smc_live28.md` — Bank-independent performance actions, transport and MIDI Learn safeguards, 2026-12-28.
