@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import smcSetText from '../../../docs/SMC-PAD-64.json?raw'
 import { director, program, safeStart, studioPadKey } from '../app'
 import { player } from '../audio/input'
 import { tiles } from '../editor/tiles'
@@ -6,6 +7,7 @@ import { catalog } from '../fx/catalog'
 import { live, panel } from '../gl/live'
 import { library } from '../library'
 import { createMidi, KEYS, midiFileAction, padMode, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
+import { importSets } from '../setlist'
 import { store } from '../store'
 import { press } from './bar'
 import { Icon, Pop } from './Pop'
@@ -47,8 +49,12 @@ const midi = createMidi(
       else press(code)
     },
   },
+  localStorage,
 )
 library.onMidiLoad(midi.load) // the dev mirror's mappings come back after a browser data wipe (library.load)
+const requestMidi = () => navigator.requestMIDIAccess()
+const ordinaryMidi = { name: 'midi', sysex: false } as const
+void midi.start(requestMidi, { safeStart, permission: async () => (await navigator.permissions.query(ordinaryMidi)).state })
 
 // Learn mode: a click on a slider Panel.tsx tagged (data-midi, in E and L) arms it instead of moving it; Esc ends learn.
 addEventListener(
@@ -92,12 +98,42 @@ const targetText = (t: Target) => t.kind === 'key' ? keyLabels[t.code] ?? KEYS[t
 const describe = (m: Mapping) => ctlText(m.ctl) + ' → ' + targetText(m.target)
 const sameTarget = (a: Target | null, b: PadTarget) => (a?.kind === 'bank' || a?.kind === 'pad') && a.kind === b.kind && a.index === b.index
 
+const confirmCopy = (s: MidiState) => s.profile === 'preset' && !s.learn &&
+  confirm('Первое изменение сохранит копию всех назначений SMC-PAD для всех MIDI-устройств. Продолжить?')
+
+function profileText(s: MidiState) {
+  if (s.profile === 'preset') return `SMC-PAD · ${s.maps.length} назначения`
+  if (s.profile === 'saved') return `Сохранённые назначения · ${s.maps.length}`
+  if (s.profile === 'cleared') return 'Назначения очищены'
+  return 'Не удалось прочитать сохранённые назначения'
+}
+
+const smcSet = (set: { name: string }) => set.name === 'SMC-PAD · 64'
+function SmcSet() {
+  const sets = useSyncExternalStore(library.onChange, library.sets)
+  const [error, setError] = useState<string | null>(null)
+  function add() {
+    const have = library.sets()
+    if (!library.ready() || have.some(smcSet)) return
+    const { sets: got, dropped } = importSets(have, smcSetText)
+    if (dropped.length || got.length !== 1 || !smcSet(got[0]) || got[0].cues.length !== 64) {
+      return setError('Не удалось прочитать сет SMC-PAD · 64.')
+    }
+    setError(library.setSets([...have, ...got]))
+  }
+  if (sets.some(smcSet)) return <span role="status">Сет SMC-PAD · 64 уже добавлен</span>
+  return <>
+    <button onClick={add}>Добавить сет SMC-PAD · 64</button>
+    {error && <span className="err" role="alert">{error}</span>}
+  </>
+}
+
 function Setup({ s, ready }: { s: MidiState; ready: boolean }) {
   return <>
-    <button aria-pressed={s.on} onClick={() => s.on ? midi.stop() : void midi.start(() => navigator.requestMIDIAccess())}>
+    <button aria-pressed={s.on} onClick={() => s.on ? midi.stop() : void midi.start(requestMidi)}>
       {s.on ? 'Отключить MIDI' : 'Подключить MIDI'}
     </button>
-    <button aria-pressed={s.learn} disabled={!s.on || !ready || !s.inputs.length} onClick={() => midi.setLearn(!s.learn)}>
+    <button aria-pressed={s.learn} disabled={!s.on || !ready || !s.inputs.length} onClick={() => midi.setLearn(!s.learn, confirmCopy(s))}>
       {s.learn ? 'Готово' : 'Назначить'}
     </button>
   </>
@@ -118,7 +154,7 @@ function Mappings({ s, ready }: { s: MidiState; ready: boolean }) {
   return s.maps.map((m, i) => (
     <span key={i} className="line map">
       <span className={s.disabled.has(m) ? 'err' : undefined}>{s.disabled.has(m) && 'Конфликт · отключено · '}{describe(m)}</span>
-      <button disabled={!ready} aria-label={'Отвязать ' + describe(m)} onClick={() => midi.remove(i)}>Отвязать</button>
+      <button disabled={!ready} aria-label={'Отвязать ' + describe(m)} onClick={() => midi.remove(i, confirmCopy(s))}>Отвязать</button>
     </span>
   ))
 }
@@ -155,6 +191,11 @@ export function Midi({ studio }: { studio: boolean }) {
       </span>
       {status === 'loading' && <p className="hint">Библиотека загружается…</p>}
       {status === 'failed' && <p className="err" role="alert">{library.loadError()} <button onClick={() => location.reload()}>Перезагрузить</button></p>}
+      {ready && s.smc && <>
+        <strong role="status">{profileText(s)}</strong>
+        {s.profile === 'preset' && <span className="hint">Встроенный профиль только для SMC-PAD</span>}
+        <SmcSet />
+      </>}
       <Feedback s={s} />
       {s.learn && (
         <>
@@ -213,7 +254,8 @@ export function Pads() {
     <div className="st-pad-info">
       <Feedback s={s} />
       {!s.armed && !s.error && !s.conflict.length && <span>{s.learn ? 'Выберите пэд или банк. Запуск отключён до выхода из настройки.'
-        : s.on ? 'MIDI · ' + (s.inputs.join(', ') || 'нет устройства') : 'Мышь · нажмите на пэд для перехода в эфир'}</span>}
+        : ready && s.smc ? profileText(s)
+          : s.on ? 'MIDI · ' + (s.inputs.join(', ') || 'нет устройства') : 'Мышь · нажмите на пэд для перехода в эфир'}</span>}
     </div>
     <Banks />
     <div className="st-pad-grid">

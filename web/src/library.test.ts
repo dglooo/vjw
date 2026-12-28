@@ -1013,6 +1013,30 @@ test('preset favourites (ui/Presets.tsx): ☆ per ref over a reload, mirrored in
   expect((await loaded(baked)).presetFavs()).toEqual({ [ref]: ['y'] }) // a stored one beats them
 })
 
+test('C3 · only a missing MIDI field allows an automatic profile, preserve personal data on a malformed mirror', async () => {
+  const disk = { text: '{"stars":{},"midi":null}' }
+  const b = browser(disk)
+  expect((await loaded()).midi()).toBeUndefined()
+  expect((await loaded(b)).midi()).toBeNull()
+  const local = browser()
+  local.kv.set('vjw.midi', 'null')
+  expect((await loaded(local)).midi()).toBeNull()
+  const maps = [{ ctl: { kind: 'note', ch: 1, num: 36 }, target: { kind: 'key', code: 'KeyT' } }]
+  b.kv.set('vjw.midi', JSON.stringify(maps))
+  expect((await loaded(b)).midi()).toEqual(maps)
+  expect(disk.text).toBe('{"stars":{},"midi":null}')
+})
+
+test.each([null, { unreadable: true }])('C3 · an unrelated Set save preserves malformed MIDI %j across reload', async midi => {
+  const disk = { text: JSON.stringify({ stars: {}, midi }) }
+  const lib = await loaded(browser(disk))
+  expect(lib.setSets([{ name: 'Show', cues: [{ scene: 'builtin:tunnel', bars: 8 }] }])).toBeNull()
+  expect(JSON.parse(disk.text).midi).toEqual(midi)
+  expect((await loaded(browser(disk))).midi()).toEqual(midi)
+  expect(lib.setMidi([])).toBeNull()
+  expect(JSON.parse(disk.text).midi).toBeUndefined()
+})
+
 test('MIDI mappings (midi.ts): stored over a reload, mirrored into the marks file (empty: left out), back after a wipe, baked', async () => {
   const disk: { text?: string } = {}
   const b = browser(disk)

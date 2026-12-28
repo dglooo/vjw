@@ -2,6 +2,7 @@
 // onto a layer input of one scene, or a note-on (pad) onto a hotkey's action. Pure: the MIDIAccess, the app's panel and
 // keys come in, so Vitest runs it without a browser. ui/Midi.tsx wires it to the app.
 import type { SceneId } from './doc'
+import SMC_PAD from './smc-pad.json'
 import LOOK from './vs3/look.json'
 
 export interface Control { kind: 'cc' | 'note'; ch: number; num: number } // ch 1–16
@@ -14,7 +15,10 @@ export interface KeyTarget { kind: 'key'; code: string }
 export interface PadTarget { kind: 'pad' | 'bank'; index: number }
 export type Target = ParamTarget | KeyTarget | PadTarget
 export interface Mapping { ctl: Control; target: Target }
-export interface MidiState { on: boolean; inputs: string[]; learn: boolean; armed: Target | null; maps: Mapping[]; disabled: Set<Mapping>; conflict: Mapping[]; bank: number; error: string | null }
+export interface MidiState {
+  on: boolean; inputs: string[]; smc: boolean; profile: 'none' | 'preset' | 'saved' | 'cleared' | 'invalid'
+  learn: boolean; armed: Target | null; maps: Mapping[]; disabled: Set<Mapping>; conflict: Mapping[]; bank: number; error: string | null
+}
 /** A MIDIAccess as far as we use it (the tests' fake is one; DOM types only). Setting an input's onmidimessage opens it. */
 export interface Access { inputs: { forEach(cb: (i: MidiIn) => void): void }; onstatechange: ((e: MIDIConnectionEvent) => void) | null }
 interface MidiIn { name: string | null; state: string; onmidimessage: ((e: MIDIMessageEvent) => void) | null; close?(): unknown }
@@ -66,7 +70,19 @@ const isPad = (t: Target): t is PadTarget => t.kind === 'bank' || t.kind === 'pa
 const targetId = (t: Target) => (isPad(t) ? t.kind + t.index : t.kind === 'key' ? t.code : t.scene === '*' ? `* ${t.input}` : `${t.scene} ${paramId(t)}`)
 const same = (a: Control, b: Control) => a.kind === b.kind && a.ch === b.ch && a.num === b.num
 
-const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private'
+const ENABLED = 'vjw.midi.enabled'
+
+// The measured Master and Private ports mirror one another. On Windows MIDIIN2 is the keyboard port, MIDIIN3 is MCP.
+function smcPriority(name: string | null) {
+  if (!name) return 0
+  const label = name.trim().toUpperCase().replace(/\s*-\s*/g, '-')
+  const win = /^MIDIIN(2?)\s*\(\s*(.*?)\s*\)$/.exec(label)
+  const device = /^(?:2-)?(?:M-?VAVE\s+)?SMC(?:-|\s+)PAD(?:(?:-|\s+)(MASTER|PRIVATE))?$/.exec(win?.[2] ?? label)
+  if (!device) return 0
+  if (device[1]) return device[1] === 'MASTER' ? 4 : 1
+  return win?.[1] ? 3 : 2
+}
+
 function compatible(c: Control, t: Target, allowButton: boolean) {
   if (t.kind === 'param') return c.kind === 'cc'
   return c.kind === 'note' || (allowButton && t.kind !== 'pad' && c.ch === 1 && c.num >= 25 && c.num <= 29)
@@ -116,6 +132,14 @@ function bindings(maps: Mapping[]) {
   return { maps, disabled, conflict: [] }
 }
 
+function profile(raw: unknown, smc: boolean) {
+  const preset = raw === undefined && smc
+  const maps = mappingsOf(preset ? SMC_PAD : raw)
+  const profile: MidiState['profile'] = preset ? 'preset' : raw === undefined ? 'none' : maps.length ? 'saved'
+    : Array.isArray(raw) && !raw.length ? 'cleared' : 'invalid'
+  return { smc, profile, ...bindings(maps) }
+}
+
 export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolean; panel: boolean; browse: boolean; analysisView: boolean },
   studio: boolean, pads: boolean, blocked: boolean) {
   return !blocked && !s.rehearsal && !s.editor && !s.shader && !s.panel && !s.browse && !s.analysisView && (!studio || pads)
@@ -126,8 +150,10 @@ export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolea
 export function createMidi(
   store: { load(): unknown; save(maps: Mapping[]): string | null | void; ready?(): boolean },
   app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string, live: boolean): void; padMode?(): boolean; take?(position: number): string | null },
+  preferences?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
 ) {
-  let state: MidiState = { on: false, inputs: [], learn: false, armed: null, bank: 0, ...bindings(mappingsOf(store.load())), error: null }
+  let state: MidiState = { on: false, inputs: [], learn: false, armed: null, bank: 0, ...profile(store.load(), false), error: null }
+  let attempt = 0
   let access: Access | null = null
   const subs = new Set<() => void>()
   const set = (p: Partial<MidiState>) => {
@@ -140,7 +166,7 @@ export function createMidi(
     if (!ready()) return
     const error = store.save(maps)
     if (error) set({ learn: false, armed: null, error })
-    else set({ ...bindings(maps), armed: null, error: null })
+    else set({ ...profile(maps, state.smc), armed: null, error: null })
   }
 
   function press(t: PadTarget) {
@@ -173,7 +199,7 @@ export function createMidi(
       const maps = [...state.maps.filter((x) => !same(x.ctl, ctl) && targetId(x.target) !== targetId(armed)), { ctl, target: armed }]
       return save(maps)
     }
-    if (state.learn) return
+    if (state.learn || (state.profile === 'preset' && !smc)) return
     const t = state.maps.find((x) => !state.disabled.has(x) && same(x.ctl, ctl))?.target
     if (!t || !compatible(ctl, t, button)) return
     if (isPad(t)) return press(t)
@@ -197,21 +223,26 @@ export function createMidi(
   /** The connected inputs, listed and heard: on start and on every hot-plug. */
   let ports = new Set<MidiIn>()
   function scan() {
+    if (!access) return
     const current = new Set<MidiIn>()
-    access?.inputs.forEach(i => {
+    let smc = false
+    access.inputs.forEach(i => {
       if (i.state !== 'connected') return
       current.add(i)
+      if (smcPriority(i.name)) smc = true
       if (ports.has(i)) return
       const handle = (e: MIDIMessageEvent) => {
         if (!e.data || i.onmidimessage !== handle || i.state !== 'connected') return
-        // The SMC-PAD mirrors every message. Check the live ports so Private can take over before a rescan.
-        let present = false, hasMaster = false
+        // Choose exactly one live port, even between disconnect and the statechange event.
+        let present = false, best = 0, selected: MidiIn | undefined
         access?.inputs.forEach(port => {
+          if (port.state !== 'connected') return
           if (i === port) present = true
-          if (port.name === master && port.state === 'connected') hasMaster = true
+          const rank = smcPriority(port.name)
+          if (rank > best) { best = rank; selected = port }
         })
-        if (!present || (i.name === mirror && hasMaster)) return
-        dispatch(e.data, i.name === master || i.name === mirror)
+        if (!present || (smcPriority(i.name) && selected !== i)) return
+        dispatch(e.data, selected === i)
       }
       i.onmidimessage = handle
     })
@@ -222,7 +253,8 @@ export function createMidi(
     }
     ports = current
     set({ on: true, inputs: [...ports].map(i => i.name || 'MIDI input'), error: null,
-      ...(lost && { learn: false, armed: null, conflict: [] }) })
+      ...(smc !== state.smc && profile(store.load(), smc)),
+      ...((lost || smc !== state.smc) && { learn: false, armed: null, conflict: [] }) })
   }
 
   return {
@@ -232,20 +264,31 @@ export function createMidi(
       subs.add(cb)
       return () => void subs.delete(cb)
     },
-    /** `request`: navigator.requestMIDIAccess, called here only, on the user's click (it asks for permission). */
-    async start(request: () => Promise<Access>) {
+    /** Only an explicit click may request a new grant. A previous opt-in belongs to this browser, never the library. */
+    async start(request: () => Promise<Access>, restore?: { safeStart: boolean; permission(): Promise<PermissionState> }) {
+      if (access) return
+      const id = ++attempt
+      if (restore) {
+        try {
+          if (restore.safeStart || preferences?.getItem(ENABLED) !== '1' || await restore.permission() !== 'granted' || id !== attempt) return
+        } catch { return } // unavailable permission query or storage: wait for an explicit click
+      }
       try {
-        if (access) return
         const next = await request()
-        if (access) return
+        if (id !== attempt) return
         access = next
       } catch (e) {
+        if (id !== attempt) return
         return set({ error: (e as Error)?.name === 'NotAllowedError' ? 'MIDI blocked: allow it in the address bar' : 'no Web MIDI in this browser' })
       }
       access.onstatechange = scan
       scan()
+      if (!restore && id === attempt) {
+        try { preferences?.setItem(ENABLED, '1') } catch { set({ error: 'Не удалось запомнить подключение MIDI.' }) }
+      }
     },
     stop() {
+      attempt++
       if (access) access.onstatechange = null
       ports.forEach((i) => {
         i.onmidimessage = null
@@ -253,18 +296,21 @@ export function createMidi(
       })
       ports.clear()
       access = null
-      set({ conflict: [], error: null, on: false, inputs: [], learn: false, armed: null })
+      set({ ...profile(store.load(), false), error: null, on: false, inputs: [], learn: false, armed: null })
+      try { preferences?.removeItem(ENABLED) } catch { set({ error: 'Не удалось отключить автоподключение MIDI.' }) }
     },
     /** The store's mappings again (library.ts restores the dev mirror's after a browser data wipe, at load). */
-    load: () => set({ ...bindings(mappingsOf(store.load())), learn: false, armed: null }),
-    setLearn(learn: boolean) {
-      if (!learn || ready()) set({ learn, armed: null, error: null, conflict: [] })
+    load: () => set({ ...profile(store.load(), state.smc), learn: false, armed: null }),
+    setLearn(learn: boolean, copyPreset = false) {
+      if (learn && (!ready() || (state.profile === 'preset' && !copyPreset))) return
+      set({ learn, armed: null, error: null, conflict: [] })
     },
     /** Learn mode: `t` waits for the next control; the armed one again cancels. */
     arm(t: Target) {
       if (ready() && state.learn && target(t)) set({ conflict: [], error: null, armed: state.armed && targetId(state.armed) === targetId(t) ? null : t })
     },
-    remove(i: number) {
+    remove(i: number, copyPreset = false) {
+      if (state.profile === 'preset' && !copyPreset && !state.learn) return
       save(state.maps.filter((_, j) => j !== i))
     },
     clear() {
