@@ -333,16 +333,22 @@ addEventListener('keydown', (e) => {
 // picker or text field keeps its own keys.
 let vHeld = false
 document.addEventListener('visibilitychange', manualDrop.discard)
+const studioPads = () => !!document.querySelector('.st-pads')
 function dropAllowed() {
   const { editor, shader, rehearsal } = store.getSnapshot()
   const el = document.activeElement // a learned MIDI pad dispatches its key on window
-  return !document.hidden && !editor && !shader && !rehearsal && !waitingForPick && !tiles.inStudio() &&
+  return !document.hidden && !editor && !shader && !rehearsal && !waitingForPick && (!tiles.inStudio() || studioPads()) &&
     !(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable))
 }
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
 addEventListener('blur', () => { vHeld = false; manualDrop.discard() })
-addEventListener('keydown', (e) => {
-  if (tiles.inStudio() || waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+// Only the guarded live MIDI mappings can reach the show from Studio. Its keyboard stays local.
+export function studioPadKey(code: string) {
+  if (tiles.inStudio() && studioPads()) hotkey(new KeyboardEvent('keydown', { code }))
+}
+addEventListener('keydown', e => { if (!tiles.inStudio()) hotkey(e) })
+function hotkey(e: KeyboardEvent) {
+  if (waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.isComposing || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return
   // Nothing cuts away from the edited scene (2b S1): on the editor screens only L, G and Esc
@@ -505,7 +511,7 @@ addEventListener('keydown', (e) => {
       }
       break
   }
-})
+}
 
 const energy = createEnergy(ctx.sampleRate, analyser.fftSize)
 const magDb = new Float32Array(analyser.frequencyBinCount).fill(-Infinity) // silence until the first read

@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
-import { director, program, safeStart } from '../app'
+import { director, program, safeStart, studioPadKey } from '../app'
+import { player } from '../audio/input'
 import { tiles } from '../editor/tiles'
 import { catalog } from '../fx/catalog'
 import { live, panel } from '../gl/live'
 import { library } from '../library'
-import { createMidi, KEYS, padMode, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
+import { createMidi, KEYS, midiFileAction, padMode, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
 import { store } from '../store'
+import { press } from './bar'
 import { Icon, Pop } from './Pop'
 
 /** The layers of the scene on stage; none before Start. */
@@ -23,10 +25,11 @@ const midi = createMidi(
   {
     padMode() {
       const focus = document.activeElement
-      const blocked = safeStart || document.hidden || focus?.matches('input,textarea,select') ||
+      const s = store.getSnapshot()
+      const blocked = safeStart || s.needsStart || document.hidden || focus?.matches('input,textarea,select') ||
         (focus instanceof HTMLElement && focus.isContentEditable) ||
         !!document.querySelector(':modal, [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
-      return padMode(store.getSnapshot(), tiles.inStudio(), !!document.querySelector('.st-pads'), blocked)
+      return padMode(s, tiles.inStudio(), !!document.querySelector('.st-pads'), blocked)
     },
     take: program.takePosition,
     scene: () => store.getSnapshot().edited,
@@ -38,7 +41,11 @@ const midi = createMidi(
       const el = document.querySelector<HTMLInputElement>(`[data-midi="${CSS.escape(paramId(t))}"]`)
       if (el) el.value = String(v)
     },
-    key: (code) => dispatchEvent(new KeyboardEvent('keydown', { code })),
+    key(code, live) {
+      if (code === 'MidiPlay' || code === 'MidiStop') void midiFileAction(code, store.getSnapshot().source?.kind, player)
+      else if (live && tiles.inStudio()) studioPadKey(code)
+      else press(code)
+    },
   },
 )
 library.onMidiLoad(midi.load) // the dev mirror's mappings come back after a browser data wipe (library.load)
