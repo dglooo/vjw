@@ -1,11 +1,11 @@
 // ПРОБОЙ · Original instanced channels on the shared Three.js r187 (MIT) host.
 import {
-  CustomBlending, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute,
-  LinearMipmapLinearFilter, MaxEquation, Mesh, PerspectiveCamera, PlaneGeometry, RawShaderMaterial,
-  Scene, Vector2, Vector4, WebGLRenderTarget,
+  CustomBlending, DynamicDrawUsage, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer,
+  InterleavedBufferAttribute, LinearMipmapLinearFilter, MaxEquation, Mesh, PerspectiveCamera,
+  PlaneGeometry, RawShaderMaterial, Scene, Vector2, Vector3, WebGLRenderTarget,
 } from 'three'
+import type { Stroke } from '../scenes/dischargeMotion'
 import { MODEL_SPIKE } from '../scenes/model'
-import type { dischargeMotion } from '../scenes/dischargeMotion'
 import { RENDER_LIST, three } from './host'
 import { dischargeTree, stride } from './dischargeTree'
 import vertexShader from './discharge.vert?raw'
@@ -17,60 +17,54 @@ const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation',
 export function dischargeStage(gl: WebGL2RenderingContext) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
   const camera = new PerspectiveCamera(2 * Math.atan(1 / 3) * 180 / Math.PI, 1, .1, 4)
+  camera.position.z = 1.5
   const target = new WebGLRenderTarget(16, 16, {
     depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter,
   })
   const geometry = new InstancedBufferGeometry().copy(new PlaneGeometry(2, 2))
-  const { tree: data, leaders, storm } = dischargeTree()
-  const tree = new InstancedInterleavedBuffer(data, stride)
-  geometry.setAttribute('aStart', new InterleavedBufferAttribute(tree, 4, 0))
-  geometry.setAttribute('aEnd', new InterleavedBufferAttribute(tree, 4, 4))
-  geometry.setAttribute('aBud', new InterleavedBufferAttribute(tree, 4, 8))
-  geometry.instanceCount = leaders
-  const res = new Vector2(), phase = new Vector4(), rhythm = new Vector4(), snares = new Vector4()
-  const strike = new Vector4(1, 0, 0, 1)
+  const tree = dischargeTree()
+  const stream = new InstancedInterleavedBuffer(tree.data, stride).setUsage(DynamicDrawUsage)
+  geometry.setAttribute('aStart', new InterleavedBufferAttribute(stream, 4, 0))
+  geometry.setAttribute('aEnd', new InterleavedBufferAttribute(stream, 4, 4))
+  geometry.instanceCount = 1
+  const res = new Vector2(), weld = new Vector3()
   const material = new RawShaderMaterial({
     glslVersion: GLSL3, vertexShader, fragmentShader,
     depthTest: false, depthWrite: false, transparent: true,
     blending: CustomBlending, blendEquation: MaxEquation, blendEquationAlpha: MaxEquation,
-    uniforms: {
-      uRes: { value: res }, uPhase: { value: phase }, uRhythm: { value: rhythm }, uSnares: { value: snares },
-      uBatches: { value: new Vector2(leaders, storm) }, uStrike: { value: strike },
-    },
+    uniforms: { uRes: { value: res }, uWeld: { value: weld } },
   })
   const arcs = new Mesh(geometry, material)
   arcs.frustumCulled = false
   const scene = new Scene().add(arcs)
+  let current: Stroke | undefined
 
   function draw(w: number, h: number) {
     gl.bindVertexArray(null)
     res.set(w, h)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
     target.setSize(w, h)
     R.setRenderTarget(target)
     R.render(scene, camera)
     return texture(target)
   }
   return {
-    warm() {
-      camera.position.z = 1.5
-      guard('upload', () => draw(16, 16))
-    },
-    render(w: number, h: number, pose: ReturnType<ReturnType<typeof dischargeMotion>>) {
-      const { uClock: t, uFlow, uOpen, uBass, uHats, uPunch, uWave, uSnares, impact, direction } = pose
-      phase.set(t, uFlow, uOpen, uBass)
-      rhythm.set(uHats, uPunch, uWave[0], uWave[1])
-      snares.fromArray(uSnares)
-      geometry.instanceCount = uOpen >= .8 ? storm : data.length / stride
-      const snap = uPunch * direction
-      const turn = uOpen * (.195 * Math.sin(1.09 * t) + .096 * Math.cos(1.62 * uFlow) + .126 * snap - .18 * impact)
-      const lift = 1 + uOpen * (.13 * impact + .06 * uBass + .057 * uPunch)
-      strike.set(lift * Math.cos(turn), lift * Math.sin(turn), impact, direction)
-      // Only the branches in front of and behind the contact see parallax.
-      const x = .118 * Math.sin(.81 * t) + uOpen * (.254 * Math.sin(.78 * t + 1.3) + .087 * snap)
-      const y = .072 * Math.cos(.91 * t) - uOpen * (.153 * Math.cos(.84 * uFlow) + .11 * impact)
-      camera.position.set(x, y, 1.5)
-      camera.setViewOffset(w, h, -x * h, y * h, w, h)
-      return guard('render', () => draw(w, h), target.width === w && target.height === h ? state : undefined)
+    warm() { guard('upload', () => draw(16, 16)) },
+    render(w: number, h: number, stroke: Stroke) {
+      // The hot channel is stationary. Only its spectrum and exposure decay.
+      const sameSize = target.width === w && target.height === h
+      if (current === stroke && sameSize) return texture(target)
+      if (current !== stroke) {
+        const { count, hub } = tree.draw(stroke)
+        weld.set(hub[0], hub[1], stroke.kind === 'drop' ? 1 : stroke.kind === 'leader' ? 0 : .39)
+        geometry.instanceCount = count
+        stream.clearUpdateRanges()
+        stream.addUpdateRange(0, count * stride)
+        stream.needsUpdate = true
+        current = stroke
+      }
+      return guard('render', () => draw(w, h), sameSize ? state : undefined)
     },
     dispose() {
       guard('dispose', () => {
