@@ -9,13 +9,13 @@ The lead installs only confirmed controls in the local profile after isolated re
 ## Chosen variant
 Lead pick in agents/STATE.md HEAD on 2026-12-28. Keep Control, Target, Mapping, storage, mirror suppression and Learn. No automatic remap, device writes, donor copies or dependencies.
 
-⚠️ Assumption, needs confirmation. Play resumes the selected file. Stop pauses and rewinds it to zero. Neither touches an armed Set. If the operator means Set transport, resolve which saved Set starts before binding. Never infer a Set from a row or start both transports.
+⚠️ Assumption, needs confirmation. The lead scoped Play to the selected file. Stop pauses and rewinds that file. An armed Set or live input keeps running. No Set is inferred or started by these keys.
 
 ## Checkpoints
 CP1 freezes three additional allowed key codes within the existing Mapping format. Demo with `npm run dev` in web/ and isolated Chrome. Start a local file and connect MIDI explicitly. Compare Previous and Next with ←/→ first on scenes and then in an armed show. Switch hardware layer and software bank between D presses. The second press returns the gesture. Check C, H and N on both layers, then Play, Stop and REC.
 
 ## Steps
-### [ ] S1.1 · CP1 · One frontend-coder worktree
+### [x] S1.1 · CP1 · One frontend-coder worktree
 Invoke the `ponytail` skill (full) before writing code.
 
 No dependencies. Ask graphify before code reads. Write L1–L3 in src/midi.test.ts first. Hand off to the lead for RED with `npm test -- src/midi.test.ts`. Then edit src/midi.ts and src/ui/Midi.tsx only.
@@ -35,3 +35,10 @@ All checks cover S1.1 / CP1. Lead records SHA, commands, exits and separate repl
 - L3 · §7.1,3. Test the file guard and repeated Play/Stop with a fake player. In Chrome check actual resume, rewind, P toggle, no effect on device or empty source, blocked focus and unchanged Set ownership.
 - R4 and §7.3–4. Replay the demo on an isolated profile with a local non-Bunker fixture. Check D return, C without permission prompt, H restore and N while hidden. Explicit REC twice must yield one playable picture-and-sound file. Repeat confirmed gestures over USB when available. Mark unwitnessed checks pending.
 - §7.6. Lead reruns focused tests and `npm run lint && npm run typecheck && npm test` from web/.
+
+## Implementation and evidence
+**Changed during implementation** — `web/src/app.ts` also exposes the existing stage action path for guarded MIDI from Studio's dedicated Pads view. The Studio keyboard, Set editor and Learn mode remain isolated. The lead verified the exception on the final app in Chrome. Media tests used an isolated local silence fixture. Direct USB measurements are distinct from replay through browser MIDI inputs. The operator deferred Shift and further hardware testing.
+
+Use `docs/SMC-PAD-Hardware.json` and `agents/research/smc_pad_hardware.md` §§1–4 before subsequent assignments. See `docs/SMC-PAD-Map-RU.pdf` for the approved physical controls and the lead's software layout. A–D moved to second-layer pads 13–16. That layer's 9–12 take the displaced slots 1, 4, 7 and 8. The tempo tap moved to 2. M and kick/bass remain on 3, 5 and 6. Snare, lead, reaction reset, downbeat, text and previous/next preset remain on the keyboard. The application profile stays outside Git.
+
+Gate receipts, recording checks and remaining live checks are in `scratchpad/midi-live-28/RUN.md` §§1–4.

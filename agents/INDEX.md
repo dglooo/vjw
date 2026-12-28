@@ -3,6 +3,7 @@
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
 - `docs/SMC-PAD-Hardware.json` — Start here for the artist's M-VAVE SMC-PAD USB control IDs. Reuse the measured map before requesting presses, 2026-12-28.
+- `docs/SMC-PAD-Map-RU.pdf` — Current USB map and live controls in Russian. Includes two pad layers, both knob banks, transport, the 64-slot launch procedure and scene 17 example, 2026-12-28.
 - `agents/research/smc_pad_hardware.md` — Hardware layers, USB identity, port selection, measured messages, exceptions and evidence for future assignments, 2026-12-28.
 - `agents/planner/plan_smc_live28.md` — Bank-independent performance actions, transport and MIDI Learn safeguards, 2026-12-28.
 - `scratchpad/midi-live-28/RUN.md` — SMC-PAD calibration, role split, isolated Chrome runs, gates and profile checks, 2026-12-28.
@@ -43,8 +44,8 @@
 - `agents/research/_adhoc/multicam_inputs_2026-12-23.md` — Single camera path, additional live angles, tracking boundaries, hardware checks and an optional OBS rehearsal at 1d85f870, 2026-12-23.
 - `agents/planner/plan_pad_texture.md` — Cue 52 and 64 transition diagnostics, saved texture lifetime and full SMC-PAD replay, 2026-12-23.
 - `agents/planner/plan_smc_pad_input.md` — USB SMC-PAD mirrored input handling, explicit button bindings, physical capture and operator replay, 2026-12-23.
-- `docs/SMC-PAD-Live-RU.pdf` — Russian performance guide, banks A–D and the 64 manual cues from `docs/SMC-PAD-64.json`, 2026-12-23.
-- `docs/SMC-PAD-Bindings-RU.pdf` — Russian operator guide to editing sets, learning controls and restoring mappings, 2026-12-23.
+- `docs/SMC-PAD-Live-RU.pdf` — ⚠️ STALE control assignments. The cue list still applies to SMC-PAD · 64. Use SMC-PAD-Map-RU.pdf for controls, 2026-12-23.
+- `docs/SMC-PAD-Bindings-RU.pdf` — Russian Set editing and learning guide. ⚠️ STALE button chart and examples. Use SMC-PAD-Map-RU.pdf for controls, 2026-12-23.
 - `scratchpad/trio-23/RUN.md` — ВОРОН, ИГЛА and ПЕЛАГИЯ. Real Chrome playback, automatic and operator cues, global masks, frame timing and integrated checks, 2026-12-23.
 - `scratchpad/trio-23/CONCEPTS.md` — Three artist-approved reference stills and ImageGen prompts for ВОРОН, ИГЛА and ПЕЛАГИЯ, 2026-12-23.
 - `scratchpad/slick911-23/RUN.md` — СЛИК coupe in the left third. §§7–9 cover the earlier profile, REC, the final crop, wheel clearance on six displays and Micron 2 playback. 2026-12-23.
