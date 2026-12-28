@@ -12,12 +12,14 @@ void main() {
   vec2 dust = texture(uField, uv).rg;
   vec2 glow = texture(uGlow, uv).rg;
 
-  // Keep an unbroken, perfectly round lip underneath the torn material.
+  // On impact the fragments take over the silhouette, including the inner edge.
+  float split = smoothstep(0., .72, uOpen);
   float rim = abs(d - .9);
   float width = max(.42 * px, 1.5 + uOpen + .85 * dust.x);
   float line = 1. - smoothstep(width - .5 * px, width + .5 * px, rim);
-  float white = dust.x * smoothstep(-3.5, -.4, d) + .36 * glow.x * smoothstep(-9., 2., d);
-  white += line + .3 * exp2(-.25 * rim);
+  float white = dust.x * mix(smoothstep(-3.5, -.4, d), 1., split);
+  white += glow.x * mix(.36 * smoothstep(-9., 2., d), .51, split);
+  white += (line + .3 * exp2(-.25 * rim)) * (1. - split);
   float scarlet = dust.y + .95 * glow.y;
   vec3 light = vec3(1., .988, .98) * white + scarlet * vec3(1.85, .012, .004);
   color = vec4(light, 1.);
