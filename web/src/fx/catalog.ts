@@ -69,6 +69,7 @@ import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
 import { pelagiaThree } from '../scenes/pelagiaThree'
 import { loom } from '../scenes/loom'
+import { punch } from '../scenes/punch'
 import { thicket } from '../scenes/thicket'
 import { ridgeline } from '../scenes/ridgeline'
 import { bend } from '../scenes/bend'
@@ -143,6 +144,7 @@ catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)
 catalog.set(pelagiaThree.id, pelagiaThree)
 catalog.set(loom.id, loom)
+catalog.set(punch.id, punch)
 catalog.set(thicket.id, thicket)
 catalog.set(ridgeline.id, ridgeline)
 catalog.set(bend.id, bend)
