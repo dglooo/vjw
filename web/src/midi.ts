@@ -9,7 +9,7 @@ export interface Control { kind: 'cc' | 'note'; ch: number; num: number } // ch 
  *  S7.2, C7): a vs3 look input (vs3/look.json's keys) on the first vs3 native of the scene on stage, wherever that is;
  *  `layer` / `node` only say where it was learnt. No other node is ever written. */
 export interface ParamTarget { kind: 'param'; scene: SceneId | '*'; layer: number; node: 'gen' | 'layer' | 'post' | number; input: string; lo: number; hi: number; label: string }
-/** A pad presses this app.ts hotkey (e.code): one code path with the keyboard's. */
+/** A pad presses this app.ts hotkey (e.code) or an explicit file transport action. */
 export interface KeyTarget { kind: 'key'; code: string }
 export interface PadTarget { kind: 'pad' | 'bank'; index: number }
 export type Target = ParamTarget | KeyTarget | PadTarget
@@ -29,8 +29,22 @@ export const KEYS: Readonly<Record<string, string>> = {
   KeyX: 'text on/off', KeyC: 'camera overlay on/off', KeyA: 'analysis on/off', KeyD: 'Дроп сцены · D (В)',
   KeyM: 'Закрепить маску · M (Ь)',
   KeyH: 'Скрыть или показать маску · H (Р)', KeyN: 'Следующая фигура · N (Т)',
+  MidiPlay: 'Воспроизвести файл', MidiStop: 'Остановить файл и вернуть в начало', KeyR: 'Начать или остановить запись · R (К)',
   Digit1: 'kick reaction on/off', Digit2: 'bass reaction on/off', Digit3: 'snare reaction on/off', Digit4: 'lead (mids + highs) on/off',
   Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
+}
+
+const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR'])
+
+export async function midiFileAction(code: 'MidiPlay' | 'MidiStop', source: 'file' | 'device' | undefined,
+  player: Pick<HTMLMediaElement, 'paused' | 'currentTime' | 'play' | 'pause'>) {
+  if (source !== 'file') return
+  if (code === 'MidiPlay') {
+    if (player.paused) await player.play().catch(() => {}) // a quick Stop can interrupt play
+  } else {
+    if (!player.paused) player.pause()
+    if (player.currentTime !== 0) player.currentTime = 0
+  }
 }
 
 /** A message's control and value: a CC (0xBn), a note-on (0x9n) at velocity > 0. A note-off (0x8n, or 0x9n at 0) and
@@ -91,6 +105,11 @@ function overlaps(a: Mapping, b: Mapping) {
   return same(a.ctl, b.ctl) || targetId(a.target) === targetId(b.target)
 }
 
+function hasAlias({ ctl, target }: Mapping, maps: Mapping[]) {
+  return ctl.kind === 'note' && target.kind === 'key' && maps.some(m =>
+    m.ctl.kind === 'note' && !same(ctl, m.ctl) && m.target.kind === 'key' && m.target.code === target.code)
+}
+
 // Evaluate the full collection before excluding anything, even for chains of conflicts.
 function bindings(maps: Mapping[]) {
   const disabled = new Set(maps.filter(m => requiresUnbind(m) && maps.some(n => m !== n && overlaps(m, n))))
@@ -106,7 +125,7 @@ export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolea
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
 export function createMidi(
   store: { load(): unknown; save(maps: Mapping[]): string | null | void; ready?(): boolean },
-  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string): void; padMode?(): boolean; take?(position: number): string | null },
+  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string, live: boolean): void; padMode?(): boolean; take?(position: number): string | null },
 ) {
   let state: MidiState = { on: false, inputs: [], learn: false, armed: null, bank: 0, ...bindings(mappingsOf(store.load())), error: null }
   let access: Access | null = null
@@ -142,8 +161,11 @@ export function createMidi(
       if (!compatible(ctl, armed, button)) return
       const next = { ctl, target: armed }
       const shared = state.maps.filter(x => overlaps(x, next))
-      if (requiresUnbind(next) || shared.some(requiresUnbind)) {
+      const strict = requiresUnbind(next) || shared.some(requiresUnbind)
+      if (strict || shared.some(m => hasAlias(m, state.maps))) {
         const different = shared.filter(x => !same(x.ctl, ctl) || targetId(x.target) !== targetId(armed))
+        // Re-learning a note already in an explicit multi-note assignment keeps its siblings.
+        if (!strict && different.length < shared.length) return set({ armed: null })
         if (different.length) return set({ armed: null, conflict: [next, ...different] })
         if (shared.length) return set({ armed: null })
       }
@@ -155,8 +177,10 @@ export function createMidi(
     const t = state.maps.find((x) => !state.disabled.has(x) && same(x.ctl, ctl))?.target
     if (!t || !compatible(ctl, t, button)) return
     if (isPad(t)) return press(t)
-    if (t.kind === 'key') app.key(t.code)
-    else if (t.scene === '*') look(t, m.val)
+    if (t.kind === 'key') {
+      const live = liveKeys.has(t.code)
+      if (!live || app.padMode?.() !== false) app.key(t.code, live)
+    } else if (t.scene === '*') look(t, m.val)
     else if (t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
   }
   /** A '*' CC (C7): onto the first vs3 native of the scene on stage, layer by layer, its gen, then its fx; none there:

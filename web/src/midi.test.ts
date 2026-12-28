@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createMidi, KEYS, mappingsOf, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
+import { createMidi, KEYS, mappingsOf, midiFileAction, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
 import look from './vs3/look.json'
 
 const P: ParamTarget = { kind: 'param', scene: 's1', layer: 0, node: 'gen', input: 'zoom', lo: 0.5, hi: 2, label: 'zoom' }
@@ -209,9 +209,34 @@ test.each([
   expect(next.calls.key).toEqual([code])
 })
 
-test('T-RK5b: the lead label is exactly "lead (mids + highs) on/off"; KEYS holds 23 entries (11 + 8 + drop + 3 mask controls)', () => {
+test('T-RK5b: the lead label is exact and KEYS includes all 26 actions', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(23)
+  expect(Object.keys(KEYS)).toHaveLength(26)
+})
+
+test('L3 · Play resumes and Stop rewinds the file once, never a stale device player', async () => {
+  const calls: (string | number)[] = []
+  let time = 12
+  const player = {
+    paused: true,
+    get currentTime() { return time },
+    set currentTime(t: number) { calls.push(t); time = t },
+    async play() { this.paused = false; calls.push('play') },
+    pause() { this.paused = true; calls.push('pause') },
+  }
+  for (const source of [undefined, 'device', 'file'] as const) {
+    await midiFileAction('MidiPlay', source, player)
+    await midiFileAction('MidiPlay', source, player)
+    await midiFileAction('MidiStop', source, player)
+    await midiFileAction('MidiStop', source, player)
+    expect(calls).toEqual(source === 'file' ? ['play', 'pause', 0] : [])
+  }
+  time = 14
+  await midiFileAction('MidiStop', 'file', player)
+  expect(calls).toEqual(['play', 'pause', 0, 0])
+  player.play = () => Promise.reject(new Error('play interrupted'))
+  await midiFileAction('MidiPlay', 'file', player)
+  expect(player.paused).toBe(true)
 })
 
 test("T-DOC1: the 8 labels of the learn list equal the plan's list exactly", () => {
@@ -384,6 +409,71 @@ describe('Studio T7–8,12–14 pads', () => {
 
   const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private'
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
+
+  test('L1 · learn and reload live buttons, only the deliberate Master press fires', async () => {
+    const codes = ['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiStop', 'KeyR']
+    const maps = codes.map((code, i) => button(25 + i, { kind: 'key', code }))
+    const { midi, calls, stored, block } = setup([])
+    const { a, inputs, send } = access(master, mirror, 'Other')
+    await midi.start(async () => a)
+    midi.setLearn(true)
+    for (const { ctl, target } of maps) {
+      midi.arm(target)
+      send(0, 0xb0, ctl.num, 127)
+      send(0, 0xb0, ctl.num, 127)
+    }
+    expect(stored()).toEqual(maps)
+    midi.load()
+    expect(midi.get().maps).toEqual(maps)
+    for (const { ctl: { num } } of maps) {
+      block(true)
+      send(0, 0xb0, num, 127)
+      block(false)
+      for (const v of [0, 64, 126]) send(0, 0xb0, num, v)
+      send(2, 0xb0, num, 127)
+      midi.message([0xb0, num, 127])
+    }
+    expect(calls).toEqual([])
+    for (const { ctl: { num } } of maps) for (const port of [1, 0]) {
+      send(port, 0xb0, num, 127)
+      send(port, 0xb0, num, 0)
+    }
+    inputs.get('0')!.state = 'disconnected'
+    send(0, 0xb0, 29, 127)
+    expect(calls).toEqual(codes)
+  })
+
+  test.each(['KeyD', 'KeyC', 'KeyH', 'KeyN'])('L2 · explicit %s aliases survive A–D, re-Learn and theft by note or action', code => {
+    const alias = (num: number): Mapping => ({ ctl: { ...PAD36, num }, target: { kind: 'key', code } })
+    const maps = [alias(40), alias(56), key, cc, note(38, 1)]
+    const { midi, calls, hit, block, saves } = setup(maps)
+    for (let index = 0; index < 4; index++) {
+      midi.press({ kind: 'bank', index })
+      hit(40)
+      hit(56)
+    }
+    block(true)
+    hit(40)
+    block(false)
+    hit(38)
+    midi.message([176, 21, 0])
+    expect(calls).toEqual([...Array(8).fill(code), 50, 'zoom'])
+    midi.setLearn(true)
+    const learn = (m: Mapping) => { midi.arm(m.target); hit(m.ctl.num) }
+    for (const m of maps.slice(0, 2)) {
+      learn(m)
+      expect(midi.get()).toMatchObject({ armed: null, maps, conflict: [] })
+    }
+    for (const m of [alias(42), { ...key, ctl: maps[0].ctl }, note(56, 2)]) {
+      learn(m)
+      expect(midi.get().conflict[0]).toEqual(m)
+    }
+    expect(saves()).toBe(0)
+    midi.remove(0)
+    learn(alias(42)) // a single legacy note moves as before
+    expect(midi.get().maps).toEqual([...maps.slice(2), alias(42)])
+    expect(saves()).toBe(2)
+  })
 
   test.each([[master, mirror], [mirror, master]])('P1 · paired inputs with %s first deliver each gesture once, even rapid hits', async (first, second) => {
     const pad = { ...note(36, 0), ctl: { ...PAD36, ch: 10 } }
