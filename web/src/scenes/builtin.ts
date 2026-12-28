@@ -2457,6 +2457,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/ink-plume', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:junction', name: 'РАЗВЯЗКА', star: false,
+    layers: [{ gen: { ref: 'native/junction', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:inversion', name: 'ИЗНАНКА', star: false,
     layers: [{ gen: { ref: 'native/inversion', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
