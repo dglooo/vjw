@@ -4,10 +4,9 @@ import { createBloom2 } from '../gl/bloom'
 import { fullscreenProgram, program, renderTarget } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
-import { eclipseMotion } from './eclipseMotion'
 import { frameMusic, weakHold } from './musicTail'
 import { HASH } from './points'
-import { tensionBind } from './tensionMotion'
+import { tensionBind, tensionMotion } from './tensionMotion'
 import vertex from './eclipse.vert?raw'
 import finish from './eclipse.frag?raw'
 
@@ -35,7 +34,7 @@ export const eclipse: NativeDef = {
   ],
   bind: tensionBind, flash: ['drop'],
   create(gl, size) {
-    const motion = eclipseMotion(), resolve = fullscreenProgram(finish)
+    const motion = tensionMotion(), resolve = fullscreenProgram(finish)
     const sparks = program('#version 300 es\nprecision highp float;\nprecision highp int;\n' + HASH + vertex, fragment)
     const keep = glState(gl, state)
     gl.activeTexture(gl.TEXTURE0)
@@ -47,8 +46,8 @@ export const eclipse: NativeDef = {
         if (!sparks || gl.isContextLost()) return
         const pose = motion(f.layerTime ?? f.time, f.sync.bpm, frameMusic(f, s), v, f.dt)
         build += ((s?.build ?? 0) - build) * (1 - Math.exp(-8 * f.dt))
-        const { uOpen, uBass, uClock, uPunch } = pose
-        const uRadius = (214 - 74 * build) * (1 - uOpen) + uOpen * (122 + 46 * Math.sin(2.45 * uClock) + 34 * uPunch)
+        const { uOpen, uBass, uClock, uBurst, uPunch } = pose
+        const uRadius = (214 - 74 * build) * (1 - uOpen) + uOpen * (359 + 26 * Math.exp(-86 * (uBurst - .14) ** 2))
           + 32 * uBass + 12 * uPunch + 8 * Math.sin(2.1 * uClock)
         const uRes = [f.width, f.height]
         const saved = glState(gl, state)
@@ -72,7 +71,7 @@ export const eclipse: NativeDef = {
           }
           strips(0, size ? 16 : 72, 384)
           strips(1, 1, 384 * (size ? 6 : 78))
-          if (uOpen > 0) strips(2, size ? 18 : 64, 16 * (size ? 4 : 22))
+          if (uOpen > 0) strips(2, 1, size ? 1200 : 16800)
           strips(3, 1, size ? 20 : 186)
           gl.disable(gl.BLEND)
           const uField = field.attachments[0]
