@@ -2,7 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `scratchpad/bolt-28/RUN.md` — Restore approved 15 ЗАТМЕНИЕ and revise 09 ПРОБОЙ lightning. First frames, sustained motion and 1080p playback, 2026-12-28.
+- `scratchpad/return-strokes-28/RUN.md` — 09 ПРОБОЙ discrete lightning, visual checks of strike and decay on the delivered footage, 2026-12-28.
+- `scratchpad/bolt-28/RUN.md` — Restore approved 15 ЗАТМЕНИЕ and initial continuous 09 ПРОБОЙ, superseded by the artist's request for separate strikes, 2026-12-28.
 - `scratchpad/rave-impact-28/RUN.md` — Rejected 15 breakup variant, reverted at the artist's request. See bolt-28 §1 for the exact restore, 2026-12-28.
 - `scratchpad/rave-clips-28/RUN.md` — Ten delivered Telegram previews, artist-supplied excerpts, measured cue positions, operator D, trims and decode checks, 2026-12-28.
 - `scratchpad/rave-live-28/RUN.md` — 06–15 development, scene IDs, 1080p Chrome frames, D, automatic return, camera checks and integrated gates, 2026-12-28.
