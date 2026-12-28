@@ -2,7 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
-- `scratchpad/return-strokes-28/RUN.md` — 09 ПРОБОЙ discrete lightning, visual checks of strike and decay on the delivered footage, 2026-12-28.
+- `scratchpad/cloudburst-28/RUN.md` — 09 ПРОБОЙ faint buildup and overlapping drop, dark intervals and coverage by direction, 2026-12-28.
+- `scratchpad/return-strokes-28/RUN.md` — 09 ПРОБОЙ approved stroke shape and decay. Artist requested a denser drop in cloudburst-28, 2026-12-28.
 - `scratchpad/bolt-28/RUN.md` — Restore approved 15 ЗАТМЕНИЕ and initial continuous 09 ПРОБОЙ, superseded by the artist's request for separate strikes, 2026-12-28.
 - `scratchpad/rave-impact-28/RUN.md` — Rejected 15 breakup variant, reverted at the artist's request. See bolt-28 §1 for the exact restore, 2026-12-28.
 - `scratchpad/rave-clips-28/RUN.md` — Ten delivered Telegram previews, artist-supplied excerpts, measured cue positions, operator D, trims and decode checks, 2026-12-28.
