@@ -59,6 +59,13 @@
 .st-grid p { grid-column: 1/-1 }
 .studio .st-grid button { display: block; padding: 0; background: none; border: 0; color: #d3d7dc; text-align: left; font-size: 12px }
 .st-grid > div { position: relative }
+.st-grid .st-private {
+  grid-column: 1 / -1;
+  padding: 2px 34px 2px 7px;
+  background: #101215;
+  border-radius: 5px;
+  color: var(--ink);
+}
 .st-grid [data-scene] { width: 100% }
 .st-grid .st-still:not(:has(canvas)) { padding: 3px 30px 3px 3px; line-height: 1.2; overflow-wrap: anywhere }
 .st-grid .st-clip { padding: 6px 2px }

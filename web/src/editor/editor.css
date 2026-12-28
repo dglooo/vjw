@@ -22,6 +22,8 @@
 /* The library (S3.1; scenes only, user 2026-11-19): the view chips and the search on top, staying while the tile grid
    scrolls under them. */
 .editor > .library {
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 12px;
@@ -41,13 +43,21 @@
 .library button {
   cursor: pointer;
 }
+.library button:hover,
+.library button:focus-visible {
+  color: white;
+  border-color: #ffffff73;
+  background-color: #272727;
+}
+.library :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
 .library input {
   padding: 4px 8px;
 }
 .library > .top {
-  position: sticky;
-  top: -10px; /* over the aside's padding */
-  z-index: 1;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -55,17 +65,107 @@
   padding: 10px 12px 8px;
   background: #0b0b0b;
 }
+.library .catalog-head,
+.library .lists > :is(form, div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.library .catalog-head {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.library .catalog-head select {
+  padding: 2px 6px;
+}
+.library .lists-toggle,
+.library .chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.library .lists-toggle {
+  padding: 3px 9px;
+  font-weight: 550;
+  color: var(--ink);
+}
+.library .lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px;
+  color: var(--ink-2);
+  background: #161616;
+  border-radius: 7px;
+}
+.library .lists :is(select, input) {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  background: #0b0b0b;
+  text-overflow: ellipsis;
+}
+.library .lists :is(select, input, button) {
+  box-sizing: border-box;
+  padding-inline: 5px;
+  height: 26px;
+}
+.library .lists button {
+  min-width: 26px;
+  color: var(--ink);
+}
+.library .lists ol {
+  margin: 0;
+  padding-left: 26px;
+  max-height: 78px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.library .member-count {
+  color: var(--ink);
+}
+.library .member-count:has(+ ol li:nth-child(4))::after {
+  content: '↕ Прокрутка';
+  color: var(--ink-2);
+}
+@media (height >= 800px) {
+  .library .lists ol { max-height: 104px }
+  .library .member-count:has(+ ol li:nth-child(4):last-child)::after { content: none }
+}
+.library .lists li {
+  line-height: 26px;
+  padding-right: 28px;
+}
+.library .lists li button {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  line-height: 1;
+  height: 24px;
+}
+.library .lists li span,
+.library .restore span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .library .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-.library .chips button,
-.library .chips select {
-  padding: 1px 7px;
+.library .chips button {
+  padding: 2px 5px;
   border-radius: 10px;
-  color: #d8d8d8a6;
+  color: var(--ink-2);
 }
+.library .chips .ico {
+  width: 13px;
+  height: 13px;
+}
+.library button[aria-expanded='true'],
 .library button[aria-pressed='true'] {
   color: #f2c14e;
   border-color: #f2c14e66;
@@ -76,13 +176,19 @@
 }
 .library ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  align-content: start;
+  min-height: 110px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff2e transparent;
   gap: 8px;
-  margin: 0;
-  padding: 0;
+  margin: -3px;
+  padding: 3px;
   list-style: none;
 }
 .library li {
+  min-width: 0;
   position: relative;
 }
 /* A grey name placeholder, 16:9, until S3.3 bakes the tile's still. The scene on stage is outlined. */
@@ -111,32 +217,78 @@
   height: 100%;
   transform: scaleY(-1);
 }
+.library .pick span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
 .library li.on .pick {
   outline: 2px solid #f2c14e;
   outline-offset: 1px;
 }
 /* Out of the rotation (a built-in starred off, the trash's): dimmed, still a click away. */
 .library li.off .pick {
-  opacity: 0.45;
+  opacity: 0.65;
+}
+.library li.off .pick:is(:hover, :focus-visible) {
+  opacity: 1;
 }
 /* ★ 🗑️ 🔧: a set mark stays on its tile, a badge; an unset one shows under the pointer only. */
 .library .marks {
   position: absolute;
   top: 3px;
   right: 3px;
+  left: 3px;
   display: flex;
   gap: 2px;
+  pointer-events: none;
 }
 .library .marks button {
-  padding: 0 4px;
-  line-height: 16px;
-  background: #0b0b0bcc;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: #0b0b0be6;
+  pointer-events: auto;
 }
-.library .marks button[aria-pressed='false'] {
-  opacity: 0.55;
+.library .marks .private {
+  margin-right: auto;
+  color: var(--ink-2);
 }
-.library li:not(:hover, :focus-within) .marks button[aria-pressed='false'] {
-  opacity: 0;
+.library .marks .private:is(:hover, :focus-visible) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.library li:not(:hover, :focus-within) .marks button[aria-pressed='false']:not(.private) {
+  visibility: hidden;
+}
+.library .membership {
+  width: 100%;
+  margin-top: 4px;
+  padding: 3px;
+  color: var(--ink-2);
+}
+.library .restore {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-block: 3px;
+}
+.library .restore button {
+  flex: none;
+  padding: 4px;
+  color: var(--accent);
+}
+.library .restore .ico {
+  margin-right: 4px;
+  vertical-align: middle;
+  color: var(--accent);
 }
 
 /* The builder (S2.2): the panel's controls (panel.css), larger. */

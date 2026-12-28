@@ -640,6 +640,8 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     /** Only after the operator confirms that all lists and exclusions will be lost. */
     resetRotation: () => writeRotation(defaultRotation()),
     isPublic, publicScenes, publicListed, canTake, renderable, pool,
+    /** Only the restore view and Studio's explicit Set picker. A trashed scene must still be restorable. */
+    privateScenes: () => ready() && !rotationError ? rotation.privateIds.flatMap(id => get(id) ?? []).sort(byName) : [],
     // A generated ID or relay copy may not have a document yet.
     canSaveCopy: (id: SceneId) => visible(id) && !quarantine.has(id),
     /** The browsing view and group are independent of playback. */
