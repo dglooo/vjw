@@ -18,9 +18,10 @@ export function dischargeStage(gl: WebGL2RenderingContext) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
   const camera = new PerspectiveCamera(2 * Math.atan(1 / 3) * 180 / Math.PI, 1, .1, 4)
   camera.position.z = 1.5
-  const target = new WebGLRenderTarget(16, 16, {
+  const plate = () => new WebGLRenderTarget(16, 16, {
     depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter,
   })
+  let target = plate(), previous = plate()
   const geometry = new InstancedBufferGeometry().copy(new PlaneGeometry(2, 2))
   const tree = dischargeTree()
   const stream = new InstancedInterleavedBuffer(tree.data, stride).setUsage(DynamicDrawUsage)
@@ -51,8 +52,11 @@ export function dischargeStage(gl: WebGL2RenderingContext) {
   }
   return {
     warm() { guard('upload', () => draw(16, 16)) },
+    afterglow: () => texture(previous),
     render(w: number, h: number, stroke: Stroke) {
-      // The hot channel is stationary. Only its spectrum and exposure decay.
+      // Preserve the old channels while their charge decays. Each new wave
+      // redraws just one of the two plates, including all its forks.
+      if (current && current !== stroke) [previous, target] = [target, previous]
       const sameSize = target.width === w && target.height === h
       if (current === stroke && sameSize) return texture(target)
       if (current !== stroke) {
@@ -71,6 +75,7 @@ export function dischargeStage(gl: WebGL2RenderingContext) {
         geometry.dispose()
         material.dispose()
         target.dispose()
+        previous.dispose()
       })
     },
   }

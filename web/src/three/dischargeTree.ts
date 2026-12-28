@@ -76,9 +76,9 @@ export function dischargeTree() {
     const right: Point = [1.09, -polarity * (.09 + .4 * rand()), .09 * signed()]
     const heat = 1 + .155 * bass
     if (small) {
-      const gap = .108 + .171 * rand()
-      arm(left, [x - gap, y + .073 * signed(), 0], .97 * heat, .75)
-      arm(right, [x + gap, y + .063 * signed(), 0], .83 * heat, .71)
+      const gap = .248 + .142 * rand()
+      arm(left, [x - gap, y + .073 * signed(), 0], .79 * heat, .76)
+      arm(right, [x + gap, y + .063 * signed(), 0], .68 * heat, .75)
     } else if (kind === 'snare') {
       const upper = arm(hub, [x + .383 * signed(), .68, .14], heat, .32)
       arm(hub, [x + .578 * signed(), -.64, -.14], 1.07 * heat, .49)
@@ -94,6 +94,26 @@ export function dischargeTree() {
         arm(point(east), [1.13, .363 * polarity, .168], 1.1, .38)
         arm(hub, [.23 * signed(), -.649 * polarity, .48], 1.085, .41)
         arm(point(west), [-.497, .681 * polarity, -.242], .995, .49)
+      }
+    }
+    if (!small) {
+      // One admission feeds a whole field of independent leaders. The four
+      // outer banks reach in from different edges around the central weld.
+      const banks = first ? 7 : kind === 'snare' ? 6 : 5
+      for (let i = 0; i < banks; i++) {
+        const sx = (i % 2 ? -1 : 1) * polarity
+        const sy = i % 4 < 2 ? -1 : 1
+        const vertical = rand() < (kind === 'snare' ? .32 : .65)
+        const top: Point = [sx * (.267 + .472 * rand()), sy * .629, .18 * signed()]
+        const side: Point = [sx * 1.044, sy * (.168 + .236 * rand()), .126 * signed()]
+        const tip: Point = vertical
+          ? [sx * (.217 + .52 * rand()), sy * (.074 - .367 * rand()), .186 * signed()]
+          : [sx * (.016 + .322 * rand()), sy * (.028 + .406 * rand()), .205 * signed()]
+        const power = (first ? 1.03 : .887) + .205 * rand() + .061 * bass
+        const fork = arm(vertical ? top : side, tip, power, .51 + .23 * rand())
+        if (first || i < 2 || rand() < .39) {
+          arm(point(fork), vertical ? side : top, .68 + .23 * rand(), .64)
+        }
       }
     }
     return { count: cursor / stride, hub }
