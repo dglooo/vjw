@@ -26,6 +26,7 @@ import { rootsBind } from './rootsMotion'
 import { ridgeBind } from './ridgelineMotion'
 import { phaseShiftBind } from './phaseShiftMotion'
 import { tensionBind } from './tensionMotion'
+import { densityBind } from './density'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
 
 // own/bloom's VJW_BIND (plan_td_look.md S1.4), for the two scenes that end on it; ⚡ = VJW_FLASH, ≤3 onsets/s
@@ -2290,6 +2291,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:pistons', name: 'ПОРШНИ', star: false,
     layers: [{ gen: { ref: 'native/pistons', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:fold', name: 'СГИБ', star: false,
+    layers: [{ gen: { ref: 'native/fold', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:phase-shift', name: 'СДВИГ ФАЗ', star: false,
