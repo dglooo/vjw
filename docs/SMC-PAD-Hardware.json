@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "model": "M-VAVE SMC-PAD",
+  "date": "2026-12-28",
+  "connection": "USB",
+  "usb": { "name": "SMC-PAD", "vendorId": 17235, "productId": 12867 },
+  "scope": "Artist unit, current configuration. Channel numbers start at 1. Arrays follow the numbers printed on the controller, starting at 1. Null means unverified.",
+  "ports": {
+    "primary": "SMC-PAD -Master",
+    "mirror": "SMC-PAD -Private",
+    "other": "SMC-PAD -MCP",
+    "rule": "Read Master once. Ignore Private while Master is connected. Fall back to Private if Master is absent."
+  },
+  "pads": {
+    "bank": "PAD BANK",
+    "kind": "note",
+    "ch": 10,
+    "off": [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51],
+    "on": [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67],
+    "press": "Note On with nonzero velocity",
+    "release": "Note Off or Note On with zero velocity",
+    "observedReleaseVelocity": 64
+  },
+  "buttons": [
+    { "label": "←", "kind": "cc", "ch": 1, "num": 25, "press": 127, "release": 0 },
+    { "label": "→", "kind": "cc", "ch": 1, "num": 26, "press": 127, "release": 0 },
+    { "label": "PLAY", "kind": "cc", "ch": 1, "num": 27, "press": 127, "release": 0 },
+    { "label": "STOP", "kind": "cc", "ch": 1, "num": 28, "press": 127, "release": 0 },
+    { "label": "REC", "kind": "cc", "ch": 1, "num": 29, "press": 127, "release": 0 }
+  ],
+  "knobs": {
+    "bank": "KNOB BANK",
+    "kind": "cc",
+    "ch": 1,
+    "off": [30, 31, 32, 33, 34, 35, 36, 37],
+    "on": [38, 39, 40, 41, 42, 43, 44, 45],
+    "value": "Absolute CC from 0 to 127. The full travel of each knob was not measured."
+  },
+  "excluded": ["SHIFT combinations", "NOTE REPEAT", "BT", "alternate presets", "pressure gestures"],
+  "evidence": "agents/research/smc_pad_hardware.md"
+}

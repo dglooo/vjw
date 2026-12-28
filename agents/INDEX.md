@@ -2,6 +2,10 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `docs/SMC-PAD-Hardware.json` — Start here for the artist's M-VAVE SMC-PAD USB control IDs. Reuse the measured map before requesting presses, 2026-12-28.
+- `agents/research/smc_pad_hardware.md` — Hardware layers, USB identity, port selection, measured messages, exceptions and evidence for future assignments, 2026-12-28.
+- `agents/planner/plan_smc_live28.md` — Bank-independent performance actions, transport and MIDI Learn safeguards, 2026-12-28.
+- `scratchpad/midi-live-28/RUN.md` — SMC-PAD calibration, role split, isolated Chrome runs, gates and profile checks, 2026-12-28.
 - `scratchpad/cloudburst-28/RUN.md` — 09 ПРОБОЙ faint buildup and overlapping drop, dark intervals and coverage by direction, 2026-12-28.
 - `scratchpad/return-strokes-28/RUN.md` — 09 ПРОБОЙ approved stroke shape and decay. Artist requested a denser drop in cloudburst-28, 2026-12-28.
 - `scratchpad/bolt-28/RUN.md` — Restore approved 15 ЗАТМЕНИЕ and initial continuous 09 ПРОБОЙ, superseded by the artist's request for separate strikes, 2026-12-28.
