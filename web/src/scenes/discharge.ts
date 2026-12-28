@@ -1,8 +1,10 @@
-// ПРОБОЙ · Two three-dimensional leaders share one point of contact.
+// ПРОБОЙ · Short-lived stepped leaders and white-hot return strokes.
+import { createTexture } from 'twgl.js'
 import { fullscreenProgram, gl as stageGl } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
 import { dischargeMotion } from './dischargeMotion'
+import { noiseBytes } from './echo'
 import { frameMusic, weakHold } from './musicTail'
 import { tensionBind } from './tensionMotion'
 import lens from './discharge.frag?raw'
@@ -36,6 +38,11 @@ export const discharge: NativeDef = {
   create(gl, size) {
     void load()
     const motion = dischargeMotion(), finish = fullscreenProgram(lens)
+    const initial = glState(gl, ['unit0.TEXTURE_2D', 'ACTIVE_TEXTURE', 'UNPACK_ALIGNMENT', 'UNPACK_ROW_LENGTH',
+      'UNPACK_IMAGE_HEIGHT', 'UNPACK_SKIP_PIXELS', 'UNPACK_SKIP_ROWS', 'UNPACK_SKIP_IMAGES'])
+    gl.activeTexture(gl.TEXTURE0)
+    const noise = createTexture(gl, { src: noiseBytes(), width: 256, height: 256, minMag: gl.LINEAR, wrap: gl.REPEAT })
+    restore(gl, initial)
     let rig: ReturnType<Stage> | undefined
     return {
       hidden: () => !stage,
@@ -45,18 +52,22 @@ export const discharge: NativeDef = {
           rig = (!size && prepared) || stage(gl)
           if (!size) prepared = undefined
         }
-        const pose = motion(f.layerTime ?? f.time, f.sync.bpm, frameMusic(f, s), v, f.dt)
-        const uImage = rig.render(f.width, f.height, pose)
+        const pose = motion(f.layerTime ?? f.time, f.sync.bpm, frameMusic(f, s), v, f.dt, f.flashBudget)
+        const uImage = pose.stroke ? rig.render(f.width, f.height, pose.stroke) : noise
         const keep = glState(gl, state)
         try {
           gl.bindVertexArray(null)
           gl.activeTexture(gl.TEXTURE0)
-          finish({ uRes: [f.width, f.height], uImage, uImpact: pose.impact })
+          finish({ uRes: [f.width, f.height], uImage, uNoise: noise, uClock: pose.uClock,
+            uImpact: pose.impact, uFirst: pose.stroke?.kind === 'drop' })
         } finally {
           restore(gl, keep)
         }
       },
-      dispose() { rig?.dispose() },
+      dispose() {
+        gl.deleteTexture(noise)
+        rig?.dispose()
+      },
     }
   },
 }

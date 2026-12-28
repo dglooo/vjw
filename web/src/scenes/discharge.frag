@@ -1,26 +1,54 @@
 #version 300 es
 precision highp float;
-uniform sampler2D uImage;
+uniform sampler2D uImage, uNoise;
 uniform vec2 uRes;
-uniform float uImpact;
+uniform float uClock, uImpact;
+uniform bool uFirst;
 out vec4 color;
+
+vec4 fog(vec2 p) {
+  vec2 f = fract(p);
+  return textureLod(uNoise, (floor(p)+f*f*(3.-2.*f)+.5)/256., 0.);
+}
 
 void main() {
   vec2 uv = gl_FragCoord.xy/uRes;
+  vec2 p = (uv-.5)*vec2(3.6,3.8);
+  vec2 drift = vec2(-.147,.054)*uClock;
+  vec2 curl = fog(p*.83+drift*.69).gb-.5;
+  p += .95*curl + drift;
+  float vapour = .51*fog(p).r + .271*fog(p*2.17+curl).b
+               + .151*fog(p*4.23+drift*.48).g + .068*fog(p*11.7).r;
+  float sky = smoothstep(.283,.899,vapour);
+  vec3 mist = vec3(.002,.003,.009) + vec3(.036,.061,.146)*sky*sky;
+  if (uImpact <= 0.) {
+    color = vec4(mist,1.);
+    return;
+  }
+
   float lod = log2(uRes.y/940.);
   vec3 line = textureLod(uImage,uv,0.).rgb;
   vec3 edge = textureLod(uImage,uv,lod+1.83).rgb;
   vec4 glow = textureLod(uImage,uv,lod+3.79);
   vec4 air = textureLod(uImage,uv,lod+5.32);
   vec4 halo = textureLod(uImage,uv,lod+6.42);
-  // Keep the violet ends dry. Scatter cyan only from hot channels.
-  vec3 c = vec3(.98,.36,.06)*line.r + vec3(.03,.67,.30)*line.g + vec3(.099,.10,1.18)*line.b;
-  c += vec3(.087,.33,1.13)*(edge.g+.54*edge.b);
-  c += vec3(.04,.16,1.07)*(.71*glow.b+.72*air.g+1.34*halo.r);
-  c += vec3(.24,.68,.91)*(.79*glow.r+.71*air.r);
-  // Alpha follows the actual connected arcs at the weld, even as they
-  // bend in perspective. Only the admitted strike gives them extra light.
-  c += vec3(.26,.46,.51)*(.64*glow.a+.95*air.a+.72*halo.a);
-  c += uImpact * (vec3(.29,.51,.84)*(air.a+halo.a) + vec3(.042,.36,.48)*air.g);
-  color = vec4(min(c,.82)+.18*(1.-exp(-max(c-.82,vec3(0.))/.18)),1.);
+  vec3 c = vec3(1.14,.57,.16)*line.r + vec3(.048,.63,.30)*line.g + vec3(.184,.149,1.18)*line.b;
+  c += vec3(.158,.428,1.46)*(edge.g+.45*edge.b);
+  c += vec3(.112,.226,1.48)*(.77*glow.b+.93*air.g+1.82*halo.r)*(.72+.58*sky);
+  c += vec3(.45,.81,1.01)*(.91*glow.r+.68*air.r);
+  c += vec3(.39,.73,.85)*(.68*glow.a+.94*air.a+1.17*halo.a);
+  if (uFirst) {
+    // Broad scatter only where the first stroke actually ionizes the air.
+    vec4 wide = textureLod(uImage,uv+.031*curl,lod+7.34);
+    float billow = .58*sky + .42*fog(7.1*p+.54*curl).b;
+    float spill = .77*air.g + 1.88*halo.g + 3.37*wide.g;
+    vec3 cobalt = mix(vec3(.344,.15,1.17),vec3(.069,.449,1.64),billow);
+    c += cobalt * spill * (.49 + 1.38*billow);
+    c += vec3(.29,.59,1.17) * (1.08*halo.a + 2.84*wide.a);
+  }
+  // Cool from white to violet after the return stroke. The exposure fades
+  // outside the shoulder so even a saturated core goes completely dark.
+  vec3 channel = min(c,.82)+.18*(1.-exp(-max(c-.82,vec3(0.))/.18));
+  vec3 decay = pow(vec3(uImpact),vec3(1.22,1.07,.738));
+  color = vec4(mist + (1.-mist)*channel*decay,1.);
 }
