@@ -2,6 +2,7 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/rave-impact-28/RUN.md` — Drop revision evidence, first beats, sustained motion, original Telegram control and 1080p playback, 2026-12-28.
 - `scratchpad/rave-clips-28/RUN.md` — Ten delivered Telegram previews, artist-supplied excerpts, measured cue positions, operator D, trims and decode checks, 2026-12-28.
 - `scratchpad/rave-live-28/RUN.md` — 06–15 development, scene IDs, 1080p Chrome frames, D, automatic return, camera checks and integrated gates, 2026-12-28.
 - `scratchpad/abstract-rave-28/REFERENCES.md` — Ten original rave studies 06–15. Artist selected all ten, including 08 Муар. Full prompts and proposed motion for live sound and D, 2026-12-28.
