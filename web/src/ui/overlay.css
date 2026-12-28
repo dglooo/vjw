@@ -389,6 +389,53 @@
 .pop .err {
   color: var(--alarm);
 }
+.pop-rotation {
+  width: 300px;
+}
+.rotation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px;
+  align-items: center;
+  gap: 6px;
+}
+.rotation label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-weight: 550;
+}
+.rotation label select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding-inline: 6px;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.rotation label:first-child {
+  color: var(--accent);
+}
+.rotation-count, .rotation > strong, .rotation > [role=alert] {
+  grid-column: 1 / -1;
+}
+.rotation-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.rotation > strong {
+  color: var(--accent);
+}
+.rotation [role=alert], .library [role=alert] {
+  color: var(--alarm);
+  overflow-wrap: anywhere;
+}
 .pop button,
 .pop select,
 .pop input {

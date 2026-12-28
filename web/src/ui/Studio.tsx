@@ -34,6 +34,7 @@ const length = (c: Cue) => c.bars === 'hold' ? 'Удержание' : c.bars + '
 function Snapshot({ doc }: { doc: SceneDoc }) {
   const image = useSyncExternalStore(tiles.onChange, () => tiles.get(doc.id))
   const rec = useSyncExternalStore(store.subscribe, () => store.getSnapshot().recording)
+  if (library.rotation().privateIds.includes(doc.id)) return 'Только для сетов'
   return image ? <Still key={doc.id} id={doc.id} observe={false} />
     : !tiles.allow(doc.id) ? 'Недоступно'
     : hasMilk(doc) ? 'Снимок MilkDrop отложен'
@@ -41,19 +42,20 @@ function Snapshot({ doc }: { doc: SceneDoc }) {
 }
 
 const Catalog = memo(function Catalog({ scenes, set, selected, select, add, locked, children }: {
-  scenes: SceneDoc[]; set?: SetList; selected?: string; select(id: string): void; add?(id: string): void; locked: boolean; children?: ReactNode
+  scenes: SceneDoc[]; set?: SetList; selected?: string; select(id: string): void; add?(id: string, personal: boolean): void; locked: boolean; children?: ReactNode
 }) {
   const [text, search] = useState('')
-  const [onlySet, filter] = useState(false)
+  const [scope, filter] = useState<'all' | 'set' | 'private'>('all')
+  const personal = !!add && scope === 'private'
   const [shown, show] = useState(new Set<string>())
   const list = useRef<HTMLDivElement>(null)
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase()
-    const docs = onlySet && set?.cues.length ? Array.from(new Set(set.cues.map(c => c.scene)))
+    const docs = personal ? library.privateScenes() : scope === 'set' && set?.cues.length ? Array.from(new Set(set.cues.map(c => c.scene)))
       .flatMap(id => scenes.find(s => s.id === id) ?? []) : scenes
     return docs.filter(d => d.name.toLowerCase().includes(q))
-  }, [text, scenes, onlySet, set])
-  useEffect(() => { list.current!.scrollTop = 0 }, [text, onlySet])
+  }, [text, scenes, personal, scope, set])
+  useEffect(() => { list.current!.scrollTop = 0 }, [text, scope])
   // Observe lightweight buttons. Allocate a canvas only for a visible, completed still.
   useEffect(() => {
     const root = list.current!
@@ -73,17 +75,21 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
     {children}
     <div className="st-flex">
       <strong>{add ? 'Сцены' : 'Новый источник'}</strong><span>{matches.length}</span>
-      {!!set?.cues.length && <button aria-pressed={onlySet} onClick={() => filter(!onlySet)}>В сете</button>}
+      {!!set?.cues.length && <button aria-pressed={scope === 'set'} onClick={() => filter(scope === 'set' ? 'all' : 'set')}>В сете</button>}
     </div>
     <input type="search" aria-label="Поиск сцен" placeholder="Поиск сцен" value={text} onChange={e => search(e.target.value)} />
+    {add && <button aria-pressed={personal} onClick={() => filter(personal ? 'all' : 'private')}>
+      <Icon name="lock" />Только для сетов
+    </button>}
     <div ref={list} className="st-grid">
-      {matches.map(d => <div key={d.id}><button data-scene={d.id} aria-label={d.name} title={d.name}
-        disabled={locked} aria-pressed={selected === d.id} onClick={() => select(d.id)}>
-        <span className="st-still">{shown.has(d.id) && <Snapshot doc={d} />}</span>
-        <span className="st-clip">{d.name}</span>
-      </button>
+      {matches.map(d => <div key={d.id} className={personal ? 'st-private' : undefined}>
+        {personal ? <span className="st-clip" title={d.name}>{d.name}</span> : <button data-scene={d.id} aria-label={d.name} title={d.name}
+          disabled={locked} aria-pressed={selected === d.id} onClick={() => select(d.id)}>
+          <span className="st-still">{shown.has(d.id) && <Snapshot doc={d} />}</span>
+          <span className="st-clip">{d.name}</span>
+        </button>}
         {add && <button disabled={locked} className="st-add" title={'Добавить ' + d.name + ' в сет'}
-          aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id)}>+</button>}
+          aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id, personal)}>+</button>}
       </div>)}
       {!matches.length && <p>Нет подходящих сцен</p>}
     </div>
@@ -296,8 +302,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       el?.scrollIntoView({ block: 'nearest' })
     })
   }
-  const add = useCallback((scene: string) => {
-    if (!draft || frozen || pending || !library.isPublic(scene)) return
+  const add = useCallback((scene: string, personal = false) => {
+    if (!draft || frozen || pending) return
+    if (personal ? !library.privateScenes().some(d => d.id === scene) : !library.isPublic(scene)) return
     const next = appendScene(draft, scene)
     update(next)
     report(null)

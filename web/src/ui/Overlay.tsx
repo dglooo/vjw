@@ -25,6 +25,7 @@ import { Studio } from './Studio'
 import { Midi } from './Midi'
 import { Icon, Pop } from './Pop'
 import { Presets } from './Presets'
+import { RotationControls, RotationFailure } from './Rotation'
 import { SetMenu } from './SetList'
 import { AudioMenu } from './SourcesTab'
 import './overlay.css'
@@ -189,7 +190,7 @@ export function Overlay() {
   const status = useSyncExternalStore(library.onChange, library.status)
   const rotationError = useSyncExternalStore(library.onChange, library.rotationError)
   const count = useSyncExternalStore(library.onChange, rotationCount)
-  const [resetError, setResetError] = useState<string | null>(null)
+  const { order } = useSyncExternalStore(library.onChange, library.rotation)
   const [shown, setShown] = useState(true)
   const [studio, setStudio] = useState(false)
   const studioButton = useRef<HTMLButtonElement>(null)
@@ -238,18 +239,7 @@ export function Overlay() {
     </p>
   )
   const recovery = !s.rehearsal && s.armedSet === null && (
-    status === 'failed' ? (
-      <>{library.loadError()} <button onClick={() => location.reload()}>Перезагрузить страницу</button></>
-    ) : rotationError ? (
-      <>
-        {resetError ?? rotationError}
-        <button onClick={() => { setResetError(null); library.retryRotation() }}>Повторить</button>
-        <button onClick={() => {
-          if (confirm('Сбросить ротацию? Все списки и отметки «Только для сетов» будут удалены. Сцены снова станут общедоступными. Сеты сохранятся.'))
-            setResetError(library.resetRotation())
-        }}>Сбросить ротацию</button>
-      </>
-    ) : status === 'ready' && !safeStart && (!count || !s.edited) && (
+    status === 'failed' || rotationError ? <RotationFailure /> : status === 'ready' && !safeStart && (!count || !s.edited) && (
       <>
         {count ? 'Нажмите →, чтобы начать показ.' : 'Нет сцен в ротации. В выбранном списке нет доступных сцен.'}
         <button onClick={() => setEditor(true)}>Выбрать список</button>
@@ -286,6 +276,7 @@ export function Overlay() {
     <>
       {studio && <Studio close={closeStudio} />}
       <div hidden={studio} inert={studio}>
+      {notice || hint}
       {frame && <CameraFrame recording={s.recording} close={() => setFrame(false)} />}
       <div ref={measureToolbar} className={shown || frame || !s.edited ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
         <div className="group src" role="group" aria-label="Источники">
@@ -401,6 +392,16 @@ export function Overlay() {
           </button>
           <PresetChip browse={s.browse} />
           <i className="sep" />
+          {!safeStart && <Pop id="pop-rotation" aria-label="В эфире" className={order === 'shuffle' ? 'chip on' : 'chip'}
+            title="Список и порядок смены сцен" disabled={status !== 'ready' || !!rotationError}
+            label={<>{order === 'shuffle' && <span aria-hidden="true">⇄</span>}В эфире</>}>
+            <RotationControls count={count} />
+            <p className="hint">«Все» учитывает звезду в редакторе, «Избранное» — звезду на карточке. Для показа одной группы выберите её здесь.</p>
+            <p className="hint">{order === 'shuffle'
+              ? '→ выбирает сцену без повторов за круг. ← возвращает к предыдущей.'
+              : 'После ручного выбора вне списка → начнёт с первой сцены, ← с последней. В «Все» стрелки продолжат с места сцены по алфавиту.'}</p>
+            <button onClick={() => setEditor(true)}><Icon name="list" />Списки и библиотека · L</button>
+          </Pop>}
           {!safeStart && <AutoChip />}
           <button className="icon" aria-pressed={s.hold} aria-label="Удержать сцену" title="Блокировка автосмены сцен · пробел" onClick={() => press('Space')}>
             <Icon name="lock" />
@@ -515,7 +516,6 @@ export function Overlay() {
           <pre>{JSON.stringify(d.settings, null, 1)}</pre>
         </div>
       )}
-      {notice || hint}
       <Presets />
       <Analysis />
       {s.needsStart && (
