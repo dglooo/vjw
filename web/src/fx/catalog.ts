@@ -29,6 +29,7 @@ import { pinkMembrane } from '../scenes/pinkMembrane'
 import { mercury } from '../scenes/mercury'
 import { eclipse } from '../scenes/eclipse'
 import { inkPlume } from '../scenes/inkPlume'
+import { junction } from '../scenes/junction'
 import { inversion } from '../scenes/inversion'
 import { technoCube } from '../scenes/technoCube'
 import { echoSkin } from '../scenes/echoSkin'
@@ -180,6 +181,7 @@ catalog.set(pinkMembrane.id, pinkMembrane)
 catalog.set(mercury.id, mercury)
 catalog.set(eclipse.id, eclipse)
 catalog.set(inkPlume.id, inkPlume)
+catalog.set(junction.id, junction)
 catalog.set(inversion.id, inversion)
 catalog.set(technoCube.id, technoCube)
 
