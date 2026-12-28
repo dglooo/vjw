@@ -1,5 +1,7 @@
 import { legacyEyes } from './legacyEyes.fixture'
 import { afterEach, expect, test, vi } from 'vitest'
+import { ZERO_SYNC } from './audio/sync'
+import { createDirector } from './director'
 import { SOURCE_IDS, type Binding } from './bind'
 import { defaults, parseScene, type LayerDoc, type NodeDoc, type SceneDoc } from './doc'
 import { docs, MUSIC_TIME, newShader, toyCode } from './edit'
@@ -281,7 +283,7 @@ test('stars: the starred scenes, built-in and user alike, in the list order; bui
   expect(lib.playlist()).toEqual(inOrder(lib, [...rest, 'u-early', 'u-late']))
 
   const again = b.open()
-  expect(again.playlist()).toEqual(rest) // before load: the built-in stars are in localStorage
+  expect(again.playlist()).toEqual([]) // no rotation before the stored exclusions and documents load
   await again.load()
   expect(again.playlist()).toEqual(inOrder(again, [...rest, 'u-early', 'u-late']))
   const off = changed(again)
@@ -297,6 +299,67 @@ test('stars: the starred scenes, built-in and user alike, in the list order; bui
 })
 
 const ROTATION = 'vjw.rotation.v1'
+
+test('ROT T3 pending mirror, loaded private opener and a generated draft share the public cut boundary', async () => {
+  const b = browser({})
+  let resolve!: (data: unknown) => void
+  b.disk!.read = () => new Promise(done => { resolve = done })
+  const lib = b.open()
+  const draft = newShader('void mainImage(out vec4 c, in vec2 p) { c = vec4(1.); }')
+  const first = 'builtin:tunnel'
+  b.kv.set(ROTATION, JSON.stringify({ ...lib.rotation(), privateIds: [OPENER], source: 'favourite' }))
+  const d = createDirector(null, { canTake: lib.canTake })
+  lib.onChange(invalid => d.setPlaylist(lib.pool(false, false), lib.rotation(), invalid))
+  const load = lib.load()
+  expect(d.cut(draft.id)).toBe(false)
+  expect(d.update(20, ZERO_SYNC)).toBeNull()
+  resolve({ favourite: [OPENER, first], stars: {} })
+  await load
+  expect(d.update(21, ZERO_SYNC)?.from).toBe(first)
+  expect(d.cut(OPENER)).toBe(false)
+  expect(d.cut('missing')).toBe(false)
+  expect(d.cut(draft.id)).toBe(true)
+  await lib.put(draft)
+  expect(d.update(22, ZERO_SYNC)?.from).toBe(draft.id)
+  await lib.del(draft.id)
+  expect(d.update(23, ZERO_SYNC)).toBeNull()
+  expect(d.cut(draft.id)).toBe(false)
+  d.next()
+  expect(d.update(24, ZERO_SYNC)?.from).toBe(first)
+  lib.quarantine.add(first)
+  expect(d.update(25, ZERO_SYNC)).toBeNull()
+  expect(d.peek()).toBeUndefined()
+})
+
+test('ROT T4/T8 saved star changes preserve both fade branches and the armed cue. Replacing render content invalidates its ID', async () => {
+  const lib = await loaded()
+  await lib.putMany([scene('A'), scene('B')])
+  lib.setRotation({ ...lib.rotation(), source: 'group:mine' })
+  const d = createDirector(lib.pool(false, false))
+  const evicted: string[] = []
+  lib.onChange(invalid => {
+    evicted.push(...invalid)
+    d.setPlaylist(lib.pool(false, false), lib.rotation(), invalid)
+  })
+  d.next()
+  d.update(0, ZERO_SYNC)
+  const first = changed(lib)
+  lib.setStar('B', true)
+  await first
+  expect(d.update(1, ZERO_SYNC)).toEqual({ from: 'A', to: 'B', mix: .5 })
+  d.arm([{ scene: 'B', bars: 'hold' }])
+  d.update(3, ZERO_SYNC)
+  const second = changed(lib)
+  lib.setStar('B', false)
+  await second
+  expect(d.update(4, ZERO_SYNC)?.from).toBe('B')
+  expect(d.cue()?.suspended).toBe(false)
+  expect(evicted).toEqual([])
+  await lib.put(scene('B', { layers: [{ ...scene('B').layers[0], opacity: .5 }] }))
+  expect(evicted).toEqual(['B'])
+  expect(d.update(5, ZERO_SYNC)).toBeNull()
+  expect(d.cue()?.suspended).toBe(true)
+})
 
 test('ROT T1/T11 privacy follows exact IDs through every source, reload and replacement without touching the mirror', async () => {
   const ids = ['u', 'builtin:tunnel']
@@ -460,33 +523,32 @@ test('ROT T11 failed writes and invalid list edits never publish, all-private st
   expect(notify).not.toHaveBeenCalled()
 })
 
-test('nothing starred: the playlist falls back to the built-ins starred by default, never empty', async () => {
+test('nothing starred: no fallback to built-ins, including after reload', async () => {
   const b = browser()
   const lib = await loaded(b)
   for (const d of BUILTIN) lib.setStar(d.id, false)
   expect(STARRED.length).toBeGreaterThan(0)
-  expect(lib.playlist()).toEqual(STARRED)
+  expect(lib.playlist()).toEqual([])
   const again = await loaded(b)
   expect(BUILTIN.filter((d) => again.get(d.id)!.star)).toEqual([]) // every star kept, not only the last
-  expect(again.playlist()).toEqual(STARRED)
+  expect(again.playlist()).toEqual([])
   await lib.put(scene('u-1', { star: true }))
   expect(lib.playlist()).toEqual(['u-1'])
   const off = changed(lib)
   lib.setStar('u-1', false)
   await off
-  expect(lib.playlist()).toEqual(STARRED)
+  expect(lib.playlist()).toEqual([])
 })
 
-test('T-PL1 the last fallback leaves out the built-ins marked rework or trash while one unmarked remains', async () => {
+test('T-PL1 rework and trash never rotate, even if no unmarked built-in remains', async () => {
   const lib = await loaded()
-  for (const d of BUILTIN) lib.setStar(d.id, false)
   const [a, b, ...rest] = STARRED
   expect(rest.length).toBeGreaterThan(0)
   lib.mark('rework', a, true) // a suspect of a GPU loss (stage S)
   lib.mark('trash', b, true)
   expect(lib.playlist()).toEqual(rest)
   for (const id of rest) lib.mark('rework', id, true)
-  expect(lib.playlist()).toEqual(STARRED) // all marked: marked or not, never empty
+  expect(lib.playlist()).toEqual([])
 })
 
 test('no live camera: a scene that needs one (a camera node or a masked layer) sits out of the playlist (user 2026-11-16)', async () => {
@@ -501,10 +563,10 @@ test('no live camera: a scene that needs one (a camera node or a masked layer) s
   expect(lib.playlist(false)).toEqual(inOrder(lib, [...rest, 'u-plain']))
   expect(lib.playlist(true)).toEqual(inOrder(lib, [...STARRED, 'u-outline', 'u-mask', 'u-plain'])) // the camera plays: they join again
   expect(lib.playlist()).toEqual(lib.playlist(true))
-  const only = await loaded() // only camera scenes starred, no camera: the default stars that need none, never empty
+  const only = await loaded() // only camera scenes starred, no camera
   for (const id of rest) only.setStar(id, false)
   expect(only.playlist(true)).toEqual(inOrder(only, DJ))
-  expect(only.playlist(false)).toEqual(rest)
+  expect(only.playlist(false)).toEqual([])
 })
 
 test('T-PT10 a points scene (a toy reading hands, a pinchL binding) sits out unless the camera is live and the switch is on; a manual pick still places it (C10, G9)', async () => {
@@ -530,6 +592,7 @@ test('T-PT-LIB only The Choir requires points in rotation, manual preview stays 
   expect(BUILTIN.filter(needsPoints).map((d) => d.id)).toEqual([id])
   const lib = await loaded()
   lib.setGroup('camera')
+  lib.setRotation({ ...lib.rotation(), source: 'group:camera' })
   expect(lib.playlist(true, false)).not.toContain(id)
   expect(lib.playlist(false, true)).not.toContain(id)
   expect(lib.playlist(true, true)).toContain(id)
@@ -593,7 +656,7 @@ test('marks survive a reload (the favourites under their old key), apart from th
   }
 })
 
-test('the list and the playlist (user 2026-11-19): one order by name; All plays the starred, a mark view its scenes, the trash none', async () => {
+test('the browser and rotation share name order, but only an explicit source change selects Favourites', async () => {
   const b = browser()
   const lib = await loaded(b)
   await lib.put(scene('u-1', { name: 'Aaa user', star: true }))
@@ -622,19 +685,23 @@ test('the list and the playlist (user 2026-11-19): one order by name; All plays 
   lib.setView('trash')
   expect(lib.playlist()).toEqual(all)
 
-  // Favourites: none yet plays All; a favourite plays starred or not, a trashed one not; the view survives a reload.
+  // Browsing Favourites preserves All. The explicit source can be empty.
   lib.setView('favourite')
   expect(lib.listed()).toEqual([])
   expect(lib.playlist()).toEqual(all)
+  lib.setRotation({ ...lib.rotation(), source: 'favourite' })
+  expect(lib.playlist()).toEqual([])
   for (const id of ['builtin:spectrum', 'builtin:demo-fluid', 'builtin:tunnel']) lib.mark('favourite', id, true)
   expect(lib.playlist()).toEqual(inOrder(lib, ['builtin:spectrum', 'builtin:demo-fluid']))
   expect(lib.listed().map((d) => d.id)).toEqual(lib.playlist())
   expect(b.open().view()).toBe('favourite')
-  // Rework (user 2026-11-21): All lists it, but only its own view plays it, starred or not.
+  // Rework lists marked items but never changes playback.
   expect(all).toContain('builtin:glitch') // starred
   lib.mark('rework', 'builtin:glitch', true)
   lib.setView('rework')
-  expect(lib.playlist()).toEqual(['builtin:glitch'])
+  expect(lib.listed().map(d => d.id)).toEqual(['builtin:glitch'])
+  expect(lib.playlist()).toEqual(inOrder(lib, ['builtin:spectrum', 'builtin:demo-fluid']))
+  lib.setRotation({ ...lib.rotation(), source: 'all' })
   lib.setView('all')
   expect(lib.listed().map((d) => d.id)).toContain('builtin:glitch')
   expect(lib.playlist()).toEqual(all.filter((id) => id !== 'builtin:glitch'))
@@ -759,7 +826,7 @@ test('PRIMITIV_logik V2 keeps the original layer settings with a separate manual
   expect(v2.layers).toEqual([{ ...layer, gen: { ...layer.gen, ref: 'syn/primitiv_logik_v2' } }])
 })
 
-test('a group lists and plays all its scenes, starred or not, less the trash; the view narrows it; empty: every group', async () => {
+test('an explicit group plays its own eligible scenes, regardless of the browser view or stars', async () => {
   const b = browser()
   const lib = await loaded(b)
   const VS3 = BUILTIN.filter((d) => d.id.startsWith('builtin:vs3-')).map((d) => d.id)
@@ -769,6 +836,8 @@ test('a group lists and plays all its scenes, starred or not, less the trash; th
   lib.setGroup('vs3')
   const list = inOrder(lib, VS3)
   expect(lib.listed().map((d) => d.id)).toEqual(list)
+  expect(lib.playlist()).toEqual(STARRED)
+  lib.setRotation({ ...lib.rotation(), source: 'group:vs3' })
   expect(lib.playlist()).toEqual(list)
   lib.mark('trash', VS3[0], true)
   const rest = list.filter((id) => id !== VS3[0])
@@ -780,20 +849,23 @@ test('a group lists and plays all its scenes, starred or not, less the trash; th
   expect(lib.playlist()).toEqual(rest) // no favourite in the group yet
   lib.mark('favourite', VS3[1], true)
   lib.mark('favourite', 'builtin:tunnel', true) // another group's
-  expect(lib.playlist()).toEqual([VS3[1]])
-  lib.mark('rework', VS3[1], true) // out of the favourites and the group too: the group's All plays, less it
+  expect(lib.listed().map(d => d.id)).toEqual([VS3[1]])
+  expect(lib.playlist()).toEqual(rest)
+  lib.mark('rework', VS3[1], true)
   expect(lib.playlist()).toEqual(rest.filter((id) => id !== VS3[1]))
   lib.mark('rework', VS3[1], false)
   expect(b.open().group()).toBe('vs3')
 
   lib.setView('all')
-  lib.setGroup('mine') // empty: every group, All's starred (less the trashed vs3 scene, starred too)
+  lib.setGroup('mine')
   expect(lib.listed()).toEqual([])
-  const starred = STARRED.filter((id) => id !== VS3[0])
-  expect(lib.playlist()).toEqual(starred)
+  expect(lib.playlist()).toEqual(rest)
+  lib.setRotation({ ...lib.rotation(), source: 'group:mine' })
+  expect(lib.playlist()).toEqual([])
   await lib.put(scene('u-1')) // unstarred, still plays in its group
   expect(lib.playlist()).toEqual(['u-1'])
   lib.setGroup('camera') // Dead Signal, Slit Vision, Echo Skin, Alter Ego, Iris Core, Shadow, Negative Type and Black Box can also run autonomously.
+  lib.setRotation({ ...lib.rotation(), source: 'group:camera' })
   const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:the-choir']
   expect(lib.playlist(true)).toEqual(inOrder(lib, [...DJ, 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box', 'builtin:show-frame-cam', 'builtin:emerald-gate'])) // the show template and the done-criterion scene: unstarred, in their group
   expect(lib.playlist(false)).toEqual(inOrder(lib, ['builtin:dead-signal', 'builtin:echo-skin', 'builtin:slit-vision', 'builtin:alter-ego', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box']))

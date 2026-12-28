@@ -21,7 +21,7 @@ const bars = (confidence: (t: number) => number, bar = (t: number) => t) => (t: 
 /** Updates at frame times i / 60 from t0 to t1 s; returns a copy of every shot with its time. */
 function frames(d: Director, t0: number, t1: number, sync: (t: number) => Sync = () => ZERO_SYNC): Frame[] {
   const out: Frame[] = []
-  for (let i = Math.round(t0 * 60); i <= Math.round(t1 * 60); i++) out.push({ t: i / 60, ...d.update(i / 60, sync(i / 60)) })
+  for (let i = Math.round(t0 * 60); i <= Math.round(t1 * 60); i++) out.push({ t: i / 60, ...d.update(i / 60, sync(i / 60))! })
   return out
 }
 /** The frame at t (a multiple of 0.05, so i / 60 equals the literal exactly). */
@@ -63,7 +63,7 @@ describe('time fallback (no confident phase)', () => {
     d.setHold(false) // overdue: the autopilot fades on at once, from mix ≈ 0
     const resumed = d.update(200 + 1 / 60, ZERO_SYNC)
     expect(resumed).toMatchObject({ from: 'spectrum', to: 'particles' })
-    expect(resumed.mix).toBeLessThan(0.01)
+    expect(resumed!.mix).toBeLessThan(0.01)
   })
 
   test('prev from the first scene wraps to the last; ←/→ mid-fade make the incoming scene current at once', () => {
@@ -71,7 +71,7 @@ describe('time fallback (no confident phase)', () => {
     d.update(0, ZERO_SYNC)
     d.prev()
     expect({ ...d.update(0.1, ZERO_SYNC) }).toEqual({ from: 'tunnel', to: 'glitch', mix: 0 })
-    expect(d.update(1.1, ZERO_SYNC).mix).toBeCloseTo(0.5, 9) // a 2 s fade without a confident phase
+    expect(d.update(1.1, ZERO_SYNC)!.mix).toBeCloseTo(0.5, 9) // a 2 s fade without a confident phase
     d.next()
     expect({ ...d.update(1.2, ZERO_SYNC) }).toEqual({ from: 'glitch', to: 'tunnel', mix: 0 })
     expect(frames(d, 3.3, 31.15).every((x) => x.from === 'tunnel' && x.to === null)).toBe(true)
@@ -151,9 +151,9 @@ describe('setPlaylist and peek', () => {
     const peeked: string[] = []
     const went: (string | null)[] = []
     const press = (t: number) => {
-      peeked.push(d.peek())
+      peeked.push(d.peek()!)
       d.next()
-      went.push(d.update(t, ZERO_SYNC).to)
+      went.push(d.update(t, ZERO_SYNC)!.to)
     }
     d.update(0, ZERO_SYNC)
     press(0.1)
@@ -162,23 +162,179 @@ describe('setPlaylist and peek', () => {
     press(0.3)
     d.setPlaylist(['spectrum', 'glitch']) // the incoming tunnel is dropped mid-fade
     press(0.4)
-    peeked.push(d.peek())
-    went.push(d.update(31, ZERO_SYNC).to) // the autopilot, 30 s after the last key
+    peeked.push(d.peek()!)
+    went.push(d.update(31, ZERO_SYNC)!.to) // the autopilot, 30 s after the last key
     expect(went).toEqual(peeked)
     expect(peeked).toEqual(['spectrum', 'particles', 'tunnel', 'spectrum', 'glitch'])
   })
 })
 
+describe('public rotation', () => {
+  const ordered = { source: 'list:show', order: 'ordered' } as const
+  const shuffle = { ...ordered, order: 'shuffle' } as const
+  const ids = ['A', 'B', 'C', 'D']
+
+  test('ROT T3–4 pending, explicit empty, singleton and an empty edit never pick a fallback', () => {
+    const d = createDirector(null, S30)
+    expect(d.cut('A')).toBe(false)
+    d.next()
+    expect(d.update(1, ZERO_SYNC)).toBeNull()
+    d.setPlaylist([], ordered)
+    d.next()
+    d.drop()
+    expect(d.peek()).toBeUndefined()
+    expect(d.pending()).toBe(false)
+    expect(d.update(999, ZERO_SYNC)).toBeNull()
+    d.setPlaylist(['A'], ordered)
+    d.drop()
+    expect(d.update(1000, ZERO_SYNC)).toBeNull()
+    d.next()
+    expect(d.update(1001, ZERO_SYNC)).toEqual({ from: 'A', to: null, mix: 0 })
+    expect(d.update(1031, ZERO_SYNC)).toEqual({ from: 'A', to: null, mix: 0 })
+    expect(d.switches()).toBe(2)
+    expect(d.due()).toBe(30)
+    d.setPlaylist([], ordered)
+    d.prev()
+    d.drop()
+    expect(d.update(2000, ZERO_SYNC)?.from).toBe('A')
+    expect(d.due()).toBe(Infinity)
+    expect(d.switches()).toBe(2)
+  })
+
+  test('ROT T4–5 named endpoints ignore the All slot, off-pool take is deliberate, stale cut is refused', () => {
+    const d = createDirector(null, { ...S30, slot: () => 2, canTake: id => id !== 'private' })
+    d.setPlaylist(ids, ordered)
+    expect(d.update(0, ZERO_SYNC)?.from).toBe('A')
+    d.prev()
+    expect(d.update(1, ZERO_SYNC)?.to).toBe('D')
+    expect(d.cut('X')).toBe(true)
+    d.prev()
+    expect(d.update(2, ZERO_SYNC)?.to).toBe('D')
+    d.cut('X')
+    expect(d.peek()).toBe('A')
+    expect(d.cut('private')).toBe(false)
+    expect(d.update(3, ZERO_SYNC)?.from).toBe('X')
+    expect(d.update(33, ZERO_SYNC)?.to).toBe('A')
+    d.setPlaylist(ids, { source: 'all', order: 'ordered' })
+    d.cut('X')
+    expect(d.peek()).toBe('C')
+  })
+
+  test('ROT T4/T8 an excluded destination may finish, but a new drop cannot pick it', () => {
+    const d = createDirector(null)
+    d.setPlaylist(ids, ordered)
+    d.next()
+    const fade = d.update(0, ZERO_SYNC)
+    d.setPlaylist(['C', 'D'], ordered)
+    expect(d.update(.4, ZERO_SYNC)).toMatchObject({ from: 'A', to: 'B', mix: .2 })
+    d.drop()
+    expect(fade).toEqual({ from: 'C', to: null, mix: 0 })
+    expect(d.peek()).toBe('D')
+    d.next()
+    d.update(1, ZERO_SYNC)
+    d.setPlaylist([], ordered)
+    d.drop()
+    expect(d.update(4, ZERO_SYNC)).toEqual({ from: 'D', to: null, mix: 0 })
+  })
+
+  test('ROT T6 two complete shuffled cycles, no draw on lookahead, no repeat on refill', () => {
+    let draws = 0
+    const d = createDirector(null, { random: () => (++draws * .31) % 1 })
+    d.setPlaylist(ids, shuffle)
+    const played = [d.update(0, ZERO_SYNC)!.from]
+    for (let t = 1; t < 9; t++) {
+      const start = draws
+      const next = d.peek()
+      d.setPlaylist([...ids], { ...shuffle })
+      expect(d.peek()).toBe(next)
+      expect(draws).toBe(start)
+      d.next()
+      expect(d.update(t, ZERO_SYNC)?.to).toBe(next)
+      played.push(next!)
+    }
+    for (const offset of [0, 4]) {
+      expect(played.slice(offset, offset + 4).sort()).toEqual(ids)
+      expect(played[offset + 3]).not.toBe(played[offset + 4])
+    }
+  })
+
+  test('ROT T7 signed steps, eligible history, replay, auto and drop use one cursor', () => {
+    let draws = 0
+    const d = createDirector(null, { ...S30, random: () => { draws++; return .99 } })
+    d.setPlaylist(ids, shuffle)
+    expect(d.update(0, ZERO_SYNC)?.from).toBe('D')
+    d.prev()
+    expect(d.update(1, ZERO_SYNC)?.to).toBeNull()
+    expect(d.switches()).toBe(0)
+    d.next()
+    d.next()
+    expect(d.update(2, ZERO_SYNC)?.to).toBe('B')
+    expect(d.peek()).toBe('A')
+    const before = draws
+    d.drop()
+    expect(d.update(3, ZERO_SYNC)).toEqual({ from: 'B', to: null, mix: 0 })
+    expect(d.peek()).toBe('A')
+    d.prev()
+    d.prev()
+    expect(d.update(4, ZERO_SYNC)?.to).toBe('D')
+    expect(d.peek()).toBe('C')
+    expect(d.update(34, ZERO_SYNC)?.to).toBe('C')
+    d.update(37, ZERO_SYNC)
+    d.drop()
+    expect(d.update(38, ZERO_SYNC)?.from).toBe('B')
+    expect(d.peek()).toBe('A')
+    expect(draws).toBe(before)
+    d.drop()
+    expect(d.update(39, ZERO_SYNC)?.from).toBe('A')
+    expect(draws).toBeGreaterThan(before)
+  })
+
+  test('ROT T8 pending steps survive identical notifications only. Changes and direct takes reset history', () => {
+    const d = createDirector(ids, { random: () => .99 })
+    d.setPlaylist(ids, shuffle)
+    d.next()
+    d.setPlaylist([...ids], { ...shuffle })
+    expect(d.update(0, ZERO_SYNC)?.to).toBe('D')
+    d.next()
+    d.setPlaylist([...ids], { ...shuffle, source: 'list:other' })
+    expect(d.pending()).toBe(false)
+    d.prev()
+    expect(d.update(3, ZERO_SYNC)?.from).toBe('D')
+    const stale = d.peek()
+    d.setPlaylist(ids.filter(id => id !== stale), shuffle)
+    expect(d.peek()).not.toBe(stale)
+    d.next()
+    d.update(4, ZERO_SYNC)
+    d.cut('X')
+    d.prev()
+    expect(d.update(5, ZERO_SYNC)).toEqual({ from: 'X', to: null, mix: 0 })
+    d.setPlaylist(ids, ordered)
+    expect(d.peek()).toBe('A')
+  })
+
+  test.each([['A', 'B'], ['B', 'A']])('ROT T4 if %s becomes unsafe mid-fade only %s survives', (bad, good) => {
+    const d = createDirector(ids)
+    d.next()
+    d.update(1, ZERO_SYNC)
+    d.setPlaylist(ids, ordered, [bad])
+    expect(d.update(1.2, ZERO_SYNC)).toEqual({ from: good, to: null, mix: 0 })
+    d.setPlaylist(ids, ordered, [good])
+    expect(d.update(2, ZERO_SYNC)).toBeNull()
+    d.next()
+    expect(d.update(3, ZERO_SYNC)).toEqual({ from: 'A', to: null, mix: 0 })
+  })
+})
+
 describe('cut', () => {
-  test('shows a scene at once; off the playlist, → and the autopilot go on from the slot it cut from', () => {
+  test('shows a scene at once; with no relative slot, next and auto go to the first item', () => {
     const d = createDirector(playlist, S30)
     frames(d, 0, 40) // spectrum since the 30–32 s fade
     d.cut('mine')
     expect({ ...d.update(40.05, ZERO_SYNC) }).toEqual({ from: 'mine', to: null, mix: 0 })
-    expect(d.peek()).toBe('spectrum')
+    expect(d.peek()).toBe('tunnel')
     // The autopilot counts 30 s from the cut, not from the last switch (which would fire at 60 s).
     expect(frames(d, 40.1, 70).every((x) => x.from === 'mine' && x.to === null)).toBe(true)
-    expect(d.update(70.1, ZERO_SYNC)).toMatchObject({ from: 'mine', to: 'spectrum' })
+    expect(d.update(70.1, ZERO_SYNC)).toMatchObject({ from: 'mine', to: 'tunnel' })
   })
 
   test('off the playlist with opts.slot (its place in the list): → and peek go to the scene after it, ← to the one before', () => {
@@ -235,9 +391,9 @@ describe('the shot length (the top bar\'s ⟳ chip, user 2026-11-21)', () => {
     set.arm([{ scene: playlist[0], bars }, { scene: playlist[1], bars: 'hold' }])
     for (const d of [rotation, set]) {
       d.update(0, ZERO_SYNC)
-      expect(d.update(due - 0.01, ZERO_SYNC).to).toBeNull()
+      expect(d.update(due - 0.01, ZERO_SYNC)!.to).toBeNull()
       if (d === set) expect(set.cue()?.left).toBe(1)
-      expect(d.update(due + 0.01, ZERO_SYNC).to).toBe(playlist[1])
+      expect(d.update(due + 0.01, ZERO_SYNC)!.to).toBe(playlist[1])
     }
     expect(set.cue()).toMatchObject({ index: 1, reason: 'timer', left: Infinity })
   })
@@ -266,7 +422,7 @@ describe('the shot length (the top bar\'s ⟳ chip, user 2026-11-21)', () => {
     expect(d.due()).toBe(Infinity)
     d.next()
     expect(d.update(200.05, ZERO_SYNC)).toMatchObject({ from: 'tunnel', to: 'spectrum' })
-    d.cut(d.peek())
+    d.cut(d.peek()!)
     expect({ ...d.update(200.1, ZERO_SYNC) }).toEqual({ from: 'particles', to: null, mix: 0 })
     expect(fades(frames(d, 200.15, 820))).toEqual([]) // past 600 s, the longest seconds
   })
@@ -331,7 +487,7 @@ describe.each(timelines)('fps independence: %s', (_, sync, want, opts) => {
     const d = createDirector(playlist, opts)
     const bad: unknown[] = []
     for (const t of times) {
-      const got = { ...d.update(t, sync(t)) }
+      const got = { ...d.update(t, sync(t))! }
       const w = want(t)
       if (w && (got.from !== w.from || got.to !== w.to || Math.abs(got.mix - w.mix) > 1e-6)) bad.push({ t, got, w })
     }
@@ -504,18 +660,18 @@ describe('phrase (dsp_phrase_grid_2026-12-13): the drop anchor (R2) and the intr
   test('R2, unsure: cut(id, at) counts the shot from `at` (the drop\'s kick), not from the cut frame', () => {
     const d = createDirector(playlist, B16)
     frames(d, 0, 10.6)
-    d.cut(d.peek(), 10) // the confirmed cut, 0.6 s after its kick
+    d.cut(d.peek()!, 10) // the confirmed cut, 0.6 s after its kick
     expect(fades(frames(d, 10.6 + 1 / 60, 40))).toEqual([[on(10 + 16 * BAR), 'spectrum', 'particles']])
     const late = createDirector(playlist, B16) // no `at`: from the cut's next frame, as before
     frames(late, 0, 10.6)
-    late.cut(late.peek())
+    late.cut(late.peek()!)
     expect(fades(frames(late, 10.6 + 1 / 60, 40))).toEqual([[on(10.6 + 1 / 60 + 16 * BAR), 'spectrum', 'particles']])
   })
 
   test('R2, sure: the shot counts from the bar line nearest `at`, a cut more than a bar after its kick too', () => {
     const d = createDirector(playlist, B16)
     frames(d, 0, 5.3, bars(() => 0.9)) // 1 bar a second, sure from bar 2
-    d.cut(d.peek(), 3.97) // its kick 30 ms before bar line 4, the cut 1.3 bars on
+    d.cut(d.peek()!, 3.97) // its kick 30 ms before bar line 4, the cut 1.3 bars on
     expect(fades(frames(d, 5.35, 30, bars(() => 0.9)))).toEqual([[20, 'spectrum', 'particles']]) // not 21
   })
 
@@ -554,7 +710,7 @@ describe('phrase (dsp_phrase_grid_2026-12-13): the drop anchor (R2) and the intr
     d.update(0, ZERO_SYNC)
     d.intro(0)
     expect(fades(frames(d, 1 / 60, 30))).toEqual([])
-    d.cut(d.peek(), 29.7)
+    d.cut(d.peek()!, 29.7)
     expect({ ...d.update(30 + 1 / 60, ZERO_SYNC) }).toEqual({ from: 'spectrum', to: null, mix: 0 })
     expect(fades(frames(d, 30.05, 60))).toEqual([[on(29.7 + 16 * BAR), 'spectrum', 'particles']])
   })
@@ -652,7 +808,7 @@ describe('the preset autopilot (user 2026-12-16): the scene\'s presets step on p
     c.run(0, 8.5, sure)
     c.d.handPreset() // a count from line 8 ends with the shot too
     c.run(8.55, 10.5, sure)
-    c.d.cut(c.d.peek(), 10) // a drop's cut, its kick on bar line 10
+    c.d.cut(c.d.peek()!, 10) // a drop's cut, its kick on bar line 10
     c.run(10.55, 30, sure)
     expect(c.steps).toEqual([8, 18, 26])
     const s = pilot({ presets: 8, mode: 'bars', bars: 16 }) // the scene autopilot's switches on 16 and 32 restart it
@@ -992,9 +1148,9 @@ describe('LC-T8/11 exact manual CUE', () => {
     d.rebase(5.5, 2.75, true)
     d.update(7.4, grid(0.95))
     expect(d.switches()).toBe(1)
-    expect(d.update(8, grid(1.25)).mix).toBe(0.25)
+    expect(d.update(8, grid(1.25))!.mix).toBe(0.25)
     d.rebase(8, 1.25, false)
-    expect(d.update(8.5, grid(0.25)).mix).toBe(0.5)
+    expect(d.update(8.5, grid(0.25))!.mix).toBe(0.5)
     expect(d.cue()).toMatchObject({ index: 1, left: Infinity })
     d.jump(rows[0], true)
     d.rebase(8.5, 0.25, false)
@@ -1055,10 +1211,10 @@ describe('Studio T10 command order', () => {
     const d = started()
     d.next()
     d.arm(null)
-    expect(d.update(.1, ZERO_SYNC).to).toBeNull()
+    expect(d.update(.1, ZERO_SYNC)!.to).toBeNull()
     expect(d.switches()).toBe(1)
     d.next()
-    expect(d.update(.2, ZERO_SYNC).to).toBe('spectrum')
+    expect(d.update(.2, ZERO_SYNC)!.to).toBe('spectrum')
     expect(d.switches()).toBe(2)
   })
 
@@ -1084,13 +1240,13 @@ describe('Studio T10 command order', () => {
     expect(d.take(rows[1])).toBe('pending')
     d.jump(rows[1], true)
     expect(d.cueStatus()?.queued?.of).toBe(rows[2])
-    expect(d.update(2, ZERO_SYNC, true).to).toBeNull() // same scene, distinct cue
+    expect(d.update(2, ZERO_SYNC, true)!.to).toBeNull() // same scene, distinct cue
     expect(d.cue()).toMatchObject({ index: 2, reason: 'manual', at: 0, jump: null })
     d.update(3, ZERO_SYNC)
     expect(d.switches()).toBe(2)
     d.cut('glitch')
     expect(d.take(rows[2])).toBeNull()
-    expect(d.update(3.1, ZERO_SYNC).to).toBe('tunnel')
+    expect(d.update(3.1, ZERO_SYNC)!.to).toBe('tunnel')
     expect(d.take(rows[1])).toBeNull()
     expect(d.update(3.2, ZERO_SYNC)).toMatchObject({ from: 'tunnel', to: 'spectrum' })
     expect(d.switches()).toBe(4)
@@ -1172,12 +1328,12 @@ describe('Studio T9 document-only preset checks', () => {
     expect(d.take(cue, guard)).toBeNull()
     fx.pop()
     d.jump(cue, true)
-    expect(d.update(.1, ZERO_SYNC).to).toBeNull()
+    expect(d.update(.1, ZERO_SYNC)!.to).toBeNull()
     expect(d.switches()).toBe(1)
     expect(d.pending()).toBe(false)
     fx.push({ ref: 'one' })
     expect(d.take(cue, guard)).toBeNull()
-    expect(d.update(.2, ZERO_SYNC).to).toBe('spectrum')
+    expect(d.update(.2, ZERO_SYNC)!.to).toBe('spectrum')
     expect(d.switches()).toBe(2)
   })
 
@@ -1207,7 +1363,7 @@ test('Studio T11 private rehearsal ignores manual cuts, file jumps, steps and pr
   d.cut(playlist[2])
   d.jump(cue, true)
   expect(d.pending()).toBe(false)
-  expect(d.update(8, ZERO_SYNC, true).from).toBe(playlist[0])
+  expect(d.update(8, ZERO_SYNC, true)!.from).toBe(playlist[0])
   d.prev()
   d.update(16, ZERO_SYNC)
   expect(d.switches()).toBe(1)
@@ -1239,7 +1395,7 @@ describe('Scene Builder · compound clock', () => {
       expect(d.cue()!.at).toBeCloseTo(fade ? 0 : .01)
       const start = fade ? 10 : 8.99
       if (fade) {
-        expect(d.update(start, grid(start)).to).toBeNull()
+        expect(d.update(start, grid(start))!.to).toBeNull()
         expect(d.cue()!.at).toBe(0)
       }
       d.update(start + .99, grid(start + .99))

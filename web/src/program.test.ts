@@ -25,6 +25,54 @@ function setup() {
   return { row, plain, saved, valid, d, p, update }
 }
 
+test('ROT T8 rename keeps a queued public arrow. ROT T9 Stop drops an armed arrow and anchors on the latest source', () => {
+  const hidden: Cue = { scene: 'private', bars: 'hold', onDrop: 'next' }
+  const saved: SetList = { name: 'Show', cues: [hidden, { scene: 'missing', bars: 1 }, { scene: 'last', bars: 2 }] }
+  const d = createDirector(['A', 'B'], { canTake: id => id !== 'private', random: () => .9 })
+  const p = createProgram(d, { sets: () => [saved], ready: () => true }, c => c.scene !== 'missing', () => () => true)
+  d.next()
+  d.setPlaylist(['A', 'B'])
+  p.rearm()
+  expect(d.update(0, ZERO_SYNC)?.to).toBe('B')
+  expect(d.cut('private')).toBe(false)
+  expect(p.start(saved)).toBeNull()
+  expect(d.update(1, ZERO_SYNC)?.to).toBe('private')
+  d.setPlaylist(['D', 'C'], { source: 'list:next', order: 'shuffle' })
+  p.rearm()
+  expect(d.peek()).toBe('last')
+  expect(d.update(4, ZERO_SYNC, true)?.to).toBe('last')
+  expect(d.cue()).toMatchObject({ authoredIndex: 2, reason: 'drop' })
+  expect(p.takePosition(1)).toBeTruthy()
+  expect(p.takePosition(0)).toBeNull()
+  expect(d.update(5, ZERO_SYNC)?.to).toBe('private')
+  d.next()
+  p.stop()
+  expect(d.pending()).toBe(false)
+  expect(d.update(8, ZERO_SYNC)?.from).toBe('private')
+  expect(d.peek()).toBe('C')
+  d.next()
+  expect(d.update(9, ZERO_SYNC)?.to).toBe('C')
+  d.prev()
+  expect(d.update(12, ZERO_SYNC)).toEqual({ from: 'C', to: null, mix: 0 })
+})
+
+test('ROT T3/T9 an empty public pool allows an explicit rehearsal, and a Set from neutral has no dummy outgoing shot', () => {
+  const saved: SetList = { name: 'Show', cues: [{ scene: 'private', bars: 2 }] }
+  const d = createDirector([], { canTake: () => false })
+  const p = createProgram(d, { sets: () => [saved], ready: () => true }, () => true, () => () => true)
+  expect(d.update(0, ZERO_SYNC)).toBeNull()
+  expect(p.start(saved)).toBeNull()
+  expect(d.update(1, ZERO_SYNC)).toEqual({ from: 'private', to: null, mix: 0 })
+  p.stop()
+  expect(d.peek()).toBeUndefined()
+  expect(p.rehearse(saved.cues[0])).toBeNull()
+  expect(d.update(2, ZERO_SYNC)?.from).toBe('private')
+  p.returnToPlaylist()
+  d.next()
+  expect(d.update(1000, ZERO_SYNC)?.from).toBe('private')
+  expect(d.cue()).toBeNull()
+})
+
 test('SB-T6 SB-T8 one clip and all clips use a private finite row until Return', () => {
   const { row, saved, d, p, update } = setup()
   expect(p.rehearse(row, 3)).toBeTruthy()

@@ -38,7 +38,7 @@ function setup() {
   }
   const frame = programFrame()
   function draw(t: number) {
-    const shot = director.update(t, ZERO_SYNC)
+    const shot = director.update(t, ZERO_SYNC)!
     const cue = director.cue(), previous = p.treatment()
     p.afterUpdate(cue)
     return frame.step(shot, cue, director.switches(), p.treatment(), previous, p.cues())
