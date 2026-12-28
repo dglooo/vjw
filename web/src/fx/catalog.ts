@@ -27,6 +27,7 @@ import { reverseOrbit } from '../scenes/reverseOrbit'
 import { shiftCity } from '../scenes/shiftCity'
 import { pinkMembrane } from '../scenes/pinkMembrane'
 import { mercury } from '../scenes/mercury'
+import { mitosis } from '../scenes/mitosis'
 import { eclipse } from '../scenes/eclipse'
 import { inkPlume } from '../scenes/inkPlume'
 import { junction } from '../scenes/junction'
@@ -183,6 +184,7 @@ catalog.set(reverseOrbit.id, reverseOrbit)
 catalog.set(shiftCity.id, shiftCity)
 catalog.set(pinkMembrane.id, pinkMembrane)
 catalog.set(mercury.id, mercury)
+catalog.set(mitosis.id, mitosis)
 catalog.set(eclipse.id, eclipse)
 catalog.set(inkPlume.id, inkPlume)
 catalog.set(junction.id, junction)
