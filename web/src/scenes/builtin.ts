@@ -2289,6 +2289,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/underbridge', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:paradox', name: 'ПАРАДОКС', star: false,
+    layers: [{ gen: { ref: 'native/paradox', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:pistons', name: 'ПОРШНИ', star: false,
     layers: [{ gen: { ref: 'native/pistons', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
