@@ -1,9 +1,8 @@
 #version 300 es
 precision highp float;
-uniform sampler2D uImage, uNoise;
+uniform sampler2D uImage, uPrevious, uNoise;
 uniform vec2 uRes;
-uniform float uClock, uImpact;
-uniform bool uFirst;
+uniform float uClock, uImpact, uAfterglow, uSpill;
 out vec4 color;
 
 vec4 fog(vec2 p) {
@@ -37,18 +36,26 @@ void main() {
   c += vec3(.112,.226,1.48)*(.77*glow.b+.93*air.g+1.82*halo.r)*(.72+.58*sky);
   c += vec3(.45,.81,1.01)*(.91*glow.r+.68*air.r);
   c += vec3(.39,.73,.85)*(.68*glow.a+.94*air.a+1.17*halo.a);
-  if (uFirst) {
-    // Broad scatter only where the first stroke actually ionizes the air.
+  if (uSpill > 0.) {
+    // The first wave illuminates more vapour around each channel.
     vec4 wide = textureLod(uImage,uv+.031*curl,lod+7.34);
     float billow = .58*sky + .42*fog(7.1*p+.54*curl).b;
     float spill = .77*air.g + 1.88*halo.g + 3.37*wide.g;
     vec3 cobalt = mix(vec3(.344,.15,1.17),vec3(.069,.449,1.64),billow);
-    c += cobalt * spill * (.49 + 1.38*billow);
-    c += vec3(.29,.59,1.17) * (1.08*halo.a + 2.84*wide.a);
+    c += uSpill * (cobalt * spill * (.49 + 1.38*billow)
+        + vec3(.29,.59,1.17) * (1.08*halo.a + 2.84*wide.a));
   }
   // Cool from white to violet after the return stroke. The exposure fades
   // outside the shoulder so even a saturated core goes completely dark.
   vec3 channel = min(c,.82)+.18*(1.-exp(-max(c-.82,vec3(0.))/.18));
-  vec3 decay = pow(vec3(uImpact),vec3(1.22,1.07,.738));
-  color = vec4(mist + (1.-mist)*channel*decay,1.);
+  vec3 light = channel * pow(vec3(uImpact),vec3(1.15,1.02,.708));
+  if (uAfterglow > 0.) {
+    // Residual ionization of the last path, cooling without another flash.
+    vec3 old = textureLod(uPrevious,uv,0.).rgb;
+    vec3 haze = textureLod(uPrevious,uv,lod+3.46).rgb;
+    vec3 arc = old + vec3(.15,.31,1.08)*(haze.g+.61*haze.b);
+    vec3 tail = min(arc,1.) * pow(vec3(uAfterglow),vec3(1.32,1.16,.78));
+    light = max(light,tail);
+  }
+  color = vec4(mist + (1.-mist)*light,1.);
 }

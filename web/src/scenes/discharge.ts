@@ -14,7 +14,7 @@ let stage: Stage | undefined, loading: Promise<void> | undefined
 let prepared: ReturnType<Stage> | undefined
 const load = () => loading ??= import('../three/discharge')
   .then(m => { stage = m.dischargeStage }, (e: unknown) => { console.error('native/discharge: the load failed', e) })
-const state = [...PASS_LIST, 'VERTEX_ARRAY_BINDING']
+const state = [...PASS_LIST, 'unit2.TEXTURE_2D', 'VERTEX_ARRAY_BINDING']
 
 export const discharge: NativeDef = {
   id: 'native/discharge', name: 'ПРОБОЙ', kind: 'generator', category: 'geometry',
@@ -54,12 +54,14 @@ export const discharge: NativeDef = {
         }
         const pose = motion(f.layerTime ?? f.time, f.sync.bpm, frameMusic(f, s), v, f.dt, f.flashBudget)
         const uImage = pose.stroke ? rig.render(f.width, f.height, pose.stroke) : noise
+        const uPrevious = pose.afterglow ? rig.afterglow() : noise
         const keep = glState(gl, state)
         try {
           gl.bindVertexArray(null)
           gl.activeTexture(gl.TEXTURE0)
-          finish({ uRes: [f.width, f.height], uImage, uNoise: noise, uClock: pose.uClock,
-            uImpact: pose.impact, uFirst: pose.stroke?.kind === 'drop' })
+          const spill = pose.stroke?.kind === 'drop' ? 1 : pose.stroke?.kind === 'leader' ? 0 : .27
+          finish({ uRes: [f.width, f.height], uImage, uPrevious, uNoise: noise, uClock: pose.uClock,
+            uImpact: pose.impact, uAfterglow: pose.afterglow, uSpill: spill })
         } finally {
           restore(gl, keep)
         }
