@@ -2301,6 +2301,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/phase-shift', bind: phaseShiftBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:copier', name: 'КОПИР', star: false,
+    layers: [{ gen: { ref: 'native/copier', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:ratchet', name: 'ХРАПОВИК', star: false,
     layers: [{ gen: { ref: 'native/ratchet', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

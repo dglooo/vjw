@@ -98,6 +98,7 @@ import { encounter } from '../scenes/encounter'
 import { coils } from '../scenes/coils'
 import { underbridge } from '../scenes/underbridge'
 import { phaseShift } from '../scenes/phaseShift'
+import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
 import { shearFault } from '../scenes/shearFault'
 import { pistons } from '../scenes/pistons'
@@ -156,6 +157,7 @@ catalog.set(encounter.id, encounter)
 catalog.set(coils.id, coils)
 catalog.set(underbridge.id, underbridge)
 catalog.set(phaseShift.id, phaseShift)
+catalog.set(copier.id, copier)
 catalog.set(ratchet.id, ratchet)
 catalog.set(shearFault.id, shearFault)
 catalog.set(pistons.id, pistons)
