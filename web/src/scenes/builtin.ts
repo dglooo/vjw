@@ -5,6 +5,7 @@ import { acidWeaveBind } from './acidWeaveMotion'
 import { deadSignalBind } from './deadSignalMotion'
 import { liveBoxBind } from './blackBoxLiveMotion'
 import { jawsBind } from './jawsMotion'
+import { exchangeBind } from './exchangeMotion'
 import { alterEgoBind } from './alterEgoMotion'
 import { scarletHats } from './negativeLettering'
 import { irisCoreBind } from './irisCoreMotion'
@@ -2294,6 +2295,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:paradox', name: 'ПАРАДОКС', star: false,
     layers: [{ gen: { ref: 'native/paradox', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:exchange', name: 'РОКИРОВКА', star: false,
+    layers: [{ gen: { ref: 'native/exchange', bind: exchangeBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:pistons', name: 'ПОРШНИ', star: false,
