@@ -1,8 +1,9 @@
 // РУСЛО · a continuous current. Percussion displaces the water and spray.
-import { copy, gl as stageGl } from '../gl/engine'
+import { fullscreenProgram, gl as stageGl } from '../gl/engine'
 import { glState, PASS_LIST, restore } from '../gl/glstate'
 import type { NativeDef } from '../gl/scene'
 import { createDensity, densityBind, densityInputs } from './density'
+import lens from '../three/river/lens.frag?raw'
 
 type Stage = typeof import('../three/river').riverStage
 let stage: Stage | undefined, loading: Promise<void> | undefined
@@ -30,7 +31,7 @@ export const river: NativeDef = {
   },
   create(gl, size) {
     void load()
-    const listen = createDensity()
+    const listen = createDensity(), finish = fullscreenProgram(lens)
     let rig: ReturnType<Stage> | undefined
     return {
       hidden: () => !stage,
@@ -45,7 +46,7 @@ export const river: NativeDef = {
         try {
           gl.bindVertexArray(null)
           gl.activeTexture(gl.TEXTURE0)
-          copy({ uRes: [f.width, f.height], uSrc })
+          finish({ uRes: [f.width, f.height], uSrc })
         } finally {
           restore(gl, keep)
         }
