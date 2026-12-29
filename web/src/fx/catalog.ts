@@ -80,6 +80,7 @@ import { bison } from '../scenes/bison'
 import { canopy, canopyCam } from '../scenes/canopy'
 import { filings } from '../scenes/filings'
 import { porcupine } from '../scenes/porcupine'
+import { jaws } from '../scenes/jaws'
 import { serpent } from '../scenes/serpent'
 import { shatter } from '../scenes/shatter'
 import { spectrum } from '../scenes/spectrum'
@@ -161,6 +162,7 @@ catalog.set(canopy.id, canopy)
 catalog.set(canopyCam.id, canopyCam)
 catalog.set(filings.id, filings)
 catalog.set(porcupine.id, porcupine)
+catalog.set(jaws.id, jaws)
 catalog.set(subMoth.id, subMoth)
 catalog.set(shadow.id, shadow)
 catalog.set(shortCircuit.id, shortCircuit)
