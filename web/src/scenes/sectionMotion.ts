@@ -8,7 +8,8 @@ import { tensionBind } from './tensionMotion'
 
 export const SLABS = 24
 export const THICK = .35
-const MID = (SLABS - 1) / 2, SIXTH = Math.PI / 3, THIRD = 2 * SIXTH
+const MID = (SLABS - 1) / 2, SIXTH = Math.PI / 3
+export const THIRD = 2 * SIXTH
 const REST_GAP = .23, SEAM = .007, PITCH = .92, RADIUS = 2.55, TWIST = .21, STEP = Math.PI + TWIST
 // Some slabs start a sixth out of step: the solid only comes together in the build-up.
 const LOOSE = [0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0]
@@ -111,12 +112,16 @@ export function sectionMotion() {
     if (hold === 0) hits = 0
     kick = k; snare = s; hat = h
     for (let i = 0; i < 3; i++) heading[i] = follow(heading[i], AIMS[aim % AIMS.length][i], 6.5, 6.5)
-    let thrust = 0
-    for (let i = 0; i < 4; i++) thrust += force[i] * Math.exp(-7.5 * kicks[i])
+    let thrust = 0, swell = 0
+    for (let i = 0; i < 4; i++) {
+      thrust += force[i] * Math.exp(-7.5 * kicks[i])
+      swell += force[i] * Math.exp(-5 * kicks[i])
+    }
 
     // Fly on the groove; ease back to a whole slab so the closed solid is complete again.
+    // The flight takes a kick as a swell: a jerk moves every bright face at once, and that reads as a flash.
     const blast = Math.exp(-burst / .3)
-    const speed = hold * (1.7 + 1.5 * low + 5.4 * thrust + 9 * blast)
+    const speed = hold * (1.7 + 1.5 * low + 3.6 * swell + 9 * blast)
     flight += dt * speed
     travel += dt * (.12 + .5 * thrust + PITCH * speed)
     if (hold === 0) flight = mix(Math.floor(flight), flight, Math.exp(-7 * dt))
@@ -165,7 +170,7 @@ export function sectionMotion() {
       }
       // A sixth of a turn hardly changes the outline, so the struck slab also leaps out of its place: out of the
       // stack towards the lens side, or off its strand into the corridor.
-      const jump = Math.exp(-6 * struck[slot]) * Math.min(1, struck[slot] / .03) * power
+      const jump = Math.exp(-6 * struck[slot]) * Math.min(1, struck[slot] / mix(.03, .08, e)) * power
       const r = (RADIUS + .7 * ring + .16 * low - .95 * jump) * Math.max(0, o)
       const side = 3.6 + .8 * Math.sin(index * 2.4), leap = jump * mix(.85, .05, shut) * (1 - e)
       const rest = depth[SLABS - 1] / 2 - depth[i] + part * (THICK + REST_GAP) * (1 - e)
@@ -178,7 +183,7 @@ export function sectionMotion() {
       const strike = 1 - snap(.5 * struck[slot]) // the figure inside locks later than the slab
       form[k4] = index
       form[k4 + 1] = mix(1 - 2 * (q + .5) / SLABS, .62 * Math.sin(index * .47), e)
-      form[k4 + 2] = mix(1, .0, shut * +(i === 0)) * (1 + 1.3 * jump)
+      form[k4 + 2] = mix(1, .0, shut * +(i === 0)) * (1 + mix(1.3, .4, e) * jump)
       form[k4 + 3] = struck[slot] < 1.2 ? strike * Math.sign(way[slot]) : 0
       // On the open stair every slab leans over the flight path like a blade and turns its face to the camera.
       const blade = e * (.24 + .07 * Math.sin(1.3 * clock + index)), bowl = e * (.30 + .34 * ring)

@@ -6,10 +6,13 @@ uniform vec3 cameraPosition;
 uniform vec4 uPlace[24], uForm[24], uLean[24];
 uniform vec4 uSolid;
 uniform vec4 uFire;      // line weight, light, burst, how far the solid is shut
+uniform float uRings;    // how far past the star the bass lights the rings
 uniform vec3 uLamps[3];  // studio lights that travel with the camera
 uniform float uTime;
+uniform vec3 uShutter;   // half the frame in pixels; the part of a frame the shutter stays open
 uniform int uMate;       // the next slab in the light: 1 in the solid, 2 on the double stair
 centroid in vec3 vLocal, vWorld;
+centroid in vec3 vWas;
 centroid in vec2 vLip;
 flat in vec3 vNormal;
 flat in ivec3 vPart;
@@ -98,11 +101,12 @@ vec4 lines(vec2 p, Cut c, vec3 g) {
 }
 
 // What a cut gives off at p. The light lies on the floor of carved channels, sink deep: seen at a slant
-// the floor slides under one lip and the lit wall comes out at the other.
-vec3 ember(vec2 p, vec2 sink, vec2 px, vec2 py, float blur, Cut c, float n, out vec2 relief) {
+// the floor slides under one lip and the lit wall comes out at the other. smear is the way p has come while
+// the shutter was open: a line that moves across it gets wider and dimmer, as on film.
+vec3 ember(vec2 p, vec2 sink, vec2 px, vec2 py, vec2 smear, float blur, Cut c, float n, out vec2 relief) {
     vec3 g = growth(p,c);
     float slope = max(length(g.xy),.05), w = uFire.x, h = heat(n), bare = .5+.5*sin(.47*n-1.2);
-    float unit = length(vec2(dot(g.xy,px),dot(g.xy,py)))/slope+blur;
+    float unit = (length(vec2(dot(g.xy,px),dot(g.xy,py)))+abs(dot(g.xy,smear)))/slope+blur;
     float zone = min(floor(g.z),3.), inside = g.z-zone;
 
     // Rings: finer than a pixel they settle to their mean instead of beating against the grid.
@@ -111,8 +115,8 @@ vec3 ember(vec2 p, vec2 sink, vec2 px, vec2 py, float blur, Cut c, float n, out 
     float ring = mix(stroke(abs(off),.0021*w,unit),.0042*w/pitch,smoothstep(.28,.62,unit/pitch));
     float mood = hash(k+7.*zone+floor(n)*3.17);
     // Past the star they are dark until the bass swells: then they light one by one towards the edge.
-    float climb = smoothstep(0.,.22,(w-1.)/1.7*(.7+.7*h)+3.-k/count);
-    vec3 tint = zone < .5 ? VERMILION*(.35+1.1*h) : zone < 1.5 ? IVORY*.42 : VERMILION*(zone < 2.5 ? .62 : 1.1*climb);
+    float climb = smoothstep(0.,.22,uRings*(.7+.7*h)+3.-k/count);
+    vec3 tint = zone < .5 ? VERMILION*(.35+1.1*h) : zone < 1.5 ? IVORY*.42 : VERMILION*(zone < 2.5 ? .62 : .8*climb);
     vec3 light = tint*ring*(.2+1.2*mood*mood);
     relief = g.xy/slope*sign(off)*stroke(abs(off),.0075,unit)*(1.-smoothstep(.12,.4,unit/pitch));
 
@@ -208,7 +212,9 @@ void main() {
         mat2 r = turn(uPlace[id].w);
         vec3 look = tip(v,lean.xy,-1.);
         vec2 sink = -(look.xy*r)/max(abs(look.z),.30)*.017;
-        vec3 light = ember(p,sink,px,py,0.,cut(form.x,vHull,form.w),form.x,relief)*glow;
+        vec2 path = gl_FragCoord.xy-uShutter.xy*(1.+vWas.xy/max(vWas.z,.05));
+        path *= uShutter.z*min(1.,.16*uShutter.y/max(length(path),.001));
+        vec3 light = ember(p,sink,px,py,px*path.x+py*path.y,0.,cut(form.x,vHull,form.w),form.x,relief)*glow;
 
         // Honed face: fine saw marks, engraved rings, a tight sheen.
         float saw = texture(uNoise,vec2(dot(p,vec2(.31,.95))*.21,dot(p,vec2(.95,-.31))*.004)).g-.5;
@@ -232,7 +238,7 @@ void main() {
             float fresnel = .045+.95*graze(max(dot(m,v),0.));
             vec2 none;
             if (prism(q,near_.hull,0.).z < 1.)
-                c += ember(q,vec2(0.),wx,wy,.012+.05*t,near_,uForm[nb].x,none)*other*fresnel*exp2(-gap*1.2);
+                c += ember(q,vec2(0.),wx,wy,vec2(0.),.012+.05*t,near_,uForm[nb].x,none)*other*fresnel*exp2(-gap*1.2);
         }
         c += light;
     } else {

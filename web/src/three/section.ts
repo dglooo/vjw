@@ -1,12 +1,12 @@
 // СРЕЗ · Three.js r187 (MIT) on the shared host. One instanced draw for the slabs, one for dust and sparks.
 import {
-  BufferAttribute, CustomBlending, DataTexture, DoubleSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh,
+  BufferAttribute, CustomBlending, DataTexture, DoubleSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh,
   OneFactor, OneMinusSrcColorFactor, PerspectiveCamera, RawShaderMaterial, RepeatWrapping, Scene, Vector3, Vector4,
 } from 'three'
 import { noiseBytes } from '../scenes/echo'
 import { smooth } from '../scenes/flight'
 import { MODEL_SPIKE } from '../scenes/model'
-import { SLABS, THICK, type sectionMotion } from '../scenes/sectionMotion'
+import { SLABS, THICK, THIRD, type sectionMotion } from '../scenes/sectionMotion'
 import { fit, RENDER_LIST, three } from './host'
 import vertexShader from './section.vert?raw'
 import fragmentShader from './section.frag?raw'
@@ -14,6 +14,9 @@ import dustVertex from './sectionDust.vert?raw'
 import dustFragment from './sectionDust.frag?raw'
 
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING']
+// The carved lines smear along their way for this part of a frame. It is the look of film, and it keeps bright
+// lines that sweep past the lens from strobing.
+const SHUTTER = .4
 type Pose = ReturnType<ReturnType<typeof sectionMotion>>
 
 // Twelve corners (every side and every cut-off corner), six rings from cut centre to cut centre.
@@ -67,12 +70,16 @@ export function sectionStage(gl: WebGL2RenderingContext) {
   noise.generateMipmaps = noise.needsUpdate = true
   const solid = new Vector4(THICK / 2, .021, 0, 2 / (SLABS * THICK)), fire = new Vector4()
   const lamps = [new Vector3(), new Vector3(), new Vector3()], eye = new Vector3(), look = new Vector3()
+  // One frame ago: the pose, which slab led the queue, and the camera.
+  const last = { place: new Float32Array(4 * SLABS), lean: new Float32Array(4 * SLABS), head: NaN, view: new Matrix4() }
   const air_ = new Vector4(), sparks = Array.from({ length: 4 }, () => new Vector4(9))
   const uniforms = {
     uNoise: { value: noise }, uSolid: { value: solid }, uFire: { value: fire }, uLamps: { value: lamps },
-    uTime: { value: 0 }, uMate: { value: 1 }, uAir: { value: air_ }, uSpark: { value: sparks },
+    uTime: { value: 0 }, uMate: { value: 1 }, uRings: { value: 0 }, uAir: { value: air_ }, uSpark: { value: sparks },
     uPlace: { value: new Float32Array(4 * SLABS) },
     uForm: { value: new Float32Array(4 * SLABS) }, uLean: { value: new Float32Array(4 * SLABS) },
+    uPlaceWas: { value: new Float32Array(4 * SLABS) }, uLeanWas: { value: new Float32Array(4 * SLABS) },
+    uViewWas: { value: new Matrix4() }, uShutter: { value: new Vector3() },
   }
   const material = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader, uniforms })
   const stack = new Mesh(slab(), material)
@@ -110,7 +117,9 @@ export function sectionStage(gl: WebGL2RenderingContext) {
       lamps[1].set(-6.5, .8, -5).applyMatrix4(camera.matrixWorld)
       lamps[2].set(9.5, 9.5, -3.2).applyMatrix4(camera.matrixWorld)
       solid.z = 2 * Math.tan(fov * Math.PI / 360) / (h * camera.zoom)
-      fire.set(1 + 1.7 * pose.low, 1 + 1.6 * pose.flash + 1.5 * pose.press, pose.flash, pose.shut)
+      // On the open stair the faces fill the frame: there the bass thickens the lines less and the stone stays black.
+      fire.set(1 + (1.7 - 1.1 * pose.open) * pose.low, 1 + 1.6 * pose.flash + 1.5 * pose.press, pose.flash, pose.shut)
+      uniforms.uRings.value = pose.low * (1 - .35 * pose.open)
       uniforms.uTime.value = pose.clock
       air_.set(e[2], pose.travel, pose.clock, h)
       sparks.forEach((bank, i) => bank.set(pose.uHats[i], pose.hatSeeds[i], pose.hatForce[i], 0))
@@ -118,6 +127,21 @@ export function sectionStage(gl: WebGL2RenderingContext) {
       uniforms.uPlace.value = pose.uPlace
       uniforms.uForm.value = pose.uForm
       uniforms.uLean.value = pose.uLean
+      const head = Math.floor(pose.flight), was = uniforms.uPlaceWas.value, leant = uniforms.uLeanWas.value
+      for (let i = 0; i < 4 * SLABS; i++) {
+        const j = i + 4 * (head - last.head), known = j >= 0 && j < 4 * SLABS
+        was[i] = known ? last.place[j] : pose.uPlace[i]
+        leant[i] = known ? last.lean[j] : pose.uLean[i]
+        // A slab may be renamed by its own symmetry between two frames; that is not a movement.
+        if (i % 4 === 3) was[i] += THIRD * Math.round((pose.uPlace[i] - was[i]) / THIRD)
+      }
+      uniforms.uViewWas.value.copy(last.view)
+      last.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      if (Number.isNaN(last.head)) uniforms.uViewWas.value.copy(last.view)
+      last.place.set(pose.uPlace)
+      last.lean.set(pose.uLean)
+      last.head = head
+      uniforms.uShutter.value.set(w / 2, h / 2, SHUTTER)
       return guard('render', () => draw(w, h), target.width === w && target.height === h ? state : undefined)
     },
     dispose() {

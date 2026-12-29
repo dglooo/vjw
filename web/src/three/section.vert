@@ -3,10 +3,13 @@ precision highp int;
 
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec4 uPlace[24], uForm[24], uLean[24];
+uniform mat4 uViewWas;   // camera and slabs one frame ago, for the shutter
+uniform vec4 uPlaceWas[24], uLeanWas[24];
 uniform vec4 uSolid;     // half thickness, chamfer, world units per pixel at depth 1, side slope
 in vec3 position;        // corner 0…11, ring: 0 near centre, 1–2 near chamfer, 3–4 far chamfer, 5 far centre
 in vec3 normal;          // direction in twelfths of a turn, tilt out of the cut −1…1, part
 centroid out vec3 vLocal, vWorld; // an edge-on slab must not be shaded outside its own outline
+centroid out vec3 vWas;            // where this point was on the screen one frame ago, before the divide
 centroid out vec2 vLip;           // 0 at the cut, 1 at the side; how much of a widened chamfer is real
 flat out vec3 vNormal;
 flat out ivec3 vPart;    // slab, part: 0 near cut, 1 near chamfer, 2 side, 3 far chamfer, 4 far cut; side direction
@@ -70,4 +73,9 @@ void main() {
     vWorld = p+vec3(place.xy,z);
     vNormal = n;
     gl_Position = projectionMatrix*viewMatrix*vec4(vWorld,1.);
+
+    vec4 was = uPlaceWas[id];
+    co = cos(was.w); si = sin(was.w);
+    p = tip(vec3(mat2(co,si,-si,co)*vLocal.xy,vLocal.z),uLeanWas[id].xy,1.)+was.xyz;
+    vWas = (uViewWas*vec4(p,1.)).xyw;
 }
