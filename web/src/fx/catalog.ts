@@ -84,6 +84,7 @@ import { bison } from '../scenes/bison'
 import { palm } from '../scenes/palm'
 import { canopy, canopyCam } from '../scenes/canopy'
 import { filings } from '../scenes/filings'
+import { domino } from '../scenes/domino'
 import { porcupine } from '../scenes/porcupine'
 import { river } from '../scenes/river'
 import { jaws } from '../scenes/jaws'
@@ -173,6 +174,7 @@ catalog.set(palm.id, palm)
 catalog.set(canopy.id, canopy)
 catalog.set(canopyCam.id, canopyCam)
 catalog.set(filings.id, filings)
+catalog.set(domino.id, domino)
 catalog.set(porcupine.id, porcupine)
 catalog.set(river.id, river)
 catalog.set(jaws.id, jaws)
