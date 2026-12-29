@@ -27,6 +27,7 @@ import { ridgeBind } from './ridgelineMotion'
 import { phaseShiftBind } from './phaseShiftMotion'
 import { tensionBind } from './tensionMotion'
 import { densityBind } from './density'
+import { torsionBind } from './torsionMotion'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
 
 // own/bloom's VJW_BIND (plan_td_look.md S1.4), for the two scenes that end on it; ⚡ = VJW_FLASH, ≤3 onsets/s
@@ -2407,6 +2408,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:counterflow', name: 'ПРОТИВОТОК', star: false,
     layers: [{ gen: { ref: 'native/counterflow', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:torsion', name: 'ТОРСИОН', star: false,
+    layers: [{ gen: { ref: 'native/torsion', bind: torsionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:discharge', name: 'ПРОБОЙ', star: false,
