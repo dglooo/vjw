@@ -2481,6 +2481,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/porcupine', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:river', name: 'РУСЛО', star: false,
+    layers: [{ gen: { ref: 'native/river', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:jaws', name: 'ТИСКИ', star: false,
     layers: [{ gen: { ref: 'native/jaws', bind: jawsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
