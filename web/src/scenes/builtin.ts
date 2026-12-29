@@ -2506,6 +2506,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/canopy-cam', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:domino', name: 'ДОМИНО', star: false,
+    layers: [{ gen: { ref: 'native/domino', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:filings', name: 'ОПИЛКИ', star: false,
     layers: [{ gen: { ref: 'native/filings', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
