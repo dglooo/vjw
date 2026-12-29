@@ -71,6 +71,7 @@ import { counterflow } from '../scenes/counterflow'
 import { escape, escapeCam } from '../scenes/escape'
 import { torsion } from '../scenes/torsion'
 import { discharge } from '../scenes/discharge'
+import { dryice } from '../scenes/dryice'
 import { impactPress } from '../scenes/impactPress'
 import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
@@ -160,6 +161,7 @@ catalog.set(escape.id, escape)
 catalog.set(escapeCam.id, escapeCam)
 catalog.set(torsion.id, torsion)
 catalog.set(discharge.id, discharge)
+catalog.set(dryice.id, dryice)
 catalog.set(impactPress.id, impactPress)
 catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)

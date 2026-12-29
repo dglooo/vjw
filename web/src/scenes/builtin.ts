@@ -2442,6 +2442,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/discharge', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:dryice', name: 'СУХОЙ ЛЁД', star: false,
+    layers: [{ gen: { ref: 'native/dryice', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:impact-press', name: 'ПРЕСС', star: false,
     layers: [{ gen: { ref: 'native/impact-press', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
