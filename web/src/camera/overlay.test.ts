@@ -270,7 +270,7 @@ test('X1: camera art follows the rendered nodes and modes, including copies, lay
     o.users.stageLayer({ nodes, mask })
     return o.camOverlayStatus(false).suppressed
   }
-  for (const id of ['camera', 'outline', 'face-cuts', 'echo-skin', 'portal', 'echo', 'iris-core', 'atletika-dj', 'ridgeline',
+  for (const id of ['camera', 'outline', 'face-cuts', 'facets', 'echo-skin', 'portal', 'echo', 'iris-core', 'atletika-dj', 'ridgeline',
     'canopy-cam', 'escape-cam', 'black-box', 'black-box-tesseract', 'black-box-live', 'black-box-red-shift-three']) {
     expect(owns([native(id)]), id).toBe(true)
   }

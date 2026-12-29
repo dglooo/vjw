@@ -10,6 +10,7 @@ import { alterEgoBind } from './alterEgoMotion'
 import { scarletHats } from './negativeLettering'
 import { irisCoreBind } from './irisCoreMotion'
 import { echoSkinBind } from './echoSkinMotion'
+import { facetsBind } from './facetsMotion'
 import { faceCutsBind } from './faceCutsMotion'
 import { membraneBind } from './membraneMotion'
 import { eyesBind } from './wallOfEyesMotion'
@@ -1870,6 +1871,10 @@ const DJ: readonly SceneDoc[] = [
       gen: { ref: 'native/slit-vision-ii', bind: faceCutsBind },
       fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1,
     }],
+  },
+  {
+    v: 1, id: 'builtin:facets', name: 'ФАСЕТЫ', star: false,
+    layers: [{ gen: { ref: 'native/facets', bind: facetsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:ghost-circuit', name: 'GHOST CIRCUIT', star: true,
