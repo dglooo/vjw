@@ -2,10 +2,10 @@ precision highp float;
 uniform mat4 modelViewMatrix,projectionMatrix;
 uniform sampler2D uNoise,uChannel;
 uniform vec4 uFlow,uBeat,uPulses;
-uniform vec3 uStems[4];
+uniform vec4 uStems[4];
 uniform float uHeight;
-out vec3 vP;
 out vec4 vWater;
+out vec3 vWhirl,vCollar;
 
 #ifndef SPRAY
 in vec3 position;
@@ -16,19 +16,50 @@ vec4 random4(float i) {
   return fract((h.xyzw+h.zwxy)*h.ywzx);
 }
 #endif
+
+// The breaking line crosses the channel and goes over the near lip.
+float lip(float s, float t) {
+  return (s-3.34)*.855+.053*sin(4.2*s+1.76*t)+.131*sin(1.35*t);
+}
+
+float wakeLip(float s,float t) {
+  return .034+.723*sin(1.442*(s-4.96))+.081*cos(t*1.6-s*2.63);
+}
+
 void main() {
   float t=uFlow.x, low=uFlow.y, curl=uFlow.z;
   float split=uBeat.y, lift=uBeat.z, busy=uBeat.w;
-#ifdef SPRAY
+#ifdef JET
+  float jet=float(gl_InstanceID);
+  float life=position.y+.5;
+#elif defined(SPRAY)
   float id=float(gl_VertexID)+21.;
   vec4 h=random4(id), b=random4(4.789*id+73.);
-  bool braid=h.w<.236;
-  float life=fract(h.y+t*(.52+.34*b.g));
+  bool braid=h.w<.218;
+  bool breaking=h.w>=.218 && h.w<.39;
+  bool inside=h.w>=.39 && h.w<.487;
+  float life=fract(h.y+t*(.54+.43*b.g));
+  float jet=floor(8.*h.x);
   float side=b.r<.5?-1.:1.;
-  float jet=floor(11.*h.x);
-  float root=2.96+.153*jet+.109*sin(1.2*t+jet);
-  float s=braid?root-.29*life+(b.b-.5)*(.082+.32*life):.51+fract(h.x-.041*t)*11.34;
-  float w=braid?.81+.13*b.b:side*(1.-.186*pow(b.b,3.));
+#endif
+
+#if defined(JET) || defined(SPRAY)
+  float lane=jet/7.;
+  float phase=1.53*t-3.1*life+jet*2.411;
+  float s=3.86+.61*lane+.076*sin(phase);
+  float w=.758+.063*sin(jet+phase);
+#ifdef SPRAY
+  if(breaking) {
+    s=2.36+2.04*h.x-.247*life;
+    w=clamp(lip(s,t)+.19*(b.b-.5),-.99,.99);
+  } else if(inside) {
+    s=5.23+1.89*h.x-.28*life;
+    w=wakeLip(s,t)+.179*(b.b-.5);
+  } else if(!braid) {
+    s=.56+fract(h.x-.037*t)*11.94;
+    w=side*(1.-.28*pow(b.b,2.));
+  }
+#endif
 #else
   float s=(position.x+.5)*13., w=position.y;
 #endif
@@ -36,54 +67,100 @@ void main() {
   vec3 p=texture(uChannel,vec2(q,.25)).xyz;
   vec3 bank=texture(uChannel,vec2(q,.75)).xyz;
   vec4 wave=s-uPulses;
-  float surge=dot(exp2(-wave*wave*6.1),vec4(1.))*uBeat.x;
-  vec2 st=vec2(s+.32*t,w);
-  vec4 swell=texture(uNoise,(st*vec2(3.8,1.88)+vec2(.32*t,0.))/256.);
-  vec4 rough=texture(uNoise,(st*vec2(19.,12.)+2.1*swell.rg)/256.);
+  float surge=dot(exp2(-wave*wave*5.67),vec4(1.))*uBeat.x;
+  vec2 st=vec2(s+.34*t,w);
+  vec4 swell=texture(uNoise,(st*vec2(2.65,2.24)+vec2(.31*t,0.))/256.);
+  vec4 rough=texture(uNoise,(st*vec2(13.,6.)+1.8*swell.rg)/256.);
   float edge=pow(abs(w),4.);
-  float ramp=.092*sin(3.76*s+1.57*t+w*1.7)+.032*sin(8.31*s+3.07*t-w*3.);
-  float width=.935+.203*low+.12*surge+.088*curl;
-  float roll=ramp+(.097+.04*curl)*(swell.r-.5)+(.044+.044*edge)*(rough.g-.5);
-  p+=bank*(w*width+edge*(.045*(rough.b-.5)+.19*ramp));
-  p.y+=roll*(.74+.5*edge+.39*low)+.21*surge+.18*low;
-  p.z+=.13*roll+(.067+.084*curl)*sin(3.17*s+t);
-  float wake=0.;
+  float ramp=.047*sin(3.37*s+1.54*t+w*1.7)+.031*sin(6.5*s+2.19*t-w*3.);
+  float width=.963+.126*low+.127*surge+.065*curl;
+  float crest=w-lip(s,t);
+  float curlUp=exp2(-12.*crest*crest)*smoothstep(2.51,3.36,s);
+  float bow=abs(w-wakeLip(s,t))+max(0.,abs(s-6.09)-.94);
+  float rise=exp2(-21.*bow*bow)*smoothstep(4.94,5.36,s)*(1.-smoothstep(6.97,7.21,s));
+  float roll=ramp+(.059+.071*curl)*(swell.r-.5)+(.057+.103*edge)*(rough.g-.5);
+  p+=bank*(w*width+edge*(.042*(rough.b-.5)+.19*ramp));
+  p.y+=roll*(.66+.36*edge+.35*low)+.179*surge+.16*low;
+  p.y+=(curlUp+.7*rise)*(.081+.087*curl+.072*low+.033*rough.b);
+  p.z+=curlUp*.112+(.037+.067*curl)*sin(3.17*s+t);
+  vWhirl=vec3(0.,0.,0.);
+  vCollar=vec3(0.);
+  float best=4.2;
+  // Hollow the stream around the wood. In this collar rotate both the
+  // geometry and its flow coordinates into a moving, spiral standing wave.
   for(int j=0;j<4;j++) {
-    vec2 delta=p.xz-uStems[j].xy;
-    float r=length(delta)-uStems[j].z;
-    float f=exp2(-4.14*abs(r));
-    p.y+=.061*f*sin(22.*r-3.*t);
-    wake=max(wake,f);
+    vec4 stem=uStems[j];
+    vec2 delta=p.xz-stem.xz;
+    float r=length(delta)/stem.w;
+    if(r<best) {
+      best=r;
+      float a=atan(delta.y,delta.x+.0001), wave=a-8.5*r+3.6*t;
+      float fall=1.-smoothstep(1.06,2.91,r);
+      float turn=fall*(.112+.067*sin(wave*.68)+.043*curl);
+      delta=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*delta;
+      p.xz=stem.xz+delta;
+      float level=stem.y-.73*delta.y-.04*delta.x;
+      if(j==0) level=stem.y-1.02*delta.y-.37*delta.x;
+      level+=stem.w*(.082*sin(wave)+.029*sin(wave*2.41))+.099*low+.137*surge;
+      p.y=mix(p.y,level,fall*(j==0?.087:j==1?.28:.49));
+      vWhirl=vec3(delta/stem.w,fall*(j==0?.43:1.));
+      // The raised rings follow the waterline round the stem, including its far side.
+      vec2 contact=p.xy-stem.xy*(p.z/stem.z);
+      contact.y-=.103*low+.136*surge;
+      vCollar=vec3(contact*vec2(.94,2.49)/stem.w,j==0?0.:j==1?.72:1.);
+    }
   }
-#ifndef SPRAY
-  vWater=vec4(s,w,wake,surge);
-#else
+
+#if defined(JET) || defined(SPRAY)
   float flight=life*(1.-life);
-  float strength=smoothstep(0.,.087,life)*(1.-smoothstep(.74,1.,life));
-  float energy=.41+.69*busy+.41*split;
-  float size=.004+.021*pow(b.g,8.);
+  float toss=sin(phase-.84*life);
+  vec3 stream=vec3(-1.18+lane+.29*toss,-.421+.27*cos(phase),.88+.21*cos(phase));
+  stream=life*stream-vec3(0.,life*life*(2.67+.49*lane),0.);
+  stream+=.063*flight*vec3(sin(phase*7.),sin(phase*8.),cos(phase*6.));
+#endif
+#ifdef JET
+  p+=stream;
+  float u=life*11.-1.68*t+jet;
+  vec4 detail=texture(uNoise,(vec2(u,jet)+.5)/256.);
+  float neck=.67+.31*sin(6.16*u)+.23*cos(22.*u);
+  float trail=.58+.21*detail.r+.17*busy+.122*cos(phase);
+  float r=max(0.,neck)*(.038+.027*detail.g+.031*split);
+  r*=1.-smoothstep(.12,trail,life);
+  p+=r*vec3(position.x,.27*position.z,position.z);
+  vWater=vec4(position.xz,life,detail.g);
+#elif defined(SPRAY)
+  float strength=smoothstep(0.,.09,life)*(1.-smoothstep(.69,1.,life));
+  float size=.0049+.021*pow(b.g,7.);
   if(braid) {
-    float a=jet*17.+1.71*t;
-    p.x+=life*(-.39+.48*cos(a)+.34*(b.b-.5));
-    p.z+=life*(1.17+.39*sin(a)+.38*b.a);
-    p.y-=life*life*(3.4+1.94*b.r)*(.65+energy*.38);
-    size+=.128*pow(b.a,186.);
-    strength*=smoothstep(.079,.57,energy+.34*cos(2.4*jet+t)-.43*h.z);
+    p+=stream;
+    float spread=(.039+.15*life+pow(h.z,3.)*(.31+.62*life));
+    p+=(vec3(b.r,b.b,h.y)-.5)*spread;
+    size+=.153*pow(b.a,321.);
+    strength*=smoothstep(.025,.57,.58+.71*busy+.34*cos(2.4*jet+t)-.38*h.z);
   } else {
     float mist=h.z*h.z;
-    p+=bank*side*(.33+.39*mist+split*.67)*flight;
-    p.y+=flight*(.14+mist*(.68+1.12*lift+.42*surge));
-    p.y-=life*life*mist*(.38+.82*busy);
-    p.z+=life*(.13+b.a*mist*.52);
-    strength*=smoothstep(.08,.4,.6+.7*busy-b.a);
+    float angle=b.r*6.28;
+    p+=bank*side*(.24+.47*mist+split*.72)*flight;
+    p.y+=flight*(.25+mist*(.77+1.46*lift+.46*surge));
+    p.y-=life*life*mist*(.43+.84*busy);
+    p.z+=life*(.16+b.a*mist*.76);
+    p.x+=flight*cos(angle)*(.32+.34*split);
+    if(breaking || inside) {
+      p.y+=flight*(.31+.83*b.b);
+      p.z+=.112+flight*1.29;
+    } else {
+      size*=min(2.17,.69+.146*s);
+    }
+    strength*=smoothstep(.03,.59,.61+.69*busy-b.a+.33*(swell.b-.5));
   }
-  vWater=vec4(strength,.61+.73*h.z,b.r,0.);
+  vWater=vec4(strength,.42+.84*h.z,b.r,0.);
+#else
+  vWater=vec4(s,w,crest,rise);
 #endif
-  vP=p;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 #ifdef SPRAY
   float pixels=uHeight*size/gl_Position.w;
-  gl_PointSize=clamp(pixels,1.,39.);
+  gl_PointSize=clamp(pixels,1.,42.);
   vWater.w=gl_PointSize;
   vWater.x*=min(1.,pixels);
 #endif
