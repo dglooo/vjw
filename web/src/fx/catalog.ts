@@ -115,6 +115,7 @@ import { shearFault } from '../scenes/shearFault'
 import { pistons } from '../scenes/pistons'
 import { fold } from '../scenes/fold'
 import { marsh } from '../scenes/marsh'
+import { suture } from '../scenes/suture'
 import { falseFlat } from '../scenes/falseFlat'
 import { subMoth } from '../scenes/subMoth'
 import { wireform, wireformOriginal } from '../scenes/wireform'
@@ -183,6 +184,7 @@ catalog.set(shearFault.id, shearFault)
 catalog.set(pistons.id, pistons)
 catalog.set(fold.id, fold)
 catalog.set(marsh.id, marsh)
+catalog.set(suture.id, suture)
 catalog.set(alterEgo.id, alterEgo)
 catalog.set(irisCore.id, irisCore)
 catalog.set(uppour.id, uppour)
