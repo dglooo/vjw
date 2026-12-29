@@ -110,7 +110,9 @@ vec3 ember(vec2 p, vec2 sink, vec2 px, vec2 py, float blur, Cut c, float n, out 
     float u = g.z*count, k = floor(u+.5), off = (u-k)/(slope*count), pitch = 1./(slope*count);
     float ring = mix(stroke(abs(off),.0021*w,unit),.0042*w/pitch,smoothstep(.28,.62,unit/pitch));
     float mood = hash(k+7.*zone+floor(n)*3.17);
-    vec3 tint = zone < .5 ? VERMILION*(.35+1.1*h) : zone < 1.5 ? IVORY*.42 : zone < 2.5 ? VERMILION*.62 : vec3(0.);
+    // Past the star they are dark until the bass swells: then they light one by one towards the edge.
+    float climb = smoothstep(0.,.22,(w-1.)/1.7*(.7+.7*h)+3.-k/count);
+    vec3 tint = zone < .5 ? VERMILION*(.35+1.1*h) : zone < 1.5 ? IVORY*.42 : VERMILION*(zone < 2.5 ? .62 : 1.1*climb);
     vec3 light = tint*ring*(.2+1.2*mood*mood);
     relief = g.xy/slope*sign(off)*stroke(abs(off),.0075,unit)*(1.-smoothstep(.12,.4,unit/pitch));
 

@@ -110,7 +110,7 @@ export function sectionStage(gl: WebGL2RenderingContext) {
       lamps[1].set(-6.5, .8, -5).applyMatrix4(camera.matrixWorld)
       lamps[2].set(9.5, 9.5, -3.2).applyMatrix4(camera.matrixWorld)
       solid.z = 2 * Math.tan(fov * Math.PI / 360) / (h * camera.zoom)
-      fire.set(1 + 1.7 * pose.low, 1 + 1.6 * pose.flash, pose.flash, pose.shut)
+      fire.set(1 + 1.7 * pose.low, 1 + 1.6 * pose.flash + 1.5 * pose.press, pose.flash, pose.shut)
       uniforms.uTime.value = pose.clock
       air_.set(e[2], pose.travel, pose.clock, h)
       sparks.forEach((bank, i) => bank.set(pose.uHats[i], pose.hatSeeds[i], pose.hatForce[i], 0))

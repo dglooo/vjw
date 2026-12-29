@@ -35,7 +35,7 @@ export function sectionMotion() {
   const turned = Float32Array.from(LOOSE, x => x * SIXTH), struck = new Float32Array(SLABS).fill(9), way = new Float32Array(SLABS)
   const symmetry = new Float32Array(SLABS), depth = new Float32Array(SLABS), gaps = new Float32Array(SLABS + 1).fill(9)
   let last = NaN, audio = NaN, frozen = 0, armed = false, clock = 0, spin = 0, flight = 0
-  let open = 0, peak = 1, falling = false, burst = 9, close = 0, low = 0, growl = 0
+  let open = 0, peak = 1, falling = false, burst = 9, close = 0, press = 0, low = 0, growl = 0
   let kick = 0, snare = 0, hat = 0, kickSlot = 0, hatSlot = 0, step = 0, travel = 0, aim = 0, hits = 0, turns = 0, base = 0
   const heading = [...AIMS[0]]
   return (time: number, bpm: number, music: MusicFrame, v: Readonly<Record<string, Value>>) => {
@@ -50,7 +50,7 @@ export function sectionMotion() {
       kicks.fill(9); hats.fill(9); struck.fill(9); way.fill(0)
       for (let i = 0; i < SLABS; i++) turned[i] = LOOSE[i] * SIXTH
       flight = Math.floor(flight)
-      close = low = growl = kick = snare = hat = 0
+      close = press = low = growl = kick = snare = hat = 0
       burst = 9
     }
     if (+v.drop <= .15 || music.manualDrop?.action === 'start') armed = true
@@ -75,6 +75,8 @@ export function sectionMotion() {
     const tense = Math.max(smooth((+v.build - .01) / .13), music.energy > 0 ? smooth((.55 - music.energy) / .16) : 0)
     close = follow(close, live ? tense * (1 - hold) : 0, 2.8, hold > 0 ? 30 : 1.9)
     const shut = close * (1 - hold)
+    // The longer the solid stays shut, the closer the camera creeps, the hotter the seams and the harder it shakes.
+    press = follow(press, shut > .8 ? 1 : 0, .24, hold > 0 ? 9 : 2)
 
     const power = +v.intensity
     const k = live ? +v.kick : 0, s = live ? +v.snare : 0, h = live ? +v.hats : 0
@@ -126,7 +128,7 @@ export function sectionMotion() {
     // dropped while the pose does not show them, so neither has to unwind on the way back.
     const settled = hold === 0 || (!falling && burst > 1)
     if (settled && hold > 0) base = THIRD * Math.round(spin / THIRD)
-    const shake = shut * shut * (.55 + .45 * low + 1.3 * thrust)
+    const shake = shut * shut * (.55 + .45 * low + 1.3 * thrust) * (.6 + 1.3 * press)
 
     // Gaps along the axis. The kick opens them one after another from the centre out.
     let z = 0
@@ -195,14 +197,14 @@ export function sectionMotion() {
     const bank = Math.PI / 2 - psi - TWIST * 4.5 + heading[2]
     if (settled) turns = 2 * Math.PI * Math.round(bank / (2 * Math.PI))
     const view = {
-      eye: [pan(-3.05 + .3 * Math.sin(sway), -4.5, high * -ry),
-        pan(-1.75 + .16 * Math.sin(sway * 1.3), -2.55, high * rx),
-        pan(7.75 + .2 * Math.cos(sway * .8), 5.6 - .5 * close, 6.4)],
+      eye: [pan(-3.05 + .3 * Math.sin(sway), -4.5 + 1.1 * press, high * -ry),
+        pan(-1.75 + .16 * Math.sin(sway * 1.3), -2.55 + .7 * press, high * rx),
+        pan(7.75 + .2 * Math.cos(sway * .8), 5.6 - .5 * close - .35 * press, 6.4)],
       look: [pan(-.62, -.22, right * rx - up * ry), pan(-.2, -.35, right * ry + up * rx), pan(3.6, .6, .6)],
-      roll: pan(-.17 + .03 * Math.sin(sway * .7), .1, bank - turns),
+      roll: pan(-.17 + .03 * Math.sin(sway * .7), .1 + .16 * press, bank - turns),
       fov: pan(53 + 2 * thrust, 52, 74 + 9 * thrust),
     }
-    return { view, mate: o > .5 ? 2 : 1, uPlace: place, uForm: form, uLean: lean, uHats: hats, open: hold, burst, shut, low, thrust, growl,
+    return { view, mate: o > .5 ? 2 : 1, uPlace: place, uForm: form, uLean: lean, uHats: hats, open: hold, burst, shut, press, low, thrust, growl,
       clock, spin, flight, travel, hatSeeds, hatForce, flash: +v.drop * hold }
   }
 }
