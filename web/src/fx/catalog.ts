@@ -62,6 +62,7 @@ import { particles } from '../scenes/particles'
 import { plexus } from '../scenes/plexus'
 import { scatter, swarm } from '../scenes/points'
 import { primitivType } from '../scenes/primitivType'
+import { hypnosis } from '../scenes/hypnosis'
 import { portal } from '../scenes/portal'
 import { scope } from '../scenes/scope'
 import { riptide } from '../scenes/riptide'
@@ -152,6 +153,7 @@ for (const [path, src] of Object.entries(files)) {
   }
 }
 
+catalog.set(hypnosis.id, hypnosis)
 catalog.set(tension.id, tension)
 catalog.set(brace.id, brace)
 catalog.set(raven.id, raven)
