@@ -78,6 +78,7 @@ import { impactPress } from '../scenes/impactPress'
 import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
 import { pelagiaThree } from '../scenes/pelagiaThree'
+import { thinfilm } from '../scenes/thinfilm'
 import { loom } from '../scenes/loom'
 import { punch } from '../scenes/punch'
 import { chladni } from '../scenes/chladni'
@@ -171,6 +172,7 @@ catalog.set(impactPress.id, impactPress)
 catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)
 catalog.set(pelagiaThree.id, pelagiaThree)
+catalog.set(thinfilm.id, thinfilm)
 catalog.set(loom.id, loom)
 catalog.set(punch.id, punch)
 catalog.set(chladni.id, chladni)

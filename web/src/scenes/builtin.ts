@@ -2475,6 +2475,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/punch', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:thinfilm', name: 'ПЛЁНКА', star: false,
+    layers: [{ gen: { ref: 'native/thinfilm', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:loom', name: 'СТАНОК', star: false,
     layers: [{ gen: { ref: 'native/loom', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
