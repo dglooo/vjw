@@ -4,6 +4,7 @@ import { SYN_BIND } from '../fx/syn'
 import { acidWeaveBind } from './acidWeaveMotion'
 import { deadSignalBind } from './deadSignalMotion'
 import { liveBoxBind } from './blackBoxLiveMotion'
+import { jawsBind } from './jawsMotion'
 import { alterEgoBind } from './alterEgoMotion'
 import { scarletHats } from './negativeLettering'
 import { irisCoreBind } from './irisCoreMotion'
@@ -2467,6 +2468,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:porcupine', name: 'ДИКОБРАЗ', star: false,
     layers: [{ gen: { ref: 'native/porcupine', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:jaws', name: 'ТИСКИ', star: false,
+    layers: [{ gen: { ref: 'native/jaws', bind: jawsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:pink-membrane', name: 'МЕМБРАНА · РОЗОВАЯ', star: false,
