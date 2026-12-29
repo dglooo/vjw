@@ -79,6 +79,7 @@ import { punch } from '../scenes/punch'
 import { thicket } from '../scenes/thicket'
 import { ridgeline } from '../scenes/ridgeline'
 import { bend } from '../scenes/bend'
+import { afterimage } from '../scenes/afterimage'
 import { bison } from '../scenes/bison'
 import { palm } from '../scenes/palm'
 import { canopy, canopyCam } from '../scenes/canopy'
@@ -166,6 +167,7 @@ catalog.set(punch.id, punch)
 catalog.set(thicket.id, thicket)
 catalog.set(ridgeline.id, ridgeline)
 catalog.set(bend.id, bend)
+catalog.set(afterimage.id, afterimage)
 catalog.set(bison.id, bison)
 catalog.set(palm.id, palm)
 catalog.set(canopy.id, canopy)
