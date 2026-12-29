@@ -62,6 +62,7 @@ import { particles } from '../scenes/particles'
 import { plexus } from '../scenes/plexus'
 import { scatter, swarm } from '../scenes/points'
 import { primitivType } from '../scenes/primitivType'
+import { hypnosis } from '../scenes/hypnosis'
 import { portal } from '../scenes/portal'
 import { scope } from '../scenes/scope'
 import { riptide } from '../scenes/riptide'
@@ -79,10 +80,12 @@ import { impactPress } from '../scenes/impactPress'
 import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
 import { pelagiaThree } from '../scenes/pelagiaThree'
+import { thinfilm } from '../scenes/thinfilm'
 import { loom } from '../scenes/loom'
 import { punch } from '../scenes/punch'
 import { chladni } from '../scenes/chladni'
 import { thicket } from '../scenes/thicket'
+import { gravitywell } from '../scenes/gravitywell'
 import { ridgeline } from '../scenes/ridgeline'
 import { bend } from '../scenes/bend'
 import { afterimage } from '../scenes/afterimage'
@@ -119,6 +122,7 @@ import { coils } from '../scenes/coils'
 import { underbridge } from '../scenes/underbridge'
 import { paradox } from '../scenes/paradox'
 import { exchange } from '../scenes/exchange'
+import { rustle } from '../scenes/rustle'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
@@ -153,6 +157,7 @@ for (const [path, src] of Object.entries(files)) {
 }
 
 catalog.set(recursion.id, recursion)
+catalog.set(hypnosis.id, hypnosis)
 catalog.set(tension.id, tension)
 catalog.set(brace.id, brace)
 catalog.set(raven.id, raven)
@@ -173,10 +178,12 @@ catalog.set(impactPress.id, impactPress)
 catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)
 catalog.set(pelagiaThree.id, pelagiaThree)
+catalog.set(thinfilm.id, thinfilm)
 catalog.set(loom.id, loom)
 catalog.set(punch.id, punch)
 catalog.set(chladni.id, chladni)
 catalog.set(thicket.id, thicket)
+catalog.set(gravitywell.id, gravitywell)
 catalog.set(ridgeline.id, ridgeline)
 catalog.set(bend.id, bend)
 catalog.set(afterimage.id, afterimage)
@@ -235,6 +242,7 @@ catalog.set(junction.id, junction)
 catalog.set(plunge.id, plunge)
 catalog.set(section.id, section)
 catalog.set(inversion.id, inversion)
+catalog.set(rustle.id, rustle)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.

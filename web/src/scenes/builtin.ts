@@ -2427,6 +2427,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/keywave', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:hypnosis', name: 'ГИПНОЗ', star: false,
+    layers: [{ gen: { ref: 'native/hypnosis', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:gold-nodes', name: 'УЗЛЫ', star: false,
     layers: [{ gen: { ref: 'native/gold-nodes', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
@@ -2479,6 +2483,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/punch', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:thinfilm', name: 'ПЛЁНКА', star: false,
+    layers: [{ gen: { ref: 'native/thinfilm', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:loom', name: 'СТАНОК', star: false,
     layers: [{ gen: { ref: 'native/loom', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
@@ -2489,6 +2497,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:thicket', name: 'ЧАЩА', star: false,
     layers: [{ gen: { ref: 'native/thicket', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:gravitywell', name: 'ГРАВИТАЦИЯ', star: false,
+    layers: [{ gen: { ref: 'native/gravitywell', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:ridgeline', name: 'ЗА КРОМКОЙ', star: false,
@@ -2573,6 +2585,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:inversion', name: 'ИЗНАНКА', star: false,
     layers: [{ gen: { ref: 'native/inversion', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:rustle', name: 'ШОРОХ', star: false,
+    layers: [{ gen: { ref: 'native/rustle', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:techno-cube', name: 'Технокуб', star: false,
