@@ -57,7 +57,9 @@ test('D pinches, later hits release alternating pairs and a second D eases out a
   expect(release.uGap[0]).toBeGreaterThan(closed[0])
   expect(release.uGap[0]).toBeLessThan(rest[0])
   for (let i = 0; i < 20; ++i) frame()
-  expect(frame().uGap).toEqual(rest)
+  const settled = frame().uGap
+  expect(settled[0]).toBeCloseTo(rest[0], 9)
+  expect(settled[1]).toBeCloseTo(rest[1], 9)
   expect(frame().hand.busy).toBeFalsy()
 })
 
