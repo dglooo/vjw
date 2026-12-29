@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/counterflow-29/RUN.md` — Lead checks and recordings for the selected live scenes 27–30, 2026-12-29.
+- `scratchpad/counterflow-29/REFERENCES.md` — Counterflow 26–30, five numbered stills, prompts and a hand-timed motion study. Artist selected 27–30, 2026-12-29.
 - `scratchpad/density-live-29/RUN.md` — Abstract 16–25, implementation log and local evidence for music-only operation, Chrome recording and individual checks, 2026-12-29.
 - `scratchpad/density-29/REFERENCES.md` — Abstract rave 16–25, ten numbered ImageGen stills and prompts, sources and continuous musical motion. Artist approved all ten, 2026-12-29.
 - `docs/Studio.md` § M-VAVE SMC-PAD · 64 — Russian Windows setup, automatic MIDI routing and the calibrated pad, bank, transport and knob assignments.
