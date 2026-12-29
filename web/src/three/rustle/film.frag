@@ -24,7 +24,7 @@ void main() {
     vec2 at = uv-.5;
     // The iris follows what the leaves and trunks leave of the light, so no cut and no gesture flashes the room.
     float mean = max(textureLod(uPlate,vec2(.5),20.).r,.004);
-    x *= clamp(pow(.27*uLight/mean,.62),.45,2.4);
+    x *= clamp(pow(.31*uLight/mean,.62),.45,2.4);
     x *= uExpose*(1.-.5*smoothstep(.28,.82,length(at*vec2(1.05,.95))));
     float r = 1.-exp(-2.1*x);
     r = r*r*(1.7-.7*r)+.12*r*(1.-r); // toe of a pushed negative

@@ -19,7 +19,7 @@ vec4 hash4(float i) {
 vec3 stream(vec3 p) {
     return vec3(sin(p.z)+.8*cos(p.y),.8*sin(p.x)+.9*cos(p.z),.9*sin(p.y)+cos(p.x));
 }
-void seat(vec4 s, out vec3 p, out vec3 n) {
+void seat(vec4 s, out vec3 p, out vec3 n, out float girth) {
     int j = int(s.x+.5);
     vec3 a = uA[j].xyz, d = uB[j].xyz-a;
     float len = max(length(d),1e-4), u = s.y;
@@ -28,7 +28,8 @@ void seat(vec4 s, out vec3 p, out vec3 n) {
     r *= 1.+uSwell*(.5+.5*sin(5.*(a.y+d.y*u)-uSim*1.7));
     float cap = clamp(over*len/max(r,.001),-1.,1.), k = sqrt(1.-cap*cap);
     float c = cos(s.z), w = sin(s.z), flat_ = uX[j].w;
-    p = a+d*u+(x*c+y*w*flat_)*r*k*s.w;
+    girth = r*k*s.w;
+    p = a+d*u+(x*c+y*w*flat_)*girth;
     n = normalize((x*c*flat_+y*w)*k+t*cap+1e-5);
 }
 
@@ -37,7 +38,8 @@ void main() {
     vec4 h = hash4(float(at.y*uGrid.x+at.x)+1.);
     vec4 P = texelFetch(uPos,at,0), V = texelFetch(uVel,at,0), N = texelFetch(uNrm,at,0);
     vec3 p = P.xyz, v = V.xyz, T, n;
-    seat(texelFetch(uSeat,at+ivec2(0,uForm*uGrid.y),0),T,n);
+    float girth;
+    seat(texelFetch(uSeat,at+ivec2(0,uForm*uGrid.y),0),T,n,girth);
     float station = T.y+.35*T.x;
 
     // The body does not dissolve evenly. It is torn off in pieces, along a slow swell through its volume.
@@ -91,5 +93,8 @@ void main() {
     }
     oPos = vec4(p,spin);
     oVel = vec4(v,mix(V.w,torn,ease));
-    oNrm = vec4(normalize(mix(N.xyz,n,ease)+1e-5),mix(N.w,station,ease));
+    // The length of the normal is the distance from the bone.
+    float was = length(N.xyz);
+    n = normalize(mix(N.xyz/max(was,1e-4),n,ease)+1e-5);
+    oNrm = vec4(n*max(.004,mix(was,girth,ease)),mix(N.w,station,ease));
 }

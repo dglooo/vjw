@@ -7,24 +7,9 @@ type P = readonly [number, number, number]
 /** From, its radius, to, its radius, depth of the section over its width. */
 type Limb = readonly [P, number, P, number, number?]
 export const LIMBS = 28, soil = -1.25
-export const HAND = 0, BODY = 1, SINEW = 2, FORMS = 3
+export const HAND = 0, PAIR = 1, CAGE = 2, FORMS = 3
 /** Ten numbers steer a form. Key poses are rows of them, so a gesture is one interpolation. */
 export type Stance = readonly number[]
-
-const mirror = (l: Limb): Limb => [[-l[0][0], l[0][1], l[0][2]], l[1], [-l[2][0], l[2][1], l[2][2]], l[3], l[4]]
-const pair = (l: Limb) => [l, mirror(l)]
-
-// Seen from the front. The waist ends in the air. The face stays a blunt wedge under the brow.
-const torso: Limb[] = [
-  [[0, -1.24, .03], .52, [0, -.78, 0], .44, .8], [[0, -.76, 0], .45, [0, -.14, -.02], .5, .68],
-  [[0, -.1, -.02], .5, [0, .12, -.02], .34, .6],
-  ...pair([[.07, .32, -.05], .1, [.45, .08, -.05], .16]), ...pair([[.55, .04, -.01], .2, [.65, -.2, .01], .165]),
-  ...pair([[.66, -.2, .01], .155, [.76, -.72, .04], .118]), ...pair([[.76, -.72, .04], .12, [.62, -1.2, .24], .078]),
-  ...pair([[.2, .02, -.25], .13, [.31, -.36, -.28], .1]), ...pair([[.4, -.2, -.1], .2, [.25, -.82, -.05], .19]),
-  ...pair([[.075, .12, -.27], .075, [.09, -.9, -.21], .08]), ...pair([[.2, -.16, .2], .19, [.33, -.2, .16], .16]),
-  [[0, .12, -.03], .16, [0, .42, .02], .13], [[0, .55, -.03], .2, [0, .68, -.01], .205],
-  [[0, .44, .1], .1, [0, .6, .1], .155],
-]
 
 // Palm towards the viewer. Metacarpals fan from the wrist, the thumb mound sits in front of them.
 const palm: Limb[] = [
@@ -33,9 +18,19 @@ const palm: Limb[] = [
   [[.05, -.9, 0], .2, [.12, .03, 0], .155, .7], [[.12, -.88, 0], .19, [.33, -.09, 0], .145, .7],
   [[-.18, -.78, .1], .18, [-.44, -.42, .14], .16], [[.2, -.74, .08], .16, [.32, -.32, .07], .14],
 ]
+// The same palm with fewer limbs, for two hands at once.
+const mitt: Limb[] = [
+  palm[0], [[-.08, -.9, 0], .22, [-.24, .0, 0], .2, .62], [[.1, -.9, 0], .22, [.23, -.03, 0], .19, .62], palm[5],
+]
 const knuckles: P[] = [[-.35, .02, 0], [-.115, .1, 0], [.12, .06, 0], [.335, -.06, 0]]
 const phalanx = [[.5, .34, .25], [.56, .39, .27], [.52, .36, .26], [.4, .27, .22]]
 const girth = [[.1, .08, .068, .036], [.104, .083, .07, .038], [.098, .078, .066, .036], [.083, .066, .056, .031]]
+const thumbs = [[.36, .135, .1], [.32, .1, .08], [.27, .078, .042]]
+const full = { palm, bones: phalanx, skin: girth, thumbs }
+const brief: typeof full = {
+  palm: mitt, bones: phalanx.map(([a, b, c]) => [a + .4 * b, .6 * b + c]), skin: girth.map(([a, b, c, d]) => [a, (b + c) / 2, d]),
+  thumbs: [[.5, .135, .095], [.42, .09, .042]],
+}
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const euler = new Euler(), turn = new Matrix4(), other = new Matrix4()
@@ -52,83 +47,72 @@ export function limbs(form: number, s: Stance, swell: number, twist: number, a: 
     else across.set(1, 0, 0)
     x.set([across.x, across.y, across.z, flat], k)
   }
-  if (form === HAND) {
-    const [yaw, pitch, roll, curl, spread, thumb, dx, dy, dz, stagger] = s
-    turn.makeRotationFromEuler(euler.set(pitch, yaw, roll, 'ZYX')).setPosition(dx, dy, dz)
-    other.makeRotationY(twist)
-    const place = (v: Point) => {
-      const wring = Math.max(0, -v.y - .2) // the wrist lags behind a twist of the palm
-      return v.applyMatrix4(other.makeRotationY(twist * (1 - wring))).applyMatrix4(turn)
-    }
-    const wide = new Vector3(1, 0, 0).applyMatrix4(other.extractRotation(turn))
-    for (const [p, rp, q, rq, flat] of palm) put(place(new Vector3(...p)), rp, place(new Vector3(...q)), rq, flat, wide)
+  function hand(kit: typeof full, place: (v: Point) => Point, wide: Point, scale: number, curl: number, spread: number, thumb: number, stagger: number) {
+    for (const [p, rp, q, rq, flat] of kit.palm) put(place(new Vector3(...p)), rp * scale, place(new Vector3(...q)), rq * scale, flat, wide)
     for (let i = 0; i < 4; i++) {
       const fan = (i - 1.35) * (.05 + .17 * spread)
       let bend = .06 + curl * (.55 + .1 * i) + stagger * Math.sin(i * 1.9 + 1)
       const p = new Vector3(...knuckles[i])
-      for (let j = 0; j < 3; j++) {
-        const q = p.clone().add(new Vector3(Math.sin(fan) * Math.cos(bend), Math.cos(fan) * Math.cos(bend), Math.sin(bend)).multiplyScalar(phalanx[i][j]))
-        put(place(p.clone()), girth[i][j], place(q.clone()), girth[i][j + 1])
+      for (const [j, l] of kit.bones[i].entries()) {
+        const q = p.clone().add(new Vector3(Math.sin(fan) * Math.cos(bend), Math.cos(fan) * Math.cos(bend), Math.sin(bend)).multiplyScalar(l))
+        put(place(p.clone()), kit.skin[i][j] * scale, place(q.clone()), kit.skin[i][j + 1] * scale)
         p.copy(q)
-        bend += .1 + curl * (1.35 - .3 * j)
+        bend += (.1 + curl * (1.35 - .3 * j)) * (kit === brief ? 1.4 : 1)
       }
     }
     const p = new Vector3(-.4, -.44, .13)
     let out = 1.05 - .75 * thumb, fold = .3 + .9 * thumb
-    for (const [l, r0, r1] of [[.36, .135, .1], [.32, .1, .08], [.27, .078, .042]]) {
+    for (const [l, r0, r1] of kit.thumbs) {
       const q = p.clone().add(new Vector3(-Math.sin(out) * Math.cos(fold), Math.cos(out) * Math.cos(fold), Math.sin(fold)).multiplyScalar(l))
-      put(place(p.clone()), r0, place(q.clone()), r1)
+      put(place(p.clone()), r0 * scale, place(q.clone()), r1 * scale)
       p.copy(q)
       out -= .32 + .5 * thumb
       fold += .12 * thumb
     }
-  } else if (form === BODY) {
-    const [yaw, bend, lean, coil, nod, look, left, right, reach, dy] = s
-    // Bend the whole column about the waist. The neck adds its own bow, the arms swing from the shoulder.
-    const column = (v: Point, head: boolean, side: number) => {
-      if (head) {
-        v.sub(across.set(0, .2, -.02)).applyMatrix4(turn.makeRotationFromEuler(euler.set(nod, look, 0, 'YXZ'))).add(across.set(0, .2, -.02))
-      }
-      if (side) {
-        const lift = side > 0 ? right : left, arm = Math.min(1, Math.max(0, (Math.abs(v.x) - .3) * 4))
-        v.y += arm * lift * .22
-        v.x -= side * arm * Math.abs(lift) * .05
-        if (Math.abs(v.x) > .5 && v.y < .1) {
-          const h = .04 + lift * .2 - v.y
-          v.z += h * Math.sin(reach) * (side > 0 ? 1 : .72)
-          v.x += side * h * .32 * Math.sin(Math.abs(reach))
-          v.y += h * (1 - Math.cos(reach))
-        }
-      }
-      const t = (v.y + 1.2) / 1.9, f = t * t * (1.5 - .5 * t)
-      v.applyMatrix4(turn.makeRotationY(coil * t + twist * t))
-      const y = v.y + 1.2
-      v.y = -1.2 + y * Math.cos(bend * f) - v.z * Math.sin(bend * f)
-      v.z = y * Math.sin(bend * f) * .8 + v.z * Math.cos(bend * f)
-      v.x += lean * f * .8
-      return v.applyMatrix4(turn.makeRotationY(yaw)).add(across.set(0, dy, 0))
+  }
+  if (form === HAND) {
+    const [yaw, pitch, roll, curl, spread, thumb, dx, dy, dz, stagger] = s
+    turn.makeRotationFromEuler(euler.set(pitch, yaw, roll, 'ZYX')).setPosition(dx, dy, dz)
+    const place = (v: Point) => {
+      const wring = Math.max(0, -v.y - .2) // the wrist lags behind a twist of the palm
+      return v.applyMatrix4(other.makeRotationY(twist * (1 - wring))).applyMatrix4(turn)
     }
-    for (const [i, [p, rp, q, rq, flat]] of torso.entries()) {
-      const head = i >= torso.length - 2, side = i > 2 && i < torso.length - 3 ? Math.sign(p[0]) : 0
-      const from = column(new Vector3(...p), head, side), to = column(new Vector3(...q), head, side)
-      const t = ((p[1] + q[1]) / 2 + 1.2) / 1.9
-      put(from, rp, to, rq, flat, new Vector3(1, 0, 0).applyMatrix4(turn.makeRotationY(yaw + (coil + twist) * t)))
+    const wide = new Vector3(1, 0, 0).applyMatrix4(other.makeRotationY(twist)).transformDirection(turn)
+    hand(full, place, wide, 1, curl, spread, thumb, stagger)
+  } else if (form === PAIR) {
+    // Two hands that never belong to anybody. They face each other, us, or the water.
+    const [gap, face, tilt, curl, spread, thumb, yaw, lift, stagger, pitch] = s, scale = .82
+    for (const side of [1, -1]) {
+      turn.makeRotationFromEuler(euler.set(pitch, face + twist * .6, side * tilt, 'ZYX'))
+      const whole = other.clone().makeRotationY(yaw)
+      const flip = (v: Point) => {
+        v.x = -side * v.x
+        return v
+      }
+      const place = (v: Point) => {
+        v.multiplyScalar(scale).applyMatrix4(turn)
+        v.x -= gap
+        v.y += side * lift - .12
+        return flip(v).applyMatrix4(whole)
+      }
+      hand(brief, place, flip(new Vector3(1, 0, 0).transformDirection(turn)).transformDirection(whole), scale, curl, spread, thumb, side * stagger)
     }
   } else {
-    // Three strands wrung around each other. They hang like a sleeping back and wake like a throat.
-    const [yaw, turns, open, sway, waist, , , , , dy] = s
-    for (let j = 0; j < 3; j++) {
-      let p: Point | undefined, r = 0
-      for (let i = 0; i <= 8; i++) {
-        const t = i / 8, body = Math.sin(Math.PI * Math.min(1, .06 + t * .97)) ** .8
-        const phase = yaw + j * 2.094 + (turns + twist * 2) * (t - .5) * 2.6
-        const orbit = body * (.13 + .22 * open) * (1 - waist * Math.exp(-(((t - .52) / .15) ** 2)))
-        const q = new Vector3(Math.cos(phase) * orbit + sway * Math.sin(t * 4.1 + .4) * .5, 1.1 - 2.05 * t + dy,
-          Math.sin(phase) * orbit + sway * .3 * Math.cos(t * 3.3))
-        const radius = .045 + body * (.2 + .05 * Math.sin(j * 2.2 + t * 9)) * (1 - .45 * waist * Math.exp(-(((t - .52) / .15) ** 2)))
-        if (p) put(p, r, q, radius)
-        p = q
-        r = radius
+    // Six pairs of ribs on a spine. They close like a cage and open like a gate.
+    const [yaw, pitch, roll, open, sag, stagger, coil, , , dy] = s
+    turn.makeRotationFromEuler(euler.set(pitch, yaw, roll, 'YXZ')).setPosition(0, dy, 0)
+    const place = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(other.makeRotationY((coil + twist) * y)).applyMatrix4(turn)
+    const back = (y: number) => -.34 - .16 * Math.cos(y * 1.4)
+    for (let i = 0; i < 4; i++) {
+      const y = 1.2 - .6 * i
+      put(place(0, y, back(y)), .06 + .022 * i, place(0, y - .6, back(y - .6)), .082 + .022 * i)
+    }
+    for (let i = 0; i < 6; i++) {
+      const w = [.44, .64, .76, .8, .74, .58][i], y = .96 - .33 * i, o = open + stagger * Math.sin(i * 1.3)
+      for (const side of [1, -1]) {
+        const elbow = place(side * w * (1 + .4 * o), y - .06 - .3 * sag + .3 * o, .04 - .3 * o)
+        put(place(side * .04, y, back(y)), .1, elbow.clone(), .09)
+        put(elbow, .09, place(side * w * (.42 + 1.35 * o), y - .36 - sag + .95 * o, .66 - .6 * o), .04)
       }
     }
   }
@@ -144,17 +128,17 @@ const HANDS: Stance[] = [
   [2.62, .1, .2, .3, .85, .2, 0, 0, 0, .2], [.12, .16, .06, .86, .15, .85, 0, .1, 0, .06],
   [1.05, -.1, .42, .32, .5, .2, -.1, 0, 0, .3], [-.32, -.2, 2.86, .24, .95, .2, 0, -.1, 0, .18],
 ]
-const BACKS: Stance[] = [
-  [3.1, .34, 0, .12, .8, .1, .1, .2, .1, .05], [2.35, .2, .16, .75, .55, .5, .95, -.1, -.35, .05],
-  [1.72, .72, .05, .2, 1.05, -.1, .5, .3, .5, -.05], [.62, .5, -.12, -.35, 1.25, .2, .35, .7, .3, .03],
-  [2.8, -.34, -.1, -.5, -.55, -.2, -.2, -.3, -.75, .02], [2.0, 1.02, .05, .1, 1.1, 0, .7, .7, .9, -.05],
-  [3.5, .26, -.22, -.8, .9, -.5, -.1, 1.05, .2, .05], [.05, .85, .1, .1, 1.3, 0, .9, .9, .2, .02],
+// gap, face (1.4 = palms together, 0 = towards us), tilt outwards, curl, spread, thumb, yaw, lift, stagger, pitch
+const PAIRS: Stance[] = [
+  [.95, .95, .3, .12, 1.1, 0, 0, 0, .06, 0], [.3, 1.35, -.04, .3, .5, .3, .5, .1, .14, .1], [.62, .06, .1, .1, 1.2, 0, -.15, .06, .1, -.18],
+  [.8, 1.1, .75, .5, .8, .3, -.6, -.2, .2, .2], [.7, .5, 2.72, .24, 1, .1, .2, .1, .15, 0], [.42, 1.2, -.3, .75, .5, .7, -.4, .16, .1, .3],
 ]
-const SINEWS: Stance[] = [
-  [0, 1.1, .5, .25, 0, 0, 0, 0, 0, .02], [.9, 2.3, .2, -.3, .25, 0, 0, 0, 0, .04], [1.7, .5, 1.25, .14, 0, 0, 0, 0, 0, 0],
-  [2.6, 3.1, .3, .4, .55, 0, 0, 0, 0, .04], [3.3, -1.2, .8, -.42, .1, 0, 0, 0, 0, 0], [4.4, -2.7, .12, .2, .4, 0, 0, 0, 0, .05],
+// yaw, pitch, roll, open, sag, stagger, coil, –, –, height
+const CAGES: Stance[] = [
+  [.25, -.06, 0, .08, 0, 0, 0, 0, 0, .1], [-.55, .05, .1, .42, -.05, .05, .15, 0, 0, .08], [1.15, .12, 0, .02, .12, 0, .1, 0, 0, .1],
+  [2.9, -.1, -.1, .55, -.1, .1, -.2, 0, 0, .05], [-.9, .2, .12, 0, .3, 0, .35, 0, 0, .1], [.1, -.15, -.15, .65, 0, .25, 0, 0, 0, .06],
 ]
-export const KEYS: readonly Stance[][] = [HANDS, BACKS, SINEWS]
+export const KEYS: readonly Stance[][] = [HANDS, PAIRS, CAGES]
 export const stance = (form: number, k: number) => KEYS[form][((k % KEYS[form].length) + KEYS[form].length) % KEYS[form].length]
 export const between = (a: Stance, b: Stance, t: number) => a.map((x, i) => lerp(x, b[i], t))
 

@@ -6,7 +6,7 @@ import { HAND, KEYS, LIMBS, limbs, soil } from './forms'
 import { score } from './score'
 import { stands } from './shots'
 
-const BPM = 120, quiet = { kick: 0, snare: 0, hats: 0, build: 0 }
+const BPM = 120, quiet = { kick: 0, snare: 0, hats: 0, build: 0, bass: .7 }
 
 function film(hz = 60) {
   const drive = pelagiaMotion(), direct = score()
@@ -58,6 +58,22 @@ test('a snare stops every leaf while the lens keeps travelling, then time goes o
   expect(Math.abs(end.orbit - at.orbit)).toBeGreaterThan(.1)
   for (let i = 0; i < 40; i++) end = frame()
   expect(end.sim).toBeGreaterThan(at.sim)
+})
+
+test('the wood holds its breath when the bass falls away, for two bars at most', () => {
+  const frame = film()
+  // An ordinary bass line swells by half within a bar. That is not a breath.
+  for (let i = 0; i < 480; i++) expect(frame({ bass: .4 * (.7 + .3 * Math.sin(i * BPM / 3600 * 1.57)) }).hush).toBeLessThan(.01)
+  const dark = Array.from({ length: 60 * 9 }, () => frame({ bass: .06 }).setup === 'outline')
+  expect(dark.indexOf(true)).toBeLessThan(75)
+  const beats = dark.filter(Boolean).length * BPM / 3600
+  expect(beats).toBeGreaterThan(6)
+  expect(beats).toBeLessThan(12)
+  expect(dark.at(-1)).toBe(false)
+  for (let i = 0; i < 360; i++) frame()
+  let again = false
+  for (let i = 0; i < 90; i++) again ||= frame({ bass: .06 }).setup === 'outline'
+  expect(again).toBe(true)
 })
 
 test('a build leaves the contour in the dark, D gives birth to the open hand on the next frame', () => {

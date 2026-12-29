@@ -251,7 +251,7 @@ export function wood(trees: readonly Tree[], tile: boolean) {
     const pos: number[] = [], index: number[] = []
     for (let c = 0; c < cards; c++) for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
       const k = pos.length / 3
-      pos.push(i / n, j / m, c)
+      pos.push(i / n, j / m, c * 46 / cards)
       if (i && j) index.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1)
     }
     g.setAttribute('position', new Float32BufferAttribute(pos, 3))

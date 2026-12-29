@@ -51,8 +51,8 @@ export function shoot(setup: Setup, u: number, orbit: number, side: number, lens
       return make(side * .7 + orbit * .8, r, .5, [side * -1.2, y + 1.5, 0], 56, { roll: side * (.16 + .14 * u), focus: r - .6, blur: .8, scale: s, clear: 7, near: .6, glance: .3, rise: .12, haze: .045 })
     }
     case 'inside':
-      // Along the skin: a wall of leaves on one side, the open fog ahead.
-      return make(side * .5 + orbit * .8, 4.7 - .5 * u, y + .7 - .5 * u, [side * -4, y + 1, 3.2], 44, { roll: side * .12, focus: 2.7 + .5 * u, blur: 1.2, scale: s, haze: .05, clear: 5, near: .7, glance: .05 })
+      // Between the fingers: leaves on every side, the open fog ahead.
+      return make(side * .7 + orbit * .9, 3.1 - .5 * u, y + .7 - .5 * u, [side * -1.5, y + 1, 0], 50, { roll: side * .12, focus: 2.7 + .5 * u, blur: 1.2, scale: s, haze: .05, clear: 5, near: .7, glance: .05 })
     case 'above':
       return { ...make(side * 1.1 + orbit * .9, 3.6, y + 13 - u, [0, y - 1.5, 0], 46, { roll: side * (.45 - .4 * u), focus: 12, blur: .8, scale: s, haze: .012, clear: 14, near: .4, water: 5.5 }), key: [.12 * side, .98, .08] }
     case 'macro': {

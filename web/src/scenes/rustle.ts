@@ -55,8 +55,8 @@ export const rustle: NativeDef = {
           stage = (!size && prepared) || rig.rustleStage(gl, !!size)
           if (!size) prepared = undefined
         }
-        const time = f.layerTime ?? f.time, drive = motion(time, f.sync.bpm, frameMusic(f, s), v)
-        const pose = direct(time, f.sync, drive, { kick: +v.kick, snare: +v.snare, hats: +v.hats, build: +v.build, pace: +v.rate }, f.manualDrop)
+        const time = f.layerTime ?? f.time, music = frameMusic(f, s), drive = motion(time, f.sync.bpm, music, v)
+        const pose = direct(time, f.sync, drive, { kick: +v.kick, snare: +v.snare, hats: +v.hats, build: +v.build, bass: music.bass, pace: +v.rate }, f.manualDrop)
         const src = stage.render(f.width, f.height, pose, pose.reset ? 0 : f.dt, v)
         const keep = glState(gl, state)
         try {

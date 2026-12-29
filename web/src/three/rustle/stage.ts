@@ -41,7 +41,7 @@ const chunk = (src: string) => src.replace(/precision highp float;\n(precision h
 
 export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
-  const [W, H] = tile ? [96, 64] : [352, 288], count = W * H
+  const [W, H] = tile ? [160, 96] : [352, 288], count = W * H
   const camera = new PerspectiveCamera(40, 16 / 9, .06, 420)
   const memory = () => new WebGLRenderTarget(W, H, {
     count: 3, type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false,
@@ -62,6 +62,7 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
   const leaves = paintLeaves(tile ? 1 : 8), boughs = paintBoughs(tile ? 1 : 4)
 
   const val = <T>(value: T) => ({ value })
+  const a = new Float32Array(4 * LIMBS), b = a.slice(), x = a.slice()
   const u = {
     uNoise: val(noise), uKey: val(new Vector3(0, .2, -1)), uHaze: val(.02), uGlow: val(1), uDrift: val(0), uBeam: val(7), uClear: val(0), uFlow: val(0),
     uRes: val([16, 16]), uPlace: val([0, 6, 0, 5]), uKicks: val(new Float32Array(4).fill(9)), uForce: val(1), uTick: val(0),
@@ -69,11 +70,10 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
     uGrid: val([W, H]), uShade: val(shade.texture), uLeaves: val(leaves), uBoughs: val(boughs),
     uLeaf: val(.16), uEdge: val(0), uFacing: val(0), uWave: val(0), uShutter: val(0), uDense: val(.2), uLine: val(0),
     uPos: val(now.textures[0]), uVel: val(now.textures[1]), uNrm: val(now.textures[2]), uEcho: val(9), uShift: val(new Vector3()),
-    uSkip: val(1),
+    uSkip: val(1), uA: val(a), uB: val(b),
   }
-  const a = new Float32Array(4 * LIMBS), b = a.slice(), x = a.slice()
   const motion = {
-    ...u, uSeat: val(seat), uA: val(a), uB: val(b), uX: val(x), uForm: val(0), uStep: val(0), uSim: val(0), uLoose: val(0),
+    ...u, uSeat: val(seat), uX: val(x), uForm: val(0), uStep: val(0), uSim: val(0), uLoose: val(0),
     uFloor: val(0), uBurst: val(0), uReset: val(1), uSwell: val(0), uSeed: val(0), uRip: val(1.05),
   }
   const defines = { LIMBS, SOIL: soil.toFixed(3) }
@@ -202,7 +202,7 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
       camera.rotateZ(s.roll)
       camera.updateProjectionMatrix()
 
-      const steps = Math.min(16, Math.ceil(t.advance * 60 - 1e-6)), first = !ready || t.reset
+      const steps = Math.min(24, Math.ceil(t.advance * 60 - 1e-6)), first = !ready || t.reset
       Object.assign(motion.uForm, { value: t.form })
       motion.uStep.value = steps ? Math.min(1 / 60, t.advance / steps) : 0
       motion.uSim.value = t.sim
@@ -216,7 +216,7 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
       ready = true
 
       // The fog answers the gesture at once and leaves slowly.
-      const want = t.on ? 1 + .18 * Math.exp(-3.4 * t.birth) : (.8 + .1 * t.open) * (1 - .93 * t.hush)
+      const want = t.on ? 1 + .18 * Math.exp(-3.4 * t.birth) : (.8 + .1 * t.open) * (1 - .93 * t.hush) - (t.tense ? .42 * (1 - t.hush) : 0)
       light = first || want > light ? want : light + (want - light) * (1 - Math.exp(-dt * 6))
       const speed = dt > 0 ? t.advance / dt : 0
       u.uGlow.value = light * s.light / (t.setup === 'outline' ? .1 : 1)
@@ -238,13 +238,13 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uStreak.value = Math.min(.55, .05 + .09 * speed)
       const px = h / 1080
       u.uFocus.value = [s.focus, 13 * s.blur * px, 26 * px]
-      u.uLeaf.value = .162 * (S / 5) ** .75
+      u.uLeaf.value = (tile ? .34 : .162) * (S / 5) ** .75
       wide.value = u.uLeaf.value * 1.7
       u.uEdge.value = t.hush * .97
       u.uFacing.value = 1.35 * Math.min(1, swell * 1.3 + .12)
       u.uWave.value = t.sim * 5.2 + t.beat * .8
       u.uShutter.value = Math.min(.055, speed * .014)
-      u.uLine.value = 2.4 * t.hush
+      u.uLine.value = 1.5 * t.hush
       u.uEcho.value = t.echo
       u.uShift.value.set(...t.offset)
       double.visible = t.echo < 1.75
