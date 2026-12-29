@@ -31,6 +31,7 @@ import { mitosis } from '../scenes/mitosis'
 import { eclipse } from '../scenes/eclipse'
 import { inkPlume } from '../scenes/inkPlume'
 import { junction } from '../scenes/junction'
+import { plunge } from '../scenes/plunge'
 import { inversion } from '../scenes/inversion'
 import { technoCube } from '../scenes/technoCube'
 import { echoSkin } from '../scenes/echoSkin'
@@ -202,6 +203,7 @@ catalog.set(mitosis.id, mitosis)
 catalog.set(eclipse.id, eclipse)
 catalog.set(inkPlume.id, inkPlume)
 catalog.set(junction.id, junction)
+catalog.set(plunge.id, plunge)
 catalog.set(inversion.id, inversion)
 catalog.set(technoCube.id, technoCube)
 
