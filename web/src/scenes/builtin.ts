@@ -2465,6 +2465,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/bison', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:palm', name: 'НА ЛАДОНИ', star: false,
+    layers: [{ gen: { ref: 'native/palm', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:canopy', name: 'ВЫШЕ КРОН', star: false,
     layers: [{ gen: { ref: 'native/canopy', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

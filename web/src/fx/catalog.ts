@@ -78,6 +78,7 @@ import { thicket } from '../scenes/thicket'
 import { ridgeline } from '../scenes/ridgeline'
 import { bend } from '../scenes/bend'
 import { bison } from '../scenes/bison'
+import { palm } from '../scenes/palm'
 import { canopy, canopyCam } from '../scenes/canopy'
 import { filings } from '../scenes/filings'
 import { porcupine } from '../scenes/porcupine'
@@ -161,6 +162,7 @@ catalog.set(thicket.id, thicket)
 catalog.set(ridgeline.id, ridgeline)
 catalog.set(bend.id, bend)
 catalog.set(bison.id, bison)
+catalog.set(palm.id, palm)
 catalog.set(canopy.id, canopy)
 catalog.set(canopyCam.id, canopyCam)
 catalog.set(filings.id, filings)
