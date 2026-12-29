@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { fixing, forest, frame } from './forest'
+import { cordage } from './cordage'
 
 test('the camera keeps six crosses above the entire figure through the drop', () => {
   const camera = new PerspectiveCamera()
@@ -36,4 +37,22 @@ test('the camera keeps six crosses above the entire figure through the drop', ()
       }
     }
   }
+})
+
+test('each ply meets the same strand from the opposite tree before the split', () => {
+  const g = cordage(true)
+  const { position, reach, strand, other } = g.attributes
+  const starts = new Set<string>(), ends = new Set<string>()
+  for (let i = 0; i < position.count; i++) {
+    if (reach.getZ(i) >= 6 || strand.getZ(i) >= 0 || strand.getX(i) !== 1 || strand.getY(i) !== 0) continue
+    const here = [position.getX(i), position.getY(i), other.getX(i)]
+    const there = [reach.getX(i), reach.getY(i), other.getY(i)]
+    const left = here[0] < 0
+    const key = [reach.getZ(i), strand.getZ(i), ...(left ? [...here, ...there] : [...there, ...here])]
+    const half = left ? starts : ends
+    half.add(key.join(','))
+  }
+  g.dispose()
+  expect(starts.size).toBe(6 * 2 * 6)
+  expect(ends).toEqual(starts)
 })

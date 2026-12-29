@@ -1,6 +1,6 @@
 // ШОВ · original procedural scene. Three.js r187 (MIT).
 import {
-  AdditiveBlending, BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute,
+  AdditiveBlending, BufferGeometry, DataTexture, DoubleSide,
   GLSL3, LinearFilter, Mesh, PerspectiveCamera, PlaneGeometry, Points, RawShaderMaterial,
   RepeatWrapping, Scene,
 } from 'three'
@@ -8,7 +8,8 @@ import { noiseBytes } from '../../scenes/echo'
 import { MODEL_SPIKE } from '../../scenes/model'
 import type { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { fit, RENDER_LIST, three } from '../host'
-import { fixing, forest, frame } from './forest'
+import { forest, frame } from './forest'
+import { cordage } from './cordage'
 import wood from './wood.vert?raw'
 import surface from './wood.frag?raw'
 import stitch from './stitch.vert?raw'
@@ -20,38 +21,10 @@ import air from './mist.glsl?raw'
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING']
 type Pose = ReturnType<ReturnType<typeof pelagiaMotion>>
 
-function stitches(tile:boolean) {
-  const anchor:number[]=[], reach:number[]=[], strand:number[]=[], index:number[]=[]
-  for(let i=0;i<6;i++) for(const side of [-1,1]) for(const end of [0,1]) {
-    const root=fixing(side,i+end), far=fixing(-side,i+1-end)
-    const count=tile ? 4 : i<2 ? 34 : 5
-    for(let j=0;j<count;j++) {
-      const steps=tile ? 20 : j && i>=2 ? 35 : 76
-      for(let k=0;k<=steps;k++) {
-        for(const sign of [-1,1]) {
-          anchor.push(root.x,root.y,root.z)
-          reach.push(far.x,far.y,i)
-          strand.push(k/steps,sign,j)
-        }
-        if(k) {
-          const q=anchor.length/3
-          index.push(q-4,q-3,q-2,q-2,q-3,q-1)
-        }
-      }
-    }
-  }
-  const g=new BufferGeometry()
-  g.setAttribute('position',new Float32BufferAttribute(anchor,3))
-  g.setAttribute('reach',new Float32BufferAttribute(reach,3))
-  g.setAttribute('strand',new Float32BufferAttribute(strand,3))
-  g.setIndex(index)
-  return g
-}
-
 export function sutureStage(gl:WebGL2RenderingContext, tile:boolean) {
   const { R,guard,texture }=three(gl,MODEL_SPIKE)
   const scene=new Scene(), camera=new PerspectiveCamera(49,16/9,.1,85)
-  const target=fit(null,16,16,1)
+  const target=fit(null,16,16,tile ? 1 : 4)
   const noise=new DataTexture(noiseBytes(),256,256)
   noise.wrapS=noise.wrapT=RepeatWrapping
   noise.minFilter=noise.magFilter=LinearFilter
@@ -64,7 +37,7 @@ export function sutureStage(gl:WebGL2RenderingContext, tile:boolean) {
   const trees=new Mesh(forest(tile),new RawShaderMaterial({
     ...common,vertexShader:wood,fragmentShader:air+surface,
   }))
-  const ropes=new Mesh(stitches(tile),new RawShaderMaterial({
+  const ropes=new Mesh(cordage(tile),new RawShaderMaterial({
     ...common,vertexShader:stitch,fragmentShader:fibre,
   }))
   const sky=new Mesh(new PlaneGeometry(2,2),new RawShaderMaterial({
