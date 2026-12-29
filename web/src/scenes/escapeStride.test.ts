@@ -9,7 +9,7 @@ test('the stance foot rolls on a planted toe while both leg bones keep their len
     expect(Math.hypot(knee[0] - hip[0], knee[1] - hip[1])).toBeCloseTo(371)
     expect(Math.hypot(ankle[0] - knee[0], ankle[1] - knee[1])).toBeCloseTo(343)
     if (beat <= .35) {
-      expect(toe[0] + beat * 1240).toBeCloseTo(274)
+      expect(toe[0] - hip[0] + beat * 1240).toBeCloseTo(274)
       expect(toe[1]).toBeCloseTo(1328)
     }
     const repeat = limb(beat + 2)
