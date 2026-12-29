@@ -65,6 +65,7 @@ import { portal } from '../scenes/portal'
 import { scope } from '../scenes/scope'
 import { riptide } from '../scenes/riptide'
 import { roots } from '../scenes/roots'
+import { keywave } from '../scenes/keywave'
 import { goldNodes } from '../scenes/goldNodes'
 import { counterflow } from '../scenes/counterflow'
 import { escape, escapeCam } from '../scenes/escape'
@@ -151,6 +152,7 @@ catalog.set(pendulums.id, pendulums)
 catalog.set(silkWeb.id, silkWeb)
 catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
+catalog.set(keywave.id, keywave)
 catalog.set(goldNodes.id, goldNodes)
 catalog.set(counterflow.id, counterflow)
 catalog.set(escape.id, escape)
