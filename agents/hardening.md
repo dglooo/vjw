@@ -9,6 +9,9 @@
 
 ## Ledger
 
+- 2026-12-30 · 05 ДВОЙНАЯ ВЫДЕРЖКА, b38515d2. One Chrome recording reported GL_INVALID_VALUE in glGetProgramiv (1281). The same commit recorded 400 frames with zero late draws in the retry. 05trace at 8f5cd73a passed seven checks including camera continuity. Include 05v in the shared program lifetime investigation. See scratchpad/series-30/RUN.md §6.
+- 2026-12-30 · 03 ПОБЕГ · КАМЕРА, 9a4cfc78. A simulated 720p input measured up to 27.93 ms p95 in the integrated 03camMaster check. Profile segmentation on the physical stage camera and GPU before targeting 60 fps.
+
 - 2026-12-28 · Camera startup on ПРОБОЙ, c6861855 and d173fde4. The 2026-12-24 glGetProgramiv / 1281 symptom appeared in two simulated cutout starts. A raw sample was lost before the first visible plate in both. No double image. Three plain retries and five traced starts passed. Recheck on the show camera and trace the GL caller on failure. See scratchpad/rave-live-28/RUN.md §17.
 - 2026-12-23 ПЕЛАГИЯ · Three.js, 278e3303. Stage-only billed p95 14.186 ms at 1080p60. With the recorder on, p95 reached 21.447 ms during the 12 s clip, with one interval over 25 ms and no audio underruns. Measure capture overhead on the show GPU before promising sustained 60 fps while recording. See scratchpad/pelagia-three-23/RUN.md §5.
 - 2026-12-23 СЛИК profile, c9cae859. Two development starts reported GL_INVALID_VALUE on glGetProgramiv. The isolated control run and five traced starts including paired original and revised scenes were clean. Keep on the shared Chrome startup investigation below. Also repeat 32:9 manual hold under load at the venue. One early release with 31 late draws did not recur on the clean repeat. See scratchpad/slick911-23/RUN.md §§3–4.
