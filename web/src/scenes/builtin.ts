@@ -2003,6 +2003,11 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   },
 ]
 
+const HYPNOSIS: SceneDoc = {
+  v: 1, id: 'builtin:hypnosis', name: 'ГИПНОЗ', star: false,
+  layers: [{ gen: { ref: 'native/hypnosis', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+}
+
 // Cosmic Portal (user order 2026-12-04, Tier S; scenes/portal.ts): the triangle hall in the green point universe, the
 // camera's person in black-and-white inside a white rim. No camera or nobody in frame: the hall plays empty, so it
 // needs no camera (not in library.ts CAMERA) and has no presence fade: the mask itself is the fade. The def's bind,
@@ -3372,4 +3377,4 @@ const EMERALD_GATE: SceneDoc = {
 }
 
 // Design Q4: Tunnel stays first (library.test.ts), both orders kept.
-export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PRIMITIV_LOGIK_V2, PLUS_ORIGINAL, WIREFORM_ORIGINAL, THE_CHOIR, UPPOUR, MEMBRANE, BLACK_GRAVITY, WALL_OF_EYES, STEREO_LENSES, UNZIP, PRESSURE, FALSE_FLAT, SUB_MOTH, CALIBRATION]
+export const BUILTIN: readonly SceneDoc[] = [...spread([...OWN, ...DJ], MILK_SCENES), ...DEMOS, PRIMITIV_CHROMA, ...TEXT, ...SHOW, VIDEO_CLIP, COSMIC_PORTAL, HYPNOSIS, INFERNAL_ECHO, COSMIC_PORTAL_HDR, EMERALD_DRIFT, EMERALD_GATE, ...VS3, PRIMITIV_LOGIK_ORIGINAL, PRIMITIV_LOGIK_V2, PLUS_ORIGINAL, WIREFORM_ORIGINAL, THE_CHOIR, UPPOUR, MEMBRANE, BLACK_GRAVITY, WALL_OF_EYES, STEREO_LENSES, UNZIP, PRESSURE, FALSE_FLAT, SUB_MOTH, CALIBRATION]
