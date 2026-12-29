@@ -10,6 +10,7 @@ in vec3 position;        // corner 0…11, ring: 0 near centre, 1–2 near chamf
 in vec3 normal;          // direction in twelfths of a turn, tilt out of the cut −1…1, part
 centroid out vec3 vLocal, vWorld; // an edge-on slab must not be shaded outside its own outline
 centroid out vec3 vWas;            // where this point was on the screen one frame ago, before the divide
+out vec3 cLocal, cWorld, cWas;     // the same three at the centre of the pixel
 centroid out vec2 vLip;           // 0 at the cut, 1 at the side; how much of a widened chamfer is real
 flat out vec3 vNormal;
 flat out ivec3 vPart;    // slab, part: 0 near cut, 1 near chamfer, 2 side, 3 far chamfer, 4 far cut; side direction
@@ -78,4 +79,5 @@ void main() {
     co = cos(was.w); si = sin(was.w);
     p = tip(vec3(mat2(co,si,-si,co)*vLocal.xy,vLocal.z),uLeanWas[id].xy,1.)+was.xyz;
     vWas = (uViewWas*vec4(p,1.)).xyw;
+    cLocal = vLocal; cWorld = vWorld; cWas = vWas;
 }

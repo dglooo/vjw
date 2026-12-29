@@ -13,11 +13,13 @@ uniform vec3 uShutter;   // half the frame in pixels; the part of a frame the sh
 uniform int uMate;       // the next slab in the light: 1 in the solid, 2 on the double stair
 centroid in vec3 vLocal, vWorld;
 centroid in vec3 vWas;
+in vec3 cLocal, cWorld, cWas;
 centroid in vec2 vLip;
 flat in vec3 vNormal;
 flat in ivec3 vPart;
 flat in vec2 vHull;
 out vec4 colour;
+vec3 local, world, was; // chosen first thing in main
 
 const float S6 = 1.0471975512, S12 = .5235987756;
 const vec3 VERMILION = vec3(1.,.066,.010), IVORY = vec3(1.,.80,.58), COBALT = vec3(.014,.11,1.);
@@ -158,7 +160,7 @@ vec3 studio(vec3 n, vec3 v, float rough, float f0, vec3 albedo) {
     vec3 sum = vec3(0.);
     float nv = max(dot(n,v),.03), a = rough*rough, a2 = a*a;
     for (int i = 0; i < 3; i++) {
-        vec3 l = uLamps[i]-vWorld;
+        vec3 l = uLamps[i]-world;
         float d2 = dot(l,l);
         l *= inversesqrt(d2);
         float nl = max(dot(n,l),0.);
@@ -171,7 +173,7 @@ vec3 studio(vec3 n, vec3 v, float rough, float f0, vec3 albedo) {
     }
     // A long overhead softbox: a ground edge mirrors it as one clean line.
     vec3 r = reflect(-v,n), up = normalize(uLamps[0]-uLamps[1]);
-    float box = smoothstep(.30-.5*a,.62+.5*a,dot(r,up))*smoothstep(-.75,.35,dot(r,normalize(uLamps[0]-vWorld)));
+    float box = smoothstep(.30-.5*a,.62+.5*a,dot(r,up))*smoothstep(-.75,.35,dot(r,normalize(uLamps[0]-world)));
     sum += vec3(.60,.78,1.)*box*(f0+(1.-f0)*graze(nv))*(1.9-1.5*rough);
     return sum;
 }
@@ -185,17 +187,23 @@ Cut facing(int nb, bool nearer, vec3 w, out vec2 q) {
 
 void main() {
     int id = vPart.x, part = vPart.y;
+    // Centroid values never leave the outline of an edge-on slab, but they jump along the inner edges of the mesh
+    // and dot the light there. Wherever the centre of the pixel lies on the cut, the values there are exact.
+    local = vLocal; world = vWorld; was = vWas;
+    vec4 dx = vec4(dFdx(cLocal.xy),dFdx(cWorld.xy)), dy = vec4(dFdy(cLocal.xy),dFdy(cWorld.xy));
+    vec4 ex = vec4(dFdx(vLocal.xy),dFdx(vWorld.xy)), ey = vec4(dFdy(vLocal.xy),dFdy(vWorld.xy));
+    if ((part == 0 || part == 4) && prism(cLocal.xy,vHull,0.).z < 1.) { local = cLocal; world = cWorld; was = cWas; }
+    if (!(dot(dx,dx)+dot(dy,dy) < 100.)) { dx = ex; dy = ey; }
     vec4 form = uForm[id], lean = uLean[id];
-    vec3 n = normalize(vNormal), eye = cameraPosition-vWorld;
+    vec3 n = normalize(vNormal), eye = cameraPosition-world;
     float dist = length(eye);
     vec3 v = eye/dist;
-    vec2 p = vLocal.xy, px = dFdx(p), py = dFdy(p);
-    vec2 wx = dFdx(vWorld.xy), wy = dFdy(vWorld.xy);
+    vec2 p = local.xy, px = dx.xy, py = dy.xy, wx = dx.zw, wy = dy.zw;
     float pixel = max(length(px),length(py));
 
     // One block of stone: the grain runs on through every slab when the solid is shut.
     vec2 along = turn(float(vPart.z)*.5*S6)*vec2(0.,1.);
-    float axial = vLocal.z+form.y/uSolid.w;
+    float axial = local.z+form.y/uSolid.w;
     vec2 st = part == 0 || part == 4 ? p+form.x*vec2(.37,.71) : vec2(dot(p,along)+float(vPart.z)*1.7,axial);
     vec4 fine = .5*texture(uNoise,st*.115)+.5*texture(uNoise,st*.41+.19), grit = texture(uNoise,st*.031+.37), slow = texture(uNoise,st*.0052+.11);
     float stone = .55*grit.r+.45*fine.r;
@@ -212,7 +220,7 @@ void main() {
         mat2 r = turn(uPlace[id].w);
         vec3 look = tip(v,lean.xy,-1.);
         vec2 sink = -(look.xy*r)/max(abs(look.z),.30)*.017;
-        vec2 path = gl_FragCoord.xy-uShutter.xy*(1.+vWas.xy/max(vWas.z,.05));
+        vec2 path = gl_FragCoord.xy-uShutter.xy*(1.+was.xy/max(was.z,.05));
         path *= uShutter.z*min(1.,.16*uShutter.y/max(length(path),.001));
         vec3 light = ember(p,sink,px,py,px*path.x+py*path.y,0.,cut(form.x,vHull,form.w),form.x,relief)*glow;
 
@@ -226,7 +234,7 @@ void main() {
         if (nb >= 0 && nb < 24) {
             float reach = max(gap,1.5*pixel), other = uForm[nb].z*uFire.y;
             vec2 q;
-            Cut near_ = facing(nb,part == 0,vWorld,q);
+            Cut near_ = facing(nb,part == 0,world,q);
             c += wash(q,near_,uForm[nb].x,reach)*other*(.17+.10*stone);
             // Light trapped between two close cuts: deep inside it cannot get out.
             float trap = (1.-sky*.72)*exp2(-gap*5.5);
@@ -234,7 +242,7 @@ void main() {
             // One analytic bounce: the polished cut mirrors the burning lines of its neighbour.
             vec3 ray = reflect(-v,normalize(mix(n,m,.2)));
             float t = gap/max(.05,abs(ray.z));
-            near_ = facing(nb,part == 0,vWorld+ray*t,q);
+            near_ = facing(nb,part == 0,world+ray*t,q);
             float fresnel = .045+.95*graze(max(dot(m,v),0.));
             vec2 none;
             if (prism(q,near_.hull,0.).z < 1.)
@@ -254,14 +262,14 @@ void main() {
         c = lip ? (c*2.1+vec3(.62,.80,1.)*.12*(1.-slant)*(1.-slant))*vLip.y*(1.-.72*uFire.w) : c*.55;
 
         // Light that escapes from the gaps on both sides grazes the wall and floods the chamfer.
-        float up = uSolid.x-vLocal.z, down = uSolid.x+vLocal.z;
+        float up = uSolid.x-local.z, down = uSolid.x+local.z;
         for (int i = 0; i < 2; i++) {
             int nb = i == 0 ? id-uMate : id+uMate;
             if (nb < 0 || nb > 23) continue;
             float gap = i == 0 ? lean.z : lean.w, away = gap+(i == 0 ? up : down);
             float reach = max(away,1.2*pixel);
             vec2 q;
-            Cut near_ = facing(nb,i == 0,vWorld+n*vec3(reach),q);
+            Cut near_ = facing(nb,i == 0,world+n*vec3(reach),q);
             float toward = i == 0 ? n.z : -n.z;
             float open_ = smoothstep(0.,.14,gap);
             vec3 leak = wash(q,near_,uForm[nb].x,max(reach,.03))*(.25+.75*open_)+VERMILION*.62*exp2(-gap*5.5);
