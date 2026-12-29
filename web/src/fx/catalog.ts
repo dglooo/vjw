@@ -66,6 +66,7 @@ import { riptide } from '../scenes/riptide'
 import { roots } from '../scenes/roots'
 import { goldNodes } from '../scenes/goldNodes'
 import { counterflow } from '../scenes/counterflow'
+import { escape, escapeCam } from '../scenes/escape'
 import { torsion } from '../scenes/torsion'
 import { discharge } from '../scenes/discharge'
 import { impactPress } from '../scenes/impactPress'
@@ -149,6 +150,8 @@ catalog.set(unzip.id, unzip)
 catalog.set(roots.id, roots)
 catalog.set(goldNodes.id, goldNodes)
 catalog.set(counterflow.id, counterflow)
+catalog.set(escape.id, escape)
+catalog.set(escapeCam.id, escapeCam)
 catalog.set(torsion.id, torsion)
 catalog.set(discharge.id, discharge)
 catalog.set(impactPress.id, impactPress)

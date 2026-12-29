@@ -271,10 +271,10 @@ test('X1: camera art follows the rendered nodes and modes, including copies, lay
     return o.camOverlayStatus(false).suppressed
   }
   for (const id of ['camera', 'outline', 'face-cuts', 'echo-skin', 'portal', 'echo', 'iris-core', 'atletika-dj', 'ridgeline',
-    'canopy-cam', 'black-box', 'black-box-tesseract', 'black-box-live', 'black-box-red-shift-three']) {
+    'canopy-cam', 'escape-cam', 'black-box', 'black-box-tesseract', 'black-box-live', 'black-box-red-shift-three']) {
     expect(owns([native(id)]), id).toBe(true)
   }
-  for (const id of ['canopy', 'video', 'slit-vision-ii', 'alter-ego', 'the-choir', 'wall-of-eyes', 'membrane']) {
+  for (const id of ['canopy', 'escape', 'video', 'slit-vision-ii', 'alter-ego', 'the-choir', 'wall-of-eyes', 'membrane']) {
     expect(owns([native(id)]), id).toBe(false)
   }
   for (const [id, key, on, off] of [

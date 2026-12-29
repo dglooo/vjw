@@ -62,7 +62,7 @@ function cameraImage(node: StageNode | null) {
       return Number(u.camera) > 0
     case 'native/camera': case 'native/outline': case 'native/face-cuts': case 'native/echo-skin':
     case 'native/portal': case 'native/echo': case 'native/iris-core': case 'native/atletika-dj':
-    case 'native/ridgeline': case 'native/canopy-cam': case 'native/black-box': case 'native/black-box-tesseract':
+    case 'native/ridgeline': case 'native/canopy-cam': case 'native/escape-cam': case 'native/black-box': case 'native/black-box-tesseract':
     case 'native/black-box-live': case 'native/black-box-red-shift-three':
       return true
     default: return false

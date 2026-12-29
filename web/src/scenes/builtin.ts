@@ -2417,6 +2417,14 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/counterflow', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:escape', name: 'ПОБЕГ', star: false,
+    layers: [{ gen: { ref: 'native/escape', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:escape-cam', name: 'ПОБЕГ · КАМЕРА', star: false,
+    layers: [{ gen: { ref: 'native/escape-cam', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:torsion', name: 'ТОРСИОН', star: false,
     layers: [{ gen: { ref: 'native/torsion', bind: torsionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
