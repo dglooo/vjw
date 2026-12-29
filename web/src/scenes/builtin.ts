@@ -1040,6 +1040,10 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     layers: [{ gen: { ref: 'native/riptide', bind: firstLightBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:recursion', name: 'РЕКУРСИЯ', star: false,
+    layers: [{ gen: { ref: 'native/recursion', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:mantis', name: 'Mantis', star: true,
     layers: [{ gen: { ref: 'native/mantis', bind: mantisBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

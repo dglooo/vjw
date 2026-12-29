@@ -65,6 +65,7 @@ import { primitivType } from '../scenes/primitivType'
 import { portal } from '../scenes/portal'
 import { scope } from '../scenes/scope'
 import { riptide } from '../scenes/riptide'
+import { recursion } from '../scenes/recursion'
 import { roots } from '../scenes/roots'
 import { keywave } from '../scenes/keywave'
 import { goldNodes } from '../scenes/goldNodes'
@@ -151,6 +152,7 @@ for (const [path, src] of Object.entries(files)) {
   }
 }
 
+catalog.set(recursion.id, recursion)
 catalog.set(tension.id, tension)
 catalog.set(brace.id, brace)
 catalog.set(raven.id, raven)
