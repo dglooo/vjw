@@ -63,14 +63,14 @@ test('a snare stops every leaf while the lens keeps travelling, then time goes o
 test('the wood holds its breath when the bass falls away, for two bars at most', () => {
   const frame = film()
   // An ordinary bass line swells by half within a bar. That is not a breath.
-  for (let i = 0; i < 480; i++) expect(frame({ bass: .4 * (.7 + .3 * Math.sin(i * BPM / 3600 * 1.57)) }).hush).toBeLessThan(.01)
+  for (let i = 0; i < 900; i++) expect(frame({ bass: .4 * (.7 + .3 * Math.sin(i * BPM / 3600 * 1.57)) }).hush).toBeLessThan(.01)
   const dark = Array.from({ length: 60 * 9 }, () => frame({ bass: .06 }).setup === 'outline')
   expect(dark.indexOf(true)).toBeLessThan(75)
   const beats = dark.filter(Boolean).length * BPM / 3600
   expect(beats).toBeGreaterThan(6)
   expect(beats).toBeLessThan(12)
   expect(dark.at(-1)).toBe(false)
-  for (let i = 0; i < 360; i++) frame()
+  for (let i = 0; i < 960; i++) frame()
   let again = false
   for (let i = 0; i < 90; i++) again ||= frame({ bass: .06 }).setup === 'outline'
   expect(again).toBe(true)

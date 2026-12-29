@@ -14,6 +14,7 @@ const house = {
   clear: 0, // m of clean air in front of the bank
   light: 1,
   near: .5, // leaves in front of the glass
+  bare: 2.6, // m from the lens where a leaf of the body is full size
   hero: 0, // one leaf held in focus
   water: 1, // gain of the mirror
   glance: .1, rise: .05, // the brightest fog, seen from the axis of the lens: aside, up
@@ -36,7 +37,7 @@ export function shoot(setup: Setup, u: number, orbit: number, side: number, lens
   switch (setup) {
     case 'colossus': {
       const r = 55 - 5 * u
-      return make(side * .05 + orbit * .1, r, 1.5, [side * -.9, y - 1.7, 0], 28, { focus: r, blur: .85, scale: s, haze: .03, clear: r - 6, near: .3, glance: .03, rise: .02 })
+      return make(side * .05 + orbit * .1, r, 1.5, [side * -.9, y - 1.7, 0], 31, { focus: r, blur: .85, scale: s, haze: .03, clear: r - 1, near: .3, glance: .03, rise: .02 })
     }
     case 'outline': {
       const r = 40 - 7 * u
@@ -47,12 +48,12 @@ export function shoot(setup: Setup, u: number, orbit: number, side: number, lens
       return make(side * .5 + orbit * .3, r, 1.7, [side * .8, y - .2, 0], 29, { focus: r, scale: s, clear: r - 5, near: .4, glance: .12 })
     }
     case 'below': {
-      const r = 7.4 - .6 * u
-      return make(side * .7 + orbit * .8, r, .5, [side * -1.2, y + 1.5, 0], 56, { roll: side * (.16 + .14 * u), focus: r - .6, blur: .8, scale: s, clear: 7, near: .6, glance: .3, rise: .12, haze: .045 })
+      const r = 9.2 - .7 * u
+      return make(side * .7 + orbit * .8, r, .5, [side * -1.2, y + 1.5, 0], 52, { roll: side * (.16 + .14 * u), focus: r - .6, blur: .8, scale: s, clear: 7, near: .6, glance: .3, rise: .12, haze: .045 })
     }
     case 'inside':
       // Between the fingers: leaves on every side, the open fog ahead.
-      return make(side * .7 + orbit * .9, 3.1 - .5 * u, y + .7 - .5 * u, [side * -1.5, y + 1, 0], 50, { roll: side * .12, focus: 2.7 + .5 * u, blur: 1.2, scale: s, haze: .05, clear: 5, near: .7, glance: .05 })
+      return make(side * .7 + orbit * .9, 3.9 - .5 * u, y + .7 - .5 * u, [side * -2.4, y + 1, .6], 42, { roll: side * .12, focus: 1.9 + .5 * u, bare: 1, blur: 1.1, scale: s, haze: .05, clear: 5, near: .7, glance: .05 })
     case 'above':
       return { ...make(side * 1.1 + orbit * .9, 3.6, y + 13 - u, [0, y - 1.5, 0], 46, { roll: side * (.45 - .4 * u), focus: 12, blur: .8, scale: s, haze: .012, clear: 14, near: .4, water: 5.5 }), key: [.12 * side, .98, .08] }
     case 'macro': {

@@ -68,7 +68,7 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
     uRes: val([16, 16]), uPlace: val([0, 6, 0, 5]), uKicks: val(new Float32Array(4).fill(9)), uForce: val(1), uTick: val(0),
     uFlutter: val(0), uPressure: val(0), uMirror: val(1), uFocus: val([10, 8, 20]), uSway: val(0), uRain: val(1), uStreak: val(.1),
     uGrid: val([W, H]), uShade: val(shade.texture), uLeaves: val(leaves), uBoughs: val(boughs),
-    uLeaf: val(.16), uEdge: val(0), uFacing: val(0), uWave: val(0), uShutter: val(0), uDense: val(.2), uLine: val(0),
+    uLeaf: val(.16), uEdge: val(0), uFacing: val(0), uWave: val(0), uShutter: val(0), uDense: val(.2), uLine: val(0), uBare: val(1),
     uPos: val(now.textures[0]), uVel: val(now.textures[1]), uNrm: val(now.textures[2]), uEcho: val(9), uShift: val(new Vector3()),
     uSkip: val(1), uA: val(a), uB: val(b),
   }
@@ -95,7 +95,7 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
   const cover = { alphaToCoverage: !tile }
   const pines = new Mesh(trunk, make(woodVert, woodFrag, { defines: { ...defines, TRUNK: 1 } }))
   const needles = new Mesh(crown, make(woodVert, woodFrag, cover))
-  const swarm = new Mesh(blade(2, 2, count), make(leafVert, leafFrag, cover))
+  const nth = val(1), full = val(.16), swarm = new Mesh(blade(2, 2, count), make(leafVert, leafFrag, { ...cover, uniforms: { ...u, uSkip: nth, uLeaf: full } }))
   const second = val(2), third = val(3), wide = val(.2)
   const double = new Mesh(blade(2, 2, Math.floor(count / 2)), make(leafVert, leafFrag, {
     ...cover, defines: { ...defines, ECHO: 1 },
@@ -240,10 +240,16 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uFocus.value = [s.focus, 13 * s.blur * px, 26 * px]
       u.uLeaf.value = (tile ? .34 : .162) * (S / 5) ** .75
       wide.value = u.uLeaf.value * 1.7
+      // Inside the swarm fewer and larger leaves let the fog through. The whole cloud would be a carpet.
+      const thin = t.setup === 'inside' ? 5 : 1
+      nth.value = thin
+      swarm.geometry.instanceCount = Math.floor(count / thin)
+      full.value = u.uLeaf.value * (thin > 1 ? 1.6 : 1)
       u.uEdge.value = t.hush * .97
-      u.uFacing.value = 1.35 * Math.min(1, swell * 1.3 + .12)
+      u.uFacing.value = .8 * Math.min(1, swell * 1.3 + .12)
       u.uWave.value = t.sim * 5.2 + t.beat * .8
       u.uShutter.value = Math.min(.055, speed * .014)
+      u.uBare.value = s.bare
       u.uLine.value = 1.5 * t.hush
       u.uEcho.value = t.echo
       u.uShift.value.set(...t.offset)

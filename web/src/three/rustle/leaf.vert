@@ -7,7 +7,7 @@ uniform sampler2D uShade;
 uniform ivec2 uGrid;
 uniform int uSkip;
 uniform vec4 uPlace, uA[LIMBS], uB[LIMBS];
-uniform float uLeaf, uEdge, uFacing, uWave, uTick, uFlutter, uMirror, uShutter, uForce, uEcho, uDense, uKicks[4];
+uniform float uLeaf, uEdge, uFacing, uWave, uTick, uFlutter, uMirror, uShutter, uForce, uEcho, uDense, uKicks[4], uBare;
 in vec3 position;
 out vec2 vUv;
 out vec3 vN, vP;
@@ -79,7 +79,7 @@ void main() {
     vec3 down = vec3(.25*(h.x-.5),-1.,.25*(h.y-.5));
     vec3 t = normalize(down-n*dot(down,n)+1e-4), b = cross(n,t);
     float roll = P.w*(.6+h.z), tilt = P.w*(.5+h.w)+torn*6.28*h.x;
-    float phase = 6.4*N.w-uWave+1.2*sin(2.3*p.x+1.9*p.z), wave = uFacing*(1.-torn*.5)*sin(phase+.7*h.z);
+    float phase = 6.4*N.w-uWave+1.9*sin(2.3*p.x+1.9*p.z)+1.3*sin(4.7*p.y-3.9*p.x+1.), wave = uFacing*(1.-torn*.5)*sin(phase+.7*h.z);
     if (h.x<.075) wave += .74*floor(uTick+h.y*9.)+.5*uFlutter;
     float c = cos(wave+tilt*torn), s = sin(wave+tilt*torn);
     vec3 n1 = n*c+b*s;
@@ -97,7 +97,7 @@ void main() {
     t = normalize(t-n*dot(t,n)+1e-5);
     b = cross(n,t);
 
-    float size = uLeaf*(.5+.95*h.y*h.y+.9*step(.985,h.z))*(1.-.5*uEdge)*mix(1.,outer,vLine)*smoothstep(.4,1.2,length(cameraPosition-world));
+    float size = uLeaf*(.5+.95*h.y*h.y+.9*step(.985,h.z))*(1.-.5*uEdge)*mix(1.,outer,vLine)*smoothstep(.3*uBare,uBare,length(cameraPosition-world));
     #ifdef ECHO
         size *= 1.35*(1.-smoothstep(.35+.8*h.x,.65+.95*h.x,uEcho));
     #endif
@@ -116,7 +116,7 @@ void main() {
         : q.z>-.32 ? mix(stack.z,stack.y,(q.z+.32)/.64) : mix(stack.w,stack.z,clamp((q.z+.95)/.63,0.,1.));
     // Where the wave has turned the leaves aside, the fog shines into the flesh.
     float crest = .5+.5*sin(phase);
-    vLight = exp(-uDense*pile*(1.-.93*min(1.,uFacing)*crest*crest*crest));
+    vLight = exp(-uDense*pile*(1.-.85*min(1.,uFacing)*crest*crest*crest));
     vWet = h.y;
     vec4 e = viewMatrix*vec4(world.x,world.y*uMirror,world.z,1.);
     vDepth = -e.z;

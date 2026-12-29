@@ -50,6 +50,9 @@ void main() {
     torn = max(torn,smoothstep(uRip,uRip+.35,w.x*.6+w.y*.4+.5*(h.x-.5)));
     vec3 wander = stream(T*1.7+uSeed+.09*uSim)*.27+stream(T*4.3-uSeed-.12*uSim)*.09;
     T += torn*(wander*(.35+1.15*h.x)+n*.46*h.y*h.y-vec3(0.,.24*h.z*h.x,0.))+(1.-torn)*.022*wander;
+    // Foliage, not skin: tufts stand up, some leaves hang from the lower side by a thread.
+    float tuft = .3*max(0.,w.y)+.95*pow(h.x,7.);
+    T += (1.-torn)*(n*(.35*girth+.03)*tuft-vec3(0.,.3*pow(h.z,9.)*max(0.,.4-n.y),0.));
 
     bool lies = h.z<uFloor;
     vec3 acc;
