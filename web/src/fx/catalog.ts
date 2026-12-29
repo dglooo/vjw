@@ -72,6 +72,7 @@ import { escape, escapeCam } from '../scenes/escape'
 import { torsion } from '../scenes/torsion'
 import { discharge } from '../scenes/discharge'
 import { dryice } from '../scenes/dryice'
+import { overdrive } from '../scenes/overdrive'
 import { impactPress } from '../scenes/impactPress'
 import { bassGills } from '../scenes/bassGills'
 import { pelagia } from '../scenes/pelagia'
@@ -162,6 +163,7 @@ catalog.set(escapeCam.id, escapeCam)
 catalog.set(torsion.id, torsion)
 catalog.set(discharge.id, discharge)
 catalog.set(dryice.id, dryice)
+catalog.set(overdrive.id, overdrive)
 catalog.set(impactPress.id, impactPress)
 catalog.set(bassGills.id, bassGills)
 catalog.set(pelagia.id, pelagia)
