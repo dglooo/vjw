@@ -107,6 +107,7 @@ import { coils } from '../scenes/coils'
 import { underbridge } from '../scenes/underbridge'
 import { paradox } from '../scenes/paradox'
 import { exchange } from '../scenes/exchange'
+import { rustle } from '../scenes/rustle'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
@@ -209,6 +210,7 @@ catalog.set(inkPlume.id, inkPlume)
 catalog.set(junction.id, junction)
 catalog.set(plunge.id, plunge)
 catalog.set(inversion.id, inversion)
+catalog.set(rustle.id, rustle)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
