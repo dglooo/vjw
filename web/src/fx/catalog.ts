@@ -83,6 +83,7 @@ import { loom } from '../scenes/loom'
 import { punch } from '../scenes/punch'
 import { chladni } from '../scenes/chladni'
 import { thicket } from '../scenes/thicket'
+import { gravitywell } from '../scenes/gravitywell'
 import { ridgeline } from '../scenes/ridgeline'
 import { bend } from '../scenes/bend'
 import { afterimage } from '../scenes/afterimage'
@@ -178,6 +179,7 @@ catalog.set(loom.id, loom)
 catalog.set(punch.id, punch)
 catalog.set(chladni.id, chladni)
 catalog.set(thicket.id, thicket)
+catalog.set(gravitywell.id, gravitywell)
 catalog.set(ridgeline.id, ridgeline)
 catalog.set(bend.id, bend)
 catalog.set(afterimage.id, afterimage)
