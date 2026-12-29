@@ -1,7 +1,7 @@
 precision highp float;
 precision highp int;
 uniform mat4 viewMatrix, projectionMatrix;
-uniform vec3 cameraPosition, uShift, uSide;
+uniform vec3 cameraPosition, uShift;
 uniform highp sampler2D uPos, uVel, uNrm;
 uniform sampler2D uShade;
 uniform ivec2 uGrid;

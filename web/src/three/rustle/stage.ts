@@ -181,7 +181,6 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
   const hull = new Box3(), aim = new Vector3(), point3 = new Vector3()
   return {
     warm() { guard('upload', () => draw(16, 16, 1, true)) },
-    trees,
     /** What the light of this moment is meant to be, for the iris. */
     level: () => light,
     render(w: number, h: number, t: Take, dt: number, v: Readonly<Record<string, Value>>) {
@@ -203,7 +202,7 @@ export function rustleStage(gl: WebGL2RenderingContext, tile: boolean) {
       camera.updateProjectionMatrix()
 
       const steps = Math.min(24, Math.ceil(t.advance * 60 - 1e-6)), first = !ready || t.reset
-      Object.assign(motion.uForm, { value: t.form })
+      motion.uForm.value = t.form
       motion.uStep.value = steps ? Math.min(1 / 60, t.advance / steps) : 0
       motion.uSim.value = t.sim
       motion.uLoose.value = t.loose

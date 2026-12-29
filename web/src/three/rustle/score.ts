@@ -11,7 +11,7 @@ interface Levels { kick: number; snare: number; hats: number; build: number; bas
 /** One phrase: a form, a set-up, its key poses in order, and a punch-in on the third weight. */
 type Phrase = readonly [form: number, setup: Setup, poses: readonly number[], punch?: number]
 
-// Every pairing was picked by eye. The length is odd or the poses rotate, so no phrase returns unchanged.
+// Every pairing was picked by eye. Both lists have an odd length, so each round is the mirror image of the last one.
 const REST: readonly Phrase[] = [
   [HAND, 'trunks', [0, 6, 2, 4]], [CAGE, 'below', [0, 2, 1, 5]], [PAIR, 'colossus', [0, 5, 1, 2]], [HAND, 'macro', [2, 0, 6, 2]],
   [HAND, 'below', [0, 2, 6, 4]], [PAIR, 'above', [3, 1, 0, 3]], [HAND, 'profile', [6, 0, 1, 2]], [HAND, 'inside', [1, 6, 0, 6]], [PAIR, 'below', [5, 1, 4, 2]],
@@ -19,7 +19,7 @@ const REST: readonly Phrase[] = [
 const HOLD: readonly Phrase[] = [
   [HAND, 'colossus', [0, 6, 2, 4]], [CAGE, 'below', [0, 1, 2, 5]], [PAIR, 'colossus', [0, 1, 2, 5], .7], [HAND, 'below', [6, 0, 4, 2]],
   [PAIR, 'above', [1, 3, 0, 1]], [HAND, 'trunks', [0, 6, 2, 4], .7], [PAIR, 'below', [4, 5, 1, 2]], [HAND, 'macro', [2, 6, 0, 4]],
-  [HAND, 'inside', [1, 6, 0, 6]], [PAIR, 'colossus', [4, 2, 3, 1]], [HAND, 'profile', [6, 0, 1, 2], .76],
+  [HAND, 'inside', [1, 6, 0, 6]], [PAIR, 'colossus', [4, 2, 5, 1]], [HAND, 'profile', [6, 2, 0, 4], .76],
 ]
 const OUTLINE: Phrase = [HAND, 'outline', [5, 0, 1]]
 // How far the body is torn apart on each weight. It gathers, shows itself, then breaks.
