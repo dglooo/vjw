@@ -2470,6 +2470,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/loom', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:chladni', name: 'РЕЗОНАНС', star: false,
+    layers: [{ gen: { ref: 'native/chladni', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:thicket', name: 'ЧАЩА', star: false,
     layers: [{ gen: { ref: 'native/thicket', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
