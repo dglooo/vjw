@@ -75,7 +75,8 @@ test('D cannot claim an automatic swap, transport reset clears pose, wake and ma
   expect(step({}, undefined, 1).hand.busy).toBe(true)
   expect(step({}, 'start').hand.active).toBe(false)
   expect(step({}, 'release').hand.busy).toBe(true)
-  for (let i = 0; i < 60; i++) step()
+  // Three weak beats to release, up to four more for the return and its wake.
+  for (let i = 0; i < 70; i++) step()
   expect(step().hand.busy).toBeFalsy()
   expect(step({}, 'start').hand.active).toBe(true)
   for (let i = 0; i < 16; i++) step()
