@@ -2414,6 +2414,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/roots', bind: rootsBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:keywave', name: 'ХОД', star: false,
+    layers: [{ gen: { ref: 'native/keywave', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:gold-nodes', name: 'УЗЛЫ', star: false,
     layers: [{ gen: { ref: 'native/gold-nodes', bind: tensionBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
