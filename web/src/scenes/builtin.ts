@@ -29,6 +29,7 @@ import { phaseShiftBind } from './phaseShiftMotion'
 import { tensionBind } from './tensionMotion'
 import { densityBind } from './density'
 import { torsionBind } from './torsionMotion'
+import { plungeBind } from './plungeMotion'
 import { MILK_SCENES, spread } from '../milkdrop/presets'
 
 // own/bloom's VJW_BIND (plan_td_look.md S1.4), for the two scenes that end on it; ⚡ = VJW_FLASH, ≤3 onsets/s
@@ -2501,6 +2502,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:junction', name: 'РАЗВЯЗКА', star: false,
     layers: [{ gen: { ref: 'native/junction', bind: densityBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:plunge', name: 'ПРОЛЁТ', star: false,
+    layers: [{ gen: { ref: 'native/plunge', bind: plungeBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:inversion', name: 'ИЗНАНКА', star: false,
