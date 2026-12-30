@@ -14,6 +14,7 @@ import type { PresetId } from '../audio/presets'
 import type { AudioSettings } from '../audio/settings'
 import { analysis, bindable, gain, idle, level, pointBits, type Binding, type BindState, type Sources } from '../bind'
 import { cam } from '../camera/camera'
+import { sceneCamera } from '../camera/sceneTone'
 import * as users from '../camera/users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { CODE_MAX, defaults, LAYERS_MAX, legacySlits, type Blend, type Clip, type LayerDoc, type MaskMode, type NodeDoc, type SceneDoc, type SceneId, type Xf } from '../doc'
 import * as edit from '../edit'
@@ -922,7 +923,6 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
       // Start as drawn when switched on, or on a blank video frame so a relink cannot blend in its predecessor.
       if (lim) limit(lim, (out = dst), f.dt, f.time, was === 1 || !!n.native.hidden?.(), lim.fade)
     } else {
-      if (n.w !== dst.width || n.h !== dst.height) resize(n, dst.width, dst.height)
       n.u.TIME = n.u.iTime = l.t // ISF's names and a toy's
       n.u.TIMEDELTA = n.u.iTimeDelta = dt
       n.u.FRAMEINDEX = n.u.iFrame = n.frames++
@@ -1092,6 +1092,7 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
     },
     errors,
     render(f, s, out) {
+      if (!own) sceneCamera.begin(id)
       countHeld()
       const w = own ? 0 : (s.donorMix ?? 0) // the donor mix (app.ts), read once; a tile is ours
       const pace = own ? 1 : motion.rate
@@ -1232,7 +1233,10 @@ function create(id: SceneId, own?: { doc: SceneDoc; size: readonly [number, numb
           const dst = direct && end ? acc : k === 0 && small ? small : kept && end ? kept : tmp[k % 2]
           const n = l.nodes[k]!
           const raw = hand && hands.get(n.u)?.state.action !== 'start' ? quiet : local
-          src = run(n, l, f, dt, src, dst, raw, w)
+          if (!n.native && (n.w !== dst.width || n.h !== dst.height)) resize(n, dst.width, dst.height)
+          const rgb = !own && !n.over && cam.live && cam.video && cam.w && cam.h && users.cameraRGB(n)
+          src = rgb ? sceneCamera.draw(id, n.def.id, f.time, () => run(n, l, f, dt, src, dst, raw, w))
+            : run(n, l, f, dt, src, dst, raw, w)
           if (src === null) return
           if (k === 0 && video && gen.native?.hidden?.()) continue drawLayers // no FX, linked picture, mask or composite
         }
