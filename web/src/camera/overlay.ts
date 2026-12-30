@@ -87,10 +87,12 @@ type Live = {
   position?: number; shape?: FrameSettings['shape']; treatment: Treatment; window?: StageWindow
   // A saved look has its own geometry. Neither pad should silently select the first stage aperture.
   background?: 'camera' | 'scene'; unframed?: boolean
-  lastFrame?: number; lastCut?: number; parked?: Treatment
+  lastFrame?: number; lastCut?: number; parked?: Treatment; restoreRoom?: boolean
 }
 const original: Live = { treatment: 'normal' }
-const moved = (l: Live) => l.position !== undefined || l.shape !== undefined || !!l.window
+const equalizer: StageWindow = { frame: 10, background: 0, rim: true }
+const initialLive = (name: string): Live => name === 'DJ' ? { ...original, window: equalizer } : original
+const moved = (l: Live) => l.position !== undefined || l.shape !== undefined || (!!l.window && l.window !== equalizer)
 const corners = [[0, 0], [-1, 1], [1, 1], [1, -1], [-1, -1]] // centre, then clockwise, Y up
 const positionOf = ({ x, y }: FrameSettings) =>
   Math.max(0, corners.findIndex(([i, j]) => i * (x - .5) > .16 && j * (y - .5) > .16))
@@ -335,12 +337,13 @@ function person(name: string, f: FrameSettings, l: Live = appliedLive) {
 }
 
 let requested = parseFrame(readCameraSetting(FRAME_KEY)), applied = requested
-let live = original, appliedLive = original
+const initialLook = known(readCameraSetting(LOOK_KEY))
+let live = initialLive(initialLook), appliedLive = live
 let image: WebGLTexture | null = null, appliedImage: WebGLTexture | null = null
 let imageRequest = 0
 const overridden = () => moved(live) || live.treatment !== 'normal' || !!live.background || !!live.unframed || !!live.parked
 let revision = 0, appliedRevision = 0
-store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
+store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: initialLook })
 
 // Pad 6 parks the fill for restore. Aperture 0 selected with K1 still uses its own fill.
 function visibleLive(): Live {
@@ -382,7 +385,9 @@ function revise(name: string) {
 
 export function cycleCamShape() {
   const { effective, look } = frameStatus()
-  live = { ...live, window: undefined, unframed: false, shape: shapeNames[(shapeNames.indexOf(effective.shape) + 1) % shapeNames.length] }
+  live = { ...live, window: undefined, unframed: false, restoreRoom: undefined,
+    background: live.restoreRoom ? 'scene' : live.background,
+    shape: shapeNames[(shapeNames.indexOf(effective.shape) + 1) % shapeNames.length] }
   revise(look)
 }
 
@@ -392,7 +397,7 @@ function setWindow(patch: Partial<StageWindow>, from = live, unframed = patch.fr
   const background = Number(person(look, requested, { ...original, background: from.background }) === 'cut')
   const window = { frame: from.unframed ? 0 : 1, background, rim: true, ...from.window, ...patch }
   live = { position: from.position, window, unframed,
-    lastFrame: from.window?.frame || from.lastFrame, lastCut: from.window?.background || from.lastCut,
+    lastFrame: from.window?.frame || from.lastFrame, lastCut: (!from.restoreRoom && from.window?.background) || from.lastCut,
     treatment: window.background && from.parked ? from.parked : from.treatment,
     parked: window.background ? undefined : from.parked }
   revise(look)
@@ -402,16 +407,28 @@ export function setStageFrame(frame: number) {
   if (Number.isInteger(frame) && stageFrames[frame] && (live.unframed || frame !== live.window?.frame)) setWindow({ frame })
 }
 
+// A bare live cut stays cut even if K2 leaves a body effect. Only a second 6 can restore a parked room.
+function liveFrame(frame: number, bypass = false) {
+  if (frame || live.window?.background !== 0) return setWindow({ frame }, live, bypass)
+  live = { ...live, window: { ...live.window, frame: 0, background: 1 }, unframed: bypass,
+    lastFrame: live.window.frame || equalizer.frame, restoreRoom: bypass && !bodyEffect(live.treatment) }
+  revise(store.getSnapshot().camLook)
+}
+
 export function cycleStageFrame(direction: 1 | -1 = 1) {
-  setWindow({ frame: ((live.window?.frame ?? 0) + direction + stageFrames.length) % stageFrames.length })
+  const count = stageFrames.length
+  let frame = ((live.window?.frame ?? 0) + direction + count) % count
+  if (frame === 0 && person(store.getSnapshot().camLook, requested, live) === 'full') frame = direction === 1 ? 1 : count - 1
+  liveFrame(frame)
 }
 
 export function toggleStageFrame() {
   const look = store.getSnapshot().camLook
   const bare = djLook(look) || bareCustom(look, requested)
+  if (live.restoreRoom) return requestRoom(live.lastFrame)
   if (live.window || (bare && !live.shape)) {
-    const bypass = !!live.window?.frame
-    setWindow({ frame: bypass ? 0 : live.lastFrame ?? 1 }, live, bypass)
+    const bypass = !!live.window && (!!live.window.frame || person(look, requested, live) === 'full')
+    liveFrame(bypass ? 0 : live.lastFrame ?? 1, bypass)
     return
   }
   live = { ...live, unframed: !live.unframed }
@@ -451,21 +468,31 @@ if (typeof document !== 'undefined') stage.addEventListener('webglcontextlost', 
 
 const backgroundCount = () => camBackgrounds.length + Number(!!image)
 export function setCamBackground(background: number) {
-  if (Number.isInteger(background) && background >= 0 && background < backgroundCount() && background !== live.window?.background) setWindow({ background })
+  if (!Number.isInteger(background) || background < 0 || background >= backgroundCount()) return
+  if (background === 0 && live.unframed && live.window) return requestRoom()
+  if (background !== live.window?.background || live.restoreRoom) setWindow({ background })
+}
+
+function requestRoom(frame = live.window?.frame) {
+  setWindow({ frame: frame || equalizer.frame, background: 0 })
 }
 
 export function cycleCamBackground(direction: 1 | -1 = 1) {
   const count = backgroundCount()
-  setWindow({ background: ((live.window?.background ?? 0) + direction + count) % count })
+  const current = live.window?.background ?? Number(store.getSnapshot().camLook === 'cutout')
+  const background = (current + direction + count) % count
+  if (background === 0) requestRoom()
+  else setWindow({ background })
 }
 
 export function toggleCamCutout() {
   const look = store.getSnapshot().camLook
   const showRoom = person(look, requested, live) === 'cut'
   if (showRoom && bodyEffect(live.treatment)) live = { ...live, parked: live.treatment, treatment: 'normal' }
-  if (live.window) {
+  if (live.window || (djLook(look) && !live.shape)) {
+    if (showRoom) return requestRoom()
     const cut = live.lastCut ?? 1
-    setWindow({ background: showRoom ? 0 : cut < backgroundCount() ? cut : 1 })
+    setWindow({ background: cut < backgroundCount() ? cut : 1 })
     return
   }
   const savedRoom = person(look, requested, original) === 'full'
@@ -485,7 +512,7 @@ export function clearStageFrame() {
 
 export function setCamTreatment(id: Treatment) {
   if (id === live.treatment || !Object.hasOwn(camTreatments, id)) return
-  live = { ...live, treatment: id, parked: undefined }
+  live = { ...live, treatment: id, parked: undefined, restoreRoom: live.restoreRoom && !bodyEffect(id) }
   revise(store.getSnapshot().camLook)
 }
 
@@ -504,7 +531,7 @@ export function setCamLook(name: string) {
   const camLook = known(name)
   const same = camLook === store.getSnapshot().camLook
   if (same && !overridden()) return
-  live = original
+  live = initialLive(camLook)
   revise(camLook)
   if (same) return
   store.patch({ camLook })
@@ -516,9 +543,9 @@ export function setFrame(patch: Partial<FrameSettings>) {
   const same = sameFrame(next, requested)
   const reset = overridden()
   if (same && !reset) return
-  live = original
-  requested = next
   const name = store.getSnapshot().camLook
+  live = initialLive(name)
+  requested = next
   if (reset || name === 'custom') revise(name)
   if (!same) saveCameraSetting(FRAME_KEY, JSON.stringify(next))
 }
@@ -552,7 +579,7 @@ export function saveLook({ glitch, invert }: LookFx) {
   const { camOverlay, camLook } = store.getSnapshot()
   const { position = null, shape = null, treatment, window } = visibleLive()
   // Preserve the adaptive DJ pair across pad 5. Other switched looks need an editable v1 crop.
-  const look = djLook(camLook) && live.background ? (live.background === 'camera' ? 'DJ' : 'cutout') : camLook
+  const look = djLook(camLook) ? (person(camLook, requested, live) === 'full' ? 'DJ' : 'cutout') : camLook
   const custom = !window && (live.unframed || (live.background && !djLook(camLook)))
   const frame = custom ? layout(camLook, requested, live, stage.width / stage.height) : requested
   const raw = JSON.stringify({
@@ -577,7 +604,8 @@ export function recallLook() {
   requested = s.frame
   live = {
     position: s.position ?? undefined, shape: s.shape ?? undefined, treatment: s.treatment,
-    window: window ? { ...window, background: window.background === 'image' ? imageBackground : window.background } : undefined,
+    window: window ? { ...window, background: window.background === 'image' ? imageBackground : window.background }
+      : s.shape ? undefined : initialLive(camLook).window,
   }
   revise(camLook)
   masks.restore(mask)
