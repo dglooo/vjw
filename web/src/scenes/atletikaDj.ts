@@ -174,7 +174,7 @@ export const atletikaDj: NativeDef = {
         }
         const bolts = v.volt && v.tesla
           ? (strike ??= teslaStorm(!!size))({ dt: f.dt, pace: +v.speed, bpm: f.sync.bpm, kick: +v.kick, snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
-            { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, () => !!f.flashBudget?.admit())
+            { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, f.flashBudget)
           : undefined
         const before = glState(gl, state)
         try {

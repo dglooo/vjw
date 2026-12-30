@@ -14,7 +14,7 @@ function play(frames: number, at: (n: number) => Partial<Beat>, { from = Infinit
   let reveal = 0
   return Array.from({ length: frames }, (_, n) => {
     reveal = Math.min(1, Math.max(0, reveal + (n > from && n <= to ? DT / .25 : -DT / .9)))
-    const s = storm({ ...quiet, drop: +(n >= from && n < from + 6), reveal, ...at(n) }, poster(reveal, who), admit)
+    const s = storm({ ...quiet, drop: +(n >= from && n < from + 6), reveal, ...at(n) }, poster(reveal, who), { time: n * DT, admit })
     const burn = (i: number) => s.arc[slot(i)] * (1 - s.run[slot(i) + 2])
     const small = s.arc.filter((x, k) => k % 4 === 0 && (k / 4 | 0) % SLOTS > 1 && x > 0).length
     return { bolts: Array.from({ length: BOLTS }, (_, i) => burn(i)), fronts: Array.from({ length: BOLTS }, (_, i) => s.arc[slot(i) + 1]), small, great: s.great, light: s.light, wrote: s.wrote.length, touch: [...s.touch], lamps: s.lamps.slice(), pull: s.pull.slice(), data: s.trees.map(t => t.data), charge: s.charge }
@@ -43,7 +43,7 @@ describe('the current of DJ Тесла 2', () => {
     const p = poster(0, person.map(r => r && (r[0] > .3 ? [r[0], -.22, .22] : r))), on = face(p), top = sheet(p, 0, 224)[1], storm = teslaStorm(), at: [number, number, number][] = []
     expect([[0, .7, 0], [0, .3, 0], [.25, .7, 0], [0, .97, 0]].map(q => on(q as [number, number, number]))).toEqual([true, false, false, false])
     for (let n = 0; n < 1200; n++) {
-      const s = storm({ ...quiet, bass: .5, kick: +(n % 21 < 3), snare: +(n % 34 < 3), hats: +(n % 9 < 3) }, p, () => true)
+      const s = storm({ ...quiet, bass: .5, kick: +(n % 21 < 3), snare: +(n % 34 < 3), hats: +(n % 9 < 3) }, p, undefined)
       for (const [tree, start, count] of s.wrote) for (let i = start; i < start + count; i++) at.push([...s.trees[tree].data.subarray(i * STRIDE, i * STRIDE + 3)] as [number, number, number])
     }
     const front = at.filter(q => q[1] < top)
@@ -102,7 +102,7 @@ describe('the current of DJ Тесла 2', () => {
   })
 
   test('he walks out while it burns: the next stroke finds a letter', () => {
-    const storm = teslaStorm(), all = Array.from({ length: 40 }, (_, n) => { const s = storm({ ...quiet, drop: +(n < 6), reveal: Math.min(1, n * DT / .25) }, poster(1, n < 8 ? person : null), () => true); return { wrote: s.wrote.length, touch: s.touch[2] } })
+    const storm = teslaStorm(), all = Array.from({ length: 40 }, (_, n) => { const s = storm({ ...quiet, drop: +(n < 6), reveal: Math.min(1, n * DT / .25) }, poster(1, n < 8 ? person : null), undefined); return { wrote: s.wrote.length, touch: s.touch[2] } })
     expect(all[7].touch).toBeGreaterThan(.3)
     expect(all.slice(8).every(f => f.touch === 0 && Number.isFinite(f.wrote))).toBe(true)
     expect(all.slice(8, 16).some(f => f.wrote > 0)).toBe(true)

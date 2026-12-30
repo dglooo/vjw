@@ -1,5 +1,7 @@
 // АТЛЕТИКА ЗВУКА · how one strike burns: a dim leader that feels its way in steps, the return stroke, some more strokes through the
 // same channel at uneven times, and out. The channel flickers; the light it throws into the room rises once and only falls. Pure logic.
+import type { FrameInput } from '../../frame'
+
 const { exp, floor, max, min } = Math
 export const LEADER = .05 // s until the return stroke
 export const REFUSED = .2 // light of a strike that the flash budget refused: the channel burns, the room stays dark
@@ -13,6 +15,16 @@ export function strike(seed: number, force: number, lit: number): Strike {
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647, strokes = [t]
   for (let n = 1 + floor(force * (1.4 + 1.8 * rand())); n > 0; n--) strokes.push(t += .042 + .06 * rand() ** 1.4)
   return { age: 0, seed, force, strokes, lit }
+}
+/** Whether a strike may light the picture. `paid`: the drop input has paid for it. All others ask the shared flash budget, never more than twice a
+ *  second, and by its clock: the layer's own may run faster. */
+export function purse() {
+  let last = -9
+  return (budget: FrameInput['flashBudget'], paid = false) => {
+    const now = budget?.time ?? 0, yes = paid || now - last > .5 && !!budget?.admit()
+    if (yes) last = now
+    return yes
+  }
 }
 /** What burns now. `stroke`: -1 the leader, 0 the return stroke, 1… the others. */
 export function burning({ age, force, strokes, lit }: Strike) {

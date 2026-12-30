@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { burning, LEADER, strike } from './strike'
+import { burning, LEADER, purse, strike } from './strike'
 
 const film = (seed: number, force = 1) => { const s = strike(seed, force, 1); return Array.from({ length: 120 }, (_, i) => burning({ ...s, age: i / 120 })) }
 
@@ -24,4 +24,13 @@ test('the room sees one rise of light, however often the channel flickers', () =
     expect(up).toHaveLength(1)
     expect(channel.filter((x, i) => i && x > 1.15 * channel[i - 1]).length).toBeGreaterThan(1)
   }
+})
+
+test('the light: the drop has paid, and then never more than two in any second of the budget', () => {
+  const lit = purse(), given = [0], refused = purse()
+  expect(lit({ time: 0, admit: () => false }, true)).toBe(true)
+  for (let i = 1; i < 300; i++) if (lit({ time: i / 60, admit: () => true })) given.push(i / 60)
+  expect(given.length).toBeGreaterThan(8)
+  given.forEach((t, i) => { if (i > 1) expect(t - given[i - 2]).toBeGreaterThan(1) })
+  expect([refused({ time: 1, admit: () => false }), refused(undefined)]).toEqual([false, false])
 })

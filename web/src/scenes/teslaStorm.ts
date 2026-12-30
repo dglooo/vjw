@@ -2,7 +2,8 @@
 // metal. No clock of its own. The strikes are those of DJ Разряд (three/volt/tree.ts, strike.ts), laid flat. Pure logic, no GL.
 import { bridge, GLYPHS, HALF, spot, walk, type P2, type P3 } from '../three/volt/letters'
 import { silhouette, type Bits } from '../three/volt/silhouette'
-import { burning, OUT, REFUSED, strike } from '../three/volt/strike'
+import type { FrameInput } from '../frame'
+import { burning, OUT, purse, REFUSED, strike } from '../three/volt/strike'
 import { bolts, far, SLOTS } from '../three/volt/tree'
 import { djType } from './atletikaMotion'
 import { smooth } from './flight'
@@ -53,8 +54,8 @@ export function teslaStorm(tile = false) {
   const piece = tile ? .08 : .022
   let dice = 11, seeds = 1
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647, pick = <T>(all: readonly T[]) => all[floor(rand() * all.length)]
-  let last = 0, on = false, high = false, kicking = false, snaring = false, hissing = false, tense = false, gone = 9, since = 0, big = 9, fuse = 9, strain = 0, tries = 0, turn = 0, sides = 0, next = 0, sparks = 0, charge = 0, dark = 9, quiet = 9 // s since a strike lit the poster, and since the last one was sent
-  const all = Array.from({ length: BOLTS }, () => ({ ...OUT, laid: -1, way: [] as Anchor[], spine: [] as P3[] })) // `laid`: which stroke is drawn
+  let last = 0, on = false, high = false, kicking = false, snaring = false, hissing = false, tense = false, gone = 9, since = 0, big = 9, fuse = 9, strain = 0, tries = 0, turn = 0, sides = 0, next = 0, sparks = 0, charge = 0, quiet = 9 // s since the last strike was sent
+  const lit = purse(), all = Array.from({ length: BOLTS }, () => ({ ...OUT, laid: -1, way: [] as Anchor[], spine: [] as P3[] })) // `laid`: which stroke is drawn
   const arcs = Array.from({ length: ARCS }, () => ({ ends: [] as Anchor[], lines: null as P3[][] | null, age: 9, life: .01, force: 0, hue: 0, again: 0 }))
   let wrote: [tree: number, start: number, count: number][] = []
 
@@ -141,8 +142,7 @@ export function teslaStorm(tile = false) {
     return sheet(p, ...a)
   }
 
-  /** One frame. `admit` asks the shared flash budget, here never more than twice a second; the drop itself was paid for by its input. */
-  return (b: Beat, p: Poster, admit: () => boolean) => {
+  return (b: Beat, p: Poster, budget: FrameInput['flashBudget']) => {
     const { dt } = b, beats = dt * (b.bpm || 174) / 60, was = on, charged = tense, ground = sheet(p, 0, TALL)[1]
     wrote = []
     on = b.reveal > last + 1e-5 || on && b.reveal > .02 && b.reveal >= last - 1e-5
@@ -156,9 +156,7 @@ export function teslaStorm(tile = false) {
     gone = on || was ? 0 : gone + beats
     since += beats
     big += dt
-    dark += dt
     quiet += dt
-    const ask = () => { const yes = fuse < .3 || dark > .5 && admit(); if (yes) dark = 0; return yes }
     fuse = drop ? 0 : fuse + dt // the letters start to move one frame after the drop
     tense = !on && b.reveal <= 0 && gone > 2 && b.build > (tense ? .06 : .25)
     strain = tense && charged ? strain + beats : 0
@@ -169,13 +167,13 @@ export function teslaStorm(tile = false) {
     // The cascade: from every side, right across the picture. On the drop, and later on the first kick of every phrase.
     const great = on && (!was || drop || since >= PHRASE - .5 && kick)
     if (great) {
-      const paid = ask()
+      const paid = lit(budget, fuse < .3)
       since = big = 0
       for (let i = 0; i < BOLTS; i++) fire(i, p, FORCE[i], paid && CASCADE[i] < .2, CASCADE[i])
     } else if (on && (kick && quiet > .3 || snare && quiet > .45)) {
       // Every kick is a strike into him, a full one once a bar. A snare strikes when it has been dark for a moment, him or a letter.
       const full = kick && big > 1.3
-      fire(kick ? turn++ % 2 : [2, 0, 5, 1, 4, 0, 3, 1][turn++ % 8], p, full ? .92 : .6, ask())
+      fire(kick ? turn++ % 2 : [2, 0, 5, 1, 4, 0, 3, 1][turn++ % 8], p, full ? .92 : .6, lit(budget))
       if (full) { big = 0; fire([4, 2, 5, 2][turn % 4], p, .5, false, .06) } // and a thin one into a letter
     } else if (kick && !on && !tense) {
       const [i, a] = away(p, () => { const i = [1, 5, 7, 2, 6, 0, 4, 3][turn++ % 8]; return [i, crown(i, turn % 2 ? .05 : .95)] as const }, q => where(q[1], p))
