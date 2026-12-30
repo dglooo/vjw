@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import smcSetText from '../../../docs/SMC-PAD-64.json?raw'
-import { director, maskTransition, midiPadMode, program, safeStart, studioPadKey } from '../app'
+import { director, lookAllowed, lookStatus, maskTransition, midiPadMode, program, safeStart, stopLive, studioPadKey } from '../app'
 import { player } from '../audio/input'
 import { tiles } from '../editor/tiles'
 import { catalog } from '../fx/catalog'
 import { live, panel } from '../gl/live'
-import { strobe } from '../gl/post'
+import { liveFx, strobe } from '../gl/post'
 import { library } from '../library'
 import { createMidi, isTurn, KEYS, midiFileAction, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
 import { importSets } from '../setlist'
@@ -27,7 +27,7 @@ const midi = createMidi(
   { load: library.midi, save: library.setMidi, ready: library.ready },
   {
     padMode: midiPadMode,
-    stopStrobe: strobe.stop,
+    stopStrobe: stopLive,
     take: program.takePosition,
     scene: () => store.getSnapshot().edited,
     layers: stage,
@@ -47,6 +47,7 @@ const midi = createMidi(
   localStorage,
 )
 library.onMidiLoad(midi.load) // the dev mirror's mappings come back after a browser data wipe (library.load)
+midi.onChange(() => document.documentElement.classList.toggle('midi-learn', midi.get().learn))
 const requestMidi = () => navigator.requestMIDIAccess()
 const ordinaryMidi = { name: 'midi', sysex: false } as const
 void midi.start(requestMidi, { safeStart, permission: async () => (await navigator.permissions.query(ordinaryMidi)).state })
@@ -163,11 +164,10 @@ function Mappings({ s, ready }: { s: MidiState; ready: boolean }) {
  *  the pad actions, and the mappings (delete, clear all). Its button names the armed target, so the menu can close
  *  while a slider in E or L is learnt (a click there closes it). */
 export function Midi({ studio }: { studio: boolean }) {
-  useEffect(() => { if (studio) midi.setLearn(false) }, [studio])
+  useEffect(() => { if (studio && midi.get().learn) midi.setLearn(false) }, [studio])
   const s = useSyncExternalStore(midi.onChange, midi.get)
   const status = useSyncExternalStore(library.onChange, library.status)
   const ready = status === 'ready'
-  useEffect(() => void document.documentElement.classList.toggle('midi-learn', s.learn), [s.learn])
   const label = !s.on ? 'MIDI' : s.learn ? (s.armed ? `MIDI: ${targetText(s.armed)}…` : 'Настройка MIDI') : `MIDI · ${s.inputs.join(', ') || 'нет устройства'}`
   return (
     <Pop
@@ -238,11 +238,31 @@ export function Banks({ compact = false }: { compact?: boolean }) {
   </>
 }
 
+export function LookControls({ studio = false }: { studio?: boolean }) {
+  const glitch = useSyncExternalStore(store.subscribe, () => liveFx.glitch)
+  const invert = useSyncExternalStore(store.subscribe, () => liveFx.invert)
+  const enabled = useSyncExternalStore(store.subscribe, lookAllowed)
+  const key = studio ? studioPadKey : press
+  return <div className="line st-flex st-look" role="group" aria-label="Эффекты и снимок">
+    <div className="line st-flex">
+      <button disabled={!enabled} aria-pressed={glitch} title="Glitch · сдвиг полос" onClick={() => key('MidiGlitch')}>Глитч</button>
+      <button disabled={!enabled} aria-pressed={invert} title="Invert · негатив" onClick={() => key('MidiInvert')}>Инверсия</button>
+      <button disabled={!glitch && !invert} aria-label="Выключить оба эффекта" onClick={() => liveFx.set({ glitch: false, invert: false })}>Стоп</button>
+    </div>
+    <div className="line st-flex">
+      <span>Снимок</span>
+      <button disabled={!enabled} aria-label="Сохранить снимок" onClick={() => key('MidiLookSave')}>Сохранить</button>
+      <button disabled={!enabled} aria-label="Вернуть снимок" onClick={() => key('MidiLookRecall')}>Вернуть</button>
+    </div>
+  </div>
+}
+
 export function Pads() {
   const s = useSyncExternalStore(midi.onChange, midi.get)
   const flashing = useSyncExternalStore(store.subscribe, () => strobe.active)
   const transition = useSyncExternalStore(store.subscribe, maskTransition)
-  useLayoutEffect(() => () => midi.setLearn(false), [])
+  const feedback = useSyncExternalStore(store.subscribe, lookStatus)
+  useLayoutEffect(() => () => { if (midi.get().learn) midi.setLearn(false) }, [])
   const running = program.running()
   const current = director.cue()
   const status = director.cueStatus()
@@ -255,7 +275,8 @@ export function Pads() {
     </div>
     <div className="st-pad-info">
       {flashing && <button className="st-stop" onClick={strobe.stop}>Выключить стробоскоп</button>}
-      <div role="status">Смена маски · {transition}</div>
+      <LookControls studio />
+      <div role="status">{feedback || 'Смена маски · ' + transition}</div>
       <Feedback s={s} />
       {!s.armed && !s.error && !s.conflict.length && <span>{s.learn ? 'Выберите пэд или банк. Запуск отключён до выхода из настройки.'
         : ready && s.smc ? profileText(s)

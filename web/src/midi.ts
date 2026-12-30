@@ -39,6 +39,8 @@ export const KEYS: Readonly<Record<string, string>> = {
   MidiMaskTurn: 'Фигура маски · влево назад, вправо вперёд',
   MidiMaskPrev: 'Предыдущая фигура маски', MidiMaskNext: 'Следующая фигура маски',
   MidiMaskTransition: 'Переход маски · сразу или через чёрный', MidiStrobe: 'Стробоскоп вкл./выкл.',
+  MidiGlitch: 'Glitch вкл./выкл.', MidiInvert: 'Invert вкл./выкл.',
+  MidiLookSave: 'Снимок · сохранить', MidiLookRecall: 'Снимок · вернуть',
   MidiPlay: 'Воспроизведение файла / пауза', MidiPause: 'Пауза без перемотки',
   MidiStop: 'Остановить файл и вернуть в начало', KeyR: 'Начать или остановить запись · R (К)',
   Digit1: 'kick reaction on/off', Digit2: 'bass reaction on/off', Digit3: 'snare reaction on/off', Digit4: 'lead (mids + highs) on/off',
@@ -48,6 +50,7 @@ export const KEYS: Readonly<Record<string, string>> = {
 const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiCamBackground', 'MidiMaskTurn', 'MidiMaskPrev', 'MidiMaskNext'])
 export const isTurn = (t: Target) => t.kind === 'key' && turnKeys.has(t.code)
 const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR',
+  'MidiGlitch', 'MidiInvert', 'MidiLookSave', 'MidiLookRecall',
   'MidiMaskTransition', 'MidiStrobe', 'MidiPause', 'MidiCamNext', 'MidiCamPosition', ...turnKeys])
 
 export async function midiFileAction(code: 'MidiPlay' | 'MidiPause' | 'MidiStop', source: 'file' | 'device' | undefined,

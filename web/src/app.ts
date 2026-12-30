@@ -20,7 +20,7 @@ import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { startAngles, takeNextAngle, takeStep } from './camera/angles'
 import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, tick as camTick } from './camera/camera'
-import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamBackground, cycleCamPosition, cycleCamTreatment, cycleStageFrame, setCamOverlay } from './camera/overlay'
+import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamBackground, cycleCamPosition, cycleCamTreatment, cycleStageFrame, recallLook, saveLook, setCamOverlay } from './camera/overlay'
 import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
@@ -33,7 +33,7 @@ import { catalog, transitions } from './fx/catalog'
 import { caps, renderer } from './gl/caps'
 import { gl, gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
 import { builds, cuePresetGuard, evict, flashOnsets, gpu, live, manualDrop, panel, prepare, warm } from './gl/live'
-import { admitOnset, admitTake, postFor, strobe } from './gl/post'
+import { admitOnset, admitTake, liveFx, postFor, strobe } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
 import { padMode } from './midi'
@@ -102,7 +102,7 @@ export function resumeAi() {
 let onStage: Shot | null = null // the director's shot as the last frame left it
 stage.addEventListener('webglcontextlost', () => {
   gpu.end()
-  strobe.stop()
+  stopLive()
   manualDrop.cancel()
   playback.clear()
   paused = true
@@ -169,7 +169,7 @@ export function programStatus() {
 
 let presetDue: Pick<Cue, 'scene' | 'preset'> | null = null // the cue a fade just began (or cutTo's pick), whose preset goes on once its scene is the edited one
 function clearSelection() {
-  strobe.stop()
+  stopLive()
   const s = store.getSnapshot()
   if (s.shader) setShader(false)
   if (s.panel) setPanel(false)
@@ -360,7 +360,7 @@ addEventListener('keydown', (e) => {
 // picker or text field keeps its own keys.
 let vHeld = false
 document.addEventListener('visibilitychange', manualDrop.discard)
-document.addEventListener('visibilitychange', strobe.stop)
+document.addEventListener('visibilitychange', stopLive)
 const studioPads = () => !!document.querySelector('.st-pads')
 function dropAllowed() {
   const { editor, shader, rehearsal } = store.getSnapshot()
@@ -374,9 +374,27 @@ export function midiPadMode() {
     !!document.querySelector(':modal, [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
   return padMode(s, tiles.inStudio(), studioPads(), blocked)
 }
-function strobeAllowed() {
-  return onStage && !gpu.ended() && document.hasFocus() && midiPadMode() && !cueDisabled() &&
-    quietFor < PAUSE && programAnalysis !== 'off' && playback.active?.fragment.portrait !== 'photo'
+export function lookAllowed() {
+  return !!onStage && !gpu.ended() && document.hasFocus() && !document.documentElement.classList.contains('midi-learn') &&
+    midiPadMode() && playback.active?.fragment.portrait !== 'photo' && playback.outgoing?.fragment.portrait !== 'photo'
+}
+const strobeAudio = () => !cueDisabled() && quietFor < PAUSE && programAnalysis !== 'off'
+let fxVisible = false // A release can still be fading after both buttons go dark.
+export function stopLive() {
+  strobe.stop()
+  liveFx.stop()
+  fxVisible = false
+}
+function guardLive() {
+  if ((strobe.active || liveFx.glitch || liveFx.invert || fxVisible) && !lookAllowed()) stopLive()
+}
+
+let feedback = '', feedbackTimer = 0
+export const lookStatus = () => feedback
+function reportLook(status: string) {
+  feedback = status
+  clearTimeout(feedbackTimer)
+  feedbackTimer = window.setTimeout(() => { feedback = '' }, 4000)
 }
 
 let lastFade = .6
@@ -391,8 +409,8 @@ export function setMaskTransition(seconds: number | 'reset' = lastFade) {
 export const maskTransition = () => masks.seconds ? `Через чёрный · ${masks.seconds.toLocaleString('ru')} с` : 'Сразу'
 
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
-addEventListener('blur', () => { vHeld = false; manualDrop.discard(); strobe.stop() })
-addEventListener('focusin', () => { if (strobe.active && !midiPadMode()) strobe.stop() })
+addEventListener('blur', () => { vHeld = false; manualDrop.discard(); stopLive() })
+addEventListener('focusin', guardLive)
 // Only the guarded live MIDI mappings can reach the show from Studio. Its keyboard stays local.
 export function studioPadKey(code: string) {
   if (tiles.inStudio() && studioPads()) hotkey(new KeyboardEvent('keydown', { code }))
@@ -488,7 +506,24 @@ function hotkey(e: KeyboardEvent) {
       if (!e.shiftKey && midiPadMode()) setMaskTransition(masks.seconds ? 0 : undefined)
       break
     case 'MidiStrobe':
-      if (!e.shiftKey && (strobe.active || strobeAllowed())) strobe.toggle()
+      if (!e.shiftKey && (strobe.active || (lookAllowed() && strobeAudio()))) strobe.toggle()
+      break
+    case 'MidiGlitch':
+    case 'MidiInvert':
+      if (!e.shiftKey && lookAllowed()) liveFx.toggle(e.code === 'MidiGlitch' ? 'glitch' : 'invert')
+      break
+    case 'MidiLookSave':
+      if (!e.shiftKey && lookAllowed()) reportLook(saveLook(liveFx))
+      break
+    case 'MidiLookRecall':
+      if (!e.shiftKey && lookAllowed()) {
+        const { status, fx, seconds } = recallLook()
+        if (fx) {
+          liveFx.set(fx)
+          setMaskTransition(seconds)
+        }
+        reportLook(status)
+      }
       break
     case 'MidiCamNext':
       if (!e.shiftKey && dropAllowed()) takeNextAngle()
@@ -855,7 +890,8 @@ function drain<T extends { t: number }>(q: T[]): T[] {
 }
 
 function frame(now: number) {
-  if (strobe.active && !strobeAllowed()) strobe.stop()
+  guardLive()
+  if (strobe.active && !strobeAudio()) strobe.stop()
   if (gpu.ended()) return
   requestAnimationFrame(frame)
   if (waitingForPick) return
@@ -1001,7 +1037,7 @@ function frame(now: number) {
   program.afterUpdate(currentCue)
   onStage = shot
   if (!shot) {
-    strobe.stop()
+    stopLive()
     if (store.getSnapshot().edited) clearSelection()
     playback.clear()
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -1071,6 +1107,7 @@ function frame(now: number) {
   const wallDt = f.dt // the stage mask follows the beat before heat speeds the layers
   if (!off) f.dt *= 1 + 0.5 * arrangeOut.heat // heat speeds the frame; fill and remap above used the unscaled dt (recomputed next frame)
   const photo = clip?.fragment.portrait === 'photo'
+  if (photo) liveFx.stop()
   dropAt = postEpoch(dropAt, f.time, drop.fired, photo || drop.clearFlash)
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
   // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact); a fade begun on the
@@ -1127,7 +1164,11 @@ function frame(now: number) {
   if (post !== REST) post.flash = Math.max(dropAt === refusedPost ? 0 : post.flash, pulse)
   if (manualDrop.pending && !dropAllowed()) manualDrop.discard()
   manualDrop.frame(id, f.time, st)
-  render(shot, fs, src, styled, post, clip, playback.outgoing) // sets fs.width/height to the internal size
+  const { glitch, invert } = liveFx
+  const fx = liveFx.frame(f.time, flashOnsets)
+  if (glitch !== liveFx.glitch || invert !== liveFx.invert) reportLook('Лимит вспышек. Эффект не включён.')
+  fxVisible = !!(fx.glitch || fx.invert)
+  render(shot, fs, src, styled, fxVisible ? { ...post, fx } : post, clip, playback.outgoing) // sets fs.width/height to the internal size
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {
     badgeAt = now

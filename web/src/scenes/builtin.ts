@@ -2639,6 +2639,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/floe', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:strain', name: 'НАТЯЖЕНИЕ', star: false,
+    layers: [{ gen: { ref: 'native/strain', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:wrongshade', name: 'ЧУЖАЯ ТЕНЬ', star: false,
     layers: [{ gen: { ref: 'native/wrongshade', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

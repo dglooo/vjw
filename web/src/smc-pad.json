@@ -466,5 +466,49 @@
       "hi": 1,
       "label": "Шлейфы · VS3"
     }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 46
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiGlitch"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 47
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiInvert"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 50
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiLookSave"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 51
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiLookRecall"
+    }
   }
 ]
