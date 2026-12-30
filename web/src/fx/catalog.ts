@@ -128,6 +128,7 @@ import { twice } from '../scenes/twice'
 import { underskin } from '../scenes/underskin'
 import { ash } from '../scenes/ash'
 import { rind } from '../scenes/rind'
+import { hair } from '../scenes/hair'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
@@ -255,6 +256,7 @@ catalog.set(twice.id, twice)
 catalog.set(underskin.id, underskin)
 catalog.set(ash.id, ash)
 catalog.set(rind.id, rind)
+catalog.set(hair.id, hair)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
