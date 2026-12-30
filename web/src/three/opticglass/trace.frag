@@ -1,17 +1,19 @@
 // СТЕКЛО · the picture: every pixel goes the way of the light, in at one face, out at another, mirrored where it cannot leave, until it reaches the wall.
 precision highp float;
 precision highp int;
-uniform sampler2D uWear;
 uniform vec2 uRes, uTan;
 uniform vec3 uEyeAt;
 uniform mat3 uLook;
 uniform int uWithin;        // the piece the camera is in, or -1
 uniform float uAlone;       // every body draws for itself: what has passed one does not meet the others
 uniform vec4 uGlass;        // how amber the glass is, how worn, how far the colours part, how bright the stripes are without glass
-uniform vec4 uEye;          // where the bodies stand in line: x, y; how far the stripes have closed into rings there, how much amber
+uniform vec4 uEye;          // where the bodies stand in line: how far the rings have crept into the pupil, height; how far the stripes have closed into rings there, how much amber
 uniform float uPour;        // how much amber lies in the balls
+uniform float uGlint;       // sparks of amber on the edges
+uniform vec4 uSwirl;        // the drawing of one body runs into its worked place from one side: rings, pull, from where, which body
 uniform vec2 uDust;         // how far it has drifted, how much it glints
 uniform vec4 uBubble[10];
+uniform vec4 uPrint[5];     // the drawing a broken eye carries with it: s = x r + y r^4 + z turns + w log r; none if x and w are 0
 uniform float uRush[MOST];  // how many pairs of stripes a second run through a body that is on its way: a long exposure smears them
 layout(location=0) out vec4 outColor;
 const int EVENTS = 10;
@@ -27,6 +29,7 @@ bool shaded(vec3 p) {
     }
     return false;
 }
+const vec3 HOT = vec3(1.,.34,.06);
 float polish(float y) { return .26+.74*pow(1.-abs(y),4.); }
 vec4 worn(vec3 p, vec3 n, float lod) {
     vec3 a = abs(n);
@@ -52,8 +55,10 @@ void main() {
     int in_ = uWithin, last = -1, faced = 0;
     float mine = -1., rush = 0.;
     bool torn = false; // it has left a splinter: splinters do not look through each other
-    bool wet = false;
-    vec2 gone = vec2(0.);
+    bool wet = false, filled = false;
+    vec3 swirl = vec3(0.);     // where on the worked place the ray went in
+    vec4 told = vec4(0.);      // the drawing that this ray has met: where on the eye, how fast it flies, how wide the eye is
+    vec4 tale = vec4(0.);
     if (in_ >= 0) dim = 1.;
     for (int e = 0; e < EVENTS; e++) {
         if (in_ < 0) {
@@ -104,9 +109,16 @@ void main() {
             float lamp = pow(max(dot(back_,normalize(vec3(-5.5,6.,8.)-p)),0.),7.), hurt = uGlass.y*(w.r*.9+w.g*.8+.07*smoothstep(.45,.9,w.b)), rough = rim*(.35+.65*w.a)*(own ? .6 : 1.);
             float matt = float(uForm[who].x == 3. && face == 20); // the rim of a lens is ground, not polished
             vec2 over;
-            vec3 seen_ = room(p,back_,over);
+            float side_;
+            vec3 seen_ = room(p,back_,over,side_);
             if (over.x < 1e4) seen_ += CREAM*.42*lit(over)*uGlass.w*(back_.y < 0. ? polish(back_.y) : 1.);
             sum += pass*(fr*seen_+CREAM*((hurt*.7+rough*.35)*(.3+2.4*lamp)+hurt*.12+matt*(.3+.9*w.b+.8*w.r)*(.13+1.3*pow(max(dot(g,vec3(-.42,.72,.55)),0.),2.))));
+            float spark = smoothstep(.42,.8,w.b)*(1.-smoothstep(.005,.016,gap));
+            if (uSeam[who] > 0.) { // a fresh break is bright, white where it is hottest
+                float heat = own ? (.06*rim+(1.-smoothstep(.007,.02,gap))*(.25+1.1*smoothstep(.35,.8,w.b)))/(1.+.4*uRush[who]) : (rim*(.08+.4*w.b)+.07+.2*w.r)/(1.+uRush[who]);
+                sum += pass*(HOT*heat+CREAM*.7*heat*heat);
+            }
+            sum += pass*HOT*uGlint*(1.4*spark+(uForm[who].x == 1. ? .8*smoothstep(.5,.85,w.b)*pow(1.-c,6.) : 0.));
             pass *= (1.-fr)*(1.-min(.75,.45*hurt+.25*rough+.5*matt*(.6+.5*w.b)));
             before = d;
             d = refract(d,g,1./DENSE);
@@ -117,7 +129,11 @@ void main() {
             rush += uRush[who];
             faced++;
             if (uAlone > .5) mine = floor(uWork[who].w/32.);
-            if (faced == 1) { dim = 1.; soft = wet ? .2 : .035; }
+            if (faced == 1) {
+                dim = 1.;
+                soft = wet ? .2 : .035;
+                if (int(uSwirl.w) == int(uWork[who].w/32.)) swirl = vec3(q.xy-uMark[who].xy,uMark[who].w);
+            }
         } else {
             vec4 turn = uTurn[in_];
             vec3 q = unspin(turn,o-uBall[in_].xyz)+uHeart[in_].xyz, l = unspin(turn,d);
@@ -136,11 +152,12 @@ void main() {
             far += near;
             pass *= exp(-near*uGlass.x*vec3(.035,.125,.24));
             // amber that has gathered at the bottom of the round ones
-            if (uForm[in_].x == 1.) {
+            if (uForm[in_].x == 1. && !filled) {
+                filled = true;
                 vec3 m = o+d*near*.5-uBall[in_].xyz;
-                float a = 1.6*near/uForm[in_].y*uPour*smoothstep(.2,-.5,m.y/uForm[in_].y)*(.2+2.6*pow(textureLod(uWear,vec2(m.x*.35-m.y*.6,m.y*.22+m.z*.2),2.).b,2.5));
-                sum += pass*a/(1.+.7*a)*vec3(.75,.27,.045);
-                pass *= exp(-a*vec3(.45,1.3,2.4));
+                float low = smoothstep(.3,-.55,m.y/uForm[in_].y), a = near/uForm[in_].y*uPour*low, vein = pow(textureLod(uWear,vec2(m.x*.35-m.y*.6,m.y*.22+m.z*.2),2.).b,3.);
+                sum += pass*a*(.08+min(3.6*vein,.6))*HOT;
+                pass *= exp(-a*vec3(.8,1.7,3.2));
             }
             if (b >= 0) {
                 o += d*near;
@@ -163,6 +180,13 @@ void main() {
             vec3 n = flank(in_,f.y,q), m;
             float gap = brink(in_,f.y,q,m);
             bool own = native_(in_,f.y);
+            int kind = int(uWork[in_].w/32.);
+            if (own && kind < 5 && uPrint[kind].x+abs(uPrint[kind].w) > 0.) { // the eye has gone to pieces, every piece keeps its part of the drawing
+                tale = uPrint[kind];
+                told = vec4(q.xy,uRush[in_],uForm[in_].y);
+                pass *= .62+.55*max(dot(spin(turn,vec3(0.,0.,1.)),vec3(-.36,.4,.84)),0.);
+                break;
+            }
             float bevel = own ? .02 : .009, rim = 1.-smoothstep(bevel*.6,bevel,gap);
             vec3 k = relief(in_,q,n,own);
             if (rim > 0.) k = normalize(mix(k,normalize(n+m),rim*.92));
@@ -191,19 +215,39 @@ void main() {
         }
     }
     pass.g = max(pass.g,.6*pass.r); // deep glass is amber, not red
+    // The drawing of the eye, on the far side of its glass: rings, or a funnel of arms. A long exposure smears it in flight.
+    vec2 on = told.xy+.03*vec2(sin(3.1*told.y+1.7*sin(2.3*told.x)),sin(2.7*told.x+1.9*sin(3.3*told.y)));
+    float r = length(on)+1e-4, deep = r/told.w, slope = tale.x+4.*tale.y*r*r*r+tale.w/r;
+    float ring = tale.x*r+tale.y*r*r*r*r+tale.z*atan(on.y,on.x+1e-6)/6.2832+tale.w*log(r)+uEye.x, turn_ = fract(ring);
+    float fine = max(min(length(vec2(dFdx(ring),dFdy(ring))),length(vec2(dFdx(turn_),dFdy(turn_)))),.001), race = told.z*length(vec2(slope,tale.z/6.2832/r));
+    if (tale.x+abs(tale.w) > 0.) {
+        vec3 b = bars(ring+vec3(-1.,0.,1.)*.006*slope,fine,.05), ghost = bars(vec3(ring*.86+.3),max(fine,.06),.16);
+        // Pairs of stripes a second: what flies too fast to be followed keeps a faint drawing, less than a tenth of the light, so that it cannot flicker.
+        b = mix(b,vec3(.56),.8*smoothstep(1.2,3.5,race));
+        vec3 tone = mix(CREAM,vec3(1.,.33,.05),max(exp(-pow((r-.5)/.34,2.)),.8*smoothstep(.62,1.,deep)));
+        outColor = vec4(sum+pass*((.015+b)*tone+.07*ghost*AMBER)*(1.12-.75*smoothstep(.55,1.02,deep))*uPour*1.6+motes(at,pixel),first);
+        return;
+    }
     // Where it ends. The colours part by the last bend of the ray.
     vec3 bend = (d-before)*uGlass.z, s = vec3(0.), end = in_ >= 0 ? AMBER*.02 : vec3(0.);
     vec2 wall = vec2(1e5);
-    if (in_ < 0) end = room(o,d,wall);
+    float side = 1e5;
+    if (in_ < 0) end = room(o,d,wall,side);
     bool seen = wall.x < 1e4;
     float unfolded = o.y+d.y*(uWall.z-o.z)/min(d.z,-.003);
     if (seen) for (int k = 0; k < 3; k++) {
         vec3 dk = d+bend*float(k-1);
         float x = o.x+dk.x*(uWall.z-o.z)/min(dk.z,-.003);
-        if (uEye.z > 0. && faced > 0) x = length(vec2(x-uEye.x,uEye.z*(unfolded-uEye.y)));
+        if (uEye.z > 0. && faced > 0) x = length(vec2(x,uEye.z*(unfolded-uEye.y)))+uEye.x*uWall.y;
         s[k] = x/uWall.y+uWall.x;
     }
+    if (swirl.z > 0.) {
+        float r_ = length(swirl.xy)/swirl.z+.004, k_ = max(0.,1.-r_);
+        s += k_*k_*(3.-2.*k_)*(uSwirl.x*log(r_)+uSwirl.y*cos(atan(swirl.y,swirl.x)-uSwirl.z));
+    }
+    if (side < 1e4) s = vec3(side/uWall.y);
     float width = max(max(length(vec2(dFdx(s.y),dFdy(s.y))),.6*abs(s.x-s.z)),.06*rush);
-    if (seen) end += CREAM*(.01+bars(s,width,soft))*lit(wall)*dim*(unfolded < 0. ? (wet ? 0. : mix(polish(d.y),1.,uEye.z*.7)) : 1.)*mix(vec3(1.),vec3(1.2,.6,.2),faced > 0 ? uEye.w*exp(-pow((length(vec2(wall.x-uEye.x,unfolded-uEye.y))-2.4)/1.5,2.)) : 0.);
+    if (side < 1e4 && faced > 0) end += mix(CREAM,AMBER,.45)*bars(s,width,.08)*.55;
+    if (seen) end += CREAM*(.01+bars(s,width,soft))*lit(wall)*dim*(unfolded < 0. ? (wet ? 0. : mix(faced > 0 ? .35+.65*polish(d.y) : polish(d.y),1.,uEye.z*.7)) : 1.)*mix(vec3(1.),vec3(1.2,.6,.2),faced > 0 ? uEye.w*exp(-pow((length(vec2(wall.x,unfolded-uEye.y))-2.4)/1.5,2.)) : 0.);
     outColor = vec4(sum+pass*end+(uWithin < 0 ? motes(at,pixel) : vec3(0.)),first == 0. ? 30. : first);
 }

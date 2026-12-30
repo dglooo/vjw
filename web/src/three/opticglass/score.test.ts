@@ -3,7 +3,7 @@ import type { ManualDrop } from '../../frame'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { CUTS, holds, MOST, pieces, within, type P3 } from './bodies'
 import { score, type Take } from './score'
-import { place, shoot, type Setup } from './shots'
+import { place, shoot } from './shots'
 
 const BPM = 120, HZ = 60
 
@@ -81,38 +81,39 @@ test('a build that breaks off for a bar and a half keeps its line. Without a dro
   expect([t.setup === 'press', held > 2 * HZ]).toEqual([false, true])
 })
 
-test('D: the front of the line is in splinters in the first frame, every weight of the first phrase breaks another body, then every kick breaks more', () => {
-  const frame = film(), seen: string[] = []
+test('D: the eye is in splinters in the first frame, every weight of the first phrase breaks another one, sharp in its first frame, then every kick breaks more', () => {
+  const frame = film(), seen: string[] = [], burst = [0]
   for (let i = 0; i < 3 * HZ; i++) frame()
   let t = frame(0, 'start')
   if (!t.on) t = frame()
   expect([t.on, t.burst, t.setup, broken(t), t.away[0] > 0, smeared(t)]).toEqual([true, true, 'burst', [0], true, 0])
-  let was = t, last = t
+  let was = t
   for (let i = 0; i < 22 * HZ; i++) {
     t = frame()
     if (seen[seen.length - 1] !== t.setup) seen.push(t.setup)
     if (t.seed === was.seed) {
-      t.place.bodies.forEach((_, k) => expect(t.away[k]).toBeGreaterThanOrEqual(was.away[k]))
-      if (t.setup === 'burst') expect(broken(t).length).toBe(broken(was).length + t.broke - was.broke)
+      t.place.bodies.forEach((_, k) => { if (t.open[k] >= was.open[k]) expect(t.away[k]).toBeGreaterThanOrEqual(was.away[k]) }) // a splinter never turns back
+      if (t.setup === 'burst' && t.broke > was.broke) {
+        burst.push(...broken(t).filter(k => !broken(was).includes(k)))
+        expect(smeared(t)).toBe(0)
+      }
     }
     expect(t.count).toBeLessThanOrEqual(MOST)
-    if (t.setup === 'burst') last = t
     was = t
   }
-  expect(broken(last)).toEqual([0, 1, 2, 3])
+  expect(burst).toEqual([0, 1, 2, 3])
   expect(seen).toEqual(['burst', 'hero', 'inside', 'window', 'giant', 'floor'])
 })
 
-test('a drop breaks the line where it stands, and the lens does not turn away', () => {
+test('a drop breaks the eye that the build has left: in the same place, never smaller, and the lens does not turn away', () => {
   const frame = film()
   for (let i = 0; i < 2 * HZ; i++) frame()
   let was = frame(.2), t: Take
   for (let i = 0; i < 12 * HZ; i++) was = frame(.2 + .06 * i / HZ)
   t = frame(1, 'start')
   if (!t.on) t = frame()
-  expect([was.setup, t.setup, t.seed, t.ringed > .95]).toEqual(['press', 'burst', was.seed, true])
-  expect(aside(t).slice(1).every((x, k) => Math.abs(x - aside(was)[k + 1]) < .05)).toBe(true)
-  const a = shoot('press', was.u, was.orbit, was.limit), b = shoot('burst', 0, t.orbit, t.limit)
+  const a = shoot('press', was.u, was.orbit, was.limit), b = shoot('burst', 0, t.orbit, t.limit), wide = (x: Take, z: number) => x.place.bodies[0].form[1] / (z - x.place.bodies[0].at[2])
+  expect([was.setup, t.setup, was.ringed > .95, wide(t, b.eye[2]) > .97 * wide(was, a.eye[2]), Math.max(...aside(t)) < .5]).toEqual(['press', 'burst', true, true, true])
   expect([a.at, Math.hypot(...a.eye.map((x, j) => x - b.eye[j])) < .25]).toEqual([b.at, true])
 })
 
@@ -129,15 +130,15 @@ test('a drop after a build of one second starts from the full line, and sharp', 
 test('on release nothing is cut: every splinter runs home, the cracks close, the lens goes back. A build waits for that', () => {
   const frame = film(), let_go = () => {
     frame(0, 'start')
-    for (let i = 0; i < 2 * HZ; i++) frame()
+    for (let i = 0; i < 2.4 * HZ; i++) frame()
     let t = frame(0, 'release')
     for (let i = 0; i < 2 * HZ && t.on; i++) t = frame()
     return t
   }
   for (let i = 0; i < 2 * HZ; i++) frame()
   let t = let_go(), was = t
-  expect([t.healing, t.setup, broken(t).length > 0]).toEqual([true, 'burst', true])
-  const far = (x: Take) => { const home = film_home(x.setup); return Math.max(...x.row.map((q, i) => Math.hypot(...[0, 1, 2].map(j => x.ball[4 * i + j] - home(q.body, q.pivot)[j])))) }
+  expect([t.healing, t.setup, broken(t)]).toEqual([true, 'burst', [1, 2]]) // the splinters of the blow before are still in the picture
+  const far = (x: Take) => Math.max(...x.row.map((_, i) => off(x, i)))
   const before = far(t)
   while (t.healing) {
     was = t
@@ -146,7 +147,7 @@ test('on release nothing is cut: every splinter runs home, the cracks close, the
     if (!t.healing) break
     t.open.forEach((x, k) => expect(x).toBeLessThanOrEqual(was.open[k]))
     // No crack closes over a splinter that is still on its way.
-    t.row.forEach((q, i) => { if (Math.hypot(...q.pivot) > t.open[q.body] + .35) expect(Math.hypot(...[0, 1, 2].map(j => t.ball[4 * i + j] - film_home(t.setup)(q.body, q.pivot)[j]))).toBeLessThan(.12) })
+    t.row.forEach((q, i) => { if (Math.hypot(...q.pivot) > t.open[q.body] + .35) expect(off(t, i)).toBeLessThan(.12) })
   }
   expect([before > .5, far(was) < .05, Math.max(...was.open) < .3]).toEqual([true, true, true])
   for (let i = 0; i < 3 * HZ; i++) frame()
@@ -155,13 +156,30 @@ test('on release nothing is cut: every splinter runs home, the cracks close, the
   for (let i = 0; i < 2 * HZ; i++) t = frame(.6 + .2 * i / HZ)
   expect([t.tense, t.setup]).toEqual([true, 'press'])
 })
-/** Where a piece belongs: the bodies of the line stand unturned. */
-const film_home = (setup: Setup) => (k: number, pivot: P3) => place(setup).bodies[k].at.map((x, j) => x + pivot[j])
+test('the kicks after a release rock the healed eye, they do not break it', () => {
+  const frame = film()
+  for (let i = 0; i < 2 * HZ; i++) frame()
+  frame(0, 'start')
+  for (let i = 0; i < 2.9 * HZ; i++) frame() // just before a weight: the next cut comes too early for the healing, so the eye stands for a phrase
+  let t = frame(0, 'release')
+  while (t.on || t.healing) t = frame()
+  const { broke, struck } = t
+  let last = t
+  for (; t.setup === 'burst'; t = frame()) last = t
+  expect([last.broke - broke, last.struck - struck > 1]).toEqual([0, true])
+})
+/** How far a piece is from where it belongs. The eyes of the first phrase stand one behind the other: there the first piece tells how far back. */
+function off(t: Take, i: number) {
+  const gap = (i: number) => [0, 1, 2].map(j => t.ball[4 * i + j] - t.place.bodies[t.row[i].body].at[j] - t.row[i].pivot[j]), d = gap(i)
+  if (t.setup === 'burst') d[2] -= gap(t.row.findIndex(q => q.body === t.row[i].body))[2]
+  return Math.hypot(...d)
+}
 
 test('every body is cut without gaps and overlaps, and every place fits the arrays of the tracer', () => {
   for (const setup of ['burst', 'hero', 'inside', 'window', 'giant', 'floor', 'wait', 'rings', 'deep', 'press'] as const) {
     const { bodies, pull } = place(setup), cut = pieces(bodies), whole = pieces(bodies, true), s = shoot(setup, .4, .5)
-    expect([cut.length <= MOST, whole.length, pull.every(k => bodies[k] && !bodies[k].still)]).toEqual([true, bodies.length, true])
+    const parts = bodies.map((_, k) => cut.filter(q => q.body === k).length), most = setup === 'burst' ? Math.max(...parts.map((n, k) => n + parts[(k + 1) % 5])) + 3 : cut.length // two eyes are in splinters at a time
+    expect([most <= MOST, whole.length, pull.every(k => bodies[k] && !bodies[k].still)]).toEqual([true, bodies.length, true])
     expect([...s.eye, ...s.at, s.fov, ...cut.flatMap(q => [...q.pivot, q.r, ...q.cuts.flat()])].every(Number.isFinite)).toBe(true)
     expect(Math.max(...cut.map(q => q.cuts.length))).toBeLessThanOrEqual(CUTS)
     bodies.forEach((b, k) => {

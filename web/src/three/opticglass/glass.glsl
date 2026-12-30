@@ -13,7 +13,7 @@ uniform vec4 uCut[MOST*CUTS]; // normal and distance of a plane
 const float DENSE = 1.52;     // how much it bends the light
 
 bool native_(int i, int face) { return face >= 20 || face < int(mod(uWork[i].w,32.)); }
-/** A crack that has not come this far, or has closed again: nothing is there. */
+/** A crack that has not come this far, or has closed again: nothing is there. Below zero it is a hairline: seen on the faces, no wall inside. */
 bool shut(int i, int face, vec3 p) { return !native_(i,face) && distance(p,uMark[i].xyz) > uSeam[i]; }
 vec3 spin(vec4 q, vec3 v) { return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 vec3 unspin(vec4 q, vec3 v) { return v+2.*cross(q.xyz,cross(q.xyz,v)-q.w*v); }
@@ -61,7 +61,7 @@ float brink(int i, int face, vec3 p, out vec3 m) {
     float gap = 9.;
     m = vec3(0.);
     int n = int(uHeart[i].w);
-    for (int j = 0; j < n; j++) if (j != face && !shut(i,j,p)) { // a closed crack has no edge
+    for (int j = 0; j < n; j++) if (j != face && (native_(i,j) || distance(p,uMark[i].xyz) <= abs(uSeam[i]))) { // a closed crack has no edge
         vec4 c = uCut[i*CUTS+j];
         float g = c.w-dot(c.xyz,p);
         if (g < gap) { gap = g; m = c.xyz; }

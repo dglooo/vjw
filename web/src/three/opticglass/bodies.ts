@@ -11,6 +11,8 @@ export interface Body {
   mark?: readonly [number, number, number, number] // the worked place and how wide it is; the cracks run from here
   work?: readonly [cone: number, rings: number, waves: number]
   cracks?: readonly P3[] // seeds of the pieces
+  hair?: boolean // its cracks stay hairlines
+  swirl?: readonly [rings: number, pull: number, from: number] // the drawing runs into the worked place from one side; one body of a place
   still?: boolean // a plinth: no blow moves it
   unseen?: boolean // out of the picture, only its light on the floor is there; these stand last in a place
   crawl?: number // it turns slowly about its own axis, and its light with it, 1/s
@@ -18,6 +20,7 @@ export interface Body {
   from?: P3 // where it stands before a build brings it into line
   lunge?: number // how much its pieces fly at the lens
   swing?: P3 // how a blow turns it: yaw, pitch, spin
+  print?: readonly [rings: number, dense: number, arms: number, funnel: number] // the drawing it carries, whole or in pieces
   size?: P3 // half its size, for the cutting; measured if not given
 }
 export interface Piece { body: number; pivot: P3; r: number; own: number; cuts: readonly Plane[] }

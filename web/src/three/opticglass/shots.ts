@@ -1,5 +1,4 @@
 // СТЕКЛО · places: which bodies stand there, how the light falls, where the lens is. Pure logic, no GL.
-import { smooth } from '../../scenes/flight'
 import { block, caps, hash, pyramid, type Body, type P3 } from './bodies'
 export { tall } from '../strain/shots'
 export type Setup = 'burst' | 'hero' | 'inside' | 'window' | 'giant' | 'floor' | 'wait' | 'rings' | 'deep' | 'press'
@@ -27,10 +26,10 @@ const splinter = (at: P3, size: number, turn: P3, long = 1.7): Body => ({ form: 
 /** The picture. */
 const great: readonly Body[] = [
   { form: [1, 1.7, 0, 0], at: [-2.53, 4.09, -.8], turn: [.2, .1, .5], mark: [.35, -.75, 1.45, 1.9], work: [.3, .12, .3], swing: [.8, .3, .9] },
-  { form: [0, 0, 0, 0], own: pyramid(1.45, .75, 3.4, -1.05), at: [.13, 1.85, -.3], turn: [.5, 0, 0], mark: [.45, .3, .42, 1.9], work: [.42, 0, .05], size: [1.45, 2.4, .75], swing: [1, 0, 0], cracks: star(.45, .3, [5, .5, .35]) },
+  { form: [0, 0, 0, 0], own: pyramid(1.45, .75, 3.4, -1.05), at: [.13, 1.85, -.3], turn: [.5, 0, 0], mark: [.45, .3, .42, 1.9], work: [.42, 0, .05], size: [1.45, 2.4, .75], swing: [1, 0, 0], hair: true, cracks: star(.45, .3, [5, .5, .35]) },
   { form: [3, 1.3, 7, .36], at: [-2.04, .98, 1.8], turn: [-.64, .42, 0], mark: [.3, -.3, .36, 1.25], work: [0, .16, .02], swing: [.8, .15, .5], cracks: star(.3, -.3, [5, .5, .8]) },
   { form: [2, 1.23, 0, 0], own: caps(1), at: [3.36, 3.19, -.6], turn: [0, .05, -.05], mark: [-.2, -.3, 1.2, 1.3], work: [.5, 0, .1], swing: [1.2, 0, .1] },
-  { form: [1, .91, 0, 0], at: [.92, .43, 3.55], mark: [-.05, .1, .9, 1.1], work: [.8, 0, .25], swing: [.7, .35, .5] },
+  { form: [1, .91, 0, 0], at: [.92, .43, 3.55], mark: [.22, .02, .87, 1.5], work: [0, 0, .2], swirl: [1.7, 2.6, -.5], swing: [.7, .35, .5] },
   { form: [0, 0, 0, 0], own: block(.42, 1.17, .42), at: [-2.53, 1.18, -.8], turn: [.2, 0, 0], still: true },
   { form: [0, 0, 0, 0], own: block(1.05, .38, .7), at: [.13, .39, -.3], turn: [.5, 0, 0], still: true },
   { form: [0, 0, 0, 0], own: block(.85, 1.07, .85), at: [3.5, 1.08, -.6], turn: [.35, 0, 0], still: true },
@@ -52,7 +51,12 @@ const line = {
 } as const satisfies Place
 const PLACES: Record<Setup, Place> = {
   press: line,
-  burst: line,
+  // Eyes one behind the other, each as wide as the frame. The first is the one that the build leaves; the next comes to its place when it has burst.
+  burst: {
+    bodies: ([[1.35, [2.42, 2.05, 0, 0], [3, .42, .4], [7, 1.02, .1]], [2.6, [0, 0, 7, 1], [4, .55, .9], [7, 1.55, .3]], [2.6, [0, 0, -5, 1.4], [3, .5, 1.4], [8, 1.55, 0]], [2.7, [0, 0, 9, -.9], [4, .6, .2], [7, 1.6, .2]], [2.7, [1.5, .012, 0, 0], [3, .5, .6], [8, 1.5, .1]]] as const)
+      .map(([r, print, near, far]): Body => ({ form: [3, r, 9, .3], at: [0, 1.35, 3], print, work: [0, 0, .02], cracks: star(0, 0, near, far) })),
+    wall: [1.85, -12, 18], sun: [.1, -.86, .5], pull: [0, 1, 2, 3], through: true, bare: .6,
+  },
   hero: { ...room, bodies: great, pull: [1, 2, 1, 2] },
   wait: { ...room, bodies: great, pull: [2, 4, 0, 3, 1] },
   rings: { ...room, bodies: great, pull: [2] },
@@ -101,7 +105,7 @@ export function shoot(setup: Setup, u: number, orbit: number, limit = 1): Shot {
     case 'rings': return make([-1.05 - .3 * u, .8 + .1 * u, 4.9 - .4 * u], [-1.95, .98, 1.8], 38, { focus: 2.9, blur: 9, roll: .05 }, .08)
     case 'deep': return make([.35 + .3 * u, .55, 6.2 - .25 * u], [.86, .72, 3.55], 44, { focus: 1.9, blur: 8, roll: -.05 }, .08)
     case 'press': return make([.5 * (1 - limit), 1.35, 7.6 - .9 * Math.min(1.2, u)], [0, 1.35, 0], 38, { focus: 4.4, blur: 5, roll: .04 * (1 - limit) }, .05 * (1 - limit))
-    case 'burst': return make([-.1 * u, 1.35 - .15 * u, 6.7 + .3 * smooth(u * 2)], [.1 * u, 1.35 + .1 * u, 0], 38 + 8 * smooth(u * 3), { focus: 4, blur: 6, roll: -.05 * u }, .03)
+    case 'burst': return make([0, 1.35, 6.5 - .3 * u], [0, 1.35, 0], 38, { focus: 3.2, blur: 3, roll: -.06 * u }, .02)
     case 'inside': return make([-.3 + .5 * u, 2.3 - .1 * u, 1.75 - .3 * u], [.2, 2.35, -2.4], 62, { focus: 1.6, blur: 7, roll: .08 - .08 * u }, .06)
     case 'window': return make([.5 - .7 * u, 1.5, 6 - .5 * u], [.2, 2.05, 1.6], 46, { focus: 4.3, blur: 6, roll: -.03 }, .08)
     case 'giant': return make([-.1 + .5 * u, 2.2, 7.7 - .5 * u], [.15, 2.2, 2.6], 46, { focus: 4.4, blur: 4, roll: .02 }, .05)
