@@ -5,7 +5,7 @@ uniform highp sampler2D uWorld;
 uniform vec4 uPlanAt; // the piece of ground that uPlan shows
 uniform vec4 uPush; // a ring of mist that a blow pushes outwards: where, how far, how much
 uniform vec2 uRes;
-uniform float uFlow;
+uniform float uFlow, uInk;
 out vec4 frag;
 void main() {
     vec2 uv = gl_FragCoord.xy/uRes;
@@ -14,29 +14,29 @@ void main() {
     float water = look.y < 0. ? uEyeAt.y/-look.y : 1e4;
     ivec2 b = ivec2(gl_FragCoord.xy)&3, q = b^ivec2(b.y,0); // sixteen places between two steps, one to each texel of a tile
     float j = (float((q.x&1)*8+(b.y&1)*4+(q.x&2)+(b.y>>1))+.5)/16., was = .4;
-    vec3 body; // where the ray meets the panes, and what of the bodies is there
-    vec3 cover;
-    for (int i=0; i<3; i++) {
+    float body[LAMPS], hides[LAMPS]; // where the ray meets the panes, and what of the bodies is there
+    for (int i=0; i<LAMPS; i++) {
         body[i] = (uStand[i].z-dot(uEyeAt.xz,uStand[i].xy))/dot(look.xz,uStand[i].xy);
         vec3 x = uEyeAt+look*body[i];
         x.y = abs(x.y);
-        cover[i] = body[i] > 0. ? uAir.w*uDark[i].x*textureLod(uCast,pane(i,x,0.),1.)[i] : 0.;
+        hides[i] = body[i] > 0. ? uAir.w*uDark[i].x*cover(i,pane(i,x,0.),.0016*body[i]) : 0.;
     }
     vec2 light = vec2(0.);
     for (int i=0; i<STEPS; i++) {
         float t = .4+(far-.4)*pow((float(i)+j)/float(STEPS),1.6), dt = t-was;
         vec3 p = uEyeAt+look*t;
         p.y = abs(p.y);
-        for (int k=0; k<3; k++) if (body[k] > was && body[k] <= t) T *= 1.-cover[k];
+        for (int k=0; k<LAMPS; k++) if (body[k] > was && body[k] <= t) T *= 1.-hides[k];
         was = t;
         float r = (distance(p.xz,uPush.xy)-uPush.z)/(2.+.12*uPush.z);
         float thick = uAir.x*(1.+uAir.y*exp(-p.y/uAir.z))*(1.+uPush.w*exp(-r*r)*exp(-p.y*.12)+.22*sin(p.x*.11+uFlow*.3+1.7*sin(p.z*.07))*sin(p.y*.13-uFlow*.17+p.z*.05));
         float open = 1.-.75*texture(uPlan,(p.xz-uPlanAt.xy)*uPlanAt.zw+.5).r;
-        float take = 1.-exp(-thick*dt*len), got = T*take*(.06+.94*lit(p)*open)*bright*smoothstep(.45,1.45,t*len/uFocus.x); // near the lens nothing lights it
+        // A shadow is more than missing light here: it is black mist, and hides what is behind it.
+        float seen = lit(p,.32), deep = smoothstep(.4,1.15,t*len/uFocus.x), take = 1.-exp(-thick*dt*len), got = T*take*(.06+.94*seen*open)*bright*deep; // near the lens nothing lights it
         if (t < water) light.x += got; else light.y += got;
-        T *= 1.-take;
+        T *= (1.-take)*exp(-(1.-seen)*uInk*deep*dt*len);
     }
-    for (int k=0; k<3; k++) if (body[k] > was) T *= 1.-cover[k]*step(body[k],far);
+    for (int k=0; k<LAMPS; k++) if (body[k] > was) T *= 1.-hides[k]*step(body[k],far);
     // Behind everything the mist goes on.
     if (near <= 0.) { float rest = T*bright*.9; if (look.y < 0.) light.y += rest; else light.x += rest; }
     frag = vec4(light,T,near);

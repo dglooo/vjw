@@ -22,7 +22,7 @@ export function score() {
   let on = false, near = false, wait = 0, lull = 0, gone = 99, takes = 0, force = 0, kicked = 9, first = 0
   let low = 0, usual = 0, tick = 0, since = 9, blow = 9, power = 0, turn = 0, ring = 0
   // Each group has a time of its own: where it is in its gestures, how fast, and how long a snare has held it.
-  const own = [0, 1, 2].map(() => ({ s: 0, v: 0, held: 9, way: 1 }))
+  const own = [0, 1, 2, 3].map(() => ({ s: 0, v: 0, held: 9, way: 1 }))
   const rings = Array.from({ length: RINGS }, () => ({ at: [0, 0] as [number, number], age: 99, force: 0 }))
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, spb = 60 / clamp(sync.bpm || 174, 60, 240), step = dt / spb
@@ -59,7 +59,10 @@ export function score() {
     if (t.still && !still && !tense) {
       glide = 0
       force = 1
-      if (!back && setup !== 'rise') Object.assign(own[turn++ % base.groups.length], { held: 0, way: turn % 2 ? 1 : -1 })
+      if (!back && setup !== 'rise') {
+        const i = turn++ % base.groups.length, both = base.groups[i].pair // two who touch are held together
+        own.forEach((o, k) => { if (k === i || both && base.groups[k]?.pair) Object.assign(o, { held: 0, way: turn % 2 ? 1 : -1 }) })
+      }
     }
     still = t.still
     const g = glided(glide)

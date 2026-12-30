@@ -9,7 +9,7 @@ void main() {
     int id = gl_InstanceID+FIRST;
     vec4 T = tree(id,0), H = tree(id,1);
     float y = (T.w+.6)*pow(position.y,1.5)-.4, a = position.x*6.28318, r = girth(T,y);
-    vAt = vec2(position.x*floor(1.5+T.z*7.)*.25+H.z*7.,y*.16);
+    vAt = vec2(position.x*floor(1.5+T.z*7.)*.75+H.z*7.,y*.32);
     vN = vec3(cos(a),0.,sin(a));
     // Plates of bark stand out of the outline; roots run into the water.
     r *= 1.+(textureLod(uBark,vAt,1.).r-.45)*.13*H.w+.3*exp(-max(0.,y)/(.9*T.z))*pow(abs(cos(a*2.5+H.z*30.)),3.);

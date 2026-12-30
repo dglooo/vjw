@@ -5,7 +5,7 @@ uniform sampler2D uNoise;
 uniform vec2 uRes;
 uniform vec4 uRings[RINGS]; // where, how old (s), how strong
 uniform vec3 uDrip; // the last hat: its number, how old, how loud
-uniform float uFlow;
+uniform float uFlow, uFilm;
 out vec4 frag;
 vec4 noiseAt(vec2 p) { return texture(uNoise,p/256.*8.); }
 vec3 mist(vec2 uv, float z) { // in front of something as deep as z
@@ -31,8 +31,8 @@ void main() {
         float z = uEyeAt.y/max(-look.y,1e-4), d = z*length(look);
         vec3 p = uEyeAt+look*z, v = -normalize(look);
         float calm = 1./(1.+.035*d);
-        vec4 slow = noiseAt(p.xz*vec2(.5,.8)+vec2(.05,.11)*uFlow), chop = noiseAt(p.xz*vec2(1.7,3.1)-vec2(.13,.07)*uFlow+1.4*slow.rg), fine = noiseAt(p.xz*vec2(6.,9.)+chop.gb*2.+.2*uFlow);
-        vec2 slope = .034*(slow.ga-.5)+.05*(chop.rg-.5)*sqrt(calm)+.035*(fine.rb-.5)*calm;
+        vec4 slow = noiseAt(p.xz*vec2(.16,.3)+vec2(.03,.06)*uFlow), chop = noiseAt(p.xz*vec2(.55,1.2)-vec2(.11,.07)*uFlow+1.1*slow.rg), fine = noiseAt(p.xz*vec2(1.9,3.4)+chop.gb*1.6+.2*uFlow);
+        vec2 slope = .05*(slow.ga-.5)+.075*(chop.rg-.5)*sqrt(calm)+.06*(fine.rb-.5)*calm;
         float crest = 0.;
         // A weight lands on the water as a ring.
         for (int i=0; i<RINGS; i++) {
@@ -67,9 +67,12 @@ void main() {
             held += ok > 0. ? a.y+a.z*s.x : m.y;
         }
         held /= 5.;
-        float facing = clamp(dot(n,v),0.,1.), fresnel = .1+.9*pow(1.-facing,3.2), open = lit(vec3(p.x,.05,p.z)), to = glow(normalize(r));
-        float glint = pow(smoothstep(.46,.78,.6*chop.g+.4*fine.g+.9*slope.y),2.);
-        float water = held*fresnel*(.75+.9*glint)+uRed*to*open*fresnel*(.1+.6*glint+1.1*crest);
+        float facing = clamp(dot(n,v),0.,1.), fresnel = .1+.9*pow(1.-facing,3.2), open = lit(p,1.), to = glow(normalize(r));
+        float glint = pow(smoothstep(.44,.72,.55*chop.g+.45*fine.g+.9*slope.y),2.);
+        // The lamps themselves: a broken path of light from each one to the lens, wherever nobody stands in it.
+        float path = 0.;
+        for (int i=0; i<LAMPS; i++) if (uDark[i].x > 0.) path += pow(max(0.,dot(r,normalize(uLamp[i]-p))),90.)*(1.-shadow(i,p,1.))*min(1.,uDark[i].x*1.4);
+        float water = ((held*(.45+1.9*glint)+uRed*to*(.05+.7*glint+1.1*crest)+uRed*path*(.25+1.6*glint))*fresnel+uRed*glow(look/length(look))*uFilm*(.5+chop.b))*(.12+.88*open*open); // no light reaches the water in a shadow
         light = m.x+mix(water*exp(-uAir.x*(1.+uAir.y)*d),m.z*c.x,c.y);
         lens = mix(kept(0.,0.,p).zw,c.zw,c.y);
     }

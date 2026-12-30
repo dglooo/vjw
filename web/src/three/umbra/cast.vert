@@ -2,11 +2,11 @@
 precision highp float;
 precision highp int;
 uniform highp sampler2D uBones;
-uniform vec3 uLamp[3];
-uniform vec4 uStand[3], uPane[3], uWho[WHO], uHow[WHO], uWear[WHO]; // feet and size; turn, group, where the blow is (m), how strong; coat, hair
+uniform vec3 uLamp[LAMPS];
+uniform vec4 uStand[LAMPS], uPane[LAMPS], uWho[WHO], uHow[WHO], uWear[WHO]; // feet and size; turn, group, where the blow is (m), how strong; coat, hair
 in vec3 position, aBones;
 in float aKind;
-flat out vec3 vInto;
+flat out vec4 vInto;
 vec3 on(float b, vec3 p) {
     int x = 3*int(b+.5);
     vec4 q = vec4(p,1.);
@@ -22,7 +22,7 @@ void main() {
     vec3 d = p-uLamp[i];
     vec2 n = uStand[i].xy, u = vec2(-n.y,n.x);
     float w = dot(d.xz,n)*uStand[i].w;
-    vInto = vec3(i==0,i==1,i==2);
+    vInto = vec4(i==0,i==1,i==2,i==3);
     gl_Position = vec4((vec2(dot(uLamp[i].xz,u)-uPane[i].x,uLamp[i].y-uPane[i].y)*w+vec2(dot(d.xz,u),d.y))*uPane[i].zw,0.,w);
-    if (kind > 0 && uWear[gl_InstanceID][kind-1] < .5) gl_Position = vec4(2.,2.,2.,1.);
+    if (kind > 0 && uWear[gl_InstanceID][kind-1] < .5 || uWear[gl_InstanceID].z > .5 && (aBones.x < 22.5 || aBones.x > 40.5)) gl_Position = vec4(2.,2.,2.,1.);
 }

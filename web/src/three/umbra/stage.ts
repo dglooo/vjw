@@ -13,7 +13,7 @@ import quadVert from '../rustle/quad.vert?raw'
 import lensFrag from '../ash/lens.frag?raw'
 import calmFrag from '../pillars/calm.frag?raw'
 import opticFrag from '../twice/optic.frag?raw'
-import { COAT, figure, HAIR } from './people'
+import { ARM, COAT, figure, HAIR } from './people'
 import { bough, boughs, NEAR, TREES, trunk, wood } from './pine'
 import { RINGS, type Take } from './score'
 import { ray, tall } from './shots'
@@ -36,7 +36,7 @@ import rainFrag from './rain.frag?raw'
 
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 7 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
 const chunk = (src: string, part: string) => src.replace(/precision highp float;\n(precision highp int;\n)?/, m => m + part)
-const WHO = 8, WIDE = 3 * BONES, PLAN = 90, HATS = 60 // people at once; texels of one body; metres of ground that the shafts cover
+const WHO = 8, LAMPS = 4, WIDE = 3 * BONES, PLAN = 90, HATS = 60 // people and lamps at once; texels of one body; metres of ground that the shafts cover
 
 export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { hand: Raw; head: Raw }) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
@@ -44,7 +44,10 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   const table = new Float32Array(4 * WIDE * WHO), bones = new DataTexture(table, WIDE, WHO, RGBAFormat, FloatType), rows = new Float32Array(8 * TREES), trees = new DataTexture(rows, 2, TREES, RGBAFormat, FloatType)
   const noise = new DataTexture(noiseBytes(), 256, 256)
   noise.wrapS = noise.wrapT = RepeatWrapping
-  noise.minFilter = noise.magFilter = LinearFilter
+  noise.minFilter = LinearMipmapLinearFilter
+  noise.magFilter = LinearFilter
+  noise.generateMipmaps = true
+  noise.anisotropy = 8
   noise.needsUpdate = true
   const bare = { type: HalfFloatType, depthBuffer: false }, mips = { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true }, side = tile ? 512 : 1024
   const cast = new WebGLRenderTarget(side, side, { ...mips, type: UnsignedByteType, depthBuffer: false, samples: 4 }), plan = new WebGLRenderTarget(512, 512, { type: UnsignedByteType, depthBuffer: false })
@@ -52,11 +55,11 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   const world = fit(null, 16, 16, 4), [fog, air, whole, soft, sharp] = Array.from({ length: 5 }, () => new WebGLRenderTarget(16, 16, bare))
   const u = {
     uBones: val(bones), uTrees: val(trees), uNoise: val(noise), uCast: val(cast.texture), uPlan: val(plan.texture), uBark: val(bark.texture), uWorld: val(world.texture), uFog: val(fog.texture), uSoft: val(soft.texture), uBlurred: val(air.texture), uRes: val([16, 16] as readonly number[]),
-    uEyeAt: val(new Vector3(0, 1.5, 0)), uFocus: val([20, 5, 14]), uLook: val(new Matrix3()), uTan: val([1, 1]), uLamp: val([0, 1, 2].map(() => new Vector3(0, 1, 0))), uStand: vec4s(3), uPane: vec4s(3), uDark: vec4s(3), uWho: vec4s(WHO), uHow: vec4s(WHO), uWear: vec4s(WHO),
+    uEyeAt: val(new Vector3(0, 1.5, 0)), uFocus: val([20, 5, 14]), uLook: val(new Matrix3()), uTan: val([1, 1]), uLamp: val(Array.from({ length: LAMPS }, () => new Vector3(0, 1, 0))), uStand: vec4s(LAMPS), uPane: vec4s(LAMPS), uDark: vec4s(LAMPS), uWho: vec4s(WHO), uHow: vec4s(WHO), uWear: vec4s(WHO),
     uGlow: val(new Vector4(0, 0, -1, 2)), uAir: val([.016, 1.6, 2.2, .55] as readonly number[]), uRed: val(1), uPlanAt: val([0, -PLAN / 2, 1 / PLAN, 1 / PLAN]), uSun: val(new Vector2(0, -90)), uPush: val([0, 0, 0, 0] as readonly number[]), uRings: vec4s(RINGS), uDrip: val([0, 9, 0] as readonly number[]),
-    uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1),
+    uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1), uInk: val(.05), uFilm: val(.05),
   }
-  const defines = { WHO, RINGS, STEPS: tile ? 16 : 30, RAIN: tile ? 300 : 1300 }
+  const defines = { WHO, LAMPS, RINGS, STEPS: tile ? 16 : 30, RAIN: tile ? 300 : 2600 }
   const flat = { glslVersion: GLSL3, uniforms: u, defines, depthTest: false, depthWrite: false } as const
   const lone = (mesh: InstanceType<typeof Mesh>) => { mesh.frustumCulled = false; return new Scene().add(mesh) }
   const pass = (fragment: string, more = {}) => lone(new Mesh(quad, new RawShaderMaterial({ ...flat, vertexShader: quadVert, fragmentShader: fragment, ...more })))
@@ -68,7 +71,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   body.setAttribute('aKind', new BufferAttribute(f.kind, 1))
   body.setIndex(new BufferAttribute(f.idx, 1))
   body.instanceCount = WHO
-  // Three lamps draw into one picture, each into a channel of its own.
+  // Four lamps draw into one picture, each into a channel of its own.
   const add = { transparent: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, side: DoubleSide }
   const people = lone(new Mesh(body, new RawShaderMaterial({ ...flat, ...add, vertexShader: castVert, fragmentShader: castFrag })))
 
@@ -87,18 +90,19 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
     g.setAttribute('position', new BufferAttribute(t.pos, 3))
     g.setIndex(t.idx)
     g.instanceCount = count
-    return new Mesh(g, new RawShaderMaterial({ ...solid, defines: { FIRST: first }, vertexShader: wooden(stemVert), fragmentShader: lit(stemFrag) }))
+    return new Mesh(g, new RawShaderMaterial({ ...solid, defines: { ...defines, FIRST: first }, vertexShader: wooden(stemVert), fragmentShader: lit(stemFrag) }))
   }
-  const branches = (pos: Float32Array, from: number, to: number, each: number, seed: number) => {
-    const g = new InstancedBufferGeometry(), where = boughs(from, to, each, seed)
+  const branches = (pos: Float32Array, from: number, to: number, each: number, seed: number, low: number, high: number, long = 1) => {
+    const g = new InstancedBufferGeometry(), where = boughs(from, to, each, seed, low, high, long)
     g.setAttribute('position', new BufferAttribute(pos, 3))
     g.setAttribute('aBough', new InstancedBufferAttribute(where, 4))
     g.instanceCount = where.length / 4
     return new Mesh(g, new RawShaderMaterial({ ...solid, vertexShader: wooden(boughVert), fragmentShader: lit(boughFrag) }))
   }
   forest.add(stems(0, NEAR, tile ? 24 : 64, tile ? 40 : 150), stems(NEAR, TREES - NEAR, 10, 10))
-  for (const [i, seed] of [3, 11, 29].entries()) forest.add(branches(bough(seed, tile ? 8 : 15, tile ? 2 : 7, tile ? 6 : 11, .0011), 0, NEAR, 5, 5 + i))
-  for (const [i, seed] of [17, 41].entries()) forest.add(branches(bough(seed, 11, 2, 6, .0032), NEAR, TREES, 10, 50 + i))
+  for (const [i, seed] of [3, 11, 29].entries()) forest.add(branches(bough(seed, tile ? 8 : 24, tile ? 2 : 5, tile ? 6 : 13, .0024), 0, NEAR, 6, 5 + i, .3, .8))
+  forest.add(branches(bough(7, 11, 0, 0, 0), 0, NEAR, 7, 91, .15, .42, .55))
+  for (const [i, seed] of [17, 41].entries()) forest.add(branches(bough(seed, 12, 2, 7, .0058), NEAR, TREES, 14, 50 + i, .26, .99))
   for (const m of forest.children) m.frustumCulled = false
 
   const skin = pass(barkFrag), haze = pass(lit(airFrag)), clear = pass(clearFrag, { uniforms: { ...u, uFog: val(air.texture) } }), join = pass(lit(mixFrag)), calm = pass(calmFrag)
@@ -161,6 +165,8 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       u.uPlanAt.value = [s.eye[0] + .44 * PLAN * z.x, s.eye[2] + .44 * PLAN * z.z, 1 / PLAN, 1 / PLAN]
       u.uRed.value = s.red * (1 + t.swell + .5 * t.pressure)
       u.uAir.value = [s.air[0] * +v.mist, s.air[1], s.air[2], s.air[3]]
+      u.uInk.value = 3 / s.focus * +v.dark
+      u.uFilm.value = s.film
       u.uPush.value = t.push
       u.uFlow.value = u.uSway.value = time
       u.uDrip.value = t.drip
@@ -174,12 +180,12 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
         u.uPane.value[i].set(l.at[1] * n[0] - l.at[0] * n[1] + l.pane[0], l.pane[1], 1 / l.pane[2], 1 / l.pane[3])
         u.uDark.value[i].set(l.dark * +v.dark, l.reach, l.soft, l.pull)
       })
-      for (let i = t.lights.length; i < 3; i++) u.uDark.value[i].set(0, 1, 0, 0)
+      for (let i = t.lights.length; i < LAMPS; i++) u.uDark.value[i].set(0, 1, 0, 0)
       t.bodies.forEach((b, i) => {
         pose(b.pose, table, 4 * WIDE * i)
         u.uWho.value[i].set(...b.at, b.size)
         u.uHow.value[i].set(b.yaw * Math.PI / 180, b.group, b.blow, b.force)
-        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), 0, 0)
+        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), +!!(b.wear & ARM), 0)
       })
       body.instanceCount = t.bodies.length
       bones.needsUpdate = true

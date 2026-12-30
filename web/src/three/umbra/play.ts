@@ -1,6 +1,6 @@
 // ТЕНИ · who stands where at this moment, and how black each shadow is. Pure logic, no GL.
 import { smooth } from '../../scenes/flight'
-import { along, type Pose } from '../twice/skeleton'
+import { along, BONES, HEAD, place, pose as bend, type Pose } from '../twice/skeleton'
 import { POSES } from './poses'
 import type { P3, Setup, Shot } from './shots'
 
@@ -17,6 +17,9 @@ interface Moment {
   steps: number; shot: number; wait: number; gone: number // keys of a walk; beats of the shot, of the tension, since the release
   time: number; blow: number; power: number // s; s since the last blow, how hard it was
 }
+const BROW: P3 = [0, 1.75, .055], bones = new Float32Array(12 * BONES)
+/** How far the forehead is before the feet. */
+const brow = (p: Pose, size: number) => { bend(p, bones); return place(bones, 12 * HEAD, BROW)[2] * size }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 // They breathe, and nobody ever stands quite still: which number of a pose, how much, how fast.
 const BREATH = [[4, 1.1, 1.1], [6, 2.2, .93], [8, 1.6, .51], [5, .7, .37], [9, 2, .43], [11, 2.4, .71], [20, 2.6, .63], [14, 3, .57], [23, 3, .77]]
@@ -59,7 +62,12 @@ export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
       high = Math.max(high, 2.3 * size)
       bodies.push({ at: [g.at[0] + x, who.at[1], g.at[1] + z], size, yaw, group: i, wear: who.wear, pose, blow: 1.95 - 4.4 * q.blow, force: .17 * q.power * Math.exp(-1.6 * q.blow) })
     })
-    lights.push({ at: g.at, lamp: g.lamp, pane: g.pane ?? [0, high / 2, wide, high / 2 + .2], dark, reach: g.reach, soft: g.soft, pull: o.way * pulled(o.held) })
+    if (g.pair) { // whatever they do, their foreheads touch
+      const b = bodies[bodies.length - 1], a = b.yaw * Math.PI / 180, far = brow(b.pose, b.size)
+      b.at = [g.at[0] - far * Math.sin(a), b.at[1], g.at[1] - far * Math.cos(a)]
+    }
+    const [aside, up, far] = g.lamp
+    lights.push({ at: g.at, lamp: [aside + (g.at[0] - q.base.eye[0]) * far / Math.abs(g.at[1] - q.base.eye[2]), up, -far], pane: g.pane ?? [0, high / 2, wide, high / 2 + .2], dark, reach: g.reach, soft: g.soft, pull: o.way * pulled(o.held) })
   })
   return { bodies, lights }
 }

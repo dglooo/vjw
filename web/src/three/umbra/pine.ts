@@ -32,7 +32,7 @@ export function bough(seed: number, twigs: number, tufts: number, needles: numbe
   function tuft(at: V, d: V, size: number) {
     const u = unit(cross(d, [.2, .9, .3])), v = cross(d, u)
     for (let i = 0; i < needles; i++) {
-      const a = 2.39996 * i + range(0, .6), open = range(.25, 1.15), o = unit(add(add(add([0, 0, 0], d, cos(open)), u, sin(open) * cos(a)), v, sin(open) * sin(a)))
+      const a = 2.39996 * i + range(0, .6), open = range(.15, 1.05), o = unit(add(add(add([0, 0, 0], d, cos(open)), u, sin(open) * cos(a)), v, sin(open) * sin(a)))
       const from = add(at, d, -size * range(0, .7)), side = unit(cross(o, [r() - .5, r() - .5, r() - .5])), tip = add(from, o, size * range(.7, 1.1))
       pos.push(...add(from, side, wide), ...add(from, side, -wide), tip[0], tip[1] - .08 * size, tip[2])
     }
@@ -40,30 +40,31 @@ export function bough(seed: number, twigs: number, tufts: number, needles: numbe
   const drop = range(.05, .14), bend = range(-.1, .1), axis = (t: number): V => [t, -drop * sin(PI * t * .8) + .13 * t * t, bend * sin(PI * t)]
   for (let i = 0; i < 6; i++) stick(axis(i / 6), axis((i + 1) / 6), .016 * (1 - .13 * i), .016 * (.87 - .13 * i))
   for (let i = 0; i < twigs; i++) {
-    const t = .16 + .84 * ((i + r() * .7) / twigs), a = axis(t), side = i % 2 ? 1 : -1, l = (.42 - .27 * t) * range(.65, 1.2), turn = range(.5, 1.05) * side, up = range(-.05, .4)
+    const t = .2 + .8 * ((i + r() * .7) / twigs) ** .8, a = axis(t), side = i % 2 ? 1 : -1, l = (.42 - .27 * t) * range(.65, 1.2), turn = range(.5, 1.05) * side, up = range(-.12, .14)
     let from = a, d: V = unit([cos(turn), up, sin(turn)])
     for (let k = 0; k < 3; k++) { // a twig bends towards the light
       const to = add(from, d, l / 3)
       stick(from, to, .005 * (1 - k * .25), .005 * (.75 - k * .25))
       for (let n = 0; n < tufts; n++) if (k || r() > .6) {
+        if (!needles) break // a dry one
         const at = add(from, d, l / 3 * r()), o = unit([d[0] + range(-.7, .7), d[1] + range(-.15, .8), d[2] + range(-.7, .7)])
         const end = add(at, o, range(.01, .045))
         stick(at, end, .0025, .002)
-        tuft(end, o, range(.026, .04))
+        tuft(end, o, range(.045, .07))
       }
       from = to
-      d = unit([d[0], d[1] + .16, d[2]])
+      d = unit([d[0] + .1, d[1] + (needles ? range(-.02, .12) : range(-.3, .1)), d[2] + (needles ? 0 : range(-.3, .3))])
     }
-    tuft(from, d, .04)
+    if (needles) tuft(from, d, .065)
   }
   return Float32Array.from(pos)
 }
-/** Which boughs a tree has: tree, height (share of the tree), turn, length. */
-export function boughs(from: number, to: number, each: number, seed: number) {
+/** Which boughs a tree has: tree, height (share of the tree), turn, length. Dry ones hang low, the crown of a near tree begins at a third. */
+export function boughs(from: number, to: number, each: number, seed: number, low: number, high: number, long: number) {
   const r = random(seed), out: number[] = []
   for (let i = from; i < to; i++) for (let k = 0; k < each; k++) {
-    const h = .16 + .8 * ((k + r()) / each) ** .9
-    out.push(i, h, 2.39996 * k + r(), (1.2 - .7 * h) * (.6 + .7 * r()))
+    const h = low + (high - low) * (k + r()) / each
+    out.push(i, h, 2.39996 * k + 6.283 * r(), (1.35 - .85 * h) * (.7 + .7 * r()) * long)
   }
   return Float32Array.from(out)
 }
@@ -78,7 +79,7 @@ export function wood(s: Shot, out: Float32Array) {
       const far = s.wood[0] + (s.wood[1] - s.wood[0]) * r() ** .8
       let side = (r() * 2 - 1) * 1.05 * far
       if (Math.abs(side) < s.wood[2]) side += s.wood[2] * Math.sign(side || 1) * 1.4
-      out.set([s.eye[0] + ax * far - az * side, s.eye[2] + az * far + ax * side, .17 + .2 * r(), 21 + 9 * r(), .05 * (r() - .5), .05 * (r() - .5), own, 0], o)
+      out.set([s.eye[0] + ax * far - az * side, s.eye[2] + az * far + ax * side, .17 + .2 * r(), 25 + 11 * r(), .05 * (r() - .5), .05 * (r() - .5), own, 0], o)
     }
   }
   return out

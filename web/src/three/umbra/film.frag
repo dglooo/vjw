@@ -20,13 +20,14 @@ float tone(vec2 uv) {
     float c = max(0.,texture(uImage,uv).r)*uExpose;
     if (uPost.x > 0.) { // far out of focus: no bark any more, only an edge and wet lights along it
         vec2 p = vec2(uv.x*uRes.x/uRes.y,uv.y);
-        float edge = uPost.x*uRes.x/uRes.y+uPost.y*(p.y-.5)+.006*sin(p.y*9.+2.)+.004*sin(p.y*23.), in_ = edge-p.x, wet = 0.;
-        for (int i=0; i<26; i++) {
-            float k = float(i), l = hash(vec2(k,11.)), r = .005+.013*hash(vec2(k,5.));
-            vec2 q = vec2(in_-.004-.1*pow(hash(vec2(k,9.)),1.8),p.y-fract((k+hash(vec2(k,3.)))/26.*1.1+uPost.w))/vec2(r,r*(1.4+3.4*hash(vec2(k,7.))));
-            wet += smoothstep(1.3,.2,length(q+.25*sin(q.yx*2.+k)))*l*l*l*1.5;
+        float edge = uPost.x*uRes.x/uRes.y+uPost.y*(p.y-.5)+.006*sin(p.y*9.+2.)+.004*sin(p.y*23.), in_ = edge-p.x;
+        float wet = .035*exp(-30.*max(0.,in_));
+        for (int i=0; i<34; i++) {
+            float k = float(i), l = hash(vec2(k,11.)), r = .006+.012*hash(vec2(k,5.));
+            vec2 q = vec2(in_-.012-.13*pow(hash(vec2(k,9.)),1.7),fract((k+hash(vec2(k,3.)))/34.+uPost.w)*1.2-.1-p.y)/vec2(r,r*(1.2+2.2*hash(vec2(k,7.))));
+            wet += exp(-1.4*dot(q,q))*l*l*.9;
         }
-        c = mix(c,uPost.z*(.006+.42*min(wet,1.3)),smoothstep(-.03,.03,in_));
+        c = mix(c,uPost.z*(.006+.55*wet),smoothstep(-.03,.03,in_));
     }
     c = 1.-exp(-1.9*c);
     return pow(c,.72)*smoothstep(-.012,.03,c);

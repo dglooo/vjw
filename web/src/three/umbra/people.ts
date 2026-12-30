@@ -4,8 +4,8 @@ import { CHEST, HEAD, LEG, LUMBAR, NECK } from '../twice/skeleton'
 import { smooth } from '../../scenes/flight'
 
 const { sin, cos, PI, abs, min } = Math
-/** What a body wears: bits of the last number of a person. */
-export const COAT = 1, HAIR = 2
+/** What a body wears, and that nothing of it is there but one arm: bits of one number. */
+export const COAT = 1, HAIR = 2, ARM = 4
 type Ring = readonly [y: number, z: number, wide: number, deep: number]
 type Bind = readonly [number, number, number]
 

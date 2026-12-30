@@ -9,12 +9,12 @@ out vec4 frag;
 void main() {
     vec3 p = vP, d = normalize(p-uEyeAt), n = normalize(vN), up = vec3(0.,1.,0.), side = cross(up,n);
     vec4 b = texture(uBark,vAt); // height, slope around and up
-    n = normalize(n-side*b.y*1.5-up*b.z*.7);
+    n = normalize(n-side*b.y*2.2-up*b.z);
     vec3 r = reflect(d,n);
-    float f = pow(1.-clamp(-dot(d,n),0.,1.),4.), wet = smoothstep(.3,.85,b.x);
+    float f = pow(1.-clamp(-dot(d,n),0.,1.),3.), wet = smoothstep(.35,.9,b.x);
     p.y = abs(p.y);
     r.y = abs(r.y);
     float back = smoothstep(-.25,.5,dot(r,uGlow.xyz));
-    float light = (.02+1.5*f*(.2+.8*wet))*glow(r)*back+.012*b.x;
-    frag = kept(light*(.12+.88*lit(p+.4*n))*uRed,step(0.,vP.y)*step(0.,uMirror),vP);
+    float light = (.004+1.7*f*wet*wet)*glow(r)*back*(.3+.7*smoothstep(-.4,.5,dot(normalize(vN),uGlow.xyz)+.5))+.003*b.x;
+    frag = kept(light*(.12+.88*lit(p+.4*n,.6))*uRed,step(0.,vP.y)*step(0.,uMirror),vP);
 }
