@@ -35,7 +35,8 @@ void main() {
         c = l < low || l > high ? x : y;
     }
     c *= 1.-.5*smoothstep(.35,.85,length(at*vec2(1.05,.95)));
-    c = c*c*(1.6-.6*c)+.2*c*(1.-c); // toe of a pushed stock
+    float t = max(c.r,max(c.g,c.b));
+    c *= t*(1.6-.6*t)+.2*(1.-t); // toe of a pushed stock; the blue keeps its hue down to the dark
     vec2 q = gl_FragCoord.xy/(px*1.8)+vec2(hash(vec2(uFrame,3.)),hash(vec2(uFrame,7.)))*917.;
     float n = silver(q)*.62+silver(q*2.13+31.)*.38-.5, y = luma(c);
     outColor = vec4(clamp(c+uGrain*n*(.014+.2*sqrt(y)*(1.-.85*y)),0.,1.),1.);

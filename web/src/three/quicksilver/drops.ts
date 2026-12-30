@@ -20,16 +20,16 @@ const all: readonly Drop[] = Array.from({ length: DROPS }, (_, i) => {
   return { home, cube, axis, seed: h(8) }
 })
 
-export interface Swarm { drawn: number; push: number; fall: number; tick: number; hat: number; flown: number }
+export interface Swarm { glass: boolean; drawn: number; push: number; fall: number; tick: number; hat: number; flown: number }
 export function drops() {
   const data = new Float32Array(DROPS * STRIDE)
   return {
     data,
-    /** `drawn` 0…1: how many of them the solid has taken in. `push`: how far they are thrown out. */
+    /** `glass`: with the big drops at the lens. `drawn` 0…1: how many of them the solid has taken in. `push`: how far they are thrown out. */
     lay({ at, along, out }: Seat, mid: P3, t: number, s: Swarm, share: number) {
       all.forEach(({ home: [u, v, n, r], cube, axis, seed }, i) => {
         const near = i < NEAR.length, k = near ? 1 : 1 + s.push * (.5 + seed), turn = 6.283 * seed, slow = near ? .02 : .05
-        const a = u * 1 + slow * Math.sin(t * (.5 + seed) + turn), c = Math.max(n, .05) * k + slow * Math.sin(t * (.4 + seed) + 2 * turn)
+        const a = u + slow * Math.sin(t * (.5 + seed) + turn), c = Math.max(n, .05) * k + slow * Math.sin(t * (.4 + seed) + 2 * turn)
         const p = [0, 1, 2].map(q => at[q] + along[q] * a + out[q] * c)
         p[1] = mix(.9, v, k) + slow * Math.sin(t * (.6 + seed) + 3 * turn)
         if (near) p[1] = v
@@ -39,7 +39,7 @@ export function drops() {
         p[1] -= s.fall * (.6 + .8 * seed)
         const own = !near && (i * 7 + s.tick * 13) % 19 === 0 ? s.hat : 0, half = .5 * (turn + t * (cube ? .25 + .5 * seed : .1) + s.flown * (cube ? 2 + 3 * seed : 0) + own * .7)
         const stretch = cube ? 0 : Math.min(1.5, .8 * s.fall) + .5 * own * Math.sin(t * 90)
-        const w = Math.sin(half), size = r * (1 - gone) * (i / DROPS < share || near ? 1 : 0) * (1 + .25 * own * Math.sin(t * 70))
+        const w = Math.sin(half), size = r * (1 - gone) * ((near ? s.glass : i / DROPS < share) ? 1 : 0) * (1 + .25 * own * Math.sin(t * 70))
         data.set([p[0], p[1], p[2], size, ...(stretch && !cube ? [0, 0, 0, 1] : [axis[0] * w, axis[1] * w, axis[2] * w, Math.cos(half)]), cube ? 1 : 0, stretch], i * STRIDE)
       })
     },

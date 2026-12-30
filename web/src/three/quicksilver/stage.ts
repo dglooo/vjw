@@ -27,7 +27,7 @@ const chunk = (src: string, part: string) => src.replace(/precision highp float;
 export function quicksilverStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
   const camera = new OrthographicCamera(), quad = new PlaneGeometry(2, 2)
-  const cells = tile ? [64, 40, 48] : [112, 72, 80], tiles = tile ? [8, 6] : [10, 8], sheet = [cells[0] * tiles[0], cells[1] * tiles[1]]
+  const cells = tile ? [64, 40, 48] : [100, 64, 72], tiles = tile ? [8, 6] : [9, 8], sheet = [cells[0] * tiles[0], cells[1] * tiles[1]]
   const grid = new WebGLRenderTarget(sheet[0], sheet[1], { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
   const world = fit(null, 16, 16, 1), soft = new WebGLRenderTarget(16, 16, { type: HalfFloatType, depthBuffer: false }), sharp = new WebGLRenderTarget(16, 16, { type: HalfFloatType, depthBuffer: false })
   const noise = new DataTexture(noiseBytes(), 256, 256)

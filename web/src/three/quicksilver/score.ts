@@ -16,7 +16,7 @@ const hash = (x: number) => { const s = Math.sin(x) * 43758.5453; return s - Mat
 
 export function score(tile = false) {
   const broken = clock(tile), past = new Float32Array(LAG), rings = new Float32Array(32)
-  let last = NaN, setup: Setup = 'low', seed = 1, on = false, gone = 99, strain = 0, take = 0, age = 9
+  let last = NaN, setup: Setup = 'low', seed = 1, on = false, after = false, gone = 99, strain = 0, take = 0, age = 9
   let out = 0, flow = 0, since = 9, force = 1, rest = 0, kick = 0, weight = NaN, melt = 0, wave = 0, phase = 0, swell = 0, load = 0, still = false
   let sim = 0, push = 0, flown = 0, flare = 0, tick = 0, hat = 0, ring = 0, drip = 0
   const reach = (lag: number) => {
@@ -33,16 +33,21 @@ export function score(tile = false) {
     age += dt
     if (t.reset) {
       gone = 99
+      after = false
       out = flow = strain = melt = wave = load = push = 0
       age = since = 9
       past.fill(0)
       rings.fill(0)
     }
-    if (on && !t.on) gone = 0 // it lets go: everything in the air falls
+    if (on && !t.on) { // it lets go: everything in the air falls, and the shot stays on it until the next cut
+      gone = 0
+      after = true
+    }
     on = t.on
     gone += step
     const raining = gone < RAIN && !on, tense = t.tense && !raining && !p.uOpen
-    const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : raining ? 'rain' : tense ? 'shrink' : REST[t.phrase % REST.length]
+    if (on || tense || (t.cut && !raining)) after = false
+    const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : after ? 'rain' : tense ? 'shrink' : REST[t.phrase % REST.length]
     if (scene !== setup || (t.cut && !raining && !tense) || t.reset) {
       setup = scene
       seed = ++take
@@ -129,12 +134,12 @@ export function score(tile = false) {
       past.fill(0)
     }
     return {
-      cut: t.cut, burst: t.burst, on, tense, raining, time, sim, setup, seed, side: raining ? 1 : t.side, u: t.u, orbit: t.orbit, out: Math.max(0, out), reach, still,
+      cut: t.cut, burst: t.burst, on, tense, raining, time, sim, setup, seed, side: after ? 1 : t.side, u: t.u, orbit: t.orbit, out: Math.max(0, out), reach, still,
       size: mix(1 - .1 * load, .58, tight), rise: raining ? (sunk ? -1.75 * smooth(gone / 2.2) : -1.75 * (1 - up) + .05 * Math.sin(gone * 5) * up * Math.exp(-Math.max(0, gone - 5.2))) : 0,
       fall: raining && gone < 3 ? fall : 0, bevel: SHARP * (1 - .65 * tight) + .3 * melt + (raining ? .3 * (sunk ? smooth(gone / 1.6) : 1 - up) : 0), swell: swell * (1 - tight),
       wave: [wave, phase] as readonly [number, number], bead: 1 + .6 * Math.max(0, -flow) / 8, calm: tense ? .5 * (1 - smooth(strain / 6)) : raining ? 1.3 : on ? 1 : .8,
       slit: 1 - .86 * tight, flare, rings,
-      swarm: { drawn: tense ? Math.min(1, strain / 15) : raining ? (gone < 3 ? 0 : 1) : 0, push: push + .25 * Math.max(0, out), fall, tick, hat: v.hats, flown },
+      swarm: { glass: ['low', 'strike', 'rain'].includes(setup), drawn: tense ? Math.min(1, strain / 12) : raining ? (gone < 3 ? 0 : 1) : on ? 0 : Math.max(0, 1 - (gone - RAIN) / 6), push: push + .25 * Math.max(0, out), fall, tick, hat: v.hats, flown },
     }
   }
 }

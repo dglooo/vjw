@@ -13,7 +13,7 @@ const NONE: Web = [0, 0, 0, 0]
 /** Drawn over the approved picture, seen from the shot `low`. Its first rope lies on the edge and never leaves it. */
 export const HERO: Shape = {
   ropes: [
-    [[0, 1.7, 0, .012], [0, 1.49, 0, .012], [0, 1.27, 0, .012], [0, 1.06, 0, .012], [0, 0.85, 0, .012], [0, 0.637, 0, .012], [0, 0.425, 0, .012], [0, 0.212, 0, .012], [0, 0, 0, .012]], // edge
+    [1.684, 1.48, 1.26, 1.05, .84, .63, .42, .21, 0].map((v): Node => [.007, v, -.007, .012]), // edge
     [[-.004, 1.74, 0, .012], [.242, 1.613, .05, .053], [.397, 1.376, .09, .066], [.439, 1.111, .13, .058], [.531, .842, .22, .081], [.506, .618, .25, .084], [.448, .419, .2, .055], [.321, .18, .07, .034], [.002, .048, 0, .011]], // column
     [[-.004, 1.74, 0, .014], [.143, 1.664, .08, .056], [.318, 1.575, .16, .081], [.44, 1.479, .26, .062], [.557, 1.453, .36, .036], [.642, 1.51, .46, .031], [.808, 1.622, .58, .02], [.924, 1.754, .68, .062], [.925, 1.767, .7, .07]], // crest
     [[-.004, 1.74, 0, .014], [.14, 1.678, .05, .043], [.323, 1.611, .09, .058], [.556, 1.59, .1, .051], [.817, 1.599, .09, .04], [1.073, 1.619, .07, .042], [1.381, 1.654, .05, .045], [1.695, 1.71, .03, .044], [1.923, 1.757, .02, .043]], // brow
@@ -80,9 +80,9 @@ export function splash() {
       shape.ropes.forEach((rope, j) => {
         const [u0, v0] = rope[0], still = j < shape.still, box = [9, 9, 9, -9, -9, -9]
         rope.forEach(([u, v, n, r], i) => {
-          const s = j >= (shape.tips ?? ROPES) ? 1 : i / (NODES - 1), flung = Math.max(0, reach(.13 * s)) ** (1 + .8 * s), k = still ? 1 : Math.min(shape.stop ?? 9, flung > 1 ? 1 + (flung - 1) * s : flung) // thrown further, it still holds on to its root
+          const s = j >= (shape.tips ?? ROPES) ? 1 : i / (NODES - 1), flung = Math.max(0, reach(.13 * s)) ** (1 + .8 * s), k = still ? Math.min(1, 5 * reach(0)) : Math.min(shape.stop ?? 9, flung > 1 ? 1 + (flung - 1) * s : flung) // thrown further, it still holds on to its root
           const live = still ? 0 : .045 * s * k, a = mix(mix(clamp(u0, .35, 1.5), clamp(u, .35, 1.5), .3), u, k) + live * Math.sin(t * 1.3 + i * .8 + j * 2.1), b = mix(mix(clamp(v0, .3, 1.35), clamp(v, .3, 1.35), .3), v, k) + live * Math.sin(t * 1.1 + i * .7 + j * 1.3)
-          const c = mix(-2.8 * r - .02, n, k) + live * Math.sin(t * .9 + i * .9 + j * 1.7), w = size * (still ? r * Math.min(1, .3 + reach(0)) : r * mix(1.25, 1, Math.min(1, k)) / Math.sqrt(Math.max(1, k)))
+          const c = mix(-2.8 * r - .07, n, k) + live * Math.sin(t * .9 + i * .9 + j * 1.7), w = size * r * Math.min(1, .35 + 2.2 * k) / Math.sqrt(Math.max(1, k)) // thin at home: a mirror shows the smallest lump under its face
           const p = [0, 1, 2].map(q => at[q] + size * (along[q] * a + up[q] * b + out[q] * c))
           if (!still) p[1] = Math.max(Math.min(p[1], -.3 * r), p[1] - fall * (.4 + s))
           knots.set([...p, w], 4 * (j * ROW + 1 + i))
@@ -103,7 +103,8 @@ export function splash() {
           far = Math.max(far, Math.hypot(knots[o] - mid[0], knots[o + 1] - mid[1], knots[o + 2] - mid[2]) + 1.5 * knots[o + 3])
         }
         balls.set([...mid, far], 4 * j)
-        webs.set(shape.webs[j] ?? NONE, 4 * j)
+        const [far0, thick, folds, sag] = shape.webs[j] ?? NONE
+        webs.set([far0, thick * size * Math.min(1, 4 * reach(0)), folds, sag], 4 * j)
         for (let q = 0; q < 3; q++) {
           low[q] = Math.min(low[q], box[q])
           high[q] = Math.max(high[q], box[q + 3])

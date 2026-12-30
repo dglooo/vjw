@@ -122,7 +122,7 @@ test('at rest all the metal lies inside the solid, thrown out it hangs on it, an
     expect(form.ropes.length).toBeLessThanOrEqual(ROPES)
     for (const side of [1, -1]) expect(Object.values(shoot(setup, .5, .7, side)).flat().every(Number.isFinite)).toBe(true)
   }
-  swarm.lay(cast('low').seat, [0, .85, 0], 3, { drawn: 1, push: 0, fall: 0, tick: 0, hat: 0, flown: 0 }, 1)
+  swarm.lay(cast('low').seat, [0, .85, 0], 3, { glass: true, drawn: 1, push: 0, fall: 0, tick: 0, hat: 0, flown: 0 }, 1)
   expect(swarm.data.every(Number.isFinite)).toBe(true)
   for (let i = 0; i < DROPS; i++) expect(swarm.data[i * STRIDE + 3]).toBeLessThan(1e-3) // all taken in
 })

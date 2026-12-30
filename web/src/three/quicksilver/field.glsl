@@ -87,7 +87,7 @@ float rope(int j, vec3 p, bool fine, out float k) {
         // Folds run along it, beads form where it is thin.
         vec3 x = normalize(cross(e,vec3(.31,.87,.38))), y = normalize(cross(e,x));
         float a = atan(dot(q,y),dot(q,x)), thin = smoothstep(.055,.018,r);
-        r *= 1.+uBead*smoothstep(.6,2.,s)*(.05+.36*thin)*sin(s*5.2+id*2.1-uFlow*.6+.8*sin(s*1.7+id))+smoothstep(.2,1.4,s)*(1.-.7*thin)*(.13*cos(2.*a+s*1.1+id)+.085*cos(3.*a-s*1.9+id*2.)+.05*cos(7.*a+s*.8));
+        r *= 1.+uBead*smoothstep(.6,2.,s)*(.05+.36*thin)*sin(s*5.2+id*2.1-uFlow*.6+.8*sin(s*1.7+id))+smoothstep(.2,1.4,s)*smoothstep(float(LAST),float(LAST)-1.8,s)*(1.-.7*thin)*(.13*cos(2.*a+s*1.1+id)+.085*cos(3.*a-s*1.9+id*2.)+.05*cos(7.*a+s*.8));
     }
     return far-r;
 }
@@ -102,7 +102,7 @@ float sheet(vec3 p, int j, bool fine) {
         curve(j,s,b,eb);
         l = b.xyz-a.xyz;
         // What hangs on the edge stays in the plane of the face and only leaves it near the rope.
-        fall = web.w == 0. ? uDent.xyz*dot(l,uDent.xyz) : vec3(0.);
+        fall = web.w == 0. ? uDent.xyz*max(dot(l,uDent.xyz),0.) : vec3(0.);
         t = clamp(dot(p-a.xyz+fall*(t-t*t*t*t),l)/(dot(l,l)+1e-6),0.,1.);
         t = clamp(dot(p-a.xyz+fall*(t-t*t*t*t),l)/(dot(l,l)+1e-6),0.,1.);
         q = p-a.xyz-l*t+fall*(t-t*t*t*t);

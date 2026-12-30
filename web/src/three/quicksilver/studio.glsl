@@ -7,7 +7,7 @@ uniform vec4 uBand, uLamp; // window: height, slope, half width, light · strips
 uniform vec4 uRipple[8]; // rings: x, z, age, force
 uniform float uCalm, uSwim;
 uniform sampler2D uNoise;
-const vec3 MERCURY = vec3(.76,.79,.83);
+const vec3 MERCURY = vec3(.69,.76,.84);
 
 /** `soft` is the angle that one pixel of the metal gathers. */
 vec3 studio(vec3 d, float soft) {
@@ -20,7 +20,7 @@ vec3 studio(vec3 d, float soft) {
     float x = (s+.5*c)*length(d.xz)+.12;
     band = max(band,uLamp.w*smoothstep(.6,.8,d.y)*(smoothstep(-.1-blur,-.1+blur*.6,x)-smoothstep(.1-blur*.6,.1+blur,x)));
     float streak = .93+.07*sin(c*61.+s*47.+3.*sin(c*23.));
-    vec3 light = uBand.w*streak*(band*mix(vec3(.05,.19,.72),vec3(.17,.5,1.65),band*band)+vec3(.007,.028,.11)*side*exp(-pow((e+.13)/.07,2.)));
+    vec3 light = uBand.w*streak*(band*mix(vec3(.045,.28,.72),vec3(.09,.41,1.65),band*band)+vec3(.007,.04,.11)*side*exp(-pow((e+.13)/.07,2.)));
     // White: a ring high above and two tall boxes beside the lens. The finer the bend of the metal, the softer they get.
     float w1 = .024+soft, w2 = .03+soft, k = .3/(.3+soft), front = smoothstep(-.1,.5,c);
     float ring = exp(-pow((d.y-uLamp.z)/w1,2.))*(.3+.7*smoothstep(-.4,.9,c-.6*s));

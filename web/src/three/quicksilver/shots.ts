@@ -37,8 +37,8 @@ export function shoot(setup: Setup, u: number, orbit: number, side: number): Sho
     case 'shrink': return make([3.5 - .014 * 64 * u, .13, 3.5 - .014 * 64 * u], [0, .45, 0], 26, { focus: 4.6 - .014 * 90 * u, blur: .6, band: [.105, .05, .034, 1] }, .12)
     case 'rain': return make([3.2, .22, 3.7], [.35, .7, .8], 44, { focus: 3.8, rear: .7, band: [.13, .1, .04, 1] })
     case 'wall': return make([1.6 - .15 * u, .22 + .1 * u, 3.1], [.62, 1.12, 1.2], 58, { focus: 1.9, blur: .8, roll: .22, band: [.36, .2, .05, 1] })
-    case 'top': return make([.5, 4.5 - .5 * u, 1.2], [.02, .3, .05], 42, { focus: 3.6, band: [.02, .08, .09, 1], lamp: [1, .6, .8, 1] }, .7)
-    case 'gate': return make([.75, .5, 2.9 - .9 * u], [-.05, 1.05, 0], 48, { focus: 2.7 - .8 * u, blur: .7, lamp: [.8, .5, .66, 0] })
+    case 'top': return make([.5, 4.5 - .5 * u, 1.2], [.02, .3, .05], 42, { focus: 3.6, band: [.02, .08, .09, 1], lamp: [.7, .5, .8, 1] }, .7)
+    case 'gate': return make([.75, .5, 2.9 - .9 * u], [-.05, 1.05, 0], 48, { focus: 2.7 - .8 * u, blur: .7, lamp: [1.1, .9, .66, 0], band: [.2, .16, .05, 1.1] })
     case 'stairs': return make([-2.9, .16, 4.5 - .4 * u], [.55, .95, 0], 38, { focus: 5.2, blur: .6, lamp: [1, .4, .66, 0] })
   }
 }
