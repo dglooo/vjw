@@ -96,7 +96,7 @@ const SHOTS: Record<Setup, Shot> = {
       { at: [0, -34], lamp: [0, 13, 14], dark: .95, reach: 12, soft: .009, who: [one(WALK, 4.4, 90, 0, -11), one(PACE, 4.4, -90, 0, 11), one(PACE, 4, 90, COAT, -19), one(WALK, 4, -90, COAT, 19)] },
     ],
   },
-  meet: { ...HERO, eye: [1.2, .9, -3], at: [.6, 4.6, -26], fov: 46, seed: 7, post: [0, 0], red: 1.1, glow: [2, 12, 1.45], move: [.12, 2.4, .1] },
+  meet: { ...HERO, eye: [1.2, .9, -3], at: [.6, 4.6, -26], fov: 46, seed: 58, post: [0, 0], red: 1.1, glow: [2, 12, 1.45], move: [.12, 2.4, .1] },
   // Two foreheads, as high as the trees.
   brow: {
     ...base, eye: [0, 1.4, 0], at: [0, 17.4, -40], fov: 33, focus: 38, seed: 91, glow: [0, 26, 1.5], red: 1.1, wood: [30, 120, 9],
