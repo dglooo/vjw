@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { createMidi, KEYS, mappingsOf, midiFileAction, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
 import look from './vs3/look.json'
 
@@ -209,9 +209,9 @@ test.each([
   expect(next.calls.key).toEqual([code])
 })
 
-test('T-RK5b: the lead label is exact and KEYS includes all 26 actions', () => {
+test('T-RK5b: the lead label is exact and KEYS includes all 32 actions', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(26)
+  expect(Object.keys(KEYS)).toHaveLength(32)
 })
 
 test('L3 · Play resumes and Stop rewinds the file once, never a stale device player', async () => {
@@ -409,17 +409,174 @@ describe('Studio T7–8,12–14 pads', () => {
 
   const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private'
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
+  const turnCodes = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext']
+  const turns = turnCodes.map((code, i) => button(30 + i, { kind: 'key', code }))
+
+  test('M1 · one step per mirrored SMC turn, including the long reversals, every other knob stays continuous', async ({ onTestFinished }) => {
+    // Reconstruct the 578 Master values in capture.log lines 188–1343. Within each sweep the longest gap was 101 ms.
+    const sweeps = [[1, 54, 0], [2, 83, 28], [1, 45, 45], [1, 37, 37], [1, 72, 71], [1, 45, 45], [1, 65, 65], [1, 68, 68]]
+    const { midi, calls } = setup([...turns, ...[34, 35, 36, 37].map(n => button(n, P))])
+    const { a, send } = access(master, mirror)
+    await midi.start(async () => a)
+    let now = 0, count = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    onTestFinished(() => clock.mockRestore())
+    for (const [i, [first, peak, end]] of sweeps.entries()) {
+      const move = (v: number) => {
+        for (const port of [1, 0]) send(port, 0xb0, 30 + i, v)
+        now += 5
+        count++
+      }
+      for (let v = first; v <= peak; v++) move(v)
+      now += 96
+      for (let v = peak - 1; v >= end; v--) move(v)
+      now += 650
+    }
+    expect(count).toBe(578)
+    expect(calls).toEqual([...turnCodes, ...Array(251).fill('zoom')])
+  })
+
+  test('M1 · displacement, independent latches, 150 ms since the last movement, no repeat or catch-up', ({ onTestFinished }) => {
+    const { midi, calls } = setup(turns)
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    onTestFinished(() => clock.mockRestore())
+    const move = (value: number, num = 30) => midi.message([0xb0, num, value])
+    move(92)
+    move(127, 31)
+    for (const value of [92, 91, 92, 93, 92, 91, 90, 89]) move(value)
+    expect(calls).toEqual([])
+    move(88)
+    move(0, 31)
+    now = 149
+    move(10)
+    now = 298
+    move(50)
+    now = 399
+    move(50) // a duplicate does not extend the latch
+    expect(calls).toEqual(turnCodes.slice(0, 2))
+    now = 448
+    move(53)
+    expect(calls).toHaveLength(2)
+    move(54)
+    move(127)
+    now += 5000
+    move(127)
+    expect(calls).toEqual([turnCodes[0], turnCodes[1], turnCodes[0]])
+  })
+
+  test('M1 · different inputs have their own anchors, including immediate fallback and a returning Master', async () => {
+    const { midi, calls } = setup(turns)
+    const { a, inputs, send, plug } = access(master, mirror, 'Other')
+    await midi.start(async () => a)
+    const move = (port: number, value: number) => send(port, 0xb0, 30, value)
+    move(0, 0)
+    move(2, 127)
+    move(1, 90)
+    expect(calls).toEqual([])
+    move(0, 4)
+    move(2, 123)
+    const port = inputs.get('0')!
+    port.state = 'disconnected'
+    move(1, 20)
+    move(1, 24)
+    expect(calls).toEqual(Array(3).fill(turnCodes[0]))
+    plug()
+    port.state = 'connected'
+    plug()
+    move(0, 80)
+    move(1, 0)
+    expect(calls).toHaveLength(3)
+    move(0, 76)
+    expect(calls).toHaveLength(4)
+  })
+
+  test('M2 · Learn, blocked input, reload and remapping all discard partial movement', () => {
+    const { midi, calls, block, ready } = setup(turns)
+    const move = (value: number) => midi.message([0xb0, 30, value])
+    move(0)
+    block(true)
+    move(20)
+    block(false)
+    move(40)
+    ready(false)
+    move(60)
+    ready(true)
+    move(80)
+    midi.load()
+    move(100)
+    midi.setLearn(true)
+    move(0)
+    midi.setLearn(false)
+    move(120)
+    midi.remove(3)
+    move(20)
+    expect(calls).toEqual([])
+    move(24)
+    expect(calls).toEqual([turnCodes[0]])
+  })
+
+  test('M2 · Learn and reload accept turns only on continuous CCs, camera buttons and note 58 still press once', async () => {
+    const presses = ['MidiCamNext', 'MidiCamPosition', 'KeyN'].map((code, i): Mapping =>
+      ({ ctl: { kind: 'note', ch: 10, num: [37, 38, 58][i] }, target: { kind: 'key', code } }))
+    const { midi, calls, stored, block } = setup([])
+    const { a, send } = access(master)
+    await midi.start(async () => a)
+    midi.setLearn(true)
+    for (const { ctl, target } of turns) {
+      midi.arm(target)
+      send(0, 0x99, 37, 70)
+      for (let n = 25; n <= 29; n++) for (const v of [127, 0]) send(0, 0xb0, n, v)
+      expect(midi.get().armed).toEqual(target)
+      send(0, 0xb0, ctl.num, 0)
+    }
+    for (const { ctl, target } of presses) {
+      midi.arm(target)
+      send(0, 0xb0, 33, 127)
+      send(0, 0x99, ctl.num, 88)
+    }
+    expect(stored()).toEqual([...turns, ...presses])
+    midi.load()
+    expect(midi.get().disabled.size).toBe(0)
+    for (const blocked of [true, false]) {
+      block(blocked)
+      for (const { ctl } of turns) for (const v of [127, 123]) send(0, 0xb0, ctl.num, v)
+      for (const { ctl } of presses) {
+        send(0, 0x99, ctl.num, 127)
+        send(0, 0x89, ctl.num, 64)
+      }
+    }
+    expect(calls).toEqual([...turnCodes, 'MidiCamNext', 'MidiCamPosition', 'KeyN'])
+  })
+
+  test('M2 · invalid bindings are rejected and a turn conflicts with a parameter or another turn until unbound', () => {
+    const t = turns[0], param = button(30, P)
+    expect(mappingsOf([{ ...t, ctl: PAD36 }, button(25, t.target), button(29, t.target), button(30, { kind: 'key', code: 'MidiCamNext' })])).toEqual([])
+    expect(setup([param, t]).midi.get().disabled).toEqual(new Set([t]))
+    const { midi, stored } = setup([t])
+    midi.setLearn(true)
+    for (const other of [param, button(30, turns[1].target), button(39, t.target)]) {
+      midi.arm(other.target)
+      midi.message([0xb0, other.ctl.num, 1])
+      expect(midi.get().conflict).toHaveLength(2)
+      expect(stored()).toEqual([t])
+    }
+    midi.remove(0)
+    midi.arm(P)
+    midi.message([0xb0, 30, 1])
+    expect(stored()).toEqual([param])
+  })
 
   test('C1 · a clean SMC uses exactly the calibrated USB controls without saving or firing on connection', async () => {
     const { midi, calls, saves, block } = setup(undefined)
     const { a, send } = access(master)
     await midi.start(async () => a)
     const { maps, disabled } = midi.get()
-    expect(maps).toHaveLength(33)
+    expect(maps).toHaveLength(34)
     expect(mappingsOf(maps)).toEqual(maps)
     expect(disabled.size).toBe(0)
     const notes: Record<number, string> = {
-      36: 'KeyD', 39: 'KeyC', 42: 'KeyN', 43: 'KeyH',
+      36: 'KeyD', 37: 'MidiCamNext', 38: 'MidiCamPosition', 39: 'KeyC', 43: 'KeyH',
       52: 'KeyD', 53: 'KeyT', 54: 'KeyM', 55: 'KeyC', 56: 'Digit1', 57: 'Digit2', 58: 'KeyN', 59: 'KeyH',
     }
     const addresses = new Set(maps.map(({ ctl: c }) => [c.kind, c.ch, c.num].join('/')))
@@ -427,7 +584,7 @@ describe('Studio T7–8,12–14 pads', () => {
       ...Array.from({ length: 21 }, (_, i) => 'cc/1/' + (25 + i)),
       ...Object.keys(notes).map(n => 'note/10/' + n),
     ]))
-    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([17, 0, 0, 16])
+    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([22, 0, 0, 12])
     expect(calls).toEqual([])
     block(true)
     send(0, 0x99, 36, 90)
@@ -436,6 +593,10 @@ describe('Studio T7–8,12–14 pads', () => {
     for (const n of [25, 26, 27, 28, 29]) for (const v of [127, 64, 0]) send(0, 0xb0, n, v)
     expect(calls).toEqual(['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiStop', 'KeyR'])
     midi.press({ kind: 'bank', index: 1 })
+    const start = calls.length
+    for (let n = 30; n <= 45; n++) for (const v of [0, 64, 127]) send(0, 0xb0, n, v)
+    expect(calls.slice(start)).toEqual(turnCodes)
+    expect(midi.get().bank).toBe(1)
     for (let n = 36; n <= 67; n++) {
       const before = calls.length
       send(0, 0x99, n, 1)
@@ -456,7 +617,7 @@ describe('Studio T7–8,12–14 pads', () => {
       expect(midi.get().maps).toEqual([])
       inputs.set('5', { name, state: 'connected', onmidimessage: null })
       plug()
-      expect(midi.get().maps).toHaveLength(33)
+      expect(midi.get().maps).toHaveLength(34)
       for (let i = 0; i <= 5; i++) {
         send(i, 0x99, 36, 100)
         send(i, 0xb0, 27, 127)
@@ -472,7 +633,7 @@ describe('Studio T7–8,12–14 pads', () => {
     const { midi, calls } = setup(undefined)
     const { a, inputs, send, plug } = access('SMC-PAD', 'MIDIIN2 (SMC-PAD)', master)
     await midi.start(async () => a)
-    for (const [i, n] of [36, 39, 42].entries()) send(i, 0x99, n, 88)
+    for (const [i, n] of [36, 39, 58].entries()) send(i, 0x99, n, 88)
     expect(calls).toEqual(['KeyN'])
     inputs.delete('2')
     const primary = inputs.get('1')!, stale = primary.onmidimessage!
@@ -495,7 +656,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.load()
     const { a, send } = access(master, 'Other')
     await midi.start(async () => a)
-    expect(midi.get().maps).toHaveLength(33)
+    expect(midi.get().maps).toHaveLength(34)
     kept.v = [key]
     midi.load()
     for (const i of [0, 1]) {
@@ -556,7 +717,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.arm(P)
     expect(saves()).toBe(0)
     send(0, 0xb0, 21, 70)
-    expect(stored()).toHaveLength(34)
+    expect(stored()).toHaveLength(35)
     expect(saves()).toBe(1)
   })
 

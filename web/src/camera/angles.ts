@@ -140,6 +140,15 @@ export function takeAngle(i: number) {
 }
 export const takeMain = () => takeAngle(list.main)
 
+export function takeNextAngle() {
+  const n = list.angles.length
+  if (pending?.forced || n < 2) return
+  for (let offset = 1; offset <= n; offset++) {
+    const i = (onAir + offset) % n
+    if (i !== onAir && warm(i)) return takeAngle(i)
+  }
+}
+
 const LOST_STARVE = { file: 1, device: 1 } // s with no new picture until a source is lost, knob (Q5)
 
 /** The failover (M3, N1, N8): the take to main that a lost source on air calls for, or null. It passes the light gate and the

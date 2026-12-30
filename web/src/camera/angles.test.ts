@@ -5,7 +5,7 @@ import { admitOnset, admitTake, flashGate, held } from '../gl/post'
 import { lightFrame, type LightGate, type Step } from '../lightGate'
 import { faceCutsMotion } from '../scenes/faceCutsMotion'
 import { store } from '../store'
-import { allOff, angleState, fallback, HOLD_AHEAD, parseAngles, press, setAngle, setList, setMain, setSource, setTiming, startAngles, stepTake, stored, TAKE_GAP, takeAngle, takeMain, takeStep, type Angle, type AngleList, type Pending, type TakeIn, type Timing } from './angles'
+import { allOff, angleState, fallback, HOLD_AHEAD, parseAngles, press, setAngle, setList, setMain, setSource, setTiming, startAngles, stepTake, stored, TAKE_GAP, takeAngle, takeMain, takeNextAngle, takeStep, type Angle, type AngleList, type Pending, type TakeIn, type Timing } from './angles'
 import type { SourceRef, View } from './camera'
 import { stepSwitch, type Switch } from './overlay'
 import * as points from './points'
@@ -488,6 +488,55 @@ function stage(timing: Timing = 'bar', angles = [angle('a'), angle('b'), angle('
   return { l, gate, onsets, frame, shut: () => void (gate.last = t), now: () => t, light: () => [held.n, hold] }
 }
 const WAITS = [2, true], RESTS = [0, false] // stage().light(): the slots held, the picture held
+
+test('A1, next wraps to main past disabled, opening and stalled angles without opening a device', () => {
+  const s = stage('now', [angle('a'), angle('b'), angle('b', { enabled: false }), angle('d')])
+  says.set('d', status('opening'))
+  takeNextAngle()
+  expect(s.frame()).toEqual(['a'])
+  takeNextAngle()
+  expect(s.frame(60)).toEqual(['b'])
+  says.set('d', FROZEN)
+  takeNextAngle()
+  expect(s.frame(60)).toEqual(['a'])
+  expect([opens, closed]).toEqual([[], []])
+})
+
+test('A1, next has no effect when only the current angle is warm', () => {
+  const s = stage('now')
+  cold.add('a')
+  cold.add('c')
+  takeNextAngle()
+  cold.clear()
+  expect([s.frame(60), s.light(), s.gate.last]).toEqual([[], RESTS, T0 - 9])
+  setList(ONE)
+  takeAngle(0)
+  expect(s.frame()).toEqual(['dj'])
+  takeNextAngle()
+  expect([s.frame(60), s.light(), opens]).toEqual([[], RESTS, []])
+})
+
+test.each([['beat', 1], ['bar', 4]] as const)('A1, next waits for the %s and rechecks readiness on the line', (timing, beats) => {
+  const s = stage(timing)
+  const line = Math.ceil(beats * 60 / 174 / DT)
+  takeNextAngle()
+  expect(s.frame(line - 2)).toEqual([])
+  expect(s.frame()).toEqual(['c'])
+  takeNextAngle()
+  s.frame()
+  expect(store.getSnapshot().camPending).toBe(0)
+  says.set('a', GONE)
+  expect([s.frame(120), s.light()]).toEqual([[], RESTS])
+})
+
+test('A1, next leaves a forced return to main waiting for the light gate', () => {
+  const s = stage()
+  says.set('b', GONE)
+  s.shut()
+  expect([s.frame(), s.light()]).toEqual([[], WAITS])
+  takeNextAngle()
+  expect(s.frame(30)).toEqual(['a'])
+})
 
 test.each<[string, Status, Angle?]>([
   ['an unplugged camera', GONE], ['a muted one', MUTED], ['one that gives no picture for 1 s', FROZEN], ['a clip that broke', GONE, clip],

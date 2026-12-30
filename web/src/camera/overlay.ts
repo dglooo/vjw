@@ -7,13 +7,13 @@
 // which joins the shared chunks of native/frame and native/camera (G5) and reads the mixed scene.
 // S1.5: the wiring. The store's switch and look (kept in localStorage), and camOverlayFrame: app.ts calls it every frame
 // before render(); it steps the switch, keeps the mask handle and sets the engine's stage slot while k > 0.
-import { copy, draw, engineFrame, program, setStageOverlay, VS } from '../gl/engine'
+import { copy, draw, engineFrame, program, setStageOverlay, stage, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
 import { cam, camPlateMs, clipStatus, demandPair, paired, readCameraSetting, saveCameraSetting, timed } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
-import { parseFrame, project, sameFrame, shapes, transform, validate, type FrameSettings } from './frameSettings'
+import { defaults, parseFrame, project, sameFrame, shapes, transform, validate, type FrameSettings } from './frameSettings'
 import { coverFit } from './xf'
 
 /** One look: the whole plate as data (design _b). `frame` and `line` take native/frame's names, units and shape
@@ -70,6 +70,41 @@ export const LOOKS: Record<string, OverlayLook> = {
  *  (3 × GAP > 1.16 s); T-OV1 asserts ramp starts ≥ 0.5 s apart. */
 export const RAMP = 0.2, GAP = 0.5
 
+const shapeNames = Object.keys(shapes) as FrameSettings['shape'][]
+const treatments = ['normal', 'mono', 'solar'] as const
+type Treatment = typeof treatments[number]
+type Live = { position?: number; shape?: FrameSettings['shape']; treatment: Treatment }
+const original: Live = { treatment: 'normal' }
+const moved = (l: Live) => l.position !== undefined || l.shape !== undefined
+const corners = [[0, 0], [-1, 1], [1, 1], [1, -1], [-1, -1]] // centre, then clockwise, Y up
+const positionOf = ({ x, y }: FrameSettings) =>
+  Math.max(0, corners.findIndex(([i, j]) => i * (x - .5) > .16 && j * (y - .5) > .16))
+
+// Live controls never write the inspector's frame. Start from its uncropped size each time,
+// including after resize, so corner fitting never accumulates or changes the centre size.
+function layout(name: string, saved: FrameSettings, l: Live, aspect: number): FrameSettings {
+  let f = saved
+  if (name !== 'custom') {
+    const { frame, cam, backdrop, person } = LOOKS[name]
+    const inset = name === 'corner' || name === 'card'
+    f = {
+      ...defaults, shape: shapeNames[frame.shape], zoom: cam.zoom, radius: frame.round / 2 || defaults.radius,
+      background: person === 'full' ? 'camera' : backdrop[3] ? 'color' : 'scene',
+      ...(inset && { x: frame.x, y: frame.y, height: frame.size, width: frame.size * frame.aspect / aspect }),
+      ...(name === 'half' && { x: .25, width: .5 }),
+    }
+  }
+  if (!moved(l)) return f
+  if (l.shape) f = { ...f, shape: l.shape, radius: f.radius || defaults.radius }
+  const { width } = project(f, aspect, 1)
+  const [i, j] = corners[l.position ?? positionOf(f)]
+  const scale = i ? Math.min(1, .45 / Math.max(width, f.height)) : 1
+  const x = .03 + width * scale / 2, y = .03 + f.height * scale / 2
+  return { ...f, width: f.width * scale, height: f.height * scale,
+    x: l.position !== undefined ? .5 + i * (.5 - x) : i ? Math.max(x, Math.min(1 - x, f.x)) : f.x,
+    y: l.position !== undefined ? .5 + j * (.5 - y) : j ? Math.max(y, Math.min(1 - y, f.y)) : f.y }
+}
+
 export type SwitchIn = { on: boolean; pick: string; editing: boolean; picture: boolean }
 /** `shown`: the look the pass draws; `started`: the last ramp's start (s; -Infinity before the first); `dir`: the
  *  running ramp, 0 = none. */
@@ -111,7 +146,8 @@ export function hold(held: boolean) {
 
 /** The look at `k` as the plate pass's uniforms (CP1 contract). Pure; every value finite, a zero-size frame and a
  *  camera without a frame yet (w 0) included. No picture flag: hiding the picture goes through `k` only (N1). */
-export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; h: number }, camera: { w: number; h: number; mirror: boolean }) {
+export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; h: number }, camera: { w: number; h: number; mirror: boolean },
+  treatment: Treatment = 'normal', time = 0) {
   const { w: W, h: H } = stage
   const uFrame = new Float32Array(12)
   frameUniforms({ ...look.frame, pulse: 0, width: look.line.width }, uFrame) // C8: frame.ts reads both
@@ -128,6 +164,7 @@ export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; 
   const { x: X, y: Y, zoom: Z } = look.scene
   return {
     uRes: [W, H], uFrame, uXf, uView: [1 / Z, 1 / Z, 0.5 - X / Z, 0.5 - Y / Z],
+    uTone: [treatments.indexOf(treatment), treatment === 'solar' ? time : 0],
     // §R1 rule 1 rev 3 (_response2): k is uK alone, the weight of one mix from T (the scene at the identity) to L (the
     // look at full strength), so a ramp is one luma run. The rest is L's: the line and glow off only at width 0.
     uCustom: [0, 0, 0, 0], uK: k, uBack: look.backdrop, uColor: [...look.line.color, look.line.width > 0 ? 1 : 0], uGlow: look.line.glow,
@@ -152,6 +189,7 @@ uniform vec4 uBack;  // the backdrop, straight RGBA
 uniform vec4 uColor; // the line and the glow
 uniform float uGlow;
 uniform vec4 uCustom; // custom, mask threshold, half-width, inward feather in pixels
+uniform vec2 uTone;   // 0 original, 1 mono, 2 solar; time in seconds
 uniform float uK;    // k: the last statement's weight, its one read
 uniform float uPic;  // the picture's share
 uniform float uCut;  // 1: the person only (the mask)
@@ -161,6 +199,41 @@ out vec4 outColor;
 const float uHot = 0.0;   // FRAME_LINE's ⚡ light: the overlay has no audio input, so no flash source (design _d)
 const float uLimit = 1.0; // CAMERA_DIM_EDGE's limiter, full: a filmed strobe dims as in a camera scene (design _d)
 ${FRAME_REACH}
+// VeeJay Wizard, after the paired magnetic poles in escape.frag and atletikaDj.frag.
+// Procedural grain keeps the camera plate independent of the scenes' texture banks.
+float cloud(vec2 p) {
+  vec4 a = floor(p).xyxy + vec4(0.,0.,1.,1.);
+  vec4 n = fract(a.xzxz * .1031 + a.yyww * .13787);
+  n *= n * (n + 33.33);
+  n = fract(n * n * 2.);
+  vec2 f = fract(p);
+  f = f*f*(3.-2.*f);
+  return mix(mix(n.x,n.y,f.x), mix(n.z,n.w,f.x), f.y) - .5;
+}
+vec3 solar(vec2 c, float luma) {
+  vec2 size = vec2(textureSize(uCam, 0));
+  vec2 p = (c-.5)*size/size.y;
+  float t = uTone.y*.52;
+  vec2 wind = vec2(-.37,.64)*t;
+  vec2 q = p + .075*vec2(cloud(8.*p+wind), cloud(8.*p.yx-wind));
+  q += .028*vec2(cloud(23.*q-wind),cloud(23.*q.yx+wind));
+  float grain = cloud(94.*q+wind);
+  q += .005*grain;
+  vec2 a = q-vec2(.13,-.21), b = q-vec2(-.17,-.05);
+  vec2 d = q-vec2(.21,.24), e = q-vec2(-.13,.33);
+  float flux = atan(a.x*b.y-a.y*b.x,dot(a,b)+1e-9) + atan(d.x*e.y-d.y*e.x,dot(d,e)+1e-9);
+  float path = 13.*q.y + 5.*q.x - t;
+  float fan = .5+.5*cos(5.*flux+path);
+  float threads = .5+.5*cos(29.*flux+3.*sin(path)+2.*t);
+  float veins = 1.-smoothstep(.015,.095,abs(cloud(39.*q-wind)+.25*grain));
+  float heat = .12 + .58*luma + .18*grain + .21*fan + .36*veins;
+  heat += (.15+.46*fan)*pow(threads,5.);
+  vec3 fire = vec3(1.68*heat,.79*heat*heat,.17*pow(heat,4.));
+  vec2 r = .008*size.y/size;
+  float inner = min(min(textureLod(uMask,c+vec2(r.x,0.),0.).r,textureLod(uMask,c-vec2(r.x,0.),0.).r),
+                    min(textureLod(uMask,c+vec2(0.,r.y),0.).r,textureLod(uMask,c-vec2(0.,r.y),0.).r));
+  return mix(min(vec3(1.),fire), vec3(1.,.87,.24), 1.-smoothstep(.32,.85,inner));
+}
 void main() {
 ${FRAME_LINE}
   vec2 s = gl_FragCoord.xy / uRes * uView.xy + uView.zw;
@@ -169,8 +242,13 @@ ${FRAME_LINE}
 ${CAMERA_DIM_EDGE}
   if (uCustom.x > .5) m = smoothstep(uCustom.y - uCustom.z, uCustom.y + uCustom.z, texture(uMask, c).r);
   float pic = uPic * mix(1.0, m, uCut) * float(c == clamp(c, 0.0, 1.0)); // C9: none past the picture's edge (no streak)
-  vec3 person = texture(uCam, c).rgb * dim;
+  vec3 person = texture(uCam, c).rgb;
   float f = frameIn(gl_FragCoord.xy, uRes);
+  if (uTone.x > .5 && pic > 0. && (uOut > .5 || f > 0.)) {
+    float luma = dot(person, vec3(.2126,.7152,.0722));
+    person = uTone.x > 1.5 ? solar(c,luma) : vec3(luma);
+  }
+  person *= dim;
   if (uCustom.x > .5) {
     float coverage = uCustom.w > 0.0 ? smoothstep(-.5, .5 + uCustom.w, -d * uRes.y) : f;
     vec3 base = mix(col, uBack.rgb, uBack.a);
@@ -190,25 +268,28 @@ const info = program(VS, FS) // C7: built at import, in the engine's cache; null
 
 /** The slot's pass (setStageOverlay; S1.5 hands it the shown look and k): the plate over `scene` into the bound stage,
  *  `uRes` px. */
-export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: WebGLTexture) {
+export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: WebGLTexture, treatment: Treatment = 'normal') {
+  if (treatment === 'solar' && look.person === 'full') look = { ...look, person: 'cut', backdrop: LOOKS.cutout.backdrop }
   const source = look.person === 'cut' ? paired : cam
-  const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: source.w, h: source.h, mirror: cam.xf[0] < 0 })
+  const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: source.w, h: source.h, mirror: cam.xf[0] < 0 }, treatment, drawTime)
   draw(info, { ...u, uScene: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
 }
 
-function drawCustom(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture) {
-  const picture = f.background === 'camera' ? cam : paired
+function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture, treatment: Treatment, preset?: OverlayLook) {
+  const cut = f.background !== 'camera' || treatment === 'solar'
+  const picture = cut ? paired : cam
   const source = picture.w / picture.h
   const { box, width } = project(f, W / H, source)
-  const shape = Object.keys(shapes).indexOf(f.shape)
+  const shape = shapeNames.indexOf(f.shape)
   const frame = { ...LOOKS.cutout.frame, shape, size: f.height, x: f.x, y: f.y, aspect: box, round: f.radius * 2 }
-  const u = plateUniforms({ ...LOOKS.cutout, frame }, k, { w: W, h: H }, { w: picture.w, h: picture.h, mirror: false })
+  if (preset) return drawPlate({ ...preset, frame, side: 'in', scene: LOOKS.cutout.scene }, k, [W, H], scene, treatment)
+  const u = plateUniforms({ ...LOOKS.cutout, frame }, k, { w: W, h: H }, { w: picture.w, h: picture.h, mirror: false }, treatment, drawTime)
   const color = [1, 3, 5].map(i => parseInt(f.swatch.slice(i, i + 2), 16) / 255)
   draw(info, {
     ...u, uScene: scene, uCam: picture.tex, uMask: cam.mask, uRef: cam.ref,
     uXf: transform(f, W, H, source, cam.xf[0] < 0),
     uBack: [...color, Number(f.background === 'color')],
-    uCut: Number(f.background !== 'camera'),
+    uCut: Number(cut),
     uCustom: [1, .5 - .2 * f.edge, f.softness, f.feather * Math.min(width * W, f.height * H)],
   })
 }
@@ -218,9 +299,14 @@ const LOOK_KEY = 'vjw.camLook'
 const FRAME_KEY = 'vjw.camFrame.v1'
 const FIRST = Object.keys(LOOKS)[0]
 const known = (name: string | null | undefined) => name && (name === 'custom' || Object.hasOwn(LOOKS, name)) ? name : FIRST
-const person = (name: string, f: FrameSettings) => name === 'custom' ? (f.background === 'camera' ? 'full' : 'cut') : LOOKS[name].person
+function person(name: string, f: FrameSettings, l: Live = appliedLive) {
+  const mode = name === 'custom' ? (f.background === 'camera' ? 'full' : 'cut') : LOOKS[name].person
+  return mode === 'full' && l.treatment === 'solar' ? 'cut' : mode
+}
 
 let requested = parseFrame(readCameraSetting(FRAME_KEY)), applied = requested
+let live = original, appliedLive = original
+const overridden = () => moved(live) || live.treatment !== 'normal'
 let revision = 0, appliedRevision = 0
 store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
 
@@ -229,7 +315,9 @@ export function frameStatus() {
   const clip = clipStatus()
   const mediaTime = person(sw.shown, applied) === 'full' ? clip.rawMediaTime : clip.mediaTime
   return { requested, applied, look: s.camLook, shown: sw.shown, on: s.camOverlay, k: sw.k,
-    revision, appliedRevision, ...clip, mediaTime, needsMask: person(s.camLook, requested) === 'cut' }
+    effective: layout(s.camLook, requested, live, stage.width / stage.height), override: overridden(),
+    treatment: live.treatment, appliedTreatment: appliedLive.treatment,
+    revision, appliedRevision, ...clip, mediaTime, needsMask: person(s.camLook, requested, live) === 'cut' }
 }
 
 export function setCamOverlay(on: boolean) {
@@ -239,24 +327,49 @@ export function setCamOverlay(on: boolean) {
 
 // Latch unsafe changes even if the operator requests raw again before the next tick.
 function revise(name: string) {
-  if (person(name, requested) === 'cut' && person(sw.shown, applied) === 'full') veto = true
+  if (person(name, requested, live) === 'cut' && person(sw.shown, applied) === 'full') veto = true
   revision++
+}
+
+export function cycleCamShape() {
+  const { effective, look } = frameStatus()
+  live = { ...live, shape: shapeNames[(shapeNames.indexOf(effective.shape) + 1) % shapeNames.length] }
+  revise(look)
+}
+
+export function cycleCamTreatment() {
+  live = { ...live, treatment: treatments[(treatments.indexOf(live.treatment) + 1) % treatments.length] }
+  revise(store.getSnapshot().camLook)
+}
+
+export function cycleCamPosition() {
+  const { effective, look } = frameStatus()
+  const current = live.position ?? positionOf(effective)
+  live = { ...live, position: (current + 1) % corners.length }
+  revise(look)
 }
 
 export function setCamLook(name: string) {
   const camLook = known(name)
-  if (camLook === store.getSnapshot().camLook) return
+  const same = camLook === store.getSnapshot().camLook
+  if (same && !overridden()) return
+  live = original
   revise(camLook)
+  if (same) return
   store.patch({ camLook })
   saveCameraSetting(LOOK_KEY, camLook)
 }
 
 export function setFrame(patch: Partial<FrameSettings>) {
   const next = validate({ ...requested, ...patch })
-  if (sameFrame(next, requested)) return
+  const same = sameFrame(next, requested)
+  const reset = overridden()
+  if (same && !reset) return
+  live = original
   requested = next
-  if (store.getSnapshot().camLook === 'custom') revise('custom')
-  saveCameraSetting(FRAME_KEY, JSON.stringify(next))
+  const name = store.getSnapshot().camLook
+  if (reset || name === 'custom') revise(name)
+  if (!same) saveCameraSetting(FRAME_KEY, JSON.stringify(next))
 }
 
 let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
@@ -309,8 +422,9 @@ function plate(uRes: number[], scene: WebGLTexture) {
   checkPicture(drawTime, drawGate)
   if (!sw.k) return copy({ uSrc: scene, uRes })
   timed(camPlateMs, () => {
-    if (sw.shown === 'custom') drawCustom(applied, sw.k, uRes, scene)
-    else drawPlate(LOOKS[sw.shown], sw.k, uRes, scene)
+    const preset = LOOKS[sw.shown]
+    if (preset && !moved(appliedLive)) drawPlate(preset, sw.k, uRes, scene, appliedLive.treatment)
+    else drawFramed(layout(sw.shown, applied, appliedLive, uRes[0] / uRes[1]), sw.k, uRes, scene, appliedLive.treatment, preset)
   })
 }
 
@@ -320,7 +434,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
   checkPicture(t, gate)
   const s = store.getSnapshot()
   const on = s.camOverlay && !hide && !s.editor && !s.shader && !sceneCamera()
-  const mode = person(s.camLook, requested)
+  const mode = person(s.camLook, requested, live)
   const need = () => cam.live && cam.video && ((on && mode === 'cut') ||
     ((sw.k > 0 || sw.dir !== 0) && person(sw.shown, applied) === 'cut'))
   const held = need()
@@ -335,6 +449,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
   if (dark || (!sw.k && !sw.dir)) {
     appliedSource = status
     applied = requested
+    appliedLive = live
     appliedRevision = revision
   }
   sw.held = need()
@@ -347,7 +462,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
 }
 export function camOverlayStatus(suppressed: boolean) {
   const { camOverlay: manual, camLook } = store.getSnapshot()
-  return { manual, suppressed: suppressed || sceneCamera(), visible: drawn, opacity: sw.k, ready: !!info && ready(person(camLook, requested), clipStatus()) }
+  return { manual, suppressed: suppressed || sceneCamera(), visible: drawn, opacity: sw.k, ready: !!info && ready(person(camLook, requested, live), clipStatus()) }
 }
 /** Some part of the overlay is on the stage: the slot is set (the AI still waits for false, _response_f). */
 export const camOverlayDrawn = () => drawn
