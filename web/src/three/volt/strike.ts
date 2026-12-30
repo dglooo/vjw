@@ -29,8 +29,8 @@ export function burning({ age, force, strokes, lit, reach }: Strike) {
   const first = !stroke, peak = first ? 1 + .8 * exp(-since / .02) : .55 + .3 * ((strokes[stroke] * 977) % 1), fade = exp(-since / .026)
   return {
     stroke, front: 1.1, lamp,
-    channel: force ** .3 * peak * (last ? exp(-since / .045) : .3 + .7 * fade), // the current holds on between two strokes, and tears at the end
+    channel: force ** .3 * peak * (last ? exp(-since / .04) : .3 + .7 * fade), // the current holds on between two strokes, and tears at the end
     branches: (first ? 1.3 : .6) * exp(-since / (first ? .045 : .022)),
-    older: .8 * peak * exp(-since / .06), torn: last ? min(1, max(0, since - .03) / .11) : .22 * (1 - fade),
+    older: .8 * peak * exp(-since / .06), torn: last ? min(1, max(0, since - .03) / .08) : .22 * (1 - fade),
   }
 }

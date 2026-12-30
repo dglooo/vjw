@@ -34,7 +34,7 @@ void main() {
     vec3 up = normalize(n.xyz+1e-4), e = normalize(cross(up,vec3(.31,.2,.93))), f = cross(up,e);
     float turn = 6.28319*q.x, open_ = .8*sqrt(q.y), born = r.y < .8 ? .07*r.z : .5*r.z;
     vec3 v = (up*cos(open_)+(e*cos(turn)+f*sin(turn))*sin(open_))*(.6+3.4*q.z*q.z*q.z)+vec3(0.,.3,0.);
-    float age = at.w-born, life = .35+1.5*r.w*r.w, t = max(age,0.), show = smoothstep(.01,.05,age)*smoothstep(life,life*.55,age)*step(r.x,n.w);
+    float age = at.w-born, life = .35+1.5*r.w*r.w, t = max(age,0.), show = smoothstep(.02,.07,age)*smoothstep(life,life*.55,age)*step(r.x,n.w);
     vec3 p = fly(at.xyz,v,t,.42*q.w), o = fly(at.xyz,v,max(t-.018,0.),.42*q.w);
     float heat = 1.3*exp(-t*(1.6+3.*r.z)); // white, and red before it lands
     vec3 a = seen(p*vec3(1.,uFlip,1.)), b = seen(o*vec3(1.,uFlip,1.));
