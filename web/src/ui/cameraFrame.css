@@ -59,6 +59,16 @@
 .cf button:hover, .cf select:hover { background: #303330; color: white; }
 .cf button.cf-close { background: none; border: none; padding: 0 3px; font-size: 19px; }
 .cf button.cf-use { width: 100%; margin: 8px 0; color: var(--accent); }
+.cf-live { display: grid; gap: 6px; }
+.cf-live label { display: grid; grid-template-columns: 23px 55px 1fr; align-items: center; }
+.cf-live label small { color: var(--accent); }
+.cf-live select { min-width: 0; }
+.cf-live .cf-row { gap: 5px; }
+.cf-live button { white-space: nowrap; }
+.cf-live button:disabled { opacity: .5; cursor: default; }
+.cf-live button[aria-pressed=true] { color: var(--accent); border-color: var(--accent-line); }
+.cf-live button.cf-next { flex: 1; background: var(--accent); color: #101110; font-weight: 600; }
+.cf-live button.cf-next:hover { background: #ffcf68; }
 .cf :focus-visible { outline: 1px solid var(--accent); }
 .cf-group {
   display: flex; align-items: stretch;

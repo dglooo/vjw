@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { cam } from '../camera/camera'
 import { defaults, dragFrame, project, ranges, validate, type Axis, type FrameSettings } from '../camera/frameSettings'
-import { camTreatments as treatments, frameStatus, LOOKS, setCamLook, setCamOverlay, setFrame } from '../camera/overlay'
+import {
+  camBackgrounds, camTreatments, clearStageFrame, cycleCamBackground, frameStatus, LOOKS,
+  setCamBackground, setCamLook, setCamOverlay, setCamTreatment, setFrame, setStageFrame, stageFrames, toggleStageRim,
+} from '../camera/overlay'
 import { fitStage, stage } from '../gl/engine'
 import './cameraFrame.css'
 
@@ -38,7 +41,7 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
   const [crop, setCrop] = useState(false)
   const [preview, setPreview] = useState<Delta | null>(null)
   const [signal, setSignal] = useState(status)
-  const { requested, look, on, revision, effective, treatment, override } = frameStatus()
+  const { requested, look, on, revision, effective, treatment, override, stageFrame, stageRim, camBackground } = frameStatus()
   const [, refresh] = useState(revision)
   const custom = look === 'custom' && !override
   const f = preview ? validate({ ...requested, ...preview }) : requested
@@ -57,6 +60,12 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
     if (active?.target.hasPointerCapture(active.id)) active.target.releasePointerCapture(active.id)
     if (sliderDrag.current !== null) sliderDrag.current = -1
     setPreview(null)
+  }
+  const live = (apply: () => void) => {
+    cancel()
+    apply()
+    refresh(frameStatus().revision)
+    setSignal(status())
   }
   useLayoutEffect(() => {
     const fitted = () => {
@@ -188,16 +197,44 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
       </header>
       <div className="cf-body">
         <div className="cf-row">
-          <strong>Вид</strong>
-          <select aria-label="Вид" value={look} onChange={e => { cancel(); setCamLook(e.target.value) }}>
+          <strong>{override ? 'Сохранённый вид' : 'Вид'}</strong>
+          <select aria-label="Вид" value={look} onChange={e => live(() => setCamLook(e.target.value))}>
             {[...Object.keys(LOOKS), 'custom'].map(name => <option key={name} value={name}>{name === 'custom' ? 'Свой кадр' : name[0].toUpperCase() + name.slice(1)}</option>)}
           </select>
           {custom && <button onClick={() => commit(defaults)}>Сбросить свой кадр</button>}
         </div>
+        <section className="cf-live">
+          <label><small>K1</small>Рамка
+            <select value={stageFrame ?? ''} onChange={e => live(() => setStageFrame(Number(e.target.value)))}>
+              {stageFrame === null && <option value="" disabled hidden>Из вида · {shapes[effective.shape]}</option>}
+              {stageFrames.map((name, i) => <option key={name} value={i}>{name}</option>)}
+            </select>
+          </label>
+          <label><small>K2</small>Эффект
+            <select value={treatment} onChange={e => live(() => setCamTreatment(e.target.value as keyof typeof camTreatments))}>
+              {Object.entries(camTreatments).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <label><small>K4</small>Фон
+            <select value={camBackground ?? ''} onChange={e => live(() => setCamBackground(Number(e.target.value)))}>
+              {camBackground === null && <option value="" disabled hidden>Из вида · {backgrounds[effective.background]}</option>}
+              {camBackgrounds.map((name, i) => <option key={name} value={i}>{name}</option>)}
+            </select>
+          </label>
+          <div className="cf-row">
+            <button aria-pressed={stageFrame === 0} onClick={() => live(() => setStageFrame(0))}>Без рамки</button>
+            <button disabled={!stageFrame} aria-pressed={stageRim} onClick={() => live(toggleStageRim)}>Кант</button>
+            <button className="cf-next" onClick={() => live(cycleCamBackground)}>Следующий фон →</button>
+          </div>
+          <small>«Сцена» оставляет человека на фоне сцены. «Огонь» и «Солнечная плазма» всегда вырезают человека.</small>
+          <div className="cf-row">
+            <button onClick={() => live(clearStageFrame)}>Показать как есть</button>
+            <small>Вернёт реальный фон камеры</small>
+          </div>
+        </section>
         {override ? <section>
-          <div className="cf-row" role="status"><strong>{treatments[treatment]}</strong>{shapes[effective.shape]}</div>
           <small>Положение · X {percent(effective.x)}% · Y {percent(effective.y)}%</small>
-          <button className="cf-use" onClick={() => setCamLook(look)}>Вернуть сохранённый вид</button>
+          <button className="cf-use" onClick={() => live(() => setCamLook(look))}>Вернуть сохранённый вид</button>
         </section> : !custom ? <section>
           <div className="cf-row"><strong>Свой кадр</strong><span>Фон · {backgrounds[requested.background]}</span></div>
           <button className="cf-use" onClick={() => setCamLook('custom')}>Выбрать свой кадр</button>

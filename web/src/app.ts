@@ -20,7 +20,7 @@ import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { startAngles, takeNextAngle, takeStep } from './camera/angles'
 import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, tick as camTick } from './camera/camera'
-import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamPosition, cycleCamShape, cycleCamTreatment, setCamOverlay } from './camera/overlay'
+import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamBackground, cycleCamPosition, cycleCamTreatment, cycleStageFrame, setCamOverlay } from './camera/overlay'
 import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
@@ -497,10 +497,13 @@ function hotkey(e: KeyboardEvent) {
       if (!e.shiftKey && dropAllowed()) cycleCamPosition()
       break
     case 'MidiCamShape':
-      if (!e.shiftKey && dropAllowed()) cycleCamShape()
+      if (!e.shiftKey && dropAllowed()) cycleStageFrame()
       break
     case 'MidiCamTreatment':
       if (!e.shiftKey && dropAllowed()) cycleCamTreatment()
+      break
+    case 'MidiCamBackground':
+      if (!e.shiftKey && dropAllowed()) cycleCamBackground()
       break
     case 'KeyX': // every native/text layer on / off (scenes/text.ts)
       showText(!store.getSnapshot().text)
