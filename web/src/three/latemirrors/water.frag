@@ -52,6 +52,6 @@ void main() {
         c = mix(c,COLD*(1.9*h.r+1.3*h.a+.9*h.b)*(1.+.5*s.x),h.g*uWell.w);
     }
     c += COLD*crest*(.035+.12*c.g);
-    c += COLD*vec3(.0022,.0028,.003);
+    c += COLD*vec3(.0022,.0028,.003)*smoothstep(26.,4.,far);
     frag = vec4(c,far);
 }
