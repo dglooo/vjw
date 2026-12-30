@@ -45,7 +45,7 @@ export function shoot(setup: Setup, u: number, orbit: number, side: number, hot:
     }
     case 'press': {
       const r = 15.4 - 6 * Math.min(1, u * 7) ** 2
-      return make([orbit * 1.2, 6, r], [0, LIFT - .15, 1], 40, { focus: r - 4, blur: .7, light: .25, glance: .3, lamp: [1, .5, .12], window: [.1, .06, .8, .82] })
+      return make([orbit * 1.2, 6, r], [0, LIFT - .15, 1], 40, { focus: r - 4, blur: .7, light: .25, glance: .3, lamp: [1, .55, .24], window: [.1, .06, .8, .82] })
     }
     // The torn sheet belongs to the wind. The lens stands where it passes.
     case 'near': {

@@ -195,8 +195,8 @@ export function underskinStage(gl: WebGL2RenderingContext, tile: boolean) {
   const ids = new Int32Array(SLOTS).fill(-1), knots = u.uKnot.value.slice()
   return {
     warm() { guard('upload', () => draw({ sim: 0 } as Take, 16, 16, 1)) },
-    /** What the light of this moment is meant to be, for the iris. */
-    level: () => light,
+    /** What the light of this moment is meant to be, for the iris. In the build only the cloth is lit, so it opens up. */
+    level: () => light + .36 * u.uNarrow.value,
     render(w: number, h: number, t: Take, dt: number, v: Readonly<Record<string, Value>>) {
       const s = shoot(t.setup, t.u, t.orbit * +v.orbit, t.side, t.hot), first = !ready || t.reset
       camera.fov = tall(s.fov, w / h)

@@ -208,9 +208,9 @@ export function score(tile = false) {
     } else if (!on && caught > .5) {
       // The kick throws a body into the sheet. Without a drum somebody still leans on it, on beats 1 and 3.
       if (hit && beat - pressed > GAP) press(v.force)
-      else if (beat - pressed > 1.7 && beat % 2 < .3) press(.72 * v.force)
+      else if (beat - pressed > 1.7 && beat % 2 < .3) press(.9 * v.force)
       else if (beat - pressed > 3) slots.slice(1, 3).forEach(leave)
-      if (!slots[0].part || slots[0].out) enter(slots[0], ['back', 0, 0, 2.7, 1.25, .3], -1)
+      if (!slots[0].part || slots[0].out) enter(slots[0], ['knee', 0, 0, 3, 1.1, .3], -1)
       if (!slots[3].part || slots[3].out) enter(slots[3], ['claw', -3.9, 1.2, 2.1, .5, .55], -1)
     } else if (on && hit) {
       gust = 0
@@ -260,7 +260,7 @@ export function score(tile = false) {
     if (slots[0].part && !tight) {
       // Something large wanders sideways under the sheet, as far out as the bass is loud.
       slots[0].part = { ...slots[0].part, x: 5.2 * Math.sin(roam), y: 5.6 + .8 * Math.sin(roam * .7) }
-      if (!slots[0].out) slots[0].to = -.35 + 1.25 * p.uPressure
+      if (!slots[0].out) slots[0].to = -.4 + 1.1 * p.uPressure
     }
     const pull = 1 - (1 - Math.min(1, since / .17)) ** 3, body = on && !!slots[1].part
     // The body the cloth has closed around is gone after a beat. The sheet falls empty.
@@ -271,12 +271,12 @@ export function score(tile = false) {
       else seize(grips, tile, was, now, pull, side, .55)
     } else hang(grips, tile, caught < 9 ? smooth(caught / .28) * .9 + .1 : 1, tight ? 1.8 * smooth(strain / 7) : 0)
     return {
-      cut: cutting, reset, burst, on, tense, advance, sim, setup, side, orbit, hot, spot, beat, weight, phrase, birth, hush, narrow: hush * (.35 + .45 * smooth(strain / 7)),
+      cut: cutting, reset, burst, on, tense, advance, sim, setup, side, orbit, hot, spot, beat, weight, phrase, birth, hush, narrow: hush * (.2 + .42 * smooth(strain / 8)),
       u: clamp((beat - shotBeat) / span, 0, 1), still: still < FREEZE, open: p.uOpen, flutter: p.uFlutter, pressure: p.uPressure,
       parts: slots, knots: grips.knots, ties: grips.ties, waves, kicks, gesture: now,
       wind: (birth < .62 && on ? [0, 15, 36, 7] : on ? [air[0] * side, air[1], air[2], air[3]] : [0, 0, breath, .5]) as [number, number, number, number],
       cling: on ? (body ? 12 : 0) : 22, heavy: on ? 7 : 9.8, damp: on ? .5 : 1.2, free: +(on && !body),
-      light: on ? 1.1 + .12 * Math.exp(-3 * birth) : (.8 + .3 * p.uOpen) * (1 - .88 * hush), lamp: on ? 5 : 7 + 70 * hush, thin: on ? .17 : .1 * (1 - hush),
+      light: on ? 1.1 + .12 * Math.exp(-3 * birth) : (.8 + .3 * p.uOpen) * (1 - .88 * hush), lamp: on ? 5 : 7 + 130 * hush, thin: on ? .17 : .1 * (1 - hush),
     }
   }
 }

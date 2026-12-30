@@ -59,7 +59,7 @@ void main() {
     vec3 n = normalize(n0-T*slope.x-B*slope.y)*face;
     float nv = max(.02,dot(n,v)), film = max(min(1.,bead),smoothstep(.35,.75,.6*damp.r+.4*rough.b+.25*K.z));
 
-    float lit = uFree>.5 ? 1. : N.w*mix(1.,D.x,.5), open = mix(1.,D.x*D.x,.8);
+    float lit = uFree>.5 ? 1. : mix(N.w,1.,min(.6,2.*uNarrow))*mix(1.,D.x,.5), open = mix(1.,D.x*D.x,.8);
     // One lamp at the edge of the sheet, almost in its plane. A weaker answer comes from over the other shoulder.
     vec3 l = normalize(uLamp), l2 = normalize(vec3(-uLamp.x,.95,.42));
     vec2 from = (vP.xy-uHot)/vec2(5.2,4.2);
@@ -76,8 +76,8 @@ void main() {
     value += fog(-v)*thin*mix(D.y,1.,uFree*.6)*exp(-.25/nv)*1.3;
     // Before the tear the lamp closes to a crack: a red line along every edge, thin on the side that turns away.
     float edge = pow(1.-nv,2.2), lean = dot(n,normalize(vec3(uLamp.xy,.1)));
-    float line = edge*(1.7*pow(max(0.,lean),1.5)*(.55+.45*lit)+1.1*edge*smoothstep(.2,-.7,lean));
-    value = mix(value,uGlow*uLampGain*(line+.3*ggx(n,v,l,.2)*lit),uNarrow);
+    float line = edge*(1.7*pow(max(0.,lean),1.5)*(.55+.45*lit)+.5*edge*smoothstep(.2,-.7,lean));
+    value = mix(value,uGlow*uLampGain*(.45*line+.2*ggx(n,v,l,.2)*lit),uNarrow);
     float far = exp(-uHaze*max(0.,vDepth-uClear));
     frag = vec4(value*far,far,1./max(vDepth,.05),1.);
 }
