@@ -415,28 +415,35 @@ describe('Studio T7–8,12–14 pads', () => {
     const { a, send } = access(master)
     await midi.start(async () => a)
     const { maps, disabled } = midi.get()
-    expect(maps).toHaveLength(53)
+    expect(maps).toHaveLength(33)
     expect(mappingsOf(maps)).toEqual(maps)
     expect(disabled.size).toBe(0)
+    const notes: Record<number, string> = {
+      36: 'KeyD', 39: 'KeyC', 42: 'KeyN', 43: 'KeyH',
+      52: 'KeyD', 53: 'KeyT', 54: 'KeyM', 55: 'KeyC', 56: 'Digit1', 57: 'Digit2', 58: 'KeyN', 59: 'KeyH',
+    }
     const addresses = new Set(maps.map(({ ctl: c }) => [c.kind, c.ch, c.num].join('/')))
     expect(addresses).toEqual(new Set([
       ...Array.from({ length: 21 }, (_, i) => 'cc/1/' + (25 + i)),
-      ...Array.from({ length: 32 }, (_, i) => 'note/10/' + (36 + i)),
+      ...Object.keys(notes).map(n => 'note/10/' + n),
     ]))
-    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([17, 16, 4, 16])
+    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([17, 0, 0, 16])
     expect(calls).toEqual([])
     block(true)
     send(0, 0x99, 36, 90)
     send(0, 0xb0, 27, 127)
     block(false)
     for (const n of [25, 26, 27, 28, 29]) for (const v of [127, 64, 0]) send(0, 0xb0, n, v)
-    for (const n of [36, 52, 39, 55, 42, 58, 43, 59, 60, 51, 65, 60, 67, 51]) {
+    expect(calls).toEqual(['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiStop', 'KeyR'])
+    midi.press({ kind: 'bank', index: 1 })
+    for (let n = 36; n <= 67; n++) {
+      const before = calls.length
       send(0, 0x99, n, 1)
       send(0, 0x89, n, 64)
       send(0, 0x99, n, 0)
+      expect(calls.slice(before), 'note ' + n).toEqual(notes[n] ? [notes[n]] : [])
+      expect(midi.get().bank).toBe(1)
     }
-    expect(calls).toEqual(['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiStop', 'KeyR',
-      'KeyD', 'KeyD', 'KeyC', 'KeyC', 'KeyN', 'KeyN', 'KeyH', 'KeyH', 1, 16, 17, 64])
     expect(saves()).toBe(0)
   })
 
@@ -449,7 +456,7 @@ describe('Studio T7–8,12–14 pads', () => {
       expect(midi.get().maps).toEqual([])
       inputs.set('5', { name, state: 'connected', onmidimessage: null })
       plug()
-      expect(midi.get().maps).toHaveLength(53)
+      expect(midi.get().maps).toHaveLength(33)
       for (let i = 0; i <= 5; i++) {
         send(i, 0x99, 36, 100)
         send(i, 0xb0, 27, 127)
@@ -465,19 +472,19 @@ describe('Studio T7–8,12–14 pads', () => {
     const { midi, calls } = setup(undefined)
     const { a, inputs, send, plug } = access('SMC-PAD', 'MIDIIN2 (SMC-PAD)', master)
     await midi.start(async () => a)
-    for (const i of [0, 1, 2]) send(i, 0x99, 36 + i, 88)
-    expect(calls).toEqual([3])
+    for (const [i, n] of [36, 39, 42].entries()) send(i, 0x99, n, 88)
+    expect(calls).toEqual(['KeyN'])
     inputs.delete('2')
     const primary = inputs.get('1')!, stale = primary.onmidimessage!
-    for (const i of [0, 1, 1, 0]) send(i, 0x99, 37 - i, 88)
-    expect(calls).toEqual([3, 'KeyD', 'KeyD'])
+    for (const i of [0, 1, 1, 0]) send(i, 0x99, i === 1 ? 36 : 39, 88)
+    expect(calls).toEqual(['KeyN', 'KeyD', 'KeyD'])
     primary.state = 'disconnected'
     send(0, 0xb0, 25, 127)
     plug()
     primary.state = 'connected'
     plug()
     stale({ data: new Uint8Array([0x99, 36, 88]) } as MIDIMessageEvent)
-    expect(calls).toEqual([3, 'KeyD', 'KeyD', 'ArrowLeft'])
+    expect(calls).toEqual(['KeyN', 'KeyD', 'KeyD', 'ArrowLeft'])
     midi.stop()
     expect(midi.get().maps).toEqual([])
   })
@@ -488,7 +495,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.load()
     const { a, send } = access(master, 'Other')
     await midi.start(async () => a)
-    expect(midi.get().maps).toHaveLength(53)
+    expect(midi.get().maps).toHaveLength(33)
     kept.v = [key]
     midi.load()
     for (const i of [0, 1]) {
@@ -549,7 +556,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.arm(P)
     expect(saves()).toBe(0)
     send(0, 0xb0, 21, 70)
-    expect(stored()).toHaveLength(54)
+    expect(stored()).toHaveLength(34)
     expect(saves()).toBe(1)
   })
 

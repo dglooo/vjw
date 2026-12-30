@@ -69,55 +69,11 @@
     "ctl": {
       "kind": "note",
       "ch": 10,
-      "num": 37
-    },
-    "target": {
-      "kind": "pad",
-      "index": 1
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 38
-    },
-    "target": {
-      "kind": "pad",
-      "index": 2
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
       "num": 39
     },
     "target": {
       "kind": "key",
       "code": "KeyC"
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 40
-    },
-    "target": {
-      "kind": "pad",
-      "index": 4
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 41
-    },
-    "target": {
-      "kind": "pad",
-      "index": 5
     }
   },
   {
@@ -140,94 +96,6 @@
     "target": {
       "kind": "key",
       "code": "KeyH"
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 44
-    },
-    "target": {
-      "kind": "pad",
-      "index": 8
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 45
-    },
-    "target": {
-      "kind": "pad",
-      "index": 9
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 46
-    },
-    "target": {
-      "kind": "pad",
-      "index": 10
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 47
-    },
-    "target": {
-      "kind": "pad",
-      "index": 11
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 48
-    },
-    "target": {
-      "kind": "pad",
-      "index": 12
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 49
-    },
-    "target": {
-      "kind": "pad",
-      "index": 13
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 50
-    },
-    "target": {
-      "kind": "pad",
-      "index": 14
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 51
-    },
-    "target": {
-      "kind": "pad",
-      "index": 15
     }
   },
   {
@@ -316,94 +184,6 @@
     "target": {
       "kind": "key",
       "code": "KeyH"
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 60
-    },
-    "target": {
-      "kind": "pad",
-      "index": 0
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 61
-    },
-    "target": {
-      "kind": "pad",
-      "index": 3
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 62
-    },
-    "target": {
-      "kind": "pad",
-      "index": 6
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 63
-    },
-    "target": {
-      "kind": "pad",
-      "index": 7
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 64
-    },
-    "target": {
-      "kind": "bank",
-      "index": 0
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 65
-    },
-    "target": {
-      "kind": "bank",
-      "index": 1
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 66
-    },
-    "target": {
-      "kind": "bank",
-      "index": 2
-    }
-  },
-  {
-    "ctl": {
-      "kind": "note",
-      "ch": 10,
-      "num": 67
-    },
-    "target": {
-      "kind": "bank",
-      "index": 3
     }
   },
   {
