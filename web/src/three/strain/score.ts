@@ -155,7 +155,7 @@ export function score(tile = false) {
       if (after) torn[k] = Math.min(torn[k], 1 - mend * 1.05)
       tear.set([before[k], torn[k], after ? clamp(1.05 - (gone - 1.6) / 4.6) : 0, tense ? 5 * near : healing ? 1.4 : 0], 4 * k)
       const [, , at, long] = b.heat ?? [0, 0, .5, 0]
-      const level = b.heat ? tense ? .06 + .94 * near : setup === 'burst' ? (.3 + .7 * Math.min(1, limit)) * Math.exp(-.5 * matter) * (after ? 1 - smooth(gone / 5) : 1) : on ? .4 + .1 * flare : after ? .4 * (1 - smooth(gone / 5)) : .3 : 0
+      const level = b.heat ? tense ? .06 + .94 * near : setup === 'burst' ? (.3 + .7 * Math.min(1, limit)) * Math.exp(-.5 * matter) * (after ? 1 - smooth(gone) : 1) : on ? .4 + .1 * flare : after ? .4 * (1 - smooth(gone)) : .3 : 0
       warm.set([level, at, Math.max(.01, long * (1 + 1.2 * (tense ? near : setup === 'burst' ? Math.min(1, limit) : 0))), strung ? .62 + matter / (beat * 1.1) * .4 : 1], 4 * k)
     })
     spot.cords.forEach((c, i) => {

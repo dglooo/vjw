@@ -103,10 +103,10 @@ export function shoot(setup: Setup, u: number, orbit: number, limit = 1): Shot {
     case 'comb': return make([-.5 + .4 * u, .25, .5], [-.35, .1, -3.4], 44, { focus: 3, blur: 13, roll: .05 }, .14)
     case 'cage': return make([-.25 + .4 * u, -1.35, .35 - .3 * u], [.1, .95, -3.9], 56, { focus: 4.4, blur: 7, roll: .08 - .05 * u }, .16)
     case 'press': return make([.5 - .5 * u, .15 - .1 * u, mix(1.3, .1, Math.min(1.3, u))], [.05, mix(0, -.05, Math.min(1, u)), -5], 43, { focus: mix(6.2, 5, Math.min(1, u)), blur: 7, roll: .03 - .06 * u }, .1)
-    // The blow throws the lens back from where the build left it, then it drifts in between the rings.
+    // The blow throws the lens back from where the build left it, then it drifts to the ring that swings in front.
     case 'burst': {
       const s = shoot('press', limit, orbit), e = Math.max(0, u - .12) / .88, k = e * e * (3 - 2 * e), to = (a: P3, b: P3): P3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)]
-      return { ...s, eye: to([s.eye[0], s.eye[1], s.eye[2] + 1.1 * (1 - Math.exp(-20 * u))], [-.4, .25, -.9]), at: to(s.at, [.9, -.4, -5.3]), fov: mix(s.fov, 50, k), focus: mix(s.focus, 4, k), roll: s.roll + .1 * k }
+      return { ...s, eye: to([s.eye[0], s.eye[1], s.eye[2] + 1.1 * (1 - Math.exp(-20 * u))], [.35, .15, -2.1]), at: to(s.at, [2.2, -.2, -5.2]), fov: mix(s.fov, 50, k), focus: mix(s.focus, 4, k), roll: s.roll + .1 * k }
     }
     default: return make([.1 * u, .02, -.35 * u], [0, 0, -6], 42, {}, .05)
   }
