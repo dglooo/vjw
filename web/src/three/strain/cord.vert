@@ -63,7 +63,7 @@ void main() {
     float z = max(at.z,.06);
     // The ribbon runs along the fibre as it is drawn, so the next step tells its direction.
     vec2 px = .5*uRes/uTan/z, d = (dir.xy-at.xy/z*dir.z)*px, n = vec2(-d.y,d.x)/max(length(d),1e-4);
-    float wide = .0023*thin*taper*(.7+.6*h.w)*px.y, soft = blur(z), run = min(abs(dot((go.xy-at.xy/z*go.z)*px,n))*uShutter,.02*uRes.y), all = sqrt(wide*wide+soft*soft+run*run), w = .5*all+.8;
+    float wide = .0023*thin*taper*(.7+.6*h.w)*px.y, soft = .35*blur(z), run = min(abs(dot((go.xy-at.xy/z*go.z)*px,n))*uShutter,.006*uRes.y), all = sqrt(wide*wide+soft*soft+run*run), w = .5*all+.8;
     vec2 lit = fibre(along,normalize(uEyeAt-p));
     float deep = mix(.3,1.,smoothstep(-.8,.7,dot(normalize(side+(n1*away.x+n2*away.y)*(lift+1e-4)),KEY)));
     vec4 warm = uWarm[int(b.x)];
