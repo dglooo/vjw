@@ -12,21 +12,17 @@ void main() {
   vec3 tint=mix(red,blue,smoothstep(764.,987.,p.x));
   vec4 grain=texture(uNoise,p/256.);
 #ifdef EXPOSURE
-  float age=abs(vStep);
-  float peak=pow(max(0.,cos(6.283185*age*3.)),7.);
-  float w=(.015+.108*peak)*(.24+5.6*pow(rim,3.9));
-  float broken=texture(uNoise,p/vec2(4200.,1900.)+vStep).r;
-  w*=(.59+.8*grain.g)*(.16+1.48*broken)*(1.-.73*age);
-  if(vKind>=2.&&vKind<5.) w*=.65;
-  w*=1.-smoothstep(369.,649.,p.y);
-  tint=vStep<0.?red:blue;
-  frag=vec4(w*(tint+.27*w),0.);
+  frag=vec4(vKind==2.?.55:1.,rim,0.,1.);
 #else
   vec2 uv=p+vP.z*vec2(.54,.19);
   float d=texture(uNoise,uv/vec2(790.,3650.)).r;
   float g=.44*grain.b+.56*d;
   float cloth=smoothstep(.65,.89,g);
-  float light=vKind==1.?cloth*.18*(rim+.03)+.034*pow(rim,4.):0.;
+  float light=vKind==1.?cloth*.24*(rim+.03)+.078*pow(rim,4.):0.;
+  if(vKind==3.) {
+    float thread=texture(uNoise,(uv+vP.z*vec2(.86,.19))/vec2(3600.,660.)).g;
+    light=.015*thread+pow(thread,5.)*(.044+.21*rim);
+  }
   frag=vec4(tint*light+vec3(.004,.003,.006),1.);
 #endif
 }

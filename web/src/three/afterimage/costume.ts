@@ -1,5 +1,4 @@
 import { BufferGeometry, Float32BufferAttribute, InstancedBufferGeometry } from 'three'
-import { layers } from './motion'
 
 const { sin, cos, PI, max } = Math
 
@@ -24,6 +23,16 @@ export function costume(echo:boolean,tile=false) {
   // Keep independent front/back contours. The near arm and far leg have
   // different depths, but their joints stay inside one uninterrupted sleeve.
   function profile(j:number,z:number,rows:number[][],kind=0,n=fine) {
+    // Round the tailored sections before they bend over a flexed joint.
+    if(kind===1 && rows.length>6 && !echo) {
+      const curve=[rows[0]]
+      for(let i=1;i<rows.length;i++) {
+        const a=rows[i-1], b=rows[i]
+        for(const f of [.27,.73]) curve.push(a.map((v,k)=>v+f*(b[k]-v)))
+      }
+      curve.push(rows[rows.length-1])
+      rows=curve
+    }
     for(const [i,[x,lo,hi,depth,detail=0]] of rows.entries()) {
       const joint=j===0?max(0,x/37):j
       ring(n,i,joint,kind,z,a=>{
@@ -38,13 +47,13 @@ export function costume(echo:boolean,tile=false) {
   // the waist behind the belt, with a softer line over the stomach.
   profile(0,0,[[-55,-21,4,19],[-49,-39,16,39],[-39,-52,29,54],
     [-17,-60,43,65],[0,-56,47,69],[17,-50,44,68],[33,-42,42,63],
-    [49,-36,41,57],[62,-33,39,54],[78,-34,36,52],[94,-37,36,54],
-    [113,-42,39,60],[132,-46,43,64],[148,-46,45,69],[164,-48,51,71],
-    [174,-48,54,73],[181,-49,52,74],[194,-49,46,77],[208,-46,41,80],
-    [218,-43,37,73],[222,-38,34,65]],1,echo?14:48)
-  profile(7,0,[[-18,-39,39,73],[-1,-41,36,69],[8,-40,34,57],
-    [16,-36,28,46],[25,-31,24,33],[36,-25,21,25],[44,-23,22,23],
-    [57,-24,24,24],[69,-21,20,21]])
+    [49,-41,44,57],[62,-40,43,54],[78,-41,43,52],[94,-43,44,54],
+    [113,-49,47,60],[132,-54,50,64],[148,-56,53,69],[164,-59,55,71],
+    [174,-59,55,73],[181,-58,55,74],[194,-58,52,77],[208,-55,48,80],
+    [218,-53,44,73],[222,-51,43,65]],1,echo?14:48)
+  profile(7,0,[[-18,-46,43,73],[-1,-51,44,69],[8,-49,40,57],
+    [16,-46,36,46],[25,-37,31,33],[36,-31,27,25],[44,-27,25,23],
+    [57,-26,24,24],[72,-25,25,24],[83,-20,17,21]])
   // Jawline and lips in profile. A narrow ridge raises the bridge and
   // tip of the nose without inflating the cheeks or the eyebrow.
   profile(8,0,[[-44,24,29,6],[-43,17,33,10],[-41,10,36,14],
@@ -64,20 +73,20 @@ export function costume(echo:boolean,tile=false) {
     const j=9+3*k, z=k?64:-64
     profile(j,z,[[-21,-5,5,8],[-16,-19,15,19],[-8,-26,21,23],[3,-28,25,27],
       [14,-28,26,27],[29,-26,25,25],[49,-22,23,22],[68,-22,21,21],[88,-21,21,20],
-      [103,-19,19,18],[114,-18,17,18],[123,-20,16,18],[129,-19,16,17],
-      [135,-18,16,17],[143,-20,17,18],[154,-20,19,20],[166,-21,20,20],
-      [184,-19,18,19],[204,-15,16,17],[222,-13,14,15],[237,-11,12,12],
+      [103,-21,20,19],[114,-19,17,18],[123,-19,15,18],[129,-20,15,17],
+      [135,-21,15,17],[143,-21,15,18],[154,-22,18,19],[166,-19,19,19],
+      [184,-18,19,19],[204,-14,17,16],[222,-12,14,14],[237,-10,11,12],
       [243,-13,12,13],[247,-11,11,11]],1)
     profile(j+2,z,[[-8,-10,11,11],[3,-10,10,10],[16,-13,14,9],
       [23,-14,16,10],[32,-14,15,9],[40,-12,12,7],[44,-8,9,4],[46,-2,2,2]])
     // MCP, first and second knuckles, nail, fingertip. The last two
     // fingers turn inward a little and overlap in the camera plane.
     const fingers=[
-      [[32,-10],[46,-12],[58,-14],[69,-14],[76,-13]],
-      [[34,-3],[48,-3],[62,-1],[72,3],[78,6]],
-      [[32,3],[44,4],[56,7],[66,12],[72,15]],
-      [[29,8],[40,11],[50,15],[56,19],[61,22]],
-      [[11,6],[19,14],[24,20],[31,24],[39,26]],
+      [[32,-10],[46,-12],[58,-14],[69,-16],[76,-17]],
+      [[34,-3],[48,-4],[62,-6],[73,-6],[80,-4]],
+      [[32,3],[44,3],[56,4],[65,8],[72,11]],
+      [[29,8],[40,10],[50,10],[56,14],[60,16]],
+      [[11,6],[19,13],[23,20],[31,27],[40,30]],
     ]
     for(const [f,path] of fingers.entries()) {
       const thumb=f===4, n=echo?6:12
@@ -132,14 +141,19 @@ export function costume(echo:boolean,tile=false) {
 
   function fringe(count:number,j:number,z:number,kind:number) {
     for(let i=0;i<count;i++) {
-      const id=kind===3?Math.floor(i/9)*2.71+.095*(i%9):i*37.18+j*52
-      const hair=kind===2, n=echo||tile?8:43
-      const len=hair?154+48*sin(id):j===0?333+64*sin(id)+26*cos(i):102+41*sin(id)
-      const width=(.62+.37*cos(i*1.71))*(hair?i%6?3.1:7.5:j===0?i%9?4:24:i%5?1.8:6)
+      const panel=Math.floor(i/9), thread=i%9
+      const id=kind===3?panel+.087*thread:i*37.18+j*52
+      const hair=kind===2, n=echo||tile?8:48
+      const len=hair?157+48*sin(id):j===0?344+58*cos(panel*1.16)+52*sin(i*.74):122+47*sin(id)
+      const width=(.62+.37*cos(i*1.71))*(hair?i%6?2.8:6.8:j===0?thread?5:32:i%5?1.8:6)
       for(let u=0;u<=n;u++) {
         const v=u/n,r=width*(1-v**1.52)*(.98+.18*sin(24*v+id))
         ring(echo?3:5,u,j,kind,z,a=>{
-          if(kind===3) return [13+19*cos(id),-22+11*sin(i)+r*.22*sin(a),r*cos(a),v*len,id]
+          if(kind===3) {
+            const belt=panel/13
+            const cut=r*(1+.29*cos(17*v+panel))*(1-.77*v**3)
+            return [13+5*cos(id)+cut*.13*sin(a),-24+44*belt,cut*cos(a),v*len,id]
+          }
           const x=hair?i%3?16+39*cos(id):43+10*cos(id):54+46*cos(id)
           const y=hair?i%3?-22+14*sin(id):9+12*sin(id):16*sin(id)
           return [x,y+r*cos(a),23*sin(id*.62)+r*sin(a),v*len,id]
@@ -148,11 +162,11 @@ export function costume(echo:boolean,tile=false) {
     }
   }
   fringe(echo||tile?16:173,8,0,2)
-  fringe(echo||tile?7:89,0,0,3)
+  fringe(echo||tile?13:126,0,0,3)
   fringe(echo||tile?4:27,12,61,4)
 
   const g=echo?new InstancedBufferGeometry():new BufferGeometry()
-  if(echo) g.instanceCount=2*layers
+  if(echo) g.instanceCount=12
   g.setAttribute('position',new Float32BufferAttribute(pos,3))
   g.setAttribute('seam',new Float32BufferAttribute(seam,4))
   g.setIndex(index)

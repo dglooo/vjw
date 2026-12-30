@@ -13,7 +13,7 @@ function ease(x:number) {
 // extension from the pelvis out to the hands, never reversing time.
 function open(t:number) {
   const u=t-cycle*Math.floor(t/cycle)
-  return ease((u-.16)/3.37)-ease((u-3.89)/4.15)
+  return ease(u/3.63)-ease((u-3.8)/4.74)
 }
 
 // Local X follows the bone. The final texel of each exposure stores the
@@ -36,35 +36,46 @@ export function dance() {
     }
     const lead=open(t+.14), chest=open(t-.16)
     const stretch=open(t-.71), hand=open(t-.92)
-    const breath=sin(2*PI*t/cycle)
+    const phase=2*PI*t/cycle
+    const breath=sin(phase)
+    const gather=(1-chest)*sin(1.83+2*phase)
+    const intake=sin(2*phase-.36)
+    const reach=sin(phase-.59)
     const lift=sin(PI*chest)
     const sit=sin(PI*open(t+.50))
-    const hx=924+52*lead+6*breath+1.7*bass
-    const hy=423-43*lead+13*sit-7*lift+2.7*kick-2*bass
+    const hx=934+39*lead+5*breath-13*gather+5*intake+1.7*bass
+    const hy=428-54*lead+12*sit-6*lift-8*intake+2.7*kick-2*bass
     // A spreading extension through six vertebral groups. The thorax
     // opens over the waist before the head releases its weight.
     let x=hx, y=hy
     for(let i=0;i<=6;i++) {
       const u=i/6, arch=open(t+.06-u*.37)
-      const angle=-1.475-.109*u-(.604+.979*u+.188*sin(PI*u))*arch
-        +.052*sin(PI*lead)-.022*bass-.018*breath
+      const angle=-1.48-.109*u-(.621+.901*u+.147*sin(PI*u))*arch
+        +.049*sin(PI*lead)-.019*bass-.052*intake+.068*gather
       set(i,x,y,angle)
       if(i<6) { x+=37*cos(angle); y+=37*sin(angle) }
     }
-    const neck=-1.46-1.529*open(t-.38)-.068*lift
-    const gaze=-1.424-1.754*open(t-.53)-.112*lift-.055*breath-.032*bass
+    const neck=-1.456-1.436*open(t-.38)-.048*lift+.06*gather
+    const gaze=-1.48-1.661*open(t-.59)-.11*lift-.048*breath-.028*bass+.128*gather
     set(7,x,y,neck)
-    set(8,x+83*cos(neck),y+83*sin(neck),gaze)
+    set(8,x+96*cos(neck),y+96*sin(neck),gaze)
     for(let k=0;k<2;k++) {
       const j=9+3*k, s=k?1:-1
-      const ax=x-s*(13+8*lift)*(1.-chest)+s*6*chest
-      const ay=y+10+s*(5+22*chest)
-      const carry=open(t-.31), follow=open(t-.56)
-      const a=k?2.25+.38*carry+.14*lift:1.04-2.68*carry-.06*lift
-      const b=k?2.64+.47*follow+.12*lift:.43-follow-.02*lift
-      const c=k?2.32+.38*stretch+.05*lift:.8-.77*stretch+.09*lift
-      const ex=ax+134*cos(a), ey=ay+134*sin(a)
-      set(j,ax,ay,a)
+      // One hand gathers near the sternum while the opposite arm trails.
+      // The shoulder girdle turns in depth, shortening the projected upper arm.
+      const turn=(1-chest)*(.39+.33*reach)+.51*lift
+      const ax=x-s*(16+27*turn)+12*chest
+      const ay=y+12+s*(7+17*chest)+3*intake
+      const carry=open(t-.28), follow=open(t-.61)
+      const a=k?2.024+.55*carry+.26*lift+.144*intake:
+        1.08-2.842*carry+.16*gather-.109*intake
+      const b=k?2.755+.365*follow+.10*lift+.177*reach:
+        -.54-.014*follow+.289*lift-.21*gather+.09*breath
+      const c=k?2.37+.42*stretch+.044*lift-.073*intake:
+        -.87+.964*stretch+.316*lift-.239*gather+.054*intake
+      const projection=cos(turn*(k?.47:.63))
+      const ex=ax+134*projection*cos(a), ey=ay+134*projection*sin(a)
+      set(j,ax,ay,a,projection)
       set(j+1,ex,ey,b)
       set(j+2,ex+113*cos(b),ey+113*sin(b),c-.056*snare+.032*breath)
     }
@@ -88,7 +99,7 @@ export function dance() {
     poses[arm]=chest
     poses[arm+1]=hand
     poses[arm+2]=lift
-    poses[arm+3]=breath
+    poses[arm+3]=reach
   }
 
   function advance(m:Density,dt:number,force:number) {

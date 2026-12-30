@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BufferGeometry, DataTexture, InstancedBufferGeometry, DoubleSide, FloatType, GLSL3, LinearFilter,
   Mesh, PerspectiveCamera, PlaneGeometry, Points, RawShaderMaterial, RepeatWrapping,
-  RGBAFormat, Scene, Vector2, Vector4,
+  RGBAFormat, Scene, Vector2, Vector4, WebGLRenderTarget,
 } from 'three'
 import { noiseBytes } from '../../scenes/echo'
 import { MODEL_SPIKE } from '../../scenes/model'
@@ -16,6 +16,8 @@ import exposure from './exposure.glsl?raw'
 import garment from './dress.vert?raw'
 import thread from './ribbon.vert?raw'
 import spray from './spray.vert?raw'
+import shade from './shade.vert?raw'
+import streak from './shade.frag?raw'
 
 const dress=exposure+'\n'+garment
 const state=[...RENDER_LIST,'VERTEX_ARRAY_BINDING','unit1.TEXTURE_2D']
@@ -70,8 +72,19 @@ export function afterimageStage(gl:WebGL2RenderingContext,tile:boolean) {
   const figure=new Mesh(costume(false,tile),new RawShaderMaterial({
     ...common,vertexShader:dress,fragmentShader:skin,
   }))
-  const trails=new Mesh(costume(true),new RawShaderMaterial({
-    ...common,...additive,vertexShader:dress,fragmentShader:skin,defines:{EXPOSURE:1,COUNT:layers},
+  // Resolve each time sample to a closed silhouette before exposure. A
+  // translucent surface alone would show the concealed far shoulder and jaw.
+  const proofs=new Scene(), atlas=new WebGLRenderTarget(tile?768:2048,tile?432:1152)
+  const mask=new Mesh(costume(true),new RawShaderMaterial({
+    ...common,vertexShader:dress,fragmentShader:skin,defines:{EXPOSURE:1,COUNT:layers},
+  }))
+  mask.frustumCulled=false
+  proofs.add(mask)
+  const planes=new InstancedBufferGeometry().copy(new PlaneGeometry(1,1,92,12))
+  planes.instanceCount=12
+  const trails=new Mesh(planes,new RawShaderMaterial({
+    ...common,...additive,vertexShader:exposure+'\n'+shade,fragmentShader:streak,
+    uniforms:{...uniforms,uAtlas:{value:atlas.texture}},
   }))
   const fibers=new InstancedBufferGeometry(), indices:number[]=[]
   const segs=tile?43:127
@@ -103,6 +116,8 @@ export function afterimageStage(gl:WebGL2RenderingContext,tile:boolean) {
     pixel.value=h/dy
     poses.needsUpdate=true
     target.setSize(w,h)
+    R.setRenderTarget(atlas)
+    R.render(proofs,camera)
     R.setRenderTarget(target)
     R.render(scene,camera)
     return {uSrc:texture(target),uTime:motion.y,uSize:[size.x,size.y],uFeet:rig.feet}
@@ -121,6 +136,9 @@ export function afterimageStage(gl:WebGL2RenderingContext,tile:boolean) {
           o.geometry.dispose()
           o.material.dispose()
         }
+        atlas.dispose()
+        mask.geometry.dispose()
+        mask.material.dispose()
         noise.dispose()
         poses.dispose()
         target.dispose()

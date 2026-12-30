@@ -31,7 +31,10 @@ test.each([30,60])('one arch at %i Hz, then a slower return to the original lung
     upright=p[32]>=810
     if(i===steps*.4) {
       expect(p[32]).toBeLessThan(start[32]-202)
-      expect(p[33]).toBeGreaterThan(start[33]+125)
+      expect(p[33]).toBeGreaterThan(start[33]+110)
+      expect(p[33]).toBeLessThan(p[25]-15) // chin above the collar
+      const chin=p[32]-39*p[34]-36*p[35]
+      expect(Math.min(p[36],p[40])-chin).toBeGreaterThan(44)
       expect(p[45]).toBeLessThan(115)
       expect(p[56]).toBeLessThan(605)
     }
@@ -56,4 +59,15 @@ test('both feet stay planted and knees reach the ankles under full percussion',(
   }
   expect(slip).toBeLessThan(.001)
   expect(rig.poses.every(Number.isFinite)).toBe(true)
+})
+
+test('the lead-in transfers weight with one high hand and one low',()=>{
+  const rig=dance(), p=rig.poses
+  const hip=p[0], sweep=p[44]
+  for(let i=0;i<60;i++) {
+    rig.advance(rest,1/60,1)
+    expect(p[57]-p[45]).toBeGreaterThan(95)
+  }
+  expect(p[0]-hip).toBeGreaterThan(12)
+  expect(p[44]-sweep).toBeGreaterThan(25)
 })
