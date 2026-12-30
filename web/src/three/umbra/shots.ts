@@ -37,18 +37,18 @@ export const ray = (side: number, height: number): P3 => {
 const one = (keys: readonly Key[], size: number, yaw: number, wear = 0, x = 0, z = 0, y = 0): Person => ({ at: [x, y, z], size, yaw, wear, keys })
 /** Two, forehead to forehead. Each has a lamp of his own, so that the shadows fall apart and the light comes through between them. */
 const pair = (at: Group['at'], size: number, y: number, high: number, far: number, more: Pick<Group, 'dark' | 'reach' | 'soft'>): Group[] => [
-  { at, lamp: [.1 * size, high, far], ...more, pair: true, who: [one(['lean', 'near', 'lean', 'rest'], size * 1.03, 90, COAT, 0, 0, y)] },
-  { at, lamp: [-.1 * size, high, far], ...more, pair: true, who: [one(['meet', 'give', 'meet', 'lift'], size * .95, -90, COAT + HAIR, 0, 0, y)] },
+  { at, lamp: [.009 * size * far, high, far], ...more, pair: true, who: [one(['lean', 'near', 'lean', 'rest'], size * 1.03, 90, COAT, 0, 0, y)] },
+  { at, lamp: [-.009 * size * far, high, far], ...more, pair: true, who: [one(['meet', 'give', 'meet', 'lift'], size * .95, -90, COAT + HAIR, 0, 0, y)] },
 ]
 const reach: readonly Key[] = ['up', 'higher', 'up', 'ask'], WALK: readonly Key[] = ['step', 'past', 'pace', 'pass'], PACE: readonly Key[] = ['pace', 'pass', 'step', 'past']
-const base = { roll: 0, focus: 24, blur: 2.4, move: [.12, 1.2, .1] as const, seed: 9, wood: [30, 120, 5] as const, glow: [2, 9, 1.6] as const, air: [.017, 1.2, 2.4, .86] as const, red: 1, film: .05, rays: .32, post: [0, 0] as const }
+const base = { roll: 0, focus: 24, blur: 1.3, move: [.12, 1.2, .1] as const, seed: 9, wood: [30, 120, 5] as const, glow: [2, 9, 1.6] as const, air: [.017, 1.2, 2.4, .86] as const, red: 1, film: .05, rays: .32, post: [0, 0] as const }
 const HERO: Shot = {
-  ...base, eye: [0, 1.5, 0], at: [0, 3.2, -23], fov: 40, post: [.2, .045], glow: [5, 10, 1.55],
-  trees: [[-4.54, -13.3, .43, 30, .005], [-5.3, -28.9, .31, 27, .01], [.78, -22.8, .28, 27, .004], [8.9, -14.3, .4, 28, -.13], [10.9, -15.5, .24, 26, -.05], [3.6, -34, .19, 25], [11.8, -42, .24, 26], [-14, -31, .3, 27]],
+  ...base, eye: [0, 1.5, 0], at: [0, 3.2, -23], fov: 40, post: [.2, .045], glow: [5, 10, 2.1],
+  trees: [[11.8, -42, .24, 26], [.78, -22.8, .28, 27, .004], [-6.3, -28.9, .31, 32, .01], [8.9, -14.3, .4, 28, -.13], [10.9, -15.5, .24, 26, -.05], [3.6, -34, .19, 25], [-4.54, -13.3, .43, 30, .005], [-14, -31, .3, 27], [2.9, -6, .02, .7, .8], [2.2, -5.2, .024, .5, -.9], [3.3, -6.6, .024, .8, .2]],
   groups: [
-    { at: [-3.9, -34], lamp: [8, 13, 13], dark: .9, reach: 51, soft: .009, who: [one(reach, 6, 78, COAT, 0, 0, -2.3)] },
-    ...pair([5.6, -30], 5.7, -2.7, 11.6, 11, { dark: .95, reach: 58, soft: .007 }),
-    { at: [11, -62], lamp: [18, 46, 26], dark: .95, reach: 26, soft: .012, who: [one(['bend', 'bow', 'bend', 'over'], 19, 90, COAT)] },
+    { at: [-4.8, -34], lamp: [9, 19, 28], dark: .95, reach: 51, soft: .008, who: [one(reach, 7, 78, COAT, 0, 0, -3)] },
+    ...pair([5.6, -30], 5.7, -2.7, 13.5, 32, { dark: .95, reach: 58, soft: .007 }),
+    { at: [10.6, -48], lamp: [-6, 33, 26], dark: .95, reach: 34, soft: .01, who: [one(['bend', 'bow', 'bend', 'over'], 13.2, 84, COAT)] },
   ],
 }
 const SHOTS: Record<Setup, Shot> = {
@@ -61,7 +61,7 @@ const SHOTS: Record<Setup, Shot> = {
   pond: {
     ...base, eye: [-1.4, .5, 0], at: [1, .1, -20], fov: 38, focus: 22, seed: 33, glow: [3, 10, 1.7], wood: [26, 120, 6],
     trees: [[-6.6, -15, .4, 29, .03], [8.4, -17, .34, 28, -.05], [-3.4, -31, .27, 27], [10.4, -30, .28, 27], [-11.5, -22, .3, 27]],
-    groups: pair([2, -26], 4, 0, 10, 10, { dark: .95, reach: 51, soft: .007 }),
+    groups: pair([2, -26], 4, 0, 13, 28, { dark: .95, reach: 51, soft: .007 }),
   },
   bough: {
     ...base, eye: [0, 2.2, 0], at: [-.6, 4.4, -16], fov: 38, focus: 20, blur: 7, seed: 47, glow: [-4, 12, 1.6], wood: [24, 110, 5],

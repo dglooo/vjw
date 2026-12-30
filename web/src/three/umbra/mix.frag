@@ -8,6 +8,11 @@ uniform vec3 uDrip; // the last hat: its number, how old, how loud
 uniform float uFlow, uFilm;
 out vec4 frag;
 vec4 noiseAt(vec2 p) { return texture(uNoise,p/256.*8.); }
+/** Ripples that are as wide and as flat on the screen near by as far away. */
+vec4 ripple(vec2 p, float d) {
+    float l = log2(max(d,2.)/5.3), k = exp2(floor(l));
+    return mix(noiseAt(p*vec2(2.2,9.6)/vec2(k,k*k)),noiseAt(p*vec2(1.1,2.4)/vec2(k,k*k)),l-floor(l));
+}
 vec3 mist(vec2 uv, float z) { // in front of something as deep as z
     ivec2 last = textureSize(uFog,0)-1;
     vec2 p = uv*vec2(last+1)-.5, i = floor(p), f = p-i;
@@ -31,7 +36,7 @@ void main() {
         float z = uEyeAt.y/max(-look.y,1e-4), d = z*length(look);
         vec3 p = uEyeAt+look*z, v = -normalize(look);
         float calm = 1./(1.+.035*d);
-        vec4 slow = noiseAt(p.xz*vec2(.16,.3)+vec2(.03,.06)*uFlow), chop = noiseAt(p.xz*vec2(.55,1.2)-vec2(.11,.07)*uFlow+.45*slow.rg), fine = noiseAt(p.xz*vec2(1.9,3.4)+chop.gb*.7+.2*uFlow);
+        vec4 slow = noiseAt(p.xz*vec2(.16,.3)+vec2(.03,.06)*uFlow), chop = noiseAt(p.xz*vec2(.7,2.1)-vec2(.11,.07)*uFlow+.45*slow.rg), fine = ripple(p.xz+.06*uFlow+.12*chop.gb,d);
         vec2 swell = .05*(slow.ga-.5)+.075*(chop.rg-.5)*sqrt(calm), slope = swell+.06*(fine.rb-.5)*calm;
         float crest = 0.;
         // A weight lands on the water as a ring.
@@ -55,7 +60,7 @@ void main() {
             slope += .1*drip*q/max(length(q),.02);
             crest += .6*drip;
         }
-        vec3 n = normalize(vec3(slope.x,1.,slope.y)), r = reflect(-v,n);
+        vec3 n = normalize(vec3(slope.x,1.,slope.y)), r = reflect(-v,n), beam = reflect(-v,normalize(vec3(.45*slope.x,1.,slope.y)));
         // Seen flat, a ripple moves what it mirrors far up and down: long broken streaks.
         vec2 bend = slope*vec2(.5,-2.6)*(.3+.7*min(1.,6./d));
         float held = 0.;
@@ -67,12 +72,17 @@ void main() {
             held += ok > 0. ? a.y+a.z*s.x : m.y;
         }
         held /= 5.;
-        float facing = clamp(dot(n,v),0.,1.), fresnel = .1+.9*pow(1.-facing,3.2), open = lit(p+vec3(swell.x,0.,swell.y)*(1.5+.16*d),1.), to = glow(normalize(r));
-        float glint = pow(smoothstep(.44,.72,.55*chop.g+.45*fine.g+.9*slope.y),2.);
-        // The lamps themselves: a broken path of light from each one to the lens, wherever nobody stands in it.
-        float path = 0.;
-        for (int i=0; i<LAMPS; i++) if (uDark[i].x > 0.) path += pow(max(0.,dot(r,normalize(uLamp[i]-p))),90.)*(1.-shadow(i,p,1.))*min(1.,uDark[i].x*1.4);
-        float water = ((held*(.45+1.9*glint)+uRed*to*(.05+.7*glint+1.1*crest)+uRed*path*(.25+1.6*glint))*fresnel+uRed*glow(look/length(look))*uFilm*(.75+.5*chop.b))*(.12+.88*open*open); // no light reaches the water in a shadow
+        float facing = clamp(dot(n,v),0.,1.), fresnel = .1+.9*pow(1.-facing,3.2), open = 1., path = 0., to = glow(normalize(r));
+        float glint = pow(smoothstep(.45,.77,.3*chop.g+.7*fine.g+.7*slope.y),1.6);
+        // The shadows lie on the water, longer than they should, and ripples break their edges. Where nobody stands in it, each lamp has a broken path of light to the lens.
+        for (int i=0; i<LAMPS; i++) if (uDark[i].x > 0.) {
+            float free = 1.-shadow(i,vec3(p.xz+swell*(1.5+.16*d),-.2*uLamp[i].y).xzy,1.);
+            open *= free;
+            vec3 t = normalize(uLamp[i]-p);
+            float side = (beam.x*t.z-beam.z*t.x)/max(.05,length(beam.xz)*length(t.xz)), up = beam.y-t.y;
+            path += free*exp(-900.*side*side-14.*up*up)*step(0.,dot(beam.xz,t.xz))*min(1.,uDark[i].x*1.4);
+        }
+        float water = ((held*(.78+.9*glint)+uRed*to*(.04+.4*glint+1.1*crest)+uRed*path*(.3+2.6*glint))*fresnel+uRed*glow(look/length(look))*uFilm*(.75+.5*chop.b))*(.12+.88*open*open); // no light reaches the water in a shadow
         light = m.x+mix(water*exp(-uAir.x*(1.+uAir.y)*d),m.z*c.x,c.y);
         lens = mix(kept(0.,0.,p).zw,c.zw,c.y);
     }

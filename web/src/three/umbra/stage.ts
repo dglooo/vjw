@@ -104,7 +104,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   }
   forest.add(stems(0, NEAR, tile ? 24 : 64, tile ? 40 : 150), stems(NEAR, TREES - NEAR, 10, 10))
   // The water shows the near trees only up to their first boughs.
-  const close = [3, 11, 29].map((seed, i) => branches(bough(seed, tile ? 8 : 24, tile ? 2 : 5, tile ? 6 : 11, .0028), 0, NEAR, 5, 5 + i, .3, .97))
+  const close = [3, 11, 29].map((seed, i) => branches(bough(seed, tile ? 8 : 24, tile ? 2 : 5, tile ? 6 : 11, .0028), 0, NEAR, 6, 5 + i, .3, .97))
   close.push(branches(bough(7, 11, 0, 0, 0), 0, NEAR, 7, 91, .15, .42, .55))
   for (const [i, seed] of [17, 41].entries()) branches(bough(seed, 10, 2, 6, .0062, 1), NEAR, TREES, 13, 50 + i, .26, .99)
   for (const m of forest.children) m.frustumCulled = false

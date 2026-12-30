@@ -63,7 +63,7 @@ export function bough(seed: number, twigs: number, tufts: number, needles: numbe
 export function boughs(from: number, to: number, each: number, seed: number, low: number, high: number, long: number) {
   const r = random(seed), out: number[] = []
   for (let i = from; i < to; i++) for (let k = 0; k < each; k++) {
-    const h = low + (high - low) * (k + r()) / each
+    const h = low + (high - low) * ((k + r()) / each) ** 1.5
     out.push(i, h, 2.39996 * k + 6.283 * r(), (1.35 - .85 * h) * (.7 + .7 * r()) * long)
   }
   return Float32Array.from(out)

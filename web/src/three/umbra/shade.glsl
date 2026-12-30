@@ -22,7 +22,7 @@ float shadow(int i, vec3 p, float far) {
     float k = dot(d.xz,uStand[i].xy)*uStand[i].w;
     if (k <= 1. || uDark[i].x <= 0.) return 0.;
     float s = (1.-1./k)*length(d);
-    return uDark[i].x*exp(-s/(uDark[i].y*far))*smoothstep(0.,1.5,s)*cover(i,pane(i,uLamp[i]+d/k,s),uDark[i].z*s);
+    return uDark[i].x*exp(-s/(uDark[i].y*far))*smoothstep(0.,1.5,s)*cover(i,pane(i,max(uLamp[i]+d/k,vec3(-1e4,.04,-1e4)),s),uDark[i].z*s);
 }
 float lit(vec3 p, float far) {
     float l = 1.;
