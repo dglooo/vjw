@@ -5,7 +5,7 @@ uniform highp sampler2D uWorld;
 uniform vec4 uPlanAt; // the piece of ground that uPlan shows
 uniform vec4 uPush; // a ring of mist that a blow pushes outwards: where, how far, how much
 uniform vec2 uRes;
-uniform float uFlow, uInk;
+uniform float uFlow, uInk, uRays;
 out vec4 frag;
 void main() {
     vec2 uv = gl_FragCoord.xy/uRes;
@@ -32,7 +32,7 @@ void main() {
         float thick = uAir.x*(1.+uAir.y*exp(-p.y/uAir.z))*(1.+uPush.w*exp(-r*r)*exp(-p.y*.12)+.22*sin(p.x*.11+uFlow*.3+1.7*sin(p.z*.07))*sin(p.y*.13-uFlow*.17+p.z*.05));
         float open = 1.-.75*texture(uPlan,(p.xz-uPlanAt.xy)*uPlanAt.zw+.5).r;
         // A shadow is more than missing light here: it is black mist, and hides what is behind it.
-        float seen = lit(p,.32), deep = smoothstep(.4,1.15,t*len/uFocus.x), take = 1.-exp(-thick*dt*len), got = T*take*(.06+.94*seen*open)*bright*deep; // near the lens nothing lights it
+        float seen = lit(p,uRays), deep = smoothstep(.4,1.15,t*len/uFocus.x), take = 1.-exp(-thick*dt*len), got = T*take*(.06+.94*seen*open)*bright*deep; // near the lens nothing lights it
         if (t < water) light.x += got; else light.y += got;
         T *= (1.-take)*exp(-(1.-seen)*uInk*deep*dt*len);
     }

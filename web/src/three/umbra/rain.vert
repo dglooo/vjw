@@ -27,5 +27,5 @@ void main() {
     vec3 e = (p-uEyeAt)*uLook;
     vZ = 1./max(e.z,.05);
     vAt = vec3(position.xy,power*glow(-v)*(.25+.75*lit(p,.6))*uRed*smoothstep(3.,7.,d)*exp(-.05*d));
-    gl_Position = p.y < 0. || power <= 0. ? vec4(2.,2.,2.,1.) : vec4(e.xy/uTan,0.,e.z);
+    gl_Position = p.y < 0. || power <= 0. || e.z < 2. ? vec4(2.,2.,2.,1.) : vec4(e.xy/uTan,0.,e.z);
 }

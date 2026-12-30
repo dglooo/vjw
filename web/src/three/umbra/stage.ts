@@ -14,7 +14,7 @@ import lensFrag from '../ash/lens.frag?raw'
 import calmFrag from '../pillars/calm.frag?raw'
 import opticFrag from '../twice/optic.frag?raw'
 import { ARM, COAT, figure, HAIR } from './people'
-import { bough, boughs, NEAR, TREES, trunk, wood } from './pine'
+import { bough, boughs, inView, NEAR, TREES, trunk, wood } from './pine'
 import { RINGS, type Take } from './score'
 import { ray, tall } from './shots'
 import shade from './shade.glsl?raw'
@@ -57,7 +57,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
     uBones: val(bones), uTrees: val(trees), uNoise: val(noise), uCast: val(cast.texture), uPlan: val(plan.texture), uBark: val(bark.texture), uWorld: val(world.texture), uFog: val(fog.texture), uSoft: val(soft.texture), uBlurred: val(air.texture), uRes: val([16, 16] as readonly number[]),
     uEyeAt: val(new Vector3(0, 1.5, 0)), uFocus: val([20, 5, 14]), uLook: val(new Matrix3()), uTan: val([1, 1]), uLamp: val(Array.from({ length: LAMPS }, () => new Vector3(0, 1, 0))), uStand: vec4s(LAMPS), uPane: vec4s(LAMPS), uDark: vec4s(LAMPS), uWho: vec4s(WHO), uHow: vec4s(WHO), uWear: vec4s(WHO),
     uGlow: val(new Vector4(0, 0, -1, 2)), uAir: val([.016, 1.6, 2.2, .55] as readonly number[]), uRed: val(1), uPlanAt: val([0, -PLAN / 2, 1 / PLAN, 1 / PLAN]), uSun: val(new Vector2(0, -90)), uPush: val([0, 0, 0, 0] as readonly number[]), uRings: vec4s(RINGS), uDrip: val([0, 9, 0] as readonly number[]),
-    uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1), uInk: val(.05), uFilm: val(.05),
+    uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1), uInk: val(.05), uFilm: val(.05), uRays: val(.32),
   }
   const defines = { WHO, LAMPS, RINGS, STEPS: tile ? 16 : 30, RAIN: tile ? 300 : 2600 }
   const flat = { glslVersion: GLSL3, uniforms: u, defines, depthTest: false, depthWrite: false } as const
@@ -92,17 +92,21 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
     g.instanceCount = count
     return new Mesh(g, new RawShaderMaterial({ ...solid, defines: { ...defines, FIRST: first }, vertexShader: wooden(stemVert), fragmentShader: lit(stemFrag) }))
   }
+  const crowns: { all: Float32Array; where: InstanceType<typeof InstancedBufferAttribute>; mesh: InstanceType<typeof Mesh> }[] = []
   const branches = (pos: Float32Array, from: number, to: number, each: number, seed: number, low: number, high: number, long = 1) => {
-    const g = new InstancedBufferGeometry(), where = boughs(from, to, each, seed, low, high, long)
+    const g = new InstancedBufferGeometry(), all = boughs(from, to, each, seed, low, high, long), where = new InstancedBufferAttribute(new Float32Array(all.length), 4)
     g.setAttribute('position', new BufferAttribute(pos, 3))
-    g.setAttribute('aBough', new InstancedBufferAttribute(where, 4))
-    g.instanceCount = where.length / 4
-    return new Mesh(g, new RawShaderMaterial({ ...solid, vertexShader: wooden(boughVert), fragmentShader: lit(boughFrag) }))
+    g.setAttribute('aBough', where)
+    const mesh = new Mesh(g, new RawShaderMaterial({ ...solid, vertexShader: wooden(boughVert), fragmentShader: lit(boughFrag) }))
+    crowns.push({ all, where, mesh })
+    forest.add(mesh)
+    return mesh
   }
   forest.add(stems(0, NEAR, tile ? 24 : 64, tile ? 40 : 150), stems(NEAR, TREES - NEAR, 10, 10))
-  for (const [i, seed] of [3, 11, 29].entries()) forest.add(branches(bough(seed, tile ? 8 : 24, tile ? 2 : 5, tile ? 6 : 13, .0024), 0, NEAR, 6, 5 + i, .3, .8))
-  forest.add(branches(bough(7, 11, 0, 0, 0), 0, NEAR, 7, 91, .15, .42, .55))
-  for (const [i, seed] of [17, 41].entries()) forest.add(branches(bough(seed, 12, 2, 7, .0058), NEAR, TREES, 14, 50 + i, .26, .99))
+  // The water shows the near trees only up to their first boughs.
+  const close = [3, 11, 29].map((seed, i) => branches(bough(seed, tile ? 8 : 24, tile ? 2 : 5, tile ? 6 : 11, .0028), 0, NEAR, 5, 5 + i, .3, .97))
+  close.push(branches(bough(7, 11, 0, 0, 0), 0, NEAR, 7, 91, .15, .42, .55))
+  for (const [i, seed] of [17, 41].entries()) branches(bough(seed, 10, 2, 6, .0062, 1), NEAR, TREES, 13, 50 + i, .26, .99)
   for (const m of forest.children) m.frustumCulled = false
 
   const skin = pass(barkFrag), haze = pass(lit(airFrag)), clear = pass(clearFrag, { uniforms: { ...u, uFog: val(air.texture) } }), join = pass(lit(mixFrag)), calm = pass(calmFrag)
@@ -130,7 +134,9 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
     u.uMirror.value = 1
     go(world, forest, w, h)
     u.uMirror.value = -1
+    for (const m of close) m.visible = false
     go(world, forest, w, h, true)
+    for (const m of close) m.visible = true
     go(air, haze, hw, hh)
     go(fog, clear, hw, hh)
     go(whole, join, w, h)
@@ -148,6 +154,10 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       if (t.cut || !ready) {
         wood(s, rows)
         trees.needsUpdate = true
+        for (const { all, where, mesh } of crowns) {
+          ;(mesh.geometry as InstanceType<typeof InstancedBufferGeometry>).instanceCount = inView(all, rows, s, tan * aspect + .06, Math.atan(tan) + .04, where.array as Float32Array)
+          where.needsUpdate = true
+        }
       }
       z.set(s.at[0] - s.eye[0], s.at[1] - s.eye[1], s.at[2] - s.eye[2]).normalize()
       x.crossVectors(z, y.set(0, 1, 0)).normalize()
@@ -167,6 +177,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       u.uAir.value = [s.air[0] * +v.mist, s.air[1], s.air[2], s.air[3]]
       u.uInk.value = 3 / s.focus * +v.dark
       u.uFilm.value = s.film
+      u.uRays.value = s.rays
       u.uPush.value = t.push
       u.uFlow.value = u.uSway.value = time
       u.uDrip.value = t.drip
@@ -185,7 +196,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
         pose(b.pose, table, 4 * WIDE * i)
         u.uWho.value[i].set(...b.at, b.size)
         u.uHow.value[i].set(b.yaw * Math.PI / 180, b.group, b.blow, b.force)
-        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), +!!(b.wear & ARM), 0)
+        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), +!!(b.wear & ARM), +!!(b.wear & 8))
       })
       body.instanceCount = t.bodies.length
       bones.needsUpdate = true

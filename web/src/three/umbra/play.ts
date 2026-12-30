@@ -50,9 +50,9 @@ export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
       if (q.setup === 'rise') {
         if (i) x = lerp(who.at[0], 0, smooth(q.shot / 1.25 + .12))
         else { // from his knees to his full height, and round to the hall
-          s = q.shot < 2.4 ? 2 * smooth(.12 + q.shot / 2.1) : 2 + Math.max(0, o.s - 1)
-          yaw = 66 * (1 - smooth((q.shot - .7) / 1.9))
-          size *= .92 + .08 * smooth(q.shot / 1.3)
+          s = smooth(.3 + q.shot / 1.6) + o.s
+          yaw = 44 * (1 - smooth(q.shot / 1.8))
+          size *= .9 + .1 * smooth(q.shot / 1.2)
         }
       }
       const pose = along(who.keys.map(key => POSES[key]), s)
@@ -66,8 +66,8 @@ export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
       const b = bodies[bodies.length - 1], a = b.yaw * Math.PI / 180, far = brow(b.pose, b.size)
       b.at = [g.at[0] - far * Math.sin(a), b.at[1], g.at[1] - far * Math.cos(a)]
     }
-    const [aside, up, far] = g.lamp
-    lights.push({ at: g.at, lamp: [aside + (g.at[0] - q.base.eye[0]) * far / Math.abs(g.at[1] - q.base.eye[2]), up, -far], pane: g.pane ?? [0, high / 2, wide, high / 2 + .2], dark, reach: g.reach, soft: g.soft, pull: o.way * pulled(o.held) })
+    const [aside, up, far] = g.lamp, line = Math.max(0, far) * (g.at[0] - q.base.eye[0]) / Math.abs(g.at[1] - q.base.eye[2])
+    lights.push({ at: g.at, lamp: [aside + line, up, -far], pane: g.pane ?? [0, high / 2, wide, high / 2 + .2], dark, reach: g.reach, soft: g.soft, pull: o.way * pulled(o.held) })
   })
   return { bodies, lights }
 }

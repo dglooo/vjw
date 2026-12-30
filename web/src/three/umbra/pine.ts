@@ -19,15 +19,15 @@ export function trunk(sides: number, rows: number) {
   return { pos: Float32Array.from(pos), idx }
 }
 /** One bough, a metre long: x goes out, y up. Twigs to both sides, tufts of needles towards their ends, all of it triangles. */
-export function bough(seed: number, twigs: number, tufts: number, needles: number, wide: number) {
+export function bough(seed: number, twigs: number, tufts: number, needles: number, wide: number, sides = 3) {
   const r = random(seed), pos: number[] = [], range = (a: number, b: number) => a + (b - a) * r()
   type V = readonly [number, number, number]
   const add = (a: V, b: V, k: number): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
   const unit = (a: V): V => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
   const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-  function stick(a: V, b: V, ra: number, rb: number) { // three thin sides
+  function stick(a: V, b: V, ra: number, rb: number, sides_ = sides) { // three thin sides, or only one
     const d = unit(add(b, a, -1)), u = unit(cross(d, [.13, .9, .4])), v = cross(d, u), ring = (c: V, k: number, w: number) => add(add(c, u, w * cos(k * 2 * PI / 3)), v, w * sin(k * 2 * PI / 3))
-    for (let k = 0; k < 3; k++) pos.push(...ring(a, k, ra), ...ring(a, k + 1, ra), ...ring(b, k, rb), ...ring(b, k, rb), ...ring(a, k + 1, ra), ...ring(b, k + 1, rb))
+    for (let k = 0; k < sides_; k++) pos.push(...ring(a, k, ra), ...ring(a, k + 1, ra), ...ring(b, k, rb), ...ring(b, k, rb), ...ring(a, k + 1, ra), ...ring(b, k + 1, rb))
   }
   function tuft(at: V, d: V, size: number) {
     const u = unit(cross(d, [.2, .9, .3])), v = cross(d, u)
@@ -49,7 +49,7 @@ export function bough(seed: number, twigs: number, tufts: number, needles: numbe
         if (!needles) break // a dry one
         const at = add(from, d, l / 3 * r()), o = unit([d[0] + range(-.7, .7), d[1] + range(-.15, .8), d[2] + range(-.7, .7)])
         const end = add(at, o, range(.01, .045))
-        stick(at, end, .0025, .002)
+        if (sides > 1) stick(at, end, .0025, .002, 1)
         tuft(end, o, range(.045, .07))
       }
       from = to
@@ -67,6 +67,17 @@ export function boughs(from: number, to: number, each: number, seed: number, low
     out.push(i, h, 2.39996 * k + 6.283 * r(), (1.35 - .85 * h) * (.7 + .7 * r()) * long)
   }
   return Float32Array.from(out)
+}
+/** Of all boughs only those that the lens can see from here, over the whole shot. Returns how many. */
+export function inView(all: Float32Array, trees: Float32Array, s: Shot, wide: number, tall: number, out: Float32Array) {
+  const ax = s.at[0] - s.eye[0], az = s.at[2] - s.eye[2], l = Math.hypot(ax, az), up = Math.atan2(s.at[1] - s.eye[1], l)
+  let n = 0
+  for (let i = 0; i < all.length; i += 4) {
+    const t = 8 * all[i], x = trees[t] - s.eye[0], z = trees[t + 1] - s.eye[2], ahead = (x * ax + z * az) / l, off = Math.abs(x * az - z * ax) / l, far = Math.hypot(x, z), reach = 1 + 8 * trees[t + 2] + 1.5
+    if (!trees[t + 2] || ahead < .5 || off - reach > ahead * wide || Math.atan2(all[i + 1] * trees[t + 3] - s.eye[1] - reach, far) > up + tall) continue
+    out.set(all.subarray(i, i + 4), 4 * n++)
+  }
+  return n
 }
 /** Eight numbers a tree: x, z, thickness, height | leaning in x and z, its own number, how fine its bark is. */
 export function wood(s: Shot, out: Float32Array) {
