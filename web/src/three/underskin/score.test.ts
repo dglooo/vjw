@@ -99,6 +99,20 @@ test('the build crowds the sheet, D tears it off on the next frame and there is 
   expect(frame({ build: 1 }).burst).toBe(false)
 })
 
+test('a riser that swells in waves is one tension, and a drop that comes late still finds the crowd', () => {
+  const frame = film()
+  for (let i = 0; i < 240; i++) frame()
+  let cuts = 0
+  for (let i = 0; i < 240; i++) cuts += +frame({ kick: 0, bass: .1, build: (.2 + i / 800) * (1 + .4 * Math.sin(i / 5)) }).cut
+  expect(cuts).toBe(1)
+  // The music lands here, the drop itself is half a second behind it.
+  for (let i = 0; i < 56; i++) {
+    const t = frame({ kick: +(i === 26), bass: 1, build: .45 })
+    expect(t).toMatchObject({ setup: 'press', cut: false })
+    expect(bodies(t)).toBe(SLOTS)
+  }
+})
+
 test('D holds through silence in new shots and gestures, the second D ties the sheet up again', () => {
   const frame = film()
   for (let i = 0; i < 30; i++) frame()
