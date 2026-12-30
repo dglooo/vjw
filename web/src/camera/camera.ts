@@ -164,6 +164,7 @@ export const cam = {
   hands: G?.hands, // the points (tracking S4.3): the toy channels `hands` and `face`, pack()'s rows, `a` = the slot's `on`
   face: G?.face,
   stats: EMPTY, // the last good mask's
+  bits: null as { w: number; h: number; data: Uint8Array } | null, // that mask itself, here on the CPU: a scene finds an outline in it and never waits for the GPU
   live: false, // a source plays: a host may run (K-11)
   video: true, // the main-UI switch (Decision 1, S1.4): it hides the picture, the masks keep working
   error: null as string | null, // the last host failure, null after the next good mask (K-1)
@@ -443,6 +444,7 @@ function resetMask() {
   dropRequests()
   camGate.area = camGate.held = 0
   cam.stats = EMPTY
+  cam.bits = null
   for (const fb of G.fgf ? [...G.ema, G.fgf.out] : G.ema) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb.framebuffer)
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]) // leaves the engine's clearColor alone
@@ -642,6 +644,7 @@ function camGl(now: number) {
     if (valid && current(r)) {
       refinedId = r.stamp.id
       cam.stats = r.mask.stats
+      cam.bits = r.mask
       if (r.rgb && pairing) {
         paired.tex = guide.tex
         paired.w = guide.w

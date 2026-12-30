@@ -26,7 +26,7 @@ const cuts: Record<string, [number, string[]]> = {
 }
 
 // Square shoulders and broad, rounded bowls keep fine wires and inverted slices legible.
-const poster: typeof cuts = {
+export const poster: typeof cuts = {
   АТЛЕТИКА: [224, [
     'M5 224L54 0H109L149 224H102L95 178H58L51 224ZM64 135H89L77 48Z',
     'M138 0H246V49H213V224H171V49H138Z',
