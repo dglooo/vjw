@@ -7,7 +7,7 @@ import { catalog } from '../fx/catalog'
 import { live, panel } from '../gl/live'
 import { liveFx, strobe } from '../gl/post'
 import { library } from '../library'
-import { createMidi, isTurn, KEYS, midiFileAction, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
+import { canTryPreset, createMidi, isTurn, KEYS, midiFileAction, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
 import { importSets } from '../setlist'
 import { store } from '../store'
 import { press } from './bar'
@@ -104,8 +104,9 @@ function profileText(s: MidiState) {
     return `SMC-PAD · ${s.maps.length} ${form === 'one' ? 'назначение' : form === 'few' ? 'назначения' : 'назначений'}`
   }
   if (s.profile === 'saved') return `Сохранённые назначения · ${s.maps.length}`
-  if (s.profile === 'cleared') return 'Назначения очищены'
-  return 'Не удалось прочитать сохранённые назначения'
+  if (s.profile === 'none') return 'Нет сохранённых назначений · 0'
+  if (s.profile === 'cleared') return 'Назначения очищены · 0'
+  return 'Не удалось прочитать назначения · 0'
 }
 
 const smcSet = (set: { name: string }) => set.name === 'SMC-PAD · 64'
@@ -139,6 +140,30 @@ function Setup({ s, ready }: { s: MidiState; ready: boolean }) {
   </>
 }
 
+function MidiStatus({ s }: { s: MidiState }) {
+  const choices = s.inputs.flatMap((_, i) => canTryPreset(s, i) ? [i] : [])
+  return <>
+    {!s.on ? <p className="hint">MIDI отключён</p>
+      : !s.inputs.length ? <p>Нет MIDI-входов. В Windows проверьте подключение в Sinco или подключите контроллер по USB.</p>
+      : s.inputs.map((name, i) => <p key={i} style={{ overflowWrap: 'anywhere' }}>
+        Вход {i + 1} · {name}{s.primary === i && ' · активен'}
+      </p>)}
+    {s.inputs.length > 0 && !s.smc && !s.trial && <p className="hint">SMC-PAD не распознан</p>}
+    <strong role="status">{profileText(s)}</strong>
+    {s.trial ? <>
+      <span className="hint">Временный профиль. Библиотека не изменена.</span>
+      <button onClick={midi.load}>Вернуться к прежним назначениям</button>
+    </> : s.profile === 'preset' && <span className="hint">Встроенный профиль только для SMC-PAD</span>}
+    {choices.length > 0 && <>
+      <span className="hint">Назначения сменятся до отключения входа. Библиотека не изменится.</span>
+      {choices.map(i => <button key={i} onClick={() => midi.tryPreset(s, i)}>
+        Попробовать SMC-PAD{s.inputs.length > 1 && ' · вход ' + (i + 1)}
+      </button>)}
+    </>}
+    {s.smc && !s.trial && <SmcSet />}
+  </>
+}
+
 function Feedback({ s }: { s: MidiState }) {
   const t = s.armed
   const current = t && s.maps.filter(m => targetText(m.target) === targetText(t)).map(m => ctlText(m.ctl)).join(', ')
@@ -168,6 +193,7 @@ export function Midi({ studio }: { studio: boolean }) {
   const s = useSyncExternalStore(midi.onChange, midi.get)
   const status = useSyncExternalStore(library.onChange, library.status)
   const ready = status === 'ready'
+  const editable = ready && !s.trial
   const label = !s.on ? 'MIDI' : s.learn ? (s.armed ? `MIDI: ${targetText(s.armed)}…` : 'Настройка MIDI') : `MIDI · ${s.inputs.join(', ') || 'нет устройства'}`
   return (
     <Pop
@@ -187,15 +213,11 @@ export function Midi({ studio }: { studio: boolean }) {
       }
     >
       <span className="line">
-        <Setup s={s} ready={ready} />
+        <Setup s={s} ready={editable} />
       </span>
       {status === 'loading' && <p className="hint">Библиотека загружается…</p>}
       {status === 'failed' && <p className="err" role="alert">{library.loadError()} <button onClick={() => location.reload()}>Перезагрузить</button></p>}
-      {ready && s.smc && <>
-        <strong role="status">{profileText(s)}</strong>
-        {s.profile === 'preset' && <span className="hint">Встроенный профиль только для SMC-PAD</span>}
-        <SmcSet />
-      </>}
+      {ready && <MidiStatus s={s} />}
       <Feedback s={s} />
       {s.learn && (
         <>
@@ -209,8 +231,8 @@ export function Midi({ studio }: { studio: boolean }) {
           </span>
         </>
       )}
-      <Mappings s={s} ready={ready} />
-      {s.maps.length > 0 && <button disabled={!ready} onClick={() => midi.clear()}>Удалить все назначения</button>}
+      <Mappings s={s} ready={editable} />
+      {s.maps.length > 0 && <button disabled={!editable} onClick={() => midi.clear()}>Удалить все назначения</button>}
     </Pop>
   )
 }
