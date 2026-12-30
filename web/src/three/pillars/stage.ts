@@ -40,11 +40,11 @@ export function pillarsStage(gl: WebGL2RenderingContext, tile: boolean) {
   noise.needsUpdate = true
   const side = tile ? 1024 : 2048, bare = { type: HalfFloatType, depthBuffer: false }
   const skin = (n: number) => new WebGLRenderTarget(n, n, { ...bare, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: 8 })
-  const tops = skin(side), sides = skin(1024), veil = new WebGLRenderTarget(N, N, { ...bare, wrapS: RepeatWrapping, wrapT: RepeatWrapping })
+  const tops = skin(side), sides = skin(1024), veil = new WebGLRenderTarget(N, N, { ...bare, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, generateMipmaps: true })
   const world = fit(null, 16, 16, 4), air = new WebGLRenderTarget(16, 16, bare), whole = new WebGLRenderTarget(16, 16, bare), soft = new WebGLRenderTarget(16, 16, bare), sharp = new WebGLRenderTarget(16, 16, bare)
   const u = {
     uField: val(heights), uTop: val(tops.texture), uSide: val(sides.texture), uVeil: val(veil.texture), uNoise: val(noise), uAir: val(air.texture), uWorld: val(world.texture), uSoft: val(soft.texture), uBlurred: val(air.texture), uRes: val([16, 16] as readonly number[]),
-    uEyeAt: val(new Vector3(0, 9, 0)), uFocus: val([9, 5, 18]), uLook: val(new Matrix3()), uTan: val([1, 1]), uHome: val(new Vector2()), uGap: val(.04), uKey: val(new Vector3(0, 1, 0)), uCold: val([1, 1] as readonly number[]), uAcid: val(1), uFar: val(34), uDeep: val([-4, 24, .27, 0]), uBack: val([0, 1] as readonly number[]), uMist: val([1, 1] as readonly number[]), uTime: val(0), uFrame: val(0),
+    uEyeAt: val(new Vector3(0, 9, 0)), uFocus: val([9, 5, 18]), uLook: val(new Matrix3()), uTan: val([1, 1]), uHome: val(new Vector2()), uGap: val(.04), uKey: val(new Vector3(0, 1, 0)), uCold: val([1, 1] as readonly number[]), uAcid: val(1), uFar: val(34), uDeep: val([-4, 24, .27, 0]), uPool: val([0, 0, 1, 0] as readonly number[]), uMist: val([1, 1, 0, 1] as readonly number[]), uTime: val(0), uFrame: val(0),
     uLeap: val([new Vector4(0, 0, 9, 0), new Vector4(0, 0, 9, 0)]), uCount: val([0, 0] as readonly number[]),
   }
   const flat = { glslVersion: GLSL3, uniforms: u, defines: { STEPS: tile ? 14 : 22 }, depthTest: false, depthWrite: false } as const
@@ -113,15 +113,15 @@ export function pillarsStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uTan.value = [tan * aspect, tan]
       u.uEyeAt.value.set(s.eye[0], s.eye[1] + .03 * jolt, s.eye[2])
       u.uHome.value.set(Math.round(s.eye[0]), Math.round(s.eye[2]))
-      u.uFocus.value = [s.focus, s.blur * h / 1080, 24 * h / 1080]
+      u.uFocus.value = [s.focus, s.blur * h / 1080, (s.form === 'well' ? 24 : 14) * h / 1080] // the gather spreads its samples over the whole limit: a small one leaves no comb
       // The light keeps its place to the lens: at a cut it hangs where the steel shows it.
       const a = Math.atan2(z.x, -z.z), [kx, ky, kz] = ray(s.key[0], s.key[1])
       u.uKey.value.set(kx * Math.cos(a) - kz * Math.sin(a), ky, kz * Math.cos(a) + kx * Math.sin(a))
       u.uCold.value = s.cold
       u.uAcid.value = s.acid
-      u.uBack.value = [s.back[0] * (1 - t.shut), s.back[1]]
+      u.uPool.value = [s.eye[0] - z.z / Math.hypot(z.x, z.z) * s.pool[0] + z.x / Math.hypot(z.x, z.z) * s.pool[1], s.eye[2] + z.x / Math.hypot(z.x, z.z) * s.pool[0] + z.z / Math.hypot(z.x, z.z) * s.pool[1], s.pool[2], s.pool[3] * (1 - t.shut)]
       u.uDeep.value = s.form === 'well' ? [Math.min(-.6, s.eye[1] - 5), 12, 1, 1] : [...s.deep, 0] // in the fall the light stays ahead of the lens, until it is there
-      u.uMist.value = [s.mist[0] * +v.mist, s.mist[1]]
+      u.uMist.value = [s.mist[0] * +v.mist, s.mist[1], s.mist[2] * +v.mist, s.mist[3]]
       u.uGap.value = s.form === 'well' ? .014 : .04 - .024 * t.shut
       u.uTime.value = time
       u.uFrame.value = Math.floor(time * 24) % 64

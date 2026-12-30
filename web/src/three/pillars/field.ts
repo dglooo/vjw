@@ -3,7 +3,7 @@ import { smooth } from '../../scenes/flight'
 
 export const N = 128
 /** The gap in front of this row is the last one to stay lit when the field closes: one line from edge to edge. */
-export const LINE = 17
+export const LINE = 10
 export type Form = 'dome' | 'titan' | 'well' | 'street' | 'relief' | 'wave' | 'skyline' | 'flat'
 /** What lies under the field right now. */
 export interface Order {
@@ -13,6 +13,9 @@ export interface Order {
   phase: number // the form's own way on: a wave comes nearer, a stair winds
   shut: number // 0: open; 1: flat, closed and black but for one line
   quench: number // everything beyond this z has run down and is dark; −99: nothing
+  glow: number // what the gaps let out where no neighbours have parted
+  pull: number // how many times faster it is thrown and falls: a shell must be back before the next weight
+  loose: number // how far it flies on when it arrives
   eye: readonly [x: number, y: number, z: number] // no pillar hits the lens
   stand: readonly [x: number, y: number, z: number, dx: number, dz: number] // where the lens started and looked: some pillars beside it stand up into the picture
 }
@@ -34,19 +37,20 @@ const ROWS = Float32Array.from({ length: N }, (_, z) => off(z)), X = (i: number)
 function support(o: Order, x: number, z: number, i: number) {
   const a = lot(i, 0) * 2 - 1, b = lot(i, 1), c = lot(i, 2), dx = x - o.body[0], dz = z - o.body[1], d = hypot(dx, dz)
   switch (o.form) {
-    case 'dome': { // the cap of a sphere with a moat behind it and on both sides; many pillars of the plain have sunk, the others stand alone
-      const foot = 13.5, low = -.4, top = 4.7 * o.swell + low * (1 - o.swell), high = max(.05, top - low), R = (foot * foot + high * high) / (2 * high)
-      const moat = d > foot - 1.5 && d < foot + 3.4 ? max(smooth((abs(dx) - 3.5) / 5), smooth(-dz / 5)) : 0
-      if (d < foot) return top - R + sqrt(R * R - d * d) + a * (.1 + .012 * d) - (b < .16 * smooth((d - 5) / 7) ? 1 + 2 * c : 0) - 1.6 * moat
-      // Before the lens the rows rise until they pass just below it. Two of them stand close to the glass.
-      const [ex, ey, ez, gx, gz] = o.stand, ahead = (x - ex) * gx + (z - ez) * gz, beside = (z - ez) * gx - (x - ex) * gz, near = ey < 4 ? smooth(1.15 - hypot(x - ex, z - ez) / 8) : 0
-      if (near && ahead > .5 && ahead < 1.9 && beside > -2 && beside < -.9) return ey - .7 - .1 * c
-      if (near && ahead > .2 && ahead < 1.2 && beside > .5 && beside < 1.6) return ey - .95
-      return near * (ey - 1.75) + a * .42 - (b < (col(x) + z & 1 ? .68 : .2) ? 2.4 + 4 * c : 0) - moat * (3.4 + 3 * c)
+    case 'dome': { // a shallow dome: neighbours differ by little. Round it, but not towards the lens, runs a moat full of light
+      const foot = 10.5, low = -.6, top = 4.1 * o.swell + low * (1 - o.swell)
+      const moat = d > foot - .4 && d < foot + 4.4 ? max(smooth((abs(dx) - 3) / 4), smooth(-dz / 4)) : 0, cap = d < foot ? top - (top - low) * (d / foot) ** 2.7 : .5
+      // Before the lens is a shelf just below it, with deep holes; two blocks stand close to the glass.
+      const [ex, ey, ez, gx, gz] = o.stand, ahead = (x - ex) * gx + (z - ez) * gz, beside = (z - ez) * gx - (x - ex) * gz, near = ey < 4 ? smooth(1.6 - hypot(.8 * (x - ex), z - ez) / 6) : 0
+      if (near && ahead > 1.1 && ahead < 2.1 && beside > -1.45 && beside < -.45) return ey - .62
+      if (near && ahead > 0 && ahead < 1 && beside > -.06 && beside < .94) return ey - .6
+      if (near && ahead > 0 && ahead < 2 && beside > -1.1 && beside < 1.55) return -3.4 - 2 * c
+      const shelf = near * (ey - 1.15), hole = shelf > cap - .2 ? near * (col(x) + z & 1 ? .72 : .1) : d > foot ? .06 : 0
+      return max(cap, shelf) + a * (.15 + .13 * near) - (b < hole ? 4 + 4 * c : 0) - moat * (3.6 + 1.6 * c)
     }
     case 'titan': { // all of the half-sphere is out; the ground has fallen away round it
       const R = 10.6
-      return d < R ? o.swell * sqrt(R * R - d * d) + a * (.12 + .05 * d) - (b < .06 ? 1.5 * c : 0) : d < R + 4.2 ? -8 - 6 * c : .3 * a - (b < .1 ? 1 + 2 * c : 0)
+      return d < R ? o.swell * sqrt(R * R - d * d) + a * (.12 + .05 * d) - (b < .06 ? 1.5 * c : 0) : d < R + 4.2 ? -3.4 - 3 * c : .3 * a - (b < .1 ? 1 + 2 * c : 0)
     }
     case 'well': { // the floor is torn open; round the hole everything shoots up, and with every weight other pillars of its wall slide down
       const q = max(abs(dx), abs(dz)), turn = hypot(x - o.stand[0], z - o.stand[2]) < 1.8 ? 0 : floor(o.phase + 1e-6), k = at(col(x) * 5 + turn * 7, z * 3) // what stands beside the lens stays
@@ -56,7 +60,8 @@ function support(o: Order, x: number, z: number, i: number) {
     }
     case 'street': { // an open place, then an avenue between towers that step back as they rise
       const bx = floor((abs(x) - 1.7) / 4.4), bz = floor((z - 1) / 5), ax = abs(x) - 1.7 - 4.4 * bx, az = z - 1 - 5 * bz, k = at(bx * 7 + (x < 0 ? 40 : 3), bz * 13 + 5)
-      if (z > 9 || abs(x) < 1.7 || ax > 3.6 || az > 3.5) return -.4 + .1 * a - (b < .16 ? 2.5 * c : 0)
+      if (z > 9 || abs(x) < 1.7) return -.4 + .1 * a - (b < .16 ? 2.5 * c : 0)
+      if (ax > 3.6 || az > 3.5) return -3.2 - 2 * c // the light comes out of the lanes between the blocks
       const edge = min(ax, 3 - ax, az, 3 - az) < .5 ? .62 : 1
       return o.swell * ((4 + 13 * lot(k, 0) ** 1.4 + (bx ? 0 : 2)) * (edge < 1 && lot(k, 1) < .6 ? .5 + .3 * floor(lot(k, 2) * 2) : 1) + .25 * a)
     }
@@ -66,12 +71,13 @@ function support(o: Order, x: number, z: number, i: number) {
     }
     case 'wave': { // a wall that comes nearer, seen along its crest; the crest is torn
       const s = dz - 19 * o.phase - 1.2 * Math.sin(dx * .21), crest = o.swell * 13.5 * exp(-(((dx + 9) / 30) ** 2))
+      if (s > 2.4 + 1.2 * b && s < 6) return -3 - 3 * c // the ground has torn open at its foot
       return s > 0 ? crest * exp(-((s / (1.2 + 1.3 * b)) ** 2)) * (1 - .45 * c) + .3 * a : crest * exp(-((s / 10) ** 2)) + .5 * a + (s > -2.5 ? 5 * c ** 5 : 0)
     }
     case 'skyline': { // three rows stand up in front of a lit trench; every weight deals new heights
       const n = floor(o.phase + 1e-6), k = at(x * 3 + n * 11, n * 29 + Math.round(dz)), peak = n % 2 ? exp(-(((abs(dx) - 9) / 5) ** 2)) : exp(-((dx / 7) ** 2))
       if (abs(dz) < 1.6) return o.swell * (1 + 7.5 * peak * (.45 + .75 * lot(k, 0)) + 3.4 * lot(k, 1) ** 2 - .6 * (dz + 1))
-      return dz < 0 && dz > -13 ? -8 - 4 * b : .34 * a - (b < .12 ? 1 + 2 * c : 0)
+      return dz < 0 && dz > -13 ? -3.4 - 3 * b : .34 * a - (b < .12 ? 1 + 2 * c : 0)
     }
     default: return .015 * a
   }
@@ -103,12 +109,12 @@ export function field() {
       for (let i = 0; i < size; i++) wait[i] = max(0, Z(i) - z) / speed + .16 * lot(i, 3)
     },
     /** A blow from below. It runs outwards; heavy pillars hardly leave their place, light ones fly. */
-    strike(x: number, z: number, force: number) {
+    strike(x: number, z: number, force: number, shell = false) { // a shell is thrown all at once, and only the shell
       slot = 1 - slot
       for (let i = 0; i < size; i++) {
         const d = hypot(X(i) - x, Z(i) - z)
-        due[slot][i] = d / SPEED + .035 * lot(i, 3) + 1e-4
-        power[slot][i] = force * (.18 + 1.35 * lot(i, 2) ** 2.2) / (1 + (d / 17) ** 2)
+        due[slot][i] = d / (shell ? 4 * SPEED : SPEED) + .035 * lot(i, 3) + 1e-4
+        power[slot][i] = shell ? force * (.2 + .8 * lot(i, 2)) / (1 + (d / 10) ** 6) : force * (.18 + 1.35 * lot(i, 2) ** 2.2) / (1 + (d / 17) ** 2)
       }
     },
     /** A hat: some single pillars near a place go up or down by a hand's width. */
@@ -120,7 +126,7 @@ export function field() {
     },
     /** `dt` seconds of matter time pass, in fixed steps. Returns how hard it lands near the lens. */
     step(dt: number, o: Order) {
-      const dim = 1 - exp(-dt * 7)
+      const dim = 1 - exp(-dt * 7), g_ = G * o.pull
       for (let i = 0; i < size; i++) {
         const col = place(i % N), z = Z(i), x = col + ROWS[i / N | 0], a = lot(i, 0), gone = z < o.quench || (o.shut > 0 && o.shut > .06 + .62 * lot(i, 3))
         if (wait[i] > 0) wait[i] -= dt
@@ -130,8 +136,8 @@ export function field() {
         }
         for (const k of [0, 1]) { // the gap on the +x side, then the one on the +z side
           // Light comes out where two neighbours part.
-          const line = k && z === LINE && o.shut > .02, next = Math.floor(x - ROWS[z + 1 & N - 1]), part = k ? max(abs(h[i] - h[at(next, z + 1)]), abs(h[i] - h[at(next + 1, z + 1)])) : abs(h[i] - h[at(col + 1, z)])
-          const on = z < o.quench ? 0 : line ? 1 + 2 * o.shut : +(o.shut < .1 + .74 * lot(i, 2 - k)) * min(1, .05 + max(0, part - .1) * 1.5)
+          const low = z < o.quench, line = k && z === LINE && (o.shut > .02 || low), next = Math.floor(x - ROWS[z + 1 & N - 1]), part = k ? max(abs(h[i] - h[at(next, z + 1)]), abs(h[i] - h[at(next + 1, z + 1)])) : abs(h[i] - h[at(col + 1, z)])
+          const on = line ? low ? 3 : 1 + 2 * o.shut : low ? 0 : +(o.shut < .1 + .74 * lot(i, 2 - k)) * min(1, max(o.glow, .05 + (part - .1) * 1.5))
           light[2 * i + k] += (on - light[2 * i + k]) * dim
         }
       }
@@ -140,18 +146,18 @@ export function field() {
       while (owed >= STEP - 1e-9) {
         owed -= STEP
         for (let i = 0; i < size; i++) {
-          for (let k = 0; k < 2; k++) if (due[k][i] > 0 && (due[k][i] -= STEP) <= 0 && o.shut < .4) v[i] = max(v[i], sqrt(2 * G * power[k][i]))
+          for (let k = 0; k < 2; k++) if (due[k][i] > 0 && (due[k][i] -= STEP) <= 0 && o.shut < .4) v[i] = max(v[i], sqrt(2 * g_ * power[k][i]))
           const g = goal[i]
           if (h[i] === g && v[i] <= 0) { v[i] = 0; continue }
           const over = h[i] >= g
           // Its goal may have dropped below it while it was still being pushed up.
-          v[i] = over ? min(v[i], FLING) - STEP * G : v[i] + STEP * (230 + 60 * lot(i, 2) + 9 * (g - h[i]))
+          v[i] = over ? min(v[i], FLING * o.pull) - STEP * g_ : v[i] + STEP * (230 + 60 * lot(i, 2) + 9 * (g - h[i]))
           h[i] += STEP * v[i]
           if (over && h[i] <= g) { // steel on steel: it is there
             thud += min(9, -v[i]) * exp(-hypot(X(i) - o.eye[0], Z(i) - o.eye[2]) / 3) * .02
             h[i] = g
             v[i] = v[i] < -3 ? -.16 * v[i] : 0
-          } else if (!over && h[i] >= g) v[i] = min(v[i], sqrt(2 * G * (.05 + .3 * lot(i, 1)))) // it flies on a little
+          } else if (!over && h[i] >= g) v[i] = min(v[i], sqrt(2 * g_ * o.loose * (.05 + .3 * lot(i, 1)))) // it flies on a little
         }
       }
       for (let i = 0; i < size; i++) {

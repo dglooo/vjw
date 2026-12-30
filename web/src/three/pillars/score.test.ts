@@ -80,6 +80,9 @@ test('the hold shows a new form on every phrase; the release runs them down from
   expect(new Set(forms).size).toBeGreaterThanOrEqual(6)
   forms.slice(1).forEach((f, i) => expect(f).not.toBe(forms[i]))
   expect(open.at(-1)!.active).toBe(true)
+  const tops = open.filter(t => t.setup === 'erupt').map(t => Math.max(...t.h)), peak = tops.indexOf(Math.max(...tops))
+  expect(tops[peak]).toBeGreaterThan(12.5) // the weight has thrown the shell apart
+  expect(Math.min(...tops.slice(peak))).toBeLessThan(11.6) // and it is whole again
   frame({}, 'release')
   const back = play(5)
   expect(back[0]).toMatchObject({ setup: 'home', active: false })
@@ -87,6 +90,7 @@ test('the hold shows a new form on every phrase; the release runs them down from
   expect(dark[0]).toBeGreaterThan(0)
   dark.slice(1).forEach((d, i) => expect(d).toBeGreaterThan(dark[i]))
   expect(back.some(t => [-20, -8, 4, 15].every(z => spread(t.h.slice((z & N - 1) * N, (z & N - 1) * N + N)) < .1))).toBe(true)
+  expect(back.find(t => [-20, -8, 4, 15].every(z => t.glow[z & N - 1] < .1))!.glow[LINE]).toBeGreaterThan(1) // one line stays alive
   expect(back.at(-1)!.setup).not.toBe('home')
   expect(spread(back.at(-1)!.h)).toBeGreaterThan(3)
 }, 20_000)

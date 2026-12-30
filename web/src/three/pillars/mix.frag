@@ -3,9 +3,7 @@ precision highp float;
 uniform highp sampler2D uWorld;
 uniform highp sampler2D uAir;
 uniform vec2 uRes;
-uniform highp sampler3D uNoise;
-uniform vec2 uBack; // lit mist beyond the horizon: how bright, how high
-uniform float uAcid, uTime;
+uniform float uAcid;
 out vec4 frag;
 void main() {
     vec2 uv = gl_FragCoord.xy/uRes, size = vec2(textureSize(uAir,0)), p = uv*size, i = floor(p)+.5, f = p-i;
@@ -19,13 +17,9 @@ void main() {
         sum += q;
     }
     a /= sum;
-    if (c.w <= 0.) { // beyond the last pillar: black below the horizon, lit mist that stands on it
+    if (c.w <= 0.) { // beyond the last pillar: a black hall, and the light itself straight down
         vec3 d = uLook*vec3((uv*2.-1.)*uTan,1.);
-        d /= length(d.xz);
-        vec3 q = vec3(d.x*1.1,d.y*2.6-.012*uTime,d.z*1.1);
-        float n = texture(uNoise,q*.31).r*.5+texture(uNoise,q*.83+.3).g*.28+texture(uNoise,q*1.9+.6).b*.22;
-        c = seen(0.,0.,90.);
-        c.y = 2.*smoothstep(-.35,-.7,d.y)+uBack.x*smoothstep(-.012,.02,d.y)*exp(-max(0.,d.y)/uBack.y)*(.35+1.3*smoothstep(.3,.75,n));
+        c = seen(0.,2.*smoothstep(-.35,-.7,d.y/length(d.xz)),90.);
     }
     frag = vec4(c.x*a.z+a.x,c.y*a.z+a.y*uAcid,c.zw);
 }

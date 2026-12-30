@@ -4,7 +4,7 @@ uniform highp sampler2D uWorld;
 uniform highp sampler2D uVeil;
 uniform highp sampler3D uNoise;
 uniform vec2 uRes;
-uniform vec2 uMist; // how much, how far it climbs
+uniform vec4 uMist; // how much, how far it climbs; the low haze: how bright, how high
 uniform float uTime, uFrame;
 out vec4 frag;
 void main() {
@@ -21,7 +21,9 @@ void main() {
         vec4 m = texture(uVeil,(p.xz+.5)/128.);
         float up = p.y-m.x, n = texture(uNoise,p*vec3(.055,.04,.055)-vec3(0.,.02*uTime,.006*uTime)).r*.6+texture(uNoise,p*.17+vec3(.02*uTime,-.05*uTime,0.)).g*.25+texture(uNoise,p*.41-vec3(0.,.09*uTime,0.)).b*.15;
         float wisp = smoothstep(.36,.76,n), rise = mix(1.,uMist.y,smoothstep(-1.5,-4.,m.x)), thick = exp(-max(0.,up)/((.1+.7*wisp)*rise))*(.02+2.4*wisp*wisp)*exp(-.06*t);
-        glow += .8*T*m.y*m.y*thick*dt;
+        // Haze lies on the ground wherever light comes out of it: brightest down there, gone a little higher. It is smooth, it only drifts.
+        float l = textureLod(uVeil,(p.xz+.5)/128.,2.2+.25*max(0.,p.y)).y, low = min(1.,l*l)*exp(-max(0.,p.y)/(uMist.w*(.6+.8*n)))*(.4+1.2*smoothstep(.3,.8,n))*smoothstep(-6.,-1.,p.y)*(.2+.8*smoothstep(4.,12.,t)); // thin before the lens
+        glow += T*(.3*min(1.,m.y)*thick+uMist.z*low)*dt;
         T *= exp(-.05*thick*dt*uMist.x);
     }
     frag = vec4(0.,uMist.x*glow,T,near);

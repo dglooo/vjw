@@ -20,7 +20,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const glided = (x: number) => { const q = clamp(x, 0, GLIDE); return q / 2 - Math.sin(2 * Math.PI * q / GLIDE) * GLIDE / (4 * Math.PI) }
 
 export function score() {
-  const broken = clock(), steel = field(), order = { form: 'dome', body: [0, 0], swell: 1, phase: 0, shut: 0, quench: -99, eye: [0, 9, 0], stand: [0, 9, 0, 0, -1] } as { -readonly [K in keyof Order]: Order[K] }
+  const broken = clock(), steel = field(), order = { form: 'dome', body: [0, 0], swell: 1, phase: 0, shut: 0, quench: -99, glow: 0, pull: 1, loose: 1, eye: [0, 9, 0], stand: [0, 9, 0, 0, -1] } as { -readonly [K in keyof Order]: Order[K] }
   let last = NaN, weight = NaN, setup: Setup = REST[0], shot = 0, cuts = -1, orbit = 0, side = 1, glide = 9, lock = 9, still = false
   let on = false, near = false, wait = 0, lull = 0, gone = 99, shut = 0, takes = 0, force = 0, kicked = 9, way = 0, owed = 0
   let low = 0, usual = 0, tick = 0, first = 0, born = 0, turned = 0
@@ -58,6 +58,7 @@ export function score() {
     shot += step
 
     // The thing below goes where the bass takes it, and rises with it.
+    if (t.reset) low = usual = v.bass
     low += (v.bass - low) * (1 - Math.exp(-dt * 4))
     usual += (v.bass - usual) * (1 - Math.exp(-dt / 6))
     way += dt * v.pace * (.22 + 1.5 * t.pressure)
@@ -75,12 +76,16 @@ export function score() {
     order.swell = (back ? smooth((gone - DARK) / 3.4) : 1) * (1 + clamp(1.6 * (low - usual), -.22, .3))
     order.phase = !on ? 0 : setup === 'skyline' || setup === 'fall' ? n : setup === 'wave' ? .2 + turned / 7 : turned * .08
     order.shut = shut
+    order.glow = order.form === 'dome' ? .38 * order.swell : 0
+    const shell = order.form === 'titan' // every weight throws it apart, and it is back before the next one
+    order.pull = shell ? 4 : 1
+    order.loose = shell ? 12 : 1
     order.quench = running ? FAR + (view.eye[2] + 4 - FAR) * gone / RUN : -99
 
     // A snare stops every pillar where it is; the lens flies on. Then the steel makes up for the time it lost.
     if (t.still && !still) glide = lock = 0
     still = t.still
-    const g = glided(glide), held = lock < LOCK && !cut && !tense
+    const g = glided(glide), held = lock < LOCK && !cut && !tense && !(setup === 'erupt' && shot < .8)
     glide += step
     lock += step
     orbit += side * v.orbit * (dt * (tense ? .012 : on ? .055 : .04) + (on ? 1.5 : .95) * spb * (glided(glide) - g) * (1 - shut))
@@ -97,9 +102,9 @@ export function score() {
     kicked = kick
     force *= Math.exp(-step / 5)
     const from = FROM[(on ? t.phrase : takes) % FROM.length], x = order.body[0] + from[0], z = order.body[1] + from[1], main = struck && !t.reset && (force > .3 || t.burst)
-    const blow = back ? 0 : v.force * (main ? t.burst ? 1.6 : setup === 'relief' ? .5 : on ? 1.25 : .8 : hit && w > .2 && w < .8 ? on ? .6 : .4 : 0)
+    const blow = back ? 0 : v.force * (main ? t.burst ? 1.6 : setup === 'relief' ? .5 : shell ? 5.5 : on ? 1.25 : .8 : hit && w > .2 && w < .8 ? on ? .6 : .4 : 0)
     if (blow) {
-      steel.strike(x, z, blow)
+      steel.strike(x, z, blow, shell)
       leap(1, ...spot, .7 + blow, -Math.hypot(x - spot[0], z - spot[1]) / SPEED)
     }
     if (struck && !cut && setup === 'skyline') steel.turn(x, z)

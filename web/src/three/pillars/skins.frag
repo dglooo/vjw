@@ -27,19 +27,26 @@ void main() {
     }
     frag = vec4(fine,broad,scale,run);
 #else
-    vec2 bend = vec2(fbm(u+.13,vec2(6.)),fbm(u+.57,vec2(6.)))-.5;
-    float oil = fbm(u+.09*bend,vec2(5.,7.)), thin = fbm(u*1.+.2*bend+.31,vec2(19.,9.));
+    vec2 bend = vec2(fbm(u+.13,vec2(9.)),fbm(u+.57,vec2(9.)))-.5;
+    // Oil that has run one way and dried in rags, with drops beside it.
+    float oil = fbm(u+.16*bend,vec2(5.,17.)), rags = fbm(u+.05*bend+.31,vec2(31.,47.)), bead = 0.;
+    vec2 g = u*46., at = floor(g);
+    for (int j=-1; j<2; j++) for (int i=-1; i<2; i++) {
+        vec2 c = mod(at+vec2(i,j),46.), w = at+vec2(i,j)+.2+.6*vec2(hash(c),hash(c+7.))-g;
+        bead = max(bead,step(.72,hash(c+3.))*smoothstep(.32*hash(c+11.)+.05,0.,length(w)));
+    }
+    // Scratches in three sizes, from everywhere to everywhere; most of them are faint.
     float mark = 0.;
-    for (int i=0; i<90; i++) {
-        float k = float(i), t = 6.283*hash(vec2(k,1.)), len = .02+.34*pow(hash(vec2(k,2.)),3.), w = .00035+.0007*hash(vec2(k,4.));
-        vec2 p = u-vec2(hash(vec2(k,11.)),hash(vec2(k,13.))), q;
+    for (int n=0; n<3; n++) for (int i=0; i<90; i++) {
+        float k = float(i+100*n), big = float(n+1), t = 6.283*hash(vec2(k,1.)), len = .03+.4*pow(hash(vec2(k,2.)),3.), w = big*(.0003+.00045*hash(vec2(k,4.)));
+        vec2 p = fract(u*big)-vec2(hash(vec2(k,11.)),hash(vec2(k,13.))), q;
         p -= round(p);
         q = vec2(dot(p,vec2(cos(t),sin(t))),dot(p,vec2(-sin(t),cos(t))));
-        q.y += .4*q.x*q.x*(hash(vec2(k,17.))-.5);
-        mark = max(mark,smoothstep(w*2.,w*.4,abs(q.y))*smoothstep(len,len*.6,abs(q.x))*(.25+.75*hash(vec2(k,19.)))*smoothstep(.2,.55,vn(q*vec2(60.,1.)+k,vec2(999.))));
+        q.y += .5*q.x*q.x*(hash(vec2(k,17.))-.5);
+        mark = max(mark,smoothstep(w*2.,w*.4,abs(q.y))*smoothstep(len,len*.5,abs(q.x))*(.12+.88*pow(hash(vec2(k,19.)),2.))*smoothstep(.2,.55,vn(q*vec2(60.,1.)+k,vec2(999.))));
     }
     float pits = smoothstep(.93,.99,vn(u*310.,vec2(310.)))*smoothstep(.45,.7,fbm(u+.7,vec2(8.)));
     float wiped = fbm(u*1.+.15*bend+.77,vec2(7.,4.));
-    frag = vec4(mix(oil,thin,.28),max(mark,.6*pits),wiped,vn(u*700.,vec2(700.)));
+    frag = vec4(max(mix(oil,rags,.46),.75*bead*smoothstep(.38,.5,oil)),max(mark,.6*pits),wiped,vn(u*700.,vec2(700.)));
 #endif
 }

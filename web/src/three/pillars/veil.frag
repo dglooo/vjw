@@ -13,6 +13,6 @@ void main() {
     }
     vec4 l = cell(c-ivec2(1,0)), d = cell(c-ivec2(0,1)), r = cell(c+ivec2(1,0)), u = cell(c+ivec2(0,1));
     vec4 step_ = abs(vec4(r.x,l.x,u.x,d.x)-me.x);
-    light = dot(vec4(me.y,l.y,me.z,d.z),smoothstep(vec4(.25),vec4(1.7),step_)+.015)*.25;
+    light = dot(vec4(me.y,l.y,me.z,d.z),smoothstep(vec4(.1),vec4(1.2),step_)+.015)*.25;
     frag = vec4(mix(sum/9.,low,.55),light*(1.+.25*min(4.,sum/9.-low)),low,1.);
 }
