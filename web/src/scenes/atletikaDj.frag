@@ -10,9 +10,11 @@ uniform float uVoltage, uThrough, uMantle;
 out vec4 color;
 #ifdef VOLT
 // DJ Тесла 2 (teslaField.ts): the same poster, lit by its own current.
-uniform vec4 uTouch[3]; // where a great bundle stands on the person, how strong
+uniform vec4 uTouch[2]; // where a strike stands on the person, how strong
+uniform vec4 uLamp[2*VOLT]; // both ends of a straight piece of the current: x, y in its plane, how much light it throws, its colour
+uniform vec4 uHit[HITS]; // where it struck, seconds since, how hard
 uniform float uCharge;
-vec3 gLamp; // the light that falls on this place
+vec3 gLamp, gAir; // the light that falls on this place, and the air that glows there
 vec2 gAim; // where it comes from
 /** Four taps round off the squares of a small mip. */
 vec4 soft(vec2 uv, float level) {
@@ -22,6 +24,22 @@ vec4 soft(vec2 uv, float level) {
 vec3 tint(vec4 f) { return vec3(.02,.13,1.42)*f.r + vec3(.02,.66,1.36)*f.g + vec3(1.55,1.75,2.1)*f.b + vec3(2.3,.06,.012)*f.a; }
 // The air is never white, and deeper blue than the strands.
 vec3 halo(vec4 f) { return vec3(.02,.13,1.42)*(f.r+.75*f.b) + vec3(.012,.4,1.32)*(f.g+.35*f.b) + vec3(.13,.15,.18)*f.b + vec3(2.3,.06,.012)*f.a; }
+/** The light of a strike rises once and only falls, whatever its channel does (three/volt/strike.ts). */
+void lamps(vec2 at) {
+  gLamp = gAir = vec3(0.);
+  gAim = vec2(0.);
+  for (int j=0; j<VOLT; j++) {
+    vec4 a = uLamp[2*j];
+    if (a.z <= 0.) break;
+    vec2 d = uLamp[2*j+1].xy-a.xy, to = a.xy+d*clamp(dot(at-a.xy,d)/max(dot(d,d),1e-5),0.,1.)-at;
+    float r = dot(to,to), near = a.z/(1.+9.*r);
+    gLamp += near*mix(vec3(.3,.46,1.05),vec3(.2,.62,1.02),a.w);
+    gAir += a.z*(.014/(r+.02)+.02/(1.+3.*r))*mix(vec3(.01,.06,.6),vec3(.008,.2,.56),a.w);
+    gAim += near*to/(sqrt(r)+.03)*vec2(1.,-1.);
+  }
+  gAim /= length(gAim)+.04;
+  gLamp *= 1.5/(1.+1.2*gLamp.b); // the steel keeps its scratches
+}
 float sum(vec4 f) { return dot(f,vec4(.55,.75,1.3,.2)); }
 #endif
 
@@ -308,17 +326,12 @@ void main() {
     sparks = vec2(0.);
   }
 #ifdef VOLT
-  // White-hot, with the colour in the air around it, and one smooth glow instead of the old one.
+  // White-hot, with the colour in the air close around it. Where nothing burns the air is black.
   float cut = 1.-smoothstep(uRows.z-.01,uRows.z,uv.y), smoke = .9+1.1*cloud(p*4.+vec2(.2,.31)*uTime).x+.6*cloud(p*13.-vec2(.3,-.5)*uTime).y;
-  vec4 broad = soft(uv,lod+5.1), far = soft(uv,lod+6.3);
-  volts = uBolts*(1.+.22*uFlare);
-  arcs = tint(line)+.32*halo(soft(uv,lod+1.6))+.4*halo(soft(uv,lod+3.2))+(.36*halo(broad)+.5*halo(far))*max(.2,smoke);
-  arcs *= volts*cut;
-  gLamp = (vec3(.4,.62,1.05)*sum(broad)+.8*halo(broad)+vec3(.45,.65,1.)*sum(far)+.8*halo(far))*volts;
-  vec2 reach = 1.3*exp2(lod+5.1)/uRes;
-  gAim = vec2(sum(textureLod(uField,uv+vec2(reach.x,0.),lod+5.1))-sum(textureLod(uField,uv-vec2(reach.x,0.),lod+5.1)),
-    sum(textureLod(uField,uv+vec2(0.,reach.y),lod+5.1))-sum(textureLod(uField,uv-vec2(0.,reach.y),lod+5.1)));
-  gAim /= length(gAim)+.004;
+  lamps(vec2(2.*p.x,1.-2.*uv.y));
+  volts = uBolts;
+  gLamp *= volts;
+  arcs = (tint(line)+.32*halo(soft(uv,lod+1.6))+.4*halo(soft(uv,lod+3.2))+gAir*max(.2,smoke))*volts*cut;
   glow = vec4(sum(soft(uv,lod+2.4))*volts);
 #endif
   vec3 c = arcs;
@@ -328,7 +341,7 @@ void main() {
 #ifdef VOLT
     // It strikes him: around the contact the current runs over his body, not behind it.
     float hit = 0.;
-    for (int i=0; i<3; i++) { vec2 d = p-vec2(.5*uTouch[i].x,.5-.5*uTouch[i].y); hit = max(hit,uTouch[i].z*exp(-dot(d,d)*150.)); }
+    for (int i=0; i<2; i++) { vec2 d = p-vec2(.5*uTouch[i].x,.5-.5*uTouch[i].y); hit = max(hit,uTouch[i].z*exp(-dot(d,d)*150.)); }
     c += arcs*subject.a*min(1.,hit);
 #endif
   }
@@ -358,8 +371,10 @@ void main() {
         textureLod(uInk,st+vec2(0.,delta.y*2.),level+.6).a-textureLod(uInk,st-vec2(0.,delta.y*2.),level+.6).a);
       float turned = dot(-slope,gAim), rim = min(1.,abs(ink-soft)*2.45), run = .5+.5*cos(20.*q.x-6.3*uVoltage+q.y*3.9);
       vec3 plain = steel(q,bevel), metal = plain*mix(vec3(1.),vec3(.68,.71,.79),uCharge)+gLamp*plain*plain*1.9+gLamp*(2.2*max(0.,turned)+.2*rim);
-      float edge = uCharge*(.52+.95*min(1.6,sum(broad)*volts*2.2));
-      c = mix(c,metal,ink)+arcs*ink*.85;
+      float edge = uCharge*(.4+.9*min(1.6,gLamp.b));
+      float heat = 0.; // red-hot where it entered the steel, for a moment
+      for (int i=0; i<HITS; i++) { vec2 d = p-vec2(.5*uHit[i].x,.5-.5*uHit[i].y); heat += uHit[i].w*exp(-3.6*uHit[i].z-dot(d,d)*2600.); }
+      c = mix(c,metal+vec3(2.6,.42*heat,.05*heat)*2.2*heat,ink)+arcs*ink*.85;
       float thread = 1.-smoothstep(.08,.46,abs(textureLod(uInk,st,level+1.7).a*bound-.5));
       c += vec3(.03,.2,1.15)*rim*edge*(.8+.6*run)*(1.-.4*ink)+vec3(.1,.42,1.6)*edge*thread*(.45+.5*run);
     } else
