@@ -89,6 +89,7 @@ import { gravitywell } from '../scenes/gravitywell'
 import { ridgeline } from '../scenes/ridgeline'
 import { bend } from '../scenes/bend'
 import { afterimage } from '../scenes/afterimage'
+import { emberspin } from '../scenes/emberspin'
 import { bison } from '../scenes/bison'
 import { palm } from '../scenes/palm'
 import { canopy, canopyCam } from '../scenes/canopy'
@@ -187,6 +188,7 @@ catalog.set(gravitywell.id, gravitywell)
 catalog.set(ridgeline.id, ridgeline)
 catalog.set(bend.id, bend)
 catalog.set(afterimage.id, afterimage)
+catalog.set(emberspin.id, emberspin)
 catalog.set(bison.id, bison)
 catalog.set(palm.id, palm)
 catalog.set(canopy.id, canopy)
