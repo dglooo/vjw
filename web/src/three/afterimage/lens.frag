@@ -25,15 +25,15 @@ void main() {
   vec4 image=texture(uSrc,uv);
   vec3 col=image.rgb;
   if(image.a>.01){
-    vec2 texel=1.41/uRes;
+    vec2 texel=1.68/uRes;
     float a=texture(uSrc,uv+vec2(-texel.x,texel.y*.41)).a;
     float b=texture(uSrc,uv+vec2(texel.x,texel.y*.41)).a;
     float c=texture(uSrc,uv+vec2(0.,texel.y)).a;
     float l=clamp(image.a-a,0.,1.);
     float r=clamp(image.a-b,0.,1.);
-    vec3 tint=mix(vec3(1.,.046,.089),vec3(.15,.46,1.),smoothstep(713.,960.,p.x));
+    vec3 tint=mix(vec3(1.,.098,.128),vec3(.255,.518,1.),smoothstep(718.,941.,p.x));
     float ragged=.69+.31*water(p/vec2(3.,8.));
-    col+=tint*ragged*(.55*(l+r)+.39*max(0.,image.a-c));
+    col+=tint*ragged*(.72*(l+r)+.55*max(0.,image.a-c));
   }
   float grain=random(gl_FragCoord.xy);
   if(p.y>669.) {
