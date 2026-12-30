@@ -14,7 +14,9 @@ import { store } from '../store'
 import { cam, camPlateMs, clipStatus, demandPair, paired, readCameraSetting, saveCameraSetting, timed } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { defaults, parseFrame, project, sameFrame, shapes, transform, validate, type FrameSettings } from './frameSettings'
+import { camBackgrounds, stageBox, stageFrames, STAGE_WINDOW } from './stageWindow'
 import { coverFit } from './xf'
+export { camBackgrounds, stageFrames } from './stageWindow'
 
 /** One look: the whole plate as data (design _b). `frame` and `line` take native/frame's names, units and shape
  *  indices (scenes/frame.ts: 0 rect, 1 rounded rect, 2 circle, 3 hexagon, 4 n-gon; `size` of the stage's height, x
@@ -73,9 +75,10 @@ export const RAMP = 0.2, GAP = 0.5
 const shapeNames = Object.keys(shapes) as FrameSettings['shape'][]
 const treatments = ['normal', 'mono', 'solar'] as const
 type Treatment = typeof treatments[number]
-type Live = { position?: number; shape?: FrameSettings['shape']; treatment: Treatment }
+type StageWindow = { frame: number; background: number; rim: boolean }
+type Live = { position?: number; shape?: FrameSettings['shape']; treatment: Treatment; window?: StageWindow }
 const original: Live = { treatment: 'normal' }
-const moved = (l: Live) => l.position !== undefined || l.shape !== undefined
+const moved = (l: Live) => l.position !== undefined || l.shape !== undefined || !!l.window
 const corners = [[0, 0], [-1, 1], [1, 1], [1, -1], [-1, -1]] // centre, then clockwise, Y up
 const positionOf = ({ x, y }: FrameSettings) =>
   Math.max(0, corners.findIndex(([i, j]) => i * (x - .5) > .16 && j * (y - .5) > .16))
@@ -84,7 +87,14 @@ const positionOf = ({ x, y }: FrameSettings) =>
 // including after resize, so corner fitting never accumulates or changes the centre size.
 function layout(name: string, saved: FrameSettings, l: Live, aspect: number): FrameSettings {
   let f = saved
-  if (name !== 'custom') {
+  if (l.window) {
+    f = {
+      ...defaults, ...stageBox(l.window.frame, aspect),
+      background: l.window.background === 0 ? 'camera' : l.window.background === 1 ? 'scene' : 'color',
+      ...(name === 'custom' && { edge: saved.edge, softness: saved.softness }),
+    }
+    if (!l.position) return f
+  } else if (name !== 'custom') {
     const { frame, cam, backdrop, person } = LOOKS[name]
     const inset = name === 'corner' || name === 'card'
     f = {
@@ -164,7 +174,7 @@ export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; 
   const { x: X, y: Y, zoom: Z } = look.scene
   return {
     uRes: [W, H], uFrame, uXf, uView: [1 / Z, 1 / Z, 0.5 - X / Z, 0.5 - Y / Z],
-    uTone: [treatments.indexOf(treatment), treatment === 'solar' ? time : 0],
+    uTone: [treatments.indexOf(treatment), treatment === 'solar' ? time : 0], uWindow: [-1, 0, 0],
     // §R1 rule 1 rev 3 (_response2): k is uK alone, the weight of one mix from T (the scene at the identity) to L (the
     // look at full strength), so a ramp is one luma run. The rest is L's: the line and glow off only at width 0.
     uCustom: [0, 0, 0, 0], uK: k, uBack: look.backdrop, uColor: [...look.line.color, look.line.width > 0 ? 1 : 0], uGlow: look.line.glow,
@@ -234,6 +244,7 @@ vec3 solar(vec2 c, float luma) {
                     min(textureLod(uMask,c+vec2(0.,r.y),0.).r,textureLod(uMask,c-vec2(0.,r.y),0.).r));
   return mix(min(vec3(1.),fire), vec3(1.,.87,.24), 1.-smoothstep(.32,.85,inner));
 }
+${STAGE_WINDOW}
 void main() {
 ${FRAME_LINE}
   vec2 s = gl_FragCoord.xy / uRes * uView.xy + uView.zw;
@@ -249,7 +260,22 @@ ${CAMERA_DIM_EDGE}
     person = uTone.x > 1.5 ? solar(c,luma) : vec3(luma);
   }
   person *= dim;
-  if (uCustom.x > .5) {
+  if (uWindow.x >= 0.) {
+    vec2 size = 2.*uFrame[1].xy*uRes.y;
+    vec2 uv = .5+(gl_FragCoord.xy-uFrame[0].xy*uRes)/size*vec2(1.,-1.);
+    vec2 edge = min(uv,1.-uv);
+    float cut = min(edge.x,edge.y);
+    if (uWindow.x > 0.) cut = min(cut,opening(uv));
+    vec2 slope = vec2(dFdx(cut),dFdy(cut));
+    float unit = max(length(slope),1.e-7);
+    float depth = cut/unit;
+    if (depth > -.65) {
+      vec3 base = uWindow.y > 1.5 ? interior(uv,size) : col;
+      vec3 body = mix(base,person,pic);
+      if (uWindow.z > .5) body = bevel(body,uv,size,depth,slope/unit);
+      col = mix(col,body,uWindow.x > 0. ? smoothstep(-.65,.65,depth) : f);
+    }
+  } else if (uCustom.x > .5) {
     float coverage = uCustom.w > 0.0 ? smoothstep(-.5, .5 + uCustom.w, -d * uRes.y) : f;
     vec3 base = mix(col, uBack.rgb, uBack.a);
     col = mix(col, mix(base, person, pic), coverage);
@@ -275,14 +301,14 @@ export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: W
   draw(info, { ...u, uScene: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
 }
 
-function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture, treatment: Treatment, preset?: OverlayLook) {
+function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture, { treatment, window }: Live, preset?: OverlayLook) {
   const cut = f.background !== 'camera' || treatment === 'solar'
   const picture = cut ? paired : cam
   const source = picture.w / picture.h
   const { box, width } = project(f, W / H, source)
   const shape = shapeNames.indexOf(f.shape)
   const frame = { ...LOOKS.cutout.frame, shape, size: f.height, x: f.x, y: f.y, aspect: box, round: f.radius * 2 }
-  if (preset) return drawPlate({ ...preset, frame, side: 'in', scene: LOOKS.cutout.scene }, k, [W, H], scene, treatment)
+  if (preset && !window) return drawPlate({ ...preset, frame, side: 'in', scene: LOOKS.cutout.scene }, k, [W, H], scene, treatment)
   const u = plateUniforms({ ...LOOKS.cutout, frame }, k, { w: W, h: H }, { w: picture.w, h: picture.h, mirror: false }, treatment, drawTime)
   const color = [1, 3, 5].map(i => parseInt(f.swatch.slice(i, i + 2), 16) / 255)
   draw(info, {
@@ -290,6 +316,7 @@ function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLT
     uXf: transform(f, W, H, source, cam.xf[0] < 0),
     uBack: [...color, Number(f.background === 'color')],
     uCut: Number(cut),
+    uWindow: window ? [window.frame, window.background, Number(window.rim && window.frame > 0)] : u.uWindow,
     uCustom: [1, .5 - .2 * f.edge, f.softness, f.feather * Math.min(width * W, f.height * H)],
   })
 }
@@ -300,6 +327,7 @@ const FRAME_KEY = 'vjw.camFrame.v1'
 const FIRST = Object.keys(LOOKS)[0]
 const known = (name: string | null | undefined) => name && (name === 'custom' || Object.hasOwn(LOOKS, name)) ? name : FIRST
 function person(name: string, f: FrameSettings, l: Live = appliedLive) {
+  if (l.window) return l.window.background === 0 && l.treatment !== 'solar' ? 'full' : 'cut'
   const mode = name === 'custom' ? (f.background === 'camera' ? 'full' : 'cut') : LOOKS[name].person
   return mode === 'full' && l.treatment === 'solar' ? 'cut' : mode
 }
@@ -316,6 +344,8 @@ export function frameStatus() {
   const mediaTime = person(sw.shown, applied) === 'full' ? clip.rawMediaTime : clip.mediaTime
   return { requested, applied, look: s.camLook, shown: sw.shown, on: s.camOverlay, k: sw.k,
     effective: layout(s.camLook, requested, live, stage.width / stage.height), override: overridden(),
+    stageFrame: live.window?.frame ?? null, camBackground: live.window?.background ?? null,
+    stageRim: !!live.window?.frame && live.window.rim,
     treatment: live.treatment, appliedTreatment: appliedLive.treatment,
     revision, appliedRevision, ...clip, mediaTime, needsMask: person(s.camLook, requested, live) === 'cut' }
 }
@@ -333,8 +363,39 @@ function revise(name: string) {
 
 export function cycleCamShape() {
   const { effective, look } = frameStatus()
-  live = { ...live, shape: shapeNames[(shapeNames.indexOf(effective.shape) + 1) % shapeNames.length] }
+  live = { ...live, window: undefined, shape: shapeNames[(shapeNames.indexOf(effective.shape) + 1) % shapeNames.length] }
   revise(look)
+}
+
+function setWindow(patch: Partial<StageWindow>, from = live) {
+  live = { position: from.position, treatment: from.treatment,
+    window: { frame: 1, background: 0, rim: true, ...from.window, ...patch } }
+  revise(store.getSnapshot().camLook)
+}
+
+export function setStageFrame(frame: number) {
+  if (Number.isInteger(frame) && stageFrames[frame] && frame !== live.window?.frame) setWindow({ frame })
+}
+
+export function cycleStageFrame() {
+  setStageFrame(((live.window?.frame ?? 0) + 1) % stageFrames.length)
+}
+
+export function setCamBackground(background: number) {
+  if (Number.isInteger(background) && camBackgrounds[background] && background !== live.window?.background) setWindow({ background })
+}
+
+export function cycleCamBackground() {
+  setCamBackground(((live.window?.background ?? 0) + 1) % camBackgrounds.length)
+}
+
+export function toggleStageRim() {
+  if (live.window?.frame) setWindow({ rim: !live.window.rim })
+}
+
+// Unlike selecting the frameless aperture, this also clears the corner, treatment and backdrop.
+export function clearStageFrame() {
+  setWindow({ frame: 0 }, original)
 }
 
 export function cycleCamTreatment() {
@@ -424,7 +485,7 @@ function plate(uRes: number[], scene: WebGLTexture) {
   timed(camPlateMs, () => {
     const preset = LOOKS[sw.shown]
     if (preset && !moved(appliedLive)) drawPlate(preset, sw.k, uRes, scene, appliedLive.treatment)
-    else drawFramed(layout(sw.shown, applied, appliedLive, uRes[0] / uRes[1]), sw.k, uRes, scene, appliedLive.treatment, preset)
+    else drawFramed(layout(sw.shown, applied, appliedLive, uRes[0] / uRes[1]), sw.k, uRes, scene, appliedLive, preset)
   })
 }
 

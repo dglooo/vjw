@@ -829,3 +829,123 @@ test('SB-T5/11 hide never requests a lease while dark. Exit honors the current m
   expect(step(false)).toMatchObject({ ready: false, visible: false, manual: true })
   expect(o.users.count()).toBe(0)
 })
+
+test('Stage cuts start large, keep a centred unwarped picture, fit each corner and restore without writing the inspector', async () => {
+  const saved = { ...defaults, width: .27, height: .39, x: .8, y: .21, shape: 'circle', panX: 1, zoom: 3 }
+  const kv = new Map([['vjw.camLook', 'custom'], ['vjw.camFrame.v1', JSON.stringify(saved)]])
+  const o = await reload(kv)
+  const before = new Map(kv)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: null, camBackground: null, override: false })
+  expect(new Set(o.stageFrames).size).toBe(11)
+  o.setStageFrame(11)
+  o.setCamBackground(.1)
+  expect(o.frameStatus().revision).toBe(0)
+  for (const [width, height] of [[1280, 720], [3440, 1440], [3840, 1080]]) {
+    Object.assign(engine.stage, { width, height })
+    for (let n = 1; n <= 11; n++) {
+      o.cycleStageFrame()
+      const id = n % 11
+      const { effective: f } = o.frameStatus()
+      expect(o.frameStatus()).toMatchObject({ stageFrame: id, camBackground: 0, stageRim: !!id, needsMask: false, on: false })
+      expect(f).toMatchObject({ zoom: 1, panX: 0 })
+      expect(f.height).toBeGreaterThanOrEqual(.75)
+      expect(f.width).toBeGreaterThan(.5)
+      if (id > 0 && id < 4) expect(f.y).toBeCloseTo(f.height / 2)
+      const [dx, dy, tx, ty] = transform(f, width, height, 16 / 9)
+      expect(dx * 1280).toBeCloseTo(-dy * 720)
+      expect(dx * width * f.x + tx).toBeCloseTo(.5)
+      if (id) {
+        expect(-dy * height * f.height).toBeGreaterThanOrEqual(.72)
+        expect(dy * height * (f.y + f.height / 2) + ty).toBeLessThan(.05)
+      }
+      for (const [i, j] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
+        o.cycleCamPosition()
+        const p = o.frameStatus().effective
+        expect(Math.max(p.width, p.height)).toBeLessThanOrEqual(.450001)
+        expect((p.x - .5) * i + p.width / 2).toBeCloseTo(.47)
+        expect((p.y - .5) * j + p.height / 2).toBeCloseTo(.47)
+        expect(p.width / p.height).toBeCloseTo(f.width / f.height)
+      }
+      o.cycleCamPosition()
+      expect(o.frameStatus().effective).toEqual(f)
+    }
+  }
+  o.camOverlayFrame(1)
+  expect(o.users.count()).toBe(0)
+  o.setCamLook('custom')
+  expect(o.frameStatus()).toMatchObject({ requested: saved, effective: saved, stageFrame: null, override: false })
+  expect(kv).toEqual(before)
+})
+
+test('Stage background, treatment and rim are independent. Clear resets to full video without replacing the saved look', async () => {
+  const o = await reload(new Map([['vjw.camLook', 'card']]))
+  o.cycleCamBackground()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 1, camBackground: 1, needsMask: true })
+  o.toggleStageRim()
+  o.cycleCamTreatment()
+  o.setStageFrame(7)
+  o.cycleCamPosition()
+  const { x, y, width, height } = o.frameStatus().effective
+  expect(new Set(o.camBackgrounds).size).toBe(10)
+  for (let i = 2; i <= 10; i++) {
+    o.cycleCamBackground()
+    expect(o.frameStatus()).toMatchObject({ stageFrame: 7, camBackground: i % 10, stageRim: false,
+      needsMask: i < 10, treatment: 'mono', effective: { x, y, width, height } })
+  }
+  o.cycleCamTreatment()
+  expect(o.frameStatus().needsMask).toBe(true)
+  o.setCamBackground(8)
+  o.setStageFrame(0)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 0, camBackground: 8, treatment: 'solar', needsMask: true })
+  o.clearStageFrame()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 0, camBackground: 0, stageRim: false, needsMask: false, treatment: 'normal',
+    effective: { x: .5, y: .5, width: 1, height: 1, background: 'camera' } })
+  o.setFrame({})
+  expect(o.frameStatus()).toMatchObject({ look: 'card', stageFrame: null, override: false, needsMask: true })
+})
+
+test('Stage interiors veto raw immediately and use only the paired picture through loss, recovery and scene takeover', async () => {
+  const o = await reload(new Map([['vjw.camLook', 'window'], ['vjw.camOverlay', '1']]))
+  Object.assign(o.cam, { tex: 'raw', mask: 'mask' })
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 360 })
+  const gate = { last: -Infinity }
+  const tick = (t: number) => o.camOverlayFrame(t, gate)
+  const pass = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  o.cycleStageFrame()
+  tick(0)
+  tick(.25)
+  expect(pass()).toMatchObject({ uCam: 'raw', uCut: 0, uWindow: [1, 0, 1], uView: [1, 1, 0, 0] })
+  o.sample.maskReady = false
+  o.setCamBackground(2)
+  tick(.3)
+  expect([o.camOverlayDrawn(), gate.last, o.users.count()]).toEqual([false, .3, 1])
+  tick(1)
+  expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, ready: false })
+  o.toggleStageRim()
+  o.sample.maskReady = true
+  tick(1.1)
+  tick(1.4)
+  expect(pass()).toMatchObject({ uCam: 'matched', uMask: 'mask', uCut: 1, uWindow: [1, 2, 0], uK: 1 })
+  o.setStageFrame(5)
+  tick(1.6)
+  tick(1.7)
+  expect(pass()).toMatchObject({ uWindow: [1, 2, 0], uCam: 'matched' })
+  tick(1.9)
+  tick(2.2)
+  tick(2.5)
+  expect(pass()).toMatchObject({ uWindow: [5, 2, 0], uCam: 'matched' })
+  o.sample.maskReady = false
+  o.checkPicture(2.6, gate)
+  expect([o.camOverlayDrawn(), gate.last]).toEqual([false, 2.6])
+  o.sample.maskReady = true
+  tick(3.2)
+  tick(3.5)
+  expect(pass().uCam).toBe('matched')
+  engine.frame++
+  o.users.stageLayer({ nodes: [portrait] })
+  expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, suppressed: true })
+  expect(o.users.count()).toBe(0)
+})
