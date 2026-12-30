@@ -89,7 +89,8 @@ function smcPriority(name: string | null) {
   if (!name) return 0
   const label = name.trim().toUpperCase().replace(/\s*-\s*/g, '-')
   const win = /^MIDIIN(2?)\s*\(\s*(.*?)\s*\)$/.exec(label)
-  const device = /^(?:2-)?(?:M-?VAVE\s+)?SMC(?:-|\s+)PAD(?:(?:-|\s+)(MASTER|PRIVATE|BLUETOOTH))?$/.exec(win?.[2] ?? label)
+  const model = (win?.[2] ?? label).replace(/(?:-BT|\s+\(\s*BLUETOOTH\s+MIDI\s+IN\s*\))$/, '-BLUETOOTH')
+  const device = /^(?:2-)?(?:M-?VAVE\s+)?SMC(?:-|\s+)PAD(?:(?:-|\s+)(MASTER|PRIVATE|BLUETOOTH))?$/.exec(model)
   if (!device) return 0
   if (device[1] === 'BLUETOOTH') return 1
   if (device[1]) return device[1] === 'MASTER' ? 5 : 2
