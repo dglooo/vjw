@@ -19,7 +19,7 @@ const glided = (x: number) => { const q = clamp(x, 0, GLIDE); return q / 2 - Mat
 export function score() {
   const broken = clock()
   let last = NaN, weight = NaN, setup: Setup = REST[0], shot = 0, cuts = -1, orbit = 0, side = 1, glide = 9, still = false
-  let on = false, near = false, wait = 0, lull = 0, gone = 99, takes = 0, force = 0, kicked = 9, first = 0
+  let on = false, near = false, wait = 0, lull = 0, left = 0, gone = 99, takes = 0, force = 0, kicked = 9, first = 0
   let low = 0, usual = 0, tick = 0, since = 9, blow = 9, power = 0, turn = 0, ring = 0
   // Each group has a time of its own: where it is in its gestures, how fast, and how long a snare has held it.
   const own = [0, 1, 2, 3].map(() => ({ s: 0, v: 0, held: 9, way: 1 }))
@@ -36,7 +36,9 @@ export function score() {
     lull = sign ? 0 : lull + step
     gone = released ? 0 : gone + step
     const back = !on && gone < HOME, tense = (sign || wait > 0 && lull < 8) && !on && !t.reset && !back, waited = wait > 0 && !tense
-    wait = tense ? wait + step : 0
+    // They come back no faster than they left: a tension that stops for a bar and goes on does not start again.
+    left = on || t.reset ? 0 : tense ? wait || left : Math.max(0, left - 1.5 * step)
+    wait = tense ? (wait || left) + step : 0
     const next = tense ? 'last' : on ? t.phrase ? HOLD[(t.phrase - 1) % HOLD.length] : 'rise' : back ? 'home' : t.cut && shot > 3 || waited || t.reset || setup === 'home' ? REST[++takes % REST.length] : setup
     const cut = t.reset || t.burst || next !== setup
     if (t.reset) {

@@ -110,6 +110,17 @@ test('a build right after a release still empties the wood', () => {
   expect(Math.max(...dark(end))).toBeLessThan(.01)
 })
 
+test('a build that stops for a bar and goes on does not start again', () => {
+  const { play } = film()
+  play(3)
+  play(10, { build: 1 })
+  while (play(1 / 60)[0].setup === 'last') { /* the tension runs out */ }
+  play(1)
+  const next = play(3, { build: 1 }).find(t => t.setup === 'last')!
+  expect(next.wait).toBeGreaterThan(6)
+  expect(dark(next)[0]).toBeLessThan(.01)
+})
+
 test('no shadow blinks: between two cuts it comes and goes slowly', () => {
   const { frame, play } = film(), takes = [...play(6), ...play(8, { build: 1 }), frame({ build: 1 }, 'start'), ...play(12), frame({}, 'release'), ...play(8)]
   takes.slice(1).forEach((t, i) => { if (!t.cut) dark(t).forEach((d, k) => expect(Math.abs(d - dark(takes[i])[k])).toBeLessThan(.07)) })
