@@ -152,7 +152,8 @@ export const atletikaDj: NativeDef = {
         if (gl.isContextLost()) return
         const music = frameMusic(f, s)
         const reveal = turn(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
-        const hit = drum(music.dt, +v.kick, +v.snare)
+        const snare = v.volt ? Math.max(+v.snare, s?.snare ?? 0) : +v.snare // there it lights nothing: a strike pays for its own light
+        const hit = drum(music.dt, +v.kick, snare)
         const layout = djType(reveal, +v.bass, hit.recoil)
         const live = !size && cam.live && cam.video && !cam.error && cam.w && cam.h
         const xf = fit(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, music.dt, live ? clipStatus().generation : -1, +v.zoom)
@@ -172,7 +173,7 @@ export const atletikaDj: NativeDef = {
           }
         }
         const bolts = v.volt && v.tesla
-          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, pace: +v.speed, bpm: f.sync.bpm, kick: +v.kick, snare: +v.snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
+          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, pace: +v.speed, bpm: f.sync.bpm, kick: +v.kick, snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
             { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, () => !!f.flashBudget?.admit())
           : undefined
         const before = glState(gl, state)

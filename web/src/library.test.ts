@@ -784,7 +784,9 @@ test('DJ Тесла 2 is DJ Тесла with another current, and a build that ch
   const old = BUILTIN.find(d => d.id === 'builtin:atletika-dj-tesla')!.layers[0]
   const next = BUILTIN.find(d => d.id === 'builtin:atletika-dj-tesla-2')!
   expect(defaults(catalog.get(old.gen.ref)!).volt).toBe(false)
-  expect(next.layers).toEqual([{ ...old, gen: { ...old.gen, values: { ...old.gen.values, volt: true }, bind: { ...old.gen.bind, build: firstLightBind.fold } } }])
+  const { snare, ...bind } = old.gen.bind!
+  expect(snare).toBeDefined() // there a ⚡ light that takes a flash of its own; here only a strike asks for light
+  expect(next.layers).toEqual([{ ...old, gen: { ...old.gen, values: { ...old.gen.values, volt: true }, bind: { ...bind, build: firstLightBind.fold } } }])
   expect(GROUPS.camera(next)).toBe(true)
 })
 
