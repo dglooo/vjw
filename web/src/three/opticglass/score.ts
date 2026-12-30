@@ -25,8 +25,8 @@ function cutUp(setup: Setup) {
 
 export function score(tile = false) {
   const broken = clock(tile), F = (n: number) => new Float32Array(n * MOST)
-  const ball = F(4), turn = F(4), form = F(4), heart = F(4), mark = F(4), work = F(4), seam = F(1), cuts = F(4 * CUTS), bubble = new Float32Array(40)
-  const lean = Array.from({ length: BODIES }, () => ({ a: 0, v: 0, to: 0 })), away = new Float32Array(BODIES), want = new Float32Array(BODIES), open = new Float32Array(BODIES), reach = new Float32Array(BODIES)
+  const ball = F(4), turn = F(4), form = F(4), heart = F(4), mark = F(4), work = F(4), seam = F(1), rush = F(1), cuts = F(4 * CUTS), bubble = new Float32Array(40)
+  const lean = Array.from({ length: BODIES }, () => ({ a: 0, v: 0, to: 0 })), away = new Float32Array(BODIES), want = new Float32Array(BODIES), open = new Float32Array(BODIES), reach = new Float32Array(BODIES), haste = new Float32Array(BODIES), stood = new Float32Array(BODIES).fill(1)
   let last = NaN, setup: Setup = 'wait', spot: Place = place('wait'), seed = 0, on = false, after = false, gone = 99, strain = 0, matter = 0, limit = 1, seen = 0, age = 0
   let sim = 0, kick = 0, snare = 0, hat = 0, weight = NaN, since = 9, stepped = 9, struck = 0, blows = 0, broke = 0, low = 0, jolt = 0, loose = 9, gear = 1, burst = false, wall = 0, wallTo = 0, shiver = 0, rise = 0, dust = 0
 
@@ -82,7 +82,7 @@ export function score(tile = false) {
       gear = burst ? 1.3 : 1
     }
     // The break is fast, then the splinters hang in the air: every kick lets them fly again for a moment.
-    gear += ((on ? burst ? .13 : .4 : 1) - gear) * (1 - Math.exp(-dt * (burst ? 6 : 8)))
+    gear += ((on ? burst ? .06 : .4 : 1) - gear) * (1 - Math.exp(-dt * (burst ? 6 : 8)))
     const d = t.still && !tense && !healing && !burst ? 0 : dt * v.pace * gear, real = burst ? dt * v.pace : d
     matter += d
     age += dt
@@ -140,6 +140,14 @@ export function score(tile = false) {
       }
     })
     if (tense) limit = near + .035 * Math.max(0, strain - LIMIT)
+    // How far each body is from the line, and how many pairs of stripes a second run through it on its way there: a strong lens that moves makes them race.
+    const line = spot.bodies.map((b, k) => {
+      const x = b.from && (tense || (burst && limit < 1)) ? 1 - smooth(clamp(limit * 1.5 - .16 * k)) : 0
+      const race = b.from && dt ? Math.hypot(b.from[0] - b.at[0], b.from[2] - b.at[2]) * Math.max(0, stood[k] - x) / dt * (b.at[2] - spot.wall[1]) / (b.form[0] === 1 ? 1.46 * b.form[1] : .96 * b.form[2]) / spot.wall[0] : 0
+      haste[k] += (race - haste[k]) * (1 - Math.exp(-dt * 9))
+      stood[k] = x
+      return x
+    })
 
     // The table for the tracer: a body is one piece until it has a crack.
     const { whole, parts } = cutUp(setup), row = whole.flatMap(w => open[w.body] > .01 && spot.bodies[w.body].cracks ? parts.filter(q => q.body === w.body) : [w]).slice(0, MOST)
@@ -147,9 +155,9 @@ export function score(tile = false) {
     cuts.fill(0)
     row.forEach((q, i) => {
       const b = spot.bodies[q.body], l = lean[q.body], s = b.still ? [0, 0, 0] : b.swing ?? [1, 0, 0], T = b.turn ?? [0, 0, 0], h = (n: number) => hash(q.body * 17.3 + i * 3.7 + n)
-      const late = clamp(tense || (burst && limit < 1) ? limit * 1.5 - .16 * q.body : 1), line = b.from ? 1 - smooth(late) : 0, roll = b.from ? (b.from[0] - b.at[0]) * line / b.form[1] : 0
-      let r = quat(T[0] + s[0] * l.a + .5 * Math.sign(roll) * line, T[1] + s[1] * l.a, T[2] + s[2] * l.a - roll + (b.crawl ?? 0) * sim), size = q.r
-      const at = [0, 1, 2].map(j => b.at[j] + (b.from ? (b.from[j] - b.at[j]) * line : 0)) as unknown as P3
+      const far_ = line[q.body], roll = b.from ? (b.from[0] - b.at[0]) * far_ / b.form[1] : 0
+      let r = quat(T[0] + s[0] * l.a + .5 * Math.sign(roll) * far_, T[1] + s[1] * l.a, T[2] + s[2] * l.a - roll + (b.crawl ?? 0) * sim), size = q.r
+      const at = [0, 1, 2].map(j => b.at[j] + (b.from ? (b.from[j] - b.at[j]) * far_ : 0)) as unknown as P3
       let o = spun(r, q.pivot)
       if (b.cracks && open[q.body] > .01) {
         const m = b.mark ?? [0, 0, 0, 1], dx = [q.pivot[0] - m[0], q.pivot[1] - m[1], (q.pivot[2] - m[2]) * .4], len = Math.hypot(...dx) || 1, out = Math.hypot(...q.pivot) / (b.form[1] || 1.6)
@@ -178,6 +186,7 @@ export function score(tile = false) {
       mark.set([m[0], m[1], kind === 3 ? Math.sign(m[2]) * half * fat : m[2], m[3]], 4 * i)
       work.set([w[0] * (1 + .5 * swell), w[1] * (1 + .35 * swell), w[2], q.own + 32 * q.body], 4 * i)
       seam[i] = open[q.body]
+      rush[i] = haste[q.body]
       q.cuts.forEach((c, j) => cuts.set(c, 4 * (i * CUTS + j)))
     })
     bubble.fill(0)
@@ -189,7 +198,7 @@ export function score(tile = false) {
     return {
       cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, setup, place: spot, seed, step: d, sim, struck, broke, orbit: t.orbit, row, away, open,
       u: tense ? limit : after ? seen * (1 - smooth(gone / 6)) : (seen = t.u), limit, // on release the lens goes back the way it came
-      count: row.filter(q => !spot.bodies[q.body].unseen).length, ball, turn, form, heart, mark, work, seam, cuts, bubble, wall, wallTo, jolt, shiver: .022 * shiver, dust, lamp: [1.5, 4, 9, spot.tubes ?? 1], eye, ringed: setup === 'press' ? smooth((near - .12) / .7) : burst ? smooth((limit - .12) / .7) : 0,
+      count: row.filter(q => !spot.bodies[q.body].unseen).length, ball, turn, form, heart, mark, work, seam, rush, cuts, bubble, wall, wallTo, jolt, shiver: .022 * shiver, dust, lamp: [1.5, 4, 9, spot.tubes ?? 1], eye, ringed: setup === 'press' ? smooth((near - .12) / .7) : burst ? smooth((limit - .12) / .7) : 0,
       amber: 1 + .5 * eye, pour: .5 - .15 * eye, bare: mix(spot.bare ?? .85, .3, eye), glow: 1.1,
     }
   }

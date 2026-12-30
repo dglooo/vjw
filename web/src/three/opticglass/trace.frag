@@ -12,6 +12,7 @@ uniform vec4 uEye;          // where the bodies stand in line: x, y; how far the
 uniform float uPour;        // how much amber lies in the balls
 uniform vec2 uDust;         // how far it has drifted, how much it glints
 uniform vec4 uBubble[10];
+uniform float uRush[MOST];  // how many pairs of stripes a second run through a body that is on its way: a long exposure smears them
 layout(location=0) out vec4 outColor;
 const int EVENTS = 10;
 
@@ -49,7 +50,7 @@ void main() {
     vec3 o = uEyeAt, d = normalize(uLook*vec3(at,1.)), before = d, pass = vec3(1.), sum = vec3(0.);
     float pixel = 2.*uTan.y/uRes.y, far = 0., first = 0., soft = .07, dim = uGlass.w, spread = 0.;
     int in_ = uWithin, last = -1, faced = 0;
-    float mine = -1.;
+    float mine = -1., rush = 0.;
     bool torn = false; // it has left a splinter: splinters do not look through each other
     bool wet = false;
     vec2 gone = vec2(0.);
@@ -113,6 +114,7 @@ void main() {
             if (lean > -.03) d = normalize(d-flat_*(lean+.05));
             o = p;
             in_ = who;
+            rush += uRush[who];
             faced++;
             if (uAlone > .5) mine = floor(uWork[who].w/32.);
             if (faced == 1) { dim = 1.; soft = wet ? .2 : .035; }
@@ -201,7 +203,7 @@ void main() {
         if (uEye.z > 0. && faced > 0) x = length(vec2(x-uEye.x,uEye.z*(unfolded-uEye.y)));
         s[k] = x/uWall.y+uWall.x;
     }
-    float width = max(length(vec2(dFdx(s.y),dFdy(s.y))),.6*abs(s.x-s.z));
+    float width = max(max(length(vec2(dFdx(s.y),dFdy(s.y))),.6*abs(s.x-s.z)),.06*rush);
     if (seen) end += CREAM*(.01+bars(s,width,soft))*lit(wall)*dim*(unfolded < 0. ? (wet ? 0. : mix(polish(d.y),1.,uEye.z*.7)) : 1.)*mix(vec3(1.),vec3(1.2,.6,.2),faced > 0 ? uEye.w*exp(-pow((length(vec2(wall.x-uEye.x,unfolded-uEye.y))-2.4)/1.5,2.)) : 0.);
     outColor = vec4(sum+pass*end+(uWithin < 0 ? motes(at,pixel) : vec3(0.)),first == 0. ? 30. : first);
 }

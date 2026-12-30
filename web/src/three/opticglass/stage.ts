@@ -36,7 +36,7 @@ export function opticStage(gl: WebGL2RenderingContext, tile: boolean) {
     uWear: val(wear.texture), uFloor: val(pool.texture), uSharp: val(sharp.texture), uSoft: val(soft.texture), uWide: val(wide.texture),
     uRes: val([16, 16] as readonly number[]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]), uWithin: val(-1), uAlone: val(1),
     uCount: val(0), uBall: val(new Float32Array(MOST * 4)), uTurn: val(new Float32Array(MOST * 4)), uForm: val(new Float32Array(MOST * 4)), uHeart: val(new Float32Array(MOST * 4)), uMark: val(new Float32Array(MOST * 4)), uWork: val(new Float32Array(MOST * 4)),
-    uSeam: val(new Float32Array(MOST)), uCut: val(new Float32Array(MOST * CUTS * 4)), uBubble: val(new Float32Array(40)),
+    uSeam: val(new Float32Array(MOST)), uRush: val(new Float32Array(MOST)), uCut: val(new Float32Array(MOST * CUTS * 4)), uBubble: val(new Float32Array(40)),
     uWall: val([0, 1, -3.5, 9] as readonly number[]), uLamp: val([0, 3, 5, 1] as readonly number[]), uField: val([0, 1, 7, 6] as readonly number[]), uGlass: val([1, 1, .03, .6] as readonly number[]), uSun: val(new Vector3(0, -1, 0)), uShiver: val(0), uPour: val(1), uDust: val([0, 0] as readonly number[]), uEye: val([0, 1.35, 0, 0] as readonly number[]), uGobo: val([0, 1, 0, 0] as readonly number[]), uGlow: val([1, .42, .1, .5] as readonly number[]),
   }
   const flat = { glslVersion: GLSL3, uniforms: u, depthTest: false, depthWrite: false } as const
@@ -106,7 +106,7 @@ export function opticStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uFocus.value = [s.focus, s.blur * h / 1080]
       u.uCount.value = t.count
       net.instanceCount = t.row.length
-      for (const [to, from] of [[u.uBall, t.ball], [u.uTurn, t.turn], [u.uForm, t.form], [u.uHeart, t.heart], [u.uMark, t.mark], [u.uWork, t.work], [u.uSeam, t.seam], [u.uCut, t.cuts], [u.uBubble, t.bubble]] as const) to.value.set(from)
+      for (const [to, from] of [[u.uBall, t.ball], [u.uTurn, t.turn], [u.uForm, t.form], [u.uHeart, t.heart], [u.uMark, t.mark], [u.uWork, t.work], [u.uSeam, t.seam], [u.uRush, t.rush], [u.uCut, t.cuts], [u.uBubble, t.bubble]] as const) to.value.set(from)
       u.uWithin.value = within(s.eye, t.row, t.place.bodies, t.ball, t.turn)
       u.uAlone.value = t.place.through ? 0 : 1
       u.uWall.value = [t.wall, ...t.place.wall]
