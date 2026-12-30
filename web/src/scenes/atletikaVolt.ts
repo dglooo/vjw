@@ -52,7 +52,7 @@ export const atletikaVolt: NativeDef = {
   create(gl, size) {
     void load()
     const release = users.use(!size), motion = pelagiaMotion(), direct = score(!!size), find = person(), print = fullscreenProgram(film)
-    let bloom: ReturnType<typeof createBloom> | undefined, stage: Stage | undefined
+    let bloom: ReturnType<typeof createBloom> | undefined, stage: Stage | undefined, stats = cam.stats, masks = 0
     return {
       hidden: () => !rig,
       draw(f, v, _src, s) {
@@ -63,9 +63,11 @@ export const atletikaVolt: NativeDef = {
         }
         const time = f.layerTime ?? f.time, music = frameMusic(f, s), drive = motion(time, f.sync.bpm, music, v)
         const on = !size && +v.camera > .5 && cam.live && cam.video && !cam.error && !!cam.w && !!cam.h, clip = clipStatus()
-        const who = find(time, on ? { stats: cam.stats, aspect: cam.w / cam.h * (cam.xf[0] < 0 ? -1 : 1), cut: clip.generation, frame: `${clip.rawId}/${clip.epoch}`, media: clip.rawMediaTime } : null)
+        if (cam.stats !== stats) masks++ // the camera gives another object with every mask
+        stats = cam.stats
+        const who = find(time, on ? { stats, aspect: cam.w / cam.h * (cam.xf[0] < 0 ? -1 : 1), cut: clip.generation, frame: masks, media: clip.rawMediaTime } : null)
         const pose = direct(time, f.sync, drive, { kick: +v.kick, snare: +v.snare, hats: +v.hats, build: +v.build, bass: music.bass, pace: +v.rate, force: +v.stroke }, f.manualDrop, f.flashBudget)
-        const src = stage.render(f.width, f.height, pose, v, who, on ? { image: cam.tex, mask: cam.mask } : null, time, pose.reset ? 0 : f.dt)
+        const src = stage.render(f.width, f.height, pose, v, who, on ? { image: cam.tex, mask: cam.mask, id: `${clip.rawId}/${clip.epoch}`, away: !(stats.area > .012) } : null, time, pose.reset ? 0 : f.dt)
         const keep = glState(gl, state)
         try {
           gl.bindVertexArray(null)

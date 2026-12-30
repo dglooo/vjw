@@ -19,7 +19,7 @@ import { fit, RENDER_LIST, three } from '../host'
 import quadVert from '../rustle/quad.vert?raw'
 import { bridge, DEEP, field, FIELD, GLYPHS, rows, SIZE, spot, stand, walk, type P2, type P3 } from './letters'
 import type { Take } from './score'
-import { mirrored, SHOTS, type Contact } from './shots'
+import { framed, mirrored, SHOTS, type Contact } from './shots'
 import { add, bolts, far, GREAT, MOST, SLOTS, SMALL, STRIDE } from './tree'
 import placeGlsl from './place.glsl?raw'
 import lightGlsl from './light.glsl?raw'
@@ -44,12 +44,14 @@ const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation',
 const VIEW = eyeGlsl + placeGlsl, LIT = VIEW + lightGlsl
 const chunk = (src: string, part: string) => src.replace(/precision highp float;\n(precision highp int;\n)?/, m => m + part)
 const HITS = 5, SCARS = 8, PROBE = 64, MAP = [448, 256] as const
-// The core is always white. Two colours at a time: electric blue-violet for the person, magenta or amber for the letters.
-const PAIRS = [[[.3, .34, 1], [1, .1, .4]], [[.2, .5, 1], [1, .42, .07]]] as const
+// The core is always white. Two colours at a time: electric blue for the person, amber or hot magenta for the letters.
+const PAIRS = [[[.24, .43, 1], [1, .42, .07]], [[.3, .34, 1], [1, .08, .33]]] as const
 const LAMP = 1.5 // how much light the current gives
 const NOBODY: Person = { live: false, swap: true, fresh: true, unit: .9, heart: .475, wide: 16 / 9, place: [2, -1.1, -.95, 2], box: [.2, .05, .8, 1], carry: [0, 0], torn: 1, up: 1.3, low: .9, high: .5, lost: 0, let: false }
 const CROWN = 2.2, LOW = .42 // m: the top of the person, and where the lower word hides the end of the picture
-const { min, max, exp, abs, hypot, sin, cos, atan2, PI, tan } = Math
+const { min, max, exp, abs, hypot, sin, cos, atan2, PI, tan, round } = Math
+/** What the camera gives now. `id` is another one for every picture; `away`: nobody is in it. */
+type Sight = Eyes & { id: string; away: boolean }
 const near = (a: number, b: number, k: number) => a + (b - a) * k
 
 /** The print, cut out of a plate and bevelled; two cables for every letter that hangs. */
@@ -92,6 +94,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
   const map = (w: number, h: number, more: object = {}) => new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false, ...more }), mips = { generateMipmaps: true, minFilter: LinearMipmapLinearFilter }
   const metal = map(TILE, TILE, { ...mips, count: 2, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 4 })
   const seen = map(...MAP, mips), relief = map(...MAP), probe = new WebGLRenderTarget(PROBE, 1, { depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter })
+  const album = [0, 1].map(() => new WebGLRenderTarget(16, 16, { depthBuffer: false })) // the last two pictures of the camera
   const world = fit(null, 16, 16, tile ? 1 : 4), mirror = map(16, 16, { ...mips, depthBuffer: true }), haze = map(16, 16), plate = map(16, 16), soft = map(16, 16), front = map(16, 16)
   const noise = new DataTexture(noiseBytes(), 256, 256)
   noise.wrapS = noise.wrapT = RepeatWrapping
@@ -104,11 +107,11 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
   const val = <T>(value: T) => ({ value }), vecs = (n: number) => val(new Float32Array(n))
   const u = {
     uNoise: val(noise), uStuff: val(metal.textures[0]), uSlope: val(metal.textures[1]), uPrint: val(print), uDeep: val(world.texture), uMirror: val(mirror.texture), uHaze: val(haze.texture), uPlate: val(plate.texture), uSoft: val(soft.texture),
-    uImage: val(image), uMask: val(mask), uWas: val(noise), uNow: val(seen.texture), uRelief: val(relief.texture), uProbe: val(probe.texture), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uHere: val(1), uHeld: val(0), uCard: val([1, 1, 0, 0]), uStand: val([0, 0, 0, 0]), uFill: val(1),
+    uImage: val(album[0].texture), uMask: val(mask), uWas: val(noise), uNow: val(seen.texture), uRelief: val(relief.texture), uProbe: val(probe.texture), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uHere: val(1), uHeld: val(0), uCard: val([1, 1, 0, 0]), uStand: val([0, 0, 0, 0]), uFill: val(1),
     uRes: val([16, 16] as readonly number[]), uHalf: val([8, 8]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([4, 0]), uLimit: val(8), uFlip: val(1),
     uRow: vecs(12), uSway: vecs(52), uLamp: vecs(64), uHue: vecs(24), uKey: val([0, 1, 0, 1]), uScar: vecs(4 * SCARS), uWet: val(1), uBass: val(0),
     uArc: vecs(4 * SLOTS), uRun: vecs(4 * SLOTS), uPull: vecs(12), uTint: vecs(6), uClock: val(0), uBreak: val(0), uGirth: val(1), uHit: vecs(4 * HITS), uOut: vecs(4 * HITS),
-    uSmoke: val(1), uAir: val(0), uDither: val(0), uSheet: val(0), uBreath: val(0), uStiff: val(0), uDrift: val(0), uTremble: val(0),
+    uSmoke: val(1), uVeil: val(1), uAir: val(0), uDither: val(0), uSheet: val(0), uBreath: val(0), uStiff: val(0), uDrift: val(0), uTremble: val(0),
   }
   const defines = { SLOTS, GREAT, SMALL, HITS }, flat = { depthTest: false, depthWrite: false }
   const make = (vertexShader: string, fragmentShader: string, more: object = {}, extra: object = {}) => new RawShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, uniforms: { ...u, ...extra }, defines: { ...defines, ...('ROOM' in more ? { ROOM: 1 } : {}) }, vertexShader, fragmentShader, ...Object.fromEntries(Object.entries(more).filter(([k]) => k !== 'ROOM')) })
@@ -128,10 +131,11 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
   const letter = make(chunk(letterVert, VIEW), chunk(letterFrag, LIT)), person = make(chunk(bodyVert, VIEW), chunk(bodyFrag, LIT), { ...over, depthWrite: false }, { uTrace: val(0) })
   const trace = make(chunk(bodyVert, VIEW), chunk(bodyFrag, LIT), { ...over, depthWrite: false, blendSrc: ZeroFactor, blendDst: OneFactor, blendSrcAlpha: OneFactor, blendDstAlpha: ZeroFactor }, { uTrace: val(1) })
   const sky = 'precision highp float;\nout vec4 frag;\nvoid main() { frag = vec4(0.,0.,0.,14.); }'
+  const copy = 'precision highp float;\nuniform sampler2D uFrom;\nuniform vec2 uRes;\nout vec4 frag;\nvoid main() { frag = texture(uFrom,gl_FragCoord.xy/uRes); }'
   const boltV = chunk(boltVert, VIEW), sparkV = chunk(sparkVert, LIT), room = { ROOM: 1 }
   const mapped = { uRes: val(MAP) }
   const scenes = {
-    bake: put(pass(metalFrag)), see: put(pass(seenFrag, mapped)), raise: put(pass(reliefFrag, mapped)), feel: put(pass(probeFrag, { uRes: val([PROBE, 1]) })),
+    keep: put(pass(copy, { uFrom: val(image) })), bake: put(pass(metalFrag)), see: put(pass(seenFrag, mapped)), raise: put(pass(reliefFrag, mapped)), feel: put(pass(probeFrag, { uRes: val([PROBE, 1]) })),
     under: put(pass(sky), new Mesh(letters, letter), new Mesh(quad, person), new Mesh(steps, make(boltV, boltFrag, { ...hot, depthTest: true })), new Mesh(drops, make(sparkV, sparkFrag, light))),
     stage: put(pass(sky), new Mesh(quad, make(chunk(floorVert, VIEW), chunk(floorFrag, LIT))), new Mesh(letters, letter), new Mesh(quad, person), new Mesh(quad, trace)),
     air: put(pass(chunk(hazeFrag, LIT))), plate: put(pass(chunk(plateFrag, VIEW))), iris: put(pass(irisFrag)),
@@ -164,7 +168,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
 
   // The outline of the person comes back from the graphics card a frame or two late, and nothing ever waits for it.
   const pbo = gl.createBuffer(), bytes = new Uint8Array(4 * PROBE)
-  let fence: WebGLSync | null = null, edge: { at: P3; out: P3; row: number; left: boolean }[] = []
+  let taken: Sight['id'] = '', fence: WebGLSync | null = null, edge: { at: P3; out: P3; row: number; left: boolean }[] = []
   function hear() {
     if (!fence) return
     const s = gl.clientWaitSync(fence, gl.SYNC_FLUSH_COMMANDS_BIT, 0)
@@ -184,9 +188,21 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
   }
+  /** The mask comes after its picture, and by then the camera shows the next one. Shown is the picture that the mask was made
+   *  from: no wall hangs on a quick arm, and the last one stays when the camera is switched off. */
+  function keep(eyes: Sight, who: Person) {
+    if (eyes.id !== taken) {
+      const size = [min(1280, round(720 * who.wide)), 720]
+      taken = eyes.id
+      album.reverse()
+      album[1].setSize(size[0], size[1])
+      image.sourceTexture = eyes.image
+      go(album[1], scenes.keep, size)
+      u.uImage.value = album[who.swap ? 1 : 0].texture
+    } else if (who.fresh) u.uImage.value = album[1].texture
+  }
   /** A new picture of the person: what is seen, the body it makes, and its outline. */
   function look(who: Person, eyes: Eyes | null, time: number) {
-    image.sourceTexture = eyes?.image ?? null
     mask.sourceTexture = eyes?.mask ?? null
     u.uLive.value = +(who.live && !!eyes)
     u.uPose.value = time
@@ -199,15 +215,17 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
   }
 
   const x = new Vector3(), y = new Vector3(), z = new Vector3()
-  let ready = false, grown = 1.7, top = .56, cut = .4, wasLeaving = false, hits = 0, scars = 0
+  let ready = false, shown = 1, grown = 1.7, top = .56, cut = .4, wasLeaving = false, hits = 0, scars = 0
   const spots: { at: P3; out: P3; born: number; much: number }[] = Array.from({ length: HITS }, () => ({ at: [0, -9, 0], out: [0, 1, 0], born: -99, much: 0 })), burns = Array.from({ length: SCARS }, () => ({ at: [0, 99, 0] as P3, born: -99 }))
-  interface Way { route: readonly Contact[]; from: P3; to: P3; out: P3; spine: P3[]; pull: [P3, P3] }
+  interface Way { shot: string; from: P3; to: P3; out: P3; spine: P3[]; pull: [P3, P3]; born: number }
   const ways: (Way | null)[] = [null, null], small: (readonly [P3, P3] | null)[] = Array.from({ length: SLOTS - 2 }, () => null)
 
   return {
     warm() { guard('upload', () => { look(NOBODY, null, 0); draw(16, 16) }) },
-    render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, who: Person, eyes: Eyes | null, time: number, dt: number) {
-      const fresh = !ready || t.reset, aspect = w / h, s = t.side < 0 ? mirrored(SHOTS[t.setup]) : SHOTS[t.setup], tint = PAIRS[t.pair]
+    render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, who: Person, eyes: Sight | null, time: number, dt: number) {
+      const fresh = !ready || t.reset, aspect = w / h, upright = aspect < .9, tint = PAIRS[t.pair]
+      // On a tall stage the view along the letters would put the bundle over the face: there it is the whole gate from the other side.
+      const other = upright && t.setup === 'along', shot = SHOTS[other ? 'whole' : t.setup], s = framed(t.side < 0 !== other ? mirrored(shot) : shot, upright ? .45 * t.gate : 0, upright ? 1.22 : 1)
       ready = true
       hear()
       // The person: as large as fits between the crown line and the lower word. Slowly, like a tripod head.
@@ -215,7 +233,10 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
       top = near(top, min(.95, who.high + .1), ease)
       cut = near(cut, max(.12, who.up - who.low), ease)
       grown = max(1.45, min(3.2, (CROWN - LOW) / (top + cut))) * +v.zoom
-      const here = 1 - who.lost, middle = CROWN - top * grown
+      // Who walks out of the picture or loses the camera is gone at once. The dark figure stands there only when there is no camera at all.
+      const there = +(who.live ? !!eyes && !eyes.away : !eyes)
+      shown = near(shown, there, fresh || who.swap ? 1 : 1 - exp(-dt / .15))
+      const here = shown * min(1, 3 * (1 - who.lost)), middle = CROWN - top * grown
       const right = s.eye[0] - s.at[0], ahead = s.eye[2] - s.at[2], turn = .8 * atan2(right, ahead), c = cos(turn), k = sin(turn)
       const card = [who.place[0] * grown, who.place[1] * grown, who.place[2] * grown, middle + (who.place[3] - who.up) * grown] as const
       const body = (a: number, b: number, off = 0): P3 => { const q = a * card[0] + card[2]; return [q * c + off * k, b * card[1] + card[3], off * c - q * k] }
@@ -225,10 +246,10 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
         const a = (bytes[4 * i] + bytes[4 * i + 1] / 255) / 255, b = (bytes[4 * i + 2] + bytes[4 * i + 3] / 255) / 255, r = (i + .5) / PROBE
         if (b - a > .012) for (const [q, left] of [[a, true], [b, false]] as const) if (min(q, 1 - q) > .025) edge.push({ at: body(q, r, .05), out: [(left ? -1 : 1) * Math.sign(card[0]) * c, .25, .35], row: i, left })
       }
-      const wall = rows(t.gate, aspect < .9), sway = t.letters
+      const wall = rows(t.gate, upright), sway = t.letters
       /** The nearest part of the person, but never the face, and nothing that the lower word hides. */
       const touch = (from: P3) => {
-        const free = edge.filter(({ at: [a, b] }) => b > 1 && (b < CROWN - .27 * grown || hypot(a, 0) > .2 * grown))
+        const free = edge.filter(({ at: [a, b] }) => b > 1 && (b < CROWN - .31 * grown || hypot(a, 0) > .2 * grown))
         return free.length ? free.reduce((a, b) => far(a.at, from) <= far(b.at, from) ? a : b) : null
       }
       const free = (at: P3) => ({ at, out: [0, 0, 1] as P3, letter: -2, x: 0, y: 0 })
@@ -250,18 +271,21 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
       stream.clearUpdateRanges()
 
       // The two bundles.
-      const both = [s.a, s.b], ends = both.map(route => { let from: P3 = [0, 1.4, 0]; return route.map(q => { const e = contact(q, from); from = e.at; return e }) })
+      const view = t.setup + t.side, ends = [s.a, s.b].map(route => { let from: P3 = [0, 1.4, 0]; return route.map(q => { const e = contact(q, from); from = e.at; return e }) })
       for (const i of [0, 1] as const) {
-        if ((t.struck[i] || fresh && t.alive || t.alive && !ways[i])) {
-          const e = ends[i], way = tree.bundle(i, t.bundles[i].seed, e.map(q => q.at), t.tense ? 2 : tile ? 3 : 7, (t.tense ? .8 : t.great ? 1.15 : .8) * (tile ? .3 : 1), t.great ? 1.2 : 1, t.tense ? .3 : 1)
+        const e = ends[i], old = ways[i]
+        // What it stood on is somewhere else now: the current does not stretch, it takes a new way.
+        const torn = old?.shot === view && t.matter - old.born > .25 && far(e.at(-1)!.at, old.to) > .3
+        if (t.struck[i] || t.alive && (fresh || !old || torn)) {
+          const way = tree.bundle(i, t.bundles[i].seed, e.map(q => q.at), t.tense ? 2 : tile ? 3 : 7, (t.tense ? .8 : t.great ? 1.15 : .8) * (tile ? .3 : 1), t.great ? 1.2 : 1, t.tense ? .3 : 1)
           upload(way.wrote)
-          ways[i] = { route: both[i], from: e[0].at, to: e.at(-1)!.at, out: e.at(-1)!.out, spine: way.spine, pull: [[0, 0, 0], [0, 0, 0]] }
+          ways[i] = { shot: view, from: e[0].at, to: e.at(-1)!.at, out: e.at(-1)!.out, spine: way.spine, pull: [[0, 0, 0], [0, 0, 0]], born: t.matter }
           if (t.great) { throwOff(e[0].at, e[0].out, .55); for (const q of e.slice(1, -1)) if (q.letter > -2) { throwOff(q.at, q.out, .5); burnt(q) } }
         }
-        const way = ways[i], e = ends[i]
+        const way = ways[i]
         if (!way) continue
         const q = 1 - exp(-dt / .07)
-        for (const [j, now, then] of [[0, e[0].at, way.from], [1, e.at(-1)!.at, way.to]] as const) if (way.route === both[i]) way.pull[j] = way.pull[j].map((p, n) => near(p, now[n] - then[n], t.struck[i] ? 1 : q)) as unknown as P3
+        for (const [j, now, then] of [[0, e[0].at, way.from], [1, e.at(-1)!.at, way.to]] as const) if (way.shot === view) way.pull[j] = way.pull[j].map((p, n) => near(p, now[n] - then[n], t.struck[i] ? 1 : q)) as unknown as P3
         if (t.landed[i]) { throwOff(e.at(-1)!.at, e.at(-1)!.out, t.great ? 1 : .6); burnt(e.at(-1)!) }
       }
       // The small arcs, on the metal and on the outline.
@@ -277,15 +301,21 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
         }
         const target = b.letter < 0 ? ends[b.of].at(-1)! : null, i = target ? target.letter : b.letter
         if (target && i < 0) {
-          // Over the outline of the person, away from where it struck; not over the face.
-          const same = edge.filter(e => e.left === (far(target.at, edge.find(q => q.row === target.y && q.left)?.at ?? [9, 9, 9]) < .02)), from = same.findIndex(e => e.row === target.y)
-          if (from >= 0) lines = [1, -1].map(d => Array.from({ length: 9 }, (_, n) => same[from + d * n]).filter(e => e && !(e.at[1] > CROWN - .27 * grown && abs(e.at[0]) < .2 * grown)).map(e => add(e.at, e.out, .012)))
+          // Over the outline of the person and across the chest, away from where it struck; not over the face.
+          const here_ = edge.find(e => e.row === target.y && far(e.at, target.at) < .02), side = edge.filter(e => e.left === here_?.left), other = new Map(edge.filter(e => e.left !== here_?.left).map(e => [e.row, e.at])), from = side.indexOf(here_!)
+          const calm = (p: P3) => p[1] < CROWN - .3 * grown || abs(p[0]) > .22 * grown
+          // The outline jumps where an arm begins; the arc does not.
+          const whole = (l: P3[]) => { const i = l.findIndex((p, n) => n > 0 && far(p, l[n - 1]) > .2); return i < 0 ? l : l.slice(0, i) }
+          if (from >= 0) lines = [1, -1, 1, -1].map((d, j) => Array.from({ length: 9 }, (_, n) => side[from + d * (j > 1 ? n >> 1 : n)]).filter(Boolean).map((e, n): P3 => {
+            const q = other.get(e.row)
+            return j > 1 && q ? add(add(e.at, add(q, e.at, -1), min(.55, .06 * n)), [0, 0, .1 * sin(min(1, n / 5) * PI / 2)]) : add(e.at, e.out, .012)
+          }).filter(calm)).map(whole)
         } else {
           const g = GLYPHS[i], [px, py] = target ? [target.x, target.y] : [near(g.box[0], g.box[2], b.seed % 97 / 97), near(g.box[1], g.box[3], b.seed % 89 / 89)], n = b.kind === 'ring' ? 15 : 12
           lines = b.kind === 'ring' ? [on(i, walk(i, px, py, n)), on(i, walk(i, px, py, -n)), on(i, walk(i, px, py, 8).map((p, m) => [near(p[0], (g.box[0] + g.box[2]) / 2, .07 * m), near(p[1], 110, .07 * m)] as const))] : [on(i, walk(i, px, py, b.seed % 2 ? n : -n))]
           if (b.kind === 'ring' && !target) throwOff(lines[0][0], [b.seed % 2 ? .5 : -.5, .8, .45], .3)
         }
-        if (lines.some(l => l.length > 1)) upload(tree.creep(b.slot, b.seed, lines, b.kind === 'ring' ? .42 : .3))
+        if (lines.some(l => l.length > 1)) upload(tree.creep(b.slot, b.seed, lines, b.kind === 'ring' ? .55 : .3))
         const l = lines.find(q => q.length > 1)
         small[b.slot - 2] = l ? [l[0], l.at(-1)!] : null
       }
@@ -353,12 +383,14 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uBreath.value = t.breath
       u.uBass.value = t.pressure
       u.uSmoke.value = +v.fog * s.haze
+      u.uVeil.value = t.on ? .62 * t.cold : s.cold * t.cold
       u.uAir.value = t.matter * .25
       u.uDither.value = Math.floor(time * 60) % 64
       u.uStiff.value = t.stiff
       u.uDrift.value = t.matter
       u.uTremble.value = min(1.5, .3 * t.flutter + t.load + t.jolt)
       return guard('render', () => {
+        if (eyes) keep(eyes, who)
         if (who.fresh || fresh) look(who, eyes, time)
         return draw(w, h)
       }, world.width === w && world.height === h ? state : undefined)
@@ -368,7 +400,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
         if (fence) gl.deleteSync(fence)
         gl.deleteBuffer(pbo)
         for (const scene of Object.values(scenes)) for (const o of scene.children) o.material.dispose()
-        for (const o of [quad, steps, drops, letters, grains, metal, seen, relief, probe, world, mirror, haze, plate, soft, front, noise, print]) o.dispose()
+        for (const o of [quad, steps, drops, letters, grains, metal, ...album, seen, relief, probe, world, mirror, haze, plate, soft, front, noise, print]) o.dispose()
       })
     },
   }

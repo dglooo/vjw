@@ -2,7 +2,7 @@
 precision highp float;
 precision highp int;
 uniform sampler2D uNoise, uDeep;
-uniform float uSmoke, uAir, uBass, uDither, uSheet, uBreath;
+uniform float uSmoke, uAir, uBass, uDither, uSheet, uBreath, uVeil;
 uniform vec3 uTint[2];
 out vec4 frag;
 float vn(vec3 p) {
@@ -18,6 +18,7 @@ float veil(vec3 p) {
     float body = .62*vn(p*1.7+vec3(0.,-uAir*.25,0.))+.38*vn(p*4.6-uAir*.2), a = 1.-abs(2.*vn(p*3.1+uAir*.1)-1.);
     return smoothstep(.3,.82,body)*(.4+1.3*a*a*a);
 }
+vec3 dull(vec3 c, float k) { return mix(c,vec3(dot(c,vec3(.33))),k); } // smoke is grey: it never takes the whole colour
 void main() {
     vec2 st = gl_FragCoord.xy/uRes;
     vec3 rd = uLook*vec3((st*2.-1.)*uTan,1.);
@@ -38,11 +39,11 @@ void main() {
             vec3 q = nearest(p,j), r = nearest(p,j+1);
             if (dot(r-p,r-p) < dot(q-p,q-p)) q = r;
             float d2 = dot(q-p,q-p);
-            l += mix(uHue[j],vec3(dot(uHue[j],vec3(.33))),.22)*power*.085/(d2+.12)*exp(-.9*sqrt(d2))*lit(p,q,.03);
+            l += dull(uHue[j],.36)*power*.085/(d2+.12)*exp(-.9*sqrt(d2))*lit(p,q,.03);
         }
         // The cold strip behind the word: slow shafts between the letters.
-        l += uKey.w*vec3(.52,.68,1.)*.15*lit(p,p+k*3.,.05)*exp(-.5*max(0.,-p.z-1.5))*(.35+.65*smoothstep(-.2,.9,dot(rd,k)));
-        l += uSheet*mix(uTint[0],uTint[1],smoothstep(-.9,.9,p.x+.4*sin(p.y*3.)))*2.2*lit(p,p+vec3(0.,.05,-1.)*3.,.04)*smoothstep(.6,-1.4,p.z);
+        l += uVeil*vec3(.52,.68,1.)*.15*lit(p,p+k*3.,.05)*exp(-.5*max(0.,-p.z-1.5))*mix(1.,.4,smoothstep(.2,1.2,p.z))*(.35+.65*smoothstep(-.2,.9,dot(rd,k)));
+        l += uSheet*dull(mix(uTint[0],uTint[1],smoothstep(-.9,.9,p.x+.4*sin(p.y*3.))),.22)*1.45*lit(p,p+vec3(0.,.05,-1.)*3.,.04)*smoothstep(.6,-1.4,p.z);
         c += l*d;
     }
     // In the narrow air between two letters the charge glows; the bass breathes in it.

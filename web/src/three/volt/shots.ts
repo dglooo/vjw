@@ -16,9 +16,9 @@ export type Shot = typeof house & { eye: P3; at: P3; fov: number }
 const make = (eye: P3, at: P3, fov: number, more: Partial<typeof house> = {}): Shot => ({ ...house, ...more, eye, at, fov })
 export const SHOTS: Record<Setup, Shot> = {
   // The gate is closed.
-  word: make([.3, 1.12, 4.35], [0, 1.13, 0], 33, { push: [-.2, .06, -.45], focus: 3.9, blur: .4, cold: 1.5 }),
+  word: make([.3, 1.12, 4.35], [0, 1.13, 0], 33, { push: [-.2, .06, -.45], focus: 3.9, blur: .4, cold: 1.5, fill: 1.7 }),
   edge: make([-1.25, 2.02, 1.75], [.12, 1.78, .1], 33, { push: [.5, -.06, -.12], focus: 1.75, blur: 1, fill: 1.5, cold: 1.7 }),
-  low: make([1.35, .26, 2.9], [-.1, 1.06, .2], 46, { push: [-.5, .02, -.1], focus: 2.5, blur: .6, roll: .06, cold: 1.5 }),
+  low: make([1.35, .26, 2.9], [-.1, 1.06, .2], 46, { push: [-.5, .02, -.1], focus: 2.5, blur: .6, roll: .06, cold: 1.5, fill: 1.5 }),
   row: make([1.75, 1.5, 1.75], [-.35, 1.42, .3], 40, { push: [-.35, .05, -.15], focus: 1.8, blur: .9, cold: 1.6, fill: 1.3 }),
   last: make([0, 1.68, 3.5], [0, 1.84, 0], 27, { push: [0, .06, -.75], focus: 0, blur: .6, swing: .1, a: [[1, .6, 1], 'head'], b: [[6, .4, 1], 'head'] }),
   // The gate is open.
@@ -34,3 +34,5 @@ export function mirrored(s: Shot): Shot {
   const way = (r: readonly Contact[]) => r.map((c): Contact => typeof c === 'string' ? c : 'air' in c ? { air: flip(c.air) } : 'wire' in c ? { wire: other(c.wire), up: c.up } : [other(c[0]), 1 - c[1], c[2]])
   return { ...s, eye: flip(s.eye), at: flip(s.at), push: flip(s.push), key: flip(s.key), roll: -s.roll, a: way(s.a), b: way(s.b) }
 }
+/** The lens further back and higher: a tall stage needs both to hold the word above the head. */
+export const framed = (s: Shot, lift: number, back: number): Shot => back === 1 ? s : { ...s, at: [s.at[0], s.at[1] + lift, s.at[2]], eye: [s.at[0] + back * (s.eye[0] - s.at[0]), lift + Math.max(.2, s.at[1] + back * (s.eye[1] - s.at[1])), s.at[2] + back * (s.eye[2] - s.at[2])] }

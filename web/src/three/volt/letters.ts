@@ -70,8 +70,8 @@ export interface Row { at: P3; turn: number }
 export const wing = (letter: number) => letter > 7 ? 2 : letter > 3 ? 1 : 0
 export function rows(open: number, upright: boolean): Row[] {
   const gap = .012 + .53 * open, back = .34 - .5 * open, turn = .46 * open
-  return upright // a tall stage hangs the wings one above the other
-    ? [{ at: [.72 - .1 * open, 1.98 + .1 * open, .34 - .5 * open], turn: .1 * open }, { at: [-.72 + .1 * open, 1.12 - .06 * open, .34 + .1 * open], turn: -.1 * open }, { at: [0, .02, .95], turn: 0 }]
+  return upright // on a tall stage the gate opens upwards, over the head
+    ? [{ at: [-.012, 1.03 + 1.36 * open, .34 - .2 * open], turn: .2 * open }, { at: [.012, 1.03 + 1.36 * open, .34 - .2 * open], turn: -.2 * open }, { at: [0, .02, .86], turn: 0 }]
     : [{ at: [-gap, 1.03, back], turn }, { at: [gap, 1.03, back], turn: -turn }, { at: [0, .02, .86], turn: 0 }]
 }
 /** A letter hangs from its head (or stands on its foot): pitch, turn, up, to the lens. */

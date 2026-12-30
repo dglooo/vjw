@@ -32,13 +32,13 @@ void main() {
     int h = int(id)%HITS;
     vec4 at = uHit[h], n = uOut[h], r = dice(id,41u+uint(h)), q = dice(id,57u);
     vec3 up = normalize(n.xyz+1e-4), e = normalize(cross(up,vec3(.31,.2,.93))), f = cross(up,e);
-    float turn = 6.28319*q.x, open_ = 1.45*sqrt(q.y), born = r.y < .75 ? .03*r.z : .5*r.z*r.z;
+    float turn = 6.28319*q.x, open_ = 1.45*sqrt(q.y), born = r.y < .5 ? .03*r.z : .55*r.z*r.z;
     vec3 v = (up*cos(open_)+(e*cos(turn)+f*sin(turn))*sin(open_))*(.35+3.6*q.z*q.z*q.z)+vec3(0.,.7,0.);
     float age = at.w-born, life = .35+1.5*r.w*r.w, t = max(age,0.), show = step(0.,age)*smoothstep(life,life*.55,age)*step(r.x,n.w);
     vec3 p = fly(at.xyz,v,t,.42*q.w), o = fly(at.xyz,v,max(t-.03,0.),.42*q.w);
     float heat = 1.35*exp(-t*(.7+1.5*r.z));
     vec3 a = seen(p*vec3(1.,uFlip,1.)), b = seen(o*vec3(1.,uFlip,1.));
-    float px = uRes.y*.5/(uTan.y*max(a.z,.03)), coc = min(blur(a.z),.02*uRes.y), big = pow(q.w,10.), w = max((.0006+.003*big)*px,.42);
+    float px = uRes.y*.5/(uTan.y*max(a.z,.03)), coc = min(blur(a.z),.008*uRes.y), big = pow(q.w,10.), w = max((.0006+.002*big)*px,.42);
     vec2 pa = onto(a)*uRes*.5, pb = onto(b)*uRes*.5, d = pa-pb;
     float span = min(length(d),uRes.y*.22);
     vec2 dir = span > .001 ? normalize(d) : vec2(1.,0.);
@@ -47,7 +47,7 @@ void main() {
 #endif
     show *= smoothstep(.06,.5,min(a.z,b.z))*clamp(w*(span+2.*w)/((w+coc)*(span+2.*(w+coc))),0.,1.);
     vTint = vec4(mix(vec3(dot(ember(heat),vec3(.4))),ember(heat),.78)*(.7+2.*q.x*q.x)*show,0.);
-    vBody = vec3(span,w+coc,.7+.3*coc);
+    vBody = vec3(span,w+coc,.7+.6*coc);
     float s = w+coc+vBody.z+1.;
     vLocal = s*position.xy+vec2(span*(.5+.5*position.x),0.);
     gl_Position = show < .004 || min(a.z,b.z) < .04 ? vec4(2.,2.,2.,1.) : vec4(2.*(pb+mat2(dir,vec2(-dir.y,dir.x))*vLocal)/uRes,0.,1.);

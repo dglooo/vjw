@@ -149,7 +149,7 @@ export function score(tile = false) {
     const bundle = (i: 0 | 1) => {
       const { at, force } = run[i], pulse = at > -.2 && at < 1.35 ? force : 0
       return {
-        light: light * (1 + .12 * pulse), front: t.on ? Math.min(1.05, .35 + age / .045) : tense ? reach * Math.min(1, (1 + Math.floor(way * 5)) / 6) : 1.05, girth: t.on ? .8 + .4 * Math.exp(-age / .32) : tense ? .5 : .5,
+        light: light * (1 + .12 * pulse), front: tense ? reach * Math.min(1, (1 + Math.floor(way * 5)) / 6) : 1.05, girth: t.on ? .8 + .4 * Math.exp(-age / .32) : tense ? .5 : .5,
         surge: [at, pulse] as const, seed: tense ? 900 + 20 * take + 2 * tries + i : run[i].seed,
       }
     }

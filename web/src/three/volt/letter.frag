@@ -7,6 +7,7 @@ uniform float uWet, uBass;
 in vec3 vAt, vPrint, vFlat;
 flat in mat3 vTurn;
 flat in int vRow;
+in float vWire;
 out vec4 frag;
 const float PI = 3.14159;
 float ggx(float nh, float a) { float a2 = a*a, x = nh*nh*(a2-1.)+1.; return a2/(PI*x*x); }
@@ -72,7 +73,7 @@ void main() {
         float n2 = dot(N,N)+.012, nl = max(0.,dot(n,L)), wide = clamp(a+.03/sqrt(d2),0.,1.);
         c += uHue[i]*power*free*(F*nl/(d2+.05)*min(ggx(max(0.,dot(n,h)),wide),14.)+(tone+.03)*1.15*max(0.,dot(n,N)/sqrt(n2))/(n2+.16));
     }
-    if (word < 1 && vPrint.y > .64) c *= .28; // the cables
+    if (vWire > .001) c *= .3; // the cables
     c += ember(fire*(.7+.6*s.w));
     frag = vec4(any(isnan(c)) ? vec3(0.) : c,dist);
 }
