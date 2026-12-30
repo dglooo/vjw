@@ -12,7 +12,7 @@ uniform float uEmber, uDrift;
 const vec3 RED = vec3(1.,.036,.042), COLD = vec3(.8,.85,.92), MOON = vec3(.42,.72,-.55);
 
 /** Strong red light bleeds into orange and pink, as it does on film. */
-vec3 burn(vec3 c) { return c+c.r*c.r*vec3(0.,.045,.036)/(1.+.4*c.r); }
+vec3 burn(vec3 c) { return c+c.r*c.r*vec3(0.,.022,.017)/(1.+.4*c.r); }
 vec3 seen(vec3 p) { return (p-uEyeAt)*uLook; }
 vec4 onto(vec3 s) { return vec4(s.xy/uTan,1.0002*s.z-.04,s.z); }
 float fires(vec2 p) {

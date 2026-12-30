@@ -15,7 +15,7 @@ void main() {
     vWorld = turn(aTurn,vP)+aPlace.xyz;
     vRim = aRim;
     vTurn = aTurn;
-    vOwn = vec4(aKind.x,aKind.y*aPlace.w,aPlace.w,fires(aPlace.xz)*.85+.22*uFire[0].w);
+    vOwn = vec4(aKind.x,aKind.y*aPlace.w,aPlace.w,fires(aPlace.xz)*.85+.34*uFire[0].w);
     vec3 eye = uEyeAt, p = vWorld;
     if (uMirrored > .5) { eye.y = -eye.y; p.y = -p.y; }
     vEye = turn(vec4(-aTurn.xyz,aTurn.w),eye-aPlace.xyz);
