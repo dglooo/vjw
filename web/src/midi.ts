@@ -34,8 +34,10 @@ export const KEYS: Readonly<Record<string, string>> = {
   KeyM: 'Закрепить маску · M (Ь)',
   KeyH: 'Скрыть или показать маску · H (Р)', KeyN: 'Следующая фигура · N (Т)',
   MidiCamNext: 'Следующий ракурс камеры', MidiCamPosition: 'Положение кадра камеры',
+  MidiCamCutout: 'Камера · силуэт или полный кадр', MidiCamFrame: 'Рамка камеры · убрать или вернуть',
   MidiCamShape: 'Форма кадра камеры', MidiCamTreatment: 'Обработка камеры',
   MidiCamBackground: 'Фон камеры внутри фигуры',
+  MidiVs3PresetTurn: 'Пресет VS3 · влево назад, вправо вперёд',
   MidiMaskTurn: 'Фигура маски · влево назад, вправо вперёд',
   MidiMaskPrev: 'Предыдущая фигура маски', MidiMaskNext: 'Следующая фигура маски',
   MidiMaskTransition: 'Переход маски · сразу или через чёрный', MidiStrobe: 'Стробоскоп вкл./выкл.',
@@ -47,11 +49,11 @@ export const KEYS: Readonly<Record<string, string>> = {
   Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
 }
 
-const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiCamBackground', 'MidiMaskTurn', 'MidiMaskPrev', 'MidiMaskNext'])
+const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiCamBackground', 'MidiMaskTurn', 'MidiMaskPrev', 'MidiMaskNext', 'MidiVs3PresetTurn'])
 export const isTurn = (t: Target) => t.kind === 'key' && turnKeys.has(t.code)
 const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR',
   'MidiGlitch', 'MidiInvert', 'MidiLookSave', 'MidiLookRecall',
-  'MidiMaskTransition', 'MidiStrobe', 'MidiPause', 'MidiCamNext', 'MidiCamPosition', ...turnKeys])
+  'MidiMaskTransition', 'MidiStrobe', 'MidiPause', 'MidiCamNext', 'MidiCamPosition', 'MidiCamCutout', 'MidiCamFrame', ...turnKeys])
 
 export async function midiFileAction(code: 'MidiPlay' | 'MidiPause' | 'MidiStop', source: 'file' | 'device' | undefined,
   player: Pick<HTMLMediaElement, 'paused' | 'currentTime' | 'play' | 'pause'>) {
@@ -216,8 +218,9 @@ export function createMidi(
     }
     turn.low = turn.high = value
     turn.direction = up ? 'up' : 'down'
-    if (key.code !== 'MidiMaskTurn') return key.code
-    return up ? 'MidiMaskNext' : 'MidiMaskPrev'
+    if (key.code === 'MidiMaskTurn') return up ? 'MidiMaskNext' : 'MidiMaskPrev'
+    if (key.code === 'MidiVs3PresetTurn') return up ? 'MidiVs3PresetNext' : 'MidiVs3PresetPrev'
+    return key.code
   }
 
   function dispatch(d: ArrayLike<number>, smc: boolean, port?: MidiIn) {
