@@ -23,7 +23,7 @@ export interface MidiState {
 export interface Access { inputs: { forEach(cb: (i: MidiIn) => void): void }; onstatechange: ((e: MIDIConnectionEvent) => void) | null }
 interface MidiIn { name: string | null; state: string; onmidimessage: ((e: MIDIMessageEvent) => void) | null; close?(): unknown }
 
-/** The pad actions, by hotkey (app.ts). No flash: a manual strobe pad would bypass the flash gate (I-FL1). The camera
+/** The pad actions, by hotkey (app.ts). MidiStrobe only requests the gated post effect (I-FL1). The camera
  *  overlay's pad (C) is no strobe pad: a hit only flips the overlay's switch, and its light is k under I-OV1
  *  (camera/overlay.ts: whole ramps started ≥ GAP apart, so 8 hits/s start ≤ 2 per s; T-OV7b). The eight reaction pads
  *  (Digit1–4, Backquote, Digit8–0) are no strobe pads: a hit changes a `want` or a pick, and the light follows I-RK1 and
@@ -36,7 +36,9 @@ export const KEYS: Readonly<Record<string, string>> = {
   MidiCamNext: 'Следующий ракурс камеры', MidiCamPosition: 'Положение кадра камеры',
   MidiCamShape: 'Форма кадра камеры', MidiCamTreatment: 'Обработка камеры',
   MidiMaskPrev: 'Предыдущая фигура маски', MidiMaskNext: 'Следующая фигура маски',
-  MidiPlay: 'Воспроизвести файл', MidiStop: 'Остановить файл и вернуть в начало', KeyR: 'Начать или остановить запись · R (К)',
+  MidiMaskTransition: 'Переход маски · сразу или через чёрный', MidiStrobe: 'Стробоскоп вкл./выкл.',
+  MidiPlay: 'Воспроизведение файла / пауза', MidiPause: 'Пауза без перемотки',
+  MidiStop: 'Остановить файл и вернуть в начало', KeyR: 'Начать или остановить запись · R (К)',
   Digit1: 'kick reaction on/off', Digit2: 'bass reaction on/off', Digit3: 'snare reaction on/off', Digit4: 'lead (mids + highs) on/off',
   Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
 }
@@ -44,17 +46,14 @@ export const KEYS: Readonly<Record<string, string>> = {
 const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext'])
 export const isTurn = (t: Target) => t.kind === 'key' && turnKeys.has(t.code)
 const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR',
-  'MidiCamNext', 'MidiCamPosition', ...turnKeys])
+  'MidiMaskTransition', 'MidiStrobe', 'MidiPause', 'MidiCamNext', 'MidiCamPosition', ...turnKeys])
 
-export async function midiFileAction(code: 'MidiPlay' | 'MidiStop', source: 'file' | 'device' | undefined,
+export async function midiFileAction(code: 'MidiPlay' | 'MidiPause' | 'MidiStop', source: 'file' | 'device' | undefined,
   player: Pick<HTMLMediaElement, 'paused' | 'currentTime' | 'play' | 'pause'>) {
   if (source !== 'file') return
-  if (code === 'MidiPlay') {
-    if (player.paused) await player.play().catch(() => {}) // a quick Stop can interrupt play
-  } else {
-    if (!player.paused) player.pause()
-    if (player.currentTime !== 0) player.currentTime = 0
-  }
+  if (code === 'MidiPlay' && player.paused) return player.play().catch(() => {}) // a quick pause can interrupt play
+  if (!player.paused) player.pause()
+  if (code === 'MidiStop' && player.currentTime !== 0) player.currentTime = 0
 }
 
 /** A message's control and value: a CC (0xBn), a note-on (0x9n) at velocity > 0. A note-off (0x8n, or 0x9n at 0) and
@@ -158,7 +157,7 @@ interface Turn { anchor: number; last: number; moved: number; latched: boolean }
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
 export function createMidi(
   store: { load(): unknown; save(maps: Mapping[]): string | null | void; ready?(): boolean },
-  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string, live: boolean): void; padMode?(): boolean; take?(position: number): string | null },
+  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string, live: boolean): void; padMode?(): boolean; take?(position: number): string | null; stopStrobe?(): void },
   preferences?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
 ) {
   let state: MidiState = { on: false, inputs: [], learn: false, armed: null, bank: 0, ...profile(store.load(), false), error: null }
@@ -167,8 +166,12 @@ export function createMidi(
   let primary: MidiIn | undefined
   const turns = new Map<MidiIn | undefined, Map<KeyTarget, Turn>>()
   const subs = new Set<() => void>()
+  function resetLive() {
+    turns.clear()
+    app.stopStrobe?.()
+  }
   const set = (p: Partial<MidiState>) => {
-    if (p.maps || p.learn !== undefined) turns.clear()
+    if (p.maps || p.learn !== undefined) resetLive()
     state = { ...state, ...p }
     subs.forEach((cb) => cb())
   }
@@ -182,7 +185,8 @@ export function createMidi(
   }
 
   function press(t: PadTarget) {
-    if (!ready() || !target(t) || state.learn || !app.padMode?.()) return
+    if (!ready() || state.learn || !app.padMode?.()) return resetLive()
+    if (!target(t)) return
     if (t.kind === 'bank') return set({ bank: t.index, error: null })
     const error = app.take?.(state.bank * 16 + t.index) ?? null
     if (error !== state.error) set({ error })
@@ -210,7 +214,7 @@ export function createMidi(
   }
 
   function dispatch(d: ArrayLike<number>, smc: boolean, port?: MidiIn, time?: number) {
-    if (!ready()) return turns.clear()
+    if (!ready()) return resetLive()
     const m = parse(d)
     if (!m) return
     const ctl: Control = { kind: m.kind, ch: m.ch, num: m.num }
@@ -238,7 +242,7 @@ export function createMidi(
     if (isPad(t)) return press(t)
     if (t.kind === 'key') {
       const live = liveKeys.has(t.code)
-      if (live && app.padMode?.() === false) return turns.clear()
+      if (live && app.padMode?.() === false) return resetLive()
       if (isTurn(t) && !turned(port, t, m.val, time ?? performance.now())) return
       app.key(t.code, live)
     } else if (t.scene === '*') look(t, m.val)
@@ -255,33 +259,37 @@ export function createMidi(
       return app.param({ ...t, layer, node }, r ? Math.min(r[1], Math.max(r[0], Math.round(v))) : v)
     }
   }
+  // Recheck the live ports on each message too. A mirror can take over before statechange.
+  function selectInput(sender?: MidiIn) {
+    let present = false, best = 0, selected: MidiIn | undefined
+    access?.inputs.forEach(port => {
+      if (port.state !== 'connected') return
+      if (sender === port) present = true
+      const rank = smcPriority(port.name)
+      if (rank > best) { best = rank; selected = port }
+    })
+    if (primary && primary !== selected) {
+      turns.delete(primary)
+      app.stopStrobe?.()
+    }
+    primary = selected
+    return sender && present && (sender === primary || !smcPriority(sender.name))
+  }
+
   /** The connected inputs, listed and heard: on start and on every hot-plug. */
   let ports = new Set<MidiIn>()
   function scan() {
     if (!access) return
     const current = new Set<MidiIn>()
-    let smc = false
+    selectInput()
+    const smc = !!primary
     access.inputs.forEach(i => {
       if (i.state !== 'connected') return
       current.add(i)
-      if (smcPriority(i.name)) smc = true
       if (ports.has(i)) return
       const handle = (e: MIDIMessageEvent) => {
-        if (!e.data || i.onmidimessage !== handle || i.state !== 'connected') return
-        // Choose exactly one live port, even between disconnect and the statechange event.
-        let present = false, best = 0, selected: MidiIn | undefined
-        access?.inputs.forEach(port => {
-          if (port.state !== 'connected') return
-          if (i === port) present = true
-          const rank = smcPriority(port.name)
-          if (rank > best) { best = rank; selected = port }
-        })
-        if (!present || (smcPriority(i.name) && selected !== i)) return
-        if (primary !== selected) {
-          if (primary) turns.delete(primary)
-          primary = selected
-        }
-        dispatch(e.data, selected === i, i, e.timeStamp)
+        if (!e.data || i.onmidimessage !== handle || !selectInput(i)) return
+        dispatch(e.data, primary === i, i, e.timeStamp)
       }
       i.onmidimessage = handle
     })
