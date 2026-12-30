@@ -13,9 +13,14 @@ import { lightFrame } from '../lightGate'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
 
+const gl = vi.hoisted(() => ({
+  deleteTexture: vi.fn(), isContextLost: vi.fn(() => false), getError: vi.fn(() => 0), NO_ERROR: 0,
+  create: vi.fn(() => ({})),
+}))
+vi.mock('twgl.js', async original => ({ ...await original<typeof import('twgl.js')>(), createTexture: gl.create }))
 const engine = vi.hoisted(() => ({ stage: { width: 1280, height: 720 }, frame: 0, copy: vi.fn(), draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
 // the engine takes the page's canvas + WebGL at import; program() records the FS it gets (T-OV9)
-vi.mock('../gl/engine', () => ({ stage: engine.stage, VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, copy: engine.copy, setStageOverlay: engine.setStageOverlay, engineFrame: () => engine.frame }))
+vi.mock('../gl/engine', () => ({ gl, stage: engine.stage, VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, copy: engine.copy, setStageOverlay: engine.setStageOverlay, engineFrame: () => engine.frame }))
 
 const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
 const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
@@ -236,7 +241,7 @@ test('P-DRAW1: the slot draws the plate program with the uniforms, cam.tex, cam.
   cam.xf[0] = -1 // a mirrored webcam (camera.ts uploadTex)
   drawPlate(LOOKS.card, 1, [1280, 720], 'scene' as never)
   const u = plateUniforms(LOOKS.card, 1, STAGE, { ...CAM, mirror: true })
-  expect(engine.draw).toHaveBeenCalledWith(engine.info, { ...u, uScene: 'scene', uCam: 'tex', uMask: 'mask', uRef: 'ref' })
+  expect(engine.draw).toHaveBeenCalledWith(engine.info, { ...u, uScene: 'scene', uStill: 'scene', uCam: 'tex', uMask: 'mask', uRef: 'ref' })
 })
 
 /** S1.5: the overlay module as after a page reload: imported again (with its store, camera and mask counter) on a
@@ -1039,4 +1044,88 @@ test('Stage interiors veto raw immediately and use only the paired picture throu
   o.users.stageLayer({ nodes: [portrait] })
   expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, suppressed: true })
   expect(o.users.count()).toBe(0)
+})
+
+function png(width = 720, height = 480) {
+  const b = new DataView(new ArrayBuffer(45))
+  ;[0x89504e47, 0xd0a1a0a, 13, 0x49484452, width, height].forEach((v, i) => b.setUint32(i * 4, v))
+  b.setUint32(37, 0x49444154)
+  return new File([b], 'image.png', { type: 'image/png' })
+}
+const bitmap = () => ({ width: 720, height: 480, close: vi.fn() })
+
+test('CC2: local still is optional, transient and cut only. A stale decode, failure and clear cannot restore it or expose the room', async () => {
+  const kv = new Map<string, string>()
+  const o = await reload(kv)
+  const bmp = bitmap()
+  const decode = vi.fn(async () => bmp)
+  vi.stubGlobal('createImageBitmap', decode)
+  o.setCamBackground(10)
+  expect(o.frameStatus().camBackground).toBeNull()
+  expect(await o.loadCamImage(png())).toBe('')
+  expect(bmp.close).toHaveBeenCalledOnce()
+  expect(o.frameStatus()).toMatchObject({ on: false, camImage: true, camBackground: 10, needsMask: true })
+  const rev = o.frameStatus().revision
+  expect(await o.loadCamImage(new File(['oops'], 'bad.jpg', { type: 'image/jpeg' }))).toBeTruthy()
+  expect(await o.loadCamImage(png(8000, 8000))).toBeTruthy()
+  expect(o.frameStatus().revision).toBe(rev)
+  expect(decode).toHaveBeenCalledOnce()
+  o.cycleCamBackground()
+  expect(o.frameStatus().camBackground).toBe(0)
+  o.setCamBackground(9)
+  o.cycleCamBackground()
+  expect(o.frameStatus().camBackground).toBe(10)
+  let resolve!: (value: typeof bmp) => void
+  decode.mockImplementationOnce(() => new Promise(r => { resolve = r }))
+  const pending = o.loadCamImage(png())
+  await vi.waitFor(() => expect(decode).toHaveBeenCalledTimes(2))
+  o.clearCamImage()
+  resolve(bmp)
+  await pending
+  expect(bmp.close).toHaveBeenCalledTimes(2)
+  expect(o.frameStatus()).toMatchObject({ camImage: false, camBackground: 1, needsMask: true })
+  o.setCamBackground(9)
+  o.cycleCamBackground()
+  expect(o.frameStatus().camBackground).toBe(0)
+  expect(kv.size).toBe(0)
+})
+
+test('CC2: a replacement swaps textures only in the dark and loses the plate immediately on matte loss', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  Object.assign(o.cam, { tex: 'raw' })
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 360 })
+  vi.stubGlobal('createImageBitmap', async () => bitmap())
+  gl.deleteTexture.mockClear()
+  const first = { id: 1 }, second = { id: 2 }
+  gl.create.mockReturnValueOnce(first).mockReturnValueOnce(second)
+  const draw = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  o.setStageFrame(8)
+  o.camOverlayFrame(0)
+  o.camOverlayFrame(.25)
+  expect(draw().uCam).toBe('raw')
+  await o.loadCamImage(png())
+  o.camOverlayFrame(.3)
+  expect(o.camOverlayDrawn()).toBe(false)
+  o.camOverlayFrame(.9)
+  o.camOverlayFrame(1.2)
+  expect(draw()).toMatchObject({ uCam: 'matched', uCut: 1, uWindow: [8, 10, 1], uStill: first })
+  await o.loadCamImage(png())
+  o.camOverlayFrame(1.5)
+  expect(draw().uStill).toBe(first)
+  expect(gl.deleteTexture).not.toHaveBeenCalled()
+  o.camOverlayFrame(1.8)
+  expect(gl.deleteTexture).toHaveBeenCalledWith(first)
+  o.camOverlayFrame(2.1)
+  o.camOverlayFrame(2.4)
+  expect(draw().uStill).toBe(second)
+  o.sample.maskReady = false
+  o.camOverlayFrame(2.5)
+  expect(o.camOverlayDrawn()).toBe(false)
+  o.clearCamImage()
+  o.camOverlayFrame(2.6)
+  expect(gl.deleteTexture).toHaveBeenCalledWith(second)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 8, camBackground: 1, needsMask: true })
 })

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { cam } from '../camera/camera'
 import { defaults, dragFrame, project, ranges, validate, type Axis, type FrameSettings } from '../camera/frameSettings'
 import {
-  camBackgrounds, camTreatments, clearStageFrame, cycleCamBackground, frameStatus, LOOKS,
+  camBackgrounds, camTreatments, clearCamImage, clearStageFrame, cycleCamBackground, frameStatus, loadCamImage, LOOKS,
   setCamBackground, setCamLook, setCamOverlay, setCamTreatment, setFrame, setStageFrame, stageFrames, toggleStageRim,
 } from '../camera/overlay'
 import { fitStage, stage } from '../gl/engine'
@@ -35,13 +35,15 @@ function status() {
 export function CameraFrame({ close, recording }: { close: () => void; recording: boolean }) {
   const cell = useRef<HTMLDivElement>(null)
   const inspector = useRef<HTMLElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [imageNote, setImageNote] = useState('')
   const drag = useRef<Drag | null>(null)
   const [bounds, setBounds] = useState(measure)
   const sliderDrag = useRef<number | null>(null) // -1 ignores updates after cancellation until release
   const [crop, setCrop] = useState(false)
   const [preview, setPreview] = useState<Delta | null>(null)
   const [signal, setSignal] = useState(status)
-  const { requested, look, on, revision, effective, treatment, override, stageFrame, stageRim, camBackground } = frameStatus()
+  const { requested, look, on, revision, effective, treatment, override, stageFrame, stageRim, camBackground, camImage } = frameStatus()
   const [, refresh] = useState(revision)
   const custom = look === 'custom' && !override
   const f = preview ? validate({ ...requested, ...preview }) : requested
@@ -219,6 +221,7 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
             <select value={camBackground ?? ''} onChange={e => live(() => setCamBackground(Number(e.target.value)))}>
               {camBackground === null && <option value="" disabled hidden>Из вида · {backgrounds[effective.background]}</option>}
               {camBackgrounds.map((name, i) => <option key={name} value={i}>{name}</option>)}
+              {camImage && <option value={camBackgrounds.length}>Своя картинка</option>}
             </select>
           </label>
           <div className="cf-row">
@@ -226,6 +229,24 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
             <button disabled={!stageFrame} aria-pressed={stageRim} onClick={() => live(toggleStageRim)}>Кант</button>
             <button className="cf-next" onClick={() => live(cycleCamBackground)}>Следующий фон →</button>
           </div>
+          <div className="cf-row">
+            <input hidden ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" onChange={async e => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              cancel()
+              setImageNote('Загружаем…')
+              const note = await loadCamImage(file)
+              if (note !== undefined) setImageNote(note)
+            }} />
+            <button onClick={() => fileInput.current?.click()}>{camImage ? 'Заменить картинку' : 'Своя картинка…'}</button>
+            <small>{camImage ? 'До перезагрузки' : 'PNG · JPEG · WebP'}</small>
+            {(camImage || imageNote === 'Загружаем…') && <button onClick={() => {
+              live(clearCamImage)
+              setImageNote('Картинка удалена')
+            }}>Убрать</button>}
+          </div>
+          {imageNote && <small role="status">{imageNote}</small>}
           <small>«Сцена» оставляет человека на фоне сцены. «Огонь» и «Солнечная плазма» всегда вырезают человека.</small>
           <div className="cf-row">
             <button onClick={() => live(clearStageFrame)}>Показать как есть</button>

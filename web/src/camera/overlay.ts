@@ -7,7 +7,7 @@
 // which joins the shared chunks of native/frame and native/camera (G5) and reads the mixed scene.
 // S1.5: the wiring. The store's switch and look (kept in localStorage), and camOverlayFrame: app.ts calls it every frame
 // before render(); it steps the switch, keeps the mask handle and sets the engine's stage slot while k > 0.
-import { copy, draw, engineFrame, program, setStageOverlay, stage, VS } from '../gl/engine'
+import { copy, draw, engineFrame, gl, program, setStageOverlay, stage, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
 import { store } from '../store'
@@ -15,6 +15,7 @@ import { cam, camPlateMs, clipStatus, demandPair, paired, readCameraSetting, sav
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { defaults, parseFrame, project, sameFrame, shapes, transform, validate, type FrameSettings } from './frameSettings'
 import { camBackgrounds, stageBox, stageFrames, STAGE_WINDOW } from './stageWindow'
+import { readStill } from './still'
 import { CAMERA_TONES } from './tones'
 import { coverFit } from './xf'
 export { camBackgrounds, stageFrames } from './stageWindow'
@@ -195,6 +196,7 @@ const FS = `#version 300 es
 precision highp float;
 ${FRAME_SDF}
 uniform sampler2D uScene; // the mixed scene at the shots' size: shot a, or the fade (engine.ts render)
+uniform sampler2D uStill;
 uniform sampler2D uCam;
 uniform sampler2D uMask;
 uniform sampler2D uRef;
@@ -276,7 +278,13 @@ ${CAMERA_DIM_EDGE}
     float unit = max(length(slope),1.e-7);
     float depth = cut/unit;
     if (depth > -.65) {
-      vec3 base = uWindow.y > 1.5 ? interior(uv,size) : col;
+      vec3 base = col;
+      if (uWindow.y == ${camBackgrounds.length}.) {
+        vec2 ratio = size / vec2(textureSize(uStill, 0));
+        vec2 st = .5 + (uv-.5)*ratio/max(ratio.x,ratio.y);
+        vec4 photo = textureLod(uStill, st, 0.);
+        base = photo.rgb + col*(1.-photo.a);
+      } else if (uWindow.y > 1.5) base = interior(uv,size);
       vec3 body = mix(base,person,pic);
       if (uWindow.z > .5) body = bevel(body,uv,size,depth,slope/unit);
       col = mix(col,body,uWindow.x > 0. ? smoothstep(-.65,.65,depth) : f);
@@ -304,7 +312,7 @@ export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: W
   if (bodyEffect(treatment) && look.person === 'full') look = { ...look, person: 'cut', backdrop: LOOKS.cutout.backdrop }
   const source = look.person === 'cut' ? paired : cam
   const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: source.w, h: source.h, mirror: cam.xf[0] < 0 }, treatment, drawTime)
-  draw(info, { ...u, uScene: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
+  draw(info, { ...u, uScene: scene, uStill: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
 }
 
 function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture, { treatment, window }: Live, preset?: OverlayLook) {
@@ -318,7 +326,7 @@ function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLT
   const u = plateUniforms({ ...LOOKS.cutout, frame }, k, { w: W, h: H }, { w: picture.w, h: picture.h, mirror: false }, treatment, drawTime)
   const color = [1, 3, 5].map(i => parseInt(f.swatch.slice(i, i + 2), 16) / 255)
   draw(info, {
-    ...u, uScene: scene, uCam: picture.tex, uMask: cam.mask, uRef: cam.ref,
+    ...u, uScene: scene, uStill: appliedImage ?? scene, uCam: picture.tex, uMask: cam.mask, uRef: cam.ref,
     uXf: transform(f, W, H, source, cam.xf[0] < 0),
     uBack: [...color, Number(f.background === 'color')],
     uCut: Number(cut),
@@ -340,6 +348,8 @@ function person(name: string, f: FrameSettings, l: Live = appliedLive) {
 
 let requested = parseFrame(readCameraSetting(FRAME_KEY)), applied = requested
 let live = original, appliedLive = original
+let image: WebGLTexture | null = null, appliedImage: WebGLTexture | null = null
+let imageRequest = 0
 const overridden = () => moved(live) || live.treatment !== 'normal'
 let revision = 0, appliedRevision = 0
 store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
@@ -351,7 +361,7 @@ export function frameStatus() {
   return { requested, applied, look: s.camLook, shown: sw.shown, on: s.camOverlay, k: sw.k,
     effective: layout(s.camLook, requested, live, stage.width / stage.height), override: overridden(),
     stageFrame: live.window?.frame ?? null, camBackground: live.window?.background ?? null,
-    stageRim: !!live.window?.frame && live.window.rim,
+    stageRim: !!live.window?.frame && live.window.rim, camImage: !!image,
     treatment: live.treatment, appliedTreatment: appliedLive.treatment,
     revision, appliedRevision, ...clip, mediaTime, needsMask: person(s.camLook, requested, live) === 'cut' }
 }
@@ -390,12 +400,44 @@ export function cycleStageFrame() {
   setStageFrame(((live.window?.frame ?? 0) + 1) % stageFrames.length)
 }
 
+// The outgoing texture belongs to the lit plate until the revision reaches zero.
+function replaceImage(next: WebGLTexture | null) {
+  if (image && image !== appliedImage) gl.deleteTexture(image)
+  image = next
+}
+
+export async function loadCamImage(file: File) {
+  const token = ++imageRequest, start = revision
+  const current = () => token === imageRequest && revision === start
+  const result = await readStill(file, current)
+  if (!current()) {
+    if (result && typeof result !== 'string') gl.deleteTexture(result)
+    return token === imageRequest ? 'Кадр изменился. Выберите картинку ещё раз.' : undefined
+  }
+  if (!result || typeof result === 'string') return result
+  replaceImage(result)
+  setWindow({ background: camBackgrounds.length })
+  return ''
+}
+
+export function clearCamImage() {
+  imageRequest++
+  replaceImage(null)
+  if (live.window?.background === camBackgrounds.length) setWindow({ background: 1 })
+}
+
+if (typeof document !== 'undefined') stage.addEventListener('webglcontextlost', () => {
+  imageRequest++
+  image = appliedImage = null // app.ts reloads the whole runtime on loss
+})
+
+const backgroundCount = () => camBackgrounds.length + Number(!!image)
 export function setCamBackground(background: number) {
-  if (Number.isInteger(background) && camBackgrounds[background] && background !== live.window?.background) setWindow({ background })
+  if (Number.isInteger(background) && background >= 0 && background < backgroundCount() && background !== live.window?.background) setWindow({ background })
 }
 
 export function cycleCamBackground() {
-  setCamBackground(((live.window?.background ?? 0) + 1) % camBackgrounds.length)
+  setCamBackground(((live.window?.background ?? 0) + 1) % backgroundCount())
 }
 
 export function toggleStageRim() {
@@ -525,6 +567,8 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
     appliedSource = status
     applied = requested
     appliedLive = live
+    if (appliedImage && appliedImage !== image) gl.deleteTexture(appliedImage)
+    appliedImage = live.window?.background === camBackgrounds.length ? image : null
     appliedRevision = revision
   }
   sw.held = need()
