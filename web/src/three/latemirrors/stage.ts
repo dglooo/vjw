@@ -64,7 +64,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
   }
   const pass = (fragment: string, more: object = {}, own: object = {}) => new Mesh(quad, make(quadVert, fragment, { ...flat, ...more }, own))
   const sheets = Array.from({ length: MOST }, (_, k) => k ? shatter(k, [.3 + .4 * hash(k + .3), .35 + .4 * hash(k + .7)], tile ? 5 : 9, 2, 3) : shatter(7, [.42, .56], tile ? 7 : 13, 3, .9))
-  sheets[1] = shatter(5, [.55, .62], tile ? 6 : 8, 1, 2.6) // the cracked one of the picture
+  sheets[1] = shatter(5, [.55, .62], tile ? 6 : 7, 1, 2.6, .5) // the cracked one of the picture
   const cut = prisms(sheets), pieces = new BufferGeometry()
   for (const [name, data, n] of [['position', cut.at, 3], ['aOut', cut.out, 3], ['aCell', cut.cell, 4], ['aId', cut.id, 4]] as const) pieces.setAttribute(name, new BufferAttribute(data, n))
   const glass = make(glassVert, chunk(glassFrag, lightGlsl)), him = make(personVert, personFrag, over), trace = make(personVert, personFrag, { ...over, blendSrc: ZeroFactor, blendDst: OneFactor, blendSrcAlpha: OneFactor, blendDstAlpha: ZeroFactor }, { uTrace: val(1) })

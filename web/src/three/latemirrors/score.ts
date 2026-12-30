@@ -52,7 +52,7 @@ export function score(tile = false) {
       else if (to !== 'burst') late[k] = m.late
     })
     if (to === 'burst') {
-      whirl = 1.2
+      whirl = .6
       swirl = .1 // the same storm every time, the one that was looked at
     }
   }

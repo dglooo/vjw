@@ -60,7 +60,7 @@ const BELOW: readonly Mirror[] = Array.from({ length: 7 }, (_, i) => {
   const k = i - 3
   return { x: 1.5 * k, z: -1.5 - .22 * k * k + .5 * hash(i), w: 1.3, h: 3.5 + .7 * hash(i + 4), turn: -.14 * k, late: .15 + .27 * Math.abs(k) + (k > 0 ? .13 : 0), size: 1.8, glare: [k > 0 ? .05 : .95, .3, .9] as P3, back: 1.9, ...(i === 4 ? { red: true as const } : {}) }
 })
-const home = { mirrors: HERO, him: [-.53, 0, 1] as P3, groups: [[1, 6], [0, 9], [4, 7], [6, 9]], beam: 1, halo: .1 }
+const home = { mirrors: HERO, him: [-.53, 0, 1] as P3, groups: [[1, 6], [0, 9], [4, 7], [6, 9]], beam: 1, halo: .2 }
 const PLACES: Record<Setup, Place> = {
   hero: home, near: home, shore: home, press: home, mend: home,
   burst: { ...home, him: [0, .2, 1.04], beam: .7, halo: 1 },
@@ -83,7 +83,7 @@ export function shoot(setup: Setup, u: number, orbit: number, strain = 0): Shot 
     case 'mend': return make([.3 - .28 * u, 1.3 - .26 * u, 5 - 1.34 * u], [.02, 1.2 - .15 * u, -2], 36, 5 - 1.4 * u, 4 - 2.4 * u)
     case 'near': return make([-.24 + .14 * u, 1.46, 1.95 - .12 * u], [.62, 1.4, -6], 40, 1.95, 4, .02, .015)
     case 'shore': return make([.75 - .2 * u, .3, 3.3 - .2 * u], [.6, 1.22, -6], 42, 5, 3, -.025, .02)
-    case 'press': return make([.02 + .2 * s, 1.04 + .16 * s, 3.66 - 1.5 * s], [.02 + .36 * s, 1.05 + .4 * s, -2 - 3 * s], 36, 3.6 - 1.3 * s, 5 + 3 * s, .03 * s)
+    case 'press': return make([.02 + .05 * s, 1.04 + .16 * s, 3.66 - 1.45 * s], [.02 - .25 * s, 1.05 + .36 * s, -2 - 3 * s], 36, 3.6 - 1.3 * s, 5 + 3 * s, .03 * s)
     case 'burst': return make([.1 - .2 * u, 1.18, 4.3 - .35 * u], [0, 1.42, 0], 44, 4, 6, .04 - .08 * u)
     case 'hall': return make([.42 - .3 * u, 1.12, 3.9 - .6 * u], [.12, 1.42, -6], 46, 4.2, 5, -.02)
     case 'wheel': return make([.2, 7.2 - .8 * u, 1.5], [0, 0, .1], 46, 7, 2, .1 + .25 * u, 0)

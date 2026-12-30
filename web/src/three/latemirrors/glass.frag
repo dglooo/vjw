@@ -80,11 +80,12 @@ void main() {
         c += COLD*fall.z*(.04+.5*lobe*glare.z)*close;
         c += COLD*rim*(.12+.3*streak);
         c *= mix(smoothstep(-.06,uFlip < 0. ? .08 : .22,at.y),1.,max(whole,smoothstep(.4,.9,face.w)));
-        // The outline. On the frame a thin bright line, in a crack light on one side and dark on the other.
+        // The outline. On the frame a thin bright line. A crack is black, and its lip catches the light on some of the pieces.
         float d = vRim*px, lit = .3+.9*rough.b+.7*pow(rough.r,2.);
         float frame = float(vId.z), seam = (1.-frame)*smoothstep(.0,.08,mood.x);
-        c *= 1.-.75*seam*line(d,2.2*uOut);
-        c += COLD*lit*(frame*line(d,1.1*uOut)*(.24+.5*glare.z*smoothstep(.55,0.,abs(at.x-glare.x))+1.1*more.z+.6*uSpark*rough.b)+seam*line(d,.9*uOut)*(.25+.55*lobe*glare.z+.2*uFlash))*(1.-whole);
+        float wide = uOut*(1.+12./far), lip = smoothstep(wide+1.8,wide+.6,d)*smoothstep(wide-1.,wide+.2,d);
+        c *= 1.-.94*seam*line(d,wide);
+        c += COLD*lit*(frame*line(d,1.1*uOut)*(.24+.5*glare.z*smoothstep(.55,0.,abs(at.x-glare.x))+1.1*more.z+.6*uSpark*rough.b)+seam*lip*vCell.y*(.35+1.1*lobe*glare.z+.3*uFlash))*(1.-whole);
         c += COLD*whole*line(d,1.2*uOut)*(.5+.9*flat_)*uStorm*big;
     }
     if (red > .5) c = dot(c,vec3(.36,.44,.2))*vec3(1.55,.035,.03)+vec3(.012,0.,0.);

@@ -26,8 +26,8 @@ function half({ ring, border }: Shape, a: P2, b: P2): Shape {
 }
 export const area = (ring: readonly P2[]) => ring.reduce((s, p, i) => s + p[0] * ring[(i + 1) % ring.length][1] - p[1] * ring[(i + 1) % ring.length][0], 0) / 2
 
-/** The pieces of a sheet of 1 × 1 that was hit at `blow`. `tall`: how much taller than wide it stands, so that the rays spread evenly. */
-export function shatter(seed: number, blow: P2, rays: number, chords: number, tall = 1): Piece[] {
+/** The pieces of a sheet of 1 × 1 that was hit at `blow`. `tall`: how much taller than wide it stands, so that the rays spread evenly. `first`: how far from the blow the first chords lie. */
+export function shatter(seed: number, blow: P2, rays: number, chords: number, tall = 1, first = .16): Piece[] {
   const sheet: Shape = { ring: [[0, 0], [1, 0], [1, 1], [0, 1]], border: [true, true, true, true] }, h = (n: number) => hash(seed * 31.7 + n)
   const way = (k: number): P2 => {
     const a = (k % rays + .62 * h(k % rays)) / rays * 2 * Math.PI
@@ -39,7 +39,7 @@ export function shatter(seed: number, blow: P2, rays: number, chords: number, ta
     let rest = half(half(sheet, blow, end(a, 1)), end(b, 1), blow)
     for (let j = 0; j <= chords; j++) {
       // The rings lie closer together near the blow, and no two sectors break at the same distance.
-      const at = .16 * 2.1 ** j, from = end(a, at * (.75 + .5 * h(10 * k + j))), to = end(b, at * (.75 + .5 * h(10 * k + j + 5)))
+      const at = first * 2.1 ** j, from = end(a, at * (.75 + .5 * h(10 * k + j))), to = end(b, at * (.75 + .5 * h(10 * k + j + 5)))
       const near = j < chords ? half(rest, from, to) : rest
       if (j < chords) rest = half(rest, to, from)
       if (near.ring.length < 3 || area(near.ring) < 1e-5) continue
