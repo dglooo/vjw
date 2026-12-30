@@ -38,8 +38,8 @@ export const POSES = {
   // A hand that hangs from above, open and closing.
   palm: at([0, 0, 0, 0, 0, 0, 0, 0], HANG, [-80, 0, 0, 0, 0, 4, .03, 1.4, .02], STAND),
   close: at([0, 0, 0, 0, 0, 0, 0, 0], HANG, [-76, 0, 0, 0, 0, 16, .42, .7, .5], STAND),
-  // Legs apart, somebody huge stands over the lens.
-  wide: at([0, 0, 0, 4, 0, 0, 0, 0], HANG, HANG, [4, 13, 4, 0, -4, 13, 4, 0]),
-  shift: at([0, 0, 3, 4, 0, -3, 0, 0], HANG, HANG, [8, 14, 12, 0, -6, 12, 2, 0]),
+  // Legs apart, somebody huge treads from one foot to the other over the lens.
+  tread: at([0, 0, 5, 4, 0, -4, 0, 0], [-70, 4, 0, 18, 0, -8, .2, .7, .2], [-58, 4, 0, 24, 0, -8, .2, .7, .2], [30, 15, 54, 14, -4, 12, 2, 0]),
+  stamp: at([0, 0, -5, 4, 0, 4, 0, 0], [-58, 4, 0, 24, 0, -8, .2, .7, .2], [-70, 4, 0, 18, 0, -8, .2, .7, .2], [-4, 12, 2, 0, 30, 15, 54, 14]),
 } satisfies Record<string, Pose>
 export type Key = keyof typeof POSES

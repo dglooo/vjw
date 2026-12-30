@@ -112,7 +112,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   const skin = pass(barkFrag), haze = pass(lit(airFrag)), clear = pass(clearFrag, { uniforms: { ...u, uFog: val(air.texture) } }), join = pass(lit(mixFrag)), calm = pass(calmFrag)
   const fromWhole = { uniforms: { ...u, uWorld: val(whole.texture) } }, lens = pass(lensFrag, fromWhole), optic = pass(opticFrag, fromWhole)
   const scenes = [people, shafts, rain, forest, skin, haze, clear, join, calm, lens, optic]
-  let ready = false
+  let ready = false, ratio = 0
   function go(to: InstanceType<typeof WebGLRenderTarget>, scene: InstanceType<typeof Scene>, w: number, h: number, over = false) {
     u.uRes.value = [w, h]
     R.setRenderTarget(to)
@@ -151,8 +151,9 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
     warm() { guard('upload', () => draw(16, 16)) },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, time: number) {
       const s = t.view, aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360)
-      if (t.cut || !ready) {
-        wood(s, rows)
+      if (t.cut || aspect !== ratio) {
+        ratio = aspect
+        wood(s, rows, tan * aspect)
         trees.needsUpdate = true
         for (const { all, where, mesh } of crowns) {
           ;(mesh.geometry as InstanceType<typeof InstancedBufferGeometry>).instanceCount = inView(all, rows, s, tan * aspect + .06, Math.atan(tan) + .04, where.array as Float32Array)

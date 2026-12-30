@@ -80,7 +80,7 @@ void main() {
             vec3 low = vec3(on.x,-uLow*uLamp[i].y*max(0.,dot(on-uLamp[i].xz,uStand[i].xy)*uStand[i].w-1.),on.y); // as if the lamp hung lower
             float free = 1.-shadow(i,low,1.);
             open *= free;
-            vec3 t = normalize(uLamp[i]-p);
+            vec3 t = normalize(uLamp[i]*vec3(1.,1.-uLow,1.)-p);
             float side = (beam.x*t.z-beam.z*t.x)/max(.05,length(beam.xz)*length(t.xz)), up = beam.y-t.y;
             path += free*exp(-900.*side*side-14.*up*up)*step(0.,dot(beam.xz,t.xz))*min(1.,uDark[i].x*1.4);
         }

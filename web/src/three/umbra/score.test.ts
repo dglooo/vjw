@@ -61,7 +61,7 @@ test('two who meet touch with their foreheads, whatever they do', () => {
     return Math.hypot(...a.map((x, k) => x - b[k])) / t.bodies[i].size
   })
   expect(pairs.length).toBeGreaterThan(300)
-  expect(Math.max(...pairs)).toBeLessThan(.12) // of their size: less than a face
+  expect(Math.max(...pairs)).toBeLessThan(.08) // of their size: less than half a face
 })
 
 test('a build empties the wood one after another, and D brings all of them back as one', () => {

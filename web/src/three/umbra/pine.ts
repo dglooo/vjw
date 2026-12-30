@@ -79,8 +79,8 @@ export function inView(all: Float32Array, trees: Float32Array, s: Shot, wide: nu
   }
   return n
 }
-/** Eight numbers a tree: x, z, thickness, height | leaning in x and z, its own number, how fine its bark is. */
-export function wood(s: Shot, out: Float32Array) {
+/** Where they stand, also at the sides of a wide stage. Eight numbers a tree: x, z, thickness, height | leaning in x and z, its own number, how fine its bark is. */
+export function wood(s: Shot, out: Float32Array, wide = 0) {
   const r = random(s.seed), a = Math.atan2(s.at[0] - s.eye[0], s.eye[2] - s.at[2]), [ax, , az] = ray(a * 180 / PI, 0)
   for (let i = 0; i < TREES; i++) {
     const t = s.trees[i], o = 8 * i, own = r()
@@ -88,7 +88,7 @@ export function wood(s: Shot, out: Float32Array) {
     else if (i < NEAR) out.set([0, 0, 0, 1, 0, 0, 0, 1], o)
     else { // rows of them, denser far away; the middle stays open for the light
       const far = s.wood[0] + (s.wood[1] - s.wood[0]) * r() ** .8
-      let side = (r() * 2 - 1) * 1.05 * far
+      let side = (r() * 2 - 1) * Math.max(1.05, 1.1 * wide) * far
       if (Math.abs(side) < s.wood[2]) side += s.wood[2] * Math.sign(side || 1) * 1.4
       out.set([s.eye[0] + ax * far - az * side, s.eye[2] + az * far + ax * side, .17 + .2 * r(), 25 + 11 * r(), .05 * (r() - .5), .05 * (r() - .5), own, 0], o)
     }

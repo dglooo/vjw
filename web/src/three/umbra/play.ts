@@ -26,9 +26,9 @@ const BREATH = [[4, 1.1, 1.1], [6, 2.2, .93], [8, 1.6, .51], [5, .7, .37], [9, 2
 const DIP = [[29, 11], [31, 25], [33, 11], [35, 25], [6, -9], [9, -7]] // a blow goes into the knees
 
 export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
-  const bodies: Body[] = [], lights: Light[] = [], dip = q.power * (Math.exp(-7 * q.blow) - Math.exp(-28 * q.blow))
+  const bodies: Body[] = [], lights: Light[] = [], lead = q.base.groups.findIndex(g => g.pair), dip = q.power * (Math.exp(-7 * q.blow) - Math.exp(-28 * q.blow))
   q.base.groups.forEach((g, i) => {
-    const o = q.own[i]
+    const o = q.own[i], sway = g.pair ? Math.cos(Math.PI * q.own[lead].s) : 0 // from one weight to the next
     let dark = g.dark, wide = 0, high = 0
     if (q.tense) dark *= 1 - smooth((q.wait - 1.5 - 2.2 * i) / 2.6) // one after another
     if (q.setup === 'home') dark *= i ? smooth(q.gone / 1.4) : 1 - smooth((q.gone - .4) / 3)
@@ -58,13 +58,14 @@ export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
       const pose = along(who.keys.map(key => POSES[key]), s)
       for (const [j, d, f] of BREATH) pose[j] += d * Math.sin(f * b + j)
       for (const [j, d] of DIP) pose[j] += d * dip
+      pose[4] -= 3 * sway * Math.sin(a)
       wide = Math.max(wide, Math.abs(x) + 1.05 * size)
       high = Math.max(high, 2.3 * size)
       bodies.push({ at: [g.at[0] + x, who.at[1], g.at[1] + z], size, yaw, group: i, wear: who.wear, pose, blow: 1.95 - 4.4 * q.blow, force: .17 * q.power * Math.exp(-1.6 * q.blow) })
     })
-    if (g.pair) { // whatever they do, their foreheads touch
+    if (g.pair) { // two who sway; whatever they do, their foreheads touch
       const b = bodies[bodies.length - 1], a = b.yaw * Math.PI / 180, far = brow(b.pose, b.size)
-      b.at = [g.at[0] - far * Math.sin(a), b.at[1], g.at[1] - far * Math.cos(a)]
+      b.at = [g.at[0] + .09 * g.who[0].size * sway - far * Math.sin(a), b.at[1], g.at[1] - far * Math.cos(a)]
     }
     const [aside, up, far] = g.lamp, line = Math.max(0, far) * (g.at[0] - q.base.eye[0]) / Math.abs(g.at[1] - q.base.eye[2])
     lights.push({ at: g.at, lamp: [aside + line, up, -far], pane: g.pane ?? [0, high / 2, wide, high / 2 + .2], dark, reach: g.reach, soft: g.soft, pull: o.way * pulled(o.held) * (far < 0 ? .35 : 1) }) // flat on the water it is long as it is

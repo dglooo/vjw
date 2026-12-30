@@ -38,7 +38,7 @@ const one = (keys: readonly Key[], size: number, yaw: number, wear = 0, x = 0, z
 /** Two, forehead to forehead. Each has a lamp of his own, so that the shadows fall apart and the light comes through between them. */
 const pair = (at: Group['at'], size: number, y: number, high: number, far: number, more: Pick<Group, 'dark' | 'reach' | 'soft'>): Group[] => [
   { at, lamp: [.009 * size * far, high, far], ...more, pair: true, who: [one(['lean', 'near', 'lean', 'rest'], size * 1.03, 90, COAT, 0, 0, y)] },
-  { at, lamp: [-.009 * size * far, high, far], ...more, pair: true, who: [one(['meet', 'give', 'meet', 'lift'], size * .95, -90, COAT + HAIR, 0, 0, y)] },
+  { at, lamp: [-.009 * size * far, high, far], ...more, pair: true, who: [one(['meet', 'give', 'meet', 'lift'], size * .985, -90, COAT + HAIR, 0, 0, y)] },
 ]
 const reach: readonly Key[] = ['up', 'higher', 'up', 'ask'], WALK: readonly Key[] = ['step', 'past', 'pace', 'pass'], PACE: readonly Key[] = ['pace', 'pass', 'step', 'past']
 const base = { roll: 0, focus: 24, blur: 1.3, move: [.12, 1.2, .1] as const, seed: 9, wood: [30, 120, 5] as const, glow: [2, 9, 1.6] as const, air: [.017, 1.2, 2.4, .86] as const, red: 1, film: .05, rays: .32, post: [0, 0] as const }
@@ -89,7 +89,7 @@ const SHOTS: Record<Setup, Shot> = {
   },
   // From behind every trunk they run together, and what stands up is one.
   rise: {
-    ...base, eye: [0, 1.1, 0], at: [0, 11, -34], fov: 54, focus: 34, blur: 5, seed: 71, glow: [0, 27, 1.3], red: 1.25, rays: 1.9, move: [.08, 2.6, .2], wood: [30, 110, 11],
+    ...base, eye: [0, 1.1, 0], at: [0, 11, -34], fov: 54, focus: 34, blur: 2.4, seed: 71, glow: [0, 27, 1.3], red: 1.25, rays: 1.9, move: [.08, 2.6, .2], wood: [30, 110, 11],
     trees: [[-10.6, -16.5, .46, 30, .03], [11, -15.6, .46, 30, -.03], [-15, -24, .36, 28], [15.6, -25, .36, 28], [-9.6, -34, .3, 19], [10.4, -33, .3, 18], [-13.5, -46, .32, 20], [14.4, -48, .32, 21]],
     groups: [
       { at: [0, -40], lamp: [0, 35, 24], dark: .97, reach: 34, soft: .005, who: [one(['fold', 'tower', 'part', 'open', 'sway', 'open'], 18, 0)] },
@@ -100,7 +100,7 @@ const SHOTS: Record<Setup, Shot> = {
   // Two foreheads, as high as the trees.
   brow: {
     ...base, eye: [0, 1.4, 0], at: [0, 17.4, -40], fov: 33, focus: 38, seed: 91, glow: [0, 26, 1.5], red: 1.1, wood: [30, 120, 9],
-    trees: [[-8.4, -15, .42, 30, .03], [9.4, -17, .42, 30, -.04], [-14, -30, .34, 27], [13.6, -31, .34, 27], [-4.4, -52, .26, 21], [5, -55, .26, 20]],
+    trees: [[-10.4, -15, .42, 30, .03], [11.2, -17, .42, 30, -.04], [-15, -30, .34, 27], [14.6, -31, .34, 27], [-4.4, -52, .26, 21], [5, -55, .26, 20]],
     groups: pair([0, -40], 12.4, 0, 35, 20, { dark: .95, reach: 102, soft: .006 }),
   },
   // Only the water. Who walks there is never seen: the lamp is behind the lens, and they are under it.
@@ -124,7 +124,7 @@ const SHOTS: Record<Setup, Shot> = {
     ...base, eye: [.3, .7, 0], at: [0, 4.5, -22], fov: 56, focus: 24, seed: 127, glow: [0, 11, 1.35], red: 1.1, wood: [32, 120, 7], move: [.1, 2.8, .1],
     trees: [[-11.4, -17, .4, 29, .02], [11.8, -18, .4, 29, -.02], [-5.6, -33, .28, 26], [6.4, -34, .28, 26]],
     groups: [
-      { at: [0, -21], lamp: [0, 14, 16], dark: .95, reach: 58, soft: .007, pane: [0, 9, 11, 9.4], who: [one(['wide', 'shift', 'wide', 'shift'], 14, 0)] },
+      { at: [0, -21], lamp: [0, 14, 16], dark: .95, reach: 58, soft: .007, pane: [0, 9, 11, 9.4], who: [one(['tread', 'stamp', 'tread', 'stamp'], 14, 0)] },
       { at: [.4, -33], lamp: [0, 9, 9], dark: .95, reach: 44, soft: .008, who: [one(['gaze', 'up', 'gaze', 'ask'], 3.6, 180, COAT)] },
     ],
   },
