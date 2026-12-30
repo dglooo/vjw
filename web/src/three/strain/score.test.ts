@@ -25,13 +25,16 @@ const apart = (t: Take) => { const { a, b } = t.spot.bundles[t.spot.pull[0]]; re
 
 test('a kick strikes one bundle, in the next phrase another one. The snare stops the matter in the air', () => {
   const frame = film(), which = new Map<number, Set<number>>()
-  let stopped = 0
+  let stopped = 0, wave: number[] = []
   for (let i = 0; i < 16 * HZ; i++) {
     const t = frame(), k = struck(t)
     expect(k.length).toBeLessThan(2)
     if (k.length) which.set(t.seed, (which.get(t.seed) ?? new Set()).add(k[0]))
+    const [, age, at] = t.wave, was = wave
+    wave = [age, at]
+    if (k.length) expect(age).toBe(0) // the wave on the rope starts with the blow
     if (!t.still) continue
-    expect(t.step).toBe(0)
+    expect([t.step, wave]).toEqual([0, k.length ? [0, was[1]] : was])
     stopped++
   }
   expect([...which.values()].every(s => s.size === 1)).toBe(true)
@@ -54,6 +57,23 @@ test('in a build the rings go apart, more and more threads glow, the first ones 
   expect(Math.max(...torn(end))).toBeGreaterThan(.1)
   expect(Math.max(...torn(end))).toBeLessThan(.4)
   expect([torn(late), apart(late)]).toEqual([torn(end), expect.closeTo(apart(end), 1)])
+})
+
+test('a build that breaks off for a bar and a half stays under load, and the kicks shake it. Without a drop it lets go', () => {
+  const frame = film(), load = (t: Take) => t.warm[4 * t.spot.pull[0]]
+  for (let i = 0; i < 2 * HZ; i++) frame()
+  let t = frame(.2), blows = 0
+  for (let i = 0; i < 6 * HZ; i++) t = frame(.2 + .1 * i / HZ)
+  expect(t.setup).toBe('press')
+  let was = load(t)
+  for (let i = 0; i < 12 * HZ && t.setup === 'press'; i++) {
+    t = frame()
+    if (t.setup !== 'press') break
+    expect(load(t)).toBeGreaterThanOrEqual(was)
+    was = load(t)
+    blows += struck(t).length
+  }
+  expect([t.setup === 'press', blows > 2]).toEqual([false, true])
 })
 
 test('D: the first frame is torn already, every kick tears more, every phrase is woven anew', () => {

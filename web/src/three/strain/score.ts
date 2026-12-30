@@ -50,9 +50,9 @@ export function score(tile = false) {
     }
     on = t.on
     gone += step
-    // A hand is never exactly on the beat: the shot of the build waits one more beat for the drop.
+    // The signal of a build often breaks off for a bar, and a hand is never exactly on the beat: the load stays for two bars more.
     loose = t.reset ? 9 : t.tense ? 0 : loose + step
-    const healing = gone < MEND && !on, tense = (t.tense || (setup === 'press' && loose < 1.2)) && !healing && !p.uOpen
+    const healing = gone < MEND && !on, tense = (t.tense || (setup === 'press' && loose < 8)) && !healing && !p.uOpen
     if (on || tense || (t.cut && !healing)) after = false
     const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : after ? 'heal' : tense ? 'press' : REST[t.phrase % REST.length]
     if (scene !== setup || (t.cut && !healing && !tense) || t.reset) {
@@ -98,17 +98,16 @@ export function score(tile = false) {
     since += step
     const turnOf = spot.pull[on ? blows % spot.pull.length : 0] // at rest the big one; after the drop one after another
     if (first) strike(spot.pull[0], 1.2)
-    if (tense) {
-      if (strain > .45 * LIMIT && strain < LIMIT && strain >= came) { // the first fibres go, then it holds its breath
-        came = strain + 2
-        torn[spot.pull[0]] = Math.max(.08, torn[spot.pull[0]]) + .03
-        snapped++
-        spit = .5
-      }
-    } else if (!healing && (drum || heavy) && (since > 1.4 || (on && drum && since > .8))) {
+    if (tense && strain > .45 * LIMIT && strain < LIMIT && strain >= came) { // the first fibres go, then it holds its breath
+      came = strain + 2
+      torn[spot.pull[0]] = Math.max(.08, torn[spot.pull[0]]) + .03
+      snapped++
+      spit = .5
+    }
+    if (!t.tense && !healing && (drum || heavy) && (since > 1.4 || (on && drum && since > .8))) {
       since = 0
       const force = v.force * (drum ? 1 : .6)
-      strike(turnOf, force * (on ? .8 : 1))
+      strike(turnOf, force * (on ? .8 : tense ? .5 : 1))
       if (on && matter > .1) {
         torn[turnOf] = Math.min(.72, torn[turnOf] + .11 * force)
         const other = spot.pull[(blows + 1) % spot.pull.length]
