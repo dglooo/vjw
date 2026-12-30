@@ -223,8 +223,9 @@ void main() {
     if (tale.x+abs(tale.w) > 0.) {
         vec3 b = bars(ring+vec3(-1.,0.,1.)*.006*slope,fine,.05), ghost = bars(vec3(ring*.86+.3),max(fine,.06),.16);
         // Pairs of stripes a second: what flies too fast to be followed keeps a faint drawing, less than a tenth of the light, so that it cannot flicker.
-        b = mix(b,vec3(.56),.8*smoothstep(1.2,3.5,race));
-        vec3 tone = mix(CREAM,vec3(1.,.33,.05),max(exp(-pow((r-.5)/.34,2.)),.8*smoothstep(.62,1.,deep)));
+        float smear = smoothstep(1.2,3.5,race);
+        b = mix(b,vec3(.56),.8*smear);
+        vec3 tone = mix(CREAM,vec3(1.,.33,.05),max(max(exp(-pow((r-.5)/.34,2.)),.5*smear),.8*smoothstep(.62,1.,deep)));
         outColor = vec4(sum+pass*((.015+b)*tone+.07*ghost*AMBER)*(1.12-.75*smoothstep(.55,1.02,deep))*uPour*1.6+motes(at,pixel),first);
         return;
     }

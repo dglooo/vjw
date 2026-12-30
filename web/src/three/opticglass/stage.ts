@@ -117,7 +117,7 @@ export function opticStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uPour.value = t.pour
       const curl = t.place.bodies.findIndex(b => b.swirl)
       u.uSwirl.value = [...(t.place.bodies[curl]?.swirl ?? [0, 0, 0]), curl]
-      u.uThread.value = [.35 * t.sim, 40 * t.shiver, t.place.bodies.length > 5 ? .9 : 0]
+      u.uThread.value = [.35 * t.sim, 40 * t.shiver, t.place.bodies.length > 5 ? 1.4 : 0]
       u.uDust.value = [t.sim, t.dust * +v.wear]
       u.uEye.value = [t.creep, 1.35, t.ringed, t.eye]
       u.uGobo.value = t.place.gobo ?? [0, 1, 0, 0]
