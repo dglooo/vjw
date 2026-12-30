@@ -78,7 +78,12 @@ export const RAMP = 0.2, GAP = 0.5
 
 const shapeNames = Object.keys(shapes) as FrameSettings['shape'][]
 type StageWindow = { frame: number; background: number; rim: boolean }
-type Live = { position?: number; shape?: FrameSettings['shape']; treatment: Treatment; window?: StageWindow }
+type Live = {
+  position?: number; shape?: FrameSettings['shape']; treatment: Treatment; window?: StageWindow
+  // A saved look has its own geometry. Neither pad should silently select the first stage aperture.
+  background?: 'camera' | 'scene'; unframed?: boolean
+  lastFrame?: number; lastCut?: number; parked?: Treatment
+}
 const original: Live = { treatment: 'normal' }
 const moved = (l: Live) => l.position !== undefined || l.shape !== undefined || !!l.window
 const corners = [[0, 0], [-1, 1], [1, 1], [1, -1], [-1, -1]] // centre, then clockwise, Y up
@@ -106,9 +111,11 @@ function layout(name: string, saved: FrameSettings, l: Live, aspect: number): Fr
       ...(name === 'half' && { x: .25, width: .5 }),
     }
   }
-  if (!moved(l)) return f
+  if (l.background) f = { ...f, background: l.background }
   if (l.shape) f = { ...f, shape: l.shape, radius: f.radius || defaults.radius }
   const { width } = project(f, aspect, 1)
+  if (l.unframed) f = { ...f, shape: 'rect', width, feather: 0 }
+  if (!moved(l)) return f
   const [i, j] = corners[l.position ?? positionOf(f)]
   const scale = i ? Math.min(1, .45 / Math.max(width, f.height)) : 1
   const x = .03 + width * scale / 2, y = .03 + f.height * scale / 2
@@ -303,6 +310,7 @@ const FIRST = Object.keys(LOOKS)[0]
 const known = (name: string | null | undefined) => name && (name === 'custom' || Object.hasOwn(LOOKS, name)) ? name : FIRST
 function person(name: string, f: FrameSettings, l: Live = appliedLive) {
   if (l.window) return l.window.background === 0 && !bodyEffect(l.treatment) ? 'full' : 'cut'
+  if (l.background) return l.background === 'camera' && !bodyEffect(l.treatment) ? 'full' : 'cut'
   const mode = name === 'custom' ? (f.background === 'camera' ? 'full' : 'cut') : LOOKS[name].person
   return mode === 'full' && bodyEffect(l.treatment) ? 'cut' : mode
 }
@@ -311,7 +319,7 @@ let requested = parseFrame(readCameraSetting(FRAME_KEY)), applied = requested
 let live = original, appliedLive = original
 let image: WebGLTexture | null = null, appliedImage: WebGLTexture | null = null
 let imageRequest = 0
-const overridden = () => moved(live) || live.treatment !== 'normal'
+const overridden = () => moved(live) || live.treatment !== 'normal' || !!live.background || !!live.unframed || !!live.parked
 let revision = 0, appliedRevision = 0, needsRamp = false, treatmentOnly = true
 store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
 
@@ -321,7 +329,7 @@ export function frameStatus() {
   const mediaTime = person(sw.shown, applied) === 'full' ? clip.rawMediaTime : clip.mediaTime
   return { requested, applied, look: s.camLook, shown: sw.shown, on: s.camOverlay, k: sw.k,
     effective: layout(s.camLook, requested, live, stage.width / stage.height), override: overridden(),
-    stageFrame: live.window?.frame ?? null, camBackground: live.window?.background ?? null,
+    stageFrame: live.unframed ? 0 : live.window?.frame ?? null, camBackground: live.window?.background ?? null,
     stageRim: !!live.window?.frame && live.window.rim, camImage: !!image,
     treatment: live.treatment, appliedTreatment: appliedLive.treatment,
     revision, appliedRevision, ...clip, mediaTime, needsMask: person(s.camLook, requested, live) === 'cut' }
@@ -342,16 +350,19 @@ function revise(name: string, change: 'edit' | 'cycle' | 'treatment' = 'edit') {
 
 export function cycleCamShape() {
   const { effective, look } = frameStatus()
-  live = { ...live, window: undefined, shape: shapeNames[(shapeNames.indexOf(effective.shape) + 1) % shapeNames.length] }
+  live = { ...live, window: undefined, unframed: false, shape: shapeNames[(shapeNames.indexOf(effective.shape) + 1) % shapeNames.length] }
   revise(look)
 }
 
 function setWindow(patch: Partial<StageWindow>, from = live, cycle = false) {
   const look = store.getSnapshot().camLook
   // The first aperture must retain the saved cutout even after a body effect is removed.
-  const background = Number(person(look, requested, original) === 'cut')
-  live = { position: from.position, treatment: from.treatment,
-    window: { frame: 1, background, rim: true, ...from.window, ...patch } }
+  const background = Number(person(look, requested, { ...original, background: from.background }) === 'cut')
+  const window = { frame: from.unframed ? 0 : 1, background, rim: true, ...from.window, ...patch }
+  live = { position: from.position, window,
+    lastFrame: from.window?.frame || from.lastFrame, lastCut: from.window?.background || from.lastCut,
+    treatment: window.background && from.parked ? from.parked : from.treatment,
+    parked: window.background ? undefined : from.parked }
   revise(look, cycle ? 'cycle' : 'edit')
 }
 
@@ -361,6 +372,17 @@ export function setStageFrame(frame: number) {
 
 export function cycleStageFrame() {
   setWindow({ frame: ((live.window?.frame ?? 0) + 1) % stageFrames.length }, live, true)
+}
+
+export function toggleStageFrame() {
+  const look = store.getSnapshot().camLook
+  const bare = look === 'cutout' || (look === 'custom' && sameFrame(requested, defaults))
+  if (live.window || (bare && !live.shape)) {
+    setWindow({ frame: live.window?.frame ? 0 : live.lastFrame ?? 1 }, live, true)
+    return
+  }
+  live = { ...live, unframed: !live.unframed }
+  revise(look, 'cycle')
 }
 
 // The outgoing texture belongs to the lit plate until the new revision commits.
@@ -403,6 +425,21 @@ export function cycleCamBackground() {
   setWindow({ background: ((live.window?.background ?? 0) + 1) % backgroundCount() }, live, true)
 }
 
+export function toggleCamCutout() {
+  const look = store.getSnapshot().camLook
+  const showRoom = person(look, requested, live) === 'cut'
+  if (showRoom && bodyEffect(live.treatment)) live = { ...live, parked: live.treatment, treatment: 'normal' }
+  if (live.window) {
+    const cut = live.lastCut ?? 1
+    setWindow({ background: showRoom ? 0 : cut < backgroundCount() ? cut : 1 }, live, true)
+    return
+  }
+  const savedRoom = person(look, requested, original) === 'full'
+  live = { ...live, background: showRoom === savedRoom ? undefined : showRoom ? 'camera' : 'scene',
+    treatment: showRoom ? live.treatment : live.parked ?? live.treatment, parked: showRoom ? live.parked : undefined }
+  revise(look, 'cycle')
+}
+
 export function toggleStageRim() {
   if (live.window?.frame) setWindow({ rim: !live.window.rim })
 }
@@ -414,7 +451,7 @@ export function clearStageFrame() {
 
 export function setCamTreatment(id: Treatment, cycle = false) {
   if (id === live.treatment || !Object.hasOwn(camTreatments, id)) return
-  live = { ...live, treatment: id }
+  live = { ...live, treatment: id, parked: undefined }
   revise(store.getSnapshot().camLook, cycle ? 'treatment' : 'edit')
 }
 
@@ -480,8 +517,12 @@ function readSnapshot(raw: string) {
 export function saveLook({ glitch, invert }: LookFx) {
   const { camOverlay, camLook } = store.getSnapshot()
   const { position = null, shape = null, treatment, window } = live
+  // v1 has no switches for a saved look. Capture its visible crop and mask as an editable Custom frame.
+  const custom = live.background || live.unframed
+  const frame = custom ? layout(camLook, requested, live, stage.width / stage.height) : requested
   const raw = JSON.stringify({
-    camOverlay, camLook, frame: requested, position, shape, treatment, mask: masks.snapshot(), glitch, invert,
+    camOverlay, camLook: custom ? 'custom' : camLook, frame, position: custom ? null : position,
+    shape: custom ? null : shape, treatment, mask: masks.snapshot(), glitch, invert,
     window: window ? { ...window, background: window.background === camBackgrounds.length ? 'image' : window.background } : null,
   } satisfies Snapshot)
   if (!readSnapshot(raw)) return 'Не удалось сохранить снимок. Проверьте настройки.'
@@ -566,8 +607,11 @@ function plate(uRes: number[], scene: WebGLTexture) {
   checkPicture(drawTime, drawGate)
   if (!sw.k) return copy({ uSrc: scene, uRes })
   timed(camPlateMs, () => {
-    const preset = LOOKS[sw.shown]
-    if (preset && !moved(appliedLive)) drawPlate(preset, sw.k, uRes, scene, appliedLive.treatment)
+    let preset = LOOKS[sw.shown]
+    if (preset && appliedLive.background) preset = { ...preset, backdrop: LOOKS.cutout.backdrop,
+      person: appliedLive.background === 'camera' ? 'full' : 'cut' }
+    if (preset && appliedLive.unframed) preset = { ...preset, line: LOOKS.cutout.line }
+    if (preset && !moved(appliedLive) && !appliedLive.unframed) drawPlate(preset, sw.k, uRes, scene, appliedLive.treatment)
     else drawFramed(layout(sw.shown, applied, appliedLive, uRes[0] / uRes[1]), sw.k, uRes, scene, appliedLive, preset)
   })
 }
