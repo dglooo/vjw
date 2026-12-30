@@ -75,7 +75,7 @@ describe('the current of DJ Тесла 2', () => {
   test('a build sends two leaders for him that never arrive', () => {
     const all = play(400, () => ({ build: 1 })), fronts = all.map(f => f.lights[0])
     expect(Math.max(...fronts)).toBeGreaterThan(.25)
-    expect(Math.max(...fronts)).toBeLessThan(.4)
+    expect(Math.max(...fronts)).toBeLessThan(.46)
     expect(all.every(f => f.lights.slice(2).every(x => x === 0))).toBe(true)
   })
 

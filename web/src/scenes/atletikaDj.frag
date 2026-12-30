@@ -20,7 +20,8 @@ vec4 soft(vec2 uv, float level) {
   return .25*(textureLod(uField,uv+d,level)+textureLod(uField,uv-d,level)+textureLod(uField,uv+vec2(d.x,-d.y),level)+textureLod(uField,uv+vec2(-d.x,d.y),level));
 }
 vec3 tint(vec4 f) { return vec3(.02,.13,1.42)*f.r + vec3(.02,.66,1.36)*f.g + vec3(1.55,1.75,2.1)*f.b + vec3(2.3,.06,.012)*f.a; }
-vec3 halo(vec4 f) { return tint(vec4(f.rg+f.b*vec2(.75,.35),.08*f.b,f.a)); } // the air is never white
+// The air is never white, and deeper blue than the strands.
+vec3 halo(vec4 f) { return vec3(.02,.13,1.42)*(f.r+.75*f.b) + vec3(.012,.4,1.32)*(f.g+.35*f.b) + vec3(.13,.15,.18)*f.b + vec3(2.3,.06,.012)*f.a; }
 float sum(vec4 f) { return dot(f,vec4(.55,.75,1.3,.2)); }
 #endif
 
@@ -188,8 +189,8 @@ vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
 #ifdef VOLT
   // The side that looks to the current catches it, and the print of the shirt with it.
   vec2 way = gAim*uFit.xy;
-  float rim = 0., jitter = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  for(int i=0; i<9; i++) { float r = (float(i)+jitter)/9.; rim += (1.-matte(uv+.13*r*r*way))*(1.-r)*.222; }
+  float rim = 0., jitter = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+17.3*uTime);
+  for(int i=0; i<12; i++) { float r = (float(i)+jitter)/12.; rim += (1.-matte(uv+.13*r*r*way))*(1.-r)*.167; }
 #endif
   if (m>0.) {
     vec3 face = solar<1. ? mono(uv) : vec3(0.);
@@ -346,6 +347,9 @@ void main() {
     float bevel = textureLod(uInk,st+delta*1.44,level).a - textureLod(uInk,st-delta*1.44,level).a;
     vec2 excess = max(vec2(0.),abs(q-.5)-.5)*vec2(w*uRes.x,row.y*uRes.y);
     soft *= exp(-.142*length(excess));
+#ifdef VOLT
+    if (!lower) soft *= smoothstep(-.016,-.002,uv.y-uRows.x); // the glow ends before this row does
+#endif
     if (lower) c += vec3(.78,.01,.006)*soft;
 #ifdef VOLT
     if (!lower) {
