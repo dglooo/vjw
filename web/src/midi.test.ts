@@ -709,14 +709,18 @@ describe('Studio T7–8,12–14 pads', () => {
 
   test('C1 · a clean SMC uses exactly the calibrated USB controls without saving or firing on connection', async () => {
     const { midi, calls, saves, block } = setup(undefined)
-    const { a, send } = access(master)
+    const { a, inputs, send } = access(master, mirror)
+    const both = (...bytes: number[]) => {
+      send(1, ...bytes)
+      send(0, ...bytes)
+    }
     await midi.start(async () => a)
     const { maps, disabled } = midi.get()
-    expect(maps).toHaveLength(34)
+    expect(maps).toHaveLength(36)
     expect(mappingsOf(maps)).toEqual(maps)
     expect(disabled.size).toBe(0)
     const notes: Record<number, string> = {
-      36: 'KeyD', 37: 'MidiCamNext', 38: 'MidiCamPosition', 39: 'KeyC', 43: 'KeyH',
+      36: 'KeyD', 37: 'MidiCamNext', 38: 'MidiCamPosition', 39: 'KeyC', 42: 'MidiMaskTransition', 43: 'KeyH', 49: 'MidiStrobe',
       52: 'KeyD', 53: 'KeyT', 54: 'KeyM', 55: 'KeyC', 56: 'Digit1', 57: 'Digit2', 58: 'KeyN', 59: 'KeyH',
     }
     const addresses = new Set(maps.map(({ ctl: c }) => [c.kind, c.ch, c.num].join('/')))
@@ -724,27 +728,31 @@ describe('Studio T7–8,12–14 pads', () => {
       ...Array.from({ length: 21 }, (_, i) => 'cc/1/' + (25 + i)),
       ...Object.keys(notes).map(n => 'note/10/' + n),
     ]))
-    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([22, 0, 0, 12])
+    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([24, 0, 0, 12])
     expect(calls).toEqual([])
     block(true)
     send(0, 0x99, 36, 90)
     send(0, 0xb0, 27, 127)
     block(false)
-    for (const n of [25, 26, 27, 28, 29]) for (const v of [127, 64, 0]) send(0, 0xb0, n, v)
-    expect(calls).toEqual(['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiStop', 'KeyR'])
+    for (const n of [25, 26, 27, 28, 29]) for (const v of [127, 64, 0]) both(0xb0, n, v)
+    expect(calls).toEqual(['ArrowLeft', 'ArrowRight', 'MidiPlay', 'MidiPause', 'KeyR'])
     midi.press({ kind: 'bank', index: 1 })
     const start = calls.length
-    for (let n = 30; n <= 45; n++) for (const v of [0, 64, 127]) send(0, 0xb0, n, v)
-    expect(calls.slice(start)).toEqual(turnCodes)
+    for (let n = 30; n <= 45; n++) for (const v of [0, 64, 127]) both(0xb0, n, v)
+    both(0xb0, 32, 123)
+    expect(calls.slice(start)).toEqual(['MidiCamShape', 'MidiCamTreatment', 'MidiMaskNext', 'MidiCamBackground', 'MidiMaskPrev'])
     expect(midi.get().bank).toBe(1)
     for (let n = 36; n <= 67; n++) {
       const before = calls.length
-      send(0, 0x99, n, 1)
-      send(0, 0x89, n, 64)
-      send(0, 0x99, n, 0)
+      both(0x99, n, 1)
+      both(0x89, n, 64)
+      both(0x99, n, 0)
       expect(calls.slice(before), 'note ' + n).toEqual(notes[n] ? [notes[n]] : [])
       expect(midi.get().bank).toBe(1)
     }
+    inputs.get('0')!.state = 'disconnected'
+    both(0xb0, 28, 127)
+    expect(calls.at(-1)).toBe('MidiPause')
     expect(saves()).toBe(0)
   })
 
@@ -757,7 +765,7 @@ describe('Studio T7–8,12–14 pads', () => {
       expect(midi.get().maps).toEqual([])
       inputs.set('5', { name, state: 'connected', onmidimessage: null })
       plug()
-      expect(midi.get().maps).toHaveLength(34)
+      expect(midi.get().maps).toHaveLength(36)
       for (let i = 0; i <= 5; i++) {
         send(i, 0x99, 36, 100)
         send(i, 0xb0, 27, 127)
@@ -796,7 +804,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.load()
     const { a, send } = access(master, 'Other')
     await midi.start(async () => a)
-    expect(midi.get().maps).toHaveLength(34)
+    expect(midi.get().maps).toHaveLength(36)
     kept.v = [key]
     midi.load()
     for (const i of [0, 1]) {
@@ -857,7 +865,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.arm(P)
     expect(saves()).toBe(0)
     send(0, 0xb0, 21, 70)
-    expect(stored()).toHaveLength(35)
+    expect(stored()).toHaveLength(37)
     expect(saves()).toBe(1)
   })
 

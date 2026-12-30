@@ -40,7 +40,7 @@
     },
     "target": {
       "kind": "key",
-      "code": "MidiStop"
+      "code": "MidiPause"
     }
   },
   {
@@ -102,11 +102,33 @@
     "ctl": {
       "kind": "note",
       "ch": 10,
+      "num": 42
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiMaskTransition"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
       "num": 43
     },
     "target": {
       "kind": "key",
       "code": "KeyH"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 49
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiStrobe"
     }
   },
   {
@@ -363,7 +385,7 @@
     },
     "target": {
       "kind": "key",
-      "code": "MidiMaskPrev"
+      "code": "MidiMaskTurn"
     }
   },
   {
@@ -374,7 +396,7 @@
     },
     "target": {
       "kind": "key",
-      "code": "MidiMaskNext"
+      "code": "MidiCamBackground"
     }
   },
   {
