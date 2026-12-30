@@ -133,6 +133,7 @@ import { arcflash } from '../scenes/arcflash'
 import { quicksilver } from '../scenes/quicksilver'
 import { floe } from '../scenes/floe'
 import { opticglass } from '../scenes/opticglass'
+import { latemirrors } from '../scenes/latemirrors'
 import { strain } from '../scenes/strain'
 import { hair } from '../scenes/hair'
 import { cinder } from '../scenes/cinder'
@@ -272,6 +273,7 @@ catalog.set(quicksilver.id, quicksilver)
 catalog.set(floe.id, floe)
 catalog.set(strain.id, strain)
 catalog.set(opticglass.id, opticglass)
+catalog.set(latemirrors.id, latemirrors)
 catalog.set(hair.id, hair)
 catalog.set(cinder.id, cinder)
 catalog.set(wrongshade.id, wrongshade)
