@@ -1,69 +1,68 @@
-// АТЛЕТИКА ЗВУКА · DJ Разряд · the cutting room: charge, blow, separate strikes with the dark between them, release. The broken clock and
+// АТЛЕТИКА ЗВУКА · DJ Разряд · the cutting room: charge, blow, a storm on every drum, release. The broken clock and
 // the tension of ПОД КОЖЕЙ, as in РАЗРЯД; here with two ways for the current, a gate of letters, and what the drums do to them. Pure logic, no GL.
 import type { FrameInput, ManualDrop } from '../../frame'
 import type { Sync } from '../../audio/sync'
 import { smooth } from '../../scenes/flight'
 import { score as clock, type Drive, type Levels } from '../underskin/score'
-import { landing, route, SHOTS, type Setup } from './shots'
-import { burning, OUT, purse, REFUSED, strike } from './strike'
-import { ARCS } from './tree'
+import { cast, SHOTS, targets, type Contact, type Setup } from './shots'
+import { deck, storm, type Shot } from './storm'
+import { burning, LEADER, OUT, purse, REFUSED, strike } from './strike'
+import { ARCS, STRIKES } from './tree'
 
 const REST: readonly Setup[] = ['word', 'edge', 'low', 'row']
 const HOLD: readonly Setup[] = ['whole', 'close', 'along', 'sheet', 'under']
+const ALL = Array.from({ length: 13 }, (_, i) => i), LEFT = ALL.filter(i => ![3, 7, 12].includes(i)) // all letters, and those with a neighbour on the right
 /** What the current does now on the metal: an arc over a gap, one that creeps along an edge, a ring round a contact. Letter -1: where strike `of`
  *  lands. `turn`: 0 it begins, 1… it jumps again in the same place. */
-export interface Born { slot: number; kind: 'gap' | 'creep' | 'ring'; letter: number; other: number; of: 0 | 1; seed: number; turn: number }
+export interface Born { slot: number; kind: 'gap' | 'creep' | 'ring'; letter: number; other: number; of: number; hue: 0 | 1; seed: number; turn: number }
 interface Arc extends Born { age: number; life: number; force: number; again: number }
 
 export function score(tile = false) {
   const broken = clock(tile)
   let seed = 4, dice = 7 // both picked by eye
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647
-  let last = NaN, setup: Setup = 'word', take = 0, side = 1, strain = 0, tries = 0, on = false, gate = 0, slide = 0
-  let kick = 0, snare = 0, hat = 0, still = false, hit = 9, weight = NaN, beatOf = 0, gone = 9, big = 9, age = 9, jolt = 0, matter = 0, stiff = 0, pull = 0, load = 0, next = 0, beats = 0, quiet = 9 // s since the last strike was sent
+  let last = NaN, setup: Setup = 'word', take = 0, side = 1, strain = 0, on = false, gate = 0, slide = 0
+  let kick = 0, snare = 0, hat = 0, still = false, hit = 9, weight = NaN, gone = 9, age = 9, jolt = 0, matter = 0, stiff = 0, pull = 0, load = 0, next = 0, turn = 0, beats = 0, drizzle = 0
   const letters = new Float32Array(4 * 13), speed = new Float32Array(2 * 13)
-  const blows = [{ ...OUT }, { ...OUT }], laid = [-1, -1], turns = [0, 0] // which stroke of each is drawn; which one of the build it is
-  const arcs: Arc[] = Array.from({ length: ARCS }, (_, i) => ({ slot: i + 2, age: 9, life: 0, kind: 'creep', force: 0, of: 0, letter: 0, other: 0, seed: 0, turn: 0, again: 9 }))
+  const blows = Array.from({ length: STRIKES }, () => ({ ...OUT, laid: 9, hue: 0 as 0 | 1, way: [] as readonly Contact[] })), weather = storm(1), letter = deck(rand), metal = deck(rand) // `laid`: which stroke of it is drawn, -1 the leader, -2 nothing yet
+  const arcs: Arc[] = Array.from({ length: ARCS }, (_, i) => ({ slot: i + STRIKES, age: 9, life: 0, kind: 'creep', force: 0, of: 0, hue: 0, letter: 0, other: 0, seed: 0, turn: 0, again: 9 }))
   const lit = purse(), knock = (letter: number, force: number) => { speed[2 * letter] += force; speed[2 * letter + 1] -= .22 * Math.abs(force) }
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop, budget?: FrameInput['flashBudget']) => {
-    const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, step = dt * (sync.bpm || 174) / 60, born: Born[] = [], landed = [false, false], struck = [false, false], again = [false, false]
+    const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, step = dt * (sync.bpm || 174) / 60, born: Born[] = [], [landed, struck, again] = [0, 1, 2].map(() => blows.map(() => false))
     last = time
-    const spawn = (kind: Born['kind'], letter: number, other: number, of: 0 | 1, life: number, force: number) => {
-      const slot = next++ % ARCS, one: Arc = { slot: slot + 2, age: 0, life, kind, force, of, letter, other, seed: Math.floor(rand() * 9999), turn: 0, again: .04 + .05 * rand() }
+    const spawn = (kind: Born['kind'], letter: number, other: number, hue: 0 | 1, life: number, force: number, of = 0) => {
+      const slot = next++ % ARCS, one: Arc = { slot: slot + STRIKES, age: 0, life, kind, force, of, hue, letter, other, seed: Math.floor(rand() * 9999), turn: 0, again: .04 + .05 * rand() }
       arcs[slot] = one
       born.push(one)
     }
-    /** `late`: s until its leader starts. */
-    const strikes = (i: 0 | 1, force: number, paid: boolean, late = 0) => {
-      blows[i] = { ...strike(++seed, force, SHOTS[setup].peak * force * (paid ? 1 : REFUSED)), age: -late - dt }
-      laid[i] = -1
-      struck[i] = true
-      quiet = 0
+    const hue = (i: number) => i > 7 ? +(rand() < .5) as 0 | 1 : i > 3 ? 1 : 0, creep = (force: number) => { const i = metal(ALL); spawn('creep', i, -1, hue(i), .16 + .14 * rand(), force) }
+    const gap = (life: number, force: number) => { const i = metal(LEFT); spawn('gap', i, i + 1, hue(i), life, force) }
+    /** `paid`: its light may fall on the whole picture. The others light what is close to them. */
+    const send = (s: Shot, paid: boolean) => {
+      const i = turn++ % STRIKES
+      blows[i] = { ...strike(++seed, s.force, SHOTS[setup].peak * s.force * (paid ? 1 : REFUSED), s.kind === 'chain' ? 2.6 * LEADER : LEADER), age: -s.late - dt, laid: -2, hue: s.kind === 'man' || s.kind === 'far' ? 0 : s.kind === 'chain' ? 1 : +(rand() < .6) as 0 | 1, way: cast(s, targets(setup, side), letter, rand) }
     }
     if (t.reset) {
       gate = p.uOpen > .5 ? 1 : 0
       slide = jolt = stiff = pull = load = 0
-      gone = age = big = quiet = 9
+      gone = age = 9
       letters.fill(0)
       speed.fill(0)
       for (const a of arcs) a.age = 9
-      for (const i of [0, 1]) blows[i] = { ...OUT }
     }
     const leaving = !t.on && p.uOpen > 0
     if (on && !t.on) gone = 0
     on = t.on
     const tense = t.tense && gone >= 5 && !p.uOpen, was = strain > 0
+    let drop = false
     if (t.cut || t.reset || tense !== was) {
       take++
+      for (const b of blows) b.age = b.laid = 9 // another lens: what burned was in the old picture
       if (t.on) {
         setup = HOLD[t.phrase % HOLD.length]
         side = Math.floor(t.phrase / HOLD.length) % 2 ? -1 : 1
-        // The biggest ones: two at once, right across the picture.
-        const paid = lit(budget, t.burst)
-        strikes(0, 1, paid)
-        strikes(1, 1, paid, .07)
+        drop = t.burst
         age = -dt
-        big = 0
         jolt = 1
         for (let i = 0; i < 13; i++) knock(i, (i % 2 ? -1 : 1) * (t.burst ? 2.6 : 1.1) * (.6 + .8 * rand()))
         if (t.burst) slide = 5.5
@@ -74,8 +73,6 @@ export function score(tile = false) {
     }
     strain = tense ? strain + step : 0
     age += dt
-    quiet += dt
-    big += dt
     gone += step
 
     // Kick. At rest the letters take it, and one contact sparks.
@@ -92,26 +89,24 @@ export function score(tile = false) {
         const i = [1, 5, 9, 2, 6, 11, 3, 0][beats % 8]
         for (let k = 0; k < 13; k++) knock(k, .25 * v.force * (k % 2 ? 1 : -1))
         knock(i, 1.5 * v.force)
-        spawn('ring', i, -1, i > 3 && i < 8 ? 1 : 0, .3, .5 * v.force)
+        for (const k of [i, (i + 5) % 13, (i + 9) % 13]) spawn('ring', k, -1, k > 3 && k < 8 ? 1 : 0, .3, .6 * v.force)
       } else if (tense) for (let k = 0; k < 13; k++) knock(k, .2 * v.force * (k % 2 ? 1 : -1))
     }
-    // In the hold every kick is a strike, now from one side, now from the other, and a snare too when it has been dark for a moment. A full one once a bar.
-    if (t.on && !t.reset && quiet > (heard ? .3 : .45) && (heard || heavy || clap)) {
-      const full = big > 1.3
-      if (full) big = 0
-      strikes((beatOf ^= 1) as 0 | 1, (full ? .9 : .55) * Math.min(1.1, v.force), lit(budget))
-    }
+    // The strikes. The drop has paid for its light; later the first strike of a volley asks for it.
+    const shots = weather({ dt, beats: step, on: t.on, drop, tense, kick: heard || heavy || t.cut, snare: clap, hat: v.hats >= .5 && hat < .5 }), paid = shots.length > 0 && shots[0].force > .7 && lit(budget, drop)
+    for (const s of shots) send({ ...s, force: s.force * Math.min(1.1, v.force) }, paid && s.force > .7 && s.late < (drop ? .3 : .1))
     // Snare: an arc jumps from letter to letter, and then nothing moves but the lens.
     if (t.still && !still && !tense) {
-      const pairs = [[1, 2], [5, 6], [0, 1], [9, 10], [6, 7], [2, 3], [4, 5], [10, 11]][Math.floor(rand() * 8)]
-      spawn('gap', pairs[0], pairs[1], pairs[0] > 3 ? 1 : 0, t.on ? .3 : .52, .85)
+      for (let n = 0; n < 3; n++) gap(t.on ? .3 : .5, .85)
     }
     still = t.still
-    if (v.hats >= .5 && hat < .5 && !tense) spawn('creep', Math.floor(rand() * 13), -1, rand() < .5 ? 0 : 1, .16 + .12 * rand(), .5)
+    if (v.hats >= .5 && hat < .5) for (let n = 0; n < 3; n++) creep(.6)
     hat = v.hats
+    // The metal is never still: arcs over the gaps and along the edges, more of them with the bass and in a build.
+    if (t.reset) drizzle = 0
+    else for (drizzle += dt * (6 + 6 * p.uPressure + 14 * load + (t.on ? 6 : 0)); drizzle >= 1; drizzle--) if (rand() < .5) gap(.16 + .2 * rand(), .7); else creep(.6)
     // The build charges the letters: small arcs come faster, the dust stands up, the gate shivers.
     load += (t.on ? 0 : smooth(v.build / .45) - load) * (1 - Math.exp(-dt * 1.5))
-    if (tense && Math.floor(strain * 2) !== Math.floor((strain - step) * 2)) spawn('creep', [2, 5, 3, 4, 1, 6][Math.floor(strain * 2) % 6], -1, strain * 2 % 2 < 1 ? 0 : 1, .2, .6)
 
     // Matter: steel on cables, sparks, dust. The snare stops all of it.
     const frozen = t.still && !tense, d = frozen ? 0 : dt
@@ -142,38 +137,29 @@ export function score(tile = false) {
     }
     jolt *= Math.exp(-dt * 6)
 
-    // The build: thin strikes into the letters on both sides of him, sooner and harder every time. They light next to nothing.
-    tries = tense ? tries - step : 0
-    if (tense && tries <= 0) {
-      tries = Math.max(.5, 2 - .12 * strain)
-      const i = (beatOf ^= 1) as 0 | 1
-      turns[i]++
-      strikes(i, .3 + .2 * smooth(strain / 8), false)
-    }
-    const burns = ([0, 1] as const).map(i => {
-      const b = blows[i]
+    const burns = blows.map((b, i) => {
       b.age += dt
       const now = burning(b)
-      if (now.stroke > laid[i]) {
-        laid[i] = now.stroke
-        if (now.stroke) again[i] = true
-        else {
-          // It lands: the letter that is struck swings, and small arcs run away from the contact.
+      if (b.age >= 0 && now.stroke > b.laid) {
+        if (b.laid < -1) struck[i] = true
+        b.laid = now.stroke
+        if (now.stroke > 0) again[i] = true
+        else if (!now.stroke) {
+          // It lands: the letters that are struck swing, and small arcs run away from the first contact.
           landed[i] = true
-          jolt = Math.max(jolt, .6 * b.force)
-          const letter = landing(route(setup, side, i, turns[i]))
-          if (letter >= 0) knock(letter, 1.8 * b.force)
-          spawn('ring', -1, -1, i, .3 + .15 * b.force, .9)
+          jolt = Math.max(jolt, .6 * b.force ** 3)
+          for (const c of b.way) if (Array.isArray(c) && !c[3]) knock(c[0], (b.force > .7 ? 1.8 : .5) * b.force * (rand() < .5 ? -1 : 1))
+          if (b.way.slice(1).some(c => Array.isArray(c) || c === 'dj')) spawn('ring', -1, -1, b.hue, .2 + .15 * b.force, .9, i)
         }
       }
-      return { ...now, seed: b.seed * 8 + Math.max(0, now.stroke), force: b.force }
+      return { ...now, seed: b.seed * 8 + Math.max(0, now.stroke), force: b.force, way: b.way, hue: b.hue }
     })
     return {
-      ...t, setup, side, tense, take, age, light: Math.max(...burns.map(b => b.lamp)), gate, letters, turns, struck, again, landed, born, matter, jolt, burns, leaving, rain: gone < 5 && !t.on,
+      ...t, setup, side, tense, take, age, light: Math.max(...burns.map(b => b.lamp)), gate, letters, struck, again, landed, born, matter, jolt, burns, leaving, rain: gone < 5 && !t.on,
       arcs: arcs.map(a => {
         const k = a.age / Math.max(.01, a.life), fade = Math.max(0, 1 - Math.max(0, k - .55) / .45)
         // A ring runs outwards and is gone; an arc over a gap stands; one that creeps feels its way.
-        return a.kind === 'gap' ? { light: k < 1 ? a.force * fade : 0, front: Math.min(1.05, a.age / .03), tail: 0, of: a.of } : { light: k < 1 ? a.force * fade : 0, front: Math.min(1.05, k * 1.7), tail: Math.max(0, 1.5 * k - .5), of: a.of }
+        return a.kind === 'gap' ? { light: k < 1 ? a.force * fade : 0, front: Math.min(1.05, a.age / .03), tail: 0, hue: a.hue } : { light: k < 1 ? a.force * fade : 0, front: Math.min(1.05, k * 1.7), tail: Math.max(0, 1.5 * k - .5), hue: a.hue }
       }),
       pair: Math.floor(t.phrase / 2) % 2, // the two colours hold for two phrases
       stiff: Math.min(1.2, Math.max(0, .12 + stiff + (t.on ? .25 : .75 * load + (tense ? .3 * smooth(strain / 4) : 0)))), load,

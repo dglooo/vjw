@@ -3,8 +3,8 @@
 import { bindFramebufferInfo, setUniforms } from 'twgl.js'
 import { program, renderTarget } from '../gl/engine'
 import currentGlsl from '../three/volt/current.glsl?raw'
-import { GREAT, SLOTS, SMALL, STRIDE, MOST } from '../three/volt/tree'
-import { HITS, TREES, type Storm } from './teslaStorm'
+import { GREAT, MOST, SLOTS, SMALL, STRIDE, STRIKES } from '../three/volt/tree'
+import { HITS, type Storm } from './teslaStorm'
 
 const flat = `#version 300 es
 precision highp float;
@@ -21,7 +21,7 @@ out vec2 vLocal;
 flat out vec3 vRod, vBright; // length, core, halo · core, halo, how white it may be
 flat out float vHue;
 void main() {
-  int id = gl_InstanceID, slot = id < ${2 * GREAT} ? id/${GREAT} : 2+(id-${2 * GREAT})/${SMALL};
+  int id = gl_InstanceID, slot = id < ${STRIKES * GREAT} ? id/${GREAT} : ${STRIKES}+(id-${STRIKES * GREAT})/${SMALL};
   vec4 arc = uArc[slot], run = uRun[slot];
   vec2 now = burns(arc,run,aFork,slot), off = mix(uPull[slot].xy,uPull[slot].zw,clamp(aFork.x,0.,1.));
   float q = .5*(aFrom.w+aTo.w)*arc.w, own = now.x, there = now.y*step(.0005,aFrom.w), px = .5*uRes.y;
@@ -100,21 +100,18 @@ void main() {
 export const stormPrograms = () => ({ bolt: program(boltVS, boltFS), spark: program(sparkVS, sparkFS) })
 
 /** Every caller saves and restores the GL state around `render`. */
-export function teslaField(gl: WebGL2RenderingContext, trees: Storm['trees'], tile: boolean) {
-  const { bolt, spark } = stormPrograms(), size = MOST * STRIDE * 4
+export function teslaField(gl: WebGL2RenderingContext, data: Storm['data'], tile: boolean) {
+  const { bolt, spark } = stormPrograms()
   const field = renderTarget(true, false, { min: gl.LINEAR_MIPMAP_LINEAR, wrap: gl.CLAMP_TO_EDGE })
-  const none = gl.createVertexArray(), sets = trees.map(t => {
-    const vao = gl.createVertexArray(), buffer = gl.createBuffer()
-    gl.bindVertexArray(vao)
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, size, gl.DYNAMIC_DRAW)
-    for (let i = 0; i < 3; i++) {
-      gl.enableVertexAttribArray(i)
-      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16)
-      gl.vertexAttribDivisor(i, 1)
-    }
-    return { vao, buffer, data: t.data }
-  })
+  const none = gl.createVertexArray(), vao = gl.createVertexArray(), buffer = gl.createBuffer()
+  gl.bindVertexArray(vao)
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+  gl.bufferData(gl.ARRAY_BUFFER, MOST * STRIDE * 4, gl.DYNAMIC_DRAW)
+  for (let i = 0; i < 3; i++) {
+    gl.enableVertexAttribArray(i)
+    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16)
+    gl.vertexAttribDivisor(i, 1)
+  }
   return {
     /** Leaves its own target bound, and unit 0. */
     render(w: number, h: number, s: Storm) {
@@ -125,22 +122,15 @@ export function teslaField(gl: WebGL2RenderingContext, trees: Storm['trees'], ti
       gl.enable(gl.BLEND)
       gl.blendEquation(gl.MAX)
       gl.useProgram(bolt.program)
-      for (const [tree, start, count] of s.wrote) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, sets[tree].buffer)
-        gl.bufferSubData(gl.ARRAY_BUFFER, start * STRIDE * 4, sets[tree].data, start * STRIDE, count * STRIDE)
-      }
-      const part = (a: Float32Array, i: number) => a.subarray(4 * SLOTS * i, 4 * SLOTS * (i + 1))
-      for (let i = 0; i < TREES; i++) {
-        const uArc = part(s.arc, i)
-        if (!uArc.some((x, k) => k % 4 === 0 && x > 0)) continue
-        gl.bindVertexArray(sets[i].vao)
-        setUniforms(bolt, { uRes: [w, h], uArc, uRun: part(s.run, i), uPull: part(s.pull, i) })
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, MOST)
-      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+      for (const [start, count] of s.wrote) gl.bufferSubData(gl.ARRAY_BUFFER, start * STRIDE * 4, data, start * STRIDE, count * STRIDE)
+      gl.bindVertexArray(vao)
+      setUniforms(bolt, { uRes: [w, h], uArc: s.arc, uRun: s.run, uPull: s.pull })
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, MOST)
       gl.bindVertexArray(none)
       gl.useProgram(spark.program)
       setUniforms(spark, { uRes: [w, h], uHit: s.hit, uOut: s.out })
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, tile ? 300 : 2400)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, tile ? 480 : 4800)
       gl.disable(gl.BLEND)
       gl.bindTexture(gl.TEXTURE_2D, field.attachments[0])
       gl.generateMipmap(gl.TEXTURE_2D)
@@ -148,7 +138,8 @@ export function teslaField(gl: WebGL2RenderingContext, trees: Storm['trees'], ti
     },
     dispose() {
       gl.deleteVertexArray(none)
-      for (const s of sets) { gl.deleteVertexArray(s.vao); gl.deleteBuffer(s.buffer) }
+      gl.deleteVertexArray(vao)
+      gl.deleteBuffer(buffer)
       gl.deleteTexture(field.attachments[0])
       gl.deleteFramebuffer(field.framebuffer)
     },

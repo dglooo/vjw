@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { ManualDrop } from '../../frame'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { score } from './score'
-import { landing, route, SHOTS } from './shots'
+import { SHOTS } from './shots'
 import { LEADER } from './strike'
 
 const BPM = 120
@@ -35,41 +35,45 @@ test('at rest nothing strikes: a kick throws a letter, hats let small arcs creep
   expect(new Set(all.flatMap(t => t.born.map(b => b.kind)))).toEqual(new Set(['ring', 'creep', 'gap']))
 })
 
-test('D sends both leaders on the next frame, and they strike one behind the other; every phrase has another picture', () => {
+test('D sends the storm on the next frame, a dozen strikes in half a second; every phrase has another picture', () => {
   let asked = 0
   const { frame, run } = film({ admit: () => !!++asked })
   run(3)
   frame({}, 'start')
-  const first = frame(), then = run(.25), landed = [0, 1].map(i => then.findIndex(t => t.landed[i]))
-  expect([first.on, first.burst, first.struck, first.landed]).toEqual([true, true, [true, true], [false, false]])
-  expect(landed[0]).toBe(Math.round(LEADER * 60) - 1)
-  expect(landed[1]).toBeGreaterThan(landed[0])
-  expect(landed[1]).toBeLessThan(10)
-  expect(then[landed[0]].light).toBeCloseTo(SHOTS.whole.peak)
+  const first = frame(), then = run(.4), landed = then.findIndex(t => t.landed.some(Boolean))
+  expect([first.on, first.burst, first.struck.some(Boolean), first.landed.some(Boolean)]).toEqual([true, true, true, false])
+  expect(landed).toBe(Math.ceil(LEADER * 60) - 1)
+  expect(then[landed].light).toBeGreaterThan(.8 * SHOTS.whole.peak)
   expect(asked).toBe(0) // the drop input has paid
-  const all = [...then, ...run(22)]
-  expect(all.flatMap(t => t.cut ? [t.setup] : []).slice(0, 5)).toEqual(['close', 'along', 'sheet', 'under', 'whole'])
+  const all = [first, ...then, ...run(22)], sent = (n: number) => all.slice(0, n).flatMap(t => t.struck.filter(Boolean)).length
+  expect(sent(30)).toBeGreaterThanOrEqual(12)
+  expect(all.flatMap(t => t.cut ? [t.setup] : []).slice(1, 6)).toEqual(['close', 'along', 'sheet', 'under', 'whole'])
   expect(Math.max(...all.map(t => t.gate))).toBeGreaterThan(1.05) // the gate swings past, and stands open
+  const hit = all.flatMap(t => t.burns.flatMap((b, i) => t.landed[i] ? b.way.slice(1) : []))
+  expect(new Set(hit.flatMap(c => typeof c === 'object' && !('out' in c) ? [c[0]] : [])).size).toBe(13) // every letter of both words, and he
+  expect(hit).toContain('dj')
 })
 
-test('in the hold every drum is a strike of its own, now from one side, now from the other, and the dark comes back between them', () => {
+test('in the hold a kick is a volley from both sides; it burns nearly always, but no strike longer than a moment, and the next one is somewhere else', () => {
   let asked = 0
   const { frame, run } = film({ admit: () => !!++asked })
   run(3)
   frame({}, 'start')
-  run(.5)
-  const all = run(3.4), sent = all.flatMap((t, i) => t.cut ? [] : t.struck.flatMap((x, b) => x ? [[i, b]] : [])), dark = all.filter(t => burn(t) < .02).length / all.length
-  expect(sent.length).toBeGreaterThan(1)
-  expect(sent.map(([, b]) => b)).toEqual(sent.map((_, i) => (sent[0][1] + i) % 2))
-  for (const [i, b] of sent) if (i + 4 < all.length) {
-    const hit = all.slice(i, i + 5).find(t => t.landed[b])!
-    expect(hit.born).toContainEqual(expect.objectContaining({ kind: 'ring', letter: -1, of: b }))
+  run(2)
+  const all = run(6, { hats: true }), sent = all.flatMap((t, i) => t.cut ? [] : t.struck.flatMap((x, b) => x ? [{ i, b, way: t.burns[b].way }] : []))
+  expect(sent.length / 6).toBeGreaterThan(9)
+  expect(all.filter(t => burn(t) > .1).length / all.length).toBeGreaterThan(.7)
+  for (const { i, b } of sent) if (i + 18 < all.length && !all.slice(i, i + 18).some(t => t.cut)) {
+    expect(all.slice(i, i + 9).some(t => t.landed[b])).toBe(true)
+    expect(all[i + 17].burns[b].channel * (1 - all[i + 17].burns[b].torn)).toBeLessThan(.2)
   }
-  expect(dark).toBeGreaterThan(.35)
+  const first = sent.flatMap(({ way }) => { const c = way.find(q => Array.isArray(q)); return c ? [(c as readonly number[])[0]] : [] })
+  expect(new Set(first).size).toBeGreaterThan(9) // both words
+  expect(first.filter((x, i) => i && x === first[i - 1]).length / first.length).toBeLessThan(.12)
   expect(all.some(t => t.again.some(Boolean))).toBe(true)
   expect(asked).toBeGreaterThan(2)
-  expect(asked).toBeLessThan(8) // never more than twice a second
-  // However the channel flickers, the light in the room rises only when a strike lands.
+  expect(asked).toBeLessThan(11) // never more than three times in two seconds
+  // However the channels flicker, the light in the room rises only when a strike lands.
   all.forEach((t, i) => { if (i && t.light > all[i - 1].light + 1e-6) expect(t.landed.some(Boolean)).toBe(true) })
 })
 
@@ -91,17 +95,14 @@ test('a snare stops the matter; only the lens goes on', () => {
 })
 
 test('in a build thin strikes hit the letters on both sides of him, sooner every time, and spare him', () => {
-  const { run } = film({ admit: () => { throw Error('no light to ask for') } }), all = run(8, { build: .8 }).filter(t => t.tense), sent = all.flatMap((t, i) => t.struck.some(Boolean) ? [i] : []), gaps = sent.slice(1).map((n, i) => n - sent[i])
+  const { run } = film({ admit: () => { throw Error('no light to ask for') } }), all = run(8, { build: .8 }).filter(t => t.tense), count = (a: number, b: number) => all.slice(a, b).flatMap(t => t.struck.filter(Boolean)).length
   expect(all.length).toBeGreaterThan(240)
-  expect(sent.length).toBeGreaterThan(5)
-  expect(gaps.at(-1)!).toBeLessThan(gaps[0])
-  for (const n of sent) if (n + 4 < all.length) expect(all.slice(n, n + 5).some(t => t.landed.some(Boolean))).toBe(true) // none ends in the air
-  for (const i of [0, 1] as const) {
-    const ways = [0, 1, 2, 3].map(turn => route('last', 1, i, turn))
-    expect(ways.flat()).not.toContain('dj')
-    for (const w of ways) expect(i ? [5, 6] : [1, 2]).toContain(landing(w))
-  }
-  expect(Math.max(...all.map(t => t.light))).toBeLessThan(.11)
+  expect(count(0, 60)).toBeGreaterThan(3)
+  expect(count(all.length - 60, all.length)).toBeGreaterThan(1.5 * count(0, 60))
+  const ways = all.flatMap(t => t.burns.flatMap((b, i) => t.struck[i] ? [b.way] : [])), letters = new Set(ways.flatMap(w => w.flatMap(c => typeof c === 'object' && !('out' in c) ? [c[0]] : [])))
+  expect(ways.flat()).not.toContain('dj')
+  expect([...letters].sort((a, b) => a - b)).toEqual(SHOTS.last.aim)
+  expect(Math.max(...all.map(t => t.light))).toBeLessThan(.13)
   expect(Math.max(...all.map(t => t.gate))).toBeLessThan(.1)
   expect(Math.max(...all.map(t => t.stiff))).toBeGreaterThan(.9)
 })

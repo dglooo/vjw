@@ -41,12 +41,13 @@ void main() {
         float d = uSmoke*(.035+veil(p))*exp(-.35*max(0.,p.y-1.))*step_;
         vec3 l = vec3(0.);
         for (int j=0; j<8; j+=2) {
-            float power = uLamp[2*j].w+uLamp[2*j+2].w;
-            if (power < .004) continue;
+            if (uLamp[2*j].w+uLamp[2*j+2].w < .004) continue;
+            // Two lamps, one shadow: that of the stronger one.
             vec3 q = nearest(p,j), r = nearest(p,j+1);
-            if (dot(r-p,r-p) < dot(q-p,q-p)) q = r;
-            float d2 = dot(q-p,q-p);
-            l += dull(uHue[j],GREY)*power*.085/(d2+.12)*exp(-.9*sqrt(d2))*lit(p,q,.03);
+            float a = dot(q-p,q-p), b = dot(r-p,r-p);
+            a = uLamp[2*j].w/(a+.12)*exp(-.9*sqrt(a));
+            b = uLamp[2*j+2].w/(b+.12)*exp(-.9*sqrt(b));
+            l += .085*(dull(uHue[j],GREY)*a+dull(uHue[j+1],GREY)*b)*lit(p,a > b ? q : r,.03);
         }
         // The cold strip behind the word: slow shafts between the letters.
         l += uVeil*STRIP*.15*lit(p,p+k*3.,.05)*exp(-.5*max(0.,-p.z-1.5))*mix(1.,.4,smoothstep(.2,1.2,p.z))*(.35+.65*smoothstep(-.2,.9,dot(rd,k)));

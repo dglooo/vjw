@@ -3,7 +3,7 @@ precision highp float;
 precision highp int;
 uniform sampler2D uDeep; // .a = how far the room is there
 uniform vec4 uArc[SLOTS], uRun[SLOTS]; // the channel, where the leader is, tail, girth · its branches, the older strokes beside it, how torn it is, which colour
-uniform vec3 uPull[4], uTint[2]; // how far both ends of a strike have moved since it hit
+uniform vec3 uTint[2];
 in vec3 position;
 in vec4 aFrom, aTo, aFork; // place and power; leader time, what it is, how far along its branch, a die
 out vec2 vLocal;
@@ -11,10 +11,9 @@ flat out vec4 vChannel; // length, core, halo, how much of the core is blur, in 
 flat out vec3 vBright; // core, halo, how white it may be
 flat out vec3 vTint;
 void main() {
-    int id = gl_InstanceID, slot = id < 2*GREAT ? id/GREAT : 2+(id-2*GREAT)/SMALL;
+    int id = gl_InstanceID, slot = id < STRIKES*GREAT ? id/GREAT : STRIKES+(id-STRIKES*GREAT)/SMALL;
     vec4 arc = uArc[slot], run = uRun[slot];
-    vec3 pull = slot < 2 ? mix(uPull[2*slot],uPull[2*slot+1],clamp(aFork.x,0.,1.)) : vec3(0.);
-    vec3 va = seen((aFrom.xyz+pull)*vec3(1.,uFlip,1.)), vb = seen((aTo.xyz+pull)*vec3(1.,uFlip,1.));
+    vec3 va = seen(aFrom.xyz*vec3(1.,uFlip,1.)), vb = seen(aTo.xyz*vec3(1.,uFlip,1.));
     vec2 now = burns(arc,run,aFork,slot);
     float q = .5*(aFrom.w+aTo.w)*arc.w, z = .03, own = now.x, there = now.y*step(.0005,aFrom.w);
     if (va.z<z && vb.z>z) va = mix(va,vb,(z-va.z)/(vb.z-va.z));

@@ -39,6 +39,7 @@ export function away(g: Pick<Glyph, 'rings'>, x: number, y: number) {
   })
   return inside ? -best : best
 }
+export const TALL = ROWS.map(word => poster[word][0]) // how high both words are printed
 export const GLYPHS: readonly Glyph[] = ROWS.flatMap((word, row) => {
   const [tall, paths] = poster[word]
   return paths.map(path => {
@@ -94,12 +95,16 @@ export function walk(letter: number, x: number, y: number, n: number): P2[] {
   const { rim } = GLYPHS[letter], from = rim.reduce((a, b, i) => Math.hypot(b.at[0] - x, b.at[1] - y) < Math.hypot(rim[a].at[0] - x, rim[a].at[1] - y) ? i : a, 0), ring = rim.filter(p => p.ring === rim[from].ring), at = ring.indexOf(rim[from])
   return Array.from({ length: Math.min(Math.abs(n), ring.length - 2) }, (_, i) => { const { at: p, out } = ring[(at + Math.sign(n) * i + ring.length) % ring.length]; return [p[0] + 1.5 * out[0], p[1] + 1.5 * out[1]] as const })
 }
+const found = new Map<string, readonly [P2, P2]>()
 /** Where a letter comes nearest to its neighbour, at about this height. */
 export function bridge(i: number, j: number, height: number): readonly [P2, P2] {
+  const level = Math.round(height / 10) * 10, key = `${i} ${j} ${level}`, known = found.get(key) // some thousand pairs of points: looked at once
+  if (known) return known
   let best = Infinity, pair: readonly [P2, P2] = [GLYPHS[i].rim[0].at, GLYPHS[j].rim[0].at]
   for (const a of GLYPHS[i].rim) for (const b of GLYPHS[j].rim) {
-    const d = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) + .35 * Math.abs((a.at[1] + b.at[1]) / 2 - height)
+    const d = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) + .35 * Math.abs((a.at[1] + b.at[1]) / 2 - level)
     if (d < best) [best, pair] = [d, [a.at, b.at]]
   }
+  found.set(key, pair)
   return pair
 }

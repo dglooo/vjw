@@ -19,9 +19,9 @@ import { fit, RENDER_LIST, three } from '../host'
 import quadVert from '../rustle/quad.vert?raw'
 import { bridge, DEEP, field, FIELD, GLYPHS, rows, SIZE, spot, stand, walk, type P2, type P3 } from './letters'
 import type { Take } from './score'
-import { framed, mirrored, route, SHOTS, type Contact } from './shots'
+import { framed, mirrored, SHOTS, type Contact } from './shots'
 import { silhouette, type Bits } from './silhouette'
-import { add, bolts, far, GREAT, MOST, SLOTS, SMALL, STRIDE } from './tree'
+import { add, bolts, far, GREAT, MOST, SLOTS, SMALL, STRIDE, STRIKES } from './tree'
 import placeGlsl from './place.glsl?raw'
 import lightGlsl from './light.glsl?raw'
 import letterVert from './letter.vert?raw'
@@ -45,7 +45,7 @@ import grainVert from './grain.vert?raw'
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 8 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
 const VIEW = eyeGlsl + placeGlsl, LIT = VIEW + lightGlsl
 const chunk = (src: string, part: string) => src.replace(/precision highp float;\n(precision highp int;\n)?/, m => m + part)
-const HITS = 5, SCARS = 8, PROBE = 64, MAP = [448, 256] as const
+const HITS = 16, SCARS = 16, PROBE = 64, MAP = [448, 256] as const
 // The core is always white. Two colours at a time: electric blue for the person, amber or hot magenta for the letters.
 const PAIRS = [[[.24, .43, 1], [1, .42, .07]], [[.3, .34, 1], [1, .08, .33]]] as const
 // The colours of DJ Тесла: deep electric blue for the person, cyan for the letters, whatever the phrase.
@@ -96,7 +96,7 @@ function dust(n: number) {
 export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = false) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE), own = (o: object) => R.properties.get(o)
   const camera = new OrthographicCamera(), quad = new PlaneGeometry(2, 2)
-  const SPARKS = tile ? 500 : 5000, GRAINS = tile ? 1200 : 26000, TILE = tile ? 256 : 1024
+  const SPARKS = tile ? 800 : 7200, GRAINS = tile ? 1200 : 26000, TILE = tile ? 256 : 1024
   const map = (w: number, h: number, more: object = {}) => new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false, ...more }), mips = { generateMipmaps: true, minFilter: LinearMipmapLinearFilter }
   const metal = map(TILE, TILE, { ...mips, count: 2, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 4 })
   const seen = map(...MAP, mips), relief = map(...MAP), probe = new WebGLRenderTarget(PROBE, 1, { depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter })
@@ -116,10 +116,10 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
     uImage: val(album[0].texture), uMask: val(mask), uWas: val(noise), uNow: val(seen.texture), uRelief: val(relief.texture), uProbe: val(probe.texture), uLive: val(0), uKeep: val(0), uPose: val(POSE), uWide: val(16 / 9), uUnit: val(1), uHere: val(1), uHeld: val(0), uCard: val([1, 1, 0, 0]), uStand: val([0, 0, 0, 0]), uFill: val(1),
     uRes: val([16, 16] as readonly number[]), uHalf: val([8, 8]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([4, 0]), uLimit: val(8), uFlip: val(1),
     uRow: vecs(12), uSway: vecs(52), uLamp: vecs(64), uHue: vecs(24), uKey: val([0, 1, 0, 1]), uScar: vecs(4 * SCARS), uWet: val(1), uBass: val(0),
-    uArc: vecs(4 * SLOTS), uRun: vecs(4 * SLOTS), uPull: vecs(12), uTint: vecs(6), uClock: val(0), uHit: vecs(4 * HITS), uOut: vecs(4 * HITS),
+    uArc: vecs(4 * SLOTS), uRun: vecs(4 * SLOTS), uTint: vecs(6), uClock: val(0), uHit: vecs(4 * HITS), uOut: vecs(4 * HITS),
     uGlow: val([0, 0]), uSmoke: val(1), uVeil: val(1), uAir: val(0), uDither: val(0), uSheet: val(0), uBreath: val(0), uStiff: val(0), uDrift: val(0), uTremble: val(0),
   }
-  const defines = { SLOTS, GREAT, SMALL, HITS, ...(blue ? { BLUE: 1 } : {}) }, flat = { depthTest: false, depthWrite: false }
+  const defines = { SLOTS, STRIKES, GREAT, SMALL, HITS, SCARS, ...(blue ? { BLUE: 1 } : {}) }, flat = { depthTest: false, depthWrite: false }
   const make = (vertexShader: string, fragmentShader: string, more: object = {}, extra: object = {}) => new RawShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, uniforms: { ...u, ...extra }, defines: { ...defines, ...('ROOM' in more ? { ROOM: 1 } : {}) }, vertexShader, fragmentShader, ...Object.fromEntries(Object.entries(more).filter(([k]) => k !== 'ROOM')) })
   const over = { transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendEquation: AddEquation, blendEquationAlpha: AddEquation, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } // what is far away stays in alpha
   const light = { ...over, ...flat }, hot = { ...light, blendDst: OneFactor, blendEquation: MaxEquation }
@@ -207,10 +207,11 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
   }
 
   const x = new Vector3(), y = new Vector3(), z = new Vector3()
-  let ready = false, sign = 0, shown = 1, grown = 1.7, top = .56, cut = .4, hits = 0, scars = 0
+  let ready = false, sign = 0, shown = 1, grown = 1.7, top = .56, cut = .4, scars = 0
+  const hits = [0, 0]
   const spots: { at: P3; out: P3; born: number; much: number }[] = Array.from({ length: HITS }, () => ({ at: [0, -9, 0], out: [0, 1, 0], born: -99, much: 0 })), burns = Array.from({ length: SCARS }, () => ({ at: [0, 99, 0] as P3, born: -99 }))
-  interface Way { shot: string; from: P3; to: P3; spine: P3[]; pull: [P3, P3] }
-  const ways: (Way | null)[] = [null, null], small: (readonly [P3, P3] | null)[] = Array.from({ length: SLOTS - 2 }, () => null)
+  interface End { at: P3; out: P3; letter: number; x: number; y: number } // letter: -1 the person, -2 the floor, -3 the air
+  const ways: { ends: End[]; spine: P3[] }[] = [], small: (readonly [P3, P3] | null)[] = Array.from({ length: SLOTS - STRIKES }, () => null)
 
   return {
     warm() { guard('upload', () => { look(NOBODY, null); draw(16, 16) }) },
@@ -245,43 +246,45 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
         const way = (e: typeof edge[0]) => far(e.at, from) + 1.2 * (CROWN - e.at[1]) // rather a shoulder than a hand
         return free.length ? free.reduce((a, b) => way(a) <= way(b) ? a : b) : null
       }
-      const free = (at: P3, out: P3 = [0, 0, 1]) => ({ at, out, letter: -2, x: 0, y: 0 })
+      const free = (at: P3, letter: number): End => ({ at, out: [0, 1, 0], letter, x: 0, y: 0 })
       // The lens as the shot begins, for the places outside its picture.
       const half = tan(tall(s.fov, aspect) * PI / 360), away = far(s.eye, s.at), piece = (tile ? .04 : .0125) * 2 * half * away
       z.set(...s.at).sub(y.set(...s.eye)).normalize()
       x.crossVectors(z, y.set(0, 1, 0)).normalize()
       y.crossVectors(x, z)
-      const beyond = ([a, b]: P2, near_ = .3) => [0, 1, 2].map(i => s.eye[i] + (away - near_) * (z.getComponent(i) + a * half * aspect * x.getComponent(i) + b * half * y.getComponent(i))) as unknown as P3
-      const contact = (q: Contact, from: P3): { at: P3; out: P3; letter: number; x: number; y: number } => {
-        if (q === 'floor') return free([1.08 * from[0], .01, from[2] + .3], [0, 1, 0])
-        if (q !== 'dj' && 'out' in q) return free(beyond(q.out, q.near))
+      const beyond = ([a, b]: P2, near_: number) => [0, 1, 2].map(i => s.eye[i] + (away - near_) * (z.getComponent(i) + a * half * aspect * x.getComponent(i) + b * half * y.getComponent(i))) as unknown as P3
+      const contact = (q: Contact, from: P3): End => {
+        if (q === 'behind') return free([.3 * from[0] / (1 + abs(from[0])), CROWN - .16 * grown, -.45], -3)
+        if (q === 'floor') return free([1.08 * from[0], .01, from[2] + .3], -2)
+        if (q !== 'dj' && 'out' in q) return free(beyond(q.out, q.near * away / far(SHOTS.whole.eye, SHOTS.whole.at)), -3)
         if (q === 'dj') {
           const near_ = touch(from)
           if (near_) return { ...near_, letter: -1, x: 0, y: near_.row }
           q = [from[0] < 0 ? 4 : 3, from[0] < 0 ? 0 : 1, .7] // nobody there: over the gap, into the other wing
         }
-        const { at: p, out } = spot(...q), a = stand(q[0], p[0], p[1], DEEP / 2, wall, sway), b = stand(q[0], p[0] + out[0], p[1] + out[1], DEEP / 2, wall, sway)
-        return { at: a, out: [(b[0] - a[0]) / SIZE, (b[1] - a[1]) / SIZE, .5], letter: q[0], x: p[0], y: p[1] }
+        const { at: p, out } = spot(q[0], q[1], q[2]), off = (q[3] ?? 0) / SIZE, a = stand(q[0], p[0] + off * out[0], p[1] + off * out[1], DEEP / 2, wall, sway), b = stand(q[0], p[0] + (off + 1) * out[0], p[1] + (off + 1) * out[1], DEEP / 2, wall, sway)
+        return { at: a, out: [(b[0] - a[0]) / SIZE, (b[1] - a[1]) / SIZE, .5], letter: off ? -3 : q[0], x: p[0], y: p[1] }
       }
-      const throwOff = (at: P3, out: P3, much: number) => { spots[hits++ % HITS] = { at, out, born: t.matter, much: much * +v.spray } }
-      const burnt = (q: ReturnType<typeof contact>) => { if (q.letter >= 0) burns[scars++ % SCARS] = { at: [q.x * SIZE, q.y * SIZE - 9 * GLYPHS[q.letter].row, DEEP / 2], born: t.matter } }
+      // The drops of the big strikes have places of their own: no small arc takes them out of the air.
+      const throwOff = (at: P3, out: P3, much: number, big = false) => { spots[big ? hits[0]++ % (HITS / 2) : HITS / 2 + hits[1]++ % (HITS / 2)] = { at, out, born: t.matter, much: much * +v.spray } }
+      const burnt = (q: End) => { if (q.letter >= 0) burns[scars++ % SCARS] = { at: [q.x * SIZE, q.y * SIZE - 9 * GLYPHS[q.letter].row, DEEP / 2], born: t.matter } }
       const upload = ([start, count]: readonly [number, number]) => { stream.addUpdateRange(start * STRIDE, count * STRIDE); stream.needsUpdate = true }
       stream.clearUpdateRanges()
 
-      // The strikes. Every stroke takes the same way again, a little different; if what it stood on is gone, it finds another one.
-      const view = t.setup + t.side, ends = ([0, 1] as const).map(i => { let from: P3 = [0, 1.4, 0]; return route(other ? 'whole' : t.setup, other ? -t.side : t.side, i, t.turns[i]).map(q => { const e = contact(q, from); from = e.at; return e }) })
-      for (const i of [0, 1] as const) {
-        const e = ends[i], end = e.at(-1)!, old = ways[i], b = t.burns[i]
-        if (t.struck[i] || t.again[i]) {
-          const same = !t.struck[i] && old?.shot === view && far(end.at, old.to) < .3, force = tile ? .3 : b.force, way = same ? tree.again(i, b.seed, force) : tree.strike(i, b.seed, e.map(q => q.at), piece, force)
+      // The strikes. Every stroke takes the same way again, a little different, and goes along with what it stands on.
+      t.burns.forEach((b, i) => {
+        if (!t.struck[i] && !t.landed[i] && !t.again[i]) return
+        let from: P3 = [0, 1.4, 0]
+        const ends = b.way.map(q => { const e = contact(q, from); from = e.at; return e }), route = ends.map(q => q.at), force = tile ? .3 : b.force
+        const off = t.struck[i] || !ways[i] ? 9 : max(...route.map((p, k) => far(p, ways[i].ends[k].at)))
+        if (t.again[i] || off > .03) {
+          // On the picture its pieces are equally long, near the lens and far away.
+          const way = off < .4 ? tree.again(i, b.seed, route, force) : tree.strike(i, b.seed, route, piece * route.reduce((d, p) => d + far(p, s.eye), 0) / route.length / away, force)
           upload(way.wrote)
-          ways[i] = { ...(same ? old : { shot: view, from: e[0].at, to: end.at, pull: [[0, 0, 0], [0, 0, 0]] }), spine: way.spine }
+          ways[i] = { ends, spine: way.spine }
         }
-        const way = ways[i]
-        if (!way) continue
-        for (const [j, now, then] of [[0, e[0].at, way.from], [1, end.at, way.to]] as const) if (way.shot === view && far(now, then) < .3) way.pull[j] = add(now, then, -1)
-        if (t.landed[i]) for (const q of e.slice(1)) { throwOff(q.at, q.out, (q === e[1] ? .6 : .25) * b.force); burnt(q) }
-      }
+        if (t.landed[i]) for (const q of ends.slice(1)) if (q.letter > -3) { throwOff(q.at, q.out, b.force > .7 ? 1 : .35, b.force > .7); burnt(q) }
+      })
       // The small arcs, on the metal and on the outline.
       for (const b of t.born) {
         const face = DEEP / 2 + .008, on = (i: number, pts: readonly P2[]) => pts.map(p => stand(i, p[0], p[1], face, wall, sway))
@@ -289,11 +292,13 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
         if (b.kind === 'gap') {
           const [p, q] = bridge(b.letter, b.other, 60 + b.seed % 140), a = stand(b.letter, p[0], p[1], face, wall, sway), o = stand(b.other, q[0], q[1], face, wall, sway)
           upload(tree.arc(b.slot, b.seed + 10007 * b.turn, a, o, .5))
-          small[b.slot - 2] = [a, o]
+          small[b.slot - STRIKES] = [a, o]
           if (!b.turn) throwOff(a, [o[0] - a[0], .1, .12], .15)
           continue
         }
-        const target = b.letter < 0 ? ends[b.of][1] : null, i = target ? target.letter : b.letter
+        const target = b.letter < 0 ? ways[b.of]?.ends.slice(1).find(q => q.letter > -2) : null
+        if (b.letter < 0 && !target) continue // its strike has gone, and another one burns in that place
+        const i = target ? target.letter : b.letter
         if (target && i < 0) {
           // Over the outline of the person and across the chest, away from where it struck; not over the face.
           const here_ = edge.find(e => e.row === target.y && far(e.at, target.at) < .02), side = edge.filter(e => e.left === here_?.left), other = new Map(edge.filter(e => e.left !== here_?.left).map(e => [e.row, e.at])), from = side.indexOf(here_!)
@@ -311,7 +316,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
         }
         if (lines.some(l => l.length > 1)) upload(tree.creep(b.slot, b.seed + 10007 * b.turn, lines, b.kind === 'ring' ? .55 : .3))
         const l = lines.find(q => q.length > 1)
-        small[b.slot - 2] = l ? [l[0], l.at(-1)!] : null
+        small[b.slot - STRIKES] = l ? [l[0], l.at(-1)!] : null
       }
 
       // The lens.
@@ -342,27 +347,18 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
       // The current, and the light it gives. A small arc is a small lamp, as long as no strike burns.
       const L = u.uLamp.value, C = u.uHue.value, mixed = tint.map(q => q.map(e => near(e, 1, .16)))
       L.fill(0)
-      t.burns.forEach((b, i) => {
-        const way = ways[i]
-        u.uArc.value.set([b.channel, b.front, 0, .75 + .4 * b.force], 4 * i)
-        u.uRun.value.set([b.branches, b.older, b.torn, i], 4 * i)
-        if (!way) return
-        way.pull.forEach((q, j) => u.uPull.value.set(q, 3 * (2 * i + j)))
-        // The lamps stand a hand's breadth before the channel: where it touches the steel, the steel does not burn out.
-        const at = (k: number) => add(add(add(way.spine[8 * k], way.pull[0], 1 - k), way.pull[1], k), unitTo(way.spine[8 * k], s.eye), .1)
-        if (b.lamp > .004) for (let j = 0; j < 4; j++) {
-          L.set([...at(j / 4), b.lamp * LAMP, ...at((j + 1) / 4), 0], 8 * (4 * i + j))
-          C.set(mixed[i], 3 * (4 * i + j))
-        }
+      let lamps = 0
+      const lamp = (a: P3, b: P3, power: number, hue: 0 | 1) => { L.set([...a, power * LAMP, ...b, 0], 8 * lamps); C.set(mixed[hue], 3 * lamps++) }
+      t.burns.forEach((b, i) => { u.uArc.value.set([b.channel, b.front, 0, .5 + 1.1 * b.force ** 1.5], 4 * i); u.uRun.value.set([b.branches, b.older, b.torn, b.hue], 4 * i) })
+      t.arcs.forEach((a, i) => { u.uArc.value.set([1.7 * a.light, a.front, a.tail, 1.35], 4 * (i + STRIKES)); u.uRun.value.set([1.7 * a.light, 0, 0, a.hue], 4 * (i + STRIKES)) })
+      // Eight lamps for all of it: three stretches of the strongest strike, two of the next one, one for each of the others, and what is left for the small arcs.
+      const order = <T>(all: readonly T[], much: (q: T) => number) => all.map((q, i) => ({ q, i })).filter(({ q }) => much(q) > .004).sort((a, b) => much(b.q) - much(a.q))
+      order(t.burns, b => b.lamp).filter(({ i }) => ways[i]).forEach(({ q, i }, n) => {
+        // They stand a hand's breadth before the channel: where it touches the steel, the steel does not burn out.
+        const parts = [3, 2][n] ?? 1, at = (k: number) => { const p = ways[i].spine[round(8 * k)]; return add(p, unitTo(p, s.eye), .1) }
+        for (let j = 0; j < parts && lamps < 8; j++) lamp(at(j / parts), at((j + 1) / parts), q.lamp * (n ? 1 : 4 / 3), q.hue)
       })
-      t.arcs.forEach((a, i) => {
-        u.uArc.value.set([1.7 * a.light, a.front, a.tail, 1.2], 4 * (i + 2))
-        u.uRun.value.set([1.7 * a.light, 0, 0, a.of], 4 * (i + 2))
-        const l = small[i]
-        if (!l || L[8 * i + 3] > .02) return
-        L.set([...l[0], a.light * LAMP * .13, ...l[1], 0], 8 * i)
-        C.set(mixed[a.of], 3 * i)
-      })
+      for (const { q, i } of order(t.arcs, a => a.light)) if (lamps < 8 && small[i]) lamp(...small[i], .13 * q.light, q.hue)
       u.uTint.value.set([...tint[0], ...tint[1]])
       u.uClock.value = t.matter
       spots.forEach((q, i) => { u.uHit.value.set([...q.at, max(0, t.matter - q.born)], 4 * i); u.uOut.value.set([...q.out, q.much], 4 * i) })
@@ -372,7 +368,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
       sign = near(sign, t.on ? 1 + .12 * t.pressure : (t.tense ? .5 : .66) + .14 * t.pressure, fresh ? 1 : 1 - exp(-dt / .22))
       u.uGlow.value = [sign, t.on ? .5 + .75 * t.light : .3 + .6 * t.load]
       const k_ = x.set(...s.key).normalize()
-      const lift = blue ? t.tense ? 2.4 : 1.45 : t.tense ? 2.3 : t.on ? 2 : 1 // silver wants light, and between two strikes nothing else shows the word
+      const lift = blue ? t.tense ? 2.4 : 1.7 : t.tense ? 2.4 : t.on ? 2.7 : 1 // silver wants light, and between two strikes nothing else shows the word
       u.uKey.value = [k_.x, k_.y, k_.z, s.cold * t.cold * lift]
       u.uFill.value = s.fill * t.fill * lift
       u.uSheet.value = s.sheet * min(1.2, t.light * 1.6)

@@ -2,7 +2,7 @@
 precision highp float;
 precision highp int;
 uniform sampler2D uStuff, uSlope, uNoise;
-uniform vec4 uScar[8]; // on the print (x, y, z in metres, the lower word 9 m down), how hot it still is
+uniform vec4 uScar[SCARS]; // on the print (x, y, z in metres, the lower word 9 m down), how hot it still is
 uniform float uWet, uBass;
 #ifdef BLUE
 uniform float uClock;
@@ -64,7 +64,7 @@ void main() {
     // Where it struck: a burnt hole, hot for a while.
     float fire = 0., burnt = 0.;
     vec3 on = vPrint-vec3(0.,9.*float(word),0.);
-    for (int i=0; i<8; i++) {
+    for (int i=0; i<SCARS; i++) {
         float d = length(on-uScar[i].xyz)+.035*(s.w-.5)+.03*(m.z-.5);
         fire = max(fire,uScar[i].w*(smoothstep(.05,.004,d)+.4*smoothstep(.12,.02,d)*smoothstep(.48,.62,s.z)));
         burnt = max(burnt,step(.001,uScar[i].w)*smoothstep(.1,.02,d));
