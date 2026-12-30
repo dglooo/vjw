@@ -66,9 +66,9 @@ vec2 look(vec3 V) {
     vec2 o = q/r;
     // What the cutter left: hair lines, worn away in most places. Over them scratches from everywhere.
     float line_ = smoothstep(.6,.84,texture(uSide,vec2(r*.5+vLot.w,.3*o.x+vLot.y)).r)*smoothstep(.4,.65,s.z), away = distance(vP,uEyeAt), fine = .2+.8*smoothstep(1.,2.6,away), cut = (line_+1.7*s.y)*fine; // too near a scratch would be a stroke of chalk
-    // No top is quite plane: near the lens the light gathers in one part of it, the rest stays black.
+    // No top is quite plane, and no two are alike: near the lens the light gathers in one part of it, the rest stays black. In a closed floor they lie even.
     float close = 1.-smoothstep(4.,11.,away);
-    vec2 bow = (vLot.xw-.5)*(.12+.22*close)+.42*close*vAt;
+    vec2 bow = (vLot.xw-.5)*(.12+.26*close)+close*vAt*(.1+.45*fract(7.*vLot.y))*smoothstep(.1,.6,abs(vP.y));
     vec3 N0 = normalize(vec3(bow.x,1.,bow.y)), R0 = reflect(-V,N0);
     float grazing = pow(1.-clamp(V.y,0.,1.),4.);
     float sheen = sky(R0,.16+.2*s.z)+.5*sky(reflect(-V,normalize(N0+vec3(o.x,0.,o.y)*.07*(s.w-.2))),.5);
