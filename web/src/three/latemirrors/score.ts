@@ -70,7 +70,7 @@ export function score(tile = false) {
     for (const k of group) speed[k] = 0
     group.forEach(k => { goal[k] = (goal[k] > .01 ? -.35 : 1) * big * force * (.8 + .4 * hash(struck + k)) * (k % 2 ? -1 : 1) })
     group.slice(0, 2).forEach(k => ring(spot.mirrors[k].x, spot.mirrors[k].z + .1, force))
-    if (setup === 'wheel') wheelTo += 2 * Math.PI / 10 * (blows % 4 === 3 ? -2 : 1)
+    if (setup === 'wheel') wheelTo += 2 * Math.PI / 10 * (blows % 4 === 3 ? -1 : 1)
     if (on) {
       const k = setup === 'giant' ? 0 : group[blows % group.length]
       torn[k] = Math.min(1.3, torn[k] + (setup === 'giant' ? .24 : .5) * force)
