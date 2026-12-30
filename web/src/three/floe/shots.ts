@@ -65,7 +65,7 @@ export function shoot(setup: Setup, u: number, orbit: number): Shot {
     case 'deep': return make([-.35 + .7 * u, 1.02, .25 - .3 * u], [-.2 + .7 * u, -.35, -1.15 - .3 * u], 50, { focus: 1.6, blur: .12, roll: .06 }, .16)
     case 'seam': return make([.1, .14, -.9 * u], [0, .3, -8], 40, { focus: 2.2, blur: .11, roll: -.03 }, .03)
     case 'shore': return make([-.45 + .5 * u, .19, .1], [.15, .5, -4.6], 36, { focus: 4.3, blur: .09 }, .1)
-    case 'press': return make([0, mix(.62, .4, u), .1], [0, mix(.35, -.1, u), mix(-8, -2.6, u)], 48, { focus: mix(8, 1.9, u), blur: .07 }, .04)
+    case 'press': return make([0, mix(.62, .4, Math.min(1.4, u)), .1 - .5 * u], [0, mix(.35, -.1, Math.min(1.4, u)), mix(-8, -2.6, Math.min(1, u)) - .5 * u], 48, { focus: mix(8, 1.9, Math.min(1, u)), blur: .07 }, .04)
     case 'heal': return make([0, .42, -.4 * u], [0, .5, -10], 50, { focus: 5 }, .05)
     case 'gap': return make([.1, .13, .3 - 1.2 * u], [-.05, 1.75, -7], 64, { focus: 4.4, blur: .06, roll: .04 }, .06)
     case 'under': return make([.6 - .4 * u, -2.3, -.6], [.2, 0, -2.9], 66, { focus: 3.6, blur: .05, roll: -.12 + .1 * u }, .1)

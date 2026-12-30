@@ -28,7 +28,7 @@ export function heave(blows: Float32Array, swell: readonly [number, number], x: 
 export function score(tile = false) {
   const broken = clock(tile), nets = new Map<Setup, Net>(), blows = new Float32Array(16), spit = new Float32Array(24), spitTo = new Float32Array(24), feet = new Float32Array(24)
   let last = NaN, setup: Setup = 'low', spot: Place = place('low'), seed = 1, take = 0, on = false, after = false, gone = 99, strain = 0, matter = 0, burst = false, frozen = false
-  let sim = 0, kick = 0, hat = 0, tick = 0, shiver = 0, weight = NaN, struck = 0, since = 9, blow = 0, spurt = 0, foot = 0, swell = 0, phase = 0, low = 0, flare = 0, jolt = 0, came = 0, fell = 0
+  let sim = 0, kick = 0, hat = 0, tick = 0, shiver = 0, weight = NaN, struck = 0, since = 9, blow = 0, spurt = 0, foot = 0, swell = 0, phase = 0, low = 0, flare = 0, jolt = 0, came = 0, fell = 0, loose = 9
   let cracks = net()
 
   function lie(shot: Setup) {
@@ -78,7 +78,9 @@ export function score(tile = false) {
     }
     on = t.on
     gone += step
-    const healing = gone < FREEZE && !on, tense = t.tense && !healing && !p.uOpen
+    // A hand is never exactly on the beat: the shot of the build waits one more beat for the drop.
+    loose = t.reset ? 9 : t.tense ? 0 : loose + step
+    const healing = gone < FREEZE && !on, tense = (t.tense || (setup === 'press' && loose < 1.2)) && !healing && !p.uOpen
     if (on || tense || (t.cut && !healing)) after = false
     const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : after ? 'heal' : tense ? 'press' : REST[t.phrase % REST.length]
     if (scene !== setup || (t.cut && !healing && !tense) || t.reset) {
@@ -189,7 +191,8 @@ export function score(tile = false) {
     fire[7] *= breath
     return {
       cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, time, setup, seed, sim, struck, fell, cracks, blows, spit, spitTo, feet, slabs, ride, thud, fire, swell: waves,
-      quiet: tense && came - strain > 1 && strain > 11 && blows[4 * blow + 2] > .7, u: tense ? Math.min(1, strain / NEARER) : t.u, orbit: t.orbit, ember: spot.ember, shiver, tick,
+      quiet: tense && came - strain > 1 && strain > 11 && blows[4 * blow + 2] > .7, u: tense ? Math.min(1, strain / NEARER) + .03 * Math.max(0, strain - NEARER) : t.u, // the lens never stops creeping
+      orbit: t.orbit, ember: spot.ember, shiver, tick,
       body: tense ? [2.4 * Math.sin(.55 * strain), fire[1] - 1.4, .5 * Math.cos(.55 * strain), 1.8] : on && setup !== 'under' ? [0, 90, 0, 3] : [fx + pass, fz + .5 * reach * Math.sin(seed * 2.1 + 2 * t.u), .25 * Math.sin(seed), Math.min(3, 1.35 * reach)],
       // It comes fast over the water and crawls when it reaches the lens.
       frost: [-.6, -9.6, 10.4 * (1 - (1 - Math.min(1, Math.max(0, (gone - 2) / 4.4))) ** 1.8) + 14 * smooth((gone - 5.9) / 1.1), after && gone > 2 ? 1 - smooth((gone - FREEZE + .4) / 1.8) : 0],
