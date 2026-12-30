@@ -3,13 +3,18 @@ import { admitOnset, flashGate } from '../gl/post'
 import { smooth } from './flight'
 import { musicTail, visibleReturn, weakHold, type MusicFrame } from './musicTail'
 
-export const maskModes = ['Scene', 'Chevron Auto', 'Chevron On', 'Vertical', 'Fine slits', 'Grid', 'Off'] as const
+const modes = {
+  chevron: 'Chevron On', bars: 'Vertical', fine: 'Fine slits', grid: 'Grid', fineChevron: 'Fine chevrons',
+} as const
+export const maskModes = ['Scene', 'Chevron Auto', ...Object.values(modes), 'Off'] as const
 type Mode = typeof maskModes[number]
 
-// Pitch in stage heights and gap as a fraction of pitch. Zero pitch selects the chevron.
-export const slitPatterns = { bars: [.218, .40], fine: [.048, .65], chevron: [0, 0], grid: [.1, .055] }
+// Pitch in stage heights and gap as a fraction of pitch. Zero pitch selects chevrons,
+// with the second component switching between the original (0) and fine (1) folds.
+export const slitPatterns = { bars: [.218, .40], fine: [.048, .65], chevron: [0, 0], grid: [.1, .055], fineChevron: [0, 1] }
 const stageShape = (mode: Mode): Shape =>
-  mode === 'Vertical' ? 'bars' : mode === 'Fine slits' ? 'fine' : mode === 'Grid' ? 'grid' : 'chevron'
+  mode === 'Vertical' ? 'bars' : mode === 'Fine slits' ? 'fine' : mode === 'Grid' ? 'grid'
+    : mode === 'Fine chevrons' ? 'fineChevron' : 'chevron'
 
 // Consume just one admitted edge per groove. Programmed clocks omit music.
 export function maskTail() {
@@ -54,7 +59,6 @@ export interface MaskFrame {
   opacity: number
 }
 
-const modes = { chevron: 'Chevron On', bars: 'Vertical', fine: 'Fine slits', grid: 'Grid' } as const
 const shapes = Object.entries(modes)
 const open = (mode: Mode) => mode === 'Off' || mode === 'Scene'
 function geometry(mode: Mode): MaskFrame {
@@ -90,9 +94,9 @@ export const masks = {
   // A pinned Auto can be frozen fully open. Otherwise follow even a still-pending request.
   get enabled() { return pinned ? shown.opacity > 0 : !open(stageMask.requested) },
   toggleVisibility() { stageMask.mode = this.enabled ? 'Off' : saved },
-  next() {
+  next(direction: 1 | -1 = 1) {
     const i = shapes.findIndex(([, mode]) => mode === saved)
-    saved = shapes[(i + 1) % shapes.length][1]
+    saved = shapes[(i + direction + shapes.length) % shapes.length][1]
     stageMask.mode = this.enabled ? saved : 'Off'
   },
   toggle() {

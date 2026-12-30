@@ -11,10 +11,10 @@ afterEach(() => {
   for (let i = 0; i < 22; i++) mask.step(.05, 120, 0, i, [])
 })
 
-test('H1 show the default, cycle four figures, restore a direct choice and preselect while hidden', () => {
+test('H1 show the default, cycle five figures, restore a direct choice and preselect while hidden', () => {
   masks.toggleVisibility()
   expect(mask.requested).toBe('Chevron On')
-  for (const mode of ['Vertical', 'Fine slits', 'Grid', 'Chevron On']) {
+  for (const mode of ['Vertical', 'Fine slits', 'Grid', 'Fine chevrons', 'Chevron On']) {
     masks.next()
     mask.step(.05, 120, 0, 0, [])
     expect(mask.mode).toBe(mode)
@@ -29,6 +29,20 @@ test('H1 show the default, cycle four figures, restore a direct choice and prese
   expect(mask.status).toMatchObject({ admitted: 'Off', requested: 'Off', saved: 'Fine slits' })
   masks.toggleVisibility()
   expect(mask.requested).toBe('Fine slits')
+})
+
+test('reverse wrap preselects fine chevrons while hidden and follows the saved figure', () => {
+  masks.select('chevron')
+  masks.toggleVisibility()
+  masks.next(-1)
+  mask.step(.05, 120, 0, 0, [], { mask: 'Grid' })
+  expect(mask.status).toMatchObject({ admitted: 'Off', saved: 'Fine chevrons', pending: false })
+  masks.toggleVisibility()
+  mask.step(.05, 120, 0, 1, [])
+  expect(mask.mode).toBe('Fine chevrons')
+  expect(mask.pattern).toBe(slitPatterns.fineChevron)
+  masks.next(-1)
+  expect(mask.requested).toBe('Grid')
 })
 
 test('H1 follow the last cue, treat Auto as chevron, and use a pin’s actual frame', () => {
@@ -60,21 +74,21 @@ test('H2 rapid H and N follow the pending target while admission is denied and r
   mask.step(.05, 120, 0, 10, times)
   masks.next()
   mask.step(.05, 120, 0, 10.1, times)
-  expect(mask.status).toMatchObject({ requested: 'Chevron On', admitted: 'Grid', pending: true })
+  expect(mask.status).toMatchObject({ requested: 'Fine chevrons', admitted: 'Grid', pending: true })
   masks.next()
   masks.toggleVisibility()
   mask.step(.05, 120, 0, 10.2, times)
-  expect(mask.status).toMatchObject({ requested: 'Off', admitted: 'Grid', saved: 'Vertical' })
+  expect(mask.status).toMatchObject({ requested: 'Off', admitted: 'Grid', saved: 'Chevron On' })
   masks.seconds = .2
   masks.toggleVisibility()
   mask.step(.2, 120, 0, 10.4, times)
-  expect(mask.status).toMatchObject({ admitted: 'Vertical', black: 1 })
-  masks.next()
+  expect(mask.status).toMatchObject({ admitted: 'Chevron On', black: 1 })
+  masks.next(-1)
   mask.step(.2, 120, 0, 10.6, times)
-  expect(mask.status).toMatchObject({ admitted: 'Fine slits', black: 1 })
+  expect(mask.status).toMatchObject({ admitted: 'Fine chevrons', black: 1 })
   expect(times).toEqual([10, 10, 10])
   mask.step(.2, 120, 0, 11.1, times)
-  expect(mask.status).toMatchObject({ admitted: 'Fine slits', black: 0, pending: false })
+  expect(mask.status).toMatchObject({ admitted: 'Fine chevrons', black: 0, pending: false })
   expect(times).toEqual([11.1])
 })
 

@@ -10,7 +10,7 @@ import type { UiSnapshot } from '../store'
 const reactionNames = { kick: 'Бочка', bass: 'Бас', snare: 'Малый', lead: 'Мелодия' } satisfies Record<Reaction, string>
 export const analyserNames = { ours: 'Основной', donor: 'vs2', vs3: 'vs3', off: 'Выкл.' } as const
 export const sensitivityNames = { low: 'Низкая', mid: 'Средняя', high: 'Высокая' } as const
-export const maskModeName = { Scene: 'По сету', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': 'Шевроны', Vertical: 'Полосы', 'Fine slits': 'Частые щели', Grid: 'Сетка', Off: 'Открыть' } as const
+export const maskModeName = { Scene: 'По сету', 'Chevron Auto': 'Шевроны в ритм', 'Chevron On': 'Шевроны', Vertical: 'Полосы', 'Fine slits': 'Частые щели', Grid: 'Сетка', 'Fine chevrons': 'Мелкие шевроны', Off: 'Открыть' } as const
 export const programMaskName = { ...maskModeName, Scene: 'Наследовать' }
 
 /** Only the effective request can be pending. A cue cannot replace a pin or a manual choice. */

@@ -138,11 +138,11 @@ test('one stage chevron survives a fade at output size, Auto respects the flash 
   }
 })
 
-test('SB-T4 vertical masks and Grid stay fixed over a fade and spend one onset per reveal and clear in Off or Scene', () => {
+test('SB-T4 fixed masks stay in place over a fade and spend one onset per reveal and clear in Off or Scene', () => {
   const fade = calls(CASES.fade)
 
   try {
-    for (const [mode, pattern, clear] of [['Vertical', '0.218,0.4', 'Off'], ['Grid', '0.1,0.055', 'Off'], ['Fine slits', '0.048,0.65', 'Scene']] as const) {
+    for (const [mode, pattern, clear] of [['Vertical', '0.218,0.4', 'Off'], ['Grid', '0.1,0.055', 'Off'], ['Fine slits', '0.048,0.65', 'Scene'], ['Fine chevrons', '0,1', 'Scene']] as const) {
       const onsets: number[] = []
       stageMask.mode = mode
       stageMask.step(.05, 120, 1, 1, onsets)
