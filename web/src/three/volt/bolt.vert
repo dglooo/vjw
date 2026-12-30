@@ -25,7 +25,8 @@ void main() {
     float there = step(.0005,arc.x*aTo.w)*smoothstep(arc.y+.004,arc.y-.03,aFork.x)*smoothstep(arc.z-.12,arc.z,aFork.x+.0001)*mix(1.,smoothstep(-.02,.14,reach-aFork.z),aFork.y*step(.03,aFork.z))*smoothstep(uBreak-.12,uBreak,abs(aFork.x-.5)*2.+.001);
     // On a kick a pulse runs along the bundle, core, strands and hair together, and hits what stands at its end.
     float d1 = (aFork.x-run.x)*8., pulse = run.y*exp(-d1*d1);
-    float still = .5*(aFrom.w+aTo.w), q = still*arc.w*(1.+.85*pulse), z = .03;
+    // The strands are no wires: the current swells and thins along them, and wanders.
+    float still = .5*(aFrom.w+aTo.w)*(1.+.45*aFork.y*sin(aFork.z*13.+aFork.w*40.-uClock*7.)), q = still*arc.w*(1.+.85*pulse), z = .03;
     if (va.z<z && vb.z>z) va = mix(va,vb,(z-va.z)/(vb.z-va.z));
     if (vb.z<z && va.z>z) vb = mix(vb,va,(z-vb.z)/(va.z-vb.z));
     float mid = .5*(va.z+vb.z), px = uRes.y*.5/(uTan.y*max(mid,z)), wide = (.0006+.0105*pow(q,1.25))*uGirth*px, coc = min(blur(mid),.02*uRes.y), thin = max(wide,.5), core = thin+coc;

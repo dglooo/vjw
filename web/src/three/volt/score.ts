@@ -144,7 +144,7 @@ export function score(tile = false) {
 
     // Every two beats the leaders feel for the person again: in steps, a little further. They never touch.
     tries = Math.floor(strain / 2)
-    const way = strain - 2 * tries, reach = Math.min(.84, .4 + .1 * tries), breath = 1 - smooth((way - 1.7) / .25)
+    const way = strain - 2 * tries, reach = Math.min(.84, .52 + .08 * tries), breath = 1 - smooth((way - 1.7) / .25)
     const peak = SHOTS[setup].peak, light = t.on ? burn(age, paid, peak) : leaving ? .3 * p.uOpen ** 1.5 : tense ? .45 * smooth(strain / 1.5) * breath : 0
     const bundle = (i: 0 | 1) => {
       const { at, force } = run[i], pulse = at > -.2 && at < 1.35 ? force : 0
