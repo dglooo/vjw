@@ -70,6 +70,9 @@ test('a build empties the wood one after another, and D brings all of them back 
   const build = play(8, { build: 1 }), gone = [0, 1, 2].map(i => build.findIndex(t => t.setup === 'last' && dark(t)[i] < .01))
   gone.forEach((g, i) => expect(g).toBeGreaterThan(i ? gone[i - 1] : 0))
   expect(Math.max(...dark(build.at(-1)!))).toBeLessThan(.01)
+  const steps = build.slice(-300).flatMap(t => t.wet.filter(r => r.age === 0 && r.force > 1).map(r => r.at[1])) // something walks towards the lens
+  expect(steps.length).toBeGreaterThan(3)
+  steps.slice(1).forEach((z, i) => expect(z).toBeGreaterThan(steps[i]))
   frame({ build: 1 }, 'start')
   const open = play(3)
   expect(open[0]).toMatchObject({ burst: true, setup: 'rise', cut: true, active: true, shut: 0 })

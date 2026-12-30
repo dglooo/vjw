@@ -30,8 +30,8 @@ export function score() {
     const released = on && !t.on && !t.reset, struck = t.burst || t.weight !== weight
     weight = t.weight
     on = t.on
-    // A long breakdown has no bass to lose. There a rising build says that the drop is near.
-    if (struck || on) near = !on && v.build > (near ? .14 : .28)
+    // A long breakdown has no bass to lose. There a rising build says that the drop is near, and it takes less of it once the wood is emptying.
+    if (struck || on) near = !on && v.build > (near || wait ? .14 : .28)
     const sign = t.tense || near
     lull = sign ? 0 : lull + step
     gone = released ? 0 : gone + step
@@ -91,6 +91,8 @@ export function score() {
       power = much
       for (const l of base.groups.slice(0, 2)) Object.assign(rings[ring++ % RINGS], { at: [...l.at], age: -.3, force: much }) // it reaches the feet later
     }
+    // Nobody is left. But something heavy comes through the water towards the lens, step by step, as long as there are drums.
+    if (tense && main && wait > 6) Object.assign(rings[ring++ % RINGS], { at: [ring % 2 ? 1.1 : -1.1, -5 - 20 * Math.exp((6 - wait) / 9)], age: 0, force: 1.6 })
     since = t.tick === tick ? since + dt : 0
     tick = t.tick
     if (t.reset) low = usual = v.bass
