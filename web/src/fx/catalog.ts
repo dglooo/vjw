@@ -125,6 +125,7 @@ import { paradox } from '../scenes/paradox'
 import { exchange } from '../scenes/exchange'
 import { rustle } from '../scenes/rustle'
 import { twice } from '../scenes/twice'
+import { underskin } from '../scenes/underskin'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
@@ -249,6 +250,7 @@ catalog.set(section.id, section)
 catalog.set(inversion.id, inversion)
 catalog.set(rustle.id, rustle)
 catalog.set(twice.id, twice)
+catalog.set(underskin.id, underskin)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
