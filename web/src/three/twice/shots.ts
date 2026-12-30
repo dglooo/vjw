@@ -1,11 +1,11 @@
 // ДВА ВРЕМЕНИ · the lens. Every set-up looks at a part of the body, never at the whole of it for long.
-import { ARM, CHEST, HEAD, LEFT, LEG, NECK, type P3 } from './skeleton'
+import { ARM, CHEST, LEFT, LEG, NECK, type P3 } from './skeleton'
 
 export type Setup = 'flood' | 'hand' | 'birches' | 'above' | 'behind' | 'throat' | 'boot' | 'arch' | 'line' | 'swap'
 /** A point of the skin the operator follows: rest position and bone. */
-const HAND = [[-.81, 1.42, -.01], ARM + 2], OTHER = [[.81, 1.42, -.01], ARM + 2 + LEFT], BREAST = [[0, 1.26, .02], CHEST], THROAT = [[0, 1.53, .03], NECK], FACE = [[0, 1.66, .06], HEAD], BOOT = [[-.1, .1, .06], LEG + 2] as const
+const HAND = [[-.81, 1.42, -.01], ARM + 2], OTHER = [[.81, 1.42, -.01], ARM + 2 + LEFT], BREAST = [[0, 1.26, .02], CHEST], THROAT = [[0, 1.53, .03], NECK], BOOT = [[-.1, .1, .06], LEG + 2] as const
 type Mark = readonly [P3, number]
-export const MARKS = { HAND, OTHER, BREAST, THROAT, FACE, BOOT } as unknown as Record<string, Mark>
+export const MARKS = { HAND, OTHER, BREAST, THROAT, BOOT } as unknown as Record<string, Mark>
 
 const house = {
   mark: BREAST as unknown as Mark,
@@ -14,7 +14,6 @@ const house = {
   far: 5, // m
   fov: 34,
   shift: [0, 0] as readonly [number, number], // the mark in the frame: aside and up, in heights of the picture
-  pull: 0, // focus this far in front of the mark, m
   iris: 1,
   roll: 0,
   low: .16, // the lens never goes under this
@@ -24,7 +23,6 @@ const house = {
   pastBelow: 1, futureBelow: .8, // and how much the water shows
   posts: [] as readonly (readonly [aside: number, depth: number, radius: number])[], // black trunks in front, in m from the axis of the lens
   thread: .0011, // m
-  haze: 1,
   back: .7, // m from the body to the glow behind it
   core: .6, // how large its heart is, m²
   expose: 1, // a flat picture meters too bright

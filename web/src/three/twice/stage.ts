@@ -238,7 +238,7 @@ export function twiceStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       u.uRed.value = shine[0]
       u.uBlue.value = shine[1]
       u.uDeep.value = [.05 * awake + .012, .008 * awake]
-      u.uHaze.value = .42 * +v.fog * s.haze
+      u.uHaze.value = .42 * +v.fog
       u.uCore.value = s.core
       u.uGain.value = [1.4 * show[0] * (1 - .6 * t.hush), 1.15 * show[1] * awake]
       u.uTurn.value = way * t.swing
@@ -270,7 +270,7 @@ export function twiceStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
         for (let k = 0; k < GHOSTS; k++) g[k] = i ? 1 - .13 * k : .16 + .168 * k
         for (const o of [sides[i].strips, sides[i].threads, sides[i].spray, sides[i].ghosts]) o.visible = far_ > .02 && (s.cloth || o !== sides[i].strips)
       })
-      u.uFocus.value = [max(.2, camera.position.distanceTo(aim) - s.pull), s.iris * 15 * px, 26 * px]
+      u.uFocus.value = [max(.2, camera.position.distanceTo(aim)), s.iris * 15 * px, 26 * px]
       return guard('render', () => draw(w, h, s), world.width === w && world.height === h ? state : undefined)
     },
     dispose() {

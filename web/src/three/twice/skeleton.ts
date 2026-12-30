@@ -21,7 +21,8 @@ export const DIGITS: readonly P3[][] = [
 ].map(d => d.map(toArm))
 
 export const SHOULDER: P3 = [-.175, 1.42, -.02], ELBOW: P3 = [-.455, 1.42, -.025]
-export const HIP: P3 = [-.09, .92, 0], KNEE: P3 = [-.1, .5, 0], ANKLE: P3 = [-.1, .09, -.02]
+const HIP: P3 = [-.09, .92, 0]
+export const KNEE: P3 = [-.1, .5, 0], ANKLE: P3 = [-.1, .09, -.02]
 const SPINE: readonly P3[] = [[0, .96, 0], [0, 1.05, -.02], [0, 1.24, -.03], [0, 1.47, -.035], [0, 1.61, -.02]]
 
 type M = Float64Array // 3 rows of 4
