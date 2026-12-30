@@ -353,7 +353,7 @@ let live = original, appliedLive = original
 let image: WebGLTexture | null = null, appliedImage: WebGLTexture | null = null
 let imageRequest = 0
 const overridden = () => moved(live) || live.treatment !== 'normal'
-let revision = 0, appliedRevision = 0, needsRamp = false
+let revision = 0, appliedRevision = 0, needsRamp = false, treatmentOnly = true
 store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
 
 export function frameStatus() {
@@ -373,10 +373,11 @@ export function setCamOverlay(on: boolean) {
   saveCameraSetting(ON_KEY, on ? '1' : '0')
 }
 
-// Latch unsafe changes even if the operator requests raw again before the next tick.
-function revise(name: string, cycle = false) {
+// A later turn cannot promote a pending edit or recall, or undo a privacy request.
+function revise(name: string, change: 'edit' | 'cycle' | 'treatment' = 'edit') {
   if (person(name, requested, live) === 'cut' && person(sw.shown, applied) === 'full') veto = true
-  needsRamp ||= !cycle // a later knob turn cannot promote a pending edit or recall
+  needsRamp ||= change === 'edit'
+  treatmentOnly &&= change === 'treatment'
   revision++
 }
 
@@ -392,7 +393,7 @@ function setWindow(patch: Partial<StageWindow>, from = live, cycle = false) {
   const background = Number(person(look, requested, original) === 'cut')
   live = { position: from.position, treatment: from.treatment,
     window: { frame: 1, background, rim: true, ...from.window, ...patch } }
-  revise(look, cycle)
+  revise(look, cycle ? 'cycle' : 'edit')
 }
 
 export function setStageFrame(frame: number) {
@@ -455,7 +456,7 @@ export function clearStageFrame() {
 export function setCamTreatment(id: Treatment, cycle = false) {
   if (id === live.treatment || !Object.hasOwn(camTreatments, id)) return
   live = { ...live, treatment: id }
-  revise(store.getSnapshot().camLook, cycle)
+  revise(store.getSnapshot().camLook, cycle ? 'treatment' : 'edit')
 }
 
 export function cycleCamTreatment() {
@@ -466,7 +467,7 @@ export function cycleCamPosition() {
   const { effective, look } = frameStatus()
   const current = live.position ?? positionOf(effective)
   live = { ...live, position: (current + 1) % corners.length }
-  revise(look, true)
+  revise(look, 'cycle')
 }
 
 export function setCamLook(name: string) {
@@ -571,12 +572,15 @@ export function checkPicture(t: number, gate = { last: sw.started }) {
   }
   const s = clipStatus()
   const mode = person(sw.shown, applied)
+  // K2 crossed a body effect between checks but still asks for the same approved whole picture.
+  const swept = veto && treatmentOnly && requested === applied && sw.k === 1 && !sw.dir && !sceneCamera() &&
+    mode === 'full' && s.generation === appliedSource.generation && person(sw.shown, applied, live) === 'full'
   // A warm take comes with its own checked picture, so the whole picture goes on (plan_multicam S2.6). Only the generation
   // is excused. A cutout always falls: its mask is the old angle's, and the new one starts from zero.
   if (mode === 'full' && s.take === s.generation) appliedSource.generation = s.generation
   const changed = mode !== 'off' && (s.generation !== appliedSource.generation || s.visibility !== appliedSource.visibility ||
     (mode === 'cut' && s.epoch !== appliedSource.epoch))
-  if (veto || changed || !ready(mode, s)) {
+  if ((veto && !swept) || changed || !ready(mode, s)) {
     sw = { ...sw, k: 0, dir: 0, started: Math.max(t, sw.started) }
     gate.last = Math.max(t, gate.last)
     if (drawn) setStageOverlay(null)
@@ -643,6 +647,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
     appliedImage = live.window?.background === camBackgrounds.length ? image : null
     appliedRevision = revision
     needsRamp = false
+    treatmentOnly = true
   }
   sw.held = need()
   if (held !== sw.held) hold(sw.held)

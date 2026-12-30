@@ -369,6 +369,43 @@ test('V1: a live treatment changes on the first open frame at full opacity, payi
   expect([gate.last, ...onsets]).toEqual([.5, .5])
 })
 
+test('V2: a K2 sweep across body effects to chrome before the first picture check never blanks a settled full view', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const onsets: number[] = []
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => admitOnset(onsets, t))
+  o.sample.maskReady = false
+  tick(0)
+  tick(.25)
+  for (let i = 0; i < 4; i++) o.cycleCamTreatment()
+  o.checkPicture(.3, gate) // camera tick runs before the overlay
+  tick(.3)
+  expect(o.frameStatus()).toMatchObject({ k: 1, treatment: 'chrome', appliedTreatment: 'normal', appliedRevision: 0 })
+  expect([gate.last, o.users.count(), ...onsets]).toEqual([0, 0])
+  tick(.5)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedTreatment: 'chrome', appliedRevision: 4 })
+  expect([gate.last, o.users.count(), ...onsets]).toEqual([.5, 0, .5])
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uK: 1, uTone: [4, 0], uCut: 0 })
+})
+
+test.each(['cut', 'mixed', 'K4', 'direct', 'generation', 'scene', 'rising'])('V2: K2 cannot cancel a privacy veto for %s', async reason => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  o.camOverlayFrame(0, gate)
+  o.camOverlayFrame(reason === 'rising' ? .1 : .25, gate)
+  for (let i = 0; i < 3; i++) o.cycleCamTreatment()
+  if (reason === 'direct') o.setCamTreatment('chrome')
+  else if (reason !== 'cut') o.cycleCamTreatment()
+  if (reason === 'mixed') o.cycleStageFrame()
+  if (reason === 'K4') o.cycleCamBackground()
+  if (reason === 'generation') took(o)
+  if (reason === 'scene') o.users.stageLayer({ nodes: [portrait] })
+  o.checkPicture(.3, gate)
+  expect(o.camOverlayDrawn()).toBe(false)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 0, dir: 0 })
+})
+
 test('V2: a reserved take slot keeps the old cutout lit, then the latest live controls commit together', async () => {
   const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'cutout']]))
   Object.assign(o.paired, { tex: 'matched', w: 640, h: 360 })
