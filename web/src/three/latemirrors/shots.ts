@@ -38,7 +38,7 @@ const HERO: readonly Mirror[] = [
   slab(-1.6, 11.6, -.95, 12.4, 4.25, { late: 1.65, size: 1.2, glare: [.95, .2, .2], back: .3 }),
   slab(-1.12, 13.2, -.23, 13.9, 3.75, { late: .85, size: 1.35, glare: [.95, .3, .3], back: .7 }),
   slab(.32, 27, 1.26, 27.6, 5, { late: 1.5, size: 2, glare: [.1, .3, .3], back: .8 }),
-  slab(.51, 10.75, 1.8, 11.8, 4, { late: 1.15, size: 1.25, glare: [.95, .7, 1.1], back: 1.6, red: true }),
+  slab(.51, 10.75, 1.8, 11.8, 4, { late: 1.15, size: 1.25, glare: [.95, .5, 1], back: .9, red: true }),
   slab(2.31, 14.3, 3.73, 15.5, 3.64, { late: 1.4, size: 1.3, glare: [.9, .3, .25], back: .6 }),
   slab(4.5, 18.8, 5.6, 19.5, 3.57, { late: 1.75, size: 1.2, glare: [.1, .3, .25], back: .6 }),
   slab(1.87, 6.2, 2.75, 5.19, 3.35, { late: .4, glare: [.0, .42, 2.2], back: .8, shaft: 1.1, roll: .075, empty: true }),
@@ -50,10 +50,10 @@ const HALL: readonly Mirror[] = [
 ]
 const WHEEL: readonly Mirror[] = Array.from({ length: 10 }, (_, i) => {
   const a = i / 10 * 2 * Math.PI
-  return { x: 1.5 * Math.sin(a), z: 1.5 * Math.cos(a), w: .98, h: 2.7, turn: a + Math.PI, lean: 1.12, late: .06 + .19 * i, size: 1.25, glare: [.5, .6, .6] as P3, back: 1.5, ...(i === 3 ? { red: true as const } : {}) }
+  return { x: 1.5 * Math.sin(a), z: 1.5 * Math.cos(a), w: .98, h: 2.7, turn: a + Math.PI, lean: 1.12, late: .06 + .19 * i, size: 1.25, glare: [.5, .7, .9] as P3, back: 2, ...(i === 3 ? { red: true as const } : {}) }
 })
 const GIANT: readonly Mirror[] = [
-  { x: .2, z: -2.6, y: -.1, w: 7.2, h: 4.6, turn: .06, late: 0, spread: 1.95, size: 2.25, glare: [.12, .3, .9], back: 1.5, shaft: .8, crack: .3 },
+  { x: .2, z: -2.6, y: -.1, w: 7.2, h: 4.6, turn: .06, late: 0, spread: 1.95, size: 2.2, glare: [.12, .35, 1.2], back: 2, shaft: .9, crack: .3 },
   { x: 3.4, z: -.2, w: 1.2, h: 3.6, turn: -.75, late: .9, glare: [.1, .3, .7], back: 1, red: true },
 ]
 const BELOW: readonly Mirror[] = Array.from({ length: 7 }, (_, i) => {
@@ -64,9 +64,9 @@ const home = { mirrors: HERO, him: [-.53, 0, 1] as P3, groups: [[1, 6], [0, 9], 
 const PLACES: Record<Setup, Place> = {
   hero: home, near: home, shore: home, press: home,
   burst: { ...home, him: [0, .2, 1.04], beam: .7, halo: 1 },
-  hall: { mirrors: HALL, him: [-.5, .2, 1], groups: [HALL.map((_, i) => i)], beam: .5, halo: .5 },
-  wheel: { mirrors: WHEEL, well: [0, 0, 1.05], groups: [WHEEL.map((_, i) => i)], beam: .15, halo: 0 },
-  giant: { mirrors: GIANT, him: [-1.5, 1.35, 1], groups: [[0], [0, 1]], beam: .8, halo: .15 },
+  hall: { mirrors: HALL, him: [-.5, .2, 1], groups: [HALL.map((_, i) => i)], beam: .25, halo: .5 },
+  wheel: { mirrors: WHEEL, well: [0, .1, 1.5], groups: [WHEEL.map((_, i) => i)], beam: .15, halo: 0 },
+  giant: { mirrors: GIANT, him: [-1.5, 1.35, 1], groups: [[0], [0, 1]], beam: 0, halo: .15 },
   below: { mirrors: BELOW, him: [0, .7, 1.1], groups: [[0, 3, 6], [1, 5], [2, 4]], only: true, beam: 0, halo: .2 },
 }
 export const place = (setup: Setup) => PLACES[setup]
@@ -87,6 +87,6 @@ export function shoot(setup: Setup, u: number, orbit: number, strain = 0): Shot 
     case 'hall': return make([.42 - .3 * u, 1.12, 3.9 - .6 * u], [.12, 1.42, -6], 46, 4.2, 5, -.02)
     case 'wheel': return make([.2, 7.2 - .8 * u, 1.5], [0, 0, .1], 46, 7, 2, .1 + .25 * u, 0)
     case 'giant': return make([.35 - .4 * u, 1.55, 4.7 - .4 * u], [.1, 1.95, -2.6], 44, 7.1, 9, .02)
-    case 'below': return make([.3 - .5 * u, 1.75, 4.2 - .3 * u], [0, -.95, -.6], 46, 6.2, 5, -.06 + .1 * u)
+    case 'below': return make([.3 - .5 * u, 1.75, 4.2 - .3 * u], [0, -.95, -.6], 41, 6.2, 1, -.06 + .1 * u)
   }
 }

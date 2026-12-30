@@ -22,6 +22,6 @@ void main() {
     // The lamp far behind him.
     vec3 lamp = uHeart+vec3(0.,1.5,-7.)-uEyeAt;
     float at = length(lamp), x = length(cross(d,lamp/at))*at;
-    air += uHalo*(.5*exp(-x*x*.55)+.16*exp(-x*.7))*(.55+.9*smoke*.5)*smoothstep(.2,5.,far);
+    air += uHalo*(.5*exp(-x*x*.55)+.16*exp(-x*.7))*(.55+.45*smoke)*smoothstep(.45,.85,far/at);
     frag = vec4(c.rgb*exp(-.012*min(far,30.))+COLD*air,far);
 }

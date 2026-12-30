@@ -21,7 +21,7 @@ mat3 about(vec3 a, float t) {
 void main() {
     int i = int(aId.x);
     vec4 foot = uFoot[i], slab = uSlab[i], mood = uMood[i];
-    vec3 size = slab.xyz, c = vec3((aCell.x-.5)*size.x,aCell.y*size.y,0.), q = vec3((position.xy-aCell.xy)*size.xy,position.z*size.z), n = normalize(aOut/max(size,1e-3));
+    vec3 size = slab.xyz, c = vec3((aCell.x-.5)*size.x,aCell.y*size.y,0.), q = vec3((position.xy-aCell.xy)*size.xy,position.z*size.z*mix(1.,.4,mood.y)), n = normalize(aOut/max(size,1e-3));
     vAt = c+q;
     // A cracked mirror keeps its pieces, but no two of them stand in one plane.
     float k = mood.x;
@@ -38,7 +38,10 @@ void main() {
     if (e > 0.) {
         // The storm goes round him. In front of him the pieces pass above and below, never across his face.
         vec3 from = at-uHeart;
-        float wide = pow(h(8.),.8), a = atan(from.x,from.z)+(h(7.)-.5)*4.4+uSwirl*(.55+.9*(1.-wide))*(.8+.4*h(12.)), front = cos(a);
+        float wide = max(pow(h(8.),.8),.85*mood.w), a = atan(from.x,from.z)+(h(7.)-.5)*4.4+uSwirl*(.55+.9*(1.-wide))*(.8+.4*h(12.));
+        a += .62*sin(a); // they hurry past the lens and linger behind him
+        a = mix(a,3.14+1.2*sin(a),mood.w); // the red ones never leave his back
+        float front = cos(a);
         float far = mix(1.35,3.1,wide)*mix(1.,1.9,smoothstep(.2,-.6,front)), lane = h(9.);
         float high = mix(mix(-.05,3.5,lane),lane < .5 ? mix(.1,.75,lane*2.) : mix(1.95,2.7,lane*2.-1.),smoothstep(.5,.9,front));
         vec3 to = uHeart+vec3(sin(a)*far,high+.12*sin(uSwirl*1.7+6.3*h(13.)),front*far);

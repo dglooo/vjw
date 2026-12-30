@@ -9,8 +9,8 @@ import { fit, RENDER_LIST, three } from '../host'
 import type { Person } from '../cinder/person'
 import seenFrag from '../cinder/seen.frag?raw'
 import reliefFrag from '../volt/relief.frag?raw'
+import { silhouette, type Bits } from '../volt/silhouette'
 import quadVert from '../rustle/quad.vert?raw'
-import lensFrag from '../quicksilver/lens.frag?raw'
 import { RINGS, type Take } from './score'
 import { hash, prisms, shatter } from './shatter'
 import { MOST, shoot, tall } from './shots'
@@ -24,12 +24,15 @@ import personFrag from './person.frag?raw'
 import waterVert from './water.vert?raw'
 import waterFrag from './water.frag?raw'
 import plateFrag from './plate.frag?raw'
+import lensFrag from './lens.frag?raw'
 
 const { exp, max, min, sin } = Math
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 7 }, (_, i) => `unit${i + 1}.TEXTURE_2D`), ...Array.from({ length: 8 }, (_, i) => `unit${i}.TEXTURE_2D_ARRAY`)]
 const chunk = (src: string, part: string) => src.replace(/((precision high\w+ \w+;\n)+)/, (m: string) => m + part)
 const MAP = [640, 360] as const, FRAMES = 48, RATE = 24, CROWN = 1.72
+const ROWS = 36
 const EMPTY = 8 // s without anybody in front of the camera until somebody of the dark takes his place
+interface Eyes { image: WebGLTexture; mask: WebGLTexture; bits: Bits | null; cut: number; empty: boolean }
 const smooth = (x: number) => { x = min(1, max(0, x)); return x * x * (3 - 2 * x) }
 /** The two beams: where from, how strong · their way, how wide they open. */
 const BEAMS = [[-3.05, 2.42, -.55, 1.9], [.72, -.46, -.52, .17], [3.5, 3.3, -3.6, .6], [-.62, -.62, -.3, .17]] as const
@@ -41,11 +44,11 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
   const wet = target(BAKE, BAKE, { ...mips, type: undefined, count: 2, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 4 })
   const seen = target(...MAP, mips), relief = target(...MAP), figure = new WebGLRenderTarget(...FIGURE, { depthBuffer: false })
   const world = fit(null, 16, 16, tile ? 1 : 4), under = target(16, 16, { ...mips, depthBuffer: true }), plate = target(16, 16), soft = target(16, 16), done = target(16, 16)
-  let tape = guard('tape', () => ring(gl, FIGURE, FRAMES))
+  const tape = guard('tape', () => ring(gl, FIGURE, FRAMES))
   const image = new ExternalTexture(), mask = new ExternalTexture(), reel = new ExternalTexture(tape.tex)
   const val = <T>(value: T) => ({ value }), vecs = (n: number) => val(new Float32Array(4 * n))
   const u = {
-    uImage: val(image), uMask: val(mask), uWas: val(wet.textures[0]), uNow: val(seen.texture), uRelief: val(relief.texture), uNowHim: val(figure.texture), uTape: val(reel), uReel: val([0, FRAMES, 0, RATE]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uCard: val([1, 1, 0, 0]), uHem: val([0, 0, .2]),
+    uImage: val(image), uMask: val(mask), uWas: val(wet.textures[0]), uNow: val(seen.texture), uRelief: val(relief.texture), uNowHim: val(figure.texture), uTape: val(reel), uReel: val([0, FRAMES, 0, RATE]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uCard: val([1, 1, 0, 0]), uHem: val([0, 0, .2, .2]), uThere: val(1), uClose: val(0),
     uWet: val(wet.textures[0]), uWave: val(wet.textures[1]), uUnder: val(under.texture), uRoom: val(world.texture), uSharp: val(plate.texture), uSoft: val(soft.texture),
     uRes: val([16, 16] as readonly number[]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]), uFlip: val(1), uTrace: val(0),
     uFoot: vecs(MOST), uSlab: vecs(MOST), uMood: vecs(MOST), uFace: vecs(MOST), uGlare: vecs(MOST), uMore: vecs(MOST), uRing: vecs(RINGS), uBeam: vecs(4), uWell: val([0, 0, 1, 0]), uKey: val([1, .5, .2, 1]), uHeart: val(new Vector3()), uTall: val(1),
@@ -98,10 +101,11 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
     return texture(done)
   }
 
-  let clock = 0, away = 0, dark = false, here = 0, resets = 0
+  const rows = new Float32Array(2 * ROWS)
+  let hem = [0, .19, 0], clock = 0, away = 0, dark = false, here = 0, resets = 0
   const x = new Vector3(), y = new Vector3(), z = new Vector3()
   /** One more picture of him for the tape. */
-  function look(who: Person, eyes: { image: WebGLTexture; mask: WebGLTexture } | null, time: number) {
+  function look(who: Person, eyes: Eyes | null, time: number, cut_: boolean) {
     const live = eyes && !dark
     image.sourceTexture = eyes?.image ?? null
     mask.sourceTexture = eyes?.mask ?? null
@@ -115,9 +119,17 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
     u.uWide.value = who.wide
     u.uUnit.value = who.unit
     // Feet that the camera sees stand on the ground of the water. Else his picture hangs from its crown, and cloth goes on below it.
-    const top = who.up + who.high + .1, cut = smooth((who.low - .05) / .2), size = CROWN / top * (1 - cut) + 1.05 * cut, foot = CROWN - top * size
+    // Where the lens cuts him off: his middle and half his width there. A face that fills the picture (as wide as ever a quarter below the crown) gets a smaller head and shoulders of cloth.
+    if (live && eyes.bits && !eyes.empty) silhouette(eyes.bits, rows)
+    const wide = Array.from({ length: ROWS }, (_, i) => rows[2 * i + 1] - rows[2 * i]), most = max(...wide), end = ROWS - 2, crown = wide.findIndex((w) => w > .02)
+    const now = live && most > .05 && wide[end] > .03 ? [(rows[2 * end] + rows[2 * end + 1]) / 2 * who.place[0] + who.place[2], wide[end] / 2 * Math.abs(who.place[0]), smooth((wide[crown + Math.round((end - crown) / 4)] / most - .7) / .2)] : live ? hem : [0, .19, 0]
+    hem = hem.map((x, i) => x + (now[i] - x) * (cut_ || who.swap ? 1 : i < 2 ? .12 : .02))
+    const close = hem[2], top = who.up + who.high + .1, cut = smooth((who.low - .05) / .2), size = CROWN / top * (1 - cut) + (1.05 - .5 * close) * cut, foot = CROWN - top * size
+    const neck = min(.36, max(.07, .92 * hem[1])) * size
     u.uCard.value = [who.place[0] * size, who.place[1] * size, who.place[2] * size, foot + who.place[3] * size]
-    u.uHem.value = [cut * (foot + who.low * size), 0, .2]
+    u.uHem.value = [cut * (foot + who.low * size), hem[0] * size, neck, neck * (1 - close) + .27 * close]
+    u.uClose.value = close
+    u.uThere.value = +!(live && eyes.empty)
     go(seen, scenes.see)
     go(relief, scenes.raise)
     go(figure, scenes.figure, FIGURE)
@@ -130,7 +142,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
         draw(16, 16, false)
       })
     },
-    render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, who: Person, eyes: { image: WebGLTexture; mask: WebGLTexture; cut: number } | null, time: number, dt: number) {
+    render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, who: Person, eyes: Eyes | null, time: number, dt: number) {
       const s = shoot(t.setup, t.u, t.orbit * +v.orbit, t.near), aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), { mirrors, him: at = [0, 0, 1], well } = t.place
       z.set(s.at[0] - s.eye[0], s.at[1] - s.eye[1], s.at[2] - s.eye[2]).normalize()
       x.crossVectors(z, y.set(0, 1, 0)).normalize()
@@ -150,17 +162,19 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
           u.uSlab.value[j] = 0
           continue
         }
-        u.uFoot.value.set([m.x * cw + m.z * sw, m.y ?? 0, m.z * cw - m.x * sw, m.turn + t.turn[i] + wheel], j)
+        // In a build they come closer, each on its own line of sight: the past shuts him in.
+        const deep = 3.58 - m.z, near = 1 + ((4.6 + .22 * (deep - 5)) / deep - 1) * smooth(t.near) * .85, mx = m.x * near, mz = 3.58 - deep * near
+        u.uFoot.value.set([mx * cw + mz * sw, m.y ?? 0, mz * cw - mx * sw, m.turn + t.turn[i] + wheel], j)
         u.uSlab.value.set([m.w, m.h, .02 + .022 * m.w, m.lean ?? 0], j)
         u.uMood.value.set([t.crack[i], t.away[i], m.roll ?? 0, +!!m.red], j)
         u.uFace.value.set([max(0, t.late[i] - clock), t.shown[i], m.size ?? 1, +!!m.lean], j)
         u.uGlare.value.set([m.glare[0], m.glare[1], m.glare[2] * t.back, m.back * t.back], j)
-        u.uMore.value.set([m.spread ?? 0, (m.shaft ?? 0) * t.back, t.lit[i], -1.3 * t.turn[i]], j)
+        u.uMore.value.set([m.spread ?? 0, (m.shaft ?? 0) * t.back, t.lit[i] + .75 * t.near, -1.3 * t.turn[i]], j)
       }
       for (const [i, b] of BEAMS.entries()) u.uBeam.value.set(i % 2 ? [...x.set(b[0], b[1], b[2]).normalize().toArray(), b[3]] : [b[0], b[1], b[2], b[3] * t.beam * (i ? .6 : 1)], 4 * i)
       u.uRing.value.set(t.rings)
       u.uWell.value = well ? [...well, 1] : [0, 0, 1, 0]
-      const lamp = .7 + .3 * min(1.6, t.beam) + .9 * t.storm
+      const lamp = (1 + .3 * min(1.6, t.beam) + .9 * t.storm) * (t.place.only ? 2 : 1)
       u.uSwirl.value = t.swirl
       u.uRun.value = t.run
       u.uSpark.value = t.spark
@@ -168,11 +182,11 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uOut.value = max(.6, h / 1080)
       u.uDrift.value = t.sim
       u.uFlash.value = t.jolt
-      u.uLong.value = t.long
+      u.uLong.value = t.long * (t.place.only ? .2 : 1)
       u.uMist.value = t.mist * +v.mist
       u.uHalo.value = t.halo
-      u.uMirror.value = t.setup === 'below' || t.setup === 'wheel' ? .95 : .8
-      u.uCalm.value = t.setup === 'wheel' ? 1.3 : 1
+      u.uMirror.value = t.setup === 'below' || t.setup === 'wheel' ? t.setup === 'wheel' ? .16 : .95 : .8
+      u.uCalm.value = t.setup === 'below' ? .24 : 1
 
       // The camera is on and nobody stands there: the mirrors go empty one after the other. Much later somebody of the dark comes in.
       away = eyes && !who.live && !t.reset ? away + dt : 0
@@ -188,8 +202,9 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
         baked = true
         const cut = tape.cut((eyes ? eyes.cut : -1) + 1e4 * (resets % 1e3)) || fresh
         if (cut) tape.filled = 0
-        if (cut || who.fresh || ghost) look(who, eyes, time)
-        if (cut || clock >= 1 / RATE) {
+        const tick = cut || clock >= 1 / RATE
+        if (tick || who.fresh) look(who, eyes, time, cut)
+        if (tick) {
           clock = cut ? 0 : min(clock - 1 / RATE, 1 / RATE)
           gl.bindVertexArray(null) // else the copy writes into an array object of Three
           tape.push(texture(figure))

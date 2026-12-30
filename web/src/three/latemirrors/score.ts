@@ -154,12 +154,12 @@ export function score(tile = false) {
     low += (v.bass - low) * (1 - Math.exp(-dt * 5))
     for (let i = 0; i < RINGS; i++) rings[4 * i + 2] += d
 
-    const calm = 1 - .72 * (tense ? smooth(near) : 0), storm = setup === 'burst' ? 1 : after ? away[MOST > 6 ? 6 : 0] : 0
+    const calm = 1 - .55 * (tense ? smooth(near) : 0), storm = setup === 'burst' ? 1 : after ? away[MOST > 6 ? 6 : 0] : 0
     return {
-      cut: t.cut, reset: t.reset, burst: t.burst, on, tense, healing, setup, place: spot, seed, struck, sim, step: d, near: tense ? near : 0, hush, orbit: t.orbit,
+      cut: t.cut, reset: t.reset, burst: t.burst, on, tense, healing, setup, place: spot, seed, struck, sim, step: d, near: tense ? near + .03 * Math.max(0, strain - LIMIT) : 0, hush, orbit: t.orbit,
       u: after ? smooth(gone / MEND) : t.u,
       turn, late, shown, crack, away, lit, rings, swirl, wheel, run, spark, jolt, storm,
-      beam: spot.beam * calm * (.8 + .55 * low) * (on ? 1.6 : 1), back: calm * (on ? 1.75 + .9 * storm : 1), halo: on ? spot.halo * (.9 + .3 * low) : spot.halo * calm, mist: calm * (.7 + .8 * low), long: 1 + 1.3 * low,
+      beam: spot.beam * calm * (.8 + .55 * low) * (on ? 1.6 : 1), back: calm * (on ? 1.75 + .9 * storm : 1.15), halo: on ? spot.halo * (1.3 + .3 * low + (storm ? 1.6 * Math.exp(-1.4 * birth) : 0)) : spot.halo * calm, mist: calm * (.7 + .8 * low), long: 1 + 1.3 * low,
     }
   }
 }

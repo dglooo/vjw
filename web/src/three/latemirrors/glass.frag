@@ -36,7 +36,7 @@ void main() {
     if (vId.y == 2) {
         // The cut: green-black, and a line of light where it is polished.
         float shine = pow(rough.r,3.)*2.2+pow(abs(dot(n,normalize(e+vec3(-.6,.5,.4)))),18.)*1.6;
-        c = vec3(.012,.034,.032)*(.6+rough.b)+COLD*shine*(.16+.5*glare.z)*(vId.z == 1 ? .8 : .45+.8*away);
+        c = vec3(.012,.034,.032)*(.6+rough.b)*(1.+3.*away)+COLD*shine*(.16+.5*glare.z)*(vId.z == 1 || away > 0. ? .8 : .45);
         c *= mix(1.,.45,smoothstep(1.2,0.,vAt.y)*(1.-away));
     } else {
         vec2 grain = vAt.xy/1.5+vec2(float(i)*.37,float(i)*.61);
@@ -51,12 +51,14 @@ void main() {
         m.x += more.w;
         // Every piece of a cracked mirror looks at him from a little aside.
         m += mood.x*((vCell.xy-.5)*vec2(.62,.4)+(vCell.z-.5)*.5*(vAt.yx-vec2(1.3,0.)));
-        m += slope*vec2(.11,.13)+(streak-.5)*vec2(.018,0.);
+        m += slope*vec2(.07,.09)+(streak-.5)*vec2(.005,0.);
         m = vec2(-m.x,m.y)/face.z;
         float late = clamp(face.x+more.x*vCell.x,0.,2.);
         // In the storm every splinter shows the whole of him, now, and upright.
         float whole = smoothstep(.15,.75,away);
-        vec2 mine = vec2(-vSpan.x*.82,1.2+vSpan.y*.86)+slope*.1;
+        vec2 mine = vec2(-vSpan.x*.8,1.44+vSpan.y*.8)+slope*.08;
+        // The giant one: a moment in every large piece, and in the small ones what is left of them.
+        if (more.x > 0.) m = mix(m,vec2(vSpan.x*-.66,1.44+vSpan.y*.66)+slope*.05,smoothstep(.42,.6,vCell.w));
         vec4 p = him(mix(m,mine,whole),late*(1.-whole));
         // A mirror goes empty as if the water took him along.
         float film = 1.06-1.12*face.y+.09*(rough.a-.5)+.05*streak, washed = smoothstep(film-.03,film+.03,at.y), rim = exp(-pow((at.y-film)*18.,2.))*step(.001,face.y)*step(face.y,.999);
@@ -67,7 +69,7 @@ void main() {
         float beam = exp(-pow((at.y-.74+.36*at.x*slab.x)*slab.y/.42,2.))*(.4+1.2*texture(uWave,vec2((vAt.y+.55*vAt.x)*.5,vAt.x*.04+.01*uDrift)).a)*(1.-.55*at.x);
         float light = mist+glare.z*lobe*(.1+.9*streak*streak*streak+.25*streak)+more.y*beam*.34*(.4+.8*streak);
         // The storm: silver on every splinter, brighter on the side that turns to the lamp.
-        float flat_ = abs(dot(n,normalize(vec3(-.45,.35,.82)))), silver = .1+.95*pow(flat_,3.)*(.65+.35*smoothstep(-1.1,.9,vSpan.y))+.16*streak;
+        float flat_ = abs(dot(n,normalize(vec3(-.45,.35,.82)))), slant = dot(vSpan,vec2(cos(6.3*vCell.x),sin(6.3*vCell.x))), silver = .07+(.25+.95*pow(flat_,3.))*(.16+.84*smoothstep(-.75,.7,slant))+.2*streak;
         light = mix(light,silver*uStorm*(.55+.45*vCell.y),whole);
         float skin = (p.b*1.5+.4*p.r+p.a*.75)*(1.+.35*whole);
         c = COLD*mix(light,skin*(.55+.45*glare.w)+light*.1,there);
@@ -76,7 +78,7 @@ void main() {
         c += COLD*spark*(.12+4.2*lobe*glare.z+1.6*more.y*beam+.5*whole*uStorm+1.2*uSpark*step(.72,odd))*(1.-.6*whole)*(1.-.55*there);
         c += COLD*fall.z*(.04+.5*lobe*glare.z)*close;
         c += COLD*rim*(.12+.3*streak);
-        c *= mix(smoothstep(-.06,.22,at.y),1.,max(whole,smoothstep(.4,.9,face.w)));
+        c *= mix(smoothstep(-.06,uFlip < 0. ? .08 : .22,at.y),1.,max(whole,smoothstep(.4,.9,face.w)));
         // The outline. On the frame a thin bright line, in a crack light on one side and dark on the other.
         float d = vRim*px, lit = .3+.9*rough.b+.7*pow(rough.r,2.);
         float frame = float(vId.z), seam = (1.-frame)*smoothstep(.0,.08,mood.x);
