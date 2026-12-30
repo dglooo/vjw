@@ -588,8 +588,8 @@ export function checkPicture(t: number, gate = { last: sw.started }) {
       state.camOverlay && !state.editor && !state.shader && cam.live && cam.video) {
     // Coalesce rapid turns across body effects before a single frame has seen the cutout.
     if (veto && person(state.camLook, requested, live) === 'full') veto = false
-    // During pairing, fresh raw uploads await the same GL check as the mask. Never sample those uploads.
-    const feed = s.videoReady || s.maskReady || s.rawAgeMs < 250
+    // ALIGN skips uploads while a mask is in flight. A warm input can keep the frame, never its old pixels.
+    const feed = s.videoReady || s.maskReady || (s.rawId > 0 && (s.rawAgeMs < 250 || state.angles[state.camAir]?.state === 'warm'))
     const waiting = mode === 'cut' && (warm || (!s.maskReady && revision !== appliedRevision))
     if (feed && (frameOnly || veto || waiting)) {
       frameOnly = true
@@ -643,7 +643,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
   continuous = on && !!admit
   checkPicture(t, gate)
   const mode = person(s.camLook, requested, live)
-  const need = () => cam.live && cam.video && ((on && mode === 'cut') ||
+  const need = () => cam.live && cam.video && ((on && (mode === 'cut' || frameOnly)) ||
     ((sw.k > 0 || sw.dir !== 0) && person(sw.shown, applied) === 'cut'))
   const held = need()
   hold(held)
