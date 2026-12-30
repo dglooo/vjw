@@ -8,6 +8,7 @@ import './cameraFrame.css'
 const percent = (value: number) => Math.round(value * 1000) / 10
 const shapes = { rect: 'Прямоуг.', rounded: 'Скругление', circle: 'Круг', hex: 'Шестиуг.' }
 const backgrounds = { camera: 'Камера', scene: 'Сцена', color: 'Цвет' }
+const treatments = { normal: 'Оригинал', mono: 'Чёрно-белый', solar: 'Солнечная плазма' }
 function measure() {
   const b = stage.getBoundingClientRect()
   const k = Math.min(b.width / stage.width, b.height / stage.height)
@@ -38,16 +39,16 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
   const [crop, setCrop] = useState(false)
   const [preview, setPreview] = useState<Delta | null>(null)
   const [signal, setSignal] = useState(status)
-  const [, refresh] = useState(frameStatus().requested)
-  const { requested, look, on } = frameStatus()
-  const custom = look === 'custom'
+  const { requested, look, on, revision, effective, treatment, override } = frameStatus()
+  const [, refresh] = useState(revision)
+  const custom = look === 'custom' && !override
   const f = preview ? validate({ ...requested, ...preview }) : requested
   const aspect = bounds.width / bounds.height || 16 / 9
   const source = cam.w / cam.h || 16 / 9
   const { width, round, sx, sy } = project(f, aspect, source)
   const commit = (delta: Delta) => {
     setFrame(delta)
-    refresh(frameStatus().requested)
+    refresh(frameStatus().revision)
     setSignal(status())
     setPreview(null)
   }
@@ -80,11 +81,11 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
       output.disconnect()
       stop()
     }
-  }, [look, recording])
+  }, [look, recording, override])
   useEffect(() => {
     const timer = setInterval(() => {
       setSignal(status())
-      refresh(frameStatus().requested)
+      refresh(frameStatus().revision)
     }, 80)
     return () => clearInterval(timer)
   }, [])
@@ -106,7 +107,7 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
     const d = drag.current
     if (!d || e.pointerId !== d.id) return
     const current = frameStatus()
-    if (!sameBounds(bounds, measure()) || d.start !== current.requested || look !== current.look) {
+    if (current.override || !sameBounds(bounds, measure()) || d.start !== current.requested || look !== current.look) {
       cancel()
       return
     }
@@ -194,7 +195,11 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
           </select>
           {custom && <button onClick={() => commit(defaults)}>Сбросить свой кадр</button>}
         </div>
-        {!custom ? <section>
+        {override ? <section>
+          <div className="cf-row" role="status"><strong>{treatments[treatment]}</strong>{shapes[effective.shape]}</div>
+          <small>Положение · X {percent(effective.x)}% · Y {percent(effective.y)}%</small>
+          <button className="cf-use" onClick={() => setCamLook(look)}>Вернуть сохранённый вид</button>
+        </section> : !custom ? <section>
           <div className="cf-row"><strong>Свой кадр</strong><span>Фон · {backgrounds[requested.background]}</span></div>
           <button className="cf-use" onClick={() => setCamLook('custom')}>Выбрать свой кадр</button>
         </section> : <>
