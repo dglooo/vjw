@@ -273,19 +273,25 @@ ${CAMERA_DIM_EDGE}
 
 const info = program(VS, FS) // C7: built at import, in the engine's cache; null (twgl logged why) keeps the slot null
 
+// The shader reads every sampler even at uPic = 0. A waiting aperture must bind no camera textures.
+function pictureInputs(scene: WebGLTexture, texture: WebGLTexture) {
+  return frameOnly ? { uPic: 0, uCam: scene, uMask: scene, uRef: scene } : { uCam: texture, uMask: cam.mask, uRef: cam.ref }
+}
+
 /** The slot's pass (setStageOverlay; S1.5 hands it the shown look and k): the plate over `scene` into the bound stage,
  *  `uRes` px. */
 export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: WebGLTexture, treatment: Treatment = 'normal') {
   if (bodyEffect(treatment) && look.person === 'full') look = { ...look, person: 'cut', backdrop: LOOKS.cutout.backdrop }
   const source = look.person === 'cut' ? paired : cam
   const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: source.w, h: source.h, mirror: cam.xf[0] < 0 }, treatment, drawTime)
-  draw(info, { ...u, uScene: scene, uStill: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
+  if (frameOnly && look.person === 'full') u.uBack = LOOKS.cutout.backdrop
+  draw(info, { ...u, uScene: scene, uStill: scene, ...pictureInputs(scene, source.tex) })
 }
 
 function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture, { treatment, window }: Live, preset?: OverlayLook) {
   const cut = f.background !== 'camera' || bodyEffect(treatment)
   const picture = cut ? paired : cam
-  const source = picture.w / picture.h
+  const source = picture.w && picture.h ? picture.w / picture.h : 1
   const { box, width } = project(f, W / H, source)
   const shape = shapeNames.indexOf(f.shape)
   const frame = { ...LOOKS.cutout.frame, shape, size: f.height, x: f.x, y: f.y, aspect: box, round: f.radius * 2 }
@@ -293,7 +299,7 @@ function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLT
   const u = plateUniforms({ ...LOOKS.cutout, frame }, k, { w: W, h: H }, { w: picture.w, h: picture.h, mirror: false }, treatment, drawTime)
   const color = [1, 3, 5].map(i => parseInt(f.swatch.slice(i, i + 2), 16) / 255)
   draw(info, {
-    ...u, uScene: scene, uStill: appliedImage ?? scene, uCam: picture.tex, uMask: cam.mask, uRef: cam.ref,
+    ...u, uScene: scene, uStill: appliedImage ?? scene, ...pictureInputs(scene, picture.tex),
     uXf: transform(f, W, H, source, cam.xf[0] < 0),
     uBack: [...color, Number(f.background === 'color')],
     uCut: Number(cut),
@@ -320,7 +326,7 @@ let live = original, appliedLive = original
 let image: WebGLTexture | null = null, appliedImage: WebGLTexture | null = null
 let imageRequest = 0
 const overridden = () => moved(live) || live.treatment !== 'normal' || !!live.background || !!live.unframed || !!live.parked
-let revision = 0, appliedRevision = 0, needsRamp = false, treatmentOnly = true
+let revision = 0, appliedRevision = 0
 store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
 
 export function frameStatus() {
@@ -340,11 +346,8 @@ export function setCamOverlay(on: boolean) {
   saveCameraSetting(ON_KEY, on ? '1' : '0')
 }
 
-// A later turn cannot promote a pending edit or recall, or undo a privacy request.
-function revise(name: string, change: 'edit' | 'cycle' | 'treatment' = 'edit') {
+function revise(name: string) {
   if (person(name, requested, live) === 'cut' && person(sw.shown, applied) === 'full') veto = true
-  needsRamp ||= change === 'edit'
-  treatmentOnly &&= change === 'treatment'
   revision++
 }
 
@@ -354,7 +357,7 @@ export function cycleCamShape() {
   revise(look)
 }
 
-function setWindow(patch: Partial<StageWindow>, from = live, cycle = false) {
+function setWindow(patch: Partial<StageWindow>, from = live) {
   const look = store.getSnapshot().camLook
   // The first aperture must retain the saved cutout even after a body effect is removed.
   const background = Number(person(look, requested, { ...original, background: from.background }) === 'cut')
@@ -363,7 +366,7 @@ function setWindow(patch: Partial<StageWindow>, from = live, cycle = false) {
     lastFrame: from.window?.frame || from.lastFrame, lastCut: from.window?.background || from.lastCut,
     treatment: window.background && from.parked ? from.parked : from.treatment,
     parked: window.background ? undefined : from.parked }
-  revise(look, cycle ? 'cycle' : 'edit')
+  revise(look)
 }
 
 export function setStageFrame(frame: number) {
@@ -371,18 +374,20 @@ export function setStageFrame(frame: number) {
 }
 
 export function cycleStageFrame() {
-  setWindow({ frame: ((live.window?.frame ?? 0) + 1) % stageFrames.length }, live, true)
+  setWindow({ frame: ((live.window?.frame ?? 0) + 1) % stageFrames.length })
 }
 
 export function toggleStageFrame() {
   const look = store.getSnapshot().camLook
-  const bare = look === 'cutout' || (look === 'custom' && sameFrame(requested, defaults))
+  const { shape, width, height, x, y, feather } = requested
+  const bare = look === 'cutout' || (look === 'custom' && shape === 'rect' && !feather &&
+    width === 1 && height === 1 && x === .5 && y === .5)
   if (live.window || (bare && !live.shape)) {
-    setWindow({ frame: live.window?.frame ? 0 : live.lastFrame ?? 1 }, live, true)
+    setWindow({ frame: live.window?.frame ? 0 : live.lastFrame ?? 1 })
     return
   }
   live = { ...live, unframed: !live.unframed }
-  revise(look, 'cycle')
+  revise(look)
 }
 
 // The outgoing texture belongs to the lit plate until the new revision commits.
@@ -422,7 +427,7 @@ export function setCamBackground(background: number) {
 }
 
 export function cycleCamBackground() {
-  setWindow({ background: ((live.window?.background ?? 0) + 1) % backgroundCount() }, live, true)
+  setWindow({ background: ((live.window?.background ?? 0) + 1) % backgroundCount() })
 }
 
 export function toggleCamCutout() {
@@ -431,13 +436,13 @@ export function toggleCamCutout() {
   if (showRoom && bodyEffect(live.treatment)) live = { ...live, parked: live.treatment, treatment: 'normal' }
   if (live.window) {
     const cut = live.lastCut ?? 1
-    setWindow({ background: showRoom ? 0 : cut < backgroundCount() ? cut : 1 }, live, true)
+    setWindow({ background: showRoom ? 0 : cut < backgroundCount() ? cut : 1 })
     return
   }
   const savedRoom = person(look, requested, original) === 'full'
   live = { ...live, background: showRoom === savedRoom ? undefined : showRoom ? 'camera' : 'scene',
     treatment: showRoom ? live.treatment : live.parked ?? live.treatment, parked: showRoom ? live.parked : undefined }
-  revise(look, 'cycle')
+  revise(look)
 }
 
 export function toggleStageRim() {
@@ -449,21 +454,21 @@ export function clearStageFrame() {
   setWindow({ frame: 0, background: 0 }, original)
 }
 
-export function setCamTreatment(id: Treatment, cycle = false) {
+export function setCamTreatment(id: Treatment) {
   if (id === live.treatment || !Object.hasOwn(camTreatments, id)) return
   live = { ...live, treatment: id, parked: undefined }
-  revise(store.getSnapshot().camLook, cycle ? 'treatment' : 'edit')
+  revise(store.getSnapshot().camLook)
 }
 
 export function cycleCamTreatment() {
-  setCamTreatment(treatments[(treatments.indexOf(live.treatment) + 1) % treatments.length], true)
+  setCamTreatment(treatments[(treatments.indexOf(live.treatment) + 1) % treatments.length])
 }
 
 export function cycleCamPosition() {
   const { effective, look } = frameStatus()
   const current = live.position ?? positionOf(effective)
   live = { ...live, position: (current + 1) % corners.length }
-  revise(look, 'cycle')
+  revise(look)
 }
 
 export function setCamLook(name: string) {
@@ -557,6 +562,7 @@ export function recallLook() {
 let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
 let drawn = false // the engine's slot is set
 let veto = false
+let continuous = false, frameOnly = false
 let drawTime = 0, drawGate = { last: -Infinity }
 let cameraFrame = -1
 const sceneCamera = () => cameraFrame === engineFrame()
@@ -567,20 +573,33 @@ const ready = (mode: OverlayLook['person'], s: ReturnType<typeof clipStatus>) =>
 /** Charge once, even if a hidden picture or a lost source is back before the next render. */
 export function checkPicture(t: number, gate = { last: sw.started }) {
   if (!sw.k && !sw.dir) {
-    veto = false
+    frameOnly = veto = false
     return
   }
   const s = clipStatus()
   const mode = person(sw.shown, applied)
-  // K2 crossed a body effect between checks but still asks for the same approved whole picture.
-  const swept = veto && treatmentOnly && requested === applied && sw.k === 1 && !sw.dir && !sceneCamera() &&
-    mode === 'full' && s.generation === appliedSource.generation && person(sw.shown, applied, live) === 'full'
-  // A warm take comes with its own checked picture, so the whole picture goes on (plan_multicam S2.6). Only the generation
-  // is excused. A cutout always falls: its mask is the old angle's, and the new one starts from zero.
-  if (mode === 'full' && s.take === s.generation) appliedSource.generation = s.generation
-  const changed = mode !== 'off' && (s.generation !== appliedSource.generation || s.visibility !== appliedSource.visibility ||
-    (mode === 'cut' && s.epoch !== appliedSource.epoch))
-  if ((veto && !swept) || changed || !ready(mode, s)) {
+  const source = s.generation !== appliedSource.generation
+  const warm = source && s.take === s.generation && s.videoReady
+  const changed = mode !== 'off' && (s.visibility !== appliedSource.visibility ||
+    (!warm && (source || ((mode === 'cut' || frameOnly) && s.epoch !== appliedSource.epoch))))
+  if (warm && !changed) appliedSource = s // the take already charged the gate for this checked whole picture
+  const state = store.getSnapshot()
+  if (continuous && sw.k && sw.dir !== -1 && !changed && !sceneCamera() &&
+      state.camOverlay && !state.editor && !state.shader && cam.live && cam.video) {
+    // Coalesce rapid turns across body effects before a single frame has seen the cutout.
+    if (veto && person(state.camLook, requested, live) === 'full') veto = false
+    // During pairing, fresh raw uploads await the same GL check as the mask. Never sample those uploads.
+    const feed = s.videoReady || s.maskReady || s.rawAgeMs < 250
+    const waiting = mode === 'cut' && (warm || (!s.maskReady && revision !== appliedRevision))
+    if (feed && (frameOnly || veto || waiting)) {
+      frameOnly = true
+      veto = false
+      appliedSource = s
+      return
+    }
+  }
+  if (veto || frameOnly || changed || (warm && mode === 'cut') || !ready(mode, s)) {
+    frameOnly = false
     sw = { ...sw, k: 0, dir: 0, started: Math.max(t, sw.started) }
     gate.last = Math.max(t, gate.last)
     if (drawn) setStageOverlay(null)
@@ -619,9 +638,10 @@ function plate(uRes: number[], scene: WebGLTexture) {
 /** Demand segmentation before testing readiness. Keep the old lease until its last lit frame. */
 export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = false, admit?: () => boolean) {
   if (!info) return
-  checkPicture(t, gate)
   const s = store.getSnapshot()
   const on = s.camOverlay && !hide && !s.editor && !s.shader && !sceneCamera()
+  continuous = on && !!admit
+  checkPicture(t, gate)
   const mode = person(s.camLook, requested, live)
   const need = () => cam.live && cam.video && ((on && mode === 'cut') ||
     ((sw.k > 0 || sw.dir !== 0) && person(sw.shown, applied) === 'cut'))
@@ -629,18 +649,16 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
   hold(held)
   const status = clipStatus()
   let applyNow = !sw.k && !sw.dir
-  if (on && admit && sw.k === 1 && !sw.dir && revision !== appliedRevision && !needsRamp &&
-      sw.shown === s.camLook && requested === applied) {
-    // checkPicture has already vetoed unsafe plates. Keep the safe one lit until both gates open.
-    if (ready(mode, status) && t - gate.last >= GAP && admit()) {
-      sw.started = gate.last = t
-      applyNow = true
-    }
-  } else {
-    sw = stepSwitch(sw, {
-      on: on && (applyNow || revision === appliedRevision),
-      pick: s.camLook, editing: false, picture: ready(mode, status),
-    }, t, gate)
+  // An edit keeps the approved plate lit, including during the original show ramp.
+  const pending = continuous && !applyNow && (frameOnly || revision !== appliedRevision)
+  sw = stepSwitch(sw, {
+    on: on && (pending || applyNow || revision === appliedRevision),
+    pick: pending ? sw.shown : s.camLook, editing: false, picture: pending || ready(mode, status),
+  }, t, gate)
+  if (pending && sw.k === 1 && !sw.dir && ready(mode, status) && t - gate.last >= GAP && admit?.()) {
+    sw.started = gate.last = t
+    sw.shown = s.camLook
+    applyNow = true
   }
   if (applyNow || (!sw.k && !sw.dir)) {
     appliedSource = status
@@ -649,8 +667,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
     if (appliedImage && appliedImage !== image) gl.deleteTexture(appliedImage)
     appliedImage = live.window?.background === camBackgrounds.length ? image : null
     appliedRevision = revision
-    needsRamp = false
-    treatmentOnly = true
+    frameOnly = false
   }
   sw.held = need()
   if (held !== sw.held) hold(sw.held)
