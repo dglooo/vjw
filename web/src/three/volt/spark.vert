@@ -46,7 +46,11 @@ void main() {
     show *= smoothstep(-.06,.0,textureLod(uDeep,pa/uRes+.5,0.).a-length(a));
 #endif
     show *= smoothstep(.06,.5,min(a.z,b.z))*clamp(w*(span+2.*w)/((w+coc)*(span+2.*(w+coc))),0.,1.);
-    vTint = vec4(mix(vec3(dot(ember(heat),vec3(.4))),ember(heat),.78)*(.7+2.*q.x*q.x)*show,0.);
+    vec3 fire = ember(heat);
+#ifdef BLUE
+    if (fract(q.y*7.) > .3) fire = heat*heat*mix(vec3(.05,.34,1.9),vec3(2.3,2.5,2.9),smoothstep(.75,1.25,heat))*(1.+heat); // most of the spray is blue, some of it red
+#endif
+    vTint = vec4(mix(vec3(dot(fire,vec3(.4))),fire,.78)*(.7+2.*q.x*q.x)*show,0.);
     vBody = vec3(span,w+coc,.7+.6*coc);
     float s = w+coc+vBody.z+1.;
     vLocal = s*position.xy+vec2(span*(.5+.5*position.x),0.);

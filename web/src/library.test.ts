@@ -12,6 +12,7 @@ import { appKnown, byName, chainOffForLegacy, createLibrary, GROUPS, needsPoints
 import { MILK_SCENES } from './milkdrop/presets'
 import { BUILTIN } from './scenes/builtin'
 import { posterLines } from './scenes/negativeLettering'
+import { firstLightBind } from './scenes/flight'
 import { builderDraft, openScore, SLIT_LOOP_SCENE, type Composition } from './composition'
 import { compositionCue, type Cue, duplicateCue, importSets, setFile } from './setlist'
 import { chainState, frame, type LookValues } from './vs3/chain'
@@ -743,7 +744,7 @@ test('the browser and rotation share name order, but only an explicit source cha
 
 test('groups (user 2026-11-20): read off the nodes; every built-in in one, the camera scenes also in ours', () => {
   const of = (d: SceneDoc) => Object.entries(GROUPS).filter(([, f]) => f(d)).map(([g]) => g)
-  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:facets', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:the-choir', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:atletika-volt', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:escape-cam', 'builtin:cinder', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box', 'builtin:show-frame-cam', 'builtin:emerald-gate']
+  const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:facets', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:the-choir', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-dj-tesla-2', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:atletika-volt', 'builtin:atletika-volt-blue', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:escape-cam', 'builtin:cinder', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box', 'builtin:show-frame-cam', 'builtin:emerald-gate']
   const MILK = MILK_SCENES.map((d) => d.id) // not by id: builtin:milk-honey-smoke-bile is a synScene
   for (const d of BUILTIN) {
     const id = d.id
@@ -779,11 +780,26 @@ test('Мантия opts a single DJ Tesla camera into the solar transition', () 
   expect(mantle.layers).toEqual([{ ...dj, gen: { ...dj.gen, values: { ...dj.gen.values, mantle: true } } }])
 })
 
+test('DJ Тесла 2 is DJ Тесла with another current, and a build that charges it', () => {
+  const old = BUILTIN.find(d => d.id === 'builtin:atletika-dj-tesla')!.layers[0]
+  const next = BUILTIN.find(d => d.id === 'builtin:atletika-dj-tesla-2')!
+  expect(defaults(catalog.get(old.gen.ref)!).volt).toBe(false)
+  expect(next.layers).toEqual([{ ...old, gen: { ...old.gen, values: { ...old.gen.values, volt: true }, bind: { ...old.gen.bind, build: firstLightBind.fold } } }])
+  expect(GROUPS.camera(next)).toBe(true)
+})
+
 test('Мантия 3D opts the same camera and transition into a separate Three.js storm', () => {
   const old = BUILTIN.find(d => d.id === 'builtin:atletika-mantle-tesla')!.layers[0]
   const storm = BUILTIN.find(d => d.id === 'builtin:atletika-mantle-three')!
   expect(defaults(catalog.get(old.gen.ref)!).storm3d).toBe(false)
   expect(storm.layers).toEqual([{ ...old, gen: { ...old.gen, values: { ...old.gen.values, storm3d: true } } }])
+})
+
+test('Синяя is DJ Разряд with nothing changed but the colours', () => {
+  const steel = BUILTIN.find(d => d.id === 'builtin:atletika-volt')!.layers[0]
+  const blue = BUILTIN.find(d => d.id === 'builtin:atletika-volt-blue')!
+  expect(defaults(catalog.get(steel.gen.ref)!).blue).toBe(false)
+  expect(blue.layers).toEqual([{ ...steel, gen: { ...steel.gen, values: { blue: true } } }])
 })
 
 test.each([
@@ -897,8 +913,8 @@ test('an explicit group plays its own eligible scenes, regardless of the browser
   lib.setGroup('camera') // Dead Signal, Slit Vision, Echo Skin, Alter Ego, Iris Core, Shadow, Negative Type and Black Box can also run autonomously.
   lib.setRotation({ ...lib.rotation(), source: 'group:camera' })
   const DJ = ['builtin:face-cuts', 'builtin:dj-over-tunnel', 'builtin:dj-inside', 'builtin:dj-ghost', 'builtin:the-choir']
-  expect(lib.playlist(true)).toEqual(inOrder(lib, [...DJ, 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:facets', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:atletika-volt', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:escape-cam', 'builtin:cinder', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box', 'builtin:show-frame-cam', 'builtin:emerald-gate'])) // the show template and the done-criterion scene: unstarred, in their group
-  expect(lib.playlist(false)).toEqual(inOrder(lib, ['builtin:dead-signal', 'builtin:echo-skin', 'builtin:slit-vision', 'builtin:facets', 'builtin:alter-ego', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:atletika-volt', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:escape-cam', 'builtin:cinder', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box']))
+  expect(lib.playlist(true)).toEqual(inOrder(lib, [...DJ, 'builtin:dead-signal', 'builtin:slit-vision', 'builtin:facets', 'builtin:echo-skin', 'builtin:alter-ego', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-dj-tesla-2', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:atletika-volt', 'builtin:atletika-volt-blue', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:escape-cam', 'builtin:cinder', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box', 'builtin:show-frame-cam', 'builtin:emerald-gate'])) // the show template and the done-criterion scene: unstarred, in their group
+  expect(lib.playlist(false)).toEqual(inOrder(lib, ['builtin:dead-signal', 'builtin:echo-skin', 'builtin:slit-vision', 'builtin:facets', 'builtin:alter-ego', 'builtin:membrane', 'builtin:black-gravity', 'builtin:wall-of-eyes', 'builtin:stereo-lenses', 'builtin:split-flap', 'builtin:unzip', 'builtin:iris-core', 'builtin:shadow', 'builtin:short-circuit', 'builtin:short-circuit-22', 'builtin:short-circuit-23', 'builtin:short-circuit-24', 'builtin:atletika-dj', 'builtin:atletika-plasma', 'builtin:atletika-dj-tesla', 'builtin:atletika-dj-tesla-2', 'builtin:atletika-plasma-tesla', 'builtin:atletika-mantle-tesla', 'builtin:atletika-mantle-three', 'builtin:atletika-volt', 'builtin:atletika-volt-blue', 'builtin:ridgeline', 'builtin:canopy-cam', 'builtin:escape-cam', 'builtin:cinder', 'builtin:negative-type', 'builtin:negative-noir', 'builtin:negative-redline', 'builtin:black-box-red-shift-three', 'builtin:black-box-red-shift', 'builtin:black-box-mono', 'builtin:black-box-tesseract', 'builtin:black-box-live', 'builtin:black-box']))
   for (const bad of ['"all"', '"toString"', '"favourite"', '{ oops', '5']) {
     b.kv.set('vjw.group', bad)
     expect(b.open().group()).toBe('all')

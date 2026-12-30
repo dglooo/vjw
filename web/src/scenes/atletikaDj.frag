@@ -8,6 +8,22 @@ uniform float uTime, uReveal, uBass, uHats, uFlare, uBolts, uEdge, uBrightness;
 uniform bool uPlasma, uTesla, uCrossing, uMonoThrough, uStorm3d;
 uniform float uVoltage, uThrough, uMantle;
 out vec4 color;
+#ifdef VOLT
+// DJ Тесла 2 (teslaField.ts): the same poster, lit by its own current.
+uniform vec4 uTouch[3]; // where a great bundle stands on the person, how strong
+uniform float uCharge;
+vec3 gLamp; // the light that falls on this place
+vec2 gAim; // where it comes from
+/** Four taps round off the squares of a small mip. */
+vec4 soft(vec2 uv, float level) {
+  vec2 d = .5*exp2(level)/uRes;
+  return .25*(textureLod(uField,uv+d,level)+textureLod(uField,uv-d,level)+textureLod(uField,uv+vec2(d.x,-d.y),level)+textureLod(uField,uv+vec2(-d.x,d.y),level));
+}
+vec3 tint(vec4 f) { return vec3(.02,.13,1.42)*f.r + vec3(.02,.66,1.36)*f.g + vec3(1.55,1.75,2.1)*f.b + vec3(2.3,.06,.012)*f.a; }
+// The air is never white, and deeper blue than the strands.
+vec3 halo(vec4 f) { return vec3(.02,.13,1.42)*(f.r+.75*f.b) + vec3(.012,.4,1.32)*(f.g+.35*f.b) + vec3(.13,.15,.18)*f.b + vec3(2.3,.06,.012)*f.a; }
+float sum(vec4 f) { return dot(f,vec4(.55,.75,1.3,.2)); }
+#endif
 
 vec2 grain(vec2 p) { return textureLod(uNoise, (p+.5)/256., 0.).rg; }
 
@@ -170,6 +186,12 @@ vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
   float wrap = max(0.,m-inside);
   float light = abs(ambient-m);
   vec3 head = bg;
+#ifdef VOLT
+  // The side that looks to the current catches it, and the print of the shirt with it.
+  vec2 way = gAim*uFit.xy;
+  float rim = 0., jitter = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+17.3*uTime);
+  for(int i=0; i<12; i++) { float r = (float(i)+jitter)/12.; rim += (1.-matte(uv+.13*r*r*way))*(1.-r)*.167; }
+#endif
   if (m>0.) {
     vec3 face = solar<1. ? mono(uv) : vec3(0.);
     if (uThrough>0. && solar<1.) {
@@ -177,6 +199,10 @@ vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
       vec3 camera = uMonoThrough ? vec3(luma(uv)) : textureLod(uCamera,uv,0.).rgb;
       face = mix(face,camera,tint*uThrough);
     }
+#ifdef VOLT
+    float skin = pow(luma(uv),.62);
+    face = face*mix(1.,.78,uCharge)+gLamp*(.05+1.7*skin)*(.4+2.8*rim);
+#endif
     if (solar>0.) face = mix(face,plasma(p),solar);
     if (front.y>0.) {
       float white = exp(-182.*abs(front.x));
@@ -193,10 +219,18 @@ vec3 performer(vec2 p, vec3 bg, float strike, out vec4 subject) {
     head = mix(head, vec3(1.55,1.22,.87), core);
   } else {
     head += vec3(.813,.854,.91)*(.46*wrap + light);
+#ifdef VOLT
+    head = mix(head, vec3(.93,.96,1.02)+1.6*gLamp, core);
+#else
     head = mix(head, vec3(1.34,1.35,1.38), core);
+#endif
   }
   // A channel's exit is hidden by the real matte. Heat only the contact.
+#ifdef VOLT
+  head += vec3(.7,.95,1.4)*strike*(core+light);
+#else
   head += vec3(2.32,1.69,1.39)*strike*(core+light);
+#endif
   subject = vec4(head,crop*max(m,core));
   return mix(bg,head,crop*(1.-smoothstep(uRows.x-.006,uRows.x+.04,p.y)));
 }
@@ -273,10 +307,30 @@ void main() {
     arcs *= 1.-smoothstep(uRows.z-.01,uRows.z,uv.y);
     sparks = vec2(0.);
   }
+#ifdef VOLT
+  // White-hot, with the colour in the air around it, and one smooth glow instead of the old one.
+  float cut = 1.-smoothstep(uRows.z-.01,uRows.z,uv.y), smoke = .9+1.1*cloud(p*4.+vec2(.2,.31)*uTime).x+.6*cloud(p*13.-vec2(.3,-.5)*uTime).y;
+  vec4 broad = soft(uv,lod+5.1), far = soft(uv,lod+6.3);
+  volts = uBolts*(1.+.22*uFlare);
+  arcs = tint(line)+.32*halo(soft(uv,lod+1.6))+.4*halo(soft(uv,lod+3.2))+(.36*halo(broad)+.5*halo(far))*max(.2,smoke);
+  arcs *= volts*cut;
+  gLamp = (vec3(.4,.62,1.05)*sum(broad)+.8*halo(broad)+vec3(.45,.65,1.)*sum(far)+.8*halo(far))*volts;
+  vec2 reach = 1.3*exp2(lod+5.1)/uRes;
+  gAim = vec2(sum(textureLod(uField,uv+vec2(reach.x,0.),lod+5.1))-sum(textureLod(uField,uv-vec2(reach.x,0.),lod+5.1)),
+    sum(textureLod(uField,uv+vec2(0.,reach.y),lod+5.1))-sum(textureLod(uField,uv-vec2(0.,reach.y),lod+5.1)));
+  gAim /= length(gAim)+.004;
+  glow = vec4(sum(soft(uv,lod+2.4))*volts);
+#endif
   vec3 c = arcs;
   vec4 subject = vec4(0.);
   if (uFit.y>0. && (uv.y<uRows.x+.04 || (uThrough>0. && uv.y<uRows.z-.005))) {
     c = performer(p,c,max(glow.x,glow.y),subject);
+#ifdef VOLT
+    // It strikes him: around the contact the current runs over his body, not behind it.
+    float hit = 0.;
+    for (int i=0; i<3; i++) { vec2 d = p-vec2(.5*uTouch[i].x,.5-.5*uTouch[i].y); hit = max(hit,uTouch[i].z*exp(-dot(d,d)*150.)); }
+    c += arcs*subject.a*min(1.,hit);
+#endif
   }
 
   if (uv.y > uRows.x-.016) {
@@ -293,7 +347,23 @@ void main() {
     float bevel = textureLod(uInk,st+delta*1.44,level).a - textureLod(uInk,st-delta*1.44,level).a;
     vec2 excess = max(vec2(0.),abs(q-.5)-.5)*vec2(w*uRes.x,row.y*uRes.y);
     soft *= exp(-.142*length(excess));
+#ifdef VOLT
+    if (!lower) soft *= smoothstep(-.016,-.002,uv.y-uRows.x); // the glow ends before this row does
+#endif
     if (lower) c += vec3(.78,.01,.006)*soft;
+#ifdef VOLT
+    if (!lower) {
+      // Brushed steel in the light of the strikes: the faces by the scratches, the bevels by the side they turn to it.
+      vec2 slope = vec2(textureLod(uInk,st+vec2(delta.x*2.,0.),level+.6).a-textureLod(uInk,st-vec2(delta.x*2.,0.),level+.6).a,
+        textureLod(uInk,st+vec2(0.,delta.y*2.),level+.6).a-textureLod(uInk,st-vec2(0.,delta.y*2.),level+.6).a);
+      float turned = dot(-slope,gAim), rim = min(1.,abs(ink-soft)*2.45), run = .5+.5*cos(20.*q.x-6.3*uVoltage+q.y*3.9);
+      vec3 plain = steel(q,bevel), metal = plain*mix(vec3(1.),vec3(.68,.71,.79),uCharge)+gLamp*plain*plain*1.9+gLamp*(2.2*max(0.,turned)+.2*rim);
+      float edge = uCharge*(.52+.95*min(1.6,sum(broad)*volts*2.2));
+      c = mix(c,metal,ink)+arcs*ink*.85;
+      float thread = 1.-smoothstep(.08,.46,abs(textureLod(uInk,st,level+1.7).a*bound-.5));
+      c += vec3(.03,.2,1.15)*rim*edge*(.8+.6*run)*(1.-.4*ink)+vec3(.1,.42,1.6)*edge*thread*(.45+.5*run);
+    } else
+#endif
     if (uTesla && !lower && ignition*volts>0.) {
       c = conductor(q,level,ink,soft,bevel,c,arcs,ignition*volts);
     } else if (ink>0.) {
@@ -306,6 +376,9 @@ void main() {
       float frame = min(1.,abs(bevel)+1.44*abs(ink-soft));
       float pane = mix(.99-.06*frame,mix(.24,.94,ink)*(1.-.69*frame),torso);
       c = mix(c,subject.rgb,uThrough*subject.a*pane);
+#ifdef VOLT
+      c += arcs*uThrough*subject.a*pane; // the small arcs run on the front of the letters
+#endif
     }
   }
   c += vec3(1.93,.17,.079)*sparks.x + vec3(.88,.9,.98)*smoothstep(.72,1.7,sparks.x);
