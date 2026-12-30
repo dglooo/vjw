@@ -966,13 +966,21 @@ test('V5: a late warm A → B take keeps the lit aperture and bevel until the ma
   const safe = { uK: 1, uFrame: a.uFrame, uWindow: a.uWindow, uPic: 0, uCam: 'scene', uMask: 'scene', uRef: 'scene' }
   expect(draw()).toMatchObject(safe)
   expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: 0 })
+  const { parseAngles } = await import('./angles')
+  o.store.patch({ camAir: 0, angles: [{ ...parseAngles(null, 'B').angles[0], state: 'warm', fail: null }] })
   for (const t of [1.1, 1.4, 1.5, 1.8]) {
+    // ALIGN drops uploads while the host is busy even as B keeps delivering fresh frames.
+    if (t === 1.4) {
+      Object.assign(o.sample, { videoReady: false, rawAgeMs: 400, rawId: 20 })
+      o.toggleCamCutout()
+    }
+    if (t === 1.5) o.toggleCamCutout()
     tick(t)
     expect(draw()).toMatchObject(safe)
     expect([gate.last, o.users.count()]).toEqual([1, 1])
   }
   expect(admit).not.toHaveBeenCalled()
-  o.sample.maskReady = true
+  Object.assign(o.sample, { videoReady: true, maskReady: true, rawAgeMs: 20, rawId: 21 })
   Object.assign(o.paired, { tex: 'pair-B', w: 480, h: 640 })
   Object.assign(o.cam, { mask: 'mask-B', ref: 'ref-B' })
   admit.mockReturnValueOnce(false)
@@ -984,6 +992,29 @@ test('V5: a late warm A → B take keeps the lit aperture and bevel until the ma
   expect(admit).toHaveBeenCalledTimes(2)
   expect([gate.last, o.users.count()]).toEqual([1.9, 1])
   expect(engine.setStageOverlay).toHaveBeenCalledOnce()
+})
+
+test('V5: a pending cut → full → cut keeps the only pair lease through every turn', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => true)
+  o.setStageFrame(6)
+  tick(0)
+  tick(.25)
+  o.sample.maskReady = false
+  for (const t of [.3, .35, .4]) {
+    o.toggleCamCutout()
+    tick(t)
+    expect([o.users.count(), o.frameStatus().k]).toEqual([1, 1])
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    expect(engine.draw.mock.lastCall![1]).toMatchObject({ uPic: 0, uCam: 'scene', uWindow: [6, 0, 1] })
+  }
+  o.sample.maskReady = true
+  tick(.5)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedRevision: 4, needsMask: true })
+  o.toggleCamCutout()
+  tick(1)
+  expect([o.users.count(), o.frameStatus().k]).toEqual([0, 1])
 })
 async function through(look: string, background: 'scene' | 'camera', land: (o: Rig) => void, late: boolean) {
   const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', look]]))
