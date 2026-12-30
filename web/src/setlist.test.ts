@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { legacyEyes } from './legacyEyes.fixture'
-import { appendComposition, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
+import { appendComposition, applySelectedBars, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -167,6 +167,55 @@ test('Studio T5 session keys move, select the copy and neighbor, ignore stale ev
   expect(removed.value.cues.map(c => c.onDrop)).toEqual([undefined, undefined])
   expect(reviseRow(removed, a, 'delete')).toBe(removed)
   expect(reviseRow(removed, b, 'delete').selected).toBe(copied.selected)
+})
+
+test.each([16, 186])('Studio applies %i bars from the selected key to plain timed rows only', bars => {
+  const base: SetList = { name: 'Микс · 32 такта', cues: [
+    { scene: 'a', bars: 32, time: 10, id: 'a', onDrop: { cueId: 'b' }, preset: 'Original', transition: 'own/crossfade' },
+    { scene: 'b', bars, onDrop: 'next' },
+    { scene: 'c', bars: 'hold' },
+    compositionCue(legacyEyes()),
+    { scene: 'd', bars: 8, id: 'b', mask: 'Vertical', stageFx: 'scanlines', analysis: true, text: false },
+  ] }
+  const draft = openDraft([base], base, 1)
+  const before = structuredClone(draft)
+  const [a, b, hold, score, d] = before.value.cues
+  const next = applySelectedBars(draft)
+  expect(next).toEqual({ ...before, dirty: true, value: { ...base, cues: [{ ...a, bars }, b, hold, score, { ...d, bars }] } })
+  expect(draft).toEqual(before)
+  expect(next.base).toBe(base)
+  expect(next.keys).toBe(draft.keys)
+  for (const i of [1, 2, 3]) expect(next.value.cues[i]).toBe(draft.value.cues[i])
+  expect(applySelectedBars(next)).toBe(next)
+})
+
+test('Studio skips a missing, held, scored or invalid source and leaves a uniform draft clean', () => {
+  const draft = openDraft([], { name: 'A', cues: [
+    { scene: 'a', bars: 16 }, { scene: 'b', bars: 16 }, { scene: 'c', bars: 'hold' }, compositionCue(legacyEyes()),
+  ] })
+  for (const selected of [null, -1, ...draft.keys]) {
+    const pick = { ...draft, selected }
+    expect(applySelectedBars(pick)).toBe(pick)
+  }
+  for (const bars of [0, 1.5, Infinity]) {
+    const bad = openDraft([], { name: 'B', cues: [{ scene: 'a', bars }, { scene: 'b', bars: 8 }] })
+    expect(applySelectedBars(bad)).toBe(bad)
+  }
+  expect(draft.dirty).toBe(false)
+})
+
+test('Studio bulk duration edits can save a copy while live and round-trip after an inactive save', () => {
+  const base = { name: 'Микс · 32 такта', cues: [{ scene: 'a', bars: 16 }, { scene: 'b', bars: 32, transition: 'own/crossfade' }] }
+  const edit = applySelectedBars(openDraft([base], base))
+  const expected = { ...base, cues: [base.cues[0], { ...base.cues[1], bars: 16 }] }
+  expect(prepareDraft(edit, [base], base)).toBe(liveConflict)
+  const copy = prepareDraft(edit, [base], base, 'Копия')
+  const save = prepareDraft(edit, [base], null)
+  if (typeof copy === 'string' || typeof save === 'string') throw Error('Cannot save draft')
+  expect(copy.next).toEqual([base, { ...expected, name: 'Копия' }])
+  expect(copy.next[0]).toBe(base)
+  expect(base.cues[1].bars).toBe(32)
+  expect(importSets([], setFile(save.next))).toEqual({ sets: [expected], dropped: [] })
 })
 
 test('Studio T6 detached draft replaces by identity only, tolerates legacy duplicates and copies while live or stale', () => {

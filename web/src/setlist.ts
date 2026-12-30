@@ -302,6 +302,22 @@ export function reviseRow(draft: Draft, key: number, action: number | 'copy' | '
   return { ...draft, value: { ...draft.value, cues }, keys, selected, dirty: true }
 }
 
+export const canApplyBars = (cue: Cue) => !cue.composition && validBars(cue.bars)
+
+export function applySelectedBars(draft: Draft): Draft {
+  const { selected, keys, value } = draft
+  if (selected === null) return draft
+  const source = value.cues[keys.indexOf(selected)]
+  if (!source || !canApplyBars(source)) return draft
+  let changed = false
+  const cues = value.cues.map(cue => {
+    if (!canApplyBars(cue) || cue.bars === source.bars) return cue
+    changed = true
+    return { ...cue, bars: source.bars }
+  })
+  return changed ? reviseRow(draft, selected, cues) : draft
+}
+
 export const liveConflict = 'Сначала остановите сет или сохраните копию.'
 export const staleConflict = 'Сет изменён или удалён. Откройте сет заново или сохраните копию.'
 
