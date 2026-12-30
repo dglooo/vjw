@@ -211,13 +211,13 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
         for (let i = 0; i < 3; i++) u.uRing.value[4 * t.spot.close + i] += .9 * (s.eye[i] - from[i])
       }
       u.uTwang.value = t.twang
-      t.spot.cords.forEach((c, i) => u.uWound.value.set([c.hurt, c.wide ?? .2, t.parted(i), 0], 4 * i))
+      t.spot.cords.forEach((c, i) => u.uWound.value.set([c.hurt, c.wide ?? .2, t.parted, 0], 4 * i))
       u.uFall.value = t.fall
       u.uDrag.value = t.air
       u.uShutter.value = t.shutter
       u.uDark.value = t.spot.far ?? 1
       u.uHot.value = [...t.from, .22 * t.spark]
-      u.uAir.value = [t.sim, t.spark, t.spit + .4 * t.jolt, .34 + .66 * +v.fibres * Math.min(1, .35 + t.spit)]
+      u.uAir.value = [t.sim, t.spark, t.gust, .34 + .66 * +v.fibres * Math.min(1, .35 + t.spit)]
       return guard('render', () => {
         gl.bindVertexArray(null)
         if (!baked) go(grain, bake, [GRAIN, GRAIN])

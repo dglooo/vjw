@@ -66,8 +66,8 @@ void main() {
             vec3 eye = normalize(uEyeAt-p), wild = mix(g.xyz*2.-1.,h.xyz*2.-1.,.13);
             v += (c.z > .015 ? .42 : 1.)*((wild*6.+eye*11.*g.w*g.w)*exp(-e*e/26.)+cross(wild,eye)*5.*sin(s*15.+g.x*6.283)*exp(-e*e/110.));
         }
-        float row = float(at.y);
-        if (row == uTwang.x || row == uTwang.y || row == uTwang.z) v += normalize(h.xyz-.5)*uTwang.w*sin(3.1416*s)*sin(9.42*s+h.w);
+        vec3 twang = abs(float(at.y)-uTwang.xyz);
+        if (min(min(twang.x,twang.y),twang.z) < 1.5) v += normalize(h.xyz-.5)*uTwang.w*sin(3.1416*s)*sin(9.42*s+h.w);
     }
     v *= exp(-uStep*(uDrag+(torn ? 0. : tear.w)));
     float fast = length(v);

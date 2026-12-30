@@ -20,7 +20,7 @@ export function score(tile = false) {
   const tear = new Float32Array(BUNDLES * 4), hit = new Float32Array(BUNDLES * 4), push = new Float32Array(BUNDLES * 3), warm = new Float32Array(BUNDLES * 4)
   const give = Array.from({ length: HOOKS }, () => ({ age: 9, by: 0, to: [0, 0, 0] as P3 })), torn = new Float32Array(BUNDLES)
   let last = NaN, setup: Setup = 'wait', spot: Place = place('wait'), seed = 0, on = false, after = false, gone = 99, strain = 0, matter = 0, strung = false
-  let parted = 0, blows = 0, sim = 0, kick = 0, hat = 0, tick = 0, weight = NaN, struck = 0, since = 9, low = 0, slow = 0, flare = 0, jolt = 0, loose = 9, gear = 1, snapped = 0, twang = [-1, -1, -1, 0], burst = false, spit = 0, came = 0
+  let parted = 0, blows = 0, sim = 0, kick = 0, hat = 0, tick = 0, weight = NaN, struck = 0, since = 9, low = 0, slow = 0, flare = 0, jolt = 0, loose = 9, gear = 1, snapped = 0, twang = [-1, -1, -1, 0], burst = false, spit = 0, gust = 0, came = 0
 
   /** Two rings of a bundle, the way from one to the other, and a direction across it. */
   function strike(k: number, force: number) {
@@ -122,10 +122,12 @@ export function score(tile = false) {
     twang = [-1, -1, -1, 0]
     if (v.hats >= .5 && hat < .5) {
       tick++
-      const all = spot.bundles.reduce((n, b) => n + b.n, 0)
-      twang = [1, 2, 3].map(k => Math.floor(all * hash(tick * 1.7 + k))).concat(5)
+      const quiet = tense ? 1 - near : 1, all = spot.bundles.reduce((n, b) => n + b.n, 0)
+      twang = [1, 2, 3].map(k => Math.floor(all * hash(tick * 1.7 + k))).concat(6 * quiet)
+      spit = Math.max(spit, .3 * quiet)
     }
     hat = v.hats
+    gust += 11 * dt * spit // lint that was thrown does not come back
     spit *= Math.exp(-dt * 5)
     jolt *= Math.exp(-dt * 5)
     flare *= Math.exp(-dt * 4)
@@ -137,7 +139,7 @@ export function score(tile = false) {
       if (after) torn[k] = Math.min(torn[k], 1 - mend * 1.05)
       tear.set([before[k], torn[k], after ? clamp(1.05 - (gone - 1.6) / 4.6) : 0, tense ? 5 * near : healing ? 1.4 : 0], 4 * k)
       const [, , at, long] = b.heat ?? [0, 0, .5, 0]
-      const level = b.heat ? tense ? .06 + .94 * near : on ? .26 + .1 * flare : after ? .22 * (1 - smooth(gone / 5)) : .1 : 0
+      const level = b.heat ? tense ? .06 + .94 * near : on ? .4 + .1 * flare : after ? .4 * (1 - smooth(gone / 5)) : .3 : 0
       warm.set([level, at, Math.max(.01, long * (tense ? 1 + 1.2 * near : 1)), strung ? .62 + matter / (beat * 1.1) * .4 : 1], 4 * k)
     })
     spot.cords.forEach((c, i) => {
@@ -166,15 +168,14 @@ export function score(tile = false) {
     })
     // Sparks fall from the place that is about to go.
     const c = spot.cords.find(c => c.heat), b = spot.bundles.find(b => b.heat)
-    const from: P3 = c ? [mix(c.a[0], c.b[0], c.hurt), mix(c.a[1], c.b[1], c.hurt), mix(c.a[2], c.b[2], c.hurt)] : b ? (() => {
-      const x = hook(spot.rings[b.a].at, spot.rings[b.a].r, quat(), b.heat![0]), y = hook(spot.rings[b.b].at, spot.rings[b.b].r, quat(), b.heat![0] + (b.twist ?? 0))
-      return [mix(x[0], y[0], b.heat![2]), mix(x[1], y[1], b.heat![2]), mix(x[2], y[2], b.heat![2])] as const
-    })() : [0, -9, 9]
+    const tied = (k: number, angle: number) => hook([rings[4 * k], rings[4 * k + 1], rings[4 * k + 2]], rings[4 * k + 3], [turns[4 * k], turns[4 * k + 1], turns[4 * k + 2], turns[4 * k + 3]], angle)
+    const [x, y, k] = c ? [c.a, c.b, c.hurt] : b ? [tied(b.a, b.heat![0]), tied(b.b, b.heat![0] + (b.twist ?? 0)), b.heat![2]] : [[0, -9, 9], [0, -9, 9], 0]
+    const from: P3 = [mix(x[0], y[0], k), mix(x[1], y[1], k), mix(x[2], y[2], k)]
     return {
-      cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, time, setup, spot, seed, fresh, pre, step: d, sim, struck, snapped, orbit: t.orbit,
-      u: tense ? near + .012 * Math.max(0, strain - LIMIT) : t.u, rings, turns, tear, hit, push, warm, twang, from, tick,
-      spark: tense ? .1 + .5 * near : on ? .75 + .6 * flare : .22, flare, spit, jolt, shutter: .02 * gear, fall: healing ? 5.5 : tense ? 4 : on ? 2.4 : 1, air: healing ? 1.5 : on ? .75 : 1.15,
-      parted: (i: number) => Math.min(.95, (spot.cords[i].part ?? .62) + parted),
+      cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, setup, spot, seed, fresh, pre, step: d, sim, struck, snapped, orbit: t.orbit,
+      u: tense ? near + .012 * Math.max(0, strain - LIMIT) : t.u, rings, turns, tear, hit, push, warm, twang, from,
+      spark: tense ? .1 + .5 * near : on ? .75 + .6 * flare : .22, spit, gust, jolt, shutter: .02 * gear, fall: healing ? 5.5 : tense ? 4 : on ? 2.4 : 1, air: healing ? 1.5 : on ? .75 : 1.15,
+      parted: Math.min(.95, .62 + parted),
     }
   }
 }

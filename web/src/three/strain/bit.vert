@@ -1,7 +1,7 @@
 // НАТЯЖЕНИЕ · what flies: lint, and sparks from the place that is about to go.
 precision highp float;
 uniform vec4 uHot; // where the sparks come from
-uniform vec4 uAir; // time of the matter, how many sparks, the last blow, lint thrown out
+uniform vec4 uAir; // time of the matter, how many sparks, how far the blows have thrown the lint, how much of it
 uniform float uShutter;
 in vec3 position;
 out vec3 vSide, vGlow, vWhere;

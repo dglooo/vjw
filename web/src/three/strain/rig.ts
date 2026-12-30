@@ -13,7 +13,7 @@ export interface Bundle {
   middle?: boolean // the middle threads go first
 }
 /** A thick cord of many fibres near the lens: one row, drawn as a bunch. */
-export interface Cord { a: P3; b: P3; thick: number; hurt: number; wide?: number; heat?: number; loose?: number; part?: number; snaps?: number } // `part`: how many fibres have gone; `snaps`: the blow after the drop that breaks it, 0 = the drop
+export interface Cord { a: P3; b: P3; thick: number; hurt: number; wide?: number; heat?: number; snaps?: number } // `snaps`: the blow after the drop that breaks it, 0 = the drop
 
 export const NODES = 40, ROWS = 3072, HOOKS = 24, BUNDLES = 12, CORDS = 6
 export const hash = (x: number) => { const s = Math.sin(x * 12.9898) * 43758.5453; return s - Math.floor(s) }
@@ -65,7 +65,7 @@ export function strings(rings: readonly Ring[], bundles: readonly Bundle[], cord
   const threads = count
   cords.slice(0, CORDS).forEach((c, i) => {
     const k = bundles.length + i, long = Math.hypot(c.a[0] - c.b[0], c.a[1] - c.b[1], c.a[2] - c.b[2])
-    rows.set([rings.length + 2 * i + .5, 0, rings.length + 2 * i + 1.5, 0, long * (1 + (c.loose ?? 0)) / 1.03, c.hurt, .5, hash(i + 3), k, 1, c.thick, 0], count * 12)
+    rows.set([rings.length + 2 * i + .5, 0, rings.length + 2 * i + 1.5, 0, long / 1.03, c.hurt, .5, hash(i + 3), k, 1, c.thick, 0], count * 12)
     count++
   })
   return { rows, threads, count }

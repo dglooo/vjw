@@ -64,7 +64,7 @@ const PLACES: Record<Setup, Place> = {
   },
   comb: {
     rings: [{ at: [1.15, -.2, -2.9], r: 1.9, yaw: .95, pitch: .12, spin: .3 }, { at: [-6.6, 1.6, -9], r: 2.4, yaw: 1.1 }, { at: [6, 3, -11], r: 2, yaw: 1 }],
-    bundles: [{ a: 2, b: 1, n: 260, twist: 2 }, { a: 0, b: 1, n: 620, twist: 2.2, tight: .08, thick: .005, heat: [2.6, .35, .3, .1] }], cords: [], close: -1, pull: [1, 0],
+    bundles: [{ a: 2, b: 1, n: 260, twist: 2 }, { a: 0, b: 1, n: 620, twist: 2.2, tight: .08, thick: .0065, heat: [2.6, .35, .42, .1] }], cords: [], close: -1, pull: [1, 0], far: .4,
   },
   cage: {
     // Inside: the threads fall all around the lens, the ring they hang from is overhead.
