@@ -52,6 +52,7 @@ export function chevronMotion() {
 }
 
 export type Shape = keyof typeof slitPatterns
+type MaskSnapshot = { mode: Mode; saved: typeof modes[Shape]; duration: number; seconds: number }
 export interface MaskFrame {
   kind: 'stage'
   shape: Shape
@@ -66,7 +67,7 @@ function geometry(mode: Mode): MaskFrame {
 }
 
 let manual: Mode = 'Scene', program: Mode = 'Scene', admitted: Mode = 'Scene'
-let saved: typeof modes[Shape] = 'Chevron On'
+let saved: MaskSnapshot['saved'] = 'Chevron On'
 let shown = geometry(admitted), pinned = false
 let fade = 0, returning = false
 let auto: ReturnType<typeof chevronMotion> | undefined, opening = false
@@ -93,6 +94,22 @@ export const masks = {
   get pinned() { return pinned },
   // A pinned Auto can be frozen fully open. Otherwise follow even a still-pending request.
   get enabled() { return pinned ? shown.opacity > 0 : !open(stageMask.requested) },
+  snapshot(): MaskSnapshot {
+    // Off keeps the hidden shape. Scene follows the cue at recall, while a pin becomes a fixed choice.
+    const mode = pinned ? (this.enabled ? modes[shown.shape] : 'Off') : manual
+    return { mode, saved, duration: this.duration, seconds: this.seconds }
+  },
+  validSnapshot(m: MaskSnapshot) {
+    return !!m && Object.keys(m).length === 4 && maskModes.includes(m.mode) &&
+      Object.values(modes).includes(m.saved) && (open(m.mode) || modes[stageShape(m.mode)] === m.saved) &&
+      [.5, 1, 2, 4, 8].includes(m.duration) && [0, .2, .6, 1.2].includes(m.seconds)
+  },
+  restore(m: MaskSnapshot) {
+    saved = m.saved
+    this.duration = m.duration
+    this.seconds = m.seconds
+    stageMask.mode = m.mode
+  },
   toggleVisibility() { stageMask.mode = this.enabled ? 'Off' : saved },
   next(direction: 1 | -1 = 1) {
     const i = shapes.findIndex(([, mode]) => mode === saved)
