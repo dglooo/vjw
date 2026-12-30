@@ -143,7 +143,7 @@ export function score(tile = false) {
     // A riser counts from its first tenth for four bars, a longer one only near its top. Then the grace waits for the drop.
     crest = v.build < .04 ? 0 : Math.max(crest, v.build)
     spent = crest ? spent + (tense ? step : 0) : 0
-    const riser = v.build > (spent > 16 ? (tense ? .24 : .33) : .1) && v.build > .55 * crest, want = (tense || beat - loose > 4) && (riser || (empty > .5 && empty < BREATH))
+    const riser = v.build > (spent > 16 ? (tense ? .2 : .3) : .1) && v.build > .55 * crest, want = (tense || beat - loose > 4) && (riser || (empty > .5 && empty < BREATH))
     const hit = k >= .45 && k - kick > .13, landed = tense && hit && low > (want ? 1.5 : 1) * usual && (want || grace < 1.5)
     if (landed) crest = 9 // the music has dropped: this riser is over. The drop itself may arrive half a second later.
     grace = on || (empty && !want) || (landed && !want) ? 0 : landed ? 3.5 : want ? 4 : Math.max(0, grace - step)
