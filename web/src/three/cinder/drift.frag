@@ -8,7 +8,7 @@ uniform vec4 uBlow; // a blow: its middle and reach
 uniform vec4 uBase; // the lens has cut to a body of another size, somewhere else: everything in the air goes with it
 uniform vec3 uShove, uWind, uAt; // what it does; the wind; from where a burst comes
 uniform vec2 uCarry; // camera frames that pass now, and in a second
-uniform float uDt, uStep, uFresh, uGrip, uHome, uCall, uStop, uSwell, uBurst, uHang, uFling, uGust, uFirst, uBack, uPart;
+uniform float uDt, uStep, uFresh, uGrip, uHome, uCall, uStop, uSwell, uBurst, uHang, uFling, uGust, uFirst, uBack, uPart, uRoot;
 layout(location=0) out vec4 oA;
 layout(location=1) out vec4 oB;
 layout(location=2) out vec4 oC;
@@ -52,6 +52,14 @@ vec3 source(vec3 to, vec4 g, out vec3 v) {
     float big = uStand.z, arm = smoothstep(.2,.34,-uTorn.x*(to.x-uStand.x)/big);
     v = big*mix(vec3(.5*uTorn.x,-.1,-.1),vec3(-1.5*uTorn.x,1.1,.6),arm);
     return mix(to+big*vec3(-uTorn.x*(.05-.4*g.x),.1+.4*g.y*g.y,.12*g.z),uHead.xyz+big*.05*(g.xyz-.5),step(.5,arm));
+}
+// Seen as a whole, the body grows out of the ground: a skirt of ash runs up to it.
+bool rises(float dice, vec4 h, vec4 g, inout vec3 p, inout vec3 v) {
+    if (uFoot < .5 || uCall > 0. || dice > 0.) return false;
+    float turn = 6.283*g.x, up = sqrt(g.y), wide = uStand.z*(.06+.36*g.z)*(1.25-.75*up); // wide and thin on the ground, close under the body
+    p = vec3(uStand.x,mix(.03,uRoot-.25*uStand.z,up),uStand.y)+wide*vec3(cos(turn),0.,.6*sin(turn));
+    v = uStand.z*vec3(-.9*sin(turn),.3+.9*h.x,.5*cos(turn));
+    return true;
 }
 // A sheet stays, a crumb comes and goes: that is how a new pose gets its skin.
 float life(float id, float k) { return id < uFirst ? 2.5+5.*k : .35+1.5*k; }
@@ -108,11 +116,11 @@ void main() {
         if (hold >= 1. && kind == 3.) {
             size -= uDt*(inside < .5 ? 12. : 5.);
             if (size <= 0.) {
-                if (seated(id,10,seat)) { m = textureLod(uRelief,seat,0.); p = point(seat,m.r); v = vec3(0.); n = slope(seat); kind = 0.; wait = life(id,g.x); }
+                if (seated(id,10,seat)) { m = textureLod(uRelief,seat,0.); p = point(seat,m.r); v = vec3(0.); n = slope(seat); kind = 0.; wait = life(id,g.x); if (id > uFirst && rises(g.w-.2,h,g,p,v)) { hold = .01; kind = 4.; } }
                 size = 0.;
             }
         } else if (hold > 0.) { // home, or on the way
-            hold = min(1.,hold+uDt*uHome);
+            hold = min(1.,hold+uDt*uHome*(kind == 4. ? .38 : 1.));
             float w = uGrip*(.65+.7*h.y)*mix(.16,1.,hold*hold), e = exp(-w*uDt);
             vec3 off = p-home, rel = v-move, push = (rel+w*off)*uDt;
             // An arc, not a line.
@@ -134,6 +142,7 @@ void main() {
                 if (same || seated(id,10,seat)) {
                     if (!same && uCall <= 0. && size <= .02 && uStop < .5 && id > uFirst) { // out of the dark, up over the whole side, and down to the hand
                         p = source(point(seat,textureLod(uRelief,seat,0.).r),g,v);
+                        if (rises(g.w-.7,h,g,p,v)) kind = 4.;
                     }
                     hold = .01;
                 }

@@ -28,7 +28,7 @@ float torn(vec3 p) {
     // Nobody may look cut out: where the camera's picture ends, nothing at all can stay. The lower end counts only when the lens sees it.
     vec2 uv = (p.xy-uPlace.zw)/uPlace.xy, wide = abs(uPlace.xy);
     float cut = min(min(uv.x,1.-uv.x)*wide.x,4.*uv.y*wide.y);
-    return max(side,1.6*max(smoothstep(.1,.01,cut+.12*ragged),uFoot*smoothstep(.27,.03,(1.-uv.y)*wide.y+.6*ragged)));
+    return max(side,1.6*max(smoothstep(.1,.01,cut+.12*ragged),uFoot*smoothstep(.36,.05,(1.-uv.y)*wide.y*exp2(2.4*ragged)-.2*uTorn.x*p.x)));
 }
 // What lies deeper than its neighbours is in the shade: a neck, the chest behind an arm.
 float nook(vec2 uv, float z) {

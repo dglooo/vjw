@@ -42,11 +42,16 @@ void main() {
     float floor_ = uLow*exp(-9.*abs(d.y+.05))*(.3+low.r)*(1.-exp(-.05*z));
     vec2 storm = uWall > 0. ? wall(d)*vec2(uWall*smoothstep(1.2*uFocus.x,1.7*uFocus.x,z),1.) : vec2(0.);
     float silver = mix(wood.r*shade*shade+veil*mist(d)+(1.-veil)*uGlow*.12*floor_,storm.y,storm.x);
-    vec2 e = 1./uRes;
-    float radius = 1.-uFocus.x*wood.b; // a covered edge pixel averages two depths: keep the sharper of its neighbours
+    vec2 e = 2./uRes;
+    // A covered edge pixel averages two depths: it takes the sharper side. The mean of a near flake and the far mist would pass for sharp.
+    float low_ = 1.-uFocus.x*wood.b, high = low_;
     for (int i=0; i<4; i++) {
-        float near = 1.-uFocus.x*textureLod(uWood,uv+(i<2 ? vec2(e.x,0.) : vec2(0.,e.y))*(i%2==0 ? 1. : -1.),0.).b;
-        if (abs(near) < abs(radius)) radius = near;
+        float next = 1.-uFocus.x*textureLod(uWood,uv+(i<2 ? vec2(e.x,0.) : vec2(0.,e.y))*(i%2==0 ? 1. : -1.),0.).b;
+        low_ = min(low_,next);
+        high = max(high,next);
     }
-    frag = vec4(silver,wood.g*(1.-.8*storm.x),clamp(-uFocus.y*radius,-uFocus.z,uFocus.z),wood.b);
+    float blur = clamp(-uFocus.y*(abs(low_) < abs(high) ? low_ : high),-uFocus.z,uFocus.z);
+    // An ember that the mist and the blur would thin to a brown stain does not show. What marks burnt paper (flake.frag) stays.
+    float mark = min(wood.g,.07*wood.r), glow = textureLod(uWood,uv,log2(1.+2.*abs(blur))).g;
+    frag = vec4(silver,(mark+(wood.g-mark)*smoothstep(.06,.2,glow/(glow+silver+.001)))*(1.-.8*storm.x),blur,wood.b);
 }

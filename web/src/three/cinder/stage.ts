@@ -58,6 +58,9 @@ const BLOWS = [[.1, .08, .12, .2, 1.6, .3, 2.4], [-.12, -.02, .12, .21, -2.2, .3
 const SPOTS = [[0, 0, 1], [.3, -.2, 1.15], [-.35, .1, 1.05], [0, .3, 1.25], [.4, -.4, 1.4]] as const
 const IDLE: Person = { live: false, swap: true, fresh: true, unit: .9, heart: .475, wide: 16 / 9, place: [2, -1.1, -.95, 2], box: [.2, .05, .8, 1], carry: [0, 0], torn: 1, up: 1.3, low: .9, high: .5, lost: 0, let: false }
 
+// The lens of ПЕПЕЛ, but the blur of a pixel is read as it is: the mean of a near one (+) and a far one (-) would pass for sharp.
+const lens = lensFrag.replace('c.z*.5', 'texelFetch(uWorld,ivec2(gl_FragCoord.xy)*2,0).z*.5')
+
 /** What the scene may read of the camera: two textures of its own, never a copy that leaves the graphics card. */
 export interface Eyes { image: WebGLTexture; mask: WebGLTexture }
 
@@ -129,7 +132,7 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
   })
   const size = val([16, 16]), half = val([8, 8]), own = { uRes: size }
   const see = pass(chunk(seenFrag), own), follow = pass(flowFrag, own), raise = pass(reliefFrag, own), carry = pass(mine(driftFrag))
-  const haze = pass(mine(mistFrag), { uWood: val(world.texture) }), iris = pass(lensFrag, { uWorld: val(smoke.texture), uRes: half }), front = pass(opticFrag, { uWorld: val(smoke.texture), uBlurred: val(blurred.texture) })
+  const haze = pass(mine(mistFrag), { uWood: val(world.texture) }), iris = pass(lens, { uWorld: val(smoke.texture), uRes: half }), front = pass(opticFrag, { uWorld: val(smoke.texture), uBlurred: val(blurred.texture) })
   const fumes = new Mesh(puffs.g, make(mine(smokeVert), chunk(smokeFrag), veil, { uWood: val(world.texture) }))
   fumes.frustumCulled = false
   fumes.renderOrder = 1
@@ -199,7 +202,8 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
   function stand(s: Shot, t: Take, who: Person, orbit: number, w: number, h: number) {
     const az = (-flank * s.from + s.sweep * orbit) * PI / 180, up = (s.up + .1 * s.sweep * Math.abs(orbit)) * PI / 180, far = max(.2, s.far - s.push * t.u)
     // Where the camera cuts the person off is never in the picture.
-    const fov = tall(s.fov, w / h), rise = s.foot ? 0 : max(0, far * Math.tan(fov * PI / 360) / s.size - .85 * (who.up - who.low) - s.mark[1])
+    // On a tall stage a close shot is a portrait: .72 m across is enough.
+    const wide = tall(s.fov, w / h), fov = s.foot ? wide : min(wide, max(s.fov, Math.atan(.36 * h / w / s.far) * 360 / PI)), rise = s.foot ? 0 : max(0, far * Math.tan(fov * PI / 360) / s.size - .85 * (who.up - who.low) - s.mark[1])
     aim.set(-flank * s.mark[0] * s.size, middle + (s.mark[1] + rise) * s.size, 0)
     camera.position.set(aim.x + far * cos(up) * sin(az), max(.12, aim.y + far * sin(up)), aim.z + far * cos(up) * cos(az))
     camera.fov = fov

@@ -21,6 +21,6 @@ void main() {
     light *= 1.-.85*exp(-dot(foot,foot));
     // Coals lie in heaps, and each heap is a crowd of single coals.
     float heap = smoothstep(.6,.8,.5*noiseAt(p*.8+17.).g+.3*big.a+.2*mid.g), coal = smoothstep(.5,.8,.6*mid.b+.4*fine.r)*(.3+fine.b);
-    float ember = uCoals*uHeat*heap*(3.4*coal*coal+.05)*(.75+.5*noiseAt(p*1.7+.09*uCrawl).r), T = through(z);
+    float ember = uCoals*uHeat*heap*3.6*coal*coal*(.75+.5*noiseAt(p*1.7+.09*uCrawl).r), T = through(z);
     frag = vec4(light*(1.-.6*heap)*T,ember*T,1./max(z,.03),1.);
 }

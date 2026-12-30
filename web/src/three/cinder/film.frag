@@ -19,8 +19,8 @@ float silver(vec2 p) {
 void main() {
     float px = uRes.y/1080.;
     vec2 uv = .5+((gl_FragCoord.xy+uWeave*px)/uRes-.5)*.994, at = uv-.5;
-    vec2 x = max(vec2(0.),texture(uImage,uv).rb);
-    float burnt = smoothstep(.02,.05,x.y/(x.x+x.y+.002)); // the mist is cold, burnt paper is not: a trace of the dye says which is which
+    vec2 x = max(vec2(0.),texture(uImage,uv).rb), bare = max(vec2(0.),textureLod(uPlate,uv,0.).rb);
+    float burnt = smoothstep(.02,.05,bare.y/(bare.x+bare.y+.002)); // the mist is cold, burnt paper is not: a trace of the dye says which is which
     // The iris meters what the trunks leave of the light at two exposures, over a grid of a coarse mip (ДВА ВРЕМЕНИ), so no cut flashes the room.
     vec2 read = vec2(0.);
     float lod = max(0.,log2(uRes.y/8.));
