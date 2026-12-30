@@ -39,6 +39,11 @@ export function body(p: Poster) {
   const head = max(...seen.slice(0, Math.ceil(seen.length * .3)).map(r => r.wide)), wide = seen.filter(r => r.wide > 1.35 * head)
   return (wide.length > 1 ? wide : seen.slice(seen.length >> 1)).map(r => r.row)
 }
+/** Whether a place is on his face: as wide as the top of him, and a third higher than wide. */
+export function face(p: Poster) {
+  const rows = (p.person ?? []).flatMap(r => r ? [r] : []), [, l, r] = rows.slice(0, Math.ceil(rows.length / 5)).reduce<readonly [number, number, number]>((a, b) => b[2] - b[1] > a[2] - a[1] ? b : a, [0, 0, 0]), w = r - l
+  return ([x, y]: P3) => w > 0 && y < rows[0][0] && y > rows[0][0] - 1.35 * w && Math.abs(x - (l + r) / 2) < .45 * w
+}
 /** Left, right, from above; the arch behind the head; two that run over the tops. */
 const HUE = [0, 1, .4, .1, .9, .15], CASCADE = [0, .03, .06, .09, .12, .15], STEADY = [.56, .56, .5, .38, .4, .4]
 
@@ -90,8 +95,9 @@ export function teslaStorm(tile = false) {
     lay(tree, w)
   }
   function spawn(ends: Anchor[], lines: P3[][] | null, p: Poster, life: number, force: number, hue: number) {
-    const k = next++ % ARCS, tree = k % TREES, slot = 2 + (k / TREES | 0), way = stand(ends, p)
-    if (lines && !lines.some(l => l.length > 1)) return
+    const k = next++ % ARCS, tree = k % TREES, slot = 2 + (k / TREES | 0), way = stand(ends, p), on = face(p)
+    lines = lines && lines.map(l => { const n = l.findIndex(on); return n < 0 ? l : l.slice(0, n) }) // it stops before his face
+    if (lines ? !lines.some(l => l.length > 1) : way.some(a => on(a.at))) return
     Object.assign(arcs[k], { ends: way, age: 0, life, force, gap: !lines, hue })
     lay(tree, lines ? trees[tree].creep(slot, seeds++, lines, force) : trees[tree].arc(slot, seeds++, way[0].at, way[1].at, force))
   }
@@ -121,6 +127,13 @@ export function teslaStorm(tile = false) {
     spawn([a], [line(1), line(-1), over], p, life, force, hue)
   }
 
+  /** The first place that is not on his face. */
+  function away<T>(p: Poster, next: () => T, at: (x: T) => P3) {
+    const on = face(p)
+    let x = next()
+    for (let n = 0; n < 7 && on(at(x)); n++) x = next()
+    return x
+  }
   /** An arc over the gap between letter `i` and the next one. */
   function jump(i: number, y: number, p: Poster, life: number, force: number, hue: number) {
     const [a, b] = bridge(i, i + 1, y)
@@ -177,7 +190,7 @@ export function teslaStorm(tile = false) {
       ring(all[small].way.at(-1)!, p, .35, HUE[small])
       throwOff(x.way.at(-1)!.at, i % 2 ? .5 : -.5, .8, .6, ground)
     } else if (kick && !on && !tense) {
-      const i = [1, 5, 7, 2, 6, 0, 4, 3][turn++ % 8], a = crown(i, turn % 2 ? .05 : .95)
+      const [i, a] = away(p, () => { const i = [1, 5, 7, 2, 6, 0, 4, 3][turn++ % 8]; return [i, crown(i, turn % 2 ? .05 : .95)] as const }, q => where(q[1], p))
       ring(a, p, .34, turn % 2)
       const c = where(a, p)
       spawn([free(c[0] + (turn % 2 ? -1 : 1) * (.25 + .7 * rand()), 1.04), a], null, p, .2, .34, turn % 2)
@@ -192,7 +205,7 @@ export function teslaStorm(tile = false) {
     // Snare: a short arc from letter to letter, and in the hold a smaller bundle strikes somewhere else.
     if (snare && on && !great && since > .3) strike(GREAT + (turn + 1) % (BOLTS - GREAT), p, false)
     if (snare) for (let n = 0; n < (on ? 2 : 1); n++) {
-      const at = jump(floor(rand() * 7), 40 + 160 * rand(), p, on ? .26 : .34, .55, n)
+      const y = 40 + 160 * rand(), at = jump(away(p, () => floor(rand() * 7), i => sheet(p, ...bridge(i, i + 1, y)[0])), y, p, on ? .26 : .34, .55, n)
       if (!n) throwOff(at, .2, .6, .16, ground)
     }
     // Hats, a loud bass, and a build that charges the word: thin arcs creep along the edges.

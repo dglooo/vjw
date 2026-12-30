@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { SLOTS } from '../three/volt/tree'
+import { SLOTS, STRIDE } from '../three/volt/tree'
 import { djType } from './atletikaMotion'
-import { body, BOLTS, contour, GREAT, sheet, teslaStorm, TREES, type Beat, type Poster } from './teslaStorm'
+import { body, BOLTS, contour, face, GREAT, sheet, teslaStorm, TREES, type Beat, type Poster } from './teslaStorm'
 
 const DT = 1 / 60, quiet: Beat = { dt: DT, pace: 1, bpm: 174, kick: 0, snare: 0, hats: 0, bass: 0, build: 0, drop: 0, reveal: 0 }
 // A person 1.1 wide at the shoulders and .3 at the head, in the middle of the stage.
@@ -33,6 +33,19 @@ describe('the current of DJ Тесла 2', () => {
       expect(all[89].small).toBe(0) // and it is over
       expect(all.every(f => f.lights.every(x => x === 0))).toBe(true) // the bundles wait for the drop
     }
+  })
+
+  test('at rest the small arcs on the front of the letters keep off his face', () => {
+    // As large as in the camera: the chin is lower than the tops of the letters.
+    const p = poster(0, person.map(r => r && (r[0] > .3 ? [r[0], -.22, .22] : r))), on = face(p), top = sheet(p, 0, 224)[1], storm = teslaStorm(), at: [number, number, number][] = []
+    expect([[0, .7, 0], [0, .3, 0], [.25, .7, 0], [0, .97, 0]].map(q => on(q as [number, number, number]))).toEqual([true, false, false, false])
+    for (let n = 0; n < 1200; n++) {
+      const s = storm({ ...quiet, bass: .5, kick: +(n % 21 < 3), snare: +(n % 34 < 3), hats: +(n % 9 < 3) }, p, () => true)
+      for (const [tree, start, count] of s.wrote) for (let i = start; i < start + count; i++) at.push([...s.trees[tree].data.subarray(i * STRIDE, i * STRIDE + 3)] as [number, number, number])
+    }
+    const front = at.filter(q => q[1] < top)
+    expect(front.length).toBeGreaterThan(2000)
+    expect(front.filter(on).length / front.length).toBeLessThan(.002)
   })
 
   test('the drop strikes with all six, one behind the other, on the person and on the letters', () => {
