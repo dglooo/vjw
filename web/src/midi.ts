@@ -10,7 +10,7 @@ export interface Control { kind: 'cc' | 'note'; ch: number; num: number } // ch 
  *  S7.2, C7): a vs3 look input (vs3/look.json's keys) on the first vs3 native of the scene on stage, wherever that is;
  *  `layer` / `node` only say where it was learnt. No other node is ever written. */
 export interface ParamTarget { kind: 'param'; scene: SceneId | '*'; layer: number; node: 'gen' | 'layer' | 'post' | number; input: string; lo: number; hi: number; label: string }
-/** A pad presses this app.ts hotkey (e.code) or an explicit file transport action. */
+/** An app.ts hotkey (e.code) or a MIDI-only action. */
 export interface KeyTarget { kind: 'key'; code: string }
 export interface PadTarget { kind: 'pad' | 'bank'; index: number }
 export type Target = ParamTarget | KeyTarget | PadTarget
@@ -33,12 +33,18 @@ export const KEYS: Readonly<Record<string, string>> = {
   KeyX: 'text on/off', KeyC: 'camera overlay on/off', KeyA: 'analysis on/off', KeyD: 'Дроп сцены · D (В)',
   KeyM: 'Закрепить маску · M (Ь)',
   KeyH: 'Скрыть или показать маску · H (Р)', KeyN: 'Следующая фигура · N (Т)',
+  MidiCamNext: 'Следующий ракурс камеры', MidiCamPosition: 'Положение кадра камеры',
+  MidiCamShape: 'Форма кадра камеры', MidiCamTreatment: 'Обработка камеры',
+  MidiMaskPrev: 'Предыдущая фигура маски', MidiMaskNext: 'Следующая фигура маски',
   MidiPlay: 'Воспроизвести файл', MidiStop: 'Остановить файл и вернуть в начало', KeyR: 'Начать или остановить запись · R (К)',
   Digit1: 'kick reaction on/off', Digit2: 'bass reaction on/off', Digit3: 'snare reaction on/off', Digit4: 'lead (mids + highs) on/off',
   Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
 }
 
-const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR'])
+const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext'])
+export const isTurn = (t: Target) => t.kind === 'key' && turnKeys.has(t.code)
+const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR',
+  'MidiCamNext', 'MidiCamPosition', ...turnKeys])
 
 export async function midiFileAction(code: 'MidiPlay' | 'MidiStop', source: 'file' | 'device' | undefined,
   player: Pick<HTMLMediaElement, 'paused' | 'currentTime' | 'play' | 'pause'>) {
@@ -85,7 +91,9 @@ function smcPriority(name: string | null) {
 
 function compatible(c: Control, t: Target, allowButton: boolean) {
   if (t.kind === 'param') return c.kind === 'cc'
-  return c.kind === 'note' || (allowButton && t.kind !== 'pad' && c.ch === 1 && c.num >= 25 && c.num <= 29)
+  const button = c.ch === 1 && c.num >= 25 && c.num <= 29
+  if (isTurn(t)) return c.kind === 'cc' && !button
+  return c.kind === 'note' || (allowButton && t.kind !== 'pad' && button)
 }
 const requiresUnbind = ({ ctl, target }: Mapping) => isPad(target) || (ctl.kind === 'cc' && target.kind === 'key')
 
@@ -100,8 +108,7 @@ const target = (t: unknown) =>
     ? typeof t.code === 'string' && Object.hasOwn(KEYS, t.code)
     : t.kind === 'param' && typeof t.scene === 'string' && int(t.layer, 0, 3) && (t.node === 'gen' || t.node === 'layer' || t.node === 'post' || int(t.node, 0, 99)) &&
       typeof t.input === 'string' && (t.scene !== '*' || Object.hasOwn(LOOK.base, t.input)) && finite(t.lo) && finite(t.hi) && typeof t.label === 'string')
-/** The mappings of a stored or baked value (the trust boundary): a corrupt one, a pad on a slider or a knob on an
- *  action, or a `'*'` one on anything but a look key, is left out. */
+/** Stored and baked mappings are untrusted. Discard malformed rows and incompatible control / target pairs. */
 export function mappingsOf(x: unknown): Mapping[] {
   if (!Array.isArray(x)) return []
   const seen = new Set<string>()
@@ -145,6 +152,8 @@ export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolea
   return !blocked && !s.rehearsal && !s.editor && !s.shader && !s.panel && !s.browse && !s.analysisView && (!studio || pads)
 }
 
+interface Turn { anchor: number; last: number; moved: number; latched: boolean }
+
 /** `store`: where the mappings live (library.ts: vjw.midi, mirrored and baked with the marks). `app`: the scene on
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
 export function createMidi(
@@ -155,8 +164,11 @@ export function createMidi(
   let state: MidiState = { on: false, inputs: [], learn: false, armed: null, bank: 0, ...profile(store.load(), false), error: null }
   let attempt = 0
   let access: Access | null = null
+  let primary: MidiIn | undefined
+  const turns = new Map<MidiIn | undefined, Map<KeyTarget, Turn>>()
   const subs = new Set<() => void>()
   const set = (p: Partial<MidiState>) => {
+    if (p.maps || p.learn !== undefined) turns.clear()
     state = { ...state, ...p }
     subs.forEach((cb) => cb())
   }
@@ -176,8 +188,29 @@ export function createMidi(
     if (error !== state.error) set({ error })
   }
 
-  function dispatch(d: ArrayLike<number>, smc: boolean) {
-    if (!ready()) return
+  // One step per gesture. A sweep can reverse and last over 600 ms, so measure silence from the last movement.
+  function turned(port: MidiIn | undefined, key: KeyTarget, value: number, now: number) {
+    let knobs = turns.get(port)
+    if (!knobs) turns.set(port, knobs = new Map())
+    const turn = knobs.get(key)
+    if (!turn) {
+      knobs.set(key, { anchor: value, last: value, moved: now, latched: false })
+      return false
+    }
+    if (value === turn.last) return false
+    if (now - turn.moved >= 150) {
+      turn.anchor = turn.last
+      turn.latched = false
+    }
+    turn.last = value
+    turn.moved = now
+    if (turn.latched || Math.abs(value - turn.anchor) < 4) return false
+    turn.latched = true
+    return true
+  }
+
+  function dispatch(d: ArrayLike<number>, smc: boolean, port?: MidiIn, time?: number) {
+    if (!ready()) return turns.clear()
     const m = parse(d)
     if (!m) return
     const ctl: Control = { kind: m.kind, ch: m.ch, num: m.num }
@@ -205,7 +238,9 @@ export function createMidi(
     if (isPad(t)) return press(t)
     if (t.kind === 'key') {
       const live = liveKeys.has(t.code)
-      if (!live || app.padMode?.() !== false) app.key(t.code, live)
+      if (live && app.padMode?.() === false) return turns.clear()
+      if (isTurn(t) && !turned(port, t, m.val, time ?? performance.now())) return
+      app.key(t.code, live)
     } else if (t.scene === '*') look(t, m.val)
     else if (t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
   }
@@ -242,7 +277,11 @@ export function createMidi(
           if (rank > best) { best = rank; selected = port }
         })
         if (!present || (smcPriority(i.name) && selected !== i)) return
-        dispatch(e.data, selected === i)
+        if (primary !== selected) {
+          if (primary) turns.delete(primary)
+          primary = selected
+        }
+        dispatch(e.data, selected === i, i, e.timeStamp)
       }
       i.onmidimessage = handle
     })
@@ -295,6 +334,7 @@ export function createMidi(
         void i.close?.() // frees the device for other apps (a Windows port is exclusive)
       })
       ports.clear()
+      primary = undefined
       access = null
       set({ ...profile(store.load(), false), error: null, on: false, inputs: [], learn: false, armed: null })
       try { preferences?.removeItem(ENABLED) } catch { set({ error: 'Не удалось отключить автоподключение MIDI.' }) }
