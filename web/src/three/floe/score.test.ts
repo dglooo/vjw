@@ -61,8 +61,8 @@ test('in a build the blows come for the lens, then nothing moves. It never burst
   const frame = film(), z: number[] = []
   let t = frame(), struck = 0
   for (let i = 0; i < 2 * HZ; i++) t = frame()
-  for (let i = 0; i < 9 * HZ; i++) {
-    t = frame({ build: .2 + .8 * i / (9 * HZ) })
+  for (let i = 0; i < 15.5 * HZ; i++) {
+    t = frame({ build: .2 + .8 * i / (15.5 * HZ) })
     expect(t.burst).toBe(false)
     if (!t.tense) continue
     if (t.struck > struck && struck) z.push(t.blows[4 * [0, 1, 2, 3].reduce((a, b) => t.blows[4 * a + 2] <= t.blows[4 * b + 2] ? a : b) + 1])

@@ -10,9 +10,11 @@ import { LANDS, pose, rise, RUBBLE, topple } from './slabs'
 const REST: readonly Setup[] = ['low', 'deep', 'shore', 'seam']
 const HOLD: readonly Setup[] = ['hero', 'gap', 'under', 'field', 'rim']
 const FREEZE = 7 // beats from the release until the sheet is whole again
-const NEARER = 15 // beats in which the blows of a build reach the lens
-const KNOCK = 6 // beats of silence between the blows that follow, right under it
+const NEARER = 25 // beats in which the blows of a build reach the lens
+const KNOCK = 4 // beats of silence between the blows that follow, right under it
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
+/** Most of the way in the first bars: nobody knows how long a build will last. */
+const nearer = (beats: number) => 1 - (1 - Math.min(1, beats / NEARER)) ** 1.6
 const hash = (x: number) => { const s = Math.sin(x) * 43758.5453; return s - Math.floor(s) }
 
 /** How high the sheet stands at a place. The same as heave() in sheet.vert. */
@@ -93,7 +95,7 @@ export function score(tile = false) {
       if (tense) nets.delete('press')
       for (const a of [blows, spit, feet]) a.fill(0)
       lie(setup)
-      spot.slabs.filter(s => s.form < RUBBLE).slice(0, 2).forEach((s, i) => feet.set([s.x + (i ? .4 : -1), s.z + .4, 1.2, burst ? 1 : on ? .55 : .09], 4 * i))
+      spot.slabs.filter(s => s.form < RUBBLE).slice(0, 2).forEach((s, i) => feet.set([s.x - 1, s.z + .4, i ? .7 : 1.2, burst ? 1 + .15 * i : on ? .55 : .09], 4 * i))
       if (!spot.slabs.length) feet.set([spot.fire[0][0], spot.fire[0][1] - 1, spot.fire[0][2], setup === 'deep' ? 0 : .09], 0)
       if (on) for (const [i, s] of spot.slabs.filter(s => s.form < RUBBLE && !s.wait).entries()) if (i < 3) {
         const w = (s.form ? 1.3 : 2.8) * (s.size ?? 1), c = Math.cos(s.yaw), k = -Math.sin(s.yaw), power = burst ? 1.25 : .7
@@ -119,16 +121,16 @@ export function score(tile = false) {
     }
 
     // Without a drum it still strikes on 1 and 3, only softer. The place wanders.
-    const drum = v.kick >= .45 && kick < .45, heavy = t.weight !== weight, near = smooth(strain / NEARER)
+    const drum = v.kick >= .45 && kick < .45, heavy = t.weight !== weight, near = nearer(strain)
     kick = v.kick
     weight = t.weight
     since += step
     if (tense) {
       // Every blow lands closer to the lens and sooner than the last. Then silence, and one more knock if the music still waits.
       if (strain >= came) {
-        came = strain + mix(2, .75, smooth(strain / 11))
+        came = strain + mix(2, .8, smooth(strain / 16))
         if (came >= NEARER) came = strain + KNOCK
-        const k = smooth((strain + 1) / NEARER), z = mix(-12, -1.1, k), x = (struck % 2 ? 1 : -1) * mix(2.6, .35, k)
+        const k = nearer(strain + 1), z = mix(-12, -1.1, k), x = (struck % 2 ? 1 : -1) * mix(2.6, .35, k)
         strike(x, z, mix(.7, 1.05, k) * v.force, beat, [.1 * x, Math.min(.5, z + mix(4.6, 1.7, k))], 1 - .85 * k)
       }
     } else if (!healing && (drum || heavy) && (since > 1.4 || (on && drum && since > .8)) && matter > (on ? .5 : .05)) {
@@ -191,7 +193,7 @@ export function score(tile = false) {
     fire[7] *= breath
     return {
       cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, time, setup, seed, sim, struck, fell, cracks, blows, spit, spitTo, feet, slabs, ride, thud, fire, swell: waves,
-      quiet: tense && came - strain > 1 && strain > 11 && blows[4 * blow + 2] > .7, u: tense ? Math.min(1, strain / NEARER) + .03 * Math.max(0, strain - NEARER) : t.u, // the lens never stops creeping
+      quiet: tense && came - strain > 1 && strain > NEARER && blows[4 * blow + 2] > .7, u: tense ? near + .05 * Math.max(0, strain - NEARER) : t.u, // the lens never stops creeping
       orbit: t.orbit, ember: spot.ember, shiver, tick,
       body: tense ? [2.4 * Math.sin(.55 * strain), fire[1] - 1.4, .5 * Math.cos(.55 * strain), 1.8] : on && setup !== 'under' ? [0, 90, 0, 3] : [fx + pass, fz + .5 * reach * Math.sin(seed * 2.1 + 2 * t.u), .25 * Math.sin(seed), Math.min(3, 1.35 * reach)],
       // It comes fast over the water and crawls when it reaches the lens.

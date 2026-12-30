@@ -13,7 +13,7 @@ vec4 flaw(vec2 p) {
     float i = floor(mod(vOwn.x,4.));
     return textureLod(uFlaws,(vec2(mod(i,2.),floor(i/2.))+.5+.5*a)*.5,0.);
 }
-float glow(float h) { h = max(h,0.); return vOwn.w*(1.05-exp(-1.4*vOwn.y))*min(1.,.12+.75*vOwn.y)*(1.1*exp(-1.7*h)+.62*exp(-.5*h)); }
+float glow(float h) { h = max(h,0.); return vOwn.w*(1.05-exp(-1.4*vOwn.y))*mix(.22,1.,smoothstep(.3,.75,vOwn.y))*(1.1*exp(-1.7*h)+.62*exp(-.5*h)); }
 void main() {
     if (uMirrored > .5 && vWorld.y < 0.) discard;
     vec4 back = vec4(-vTurn.xyz,vTurn.w);
@@ -36,7 +36,7 @@ void main() {
             vec2 p = vP.xy+r.xy*z, w = texture(uIce,p*.07+own+k).rg-.5;
             vec4 a = texture(uChip,(p*vec2(1.,.6)+w*.35)*.07+own*float(i+1)), b = texture(uChip,(p*vec2(1.,.55)+w*.3)*.2-own*float(i+2)), c_ = texture(uIce,p*.33+w*.4-own+z*.17), e = texture(uIce,p*1.3+own+z*.7);
             float hair = smoothstep(.05,.0,c_.b)*smoothstep(.5,.72,c_.r), sharp = pow(b.r,4.)*smoothstep(.4,.7,b.g), plane = pow(a.r,3.)*smoothstep(.3,.6,a.g)*(.35+2.4*sharp+1.1*c_.g*c_.g)+1.1*sharp;
-            float milk = plane*(.05+1.7*pow(b.b,3.)*smoothstep(.15,.55,b.a)+.9*e.g*e.g+.4*e.a*e.a)*(.25+1.6*c_.g)*(1.-.9*smoothstep(.1,.03,c_.b))+1.2*hair*e.a+.07*c_.g*e.g;
+            float milk = plane*(.05+1.7*pow(b.b,3.)*smoothstep(.15,.55,b.a)+.9*e.g*e.g+.4*e.a*e.a)*(.25+1.6*c_.g)*(1.-.9*smoothstep(.1,.03,c_.b))+2.2*hair*(.2+e.a)+.07*c_.g*e.g;
             light += pass*milk*(RED*glow(hz)*1.35+COLD*.06*smoothstep(0.,3.,h))*exp(-.9*k);
             pass *= 1.-.3*min(milk,1.);
         }

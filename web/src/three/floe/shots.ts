@@ -39,10 +39,10 @@ const PLACES: Record<Setup, Place> = {
   press: { slabs: [], fire: [[0, -9, 2.9, 1.5], [-.8, -2.6, 1.8, 1.2]], ember: .15, cracks: [[[-12, -7.5], [12, -8.6], .7, 3], [[-1.6, -12], [-.9, .6], .9, 3]], blows: [0, -12, 3, 1] },
   heal: { slabs: picture, fire: [[-.6, -9.6, 2.8, 1.5], [-1.4, -2.7, 1.9, 1.5]], ember: .1, cracks: [], blows: [0, -5, 3, 3] },
   hero: { slabs: [...picture, { form: 1, x: -3.6, z: -13, yaw: .3, lean: -.1, size: 1.3, wait: 4 }, ...scatter(3, picture, 46)], fire: [[-.6, -9.6, 2.8, 1.5], [-1.4, -2.7, 1.9, 1.5]], ember: .1, cracks: [], blows: [0, -8.6, 4, .8] },
-  gap: { slabs: [...walls, ...scatter(5, walls, 34).filter(s => s.z < -3.6)], fire: [[-.2, -6.4, 2.6, 1.7], [.3, -1.6, 1.1, .5]], ember: .12, cracks: [[[.3, -9], [-.25, .8], 1, 4], [[-4, -3], [4, -2.2], .6, 2]], blows: [0, -5, 1.2, 2] },
+  gap: { slabs: [...walls, ...scatter(5, walls, 34).filter(s => s.z < -3.6)], fire: [[-.2, -6.4, 2.6, 1.45], [.3, -1.6, 1.1, .6]], ember: .12, cracks: [[[.3, -9], [-.25, .8], 1, 4], [[-4, -3], [4, -2.2], .6, 2]], blows: [0, -5, 1.2, 2] },
   under: { slabs: [], fire: [[-.9, -3.8, 2.2, 2], [2.8, -7, 3, 1.4]], ember: .2, cracks: [[[.4, -4], [-4.5, -1], 1, 4], [[.4, -4], [5, -2.4], 1, 4], [[.4, -4], [1.6, -13], 1, 4], [[.4, -4], [-6, -9], .9, 3], [[.4, -4], [.9, .6], .8, 3]], blows: [.4, -4, 1.4, 1.4] },
   field: { slabs: [...many, ...scatter(7, many, 60)], fire: [[-1, -8.5, 5.4, 1.35], [6, -13, 4, .8]], ember: .16, cracks: field, blows: [0, -8, 6, 4] },
-  rim: { slabs: [...picture.slice(0, 1), { form: 1, x: -6.6, z: -15, yaw: .5, lean: -.1, size: 1.5, fall: [2.4, -1] }, ...scatter(3, picture.slice(0, 1), 14)], fire: [[-1.6, -9.2, 2.4, 2.3], [-5, -13, 3, 1]], ember: .12, cracks: [across, through], blows: [-6, -9, 2, 2] },
+  rim: { slabs: [...picture.slice(0, 1), { form: 1, x: -6.6, z: -15, yaw: .5, lean: -.1, size: 1.5, fall: [2.4, -1] }, ...scatter(3, picture.slice(0, 1), 14)], fire: [[-1.6, -9.2, 2.4, 1.35], [-5, -13, 3, .8]], ember: .08, cracks: [across, through], blows: [-6, -9, 2, 2] },
 }
 export const place = (setup: Setup) => PLACES[setup]
 /** The cracks that were there before anything happened. */
