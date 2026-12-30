@@ -114,7 +114,7 @@ function layout(name: string, saved: FrameSettings, l: Live, aspect: number): Fr
   if (l.background) f = { ...f, background: l.background }
   if (l.shape) f = { ...f, shape: l.shape, radius: f.radius || defaults.radius }
   const { width } = project(f, aspect, 1)
-  if (l.unframed) f = { ...f, shape: 'rect', width, feather: 0 }
+  if (l.unframed) f = { ...f, shape: 'rect', width, feather: 0, background: f.background === 'color' ? 'scene' : f.background }
   if (!moved(l)) return f
   const [i, j] = corners[l.position ?? positionOf(f)]
   const scale = i ? Math.min(1, .45 / Math.max(width, f.height)) : 1
@@ -329,12 +329,18 @@ const overridden = () => moved(live) || live.treatment !== 'normal' || !!live.ba
 let revision = 0, appliedRevision = 0
 store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(readCameraSetting(LOOK_KEY)) })
 
+// Pad 6 parks the fill for restore. Aperture 0 selected with K1 still uses its own fill.
+function visibleLive(): Live {
+  const { window } = live
+  return live.unframed && window && window.background > 1 ? { ...live, window: { ...window, background: 1 } } : live
+}
+
 export function frameStatus() {
   const s = store.getSnapshot()
   const clip = clipStatus()
   const mediaTime = person(sw.shown, applied) === 'full' ? clip.rawMediaTime : clip.mediaTime
   return { requested, applied, look: s.camLook, shown: sw.shown, on: s.camOverlay, k: sw.k,
-    effective: layout(s.camLook, requested, live, stage.width / stage.height), override: overridden(),
+    effective: layout(s.camLook, requested, visibleLive(), stage.width / stage.height), override: overridden(),
     stageFrame: live.unframed ? 0 : live.window?.frame ?? null, camBackground: live.window?.background ?? null,
     stageRim: !!live.window?.frame && live.window.rim, camImage: !!image,
     treatment: live.treatment, appliedTreatment: appliedLive.treatment,
@@ -357,12 +363,12 @@ export function cycleCamShape() {
   revise(look)
 }
 
-function setWindow(patch: Partial<StageWindow>, from = live) {
+function setWindow(patch: Partial<StageWindow>, from = live, unframed = patch.frame === undefined && from.unframed) {
   const look = store.getSnapshot().camLook
   // The first aperture must retain the saved cutout even after a body effect is removed.
   const background = Number(person(look, requested, { ...original, background: from.background }) === 'cut')
   const window = { frame: from.unframed ? 0 : 1, background, rim: true, ...from.window, ...patch }
-  live = { position: from.position, window,
+  live = { position: from.position, window, unframed,
     lastFrame: from.window?.frame || from.lastFrame, lastCut: from.window?.background || from.lastCut,
     treatment: window.background && from.parked ? from.parked : from.treatment,
     parked: window.background ? undefined : from.parked }
@@ -370,7 +376,7 @@ function setWindow(patch: Partial<StageWindow>, from = live) {
 }
 
 export function setStageFrame(frame: number) {
-  if (Number.isInteger(frame) && stageFrames[frame] && frame !== live.window?.frame) setWindow({ frame })
+  if (Number.isInteger(frame) && stageFrames[frame] && (live.unframed || frame !== live.window?.frame)) setWindow({ frame })
 }
 
 export function cycleStageFrame() {
@@ -383,7 +389,8 @@ export function toggleStageFrame() {
   const bare = look === 'cutout' || (look === 'custom' && shape === 'rect' && !feather &&
     width === 1 && height === 1 && x === .5 && y === .5)
   if (live.window || (bare && !live.shape)) {
-    setWindow({ frame: live.window?.frame ? 0 : live.lastFrame ?? 1 })
+    const bypass = !!live.window?.frame
+    setWindow({ frame: bypass ? 0 : live.lastFrame ?? 1 }, live, bypass)
     return
   }
   live = { ...live, unframed: !live.unframed }
@@ -521,9 +528,9 @@ function readSnapshot(raw: string) {
 
 export function saveLook({ glitch, invert }: LookFx) {
   const { camOverlay, camLook } = store.getSnapshot()
-  const { position = null, shape = null, treatment, window } = live
+  const { position = null, shape = null, treatment, window } = visibleLive()
   // v1 has no switches for a saved look. Capture its visible crop and mask as an editable Custom frame.
-  const custom = live.background || live.unframed
+  const custom = !window && (live.background || live.unframed)
   const frame = custom ? layout(camLook, requested, live, stage.width / stage.height) : requested
   const raw = JSON.stringify({
     camOverlay, camLook: custom ? 'custom' : camLook, frame, position: custom ? null : position,
@@ -629,7 +636,7 @@ function plate(uRes: number[], scene: WebGLTexture) {
     let preset = LOOKS[sw.shown]
     if (preset && appliedLive.background) preset = { ...preset, backdrop: LOOKS.cutout.backdrop,
       person: appliedLive.background === 'camera' ? 'full' : 'cut' }
-    if (preset && appliedLive.unframed) preset = { ...preset, line: LOOKS.cutout.line }
+    if (preset && appliedLive.unframed) preset = { ...preset, line: LOOKS.cutout.line, backdrop: LOOKS.cutout.backdrop }
     if (preset && !moved(appliedLive) && !appliedLive.unframed) drawPlate(preset, sw.k, uRes, scene, appliedLive.treatment)
     else drawFramed(layout(sw.shown, applied, appliedLive, uRes[0] / uRes[1]), sw.k, uRes, scene, appliedLive, preset)
   })
@@ -663,9 +670,9 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
   if (applyNow || (!sw.k && !sw.dir)) {
     appliedSource = status
     applied = requested
-    appliedLive = live
+    appliedLive = visibleLive()
     if (appliedImage && appliedImage !== image) gl.deleteTexture(appliedImage)
-    appliedImage = live.window?.background === camBackgrounds.length ? image : null
+    appliedImage = appliedLive.window?.background === camBackgrounds.length ? image : null
     appliedRevision = revision
     frameOnly = false
   }
