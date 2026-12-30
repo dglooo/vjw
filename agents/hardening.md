@@ -9,6 +9,7 @@
 
 ## Ledger
 
+- 2026-12-30 · 15 ГИПНОЗ. One pre-commit preview reported glGetProgramiv 1281. The same rendering code ran without errors for 1,037 draws at 01f39264. At 795d89cd all seven camera overlay and scene transition checks passed. Keep this sample with the shared program lifetime investigation. See scratchpad/series-30/RUN.md §9.
 - 2026-12-30 · 05 ДВОЙНАЯ ВЫДЕРЖКА, b38515d2. One Chrome recording reported GL_INVALID_VALUE in glGetProgramiv (1281). The same commit recorded 400 frames with zero late draws in the retry. 05trace at 8f5cd73a passed seven checks including camera continuity. Include 05v in the shared program lifetime investigation. See scratchpad/series-30/RUN.md §6.
 - 2026-12-30 · 03 ПОБЕГ · КАМЕРА, 9a4cfc78. A simulated 720p input measured up to 27.93 ms p95 in the integrated 03camMaster check. Profile segmentation on the physical stage camera and GPU before targeting 60 fps.
 
