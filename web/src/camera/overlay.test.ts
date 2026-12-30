@@ -1698,6 +1698,7 @@ test('V4: restoring a cut background respects the current image, snapshot and re
   o.toggleCamCutout()
   const still = o.camBackgrounds.length
   expect(o.frameStatus()).toMatchObject({ camBackground: still, stageFrame: 0, needsMask: true })
+  o.setStageFrame(0) // Explicit aperture 0 can show a still, unlike pad 6 bypass.
   expect(o.saveLook(lookFx)).toMatch(/сохранён$/)
   const slot = JSON.parse(kv.get(snapshotKey)!)
   expect(Object.keys(slot)).toHaveLength(10)
@@ -1809,4 +1810,96 @@ test('V4: a snapshot of a pad-selected cut never recalls the original room, even
   next.toggleStageFrame()
   next.toggleCamCutout()
   expect(next.frameStatus()).toMatchObject({ stageFrame: 7, stageRim: false, camBackground: 8, needsMask: true })
+})
+
+function livePlate(o: Rig) {
+  const gate = { last: -Infinity }
+  o.camOverlayFrame(0, gate)
+  return (t: number) => {
+    o.camOverlayFrame(t, gate, false, () => true)
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    const u = engine.draw.mock.lastCall![1]
+    expect(u.uK).toBe(1)
+    return u
+  }
+}
+
+test('V7: pads 5, 6, 5, 5, 6 keep the cutout independent from the frame and its fill', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  Object.assign(o.cam, { tex: 'room' })
+  Object.assign(o.paired, { tex: 'paired', w: 1280, h: 720 })
+  o.setStageFrame(7)
+  o.setCamBackground(8)
+  o.toggleCamCutout()
+  const draw = livePlate(o)
+  expect(draw(.25)).toMatchObject({ uWindow: [7, 0, 1], uCam: 'room' })
+  o.toggleCamCutout()
+  expect(draw(.5)).toMatchObject({ uWindow: [7, 8, 1], uCam: 'paired', uCut: 1 })
+  o.toggleStageFrame()
+  const cut = { uWindow: [0, 1, 0], uCam: 'paired', uCut: 1 }
+  expect(draw(1)).toMatchObject(cut)
+  expect(o.frameStatus().effective.background).toBe('scene')
+  o.toggleCamCutout()
+  expect(draw(1.5)).toMatchObject({ uWindow: [0, 0, 0], uCam: 'room', uCut: 0 })
+  o.toggleCamCutout()
+  expect(draw(2)).toMatchObject(cut)
+  o.toggleStageFrame()
+  expect(draw(2.5)).toMatchObject({ uWindow: [7, 8, 1], uCam: 'paired', uCut: 1 })
+  o.toggleStageFrame()
+  o.cycleCamTreatment()
+  o.cycleCamBackground()
+  expect(draw(3)).toMatchObject({ ...cut, uTone: [1, 0] })
+  for (let i = 0; i < 8; i++) {
+    o.toggleStageFrame()
+    expect(draw(3.01 + i / 100)).toMatchObject(cut)
+  }
+  o.cycleStageFrame()
+  expect(draw(3.5)).toMatchObject({ uWindow: [1, 9, 1], uTone: [1, 0], uCam: 'paired' })
+  o.setStageFrame(0)
+  expect(draw(4).uWindow).toEqual([0, 9, 0])
+})
+
+test.each(['card', 'custom'])('V7: bypass and save %s without its color or outline, restore both on the next tap', async look => {
+  const saved = { ...defaults, shape: 'rounded', width: .8, height: .9, background: 'color' }
+  const kv = new Map([['vjw.camOverlay', '1'], ['vjw.camLook', look], ['vjw.camFrame.v1', JSON.stringify(saved)]])
+  const o = await reload(kv)
+  Object.assign(o.paired, { tex: 'paired', w: 640, h: 360 })
+  const draw = livePlate(o)
+  const framed = draw(.25)
+  expect(framed.uBack[3]).toBe(1)
+  o.toggleStageFrame()
+  const off = draw(.5)
+  expect(off).toMatchObject({ uK: 1, uCut: 1, uCam: 'paired', uGlow: 0 })
+  expect([off.uBack[3], off.uColor[3]]).toEqual([0, 0])
+  o.saveLook(lookFx)
+  expect(JSON.parse(kv.get(snapshotKey)!).frame).toMatchObject({ shape: 'rect', background: 'scene' })
+  o.toggleStageFrame()
+  expect(draw(1)).toMatchObject({ uBack: framed.uBack, uFrame: framed.uFrame, uColor: framed.uColor, uGlow: framed.uGlow })
+  expect(o.frameStatus().requested).toEqual(saved)
+})
+
+test('V8: bypass keeps a local still for restore, but saves only the visible cutout', async () => {
+  const kv = new Map([['vjw.camOverlay', '1']])
+  const o = await reload(kv)
+  vi.stubGlobal('createImageBitmap', async () => bitmap())
+  gl.deleteTexture.mockClear()
+  const image = { id: 1 }
+  gl.create.mockReturnValueOnce(image)
+  o.setStageFrame(4)
+  await o.loadCamImage(png())
+  const draw = livePlate(o)
+  const framed = { uWindow: [4, 10, 1], uStill: image, uCut: 1 }
+  expect(draw(.25)).toMatchObject(framed)
+  o.toggleStageFrame()
+  const off = { uWindow: [0, 1, 0], uStill: 'scene', uCut: 1 }
+  expect(draw(.5)).toMatchObject(off)
+  o.saveLook(lookFx)
+  expect(JSON.parse(kv.get(snapshotKey)!).window).toMatchObject({ frame: 0, background: 1 })
+  o.toggleStageFrame()
+  expect(draw(1)).toMatchObject(framed)
+  expect(gl.deleteTexture).not.toHaveBeenCalled()
+  o.recallLook()
+  expect(draw(1.5)).toMatchObject(off)
+  o.clearCamImage()
+  expect(gl.deleteTexture).toHaveBeenCalledExactlyOnceWith(image)
 })
