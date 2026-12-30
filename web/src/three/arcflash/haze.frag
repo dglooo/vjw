@@ -26,7 +26,7 @@ float stops(vec3 rd, vec4 S) {
 }
 void main() {
     vec3 rd = normalize(uLook*vec3((gl_FragCoord.xy/uRes*2.-1.)*uTan,1.));
-    float end = min(stops(rd,uA),stops(rd,uB)), sum = 0., all = 1e-4;
+    float end = min(stops(rd,uA),stops(rd,uB)), sum = 0., aura = 0., all = 1e-4;
     vec3 where_ = (uEyeAt+rd*2.)*1e-4;
     for (int i=0; i<8; i++) {
         vec3 a = uLamp[2*i].xyz, d = uLamp[2*i+1].xyz-a, w = a-uEyeAt;
@@ -34,6 +34,7 @@ void main() {
         vec3 on = a+d*s, p = uEyeAt+rd*clamp(dot(on-uEyeAt,rd),.02,end);
         float r = length(p-on);
         sum += uLamp[2*i].w*(.03/(r*r+.02)+.5*exp(-r*1.9));
+        aura = max(aura,exp(-r*8.)*min(1.,uLamp[2*i].w*9.)*smoothstep(.1,1.2,dot(p-uEyeAt,rd)));
         r = 1./(r*r+.02);
         where_ += r*r*p;
         all += r*r;
@@ -41,7 +42,7 @@ void main() {
     where_ /= all;
     sum /= 1.+.8*sum;
     float cloud = shreds(where_)+.7*shreds(where_+rd*min(.45,end)+3.)+.5*shreds(where_-rd*.3-5.);
-    vec3 c = VIOLET*uBolt*uSmoke*sum*(.13+4.4*cloud);
+    vec3 c = VIOLET*uBolt*uSmoke*sum*(.13+4.4*cloud)+vec3(.46,.2,1.)*uBolt*uSmoke*aura*(.45+cloud);
     // Where the channel stands on the metal it is too bright to look at.
     for (int i=0; i<2; i++) {
         vec3 h = i == 0 ? uHitA : uHitB, d = h-uEyeAt;

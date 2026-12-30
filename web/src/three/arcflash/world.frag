@@ -49,7 +49,7 @@ vec3 skin(vec3 p, vec3 v, vec4 S, bool copper, float footprint) {
     vec3 n = normalize(n0-back(bump-dot(bump,b)*b,spin)+back(lift-dot(lift,b)*b,spin));
     // Copper under black oxide; black steel with bare, rusty wounds.
     float patch_ = m.z+.34*(s.z-.5)+.05*weld, bare = smoothstep(copper ? .69 : .665,copper ? .705 : .685,patch_)*(.4+.6*smoothstep(.78,.72,patch_)), dirt = smoothstep(.4,.75,m.w+.3*(s.w-.5)), cut_ = clamp(m.y+.6*s.y,0.,1.);
-    vec3 tone = copper ? mix(vec3(.95,.36,.15),vec3(.16,.05,.03),.2+.7*dirt) : mix(vec3(.3,.31,.35),vec3(.62,.3,.1)*(.2+1.3*s.x),bare*.9);
+    vec3 tone = copper ? mix(vec3(.95,.36,.15),vec3(.16,.05,.03),.2+.7*dirt) : mix(vec3(.3,.31,.35),vec3(.5,.19,.07)*(.08+1.7*s.x*s.x),bare*.9);
     float lump = copper ? bare : 0.; // burnt, melted copper
     tone = mix(tone,vec3(.035,.028,.03),lump*.92);
     tone = mix(tone,copper ? vec3(1.,.66,.46) : vec3(.62,.64,.7),cut_*.5)*(.72+.56*s.x);
@@ -69,6 +69,7 @@ vec3 skin(vec3 p, vec3 v, vec4 S, bool copper, float footprint) {
     rough = mix(rough,.6,burnt);
     float nv = max(.04,dot(n,v)), a = rough*rough;
     vec3 r = reflect(-v,n), F = tone+(1.-tone)*pow(1.-nv,5.)*(1.-rough)*.8, c = room(r,rough)*F*(1.-.6*burnt);
+    float edge = 1.-max(0.,dot(n0,v)), rim = .8*edge*edge*edge*edge*(1.-.7*dirt); // the limb mirrors the lit air behind it
     // The bolt: a long lamp mirrored in the metal.
     for (int i=0; i<8; i++) {
         vec3 l0 = uLamp[2*i].xyz-p, ld = uLamp[2*i+1].xyz-uLamp[2*i].xyz;
@@ -79,7 +80,7 @@ vec3 skin(vec3 p, vec3 v, vec4 S, bool copper, float footprint) {
         float nl = max(0.,dot(n,L)), wide = clamp(a+.05/sqrt(d2),0.,1.), power = uLamp[2*i].w*uBolt/(d2+.05);
         vec3 h = normalize(L+v), M = nearest(p,i)-p;
         float m2 = dot(M,M)+.01;
-        c += mix(vec3(1.),VIOLET,.45)*(F*power*nl*min(ggx(max(0.,dot(n,h)),wide)*.9,12.)+tone*uLamp[2*i].w*uBolt*1.5*max(0.,dot(n,M)/sqrt(m2)+.2)/(m2+.2));
+        c += mix(vec3(1.),VIOLET,.45)*(F*power*nl*min(ggx(max(0.,dot(n,h)),wide)*.9,12.)+tone*uLamp[2*i].w*uBolt*(copper ? 1.5 : .75)*max(0.,dot(n,M)/sqrt(m2)+.2)/(m2+.2)+uLamp[2*i].w*uBolt*rim*max(0.,dot(n0,M)/sqrt(m2)+.35)/(m2+.12));
     }
     // The foot of the channel lights the metal around it, warm.
     vec3 H = (copper ? uHitA : uHitB)-p;

@@ -49,7 +49,7 @@ export function arcflashStage(gl: WebGL2RenderingContext, tile: boolean) {
     uNoise: val(noise), uLines: val(lines.texture), uStuff: val(metal.textures[0]), uSlope: val(metal.textures[1]), uHaze: val(haze.texture), uRes: val([16, 16] as readonly number[]),
     uA: val([-2, 0, 0, COPPER]), uB: val([2, 0, 0, STEEL]), uQ: val(new Float32Array(20)), uRope: val(0), uLamp: val(new Float32Array(LAMPS * 8)), uBolt: val(0), uKey: val([0, 1, 0, 1]),
     uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([2, 0]),
-    uFlow: val(0), uGrip: val(0), uTurn: val(0), uTremble: val(0), uTick: val(0), uHat: val(0), uLoose: val(0), uCorona: val(0), uThread: val(0), uShock: val([9, 0, 0]),
+    uFlow: val(0), uGrip: val(0), uGain: val(1), uTurn: val(0), uTremble: val(0), uTick: val(0), uHat: val(0), uLoose: val(0), uCorona: val(0), uThread: val(0), uShock: val([9, 0, 0]),
     uFront: val(0), uLive: val(0), uAge: val(9), uWrithe: val(0), uThick: val(1), uBreak: val(0), uSurge: val([-1, 0]), uGlow: val(0), uShiftA: val(new Vector3()), uShiftB: val(new Vector3()),
     uHitA: val(new Vector3()), uHitB: val(new Vector3()), uSpill: val(9), uSpray: val(0), uBoil: val(0), uSmoke: val(1), uGlare: val(0), uAir: val(0), uSpin: val([0, 0]), uScarA: val(new Float32Array(12)), uScarB: val(new Float32Array(12)),
   }

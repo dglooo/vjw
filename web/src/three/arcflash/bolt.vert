@@ -32,8 +32,9 @@ void main() {
     vec2 dir = span > .001 ? d/span : vec2(1.,0.);
     // It is hottest where it stands on the metal.
     float foot = (1.-aFork.y)*(smoothstep(.035,0.,aFork.x)+smoothstep(.965,1.,aFork.x));
-    halo *= 1.+1.3*foot;
-    vBright = (1.+.8*foot)*vec2((1.6+16.*q)*min(1.,.4+wide/.8)*thin/core,.16+1.05*q)*there;
+    float touch = exp(-70.*max(0.,min(length(b-uA.xyz)-uA.w,length(b-uB.xyz)-uB.w)));
+    halo = halo*(1.+1.3*foot)+.007*px*touch;
+    vBright = (1.+.8*foot)*vec2((1.6+16.*q)*min(1.,.4+wide/.8)*thin/core,(.16+1.05*q)*(1.+1.1*touch))*there;
     vChannel = vec4(span,core,halo,coc);
     float r = core+2.6*halo+1.;
     vLocal = r*position.xy+vec2(span*(.5+.5*position.x),0.);
