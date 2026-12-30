@@ -90,10 +90,11 @@ export function score() {
     blow += dt
     for (const r of rings) r.age += dt
     const main = struck && !t.reset && (force > .3 || t.burst), much = tense ? 0 : v.force * (main ? t.burst ? 1.5 : on ? 1.2 : .85 : hit && w > .2 && w < .8 ? on ? .7 : .5 : 0)
+    if (t.burst) [3.4, 2.7, 2.1].forEach((f, i) => Object.assign(rings[ring++ % RINGS], { at: [...base.groups[0].at], age: -.24 * i, force: f }))
     if (much) {
       blow = 0
       power = much
-      for (const l of base.groups.slice(0, 2)) Object.assign(rings[ring++ % RINGS], { at: [...l.at], age: -.3, force: much }) // it reaches the feet later
+      if (!t.burst) for (const l of base.groups.slice(0, 2)) Object.assign(rings[ring++ % RINGS], { at: [...l.at], age: -.3, force: much }) // it reaches the feet later
     }
     // Nobody is left. But something heavy comes through the water towards the lens, step by step, as long as there are drums.
     if (tense && main && wait > 6) Object.assign(rings[ring++ % RINGS], { at: [ring % 2 ? 1.1 : -1.1, -5 - 20 * Math.exp((6 - wait) / 9)], age: 0, force: 1.6 })
@@ -102,11 +103,15 @@ export function score() {
     if (t.reset) low = usual = v.bass
     low += (v.bass - low) * (1 - Math.exp(-dt * 1.2))
     usual += (v.bass - usual) * (1 - Math.exp(-dt / 6))
+    // The drop throws the lens forwards and shakes it.
+    const crash = setup === 'rise', jolt = crash ? Math.exp(-4.5 * t.birth) * v.orbit : 0, view = shoot(setup, (crash ? 1 - Math.exp(-2.4 * t.birth) : Math.min(1, shot / 8)) * v.orbit, orbit)
     return {
       ...t, tense, cut, setup, orbit, back, gone, wait, rings, flip: cuts % 2 > 0,
       ...play({ setup, base, own, steps: 2 * (n + smooth(w * 1.5)), shot, wait, gone, time, tense, blow, power }),
-      view: shoot(setup, Math.min(1, shot / 8) * v.orbit, orbit),
-      push: [...base.groups[0].at, 15 * blow, power * Math.exp(-2.6 * blow)] as const,
+      view: { ...view, roll: view.roll + .03 * jolt * Math.sin(37 * t.birth), eye: [view.eye[0], view.eye[1] + .22 * jolt * Math.sin(29 * t.birth + 1), view.eye[2]] as const },
+      push: (setup === 'rise' && t.birth < 1.3 ? [...base.groups[0].at, 40 * t.birth, 3.4 * Math.exp(-2 * t.birth)] : [...base.groups[0].at, 15 * blow, power * Math.exp(-2.6 * blow)]) as readonly number[],
+      gust: [12 * (1 - Math.exp(-2.2 * t.birth)), 26 * Math.exp(-2.2 * t.birth)] as const,
+      blast: [...base.groups[0].at, setup === 'rise' ? t.birth : 99] as readonly number[],
       drip: [t.tick % 97, since, tense ? 0 : v.force] as const,
       shut: tense ? smooth(wait / 15) : 0, swell: clamp(1.4 * (low - usual), -.1, .1), aside: own[0].way * pulled(own[0].held),
     }

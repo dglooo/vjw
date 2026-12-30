@@ -10,7 +10,7 @@ void main() {
     float y = aBough.y*T.w, c = cos(aBough.z), s = sin(aBough.z), len = aBough.w*(1.1+6.5*T.z)*min(1.,T.w/9.);
     vec3 q = position;
     float sway = uSway*(.6+.4*sin(aBough.z*7.));
-    q.y += (.02*sin(uSway*1.3+aBough.z*5.)+.012*sin(uSway*2.9+aBough.z*11.+q.x*4.))*q.x*q.x-.1*q.x*q.x*step(aBough.y,.4);
+    q.y += (.02*sin(uSway*1.3+aBough.z*5.)+.012*sin(uSway*2.9+aBough.z*11.+q.x*4.))*q.x*q.x-.1*q.x*q.x*step(aBough.y,.4)+.05*blast(T)*sin(uSway*21.+aBough.z*7.)*q.x;
     vP = stem(T,H,y)+vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z)*len;
     vP.y *= uMirror;
     vec3 e = (vP-uEyeAt)*uLook;

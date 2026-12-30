@@ -19,7 +19,9 @@ void main() {
         body[i] = (uStand[i].z-dot(uEyeAt.xz,uStand[i].xy))/dot(look.xz,uStand[i].xy);
         vec3 x = uEyeAt+look*body[i];
         x.y = abs(x.y);
-        hides[i] = body[i] > 0. ? uAir.w*uDark[i].x*cover(i,pane(i,x,0.),.0016*body[i]) : 0.;
+        vec2 at = pane(i,x,0.);
+        at += vec2(.0055*sin(31.*at.y+.9*uFlow+2.*sin(17.*at.x)),.003*sin(23.*at.x-.7*uFlow)); // thrown on mist, an outline is never still nor straight
+        hides[i] = body[i] > 0. ? uAir.w*uDark[i].x*cover(i,at,.0011*body[i]+.005/uPane[i].w) : 0.;
     }
     vec2 light = vec2(0.);
     for (int i=0; i<STEPS; i++) {

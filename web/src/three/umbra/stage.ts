@@ -13,7 +13,7 @@ import quadVert from '../rustle/quad.vert?raw'
 import lensFrag from '../ash/lens.frag?raw'
 import calmFrag from '../pillars/calm.frag?raw'
 import opticFrag from '../twice/optic.frag?raw'
-import { ARM, COAT, figure, HAIR } from './people'
+import { ARM, COAT, figure, HAIR, ROBE } from './people'
 import { bough, boughs, inView, NEAR, TREES, trunk, wood } from './pine'
 import { RINGS, type Take } from './score'
 import { ray, tall } from './shots'
@@ -55,8 +55,8 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   const world = fit(null, 16, 16, 4), [fog, air, whole, soft, sharp] = Array.from({ length: 5 }, () => new WebGLRenderTarget(16, 16, bare))
   const u = {
     uBones: val(bones), uTrees: val(trees), uNoise: val(noise), uCast: val(cast.texture), uPlan: val(plan.texture), uBark: val(bark.texture), uWorld: val(world.texture), uFog: val(fog.texture), uSoft: val(soft.texture), uBlurred: val(air.texture), uRes: val([16, 16] as readonly number[]),
-    uEyeAt: val(new Vector3(0, 1.5, 0)), uFocus: val([20, 5, 14]), uLook: val(new Matrix3()), uTan: val([1, 1]), uLamp: val(Array.from({ length: LAMPS }, () => new Vector3(0, 1, 0))), uStand: vec4s(LAMPS), uPane: vec4s(LAMPS), uDark: vec4s(LAMPS), uWho: vec4s(WHO), uHow: vec4s(WHO), uWear: val(Array.from({ length: WHO }, () => new Vector3())),
-    uGlow: val(new Vector4(0, 0, -1, 2)), uAir: val([.016, 1.6, 2.2, .55] as readonly number[]), uRed: val(1), uPlanAt: val([0, -PLAN / 2, 1 / PLAN, 1 / PLAN]), uSun: val(new Vector2(0, -90)), uPush: val([0, 0, 0, 0] as readonly number[]), uRings: vec4s(RINGS), uDrip: val([0, 9, 0] as readonly number[]),
+    uEyeAt: val(new Vector3(0, 1.5, 0)), uFocus: val([20, 5, 14]), uLook: val(new Matrix3()), uTan: val([1, 1]), uLamp: val(Array.from({ length: LAMPS }, () => new Vector3(0, 1, 0))), uStand: vec4s(LAMPS), uPane: vec4s(LAMPS), uDark: vec4s(LAMPS), uWho: vec4s(WHO), uHow: vec4s(WHO), uWear: vec4s(WHO),
+    uGlow: val(new Vector4(0, 0, -1, 2)), uAir: val([.016, 1.6, 2.2, .55] as readonly number[]), uRed: val(1), uPlanAt: val([0, -PLAN / 2, 1 / PLAN, 1 / PLAN]), uSun: val(new Vector2(0, -90)), uPush: val([0, 0, 0, 0] as readonly number[]), uRings: vec4s(RINGS), uDrip: val([0, 9, 0] as readonly number[]), uGust: val([0, 0] as readonly number[]), uBlast: val([0, 0, 99] as readonly number[]),
     uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1), uInk: val(.05), uFilm: val(.05), uLow: val(.4), uRays: val(.32),
   }
   const defines = { WHO, LAMPS, RINGS, STEPS: tile ? 16 : 22, RAIN: tile ? 300 : 2600 }
@@ -68,7 +68,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   const f = figure(scan), body = new InstancedBufferGeometry()
   body.setAttribute('position', new BufferAttribute(f.pos, 3))
   body.setAttribute('aBones', new BufferAttribute(f.bones, 3))
-  body.setAttribute('aKind', new BufferAttribute(f.kind, 1))
+  body.setAttribute('aCloth', new BufferAttribute(f.cloth, 4))
   body.setIndex(new BufferAttribute(f.idx, 1))
   body.instanceCount = WHO
   // Four lamps draw into one picture, each into a channel of its own.
@@ -183,6 +183,8 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       u.uPush.value = t.push
       u.uFlow.value = u.uSway.value = time
       u.uDrip.value = t.drip
+      u.uGust.value = t.gust
+      u.uBlast.value = t.blast
       u.uWet.value = +v.rain * (1 - .85 * t.shut)
       t.rings.forEach((g, i) => u.uRings.value[i].set(...g.at, Math.max(0, g.age), g.age < 0 ? 0 : g.force))
 
@@ -198,7 +200,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
         pose(b.pose, table, 4 * WIDE * i)
         u.uWho.value[i].set(...b.at, b.size)
         u.uHow.value[i].set(b.yaw * Math.PI / 180, b.group, b.blow, b.force)
-        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), +!!(b.wear & ARM))
+        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), +!!(b.wear & ARM), b.wear & ROBE ? 1 + b.open : 0)
       })
       body.instanceCount = t.bodies.length
       bones.needsUpdate = true
