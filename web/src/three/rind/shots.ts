@@ -44,8 +44,8 @@ export function shoot(setup: Setup, u: number, orbit: number, side: number, fall
       return make([side * 1.5 + orbit * 2, 2.7, z + 2 * u], [side * .2, -.35, z + 7], 36, { roll: side * -.09, focus: 6, blur: .8, bend: [.03, .016], rim: [-.6, .12, .78], cold: 1.3, dusk: -.42, patch: [side * .8, z - .5, 5, 34], wide: 44 })
     }
     case 'lid': {
-      // From a low look over the open bark up to a straight look down on the one seam that is left.
-      const k = Math.min(1, u * 9), e = k * k * (3 - 2 * k), lean = 1.8 * (1 - Math.exp(-Math.max(0, u * 9 - 1) * 1.6)), l = (a: number, b: number) => a + (b - a) * e
+      // From a low look over the open bark up to a straight look down on the one seam that is left, closer and closer.
+      const beats = u * 64, k = Math.min(1, beats / 4), e = k * k * (3 - 2 * k), lean = 2.7 * (1 - Math.exp(-.26 * Math.max(0, beats - 3))), l = (a: number, b: number) => a + (b - a) * e
       return make([l(-3.3, .25), l(1.5, 4.5) - lean, l(-1.5, 0)], [l(.6, .3), l(-.5, 0), l(.5, 0)], l(38, 44), { up: [1, 0, 0], focus: l(3, 4.4) - lean, blur: l(1.1, .6), rim: [.93, .2, .25], patch: [0, -6.5, 10, 13] })
     }
     case 'heal':

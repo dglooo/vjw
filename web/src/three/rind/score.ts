@@ -28,7 +28,7 @@ export function score(tile = false) {
     if (!t.on && p.uOpen > 0) setup = 'heal'
     else if (setup === 'heal') setup = REST[t.phrase % REST.length]
     strain = t.tense ? strain + dt * (sync.bpm || 174) / 60 : 0
-    // The cracks shut one ring after another, on every half beat.
+    // The cracks shut one ring after another, on every half beat. A real riser may be seen only four beats before its drop.
     steps = t.tense ? steps + (Math.floor(strain * 2) / 2 - steps) * (1 - Math.exp(-dt * 22)) : 0
     const heavy = t.weight !== weight
     since = heavy ? 0 : since + t.advance
@@ -58,7 +58,7 @@ export function score(tile = false) {
       else blows.set([x * .35, (y - 6) * 1.1, age, Math.abs(force) / 52], 4 * i)
       jolt += arc(blows[4 * i + 2] - .15) * blows[4 * i + 3]
     }
-    const breath = .5 + .5 * Math.sin(t.sim * 1.3), shut = t.tense ? smooth(steps / 6) : 0, throb = Math.exp(-5 * (strain * 2 % 1)), // the pulse in the closed seam
+    const breath = .5 + .5 * Math.sin(t.sim * 1.3), shut = t.tense ? smooth(steps / 4) : 0, throb = Math.exp(-4 * (strain % 1)), // on every beat the closed lid twitches
       eye = t.on ? (1 - Math.exp(-t.birth * 7)) * (1 - .55 * gulp) : p.uOpen
     return {
       cut: t.cut, burst: t.burst, on: t.on, tense: t.tense, still: t.still, birth: t.birth, sim: t.sim, advance: t.advance, hush: t.hush,
@@ -66,8 +66,8 @@ export function score(tile = false) {
       heavy: .5 * Math.sin(Math.min(1, since) * Math.PI) + .25 * t.pressure, light: t.on ? 1.2 : mix(.66, .4, t.hush), cold: t.on ? .8 : 1, glow: t.on ? 1 : mix(1.25, .1, shut),
       throat: [t.on ? .42 : 0, since, .25 * Math.sin(t.sim * .7)],
       bark: {
-        uGap: t.on ? .14 + (setup === 'burst' ? .3 : .16) * Math.exp(-2 * since) : t.tense ? .24 : .1 + .2 * t.pressure * breath, uMain: t.on ? .07 : mix(.16 + .2 * t.pressure * breath, .012, shut), uShut: t.tense ? 4.6 - .95 * steps : 20, uHair: t.tense ? shut * shut * (.6 + .4 * throb) : 0, uDrift: t.sim * .03,
-        uEye: 2.3 * eye, uHoleA: 2.3 * eye, uHoleB: 1.75 * (1 - .5 * gulp), uSwell: shut * (1 + .4 * throb), uThrow: t.on ? 3.4 : 1, uHigh: t.on ? 2.3 : 1, uBreath: t.sim * .9, uAir: .5 + t.pressure, uTick: tick, uTremble: t.tense ? .6 : t.flutter,
+        uGap: t.on ? .14 + (setup === 'burst' ? .3 : .16) * Math.exp(-2 * since) : t.tense ? .24 : .1 + .2 * t.pressure * breath, uMain: t.on ? .07 : mix(.16 + .2 * t.pressure * breath, .012 + .016 * throb, shut), uShut: t.tense ? 4.6 - 1.4 * steps : 20, uHair: t.tense ? shut * shut * (.6 + .4 * throb) : 0, uDrift: t.sim * .03,
+        uEye: 2.3 * eye, uHoleA: 2.3 * eye, uHoleB: 1.75 * (1 - .5 * gulp), uSwell: shut * (1 + .8 * throb), uThrow: t.on ? 3.4 : 1, uHigh: t.on ? 2.3 : 1, uBreath: t.sim * .9, uAir: .5 + t.pressure, uTick: tick, uTremble: t.tense ? .6 : t.flutter,
       },
     }
   }

@@ -35,7 +35,7 @@ test('in the build the cracks close step by step and the light sinks, until one 
   // It stands still for most of the time and closes on the half beats.
   expect(reach.filter((x, i) => i && reach[i - 1] - x > .02).length).toBeLessThan(.5 * reach.length)
   expect(t.bark.uShut).toBeLessThan(0)
-  expect(t.bark.uMain).toBeLessThan(.02)
+  expect(t.bark.uMain).toBeLessThan(.03)
   expect(t.bark.uHair).toBeGreaterThan(.9)
   expect(t.glow).toBeLessThan(.2 * open.glow)
 })
