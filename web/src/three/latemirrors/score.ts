@@ -35,6 +35,7 @@ export function score(tile = false) {
   }
   function enter(to: Setup) {
     const same = !on && !after && place(to).mirrors === spot.mirrors
+    if (after && setup !== 'burst') swirl = .1
     setup = to
     spot = place(to)
     seed++
@@ -99,7 +100,8 @@ export function score(tile = false) {
     if (on || tense || (t.cut && !healing)) after = false
     const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : after ? 'mend' : tense ? 'press' : REST[t.phrase % REST.length]
     if (scene !== setup || t.reset || (on && t.burst) || (after && gone === step)) enter(scene)
-    strain = tense ? strain + dt : 0
+    // The signal of a build comes in pieces: when it stops he comes back into one mirror after the other, and the next piece goes on from there.
+    strain = on || after || t.reset ? 0 : tense ? strain + dt : Math.max(0, Math.min(LIMIT, strain) - 3 * dt)
     const near = nearer(strain), hush = tense ? smooth((near - .9) / .08) : 0 // one still moment before it all comes down
     const pace = dt * v.pace, d = pace * (1 - hush) * (setup === 'burst' && t.still ? .05 : 1)
     sim += d
@@ -141,7 +143,7 @@ export function score(tile = false) {
       else late[k] = late[k] > m.late ? Math.max(m.late, late[k] - 2.2 * dt) : Math.min(m.late, late[k] + .6 * dt)
       hold[k] = Math.max(0, hold[k] - step)
       lit[k] *= Math.exp(-dt * (hold[k] ? 1 : 7))
-      const there = +(!m.empty && !(tense && near * 1.12 > rank[k]))
+      const there = +(!m.empty && near * 1.12 <= rank[k])
       shown[k] = clamp(shown[k] + Math.sign(there - shown[k]) * dt * (there ? 1.6 : 3), Math.min(there, shown[k]), Math.max(there, shown[k]))
     })
     for (let i = 0; i < 24; i++) { // the wheel turns like the hand of a clock
