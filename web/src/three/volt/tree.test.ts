@@ -48,11 +48,19 @@ test('its branches go on ahead, are much thinner than the channel, and leave lon
 })
 
 test('the next stroke takes most of the way again, and every branch anew', () => {
-  const t = bolts(), key = (p: Piece) => p.b.map(x => x.toFixed(5)).join(), first = pieces(t.data, t.strike(1, 3, ROUTE, .02, 1).wrote), next = pieces(t.data, t.again(1, 4, 1).wrote)
+  const t = bolts(), key = (p: Piece) => p.b.map(x => x.toFixed(5)).join(), first = pieces(t.data, t.strike(1, 3, ROUTE, .02, 1).wrote), next = pieces(t.data, t.again(1, 4, ROUTE, 1).wrote)
   const kept = (kind: number) => { const was = new Set(first.filter(p => p.kind === kind).map(key)), now = next.filter(p => p.kind === kind); return now.filter(p => was.has(key(p))).length / now.length }
   expect(kept(CHANNEL)).toBeGreaterThan(.45)
   expect(kept(CHANNEL)).toBeLessThan(.9)
   expect(kept(BRANCH)).toBeLessThan(.02)
+})
+
+test('the next stroke goes along with what the channel stands on', () => {
+  const t = bolts(), to: P3[] = [[-1.8, 1, 0], [.5, .2, .2], [1.3, -.3, .3]]
+  t.strike(2, 3, ROUTE, .02, 1)
+  const { wrote, spine } = t.again(2, 4, to, 1)
+  expect([far(spine[0], to[0]), far(spine.at(-1)!, to[2])].every(x => x < 1e-6)).toBe(true)
+  expect(pieces(t.data, wrote).some(p => far(p.b, to[1]) < 1e-6)).toBe(true)
 })
 
 test('a slot keeps to its own pieces, and what is left of an older arc has no power', () => {

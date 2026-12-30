@@ -179,7 +179,7 @@ export const atletikaDj: NativeDef = {
         const before = glState(gl, state)
         try {
           if (bolts) {
-            stormField = (current ??= teslaField(gl, bolts.trees, !!size)).render(w, h, bolts)
+            stormField = (current ??= teslaField(gl, bolts.data, !!size)).render(w, h, bolts)
             gl.bindVertexArray(null)
             gl.bindFramebuffer(gl.FRAMEBUFFER, before.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
             gl.viewport(...(before.get('VIEWPORT') as [number, number, number, number]))

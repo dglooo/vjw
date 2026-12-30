@@ -327,11 +327,12 @@ void main() {
   }
 #ifdef VOLT
   // White-hot, with the colour in the air close around it. Where nothing burns the air is black.
-  float cut = 1.-smoothstep(uRows.z-.01,uRows.z,uv.y), smoke = .9+1.1*cloud(p*4.+vec2(.2,.31)*uTime).x+.6*cloud(p*13.-vec2(.3,-.5)*uTime).y;
+  float smoke = .9+1.1*cloud(p*4.+vec2(.2,.31)*uTime).x+.6*cloud(p*13.-vec2(.3,-.5)*uTime).y;
   lamps(vec2(2.*p.x,1.-2.*uv.y));
   volts = uBolts;
   gLamp *= volts;
-  arcs = (tint(line)+.32*halo(soft(uv,lod+1.6))+.4*halo(soft(uv,lod+3.2))+gAir*max(.2,smoke))*volts*cut;
+  vec4 close = soft(uv,lod+1.6);
+  arcs = (tint(line)+.32*halo(close)+.4*halo(soft(uv,lod+3.2))+gAir*max(.2,smoke))*volts;
   glow = vec4(sum(soft(uv,lod+2.4))*volts);
 #endif
   vec3 c = arcs;
@@ -371,6 +372,7 @@ void main() {
         textureLod(uInk,st+vec2(0.,delta.y*2.),level+.6).a-textureLod(uInk,st-vec2(0.,delta.y*2.),level+.6).a);
       float turned = dot(-slope,gAim), rim = min(1.,abs(ink-soft)*2.45), run = .5+.5*cos(20.*q.x-6.3*uVoltage+q.y*3.9);
       vec3 plain = steel(q,bevel), metal = plain*mix(vec3(1.),vec3(.68,.71,.79),uCharge)+gLamp*plain*plain*1.9+gLamp*(2.2*max(0.,turned)+.2*rim);
+      metal *= mix(vec3(1.),vec3(.08,.24,.95),.85*smoothstep(.1,.55,volts*(close.r+close.g+close.b))); // white on silver shows nothing: right beside the current the steel is blue
       float edge = uCharge*(.4+.9*min(1.6,gLamp.b));
       float heat = 0.; // red-hot where it entered the steel, for a moment
       for (int i=0; i<HITS; i++) { vec2 d = p-vec2(.5*uHit[i].x,.5-.5*uHit[i].y); heat += uHit[i].w*exp(-3.6*uHit[i].z-dot(d,d)*2600.); }
@@ -383,7 +385,11 @@ void main() {
       c = conductor(q,level,ink,soft,bevel,c,arcs,ignition*volts);
     } else if (ink>0.) {
       vec3 paint = lower ? neon(q,row.y) : steel(q,bevel);
+#ifdef VOLT
+      c = mix(c,paint+gLamp*.12,ink)+arcs*ink*.85; // the current jumps over the red word as over the silver one
+#else
       c = mix(c,paint + min(arcs,vec3(1.6))*(lower ? .08 : .24),ink);
+#endif
     }
     if (uThrough>0. && !lower) {
       // Bridge the face over the counters. Keep the shoulder image strongest inside the print.

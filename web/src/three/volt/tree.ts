@@ -4,10 +4,10 @@
 import type { P3 } from './letters'
 
 /** One piece: from xyz, power · to xyz, power · when the leader comes by (0…1), what it is, how far along its branch, a die of its own. */
-export const STRIDE = 12, GREAT = 1500, SMALL = 260, ARCS = 8, SLOTS = 2 + ARCS, MOST = 2 * GREAT + ARCS * SMALL
+export const STRIDE = 12, STRIKES = 16, GREAT = 1000, ARCS = 48, SMALL = 200, SLOTS = STRIKES + ARCS, MOST = STRIKES * GREAT + ARCS * SMALL
 export const CHANNEL = 0, OLDER = .5, BRANCH = 1
-/** Where the pieces of a slot begin, and how many it may have. Slots 0 and 1 are the strikes. */
-export const room = (slot: number) => slot < 2 ? [slot * GREAT, GREAT] as const : [2 * GREAT + (slot - 2) * SMALL, SMALL] as const
+/** Where the pieces of a slot begin, and how many it may have. The strikes come first, then the small arcs. */
+export const room = (slot: number) => slot < STRIKES ? [slot * GREAT, GREAT] as const : [STRIKES * GREAT + (slot - STRIKES) * SMALL, SMALL] as const
 type V = [number, number, number]
 type When = readonly [number, number]
 const { hypot, tan, min, max, floor, abs } = Math
@@ -85,10 +85,10 @@ export function bolts(deep = 1) {
   function write(slot: number, force: number, bushy: number) {
     const { legs, piece } = ways[slot], lens = legs.map(length), all = lens.reduce((a, b) => a + b, 0)
     let gone = 0
-    const when = lens.map((l): When => [gone / all, (gone += l) / all]), power = (i: number) => .74 ** i
+    const when = lens.map((l): When => [gone / all, (gone += l) / all]), power = (i: number) => max(.5, .74 ** i)
     // The channel comes first: when the room is short, only branches are missing.
     legs.forEach((l, i) => lay(l, power(i), 1, when[i], CHANNEL))
-    for (let g = 0; g < (force > .9 ? 2 : force > .5 ? 1 : 0); g++) legs.forEach((l, i) => {
+    for (let g = 0; g < (force > .7 ? 1 : 0); g++) legs.forEach((l, i) => {
       const off = aside(unit(add(l.at(-1)!, l[0], -1))), wide = (g % 2 ? -1 : 1) * piece * (.35 + .5 * rand()), beside = l.map((p, k) => add(p, off, wide * min(1, 7 * min(k, l.length - 1 - k) / l.length)))
       lay(renew(beside, piece, .45), power(i) * (.3 - .08 * g), 1, when[i], OLDER)
     })
@@ -99,16 +99,19 @@ export function bolts(deep = 1) {
   return {
     data,
     /** A strike along a route of contacts. `piece`: how long its straight pieces are. Returns the pieces it wrote, and the spine for the lamps. */
-    strike(slot: 0 | 1, from: number, route: readonly P3[], piece: number, force: number) {
+    strike(slot: number, from: number, route: readonly P3[], piece: number, force: number) {
       open(slot, from)
       ways[slot] = { legs: route.slice(1).map((b, i) => crook(route[i], b, piece)), piece }
       return write(slot, force, 1.4 * force)
     },
-    /** Another stroke through the same channel: most of the way stays, every branch is new. */
-    again(slot: 0 | 1, from: number, force: number) {
+    /** Another stroke through the same channel: most of the way stays and goes along with what it stands on, every branch is new. */
+    again(slot: number, from: number, route: readonly P3[], force: number) {
       open(slot, from)
       const way = ways[slot]
-      way.legs = way.legs.map(l => renew(l, way.piece, .35))
+      way.legs = way.legs.map((l, i) => {
+        const a = add(route[i], l[0], -1), b = add(route[i + 1], l.at(-1)!, -1)
+        return renew(l.map((p, k) => add(add(p, a, 1 - k / (l.length - 1)), b, k / (l.length - 1))), way.piece, .35)
+      })
       return write(slot, force, .55 * force)
     },
     /** One small arc from metal to metal. */

@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { SLOTS, STRIDE } from '../three/volt/tree'
+import { SLOTS, STRIDE, STRIKES } from '../three/volt/tree'
 import { djType } from './atletikaMotion'
-import { body, BOLTS, contour, face, LAMPS, sheet, teslaStorm, TREES, type Beat, type Poster } from './teslaStorm'
+import { body, contour, face, LAMPS, sheet, teslaStorm, type Beat, type Poster } from './teslaStorm'
 
 const DT = 1 / 60, quiet: Beat = { dt: DT, pace: 1, bpm: 174, kick: 0, snare: 0, hats: 0, bass: 0, build: 0, drop: 0, reveal: 0 }
 // A person 1.1 wide at the shoulders and .3 at the head, in the middle of the stage.
 const person = Array.from({ length: 64 }, (_, i) => { const y = 1 - i / 32, half = y > .45 ? .15 : .55; return y > .95 ? null : [y, -half, half] as const })
 const poster = (reveal: number, who: Poster['person'] = person): Poster => ({ aspect: 16 / 9, ...djType(reveal, 0, 0), person: who })
-const slot = (i: number) => 4 * (i % TREES * SLOTS + (i / TREES | 0))
 /** The scene as the app drives it: `at` changes the drums by frame, D goes down in frame `from` and up in frame `to`. */
 function play(frames: number, at: (n: number) => Partial<Beat>, { from = Infinity, to = Infinity, admit = (): boolean => true, who = person as Poster['person'] } = {}) {
   const storm = teslaStorm()
@@ -15,13 +14,14 @@ function play(frames: number, at: (n: number) => Partial<Beat>, { from = Infinit
   return Array.from({ length: frames }, (_, n) => {
     reveal = Math.min(1, Math.max(0, reveal + (n > from && n <= to ? DT / .25 : -DT / .9)))
     const s = storm({ ...quiet, drop: +(n >= from && n < from + 6), reveal, ...at(n) }, poster(reveal, who), { time: n * DT, admit })
-    const burn = (i: number) => s.arc[slot(i)] * (1 - s.run[slot(i) + 2])
-    const small = s.arc.filter((x, k) => k % 4 === 0 && (k / 4 | 0) % SLOTS > 1 && x > 0).length
-    return { bolts: Array.from({ length: BOLTS }, (_, i) => burn(i)), fronts: Array.from({ length: BOLTS }, (_, i) => s.arc[slot(i) + 1]), small, great: s.great, light: s.light, wrote: s.wrote.length, touch: [...s.touch], lamps: s.lamps.slice(), pull: s.pull.slice(), data: s.trees.map(t => t.data), charge: s.charge }
+    const bolts = Array.from({ length: STRIKES }, (_, i) => s.arc[4 * i] * (1 - s.run[4 * i + 2])), small = Array.from({ length: SLOTS - STRIKES }, (_, i) => s.arc[4 * (STRIKES + i)]).filter(x => x > 0).length
+    return { bolts, small, drop: s.drop, light: s.light, wrote: s.wrote.length, touch: [...s.touch], lamps: s.lamps.slice(), pull: s.pull.slice(), sum: n === frames - 1 ? s.data.reduce((a, x) => a + x, 0) : 0, charge: s.charge }
   })
 }
 type Frame = ReturnType<typeof play>[0]
-const dark = (f: Frame) => f.bolts.every(x => x < .02)
+const dark = (f: Frame) => f.bolts.every(x => x < .02), alive = (f: Frame) => f.bolts.filter(x => x > .3).length
+/** Frames in which another strike lands. */
+const hits = (all: Frame[]) => all.flatMap((f, n) => n ? f.bolts.flatMap((x, i) => x > .5 && all[n - 1].bolts[i] < .25 && !all.slice(Math.max(0, n - 7), n).some(q => q.bolts[i] > .3) ? [n] : []) : [])
 const kicks = (every: number, first = 0) => (n: number) => ({ kick: +(n >= first && (n - first) % every < 3) })
 
 describe('the current of DJ Тесла 2', () => {
@@ -44,45 +44,42 @@ describe('the current of DJ Тесла 2', () => {
     expect([[0, .7, 0], [0, .3, 0], [.25, .7, 0], [0, .97, 0]].map(q => on(q as [number, number, number]))).toEqual([true, false, false, false])
     for (let n = 0; n < 1200; n++) {
       const s = storm({ ...quiet, bass: .5, kick: +(n % 21 < 3), snare: +(n % 34 < 3), hats: +(n % 9 < 3) }, p, undefined)
-      for (const [tree, start, count] of s.wrote) for (let i = start; i < start + count; i++) at.push([...s.trees[tree].data.subarray(i * STRIDE, i * STRIDE + 3)] as [number, number, number])
+      for (const [start, count] of s.wrote) for (let i = start; i < start + count; i++) at.push([...s.data.subarray(i * STRIDE, i * STRIDE + 3)] as [number, number, number])
     }
     const front = at.filter(q => q[1] < top)
     expect(front.length).toBeGreaterThan(2000)
     expect(front.filter(on).length / front.length).toBeLessThan(.002)
   })
 
-  test('the drop strikes from every side, on the person and on the letters, and then it is dark', () => {
+  test('the drop is a storm: a dozen strikes in half a second, into him from both sides and into the letters', () => {
     let asked = 0
-    const all = play(90, () => ({}), { from: 10, admit: () => { asked++; return true } }), first = (i: number) => all.findIndex(f => f.bolts[i] > .5)
+    const all = play(75, () => ({}), { from: 10, admit: () => { asked++; return true } })
     expect(dark(all[10])).toBe(true)
-    for (let i = 0; i < BOLTS; i++) expect(first(i)).toBeGreaterThan(12)
-    expect(Math.max(first(0), first(1), first(2), first(3))).toBeLessThan(22)
-    expect(all.filter(f => f.great)).toHaveLength(1)
-    expect(asked).toBe(0) // the ⚡ drop has paid
-    const { touch } = all[first(1) + 1] // left on the left shoulder, right on the right one, and neither on the face
-    expect(touch[0]).toBeCloseTo(-.55, 1)
-    expect(touch[4]).toBeCloseTo(.55, 1)
-    for (const y of [touch[1], touch[5]]) expect(y).toBeLessThan(.45)
-    expect(all.slice(75).every(dark)).toBe(true) // 1.1 s after the drop
+    expect(hits(all.slice(0, 42)).length).toBeGreaterThanOrEqual(10)
+    expect(Math.max(...all.slice(12, 42).map(alive))).toBeGreaterThan(3)
+    expect(all.filter(f => f.drop)).toHaveLength(1)
+    const him = all.slice(12, 40).flatMap(f => [f.touch.slice(0, 3), f.touch.slice(4, 7)]).filter(q => q[2] > .1)
+    expect(Math.min(...him.map(q => q[0]))).toBeCloseTo(-.55, 1) // on the left shoulder and on the right one, and never on the face
+    expect(Math.max(...him.map(q => q[0]))).toBeCloseTo(.55, 1)
+    for (const [, y] of him) expect(y).toBeLessThan(.45)
+    expect(asked).toBeLessThan(3) // the ⚡ drop has paid; only the waves after it ask
   })
 
-  test('in the hold every kick is one strike into him, now from the left, now from the right, with the dark between them', () => {
-    let asked = 0
-    const all = play(420, kicks(60, 70), { from: 10, admit: () => { asked++; return true } }).slice(65), at = (i: number) => all.flatMap((f, n) => n && f.bolts[i] > .3 && all[n - 1].bolts[i] < .25 && dark(all[n - 5]) ? [n + 65] : [])
-    expect(at(0).slice(0, 2)).toEqual([73, 193])
-    expect(at(1).slice(0, 1)).toEqual([133])
-    expect(all.filter(dark).length / all.length).toBeGreaterThan(.4)
-    expect(all.flatMap((f, n) => f.great ? [n + 65] : [])).toEqual([190, 370]) // 7.5 beats at 174 BPM, and then the next kick
-    expect(asked).toBe(6) // one for every kick, the cascades too
+  test('in the hold every kick is a volley, and between them it is never dark for long', () => {
+    const all = play(420, n => ({ ...kicks(42, 70)(n), hats: +(n % 10 < 3) }), { from: 10 }).slice(120), at = hits(all)
+    expect(at.length / 5).toBeGreaterThan(18)
+    for (let k = 154 - 120; k < 260; k += 42) expect(at.filter(n => n >= k && n < k + 18).length).toBeGreaterThanOrEqual(5)
+    expect(all.filter(dark).length / all.length).toBeLessThan(.06)
+    for (let i = 0; i < STRIKES; i++) all.forEach((f, n) => { if (n > 20 && f.bolts[i] > .3) expect(all.slice(n - 20, n).some(q => q.bolts[i] < .1)).toBe(true) }) // and no strike stands
   })
 
-  test('the light on the poster rises once for a strike, however often its channel flickers; refused, it stays dark', () => {
-    const lit = play(130, kicks(60, 70), { from: 10 }).slice(66).map(f => f.light), up = lit.filter((x, i) => i && x > lit[i - 1] + 1e-6)
+  test('the light on the poster rises once for a volley; refused, it stays dark', () => {
+    const lit = play(200, kicks(60, 150), { from: 10 }).slice(140).map(f => f.light), up = lit.filter((x, i) => i && x > lit[i - 1] + .3)
     expect(up).toHaveLength(1)
     expect(Math.max(...lit)).toBeGreaterThan(.55)
-    const no = play(130, kicks(60, 70), { from: 10, admit: () => false }).slice(66)
+    const no = play(200, kicks(60, 150), { from: 10, admit: () => false }).slice(140)
     expect(Math.max(...no.map(f => f.light))).toBeLessThan(.21)
-    expect(Math.max(...no.map(f => f.bolts[0]))).toBeGreaterThan(.5)
+    expect(Math.max(...no.map(alive))).toBeGreaterThan(2)
     for (const f of no) expect(f.lamps.length).toBe(8 * LAMPS)
   })
 
@@ -93,26 +90,25 @@ describe('the current of DJ Тесла 2', () => {
     expect(all[179].charge).toBeLessThan(.01)
   })
 
-  test('a build sends thin strikes into the letters on both sides of him, sooner every time, and spares him', () => {
-    const all = play(500, () => ({ build: 1 }), { admit: () => { throw Error('no light to ask for') } }), hits = all.flatMap((f, n) => n && f.bolts.some((x, i) => x > .5 && all[n - 1].bolts[i] < .25 && all[n - 1].fronts[i] < 1) ? [n] : [])
-    expect(hits.length).toBeGreaterThan(8)
-    expect(hits.at(-1)! - hits.at(-2)!).toBeLessThan(hits[1] - hits[0])
-    for (const i of [2, 4, 5]) expect(Math.max(...all.map(f => f.bolts[i]))).toBeGreaterThan(.5)
-    expect(all.every(f => f.light < .11 && f.bolts[0] + f.bolts[1] === 0 && f.touch.every(x => x === 0))).toBe(true)
+  test('a build sends thin strikes into the letters, sooner every time, and spares him', () => {
+    const all = play(500, () => ({ build: 1 }), { admit: () => { throw Error('no light to ask for') } }), at = hits(all)
+    expect(at.filter(n => n < 60).length).toBeGreaterThan(3)
+    expect(at.filter(n => n > 430).length).toBeGreaterThan(1.5 * at.filter(n => n < 70).length)
+    expect(all.every(f => f.light < .13 && f.touch.every(x => x === 0))).toBe(true)
   })
 
-  test('he walks out while it burns: the next stroke finds a letter', () => {
-    const storm = teslaStorm(), all = Array.from({ length: 40 }, (_, n) => { const s = storm({ ...quiet, drop: +(n < 6), reveal: Math.min(1, n * DT / .25) }, poster(1, n < 8 ? person : null), undefined); return { wrote: s.wrote.length, touch: s.touch[2] } })
+  test('he walks out while it burns: nothing touches him any more, and the storm goes on', () => {
+    const storm = teslaStorm(), all = Array.from({ length: 60 }, (_, n) => { const s = storm({ ...quiet, drop: +(n < 6), reveal: Math.min(1, n * DT / .25) }, poster(1, n < 8 ? person : null), undefined); return { wrote: s.wrote.length, touch: s.touch[2] } })
     expect(all[7].touch).toBeGreaterThan(.3)
     expect(all.slice(8).every(f => f.touch === 0 && Number.isFinite(f.wrote))).toBe(true)
-    expect(all.slice(8, 16).some(f => f.wrote > 0)).toBe(true)
+    expect(all.slice(8, 30).some(f => f.wrote > 0)).toBe(true)
   })
 
-  test('nobody there: every strike ends on a letter, and the same drums give the same picture', () => {
+  test('nobody there: every strike finds a letter, and the same drums give the same picture', () => {
     const [a, b] = [0, 1].map(() => play(160, kicks(60, 40), { from: 10, who: null }))
     expect(a.every(f => f.touch.every(x => x === 0))).toBe(true)
-    expect(a.some(f => f.bolts[0] > .5)).toBe(true)
-    expect(a[159].data.map(d => d.reduce((s, x) => s + x, 0))).toEqual(b[159].data.map(d => d.reduce((s, x) => s + x, 0)))
+    expect(hits(a).length).toBeGreaterThan(20)
+    expect(a[159].sum).toBe(b[159].sum)
     expect(a.flatMap(f => [...f.pull, ...f.lamps]).every(Number.isFinite)).toBe(true)
   })
 })
