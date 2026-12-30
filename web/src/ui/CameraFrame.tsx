@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { cam } from '../camera/camera'
 import { defaults, dragFrame, project, ranges, validate, type Axis, type FrameSettings } from '../camera/frameSettings'
-import { frameStatus, LOOKS, setCamLook, setCamOverlay, setFrame } from '../camera/overlay'
+import { camTreatments as treatments, frameStatus, LOOKS, setCamLook, setCamOverlay, setFrame } from '../camera/overlay'
 import { fitStage, stage } from '../gl/engine'
 import './cameraFrame.css'
 
 const percent = (value: number) => Math.round(value * 1000) / 10
 const shapes = { rect: 'Прямоуг.', rounded: 'Скругление', circle: 'Круг', hex: 'Шестиуг.' }
 const backgrounds = { camera: 'Камера', scene: 'Сцена', color: 'Цвет' }
-const treatments = { normal: 'Оригинал', mono: 'Чёрно-белый', solar: 'Солнечная плазма' }
 function measure() {
   const b = stage.getBoundingClientRect()
   const k = Math.min(b.width / stage.width, b.height / stage.height)

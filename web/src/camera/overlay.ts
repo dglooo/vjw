@@ -15,6 +15,7 @@ import { cam, camPlateMs, clipStatus, demandPair, paired, readCameraSetting, sav
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
 import { defaults, parseFrame, project, sameFrame, shapes, transform, validate, type FrameSettings } from './frameSettings'
 import { camBackgrounds, stageBox, stageFrames, STAGE_WINDOW } from './stageWindow'
+import { CAMERA_TONES } from './tones'
 import { coverFit } from './xf'
 export { camBackgrounds, stageFrames } from './stageWindow'
 
@@ -73,8 +74,13 @@ export const LOOKS: Record<string, OverlayLook> = {
 export const RAMP = 0.2, GAP = 0.5
 
 const shapeNames = Object.keys(shapes) as FrameSettings['shape'][]
-const treatments = ['normal', 'mono', 'solar'] as const
-type Treatment = typeof treatments[number]
+export const camTreatments = {
+  normal: 'Оригинал', mono: 'Чёрно-белый', solar: 'Солнечная плазма', fire: 'Огонь', chrome: 'Хром',
+  thermal: 'Тепловизор', negative: 'Негатив', neon: 'Неоновый контур', halftone: 'Растр', duotone: 'Дуотон',
+} as const
+type Treatment = keyof typeof camTreatments
+const treatments = Object.keys(camTreatments) as Treatment[]
+const bodyEffect = (id: Treatment) => id === 'solar' || id === 'fire'
 type StageWindow = { frame: number; background: number; rim: boolean }
 type Live = { position?: number; shape?: FrameSettings['shape']; treatment: Treatment; window?: StageWindow }
 const original: Live = { treatment: 'normal' }
@@ -174,7 +180,7 @@ export function plateUniforms(look: OverlayLook, k: number, stage: { w: number; 
   const { x: X, y: Y, zoom: Z } = look.scene
   return {
     uRes: [W, H], uFrame, uXf, uView: [1 / Z, 1 / Z, 0.5 - X / Z, 0.5 - Y / Z],
-    uTone: [treatments.indexOf(treatment), treatment === 'solar' ? time : 0], uWindow: [-1, 0, 0],
+    uTone: [treatments.indexOf(treatment), bodyEffect(treatment) ? time : 0], uWindow: [-1, 0, 0],
     // §R1 rule 1 rev 3 (_response2): k is uK alone, the weight of one mix from T (the scene at the identity) to L (the
     // look at full strength), so a ramp is one luma run. The rest is L's: the line and glow off only at width 0.
     uCustom: [0, 0, 0, 0], uK: k, uBack: look.backdrop, uColor: [...look.line.color, look.line.width > 0 ? 1 : 0], uGlow: look.line.glow,
@@ -199,7 +205,7 @@ uniform vec4 uBack;  // the backdrop, straight RGBA
 uniform vec4 uColor; // the line and the glow
 uniform float uGlow;
 uniform vec4 uCustom; // custom, mask threshold, half-width, inward feather in pixels
-uniform vec2 uTone;   // 0 original, 1 mono, 2 solar; time in seconds
+uniform vec2 uTone;   // index in camTreatments, time in seconds for body effects
 uniform float uK;    // k: the last statement's weight, its one read
 uniform float uPic;  // the picture's share
 uniform float uCut;  // 1: the person only (the mask)
@@ -244,6 +250,7 @@ vec3 solar(vec2 c, float luma) {
                     min(textureLod(uMask,c+vec2(0.,r.y),0.).r,textureLod(uMask,c-vec2(0.,r.y),0.).r));
   return mix(min(vec3(1.),fire), vec3(1.,.87,.24), 1.-smoothstep(.32,.85,inner));
 }
+${CAMERA_TONES}
 ${STAGE_WINDOW}
 void main() {
 ${FRAME_LINE}
@@ -256,8 +263,7 @@ ${CAMERA_DIM_EDGE}
   vec3 person = texture(uCam, c).rgb;
   float f = frameIn(gl_FragCoord.xy, uRes);
   if (uTone.x > .5 && pic > 0. && (uOut > .5 || f > 0.)) {
-    float luma = dot(person, vec3(.2126,.7152,.0722));
-    person = uTone.x > 1.5 ? solar(c,luma) : vec3(luma);
+    person = cameraTone(c, person);
   }
   person *= dim;
   if (uWindow.x >= 0.) {
@@ -295,14 +301,14 @@ const info = program(VS, FS) // C7: built at import, in the engine's cache; null
 /** The slot's pass (setStageOverlay; S1.5 hands it the shown look and k): the plate over `scene` into the bound stage,
  *  `uRes` px. */
 export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: WebGLTexture, treatment: Treatment = 'normal') {
-  if (treatment === 'solar' && look.person === 'full') look = { ...look, person: 'cut', backdrop: LOOKS.cutout.backdrop }
+  if (bodyEffect(treatment) && look.person === 'full') look = { ...look, person: 'cut', backdrop: LOOKS.cutout.backdrop }
   const source = look.person === 'cut' ? paired : cam
   const u = plateUniforms(look, k, { w: uRes[0], h: uRes[1] }, { w: source.w, h: source.h, mirror: cam.xf[0] < 0 }, treatment, drawTime)
   draw(info, { ...u, uScene: scene, uCam: source.tex, uMask: cam.mask, uRef: cam.ref })
 }
 
 function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture, { treatment, window }: Live, preset?: OverlayLook) {
-  const cut = f.background !== 'camera' || treatment === 'solar'
+  const cut = f.background !== 'camera' || bodyEffect(treatment)
   const picture = cut ? paired : cam
   const source = picture.w / picture.h
   const { box, width } = project(f, W / H, source)
@@ -327,9 +333,9 @@ const FRAME_KEY = 'vjw.camFrame.v1'
 const FIRST = Object.keys(LOOKS)[0]
 const known = (name: string | null | undefined) => name && (name === 'custom' || Object.hasOwn(LOOKS, name)) ? name : FIRST
 function person(name: string, f: FrameSettings, l: Live = appliedLive) {
-  if (l.window) return l.window.background === 0 && l.treatment !== 'solar' ? 'full' : 'cut'
+  if (l.window) return l.window.background === 0 && !bodyEffect(l.treatment) ? 'full' : 'cut'
   const mode = name === 'custom' ? (f.background === 'camera' ? 'full' : 'cut') : LOOKS[name].person
-  return mode === 'full' && l.treatment === 'solar' ? 'cut' : mode
+  return mode === 'full' && bodyEffect(l.treatment) ? 'cut' : mode
 }
 
 let requested = parseFrame(readCameraSetting(FRAME_KEY)), applied = requested
@@ -398,9 +404,14 @@ export function clearStageFrame() {
   setWindow({ frame: 0 }, original)
 }
 
-export function cycleCamTreatment() {
-  live = { ...live, treatment: treatments[(treatments.indexOf(live.treatment) + 1) % treatments.length] }
+export function setCamTreatment(id: Treatment) {
+  if (id === live.treatment || !Object.hasOwn(camTreatments, id)) return
+  live = { ...live, treatment: id }
   revise(store.getSnapshot().camLook)
+}
+
+export function cycleCamTreatment() {
+  setCamTreatment(treatments[(treatments.indexOf(live.treatment) + 1) % treatments.length])
 }
 
 export function cycleCamPosition() {
