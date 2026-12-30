@@ -289,7 +289,7 @@ async function privacy() {
   assert.equal(await inspector().getByRole('status').textContent(), 'Camera off')
   const select = inspector().getByRole('combobox', { name: 'Look' })
   const picks = await select.locator('option').evaluateAll(nodes => nodes.map(n => n.value))
-  assert.deepEqual(picks, ['corner', 'card', 'window', 'half', 'cutout', 'custom'])
+  assert.deepEqual(picks, ['DJ', 'corner', 'card', 'window', 'half', 'cutout', 'custom'])
   for (const pick of picks) {
     await select.selectOption(pick)
     await closeEditor()

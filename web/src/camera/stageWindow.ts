@@ -1,17 +1,11 @@
 // Live camera apertures. Coordinates inside each box start at the top left, as on the three stage sketches.
-// Limit the width on panoramic outputs so a 16:9 camera retains at least 72% of its height in a framed view.
 export const stageFrames = ['Без рамки', 'Визор', 'Разлёт', 'Пятигранник', 'Разлом', 'Жалюзи', 'Портал', 'Лезвие', 'Сдвиг', 'Крылья', 'Эквалайзер'] as const
 export const camBackgrounds = ['Камера', 'Сцена', 'Шлифованная сталь', 'Грани', 'Нуар', 'Оптика', 'Янтарь', 'Сияние', 'Бархат', 'Соты'] as const
 
-const boxes = [
-  [1, 1, .5, .5], [.9, .85, .53, .425], [1, .78, .5, .39], [.60, .86, .51, .43],
-  [.86, .84, .5, .5], [.95, .88, .5, .5], [.86, .93, .5, .465], [.96, .91, .5, .5],
-  [.94, .89, .5, .5], [.99, .92, .5, .46], [.91, .9, .5, .45],
-]
-
-export function stageBox(frame: number, aspect: number) {
-  const [width, height, x, y] = boxes[frame]
-  return { x, y, height, width: frame ? Math.min(width, height * 2.45 / aspect) : width, panY: frame ? .7 : 0 }
+// Every opening clips the same bottom-aligned picture. Narrow stages crop its sides.
+export function stageBox(aspect: number, source: number) {
+  const height = 2 / 3
+  return { x: .5, y: height / 2, height, width: Math.min(1, height * source / aspect) }
 }
 
 // VeeJay Wizard. One image plane for every pane of a cut. Distances are positive inside.
