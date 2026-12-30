@@ -209,9 +209,9 @@ test.each([
   expect(next.calls.key).toEqual([code])
 })
 
-test('T-RK5b: the lead label is exact and KEYS includes all 35 actions', () => {
+test('T-RK5b: the lead label is exact and KEYS includes all 37 actions', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(35)
+  expect(Object.keys(KEYS)).toHaveLength(37)
 })
 
 test('L3/M1 · PLAY toggles, II pauses in place and only Stop rewinds a file, never a stale device player', async () => {
@@ -421,6 +421,76 @@ describe('Studio T7–8,12–14 pads', () => {
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
   const turnCodes = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext']
   const turns = turnCodes.map((code, i) => button(30 + i, { kind: 'key', code }))
+  const maskTurn = button(32, { kind: 'key', code: 'MidiMaskTurn' })
+  const background = button(33, { kind: 'key', code: 'MidiCamBackground' })
+
+  test('K1 · one mask step per direction, reversing four counts from each new extreme', ({ onTestFinished }) => {
+    const { midi, calls } = setup([maskTurn])
+    let now = 0
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    onTestFinished(() => clock.mockRestore())
+    const move = (value: number) => midi.message([0xb0, 32, value])
+    for (const v of [64, 61, 64, 67, 64, 67]) move(v)
+    expect(calls).toEqual([])
+    for (let v = 68; v <= 127; v++) move(v)
+    for (const v of [127, 126, 124, 126, 124]) move(v)
+    expect(calls).toEqual(['MidiMaskNext'])
+    for (let v = 123; v >= 0; v--) move(v)
+    for (const v of [0, 3, 0, 3]) move(v)
+    expect(calls).toEqual(['MidiMaskNext', 'MidiMaskPrev'])
+    move(4)
+    now = 149
+    move(60)
+    now = 298
+    move(60) // duplicates don't extend a gesture
+    now = 299
+    move(63)
+    expect(calls).toHaveLength(3)
+    for (const v of [64, 127, 127, 0, 0, 127]) move(v)
+    now += 500
+    move(127)
+    expect(calls.slice(2)).toEqual(['MidiMaskNext', 'MidiMaskNext', 'MidiMaskPrev', 'MidiMaskNext'])
+  })
+
+  test('K1/K2 · Learn and reload independent continuous CCs, reset after blocking or mirror fallback', async () => {
+    expect(KEYS.MidiMaskTurn).toBe('Фигура маски · влево назад, вправо вперёд')
+    expect(KEYS.MidiCamBackground).toBe('Фон камеры внутри фигуры')
+    const { midi, calls, block } = setup([])
+    const { a, inputs, send } = access(master, mirror)
+    await midi.start(async () => a)
+    midi.setLearn(true)
+    for (const { ctl, target } of [maskTurn, background]) {
+      midi.arm(target)
+      send(0, 0x99, 42, 127)
+      send(0, 0xb0, 28, 127)
+      expect(midi.get().armed).toEqual(target)
+      send(0, 0xb0, ctl.num, 0)
+    }
+    midi.load()
+    expect(midi.get().maps).toEqual([maskTurn, background])
+    const move = (num: number, ...values: number[]) => {
+      for (const v of values) for (const port of [1, 0]) send(port, 0xb0, num, v)
+    }
+    move(32, 80)
+    move(33, 40, 43)
+    move(32, 76, 50)
+    move(33, 44, 100, 0)
+    move(32, 54)
+    expect(calls).toEqual(['MidiMaskPrev', 'MidiCamBackground', 'MidiMaskNext'])
+    block(true)
+    move(32, 0)
+    move(33, 100)
+    block(false)
+    move(32, 127)
+    move(33, 127)
+    inputs.get('0')!.state = 'disconnected'
+    move(32, 12)
+    move(33, 12)
+    expect(calls).toHaveLength(3)
+    move(33, 8, 0, 127)
+    move(32, 16)
+    expect(calls.slice(3)).toEqual(['MidiCamBackground', 'MidiMaskNext'])
+  })
 
   test('M2 · Learn, reload and guard mirrored mask transition, strobe and II presses', async () => {
     const { midi, calls, block, ready, stopStrobe } = setup([])

@@ -35,6 +35,8 @@ export const KEYS: Readonly<Record<string, string>> = {
   KeyH: 'Скрыть или показать маску · H (Р)', KeyN: 'Следующая фигура · N (Т)',
   MidiCamNext: 'Следующий ракурс камеры', MidiCamPosition: 'Положение кадра камеры',
   MidiCamShape: 'Форма кадра камеры', MidiCamTreatment: 'Обработка камеры',
+  MidiCamBackground: 'Фон камеры внутри фигуры',
+  MidiMaskTurn: 'Фигура маски · влево назад, вправо вперёд',
   MidiMaskPrev: 'Предыдущая фигура маски', MidiMaskNext: 'Следующая фигура маски',
   MidiMaskTransition: 'Переход маски · сразу или через чёрный', MidiStrobe: 'Стробоскоп вкл./выкл.',
   MidiPlay: 'Воспроизведение файла / пауза', MidiPause: 'Пауза без перемотки',
@@ -43,7 +45,7 @@ export const KEYS: Readonly<Record<string, string>> = {
   Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
 }
 
-const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext'])
+const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiCamBackground', 'MidiMaskTurn', 'MidiMaskPrev', 'MidiMaskNext'])
 export const isTurn = (t: Target) => t.kind === 'key' && turnKeys.has(t.code)
 const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR',
   'MidiMaskTransition', 'MidiStrobe', 'MidiPause', 'MidiCamNext', 'MidiCamPosition', ...turnKeys])
@@ -151,7 +153,7 @@ export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolea
   return !blocked && !s.rehearsal && !s.editor && !s.shader && !s.panel && !s.browse && !s.analysisView && (!studio || pads)
 }
 
-interface Turn { anchor: number; last: number; moved: number; latched: boolean }
+interface Turn { anchor: number; last: number; moved: number; direction: number }
 
 /** `store`: where the mappings live (library.ts: vjw.midi, mirrored and baked with the marks). `app`: the scene on
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
@@ -192,25 +194,34 @@ export function createMidi(
     if (error !== state.error) set({ error })
   }
 
-  // One step per gesture. A sweep can reverse and last over 600 ms, so measure silence from the last movement.
-  function turned(port: MidiIn | undefined, key: KeyTarget, value: number, now: number) {
+  // One step per gesture. Only the bidirectional mask knob can step again on a reversal.
+  function turnAction(port: MidiIn | undefined, key: KeyTarget, value: number, now: number) {
     let knobs = turns.get(port)
     if (!knobs) turns.set(port, knobs = new Map())
     const turn = knobs.get(key)
     if (!turn) {
-      knobs.set(key, { anchor: value, last: value, moved: now, latched: false })
-      return false
+      knobs.set(key, { anchor: value, last: value, moved: now, direction: 0 })
+      return
     }
-    if (value === turn.last) return false
+    if (value === turn.last) return
     if (now - turn.moved >= 150) {
       turn.anchor = turn.last
-      turn.latched = false
+      turn.direction = 0
     }
     turn.last = value
     turn.moved = now
-    if (turn.latched || Math.abs(value - turn.anchor) < 4) return false
-    turn.latched = true
-    return true
+    const bidirectional = key.code === 'MidiMaskTurn'
+    if (turn.direction && !bidirectional) return
+    const delta = value - turn.anchor
+    if (Math.sign(delta) === turn.direction) {
+      turn.anchor = value // measure a reversal from the furthest point reached
+      return
+    }
+    if (Math.abs(delta) < 4) return
+    turn.anchor = value
+    turn.direction = Math.sign(delta)
+    if (!bidirectional) return key.code
+    return delta > 0 ? 'MidiMaskNext' : 'MidiMaskPrev'
   }
 
   function dispatch(d: ArrayLike<number>, smc: boolean, port?: MidiIn, time?: number) {
@@ -243,8 +254,8 @@ export function createMidi(
     if (t.kind === 'key') {
       const live = liveKeys.has(t.code)
       if (live && app.padMode?.() === false) return resetLive()
-      if (isTurn(t) && !turned(port, t, m.val, time ?? performance.now())) return
-      app.key(t.code, live)
+      const code = isTurn(t) ? turnAction(port, t, m.val, time ?? performance.now()) : t.code
+      if (code) app.key(code, live)
     } else if (t.scene === '*') look(t, m.val)
     else if (t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
   }
