@@ -5,7 +5,7 @@ import { Seg } from './SourcesTab'
 
 const STATE = { off: 'Выключен', opening: 'Открывается…', warm: 'Готов', stalled: 'Нет кадров', missing: 'Не найдена' }
 const TROUBLE = ['stalled', 'missing', 'failed']
-const ON_AIR = 'Ракурс в эфире. Выведите другой или нажмите «Выключить»'
+const ON_AIR = 'Выведите другой ракурс или нажмите «Выключить все»'
 
 /** A row's button: its accessible name tells the rows apart. */
 function Act({ text, of, ...b }: { text: string; of: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -27,6 +27,7 @@ export function Angles({ s, why }: { s: UiSnapshot; why: (fail: string) => strin
         const id = a.source?.kind === 'file' ? 'file' : (a.source?.id ?? '')
         const listed = s.cameras.some((c) => c.id === id)
         const air = i === s.camAir
+        const live = air && a.state === 'warm'
         const waits = !air && i === s.camPending
         const shut = a.state === 'missing' && (listed || s.needsStart) // not lost: Start opens it, or it was plugged in again
         return (
@@ -66,9 +67,9 @@ export function Angles({ s, why }: { s: UiSnapshot; why: (fail: string) => strin
               </select>
             </div>
             <div className="line acts">
-              <Act text={`Камера · ${a.enabled ? 'вкл.' : 'выкл.'}`} of={of} aria-pressed={a.enabled} disabled={air} title={air ? ON_AIR : a.enabled ? 'Выключить источник' : 'Включить источник'} onClick={() => setAngle(i, { enabled: !a.enabled })} />
+              <Act text={air ? 'Включён' : a.enabled ? 'Выключить' : 'Включить'} of={of} aria-pressed={a.enabled} disabled={air || (!a.source && !a.enabled)} title={air ? ON_AIR : a.enabled ? 'Выключить источник' : 'Включить источник'} onClick={() => setAngle(i, { enabled: !a.enabled })} />
               <Act text="Основной" of={of} aria-pressed={i === s.camMain} title="Сюда вернётся картинка, если камера в эфире пропадёт" onClick={() => setMain(i)} />
-              <Act text={air ? 'В эфире' : waits ? 'Ждёт…' : 'В эфир'} of={of} className={air ? 'air' : waits ? 'waits' : undefined} aria-pressed={air} disabled={!air && a.state !== 'warm'} onClick={() => takeAngle(i)} />
+              <Act text={live ? 'В эфире' : waits ? 'Ждёт…' : 'В эфир'} of={of} className={live ? 'air' : waits ? 'waits' : undefined} aria-pressed={live} disabled={a.state !== 'warm'} onClick={() => takeAngle(i)} />
             </div>
             <div className="line">
               <p role="status" className={a.source && !shut && TROUBLE.includes(a.state) ? 'err' : 'hint'}>

@@ -1,6 +1,47 @@
 import { expect, test } from 'vitest'
 import { AUTOPILOT } from '../director'
-import { audioSummary, autoChip, autoTitle, inputLabel, maskStatus } from './bar'
+import { audioSummary, autoChip, autoTitle, cameraChoice, inputLabel, maskStatus } from './bar'
+import type { UiSnapshot } from '../store'
+
+type Row = UiSnapshot['angles'][number]
+const camera = (id: string, state: Row['state'] = 'warm'): Row => ({
+  source: id ? { kind: 'device', id, label: id } : null, name: '', enabled: state !== 'off',
+  crop: { zoom: 1, panX: 0, panY: 0 }, mirror: true, state, fail: null,
+})
+
+test('camera chooser adds B beside A, then takes the warm standby without reopening it', () => {
+  const s = { angles: [] as Row[], camAir: -1, camPending: null, camMain: 0 }
+  expect(cameraChoice(s, 'a')).toMatchObject({ row: 0, action: 'open' })
+  s.angles.push(camera('a'))
+  s.camAir = 0
+  expect(cameraChoice(s, 'b')).toMatchObject({ row: 1, action: 'open' })
+  s.angles.push(camera('b'))
+  expect(cameraChoice(s, 'b')).toMatchObject({ row: 1, action: 'take' })
+  expect(cameraChoice({ ...s, camAir: 1 }, 'a')).toMatchObject({ row: 0, action: 'take' })
+})
+
+test('camera chooser respects existing assignments, empty rows, shared crops, files and the four-row limit', () => {
+  const s = { angles: [camera('a'), camera('', 'off'), camera('b', 'off')], camAir: 0, camPending: null, camMain: 0 }
+  expect(cameraChoice(s, 'b')).toMatchObject({ row: 2, action: 'open' })
+  expect(cameraChoice(s, 'c')).toMatchObject({ row: 1, action: 'open' })
+  expect(cameraChoice(s, null)).toMatchObject({ row: 1, action: 'file' })
+  s.angles[1] = { ...camera(''), source: { kind: 'file', name: 'test.mp4' } }
+  s.angles.push(camera('b'))
+  expect(cameraChoice(s, null)).toMatchObject({ row: 1, action: 'file' })
+  expect(cameraChoice(s, 'c').action).toBeUndefined()
+  expect(cameraChoice(s, 'b')).toMatchObject({ row: 3, action: 'take' })
+  s.angles[2] = camera('b')
+  expect(cameraChoice({ ...s, camPending: 3 }, 'b')).toEqual({ row: 3, label: 'Ждёт…' })
+  expect(cameraChoice({ ...s, camAir: 3 }, 'b')).toEqual({ row: 3, label: 'В эфире' })
+})
+
+test('camera chooser can retry a failed assignment, never takes a cold camera', () => {
+  const pick = (state: Row['state']) => cameraChoice({ angles: [camera('a'), camera('b', state)], camAir: 0, camPending: null, camMain: 0 }, 'b')
+  expect(pick('failed')).toMatchObject({ row: 1, action: 'open' })
+  expect(pick('missing')).toMatchObject({ row: 1, action: 'open' })
+  expect(pick('opening').action).toBeUndefined()
+  expect(pick('stalled').action).toBeUndefined()
+})
 
 test('GM5: report the effective target, a frozen Auto and a blackout without a stale arrow', () => {
   const manual = {

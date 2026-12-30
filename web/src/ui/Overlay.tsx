@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 import { DEBUG, director, hasParkedWorld, lookStatus, maskTransition, meter, recoverWorld, resumeAi, rotationCount, safeStart, startSafeScene, setEditor, setMaskTransition, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
-import { allOff, setAngle, setSource } from '../camera/angles'
+import { allOff, setAngle, setSource, takeAngle } from '../camera/angles'
 import { allowCameras, setCamPoints, setVideo } from '../camera/camera'
 import { LOOKS, setCamLook, setCamOverlay } from '../camera/overlay'
 import { renderer } from '../gl/caps'
@@ -18,7 +18,7 @@ import { clock, store, type UiSnapshot } from '../store'
 import { Analysis } from './Analysis'
 import { Angles } from './Angles'
 import { AutoChip } from './Autopilot'
-import { audioSummary, inputLabel, maskModeName, maskStatus, press } from './bar'
+import { audioSummary, cameraChoice, inputLabel, maskModeName, maskStatus, press } from './bar'
 import { CameraFrame } from './CameraFrame'
 import { Bpm, Cue } from './Bpm'
 import { AllowClips, ClipsFolder } from './Clips'
@@ -209,6 +209,7 @@ export function Overlay() {
     setFrame(!frame)
   }
   const file = useRef<HTMLInputElement>(null) // "Видеофайл…": the camera source from a clip
+  const clip = cameraChoice(s, null)
   const line = camLine(s)
   const d = s.debug
   const c = s.debugSync
@@ -326,16 +327,22 @@ export function Overlay() {
             <p className="hint">{s.source?.kind === 'file' ? `Файл · ${s.source.name}` : 'Или перетащите аудиофайл на окно.'}</p>
             <h3>Камера</h3>
             {!s.cameras.length && <button onClick={() => void allowCameras()}>Разрешить камеру…</button>}
-            {[{ id: 'off', label: 'Выключить' }, ...s.cameras].map((x) => {
-              const on = x.id === 'off' ? !s.camera : s.camera?.kind === 'device' && s.camera.id === x.id
+            <button onClick={allOff} disabled={!s.camera && !s.angles.some(a => a.enabled)}>Выключить все</button>
+            {s.cameras.map((x) => {
+              const { row, label, action } = cameraChoice(s, x.id)
+              const live = row === s.camAir && s.angles[row]?.state === 'warm'
               return (
-                <button key={x.id} className="opt" aria-pressed={on} onClick={() => !on && (x.id === 'off' ? allOff() : setAngle(0, { source: { kind: 'device', ...x }, enabled: true }))}>
-                  <Icon name="check" />
-                  {x.label}
+                <button key={x.id} className="opt" title={x.label} aria-pressed={live} disabled={!action && !live} onClick={() => {
+                  if (action === 'open') setAngle(row, { source: { kind: 'device', ...x }, enabled: true })
+                  if (action === 'take') takeAngle(row)
+                }}>
+                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.label}</span>
+                  {label}
                 </button>
               )
             })}
-            <button className="opt" aria-pressed={s.camera?.kind === 'file'} onClick={() => file.current?.click()}>
+            {s.angles.length === 4 && s.angles.every(a => a.source) && <p className="hint">Все 4 ракурса заняты. Замените источник в нужном ракурсе.</p>}
+            <button className="opt" disabled={!clip.action} aria-pressed={s.camera?.kind === 'file'} onClick={() => file.current?.click()}>
               <Icon name="check" />
               {s.camera?.kind === 'file' ? `Видеофайл · ${s.camera.name}` : 'Видеофайл…'}
             </button>
@@ -383,7 +390,7 @@ export function Overlay() {
             onChange={(e) => {
               const f = e.target.files?.[0]
               e.target.value = '' // the same clip can be picked again
-              if (f) void setSource(0, { kind: 'file', name: f.name }, f)
+              if (f && clip.action) void setSource(clip.row, { kind: 'file', name: f.name }, f)
             }}
           />
           <AllowClips />
