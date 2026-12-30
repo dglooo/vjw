@@ -3,7 +3,7 @@ import { SLOTS } from '../three/volt/tree'
 import { djType } from './atletikaMotion'
 import { body, BOLTS, contour, GREAT, sheet, teslaStorm, TREES, type Beat, type Poster } from './teslaStorm'
 
-const DT = 1 / 60, quiet: Beat = { dt: DT, bpm: 174, kick: 0, snare: 0, hats: 0, build: 0, drop: 0, reveal: 0 }
+const DT = 1 / 60, quiet: Beat = { dt: DT, pace: 1, bpm: 174, kick: 0, snare: 0, hats: 0, bass: 0, build: 0, drop: 0, reveal: 0 }
 // A person 1.1 wide at the shoulders and .3 at the head, in the middle of the stage.
 const person = Array.from({ length: 64 }, (_, i) => { const y = 1 - i / 32, half = y > .45 ? .15 : .55; return y > .95 ? null : [y, -half, half] as const })
 const poster = (reveal: number, who: Poster['person'] = person): Poster => ({ aspect: 16 / 9, ...djType(reveal, 0, 0), person: who })
@@ -25,6 +25,7 @@ const kicks = (every: number, first = 0) => (n: number) => ({ kick: +(n >= first
 describe('the current of DJ Тесла 2', () => {
   test('keeps no clock of its own: without drums nothing burns, and every drum has its arc', () => {
     expect(play(240, () => ({})).every(f => f.small === 0 && f.wrote === 0 && f.lights.every(x => x === 0))).toBe(true)
+    expect(play(240, () => ({ bass: .5 })).filter(f => f.small).length).toBeGreaterThan(100) // a loud bass keeps the edges alive
     for (const drum of ['kick', 'snare', 'hats'] as const) {
       const all = play(90, n => ({ [drum]: +(n === 20) }))
       expect(all.slice(0, 20).every(f => !f.small)).toBe(true)
@@ -77,6 +78,14 @@ describe('the current of DJ Тесла 2', () => {
     expect(Math.max(...fronts)).toBeGreaterThan(.25)
     expect(Math.max(...fronts)).toBeLessThan(.46)
     expect(all.every(f => f.lights.slice(2).every(x => x === 0))).toBe(true)
+  })
+
+  test('he walks out: what stood on him finds the letters at once', () => {
+    const storm = teslaStorm(), frame = (n: number) => storm({ ...quiet, drop: +(n < 6), reveal: Math.min(1, n * DT / .25) }, poster(1, n < 90 ? person : null), () => true)
+    const all = Array.from({ length: 120 }, (_, n) => { const s = frame(n); return { on: [0, 1].map(i => s.run[slot(i) + 3] >= 2), wrote: s.wrote.length } })
+    expect(all[89].on).toEqual([false, false])
+    expect(all[91].on).toEqual([true, true])
+    expect(all.slice(92).every(f => !f.wrote)).toBe(true)
   })
 
   test('nobody there: every bundle ends on a letter, and the same drums give the same picture', () => {

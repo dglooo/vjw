@@ -172,7 +172,7 @@ export const atletikaDj: NativeDef = {
           }
         }
         const bolts = v.volt && v.tesla
-          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, bpm: f.sync.bpm, kick: +v.kick, snare: +v.snare, hats: +v.hats, build: +v.build, drop: +v.drop, reveal },
+          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, pace: +v.speed, bpm: f.sync.bpm, kick: +v.kick, snare: +v.snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
             { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, () => !!f.flashBudget?.admit())
           : undefined
         const before = glState(gl, state)
@@ -209,7 +209,7 @@ export const atletikaDj: NativeDef = {
           (bolts ? lit : draw)({
             uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
             uPlasma: v.plasma || sweep === 1, uMantle: sweep, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
-            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing, uStorm3d: !!stormField, uTouch: bolts?.touch, uCharge: bolts?.charge,
+            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing, uStorm3d: !bolts && !!stormField, uTouch: bolts?.touch, uCharge: bolts?.charge,
             uThrough: xf && v.tesla && v.through ? layout.through : 0, uMonoThrough: v.mantle,
             uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: stormField ?? field.attachments[0], uNoise: noise,
             uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],
