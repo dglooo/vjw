@@ -155,7 +155,7 @@ export function teslaStorm(tile = false) {
     if (great) {
       const lit = fuse < .3 || admit()
       since = 0
-      all.forEach((x, i) => { x.wait = CASCADE[i]; x.next = lit ? 1 : -1 })
+      all.forEach((x, i) => { x.wait = CASCADE[i]; x.next = lit ? 1 : was ? 0 : -1 }) // refused, the storm goes on as bright as it was
     }
     if (!on) for (const x of all) x.wait = -1
     all.forEach((x, i) => {

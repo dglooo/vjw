@@ -60,10 +60,11 @@ describe('the current of DJ Тесла 2', () => {
     for (const f of all.slice(60)) expect(Math.min(...f.lights)).toBeGreaterThan(.25) // the storm never thins out
   })
 
-  test('a great strike that the flash budget refuses only fades in', () => {
-    const peak = (yes: boolean) => Math.max(...play(260, kicks(60, 40), { from: 10, admit: () => yes }).slice(220).map(f => f.lights[0]))
-    expect(peak(true)).toBeGreaterThan(.95)
-    expect(peak(false)).toBeLessThan(.62)
+  test('a great strike that the flash budget refuses is no flash, and no hole in the storm either', () => {
+    const after = (yes: boolean) => play(260, kicks(60, 40), { from: 10, admit: () => yes }).slice(212).map(f => f.lights[0])
+    expect(Math.max(...after(true))).toBeGreaterThan(.95)
+    expect(Math.max(...after(false))).toBeLessThan(.62)
+    expect(Math.min(...after(false))).toBeGreaterThan(.5)
   })
 
   test('released, the current tears and is gone when the letters are home', () => {
