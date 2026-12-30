@@ -43,7 +43,7 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
     uGrain: val(grain.texture), uSharp: val(steel.texture), uSoft: val(soft.texture), uSteel: val(steel.texture), uClose: val(close.texture), uRow: val(rows), uPos: val(now.textures[0]), uVel: val(now.textures[1]),
     uRes: val([16, 16] as readonly number[]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]),
     uRing: val(new Float32Array(HOOKS * 4)), uTurn: val(new Float32Array(HOOKS * 4)), uTear: val(new Float32Array(BUNDLES * 4)), uHit: val(new Float32Array(BUNDLES * 4)), uPush: val(new Float32Array(BUNDLES * 3)), uWarm: val(new Float32Array(BUNDLES * 4)),
-    uTwang: val([-1, -1, -1, 0]), uStep: val(0), uFresh: val(0), uFirst: val(0), uFall: val(0), uAir: val([0, 0, 0, 0] as number[]), uDrag: val(1), uShutter: val(.02), uDark: val(1),
+    uTwang: val([-1, -1, -1, 0]), uStep: val(0), uFresh: val(0), uFirst: val(0), uFall: val(0), uAir: val([0, 0, 0, 0] as number[]), uDrag: val(1), uShutter: val(.02), uDark: val(1), uWave: val([-1, 9, 0]),
     uPick: val(-1), uShown: val(0), uWound: val(new Float32Array(24)), uFrom: val(0), uHot: val([0, 0, 0, 0] as readonly number[]), uWide: val(10),
   }
   const flat = { glslVersion: GLSL3, uniforms: u, depthTest: false, depthWrite: false } as const, solid = { ...flat, depthTest: true, depthWrite: true, side: DoubleSide } as const
@@ -216,6 +216,7 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uDrag.value = t.air
       u.uShutter.value = t.shutter
       u.uDark.value = t.spot.far ?? 1
+      u.uWave.value = t.wave
       u.uHot.value = [...t.from, .22 * t.spark]
       u.uAir.value = [t.sim, t.spark, t.gust, .34 + .66 * +v.fibres * Math.min(1, .35 + t.spit)]
       return guard('render', () => {

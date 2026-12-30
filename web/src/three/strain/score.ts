@@ -20,7 +20,7 @@ export function score(tile = false) {
   const tear = new Float32Array(BUNDLES * 4), hit = new Float32Array(BUNDLES * 4), push = new Float32Array(BUNDLES * 3), warm = new Float32Array(BUNDLES * 4)
   const give = Array.from({ length: HOOKS }, () => ({ age: 9, by: 0, to: [0, 0, 0] as P3 })), torn = new Float32Array(BUNDLES)
   let last = NaN, setup: Setup = 'wait', spot: Place = place('wait'), seed = 0, on = false, after = false, gone = 99, strain = 0, matter = 0, strung = false
-  let parted = 0, blows = 0, sim = 0, kick = 0, hat = 0, tick = 0, weight = NaN, struck = 0, since = 9, low = 0, slow = 0, flare = 0, jolt = 0, loose = 9, gear = 1, snapped = 0, twang = [-1, -1, -1, 0], burst = false, spit = 0, gust = 0, came = 0
+  let parted = 0, blows = 0, sim = 0, kick = 0, hat = 0, tick = 0, weight = NaN, struck = 0, since = 9, low = 0, slow = 0, flare = 0, jolt = 0, loose = 9, gear = 1, snapped = 0, twang = [-1, -1, -1, 0], burst = false, spit = 0, gust = 0, wave = 9, came = 0
 
   /** Two rings of a bundle, the way from one to the other, and a direction across it. */
   function strike(k: number, force: number) {
@@ -30,6 +30,7 @@ export function score(tile = false) {
     // Across the bundle and mostly up and down: that is how a lens at its side sees it.
     const a = 1.2 + .7 * h(4), up: P3 = [Math.cos(a) * .4, Math.sin(a), Math.cos(a) * .6]
     push.set(up, 3 * k)
+    wave = 0
     for (const [i, way] of [[b.a, 1], [b.b, -1]] as const) give[i] = { age: 0, by: .075 * force * way, to: [d[0] / l, d[1] / l, d[2] / l] }
     jolt = force
   }
@@ -87,6 +88,7 @@ export function score(tile = false) {
     const d = t.still && !tense && !healing ? 0 : dt * v.pace * gear
     matter += d
     sim += d
+    wave += d
     strain += tense ? step : 0
 
     const drum = v.kick >= .45 && kick < .45, heavy = t.weight !== weight, near = nearer(strain), before = fresh ? new Float32Array(BUNDLES) : torn.slice()
@@ -157,7 +159,7 @@ export function score(tile = false) {
       const g = give[i], w = i % 2 ? 1 : -1, y = g.by * Math.exp(-5 * g.age) * Math.sin(17 * g.age), a = matter * (.8 + .23 * i) + i * 2
       g.age += d
       const main = spot.bundles[spot.pull[0]], end = i === main.a ? -1 : i === main.b ? 1 : 0, p_ = spot.rings[main.a].at, q_ = spot.rings[main.b].at, l = Math.hypot(q_[0] - p_[0], q_[1] - p_[1], q_[2] - p_[2]) || 1
-      const swing = i === spot.close ? .06 : 1
+      const swing = i === spot.close ? .06 : +(r.r > .5)
       const o = (j: 0 | 1 | 2) => r.at[j] + y * swing * g.to[j] + end * pull * .7 * (q_[j] - p_[j]) / l + free * swing * .16 * Math.sin(a + j * 2.1)
       rings.set([o(0), o(1), o(2), r.r], 4 * i)
       turns.set(quat((r.yaw ?? 0) + free * swing * .1 * Math.sin(a), (r.pitch ?? 0) + free * swing * .12 * Math.sin(a * .8 + 1), (r.spin ?? 0) + end * pull * .3 + w * (i === spot.close ? .25 * slow : slow + .3 * low * (tense ? .3 : 1) + free * .2 * Math.sin(a * .5))), 4 * i)
@@ -174,7 +176,7 @@ export function score(tile = false) {
     return {
       cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, setup, spot, seed, fresh, pre, step: d, sim, struck, snapped, orbit: t.orbit,
       u: tense ? near + .012 * Math.max(0, strain - LIMIT) : t.u, rings, turns, tear, hit, push, warm, twang, from,
-      spark: tense ? .1 + .5 * near : on ? .75 + .6 * flare : .22, spit, gust, jolt, shutter: .02 * gear, fall: healing ? 5.5 : tense ? 4 : on ? 2.4 : 1, air: healing ? 1.5 : on ? .75 : 1.15,
+      spark: tense ? .1 + .5 * near : on ? .75 + .6 * flare : .22, spit, gust, wave: [spot.rope ?? -1, wave, sim], jolt, shutter: .02 * gear, fall: healing ? 5.5 : tense ? 4 : on ? 2.4 : 1, air: healing ? 1.5 : on ? .75 : 1.15,
       parted: Math.min(.95, .62 + parted),
     }
   }

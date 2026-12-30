@@ -1,7 +1,7 @@
 // НАТЯЖЕНИЕ · places in the dark: which rings hang there, what is strung between them, where the lens stands. Pure logic, no GL.
 import type { Bundle, Cord, P3, Ring } from './rig'
 export type Setup = 'hero' | 'axis' | 'cord' | 'nave' | 'net' | 'wait' | 'waist' | 'comb' | 'cage' | 'press' | 'heal'
-export interface Place { rings: readonly Ring[]; bundles: readonly Bundle[]; cords: readonly Cord[]; close: number; pull: readonly number[]; far?: number } // `far`: how much of the dark lies between, 1 = as elsewhere
+export interface Place { rings: readonly Ring[]; bundles: readonly Bundle[]; cords: readonly Cord[]; close: number; pull: readonly number[]; far?: number; rope?: number } // `far`: how much of the dark lies between, 1 = as elsewhere; `rope`: the bundle on which a wave runs into the fire
 
 /** The picture. The lens is at zero and looks along -z, the waist of the long bundle lies a little right of the middle. */
 const great: readonly Ring[] = [
@@ -9,31 +9,33 @@ const great: readonly Ring[] = [
   { at: [4.95, .62, -6.3], r: 2.94, yaw: -.1, pitch: -.9 }, // and is tied here
   { at: [-1.75, 4.9, -8.1], r: 2, yaw: 0, pitch: -1.5, far: true }, // the second one falls from above
   { at: [-1.35, -4.1, -8], r: 2.7, yaw: 0, pitch: -1.45, far: true },
-  { at: [-.36, 2.25, -9], r: 1.03, yaw: .5, pitch: -.35 }, // a small one behind
+  { at: [-.36, 2.25, -9], r: 1.03, yaw: .5, pitch: -.35, far: true }, // a small one behind
   { at: [-3.95, .12, -10], r: .82, yaw: .8, pitch: .1 },
-  { at: [7.2, .5, -10.4], r: 4.6, yaw: -.35, pitch: .85, spin: .8 }, // the dark one far right
+  { at: [5.54, .39, -8], r: 3.54, yaw: -.35, pitch: .85, spin: .8 }, // the one far right
   { at: [3.8, 5.8, -9], r: 1.7, yaw: .2, pitch: -1.3, far: true },
   { at: [.39, .9, -1.34], r: 1.4, yaw: .352, pitch: -.549, spin: .1 }, // we look through this one
+  { at: [-3.7, 1.35, -4.4], r: .34, yaw: 1.3, far: true }, // the rope that carries the wave: from out of the picture
+  { at: [1.35, .24, -5.1], r: .1, yaw: 1.3, far: true }, // into the place that burns
 ]
 const strung: readonly Bundle[] = [
   { a: 4, b: 3, n: 260, twist: 1.6, tight: .06, thick: .0065 },
   { a: 5, b: 0, n: 130, twist: 2.2, tight: .06, thick: .0065 },
   { a: 7, b: 6, n: 320, twist: 2.2, tight: .06, thick: .0065 },
   { a: 2, b: 3, n: 640, twist: 2.35, tight: .07, thick: .0042 },
-  { a: 0, b: 1, n: 1000, twist: 2.5, tight: .08, thick: .0034, heat: [2.2, .5, .7, .16] },
+  { a: 0, b: 1, n: 860, twist: 2.5, tight: .08, thick: .0034, heat: [2.2, .5, .7, .16] },
+  { a: 9, b: 10, n: 210, twist: 1.2, tight: .1, thick: .0034, heat: [0, 99, .95, .17] },
 ]
 const torn: readonly Cord[] = [
   { a: [-1.4, .1, -4.9], b: [4.9, .52, -5.4], thick: .035, hurt: .52, wide: .36, heat: 1 },
   { a: [1.75, -.08, -4.6], b: [-.5, -.62, -2], thick: .042, hurt: .62, wide: .16, heat: .12 },
   { a: [2.9, -.32, -3.3], b: [-.3, -1.02, -2.3], thick: .036, hurt: .6, wide: .15, snaps: 3 },
-  { a: [-3, 1.5, -3.6], b: [2.2, -.9, -1.7], thick: .03, hurt: .52, wide: .16, snaps: 1 },
+  { a: [-3, .8, -3.6], b: [1.9, -1.55, -1.7], thick: .03, hurt: .52, wide: .16, snaps: 1 },
   { a: [.9, 2.6, -4.2], b: [-1.3, -1.5, -1.8], thick: .026, hurt: .5, wide: .16, snaps: 0 },
-  { a: [-1.1, 1.05, -1.9], b: [2.3, -.75, -2.6], thick: .024, hurt: .36, wide: .12, snaps: 2 },
 ]
 const PLACES: Record<Setup, Place> = {
-  hero: { rings: great, bundles: strung, cords: torn, close: 8, pull: [4, 3, 2] },
-  heal: { rings: great, bundles: strung, cords: torn, close: 8, pull: [4, 3, 2] },
-  wait: { rings: great, bundles: strung, cords: torn.slice(0, 1), close: 8, pull: [4, 3, 2] },
+  hero: { rings: great, bundles: strung, cords: torn, close: 8, pull: [4, 3, 2], rope: 5 },
+  heal: { rings: great, bundles: strung, cords: torn, close: 8, pull: [4, 3, 2], rope: 5 },
+  wait: { rings: great, bundles: strung, cords: torn.slice(0, 1), close: 8, pull: [4, 3, 2], rope: 5 },
   axis: {
     rings: [{ at: [0, 0, -2.7], r: 1.75, spin: .2 }, { at: [.5, -.3, -15], r: 2.6, yaw: .12, pitch: .1 }, { at: [3.4, 2, -9], r: 1.6, yaw: 1.2, far: true }, { at: [-6, -3, -10], r: 2.2, yaw: 1.3, far: true }],
     bundles: [{ a: 2, b: 3, n: 260, twist: 2.3, tight: .06 }, { a: 1, b: 0, n: 1000, twist: 2.35, tight: .08, thick: .0075, heat: [.4, .55, .5, .2] }],

@@ -55,7 +55,7 @@ void main() {
     vec3 n1 = normalize(cross(t,vec3(.21,.93,.3))), n2 = cross(t,n1);
     float turn_ = s*a.x*.62/b.z, loose = exp(-pow((s-hurt)/(.45*broad),2.));
     vec2 strand = round_(float(id%3)*2.094+turn_)*.52, inside = round_(6.283*h.z+turn_*1.35)*.5*sqrt(g.y), off = (strand+inside)*r*(1.+loose*2.2*h.w);
-    vec2 away = round_(6.283*g.w+curl*0.+q*3.*(h.z-.5));
+    vec2 away = round_(6.283*g.w+q*3.*(h.z-.5));
     vec3 side = n1*off.x+n2*off.y;
     p += side+(n1*away.x+n2*away.y)*lift+(n1*sin(q*5.+g.x*6.)+n2*cos(q*4.+g.y*6.))*curl*.22;
     vec3 along = normalize(t+(n1*-off.y+n2*off.x)*.62/b.z+(n1*away.x+n2*away.y)*(lift > 0. ? .8*q : 0.)*(way));
