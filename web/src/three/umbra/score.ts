@@ -60,8 +60,8 @@ export function score() {
       glide = 0
       force = 1
       if (!back && setup !== 'rise') {
-        const i = turn++ % base.groups.length, both = base.groups[i].pair // two who touch are held together
-        own.forEach((o, k) => { if (k === i || both && base.groups[k]?.pair) Object.assign(o, { held: 0, way: turn % 2 ? 1 : -1 }) })
+        const i = turn++ % base.groups.length
+        Object.assign(own[i], { held: 0, way: turn % 2 ? 1 : -1 })
       }
     }
     still = t.still
@@ -92,7 +92,7 @@ export function score() {
     since = t.tick === tick ? since + dt : 0
     tick = t.tick
     if (t.reset) low = usual = v.bass
-    low += (v.bass - low) * (1 - Math.exp(-dt * 4))
+    low += (v.bass - low) * (1 - Math.exp(-dt * 1.2))
     usual += (v.bass - usual) * (1 - Math.exp(-dt / 6))
     return {
       ...t, tense, cut, setup, orbit, back, gone, wait, rings, flip: cuts % 2 > 0,

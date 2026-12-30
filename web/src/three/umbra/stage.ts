@@ -59,7 +59,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
     uGlow: val(new Vector4(0, 0, -1, 2)), uAir: val([.016, 1.6, 2.2, .55] as readonly number[]), uRed: val(1), uPlanAt: val([0, -PLAN / 2, 1 / PLAN, 1 / PLAN]), uSun: val(new Vector2(0, -90)), uPush: val([0, 0, 0, 0] as readonly number[]), uRings: vec4s(RINGS), uDrip: val([0, 9, 0] as readonly number[]),
     uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1), uInk: val(.05), uFilm: val(.05), uLow: val(.4), uRays: val(.32),
   }
-  const defines = { WHO, LAMPS, RINGS, STEPS: tile ? 16 : 30, RAIN: tile ? 300 : 2600 }
+  const defines = { WHO, LAMPS, RINGS, STEPS: tile ? 16 : 22, RAIN: tile ? 300 : 2600 }
   const flat = { glslVersion: GLSL3, uniforms: u, defines, depthTest: false, depthWrite: false } as const
   const lone = (mesh: InstanceType<typeof Mesh>) => { mesh.frustumCulled = false; return new Scene().add(mesh) }
   const pass = (fragment: string, more = {}) => lone(new Mesh(quad, new RawShaderMaterial({ ...flat, vertexShader: quadVert, fragmentShader: fragment, ...more })))
@@ -173,7 +173,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       u.uGlow.value.set(gx, gy, gz, s.glow[2] * (1 + 1.5 * t.shut))
       u.uSun.value.set(s.eye[0] + 90 * gx, s.eye[2] + 90 * gz)
       u.uPlanAt.value = [s.eye[0] + .44 * PLAN * z.x, s.eye[2] + .44 * PLAN * z.z, 1 / PLAN, 1 / PLAN]
-      u.uRed.value = s.red * (1 + t.swell + .5 * t.pressure)
+      u.uRed.value = s.red * (1 + t.swell) // the bass alone, and slowly: red must not flicker
       u.uAir.value = [s.air[0] * +v.mist, s.air[1], s.air[2], s.air[3]]
       u.uInk.value = 3 / s.focus * +v.dark
       u.uFilm.value = s.film
