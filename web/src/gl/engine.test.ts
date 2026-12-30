@@ -71,7 +71,7 @@ scenes.catalog = new Map([[FADE.id, FADE]])
 setTransition(FADE.id)
 setOutput(1366, 768, 0.75) // the shots and temps at 1025 × 576: their aspect is not the stage's
 
-const f = { onsets: [] } as unknown as FrameInput
+const f = { onsets: [], time: 2.5 } as unknown as FrameInput
 const REST: Post = { gain: 1, flash: 0 }
 const CASES: Record<string, [Shot, Post]> = {
   rest: [{ from: 'from', to: null, mix: 0 }, REST],
@@ -202,6 +202,30 @@ test('SB-T6 the final program forwards exactly one scoped look per branch throug
     expect(draws).toEqual([['from', a], ['from', a], ['to', b], ['to', b], ['other', undefined], ['other', undefined]])
   } finally {
     scenes.live = original
+  }
+})
+
+test('F2 stage FX sample the complete picture, use separate fade and camera targets and vanish at rest', () => {
+  const fx = { glitch: .75, invert: .5 }
+  const idle = { ...REST, fx: { glitch: 0, invert: 0 } }
+  const draws = (shot: Shot) => calls([shot, { ...REST, fx }]).filter(s => /slot|setUniforms/.test(s))
+  for (const [shot] of [CASES.rest, CASES.fade]) expect(calls([shot, idle])).toEqual(calls([shot, REST]))
+  expect(draws(CASES.rest[0])).toEqual([expect.stringContaining('uSrc=a.tex')])
+  expect(draws(CASES.fade[0])).toEqual([
+    expect.stringContaining('temps[0]: setUniforms'),
+    expect.stringContaining('uSrc=temps[0].tex'),
+  ])
+  setStageOverlay((res, scene) => void R.log.push(`${R.bound}: slot(${R.fmt(res)}, ${R.fmt(scene)})`))
+  try {
+    const stage = expect.stringContaining('uSrc=temps[1].tex uRes=1366,768 uTime=2.5 uGlitch=0.75 uInvert=0.5')
+    expect(draws(CASES.rest[0])).toEqual(['temps[1]: slot(1025,576, a.tex)', stage])
+    expect(draws(CASES.fade[0])).toEqual([
+      expect.stringContaining('temps[0]: setUniforms'),
+      'temps[1]: slot(1025,576, temps[0].tex)', stage,
+    ])
+    expect(calls([CASES.fade[0], idle])).toEqual(calls(CASES.fade))
+  } finally {
+    setStageOverlay(null)
   }
 })
 
