@@ -1,4 +1,4 @@
-// АТЛЕТИКА ЗВУКА · DJ Разряд · half size: the air. Every bundle lights it from inside, and the letters cut shafts into it.
+// АТЛЕТИКА ЗВУКА · DJ Разряд · half size: the air. Every strike lights it from inside, and the letters cut shafts into it.
 precision highp float;
 precision highp int;
 uniform sampler2D uNoise, uDeep;

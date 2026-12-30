@@ -2,7 +2,8 @@ import { expect, test } from 'vitest'
 import type { ManualDrop } from '../../frame'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { score } from './score'
-import { SHOTS } from './shots'
+import { landing, route, SHOTS } from './shots'
+import { LEADER } from './strike'
 
 const BPM = 120
 function film({ hz = 60, admit = () => true }: { hz?: number; admit?: () => boolean } = {}) {
@@ -23,65 +24,63 @@ function film({ hz = 60, admit = () => true }: { hz?: number; admit?: () => bool
 type Take = ReturnType<ReturnType<typeof film>['frame']>
 const still = (t: Take) => Math.max(...t.letters.map(Math.abs))
 
-test('at rest no bundle burns: a kick throws a letter, hats let small arcs creep, and nobody asks for light', () => {
+const burn = (t: Take) => Math.max(...t.burns.map(b => b.channel * (1 - b.torn)))
+
+test('at rest nothing strikes: a kick throws a letter, hats let small arcs creep, and nobody asks for light', () => {
   const { run } = film({ admit: () => { throw Error('no light to ask for') } }), all = run(6, { hats: true })
+  expect(Math.max(...all.map(burn))).toBe(0)
   expect(Math.max(...all.map(t => t.light))).toBe(0)
   expect(Math.max(...all.map(t => t.gate))).toBe(0)
   expect(Math.max(...all.map(still))).toBeGreaterThan(.03)
   expect(new Set(all.flatMap(t => t.born.map(b => b.kind)))).toEqual(new Set(['ring', 'creep', 'gap']))
 })
 
-test('D strikes on the next frame, then once a phrase in another picture, and always asks the budget', () => {
+test('D sends both leaders on the next frame, and they strike one behind the other; every phrase has another picture', () => {
   let asked = 0
   const { frame, run } = film({ admit: () => !!++asked })
   run(3)
   frame({}, 'start')
-  const first = frame(), setups = [first.setup]
-  expect([first.on, first.burst, first.great, first.paid, first.struck, first.landed]).toEqual([true, true, true, true, [true, true], [true, true]])
-  expect(first.light).toBe(SHOTS.whole.peak)
-  let light = first.light, wide = 0
-  for (const t of run(22)) {
-    if (t.age === 0) {
-      expect(t.cut).toBe(true)
-      expect(t.light).toBe(SHOTS[t.setup].peak)
-      setups.push(t.setup)
-    } else expect(t.light).toBeLessThanOrEqual(light + 1e-6) // between two blows the light only sinks
-    light = t.light
-    wide = Math.max(wide, t.gate)
-  }
-  expect(setups.slice(0, 6)).toEqual(['whole', 'close', 'along', 'sheet', 'under', 'whole'])
-  expect(asked).toBe(setups.length - 1) // the drop input has paid for the first
-  expect(wide).toBeGreaterThan(1.05) // the gate swings past, and stands open
-  expect(light).toBeGreaterThan(.3)
+  const first = frame(), then = run(.25), landed = [0, 1].map(i => then.findIndex(t => t.landed[i]))
+  expect([first.on, first.burst, first.struck, first.landed]).toEqual([true, true, [true, true], [false, false]])
+  expect(landed[0]).toBe(Math.round(LEADER * 60) - 1)
+  expect(landed[1]).toBeGreaterThan(landed[0])
+  expect(landed[1]).toBeLessThan(10)
+  expect(then[landed[0]].light).toBeCloseTo(SHOTS.whole.peak)
+  expect(asked).toBe(0) // the drop input has paid
+  const all = [...then, ...run(22)]
+  expect(all.flatMap(t => t.cut ? [t.setup] : []).slice(0, 5)).toEqual(['close', 'along', 'sheet', 'under', 'whole'])
+  expect(Math.max(...all.map(t => t.gate))).toBeGreaterThan(1.05) // the gate swings past, and stands open
 })
 
-test('a blow that the budget refuses only fades in', () => {
+test('in the hold every drum is a strike of its own, now from one side, now from the other, and the dark comes back between them', () => {
+  let asked = 0
+  const { frame, run } = film({ admit: () => !!++asked })
+  run(3)
+  frame({}, 'start')
+  run(.5)
+  const all = run(3.4), sent = all.flatMap((t, i) => t.cut ? [] : t.struck.flatMap((x, b) => x ? [[i, b]] : [])), dark = all.filter(t => burn(t) < .02).length / all.length
+  expect(sent.length).toBeGreaterThan(1)
+  expect(sent.map(([, b]) => b)).toEqual(sent.map((_, i) => (sent[0][1] + i) % 2))
+  for (const [i, b] of sent) if (i + 4 < all.length) {
+    const hit = all.slice(i, i + 5).find(t => t.landed[b])!
+    expect(hit.born).toContainEqual(expect.objectContaining({ kind: 'ring', letter: -1, of: b }))
+  }
+  expect(dark).toBeGreaterThan(.35)
+  expect(all.some(t => t.again.some(Boolean))).toBe(true)
+  expect(asked).toBeGreaterThan(2)
+  expect(asked).toBeLessThan(8) // never more than twice a second
+  // However the channel flickers, the light in the room rises only when a strike lands.
+  all.forEach((t, i) => { if (i && t.light > all[i - 1].light + 1e-6) expect(t.landed.some(Boolean)).toBe(true) })
+})
+
+test('a strike that the budget refuses burns, but leaves the room dark', () => {
   const { frame, run } = film({ admit: () => false })
   run(3)
   frame({}, 'start')
   run(1)
-  let light = 1
-  for (const t of run(10)) {
-    expect(t.light - light).toBeLessThan(.06)
-    light = t.light
-  }
-})
-
-test('in the hold a kick runs along one bundle, then along the other, and a ring of arcs is born where it lands', () => {
-  const { frame, run } = film()
-  run(3)
-  frame({}, 'start')
-  run(.5)
-  const all = run(3.4), sent = all.flatMap((t, i) => t.struck.flatMap((x, b) => x && t.age > 0 ? [[i, b]] : [])), hits = all.flatMap((t, i) => t.landed.flatMap((x, b) => x && t.age > 0 ? [[i, b]] : []))
-  expect(sent.length).toBeGreaterThan(1)
-  expect(sent.map(([, b]) => b)).toEqual(sent.map((_, i) => (sent[0][1] + i) % 2))
-  expect(hits.length).toBe(sent.length)
-  hits.forEach(([i, b], n) => {
-    expect(b).toBe(sent[n][1])
-    expect(i - sent[n][0]).toBeGreaterThan(5)
-    expect(i - sent[n][0]).toBeLessThan(40) // a snare may stop it half-way
-    expect(all[i].born).toContainEqual(expect.objectContaining({ kind: 'ring', letter: -1, of: b }))
-  })
+  const all = run(10)
+  expect(Math.max(...all.map(burn))).toBeGreaterThan(.8)
+  expect(Math.max(...all.map(t => t.light))).toBeLessThan(.21)
 })
 
 test('a snare stops the matter; only the lens goes on', () => {
@@ -91,38 +90,38 @@ test('a snare stops the matter; only the lens goes on', () => {
   expect(pairs.some(([a, b]) => a.orbit !== b.orbit)).toBe(true)
 })
 
-test('in a build the leaders reach in steps, draw back, try again, and never touch', () => {
-  const { run } = film(), all = run(8, { build: .8 }).filter(t => t.tense), reach = all.map(t => t.bundles[0].front)
+test('in a build thin strikes hit the letters on both sides of him, sooner every time, and spare him', () => {
+  const { run } = film({ admit: () => { throw Error('no light to ask for') } }), all = run(8, { build: .8 }).filter(t => t.tense), sent = all.flatMap((t, i) => t.struck.some(Boolean) ? [i] : []), gaps = sent.slice(1).map((n, i) => n - sent[i])
   expect(all.length).toBeGreaterThan(240)
-  expect(Math.max(...reach)).toBeGreaterThan(.7)
-  expect(Math.max(...reach)).toBeLessThan(.9)
-  expect(reach.filter((x, i) => i && x < reach[i - 1] - .1).length).toBeGreaterThan(2)
-  expect(Math.max(...all.map(t => t.light))).toBeLessThan(.5)
+  expect(sent.length).toBeGreaterThan(5)
+  expect(gaps.at(-1)!).toBeLessThan(gaps[0])
+  for (const n of sent) if (n + 4 < all.length) expect(all.slice(n, n + 5).some(t => t.landed.some(Boolean))).toBe(true) // none ends in the air
+  for (const i of [0, 1] as const) {
+    const ways = [0, 1, 2, 3].map(turn => route('last', 1, i, turn))
+    expect(ways.flat()).not.toContain('dj')
+    for (const w of ways) expect(i ? [5, 6] : [1, 2]).toContain(landing(w))
+  }
+  expect(Math.max(...all.map(t => t.light))).toBeLessThan(.11)
   expect(Math.max(...all.map(t => t.gate))).toBeLessThan(.1)
   expect(Math.max(...all.map(t => t.stiff))).toBeGreaterThan(.9)
 })
 
-test('on release the last bolt breaks as it stood, the gate falls shut and everything comes to rest', () => {
+test('on release nothing strikes any more, the gate falls shut and everything comes to rest', () => {
   const { frame, run } = film()
   run(3)
   frame({}, 'start')
   run(6)
-  const { bundles } = frame()
   frame({}, 'release')
   const all = run(6, { silent: true })
-  let light = 1
-  for (const t of all) {
-    expect([t.on, t.great, t.bundles[0].seed]).toEqual([false, false, bundles[0].seed])
-    expect(t.light).toBeLessThanOrEqual(light)
-    light = t.light
-  }
-  expect(all.some(t => t.leaving && t.gone > .9)).toBe(true)
+  expect(all.some(t => t.on || t.struck.some(Boolean))).toBe(false)
+  expect(all.some(t => t.leaving && t.rain)).toBe(true)
+  expect(all.slice(60).every(t => burn(t) === 0 && t.light < .01)).toBe(true)
   const end = all.at(-1)!
-  expect([end.light, end.alive, end.rain]).toEqual([0, false, false])
+  expect(end.rain).toBe(false)
   expect(end.gate).toBeLessThan(.01)
 })
 
-test('a build right after the release waits until the broken bolt has fallen', () => {
+test('a build right after the release waits until the letters have come home', () => {
   const { frame, run } = film()
   run(3)
   frame({}, 'start')
@@ -140,7 +139,7 @@ test('30 and 60 frames a second give the same film', () => {
     run(3)
     frame({}, 'start')
     const all = run(12)
-    return { blows: all.filter(t => t.great && t.age === 0).length, setup: all.at(-1)!.setup, gate: all[Math.round(.4 * hz)].gate, matter: all.at(-1)!.matter }
+    return { blows: all.filter(t => t.cut).length, setup: all.at(-1)!.setup, gate: all[Math.round(.4 * hz)].gate, matter: all.at(-1)!.matter }
   }
   const a = shot(30), b = shot(60)
   expect([a.blows, a.setup]).toEqual([b.blows, b.setup])

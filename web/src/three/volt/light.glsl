@@ -1,4 +1,4 @@
-// The current is the lamp: four straight lamps for each bundle, in its colour. The letters throw hard shadows.
+// The current is the lamp: four straight lamps for each strike, in its colour. The letters throw hard shadows.
 uniform highp sampler2D uPrint; // distance to the outline in units of the print
 uniform vec4 uLamp[16]; // from, to; w = how strong
 uniform vec3 uHue[8];

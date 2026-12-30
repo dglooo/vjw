@@ -12,7 +12,7 @@ import { irisCoreBind, irisDischarge } from './irisCoreMotion'
 import { frameMusic, weakHold } from './musicTail'
 import { headline, printPoster } from './negativeLettering'
 import { stormPrograms, teslaField } from './teslaField'
-import { contour, teslaStorm } from './teslaStorm'
+import { contour, HITS, LAMPS, teslaStorm } from './teslaStorm'
 import fs from './atletikaDj.frag?raw'
 
 const state = [...PASS_LIST, 'unit2.TEXTURE_2D', 'unit3.TEXTURE_2D', 'unit4.TEXTURE_2D',
@@ -111,7 +111,7 @@ export const atletikaDj: NativeDef = {
     { name: 'volt', label: 'Живые молнии', type: 'bool', bindable: false, default: false },
   ],
   create(gl, size) {
-    const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS), lit = fullscreenProgram(fs.replace('\n', '\n#define VOLT\n')) // another program: the old looks keep theirs to the bit
+    const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS), lit = fullscreenProgram(fs.replace('\n', `\n#define VOLT ${LAMPS}\n#define HITS ${HITS}\n`)) // another program: the old looks keep theirs to the bit
     stormPrograms()
     const turn = alterTurn(), fit = djCrop(), strikes = djArcs(), drum = irisDischarge(), mantle = djMantle()
     const width = size ? Math.max(128, Math.min(1024, size[0] * 2)) : 2256
@@ -152,7 +152,8 @@ export const atletikaDj: NativeDef = {
         if (gl.isContextLost()) return
         const music = frameMusic(f, s)
         const reveal = turn(f.layerTime ?? f.time, f.sync.bpm, +v.drop, +v.rate, +v.hold, +v.reveal, music)
-        const hit = drum(music.dt, +v.kick, +v.snare)
+        const snare = v.volt ? Math.max(+v.snare, s?.snare ?? 0) : +v.snare // there it lights nothing: a strike pays for its own light
+        const hit = drum(music.dt, +v.kick, snare)
         const layout = djType(reveal, +v.bass, hit.recoil)
         const live = !size && cam.live && cam.video && !cam.error && cam.w && cam.h
         const xf = fit(cam.stats, live ? cam.w / cam.h : 0, cam.xf[0] < 0, music.dt, live ? clipStatus().generation : -1, +v.zoom)
@@ -172,13 +173,13 @@ export const atletikaDj: NativeDef = {
           }
         }
         const bolts = v.volt && v.tesla
-          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, pace: +v.speed, bpm: f.sync.bpm, kick: +v.kick, snare: +v.snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
-            { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, () => !!f.flashBudget?.admit())
+          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, pace: +v.speed, bpm: f.sync.bpm, kick: +v.kick, snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
+            { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, f.flashBudget)
           : undefined
         const before = glState(gl, state)
         try {
           if (bolts) {
-            stormField = (current ??= teslaField(gl, bolts.trees, !!size)).render(w, h, f.dt, bolts)
+            stormField = (current ??= teslaField(gl, bolts.trees, !!size)).render(w, h, bolts)
             gl.bindVertexArray(null)
             gl.bindFramebuffer(gl.FRAMEBUFFER, before.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
             gl.viewport(...(before.get('VIEWPORT') as [number, number, number, number]))
@@ -209,7 +210,7 @@ export const atletikaDj: NativeDef = {
           (bolts ? lit : draw)({
             uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
             uPlasma: v.plasma || sweep === 1, uMantle: sweep, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
-            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing, uStorm3d: !bolts && !!stormField, uTouch: bolts?.touch, uCharge: bolts?.charge,
+            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing, uStorm3d: !bolts && !!stormField, uTouch: bolts?.touch, uCharge: bolts?.charge, uLamp: bolts?.lamps, uHit: bolts?.hit,
             uThrough: xf && v.tesla && v.through ? layout.through : 0, uMonoThrough: v.mantle,
             uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: stormField ?? field.attachments[0], uNoise: noise,
             uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],

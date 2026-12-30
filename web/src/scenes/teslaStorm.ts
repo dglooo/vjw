@@ -1,16 +1,18 @@
-// АТЛЕТИКА ЗВУКА · DJ Тесла 2 · the current of the poster: three great bundles, three smaller ones and two dozen small arcs.
-// The drums strike them, no clock does. The crooked paths are those of DJ Разряд (three/volt/tree.ts), laid flat. Pure logic, no GL.
+// АТЛЕТИКА ЗВУКА · DJ Тесла 2 · the current of the poster: separate strikes on the drums with the dark between them, and small arcs on the
+// metal. No clock of its own. The strikes are those of DJ Разряд (three/volt/tree.ts, strike.ts), laid flat. Pure logic, no GL.
 import { bridge, GLYPHS, HALF, spot, walk, type P2, type P3 } from '../three/volt/letters'
 import { silhouette, type Bits } from '../three/volt/silhouette'
-import { bolts, SLOTS } from '../three/volt/tree'
+import type { FrameInput } from '../frame'
+import { burning, OUT, purse, REFUSED, strike } from '../three/volt/strike'
+import { bolts, far, SLOTS } from '../three/volt/tree'
 import { djType } from './atletikaMotion'
 import { smooth } from './flight'
 
-export const TREES = 3, HITS = 8, BOLTS = 2 * TREES, GREAT = 3 // the first three bundles are the great ones
-const place = (i: number) => i % TREES * SLOTS + (i / TREES | 0) // of a bundle among the slots of all trees
-const ARCS = TREES * (SLOTS - 2), ROWS = 64, TALL = 224, PHRASE = 8 // units of the upper print; beats from one great strike to the next
-const { exp, floor, max, min, sin } = Math
-const OPEN = djType(1, 0, 0) // the poster in the hold
+export const TREES = 3, HITS = 8, BOLTS = 2 * TREES, LAMPS = 12 // the first two strikes go for the person
+const place = (i: number) => i % TREES * SLOTS + (i / TREES | 0) // of a strike among the slots of all trees
+const ARCS = TREES * (SLOTS - 2), ROWS = 64, TALL = 224, PHRASE = 8 // units of the upper print; beats from one cascade to the next
+const { abs, exp, floor, max, min } = Math
+const OPEN = djType(1, 0, 0) // the poster in the hold: only what is seen of him there is struck
 
 /** Row by row from the top of the camera picture: height, left and right end of the person in the plane of the current. */
 export type Contour = readonly (readonly [y: number, left: number, right: number] | null)[]
@@ -42,37 +44,38 @@ export function body(p: Poster) {
 /** Whether a place is on his face: as wide as the top of him, and a third higher than wide. */
 export function face(p: Poster) {
   const rows = (p.person ?? []).flatMap(r => r ? [r] : []), [, l, r] = rows.slice(0, Math.ceil(rows.length / 5)).reduce<readonly [number, number, number]>((a, b) => b[2] - b[1] > a[2] - a[1] ? b : a, [0, 0, 0]), w = r - l
-  return ([x, y]: P3) => w > 0 && y < rows[0][0] && y > rows[0][0] - 1.35 * w && Math.abs(x - (l + r) / 2) < .45 * w
+  return ([x, y]: P3) => w > 0 && y < rows[0][0] && y > rows[0][0] - 1.35 * w && abs(x - (l + r) / 2) < .45 * w
 }
-/** Left, right, from above; the arch behind the head; two that run over the tops. */
-const HUE = [0, 1, .4, .1, .9, .15], CASCADE = [0, .03, .06, .09, .12, .15], STEADY = [.56, .56, .5, .38, .4, .4]
+/** From the left and from the right into him; from above; from edge to edge behind his head; two over the tops of the letters. */
+const HUE = [0, 1, .4, .1, .9, .15], CASCADE = [0, .06, .1, .03, .3, .38], FORCE = [1, 1, .8, 1, .6, .6]
 
 export function teslaStorm(tile = false) {
-  const trees = Array.from({ length: TREES }, bolts), arc = new Float32Array(4 * TREES * SLOTS), run = arc.slice(), pull = arc.slice(), hit = new Float32Array(4 * HITS), out = hit.slice(), touch = new Float32Array(4 * GREAT)
+  const trees = Array.from({ length: TREES }, () => bolts(0)), arc = new Float32Array(4 * TREES * SLOTS), run = arc.slice(), pull = arc.slice(), hit = new Float32Array(4 * HITS), out = hit.slice(), touch = new Float32Array(8), lamps = new Float32Array(8 * LAMPS)
+  const piece = tile ? .08 : .022
   let dice = 11, seeds = 1
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647, pick = <T>(all: readonly T[]) => all[floor(rand() * all.length)]
-  let last = 0, on = false, high = false, kicking = false, snaring = false, hissing = false, tense = false, gone = 9, since = 0, fuse = 9, strain = 0, turn = 0, sides = 0, clock = 0, next = 0, sparks = 0, charge = 0
-  // `burst`: 1 it strikes, 0 it is there at once, -1 it only fades in. `at`, `force`: the pulse that runs along it.
-  const all = Array.from({ length: BOLTS }, () => ({ way: [] as Anchor[], middle: [0, 0, 0] as P3, age: 9, wait: -1, burst: 0, next: 0, at: 9, force: 1, shown: 0 }))
-  const arcs = Array.from({ length: ARCS }, () => ({ ends: [] as Anchor[], age: 9, life: .01, force: 0, gap: false, hue: 0 }))
+  let last = 0, on = false, high = false, kicking = false, snaring = false, hissing = false, tense = false, gone = 9, since = 0, big = 9, fuse = 9, strain = 0, tries = 0, turn = 0, sides = 0, next = 0, sparks = 0, charge = 0, quiet = 9 // s since the last strike was sent
+  const lit = purse(), all = Array.from({ length: BOLTS }, () => ({ ...OUT, laid: -1, way: [] as Anchor[], spine: [] as P3[] })) // `laid`: which stroke is drawn
+  const arcs = Array.from({ length: ARCS }, () => ({ ends: [] as Anchor[], lines: null as P3[][] | null, age: 9, life: .01, force: 0, hue: 0, again: 0 }))
   let wrote: [tree: number, start: number, count: number][] = []
 
   const free = (x: number, y: number): Anchor => ({ at: [x, y, 0] })
   const metal = (letter: number, [x, y]: P2): Anchor => ({ at: [0, 0, 0], letter, x, y }), crown = (letter: number, u = .5) => metal(letter, spot(letter, u, 1).at)
-  /** Which way bundle `i` goes now. It comes from outside the picture and ends on the person or on a letter. */
-  function route(i: number, p: Poster): Anchor[] {
-    const s = i === 2 ? (sides++ % 2 ? 1 : -1) : i === 3 ? (sides % 2 ? 1 : -1) : i % 3 === 1 ? 1 : -1, far = s * (p.aspect + .08), r = rand(), rows = body(p), low = sheet(p, 0, TALL)[1]
+  /** Which way strike `i` goes. It comes from outside the picture and ends on the person or on a letter; a great one goes on. */
+  function route(i: number, p: Poster, great: boolean): Anchor[] {
+    const s = i === 2 ? (sides++ % 2 ? 1 : -1) : i === 3 ? (sides % 2 ? 1 : -1) : i % 3 === 1 ? 1 : -1, out = s * (p.aspect + .08), r = rand(), open = tense ? p : { ...p, ...OPEN }, rows = body(open), low = sheet(open, 0, TALL)[1]
     const outer = (side: number, k: number) => side < 0 ? k : 7 - k
     if (i < 2) {
       const row = pick(rows), man: Anchor | null = rows.length ? { at: [0, 0, 0], row, left: s < 0 } : null
-      // Before the drop the leaders come in low over the word, for the head; they never touch it.
-      if (tense) return [free(far, low + (.92 - low) * (.15 + .7 * r)), man ?? free(s * .1, .8)]
-      return [free(far, low + (1 - low) * (.12 + .8 * r)), man ?? crown(outer(s, 2 + floor(rand() * 2)))]
+      const on = man ? [man] : [], x = man ? where(man, p)[0] : 0
+      // Through him into the letter that stands under the contact, on the side it came from.
+      const under = [0, 1, 2, 3].map(k => crown(outer(s, k), rand())).filter(a => !man || s * where(a, p)[0] > s * x).at(-1) ?? crown(outer(s, 2))
+      return [free(out, low + (1 - low) * (.35 + .75 * r)), ...on, ...(great || !man ? [under] : [])]
     }
-    if (i === 2) return [free(s * p.aspect * (.22 + .5 * r), 1.08), crown(outer(s, floor(rand() * 3)), rand())]
-    if (i === 3) return [free(far, low + (1 - low) * (.55 + .4 * r)), free(.2 * (rand() - .5), low + (1 - low) * (.72 + .22 * rand())), crown(outer(-s, floor(rand() * 2)), rand())]
-    const k = 1 + floor(rand() * 2)
-    return [free(far, low + (1 - low) * (.1 + .5 * r)), crown(outer(s, k), rand()), crown(outer(s, k + 1), rand())]
+    if (i === 2) return [free(s * p.aspect * (.3 + .5 * r), 1.08), crown(outer(s, floor(rand() * 3)), rand())]
+    if (i === 3) return [free(out, low + (1 - low) * (.6 + .4 * r)), crown(outer(-s, 1 + floor(rand() * 2)), rand())] // right across the picture
+    const k = tense ? 1 : 1 + floor(rand() * 2) // before the drop not over his face
+    return [free(out, low + (1 - low) * (.2 + .6 * r)), crown(outer(s, k), rand()), crown(outer(s, k + 1), rand())]
   }
   const throwOff = (a: P3, x: number, y: number, much: number, ground: number) => {
     const k = 4 * (sparks++ % HITS)
@@ -81,30 +84,28 @@ export function teslaStorm(tile = false) {
   }
   const lay = (tree: number, [start, count]: readonly [number, number]) => { wrote.push([tree, start, count]) }
   const stand = (way: readonly Anchor[], p: Poster) => way.map(a => ({ ...a, at: where(a, p) }))
-  function strike(i: number, now: Poster, great: boolean, burst = 0) {
-    // It goes where the word will stand a moment later: the current presses it down.
-    const b = all[i], tree = i % TREES, big = i < GREAT, p = tense ? now : { ...now, ...OPEN }
-    b.way = stand(route(i, p), p)
-    b.age = 0
-    b.at = great || tense ? 9 : -.1
-    b.force = 1
-    b.burst = burst
-    pull.fill(0, 4 * place(i), 4 * place(i) + 4)
-    const { wrote: w, spine } = trees[tree].bundle((i / TREES | 0) as 0 | 1, 100 + seeds++, b.way.map(a => a.at), tile ? 2 : tense ? 2 : big ? 7 : 4, (tile ? .3 : tense ? .7 : big ? 1.05 : .8) * (great ? 1 : .85), big ? 1.1 : .75)
-    b.middle = spine[spine.length >> 1]
-    lay(tree, w)
+  /** `late`: s until its leader starts. `paid`: the light of it may fall on the picture. */
+  function fire(i: number, p: Poster, force: number, paid: boolean, late = 0) {
+    quiet = 0
+    Object.assign(all[i], strike(++seeds, force, force * (paid ? 1 : REFUSED)), { age: -late, laid: -1, way: stand(route(i, p, force > .9), p) })
+    trace(i, false)
+  }
+  /** The channel of this stroke: the first one finds a way, the others take it again. */
+  function trace(i: number, same: boolean) {
+    const x = all[i], tree = i % TREES, slot = (i / TREES | 0) as 0 | 1, seed = 8 * x.seed + max(0, x.laid), way = same ? trees[tree].again(slot, seed, x.force) : trees[tree].strike(slot, seed, x.way.map(a => a.at), piece, tile ? .3 : x.force)
+    x.spine = way.spine
+    lay(tree, way.wrote)
   }
   function spawn(ends: Anchor[], lines: P3[][] | null, p: Poster, life: number, force: number, hue: number) {
-    const k = next++ % ARCS, tree = k % TREES, slot = 2 + (k / TREES | 0), way = stand(ends, p), on = face(p)
+    const way = stand(ends, p), on = face(p)
     lines = lines && lines.map(l => { const n = l.findIndex(on); return n < 0 ? l : l.slice(0, n) }) // it stops before his face
     if (lines ? !lines.some(l => l.length > 1) : way.some(a => on(a.at))) return
-    Object.assign(arcs[k], { ends: way, age: 0, life, force, gap: !lines, hue })
-    lay(tree, lines ? trees[tree].creep(slot, seeds++, lines, force) : trees[tree].arc(slot, seeds++, way[0].at, way[1].at, force))
+    Object.assign(arcs[next++ % ARCS], { ends: way, lines, age: 0, life, force, hue, again: 0 })
   }
   const edge = (p: Poster, pts: readonly P2[]) => pts.map(q => sheet(p, ...q))
   /** Small arcs that run away from a contact: along the letter, or over the outline of the person. */
   function ring(a: Anchor, p: Poster, force: number, hue: number) {
-    const life = .3 + .16 * rand()
+    const life = .26 + .14 * rand()
     if (a.letter !== undefined) {
       const { box } = GLYPHS[a.letter], mid = (box[0] + box[2]) / 2
       return spawn([a], [edge(p, walk(a.letter, a.x!, a.y!, 16)), edge(p, walk(a.letter, a.x!, a.y!, -16)), edge(p, walk(a.letter, a.x!, a.y!, 9).map(([x, y], n) => [x + (mid - x) * .08 * n, y + (100 - y) * .08 * n] as const))], p, life, force, hue)
@@ -141,11 +142,9 @@ export function teslaStorm(tile = false) {
     return sheet(p, ...a)
   }
 
-  /** One frame. `admit` asks the shared flash budget; the drop itself was paid for by its input. */
-  return (b: Beat, p: Poster, admit: () => boolean) => {
+  return (b: Beat, p: Poster, budget: FrameInput['flashBudget']) => {
     const { dt } = b, beats = dt * (b.bpm || 174) / 60, was = on, charged = tense, ground = sheet(p, 0, TALL)[1]
     wrote = []
-    clock += dt * b.pace
     on = b.reveal > last + 1e-5 || on && b.reveal > .02 && b.reveal >= last - 1e-5
     last = b.reveal
     const drop = b.drop >= .5 && !high, kick = b.kick >= .45 && !kicking, snare = b.snare >= .5 && !snaring, hat = b.hats >= .5 && !hissing
@@ -156,57 +155,36 @@ export function teslaStorm(tile = false) {
     const leaving = !on && b.reveal > 0
     gone = on || was ? 0 : gone + beats
     since += beats
+    big += dt
+    quiet += dt
     fuse = drop ? 0 : fuse + dt // the letters start to move one frame after the drop
     tense = !on && b.reveal <= 0 && gone > 2 && b.build > (tense ? .06 : .25)
     strain = tense && charged ? strain + beats : 0
-    for (const x of all) { x.age += dt; x.at += dt / .15 }
+    for (const x of all) x.age += dt * b.pace
     for (const x of arcs) x.age += dt
     for (let i = 0; i < HITS; i++) hit[4 * i + 2] += dt
 
-    // The great strike: all six, one behind the other. On the drop, and later on the first kick of every phrase.
+    // The cascade: from every side, right across the picture. On the drop, and later on the first kick of every phrase.
     const great = on && (!was || drop || since >= PHRASE - .5 && kick)
     if (great) {
-      const lit = fuse < .3 || admit()
-      since = 0
-      all.forEach((x, i) => { x.wait = CASCADE[i]; x.next = lit ? 1 : was ? 0 : -1 }) // refused, the storm goes on as bright as it was
-    }
-    if (!on) for (const x of all) x.wait = -1
-    all.forEach((x, i) => {
-      if (x.wait < 0) return
-      if (x.wait > 1e-6) { x.wait -= dt; if (x.wait > 1e-6) return }
-      x.wait = -1
-      strike(i, p, true, x.next)
-      const end = x.way.at(-1)!
-      ring(end, p, .6, HUE[i])
-      if (i < GREAT) ring(end, p, .42, 1 - HUE[i])
-      throwOff(end.at, i % 3 ? .5 : -.5, .9, i < GREAT ? 1 : .5, ground)
-    })
-    // Kick: a pulse runs along all of them, and one great bundle finds a new way. At rest a corner of a letter is struck.
-    if (kick && !great && on && since > .3) {
-      const i = turn++ % GREAT, x = all[i], small = GREAT + turn % (BOLTS - GREAT)
-      for (const y of all) { y.at = -.1; y.force = .6 }
-      for (const k of [i, small]) strike(k, p, false)
-      ring(x.way.at(-1)!, p, .5, HUE[i])
-      ring(all[small].way.at(-1)!, p, .35, HUE[small])
-      throwOff(x.way.at(-1)!.at, i % 2 ? .5 : -.5, .8, .6, ground)
+      const paid = lit(budget, fuse < .3)
+      since = big = 0
+      for (let i = 0; i < BOLTS; i++) fire(i, p, FORCE[i], paid && CASCADE[i] < .2, CASCADE[i])
+    } else if (on && (kick && quiet > .3 || snare && quiet > .45)) {
+      // Every kick is a strike into him, a full one once a bar. A snare strikes when it has been dark for a moment, him or a letter.
+      const full = kick && big > 1.3
+      fire(kick ? turn++ % 2 : [2, 0, 5, 1, 4, 0, 3, 1][turn++ % 8], p, full ? .92 : .6, lit(budget))
+      if (full) { big = 0; fire([4, 2, 5, 2][turn % 4], p, .5, false, .06) } // and a thin one into a letter
     } else if (kick && !on && !tense) {
       const [i, a] = away(p, () => { const i = [1, 5, 7, 2, 6, 0, 4, 3][turn++ % 8]; return [i, crown(i, turn % 2 ? .05 : .95)] as const }, q => where(q[1], p))
       ring(a, p, .34, turn % 2)
-      const c = where(a, p)
-      spawn([free(c[0] + (turn % 2 ? -1 : 1) * (.25 + .7 * rand()), 1.04), a], null, p, .2, .34, turn % 2)
-      throwOff(c, turn % 2 ? -.4 : .4, .8, .16, ground)
+      throwOff(where(a, p), turn % 2 ? -.4 : .4, .8, .1, ground)
       jump(min(i, 6), 30 + 170 * rand(), p, .16, .3, turn % 2)
     }
-    // He has walked out, or an arm is somewhere else: the current does not hang in the air or stretch, it takes another way.
-    if (on) all.forEach((x, i) => {
-      const end = x.way.at(-1), r = end?.row === undefined ? null : p.person?.[end.row]
-      if (end?.row !== undefined && x.wait < 0 && x.age > .15 && !(r && Math.abs(r[end.left ? 1 : 2] - end.at[0]) < .4)) strike(i, p, false)
-    })
-    // Snare: a short arc from letter to letter, and in the hold a smaller bundle strikes somewhere else.
-    if (snare && on && !great && since > .3) strike(GREAT + (turn + 1) % (BOLTS - GREAT), p, false)
+    // Snare: short arcs from letter to letter.
     if (snare) for (let n = 0; n < (on ? 2 : 1); n++) {
-      const y = 40 + 160 * rand(), at = jump(away(p, () => floor(rand() * 7), i => sheet(p, ...bridge(i, i + 1, y)[0])), y, p, on ? .26 : .34, .55, n)
-      if (!n) throwOff(at, .2, .6, .16, ground)
+      const y = 40 + 160 * rand(), at = jump(away(p, () => floor(rand() * 7), i => sheet(p, ...bridge(i, i + 1, y)[0])), y, p, on ? .22 : .34, .55, n)
+      if (!n) throwOff(at, .2, .6, .1, ground)
     }
     // Hats, a loud bass, and a build that charges the word: thin arcs creep along the edges.
     const load = on ? 0 : smooth(b.build / .4)
@@ -214,34 +192,53 @@ export function teslaStorm(tile = false) {
       const i = floor(rand() * 8), { box } = GLYPHS[i], x = box[0] + rand() * (box[2] - box[0]), y = box[1] + rand() * (box[3] - box[1]), way = walk(i, x, y, rand() < .5 ? 20 : -20)
       spawn([metal(i, way[0])], [edge(p, way)], p, on ? .2 + .16 * rand() : .3 + .3 * rand(), .4 + .1 * load, floor(rand() * 2))
     }
-    // The build: from both sides the leaders feel for him, in steps, and every two beats they try again and come nearer.
-    const tries = floor(strain / 2), way = strain - 2 * tries
-    if (tense && way < beats) for (const i of [0, 1]) strike(i, p, false)
-    if (!on && was && b.reveal > 0) for (const x of all.slice(0, 4)) if (x.age < 90) throwOff(x.middle, 0, -.2, .9, ground)
+    // The build: thin strikes into the letters on both sides of him, sooner and harder every time. They light next to nothing.
+    tries = tense ? tries - beats : 0
+    if (tense && tries <= 0) {
+      tries = max(.5, 2 - .12 * strain)
+      fire([4, 5, 2][turn++ % 3], p, .3 + .2 * smooth(strain / 8), false)
+    }
 
-    const reach = min(.84, .5 + .09 * tries) * min(1, (1 + floor(way * 5)) / 6), breath = smooth(strain / 1.5) * (1 - smooth((way - 1.7) / .25)), dying = leaving ? min(1, b.reveal) ** 1.5 : 0
     touch.fill(0)
+    lamps.fill(0)
+    let light = 0, lamp = 0
+    const shine = (a: P3, b: P3, power: number, hue: number) => { if (lamp < LAMPS) lamps.set([a[0], a[1], power, hue, b[0], b[1], 0, 0], 8 * lamp++) }
     all.forEach((x, i) => {
-      const k = 4 * place(i), steady = STEADY[i], fresh = x.burst > 0 ? exp(-max(0, x.age - .08) / .26) : 0, held = x.burst < 0 ? steady * smooth(x.age / .8) : steady + (1.05 - steady) * fresh, end = x.way.at(-1)
-      const light = x.shown = x.wait > 0 ? x.shown : on ? held * (1 + .05 * sin(clock * 29 + 2 * i)) : tense && i < 2 ? (.3 + .15 * min(1, strain / 24)) * breath : leaving ? held * dying : 0
-      const pulse = on && x.at < 1.5 ? x.force : 0
-      arc.set([light, tense ? reach : min(1.05, x.age / .045 + .25), 0, (i < GREAT ? 1.05 : .72) * (tense ? .5 : .85 + .35 * fresh)], k)
-      run.set([x.at, pulse, tense ? .012 : .036, HUE[i] + (end?.letter === undefined ? 0 : 2)], k)
-      if (!end) return
-      const [x_, y_] = where(end, p), dx = x_ - end.at[0], dy = y_ - end.at[1]
-      // The word comes to the bolt, not the bolt to the word. An arm takes its end along.
-      const home = end.letter !== undefined ? smooth((b.reveal - .85) / .15) : 1, ease = end.letter !== undefined ? 1 : 1 - exp(-dt / .05)
-      pull[k + 2] += (dx * home - pull[k + 2]) * ease
-      pull[k + 3] += (dy * home - pull[k + 3]) * ease
-      if (i < GREAT && end.row !== undefined && p.person) touch.set([end.at[0] + pull[k + 2], end.at[1] + pull[k + 3], on ? light * (.35 + .9 * exp(-x.age / .12)) : 0, 0], 4 * i)
+      const k = 4 * place(i), now = burning(x), moved = x.way.map(a => where(a, p))
+      if (now.stroke > x.laid) {
+        // Between two strokes a channel stands still. If the word or his arm has moved, the next stroke goes where they are now.
+        const lost = x.way.some(a => a.row !== undefined && !p.person?.[a.row]), same = !lost && x.way.every((a, n) => far(moved[n], a.at) < .02)
+        x.laid = now.stroke
+        if (lost) x.way = stand(route(i, p, x.force > .9), p)
+        else if (!same) x.way = stand(x.way, p)
+        if (now.stroke || !same) trace(i, same)
+        if (!now.stroke) x.way.slice(1).forEach((a, n) => {
+          ring(a, p, (n ? .4 : .6) * x.force, HUE[i])
+          throwOff(a.at, a.at[0] < x.way[0].at[0] ? .8 : -.8, .55, (n ? .12 : .32) * x.force, ground)
+        })
+      }
+      arc.set([now.channel, now.front, 0, .75 + .4 * x.force], k)
+      run.set([now.branches, now.older, now.torn, HUE[i]], k)
+      light = max(light, now.lamp)
+      if (now.lamp > .004) for (const n of [0, 4]) shine(x.spine[n], x.spine[n + 4], now.lamp, HUE[i])
+      const him = x.way.find(a => a.row !== undefined)
+      if (i < 2 && him && p.person) touch.set([...where(him, p).slice(0, 2), now.channel, 0], 4 * i)
     })
     arcs.forEach((x, n) => {
-      const k = 4 * (n % TREES * SLOTS + 2 + (n / TREES | 0)), t = x.age / x.life, fade = 1 - max(0, t - .5) / .5
-      arc.set(t >= 1 ? [0, 0, 0, 1] : x.gap ? [fade * (on ? 1 : .8), min(1.05, x.age / .03), 0, 1] : [fade * (on ? 1 : .8), min(1.05, t * 1.8), max(0, 1.5 * t - .5), 1], k)
-      run.set([9, 0, .004, x.hue], k)
-      if (t < 1) pull.set([x.ends[0], x.ends.at(-1)!].flatMap(a => { const q = where(a, p); return [q[0] - a.at[0], q[1] - a.at[1]] }), k)
+      const tree = n % TREES, slot = 2 + (n / TREES | 0), k = 4 * (tree * SLOTS + slot), t = x.age / x.life, burn = t < 1 ? (1 - max(0, t - .5) / .5) * (on ? 1 : .8) : 0
+      // It jumps again and again in the same place.
+      if (t < 1 && x.age >= x.again) {
+        x.again = x.age + .04 + .05 * rand()
+        lay(tree, x.lines ? trees[tree].creep(slot, seeds++, x.lines, x.force) : trees[tree].arc(slot, seeds++, x.ends[0].at, x.ends[1].at, x.force))
+      }
+      arc.set([burn, min(1.05, x.lines ? 1.8 * t : x.age / .03), x.lines ? max(0, 1.5 * t - .5) : 0, 1], k)
+      run.set([burn, 0, 0, x.hue], k)
+      if (!burn) return
+      pull.set([x.ends[0], x.ends.at(-1)!].flatMap(a => { const q = where(a, p); return [q[0] - a.at[0], q[1] - a.at[1]] }), k)
+      const at = where(x.ends[0], p), to = x.lines ? x.lines.find(l => l.length > 1)!.at(-1)! : where(x.ends[1], p)
+      if (light < .02) shine(at, to, .14 * x.force * burn, x.hue)
     })
-    return { trees, arc, run, pull, hit, out, touch, wrote, clock, on, great, torn: leaving ? smooth(1.5 * (1 - b.reveal)) : 0, charge: charge += ((on ? 1 : leaving ? b.reveal : .4 * load) - charge) * (1 - exp(-dt / .06)) }
+    return { trees, arc, run, pull, hit, out, touch, lamps, light, wrote, on, great, charge: charge += ((on ? 1 : leaving ? b.reveal : .4 * load) - charge) * (1 - exp(-dt / .06)) }
   }
 }
 export type Storm = ReturnType<ReturnType<typeof teslaStorm>>

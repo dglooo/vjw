@@ -1,4 +1,4 @@
-// Blended by MAX: a dense knot of strands has one hot core and one halo. The core is always white, the air around it has the colour.
+// Blended by MAX: the pieces of a channel join without a seam. The core is always white, the air around it has the colour.
 precision highp float;
 in vec2 vLocal;
 flat in vec4 vChannel;
