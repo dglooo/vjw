@@ -58,7 +58,7 @@ function cameraImage(node: StageNode | null) {
     case 'native/slit-vision': return u.gaze === false
     case 'native/dead-signal': return Number(u.reflection) > 0
     case 'native/black-gravity': case 'native/stereo-lenses': case 'native/split-flap':
-    case 'native/facets': case 'native/unzip': case 'native/shadow': case 'native/short-circuit':
+    case 'native/facets': case 'native/unzip': case 'native/shadow': case 'native/short-circuit': case 'native/cinder':
       return Number(u.camera) > 0
     case 'native/camera': case 'native/outline': case 'native/face-cuts': case 'native/echo-skin':
     case 'native/portal': case 'native/echo': case 'native/iris-core': case 'native/atletika-dj':
