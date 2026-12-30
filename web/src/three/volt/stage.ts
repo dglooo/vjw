@@ -265,8 +265,8 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
       const view = t.setup + t.side, ends = [s.a, s.b].map(route => { let from: P3 = [0, 1.4, 0]; return route.map(q => { const e = contact(q, from); from = e.at; return e }) })
       for (const i of [0, 1] as const) {
         const e = ends[i], old = ways[i]
-        // What it stood on is somewhere else now: the current does not stretch, it takes a new way. If he is gone, at once (only in blue: DJ Разряд stays as it was approved).
-        const end = e.at(-1)!, torn = old?.shot === view && (t.matter - old.born > .25 || blue && old.letter !== end.letter) && far(end.at, old.to) > .3
+        // What it stood on is somewhere else now: the current does not stretch, it takes a new way. If he is gone, at once.
+        const end = e.at(-1)!, torn = old?.shot === view && (t.matter - old.born > .25 || old.letter !== end.letter) && far(end.at, old.to) > .3
         if (t.struck[i] || t.alive && (fresh || !old || torn)) {
           const way = tree.bundle(i, t.bundles[i].seed, e.map(q => q.at), t.tense ? 2 : tile ? 3 : 7, (t.tense ? .8 : t.great ? 1.15 : .8) * (tile ? .3 : 1), t.great ? 1.2 : 1, t.tense ? .3 : 1)
           upload(way.wrote)
