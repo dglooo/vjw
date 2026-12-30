@@ -70,8 +70,9 @@ void main() {
         float light = mist+glare.z*lobe*(.1+.9*streak*streak*streak+.25*streak)+more.y*beam*.34*(.4+.8*streak);
         // The storm: silver on every splinter, brighter on the side that turns to the lamp.
         float flat_ = abs(dot(n,normalize(vec3(-.45,.35,.82)))), slant = dot(vSpan,vec2(cos(6.3*vCell.x),sin(6.3*vCell.x))), silver = .07+(.25+.95*pow(flat_,3.))*(.16+.84*smoothstep(-.75,.7,slant))+.2*streak;
-        light = mix(light,silver*uStorm*(.55+.45*vCell.y),whole);
-        float skin = (p.b*1.5+.4*p.r+p.a*.75)*(1.+.35*whole);
+        float big = mix(.5,1.08,smoothstep(.1,.42,vCell.w)); // the crumbs stay dark, the large ones carry him
+        light = mix(light,silver*uStorm*(.55+.45*vCell.y)*big,whole);
+        float skin = (p.b*1.5+.4*p.r+p.a*.75)*(1.+(1.35*big-1.)*whole);
         c = COLD*mix(light,skin*(.55+.45*glare.w)+light*.1,there);
         // Drops: each one a small lens with a point of light in it.
         float spark = drop*pow(max(0.,1.-.9*length(bead-vec2(-.3,.36))),4.), odd = fract(wet.r*37.+wet.g*91.);
@@ -84,7 +85,7 @@ void main() {
         float frame = float(vId.z), seam = (1.-frame)*smoothstep(.0,.08,mood.x);
         c *= 1.-.75*seam*line(d,2.2*uOut);
         c += COLD*lit*(frame*line(d,1.1*uOut)*(.24+.5*glare.z*smoothstep(.55,0.,abs(at.x-glare.x))+1.1*more.z+.6*uSpark*rough.b)+seam*line(d,.9*uOut)*(.25+.55*lobe*glare.z+.2*uFlash))*(1.-whole);
-        c += COLD*whole*line(d,1.2*uOut)*(.5+.9*flat_)*uStorm;
+        c += COLD*whole*line(d,1.2*uOut)*(.5+.9*flat_)*uStorm*big;
     }
     if (red > .5) c = dot(c,vec3(.36,.44,.2))*vec3(1.55,.035,.03)+vec3(.012,0.,0.);
     frag = vec4(c,far);

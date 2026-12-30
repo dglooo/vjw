@@ -50,7 +50,10 @@ export function score(tile = false) {
       if (after) away[k] = 1
       else if (to !== 'burst') late[k] = m.late
     })
-    if (to === 'burst') whirl = 2.2
+    if (to === 'burst') {
+      whirl = 1.2
+      swirl = .1 // the same storm every time, the one that was looked at
+    }
   }
   /** The blow: the mirrors of this phrase swing on their feet, in the hold one of them breaks further. */
   function strike(force: number, phrase: number) {
@@ -58,7 +61,7 @@ export function score(tile = false) {
     jolt = force
     since = 0
     if (setup === 'burst') {
-      whirl = 5 * force
+      whirl = 2.1 * force
       return ring(0, 0, force)
     }
     const group = spot.groups[(on ? blows : phrase) % spot.groups.length], big = on ? .34 : .15
@@ -70,7 +73,7 @@ export function score(tile = false) {
     if (on) {
       const k = setup === 'giant' ? 0 : group[blows % group.length]
       torn[k] = Math.min(1.3, torn[k] + (setup === 'giant' ? .24 : .5) * force)
-      if (setup === 'below') ring(1.6 * (hash(struck) - .5), .9, 1.6 * force)
+      if (setup === 'below') ring(1.6 * (hash(struck) - .5), .9, .6 * force)
     }
     blows++
   }
@@ -94,7 +97,7 @@ export function score(tile = false) {
     loose = t.reset ? 9 : t.tense ? 0 : loose + step
     const healing = gone < MEND && !on, tense = (t.tense || (setup === 'press' && loose < 8)) && !healing && !p.uOpen
     if (on || tense || (t.cut && !healing)) after = false
-    const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : after ? 'hero' : tense ? 'press' : REST[t.phrase % REST.length]
+    const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : after ? 'mend' : tense ? 'press' : REST[t.phrase % REST.length]
     if (scene !== setup || t.reset || (on && t.burst) || (after && gone === step)) enter(scene)
     strain = tense ? strain + dt : 0
     const near = nearer(strain), hush = tense ? smooth((near - .9) / .08) : 0 // one still moment before it all comes down
@@ -108,7 +111,7 @@ export function score(tile = false) {
     hat = v.hats
     weight = t.weight
     since += step
-    if (!healing && !hush && (drum || heavy) && (since > 1.4 || (on && drum && since > .8)) && !(setup === 'burst' && birth < .3)) strike(v.force * (drum ? 1 : .65) * (tense ? .5 : 1), t.phrase)
+    if (!healing && !hush && (drum || heavy) && (since > 1.4 || (on && drum && since > .8)) && !(setup === 'burst' && birth < .55)) strike(v.force * (drum ? 1 : .65) * (tense ? .5 : 1), t.phrase)
     // The snare: one mirror keeps its moment while everything else goes on.
     if (clap && !healing && !tense && setup !== 'burst') {
       const can = spot.mirrors.flatMap((m, k) => m.empty || late[k] > 1.3 || m.spread ? [] : [k])
@@ -122,7 +125,7 @@ export function score(tile = false) {
 
     spot.mirrors.forEach((m, k) => {
       if (after) away[k] = 1 - smooth((gone - .2 - 4.2 * k / spot.mirrors.length) / 2.6)
-      else if (setup === 'burst') away[k] = 1 - Math.exp(-7.5 * (birth + .02))
+      else if (setup === 'burst') away[k] = 1 - Math.exp(-22 * (birth + .014))
       // The weight of the glass.
       const slices = Math.max(1, Math.ceil(d * 240))
       due[k] = Math.max(0, due[k] - d)
@@ -146,7 +149,7 @@ export function score(tile = false) {
       wheel += wheelV * d / 24
     }
     whirl *= Math.exp(-d * 6)
-    swirl += d * (.2 + whirl) * (after ? .3 : 1)
+    swirl += d * (.1 + whirl) * (after ? .3 : 1)
     haste *= Math.exp(-dt * 6)
     spark *= Math.exp(-dt * 7)
     jolt *= Math.exp(-dt * 6)

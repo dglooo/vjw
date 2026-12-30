@@ -48,7 +48,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
   const image = new ExternalTexture(), mask = new ExternalTexture(), reel = new ExternalTexture(tape.tex)
   const val = <T>(value: T) => ({ value }), vecs = (n: number) => val(new Float32Array(4 * n))
   const u = {
-    uImage: val(image), uMask: val(mask), uWas: val(wet.textures[0]), uNow: val(seen.texture), uRelief: val(relief.texture), uNowHim: val(figure.texture), uTape: val(reel), uReel: val([0, FRAMES, 0, RATE]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uCard: val([1, 1, 0, 0]), uHem: val([0, 0, .2, .2]), uThere: val(1), uClose: val(0),
+    uImage: val(image), uMask: val(mask), uWas: val(wet.textures[0]), uNow: val(seen.texture), uRelief: val(relief.texture), uNowHim: val(figure.texture), uTape: val(reel), uReel: val([0, FRAMES, 0, RATE]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uCard: val([1, 1, 0, 0]), uHem: val([0, 0, .2, .2]), uClose: val(0),
     uWet: val(wet.textures[0]), uWave: val(wet.textures[1]), uUnder: val(under.texture), uRoom: val(world.texture), uSharp: val(plate.texture), uSoft: val(soft.texture),
     uRes: val([16, 16] as readonly number[]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]), uFlip: val(1), uTrace: val(0),
     uFoot: vecs(MOST), uSlab: vecs(MOST), uMood: vecs(MOST), uFace: vecs(MOST), uGlare: vecs(MOST), uMore: vecs(MOST), uRing: vecs(RINGS), uBeam: vecs(4), uWell: val([0, 0, 1, 0]), uKey: val([1, .5, .2, 1]), uHeart: val(new Vector3()), uTall: val(1),
@@ -129,7 +129,6 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
     u.uCard.value = [who.place[0] * size, who.place[1] * size, who.place[2] * size, foot + who.place[3] * size]
     u.uHem.value = [cut * (foot + who.low * size), hem[0] * size, neck, neck * (1 - close) + .27 * close]
     u.uClose.value = close
-    u.uThere.value = +!(live && eyes.empty)
     go(seen, scenes.see)
     go(relief, scenes.raise)
     go(figure, scenes.figure, FIGURE)
@@ -144,7 +143,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
     },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, who: Person, eyes: Eyes | null, time: number, dt: number) {
       const s = shoot(t.setup, t.u, t.orbit * +v.orbit, t.near), aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), { mirrors, him: at = [0, 0, 1], well } = t.place
-      z.set(s.at[0] - s.eye[0], s.at[1] - s.eye[1], s.at[2] - s.eye[2]).normalize()
+      z.set(s.at[0] - s.eye[0] + 2 * at[0] * max(0, 1 - aspect), s.at[1] - s.eye[1], s.at[2] - s.eye[2]).normalize() // a tall stage looks more at him
       x.crossVectors(z, y.set(0, 1, 0)).normalize()
       y.crossVectors(x, z)
       const roll = s.roll + .005 * t.jolt, c = Math.cos(roll), k = sin(roll), r = x.clone().multiplyScalar(c).addScaledVector(y, k)
@@ -174,7 +173,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
       for (const [i, b] of BEAMS.entries()) u.uBeam.value.set(i % 2 ? [...x.set(b[0], b[1], b[2]).normalize().toArray(), b[3]] : [b[0], b[1], b[2], b[3] * t.beam * (i ? .6 : 1)], 4 * i)
       u.uRing.value.set(t.rings)
       u.uWell.value = well ? [...well, 1] : [0, 0, 1, 0]
-      const lamp = (1 + .3 * min(1.6, t.beam) + .9 * t.storm) * (t.place.only ? 2 : 1)
+      const lamp = (1 + .3 * min(1.6, t.beam) + .9 * t.storm) * (t.place.only ? 3.2 : 1)
       u.uSwirl.value = t.swirl
       u.uRun.value = t.run
       u.uSpark.value = t.spark
@@ -185,8 +184,8 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uLong.value = t.long * (t.place.only ? .2 : 1)
       u.uMist.value = t.mist * +v.mist
       u.uHalo.value = t.halo
-      u.uMirror.value = t.setup === 'below' || t.setup === 'wheel' ? t.setup === 'wheel' ? .16 : .95 : .8
-      u.uCalm.value = t.setup === 'below' ? .24 : 1
+      u.uMirror.value = { below: .95, wheel: .16, burst: .5 }[t.setup as string] ?? .8
+      u.uCalm.value = t.setup === 'below' ? .15 : t.setup === 'burst' ? .6 : 1
 
       // The camera is on and nobody stands there: the mirrors go empty one after the other. Much later somebody of the dark comes in.
       away = eyes && !who.live && !t.reset ? away + dt : 0

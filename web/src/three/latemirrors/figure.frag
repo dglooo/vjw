@@ -4,7 +4,7 @@ uniform sampler2D uImage, uMask, uNow, uRelief, uWave;
 uniform vec2 uRes;
 uniform vec4 uCard; // metres = picture × xy + zw
 uniform vec4 uHem;  // where the picture of the camera ends below him, the middle of him there, half his width there and lower down
-uniform float uLive, uWide, uThere, uClose;
+uniform float uLive, uWide, uClose;
 layout(location=0) out vec4 frag;
 const vec2 STAGE = vec2(2.4,2.1);
 void main() {
@@ -41,7 +41,7 @@ void main() {
     vec3 n = normalize(vec3(-zx/(2.*e.x*uWide)*sign(uCard.x)-.55*lx*sign(uCard.x),zy/(2.*e.y)+.55*ly,1.));
     // Below the picture of the camera he goes on as black wet cloth, down to the water.
     float high = mix(1.,.24,uClose), fall = clamp(1.-m.y/max(uHem.x,.05),-1.,1.), half_ = mix(uHem.z,uHem.w,smoothstep(-.02,.17,uHem.x-m.y))*(.95+.3*max(0.,fall)*max(0.,fall)+.04*sin(5.*fall+1.)), x = (m.x-uHem.y)/max(half_,.01);
-    float robe = uThere*cut*smoothstep(1.,.95,abs(x))*smoothstep(uHem.x+.34*high,uHem.x+.2*high,m.y);
+    float there = smoothstep(.15,.5,textureLod(uNow,(vec2(uHem.y,uHem.x+.06)-uCard.zw)/uCard.xy,3.5).r), robe = there*cut*smoothstep(1.,.95,abs(x))*smoothstep(uHem.x+.34*high,uHem.x+.2*high,m.y);
     vec2 cloth = vec2(x*.09+.012*sin(m.y*4.),m.y*.16), D = vec2(.004,0.);
     vec2 crease = vec2(texture(uWave,cloth+D).a-texture(uWave,cloth-D).a,texture(uWave,cloth+D.yx).a-texture(uWave,cloth-D.yx).a)*vec2(5.5,3.)+vec2(texture(uWave,cloth*2.6+D).r-texture(uWave,cloth*2.6-D).r,texture(uWave,cloth*2.6+D.yx).r-texture(uWave,cloth*2.6-D.yx).r)*1.6;
     vec3 k = normalize(vec3(.85*x-crease.x,-crease.y,.62));

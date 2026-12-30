@@ -46,7 +46,7 @@ void main() {
         float high = mix(mix(-.05,3.5,lane),lane < .5 ? mix(.1,.75,lane*2.) : mix(1.95,2.7,lane*2.-1.),smoothstep(.5,.9,front));
         vec3 to = uHeart+vec3(sin(a)*far,high+.12*sin(uSwirl*1.7+6.3*h(13.)),front*far);
         at = mix(at,to,e)+vec3(0.,.5*e*(1.-e),0.);
-        r = about(axis,e*(1.2+3.6*h(10.))+(h(11.)-.5)*3.2*uSwirl*e);
+        r = about(axis,e*(.5+2.2*h(10.))+(h(11.)-.5)*2.4*uSwirl*e);
         q = r*q*mix(1.,1.25,e);
         n = r*n;
         stand = r*stand;

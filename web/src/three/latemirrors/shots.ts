@@ -3,7 +3,7 @@ import { hash } from './shatter'
 export { tall } from '../strain/shots'
 
 export type P3 = readonly [number, number, number]
-export type Setup = 'hero' | 'near' | 'shore' | 'press' | 'burst' | 'hall' | 'wheel' | 'giant' | 'below'
+export type Setup = 'hero' | 'near' | 'shore' | 'press' | 'mend' | 'burst' | 'hall' | 'wheel' | 'giant' | 'below'
 export const MOST = 14
 export interface Mirror {
   /** The middle of its foot. */
@@ -58,11 +58,11 @@ const GIANT: readonly Mirror[] = [
 ]
 const BELOW: readonly Mirror[] = Array.from({ length: 7 }, (_, i) => {
   const k = i - 3
-  return { x: 1.42 * k, z: -1.5 - .22 * k * k + .5 * hash(i), w: 1.12, h: 3.5 + .7 * hash(i + 4), turn: -.2 * k, late: .15 + .27 * Math.abs(k) + (k > 0 ? .13 : 0), size: 1.25, glare: [k > 0 ? .05 : .95, .4, .9] as P3, back: 1.7, ...(i === 4 ? { red: true as const } : {}) }
+  return { x: 1.5 * k, z: -1.5 - .22 * k * k + .5 * hash(i), w: 1.3, h: 3.5 + .7 * hash(i + 4), turn: -.14 * k, late: .15 + .27 * Math.abs(k) + (k > 0 ? .13 : 0), size: 1.8, glare: [k > 0 ? .05 : .95, .3, .9] as P3, back: 1.9, ...(i === 4 ? { red: true as const } : {}) }
 })
 const home = { mirrors: HERO, him: [-.53, 0, 1] as P3, groups: [[1, 6], [0, 9], [4, 7], [6, 9]], beam: 1, halo: .1 }
 const PLACES: Record<Setup, Place> = {
-  hero: home, near: home, shore: home, press: home,
+  hero: home, near: home, shore: home, press: home, mend: home,
   burst: { ...home, him: [0, .2, 1.04], beam: .7, halo: 1 },
   hall: { mirrors: HALL, him: [-.5, .2, 1], groups: [HALL.map((_, i) => i)], beam: .25, halo: .5 },
   wheel: { mirrors: WHEEL, well: [0, .1, 1.5], groups: [WHEEL.map((_, i) => i)], beam: .15, halo: 0 },
@@ -80,6 +80,7 @@ export function shoot(setup: Setup, u: number, orbit: number, strain = 0): Shot 
   const s = strain
   switch (setup) {
     case 'hero': return make([.02 + .1 * u, 1.04, 3.66 - .22 * u], [.02 + .06 * u, 1.05, -2], 36, 3.6, 1.6)
+    case 'mend': return make([.3 - .28 * u, 1.3 - .26 * u, 5 - 1.34 * u], [.02, 1.2 - .15 * u, -2], 36, 5 - 1.4 * u, 4 - 2.4 * u)
     case 'near': return make([-.24 + .14 * u, 1.46, 1.95 - .12 * u], [.62, 1.4, -6], 40, 1.95, 4, .02, .015)
     case 'shore': return make([.75 - .2 * u, .3, 3.3 - .2 * u], [.6, 1.22, -6], 42, 5, 3, -.025, .02)
     case 'press': return make([.02 + .2 * s, 1.04 + .16 * s, 3.66 - 1.5 * s], [.02 + .36 * s, 1.05 + .4 * s, -2 - 3 * s], 36, 3.6 - 1.3 * s, 5 + 3 * s, .03 * s)
@@ -87,6 +88,6 @@ export function shoot(setup: Setup, u: number, orbit: number, strain = 0): Shot 
     case 'hall': return make([.42 - .3 * u, 1.12, 3.9 - .6 * u], [.12, 1.42, -6], 46, 4.2, 5, -.02)
     case 'wheel': return make([.2, 7.2 - .8 * u, 1.5], [0, 0, .1], 46, 7, 2, .1 + .25 * u, 0)
     case 'giant': return make([.35 - .4 * u, 1.55, 4.7 - .4 * u], [.1, 1.95, -2.6], 44, 7.1, 9, .02)
-    case 'below': return make([.3 - .5 * u, 1.75, 4.2 - .3 * u], [0, -.95, -.6], 41, 6.2, 1, -.06 + .1 * u)
+    case 'below': return make([.3 - .5 * u, 1.75, 4.2 - .3 * u], [0, -1.2, -.6], 36, 6.2, .8, -.06 + .1 * u)
   }
 }
