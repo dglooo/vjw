@@ -209,12 +209,12 @@ test.each([
   expect(next.calls.key).toEqual([code])
 })
 
-test('T-RK5b: the lead label is exact and KEYS includes all 32 actions', () => {
+test('T-RK5b: the lead label is exact and KEYS includes all 35 actions', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(32)
+  expect(Object.keys(KEYS)).toHaveLength(35)
 })
 
-test('L3 · Play resumes and Stop rewinds the file once, never a stale device player', async () => {
+test('L3/M1 · PLAY toggles, II pauses in place and only Stop rewinds a file, never a stale device player', async () => {
   const calls: (string | number)[] = []
   let time = 12
   const player = {
@@ -227,13 +227,22 @@ test('L3 · Play resumes and Stop rewinds the file once, never a stale device pl
   for (const source of [undefined, 'device', 'file'] as const) {
     await midiFileAction('MidiPlay', source, player)
     await midiFileAction('MidiPlay', source, player)
+    expect(calls).toEqual(source === 'file' ? ['play', 'pause'] : [])
+    await midiFileAction('MidiPlay', source, player)
+    await midiFileAction('MidiPause', source, player)
+    await midiFileAction('MidiPause', source, player)
+    expect(player.paused).toBe(true)
+    await midiFileAction('MidiPlay', source, player)
+    expect(player.paused).toBe(source !== 'file')
+    expect(time).toBe(12)
     await midiFileAction('MidiStop', source, player)
     await midiFileAction('MidiStop', source, player)
-    expect(calls).toEqual(source === 'file' ? ['play', 'pause', 0] : [])
+    expect(calls).toEqual(source === 'file' ? ['play', 'pause', 'play', 'pause', 'play', 'pause', 0] : [])
   }
+  calls.length = 0
   time = 14
   await midiFileAction('MidiStop', 'file', player)
-  expect(calls).toEqual(['play', 'pause', 0, 0])
+  expect(calls).toEqual([0])
   player.play = () => Promise.reject(new Error('play interrupted'))
   await midiFileAction('MidiPlay', 'file', player)
   expect(player.paused).toBe(true)
@@ -390,6 +399,7 @@ describe('Studio T7–8,12–14 pads', () => {
   const note = (num: number, index: number, kind: 'bank' | 'pad' = 'pad'): Mapping =>
     ({ ctl: { ...PAD36, num }, target: { kind, index } })
   function setup(initial: unknown, preferences?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
+    const stopStrobe = vi.fn()
     let stored = initial, ready = true, blocked = false, quota = false
     let saves = 0
     const calls: (number | string)[] = []
@@ -401,9 +411,9 @@ describe('Studio T7–8,12–14 pads', () => {
       },
     }, {
       scene: () => 's1', layers: () => [], key: code => calls.push(code), param: t => calls.push(t.input),
-      take: pos => { calls.push(pos + 1); return null }, padMode: () => !blocked,
+      take: pos => { calls.push(pos + 1); return null }, padMode: () => !blocked, stopStrobe,
     }, preferences)
-    return { midi, calls, hit: (n: number) => midi.message([144, n, 1]), stored: () => stored, saves: () => saves,
+    return { midi, calls, stopStrobe, hit: (n: number) => midi.message([144, n, 1]), stored: () => stored, saves: () => saves,
       ready: (v: boolean) => { ready = v }, block: (v: boolean) => { blocked = v }, fail: (v: boolean) => { quota = v } }
   }
 
@@ -411,6 +421,66 @@ describe('Studio T7–8,12–14 pads', () => {
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
   const turnCodes = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext']
   const turns = turnCodes.map((code, i) => button(30 + i, { kind: 'key', code }))
+
+  test('M2 · Learn, reload and guard mirrored mask transition, strobe and II presses', async () => {
+    const { midi, calls, block, ready, stopStrobe } = setup([])
+    const { a, send } = access(master, mirror)
+    await midi.start(async () => a)
+    const keys = ['MidiMaskTransition', 'MidiStrobe', 'MidiPause']
+    const press = (i: number) => {
+      for (const port of [1, 0]) {
+        const n = [42, 49, 28][i]
+        send(port, i === 2 ? 0xb0 : 0x99, n, 127)
+        send(port, i === 2 ? 0xb0 : 0x99, n, 0)
+        if (i !== 2) send(port, 0x89, n, 64)
+      }
+    }
+    midi.setLearn(true)
+    for (const [i, code] of keys.entries()) {
+      midi.arm({ kind: 'key', code })
+      send(0, 0xb0, 30, 127)
+      press(i)
+    }
+    midi.load()
+    expect(midi.get().maps.map(m => m.target)).toEqual(keys.map(code => ({ kind: 'key', code })))
+    stopStrobe.mockClear()
+    block(true)
+    keys.forEach((_, i) => press(i))
+    expect(stopStrobe).toHaveBeenCalled()
+    block(false)
+    ready(false)
+    stopStrobe.mockClear()
+    press(1)
+    expect(stopStrobe).toHaveBeenCalled()
+    ready(true)
+    expect(calls).toEqual([])
+    keys.forEach((_, i) => press(i))
+    expect(calls).toEqual(keys)
+  })
+
+  test('M2 · strobe stops on selected input changes, Learn, profile replacement, clear and MIDI off', async () => {
+    const { midi, stopStrobe } = setup([{ ctl: PAD36, target: { kind: 'key', code: 'MidiStrobe' } }])
+    const { a, inputs, plug, send } = access(master, mirror)
+    await midi.start(async () => a)
+    const port = inputs.get('0')!
+    const check = (lose: () => void) => {
+      stopStrobe.mockClear()
+      lose()
+      expect(stopStrobe).toHaveBeenCalled()
+    }
+    send(0, 0x90, 36, 127)
+    port.state = 'disconnected'
+    check(() => send(1, 0x90, 36, 0)) // mirror wins before the hot-plug notification
+    plug()
+    port.state = 'connected'
+    check(plug)
+    port.state = 'disconnected'
+    check(plug) // fallback even with no incoming messages
+    check(() => midi.setLearn(true))
+    check(midi.load)
+    check(midi.clear)
+    check(midi.stop)
+  })
 
   test('M1 · one step per mirrored SMC turn, including the long reversals, every other knob stays continuous', async ({ onTestFinished }) => {
     // Reconstruct the 578 Master values in capture.log lines 188–1343. Within each sweep the longest gap was 101 ms.

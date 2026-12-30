@@ -44,7 +44,7 @@ const midi = createMidi(
       if (el) el.value = String(v)
     },
     key(code, live) {
-      if (code === 'MidiPlay' || code === 'MidiStop') void midiFileAction(code, store.getSnapshot().source?.kind, player)
+      if (code === 'MidiPlay' || code === 'MidiPause' || code === 'MidiStop') void midiFileAction(code, store.getSnapshot().source?.kind, player)
       else if (live && tiles.inStudio()) studioPadKey(code)
       else press(code)
     },
@@ -101,8 +101,12 @@ const sameTarget = (a: Target | null, b: PadTarget) => (a?.kind === 'bank' || a?
 const confirmCopy = (s: MidiState) => s.profile === 'preset' && !s.learn &&
   confirm('Первое изменение сохранит копию всех назначений SMC-PAD для всех MIDI-устройств. Продолжить?')
 
+const plural = new Intl.PluralRules('ru')
 function profileText(s: MidiState) {
-  if (s.profile === 'preset') return `SMC-PAD · ${s.maps.length} назначения`
+  if (s.profile === 'preset') {
+    const form = plural.select(s.maps.length)
+    return `SMC-PAD · ${s.maps.length} ${form === 'one' ? 'назначение' : form === 'few' ? 'назначения' : 'назначений'}`
+  }
   if (s.profile === 'saved') return `Сохранённые назначения · ${s.maps.length}`
   if (s.profile === 'cleared') return 'Назначения очищены'
   return 'Не удалось прочитать сохранённые назначения'
