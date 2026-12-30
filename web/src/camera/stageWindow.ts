@@ -6,7 +6,7 @@ export const camBackgrounds = ['Камера', 'Сцена', 'Шлифованн
 const boxes = [
   [1, 1, .5, .5], [.9, .85, .53, .425], [1, .78, .5, .39], [.60, .86, .51, .43],
   [.86, .84, .5, .5], [.95, .88, .5, .5], [.53, .93, .5, .465], [.96, .91, .5, .5],
-  [.86, .83, .5, .5], [.94, .82, .5, .5], [.91, .9, .5, .45],
+  [.86, .83, .5, .5], [.99, .92, .5, .46], [.91, .9, .5, .45],
 ]
 
 export function stageBox(frame: number, aspect: number) {
@@ -40,8 +40,8 @@ float opening(vec2 p) {
     return min(span,abs(x+.17*y-.337)-.021);
   }
   if (id == 5.) {
-    float lane = abs(x-.5+.22*(y-.5));
-    return min(min(.39-lane,abs(lane-.147)-.019),min(y,1.-y));
+    float lane = abs(x-.5+.20*(y-.5));
+    return min(min(.4-lane,abs(lane-.182)-.019),min(y,1.-y));
   }
   if (id == 6.) return min(.5-length(vec2(a,min(y-.5,0.))),1.-y);
   if (id == 7.) {
@@ -53,11 +53,7 @@ float opening(vec2 p) {
     vec2 q = vec2(x-.5, y-.5+.28*(x-.5));
     return .49-length(q*vec2(1.,1.05));
   }
-  if (id == 9.) {
-    float wing = min(.92-y-.93*(a-.25), .5-a-.11*abs(y-.42));
-    float notch = .28-1.12*abs(a-.273);
-    return min(max(wing,.30-a-.22*y), min(y-max(0.,notch),1.-y));
-  }
+  if (id == 9.) return min(y+.22*a-.11, .674-a-.50*y); // shallow V above the booth
   // Centre column plus three progressively shorter pairs.
   float bars = min(.158-a,1.-y);
   for(int i=0; i<3; ++i) {
@@ -87,9 +83,38 @@ vec3 bevel(vec3 body, vec2 uv, vec2 size, float depth, vec2 normal) {
   metal += vec3(.57,.69,.8)*shine(6.*(r-.25)) + .16*incidence;
   metal *= 1.-.8*shine(9.*(r-.61));
   metal += vec3(.49,.57,.72)*shine(10.*(r-.82));
+  if (uWindow.x == 9.) metal += vec3(.95,.56,.17)*shine(5.*(r-.32));
   metal = mix(vec3(.024,.035,.055),metal,smoothstep(-.2,.85,depth));
   body *= 1.-.49*shine(2.45*(r-1.));
   return mix(body,clamp(metal,0.,1.),smoothstep(-.65,.65,w-depth));
+}
+
+// Amber: machined concentric collars, diagonal braces and a static pair of discharges.
+vec3 reactor(vec2 q, float height) {
+  float r = length(q), angle = atan(q.y,q.x+1.e-7);
+  vec3 hot = vec3(1.,.48,.075), core = vec3(1.,.89,.54);
+  float rim = r-.29;
+  float radial = cos(96.*angle);
+  float haze = cloud(q*14.)+.39*cloud(q*41.);
+  float flame = max(0.,.85+1.25*haze+.24*sin(angle*17.+haze*13.));
+  vec3 col = vec3(.045,.009,.023)+vec3(.36,.043,.012)*shine(r*2.4);
+  float brace = abs(dot(abs(q),vec2(-.5547,.83205)));
+  float groove = smoothstep(.54,.91,cos(275.*r));
+  col += vec3(.49,.24,.18)*(.9-.5*groove)*(shine(280.*(brace-.03))+shine(120.*(brace-.016)));
+  col += hot*shine(500.*(brace-.026));
+  float cap = smoothstep(.003,.007,abs(rim-.023))*.68+.32;
+  float rib = .21+.12*radial+.11*groove;
+  vec3 steel = vec3(.62,.37,.32)*(rib+.63*shine(460.*(rim-.024))+.39*shine(510.*(rim+.008)));
+  col = mix(col,steel*cap,1.-smoothstep(.037,.043,abs(rim)));
+  col += hot*(shine(395.*(rim-.04))+.94*shine(210.*(rim+.02))+.34*shine(21.*rim));
+  col += core*shine(525.*(rim+.027))*(.66+.5*radial);
+  float beam = q.y+.28*(abs(q.x)-.24)+.052*cloud(vec2(q.x*18.,2.))+.016*cloud(vec2(q.x*73.,.3));
+  float arc = shine(beam*height*.82)+.37*shine(beam*74.);
+  float fork = beam+.34*(abs(q.x)-.56)+.032*cloud(vec2(q.x*48.,.2));
+  arc += .83*shine(fork*height)*shine(7.*(abs(q.x)-.54));
+  col += smoothstep(.24,.29,r)*(core*1.4+hot*.65)*arc;
+  vec3 fire = hot*(.55+flame)+core*(.12+flame*.46);
+  return mix(col,fire,1.-smoothstep(.215,.256,r+.025*haze));
 }
 
 vec3 interior(vec2 uv, vec2 size) {
@@ -124,14 +149,7 @@ vec3 interior(vec2 uv, vec2 size) {
     float ink = smoothstep(-.32,.24,rings);
     return v*mix(vec3(.04,.026,.08),vec3(.94,.88,.75),ink)*(.98-.4*y)+.036*dust;
   }
-  if (id == 6.) { // amber disc behind layers of haze
-    float r = length(p-vec2(.17,.06));
-    float disk = 1.-smoothstep(.373,.378,r);
-    float haze = cloud(vec2(p.x*2.,p.y*23.));
-    float sun = disk*(1.-.8*smoothstep(.12,.77,y+.11*haze));
-    return vec3(.16,.026,.03)+vec3(.68,.21,.012)*shine(3.6*r)
-           + vec3(.55,.59,.24)*sun + .046*dust + .055*haze;
-  }
+  if (id == 6.) return reactor(p+vec2(0.,.045),size.y)+.038*dust;
   if (id == 7.) { // veils of aurora
     float bend = .16*sin(5.2*p.x+1.3)+.12*cloud(vec2(p.x*4.,.2));
     float mist = .65+.56*cloud(vec2(59.*p.x+2.*p.y,2.*p.y));
