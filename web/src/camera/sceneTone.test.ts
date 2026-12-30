@@ -7,7 +7,7 @@ const pass = vi.hoisted(() => ({
   draw: vi.fn(), bind: vi.fn(), fit: vi.fn(), make: vi.fn(), result: {}, frame: 0, maskReady: true,
 }))
 vi.mock('./camera', () => ({
-  cam: { tex: {}, mask: {}, w: 320, h: 180 }, paired: { tex: {}, w: 640, h: 360 },
+  cam: { tex: {}, mask: {}, w: 320, h: 180, live: true, video: true }, paired: { tex: {}, w: 640, h: 360 },
   clipStatus: () => ({ maskReady: pass.maskReady }),
 }))
 vi.mock('twgl.js', () => ({ bindFramebufferInfo: pass.bind }))
@@ -84,5 +84,70 @@ test('K2: Escape uses the matching RGB once, independent of the raw picture and 
   expect(sceneCamera.used('a')).toBe(false)
   expect(cam.tex).toBe(raw)
   expect(paired.tex).toBe(pinned)
+  sceneCamera.clear()
+})
+
+test('K3: only the incoming RGB draw takes K2. Bursts keep the last request through light and flash refusal', () => {
+  sceneCamera.clear()
+  const gate = { last: 1 }, flashes: number[] = []
+  const step = (t: number) => sceneCamera.step(t, gate, .5, flashes)
+  const raw = cam.tex
+  sceneCamera.stage({ from: 'a', to: 'b', mix: .1 }, true)
+  sceneCamera.begin('a')
+  sceneCamera.draw('a', 'native/camera', 1, () => cam.tex)
+  sceneCamera.begin('b')
+  expect(sceneCamera.cycle()).toBe(false) // mask only or Video off on b
+  sceneCamera.draw('b', 'native/camera', 1, () => cam.tex)
+  expect(sceneCamera.cycle()).toBe(true)
+  step(1.49)
+  expect(gate.last).toBe(1)
+  expect(flashes).toEqual([])
+  expect(sceneCamera.cycle()).toBe(true)
+  flashes.push(.9, 1, 1.1)
+  step(1.5)
+  expect(gate.last).toBe(1)
+  expect(sceneCamera.draw('b', 'native/camera', 1.5, () => cam.tex)).toBe(raw)
+  step(2.2)
+  expect(gate.last).toBe(2.2)
+  expect(flashes).toEqual([2.2])
+  expect(sceneCamera.draw('b', 'native/camera', 2.2, () => cam.tex)).not.toBe(raw)
+  expect(pass.draw).toHaveBeenLastCalledWith(expect.objectContaining({ uTone: [2, 2.2] }))
+  for (let k = 2; k < treatments.length; k++) sceneCamera.cycle()
+  step(2.8)
+  expect(sceneCamera.draw('b', 'native/camera', 2.8, () => cam.tex)).toBe(raw)
+  expect(flashes).toEqual([2.2, 2.8])
+  sceneCamera.clear()
+})
+
+test('K3: keep only the outgoing applied tone. Replay, interrupted fades and cuts discard pending turns', () => {
+  sceneCamera.clear()
+  const gate = { last: -Infinity }, flashes: number[] = []
+  const raw = cam.tex
+  const render = (t: number, from: string, to: string | null = null, switched = false) => {
+    sceneCamera.stage({ from, to, mix: 0 }, switched)
+    sceneCamera.step(t, gate, .5, flashes)
+    pass.frame++
+    return (to ? [from, to] : [from]).map(id => {
+      sceneCamera.begin(id)
+      return sceneCamera.draw(id, 'native/camera', t, () => cam.tex) !== raw
+    })
+  }
+  expect(render(0, 'a')).toEqual([false])
+  sceneCamera.cycle()
+  expect(render(1, 'a')).toEqual([true])
+  sceneCamera.cycle() // pending solar, not the outgoing image
+  expect(render(2, 'a', 'b', true)).toEqual([true, false])
+  sceneCamera.cycle()
+  expect(render(3, 'a', 'b')).toEqual([true, true])
+  expect(pass.draw).toHaveBeenLastCalledWith(expect.objectContaining({ uTone: [1, 0] }))
+  expect(render(4, 'b', 'a', true)).toEqual([true, false])
+  sceneCamera.cycle()
+  expect(render(5, 'a')).toEqual([true])
+  expect(sceneCamera.draw('b', 'native/camera', 5, () => cam.tex)).toBe(raw)
+  sceneCamera.cycle()
+  expect(render(6, 'a', null, true)).toEqual([false])
+  sceneCamera.cycle()
+  expect(render(7, 'b')).toEqual([false])
+  expect(gate.last).toBe(5)
   sceneCamera.clear()
 })

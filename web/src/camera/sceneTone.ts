@@ -1,6 +1,9 @@
 import { bindFramebufferInfo } from 'twgl.js'
+import type { Shot } from '../director'
 import type { SceneId } from '../doc'
 import { engineFrame, fullscreenProgram, gl, renderTarget, type Target } from '../gl/engine'
+import { admitOnset } from '../gl/post'
+import type { LightGate } from '../lightGate'
 import { cam, clipStatus, paired } from './camera'
 import { bodyEffect, CAMERA_TONES, treatments, type Treatment } from './tones'
 
@@ -44,6 +47,8 @@ const tones = new Map<SceneId, Treatment>()
 const drawn = new Set<SceneId>()
 const ready: { tex: WebGLTexture; tone: Treatment; result: WebGLTexture }[] = []
 let frame = -1
+let incoming: SceneId | undefined, outgoing: SceneId | undefined
+let requested: Treatment = 'normal'
 
 function image(source: Source, tone: Treatment, time: number) {
   const hit = ready.find(r => r.tex === source.tex && r.tone === tone)
@@ -57,11 +62,35 @@ function image(source: Source, tone: Treatment, time: number) {
 export let tonedPair: WebGLTexture | undefined
 
 export const sceneCamera = {
+  // The director mutates one shot. A repeated cue is a new entry even with the same id.
+  stage({ from, to }: Shot, switched = false) {
+    const id = to ?? from, fading = to ? from : undefined
+    if (outgoing && outgoing !== fading) tones.delete(outgoing)
+    outgoing = fading
+    if (switched || id !== incoming) {
+      if (incoming && incoming !== outgoing) tones.delete(incoming)
+      incoming = id
+      requested = 'normal'
+    }
+  },
+  cycle() {
+    if (!incoming || !sceneCamera.used(incoming)) return false
+    requested = treatments[(treatments.indexOf(requested) + 1) % treatments.length]
+    return true
+  },
+  step(t: number, gate: LightGate, gap: number, flashes: number[]) {
+    if (!incoming || requested === (tones.get(incoming) ?? 'normal') || !sceneCamera.used(incoming) ||
+        !cam.live || !cam.video || t - gate.last < gap || !admitOnset(flashes, t)) return
+    sceneCamera.set(incoming, requested)
+    gate.last = t
+  },
   set(id: SceneId, tone: Treatment) {
     if (tone === 'normal') tones.delete(id)
     else tones.set(id, tone)
   },
   clear() {
+    incoming = outgoing = undefined
+    requested = 'normal'
     tones.clear()
     drawn.clear()
     ready.length = 0

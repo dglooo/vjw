@@ -20,8 +20,9 @@ import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { startAngles, takeNextAngle, takeStep } from './camera/angles'
 import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, tick as camTick } from './camera/camera'
-import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamBackground, cycleCamPosition, cycleCamTreatment, cycleStageFrame, recallLook, saveLook, setCamOverlay, toggleCamCutout, toggleStageFrame } from './camera/overlay'
+import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamBackground, cycleCamPosition, cycleCamTreatment, cycleStageFrame, GAP, recallLook, saveLook, setCamOverlay, toggleCamCutout, toggleStageFrame } from './camera/overlay'
 import { fill } from './camera/points'
+import { sceneCamera } from './camera/sceneTone'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
 import { createDirector, createIntro, type Shot } from './director'
@@ -550,7 +551,7 @@ function hotkey(e: KeyboardEvent) {
       if (!e.shiftKey && dropAllowed()) cycleStageFrame()
       break
     case 'MidiCamTreatment':
-      if (!e.shiftKey && dropAllowed()) cycleCamTreatment()
+      if (!e.shiftKey && dropAllowed() && !sceneCamera.cycle()) cycleCamTreatment()
       break
     case 'MidiCamBackground':
       if (!e.shiftKey && dropAllowed()) cycleCamBackground()
@@ -699,6 +700,7 @@ const reactFrame: Step = (t, gate) => {
   if (analyser) settings.patch({ analyser })
 }
 const keys: Step[] = [reactFrame, (t, gate) => camOverlayFrame(t, gate, hideOverlay(), () => admitOnset(flashOnsets, t)),
+  (t, gate) => sceneCamera.step(t, gate, GAP, flashOnsets),
   (t, gate) => takeStep(t, gate, f.sync, () => admitTake(flashOnsets, t))] // this frame's grid: frame() sets f.sync before lightFrame
 let camNow = 0
 const camPoints = () => camTick(camNow, lightGate, checkPicture)
@@ -1052,6 +1054,7 @@ function frame(now: number) {
   program.afterUpdate(currentCue)
   onStage = shot
   if (!shot) {
+    sceneCamera.clear()
     stopLive()
     if (store.getSnapshot().edited) clearSelection()
     playback.clear()
@@ -1064,6 +1067,7 @@ function frame(now: number) {
     return
   }
   const clip = playback.step(shot, currentCue, director.switches(), program.treatment(), previous, program.cues())
+  sceneCamera.stage(shot, director.switches() !== switched)
   if (director.switches() !== switched) {
     switched = director.switches()
     const cue = currentCue?.of // an armed set: the cue this switch begins, faded into or (its scene on stage) not
@@ -1127,7 +1131,10 @@ function frame(now: number) {
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
   // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact); a fade begun on the
   // drop's line already shows its change (director.drop)
-  if (!safeStart && !armedCues && !off && shouldCut(drop.confirmed, store.getSnapshot().hold)) director.drop(kickAt)
+  if (!safeStart && !armedCues && !off && shouldCut(drop.confirmed, store.getSnapshot().hold)) {
+    director.drop(kickAt)
+    sceneCamera.stage(shot)
+  }
   // S5.3: the live heat post pass (postFor at rest = identity: the engine skips it).
   const post = off || photo ? REST : postFor(arrangeOut.heat, dropAt > 0 ? f.time - dropAt : Infinity, f.sync.beat, f.sync.bpm, f.sync.confidence)
   sources(f, src)
