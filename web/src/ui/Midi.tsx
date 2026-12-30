@@ -6,7 +6,7 @@ import { tiles } from '../editor/tiles'
 import { catalog } from '../fx/catalog'
 import { live, panel } from '../gl/live'
 import { library } from '../library'
-import { createMidi, KEYS, midiFileAction, padMode, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
+import { createMidi, isTurn, KEYS, midiFileAction, padMode, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
 import { importSets } from '../setlist'
 import { store } from '../store'
 import { press } from './bar'
@@ -146,6 +146,7 @@ function Feedback({ s }: { s: MidiState }) {
     {s.error && <span role="alert" className="err">{s.error === 'MIDI blocked: allow it in the address bar' ? 'Разрешите доступ к MIDI в адресной строке' : s.error === 'no Web MIDI in this browser' ? 'Браузер не поддерживает Web MIDI' : s.error}</span>}
     {!!s.conflict.length && <span role="alert" className="err">Конфликт. {s.conflict.map(describe).join(' / ')}. Сначала отвяжите прежнее назначение.</span>}
     {t && <span role="status">{targetText(t)} · {current || 'не назначено'}. {t.kind === 'param' ? 'Поверните ручку или сдвиньте фейдер'
+      : isTurn(t) ? 'Поверните ручку на контроллере'
       : t.kind === 'pad' ? 'Нажмите пэд на контроллере' : 'Нажмите пэд или кнопку SMC-PAD (CC 25–29)'}</span>}
   </>
 }
