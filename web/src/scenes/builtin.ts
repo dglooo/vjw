@@ -2731,6 +2731,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: false, tesla: true }, bind: TESLA_BIND }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:atletika-dj-tesla-2', name: 'АТЛЕТИКА ЗВУКА · DJ Тесла 2', star: false,
+    layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: false, tesla: true, volt: true }, bind: { ...TESLA_BIND, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:atletika-plasma-tesla', name: 'АТЛЕТИКА ЗВУКА · Плазма Тесла', star: false,
     layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: true, tesla: true }, bind: TESLA_BIND }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

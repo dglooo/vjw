@@ -11,6 +11,8 @@ import { djCrop, djMantle, djType } from './atletikaMotion'
 import { irisCoreBind, irisDischarge } from './irisCoreMotion'
 import { frameMusic, weakHold } from './musicTail'
 import { headline, printPoster } from './negativeLettering'
+import { stormPrograms, teslaField } from './teslaField'
+import { contour, teslaStorm } from './teslaStorm'
 import fs from './atletikaDj.frag?raw'
 
 const state = [...PASS_LIST, 'unit2.TEXTURE_2D', 'unit3.TEXTURE_2D', 'unit4.TEXTURE_2D',
@@ -78,7 +80,7 @@ void main() {
                channel == 2 ? c : 0., channel == 3 ? c : 0.);
 }`
 
-const rhythm = { drop: 'Дроп', snare: 'Малый барабан', kick: 'Бочка', bass: 'Бас', hats: 'Хэты' }
+const rhythm = { drop: 'Дроп', snare: 'Малый барабан', kick: 'Бочка', bass: 'Бас', hats: 'Хэты', build: 'Нарастание' }
 
 type Rig = typeof import('../three/mantle')
 let rig: Rig | undefined, loading: Promise<void> | undefined
@@ -106,9 +108,11 @@ export const atletikaDj: NativeDef = {
     { name: 'through', label: 'Камера в буквах', type: 'bool', bindable: false, default: true },
     { name: 'mantle', label: 'Мантия на дропе', type: 'bool', bindable: false, default: false },
     { name: 'storm3d', label: 'Гроза 3D · Three.js', type: 'bool', bindable: false, default: false },
+    { name: 'volt', label: 'Живые молнии', type: 'bool', bindable: false, default: false },
   ],
   create(gl, size) {
-    const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS)
+    const draw = fullscreenProgram(fs), arc = program(arcVS, arcFS), lit = fullscreenProgram(fs.replace('\n', '\n#define VOLT\n')) // another program: the old looks keep theirs to the bit
+    stormPrograms()
     const turn = alterTurn(), fit = djCrop(), strikes = djArcs(), drum = irisDischarge(), mantle = djMantle()
     const width = size ? Math.max(128, Math.min(1024, size[0] * 2)) : 2256
     const canvas = new OffscreenCanvas(width, width / 2)
@@ -141,6 +145,8 @@ export const atletikaDj: NativeDef = {
     restore(gl, keep)
     const release = users.use(!size)
     let storm: ReturnType<Rig['mantle']> | undefined
+    let current: ReturnType<typeof teslaField> | undefined
+    let strike: ReturnType<typeof teslaStorm> | undefined
     return {
       draw(f, v, _src, s) {
         if (gl.isContextLost()) return
@@ -157,7 +163,7 @@ export const atletikaDj: NativeDef = {
         voltage += f.dt * +v.speed * (.74 + hit.snap * .64 + .26 * +v.bass)
         const crossing = !!v.tesla && !!v.crossing
         let stormField: WebGLTexture | undefined
-        if (v.storm3d && v.tesla && +v.bolts > 0) {
+        if (v.storm3d && v.tesla && !v.volt && +v.bolts > 0) {
           // Keep the existing Tesla field until Three.js is available.
           if (!rig) void load()
           else {
@@ -165,9 +171,18 @@ export const atletikaDj: NativeDef = {
             stormField = storm.render(w, h, voltage, layout, xf, cam.mask, crossing, hit.snap, +v.hats)
           }
         }
+        const bolts = v.volt && v.tesla
+          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, bpm: f.sync.bpm, kick: +v.kick, snare: +v.snare, hats: +v.hats, build: +v.build, drop: +v.drop, reveal },
+            { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, () => !!f.flashBudget?.admit())
+          : undefined
         const before = glState(gl, state)
         try {
-          if (!stormField) {
+          if (bolts) {
+            stormField = (current ??= teslaField(gl, bolts.trees, !!size)).render(w, h, f.dt, bolts)
+            gl.bindVertexArray(null)
+            gl.bindFramebuffer(gl.FRAMEBUFFER, before.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
+            gl.viewport(...(before.get('VIEWPORT') as [number, number, number, number]))
+          } else if (!stormField) {
             const data = strikes(voltage, w / h, layout, +v.hats, !!xf, !!v.tesla, crossing)
             gl.activeTexture(gl.TEXTURE0)
             field.fit(w, h)
@@ -191,10 +206,10 @@ export const atletikaDj: NativeDef = {
             gl.disable(gl.BLEND)
             gl.bindVertexArray(null)
           }
-          draw({
+          (bolts ? lit : draw)({
             uRes: [w, h], uTime: clock, uReveal: reveal, uBass: v.bass, uHats: v.hats, uFlare: hit.flare,
             uPlasma: v.plasma || sweep === 1, uMantle: sweep, uBrightness: v.brightness, uBolts: v.bolts, uEdge: v.edge,
-            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing, uStorm3d: !!stormField,
+            uTesla: v.tesla, uVoltage: voltage, uCrossing: crossing, uStorm3d: !!stormField, uTouch: bolts?.touch, uCharge: bolts?.charge,
             uThrough: xf && v.tesla && v.through ? layout.through : 0, uMonoThrough: v.mantle,
             uRows: layout.rows, uWidths: layout.widths, uInk: ink, uField: stormField ?? field.attachments[0], uNoise: noise,
             uCamera: xf ? cam.tex : noise, uMask: xf ? cam.mask : noise, uFit: xf ?? [0, 0, 0, 0],
@@ -206,6 +221,7 @@ export const atletikaDj: NativeDef = {
       dispose() {
         release()
         storm?.dispose()
+        current?.dispose()
         gl.deleteVertexArray(vao)
         gl.deleteBuffer(buffer)
         gl.deleteTexture(ink)
