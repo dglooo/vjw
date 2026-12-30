@@ -1,11 +1,13 @@
 // ПЕРЕГРУЗ · coordinates in frame radii, +Y through the diaphragm.
 import {
-  DoubleSide, GLSL3, InstancedBufferGeometry, LatheGeometry, LinearMipmapLinearFilter, Mesh, PerspectiveCamera,
+  DoubleSide, DynamicDrawUsage, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
+  LatheGeometry, LinearMipmapLinearFilter, Mesh, PerspectiveCamera,
   PlaneGeometry, RawShaderMaterial, Scene, SphereGeometry, Vector2,
 } from 'three'
 import { MODEL_SPIKE } from '../../scenes/model'
 import type { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { fit, RENDER_LIST, three } from '../host'
+import { crown } from './crown'
 import { stroke } from './stroke'
 import body from './body.vert?raw'
 import fluid from './fluid.vert?raw'
@@ -35,6 +37,7 @@ export function overdriveStage(gl: WebGL2RenderingContext, tile: boolean) {
     const mesh = new Mesh(geo, material)
     mesh.frustumCulled = false
     scene.add(mesh)
+    return geo
   }
   function turn(kind: number, profile: number[][], count = 1) {
     const points = profile.reverse().map(([r, y]) => new Vector2(r, y))
@@ -58,8 +61,17 @@ export function overdriveStage(gl: WebGL2RenderingContext, tile: boolean) {
   turn(5, [[0,.003], [.017,.003], [.019,.012], [.021,.014], [.027,.013], [.032,.009],
     [.034,.004], [.037,.003], [.04,.003], [.041,.004], [.042,.001]], 12)
   turn(8, curve(32, t => [.734 - .03 * Math.cos(t * Math.PI), -.02 + .067 * Math.sin(t * Math.PI)]))
-  part(new PlaneGeometry(1, 1, tile ? 12 : 32, tile ? 24 : 64), 6, 68)
-  part(new SphereGeometry(1, tile ? 8 : 16, tile ? 6 : 12), 7, 68 * (tile ? 5 : 12))
+  const liquid = crown()
+  const jets = part(new PlaneGeometry(1, 1, tile ? 12 : 28, tile ? 24 : 48), 6, liquid.roots.length / 4)
+  const beads = part(new SphereGeometry(1, tile ? 8 : 20, tile ? 6 : 14), 7, liquid.drops.length / 4)
+  beads.instanceCount = 0
+  const stream = (data: Float32Array) => new InstancedBufferAttribute(data, 4).setUsage(DynamicDrawUsage)
+  jets.setAttribute('base', stream(liquid.roots))
+  jets.setAttribute('flight', stream(liquid.tips))
+  jets.setAttribute('bow', stream(liquid.bows))
+  beads.setAttribute('base', stream(liquid.drops))
+  beads.setAttribute('flight', stream(liquid.velocity))
+  const streams = [jets.attributes.base, jets.attributes.flight, jets.attributes.bow, beads.attributes.base, beads.attributes.flight]
 
   function draw(w: number, h: number) {
     gl.bindVertexArray(null)
@@ -87,6 +99,8 @@ export function overdriveStage(gl: WebGL2RenderingContext, tile: boolean) {
       drive.value = cone
       time.value = [uClock, uFlow, uOpen, uPressure * force]
       beat.value = [plume, mid * force, snare * force, uFlutter * force]
+      beads.instanceCount = liquid.update(time.value, beat.value)
+      for (const stream of streams) stream.needsUpdate = true
       return guard('render', () => draw(w, h), target.width === w && target.height === h ? state : undefined)
     },
     dispose() {
