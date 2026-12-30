@@ -25,13 +25,18 @@ void main() {
     vHit = vWay = 0.;
     gl_Position = vec4(9.,9.,0.,1.);
     vec3 q = unspin(uTurn[i],o-b.xyz)+uHeart[i].xyz, l = unspin(uTurn[i],d);
-    if (!crosses(i,q,l,t,f)) return;
+    if (!crosses(i,q,l,t,f) || shut(i,f.x,q+l*t.x)) return;
     q += l*t.x;
     l = refract(l,relief(i,q,flank(i,f.x,q),true),1./DENSE);
     float way = 0.;
     vWay = float(f.x);
     for (int e = 0; e < 4; e++) {
+        most = 99;
         if (!crosses(i,q,l,t,f)) return;
+        if (shut(i,f.y,q+l*t.y)) { // a closed crack does not stop the light
+            most = int(mod(uWork[i].w,32.));
+            if (!crosses(i,q,l,t,f)) return;
+        }
         q += l*t.y;
         way += t.y;
         vWay = vWay*3.+float(f.y)+1.;

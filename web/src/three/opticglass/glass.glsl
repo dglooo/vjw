@@ -25,6 +25,7 @@ void bound(float a, float b, float c, int id, inout vec2 t, inout ivec2 face) {
     if ((-b+h)/a < t.y) { t.y = (-b+h)/a; face.y = id; }
 }
 /** Where a line goes into a piece and out of it, in the frame of the body; faces: planes 0…, 20 the round one, 21 and 22 the bent ones. */
+int most = 99; // how many planes of a piece count
 bool crosses(int i, vec3 o, vec3 d, out vec2 t, out ivec2 face) {
     vec4 f = uForm[i];
     t = vec2(-1e4,1e4);
@@ -37,7 +38,7 @@ bool crosses(int i, vec3 o, vec3 d, out vec2 t, out ivec2 face) {
         bound(1.,dot(a,d),dot(a,a)-f.z*f.z,21,t,face);
         bound(1.,dot(b,d),dot(b,b)-f.z*f.z,22,t,face);
     }
-    int n = int(uHeart[i].w);
+    int n = min(most,int(uHeart[i].w));
     for (int j = 0; j < n && t.x < t.y; j++) {
         vec4 c = uCut[i*CUTS+j];
         float k = dot(c.xyz,d), q = c.w-dot(c.xyz,o);
