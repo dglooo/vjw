@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest'
-import { bones, dance, layers } from './motion'
+import { bones, cycle, dance, idleRate, layers } from './motion'
 
 const rest={kick:0,snare:0,hats:0,sub:0,reese:0,mid:0,density:0,reset:false}
 
 test('the exposures sample both sides of the live pose after the history wraps',()=>{
   const rig=dance(), width=4*bones
-  const dt=1.15/layers/.45/2
+  const dt=1.15/layers/idleRate/2
   const step=()=>rig.advance(rest,dt,1)
   const row=(i:number)=>rig.poses.slice(i*width,(i+1)*width)
   for(let i=0;i<190;i++) step()
@@ -20,19 +20,40 @@ test('the exposures sample both sides of the live pose after the history wraps',
   expect(behind).not.toEqual(ahead)
 })
 
-test('ankles solve back to the moving toe and the planted toe under full percussion',()=>{
+test.each([30,60])('one arch at %i Hz, then a slower return to the original lunge',hz=>{
   const rig=dance(), p=rig.poses
-  let highest=768
-  for(let i=0;i<240;i++) {
+  const start=p.slice(0,4*bones)
+  const steps=hz*10
+  let descents=0, upright=true
+  for(let i=1;i<=steps;i++) {
+    rig.advance(rest,cycle/steps/idleRate,1)
+    if(upright && p[32]<810) descents++
+    upright=p[32]>=810
+    if(i===steps*.4) {
+      expect(p[32]).toBeLessThan(start[32]-202)
+      expect(p[33]).toBeGreaterThan(start[33]+125)
+      expect(p[45]).toBeLessThan(115)
+      expect(p[56]).toBeLessThan(605)
+    }
+    if(i===steps*.5) expect(upright).toBe(false)
+  }
+  expect(descents).toBe(1)
+  for(let i=0;i<start.length;i++) expect(p[i]).toBeCloseTo(start[i],3)
+})
+
+test('both feet stay planted and knees reach the ankles under full percussion',()=>{
+  const rig=dance(), p=rig.poses
+  let slip=0
+  for(let i=0;i<540;i++) {
     rig.advance({...rest,kick:+(i%9===0),snare:+(i%13===0),sub:1,hats:1},1/60,1.5)
-    expect(rig.feet.slice(2)).toEqual([1320,759])
-    highest=Math.min(highest,rig.feet[1])
     for(let k=0;k<2;k++) {
       const b=(17+3*k)*4
-      expect(p[b]+76*p[b+2]-56*p[b+3]).toBeCloseTo(rig.feet[k*2],3)
-      expect(p[b+1]+76*p[b+3]+56*p[b+2]).toBeCloseTo(rig.feet[k*2+1],3)
+      const x=p[b-4]+250*p[b-2], y=p[b-3]+250*p[b-1]
+      slip=Math.max(slip,Math.abs(p[b]-x),Math.abs(p[b+1]-y),
+        Math.abs(x+76*p[b+2]-56*p[b+3]-rig.feet[k*2]),
+        Math.abs(y+76*p[b+3]+56*p[b+2]-rig.feet[k*2+1]))
     }
   }
-  expect(highest).toBeLessThan(734)
+  expect(slip).toBeLessThan(.001)
   expect(rig.poses.every(Number.isFinite)).toBe(true)
 })

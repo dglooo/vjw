@@ -17,7 +17,7 @@ void main() {
   float w=(.015+.108*peak)*(.24+5.6*pow(rim,3.9));
   float broken=texture(uNoise,p/vec2(4200.,1900.)+vStep).r;
   w*=(.59+.8*grain.g)*(.16+1.48*broken)*(1.-.73*age);
-  if(vKind>=2.) w*=.79;
+  if(vKind>=2.&&vKind<5.) w*=.65;
   w*=1.-smoothstep(369.,649.,p.y);
   tint=vStep<0.?red:blue;
   frag=vec4(w*(tint+.27*w),0.);
@@ -26,9 +26,7 @@ void main() {
   float d=texture(uNoise,uv/vec2(790.,3650.)).r;
   float g=.44*grain.b+.56*d;
   float cloth=smoothstep(.65,.89,g);
-  float sheen=vKind==1.?cloth*.12*(rim+.014):0.;
-  float light=pow(rim,3.)*(.17+.44*g)+sheen;
-  if(vKind>=2.) light*=.23;
+  float light=vKind==1.?cloth*.18*(rim+.03)+.034*pow(rim,4.):0.;
   frag=vec4(tint*light+vec3(.004,.003,.006),1.);
 #endif
 }

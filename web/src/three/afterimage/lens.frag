@@ -32,7 +32,8 @@ void main() {
     float l=clamp(image.a-a,0.,1.);
     float r=clamp(image.a-b,0.,1.);
     vec3 tint=mix(vec3(1.,.046,.089),vec3(.15,.46,1.),smoothstep(713.,960.,p.x));
-    col+=tint*(.55*(l+r)+.37*max(0.,image.a-c));
+    float ragged=.69+.31*water(p/vec2(3.,8.));
+    col+=tint*ragged*(.55*(l+r)+.39*max(0.,image.a-c));
   }
   float grain=random(gl_FragCoord.xy);
   if(p.y>669.) {
