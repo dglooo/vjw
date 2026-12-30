@@ -133,6 +133,7 @@ import { arcflash } from '../scenes/arcflash'
 import { quicksilver } from '../scenes/quicksilver'
 import { hair } from '../scenes/hair'
 import { cinder } from '../scenes/cinder'
+import { wrongshade } from '../scenes/wrongshade'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
@@ -265,6 +266,7 @@ catalog.set(arcflash.id, arcflash)
 catalog.set(quicksilver.id, quicksilver)
 catalog.set(hair.id, hair)
 catalog.set(cinder.id, cinder)
+catalog.set(wrongshade.id, wrongshade)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
