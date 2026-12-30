@@ -129,6 +129,7 @@ import { doubleline } from '../scenes/doubleline'
 import { underskin } from '../scenes/underskin'
 import { ash } from '../scenes/ash'
 import { rind } from '../scenes/rind'
+import { arcflash } from '../scenes/arcflash'
 import { hair } from '../scenes/hair'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
@@ -258,6 +259,7 @@ catalog.set(doubleline.id, doubleline)
 catalog.set(underskin.id, underskin)
 catalog.set(ash.id, ash)
 catalog.set(rind.id, rind)
+catalog.set(arcflash.id, arcflash)
 catalog.set(hair.id, hair)
 catalog.set(technoCube.id, technoCube)
 
