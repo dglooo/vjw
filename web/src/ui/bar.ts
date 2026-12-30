@@ -42,6 +42,29 @@ export function audioSummary(s: Pick<AudioSettings, 'analyser' | 'auto' | 'pick'
 export const inputLabel = ({ source, devices }: Pick<UiSnapshot, 'source' | 'devices'>) =>
   !source ? 'Выбрать аудиовход' : source.kind === 'file' ? source.name : (devices.find((d) => d.id === source.id)?.label ?? 'Аудиовход')
 
+/** The top picker adds sources. Only a row's own select may replace one. Shared crops keep their own take buttons. */
+export function cameraChoice({ angles, camAir, camPending, camMain }: Pick<UiSnapshot, 'angles' | 'camAir' | 'camPending' | 'camMain'>, id: string | null) {
+  const rows = angles.flatMap(({ source }, i) => {
+    const match = id === null ? source?.kind === 'file' : source?.kind === 'device' && source.id === id
+    return match ? [i] : []
+  })
+  const enabled = rows.filter(i => angles[i].enabled)
+  let row = enabled.find(i => i === camAir) ?? enabled.find(i => i === camPending)
+    ?? enabled.find(i => i === camMain) ?? enabled[0] ?? rows.find(i => i === camMain) ?? rows[0]
+    ?? angles.findIndex(a => !a.source)
+  if (row < 0) row = angles.length
+  if (row >= 4) return { row, label: 'Нет мест' }
+  if (id === null) return { row, label: 'Видеофайл…', action: 'file' }
+  if (!rows.length) return { row, label: 'Подключить', action: 'open' }
+  const { state } = angles[row]
+  if (state === 'opening') return { row, label: 'Открывается…' }
+  if (state === 'stalled') return { row, label: 'Нет кадров' }
+  if (state !== 'warm') return { row, label: state === 'failed' ? 'Повторить' : 'Включить', action: 'open' }
+  if (row === camAir) return { row, label: 'В эфире' }
+  if (row === camPending) return { row, label: 'Ждёт…' }
+  return { row, label: 'Готов · В эфир', action: 'take' }
+}
+
 /** The ⟳ chip's text (Autopilot.tsx): the playlist's shot length, `128` (bars) or `90 с`; `Удерж.` while the
  *  autopilot is held (Space, or the open E panel or editor). */
 export const autoChip = (a: Autopilot, hold: boolean) => (hold || a.mode === 'off' ? 'Удерж.' : a.mode === 'bars' ? `${a.bars}` : `${a.seconds} с`)
