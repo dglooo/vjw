@@ -18,9 +18,9 @@ import { createStyle, styleIn, type StyleOut } from './audio/style'
 import { type Hit } from './audio/drums'
 import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
-import { startAngles, takeStep } from './camera/angles'
+import { startAngles, takeNextAngle, takeStep } from './camera/angles'
 import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, tick as camTick } from './camera/camera'
-import { camOverlayFrame, camOverlayStatus, checkPicture, setCamOverlay } from './camera/overlay'
+import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamPosition, cycleCamShape, cycleCamTreatment, setCamOverlay } from './camera/overlay'
 import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
@@ -451,7 +451,23 @@ function hotkey(e: KeyboardEvent) {
       if (!e.shiftKey && dropAllowed()) masks.toggleVisibility()
       break
     case 'KeyN':
-      if (!e.shiftKey && dropAllowed()) masks.next()
+    case 'MidiMaskNext':
+      if (!e.shiftKey && dropAllowed()) masks.next(1)
+      break
+    case 'MidiMaskPrev':
+      if (!e.shiftKey && dropAllowed()) masks.next(-1)
+      break
+    case 'MidiCamNext':
+      if (!e.shiftKey && dropAllowed()) takeNextAngle()
+      break
+    case 'MidiCamPosition':
+      if (!e.shiftKey && dropAllowed()) cycleCamPosition()
+      break
+    case 'MidiCamShape':
+      if (!e.shiftKey && dropAllowed()) cycleCamShape()
+      break
+    case 'MidiCamTreatment':
+      if (!e.shiftKey && dropAllowed()) cycleCamTreatment()
       break
     case 'KeyX': // every native/text layer on / off (scenes/text.ts)
       showText(!store.getSnapshot().text)
