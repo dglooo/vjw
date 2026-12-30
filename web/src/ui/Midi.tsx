@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import smcSetText from '../../../docs/SMC-PAD-64.json?raw'
-import { director, program, safeStart, studioPadKey } from '../app'
+import { director, maskTransition, midiPadMode, program, safeStart, studioPadKey } from '../app'
 import { player } from '../audio/input'
 import { tiles } from '../editor/tiles'
 import { catalog } from '../fx/catalog'
 import { live, panel } from '../gl/live'
+import { strobe } from '../gl/post'
 import { library } from '../library'
-import { createMidi, isTurn, KEYS, midiFileAction, padMode, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
+import { createMidi, isTurn, KEYS, midiFileAction, paramId, type Control, type Target, type Mapping, type MidiState, type PadTarget } from '../midi'
 import { importSets } from '../setlist'
 import { store } from '../store'
 import { press } from './bar'
@@ -25,14 +26,8 @@ function stage() {
 const midi = createMidi(
   { load: library.midi, save: library.setMidi, ready: library.ready },
   {
-    padMode() {
-      const focus = document.activeElement
-      const s = store.getSnapshot()
-      const blocked = safeStart || s.needsStart || document.hidden || focus?.matches('input,textarea,select') ||
-        (focus instanceof HTMLElement && focus.isContentEditable) ||
-        !!document.querySelector(':modal, [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
-      return padMode(s, tiles.inStudio(), !!document.querySelector('.st-pads'), blocked)
-    },
+    padMode: midiPadMode,
+    stopStrobe: strobe.stop,
     take: program.takePosition,
     scene: () => store.getSnapshot().edited,
     layers: stage,
@@ -245,6 +240,8 @@ export function Banks({ compact = false }: { compact?: boolean }) {
 
 export function Pads() {
   const s = useSyncExternalStore(midi.onChange, midi.get)
+  const flashing = useSyncExternalStore(store.subscribe, () => strobe.active)
+  const transition = useSyncExternalStore(store.subscribe, maskTransition)
   useLayoutEffect(() => () => midi.setLearn(false), [])
   const running = program.running()
   const current = director.cue()
@@ -257,6 +254,8 @@ export function Pads() {
       <Setup s={s} ready={ready} />
     </div>
     <div className="st-pad-info">
+      {flashing && <button className="st-stop" onClick={strobe.stop}>Выключить стробоскоп</button>}
+      <div role="status">Смена маски · {transition}</div>
       <Feedback s={s} />
       {!s.armed && !s.error && !s.conflict.length && <span>{s.learn ? 'Выберите пэд или банк. Запуск отключён до выхода из настройки.'
         : ready && s.smc ? profileText(s)

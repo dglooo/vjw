@@ -33,9 +33,10 @@ import { catalog, transitions } from './fx/catalog'
 import { caps, renderer } from './gl/caps'
 import { gl, gpuMs, render, scenes, setAudio, setDonorSpectrum, setOutput, setTransition, stage } from './gl/engine'
 import { builds, cuePresetGuard, evict, flashOnsets, gpu, live, manualDrop, panel, prepare, warm } from './gl/live'
-import { admitTake, postFor } from './gl/post'
+import { admitOnset, admitTake, postFor, strobe } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
+import { padMode } from './midi'
 import { createProgram } from './program'
 import { postEpoch, programFrame } from './programFrame'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
@@ -101,6 +102,7 @@ export function resumeAi() {
 let onStage: Shot | null = null // the director's shot as the last frame left it
 stage.addEventListener('webglcontextlost', () => {
   gpu.end()
+  strobe.stop()
   manualDrop.cancel()
   playback.clear()
   paused = true
@@ -167,6 +169,7 @@ export function programStatus() {
 
 let presetDue: Pick<Cue, 'scene' | 'preset'> | null = null // the cue a fade just began (or cutTo's pick), whose preset goes on once its scene is the edited one
 function clearSelection() {
+  strobe.stop()
   const s = store.getSnapshot()
   if (s.shader) setShader(false)
   if (s.panel) setPanel(false)
@@ -357,6 +360,7 @@ addEventListener('keydown', (e) => {
 // picker or text field keeps its own keys.
 let vHeld = false
 document.addEventListener('visibilitychange', manualDrop.discard)
+document.addEventListener('visibilitychange', strobe.stop)
 const studioPads = () => !!document.querySelector('.st-pads')
 function dropAllowed() {
   const { editor, shader, rehearsal } = store.getSnapshot()
@@ -364,8 +368,31 @@ function dropAllowed() {
   return !document.hidden && !editor && !shader && !rehearsal && !waitingForPick && (!tiles.inStudio() || studioPads()) &&
     !(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable))
 }
+export function midiPadMode() {
+  const s = store.getSnapshot()
+  const blocked = safeStart || s.needsStart || !dropAllowed() ||
+    !!document.querySelector(':modal, [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
+  return padMode(s, tiles.inStudio(), studioPads(), blocked)
+}
+function strobeAllowed() {
+  return onStage && !gpu.ended() && document.hasFocus() && midiPadMode() && !cueDisabled() &&
+    quietFor < PAUSE && programAnalysis !== 'off' && playback.active?.fragment.portrait !== 'photo'
+}
+
+let lastFade = .6
+export function setMaskTransition(seconds: number | 'reset' = lastFade) {
+  if (seconds === 'reset') {
+    lastFade = .6
+    seconds = 0
+  }
+  if (seconds) lastFade = seconds
+  masks.seconds = seconds
+}
+export const maskTransition = () => masks.seconds ? `Через чёрный · ${masks.seconds.toLocaleString('ru')} с` : 'Сразу'
+
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
-addEventListener('blur', () => { vHeld = false; manualDrop.discard() })
+addEventListener('blur', () => { vHeld = false; manualDrop.discard(); strobe.stop() })
+addEventListener('focusin', () => { if (strobe.active && !midiPadMode()) strobe.stop() })
 // Only the guarded live MIDI mappings can reach the show from Studio. Its keyboard stays local.
 export function studioPadKey(code: string) {
   if (tiles.inStudio() && studioPads()) hotkey(new KeyboardEvent('keydown', { code }))
@@ -456,6 +483,12 @@ function hotkey(e: KeyboardEvent) {
       break
     case 'MidiMaskPrev':
       if (!e.shiftKey && dropAllowed()) masks.next(-1)
+      break
+    case 'MidiMaskTransition':
+      if (!e.shiftKey && midiPadMode()) setMaskTransition(masks.seconds ? 0 : undefined)
+      break
+    case 'MidiStrobe':
+      if (!e.shiftKey && (strobe.active || strobeAllowed())) strobe.toggle()
       break
     case 'MidiCamNext':
       if (!e.shiftKey && dropAllowed()) takeNextAngle()
@@ -656,6 +689,7 @@ const dropOutput = createDropOutput()
 let trial: ReturnType<typeof createLiveRoute> | undefined
 let arrangeOut: ArrangeOut = { build: 0, drop: 0, heat: 0, energy: 0, sparse: false, fired: null, confirmed: null }
 let dropAt = -Infinity
+let refusedPost = -Infinity
 // dsp_phrase_grid_2026-12-13: the last fire's kick on f.time's clock, bar 1 of its square (R1 sets the downbeat there,
 // R2 counts the drop cut's shot from it), and the intro hold's start (Rec 4: the first loud frame of a start)
 let kickAt: number | undefined
@@ -708,12 +742,16 @@ function trackAnalysis() {
   const next = program.audio(settings.get()).analyser
   if (next !== programAnalysis) {
     resetDrums()
-    if (next === 'off') trial?.reset()
+    if (next === 'off') {
+      strobe.stop()
+      trial?.reset()
+    }
   }
   programAnalysis = next
 }
 settings.onChange(trackAnalysis)
 ctx.addEventListener('statechange', () => {
+  strobe.stop()
   resetDrums()
   if (trial?.mode === 'fx') trial.reset()
 })
@@ -722,6 +760,7 @@ ctx.addEventListener('statechange', () => {
 for (const event of ['pause', 'play', 'seeking', 'seeked']) {
   player.addEventListener(event, () => {
     if (source?.kind !== 'file') return
+    if (event === 'pause' || event === 'seeking') strobe.stop()
     if (event === 'seeking' || event === 'seeked') manualDrop.cancel()
     resetDrums()
   })
@@ -735,6 +774,7 @@ store.subscribe(() => {
   if (detector !== trial?.mode) trial = detector ? createLiveRoute(detector) : undefined
   if (next === source) return
   source = next
+  strobe.stop()
   manualDrop.cancel()
   resetDrums()
   generation++
@@ -812,6 +852,7 @@ function drain<T extends { t: number }>(q: T[]): T[] {
 }
 
 function frame(now: number) {
+  if (strobe.active && !strobeAllowed()) strobe.stop()
   if (gpu.ended()) return
   requestAnimationFrame(frame)
   if (waitingForPick) return
@@ -957,6 +998,7 @@ function frame(now: number) {
   program.afterUpdate(currentCue)
   onStage = shot
   if (!shot) {
+    strobe.stop()
     if (store.getSnapshot().edited) clearSelection()
     playback.clear()
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -1073,7 +1115,13 @@ function frame(now: number) {
   if (gazeActive !== snap.gazeActive) store.patch({ gazeActive })
   fs.dropTarget = drop.permit === undefined ? undefined : drop.permit && src.drop > 0 ? id : null
   const stageCue = currentCue?.suspended ? undefined : clip?.fragment ?? currentCue?.of
+  const changingMask = stageMask.pending
   stageMask.step(wallDt, fs.sync.bpm, fs.dropTarget === null ? 0 : src.drop, f.time, flashOnsets, stageCue, strength)
+  // A simultaneous drop pays first. Keep a refused peak's tail dark even if the pad is released.
+  if (strobe.active && post.flash && dropAt === f.time && flashOnsets.at(-1) !== f.time &&
+    !admitOnset(flashOnsets, f.time, undefined, true)) refusedPost = dropAt
+  const pulse = strobe.frame(f.time, f.sync, flashOnsets, paused || off || photo, changingMask || stageMask.pending)
+  if (post !== REST) post.flash = Math.max(dropAt === refusedPost ? 0 : post.flash, pulse)
   if (manualDrop.pending && !dropAllowed()) manualDrop.discard()
   manualDrop.frame(id, f.time, st)
   render(shot, fs, src, styled, post, clip, playback.outgoing) // sets fs.width/height to the internal size

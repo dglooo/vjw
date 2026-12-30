@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { DEBUG, director, hasParkedWorld, meter, recoverWorld, resumeAi, rotationCount, safeStart, startSafeScene, setEditor, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
+import { DEBUG, director, hasParkedWorld, maskTransition, meter, recoverWorld, resumeAi, rotationCount, safeStart, startSafeScene, setEditor, setMaskTransition, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allOff, setAngle, setSource } from '../camera/angles'
@@ -7,6 +7,7 @@ import { allowCameras, setCamPoints, setVideo } from '../camera/camera'
 import { LOOKS, setCamLook, setCamOverlay } from '../camera/overlay'
 import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
+import { strobe } from '../gl/post'
 import { library } from '../library'
 import { badge } from '../quality'
 import { motion } from '../scenes/liveMotion'
@@ -277,6 +278,12 @@ export function Overlay() {
       {studio && <Studio close={closeStudio} />}
       <div hidden={studio} inert={studio}>
       {notice || hint}
+      {strobe.active && (
+        <div className="notice" style={{ top: 'auto', bottom: 64, opacity: 1, pointerEvents: 'auto' }}>
+          <span role="status">Стробоскоп включён</span>
+          <button aria-label="Выключить стробоскоп" onClick={strobe.stop}>Стоп</button>
+        </div>
+      )}
       {frame && <CameraFrame recording={s.recording} close={() => setFrame(false)} />}
       <div ref={measureToolbar} className={shown || frame || !s.edited ? 'bar top' : 'bar top hidden'} onPointerUp={release} onKeyDown={own}>
         <div className="group src" role="group" aria-label="Источники">
@@ -534,7 +541,7 @@ function MaskControls() {
   const selected = pinned ? '' : stageMask.manual
   const fixed = !!motion.active && motion.active === motion.pinned
   const pin = pinned ? 'По сету' : 'Закрепить маску'
-  const title = maskStatus(stageMask.status)
+  const title = maskStatus(stageMask.status) + ' · ' + maskTransition()
   const toggle = () => { masks.toggle(); refresh() }
   const select = (mode: typeof maskModes[number]) => { stageMask.mode = mode; refresh() }
   return <>
@@ -545,7 +552,7 @@ function MaskControls() {
     <Pop id="pop-mask" aria-label="Общая маска" className={held || stageMask.mode !== 'Scene' ? 'tool on' : 'tool'} title={`Общая маска · ${title}`}
       label={<>
         <svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13 5 3l3 8 3-8 4 10M5 13l1-2m5 2-1-2" /></svg>
-        <span className="label">Общая маска</span>
+        <span className="label">Маска · {maskTransition()}</span>
       </>}>
       <h3 role="status">{title}</h3>
       <p>Весь экран, камера и запись</p>
@@ -576,11 +583,11 @@ function MaskControls() {
         {[.5, 1, 2, 4, 8].map(n => <button key={n} aria-pressed={masks.duration === n} onClick={() => { masks.duration = n; refresh() }}>{n === .5 ? '½' : n}×</button>)}
       </div>
       <div className="seg" role="group" aria-label="Смена маски"><span>Смена маски</span>
-        <button aria-pressed={!masks.seconds} onClick={() => { masks.seconds = 0; refresh() }}>Сразу</button>
-        <button aria-pressed={!!masks.seconds} onClick={() => { masks.seconds ||= .6; refresh() }}>Через чёрный</button>
+        <button aria-pressed={!masks.seconds} onClick={() => { setMaskTransition(0); refresh() }}>Сразу</button>
+        <button aria-pressed={!!masks.seconds} onClick={() => { setMaskTransition(); refresh() }}>Через чёрный</button>
       </div>
       {!!masks.seconds && <div className="seg" role="group" aria-label="Время в одну сторону"><span>Время в одну сторону</span>
-        {[.2, .6, 1.2].map(n => <button key={n} aria-pressed={masks.seconds === n} onClick={() => { masks.seconds = n; refresh() }}>{n.toLocaleString('ru')} с</button>)}
+        {[.2, .6, 1.2].map(n => <button key={n} aria-pressed={masks.seconds === n} onClick={() => { setMaskTransition(n); refresh() }}>{n.toLocaleString('ru')} с</button>)}
       </div>}
       <div className="seg" role="group" aria-label="Темп эффектов"><span>Темп эффектов</span>
         {[.25, .5, 1, 2].map(n => <button key={n} id={`fx-rate-${n * 100}`} aria-pressed={motion.rate === n} onClick={() => { motion.rate = n; refresh() }}>{n === .25 ? '¼' : n === .5 ? '½' : n}×</button>)}
@@ -589,7 +596,7 @@ function MaskControls() {
         <span>{motion.active.label} · только в этой сцене</span>
         <button id="pattern-pin" aria-pressed={fixed} onClick={() => { motion.toggle(); refresh() }}>{fixed ? 'Отпустить рисунок' : 'Закрепить рисунок'}</button>
       </div>}
-      <button id="motion-reset" onClick={() => { masks.duration = 1; masks.seconds = 0; motion.rate = 1; refresh() }}>Сбросить темп и переход</button>
+      <button id="motion-reset" onClick={() => { masks.duration = 1; setMaskTransition('reset'); motion.rate = 1; refresh() }}>Сбросить темп и переход</button>
       <p className="hint">N меняет и скрытую маску. M (Ь) закрепляет её. «По сету» вернёт автоматику.</p>
     </Pop>
   </>
