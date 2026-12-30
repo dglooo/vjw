@@ -17,9 +17,9 @@ const make = (eye: P3, at: P3, fov: number, more: Partial<typeof house> = {}): S
 export const SHOTS: Record<Setup, Shot> = {
   // The gate is closed.
   word: make([.3, 1.12, 4.35], [0, 1.13, 0], 33, { push: [-.2, .06, -.45], focus: 3.9, blur: .4, cold: 1.5, fill: 1.7 }),
-  edge: make([-1.25, 2.02, 1.75], [.12, 1.78, .1], 33, { push: [.5, -.06, -.12], focus: 1.75, blur: 1, fill: 1.5, cold: 1.7 }),
+  edge: make([-1.25, 2.02, 1.75], [.12, 1.78, .1], 33, { push: [.5, -.06, -.12], focus: 1.75, blur: 1, fill: 2.2, cold: 1.7 }),
   low: make([1.35, .26, 2.9], [-.1, 1.06, .2], 46, { push: [-.5, .02, -.1], focus: 2.5, blur: .6, roll: .06, cold: 1.5, fill: 1.5 }),
-  row: make([1.75, 1.5, 1.75], [-.35, 1.42, .3], 40, { push: [-.35, .05, -.15], focus: 1.8, blur: .9, cold: 1.6, fill: 1.3 }),
+  row: make([1.75, 1.5, 1.75], [-.35, 1.42, .3], 40, { push: [-.35, .05, -.15], focus: 1.8, blur: .9, cold: 1.9, fill: 2.3 }),
   last: make([0, 1.68, 3.5], [0, 1.84, 0], 27, { push: [0, .06, -.75], focus: 0, blur: .6, swing: .1, a: [[1, .6, 1], 'head'], b: [[6, .4, 1], 'head'] }),
   // The gate is open.
   whole: make([0, 1.05, 4.85], [0, 1.08, 0], 36.5, { push: [0, .03, -.4], blur: .3, cold: 1.6, a: [{ wire: 1, up: .75 }, 'dj'], b: [{ wire: 6, up: .8 }, [6, .3, 1], { air: [1, .82, 1.32] }, [11, .5, .5]] }),
