@@ -22,7 +22,7 @@ export function score(tile = false) {
   const sway = Array.from({ length: HOOKS }, () => [0, 0, 0, 0, 0, 0]) // how far a ring has swung, how fast it goes
   let limit = 1, blast = [[0, 0, 0, 9], [0, 0, 0, 9]] // how far the build had come when it broke; the last two wounds, their age
   let last = NaN, setup: Setup = 'wait', spot: Place = place('wait'), seed = 0, on = false, after = false, gone = 99, strain = 0, matter = 0, strung = false
-  let parted = 0, blows = 0, sim = 0, kick = 0, hat = 0, tick = 0, weight = NaN, struck = 0, since = 9, low = 0, slow = 0, flare = 0, jolt = 0, loose = 9, gear = 1, snapped = 0, twang = [-1, -1, -1, 0], burst = false, spit = 0, gust = 0, wave = 9, came = 0
+  let parted = 0, blows = 0, sim = 0, kick = 0, hat = 0, tick = 0, weight = NaN, struck = 0, since = 9, low = 0, slow = 0, flare = 0, jolt = 0, loose = 9, gear = 1, snapped = 0, twang = [-1, -1, -1, 0], burst = false, spit = 0, gust = 0, wave = 9, came = 0, seen = 0
 
   /** Two rings of a bundle, the way from one to the other, and a direction across it. */
   function strike(k: number, force: number, thrown = 0) {
@@ -201,7 +201,8 @@ export function score(tile = false) {
     const from: P3 = [mix(x[0], y[0], k), mix(x[1], y[1], k), mix(x[2], y[2], k)]
     return {
       cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, setup, spot, seed, fresh, pre, step: d, sim, struck, snapped, orbit: t.orbit,
-      u: tense ? limit : t.u, limit, blast: blast.flat(), rings, turns, tear, hit, push, warm, twang, from,
+      u: tense ? limit : after && setup === 'burst' ? seen * (1 - smooth(gone / 5)) : (seen = t.u), limit, // on release the lens goes back the way it came
+      blast: blast.flat(), rings, turns, tear, hit, push, warm, twang, from,
       spark: tense ? .1 + .5 * near : on ? .75 + .6 * flare : .22, spit, gust, wave: [spot.rope ?? -1, wave, sim], jolt, shutter: .02 * gear, fall: healing ? 5.5 : tense ? 4 : on ? setup === 'burst' ? 6 : 2.4 : 1, air: healing ? 1.5 : on ? .75 : 1.15,
       parted: Math.min(.95, .62 + parted),
     }

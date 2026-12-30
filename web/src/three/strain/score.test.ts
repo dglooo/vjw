@@ -126,9 +126,11 @@ test('on release nothing is cut: the loose threads are tied again and pulled tig
   for (let i = 0; i < 2 * HZ; i++) frame()
   let t = let_go(), was = t
   expect([t.healing, t.setup, t.fresh]).toEqual([true, 'burst', false])
+  expect(t.u).toBeGreaterThan(.2)
   while (t.healing) {
     was = t
     t = frame()
+    expect(Math.abs(t.u - was.u)).toBeLessThan(.02) // the lens never jumps
     if (t.healing) t.spot.bundles.forEach((_, k) => [1, 2].forEach(j => expect(t.tear[4 * k + j]).toBeLessThanOrEqual(was.tear[4 * k + j])))
   }
   expect(Math.max(...torn(was), ...was.spot.bundles.map((_, k) => was.tear[4 * k + 2]))).toBeLessThanOrEqual(0)
