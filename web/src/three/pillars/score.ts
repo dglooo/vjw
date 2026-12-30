@@ -67,7 +67,7 @@ export function score() {
     const goal = sign && tense ? wait > 16 && wait % 8 < 1.5 ? .3 : 1 : 0
     shut += (goal - shut) * (1 - Math.exp(-step / (goal < shut ? .9 : t.hush > .5 ? 2.4 : 4.2)))
     if (on || cut && !tense) shut = 0
-    const view = shoot(setup), running = back && gone < DARK, u = Math.min(1, shot / (setup === 'fall' ? 2 * FALL : 8)), n = weight - first, w = clamp(t.beat / 2 - Math.floor(t.beat / 2 + 1e-6), 0, 1)
+    const view = shoot(setup), running = back && gone < DARK, u = Math.min(1, setup === 'fall' ? (t.beat / 2 - born) / FALL : shot / 8), n = weight - first, w = clamp(t.beat / 2 - Math.floor(t.beat / 2 + 1e-6), 0, 1)
     turned += ((on ? n + smooth(w * 3.2) : 0) - turned) * (cut ? 1 : 1 - Math.exp(-dt * 30))
     const [gx, gz] = [view.at[0] - view.eye[0], view.at[2] - view.eye[2]], far = Math.hypot(gx, gz) || 1
     order.stand = [...view.eye, gx / far, gz / far]

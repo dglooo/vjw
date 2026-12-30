@@ -98,6 +98,14 @@ test('the hold shows a new form on every phrase; the release runs them down from
   expect(spread(back.at(-1)!.h)).toBeGreaterThan(3)
 }, 20_000)
 
+test.each([2.85, 3.2])('the lens falls until the cut, wherever the grid was: D after %s s', at => {
+  const { frame, play } = film()
+  play(at)
+  const fall = [frame({}, 'start'), ...play(3)].filter(t => t.setup === 'fall').map(t => t.view.eye[1])
+  fall.slice(1).forEach((y, i) => expect(y).toBeLessThan(fall[i]))
+  expect(fall.at(-1)).toBeLessThan(-33)
+})
+
 test('a build right after a release still closes the floor, and a pillar never flies off', () => {
   const { frame, play } = film()
   play(3)
