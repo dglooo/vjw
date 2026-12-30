@@ -124,6 +124,15 @@ test('a build that stops for a bar and goes on does not start again', () => {
   expect(dark(next)[0]).toBeLessThan(.01)
 })
 
+test('a breakdown empties the wood before anything announces the drop; an intro without a low end does not', () => {
+  const { play } = film(), silence = { kick: 0, bass: 0 }
+  play(6)
+  const end = play(12, silence).filter(t => t.setup === 'last')
+  expect(end.length).toBeGreaterThan(400)
+  expect(Math.max(...dark(end.at(-1)!))).toBeLessThan(.01)
+  expect(film().play(15, silence).some(t => t.setup === 'last')).toBe(false)
+})
+
 test('no shadow blinks: between two cuts it comes and goes slowly', () => {
   const { frame, play } = film(), takes = [...play(6), ...play(8, { build: 1 }), frame({ build: 1 }, 'start'), ...play(12), frame({}, 'release'), ...play(8)]
   takes.slice(1).forEach((t, i) => { if (!t.cut) dark(t).forEach((d, k) => expect(Math.abs(d - dark(takes[i])[k])).toBeLessThan(.07)) })

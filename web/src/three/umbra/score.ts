@@ -19,7 +19,7 @@ const glided = (x: number) => { const q = clamp(x, 0, GLIDE); return q / 2 - Mat
 export function score() {
   const broken = clock()
   let last = NaN, weight = NaN, setup: Setup = REST[0], shot = 0, cuts = -1, orbit = 0, side = 1, glide = 9, still = false
-  let on = false, near = false, wait = 0, lull = 0, left = 0, gone = 99, takes = 0, force = 0, kicked = 9, first = 0
+  let on = false, near = false, wait = 0, lull = 0, left = 0, gone = 99, hollow = 99, takes = 0, force = 0, kicked = 9, first = 0
   let low = 0, usual = 0, tick = 0, since = 9, blow = 9, power = 0, turn = 0, ring = 0
   // Each group has a time of its own: where it is in its gestures, how fast, and how long a snare has held it.
   const own = [0, 1, 2, 3].map(() => ({ s: 0, v: 0, held: 9, way: 1 }))
@@ -30,8 +30,10 @@ export function score() {
     const released = on && !t.on && !t.reset, struck = t.burst || t.weight !== weight
     weight = t.weight
     on = t.on
-    // A long breakdown has no bass to lose. There a rising build says that the drop is near, and it takes less of it once the wood is emptying.
-    if (struck || on) near = !on && v.build > (near || wait ? .14 : .28)
+    // Beats since the low end last pushed. Two bars without it are a breakdown: the wood empties once. Later on in there a rising build
+    // says that the drop is near, and it takes less of it. A track that has not pushed yet has nothing to lose.
+    hollow = t.reset ? 99 : on || gone < HOME || t.pressure > .4 ? 0 : hollow + step
+    if (struck || on) near = !on && (hollow > 7 && hollow < 20 || v.build > (near || wait || hollow > 7 ? .14 : .28))
     const sign = t.tense || near
     lull = sign ? 0 : lull + step
     gone = released ? 0 : gone + step
