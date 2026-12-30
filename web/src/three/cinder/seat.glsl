@@ -3,7 +3,7 @@ uniform highp sampler2D uRelief, uFlow;
 uniform vec4 uPlace; // metres for one picture (aside, up), and where its corner is
 uniform vec3 uTorn; // the side that is torn away (-1, 1), how much, how far it reaches over
 uniform vec4 uStand; // where the body stands (aside, deep) and how large
-uniform float uUnit, uDeep, uFoot; // one metre in heights of the picture, how deep the relief is, and whether the body ends in smoke below
+uniform float uUnit, uDeep; // one metre in heights of the picture, and how deep the relief is
 uniform vec3 uLamp; // towards the light
 uniform vec2 uHeart;
 uniform vec4 uHead; // the crown of the person
@@ -25,10 +25,10 @@ float torn(vec3 p) {
     p = own(p);
     float ragged = noiseAt(vec2(p.x*2.1+7.,p.y*5.3-.13*uAge)).r-.5;
     float side = uTorn.y*smoothstep(-.04,.36,uTorn.x*p.x-uTorn.z+.3*ragged+.08*(p.y-uPlace.w-.5*uPlace.y));
-    // Nobody may look cut out: where the camera's picture ends, nothing at all can stay. The lower end counts only when the lens sees it.
+    // Nobody may look cut out: where the camera's picture ends, nothing at all can stay. Its lower end is never in our picture.
     vec2 uv = (p.xy-uPlace.zw)/uPlace.xy, wide = abs(uPlace.xy);
     float cut = min(min(uv.x,1.-uv.x)*wide.x,4.*uv.y*wide.y);
-    return max(side,1.6*max(smoothstep(.1,.01,cut+.12*ragged),uFoot*smoothstep(.36,.05,(1.-uv.y)*wide.y*exp2(2.4*ragged)-.2*uTorn.x*p.x)));
+    return max(side,1.6*smoothstep(.1,.01,cut+.12*ragged));
 }
 // What lies deeper than its neighbours is in the shade: a neck, the chest behind an arm.
 float nook(vec2 uv, float z) {
@@ -43,7 +43,7 @@ float calm(vec3 p) { return smoothstep(.32,.18,length((p.xy-uHead.xy)*vec2(.65,1
 float fire(vec3 p) {
     p = own(p);
     vec4 a = noiseAt(p.xy*3.1+vec2(3.,.02*uAge)), b = noiseAt(p.xy*9.7+a.rg*1.7+vec2(.03,-.05)*uAge);
-    return uHeat*smoothstep(.54,.75,.52*a.r+.48*b.g);
+    return uHeat*smoothstep(.54-.08*clamp(uHeat-1.,0.,1.5),.75,.52*a.r+.48*b.g);
 }
 mat3 spin(vec3 u, float a) {
     float c = cos(a), s = sin(a), d = 1.-c;

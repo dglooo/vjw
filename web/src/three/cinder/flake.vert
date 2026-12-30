@@ -30,7 +30,7 @@ void main() {
     float lift = mix(.4,1.,thick)*(uLift+.05+.09*h.w)+.45*proud*h.z*thick+.55*wild*h.z*h.z+uFlutter*.5*step(h.x,.06)+.16*uTick*step(g.x,.1);
     mat3 rest = mat3(side,up*cos(lift)+n*sin(lift),n*cos(lift)-up*sin(lift));
     // In the air it lies flat along its way, like a leaf in a river, and rolls.
-    vec3 way = unit(b.xyz+vec3(.02,.01,.03)+mix(.5,2.4,step(3.5,d.w))*length(b.xyz)*(g.xyz-.5)), flat_ = unit(vec3(.9*(h.x-.5),1.,.9*(h.z-.5)+.35)), over = unit(cross(way,flat_));
+    vec3 way = unit(b.xyz+vec3(.02,.01,.03)+.5*length(b.xyz)*(g.xyz-.5)), flat_ = unit(vec3(.9*(h.x-.5),1.,.9*(h.z-.5)+.35)), over = unit(cross(way,flat_));
     float t = b.w, turn = (1.1+1.6*g.x*g.x)*sin(t*(1.5+2.6*h.y)+6.28*h.z)+step(.82,g.w)*t*3.;
     mat3 fly = spin(way,turn)*mat3(over,way,cross(over,way));
     float loose = smoothstep(0.,.5,free)*min(1.,t*4.+step(.001,hold))*mix(1.,.3,step(.5,d.w)*step(d.w,1.5)); // a sheet that will come back keeps its face to the light

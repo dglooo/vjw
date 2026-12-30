@@ -1,6 +1,7 @@
 precision highp float;
 uniform vec3 cameraPosition;
 uniform float uAlive, uPale, uClosed;
+uniform vec3 uFocus;
 in vec3 vP, vN;
 in vec2 vCell;
 in vec4 vSeed;
@@ -28,7 +29,8 @@ void main() {
     float light = uGlow*(paper*(.15+.78*sky*sky)+uPale*rim*(.015+.07*sky))*root*mix(1.18*vShade,.2+1.1*vShade*vShade,.75*vHold)*(under ? .4 : 1.);
     // The fire lies under the roots. Its light creeps out along the edges of the sheets above it.
     float crumbs = .08+2.6*smoothstep(.46,.78,.55*fine.r+.45*grit.b), deep = pow(max(0.,1.-1.9*y+.6*(mid.g-.5)),2.2);
-    float alive = step(vSeed.w,uAlive)*smoothstep(.52,.66,noiseAt(q*2.1+vSeed.xy*19.+.1*uCrawl).g)*(1.-uClosed), way = .02+.1*fract(vSeed.x*7.+.03*uCrawl)+.05*(fine.r-.5), line = smoothstep(.028,.0,abs(m-way))*soft;
+    // Close to the lens the glowing rim of a sheet would be a loop of light: there it is out.
+    float alive = smoothstep(.75,.97,vDepth/uFocus.x)*step(vSeed.w,uAlive)*smoothstep(.52,.66,noiseAt(q*2.1+vSeed.xy*19.+.1*uCrawl).g)*(1.-uClosed), way = .02+.1*fract(vSeed.x*7.+.03*uCrawl)+.05*(fine.r-.5), line = smoothstep(.028,.0,abs(m-way))*soft;
     float ember = (1.-uClosed)*vFire*crumbs*(2.*deep+.8*smoothstep(.05,.0,m)*(.2+deep))+uHeat*alive*(1.-.85*vHold)*(1.5*line*crumbs+.03*smoothstep(.07,.0,m-way));
     float T = through(vDepth);
     frag = vec4(light*(1.-.7*alive*line)*T,(ember+.07*light)*T,1./max(vDepth,.03),a);

@@ -30,6 +30,7 @@ import driftFrag from './drift.frag?raw'
 import countVert from './count.vert?raw'
 import flakeVert from './flake.vert?raw'
 import looseVert from './loose.vert?raw'
+import streamVert from './stream.vert?raw'
 import flakeFrag from './flake.frag?raw'
 import coreVert from './core.vert?raw'
 import coreFrag from './core.frag?raw'
@@ -54,8 +55,8 @@ const many = ([position, index]: readonly [readonly number[], readonly number[]]
 
 // Where a blow lands on the person (from the middle: towards the arm, up, to the lens), how far it reaches, and which way it throws, m and m/s.
 const BLOWS = [[.1, .08, .12, .2, 1.6, .3, 2.4], [-.12, -.02, .12, .21, -2.2, .3, 1.9], [.27, .12, .06, .16, 2.6, .5, 1.3], [.22, .02, .1, .19, 2.4, -.3, 1.8], [0, -.15, .12, .22, .5, -.5, 2.6]] as const
-// In the storm the person stands up somewhere else each time: aside, deep, how large.
-const SPOTS = [[0, 0, 1], [.3, -.2, 1.15], [-.35, .1, 1.05], [0, .3, 1.25], [.4, -.4, 1.4]] as const
+// In the storm the person stands up somewhere else each time: aside, and how large.
+const SPOTS = [[0, 1], [.3, 1.15], [-.35, 1.05], [0, 1.25], [-.15, 1.2]] as const
 const IDLE: Person = { live: false, swap: true, fresh: true, unit: .9, heart: .475, wide: 16 / 9, place: [2, -1.1, -.95, 2], box: [.2, .05, .8, 1], carry: [0, 0], torn: 1, up: 1.3, low: .9, high: .5, lost: 0, let: false }
 
 // The lens of ПЕПЕЛ, but the blur of a pixel is read as it is: the mean of a near one (+) and a far one (-) would pass for sharp.
@@ -88,13 +89,13 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
     uNoise: val(noise), uKey: val(new Vector3(0, 0, -1)), uGlow: val(1), uHaze: val(.06), uClear: val(4), uHeat: val(1), uCrawl: val(0), uSheen: val(1), uSeal: val(0), uAge: val(0),
     // The person
     uMask: val(mask), uImage: val(image), uNow: val(seen[0].texture), uWas: val(seen[1].texture), uCoarse: val(zero), uPast: val(flow[1].texture), uRelief: val(relief.texture), uFlow: val(flow[0].texture),
-    uCrowd: val(zero), uCells: val([28, 16]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uLevel: val(4), uFade: val(.9), uHeart: val([.5, .5]), uFolds: val(.5), uUnit: val(1), uDeep: val(1), uFoot: val(0), uPlace: val([1, 1, 0, 0]), uStand: val([0, 0, 1, 0]), uTorn: val([1, 1, 0]),
+    uCrowd: val(zero), uCells: val([28, 16]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uLevel: val(4), uFade: val(.9), uHeart: val([.5, .5]), uFolds: val(.5), uUnit: val(1), uDeep: val(1), uPlace: val([1, 1, 0, 0]), uStand: val([0, 0, 1, 0]), uTorn: val([1, 1, 0]),
     // The flakes
     uA: val(drift[0].textures[0]), uB: val(drift[0].textures[1]), uC: val(drift[0].textures[2]), uD: val(drift[0].textures[3]), uWindow: val([0, 0, 1, 1]), uBlow: val([0, 0, 0, 0]), uShove: val(new Vector3()), uWind: val(new Vector3(2, 0, 0)), uAt: val(new Vector3()),
     uCarry: val([0, 0]), uDt: val(0), uStep: val(0), uFresh: val(1), uGrip: val(17), uHome: val(2.6), uCall: val(0), uStop: val(0), uSwell: val(0), uBurst: val(0), uHang: val(.2), uFling: val(1.3), uGust: val(1), uFirst: val(1400), uBack: val(0), uPart: val(1), uBase: val([0, 0, 0, 1]), uRoot: val(1.3), uHead: val([0, 2, 0, 0]), uLamp: val(new Vector3(0, 1, 0)), uRun: val(new Vector3()),
-    uLift: val(0), uAlive: val(.3), uPale: val(1), uClosed: val(0), uWhole: val(1), uOver: val(0), uBare: val(0), uCoals: val(1), uSpread: val(0), uBank: val(1), uCave: val(.8),
+    uLift: val(0), uAlive: val(.3), uPale: val(1), uClosed: val(0), uWhole: val(1), uOver: val(0), uBare: val(0), uCoals: val(1), uBank: val(1), uCave: val(.8),
     // The wood of ПЕПЕЛ
-    uTrees: val(trees), uBoughs: val(boughs), uHit: val([0, 0, 0, 60]), uCrack: val([0, 0, 1, 1]), uPush: val(new Vector3()), uForce: val(1), uTau: val(0), uTick: val(0), uFlutter: val(0), uBox: val([0, 1, 0, 1]), uNear: val(1), uShutter: val(.012), uFlight: val(new Vector3()), uSmoke: val(1), uWall: val(1),
+    uTrees: val(trees), uBoughs: val(boughs), uHit: val([0, 0, 0, 60]), uCrack: val([0, 0, 1, 1]), uPush: val(new Vector3()), uForce: val(1), uTau: val(0), uTick: val(0), uFlutter: val(0), uBox: val([0, 1, 0, 1]), uNear: val(1), uShutter: val(.012), uFlight: val(new Vector3()), uSmoke: val(1), uWall: val(1), uStream: val(0), uRush: val(0),
     uRes: val([16, 16]), uFocus: val([5, 10, 20]), uUnproject: val(new Matrix4()), uLow: val(1),
   }
   const chunk = (src: string, more = '') => src.replace(/precision highp float;\n/, m => m + air + more)
@@ -104,9 +105,10 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
   const quad = new PlaneGeometry(2, 2), flat = { depthTest: false, depthWrite: false }, cover = { alphaToCoverage: !tile }
   const veil = { transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor, ...flat }
   const all = FLAKES[0] * FLAKES[1], first = 1400, mine = (src: string) => chunk(src, seat)
-  const puffs = crowd(...sheet(1, 1), 80), limbs = crowd(...sheet(1, 1, 0), tile ? 3000 : 12000), loose = crowd(...sheet(4, 6), tile ? 60 : 500), trunk = blade(tile ? 7 : 12, tile ? 10 : 22, TREES)
+  const puffs = crowd(...sheet(1, 1), 80), limbs = crowd(...sheet(1, 1, 0), tile ? 3000 : 12000), loose = crowd(...sheet(4, 6), tile ? 60 : 500), gale = crowd(...sheet(2, 5), tile ? 400 : 3600), trunk = blade(tile ? 7 : 12, tile ? 10 : 22, TREES)
   puffs.take(0, puffs.room)
   loose.take(0, loose.room)
+  gale.take(0, gale.room)
   const p = trunk.getAttribute('position')
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + .5, p.getY(i) + .5, 0)
   const near = { uSize: val(.05) }
@@ -118,6 +120,7 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
     new Mesh(many(sheet(4, 7), first), make(mine(flakeVert), mine(flakeFrag), cover, { uFirst: val(0), uSize: val(1) })),
     new Mesh(many(sheet(2, 4), all - first), make(mine(flakeVert), mine(flakeFrag), cover, { uFirst: val(first), uSize: val(1) })),
     new Mesh(loose.g, make(mine(looseVert), mine(flakeFrag), cover, near)),
+    new Mesh(gale.g, make(mine(streamVert), mine(flakeFrag), cover, { uSize: val(.078) })),
   ]
   const stage = new Scene(), pass = (frag: string, own: object = {}) => {
     const scene = new Scene(), mesh = new Mesh(quad, new RawShaderMaterial({ glslVersion: GLSL3, uniforms: { ...u, ...own }, vertexShader: quadVert, fragmentShader: frag, ...flat }))
@@ -203,8 +206,8 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
     const az = (-flank * s.from + s.sweep * orbit) * PI / 180, up = (s.up + .1 * s.sweep * Math.abs(orbit)) * PI / 180, far = max(.2, s.far - s.push * t.u)
     // Where the camera cuts the person off is never in the picture.
     // On a tall stage a close shot is a portrait: .72 m across is enough.
-    const wide = tall(s.fov, w / h), fov = s.foot ? wide : min(wide, max(s.fov, Math.atan(.36 * h / w / s.far) * 360 / PI)), rise = s.foot ? 0 : max(0, far * Math.tan(fov * PI / 360) / s.size - .85 * (who.up - who.low) - s.mark[1])
-    aim.set(-flank * s.mark[0] * s.size, middle + (s.mark[1] + rise) * s.size, 0)
+    const wide = tall(s.fov, w / h), fov = min(wide, max(s.fov, Math.atan(.36 * h / w / s.far) * 360 / PI)), rise = max(0, far * Math.tan(fov * PI / 360) / s.size - .85 * (who.up - who.low) - s.mark[1])
+    aim.set(-flank * s.mark[0] * min(1, (w / h) ** 2) * s.size, middle + (s.mark[1] + rise) * s.size, 0)
     camera.position.set(aim.x + far * cos(up) * sin(az), max(.12, aim.y + far * sin(up)), aim.z + far * cos(up) * cos(az))
     camera.fov = fov
     camera.aspect = w / h
@@ -262,17 +265,17 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uGlow.value = 1 - .35 * t.shut
       u.uHaze.value = s.haze * +v.fog
       u.uClear.value = s.clear
-      u.uHeat.value = s.heat * (.62 + .55 * t.pressure * force) * (1 - .97 * t.shut * t.shut)
+      u.uHeat.value = s.heat * (t.on ? 1.25 : 1) * (.62 + .55 * t.pressure * force) * (1 - .97 * t.shut * t.shut)
       u.uCrawl.value = crawl
       u.uAge.value = t.age
       // The person
-      const [mx, my, x0, y0] = who.place, [aside, back, grown] = SPOTS[t.on ? t.spot % SPOTS.length : 0], deep = s.foot * back, room = min(1, s.far / 3), stray = s.size * room
-      // In a wide shot it grows only as far as the crown stays in the picture.
-      const fits = s.foot ? 2 * (.88 * s.far * Math.tan(camera.fov * PI / 360) / s.size + s.mark[1]) : 9, large = s.size * min(fits, 1 + (grown - 1) * room)
+      const [mx, my, x0, y0] = who.place, [aside, grown] = SPOTS[t.on ? t.spot % SPOTS.length : 0], room = min(1, s.far / 3), stray = s.size * room * min(1, camera.aspect ** 2) // on a tall stage there is no aside
+      // It grows only as far as the crown stays in the picture.
+      const fits = 2 * (aim.y - middle + .9 * far * Math.tan(camera.fov * PI / 360)), large = max(s.size, min(fits, s.size * (1 + (grown - 1) * room)))
       const lift = root / large // a larger body grows from its middle
       u.uPlace.value = [mx, my, x0, y0 - who.up + lift]
-      u.uStand.value = [flank * aside * stray, deep * stray, large, 0]
-      const is = [flank * aside * stray, lift * large, deep * stray, large], k = is[3] / was[3]
+      u.uStand.value = [flank * aside * stray, 0, large, 0]
+      const is = [flank * aside * stray, lift * large, 0, large], k = is[3] / was[3]
       u.uBase.value = t.cut && !fresh ? [is[0] - k * was[0], is[1] - k * was[1], is[2] - k * was[2], k] : [0, 0, 0, 1]
       was = is
       u.uRoot.value = is[1]
@@ -280,7 +283,6 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uLamp.value.set(-flank * s.lamp[0], s.lamp[1], s.lamp[2]).normalize()
       u.uTorn.value = [flank, t.tear * s.tear * +v.tear, s.over]
       u.uDeep.value = s.deep
-      u.uFoot.value = s.foot
       u.uWindow.value = who.box
       u.uCarry.value = who.carry
       u.uOver.value = who.lost
@@ -312,8 +314,9 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uBare.value = t.bare
       u.uPale.value = s.pale
       u.uSmoke.value = s.smoke * (1 - .8 * t.shut) * (1 + .5 * +t.on)
-      u.uSpread.value = s.spread
-      u.uWall.value = s.wall * (1 - .7 * t.shut)
+      u.uStream.value = (t.on ? 1 : .3) * t.tear * +v.tear
+      u.uRush.value = t.rush
+      u.uWall.value = s.wall * (1 - .7 * t.shut) * (t.on ? .4 : 1) // in the storm the person needs a pale ground
       u.uBank.value = s.bank
       u.uCave.value = s.cave
       u.uCoals.value = s.coals * (1 - .8 * t.shut)

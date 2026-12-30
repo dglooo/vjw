@@ -4,7 +4,7 @@ uniform sampler2D uWood;
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec2 uRes;
 uniform vec3 uFocus;
-uniform float uBank, uLow, uCave, uWall, uSpread;
+uniform float uBank, uLow, uCave, uWall;
 out vec4 frag;
 float mist(vec3 d) {
     float side = max(0.,.5+.5*dot(d,uKey)), up = d.y;
@@ -15,7 +15,7 @@ float mist(vec3 d) {
 }
 // On the torn side the storm is a wall of smoke: long folds, lit from above, that run with the wind.
 vec2 wall(vec3 d) {
-    float a = atan(d.x*uTorn.x,-d.z), side = max(smoothstep(-.17,.2,a+.2*d.y),.5*uSpread);
+    float a = atan(d.x*uTorn.x,-d.z), side = smoothstep(-.17,.2,a+.2*d.y);
     vec2 q = vec2(a*1.1-.1*uAge,d.y*1.7+a*.35)+31.;
     vec4 wide = noiseAt(q), roll = noiseAt(q*vec2(1.7,2.1)+1.6*wide.rg-vec2(.08,0.)*uAge);
     vec2 s = q*vec2(2.6,3.4)+2.2*roll.gb+.8*wide.br-vec2(.16,0.)*uAge;

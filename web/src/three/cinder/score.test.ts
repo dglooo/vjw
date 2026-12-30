@@ -39,25 +39,29 @@ test('every kick strikes one sheet off; the snare stops the ash, the lens travel
   expect(takes[end + 40]).toMatchObject({ returns: false, whole: 1 })
 })
 
-test('the drop scatters the person; they stand up before a weight, lose one half to a snare, close on the next weight, and go', () => {
+test('the drop and every new phrase tear the whole person away, within a beat they stand again; a snare takes only the top', () => {
   const [slow, fast] = [30, 60].map(hz => {
     const { frame, play } = film(hz)
     play(4)
     frame({}, 'start') // it opens on the next frame
-    return play(9)
+    return play(12)
   })
-  for (const takes of [slow, fast]) {
-    expect(takes[0]).toMatchObject({ burst: 1, part: 1, setup: 'burst', cut: true, hand: { active: true } })
-    const blows = takes.filter(t => t.burst).slice(1)
-    expect(blows.length).toBeGreaterThan(5)
-    blows.forEach((t, i) => expect(t.part).toBe(i % 2)) // half, all, half, all
-    // Between a whole burst and the next half one they stand, whole and called home, each time somewhere else.
-    const first = takes.indexOf(blows[0]), second = takes.indexOf(blows[1]), third = takes.indexOf(blows[2])
-    for (const i of [first, third]) expect(takes[i - 1]).toMatchObject({ call: 1, on: true })
-    expect(takes[first - 1].whole).toBeGreaterThan(.95)
-    expect(takes[second - 1].spot).toBe(takes[first].spot)
-    expect(takes[third].spot).toBe(takes[first].spot + 1)
-    expect(new Set(takes.map(t => t.setup)).size).toBeGreaterThanOrEqual(2)
+  for (const [takes, hz] of [[slow, 30], [fast, 60]] as const) {
+    expect(takes[0]).toMatchObject({ burst: 1, part: 1, setup: 'burst', cut: true, spot: 0, hand: { active: true } })
+    const cuts = takes.flatMap((t, i) => t.cut ? [i] : []), snares = takes.filter(t => t.burst && !t.cut)
+    expect(cuts.length).toBeGreaterThan(2)
+    expect(snares.length).toBeGreaterThan(4)
+    for (const t of snares) expect(t.part).toBe(0)
+    cuts.forEach((i, k) => {
+      expect(takes[i]).toMatchObject({ part: 1, spot: k })
+      expect(takes[i].burst).toBeGreaterThan(0)
+      // Nothing may stop them on the way home: a held breath would show a heap.
+      const home = takes.slice(i + 1, i + 1 + hz * 60 / BPM)
+      expect(home.some(t => t.burst || t.stopped)).toBe(false)
+      if (home.length === hz / 2) expect(home.at(-1)).toMatchObject({ call: 1, whole: expect.closeTo(1, 1) })
+    })
+    // The storm never stands still for longer than a breath, and it never runs back.
+    takes.forEach((t, i) => { if (i) expect(t.rush).toBeGreaterThanOrEqual(takes[i - 1].rush) })
   }
   expect(slow.map(t => t.burst && t.part)).toEqual(slow.map((_, i) => Math.max(fast[2 * i].burst && fast[2 * i].part, fast[2 * i + 1]?.burst && fast[2 * i + 1].part)))
 })
