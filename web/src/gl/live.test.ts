@@ -4,6 +4,8 @@
 // The stub catalog holds one generator, t/gate, with a bool input `on`.
 import { expect, test, vi } from 'vitest'
 import { analysis, type Binding } from '../bind'
+import { cam } from '../camera/camera'
+import { sceneCamera } from '../camera/sceneTone'
 import { FACE, HANDS, need, setPoints } from '../camera/users'
 import type { SceneDoc } from '../doc'
 import type { FrameInput } from '../frame'
@@ -28,6 +30,7 @@ import { parseSyn } from '../fx/syn'
 import laserGrid from '../fx/own/laser-grid.fs?raw'
 import { lasers, type LaserState } from '../scenes/lasers'
 import { isobars } from '../scenes/isobars'
+import { camera, outline } from '../scenes/camera'
 
 /** A stub WebGL2 (an enum reads 0, a call does nothing); R.u: the uniforms of each twgl setUniforms since the last reset. */
 const R = vi.hoisted(() => {
@@ -49,13 +52,82 @@ vi.mock('twgl.js', () => ({
   drawBufferInfo: () => {},
 }))
 vi.mock('../audio/input', () => ({ ctx: { currentTime: 0 } }))
-vi.mock('../camera/camera', () => ({ cam: { xf: [1, 0, 0, 1, 0, 0] } }))
+vi.mock('../camera/camera', () => ({ cam: { xf: [1, 0, 0, 1, 0, 0], live: false, video: true, w: 0, h: 0, tex: {}, mask: {}, ref: {} } }))
 vi.mock('../fx/catalog', () => ({
   catalog: new Map([['t/gate', { id: 't/gate', name: 'gate', kind: 'generator', credit: '', glsl: 300, vs: 'v', fs: 'uniform bool on;', passes: [{ persistent: false, float: false }], inputs: [{ name: 'on', type: 'bool', default: false }] }]]),
   transitions: [],
 }))
 
 const b = (source: string): Binding => ({ source, amount: 1, attack: 0, release: 0, min: 0, max: 1 })
+
+test('K2: only drawn stage RGB reads share the treatment, and raw video survives a failed draw', () => {
+  const original = { ...cam }, raw = new WebGLTexture(), mask = new WebGLTexture(), ref = new WebGLTexture()
+  Object.assign(cam, { live: true, video: true, w: 32, h: 24, tex: raw, mask, ref })
+  let fail = false
+  const def: NativeDef = { ...camera, create(gl, size) {
+    const n = camera.create(gl, size)
+    return { ...n, draw(f,v) {
+      n.draw(f,v)
+      if (fail) throw Error('camera draw')
+    } }
+  } }
+  const id = 'u:camera-draw'
+  const doc: SceneDoc = { v: 1, id, name: id, star: false, layers: [camera, outline, camera].map(({ id: ref }) =>
+    ({ gen: { ref }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 })) }
+  catalog.set(def.id, def)
+  catalog.set(outline.id, outline)
+  docs.set(id, doc)
+  const stage = live(id), preview = tile(doc,8,8)
+  const render = (scene = stage) => {
+    R.u.length = 0
+    scene.render({ time: 5, dt: 1/60, onsets: [] } as unknown as FrameInput, {}, { attachments: [{}], width: 8, height: 8 } as unknown as Target)
+    return R.u.filter(u => 'uTone' in u)
+  }
+  const pictures = () => R.u.filter(u => 'uCut' in u).map(u => u.uCam)
+  try {
+    expect(sceneCamera.used(id)).toBe(false)
+    expect(render()).toHaveLength(0)
+    expect(pictures()).toEqual([raw,raw])
+    expect(sceneCamera.used(id)).toBe(true)
+    sceneCamera.set(id, 'mono')
+    expect(render(preview)).toHaveLength(0)
+    expect(pictures().every(t => t === raw)).toBe(true)
+    expect(sceneCamera.used(id)).toBe(true)
+    stage.mute(0,true)
+    stage.mute(2,true)
+    expect(render()).toHaveLength(0)
+    expect(sceneCamera.used(id)).toBe(false) // outline only
+    stage.mute(0,false)
+    stage.mute(2,false)
+    cam.video = false
+    expect(render()).toHaveLength(0)
+    expect(sceneCamera.used(id)).toBe(false)
+    cam.video = true
+    expect(render()).toMatchObject([{ uCam: raw, uMask: mask, uTone: [1,0] }])
+    const [first,second] = pictures()
+    expect(first).toBeDefined()
+    expect(first).not.toBe(raw)
+    expect(first).toBe(second)
+    expect(cam.tex).toBe(raw)
+    expect(cam.mask).toBe(mask)
+    expect(cam.ref).toBe(ref)
+    fail = true
+    expect(render).toThrow('camera draw')
+    expect(cam.tex).toBe(raw)
+    fail = false
+    sceneCamera.set(id, 'normal')
+    expect(render()).toHaveLength(0)
+    expect(pictures()[0]).toBe(raw)
+  } finally {
+    stage.dispose()
+    preview.dispose()
+    docs.delete(id)
+    catalog.delete(def.id)
+    catalog.delete(outline.id)
+    Object.assign(cam, original)
+    sceneCamera.clear()
+  }
+})
 
 test('Ridgeline ignores D and the analyser, admits by stage time and keeps tile onsets local', () => {
   const doc = BUILTIN.find(d => d.id === 'builtin:ridgeline')!

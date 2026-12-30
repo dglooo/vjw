@@ -1,6 +1,7 @@
 // ПОБЕГ · orthographic conifers and two independent sources of shadow.
 import { bindFramebufferInfo, createTexture, setUniforms } from 'twgl.js'
 import { cam, clipStatus, paired } from '../camera/camera'
+import { tonedPair } from '../camera/sceneTone'
 import * as users from '../camera/users'
 import type { Input } from '../fx/types'
 import { fullscreenProgram, program, renderTarget } from '../gl/engine'
@@ -166,7 +167,7 @@ function preset(live: boolean): NativeDef {
             gl.viewport(...(keep.get('VIEWPORT') as [number,number,number,number]))
             finish({ ...common, uLive: live, uPlasma: +v.fill===1,
               uPhase: beat%1, uTree: target.attachments[0], uResidue: trail?.[0].attachments[0] ?? random,
-              uCam: xf ? (status?.maskReady ? paired.tex : cam.tex) : random })
+              uCam: xf ? (status?.maskReady ? tonedPair ?? paired.tex : cam.tex) : random })
             gl.useProgram(needles.program)
             gl.enable(gl.BLEND)
             gl.blendFunc(gl.ONE,gl.ONE)

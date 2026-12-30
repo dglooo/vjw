@@ -69,6 +69,16 @@ function cameraImage(node: StageNode | null) {
   }
 }
 
+/** A mask or silhouette still reserves the picture, but has no colour input to treat. */
+export function cameraRGB(node: StageNode) {
+  if (node.toy) return node.toy.some(p => p.channels.includes('camera'))
+  switch (node.def.id) {
+    case 'native/outline': case 'native/iris-core': return false
+    case 'native/cinder': case 'native/atletika-volt': return Number(node.u.camera) > .5
+    default: return cameraImage(node)
+  }
+}
+
 let claim: (() => void) | undefined
 export function onStageCamera(fn: () => void) {
   claim = fn
