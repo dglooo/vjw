@@ -374,9 +374,12 @@ export function cycleCamShape() {
 }
 
 function setWindow(patch: Partial<StageWindow>, from = live) {
+  const look = store.getSnapshot().camLook
+  // The first aperture must retain the saved cutout even after a body effect is removed.
+  const background = Number(person(look, requested, original) === 'cut')
   live = { position: from.position, treatment: from.treatment,
-    window: { frame: 1, background: 0, rim: true, ...from.window, ...patch } }
-  revise(store.getSnapshot().camLook)
+    window: { frame: 1, background, rim: true, ...from.window, ...patch } }
+  revise(look)
 }
 
 export function setStageFrame(frame: number) {
@@ -401,7 +404,7 @@ export function toggleStageRim() {
 
 // Unlike selecting the frameless aperture, this also clears the corner, treatment and backdrop.
 export function clearStageFrame() {
-  setWindow({ frame: 0 }, original)
+  setWindow({ frame: 0, background: 0 }, original)
 }
 
 export function setCamTreatment(id: Treatment) {

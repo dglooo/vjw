@@ -913,7 +913,7 @@ test('Stage cuts start large, keep a centred unwarped picture, fit each corner a
       o.cycleStageFrame()
       const id = n % 11
       const { effective: f } = o.frameStatus()
-      expect(o.frameStatus()).toMatchObject({ stageFrame: id, camBackground: 0, stageRim: !!id, needsMask: false, on: false })
+      expect(o.frameStatus()).toMatchObject({ stageFrame: id, camBackground: 1, stageRim: !!id, needsMask: true, on: false })
       expect(f).toMatchObject({ zoom: 1, panX: 0 })
       expect(f.height).toBeGreaterThanOrEqual(.75)
       expect(f.width).toBeGreaterThan(.5)
@@ -942,6 +942,30 @@ test('Stage cuts start large, keep a centred unwarped picture, fit each corner a
   o.setCamLook('custom')
   expect(o.frameStatus()).toMatchObject({ requested: saved, effective: saved, stageFrame: null, override: false })
   expect(kv).toEqual(before)
+})
+
+test.each(['cutout', 'card', 'custom'])('CC3: first K1 from %s keeps the room hidden through K2 changes and matte loss', async look => {
+  const saved = JSON.stringify({ ...defaults, background: 'color' })
+  const o = await reload(new Map([['vjw.camLook', look], ['vjw.camOverlay', '1'], ['vjw.camFrame.v1', saved]]))
+  Object.assign(o.cam, { tex: 'raw' })
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 360 })
+  if (look === 'card') o.setStageFrame(0)
+  else o.cycleStageFrame()
+  o.setCamTreatment('negative')
+  expect(o.frameStatus()).toMatchObject({ camBackground: 1, needsMask: true })
+  o.camOverlayFrame(0)
+  o.camOverlayFrame(.25)
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uCam: 'matched', uCut: 1, uTone: [6, 0] })
+  o.sample.maskReady = false
+  o.setStageFrame(0)
+  o.setCamTreatment('normal')
+  o.camOverlayFrame(.3)
+  o.camOverlayFrame(1)
+  expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, ready: false })
+  o.setCamBackground(0)
+  o.cycleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ camBackground: 0, needsMask: false })
 })
 
 test('Stage background, treatment and rim are independent. Clear resets to full video without replacing the saved look', async () => {
