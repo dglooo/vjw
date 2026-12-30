@@ -77,8 +77,8 @@ export function angleState(a: Angle, deviceIds: readonly string[], status: Retur
 /** s, the take on the one light record (lightGate.ts). It waits TAKE_GAP after the last light move. From HOLD_AHEAD before
  *  its line it keeps the others out: they need .5 s. Its flash slots stay held for HOLD_AFTER past the cut (takeStep). */
 export const HOLD_AHEAD = 0.5, TAKE_GAP = 0.4, HOLD_AFTER = 0.1
-/** A take that waits, however long. `beat`, `bar`: the counts on its last frame. `forced`: a failover (M3). */
-export type Pending = { angle: number; beat: number; bar: number; forced: boolean }
+/** `beat`, `bar`: the counts on its last frame. `forced`: a failover (M3). `live`: a next/previous angle pad press. */
+export type Pending = { angle: number; beat: number; bar: number; forced: boolean; live?: boolean }
 /** Its frame. `last`: gate.last as it was before this frame's write (N3). `admit` spends a flash: a yes must cut. */
 export interface TakeIn { t: number; sync: Sync; timing: Timing; air: number; warm(i: number): boolean; last: number; admit(): boolean }
 
@@ -95,7 +95,7 @@ export function stepTake(p: Pending | null, i: TakeIn): { pending: Pending | nul
   if (!p) return out
   const { timing, sync: { bpm, beat, bar } } = i
   const next = { ...p, beat: Math.floor(beat), bar: Math.floor(bar) } // on every frame: the timing can change while it waits
-  const now = p.forced || timing === 'now' || !bpm
+  const now = p.forced || p.live || timing === 'now' || !bpm
   if (now || next[timing] !== p[timing]) { // its line; a grid that jumps, back too, is one
     if (!i.warm(p.angle)) return { ...out, refused: true }
     if (i.t - i.last >= TAKE_GAP && i.admit()) return { ...out, commit: p.angle, hold: true }
@@ -140,12 +140,18 @@ export function takeAngle(i: number) {
 }
 export const takeMain = () => takeAngle(list.main)
 
-export function takeNextAngle() {
+export function takeNextAngle({ live = false, direction = 1 }: { live?: boolean; direction?: 1 | -1 } = {}) {
   const n = list.angles.length
   if (pending?.forced || n < 2) return
+  // Rapid taps count from the last warm request, even before the light gate opens.
+  const from = live && pending?.live && warm(pending.angle) ? pending.angle : onAir
+  const start = from < 0 && direction < 0 ? n : from // off air, previous starts at the last angle
   for (let offset = 1; offset <= n; offset++) {
-    const i = (onAir + offset) % n
-    if (i !== onAir && warm(i)) return takeAngle(i)
+    const i = (start + direction * offset + n) % n
+    if (i === from || !warm(i)) continue
+    takeAngle(i)
+    if (live && pending) pending.live = true
+    return
   }
 }
 
