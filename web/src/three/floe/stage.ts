@@ -45,7 +45,7 @@ export function floeStage(gl: WebGL2RenderingContext, tile: boolean) {
   const val = <T>(value: T) => ({ value })
   const u = {
     uIce: val(grain.texture), uChip: val(chips.texture), uNear: val(near.texture), uFar: val(far.texture), uFlaws: val(flaws.texture), uMirror: val(mirror.texture), uRes: val([16, 16] as readonly number[]),
-    uNearAt: val([0, 0, NEAR, .8]), uFarAt: val([0, 0, FAR, 3]), uWindow: val([0, 0, 1, 1] as readonly number[]), uNow: val(0), uGape: val(1),
+    uNearAt: val([0, 0, NEAR, .8]), uFarAt: val([0, 0, FAR, 3]), uWindow: val([0, 0, 1, 1] as readonly number[]), uNow: val(0),
     uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]), uMirrored: val(0),
     uFire: val(new Float32Array(8)), uEmber: val(.1), uBody: val([0, 0, 0, 1]), uDrift: val(0), uBlow: val(new Float32Array(16)), uSwell: val([0, 0, 0, 0]), uThick: val(1.05), uHat: val(0), uTick: val(0), uFrost: val([0, 0, 0, 0]), uPlace: val([0, 0]), uFoot: val(new Float32Array(24)), uAir: val(0), uSpit: val(new Float32Array(24)), uSpitTo: val(new Float32Array(24)), uHaze: val(air.texture),
     uSharp: val(world.texture), uSoft: val(soft.texture),
@@ -117,7 +117,7 @@ export function floeStage(gl: WebGL2RenderingContext, tile: boolean) {
     g.instanceCount = n
     return g
   }
-  const crystal = new IcosahedronGeometry(1, 0), drops = count(quad, tile ? 500 : 7200), splinters = count(crystal, tile ? 24 : 110), puffs = count(quad, tile ? 18 : 72)
+  const crystal = new IcosahedronGeometry(1, 0), DROPS = tile ? 500 : 7200, SPLINTERS = tile ? 24 : 110, drops = count(quad, DROPS), splinters = count(crystal, SPLINTERS), puffs = count(quad, tile ? 18 : 72)
   world_.add(mesh(splinters, { ...solid, defines: { SPLINTER: 1 }, vertexShader: chunk(bitVert, iceGlsl), fragmentShader: chunk(bitFrag, iceGlsl) }, 3))
   world_.add(mesh(drops, { ...solid, ...over, blendDst: OneFactor, depthWrite: false, vertexShader: chunk(bitVert, iceGlsl), fragmentShader: chunk(bitFrag, iceGlsl) }, 4))
   const vapour = new Scene().add(mesh(puffs, { ...flat, ...over, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor, vertexShader: chunk(mistVert, iceGlsl), fragmentShader: chunk(mistFrag, iceGlsl) }))
@@ -185,11 +185,11 @@ export function floeStage(gl: WebGL2RenderingContext, tile: boolean) {
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>) {
       const s = shoot(t.setup, t.u, t.orbit * +v.orbit), aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360)
       // The lens lies on the ice: every blow throws it up as well.
-      const jump = s.eye[1] > 3 ? 0 : t.ride(s.eye[0], s.eye[2])
+      const jump = s.eye[1] > 3 ? .8 * t.thud : t.ride(s.eye[0], s.eye[2]) + .42 * t.thud
       z.set(s.at[0] - s.eye[0], s.at[1] - s.eye[1] - .7 * jump, s.at[2] - s.eye[2]).normalize()
       x.crossVectors(z, y.set(0, 1, 0)).normalize()
       y.crossVectors(x, z)
-      const c = Math.cos(s.roll), k = Math.sin(s.roll), r = x.clone().multiplyScalar(c).addScaledVector(y, k)
+      const roll = s.roll + .1 * t.thud, c = Math.cos(roll), k = Math.sin(roll), r = x.clone().multiplyScalar(c).addScaledVector(y, k)
       y.multiplyScalar(c).addScaledVector(x, -k)
       u.uLook.value.set(r.x, y.x, z.x, r.y, y.y, z.y, r.z, y.z, z.z)
       u.uTan.value = [tan * aspect, tan]
@@ -210,6 +210,8 @@ export function floeStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uSpit.value.set(t.spit)
       u.uSpitTo.value.set(t.spitTo)
 
+      drops.instanceCount = Math.round(DROPS * +v.splinters)
+      splinters.instanceCount = Math.round(SPLINTERS * +v.splinters)
       for (const [i, f] of forms.entries()) {
         const mine = t.slabs.filter(q => q.form === i).slice(0, EACH), data = f.stream.array as Float32Array
         mine.forEach((q, j) => data.set([...q.pose, q.own, f.thick], j * PLACE))

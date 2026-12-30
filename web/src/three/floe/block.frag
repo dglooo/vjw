@@ -34,9 +34,9 @@ void main() {
         for (int i = 0; i < 5; i++) {
             float k = float(i)/4., z = H*(.02+.98*k), hz = h+dot(up,r)*z;
             vec2 p = vP.xy+r.xy*z, w = texture(uIce,p*.07+own+k).rg-.5;
-            vec4 a = texture(uChip,(p*vec2(1.,.6)+w*1.2)*.07+own*float(i+1)), b = texture(uChip,(p*vec2(1.,.7)+w*.9)*.2-own*float(i+2)), c_ = texture(uIce,p*.33+w*.4-own+z*.17), e = texture(uIce,p*1.3+own+z*.7);
+            vec4 a = texture(uChip,(p*vec2(1.,.6)+w*.35)*.07+own*float(i+1)), b = texture(uChip,(p*vec2(1.,.55)+w*.3)*.2-own*float(i+2)), c_ = texture(uIce,p*.33+w*.4-own+z*.17), e = texture(uIce,p*1.3+own+z*.7);
             float hair = smoothstep(.05,.0,c_.b)*smoothstep(.5,.72,c_.r), sharp = pow(b.r,4.)*smoothstep(.4,.7,b.g), plane = pow(a.r,3.)*smoothstep(.3,.6,a.g)*(.35+2.4*sharp+1.1*c_.g*c_.g)+1.1*sharp;
-            float milk = plane*(.05+1.9*e.g*e.g+.6*e.a*e.a)*(.25+1.6*c_.g)*(1.-.9*smoothstep(.1,.03,c_.b))+1.2*hair*e.a+.07*c_.g*e.g;
+            float milk = plane*(.05+1.7*pow(b.b,3.)*smoothstep(.15,.55,b.a)+.9*e.g*e.g+.4*e.a*e.a)*(.25+1.6*c_.g)*(1.-.9*smoothstep(.1,.03,c_.b))+1.2*hair*e.a+.07*c_.g*e.g;
             light += pass*milk*(RED*glow(hz)*1.35+COLD*.06*smoothstep(0.,3.,h))*exp(-.9*k);
             pass *= 1.-.3*min(milk,1.);
         }
@@ -58,7 +58,7 @@ void main() {
         // The far side is as broken as this one: facets of what stands behind.
         vec2 p = vP.xy+r.xy*H;
         float facet = texture(uIce,p*.09+own).b;
-        light += pass*(RED*glow(h+dot(up,r)*H)*(.05+.3*facet*facet)+haze(turn(vTurn,v))*.5*(.3+facet));
+        light += pass*(RED*glow(h+dot(up,r)*H)*(.05+.3*facet*facet)*mix(.35,1.,smoothstep(.35,.9,H))+haze(turn(vTurn,v))*.5*(.3+facet));
         col = light*(1.-F)+haze(turn(vTurn,reflect(v,n)))*F+COLD*.012*smoothstep(.55,.9,fine.a)*c;
         vec4 k = flaw(vP.xy+torn);
         float w = fwidth(k.x)+1e-4;
@@ -80,7 +80,7 @@ void main() {
         if (rough < 1. && vRim > .9) { // a small piece has clean breaks: clear, dark, with a few planes inside
             vec4 c_ = texture(uChip,q*.31+own);
             float F = .02+.98*pow(1.-max(-dot(v,flat_),0.),5.), plane = pow(c_.r,3.)*smoothstep(.3,.7,c_.g)+pow(c_.b,4.)*smoothstep(.4,.8,c_.a);
-            col = mix(haze(turn(vTurn,refract(v,flat_,.763)))*.5+(RED*red*1.1+COLD*.07)*plane*(.2+1.5*fine.g*fine.g+.4*fine.a)+haze(turn(vTurn,reflect(v,flat_)))*F+COLD*.02*fine.a*max(dot(flat_,moon),0.),col,rough);
+            col = mix(haze(turn(vTurn,refract(v,flat_,.763)))*.5+(RED*red*.8+COLD*.12)*plane*(.2+1.5*fine.g*fine.g+.4*fine.a)+haze(turn(vTurn,reflect(v,flat_)))*(.15+F)+COLD*(.09*fine.a*max(dot(flat_,moon),0.)+.35*pow(max(dot(reflect(v,flat_),moon),0.),7.)),col,rough);
         }
     }
     outColor = vec4(burn(col),uMirrored > .5 ? 1. : seen(vWorld).z);

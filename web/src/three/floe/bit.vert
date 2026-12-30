@@ -47,7 +47,7 @@ void main() {
 #else
     vec3 S = seen(p), O = seen(o);
     vCorner = vec3(0.);
-    size *= clamp(S.z/3.,.5,3.2);
+    size *= clamp(S.z/3.,.22,3.2);
     float px = uRes.y*.5/(uTan.y*max(S.z,.03)), coc = min(uFocus.y*abs(S.z-uFocus.x)/max(S.z,.03),9.), w = max(size*px,.5);
     vec2 pa = S.xy/(uTan*S.z)*uRes*.5, pb = O.xy/(uTan*max(O.z,.03))*uRes*.5, d = pa-pb;
     float span = min(length(d),.06*uRes.y), e_ = w+coc+1.2;

@@ -22,7 +22,7 @@ float coins(vec2 q, vec2 g, float px, out float deep) {
         float own = dice(i+float(k)*17.3).x, wide = (.05+.2*r.w*r.w)*(.35+.65*own);
         if (own < .3) continue;
         vec2 o = p-i-.5-(r.yz-.5)*(.96-2.*wide)-.03*(dice(i+float(k)*3.1).yz-.5);
-        o += uHat*.012*sin(uTick*vec2(2.1,3.7)+r.w*40.);
+        o += uHat*.035*sin(uTick*vec2(2.1,3.7)+r.w*40.);
         float d = length(o)/wide, w = .03+1.2*px/(.31*wide);
         float coin = smoothstep(1.+w,1.-w,d)*(.42+.75*smoothstep(.3,.05,abs(d-.86))+.3*smoothstep(.6,.0,length(o/wide-vec2(.25,.4))));
         coin *= exp(-1.7*z);

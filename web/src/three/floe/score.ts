@@ -10,7 +10,8 @@ import { LANDS, pose, rise, RUBBLE, topple } from './slabs'
 const REST: readonly Setup[] = ['low', 'deep', 'shore', 'seam']
 const HOLD: readonly Setup[] = ['hero', 'gap', 'under', 'field', 'rim']
 const FREEZE = 7 // beats from the release until the sheet is whole again
-const NEARER = 13 // beats in which the blows of a build reach the lens
+const NEARER = 15 // beats in which the blows of a build reach the lens
+const KNOCK = 6 // beats of silence between the blows that follow, right under it
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const hash = (x: number) => { const s = Math.sin(x) * 43758.5453; return s - Math.floor(s) }
 
@@ -35,7 +36,7 @@ export function score(tile = false) {
     let n = nets.get(to)
     if (!n) nets.set(to, n = net(2400))
     // Out of sight a sheet full of cracks freezes over.
-    if (!n.count || n.count > 1500) age(n, to, to.charCodeAt(0) - 90)
+    if (!n.count || n.count > (to === 'field' ? 1500 : 900)) age(n, to, to.charCodeAt(0) - 90)
     cracks = n
   }
   function spray(x: number, z: number, tx: number, tz: number, time: number, force: number, high = 0, old = 0) {
@@ -55,7 +56,7 @@ export function score(tile = false) {
     const h = (k: number) => hash(struck * 3.7 + k), near = struck % 2 === 0, a = 6.283 * h(1)
     const end = to ?? (near ? [mix(-.8, .8, h(2)), mix(-1, .5, h(3))] as const : [x + (2.5 + 2 * h(2)) * Math.cos(a), z + 1.8 * Math.sin(a)] as const)
     const far = Math.hypot(end[0] - x, end[1] - z), time = .6 * beat
-    if (cracks.count < 2150) cracks.run([x, z], end, struck * 17 + 3, { born: sim, speed: far / time, force: .62 + .38 * force, forks: 3, gape: .0035, step: .2 })
+    if (cracks.count < 2150) cracks.run([x, z], end, struck * 17 + 3, { born: sim, speed: far / time, force: struck % 3 === 1 ? .62 + .38 * force : .16 + .26 * force, forks: 3, gape: .0035, step: .2 })
     spray(x, z, mix(x, end[0], .6), mix(z, end[1], .6), .6 * time, .62 * force * Math.sqrt(calm))
     steam(mix(x, end[0], .3), mix(z, end[1], .3), .5, .9 * force * calm)
   }
@@ -95,7 +96,8 @@ export function score(tile = false) {
       if (on) for (const [i, s] of spot.slabs.filter(s => s.form < RUBBLE && !s.wait).entries()) if (i < 3) {
         const w = (s.form ? 1.3 : 2.8) * (s.size ?? 1), c = Math.cos(s.yaw), k = -Math.sin(s.yaw), power = burst ? 1.25 : .7
         spray(s.x - w * c, s.z - w * k + .4, s.x + w * c, s.z + w * k + .4, .12, power, 0, burst ? .06 : .25)
-        spray(s.x + (i % 2 ? w : -w) * c, s.z + (i % 2 ? w : -w) * k, s.x + (i % 2 ? 1.5 : -1.5) * w * c, s.z, .1, power * 1.1, .8, burst ? .04 : .2)
+        if (i === 2) spray(spot.slabs[0].x - 2.4, spot.slabs[0].z + .5, spot.slabs[0].x + 1.6, spot.slabs[0].z + .2, .9, .16, 4.5) // water runs off the tall one
+        else spray(s.x + (i % 2 ? w : -w) * c, s.z + (i % 2 ? w : -w) * k, s.x + (i % 2 ? 1.5 : -1.5) * w * c, s.z, .1, power * 1.1, .8, burst ? .04 : .2)
       }
       if (burst) {
         flare = 1 // paid for by the drop input
@@ -120,9 +122,10 @@ export function score(tile = false) {
     weight = t.weight
     since += step
     if (tense) {
-      // Every blow lands closer to the lens and sooner than the last. Then it stops.
-      if (strain < NEARER && strain >= came) {
-        came = strain + mix(2, .5, smooth(strain / 10))
+      // Every blow lands closer to the lens and sooner than the last. Then silence, and one more knock if the music still waits.
+      if (strain >= came) {
+        came = strain + mix(2, .75, smooth(strain / 11))
+        if (came >= NEARER) came = strain + KNOCK
         const k = smooth((strain + 1) / NEARER), z = mix(-12, -1.1, k), x = (struck % 2 ? 1 : -1) * mix(2.6, .35, k)
         strike(x, z, mix(.7, 1.05, k) * v.force, beat, [.1 * x, Math.min(.5, z + mix(4.6, 1.7, k))], 1 - .85 * k)
       }
@@ -152,6 +155,7 @@ export function score(tile = false) {
     swell += ((tense ? .01 : .012 + .045 * low) - swell) * (1 - Math.exp(-dt * 2))
     phase += d * 1.5
 
+    const hit = 4 * blow, thud = blows[hit + 3] * Math.exp(-5.5 * blows[hit + 2]) * Math.sin(Math.min(17 * blows[hit + 2], 6.283)) // the lens lies on the same sheet
     const waves = [swell, phase] as const, ride = (x: number, z: number) => heave(blows, waves, x, z), sink = healing ? gone : after ? 99 : 0
     const slabs = spot.slabs.flatMap((s, i) => {
       if (sink > 4) return []
@@ -184,10 +188,11 @@ export function score(tile = false) {
     fire[3] *= breath
     fire[7] *= breath
     return {
-      cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, time, setup, seed, sim, struck, fell, cracks, blows, spit, spitTo, feet, slabs, ride, fire, swell: waves,
-      quiet: tense && strain >= NEARER, u: tense ? Math.min(1, strain / NEARER) : t.u, orbit: t.orbit, ember: spot.ember, shiver, tick,
+      cut: t.cut, burst: t.burst, on, tense, healing, still: t.still, time, setup, seed, sim, struck, fell, cracks, blows, spit, spitTo, feet, slabs, ride, thud, fire, swell: waves,
+      quiet: tense && came - strain > 1 && strain > 11 && blows[4 * blow + 2] > .7, u: tense ? Math.min(1, strain / NEARER) : t.u, orbit: t.orbit, ember: spot.ember, shiver, tick,
       body: tense ? [2.4 * Math.sin(.55 * strain), fire[1] - 1.4, .5 * Math.cos(.55 * strain), 1.8] : on && setup !== 'under' ? [0, 90, 0, 3] : [fx + pass, fz + .5 * reach * Math.sin(seed * 2.1 + 2 * t.u), .25 * Math.sin(seed), Math.min(3, 1.35 * reach)],
-      frost: [-.6, -9.6, 24 * smooth((gone - 2.6) / 3.8), after && gone > 2.6 ? 1 - smooth((gone - FREEZE + .6) / 1.6) : 0],
+      // It comes fast over the water and crawls when it reaches the lens.
+      frost: [-.6, -9.6, 10.4 * (1 - (1 - Math.min(1, Math.max(0, (gone - 2) / 4.4))) ** 1.8) + 14 * smooth((gone - 5.9) / 1.1), after && gone > 2 ? 1 - smooth((gone - FREEZE + .4) / 1.8) : 0],
     }
   }
 }
