@@ -2647,6 +2647,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/opticglass', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:latemirrors', name: 'ОПОЗДАВШИЕ ЗЕРКАЛА', star: false,
+    layers: [{ gen: { ref: 'native/latemirrors', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:wrongshade', name: 'ЧУЖАЯ ТЕНЬ', star: false,
     layers: [{ gen: { ref: 'native/wrongshade', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
