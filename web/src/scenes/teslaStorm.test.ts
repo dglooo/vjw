@@ -93,13 +93,12 @@ describe('the current of DJ Тесла 2', () => {
     expect(all[179].charge).toBeLessThan(.01)
   })
 
-  test('a build sends leaders for him from both sides, further every time, that never arrive', () => {
-    const all = play(500, () => ({ build: 1 })), reach = (from: number, to: number) => Math.max(...all.slice(from, to).flatMap(f => f.fronts.map((x, i) => f.bolts[i] ? x : 0)))
-    expect(Math.max(...all.map(f => f.bolts[0]))).toBeGreaterThan(.2)
-    expect(Math.max(...all.map(f => f.bolts[1]))).toBeGreaterThan(.2)
-    expect(reach(0, 140)).toBeLessThan(reach(140, 500))
-    expect(reach(0, 500)).toBeLessThan(.9)
-    expect(all.every(f => f.light === 0 && f.bolts.slice(2).every(x => x === 0))).toBe(true)
+  test('a build sends thin strikes into the letters on both sides of him, sooner every time, and spares him', () => {
+    const all = play(500, () => ({ build: 1 }), { admit: () => { throw Error('no light to ask for') } }), hits = all.flatMap((f, n) => n && f.bolts.some((x, i) => x > .5 && all[n - 1].bolts[i] < .25 && all[n - 1].fronts[i] < 1) ? [n] : [])
+    expect(hits.length).toBeGreaterThan(8)
+    expect(hits.at(-1)! - hits.at(-2)!).toBeLessThan(hits[1] - hits[0])
+    for (const i of [2, 4, 5]) expect(Math.max(...all.map(f => f.bolts[i]))).toBeGreaterThan(.5)
+    expect(all.every(f => f.light < .11 && f.bolts[0] + f.bolts[1] === 0 && f.touch.every(x => x === 0))).toBe(true)
   })
 
   test('he walks out while it burns: the next stroke finds a letter', () => {

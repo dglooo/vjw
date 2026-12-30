@@ -19,7 +19,7 @@ import { fit, RENDER_LIST, three } from '../host'
 import quadVert from '../rustle/quad.vert?raw'
 import { bridge, DEEP, field, FIELD, GLYPHS, rows, SIZE, spot, stand, walk, type P2, type P3 } from './letters'
 import type { Take } from './score'
-import { framed, mirrored, SHOTS, type Contact } from './shots'
+import { framed, mirrored, route, SHOTS, type Contact } from './shots'
 import { silhouette, type Bits } from './silhouette'
 import { add, bolts, far, GREAT, MOST, SLOTS, SMALL, STRIDE } from './tree'
 import placeGlsl from './place.glsl?raw'
@@ -253,7 +253,6 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
       y.crossVectors(x, z)
       const beyond = ([a, b]: P2, near_ = .3) => [0, 1, 2].map(i => s.eye[i] + (away - near_) * (z.getComponent(i) + a * half * aspect * x.getComponent(i) + b * half * y.getComponent(i))) as unknown as P3
       const contact = (q: Contact, from: P3): { at: P3; out: P3; letter: number; x: number; y: number } => {
-        if (q === 'head') return free([Math.sign(from[0]) * .1 * grown, CROWN - .17 * grown, .16])
         if (q === 'floor') return free([1.08 * from[0], .01, from[2] + .3], [0, 1, 0])
         if (q !== 'dj' && 'out' in q) return free(beyond(q.out, q.near))
         if (q === 'dj') {
@@ -270,7 +269,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
       stream.clearUpdateRanges()
 
       // The strikes. Every stroke takes the same way again, a little different; if what it stood on is gone, it finds another one.
-      const view = t.setup + t.side, ends = [s.a, s.b].map(route => { let from: P3 = [0, 1.4, 0]; return route.map(q => { const e = contact(q, from); from = e.at; return e }) })
+      const view = t.setup + t.side, ends = ([0, 1] as const).map(i => { let from: P3 = [0, 1.4, 0]; return route(other ? 'whole' : t.setup, other ? -t.side : t.side, i, t.turns[i]).map(q => { const e = contact(q, from); from = e.at; return e }) })
       for (const i of [0, 1] as const) {
         const e = ends[i], end = e.at(-1)!, old = ways[i], b = t.burns[i]
         if (t.struck[i] || t.again[i]) {

@@ -4,7 +4,7 @@ import type { FrameInput, ManualDrop } from '../../frame'
 import type { Sync } from '../../audio/sync'
 import { smooth } from '../../scenes/flight'
 import { score as clock, type Drive, type Levels } from '../underskin/score'
-import { landing, SHOTS, type Setup } from './shots'
+import { landing, route, SHOTS, type Setup } from './shots'
 import { burning, OUT, REFUSED, strike } from './strike'
 import { ARCS } from './tree'
 
@@ -22,7 +22,7 @@ export function score(tile = false) {
   let last = NaN, setup: Setup = 'word', take = 0, side = 1, strain = 0, tries = 0, on = false, gate = 0, slide = 0
   let kick = 0, snare = 0, hat = 0, still = false, hit = 9, weight = NaN, beatOf = 0, gone = 9, big = 9, age = 9, jolt = 0, matter = 0, stiff = 0, pull = 0, load = 0, next = 0, beats = 0, dark = 9, quiet = 9 // s since a strike lit the room, and since the last one was sent
   const letters = new Float32Array(4 * 13), speed = new Float32Array(2 * 13)
-  const blows = [{ ...OUT }, { ...OUT }], laid = [-1, -1] // which stroke of each is drawn
+  const blows = [{ ...OUT }, { ...OUT }], laid = [-1, -1], turns = [0, 0] // which stroke of each is drawn; which one of the build it is
   const arcs: Arc[] = Array.from({ length: ARCS }, (_, i) => ({ slot: i + 2, age: 9, life: 0, kind: 'creep', force: 0, of: 0, letter: 0, other: 0, seed: 0, turn: 0, again: 9 }))
   const knock = (letter: number, force: number) => { speed[2 * letter] += force; speed[2 * letter + 1] -= .22 * Math.abs(force) }
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop, budget?: FrameInput['flashBudget']) => {
@@ -37,7 +37,7 @@ export function score(tile = false) {
     const ask = () => { const yes = t.burst || dark > .5 && !!budget?.admit(); if (yes) dark = 0; return yes }
     /** `late`: s until its leader starts. */
     const strikes = (i: 0 | 1, force: number, paid: boolean, late = 0) => {
-      blows[i] = { ...strike(++seed, force, SHOTS[setup].peak * (paid ? force : REFUSED)), age: -late - dt }
+      blows[i] = { ...strike(++seed, force, SHOTS[setup].peak * force * (paid ? 1 : REFUSED)), age: -late - dt }
       laid[i] = -1
       struck[i] = true
       quiet = 0
@@ -145,16 +145,14 @@ export function score(tile = false) {
     }
     jolt *= Math.exp(-dt * 6)
 
-    // The build: leaders feel for the person from both sides, sooner and further every time, and go out. They never touch.
-    tries -= step
+    // The build: thin strikes into the letters on both sides of him, sooner and harder every time. They light next to nothing.
+    tries = tense ? tries - step : 0
     if (tense && tries <= 0) {
       tries = Math.max(.5, 2 - .12 * strain)
       const i = (beatOf ^= 1) as 0 | 1
-      blows[i] = { ...strike(++seed, .5, 0), strokes: [], reach: Math.min(.86, .45 + .035 * strain), age: -dt }
-      laid[i] = -1
-      struck[i] = true
+      turns[i]++
+      strikes(i, .3 + .2 * smooth(strain / 8), false)
     }
-    if (!tense) tries = 0
     const burns = ([0, 1] as const).map(i => {
       const b = blows[i]
       b.age += dt
@@ -166,7 +164,7 @@ export function score(tile = false) {
           // It lands: the letter that is struck swings, and small arcs run away from the contact.
           landed[i] = true
           jolt = Math.max(jolt, .6 * b.force)
-          const letter = landing(setup, side, i)
+          const letter = landing(route(setup, side, i, turns[i]))
           if (letter >= 0) knock(letter, 1.8 * b.force)
           spawn('ring', -1, -1, i, .3 + .15 * b.force, .9)
         }
@@ -174,7 +172,7 @@ export function score(tile = false) {
       return { ...now, seed: b.seed * 8 + Math.max(0, now.stroke), force: b.force }
     })
     return {
-      ...t, setup, side, tense, take, age, light: Math.max(...burns.map(b => b.lamp)), gate, letters, struck, again, landed, born, matter, jolt, burns, leaving, rain: gone < 5 && !t.on,
+      ...t, setup, side, tense, take, age, light: Math.max(...burns.map(b => b.lamp)), gate, letters, turns, struck, again, landed, born, matter, jolt, burns, leaving, rain: gone < 5 && !t.on,
       arcs: arcs.map(a => {
         const k = a.age / Math.max(.01, a.life), fade = Math.max(0, 1 - Math.max(0, k - .55) / .45)
         // A ring runs outwards and is gone; an arc over a gap stands; one that creeps feels its way.

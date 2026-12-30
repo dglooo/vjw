@@ -3,26 +3,22 @@
 const { exp, floor, max, min } = Math
 export const LEADER = .05 // s until the return stroke
 export const REFUSED = .2 // light of a strike that the flash budget refused: the channel burns, the room stays dark
-/** `strokes`: when they come, s; none: the leader does not arrive, it gets as far as `reach` and goes out. `lit`: how much light it throws. */
-export interface Strike { age: number; seed: number; force: number; strokes: readonly number[]; lit: number; reach: number }
-export const OUT: Strike = { age: 9, seed: 1, force: 0, strokes: [], lit: 0, reach: 0 }
+/** `strokes`: when they come, s. `lit`: how much light it throws. */
+export interface Strike { age: number; seed: number; force: number; strokes: readonly number[]; lit: number }
+export const OUT: Strike = { age: 9, seed: 1, force: 0, strokes: [LEADER], lit: 0 }
 
 /** `lit`: how much of its light may fall on the picture; the flash budget decides. */
 export function strike(seed: number, force: number, lit: number): Strike {
   let dice = 1 + seed * 7919 % 2147483646, t = LEADER
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647, strokes = [t]
   for (let n = 1 + floor(force * (1.4 + 1.8 * rand())); n > 0; n--) strokes.push(t += .042 + .06 * rand() ** 1.4)
-  return { age: 0, seed, force, strokes, lit, reach: 1 }
+  return { age: 0, seed, force, strokes, lit }
 }
 /** What burns now. `stroke`: -1 the leader, 0 the return stroke, 1… the others. */
-export function burning({ age, force, strokes, lit, reach }: Strike) {
+export function burning({ age, force, strokes, lit }: Strike) {
   let stroke = -1
   while (stroke + 1 < strokes.length && age >= strokes[stroke + 1] - 1e-6) stroke++
   if (age < 0) return { stroke, front: 0, channel: 0, branches: 0, older: 0, torn: 0, lamp: 0 }
-  if (!strokes.length) {
-    const left = max(0, 1 - max(0, age - .14) / .12)
-    return { stroke, front: reach * min(1, (1 + floor(age * 46)) / 6), channel: .34 * left, branches: .6 * left, older: 0, torn: 1 - left, lamp: 0 }
-  }
   const since = age - (stroke < 0 ? 0 : strokes[stroke]), last = stroke === strokes.length - 1
   const lamp = age < LEADER - 1e-6 ? 0 : lit * exp(-(age - LEADER) / .15)
   if (stroke < 0) return { stroke, front: (1 + floor(age / LEADER * 5)) / 5.5, channel: .2, branches: .5, older: 0, torn: 0, lamp }

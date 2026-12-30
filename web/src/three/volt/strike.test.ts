@@ -25,10 +25,3 @@ test('the room sees one rise of light, however often the channel flickers', () =
     expect(channel.filter((x, i) => i && x > 1.15 * channel[i - 1]).length).toBeGreaterThan(1)
   }
 })
-
-test('a leader without a stroke does not arrive and lights nothing', () => {
-  const all = Array.from({ length: 60 }, (_, i) => burning({ ...strike(3, .5, 1), strokes: [], reach: .7, age: i / 120 }))
-  expect(Math.max(...all.map(b => b.front))).toBeCloseTo(.7)
-  expect(all.every(b => !b.lamp && b.stroke === -1)).toBe(true)
-  expect(all.at(-1)!.channel).toBe(0)
-})

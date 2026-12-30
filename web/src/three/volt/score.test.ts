@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { ManualDrop } from '../../frame'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
 import { score } from './score'
-import { SHOTS } from './shots'
+import { landing, route, SHOTS } from './shots'
 import { LEADER } from './strike'
 
 const BPM = 120
@@ -90,14 +90,18 @@ test('a snare stops the matter; only the lens goes on', () => {
   expect(pairs.some(([a, b]) => a.orbit !== b.orbit)).toBe(true)
 })
 
-test('in a build the leaders reach further every time, go out, and never touch', () => {
-  const { run } = film(), all = run(8, { build: .8 }).filter(t => t.tense), tries = all.filter(t => t.struck.some(Boolean)).length, reach = (l: Take[]) => Math.max(...l.flatMap(t => t.burns.map(b => b.channel ? b.front : 0)))
+test('in a build thin strikes hit the letters on both sides of him, sooner every time, and spare him', () => {
+  const { run } = film({ admit: () => { throw Error('no light to ask for') } }), all = run(8, { build: .8 }).filter(t => t.tense), sent = all.flatMap((t, i) => t.struck.some(Boolean) ? [i] : []), gaps = sent.slice(1).map((n, i) => n - sent[i])
   expect(all.length).toBeGreaterThan(240)
-  expect(tries).toBeGreaterThan(5)
-  expect(reach(all.slice(0, 120))).toBeLessThan(reach(all))
-  expect(reach(all)).toBeLessThan(.9)
-  expect(all.some(t => t.landed.some(Boolean))).toBe(false)
-  expect(Math.max(...all.map(t => t.light))).toBe(0)
+  expect(sent.length).toBeGreaterThan(5)
+  expect(gaps.at(-1)!).toBeLessThan(gaps[0])
+  for (const n of sent) if (n + 4 < all.length) expect(all.slice(n, n + 5).some(t => t.landed.some(Boolean))).toBe(true) // none ends in the air
+  for (const i of [0, 1] as const) {
+    const ways = [0, 1, 2, 3].map(turn => route('last', 1, i, turn))
+    expect(ways.flat()).not.toContain('dj')
+    for (const w of ways) expect(i ? [5, 6] : [1, 2]).toContain(landing(w))
+  }
+  expect(Math.max(...all.map(t => t.light))).toBeLessThan(.11)
   expect(Math.max(...all.map(t => t.gate))).toBeLessThan(.1)
   expect(Math.max(...all.map(t => t.stiff))).toBeGreaterThan(.9)
 })

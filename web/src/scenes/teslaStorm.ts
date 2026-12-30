@@ -66,8 +66,6 @@ export function teslaStorm(tile = false) {
     const outer = (side: number, k: number) => side < 0 ? k : 7 - k
     if (i < 2) {
       const row = pick(rows), man: Anchor | null = rows.length ? { at: [0, 0, 0], row, left: s < 0 } : null
-      // Before the drop the leaders come in low over the word, for the head; they never touch it.
-      if (tense) return [free(out, low + (.92 - low) * (.15 + .7 * r)), man ?? free(s * .1, .8)]
       const on = man ? [man] : [], x = man ? where(man, p)[0] : 0
       // Through him into the letter that stands under the contact, on the side it came from.
       const under = [0, 1, 2, 3].map(k => crown(outer(s, k), rand())).filter(a => !man || s * where(a, p)[0] > s * x).at(-1) ?? crown(outer(s, 2))
@@ -75,7 +73,7 @@ export function teslaStorm(tile = false) {
     }
     if (i === 2) return [free(s * p.aspect * (.3 + .5 * r), 1.08), crown(outer(s, floor(rand() * 3)), rand())]
     if (i === 3) return [free(out, low + (1 - low) * (.6 + .4 * r)), crown(outer(-s, 1 + floor(rand() * 2)), rand())] // right across the picture
-    const k = 1 + floor(rand() * 2)
+    const k = tense ? 1 : 1 + floor(rand() * 2) // before the drop not over his face
     return [free(out, low + (1 - low) * (.2 + .6 * r)), crown(outer(s, k), rand()), crown(outer(s, k + 1), rand())]
   }
   const throwOff = (a: P3, x: number, y: number, much: number, ground: number) => {
@@ -88,7 +86,7 @@ export function teslaStorm(tile = false) {
   /** `late`: s until its leader starts. `paid`: the light of it may fall on the picture. */
   function fire(i: number, p: Poster, force: number, paid: boolean, late = 0) {
     quiet = 0
-    Object.assign(all[i], strike(++seeds, force, force * (paid ? 1 : REFUSED)), { age: -late, laid: -1, way: stand(route(i, p, force > .9), p) }, tense ? { strokes: [], lit: 0, reach: min(.86, .5 + .03 * strain) } : {})
+    Object.assign(all[i], strike(++seeds, force, force * (paid ? 1 : REFUSED)), { age: -late, laid: -1, way: stand(route(i, p, force > .9), p) })
     trace(i, false)
   }
   /** The channel of this stroke: the first one finds a way, the others take it again. */
@@ -196,11 +194,11 @@ export function teslaStorm(tile = false) {
       const i = floor(rand() * 8), { box } = GLYPHS[i], x = box[0] + rand() * (box[2] - box[0]), y = box[1] + rand() * (box[3] - box[1]), way = walk(i, x, y, rand() < .5 ? 20 : -20)
       spawn([metal(i, way[0])], [edge(p, way)], p, on ? .2 + .16 * rand() : .3 + .3 * rand(), .4 + .1 * load, floor(rand() * 2))
     }
-    // The build: leaders feel for him from both sides, sooner and further every time, and go out. They never touch.
+    // The build: thin strikes into the letters on both sides of him, sooner and harder every time. They light next to nothing.
     tries = tense ? tries - beats : 0
     if (tense && tries <= 0) {
       tries = max(.5, 2 - .12 * strain)
-      fire(turn++ % 2, p, .5, false)
+      fire([4, 5, 2][turn++ % 3], p, .3 + .2 * smooth(strain / 8), false)
     }
 
     touch.fill(0)
