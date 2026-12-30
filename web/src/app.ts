@@ -549,13 +549,19 @@ function hotkey(e: KeyboardEvent) {
       if (!e.shiftKey && dropAllowed()) toggleStageFrame()
       break
     case 'MidiCamShape':
-      if (!e.shiftKey && dropAllowed()) cycleStageFrame()
+    case 'MidiCamShapePrev':
+      if (!e.shiftKey && dropAllowed()) cycleStageFrame(e.code === 'MidiCamShape' ? 1 : -1)
       break
     case 'MidiCamTreatment':
-      if (!e.shiftKey && dropAllowed() && !sceneCamera.cycle()) cycleCamTreatment()
+    case 'MidiCamTreatmentPrev':
+      if (!e.shiftKey && dropAllowed()) {
+        const direction = e.code === 'MidiCamTreatment' ? 1 : -1
+        if (!sceneCamera.cycle(direction)) cycleCamTreatment(direction)
+      }
       break
     case 'MidiCamBackground':
-      if (!e.shiftKey && dropAllowed()) cycleCamBackground()
+    case 'MidiCamBackgroundPrev':
+      if (!e.shiftKey && dropAllowed()) cycleCamBackground(e.code === 'MidiCamBackground' ? 1 : -1)
       break
     case 'KeyX': // every native/text layer on / off (scenes/text.ts)
       showText(!store.getSnapshot().text)

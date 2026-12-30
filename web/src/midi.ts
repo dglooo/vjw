@@ -231,6 +231,9 @@ export function createMidi(
     turn.direction = up ? 'up' : 'down'
     if (key.code === 'MidiMaskTurn') return up ? 'MidiMaskNext' : 'MidiMaskPrev'
     if (key.code === 'MidiVs3PresetTurn') return up ? 'MidiVs3PresetNext' : 'MidiVs3PresetPrev'
+    if (!up && key.code === 'MidiCamShape') return 'MidiCamShapePrev'
+    if (!up && key.code === 'MidiCamTreatment') return 'MidiCamTreatmentPrev'
+    if (!up && key.code === 'MidiCamBackground') return 'MidiCamBackgroundPrev'
     return key.code
   }
 

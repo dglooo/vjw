@@ -73,9 +73,9 @@ export const sceneCamera = {
       requested = 'normal'
     }
   },
-  cycle() {
+  cycle(direction: 1 | -1 = 1) {
     if (!incoming || !sceneCamera.used(incoming)) return false
-    requested = treatments[(treatments.indexOf(requested) + 1) % treatments.length]
+    requested = treatments[(treatments.indexOf(requested) + direction + treatments.length) % treatments.length]
     return true
   },
   step(t: number, gate: LightGate, gap: number, flashes: number[]) {

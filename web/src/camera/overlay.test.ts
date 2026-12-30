@@ -1591,6 +1591,23 @@ test.each(['cutout', 'card', 'custom'])('CC3: first K1 from %s keeps the room hi
   expect(o.frameStatus()).toMatchObject({ camBackground: 0, needsMask: false })
 })
 
+test('K1/K2/K4 wrap in both directions from the latest request before admission', async () => {
+  const o = await reload(new Map([['vjw.camLook', 'window'], ['vjw.camOverlay', '1']]))
+  o.clearStageFrame()
+  const turn = (direction: 1 | -1) => {
+    o.cycleStageFrame(direction)
+    o.cycleCamTreatment(direction)
+    o.cycleCamBackground(direction)
+  }
+  turn(-1)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 10, treatment: 'duotone', camBackground: 9 })
+  turn(-1)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 9, treatment: 'halftone', camBackground: 8, appliedRevision: 0 })
+  turn(1)
+  turn(1)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 0, treatment: 'normal', camBackground: 0, appliedRevision: 0 })
+})
+
 test('Stage background, treatment and rim are independent. Clear resets to full video without replacing the saved look', async () => {
   const o = await reload(new Map([['vjw.camLook', 'card']]))
   o.cycleCamBackground()
@@ -1690,7 +1707,10 @@ test('CC2: local still is optional, transient and cut only. A stale decode, fail
   expect(decode).toHaveBeenCalledOnce()
   o.cycleCamBackground()
   expect(o.frameStatus().camBackground).toBe(0)
-  o.setCamBackground(9)
+  o.cycleCamBackground(-1)
+  expect(o.frameStatus().camBackground).toBe(10)
+  o.cycleCamBackground(-1)
+  expect(o.frameStatus().camBackground).toBe(9)
   o.cycleCamBackground()
   expect(o.frameStatus().camBackground).toBe(10)
   let resolve!: (value: typeof bmp) => void

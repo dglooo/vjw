@@ -402,8 +402,8 @@ export function setStageFrame(frame: number) {
   if (Number.isInteger(frame) && stageFrames[frame] && (live.unframed || frame !== live.window?.frame)) setWindow({ frame })
 }
 
-export function cycleStageFrame() {
-  setWindow({ frame: ((live.window?.frame ?? 0) + 1) % stageFrames.length })
+export function cycleStageFrame(direction: 1 | -1 = 1) {
+  setWindow({ frame: ((live.window?.frame ?? 0) + direction + stageFrames.length) % stageFrames.length })
 }
 
 export function toggleStageFrame() {
@@ -454,8 +454,9 @@ export function setCamBackground(background: number) {
   if (Number.isInteger(background) && background >= 0 && background < backgroundCount() && background !== live.window?.background) setWindow({ background })
 }
 
-export function cycleCamBackground() {
-  setWindow({ background: ((live.window?.background ?? 0) + 1) % backgroundCount() })
+export function cycleCamBackground(direction: 1 | -1 = 1) {
+  const count = backgroundCount()
+  setWindow({ background: ((live.window?.background ?? 0) + direction + count) % count })
 }
 
 export function toggleCamCutout() {
@@ -488,8 +489,8 @@ export function setCamTreatment(id: Treatment) {
   revise(store.getSnapshot().camLook)
 }
 
-export function cycleCamTreatment() {
-  setCamTreatment(treatments[(treatments.indexOf(live.treatment) + 1) % treatments.length])
+export function cycleCamTreatment(direction: 1 | -1 = 1) {
+  setCamTreatment(treatments[(treatments.indexOf(live.treatment) + direction + treatments.length) % treatments.length])
 }
 
 export function cycleCamPosition() {
