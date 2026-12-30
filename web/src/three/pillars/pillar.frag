@@ -20,7 +20,7 @@ float sky(vec3 d, float soft) {
     vec3 u = normalize(vec3(-uKey.z,0.,uKey.x)), v = cross(u,uKey);
     vec2 q = vec2(dot(d,u),dot(d,v))/c, e = smoothstep(vec2(.8,.15)+soft,vec2(.8,.15)-soft,abs(q)), p = (q-vec2(-.5,.24))/(vec2(.12,.07)+.6*soft);
     // Low over the horizon the hall is not quite black: the furthest tops mirror that.
-    return e.x*e.y*(.35+.65*exp(-1.6*dot(q,q)))+min(3.,.03/(.012+soft*soft))*exp(-dot(p,p))+.34*smoothstep(-.02,.05,d.y)*exp(-6.*max(0.,d.y));
+    return e.x*e.y*(.35+.65*exp(-1.6*dot(q,q)))+min(3.,.03/(.012+soft*soft))*exp(-dot(p,p))+.34*smoothstep(-.01-.8*min(soft,.2),.04+.8*min(soft,.2),d.y)*exp(-6.*max(0.,d.y));
 }
 // Light from a gap on the steel beside it: hard at the foot, thin further up. Below the foot it is the shaft itself, and it only gets brighter far down.
 float rake(float d) { return d > 0. ? .28*exp(-d/.15)+.015*exp(-d/.8) : .295+.55*(1.-exp(1.7*d))+.7*(1.-exp(.085*d)); }
@@ -65,14 +65,17 @@ vec2 look(vec3 V) {
     float e = half_-max(abs(vAt.x),abs(vAt.y))-.008*smoothstep(.56,.68,chip.x), r = length(q)+1e-4, wiped = smoothstep(.3,.7,s.z);
     vec2 o = q/r;
     // What the cutter left: hair lines, worn away in most places. Over them scratches from everywhere.
-    float line_ = smoothstep(.66,.88,texture(uSide,vec2(r*.95+vLot.w,.3*o.x+vLot.y)).r)*smoothstep(.45,.7,s.z), fine = .2+.8*smoothstep(1.,2.6,distance(vP,uEyeAt)), cut = (line_+1.7*s.y)*fine; // too near a scratch would be a stroke of chalk
-    vec3 N0 = normalize(vec3((vLot.x-.5)*.12,1.,(vLot.w-.5)*.12)), R0 = reflect(-V,N0);
+    float line_ = smoothstep(.6,.84,texture(uSide,vec2(r*.5+vLot.w,.3*o.x+vLot.y)).r)*smoothstep(.4,.65,s.z), away = distance(vP,uEyeAt), fine = .2+.8*smoothstep(1.,2.6,away), cut = (line_+1.7*s.y)*fine; // too near a scratch would be a stroke of chalk
+    // No top is quite plane: near the lens the light gathers in one part of it, the rest stays black.
+    float close = 1.-smoothstep(4.,11.,away);
+    vec2 bow = (vLot.xw-.5)*(.12+.22*close)+.42*close*vAt;
+    vec3 N0 = normalize(vec3(bow.x,1.,bow.y)), R0 = reflect(-V,N0);
     float grazing = pow(1.-clamp(V.y,0.,1.),4.);
     float sheen = sky(R0,.16+.2*s.z)+.5*sky(reflect(-V,normalize(N0+vec3(o.x,0.,o.y)*.07*(s.w-.2))),.5);
-    float cold = .25*sheen*sheen*(.5+1.5*grazing)*(.12+wiped)*(.5+.45*s.w+1.3*cut)+.05*sky(R0,.9)*(.25+wiped)*(.55+.35*s.w+.9*cut)+.012*s.y+.0022*(.5+s.z);
+    float cold = mix(.25,.34,close)*sheen*sheen*(.5+1.5*grazing)*(.12+wiped)*(.4+.4*s.w+1.9*cut)+mix(.05,.026,close)*sky(R0,.9)*(.2+wiped)*(.55+.35*s.w+1.2*cut)+mix(.012,.006,close)*s.y+.002*(.5+s.z);
     vec2 g = mirrored(c,vP,R0,.35);
     cold *= 1.-.7*g.y;
-    float haze = glowing(vP.xz+R0.xz*2.2,1.5)*exp(-max(0.,vP.y)/9.);
+    float haze = glowing(vP.xz+R0.xz*2.2,1.5)*exp(-max(0.,vP.y)/9.)*smoothstep(1.,9.,away);
     float acid = (g.x*(.03+.35*grazing)+.55*haze*grazing*grazing)*(.45+.7*wiped+.8*cut)+uDeep.z*deep(vP.y)*(.3+wiped)*(.7+.5*cut);
     acid += 2.6*against(vP.y,V)*pow(1.-clamp(V.y,0.,1.),3.)*(.4+.6*wiped+.6*cut);
     vec2 on = -normalize(V.xz);
@@ -86,7 +89,7 @@ vec2 look(vec3 V) {
         float F = .05+.95*pow(1.-max(0.,dot(N,V)),5.), bent = min(1.,length(rim)*3.);
         vec2 w = mirrored(c,vP,vec3(R.x,max(.02,R.y),R.z),.04);
         cold = mix(cold,(1.-w.y)*sky(R,.03)*F*(.4+3.*bent*smoothstep(.45,.8,chip.w))+.0012,oil);
-        acid = mix(acid,w.x*min(1.,F*2.+.03)+.5*haze*grazing*grazing+uPool.w*exp(-dot(pool,pool))*.35,oil);
+        acid = mix(acid,w.x*min(1.,F*2.+.03)+.5*haze*grazing*grazing+uPool.w*exp(-dot(pool,pool))*.35+.5*bent*bent*smoothstep(.62,.9,chip.w)*glowing(vP.xz,2.5),oil);
     }
     // The bevel is worn bright, but not everywhere; towards an open gap it is acid.
     bool x = abs(vAt.x) > abs(vAt.y);

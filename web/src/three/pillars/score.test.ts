@@ -27,9 +27,9 @@ function film(hz = 60) {
     return { ...t, now, active: hand.active, form: t.order.form, h: t.steel.h.slice(), lit, glow }
   }
   /** Seconds of a plain beat: the kick on 1 and 3, the snare on 2 and 4. */
-  const play = (seconds: number, more: Partial<typeof quiet> = {}) => Array.from({ length: Math.round(seconds * hz) }, () => {
+  const play = (seconds: number, more: Partial<typeof quiet> = {}, back = 1) => Array.from({ length: Math.round(seconds * hz) }, () => {
     const beat = Math.round((i + 1) / hz * BPM / 60 * 1e6) / 1e6 % 2
-    return frame({ kick: +(beat < .1), snare: +(beat >= 1 && beat < 1.1), ...more })
+    return frame({ kick: +(beat < .1), snare: +(beat >= back && beat < back + .1), ...more })
   })
   return { frame, play }
 }
@@ -46,10 +46,13 @@ test('the snare holds every pillar where it is while the lens flies on; then the
   for (const t of takes.slice(from, to)) expect(moved(t.h, takes[from].h)).toBe(0)
   expect(Math.abs(takes[to].orbit - takes[from].orbit)).toBeGreaterThan(.02)
   expect(moved(takes[to + 20].h, takes[to].h)).toBeGreaterThan(500)
+  const blows = film().play(4, { kick: 0 }, 0) // a snare on a weight is a blow and stops nothing
+  expect(blows.some(t => t.held)).toBe(false)
+  expect(moved(blows.at(-1)!.h, blows.at(-9)!.h)).toBeGreaterThan(500)
 })
 
-test('the front runs outwards from beats 1 and 3, and what it throws falls back', () => {
-  const takes = film().play(6), up = takes.slice(1).map((t, i) => t.h.reduce((n, x, k) => n + +(x - takes[i].h[k] > .04), 0))
+test.each([{}, { kick: 0 }])('the front runs outwards from beats 1 and 3, also where no kick is detected, and what it throws falls back', drums => {
+  const takes = film().play(6, drums), up = takes.slice(1).map((t, i) => t.h.reduce((n, x, k) => n + +(x - takes[i].h[k] > .04), 0))
   const starts = up.flatMap((n, i) => n > 300 && !(up[i - 1] > 300) && !takes[i + 1].cut ? [takes[i + 1].now] : [])
   expect(starts.length).toBeGreaterThan(3)
   for (const t of starts) expect(Math.min(t % 1, 1 - t % 1)).toBeLessThan(.45) // the front needs a moment; the held snare may send the rest later

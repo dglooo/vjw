@@ -83,9 +83,14 @@ export function score() {
     order.quench = running ? FAR + (view.eye[2] + 4 - FAR) * gone / RUN : -99
 
     // A snare stops every pillar where it is; the lens flies on. Then the steel makes up for the time it lost.
-    if (t.still && !still) glide = lock = 0
+    // A snare on a weight is the blow itself and stops nothing. The shell is never stopped.
+    if (t.still && !still) {
+      glide = 0
+      force = 1
+      if (w > .15 && w < .85) lock = 0
+    }
     still = t.still
-    const g = glided(glide), held = lock < LOCK && !cut && !tense && !(setup === 'erupt' && shot < .8)
+    const g = glided(glide), held = lock < LOCK && !cut && !tense && !shell
     glide += step
     lock += step
     orbit += side * v.orbit * (dt * (tense ? .012 : on ? .055 : .04) + (on ? 1.5 : .95) * spb * (glided(glide) - g) * (1 - shut))
@@ -95,7 +100,7 @@ export function score() {
     else if (t.burst || on && cut) steel.set(order, t.burst ? .9 : setup === 'erupt' ? .08 : .75, t.burst)
     else if (released) steel.sweep(FAR, (s.eye[2] - FAR) / (RUN * spb))
 
-    // Beats 1 and 3: the front runs. A kick between them sends a weaker one. Where the lens looks, oil flies off the tops as it passes.
+    // Beats 1 and 3: the front runs, as long as there are drums at all: many a kick is never detected. One between them sends a weaker one. Where the lens looks, oil flies off the tops as it passes.
     const kick = Math.min(...t.kicks), hit = kick < kicked, [ax, az] = [s.at[0] - s.eye[0], s.at[2] - s.eye[2]], ahead = Math.hypot(ax, az) || 1
     const before = (far: number) => { const q = Math.min(far, ahead) / ahead; return [s.eye[0] + ax * q, s.eye[2] + az * q] as const }, spot = before(3.6)
     if (hit) force = 1
@@ -105,7 +110,7 @@ export function score() {
     const blow = back ? 0 : v.force * (main ? t.burst ? 1.6 : setup === 'relief' ? .5 : shell ? 5.5 : on ? 1.25 : .8 : hit && w > .2 && w < .8 ? on ? .6 : .4 : 0)
     if (blow) {
       steel.strike(x, z, blow, shell)
-      leap(1, ...spot, .7 + blow, -Math.hypot(x - spot[0], z - spot[1]) / SPEED)
+      if (!shell) leap(1, ...spot, .7 + blow, -Math.hypot(x - spot[0], z - spot[1]) / SPEED) // the front of a shell never reaches the lens
     }
     if (struck && !cut && setup === 'skyline') steel.turn(x, z)
     if (t.tick !== tick && !back && shut < .3) {
