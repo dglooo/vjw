@@ -155,7 +155,7 @@ let release: (() => void) | null = null
 /** The overlay's ONE mask handle (§R2 rule 4): taken when `held` turns true, released when it turns false (no linger,
  *  D7). camera.ts keeps the worker while any handle is held, so a scene's teardown or prepare() cannot retire it. */
 export function hold(held: boolean) {
-  demandPair(held)
+  demandPair(held, frameOnly)
   if (held) release ??= users.use(true)
   else {
     release?.()
@@ -333,6 +333,16 @@ store.patch({ camOverlay: readCameraSetting(ON_KEY) === '1', camLook: known(read
 function visibleLive(): Live {
   const { window } = live
   return live.unframed && window && window.background > 1 ? { ...live, window: { ...window, background: 1 } } : live
+}
+
+function decorationChanged(paired: boolean) {
+  if (!!live.unframed !== !!appliedLive.unframed) return true
+  if (!paired || revision === appliedRevision) return false
+  const from = appliedLive.window, to = visibleLive().window
+  // With the picture withheld, both the camera and transparent fills show the underlying scene.
+  const fill = (w?: StageWindow) => Math.max(1, w?.background ?? 1)
+  return from?.frame !== to?.frame || from?.rim !== to?.rim || fill(from) !== fill(to) ||
+    (to?.background === camBackgrounds.length && appliedImage !== image)
 }
 
 export function frameStatus() {
@@ -599,6 +609,7 @@ export function checkPicture(t: number, gate = { last: sw.started }) {
     const feed = s.videoReady || s.maskReady || (s.rawId > 0 && (s.rawAgeMs < 250 || state.angles[state.camAir]?.state === 'warm'))
     const waiting = mode === 'cut' && (warm || (!s.maskReady && revision !== appliedRevision))
     if (feed && (frameOnly || veto || waiting)) {
+      if (!frameOnly && sw.held) demandPair(true, true) // a late take can send its first mask before the next hold()
       frameOnly = true
       veto = false
       appliedSource = s
@@ -662,7 +673,10 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
     on: on && (pending || applyNow || revision === appliedRevision),
     pick: pending ? sw.shown : s.camLook, editing: false, picture: pending || ready(mode, status),
   }, t, gate)
-  if (pending && sw.k === 1 && !sw.dir && ready(mode, status) && t - gate.last >= GAP && admit?.()) {
+  // A matching pair can still be empty or held. A visible frame edit can spend its own onset.
+  const waiting = frameOnly && mode === 'cut' && !status.subjectReady
+  const canApply = waiting ? decorationChanged(status.maskReady) : ready(mode, status)
+  if (pending && sw.k === 1 && !sw.dir && canApply && t - gate.last >= GAP && admit?.()) {
     sw.started = gate.last = t
     sw.shown = s.camLook
     applyNow = true
@@ -674,7 +688,7 @@ export function camOverlayFrame(t: number, gate = { last: sw.started }, hide = f
     if (appliedImage && appliedImage !== image) gl.deleteTexture(appliedImage)
     appliedImage = appliedLive.window?.background === camBackgrounds.length ? image : null
     appliedRevision = revision
-    frameOnly = false
+    frameOnly = waiting
   }
   sw.held = need()
   if (held !== sw.held) hold(sw.held)
