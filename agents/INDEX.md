@@ -2,6 +2,8 @@
 
 > One line per artifact. Lead-owned. Mark `⚠️ STALE` per CLAUDE.md § Context economy #4.
 
+- `scratchpad/smc-readback-30/RUN.md` — 33-target SMC-PAD profile, local mirror, artist photo guide and isolated Chrome replay, 2026-12-30.
+- `agents/planner/plan_smc_unbind30.md` — SMC-PAD 33 retained controls, 20 released slots and bank selectors, dev mirror and verification, 2026-12-30.
 - `scratchpad/counterflow-29/RUN.md` — Lead checks and recordings for the selected live scenes 27–30, 2026-12-29.
 - `scratchpad/counterflow-29/REFERENCES.md` — Counterflow 26–30, five numbered stills, prompts and a hand-timed motion study. Artist selected 27–30, 2026-12-29.
 - `scratchpad/density-live-29/RUN.md` — Abstract 16–25, implementation log and local evidence for music-only operation, Chrome recording and individual checks, 2026-12-29.
@@ -19,7 +21,7 @@
 - `thoughts/spec_scene_rotation.md` — Scene exclusion, named rotation, shuffle and private Set access criteria, 2026-12-28.
 - `docs/SMC-PAD-Hardware.json` — Start here for the artist's M-VAVE SMC-PAD USB control IDs. Reuse the measured map before requesting presses, 2026-12-28.
 - `agents/research/_adhoc/smc_pad_gaps_2026-12-28.md` — MIDI Learn omissions, true CUE and downbeat, Studio scope and knob coverage on the SMC-PAD · 64 Set, 2026-12-28.
-- `docs/SMC-PAD-Map-RU.pdf` — Current USB map and live controls in Russian. Includes two pad layers, both knob banks, transport, the 64-slot launch procedure and scene 17 example, 2026-12-28.
+- `docs/SMC-PAD-Map-RU.pdf` — Russian photo guide to the 33 active assignments. PAD BANK off/on, 20 free note addresses, both KNOB BANK layers and transport, 2026-12-30.
 - `agents/research/smc_pad_hardware.md` — Hardware layers, USB identity, port selection, measured messages, exceptions and evidence for future assignments, 2026-12-28.
 - `agents/planner/plan_smc_live28.md` — Bank-independent performance actions, transport and MIDI Learn safeguards, 2026-12-28.
 - `scratchpad/midi-live-28/RUN.md` — SMC-PAD calibration, role split, isolated Chrome runs, gates and profile checks, 2026-12-28.
