@@ -12,7 +12,7 @@ import { ClipsFolder, ClipWarning } from './Clips'
 import { CompositionStatus, SceneBuilder } from './SceneBuilder'
 import { Pads } from './Midi'
 import { CueFields } from './SetList'
-import { appendScene, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
+import { appendScene, applySelectedBars, canApplyBars, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
 import { clock, store } from '../store'
 import { Icon } from './Pop'
 import { REASONS } from './bar'
@@ -215,6 +215,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const stale = !!base && index < 0
   const row = draft?.keys.indexOf(draft.selected ?? -1) ?? -1
   const selected = !scene ? set?.cues[row] : undefined
+  const timed = selected && canApplyBars(selected)
   const missing = set?.cues.map(c => {
     const source = docs.get(c.scene) ?? library.get(c.scene)
     const target = c.preset && source ? panel.presetNode(source) : undefined
@@ -490,6 +491,12 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           }}>Удалить</button>
         </fieldset>
         <fieldset className="st-settings" disabled={locked || (stale && !pending)}>
+          <button disabled={frozen || pending || !timed} aria-describedby="st-duration-note" onClick={() => {
+            const next = applySelectedBars(draft)
+            if (next !== draft) change(next)
+          }}>Применить {timed ? length(selected) : 'длительность'} ко всему сету</button>
+          <p id="st-duration-note">{timed ? 'Удержание и композиции останутся без изменений.'
+            : 'Выберите обычную строку с длительностью в тактах.'}</p>
           <CueFields set={set} k={row} studio={{ bars, typeBars, time, typeTime }} save={next => {
             change(reviseRow(draft, draft.keys[row], next.cues))
             return true
