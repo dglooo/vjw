@@ -7,7 +7,7 @@ uniform vec2 uRes, uTan;
 uniform vec3 uEyeAt;
 uniform mat3 uLook;
 uniform vec4 uRing[RINGS], uWell; // x, z, age, force · he, lying in the water: x, z, size, there
-uniform float uLong, uMirror, uCalm;
+uniform float uLong, uMirror, uCalm, uFilm; // the last: a shallow film, 0 where the water itself is the picture
 in vec3 vWorld;
 layout(location=0) out vec4 frag;
 void main() {
@@ -31,16 +31,21 @@ void main() {
     }
     float look = clamp(e.y,.02,1.), fresnel = mix(uMirror,1.,pow(1.-look,3.));
     // On the way to the eye a slope moves what it shows, far more along the line of sight than across it.
-    vec2 ahead = normalize(-to.xz), off = vec2(dot(s,vec2(-ahead.y,ahead.x))*.05,dot(s,ahead)*.11)/(.35+.4*far*look)*vec2(uTan.y/uTan.x,1.);
+    vec2 ahead = normalize(-to.xz), off = vec2(dot(s,vec2(-ahead.y,ahead.x))*mix(.05,.02,uFilm),dot(s,ahead)*.11)/(.35+.4*far*look)*vec2(uTan.y/uTan.x,1.);
     vec3 c = vec3(0.);
     float sum = 0.;
-    for (int i=0; i<7; i++) {
-        float x = (float(i)-2.)/4., w = exp(-1.2*abs(x));
-        c += w*textureLod(uUnder,clamp(uv+off*(1.+.5*x)+vec2(0.,-x*.055*uLong*(1.-.5*look)),vec2(.002),vec2(.998)),(1.+1.4*abs(x))*min(1.,uLong)).rgb;
+    // A film of water: what stands in it is drawn long towards the eye.
+    for (int i=0; i<9; i++) {
+        float x = (float(i)-2.5)/4., w = exp(-1.1*abs(x));
+        c += w*textureLod(uUnder,clamp(uv+off*(1.+.5*x)+vec2(0.,-x*mix(.055,.1,uFilm)*uLong*(1.-.5*look)),vec2(.002),vec2(.998)),(1.+1.4*abs(x))*min(1.,uLong)).rgb;
         sum += w;
     }
     float facet = clamp(s.x*.6+s.y*1.4,-1.,1.6);
-    c *= fresnel/sum*mix(.4,2.6,smoothstep(-.45,1.1,facet));
+    c *= fresnel/sum*mix(.4,2.6,smoothstep(-.45,1.1,facet))*(1.+.3*uFilm);
+    // Glints: the light of what stands above, caught by the smallest waves.
+    float glint = smoothstep(.5,.8,texture(uWave,p*vec2(1.1,3.3)+vec2(.02,-.05)*t).r)*smoothstep(.42,.68,texture(uWave,p*vec2(.45,.9)-vec2(.02,.01)*t).g);
+    float bright = dot(c,vec3(.33));
+    c = c/(1.+.3*uFilm*bright)+uFilm*glint*smoothstep(14.,3.,far)*(5.*c+.4*bright)/(1.+2.5*bright);
     if (uWell.w > 0.) { // he looks up out of the water
         vec2 m = (p-uWell.xy)/uWell.z+s*.028;
         vec4 h = him(vec2(m.x,.98-m.y),0.);

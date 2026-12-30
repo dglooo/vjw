@@ -52,7 +52,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
     uWet: val(wet.textures[0]), uWave: val(wet.textures[1]), uUnder: val(under.texture), uRoom: val(world.texture), uSharp: val(plate.texture), uSoft: val(soft.texture),
     uRes: val([16, 16] as readonly number[]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]), uFlip: val(1), uTrace: val(0),
     uFoot: vecs(MOST), uSlab: vecs(MOST), uMood: vecs(MOST), uFace: vecs(MOST), uGlare: vecs(MOST), uMore: vecs(MOST), uRing: vecs(RINGS), uBeam: vecs(4), uWell: val([0, 0, 1, 0]), uKey: val([1, .5, .2, 1]), uHeart: val(new Vector3()), uTall: val(1),
-    uSwirl: val(0), uRun: val(0), uSpark: val(0), uStorm: val(1), uOut: val(1), uDrift: val(0), uFlash: val(0), uLong: val(1), uMirror: val(.4), uCalm: val(1), uMist: val(1), uHalo: val(0),
+    uSwirl: val(0), uRun: val(0), uSpark: val(0), uStorm: val(1), uOut: val(1), uDrift: val(0), uFlash: val(0), uLong: val(1), uMirror: val(.4), uCalm: val(1), uFilm: val(1), uMist: val(1), uHalo: val(0),
   }
   const flat = { depthTest: false, depthWrite: false }
   const make = (vertexShader: string, fragmentShader: string, more: object = {}, own: object = {}) => new RawShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, uniforms: { ...u, ...own }, defines: { MOST, RINGS, ...('MERGE' in more ? { MERGE: 1 } : {}) }, vertexShader, fragmentShader, ...Object.fromEntries(Object.entries(more).filter(([k]) => k !== 'MERGE')) })
@@ -184,8 +184,9 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uLong.value = t.long * (t.place.only ? .2 : 1)
       u.uMist.value = t.mist * +v.mist
       u.uHalo.value = t.halo
-      u.uMirror.value = { below: .95, wheel: .16, burst: .5 }[t.setup as string] ?? .8
-      u.uCalm.value = t.setup === 'below' ? .15 : t.setup === 'burst' ? .6 : 1
+      u.uMirror.value = { below: .95, wheel: .16, burst: .42 }[t.setup as string] ?? .8
+      u.uCalm.value = t.setup === 'below' ? .15 : t.setup === 'burst' ? .5 : .55
+      u.uFilm.value = { below: 0, burst: .3, giant: .3 }[t.setup as string] ?? 1
 
       // The camera is on and nobody stands there: the mirrors go empty one after the other. Much later somebody of the dark comes in.
       away = eyes && !who.live && !t.reset ? away + dt : 0

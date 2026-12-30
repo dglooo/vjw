@@ -38,7 +38,8 @@ void main() {
     if (e > 0.) {
         // The storm goes round him. In front of him the pieces pass above and below, never across his face.
         vec3 from = at-uHeart;
-        float wide = max(pow(h(8.),.8),.85*mood.w), a = atan(from.x,from.z)+(h(7.)-.5)*4.4+uSwirl*(.55+.9*(1.-wide))*(.8+.4*h(12.));
+        float mass = smoothstep(.2,.8,own), swirl = uSwirl*mix(.35,1.,mass); // the large ones carry the blow, the crumbs hang in the air
+        float wide = max(pow(h(8.),.8),.85*mood.w), a = atan(from.x,from.z)+(h(7.)-.5)*4.4+swirl*(.55+.9*(1.-wide))*(.8+.4*h(12.));
         a += .62*sin(a); // they hurry past the lens and linger behind him
         a = mix(a,3.14+1.2*sin(a),mood.w); // the red ones never leave his back
         float front = cos(a);
@@ -46,7 +47,7 @@ void main() {
         float high = mix(mix(-.05,3.5,lane),lane < .5 ? mix(.1,.75,lane*2.) : mix(1.95,2.7,lane*2.-1.),smoothstep(.5,.9,front));
         vec3 to = uHeart+vec3(sin(a)*far,high+.12*sin(uSwirl*1.7+6.3*h(13.)),front*far);
         at = mix(at,to,e)+vec3(0.,.5*e*(1.-e),0.);
-        r = about(axis,e*(.5+2.2*h(10.))+(h(11.)-.5)*2.4*uSwirl*e);
+        r = about(axis,e*(.5+2.2*h(10.))+(h(11.)-.5)*2.4*swirl*e);
         q = r*q*mix(1.,1.25,e);
         n = r*n;
         stand = r*stand;

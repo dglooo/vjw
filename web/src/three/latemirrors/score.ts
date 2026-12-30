@@ -13,6 +13,7 @@ const LIMIT = 6.2 // s in which a build empties the room: by the clock, the temp
 /** Seconds of him that the tape holds, and no mirror is later than that. */
 export const SPAN = 1.95
 export const RINGS = 6
+const FREE = -.22 // where the storm begins, looked at: he stands free between two large splinters
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 /** Most of the way in the first bars: nobody knows how long a build will last. */
 const nearer = (time: number) => 1 - (1 - Math.min(1, time / LIMIT)) ** 1.5
@@ -35,7 +36,7 @@ export function score(tile = false) {
   }
   function enter(to: Setup) {
     const same = !on && !after && place(to).mirrors === spot.mirrors
-    if (after && setup !== 'burst') swirl = .1
+    if (after && setup !== 'burst') swirl = FREE
     setup = to
     spot = place(to)
     seed++
@@ -53,7 +54,7 @@ export function score(tile = false) {
     })
     if (to === 'burst') {
       whirl = .6
-      swirl = .1 // the same storm every time, the one that was looked at
+      swirl = FREE
     }
   }
   /** The blow: the mirrors of this phrase swing on their feet, in the hold one of them breaks further. */
@@ -62,7 +63,7 @@ export function score(tile = false) {
     jolt = force
     since = 0
     if (setup === 'burst') {
-      whirl = 2.1 * force
+      whirl = (blows++ ? 2.1 : 4.6) * force // the first weight carries the largest one right across him
       return ring(0, 0, force)
     }
     const group = spot.groups[(on ? blows : phrase) % spot.groups.length], big = on ? .34 : .15
