@@ -64,7 +64,13 @@ void main() {
             // Neighbours go together, a tuft at a time, so it is a whip and not a mist.
             vec4 g = dice(c.w*1.9+float(k)*7.+(e < 0. ? 0. : 51.));
             vec3 eye = normalize(uEyeAt-p), wild = mix(g.xyz*2.-1.,h.xyz*2.-1.,.13);
-            v += (c.z > .015 ? .42 : 1.)*((wild*6.+eye*11.*g.w*g.w)*exp(-e*e/26.)+cross(wild,eye)*5.*sin(s*15.+g.x*6.283)*exp(-e*e/110.));
+            // The harder it was pulled, the harder it goes.
+            if (tear.y-tear.x > .41 && c.z < .015) { // half a bundle or all of it: back to the rings, and the long ends come round like whips
+                vec3 home = near[e < 0. ? 0 : 1]-p;
+                float lever = e < 0. ? s : 1.-s;
+                v += normalize(home+1e-6)*(5.+7.*g.y)*(1.-2.*min(was.w,.4))+normalize(eye*(.2+g.w)+(g.xyz*2.-1.)*.9)*26.*lever*lever*lever;
+            }
+            v += (c.z > .015 ? .42 : .75+3.4*min(was.w,.4))*((wild*6.+eye*11.*g.w*g.w)*exp(-e*e/26.)+cross(wild,eye)*5.*sin(s*15.+g.x*6.283)*exp(-e*e/110.));
         }
         vec3 twang = abs(float(at.y)-uTwang.xyz);
         if (min(min(twang.x,twang.y),twang.z) < 1.5) v += normalize(h.xyz-.5)*uTwang.w*sin(3.1416*s)*sin(9.42*s+h.w);

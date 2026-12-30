@@ -9,7 +9,7 @@ export interface Bundle {
   thick?: number // m
   tight?: number // how much longer it is pulled than it wants to be
   heat?: readonly [angle: number, wide: number, place: number, long: number] // where it glows when the load is too much
-  cut?: readonly [place: number, wide: number] // where it tears; else near one ring or the other, so a long end flies
+  cut?: readonly [place: number, wide: number] // where it tears (one tuft in eight near a ring, its long end flies); else all near one ring or the other
   middle?: boolean // the middle threads go first
 }
 /** A thick cord of many fibres near the lens: one row, drawn as a bunch. */
@@ -57,7 +57,7 @@ export function strings(rings: readonly Ring[], bundles: readonly Bundle[], cord
       const group = .5 + .5 * Math.sin(3.1 * t + k * 2.3) * Math.cos(1.7 * t + k), order = Math.min(.995, Math.max(.005, b.middle ? 1.7 * Math.abs((i + .5) / n - .5) + .1 * h(3) : .3 * group + .64 * g(3) + .06 * h(3)))
       rows.set([
         b.a + .5 + .25 * sides[0], t, b.b + .5 + .25 * sides[1], to,
-        long / (1 + (b.tight ?? .07) * (.85 + .3 * h(4))), Math.min(.93, Math.max(.07, (b.cut ? at + broad * (g(5) + g(6) - 1) : (g(6) < .5 ? .14 : .7) + .17 * g(5)) + .04 * (h(5) + h(6) - 1))), order, h(7),
+        long / (1 + (b.tight ?? .07) * (.85 + .3 * h(4))), Math.min(.93, Math.max(.07, (b.cut ? g(7) < .13 ? g(8) < .5 ? .12 : .88 : at + broad * (g(5) + g(6) - 1) : (g(6) < .5 ? .14 : .7) + .17 * g(5)) + .04 * (h(5) + h(6) - 1))), order, h(7),
         k, Math.min(1, off * .75 + .3 * h(8)), (b.thick ?? .0055) * (.7 + .7 * h(9) * h(9)), tuft,
       ], count * 12)
     }

@@ -76,27 +76,43 @@ test('a build that breaks off for a bar and a half stays under load, and the kic
   expect([t.setup === 'press', blows > 2]).toEqual([false, true])
 })
 
-test('D: the first frame is torn already, every kick tears more, every phrase is woven anew', () => {
-  const frame = film(), seen: string[] = []
+test('D: the wrung bundle is torn in the first frame, every weight of the first phrase tears another one, then every kick tears more', () => {
+  const frame = film(), seen: string[] = [], whole = (t: Take) => torn(t).filter(x => x < .9).length
   for (let i = 0; i < 3 * HZ; i++) frame()
   let t = frame(0, 'start')
   if (!t.on) t = frame()
-  expect([t.on, t.burst, t.setup, t.fresh, t.pre > 0]).toEqual([true, true, 'hero', true, true])
-  expect(torn(t).every((x, k) => x >= .2 && t.tear[4 * k] === 0)).toBe(true)
-  const cords = (x: Take) => x.spot.cords.filter((_, i) => x.tear[4 * (x.spot.bundles.length + i) + 1]).length
-  let gone = cords(t), was = t
-  expect(gone).toBe(1)
-  for (let i = 0; i < 20 * HZ; i++) {
+  expect([t.on, t.burst, t.setup, t.fresh, t.pre > 0]).toEqual([true, true, 'burst', true, true])
+  expect(torn(t).map((x, k) => [t.tear[4 * k], x >= .9])).toEqual(t.spot.bundles.map((_, k) => [0, k === t.spot.pull[0]]))
+  let was = t, last = t
+  for (let i = 0; i < 22 * HZ; i++) {
     t = frame()
     if (seen[seen.length - 1] !== t.setup) seen.push(t.setup)
-    if (t.seed === was.seed) torn(t).forEach((x, k) => expect(x).toBeGreaterThanOrEqual(torn(was)[k]))
-    if (t.seed === was.seed && t.snapped > was.snapped) expect(Math.max(...torn(t).map((x, k) => x - torn(was)[k]))).toBeGreaterThan(0)
-    if (t.setup === 'hero' && seen.length < 2) gone = Math.max(gone, cords(t))
-    expect(Math.max(...torn(t))).toBeLessThan(.75)
+    if (t.seed === was.seed) {
+      torn(t).forEach((x, k) => expect(x).toBeGreaterThanOrEqual(torn(was)[k]))
+      if (t.snapped > was.snapped && t.setup === 'burst') expect(whole(t)).toBe(Math.max(0, whole(was) - 1))
+      else if (t.snapped > was.snapped) expect(Math.max(...torn(t).map((x, k) => x - torn(was)[k]))).toBeGreaterThan(0)
+    }
+    if (t.setup === 'burst') last = t
+    else expect(Math.max(...torn(t))).toBeLessThan(.85)
     was = t
   }
-  expect(gone).toBeGreaterThan(2)
-  expect(seen.slice(0, 5)).toEqual(['hero', 'axis', 'cord', 'nave', 'net'])
+  expect([whole(last), last.tear[4 * last.spot.bundles.length + 1]]).toEqual([0, 1]) // nothing hangs there any more, and the cord has gone
+  expect(seen).toEqual(['burst', 'hero', 'axis', 'cord', 'nave', 'net'])
+})
+
+test('a drop breaks the room of the build where it stands: the same threads, the rings thrown apart', () => {
+  const frame = film()
+  for (let i = 0; i < 2 * HZ; i++) frame()
+  let was = frame(.2), t: Take
+  for (let i = 0; i < 10 * HZ; i++) was = frame(.2 + .08 * i / HZ)
+  t = frame(1, 'start')
+  if (!t.on) t = frame()
+  expect([was.setup, t.setup, t.seed, t.fresh]).toEqual(['press', 'burst', was.seed, false])
+  expect(apart(t)).toBeCloseTo(apart(was), 0)
+  expect(shoot('burst', 0, t.orbit, t.limit).at).toEqual(shoot('press', t.limit, t.orbit).at)
+  let far = 0
+  for (let i = 0; i < HZ; i++) far = Math.max(far, apart(frame()))
+  expect(far).toBeGreaterThan(apart(was) + .3)
 })
 
 test('on release nothing is cut: the loose threads are tied again and pulled tight. A build waits for that', () => {
@@ -109,7 +125,7 @@ test('on release nothing is cut: the loose threads are tied again and pulled tig
   }
   for (let i = 0; i < 2 * HZ; i++) frame()
   let t = let_go(), was = t
-  expect([t.healing, t.setup, t.fresh]).toEqual([true, 'heal', false])
+  expect([t.healing, t.setup, t.fresh]).toEqual([true, 'burst', false])
   while (t.healing) {
     was = t
     t = frame()
@@ -124,7 +140,7 @@ test('on release nothing is cut: the loose threads are tied again and pulled tig
 })
 
 test('every place fits the arrays of the shaders and every thread hangs under load', () => {
-  for (const setup of ['wait', 'waist', 'comb', 'cage', 'press', 'heal', 'hero', 'axis', 'cord', 'nave', 'net'] as const) {
+  for (const setup of ['wait', 'waist', 'comb', 'cage', 'press', 'heal', 'burst', 'hero', 'axis', 'cord', 'nave', 'net'] as const) {
     const { rings, bundles, cords } = place(setup), { rows, threads, count } = strings(rings, bundles, cords), s = shoot(setup, .4, .5)
     expect([count <= ROWS, count - threads, bundles.length + cords.length <= BUNDLES, cords.length <= CORDS, rings.length + 2 * cords.length <= HOOKS]).toEqual([true, cords.length, true, true, true])
     expect(threads).toBe(bundles.reduce((n, b) => n + b.n, 0))

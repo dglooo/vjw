@@ -13,10 +13,11 @@ out vec4 vLight;
 int lo = 0, hi = N-1;
 vec3 node(int i, int row) { return texelFetch(uPos,ivec2(clamp(i,lo,hi),row),0).xyz; }
 vec2 round_(float a) { return vec2(cos(a),sin(a)); }
+// `rag`: a long wound is ragged, every fibre burns in a place of its own.
 void main() {
     int id = gl_InstanceID%EACH, cord = gl_InstanceID/EACH, row = uFrom+cord, body = EACH*2/5, brush = EACH*3/4;
     vec4 a = texelFetch(uRow,ivec2(1,row),0), b = texelFetch(uRow,ivec2(2,row),0), h = dice(float(id)*1.17+float(cord)*71.+2.), g = dice(float(id)*2.31+float(cord)*13.+5.);
-    float q = position.x, s = q, lift = 0., curl = 0., r = b.z*.5, hurt = uWound[cord].x, broad = uWound[cord].y, thin = 1., way = h.y < .5 ? -1. : 1., taper = 1., past = 0.;
+    float q = position.x, s = q, lift = 0., curl = 0., r = b.z*.5, hurt = uWound[cord].x, broad = uWound[cord].y, rag = step(.4,broad), thin = 1., way = h.y < .5 ? -1. : 1., taper = 1., past = 0.;
     bool torn = a.z < uTear[int(b.x)].y;
     float cut = floor(hurt*float(N-1)), stop = way > 0. ? cut/float(N-1) : (cut+1.)/float(N-1);
     if (torn) { if (way > 0.) hi = int(cut); else lo = int(cut)+1; }
@@ -30,7 +31,7 @@ void main() {
             taper = 1.-.7*smoothstep(.93,1.,q);
         }
     } else if (id < brush) { // short ends that stand away from the wound
-        float span = (.08+.55*h.w*h.w)*broad;
+        float span = (.08+.55*h.w*h.w)*min(broad,.36)*(torn ? .55 : 1.);
         s = (torn ? stop-way*abs(g.x+g.y-1.)*broad*.45 : hurt+broad*(g.x+g.y-1.)*.75)+way*q*span;
         lift = pow(q,1.25)*span*a.x*(.3+.9*g.z);
         curl = q*span*a.x*.1;
@@ -54,8 +55,8 @@ void main() {
     p += t*past;
     vec3 n1 = normalize(cross(t,vec3(.21,.93,.3))), n2 = cross(t,n1);
     float turn_ = s*a.x*.62/b.z, loose = exp(-pow((s-hurt)/(.45*broad),2.));
-    vec2 strand = round_(float(id%3)*2.094+turn_)*.52, inside = round_(6.283*h.z+turn_*1.35)*.5*sqrt(g.y), off = (strand+inside)*r*(1.+loose*2.2*h.w);
-    vec2 away = round_(6.283*g.w+q*3.*(h.z-.5));
+    vec2 strand = round_(float(id%3)*2.094+turn_)*.52, inside = round_(6.283*h.z+turn_*1.35)*.5*sqrt(g.y), off = (strand+inside)*r*(1.+loose*(2.2+rag*3.*g.x)*h.w);
+    vec2 away = round_(6.283*g.w+q*(3.-2.2*rag)*(h.z-.5));
     vec3 side = n1*off.x+n2*off.y;
     p += side+(n1*away.x+n2*away.y)*lift+(n1*sin(q*5.+g.x*6.)+n2*cos(q*4.+g.y*6.))*curl*.22;
     vec3 along = normalize(t+(n1*-off.y+n2*off.x)*.62/b.z+(n1*away.x+n2*away.y)*(lift > 0. ? .8*q : 0.)*(way));
@@ -67,7 +68,7 @@ void main() {
     vec2 lit = fibre(along,normalize(uEyeAt-p));
     float deep = mix(.3,1.,smoothstep(-.8,.7,dot(normalize(side+(n1*away.x+n2*away.y)*(lift+1e-4)),KEY)));
     vec4 warm = uWarm[int(b.x)];
-    float e = (s-hurt)/(broad*(.16+.5*h.z)), heat = min(warm.x,1.4)*exp(-e*e)*(.15+1.1*g.z*g.z);
+    float e = (s-hurt-rag*(g.y-.5)*broad*.55)/(broad*mix(.16+.5*h.z,.07+.3*h.z*h.z,rag)), heat = min(warm.x,1.4)*(1.+.25*rag)*exp(-e*e)*(.15+1.1*g.z*g.z);
     vGlow = HOT*heat*(2.1+4.2*heat*heat);
     float near = smoothstep(.12,.5,at.z)*smoothstep(0.,.1,s)*smoothstep(1.,.9,s);
     vLight = vec4(WHITE*(.4+.75*g.w)*deep*(.35+1.15*lit.x*lit.x+1.3*lit.y),wide/(2.*w)*near);

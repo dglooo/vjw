@@ -43,7 +43,7 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
     uGrain: val(grain.texture), uSharp: val(steel.texture), uSoft: val(soft.texture), uSteel: val(steel.texture), uClose: val(close.texture), uRow: val(rows), uPos: val(now.textures[0]), uVel: val(now.textures[1]),
     uRes: val([16, 16] as readonly number[]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]),
     uRing: val(new Float32Array(HOOKS * 4)), uTurn: val(new Float32Array(HOOKS * 4)), uTear: val(new Float32Array(BUNDLES * 4)), uHit: val(new Float32Array(BUNDLES * 4)), uPush: val(new Float32Array(BUNDLES * 3)), uWarm: val(new Float32Array(BUNDLES * 4)),
-    uTwang: val([-1, -1, -1, 0]), uStep: val(0), uFresh: val(0), uFirst: val(0), uFall: val(0), uAir: val([0, 0, 0, 0] as number[]), uDrag: val(1), uShutter: val(.02), uDark: val(1), uWave: val([-1, 9, 0]),
+    uTwang: val([-1, -1, -1, 0]), uStep: val(0), uFresh: val(0), uFirst: val(0), uFall: val(0), uAir: val([0, 0, 0, 0] as number[]), uDrag: val(1), uShutter: val(.02), uDark: val(1), uWave: val([-1, 9, 0]), uBlast: val([0, 0, 0, 9, 0, 0, 0, 9]),
     uPick: val(-1), uShown: val(0), uWound: val(new Float32Array(24)), uFrom: val(0), uHot: val([0, 0, 0, 0] as readonly number[]), uWide: val(10),
   }
   const flat = { glslVersion: GLSL3, uniforms: u, depthTest: false, depthWrite: false } as const, solid = { ...flat, depthTest: true, depthWrite: true, side: DoubleSide } as const
@@ -91,7 +91,7 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
   ]
   const band = grid(tile ? 64 : 224, edge.length - 1, (s, t) => { const [a, b, x, y] = edge[Math.round(t * (edge.length - 1))]; return [s * 2 * Math.PI, a, b, x, y, 0] })
   const rivet = grid(tile ? 8 : 16, tile ? 3 : 6, (s, t) => { const a = s * 2 * Math.PI, b = t * Math.PI / 2, c = Math.cos(b), k = Math.sin(b); return [c * Math.cos(a), c * Math.sin(a), k * .62, c * Math.cos(a) * .8, c * Math.sin(a) * .8, k + .05] })
-  const threads = ribbon(2 * (NODES - 1)), fibres = ribbon(tile ? 24 : 90), lint = ribbon(14), sparks = ribbon(6), EACH = tile ? 90 : 340, LINT = tile ? 60 : 800, SPARKS = tile ? 30 : 260
+  const threads = ribbon(2 * (NODES - 1)), fibres = ribbon(tile ? 24 : 90), lint = ribbon(14), sparks = ribbon(6), EACH = tile ? 90 : 340, LINT = tile ? 60 : 800, SPARKS = tile ? 40 : 430
 
   const iron = new Scene().add(mesh(quad, { ...solid, vertexShader: quadVert, fragmentShader: chunk(backFrag) }))
   const metal = [mesh(band, { ...solid, vertexShader: chunk(ringVert), fragmentShader: chunk(ringFrag) }, 1), mesh(rivet, { ...solid, defines: { RIVETS }, vertexShader: chunk(ringVert), fragmentShader: chunk(ringFrag) }, 1)]
@@ -141,9 +141,8 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uFresh.value = 1
       step()
       u.uFresh.value = 0
-      if (t.pre) advance(t.pre, 260)
     }
-    advance(t.step, 40)
+    advance(t.step + t.pre, t.pre ? 300 : 40)
   }
   function draw(w: number, h: number, near: number, wide: number) {
     const half = [Math.ceil(w / 2), Math.ceil(h / 2)] as const, third = [Math.ceil(w / 3), Math.ceil(h / 3)] as const
@@ -194,7 +193,7 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
       })
     },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>) {
-      const s = shoot(t.setup, t.u, t.orbit * +v.orbit), aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360)
+      const s = shoot(t.setup, t.u, t.orbit * +v.orbit, t.limit), aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360)
       z.set(s.at[0] - s.eye[0], s.at[1] - s.eye[1], s.at[2] - s.eye[2]).normalize()
       x.crossVectors(z, y.set(0, 1, 0)).normalize()
       y.crossVectors(x, z)
@@ -217,6 +216,7 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uShutter.value = t.shutter
       u.uDark.value = t.spot.far ?? 1
       u.uWave.value = t.wave
+      u.uBlast.value = t.blast
       u.uHot.value = [...t.from, .22 * t.spark]
       u.uAir.value = [t.sim, t.spark, t.gust, .34 + .66 * +v.fibres * Math.min(1, .35 + t.spit)]
       return guard('render', () => {
