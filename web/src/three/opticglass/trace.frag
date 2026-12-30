@@ -132,13 +132,13 @@ void main() {
                 if (h > 0. && s-sqrt(h) > .002 && s-sqrt(h) < near) { near = s-sqrt(h); b = i; }
             }
             far += near;
-            pass *= exp(-near*uGlass.x*vec3(.035,.1,.24));
+            pass *= exp(-near*uGlass.x*vec3(.035,.125,.24));
             // amber that has gathered at the bottom of the round ones
             if (uForm[in_].x == 1.) {
                 vec3 m = o+d*near*.5-uBall[in_].xyz;
-                float a = near*uPour*smoothstep(.3,-.6,m.y/uForm[in_].y)*(.2+2.6*pow(textureLod(uWear,vec2(m.x*.35-m.y*.6,m.y*.22+m.z*.2),2.).b,2.5));
+                float a = 1.6*near/uForm[in_].y*uPour*smoothstep(.2,-.5,m.y/uForm[in_].y)*(.2+2.6*pow(textureLod(uWear,vec2(m.x*.35-m.y*.6,m.y*.22+m.z*.2),2.).b,2.5));
                 sum += pass*a/(1.+.7*a)*vec3(.75,.27,.045);
-                pass *= exp(-a*vec3(.45,.95,2.1));
+                pass *= exp(-a*vec3(.45,1.3,2.4));
             }
             if (b >= 0) {
                 o += d*near;
