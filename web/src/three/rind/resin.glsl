@@ -8,7 +8,7 @@ float bead(vec3 p) {
     float m = dot(e,vec2(-k,c));
     return m<0. ? length(e)-a : m>c*h ? length(e-vec2(0.,h))-b : dot(e,vec2(c,k))-a;
 }
-float fire(float s) { return .1+1.3*smoothstep(0.,16.,s); }
+float fire(float s) { return .2+1.2*smoothstep(0.,16.,s); }
 /** The hollow of the tree along `d`, seen from a point inside it. `d.z` looks down the hollow. */
 float within(vec3 d, float s0) {
     vec3 o = vec3(axis(s0).x,-SILL-s0,axis(s0).y), r = vec3(d.x,-d.z,d.y);

@@ -3,7 +3,8 @@ precision highp float;
 precision highp int;
 uniform sampler2D uNear, uMotes;
 uniform vec4 uRim; // direction and strength of the cold light
-uniform float uGlow, uWet, uSmoke, uSink, uSky, uHair, uDusk, uDrift;
+uniform float uGlow, uWet, uSmoke, uSink, uSky, uHair, uDrift;
+uniform vec2 uDusk; // the red that stands behind the horizon in the open state, and where the horizon is
 out vec4 frag; // red, cold, light × nearness, nearness
 
 float ggx(vec3 n, vec3 v, vec3 l, float a) {
@@ -27,7 +28,7 @@ void main() {
     for (int i=0; i<100; i++) {
         s = scene(p);
         if (s<px*t*.7 || t>uFar) break;
-        go = .72*max(s,px*t*.5);
+        go = .95*max(s,px*t);
         // Lit vapour stands in the cracks and fills the hollow.
         float deep = -over(p);
         haze += go*(deep < SILL ? .05*exp(-max(0.,DEEP-deep)/.3)*step(-.2,deep) : uSmoke*(.1+.75*smoothstep(2.,18.,deep-uSink)));
@@ -85,7 +86,7 @@ void main() {
             }
             sun = clamp(sun,0.,1.);
             float off = p.x-seam(p.z), reach = exp(-max(0.,y+DEEP)/.36), thin = exp(-max(0.,leaf)/.05);
-            reach *= 1.-.65*min(1.,uHoleA)*exp(-2.5*max(0.,abs(off)-uHoleA*max(0.,1.-p.z*p.z/(LID*LID)))); // over the open hole it is far below
+            reach *= 1.-.8*min(1.,uHoleA)*exp(-2.5*max(0.,abs(off)-uHoleA*max(0.,1.-p.z*p.z/(LID*LID)))); // over the open hole it is far below
             float open = 1.;
             if (reach>.02) for (float x=.02+.02*dice, i=0.; i<9.; i++) {
                 float q = scene(p+n*.015+deep*x);
@@ -110,7 +111,7 @@ void main() {
         float far = exp(-max(0.,t-9.)*.06);
         cold = min(cold*far,1.6);
     } else {
-        red += uDusk*exp(-11.*max(0.,rd.y+.06))*(.25+textureLod(uStuff,vec2(atan(rd.x,rd.z)*.35,rd.y*.5-uDrift),2.).w);
+        red += uDusk.x*exp(-11.*max(0.,rd.y-uDusk.y))*(.25+textureLod(uStuff,vec2(atan(rd.x,rd.z)*.35,rd.y*.5-uDrift),2.).w);
         cold = (uSky*exp(-2.2*max(0.,rd.y))+uRim.w*.003*exp(-9.*max(0.,rd.y)))*(1.+max(0.,dot(rd,uRim.xyz))*4.);
     }
     float inv = 1./(t*dot(rd,uLook[2]));

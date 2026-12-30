@@ -34,7 +34,7 @@ void main() {
             q += to/max(r,.3)*h*.3*c.z;
         }
         float deep = smoothstep(.2,.8,f.w-f.x);
-        red = uGlow*.8*deep;
+        red = uGlow*.8*deep*smoothstep(.02,.2,fly); // what flies out of a crack still has its light on it
         cold *= 1.-deep;
         p = vec3(q.x,f.x+f.y+size*.7+fly,q.y);
         vec2 d = p.xz-uEyeAt.xz;

@@ -51,7 +51,8 @@ test('D opens it on the next frame, the lens falls in, every phrase is another s
   for (let i = 0; i < 24 * HZ; i++) {
     const t = frame()
     expect(t.on).toBe(true)
-    expect(t.bark.uEye).toBeGreaterThanOrEqual(eye - 1e-6) // one rise
+    if (t.birth < .5) expect(t.bark.uEye).toBeGreaterThan(eye) // one rise
+    else expect(t.bark.uEye).toBeGreaterThan(1) // it gulps, it does not blink
     eye = t.bark.uEye
     if (t.cut) cuts.push(t.setup)
     last = t
@@ -60,8 +61,8 @@ test('D opens it on the next frame, the lens falls in, every phrase is another s
   expect(cuts.length).toBeGreaterThan(4)
   cuts.reduce((a, b) => { expect(b).not.toBe(a); return b })
   frame({}, 'release')
-  for (let i = 0; i < 3 * HZ; i++) last = frame()
-  expect([last.on, last.bark.uEye]).toEqual([false, 0])
+  for (last = frame(); last.bark.uEye > 0; last = frame()) expect([last.on, last.setup]).toEqual([false, 'heal'])
+  expect(last.setup).toBe('canyon')
 })
 
 test('without a single drum the bark still moves', () => {

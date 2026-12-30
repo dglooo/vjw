@@ -23,6 +23,9 @@ import motesFrag from './motes.frag?raw'
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', ...Array.from({ length: 7 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
 const chunk = (src: string, part: string) => src.replace(/precision highp float;\n(precision highp int;\n)?/, m => m + part)
 
+/** The march is the price of this scene: it runs a little smaller than the picture. The lens and the silver hide it. */
+const MARCH = .75
+
 export function rindStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
   const camera = new OrthographicCamera(), quad = new PlaneGeometry(2, 2)
@@ -38,10 +41,10 @@ export function rindStage(gl: WebGL2RenderingContext, tile: boolean) {
   const val = <T>(value: T) => ({ value })
   const u = {
     uNoise: val(noise), uField: val(field.texture), uRaw: val(raw.texture), uStuff: val(grain.textures[0]), uSlope: val(grain.textures[1]), uNear: val(near.texture), uMotes: val(motes.texture), uWorld: val(world.texture), uBlurred: val(blurred.texture),
-    uRes: val([16, 16]), uFocus: val([2, 40, 40]), uSize: val(SIZE), uPatch: val([0, 0, 10, 10] as readonly number[]), uWide: val([10, 0]), uWave: val(new Float32Array(16)),
+    uRes: val([16, 16] as readonly number[]), uFocus: val([2, 40, 40]), uSize: val(SIZE), uPatch: val([0, 0, 10, 10] as readonly number[]), uWide: val([10, 0]), uWave: val(new Float32Array(16)),
     uGap: val(.15), uMain: val(.2), uShut: val(20), uEye: val(0), uSwell: val(0), uBreath: val(0), uAir: val(1), uTick: val(0), uTremble: val(0), uThrow: val(1),
     uEyeAt: val(new Vector3()), uThroat: val([0, 0, 0]), uLook: val(new Matrix3()), uTan: val([1, 1]), uBend: val([0, 0] as readonly number[]), uSim: val(0), uFar: val(24), uHigh: val(1), uHoleA: val(0), uHoleB: val(1.6), uSink: val(0),
-    uRim: val([0, 1, 0, 1]), uGlow: val(1), uWet: val(1), uSmoke: val(.05), uSky: val(0), uResin: val([0, 0, 0, 0] as readonly number[]), uNeck: val(3), uHair: val(0), uDusk: val(0), uDrift: val(0),
+    uRim: val([0, 1, 0, 1]), uGlow: val(1), uWet: val(1), uSmoke: val(.05), uSky: val(0), uResin: val([0, 0, 0, 0] as readonly number[]), uNeck: val(3), uHair: val(0), uDusk: val([0, 0]), uDrift: val(0),
   }
   const defines = { DEEP: DEEP.toFixed(3), SILL: SILL.toFixed(3), LID: LID.toFixed(3), DY: '.17' }
   const pass = (fragment: string) => {
@@ -62,13 +65,13 @@ export function rindStage(gl: WebGL2RenderingContext, tile: boolean) {
 
   function draw(w: number, h: number) {
     gl.bindVertexArray(null)
-    const half = [Math.ceil(w / 2), Math.ceil(h / 2)], eighth = [Math.ceil(w / 8), Math.ceil(h / 8)]
-    world.setSize(w, h)
-    motes.setSize(w, h)
+    const part = (k: number) => [Math.ceil(w * k), Math.ceil(h * k)] as const, most = part(MARCH), half = part(1 / 2), eighth = part(1 / 8)
+    world.setSize(...most)
+    motes.setSize(...most)
     optic.setSize(w, h)
-    blurred.setSize(half[0], half[1])
-    near.setSize(eighth[0], eighth[1])
-    const go = (to: typeof field, scene: typeof bake, size: number[]) => {
+    blurred.setSize(...half)
+    near.setSize(...eighth)
+    const go = (to: typeof field, scene: typeof bake, size: readonly number[]) => {
       u.uRes.value = size
       R.setRenderTarget(to)
       R.render(scene, camera)
@@ -78,8 +81,8 @@ export function rindStage(gl: WebGL2RenderingContext, tile: boolean) {
     go(raw, lay, [SIZE, SIZE])
     go(field, steep, [SIZE, SIZE])
     go(near, reach, eighth)
-    go(motes, dust, [w, h])
-    go(world, bark, [w, h])
+    go(motes, dust, most)
+    go(world, bark, most)
     go(blurred, iris, half)
     go(optic, front, [w, h])
     return texture(optic)
@@ -104,11 +107,13 @@ export function rindStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uBend.value = s.bend
       u.uSim.value = t.sim
       u.uSky.value = s.sky
+      u.uDusk.value = [t.on && s.dusk ? .45 : 0, s.dusk]
       // It hangs, swings, and a blow makes it jump on its thread.
       u.uResin.value = [s.resin[0] + .03 * sway(1.6), s.resin[1], s.resin[2] - .08 * t.heavy + .1 * t.jolt, s.resin[3]]
       u.uNeck.value = 3.4 + t.heavy
-      u.uPatch.value = s.patch
-      u.uWide.value = s.wide ? [s.wide, 1] : [s.patch[2], 0]
+      const [px0, pz, wide, long] = s.patch, more = Math.max(1, w / h / 1.8) // a wide stage sees more bark
+      u.uPatch.value = [px0, pz, wide * more, long]
+      u.uWide.value = s.wide ? [s.wide * more, 1] : [wide * more, 0]
       const rim = new Vector3(...s.rim).normalize()
       u.uRim.value = [rim.x, rim.y, rim.z, s.cold * t.cold]
       light = t.light
@@ -123,7 +128,7 @@ export function rindStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uSink.value = s.eye[1] < -SILL ? -SILL - s.eye[1] : 0
       const px = h / 1080
       u.uFocus.value = [s.focus, 24 * s.blur * px, 44 * px]
-      return guard('render', () => draw(w, h), world.width === w && world.height === h ? state : undefined)
+      return guard('render', () => draw(w, h), optic.width === w && optic.height === h ? state : undefined)
     },
     dispose() {
       guard('dispose', () => {

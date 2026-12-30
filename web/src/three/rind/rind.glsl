@@ -4,13 +4,12 @@ uniform mat3 uLook;
 uniform vec2 uTan, uBend;
 uniform float uFar, uHoleA, uHoleB, uHigh;
 const float THICK = .1;
-float inside, height; // of the last sample: how far behind the edge of its leaf, how high over the bark
+float inside; // how far the last sample is behind the edge of its leaf
 
 float over(vec3 p) { vec2 b = p.xz-uEyeAt.xz; return p.y+dot(uBend,b*b); } // the trunk is round
 float bark(vec3 p) {
     vec4 f = textureLod(uField,toMap(p.xz),0.);
-    height = over(p);
-    float y = height-f.y, h = f.x, k = floor((y+DEEP)/DY);
+    float height = over(p), y = height-f.y, h = f.x, k = floor((y+DEEP)/DY);
     float d = (y-h+1.1*DY)*min(1.,f.z*2.2);
     inside = 1.;
     for (int i=0; i<2; i++) {
