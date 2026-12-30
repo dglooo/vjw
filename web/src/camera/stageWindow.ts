@@ -1,12 +1,12 @@
 // Live camera apertures. Coordinates inside each box start at the top left, as on the three stage sketches.
 // Limit the width on panoramic outputs so a 16:9 camera retains at least 72% of its height in a framed view.
-export const stageFrames = ['Без рамки', 'Визор', 'Разлёт', 'Пятигранник', 'Разлом', 'Жалюзи', 'Арка', 'Лезвие', 'Орбита', 'Крылья', 'Эквалайзер'] as const
+export const stageFrames = ['Без рамки', 'Визор', 'Разлёт', 'Пятигранник', 'Разлом', 'Жалюзи', 'Портал', 'Лезвие', 'Сдвиг', 'Крылья', 'Эквалайзер'] as const
 export const camBackgrounds = ['Камера', 'Сцена', 'Шлифованная сталь', 'Грани', 'Нуар', 'Оптика', 'Янтарь', 'Сияние', 'Бархат', 'Соты'] as const
 
 const boxes = [
   [1, 1, .5, .5], [.9, .85, .53, .425], [1, .78, .5, .39], [.60, .86, .51, .43],
-  [.86, .84, .5, .5], [.95, .88, .5, .5], [.53, .93, .5, .465], [.96, .91, .5, .5],
-  [.86, .83, .5, .5], [.99, .92, .5, .46], [.91, .9, .5, .45],
+  [.86, .84, .5, .5], [.95, .88, .5, .5], [.86, .93, .5, .465], [.96, .91, .5, .5],
+  [.94, .89, .5, .5], [.99, .92, .5, .46], [.91, .9, .5, .45],
 ]
 
 export function stageBox(frame: number, aspect: number) {
@@ -43,15 +43,24 @@ float opening(vec2 p) {
     float lane = abs(x-.5+.20*(y-.5));
     return min(min(.4-lane,abs(lane-.182)-.019),min(y,1.-y));
   }
-  if (id == 6.) return min(.5-length(vec2(a,min(y-.5,0.))),1.-y);
+  if (id == 6.) { // stepped portal with a broad crown and chamfered shoulders
+    float crown = max(min(.244-a,y+.37-1.9*a),y-.146);
+    float shoulder = max(min(.39-a,y+.50-1.9*a),y-.295);
+    float sides = min(y+.554,1.60-y)-1.9*a;
+    float foot = max(.829-y,min(.34-a,1.54-y-1.9*a));
+    return min(min(crown,shoulder),min(sides,foot));
+  }
   if (id == 7.) {
     vec2 t = vec2(x,1.-x);
     t *= t;
     return min(1.-y-t.x*t.x,y-t.y*t.y);
   }
-  if (id == 8.) {
-    vec2 q = vec2(x-.5, y-.5+.28*(x-.5));
-    return .49-length(q*vec2(1.,1.05));
+  if (id == 8.) { // stagger the apertures across the shoulders, keeping the image aligned
+    float seam = y+.31*x-.885;
+    float skew = x+.225*y;
+    float upper = min(min(skew-.194,.85-skew),min(y+.15*x-.1275,-.024-seam));
+    float lower = min(min(skew-.412,1.135-skew),min(seam-.024,1.03-y-.154*x));
+    return max(upper,lower);
   }
   if (id == 9.) return min(y+.22*a-.11, .674-a-.50*y); // shallow V above the booth
   // Centre column plus three progressively shorter pairs.
