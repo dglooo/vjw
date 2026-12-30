@@ -16,11 +16,11 @@ const house = {
 export type Shot = typeof house & { eye: P3; at: P3; fov: number; key: P3 }
 
 /** `u` runs 0…1 over the shot, `orbit` is the travel of the lens in radians, `side` −1 or 1. `hot` is the place of the press. */
-export function shoot(setup: Setup, u: number, orbit: number, side: number, hot: readonly [number, number], lens = 1): Shot {
+export function shoot(setup: Setup, u: number, orbit: number, side: number, hot: readonly [number, number]): Shot {
   const make = (eye: P3, at: P3, fov: number, more: Partial<typeof house>): Shot => {
     const s = { ...house, ...more }, [x, h, z] = [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]]
     const turn = Math.atan2(x, z) - side * s.glance, tilt = Math.atan2(h, Math.hypot(x, z)) + s.rise
-    return { ...s, eye, at, fov: fov * lens, lamp: [s.lamp[0] * side, s.lamp[1], s.lamp[2]], key: [Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)] }
+    return { ...s, eye, at, fov, lamp: [s.lamp[0] * side, s.lamp[1], s.lamp[2]], key: [Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)] }
   }
   const [hx, hy] = hot
   switch (setup) {

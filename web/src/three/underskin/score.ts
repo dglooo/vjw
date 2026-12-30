@@ -29,8 +29,8 @@ const CROWD: readonly Act[] = [
   ['palm', 2.4, 3, 1.8, -2.8, .85], ['claw', 3.2, -2.7, 1.8, -.8, .8], ['palm', -2.2, 3, 1.8, 2.9, .85], ['claw', 6.8, -1.6, 1.7, -.6, .75],
 ]
 const HOLD: readonly { setup: Setup; moves: readonly number[] }[] = [
-  { setup: 'open', moves: [0, 1, 2, 0] }, { setup: 'near', moves: [2, 1, 5, 0] }, { setup: 'wrap', moves: [5, 3, 2, 0] }, { setup: 'under', moves: [0, 5, 1, 4] },
-  { setup: 'sail', moves: [1, 2, 0, 3] }, { setup: 'wrap', moves: [6, 2, 5, 0] }, { setup: 'near', moves: [0, 2, 5, 1] },
+  { setup: 'open', moves: [0, 1, 2, 0] }, { setup: 'near', moves: [2, 1, 4, 0] }, { setup: 'wrap', moves: [4, 3, 2, 0] }, { setup: 'under', moves: [0, 4, 3, 2] },
+  { setup: 'sail', moves: [1, 2, 0, 3] }, { setup: 'wrap', moves: [5, 2, 4, 0] }, { setup: 'near', moves: [0, 2, 4, 1] },
 ]
 const HANG = .15, FREEZE = .86, GAP = 1.4, BREATH = 9 // sim s per s, beats, beats, beats
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
@@ -40,7 +40,7 @@ export function score(tile = false) {
   let last = NaN, beat = 0, shift = 0, weight = 0, first = 0, phrase = 0, opened = 0, id = 0
   let on = false, birth = 9, caught = 9, still = 9, hush = 0, kick = 0, snare = 0, hat = 0, tick = 0, slot = 0, count = 0
   let setup: Setup = 'frontal', side = 1, orbit = 0, turn = 1, shotBeat = 0, span = 8, sim = 0, since = 9, gust = 9, pressed = -9, roam = .6
-  let low = 0, usual = 0, empty = 0, calm = 0, pulse = 0, grace = 0, crest = 0, spent = 0, tense = false, strain = 0, arrived = 0
+  let low = 0, usual = 0, heard = .3, loose = -99, empty = 0, calm = 0, pulse = 0, grace = 0, crest = 0, spent = 0, tense = false, strain = 0, arrived = 0
   let hot: readonly [number, number] = REST[0].hot, acts = REST[0].acts, spot = [0, 6]
   let was = -1, now = 0, moves = HOLD[0].moves
   const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ id: 0, z: -3, grip: 0, live: 0, taps: new Float32Array(5), to: -3, from: -3, age: 9, out: true }))
@@ -136,15 +136,17 @@ export function score(tile = false) {
     const k = reset ? 0 : v.kick, sn = reset ? 0 : v.snare, h = reset ? 0 : v.hats, bass = reset ? 0 : v.bass
     // When the bass falls below its own average somebody holds his breath, for two bars at most (tuned on real drops for ШОРОХ).
     low += (bass - low) * (1 - Math.exp(-dt * 3))
-    usual += (bass - usual) * (1 - Math.exp(-dt / 8))
+    heard = Math.min(8, heard + dt)
+    usual += (bass - usual) * (1 - Math.exp(-dt / heard))
     empty = low > .95 * usual || on ? 0 : empty > 0 || (low < .72 * usual && usual > .2 && calm > 24) ? empty + step : 0
     calm = empty ? 0 : calm + step
     // A riser counts from its first tenth for four bars, a longer one only near its top. Then the grace waits for the drop.
     crest = v.build < .04 ? 0 : Math.max(crest, v.build)
     spent = crest ? spent + (tense ? step : 0) : 0
-    const riser = v.build > (spent > 16 ? .42 : .1) && v.build > .55 * crest, want = riser || (empty > .5 && empty < BREATH)
-    const hit = k >= .45 && k - kick > .13
-    grace = on || (empty && !want) || (!want && grace < 1.5 && hit && low > usual) ? 0 : want ? 4 : Math.max(0, grace - step)
+    const riser = v.build > (spent > 16 ? .42 : .1) && v.build > .55 * crest, want = (tense || beat - loose > 4) && (riser || (empty > .5 && empty < BREATH))
+    const hit = k >= .45 && k - kick > .13, landed = tense && hit && low > (want ? 1.35 : 1) * usual && (want || grace < 1.5)
+    if (landed) crest = 9 // the music has dropped, whether or not anybody opened the scene: this riser is over
+    grace = on || landed || (empty && !want) ? 0 : want ? 4 : Math.max(0, grace - step)
     const tight = grace > 0
     hush += (+tight - hush) * (1 - Math.exp(-dt * (on ? 40 : 8)))
     if (sn >= .5 && snare < .5 && !tight && birth > .5 && still > 1.8) still = 0
@@ -171,7 +173,8 @@ export function score(tile = false) {
       } else {
         rest(++phrase)
         pressed = beat - 9
-        spent = 99 // it has let go, the same riser does not bring it back
+        spent = 99
+        loose = beat // it has let go and needs a bar before it can gather again
       }
     } else if (w > weight && !reset) {
       weight = w
@@ -218,13 +221,14 @@ export function score(tile = false) {
     }
 
     // Integrate the broken clock in fixed slices: the same picture at 30 and 60 frames a second.
-    const slices = Math.ceil(dt * 240 - 1e-6), d = slices ? dt / slices : 0, db = slices ? step / slices : 0
+    const freeze = on ? .45 : FREEZE, slices = Math.ceil(dt * 240 - 1e-6), d = slices ? dt / slices : 0, db = slices ? step / slices : 0
     for (let i = 0; i < slices; i++) {
-      const frozen = still < FREEZE, was_ = still
-      orbit = clamp(orbit + turn * d * (.05 + (frozen ? 1.5 * Math.sin(Math.PI * still / FREEZE) ** 2 : 0)), -1.1, 1.1)
+      const frozen = still < freeze, was_ = still
+      orbit = clamp(orbit + turn * d * (.05 + (frozen ? 1.5 * Math.sin(Math.PI * still / freeze) ** 2 : 0)), -1.1, 1.1)
       still += db
       // It held its breath at full stretch. Now it lets go, all at once.
-      if (was_ < FREEZE && still >= FREEZE && !on && !tight) {
+      if (was_ < freeze && still >= freeze && on) gust = 0
+      if (was_ < freeze && still >= freeze && !on && !tight) {
         slots.slice(1, 3).forEach(leave)
         since = 0
         shock(spot[0], spot[1], -34)
@@ -235,7 +239,7 @@ export function score(tile = false) {
       birth += d
       caught += d
       const snap = smooth(since / .015) * (1 - smooth((since - .13) / .15)), blow = 1 - smooth((gust - .03) / .1)
-      let rate = HANG * (1 + p.uPressure) + (on ? 4.6 : 3.3) * snap + (on ? 1.8 * blow : 0)
+      let rate = (on ? .4 : HANG) * (1 + p.uPressure) + (on ? 4.6 : 3.3) * snap + (on ? 1.8 * blow : 0)
       if (tight) rate = .4 + 1.6 * snap
       if (on && birth < .62) rate = birth < .1 ? 3.6 : 2.3 // it lingers for a moment right over the lens
       if (!on && caught < .5) rate = 3.8
@@ -264,7 +268,7 @@ export function score(tile = false) {
     }
     const pull = 1 - (1 - Math.min(1, since / .17)) ** 3, body = on && !!slots[1].part
     // The body the cloth has closed around is gone after a beat. The sheet falls empty.
-    if (body && !(still < FREEZE) && since > .5) slots[1].part = undefined
+    if (body && !(still < freeze) && since > .5) slots[1].part = undefined
     const breath = 11 * p.uPressure * Math.sin(roam * 1.9), air = GESTURES[Math.max(0, now)].wind
     if (on) {
       if (now < 0) grips.knots.fill(0)
@@ -272,7 +276,7 @@ export function score(tile = false) {
     } else hang(grips, tile, caught < 9 ? smooth(caught / .28) * .9 + .1 : 1, tight ? 1.8 * smooth(strain / 7) : 0)
     return {
       cut: cutting, reset, burst, on, tense, advance, sim, setup, side, orbit, hot, spot, beat, weight, phrase, birth, hush, narrow: hush * (.2 + .42 * smooth(strain / 8)),
-      u: clamp((beat - shotBeat) / span, 0, 1), still: still < FREEZE, open: p.uOpen, flutter: p.uFlutter, pressure: p.uPressure,
+      u: clamp((beat - shotBeat) / span, 0, 1), still: still < freeze, open: p.uOpen, flutter: p.uFlutter, pressure: p.uPressure,
       parts: slots, knots: grips.knots, ties: grips.ties, waves, kicks, gesture: now,
       wind: (birth < .62 && on ? [0, 15, 36, 7] : on ? [air[0] * side, air[1], air[2], air[3]] : [0, 0, breath, .5]) as [number, number, number, number],
       cling: on ? (body ? 12 : 0) : 22, heavy: on ? 7 : 9.8, damp: on ? .5 : 1.2, free: +(on && !body),

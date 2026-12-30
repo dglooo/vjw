@@ -33,13 +33,12 @@ export function hang(out: Hands, tile: boolean, hold: number, give = 0) {
 const GRIPS = [[.01, .99], [.99, .99], [.01, .01], [.99, .01], [.5, .99], [.5, .01], [.01, .5], [.99, .5], [.5, .5]] as const
 const TL = 0, TR = 1, BL = 2, BR = 3
 interface Gesture { at: Partial<Record<number, P3>>; wind: Wind; /** Somebody the sheet closes around for an instant. */ body?: 'palm' | 'claw' }
-// Three corners held and one loose. Two would let the sheet run together into a scarf, four would blow it up like a balloon.
+// Mostly three corners held and one loose. Two would let the sheet run together into a scarf.
 export const GESTURES: readonly Gesture[] = [
   { at: { [TL]: [-7.4, 10.9, -3], [TR]: [5.8, 11.4, 2], [BL]: [-8, 2.6, 2] }, wind: [9, -3, 6, 13] }, // a sail
   { at: { [TL]: [-8, 11, -5], [TR]: [5.4, 11.4, 5], [BR]: [6.8, 3.6, 4.5] }, wind: [-15, 1, 4, 13] }, // from the far trees past the lens
-  { at: { [TL]: [-6.2, 11, 4], [BL]: [-7.2, 3.2, 4.5], [TR]: [7.6, 10.2, -4] }, wind: [15, 1, 3, 13] }, // and back
+  { at: { [TL]: [-6.2, 11, 4], [BL]: [-7.2, 3.2, 4.5], [TR]: [7.8, 11, -4], [BR]: [8.4, 4.4, -5] }, wind: [13, 2, 6, 14] }, // and back
   { at: { [TL]: [-8.2, 10.4, -2], [TR]: [6.8, 11.4, 2], [BL]: [-8, 2.4, 1] }, wind: [14, 5, 3, 13] }, // a corner whips over the top
-  { at: { [TL]: [-7, 10.4, -6], [TR]: [6.8, 11.6, -7], [BL]: [-5.6, 12.4, 2.5] }, wind: [6, 11, 0, 13] }, // a canopy
   { at: { [TL]: [-7.4, 11.4, -2.5], [TR]: [7.4, 11.7, -2.5], [BL]: [-7, 2.2, -2.5], [BR]: [7.2, 1.9, -2.5] }, wind: [0, 0, -14, 2], body: 'palm' },
   { at: { [TL]: [-7.6, 11.8, -2.2], [TR]: [7.2, 11.4, -2.6], [BL]: [-7.2, 2, -2.2], [BR]: [7, 2.3, -2.6] }, wind: [0, 0, -14, 2], body: 'claw' },
 ]

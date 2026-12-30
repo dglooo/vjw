@@ -57,8 +57,8 @@ export function underskinStage(gl: WebGL2RenderingContext, tile: boolean) {
   const next = { a: a.slice(), b: a.slice(), ball: ball.slice() }, last = { a: a.slice(), b: a.slice(), ball: ball.slice() }
   const u = {
     uNoise: val(noise), uKey: val(new Vector3(0, .2, -1)), uHaze: val(.02), uGlow: val(1), uDrift: val(0), uBeam: val(7), uClear: val(0), uFlow: val(0),
-    uRes: val([16, 16]), uPlaceBody: val([0, 6, 0, 5]), uMirror: val(1), uFocus: val([10, 8, 20]), uSway: val(0), uRain: val(1), uStreak: val(.1),
-    uKicks: val(new Float32Array(4).fill(9)), uForce: val(1), uFlutter: val(0), uPressure: val(0), uBoughs: val(boughs),
+    uRes: val([16, 16]), uPlaceBody: val([0, 6, 0, 5]), uMirror: val(1), uFocus: val([10, 8, 20]), uSway: val(0),
+    uKicks: val(new Float32Array(4).fill(9)), uForce: val(1), uPressure: val(0), uBoughs: val(boughs),
     uX: val(ring[0].texture), uWas: val(ring[1].texture), uA: val(a), uB: val(b), uBall: val(ball), uDrag: val(drag),
     uKnot: val(new Float32Array(4 * KNOTS)), uTie: val(new Float32Array(4 * KNOTS)),
     uDt: val(STEP), uClock: val(0), uDamp: val(.9), uCling: val(0), uWeight: val(9.8), uFree: val(0), uWind: val([0, 0, 0, 0]),
@@ -261,7 +261,6 @@ export function underskinStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uFlow.value = t.sim * 1.6
       u.uKicks.value = t.kicks
       u.uForce.value = .7
-      u.uFlutter.value = t.flutter
       u.uTremble.value = t.flutter
       u.uLamp.value = s.lamp
       u.uHot.value = [t.spot[0] + .9 * Math.sign(s.lamp[0]), t.spot[1] + .3]
