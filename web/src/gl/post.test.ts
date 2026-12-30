@@ -3,7 +3,7 @@ import { maskModes, masks, stageMask } from '../scenes/stageMask'
 import { evaluate, type Binding, type Sources } from '../bind'
 import { donorChain, SYN_BIND } from '../fx/syn'
 import { create, tick, toggle } from '../reactions'
-import { admitOnset, admitTake, boundStep, createStrobe, flashGate, held, limitFade, postFor, TOY_STEP, toyLimit, toyStep, type Chain, type FlashState } from './post'
+import { admitOnset, admitTake, boundStep, createLiveFx, createStrobe, flashGate, held, limitFade, postFor, TOY_STEP, toyLimit, toyStep, type Chain, type FlashState } from './post'
 
 const NONE = Infinity // no drop yet
 const gain = (heat: number, beat: number, conf: number, bpm = 60) => postFor(heat, NONE, beat, bpm, conf).gain // 60 BPM: eighths (2/s) stay under the WCAG cap
@@ -71,6 +71,107 @@ describe('postFor', () => {
               expect(p.flash).toBeGreaterThanOrEqual(0)
               expect(p.flash).toBeLessThanOrEqual(0.8)
             }
+  })
+})
+
+describe('F1 live stage effects', () => {
+  afterEach(() => { held.n = 0 })
+  const off = { glitch: 0, invert: 0 }
+  const both = { glitch: true, invert: true }
+
+  test('a silent frame coalesces both edges, cancels double taps and ramps to full negative', () => {
+    const fx = createLiveFx(), onsets: number[] = []
+    expect(fx.frame(0, onsets)).toEqual(off)
+    fx.toggle('glitch')
+    fx.toggle('glitch')
+    expect(fx.frame(.1, onsets)).toEqual(off)
+    fx.toggle('glitch')
+    fx.toggle('invert')
+    expect(fx).toMatchObject(both)
+    const start = fx.frame(.11, onsets)
+    expect(start.glitch).toBeGreaterThan(0)
+    expect(start.glitch).toBeLessThan(1)
+    expect(start.invert).toBe(start.glitch)
+    expect(fx.frame(.11, onsets)).toEqual(start)
+    fx.set(both)
+    for (let i = 1; i < 30; i++) fx.frame(.11 + i / 60, onsets)
+    expect(fx.frame(.7, onsets)).toEqual({ glitch: 1, invert: 1 })
+    expect(onsets).toEqual([.11])
+  })
+
+  test('closed second and held camera slots refuse new requests once, even while releasing another', () => {
+    const fx = createLiveFx(), onsets = [0, .2, .4]
+    fx.set(both)
+    expect(fx.frame(1, onsets)).toEqual(off)
+    expect(fx).toMatchObject({ glitch: false, invert: false })
+    expect(fx.frame(1.01, onsets)).toEqual(off)
+    fx.toggle('invert')
+    fx.frame(1.02, onsets)
+    const current = fx.frame(1.04, onsets)
+    expect(onsets).toEqual([.2, .4, 1.02])
+    held.n = 2
+    fx.set(both)
+    expect(fx.frame(1.5, onsets).invert).toBeGreaterThan(current.invert)
+    expect(fx).toMatchObject({ glitch: false, invert: true })
+    fx.set({ glitch: true, invert: false })
+    expect(fx.frame(1.52, onsets).invert).toBeCloseTo(current.invert)
+    expect(fx).toMatchObject({ glitch: false, invert: false })
+    held.n = 0
+    expect(fx.frame(1.54, onsets).glitch).toBe(0)
+    expect(onsets).toEqual([1.02])
+  })
+
+  test('reversals keep the current mix and spend only on rises. Stop kills tails and leaves history', () => {
+    const fx = createLiveFx(), onsets: number[] = []
+    fx.set(both)
+    fx.frame(0, onsets)
+    const m = fx.frame(.02, onsets)
+    fx.toggle('invert')
+    const turn = fx.frame(.03, onsets)
+    expect(turn.invert).toBeLessThan(m.invert)
+    expect(turn.invert).toBeGreaterThan(0)
+    expect(turn.glitch).toBeGreaterThan(m.glitch)
+    fx.toggle('invert')
+    expect(fx.frame(.04, onsets).invert).toBeCloseTo(m.invert)
+    fx.toggle('glitch')
+    fx.frame(.05, onsets)
+    fx.stop()
+    expect(fx).toMatchObject({ glitch: false, invert: false })
+    expect(fx.frame(.06, onsets)).toEqual(off)
+    expect(onsets).toEqual([0, .04])
+  })
+
+  test('rapid taps never reopen the shared gate early or spend an onset on release', () => {
+    const fx = createLiveFx(), onsets: number[] = []
+    const accepted: number[] = []
+    for (let n = 0; n < 360; n++) {
+      const t = n / 60
+      fx.toggle('invert')
+      fx.frame(t, onsets)
+      if (fx.invert) accepted.push(t)
+      expect(onsets.at(-1) === t).toBe(fx.invert)
+    }
+    expect(accepted.slice(0, 4)).toEqual([0, 2 / 60, 4 / 60, 61 / 60])
+    expect(accepted.slice(3).every((t, i) => t - accepted[i] > 1)).toBe(true)
+  })
+
+  test('wall time controls both slopes, with a single bounded step after a clock gap', () => {
+    const fx = createLiveFx(), onsets: number[] = []
+    fx.frame(0, onsets)
+    fx.set(both)
+    const half = fx.frame(.005, onsets)
+    const full = fx.frame(.015, onsets)
+    expect(full.glitch).toBeCloseTo(half.glitch * 3)
+    const gap = fx.frame(100, onsets)
+    expect(gap.invert - full.invert).toBeCloseTo(TOY_STEP)
+    fx.toggle('invert')
+    expect(fx.frame(200, onsets).invert).toBeCloseTo(full.invert)
+    expect(fx.frame(201, onsets).invert).toBe(0)
+    for (const t of [200, NaN, Infinity, -1]) {
+      fx.set(both)
+      expect(fx.frame(t, onsets)).toEqual(off)
+    }
+    expect(onsets).toEqual([.005])
   })
 })
 

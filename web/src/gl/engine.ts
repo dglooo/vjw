@@ -1,6 +1,6 @@
 // WebGL2 engine on #stage (Variant A): the shot's scene(s) render into internal targets at base × scale, then one
-// final pass upscales them into the stage: a copy, or the transition during a fade (design E7), then the heat post
-// pass blends over it (design C6).
+// final pass upscales the composed picture to the stage. A live look can replace that copy, with the
+// transition and camera composed in scratch first. Heat, flash and the final mask blend over it.
 import {
   bindFramebufferInfo, createBufferInfoFromArrays, createFramebufferInfo, createProgramInfo, createProgramInfoFromProgram,
   createTexture, drawBufferInfo, resizeFramebufferInfo, setBuffersAndAttributes, setUniforms, type ProgramInfo,
@@ -269,8 +269,38 @@ function drawScene(id: SceneId, f: FrameInput, src: Sources, styled: Sources | n
   }
 }
 
-/** The post pass's input (design C6): `{ gain: 1, flash: 0 }` leaves the frame as it is. */
-export interface Post { gain: number; flash: number }
+/** Optional liveFx.frame() mixes apply to the composed picture before heat, flash and the final black mask. */
+export interface Post { gain: number; flash: number; fx?: { glitch: number; invert: number } }
+// Wrap each cut horizontally to keep the row's light. Only the sampled image moves.
+const liveLook = fullscreenProgram(`#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uGlitch;
+uniform float uInvert;
+out vec4 outColor;
+float slice(float row, float phase) {
+  row = mod(row, 211.); // keep the seed's fractional bits through long sets
+  float seed = fract((row + 43.23) * (row + 7.91) * .1431);
+  float x = sin(phase * (1. + .46 * seed) + 6.283185 * seed);
+  float x2 = x * x;
+  return x * x2 * x2 * x2;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 c;
+  if (uGlitch > 0.) {
+    float wide = slice(floor(uv.y * 18. + .7 * uTime), 3.6 * uTime);
+    float fine = slice(floor(uv.y * 139. - 5. * uTime), 8.4 * uTime);
+    uv.x += uGlitch * (.068 * wide + .023 * fine);
+    float split = uGlitch * .0035 * (abs(wide) + .5 * abs(fine));
+    c.r = texture(uSrc, vec2(fract(uv.x + split), uv.y)).r;
+    c.g = texture(uSrc, vec2(fract(uv.x), uv.y)).g;
+    c.b = texture(uSrc, vec2(fract(uv.x - split), uv.y)).b;
+  } else c = texture(uSrc, uv).rgb;
+  outColor = vec4(mix(c, 1. - c, uInvert), 1.);
+}`)
 /** The post pass: one colour over the stage, through fixed-function blending (also the swarm's trail fade). */
 export const tint = fullscreenProgram(`#version 300 es
 precision highp float;
@@ -340,14 +370,23 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   const outgoing = motion.drawing
   if (shot.to) branch(shot.to, b, active)
   motion.present(outgoing, shot.to ? motion.drawing : undefined, !!shot.to && shot.mix >= .5)
-  const [t] = temps // free once the scenes are drawn
-  if (overlay && shot.to) {
+  const fx = post.fx?.glitch || post.fx?.invert ? post.fx : null
+  const [t, plate] = temps // free once the scenes are drawn
+  let source = a
+  if ((overlay || fx) && shot.to) {
     bindFramebufferInfo(gl, t) // the overlay reads the fade at shot size (design _f "Where it draws", _response_b G4)
     transition(shot.mix, [t.width, t.height])
+    source = t
+  }
+  if (fx && overlay) {
+    bindFramebufferInfo(gl, plate) // the camera may still be sampling the fade in t
+    overlay([plate.width, plate.height], source.attachments[0])
+    source = plate
   }
   bindFramebufferInfo(gl, null)
   const uRes = [stage.width, stage.height]
-  if (overlay) overlay(uRes, (shot.to ? t : a).attachments[0])
+  if (fx) liveLook({ uSrc: source.attachments[0], uRes, uTime: f.time, uGlitch: fx.glitch, uInvert: fx.invert })
+  else if (overlay) overlay(uRes, source.attachments[0])
   else if (!shot.to) copy({ uSrc: a.attachments[0], uRes })
   else transition(shot.mix, uRes)
   const g = post.gain - 1 // ≤ 1: a colour

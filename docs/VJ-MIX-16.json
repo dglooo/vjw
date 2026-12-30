@@ -1,0 +1,1695 @@
+{
+  "v": 1,
+  "sets": [
+    {
+      "name": "Микс · 16 тактов",
+      "cues": [
+        {
+          "scene": "builtin:scaffold-fractal",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:twice",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:biopsy-v2",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-citadel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:arcflash",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dj-ghost",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:impact-press",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:chladni",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:slit-vision",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-dj",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:churning",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:turbo-encabulator-fluid",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:shadow",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:hue-review",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:bass-gills",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:floe",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:reaction-diffusion",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:prism-fold",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:paradox",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:galaxy-trip-v1",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:inversion",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:counterflow",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:halo",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:stained-glass",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-dj-tesla",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:audio-indicators",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:punch",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:kaleido-maze",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dark-twister",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:suture",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:undertow",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:plus",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:doubleline",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:acid-weave",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:videofx-directionalblur",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:emerald-drift",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:replik8",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ascii",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-sway",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-advisory",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-grove",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:false-flat",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ink-plume",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-morphogen",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pink-membrane",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:black-box-tesseract",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:mandelbrot-decoration",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:wildform-director",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:gravitywell",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:entombed-silicon-dreams",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-band",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:waterly",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-limitless3d",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:circles5",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ghost-circuit",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-sand",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:stereo-lenses",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:poster",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:mitosis",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:hextunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:brace",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:discharge",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:transparent-isoslices",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:toll",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:sprinkles",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:kaleido-tunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:galaxy-trip-v2",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:milk-goody-the-wild-vort",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:neuron-proximitors",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-aurora",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:overdrive",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-morphogen2",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-pearl",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:rearranged",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dead-signal",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dispersion",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-blob",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:td-feedback",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:bison",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:shroud",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:parental-advisory",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dj-inside",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:voronoi-geode",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-lasers",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:solar-emboss",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:bouncy-hexagons",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pelagia",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:alter-ego",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:fractilian-foundation",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:phase-shift",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vortex",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:compound-iris",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:black-box-live",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:river",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:wall-of-eyes",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:lost-in-the-sauce",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:lattix",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:led-grid",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:light-tunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:black-gravity",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dj-over-tunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:thresholder",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:facets",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:swarm-meebs",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:beats-in-4d",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:encounter",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:quicksand",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-idol",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:spirit",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:gaussian-smoothlife",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vector-rush",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:glassier",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:split-flap",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:underbridge",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:calibration",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:wildform2",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pxl-sort-1",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:hex-array",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:short-circuit-23",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-relic",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-flow",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-rose",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-gate",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:isobars",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:swarm",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-crystal",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:bars",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ridgeline",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:porcupine",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:wireform",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pointillize",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:riptide",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-plasma",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:canopy",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-plasma-tesla",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:sub-moth",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:rustle",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:hair",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:particles-over-tunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:alien-cavern",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:phaser",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:equirectangular",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:short-circuit-24",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:shear-fault",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-spiral",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:negative-strings",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:filings",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:tension",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:glob",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ray-marching-experiment-62",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:black-box",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:copier",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-180",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:cosmic-dust",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:tunnel-beauty-6",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:escape-cam",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:fuzzy-signal",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:cloudten",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:min-max-hex",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:quicksilver",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:escape",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ink",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:needle",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ratchet",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:shift-city",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:scatter",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:raven",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:breakline",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-pulse",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:molten",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:exchange",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:zodiac",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pop",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:short-circuit",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:coils",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:iris-core",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:underskin",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:filter-blown",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-limitless",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pelagia-three",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:cosmic-portal",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:slit-vision-ii",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:hexoplanet",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:abyss",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-fract",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:bend",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:plunge",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:raymarched-reflections",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:terrain-lattice",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:gpu-melter",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:galaxy-trip-v3",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:bloom-glitch",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-ink",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-ingot",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:grad-map",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-signal",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:square-shoals",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:primitiv-logik-original",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pendulums",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:rainbow-trails",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:logo-grid-pulses",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:inkshot",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:chase",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:crt-spectrum",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dynamical-flame",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:canopy-cam",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:keywave",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:traced-tunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:roots",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-wisp",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:mantis",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:thicket",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:techno-cube",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:moire",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:junction",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:rind",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:neuro-serpent",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-tendril",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:text-title",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:dryice",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:glitch-meebs",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:kaleidowhoa-man",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:shrouded",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:primitiv-logik-v2",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-pelt",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:slit-scan-ring",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:sinusoidal-warp",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:video-clip",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:slit-scan",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-descent",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:beamers",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:redrum",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:amen-shatter",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:biopsy",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:cosmic-portal-hdr",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:sun-set",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:echo-skin",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:far-side",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:marsh",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:demo-fluid",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:jaws",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:superformula",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:milk-milkdrop2077-r033",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:demo-particles",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:xy-scope",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vein-melter",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:meta-experiment-3",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:loom",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-forge",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-spacetime",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:fluid-body",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:thinfilm",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:recursion",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-fluid",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-anemone",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:orb",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:fold",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:tiny-planet",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pistons",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:mercury",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:short-circuit-22",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:nova",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:domino",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:palm",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:reverse-orbit",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:exoplanet",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:plexus",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:hills-eels",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:gold-nodes",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:circuit-bending",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:split-voltage",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-mantle-three",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:raw-video",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:infernal-echo",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:cinder",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-oracle",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:overload",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:videofx-1",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:slick",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pressure",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-echo",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-mandala",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-synapse",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:primitiv-type",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:face-cuts",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:negative-shutters",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:black-box-red-shift",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:pixel-strobe",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:emberspin",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:membrane",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-mantle-tesla",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:plus-original",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:afterimage",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:emerald-gate",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-chorus",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:negative-noir",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:negative-type",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:section",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:silk-web",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:flow-smear",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:feedback-ring",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:mobius",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-red",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:unzip",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:myoplasm",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:edge-rings",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:eclipse",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:atletika-sign",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:the-choir",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:torsion",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:negative-redline",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:ash",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:skaiwalker-og",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:milk-honey-smoke-bile",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-locus",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:boreal",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:uppour",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:glitch",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:black-box-mono",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:canvas",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:wireform-original",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:primitiv-logik",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:hypnosis",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-visage",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:tunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:black-box-red-shift-three",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vhs-tunnel",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:spectrum",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:particles",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-chorus-hall",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:vs3-vesica",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:diff-feedback",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:rgba-delay",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:primitiv-chroma",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:wildform",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:kifs-flythrough",
+          "bars": 16,
+          "transition": "own/crossfade"
+        },
+        {
+          "scene": "builtin:forest-profile",
+          "bars": 16,
+          "transition": "own/crossfade"
+        }
+      ]
+    }
+  ]
+}

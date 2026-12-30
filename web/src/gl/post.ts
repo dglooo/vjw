@@ -120,6 +120,48 @@ export function createStrobe() {
 
 export const strobe = createStrobe()
 
+/** Manual stage looks. One frame buys at most one edge, even when a snapshot sets both.
+ *  The caller reads the requests again after frame(): refused rises are consumed there.
+ *  Use the unscaled stage clock and shared flash history even when audio is off. */
+export function createLiveFx() {
+  const off = { glitch: false, invert: false }
+  let requested = off, admitted = off
+  let glitch = 0, invert = 0, previous = -Infinity
+
+  function stop() {
+    requested = admitted = off
+    glitch = invert = 0
+    previous = -Infinity
+  }
+
+  return {
+    get glitch() { return requested.glitch },
+    get invert() { return requested.invert },
+    toggle(key: keyof typeof off) { requested = { ...requested, [key]: !requested[key] } },
+    set({ glitch, invert }: typeof off) { requested = { glitch, invert } },
+    stop,
+    frame(t: number, onsets: number[]) {
+      if (!Number.isFinite(t) || t < 0 || t < previous) {
+        stop()
+        return { glitch, invert }
+      }
+      const rise = (requested.glitch && !admitted.glitch) || (requested.invert && !admitted.invert)
+      if (rise && !admitOnset(onsets, t)) {
+        // Releases always go through, including a simultaneous swap.
+        requested = { glitch: requested.glitch && admitted.glitch, invert: requested.invert && admitted.invert }
+      }
+      admitted = requested
+      const step = toyStep(t - previous)
+      previous = t
+      glitch = unit(glitch + (admitted.glitch ? step : -step))
+      invert = unit(invert + (admitted.invert ? step : -step))
+      return { glitch, invert }
+    },
+  }
+}
+
+export const liveFx = createLiveFx()
+
 /** The take's onset. It leaves one slot, so where only one more fits the drop has it and the take waits (P4): the take
  *  steps first in a frame (app.ts lightFrame), the drop's flashes after it. */
 export const admitTake = (onsets: number[], t: number) => admitOnset(onsets, t, WCAG - 1, true)
