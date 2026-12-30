@@ -131,6 +131,7 @@ import { ash } from '../scenes/ash'
 import { rind } from '../scenes/rind'
 import { arcflash } from '../scenes/arcflash'
 import { quicksilver } from '../scenes/quicksilver'
+import { floe } from '../scenes/floe'
 import { hair } from '../scenes/hair'
 import { cinder } from '../scenes/cinder'
 import { phaseShift } from '../scenes/phaseShift'
@@ -263,6 +264,7 @@ catalog.set(ash.id, ash)
 catalog.set(rind.id, rind)
 catalog.set(arcflash.id, arcflash)
 catalog.set(quicksilver.id, quicksilver)
+catalog.set(floe.id, floe)
 catalog.set(hair.id, hair)
 catalog.set(cinder.id, cinder)
 catalog.set(technoCube.id, technoCube)
