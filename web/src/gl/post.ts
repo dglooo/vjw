@@ -1,7 +1,7 @@
 // The heat post pass's numbers (design C6): heat brightens the frame plus a gentle beat strobe, a drop flashes it
 // toward white; the gate that caps the bound flashes (`flashGate`) and a bound input's read point (`boundStep`). Pure,
 // so the photosensitivity caps are tested without a browser.
-import { pulse, ZERO_SYNC } from '../audio/sync'
+import { pulse, type Sync, ZERO_SYNC } from '../audio/sync'
 import { evaluate, type Binding, type BindState, type Sources } from '../bind'
 import type { Post } from './engine'
 
@@ -20,6 +20,7 @@ const DONOR_WCAG = 2
 
 const unit = (x: number) => (x > 0 ? Math.min(1, x) : 0) // NaN → 0
 const visible = (x: number) => (x >= STEP ? x : 0) // NaN → 0
+const white = (age: number) => visible(age >= 0 ? FLASH * Math.exp(-age / TAU) : 0)
 
 /** `heat` 0..1 (arrange.ts); `drop` = seconds since the drop fired (Infinity: none yet); `beat` = `sync.beat` (its fract
  *  is the phase); `bpm` = `sync.bpm` (0 = unknown); `conf` = `sync.confidence`. The strobe is capped at 3 flashes/s
@@ -32,7 +33,7 @@ export function postFor(heat: number, drop: number, beat: number, bpm: number, c
   // (`bpm`/60, ≤ 3/s to bpm 180). ponytail: past 180 even 1/4 exceeds the cap — a knob change, not a guess, if it bites.
   const eighths = h >= EIGHTHS && bpm > 0 && bpm / 30 <= WCAG
   const strobe = c >= SURE ? STROBE * h * pulse({ ...ZERO_SYNC, beat: eighths ? 2 * beat : beat, confidence: c }) : 0
-  return { gain: 1 + visible(HEAT_GAIN * h + strobe), flash: visible(drop >= 0 ? FLASH * Math.exp(-drop / TAU) : 0) }
+  return { gain: 1 + visible(HEAT_GAIN * h + strobe), flash: white(drop) }
 }
 
 const ON = 0.5 // a bool/event binding's on-level (bind.ts level); a float flash rises through the same line
@@ -56,6 +57,68 @@ export function admitOnset(onsets: number[], t: number, cap = WCAG, own = false)
   onsets.push(t)
   return true
 }
+
+/** A latched white pulse on the stage clock. Black mask transitions consume beats silently. */
+export function createStrobe() {
+  let active = false
+  let first = false
+  let previous = NaN
+  let beat = NaN // no grid
+  let next = 0 // fallback clock
+  let at = -Infinity
+
+  function stop() {
+    active = first = false
+    previous = beat = NaN
+    at = -Infinity
+  }
+
+  return {
+    get active() { return active },
+    toggle() {
+      if (active) stop()
+      else active = first = true
+    },
+    stop,
+    frame(t: number, sync: Sync, onsets: number[], inhibited: boolean, muted = false): number {
+      if (!active) return 0
+      if (inhibited) {
+        stop()
+        return 0
+      }
+      if (!Number.isFinite(t) || t < 0 || t < previous) {
+        first = false
+        previous = NaN
+        at = -Infinity
+        return 0
+      }
+
+      const locked = sync.bpm > 0 && Number.isFinite(sync.bpm) && sync.confidence >= SURE &&
+        Number.isFinite(sync.confidence) && Number.isFinite(sync.beat)
+      const n = locked ? Math.floor(sync.beat) : NaN
+      let due = first
+      if (!Number.isFinite(previous) || t - previous > 0.5 || locked !== Number.isFinite(beat)) {
+        beat = n
+        next = t + 0.5
+      } else if (locked) {
+        due = n === beat + 1 && t > previous
+        // Keep a crossed boundary through small backwards phase corrections.
+        if (n > beat || sync.beat < beat - 0.5) beat = n
+      } else if (t >= next) {
+        due = true
+        next = t + 0.5
+      }
+      previous = t
+      first = false
+      // Consume refused edges too. Coalesce rapid re-arms and coincident stage flashes.
+      if (muted) at = -Infinity
+      else if (due && t - (onsets.at(-1) ?? -Infinity) >= TAU && admitOnset(onsets, t)) at = t
+      return white(t - at)
+    },
+  }
+}
+
+export const strobe = createStrobe()
 
 /** The take's onset. It leaves one slot, so where only one more fits the drop has it and the take waits (P4): the take
  *  steps first in a frame (app.ts lightFrame), the drop's flashes after it. */

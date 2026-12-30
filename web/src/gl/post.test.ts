@@ -3,7 +3,7 @@ import { maskModes, masks, stageMask } from '../scenes/stageMask'
 import { evaluate, type Binding, type Sources } from '../bind'
 import { donorChain, SYN_BIND } from '../fx/syn'
 import { create, tick, toggle } from '../reactions'
-import { admitOnset, admitTake, boundStep, flashGate, held, limitFade, postFor, TOY_STEP, toyLimit, toyStep, type Chain, type FlashState } from './post'
+import { admitOnset, admitTake, boundStep, createStrobe, flashGate, held, limitFade, postFor, TOY_STEP, toyLimit, toyStep, type Chain, type FlashState } from './post'
 
 const NONE = Infinity // no drop yet
 const gain = (heat: number, beat: number, conf: number, bpm = 60) => postFor(heat, NONE, beat, bpm, conf).gain // 60 BPM: eighths (2/s) stay under the WCAG cap
@@ -71,6 +71,103 @@ describe('postFor', () => {
               expect(p.flash).toBeGreaterThanOrEqual(0)
               expect(p.flash).toBeLessThanOrEqual(0.8)
             }
+  })
+})
+
+describe('latched stage strobe', () => {
+  afterEach(() => { held.n = 0 })
+  const grid = (beat: number, bpm = 120, confidence = 1) => ({ beat, bpm, confidence, bar: beat / 4 })
+  function start(onsets: number[] = []) {
+    const s = createStrobe()
+    expect(s.active).toBe(false)
+    s.toggle()
+    const frame = (t: number, sync = grid(t * 2), muted = false) => s.frame(t, sync, onsets, false, muted)
+    return { s, frame, onsets }
+  }
+
+  test.each([120, 174, 240])('F1/F2 one minute at %i BPM, every beat within budget', (bpm) => {
+    const { frame, onsets } = start()
+    const peaks: number[] = []
+    for (let k = 0; k < 3600; k++) {
+      const t = k / 60
+      if (frame(t, grid(k * bpm / 3600, bpm, 0.3)) === 0.8) {
+        expect(onsets.at(-1)).toBe(t)
+        peaks.push(t)
+      }
+    }
+    expect(peaks.length).toBe(bpm <= 174 ? bpm : 144)
+    expect(peaks.slice(3).every((t, i) => t - peaks[i] > 1)).toBe(true)
+  })
+
+  test('F1 decay, duplicate frames, phase jitter, skipped beats and bad clocks', () => {
+    const { frame, onsets } = start()
+    expect(frame(0)).toBe(0.8)
+    expect(frame(0.1)).toBe(postFor(0, 0.1, 0, 0, 0).flash)
+    expect(frame(0.5)).toBe(0.8)
+    expect(frame(0.5)).toBe(0.8)
+    frame(0.55, grid(0.99))
+    frame(0.7, grid(1.01))
+    frame(0.9, grid(4))
+    expect(frame(10, grid(5))).toBe(0)
+    for (const t of [9, NaN, Infinity, -1]) expect(frame(t)).toBe(0)
+    expect(frame(10)).toBe(0)
+    expect(onsets).toEqual([0, 0.5])
+    expect(frame(10.5)).toBe(0.8)
+  })
+
+  test('F1 unlocked fallback anchors on enable and lock loss, no replay after a gap', () => {
+    const { frame } = start()
+    const free = (t: number) => frame(t, grid(t * 8, 120, 0.29))
+    expect(free(1.25)).toBe(0.8)
+    expect(free(1.5)).toBeLessThan(0.1)
+    expect(free(1.75)).toBe(0.8)
+    expect(frame(2)).toBeLessThan(0.1)
+    expect(free(2.25)).toBeLessThan(0.01)
+    expect(free(2.75)).toBe(0.8)
+    expect(free(10)).toBe(0)
+    expect(frame(10.5, grid(0, 0))).toBe(0.8)
+  })
+
+  test('F2 closed window, held camera slots and denied beats never leak', () => {
+    const { frame, onsets } = start([0, 0.3, 0.6])
+    expect(frame(1)).toBe(0)
+    expect(frame(1.1)).toBe(0)
+    expect(onsets).toEqual([0, 0.3, 0.6])
+    held.n = 2
+    expect(frame(1.5)).toBe(0)
+    held.n = 0
+    expect(frame(1.7)).toBe(0)
+    expect(frame(2)).toBe(0.8)
+  })
+
+  test('F1 stop, rapid re-arm and inhibition kill the tail and preserve the budget', () => {
+    const { s, frame, onsets } = start()
+    frame(0)
+    s.toggle()
+    expect(frame(0.01)).toBe(0)
+    s.toggle()
+    expect(frame(0.02)).toBe(0)
+    expect(frame(0.5)).toBe(0.8)
+    expect(s.frame(0.51, grid(1), onsets, true)).toBe(0)
+    expect(s.active).toBe(false)
+    expect(frame(1)).toBe(0)
+    s.toggle()
+    expect(frame(1)).toBe(0.8)
+    s.stop()
+    expect(frame(1.01)).toBe(0)
+    expect(onsets).toEqual([0, 0.5, 1])
+  })
+
+  test('F1 mask black consumes beats and clears the tail without disarming', () => {
+    const { s, frame, onsets } = start()
+    frame(0)
+    expect(frame(0.01, grid(0.02), true)).toBe(0)
+    expect(frame(0.02)).toBe(0)
+    expect(frame(0.5, grid(1), true)).toBe(0)
+    expect(s.active).toBe(true)
+    expect(frame(0.51)).toBe(0)
+    expect(frame(1)).toBe(0.8)
+    expect(onsets).toEqual([0, 1])
   })
 })
 
