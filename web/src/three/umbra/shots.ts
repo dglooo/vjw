@@ -1,7 +1,7 @@
 // ТЕНИ · the set-ups: where the lens is, which trees stand before it, who throws the shadows and where their lamp hangs.
 // Metres. The water is y = 0 and the lens looks along −z; yaw 90 turns a face to the right.
 import type { Key } from './poses'
-import { ARM, COAT, HAIR, JACKET } from './people'
+import { ARM, COAT, HAIR } from './people'
 export { tall } from '../quicksilver/shots'
 
 export type P3 = readonly [x: number, y: number, z: number]
@@ -75,7 +75,7 @@ const SHOTS: Record<Setup, Shot> = {
     groups: [
       { at: [-3.4, -24], lamp: [2.4, 9.6, 9], dark: .95, reach: 44, soft: .008, who: [one(['ask', 'gaze'], 3.6, 60)] },
       { at: [3.7, -25], lamp: [-2.4, 9.8, 9], dark: .95, reach: 44, soft: .008, who: [one(['lean', 'gaze'], 3.8, -70, COAT + HAIR)] },
-      { at: [.2, -36], lamp: [0, 14, 13], dark: .9, reach: 51, soft: .009, who: [one(['stand', 'gaze'], 5.4, 160, JACKET)] },
+      { at: [.2, -36], lamp: [0, 14, 13], dark: .9, reach: 51, soft: .009, who: [one(['stand', 'gaze'], 5.4, 160)] },
     ],
   },
   // The giant has come apart. They go home, each for himself.
@@ -83,7 +83,7 @@ const SHOTS: Record<Setup, Shot> = {
     ...base, eye: [.4, 1.7, 0], at: [0, 3, -24], fov: 42, focus: 24, seed: 57, glow: [0, 10, 1.6], post: [.13, .03], wood: [28, 120, 5],
     trees: [[-5.4, -14.6, .42, 30, .01], [5.8, -13.2, .44, 30, -.02], [-10.5, -21, .36, 28], [9.8, -20.5, .36, 28], [-3.2, -30, .3, 28], [4.2, -32, .3, 28]],
     groups: [
-      { at: [0, -38], lamp: [0, 24, 17], dark: .9, reach: 58, soft: .009, who: [one(['open', 'tower', 'fold'], 12, 0, JACKET)] },
+      { at: [0, -38], lamp: [0, 24, 17], dark: .9, reach: 58, soft: .009, who: [one(['open', 'tower', 'fold'], 12, 0)] },
       { at: [0, -23], lamp: [0, 9.4, 10], dark: .95, reach: 44, soft: .008, who: [one(WALK, 3.5, -90, 0, -.8, .4), one(PACE, 3.8, 90, COAT, 1.1, 0), one(PACE, 3.2, -80, COAT + HAIR, -2.8, -2), one(WALK, 3.5, 82, HAIR, 3.6, -2)] },
     ],
   },
@@ -92,7 +92,7 @@ const SHOTS: Record<Setup, Shot> = {
     ...base, eye: [0, 1.1, 0], at: [0, 11, -34], fov: 54, focus: 34, blur: 5, seed: 71, glow: [0, 27, 1.3], red: 1.25, rays: 1.9, move: [.08, 2.6, .2], wood: [30, 110, 11],
     trees: [[-10.6, -16.5, .46, 30, .03], [11, -15.6, .46, 30, -.03], [-15, -24, .36, 28], [15.6, -25, .36, 28], [-9.6, -34, .3, 19], [10.4, -33, .3, 18], [-13.5, -46, .32, 20], [14.4, -48, .32, 21]],
     groups: [
-      { at: [0, -40], lamp: [0, 35, 24], dark: .97, reach: 34, soft: .005, who: [one(['fold', 'tower', 'part', 'open', 'sway', 'open'], 18, 0, JACKET)] },
+      { at: [0, -40], lamp: [0, 35, 24], dark: .97, reach: 34, soft: .005, who: [one(['fold', 'tower', 'part', 'open', 'sway', 'open'], 18, 0)] },
       { at: [0, -34], lamp: [0, 13, 14], dark: .95, reach: 12, soft: .009, who: [one(WALK, 4.4, 90, 0, -11), one(PACE, 4.4, -90, 0, 11), one(PACE, 4, 90, COAT, -19), one(WALK, 4, -90, COAT, 19)] },
     ],
   },
@@ -108,23 +108,23 @@ const SHOTS: Record<Setup, Shot> = {
     ...base, eye: [0, 6.4, 0], at: [0, -.6, -9.4], fov: 50, focus: 12, seed: 103, glow: [0, 14, 1.2], air: [.017, 1.2, 2.4, 0], red: 1.15, film: 1.1, wood: [30, 110, 5], move: [.1, 1.4, -.4],
     trees: [[-8.2, -13.6, .4, 29], [8.6, -15, .42, 29], [-3.6, -26, .3, 27], [4.4, -28, .3, 27], [-13, -20, .34, 28], [13, -21, .34, 28]],
     groups: [
-      { at: [-2.4, -3.8], lamp: [1.2, 10.4, -9], dark: 1, reach: 90, soft: .005, who: [one(WALK, 3.3, 90, JACKET, -1.4)] },
+      { at: [-2.4, -3.8], lamp: [1.2, 10.4, -9], dark: 1, reach: 90, soft: .005, who: [one(WALK, 3.3, 90, 0, -1.4)] },
       { at: [2.8, -4.2], lamp: [-1, 10.4, -9], dark: 1, reach: 90, soft: .005, who: [one(PACE, 3.2, -90, COAT + HAIR, 1.6)] },
-      { at: [.2, -8.4], lamp: [0, 10.8, -9], dark: .9, reach: 90, soft: .005, who: [one(['up', 'gaze', 'up', 'ask'], 3.2, 80, JACKET)] },
+      { at: [.2, -8.4], lamp: [0, 10.8, -9], dark: .9, reach: 90, soft: .005, who: [one(['up', 'gaze', 'up', 'ask'], 3.2, 80)] },
     ],
   },
   // A hand comes down over the trees and closes round them.
   palm: {
     ...base, eye: [0, 1.2, 0], at: [0, 9.6, -30], fov: 48, focus: 34, seed: 113, glow: [0, 15, 1.3], red: 1.1, rays: .5, wood: [44, 120, 15],
     trees: [[-10.4, -16, .44, 30, .03], [11, -17.4, .44, 30, -.03], [-3.4, -31, .26, 14, .01], [3.2, -32, .28, 13], [-14, -30, .3, 25], [15, -31, .3, 25], [-8.6, -44, .28, 13], [8.4, -46, .28, 12]],
-    groups: [{ at: [.6, -38], lamp: [0, 27, 22], dark: .95, reach: 85, soft: .006, pane: [0, 17, 17, 17], who: [one(['palm', 'close', 'palm', 'close'], 96, 0, ARM, -19.5, 0, -65)] }],
+    groups: [{ at: [.6, -38], lamp: [0, 27, 22], dark: .95, reach: 85, soft: .006, pane: [0, 17, 24, 17], who: [one(['palm', 'close', 'palm', 'close'], 96, 0, ARM, -29, 0, -65)] }],
   },
   // Between the feet of a giant, towards the light; somebody small stands in it.
   gate: {
     ...base, eye: [.3, .7, 0], at: [0, 4.5, -22], fov: 56, focus: 24, seed: 127, glow: [0, 11, 1.35], red: 1.1, wood: [32, 120, 7], move: [.1, 2.8, .1],
     trees: [[-11.4, -17, .4, 29, .02], [11.8, -18, .4, 29, -.02], [-5.6, -33, .28, 26], [6.4, -34, .28, 26]],
     groups: [
-      { at: [0, -21], lamp: [0, 14, 16], dark: .95, reach: 58, soft: .007, pane: [0, 9, 11, 9.4], who: [one(['wide', 'shift', 'wide', 'shift'], 14, 0, JACKET)] },
+      { at: [0, -21], lamp: [0, 14, 16], dark: .95, reach: 58, soft: .007, pane: [0, 9, 11, 9.4], who: [one(['wide', 'shift', 'wide', 'shift'], 14, 0)] },
       { at: [.4, -33], lamp: [0, 9, 9], dark: .95, reach: 44, soft: .008, who: [one(['gaze', 'up', 'gaze', 'ask'], 3.6, 180, COAT)] },
     ],
   },

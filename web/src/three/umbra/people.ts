@@ -4,8 +4,8 @@ import { CHEST, HEAD, LEG, LUMBAR, NECK } from '../twice/skeleton'
 import { smooth } from '../../scenes/flight'
 
 const { sin, cos, PI, abs, min } = Math
-/** What a body wears (a jacket is the same coat, cut off at the hips), and that nothing of it is there but one arm: bits of one number. */
-export const COAT = 1, HAIR = 2, ARM = 4, JACKET = 9
+/** What a body wears over shirt and trousers, and that nothing of it is there but one arm: bits of one number. */
+export const COAT = 1, HAIR = 2, ARM = 4
 type Ring = readonly [y: number, z: number, wide: number, deep: number]
 type Bind = readonly [number, number, number]
 
@@ -68,9 +68,9 @@ export function figure(scan: { hand: Raw; head: Raw }): Skin & { kind: Float32Ar
   const right = coarse(hand(scan.hand), .0045)
   const parts = [merge([
     right, mirror(right), coarse(head(scan.head), .0065),
-    dress(trunk(), (x, y, z) => y > 1.47 ? [x, y, z] : [1.1 * x, y, 1.12 * z]),
+    dress(trunk(), (x, y, z) => y > 1.47 ? [x, y, z] : [1.16 * x, y, 1.2 * z]),
     dress(arms(), (x, y, z) => { const k = 1.3 + .06 * sin(70 * x) + .05 * sin(31 * x + 1); return [x, 1.42 + (y - 1.42) * k, -.022 + (z + .022) * k] }),
-    dress(legs(), (x, y, z) => { const k = y > .1 ? 1.2 : 1, c = x < 0 ? -.1 : .1; return [c + (x - c) * k, y, z * k] }),
+    dress(legs(), (x, y, z) => { const k = y > .1 ? 1.28 : 1, c = x < 0 ? -.1 : .1; return [c + (x - c) * k, y, z * k] }),
   ]), coat(), hair()]
   return { ...merge(parts), kind: Float32Array.from(parts.flatMap((p, i) => Array<number>(p.pos.length / 3).fill(i))) }
 }

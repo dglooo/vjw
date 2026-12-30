@@ -8,7 +8,7 @@ import { shoot, type Setup } from './shots'
 
 // Every order was picked by eye. Both lists have an odd length, so each round is the mirror image of the last one.
 const REST: readonly Setup[] = ['hero', 'alone', 'pond', 'hero', 'bough']
-const HOLD: readonly Setup[] = ['meet', 'brow', 'water', 'palm', 'gate']
+const HOLD: readonly Setup[] = ['gate', 'brow', 'water', 'palm', 'meet']
 const GLIDE = .86 // beats: how long the lens glides on after a snare
 const HOME = 8 // beats after the release until everything is as it was
 export const RINGS = 6

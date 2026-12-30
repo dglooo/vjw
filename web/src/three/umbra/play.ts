@@ -67,7 +67,7 @@ export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
       b.at = [g.at[0] - far * Math.sin(a), b.at[1], g.at[1] - far * Math.cos(a)]
     }
     const [aside, up, far] = g.lamp, line = Math.max(0, far) * (g.at[0] - q.base.eye[0]) / Math.abs(g.at[1] - q.base.eye[2])
-    lights.push({ at: g.at, lamp: [aside + line, up, -far], pane: g.pane ?? [0, high / 2, wide, high / 2 + .2], dark, reach: g.reach, soft: g.soft, pull: o.way * pulled(o.held) })
+    lights.push({ at: g.at, lamp: [aside + line, up, -far], pane: g.pane ?? [0, high / 2, wide, high / 2 + .2], dark, reach: g.reach, soft: g.soft, pull: o.way * pulled(o.held) * (far < 0 ? .35 : 1) }) // flat on the water it is long as it is
   })
   return { bodies, lights }
 }

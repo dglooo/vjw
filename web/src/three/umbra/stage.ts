@@ -55,9 +55,9 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   const world = fit(null, 16, 16, 4), [fog, air, whole, soft, sharp] = Array.from({ length: 5 }, () => new WebGLRenderTarget(16, 16, bare))
   const u = {
     uBones: val(bones), uTrees: val(trees), uNoise: val(noise), uCast: val(cast.texture), uPlan: val(plan.texture), uBark: val(bark.texture), uWorld: val(world.texture), uFog: val(fog.texture), uSoft: val(soft.texture), uBlurred: val(air.texture), uRes: val([16, 16] as readonly number[]),
-    uEyeAt: val(new Vector3(0, 1.5, 0)), uFocus: val([20, 5, 14]), uLook: val(new Matrix3()), uTan: val([1, 1]), uLamp: val(Array.from({ length: LAMPS }, () => new Vector3(0, 1, 0))), uStand: vec4s(LAMPS), uPane: vec4s(LAMPS), uDark: vec4s(LAMPS), uWho: vec4s(WHO), uHow: vec4s(WHO), uWear: vec4s(WHO),
+    uEyeAt: val(new Vector3(0, 1.5, 0)), uFocus: val([20, 5, 14]), uLook: val(new Matrix3()), uTan: val([1, 1]), uLamp: val(Array.from({ length: LAMPS }, () => new Vector3(0, 1, 0))), uStand: vec4s(LAMPS), uPane: vec4s(LAMPS), uDark: vec4s(LAMPS), uWho: vec4s(WHO), uHow: vec4s(WHO), uWear: val(Array.from({ length: WHO }, () => new Vector3())),
     uGlow: val(new Vector4(0, 0, -1, 2)), uAir: val([.016, 1.6, 2.2, .55] as readonly number[]), uRed: val(1), uPlanAt: val([0, -PLAN / 2, 1 / PLAN, 1 / PLAN]), uSun: val(new Vector2(0, -90)), uPush: val([0, 0, 0, 0] as readonly number[]), uRings: vec4s(RINGS), uDrip: val([0, 9, 0] as readonly number[]),
-    uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1), uInk: val(.05), uFilm: val(.05), uRays: val(.32),
+    uMirror: val(1), uSway: val(0), uFlow: val(0), uWet: val(1), uInk: val(.05), uFilm: val(.05), uLow: val(.4), uRays: val(.32),
   }
   const defines = { WHO, LAMPS, RINGS, STEPS: tile ? 16 : 30, RAIN: tile ? 300 : 2600 }
   const flat = { glslVersion: GLSL3, uniforms: u, defines, depthTest: false, depthWrite: false } as const
@@ -177,6 +177,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       u.uAir.value = [s.air[0] * +v.mist, s.air[1], s.air[2], s.air[3]]
       u.uInk.value = 3 / s.focus * +v.dark
       u.uFilm.value = s.film
+      u.uLow.value = s.groups[0].lamp[2] > 0 ? .4 : 0
       u.uRays.value = s.rays
       u.uPush.value = t.push
       u.uFlow.value = u.uSway.value = time
@@ -196,7 +197,7 @@ export function umbraStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
         pose(b.pose, table, 4 * WIDE * i)
         u.uWho.value[i].set(...b.at, b.size)
         u.uHow.value[i].set(b.yaw * Math.PI / 180, b.group, b.blow, b.force)
-        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), +!!(b.wear & ARM), +!!(b.wear & 8))
+        u.uWear.value[i].set(+!!(b.wear & COAT), +!!(b.wear & HAIR), +!!(b.wear & ARM))
       })
       body.instanceCount = t.bodies.length
       bones.needsUpdate = true

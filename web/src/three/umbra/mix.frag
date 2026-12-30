@@ -5,7 +5,7 @@ uniform sampler2D uNoise;
 uniform vec2 uRes;
 uniform vec4 uRings[RINGS]; // where, how old (s), how strong
 uniform vec3 uDrip; // the last hat: its number, how old, how loud
-uniform float uFlow, uFilm;
+uniform float uFlow, uFilm, uLow;
 out vec4 frag;
 vec4 noiseAt(vec2 p) { return texture(uNoise,p/256.*8.); }
 /** Ripples that are as wide and as flat on the screen near by as far away. */
@@ -76,7 +76,9 @@ void main() {
         float glint = pow(smoothstep(.45,.77,.3*chop.g+.7*fine.g+.7*slope.y),1.6);
         // The shadows lie on the water, longer than they should, and ripples break their edges. Where nobody stands in it, each lamp has a broken path of light to the lens.
         for (int i=0; i<LAMPS; i++) if (uDark[i].x > 0.) {
-            float free = 1.-shadow(i,vec3(p.xz+swell*(1.5+.16*d),-.2*uLamp[i].y).xzy,1.);
+            vec2 on = p.xz+swell*(1.5+.16*d);
+            vec3 low = vec3(on.x,-uLow*uLamp[i].y*max(0.,dot(on-uLamp[i].xz,uStand[i].xy)*uStand[i].w-1.),on.y); // as if the lamp hung lower
+            float free = 1.-shadow(i,low,1.);
             open *= free;
             vec3 t = normalize(uLamp[i]-p);
             float side = (beam.x*t.z-beam.z*t.x)/max(.05,length(beam.xz)*length(t.xz)), up = beam.y-t.y;

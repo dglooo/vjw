@@ -3,7 +3,8 @@ precision highp float;
 precision highp int;
 uniform highp sampler2D uBones;
 uniform vec3 uLamp[LAMPS];
-uniform vec4 uStand[LAMPS], uPane[LAMPS], uWho[WHO], uHow[WHO], uWear[WHO]; // feet and size; turn, group, where the blow is (m), how strong; coat, hair, only an arm, a short coat
+uniform vec4 uStand[LAMPS], uPane[LAMPS], uWho[WHO], uHow[WHO]; // feet and size; turn, group, where the blow is (m), how strong
+uniform vec3 uWear[WHO]; // coat, hair, only an arm
 in vec3 position, aBones;
 in float aKind;
 flat out vec4 vInto;
@@ -15,9 +16,7 @@ vec3 on(float b, vec3 p) {
 void main() {
     vec4 who = uWho[gl_InstanceID], how = uHow[gl_InstanceID];
     int i = int(how.y+.5), kind = int(aKind+.5);
-    vec3 q = position;
-    if (kind == 1 && uWear[gl_InstanceID].w > .5) q.y = max(q.y,.84); // a jacket
-    vec3 p = mix(on(aBones.x,q),on(aBones.y,q),aBones.z);
+    vec3 p = mix(on(aBones.x,position),on(aBones.y,position),aBones.z);
     float b = (p.y-how.z)/.2, c = cos(how.x), s = sin(how.x);
     p.xz *= 1.+how.w*exp(-b*b);
     p = who.xyz+who.w*vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);
