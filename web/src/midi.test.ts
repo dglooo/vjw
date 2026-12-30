@@ -188,6 +188,8 @@ test('T-RK5: each of the 8 reaction codes is in KEYS, kept by mappingsOf, and a 
 test.each([
   ['KeyD', 'Дроп сцены · D (В)'], ['KeyM', 'Закрепить маску · M (Ь)'],
   ['KeyH', 'Скрыть или показать маску · H (Р)'], ['KeyN', 'Следующая фигура · N (Т)'],
+  ['MidiGlitch', 'Glitch вкл./выкл.'], ['MidiInvert', 'Invert вкл./выкл.'],
+  ['MidiLookSave', 'Снимок · сохранить'], ['MidiLookRecall', 'Снимок · вернуть'],
 ])('MD1/GM5/H3: learn %s on note 36, then reload and fire once on note-on', async (code, label) => {
   const { midi, kept, calls } = rig()
   const { a, send } = access('Pads')
@@ -209,9 +211,9 @@ test.each([
   expect(next.calls.key).toEqual([code])
 })
 
-test('T-RK5b: the lead label is exact and KEYS includes all 37 actions', () => {
+test('T-RK5b: the lead label is exact and KEYS includes all 41 actions', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(37)
+  expect(Object.keys(KEYS)).toHaveLength(41)
 })
 
 test('L3/M1 · PLAY toggles, II pauses in place and only Stop rewinds a file, never a stale device player', async () => {
@@ -707,6 +709,53 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(stored()).toEqual([param])
   })
 
+  const looks = { 46: 'MidiGlitch', 47: 'MidiInvert', 50: 'MidiLookSave', 51: 'MidiLookRecall' }
+  test('M1 · a saved 36-row preset stays unchanged and a custom cue keeps its note in Learn', async () => {
+    const { midi, kept, calls } = rig()
+    kept.v = undefined
+    const { a, send } = access(master)
+    await midi.start(async () => a)
+    const old = midi.get().maps.slice(0, 36)
+    kept.v = old
+    midi.load()
+    expect(midi.get()).toMatchObject({ profile: 'saved', maps: old })
+    for (const n of Object.keys(looks)) send(0, 0x99, +n, 100)
+    expect(calls.key).toEqual([])
+    const cue = { ...note(50, 0), ctl: { kind: 'note', ch: 10, num: 50 } }
+    kept.v = [cue]
+    midi.load()
+    midi.setLearn(true)
+    midi.arm({ kind: 'key', code: 'MidiLookSave' })
+    send(0, 0x99, 50, 100)
+    expect(midi.get().conflict).toEqual([{ ctl: cue.ctl, target: { kind: 'key', code: 'MidiLookSave' } }, cue])
+    expect(kept.v).toEqual([cue])
+  })
+
+  test('M2 · live looks respect guards, fall back once to Private and stop on port loss', async () => {
+    const { midi, calls, block, ready, stopStrobe } = setup(undefined)
+    const { a, inputs, send, plug } = access(master, mirror)
+    await midi.start(async () => a)
+    const play = () => {
+      for (const n of Object.keys(looks)) for (const i of [0, 1]) send(i, 0x99, +n, 127)
+    }
+    block(true)
+    play()
+    block(false)
+    ready(false)
+    play()
+    ready(true)
+    expect(calls).toEqual([])
+    inputs.get('0')!.state = 'disconnected'
+    play()
+    expect(calls).toEqual(Object.values(looks))
+    stopStrobe.mockClear()
+    inputs.get('1')!.state = 'disconnected'
+    plug()
+    play()
+    expect(stopStrobe).toHaveBeenCalled()
+    expect(calls).toEqual(Object.values(looks))
+  })
+
   test('C1 · a clean SMC uses exactly the calibrated USB controls without saving or firing on connection', async () => {
     const { midi, calls, saves, block } = setup(undefined)
     const { a, inputs, send } = access(master, mirror)
@@ -716,10 +765,11 @@ describe('Studio T7–8,12–14 pads', () => {
     }
     await midi.start(async () => a)
     const { maps, disabled } = midi.get()
-    expect(maps).toHaveLength(36)
+    expect(maps).toHaveLength(40)
     expect(mappingsOf(maps)).toEqual(maps)
     expect(disabled.size).toBe(0)
     const notes: Record<number, string> = {
+      ...looks,
       36: 'KeyD', 37: 'MidiCamNext', 38: 'MidiCamPosition', 39: 'KeyC', 42: 'MidiMaskTransition', 43: 'KeyH', 49: 'MidiStrobe',
       52: 'KeyD', 53: 'KeyT', 54: 'KeyM', 55: 'KeyC', 56: 'Digit1', 57: 'Digit2', 58: 'KeyN', 59: 'KeyH',
     }
@@ -728,7 +778,7 @@ describe('Studio T7–8,12–14 pads', () => {
       ...Array.from({ length: 21 }, (_, i) => 'cc/1/' + (25 + i)),
       ...Object.keys(notes).map(n => 'note/10/' + n),
     ]))
-    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([24, 0, 0, 12])
+    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([28, 0, 0, 12])
     expect(calls).toEqual([])
     block(true)
     send(0, 0x99, 36, 90)
@@ -765,7 +815,7 @@ describe('Studio T7–8,12–14 pads', () => {
       expect(midi.get().maps).toEqual([])
       inputs.set('5', { name, state: 'connected', onmidimessage: null })
       plug()
-      expect(midi.get().maps).toHaveLength(36)
+      expect(midi.get().maps).toHaveLength(40)
       for (let i = 0; i <= 5; i++) {
         send(i, 0x99, 36, 100)
         send(i, 0xb0, 27, 127)
@@ -804,7 +854,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.load()
     const { a, send } = access(master, 'Other')
     await midi.start(async () => a)
-    expect(midi.get().maps).toHaveLength(36)
+    expect(midi.get().maps).toHaveLength(40)
     kept.v = [key]
     midi.load()
     for (const i of [0, 1]) {
@@ -865,7 +915,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.arm(P)
     expect(saves()).toBe(0)
     send(0, 0xb0, 21, 70)
-    expect(stored()).toHaveLength(37)
+    expect(stored()).toHaveLength(41)
     expect(saves()).toBe(1)
   })
 
