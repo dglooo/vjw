@@ -79,7 +79,7 @@ export function twiceStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
   const body = new Mesh(whole, make(bodies, bodyFrag)), rim = new Mesh(whole, make(bodies, bodyFrag, { side: BackSide, defines: { RIM: 1 } }))
 
   const sides = [-1, 1].map((side, i) => {
-    const own = { uSide: val(side), uSpan: val(1), uBlack: val(0), uGhosts: val(new Float32Array(GHOSTS)) }
+    const own = { uSide: val(side), uSpan: val(1), uBlack: val(0), uAway: val(1), uGhosts: val(new Float32Array(GHOSTS)) }
     const strips = new Mesh(hang(tile ? 18 : [52, 16][i], 12, tile ? 20 : 44, 11 + i, 'cloth', [1, .4][i]), make(chunk(clothVert, time), clothFrag, veil, own))
     const threads = new Mesh(hang(tile ? 60 : [420, 300][i], 1, tile ? 16 : 40, 21 + i, 'thread'), make(chunk(clothVert, time), clothFrag, { ...veil, defines: { THREAD: 1 } }, own))
     const spray = new Mesh(sprinkle(tile ? 600 : 8000, 31 + i), make(chunk(sprayVert, time), sprayFrag, { ...veil, depthTest: true }, own))
@@ -225,7 +225,7 @@ export function twiceStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       }
       const chest = at(NOW, [heart, 2]), awake = 1 - t.hush, only = t.only
       u.uPivot.value.set(...chest)
-      const want = (t.on ? 1.1 + .3 * exp(-3 * t.birth) : .8 + .1 * t.open) * (1 - .8 * t.hush) * (1 - .08 * t.drain) * s.expose
+      const want = (t.on ? 1.1 + .3 * exp(-3 * t.birth) : .8 + .1 * t.open) * (1 - .62 * t.hush) * (1 - .08 * t.drain) * s.expose
       light = first || want > light ? want : light + (want - light) * (1 - exp(-dt * 6))
       // Red leaves behind the body, blue comes back in front of it.
       if (t.burst) way = (glow[0].z - chest[2]) * fwd.x > (glow[0].x - chest[0]) * fwd.z ? 1 : -1
@@ -265,7 +265,7 @@ export function twiceStage(gl: WebGL2RenderingContext, tile: boolean, scan: { ha
       u.uFeet.value = [0, 1].flatMap(i => { const f = at(NOW, [[i ? -ANKLE[0] : ANKLE[0], .02, .02], LEG + 2 + 3 * i]); return [f[0], f[2]] })
       sides.forEach(({ own }, i) => {
         const far_ = i ? (t.lead - t.body) : (t.body - t.tail)
-        own.uSpan.value = 1
+        own.uAway.value = min(1, 2.5 * far_)
         const g = own.uGhosts.value
         for (let k = 0; k < GHOSTS; k++) g[k] = i ? 1 - .13 * k : .16 + .168 * k
         for (const o of [sides[i].strips, sides[i].threads, sides[i].spray, sides[i].ghosts]) o.visible = far_ > .02 && (s.cloth || o !== sides[i].strips)

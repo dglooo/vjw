@@ -15,10 +15,10 @@ void main() {
     for (int i=0; i<56; i++) {
         float r = limit*sqrt((float(i)+.5)/56.), a = turn+float(i)*2.39996;
         vec4 s = textureLod(uWorld,uv+r*px*vec2(cos(a),sin(a)),0.);
-        s.xy = min(s.xy,5.); // one hot drop must not print the pattern of the gather
+        s.xy = min(s.xy,2.); // one glint must not open like an eye
         float si = nearness(s), b = blur(si), size = abs(b);
         if (si < ci*.98) size = min(size,abs(own)*1.6);
-        float m = smoothstep(r-1.,r+1.,size), w = m*(1.+.9*min(4.,s.x+s.y));
+        float m = smoothstep(r-1.,r+1.,size), w = m*(1.+.6*(s.x+s.y));
         light += m > 0. ? s.xy*w : vec2(0.);
         total += w;
         spill += m*step(1.,b);

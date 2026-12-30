@@ -36,7 +36,7 @@ export type Shot = typeof house
 const make = (more: Partial<Shot>): Shot => ({ ...house, ...more })
 export const SHOTS: Record<Setup, Shot> = {
   // The water tells the other time.
-  flood: make({ iris: 1.1, az: -84, up: -9, far: 3.5, fov: 37, shift: [.06, .33], low: .4, wrap: .16, back: 1.1, push: .4, posts: [[-1.05, 1.7, .1], [1.25, 2.3, .08]], future: .25, pastBelow: .35, futureBelow: 1.5 }),
+  flood: make({ iris: 1.1, rags: .6, az: -84, up: -9, far: 3.5, fov: 37, shift: [.06, .33], low: .4, wrap: .16, back: 1.1, push: .4, posts: [[-1.05, 1.7, .1], [1.25, 2.3, .08]], future: .25, pastBelow: .35, futureBelow: 1.5 }),
   hand: make({ wrap: .035, rags: .4, mark: MARKS.HAND, az: -100, up: -4, far: .8, fov: 16, shift: [.03, -.3], cloth: false, iris: 2.6, back: 2.4, core: .035, expose: 1.35, push: .1, sweep: 34, thread: .0005, posts: [] }),
   birches: make({ wrap: .14, az: -76, up: 0, far: 12.5, fov: 7.4, shift: [.02, .0], low: 1, push: .6, sweep: 8, iris: 4, posts: [[-.55, 5, .07], [.4, 4, .05], [.8, 6.2, .09]], thread: .0016 }),
   above: make({ az: -60, up: 58, far: 4.2, fov: 22, shift: [.05, 0], roll: 16, iris: .8, sweep: 40, posts: [[1.0, 1.5, .09]] }),

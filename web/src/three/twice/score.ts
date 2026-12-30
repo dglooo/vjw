@@ -9,7 +9,7 @@ import type { Setup } from './shots'
 type Scene = readonly [setup: Setup, keys: readonly Key[], alive?: 'past' | 'future']
 // Every pairing was picked by eye.
 const REST: readonly Scene[] = [
-  ['flood', ['still', 'arch', 'reach', 'fall']], ['hand', ['clench', 'open', 'wilt', 'claw']], ['birches', ['still', 'fling', 'fold', 'arch']],
+  ['flood', ['fold', 'arch', 'reach', 'fling']], ['hand', ['clench', 'open', 'wilt', 'claw']], ['birches', ['still', 'fling', 'fold', 'arch']],
   ['throat', ['still', 'bare', 'turn', 'bare']], ['boot', ['lift', 'stomp']], ['above', ['arch', 'fold', 'fling', 'sink']], ['behind', ['fold', 'arch', 'sink', 'reach'], 'future'],
 ]
 const HOLD: readonly Scene[] = [

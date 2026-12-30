@@ -3,6 +3,7 @@ precision highp float;
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec2 uRes;
 uniform float uFeet[4];
+uniform float uAway; // drops that still sit on one spot of the skin would add up to a lamp
 uniform float uSide, uSpan, uSink, uTick, uWave, uKicks[4], uForce, uCount;
 in vec3 position, aRest, aBones;
 in vec4 aSeed;
@@ -33,7 +34,7 @@ void main() {
     vLight = .8*step(0.,p.y)*smoothstep(1.2,.1,age)*step(age,8.);
     #else
     float size = .0006+.0016*pow(aSeed.y,7.);
-    vLight = (1.-aSeed.x*.6)*step(.004,p.y)*(.2+aSeed.z);
+    vLight = uAway*uAway*(1.-aSeed.x*.6)*step(.004,p.y)*(.2+aSeed.z);
     #endif
     // A drop is a short stroke: the shutter stays open while it falls.
     vec4 c = projectionMatrix*viewMatrix*vec4(p*m,1.), q = projectionMatrix*viewMatrix*vec4(o*m,1.);
