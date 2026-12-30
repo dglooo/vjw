@@ -16,9 +16,10 @@ function film() {
     const take = direct(now, { bpm: BPM, beat, bar: beat / 4, confidence: 1 }, p, { kick, snare, hats: +(beat % 1 > .5), bass: .7, build, pace: 1, force: 1 }, hand)
     owned = hand.active
     // The arrays are used again in the next frame.
-    return { ...take, ball: take.ball.slice(), turn: take.turn.slice(), open: take.open.slice(), away: take.away.slice() }
+    return { ...take, ball: take.ball.slice(), turn: take.turn.slice(), open: take.open.slice(), away: take.away.slice(), rush: take.rush.slice() }
   }
 }
+const smeared = (t: Take) => Math.max(...t.rush)
 const broken = (t: Take) => t.place.bodies.flatMap((_, k) => t.open[k] > .01 ? [k] : [])
 /** How far the bodies stand from the axis of the lens, one after another. */
 const aside = (t: Take) => t.place.bodies.map((_, k) => { const i = t.row.findIndex(q => q.body === k); return Math.hypot(t.ball[4 * i], t.ball[4 * i + 1] - 1.35) })
@@ -60,6 +61,7 @@ test('in a build the bodies roll into one line, the stripes close into rings aro
   expect(Math.max(...aside(end))).toBeLessThan(.02)
   all.forEach((t, i) => i && expect(t.ringed).toBeGreaterThanOrEqual(all[i - 1].ringed))
   expect([end.setup, end.ringed, end.wallTo % 1, broken(end)]).toEqual(['press', 1, .5, []])
+  expect([Math.max(...all.map(smeared)) > 1, smeared(end) < .1]).toEqual([true, true]) // blurred on the way, sharp at the end
   expect([...late.ball, late.wall].map(x => +x.toFixed(2))).toEqual([...end.ball, end.wall].map(x => +x.toFixed(2)))
 })
 
@@ -84,7 +86,7 @@ test('D: the front of the line is in splinters in the first frame, every weight 
   for (let i = 0; i < 3 * HZ; i++) frame()
   let t = frame(0, 'start')
   if (!t.on) t = frame()
-  expect([t.on, t.burst, t.setup, broken(t), t.away[0] > 0]).toEqual([true, true, 'burst', [0], true])
+  expect([t.on, t.burst, t.setup, broken(t), t.away[0] > 0, smeared(t)]).toEqual([true, true, 'burst', [0], true, 0])
   let was = t, last = t
   for (let i = 0; i < 22 * HZ; i++) {
     t = frame()
@@ -112,6 +114,16 @@ test('a drop breaks the line where it stands, and the lens does not turn away', 
   expect(aside(t).slice(1).every((x, k) => Math.abs(x - aside(was)[k + 1]) < .05)).toBe(true)
   const a = shoot('press', was.u, was.orbit, was.limit), b = shoot('burst', 0, t.orbit, t.limit)
   expect([a.at, Math.hypot(...a.eye.map((x, j) => x - b.eye[j])) < .25]).toEqual([b.at, true])
+})
+
+test('a drop after a build of one second starts from the full line, and sharp', () => {
+  const frame = film()
+  let was = frame()
+  for (let i = 0; i < 2 * HZ; i++) frame()
+  for (let i = 0; i < HZ; i++) was = frame(.3)
+  let t = frame(1, 'start')
+  if (!t.on) t = frame()
+  expect([was.setup, was.limit < .4, t.setup, t.limit, Math.max(...aside(t).slice(1)) < .05, smeared(t)]).toEqual(['press', true, 'burst', 1, true, 0])
 })
 
 test('on release nothing is cut: every splinter runs home, the cracks close, the lens goes back. A build waits for that', () => {

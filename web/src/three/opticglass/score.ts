@@ -26,7 +26,7 @@ function cutUp(setup: Setup) {
 export function score(tile = false) {
   const broken = clock(tile), F = (n: number) => new Float32Array(n * MOST)
   const ball = F(4), turn = F(4), form = F(4), heart = F(4), mark = F(4), work = F(4), seam = F(1), rush = F(1), cuts = F(4 * CUTS), bubble = new Float32Array(40)
-  const lean = Array.from({ length: BODIES }, () => ({ a: 0, v: 0, to: 0 })), away = new Float32Array(BODIES), want = new Float32Array(BODIES), open = new Float32Array(BODIES), reach = new Float32Array(BODIES), haste = new Float32Array(BODIES), stood = new Float32Array(BODIES).fill(1)
+  const lean = Array.from({ length: BODIES }, () => ({ a: 0, v: 0, to: 0 })), away = new Float32Array(BODIES), want = new Float32Array(BODIES), open = new Float32Array(BODIES), reach = new Float32Array(BODIES), haste = new Float32Array(BODIES), stood = new Float32Array(BODIES)
   let last = NaN, setup: Setup = 'wait', spot: Place = place('wait'), seed = 0, on = false, after = false, gone = 99, strain = 0, matter = 0, limit = 1, seen = 0, age = 0
   let sim = 0, kick = 0, snare = 0, hat = 0, weight = NaN, since = 9, stepped = 9, struck = 0, blows = 0, broke = 0, low = 0, jolt = 0, loose = 9, gear = 1, burst = false, wall = 0, wallTo = 0, shiver = 0, rise = 0, dust = 0
 
@@ -74,7 +74,7 @@ export function score(tile = false) {
         seed++
         for (const l of lean) l.a = l.v = l.to = 0
         if (setup === 'burst') limit = 1
-        for (const a of [away, want, open, reach]) a.fill(0)
+        for (const a of [away, want, open, reach, haste, stood]) a.fill(0)
         // A room of the hold has been hit before we look at it.
         if (on && !spot.late) spot.bodies.forEach((b, k) => { if (b.cracks && k === spot.pull[0]) { reach[k] = open[k] = FAR; away[k] = want[k] = .05 } })
       }
