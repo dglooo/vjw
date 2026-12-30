@@ -1,6 +1,7 @@
 import { bindFramebufferInfo } from 'twgl.js'
-import { fullscreenProgram, gl, renderTarget, type Target } from '../gl/engine'
-import type { cam } from './camera'
+import type { SceneId } from '../doc'
+import { engineFrame, fullscreenProgram, gl, renderTarget, type Target } from '../gl/engine'
+import { cam, clipStatus, paired } from './camera'
 import { bodyEffect, CAMERA_TONES, treatments, type Treatment } from './tones'
 
 const drawTone = fullscreenProgram(`#version 300 es
@@ -16,21 +17,78 @@ void main() {
   outColor = vec4(cameraTone(c,src.rgb,false),src.a);
 }`)
 
-let target: Target | undefined
+const targets: Target[] = []
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => {
-  if (!target) return
-  gl.deleteFramebuffer(target.framebuffer)
-  gl.deleteTexture(target.attachments[0])
-  target = undefined
+  for (const target of targets) {
+    gl.deleteFramebuffer(target.framebuffer)
+    gl.deleteTexture(target.attachments[0])
+  }
+  targets.length = 0
+  sceneCamera.clear()
 })
 
-/** Shared scratch texture. Call before the scene binds its destination. */
-export function sceneTone(source: Pick<typeof cam, 'tex' | 'mask' | 'w' | 'h'>, tone: Treatment, time: number) {
+type Source = Pick<typeof cam, 'tex' | 'mask' | 'w' | 'h'>
+
+/** Call before the scene binds its destination. Keep concurrent tones and a separate paired image apart. */
+export function sceneTone(source: Source, tone: Treatment, time: number, slot = 0) {
   const { tex, mask, w, h } = source
   if (tone === 'normal' || !w || !h) return tex
-  target ??= renderTarget()
+  const target = targets[slot] ??= renderTarget()
   target.fit(w, h)
   bindFramebufferInfo(gl, target)
   drawTone({ uCam: tex, uMask: mask, uRes: [w, h], uTone: [treatments.indexOf(tone), bodyEffect(tone) ? time : 0] })
   return target.attachments[0] as WebGLTexture
+}
+
+const tones = new Map<SceneId, Treatment>()
+const drawn = new Set<SceneId>()
+const ready: { tex: WebGLTexture; tone: Treatment; result: WebGLTexture }[] = []
+let frame = -1
+
+function image(source: Source, tone: Treatment, time: number) {
+  const hit = ready.find(r => r.tex === source.tex && r.tone === tone)
+  if (hit) return hit.result
+  const result = sceneTone(source, tone, time, ready.length)
+  ready.push({ tex: source.tex, tone, result })
+  return result
+}
+
+// Escape reads the picture pinned to its mask. Never write the shared capture pair.
+export let tonedPair: WebGLTexture | undefined
+
+export const sceneCamera = {
+  set(id: SceneId, tone: Treatment) {
+    if (tone === 'normal') tones.delete(id)
+    else tones.set(id, tone)
+  },
+  clear() {
+    tones.clear()
+    drawn.clear()
+    ready.length = 0
+  },
+  used: (id: SceneId) => frame === engineFrame() && drawn.has(id),
+  begin(id: SceneId) {
+    if (frame !== engineFrame()) {
+      frame = engineFrame()
+      drawn.clear()
+      ready.length = 0
+    } else drawn.delete(id)
+  },
+  draw(id: SceneId, ref: string, time: number, run: () => WebGLTexture | null) {
+    const tone = tones.get(id), raw = cam.tex
+    if (tone) {
+      if (ref === 'native/escape-cam' && clipStatus().maskReady) tonedPair = image({ ...paired, mask: cam.mask }, tone, time)
+      else cam.tex = image(cam, tone, time)
+    }
+    try {
+      const out = run()
+      if (out !== null) drawn.add(id)
+      return out
+    } finally {
+      if (tone) {
+        cam.tex = raw
+        tonedPair = undefined
+      }
+    }
+  },
 }
