@@ -208,7 +208,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
   const x = new Vector3(), y = new Vector3(), z = new Vector3()
   let ready = false, sign = 0, shown = 1, grown = 1.7, top = .56, cut = .4, wasLeaving = false, hits = 0, scars = 0
   const spots: { at: P3; out: P3; born: number; much: number }[] = Array.from({ length: HITS }, () => ({ at: [0, -9, 0], out: [0, 1, 0], born: -99, much: 0 })), burns = Array.from({ length: SCARS }, () => ({ at: [0, 99, 0] as P3, born: -99 }))
-  interface Way { shot: string; from: P3; to: P3; out: P3; spine: P3[]; pull: [P3, P3]; born: number }
+  interface Way { shot: string; from: P3; to: P3; out: P3; letter: number; spine: P3[]; pull: [P3, P3]; born: number }
   const ways: (Way | null)[] = [null, null], small: (readonly [P3, P3] | null)[] = Array.from({ length: SLOTS - 2 }, () => null)
 
   return {
@@ -265,19 +265,19 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
       const view = t.setup + t.side, ends = [s.a, s.b].map(route => { let from: P3 = [0, 1.4, 0]; return route.map(q => { const e = contact(q, from); from = e.at; return e }) })
       for (const i of [0, 1] as const) {
         const e = ends[i], old = ways[i]
-        // What it stood on is somewhere else now: the current does not stretch, it takes a new way.
-        const torn = old?.shot === view && t.matter - old.born > .25 && far(e.at(-1)!.at, old.to) > .3
+        // What it stood on is somewhere else now: the current does not stretch, it takes a new way. If he is gone, at once (only in blue: DJ Разряд stays as it was approved).
+        const end = e.at(-1)!, torn = old?.shot === view && (t.matter - old.born > .25 || blue && old.letter !== end.letter) && far(end.at, old.to) > .3
         if (t.struck[i] || t.alive && (fresh || !old || torn)) {
           const way = tree.bundle(i, t.bundles[i].seed, e.map(q => q.at), t.tense ? 2 : tile ? 3 : 7, (t.tense ? .8 : t.great ? 1.15 : .8) * (tile ? .3 : 1), t.great ? 1.2 : 1, t.tense ? .3 : 1)
           upload(way.wrote)
-          ways[i] = { shot: view, from: e[0].at, to: e.at(-1)!.at, out: e.at(-1)!.out, spine: way.spine, pull: [[0, 0, 0], [0, 0, 0]], born: t.matter }
+          ways[i] = { shot: view, from: e[0].at, to: end.at, out: end.out, letter: end.letter, spine: way.spine, pull: [[0, 0, 0], [0, 0, 0]], born: t.matter }
           if (t.great) { throwOff(e[0].at, e[0].out, .55); for (const q of e.slice(1, -1)) if (q.letter > -2) { throwOff(q.at, q.out, .5); burnt(q) } }
         }
         const way = ways[i]
         if (!way) continue
         const q = 1 - exp(-dt / .07)
-        for (const [j, now, then] of [[0, e[0].at, way.from], [1, e.at(-1)!.at, way.to]] as const) if (way.shot === view) way.pull[j] = way.pull[j].map((p, n) => near(p, now[n] - then[n], t.struck[i] ? 1 : q)) as unknown as P3
-        if (t.landed[i]) { throwOff(e.at(-1)!.at, e.at(-1)!.out, t.great ? 1 : .6); burnt(e.at(-1)!) }
+        for (const [j, now, then] of [[0, e[0].at, way.from], [1, end.at, way.to]] as const) if (way.shot === view) way.pull[j] = way.pull[j].map((p, n) => near(p, now[n] - then[n], t.struck[i] ? 1 : q)) as unknown as P3
+        if (t.landed[i]) { throwOff(end.at, end.out, t.great ? 1 : .6); burnt(end) }
       }
       // The small arcs, on the metal and on the outline.
       for (const b of t.born) {
