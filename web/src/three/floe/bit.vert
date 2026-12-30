@@ -7,7 +7,7 @@ flat out vec4 vTint;
 flat out vec3 vSpan;
 out vec3 vAt;
 out vec2 vLocal;
-out vec3 vCorner;
+out vec3 vRound; // of a splinter: its normal if it were a pebble
 uvec4 pcg(uvec4 v) {
     v = v*1664525u+1013904223u;
     v += v.yzxy*v.wxyz; v ^= v>>16u; v += v.yzxy*v.wxyz;
@@ -25,7 +25,7 @@ void main() {
     float clot = floor(r.x*7.), lift = (.35+.65*fract(clot*.618))*(.25+.75*q.y);
 #ifdef SPLINTER
     vec3 v = vec3(side.x,0.,side.y)*(r.y-.5)*3.4+vec3(way.x,0.,way.y)*(r.z-.5)*2.+vec3(0.,1.6+6.4*lift,5.*q.z*q.z-.6);
-    float drag = .35, size = (.03+.12*q.w*q.w)*clamp(length(vec3(a.x,0.,a.y)-uEyeAt)/9.,.2,1.1);
+    float drag = .35, size = (.03+.12*q.w*q.w)*clamp(length(vec3(a.x,0.,a.y)-uEyeAt)/11.,.16,1.);
 #else
     vec3 v = vec3(side.x,0.,side.y)*(r.y-.5)*(1.+2.8*q.z)+vec3(way.x,0.,way.y)*(r.z-.5)*1.4+vec3(0.,1.5+11.*lift*sqrt(q.z),.5*(q.w-.4));
     float drag = 1.3, size = .0011+.0042*big;
@@ -39,14 +39,16 @@ void main() {
     float spin = (q.z-.5)*(5.+9.*r.w)*t+6.283*r.y;
     vec3 axis = normalize(r.yzw-.5+1e-3);
     vLocal = vec2(0.);
-    vCorner = vec3(gl_VertexID%3 == 0,gl_VertexID%3 == 1,gl_VertexID%3 == 2);
     vSpan = vec3(0.);
-    vAt = p+turn(vec4(axis*sin(.5*spin),cos(.5*spin)),position*(.75+.5*fract(position.zxy*7.13+r.xyz*9.))*vec3(1.,.55+.5*r.z,.35+.4*r.y))*size;
+    vec3 form = vec3(1.,.55+.4*r.z,.4+.35*r.y);
+    vec4 way_ = vec4(axis*sin(.5*spin),cos(.5*spin));
+    vAt = p+turn(way_,position*(.75+.5*fract(position.zxy*7.13+r.xyz*9.))*form)*size;
+    vRound = turn(way_,position/form);
     vTint = vec4(climb(p),q.w,r.xy);
     gl_Position = out_ ? vec4(2.,2.,2.,1.) : onto(seen(vAt));
 #else
     vec3 S = seen(p), O = seen(o);
-    vCorner = vec3(0.);
+    vRound = vec3(0.);
     size *= clamp(S.z/3.,.22,3.2);
     float px = uRes.y*.5/(uTan.y*max(S.z,.03)), coc = min(uFocus.y*abs(S.z-uFocus.x)/max(S.z,.03),9.), w = max(size*px,.5);
     vec2 pa = S.xy/(uTan*S.z)*uRes*.5, pb = O.xy/(uTan*max(O.z,.03))*uRes*.5, d = pa-pb;

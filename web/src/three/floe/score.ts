@@ -91,8 +91,8 @@ export function score(tile = false) {
       if (tense) nets.delete('press')
       for (const a of [blows, spit, feet]) a.fill(0)
       lie(setup)
-      spot.slabs.filter(s => s.form < RUBBLE).slice(0, 2).forEach((s, i) => feet.set([s.x + (i ? .4 : -1), s.z + .4, 1.2, burst ? 1 : .55], 4 * i))
-      if (!spot.slabs.length) feet.set([spot.fire[0][0], spot.fire[0][1] - 1, spot.fire[0][2], setup === 'deep' ? 0 : .14], 0)
+      spot.slabs.filter(s => s.form < RUBBLE).slice(0, 2).forEach((s, i) => feet.set([s.x + (i ? .4 : -1), s.z + .4, 1.2, burst ? 1 : on ? .55 : .09], 4 * i))
+      if (!spot.slabs.length) feet.set([spot.fire[0][0], spot.fire[0][1] - 1, spot.fire[0][2], setup === 'deep' ? 0 : .09], 0)
       if (on) for (const [i, s] of spot.slabs.filter(s => s.form < RUBBLE && !s.wait).entries()) if (i < 3) {
         const w = (s.form ? 1.3 : 2.8) * (s.size ?? 1), c = Math.cos(s.yaw), k = -Math.sin(s.yaw), power = burst ? 1.25 : .7
         spray(s.x - w * c, s.z - w * k + .4, s.x + w * c, s.z + w * k + .4, .12, power, 0, burst ? .06 : .25)

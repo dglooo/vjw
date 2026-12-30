@@ -29,17 +29,17 @@ test('a kick strikes from below: the ice jumps there, a crack runs from it and s
   const frame = film()
   let t = frame(), struck = 0, stopped = 0, jump = 0
   for (let i = 0; i < 3.5 * HZ; i++) {
-    const { sim, cracks } = t, before = cracks.data.slice(0, cracks.count * SPAN), { setup } = t
+    const { sim, setup } = t, { count } = t.cracks, before = t.cracks.data.slice(0, count * SPAN)
     t = frame()
     if (t.still) {
       expect(t.sim).toBe(sim)
       stopped++
     }
     if (t.setup !== setup) continue
-    expect(t.cracks.data.slice(0, before.length)).toEqual(before)
+    expect(before.every((x, j) => x === t.cracks.data[j])).toBe(true)
     if (t.struck > struck) {
       const k = [0, 4, 8, 12].find(j => t.blows[j + 3] > 0 && t.blows[j + 2] < .02)!
-      expect(t.cracks.count).toBeGreaterThan(before.length / SPAN)
+      expect(t.cracks.count).toBeGreaterThan(count)
       expect([...t.cracks.data.slice(before.length, before.length + 2)]).toEqual([t.blows[k], t.blows[k + 1]])
     }
     struck = t.struck
