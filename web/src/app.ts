@@ -20,7 +20,7 @@ import { aidb } from './aidb'
 import { analysis, createRemap, gain, idleDb, restyle, sources, type Sources } from './bind'
 import { startAngles, takeNextAngle, takeStep } from './camera/angles'
 import { cam, camGate, camGpuMs, camMask, camPlateMs, camPts, lanesIdle, pts, readCam, readMask, selectCamera, tick as camTick } from './camera/camera'
-import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamBackground, cycleCamPosition, cycleCamTreatment, cycleStageFrame, recallLook, saveLook, setCamOverlay } from './camera/overlay'
+import { camOverlayFrame, camOverlayStatus, checkPicture, cycleCamBackground, cycleCamPosition, cycleCamTreatment, cycleStageFrame, recallLook, saveLook, setCamOverlay, toggleCamCutout, toggleStageFrame } from './camera/overlay'
 import { fill } from './camera/points'
 import { presence } from './camera/smooth'
 import { count as camUsers } from './camera/users'
@@ -416,6 +416,10 @@ export function studioPadKey(code: string) {
   if (tiles.inStudio() && studioPads()) hotkey(new KeyboardEvent('keydown', { code }))
 }
 addEventListener('keydown', e => { if (!tiles.inStudio()) hotkey(e) })
+function handPreset(direction: 1 | -1) {
+  panel.stepPreset(direction)
+  director.handPreset() // the hand wins: the preset autopilot counts its phrase again from here
+}
 function hotkey(e: KeyboardEvent) {
   if (waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.isComposing || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
@@ -454,8 +458,12 @@ function hotkey(e: KeyboardEvent) {
     case 'ArrowUp': // the edited scene's presets (presets.ts): ←/→ the scenes, ↑/↓ the looks of one
     case 'ArrowDown':
       e.preventDefault()
-      panel.stepPreset(e.code === 'ArrowDown' ? 1 : -1)
-      director.handPreset() // the hand wins: the preset autopilot counts its phrase again from here
+      handPreset(e.code === 'ArrowDown' ? 1 : -1)
+      break
+    case 'MidiVs3PresetNext':
+    case 'MidiVs3PresetPrev':
+      if (!e.shiftKey && dropAllowed() && onStage && (onStage.to ?? onStage.from) === store.getSnapshot().edited &&
+        panel.presetNode()?.ref.startsWith('native/vs3-')) handPreset(e.code === 'MidiVs3PresetNext' ? 1 : -1)
       break
     case 'Space': {
       const hold = !store.getSnapshot().hold
@@ -531,6 +539,12 @@ function hotkey(e: KeyboardEvent) {
       break
     case 'MidiCamPosition':
       if (!e.shiftKey && dropAllowed()) cycleCamPosition()
+      break
+    case 'MidiCamCutout':
+      if (!e.shiftKey && dropAllowed()) toggleCamCutout()
+      break
+    case 'MidiCamFrame':
+      if (!e.shiftKey && dropAllowed()) toggleStageFrame()
       break
     case 'MidiCamShape':
       if (!e.shiftKey && dropAllowed()) cycleStageFrame()

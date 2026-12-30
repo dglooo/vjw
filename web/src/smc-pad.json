@@ -73,7 +73,7 @@
     },
     "target": {
       "kind": "key",
-      "code": "MidiCamNext"
+      "code": "MidiStrobe"
     }
   },
   {
@@ -84,7 +84,7 @@
     },
     "target": {
       "kind": "key",
-      "code": "MidiCamPosition"
+      "code": "MidiCamNext"
     }
   },
   {
@@ -96,6 +96,28 @@
     "target": {
       "kind": "key",
       "code": "KeyC"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 40
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiCamCutout"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 41
+    },
+    "target": {
+      "kind": "key",
+      "code": "MidiCamFrame"
     }
   },
   {
@@ -440,14 +462,8 @@
       "num": 36
     },
     "target": {
-      "kind": "param",
-      "scene": "*",
-      "node": "gen",
-      "layer": 0,
-      "input": "slice",
-      "lo": 0,
-      "hi": 1,
-      "label": "Нарезка · VS3"
+      "kind": "key",
+      "code": "MidiVs3PresetTurn"
     }
   },
   {
