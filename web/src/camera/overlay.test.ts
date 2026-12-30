@@ -434,24 +434,34 @@ test('V2: a reserved take slot keeps the old cutout lit, then the latest live co
   expect([gate.last, ...onsets]).toEqual([.8, 0, .8])
 })
 
-test('V2: switching to a cutout vetoes raw immediately and never spends an onset on a missing pair', async () => {
+test('V5: switching to a cutout vetoes raw immediately and never spends an onset on a missing pair', async () => {
   const o = await reload(new Map([['vjw.camOverlay', '1']]))
   const gate = { last: -Infinity }
   const admit = vi.fn(() => true)
   const tick = (t: number) => o.camOverlayFrame(t, gate, false, admit)
+  o.setStageFrame(4)
   tick(0)
   tick(.25)
   o.sample.maskReady = false
   o.cycleCamBackground()
   tick(.5)
-  expect([o.camOverlayDrawn(), gate.last, o.users.count()]).toEqual([false, .5, 1])
+  expect([o.camOverlayDrawn(), gate.last, o.users.count()]).toEqual([true, 0, 1])
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  const u = engine.draw.mock.lastCall![1]
+  expect(u).toMatchObject({ uK: 1, uWindow: [4, 0, 1], uPic: 0, uCam: 'scene', uMask: 'scene', uRef: 'scene' })
+  expect(u.uXf.every(Number.isFinite)).toBe(true)
+  o.cycleStageFrame()
+  o.cycleCamTreatment()
+  o.setCamBackground(5)
   tick(1)
-  expect(o.camOverlayDrawn()).toBe(false)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: 0 })
+  expect(admit).not.toHaveBeenCalled()
   o.sample.maskReady = true
   tick(1.1)
-  tick(1.4)
-  expect(o.frameStatus()).toMatchObject({ k: 1, needsMask: true })
-  expect(admit).not.toHaveBeenCalled()
+  expect(o.frameStatus()).toMatchObject({ k: 1, needsMask: true, appliedRevision: 5 })
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uK: 1, uWindow: [5, 5, 1], uPic: 1, uCut: 1, uTone: [1, 0] })
+  expect(admit).toHaveBeenCalledOnce()
 })
 
 test.each(['generation', 'visibility', 'epoch'] as const)('V2: a pending live revision cannot outlive the cutout’s %s', async key => {
@@ -493,7 +503,7 @@ test('V2: a cutout holds only while safe when the requested whole picture is sta
   expect(admit).toHaveBeenCalledOnce()
 })
 
-test.each(['edit', 'recall', 'hide'])('V2: a cycle mixed with %s still ramps out', async action => {
+test.each(['edit', 'recall', 'hide'])('V2: a cycle mixed with %s only ramps out for an actual hide', async action => {
   const o = await reload(new Map([['vjw.camOverlay', '1']]))
   const gate = { last: -Infinity }
   const admit = vi.fn(() => true)
@@ -507,9 +517,98 @@ test.each(['edit', 'recall', 'hide'])('V2: a cycle mixed with %s still ramps out
   }
   o.cycleCamTreatment()
   o.camOverlayFrame(.5, gate, action === 'hide', admit)
-  expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: -1 })
-  expect(o.frameStatus().appliedTreatment).toBe('normal')
-  expect(admit).not.toHaveBeenCalled()
+  const hide = action === 'hide'
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: hide ? -1 : 0 })
+  expect(o.frameStatus().appliedTreatment).toBe(hide ? 'normal' : 'mono')
+  expect(admit).toHaveBeenCalledTimes(hide ? 0 : 1)
+})
+
+test('V5: all ready controls, including direct edits and a recall, replace only the admitted frame at k=1', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]))
+  Object.assign(o.paired, { tex: 'paired', w: 640, h: 360 })
+  const gate = { last: -Infinity }, onsets: number[] = []
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => admitOnset(onsets, t))
+  tick(0)
+  tick(.25)
+  o.saveLook(lookFx)
+  let t = 0
+  for (const edit of [
+    () => o.setCamLook('custom'), () => o.setFrame({ x: .3, zoom: 2, background: 'color' }),
+    o.cycleCamShape, o.cycleCamPosition, () => o.setStageFrame(8), o.toggleStageRim,
+    () => o.setCamBackground(7), () => o.setCamTreatment('fire'), o.cycleStageFrame,
+    o.cycleCamTreatment, o.cycleCamBackground, o.toggleStageFrame, o.recallLook,
+    o.toggleCamCutout, o.toggleCamCutout,
+  ]) {
+    const before = o.frameStatus().appliedRevision
+    edit()
+    tick(t + .49)
+    expect(o.frameStatus()).toMatchObject({ appliedRevision: before, k: 1 })
+    tick(t += .5)
+    expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: 0, started: t })
+    expect(o.frameStatus()).toMatchObject({ appliedRevision: before + 1, shown: o.frameStatus().look })
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    expect(engine.draw.mock.lastCall![1]).toMatchObject({ uK: 1, uPic: 1, uCut: Number(o.frameStatus().needsMask) })
+    expect([gate.last, onsets.at(-1)]).toEqual([t, t])
+  }
+  expect(engine.setStageOverlay).toHaveBeenCalledOnce()
+})
+
+test('V5: K1/K2/K4 turns through uncommitted cutouts keep a safe full picture during an inspector edit', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const admit = vi.fn(() => true)
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, admit)
+  Object.assign(o.cam, { tex: 'room' })
+  o.sample.maskReady = false
+  tick(0)
+  tick(.25)
+  o.setCamLook('window')
+  o.cycleStageFrame()
+  for (let i = 0; i < 4; i++) o.cycleCamTreatment()
+  for (let i = 0; i < o.camBackgrounds.length; i++) o.cycleCamBackground()
+  for (const t of [.3, .48, .5]) {
+    o.checkPicture(t, gate)
+    tick(t)
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    expect(engine.draw.mock.lastCall![1]).toMatchObject({ uCam: 'room', uK: 1, uPic: 1, uTone: [t < .5 ? 0 : 4, 0] })
+  }
+  expect(o.frameStatus()).toMatchObject({ shown: 'window', appliedRevision: o.frameStatus().revision })
+  expect(admit).toHaveBeenCalledOnce()
+})
+
+test.each(['native', 'off', 'lost', 'visibility', 'cold', 'epoch', 'editor', 'hide', 'stalled'])(
+  'V5: a waiting aperture immediately yields to %s, even at draw time', async reason => {
+    const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]))
+    const gate = { last: -Infinity }
+    const admit = vi.fn(() => true)
+    const tick = (t: number, hide = false) => o.camOverlayFrame(t, gate, hide, admit)
+    tick(0)
+    tick(.25)
+    took(o)
+    tick(.5)
+    expect(o.camOverlayDrawn()).toBe(true)
+    const pass = engine.setStageOverlay.mock.lastCall![0]
+    if (reason === 'native') o.users.stageLayer({ nodes: [portrait] })
+    if (reason === 'off') o.cam.video = false
+    if (reason === 'lost') o.cam.live = false
+    if (reason === 'visibility') o.sample.visibility++
+    if (reason === 'cold') o.sample.generation++
+    if (reason === 'epoch') o.sample.epoch++
+    if (reason === 'editor') o.store.patch({ editor: true })
+    if (reason === 'hide') tick(.6, true)
+    if (reason === 'stalled') o.sample.videoReady = false
+    engine.draw.mockClear()
+    pass([1280, 720], 'scene')
+    expect(engine.draw).not.toHaveBeenCalled()
+    expect(o.camOverlayDrawn()).toBe(false)
+    expect(admit).not.toHaveBeenCalled()
+  })
+
+test.each(['camera', 'color'] as const)('V5: a bare Custom rectangle over %s starts with frame 1', async background => {
+  const o = await reload(new Map([['vjw.camLook', 'custom']]))
+  o.setFrame({ background, swatch: '#ACADAC' })
+  o.toggleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 1, stageRim: true, needsMask: background !== 'camera' })
 })
 
 test('CC3: fire never shows raw on mask loss and changes through dark without a flash gate', async () => {
@@ -842,6 +941,50 @@ const took = ({ sample: s }: Rig) => { // a warm take: a generation that `take` 
 const bare = ({ sample: s }: Rig) => { // the least that a take can show: the mask still reads ready, the generation alone tells
   s.take = ++s.generation
 }
+
+test('V5: a late warm A → B take keeps the lit aperture and bevel until the matching B pair is admitted', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  o.setStageFrame(3)
+  o.setCamBackground(6)
+  Object.assign(o.cam, { tex: 'room-A', mask: 'mask-A', ref: 'ref-A' })
+  Object.assign(o.paired, { tex: 'pair-A', w: 640, h: 360 })
+  const gate = { last: -Infinity }
+  const admit = vi.fn(() => true)
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, admit)
+  tick(0)
+  tick(.25)
+  const draw = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  const a = draw()
+  expect(a).toMatchObject({ uCam: 'pair-A', uMask: 'mask-A', uWindow: [3, 6, 1], uK: 1 })
+  tick(1)
+  took(o) // takeStep runs between camOverlayFrame and the stage pass
+  gate.last = 1
+  o.cam.tex = 'room-B' as never
+  const safe = { uK: 1, uFrame: a.uFrame, uWindow: a.uWindow, uPic: 0, uCam: 'scene', uMask: 'scene', uRef: 'scene' }
+  expect(draw()).toMatchObject(safe)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: 0 })
+  for (const t of [1.1, 1.4, 1.5, 1.8]) {
+    tick(t)
+    expect(draw()).toMatchObject(safe)
+    expect([gate.last, o.users.count()]).toEqual([1, 1])
+  }
+  expect(admit).not.toHaveBeenCalled()
+  o.sample.maskReady = true
+  Object.assign(o.paired, { tex: 'pair-B', w: 480, h: 640 })
+  Object.assign(o.cam, { mask: 'mask-B', ref: 'ref-B' })
+  admit.mockReturnValueOnce(false)
+  tick(1.85)
+  expect(draw()).toMatchObject(safe)
+  tick(1.9)
+  expect(draw()).toMatchObject({ uK: 1, uPic: 1, uCam: 'pair-B', uMask: 'mask-B', uRef: 'ref-B', uFrame: a.uFrame, uWindow: a.uWindow })
+  tick(2.5)
+  expect(admit).toHaveBeenCalledTimes(2)
+  expect([gate.last, o.users.count()]).toEqual([1.9, 1])
+  expect(engine.setStageOverlay).toHaveBeenCalledOnce()
+})
 async function through(look: string, background: 'scene' | 'camera', land: (o: Rig) => void, late: boolean) {
   const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', look]]))
   o.setFrame({ background })
@@ -1586,9 +1729,11 @@ test('V4: pad 5 vetoes raw immediately, then pads 5/6 use the live gate and lose
   o.sample.maskReady = false
   o.toggleCamCutout()
   o.checkPicture(.3, gate)
-  expect(o.camOverlayDrawn()).toBe(false)
+  expect(o.camOverlayDrawn()).toBe(true)
+  expect(draw()).toMatchObject({ uK: 1, uPic: 0, uCam: 'scene', uMask: 'scene', uRef: 'scene',
+    uBack: [0, 0, 0, 0], uFrame: raw.uFrame, uColor: raw.uColor })
   tick(.9)
-  expect([o.camOverlayDrawn(), o.users.count()]).toEqual([false, 1])
+  expect([o.camOverlayDrawn(), o.users.count()]).toEqual([true, 1])
   o.sample.maskReady = true
   tick(1)
   tick(1.25)
@@ -1598,7 +1743,7 @@ test('V4: pad 5 vetoes raw immediately, then pads 5/6 use the live gate and lose
   expect(draw().uK).toBe(1)
   tick(1.5)
   expect(draw()).toMatchObject({ uCam: 'paired', uCut: 1, uK: 1 })
-  expect(admit).toHaveBeenCalledOnce()
+  expect(admit).toHaveBeenCalledTimes(2)
   o.sample.epoch++
   tick(1.6)
   expect(o.camOverlayDrawn()).toBe(false)
@@ -1607,7 +1752,7 @@ test('V4: pad 5 vetoes raw immediately, then pads 5/6 use the live gate and lose
   o.toggleCamCutout()
   tick(2.7)
   expect(draw()).toMatchObject({ uCam: 'raw', uCut: 0, uK: 1 })
-  expect(admit).toHaveBeenCalledTimes(2)
+  expect(admit).toHaveBeenCalledTimes(3)
   o.cam.video = false
   tick(2.8)
   expect(o.camOverlayDrawn()).toBe(false)
