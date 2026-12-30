@@ -54,7 +54,7 @@ export function teslaStorm(tile = false) {
   let dice = 11, seeds = 1
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647, pick = <T>(all: readonly T[]) => all[floor(rand() * all.length)]
   let last = 0, on = false, high = false, kicking = false, snaring = false, hissing = false, tense = false, gone = 9, fuse = 9, turn = 0, beat = 0, next = 0, charge = 0, drizzle = 0
-  const lit = purse(), weather = storm(2), letter = deck(rand), spare = deck(rand), sparks = [0, 0]
+  const lit = purse(), weather = storm(3), letter = deck(rand), spare = deck(rand), sparks = [0, 0]
   const all = Array.from({ length: STRIKES }, () => ({ ...OUT, laid: 9, hue: 0, girth: 0, way: [] as Anchor[], spine: [] as P3[] })) // `laid`: which stroke is drawn, -1 the leader, -2 nothing yet
   const arcs = Array.from({ length: ARCS }, () => ({ ends: [] as Anchor[], lines: null as P3[][] | null, age: 9, life: .01, force: 0, hue: 0, again: 0 }))
   let wrote: (readonly [start: number, count: number])[] = []
@@ -66,9 +66,9 @@ export function teslaStorm(tile = false) {
     const rows = body(tense ? p : { ...p, ...OPEN }), way: Anchor[] = []
     for (const q of cast(s, ALL, letter, rand)) {
       if (q === 'behind') continue // on the poster he stands before all of it
-      const from = way.at(-1)?.at[0] ?? 0, side = from < 0 ? 0 : 7
+      const from = way.at(-1)?.at[0] ?? 0
       if (q === 'floor') way.push(way.length > 1 ? free(1.05 * from, -1.08) : crown(ALL.slice(0, 8).reduce((a, b) => abs(where(crown(a), p)[0] - from) < abs(where(crown(b), p)[0] - from) ? a : b), rand()))
-      else if (q === 'dj') way.push(rows.length ? { at: [0, 0, 0], row: pick(rows), left: from < 0 } : crown(abs(side - 3), rand())) // nobody there: over the gap, into a letter
+      else if (q === 'dj') way.push(rows.length ? { at: [0, 0, 0], row: pick(rows), left: from < 0 } : crown(from < 0 ? 3 : 4, rand())) // nobody there: over the gap, into a letter
       else way.push('out' in q ? free(q.out[0] * p.aspect, q.out[1]) : { ...crown(q[0], q[1], q[2]), up: q[3] })
       way[way.length - 1].at = where(way.at(-1)!, p)
     }
@@ -83,9 +83,9 @@ export function teslaStorm(tile = false) {
   const stand = (way: readonly Anchor[], p: Poster) => way.map(a => ({ ...a, at: where(a, p) }))
   /** `paid`: the light of it may fall on the picture. */
   function send(s: Shot, p: Poster, paid: boolean) {
-    const near = s.kind === 'lens' ? 1.4 : s.kind === 'far' ? .7 : 1
+    const near = s.kind === 'lens' ? 1.25 : s.kind === 'far' ? .7 : 1
     Object.assign(all[turn++ % STRIKES], strike(++seeds, s.force, s.force * (paid ? 1 : REFUSED), s.kind === 'chain' ? 2.6 * LEADER : LEADER),
-      { age: -s.late, laid: -2, hue: s.kind === 'man' || s.kind === 'far' ? 0 : s.kind === 'chain' ? 1 : +(rand() < .6), girth: near * (.55 + 1.5 * s.force ** 1.7), way: route(s, p) })
+      { age: -s.late, laid: -2, hue: s.kind === 'man' || s.kind === 'far' ? 0 : s.kind === 'chain' ? 1 : +(rand() < .6), girth: near * (.72 + 1.5 * s.force ** 1.7), way: route(s, p) })
   }
   function spawn(ends: Anchor[], lines: P3[][] | null, p: Poster, life: number, force: number, hue: number) {
     const way = stand(ends, p), on = face(p)
