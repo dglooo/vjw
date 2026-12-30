@@ -371,8 +371,9 @@ function dropAllowed() {
 }
 export function midiPadMode() {
   const s = store.getSnapshot()
+  // A fullscreen stage matches :modal too. A dialog above it must still block MIDI.
   const blocked = safeStart || s.needsStart || !dropAllowed() ||
-    !!document.querySelector(':modal, [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
+    !!document.querySelector(':modal:not(#stage:fullscreen), [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
   return padMode(s, tiles.inStudio(), studioPads(), blocked)
 }
 export function lookAllowed() {
