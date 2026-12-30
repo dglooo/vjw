@@ -421,6 +421,7 @@ describe('Studio T7–8,12–14 pads', () => {
   }
 
   const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private', bluetooth = 'SMC-PAD Bluetooth'
+  const bt = 'SMC-PAD-bt', sinco = 'SMC-PAD (Bluetooth MIDI IN)'
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
   const turnCodes = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext']
   const turns = turnCodes.map((code, i) => button(30 + i, { kind: 'key', code }))
@@ -840,7 +841,33 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(saves()).toBe(0)
   })
 
+  test('W1 · unrelated Bluetooth inputs, outputs, MCP and partial model names never load the preset', async () => {
+    const { midi, saves } = setup(undefined)
+    const { a } = access('Bluetooth MIDI IN', 'SMC-PAD (Bluetooth MIDI OUT)', `MIDIIN3 (${sinco})`,
+      'SMC-PAD -MCP (Bluetooth MIDI IN)', 'other ' + sinco, sinco + ' 2', `MIDIIN3 (${bt})`, 'Other ' + bt, bt + '-MCP', bt + '2')
+    await midi.start(async () => a)
+    expect(midi.get()).toMatchObject({ smc: false, profile: 'none', maps: [] })
+    expect(saves()).toBe(0)
+  })
+
+  test('W1 · only one SMC-PAD-bt handle fires, the duplicate takes over on disconnect', async () => {
+    const { midi, calls, saves } = setup(undefined)
+    const { a, inputs, send, plug } = access(bt, bt)
+    await midi.start(async () => a)
+    for (const i of [0, 1]) for (const v of [127, 0]) send(i, 0xb0, 26, v)
+    expect(calls).toEqual(['ArrowRight'])
+    const stale = inputs.get('0')!.onmidimessage!
+    inputs.delete('0')
+    plug()
+    stale({ data: new Uint8Array([0xb0, 26, 127]) } as MIDIMessageEvent)
+    send(1, 0x99, 36, 100)
+    expect(calls).toEqual(['ArrowRight', 'KeyD'])
+    expect(saves()).toBe(0)
+  })
+
   test.each(['SMC-PAD', 'M-VAVE SMC-PAD', ' mvave   smc pad ', 'SMC-PAD - Master', 'smc-pad private', bluetooth, ' smc-pad  -  bluetooth ',
+    bt, ' m-vave  smc-pad - BT ', `MIDIIN2 (${bt})`,
+    sinco, ' m-vave   smc-pad  ( bluetooth  midi  in ) ', `MIDIIN (${sinco})`, `MIDIIN2 (${sinco})`,
     'MIDIIN2 (SMC-PAD)', 'MIDIIN2(SMC-PAD)', 'MIDIIN(SMC-PAD)', '2- SMC-PAD'])(
     'C2 · %s supplies a default only while present', async name => {
       const { midi, calls } = setup(undefined)
@@ -861,10 +888,12 @@ describe('Studio T7–8,12–14 pads', () => {
       expect(midi.get().maps).toEqual([])
     })
 
-  test('C2 · Bluetooth repeats presses immediately and yields to Private without carrying over partial turns', async () => {
+  test.each([bluetooth, bt, sinco, `MIDIIN2 (${sinco})`])('C2 · %s repeats presses and yields to Private without carrying over partial turns', async name => {
     const { midi, calls, saves } = setup(undefined)
-    const { a, inputs, send, plug } = access(bluetooth, 'Other ' + bluetooth, bluetooth + ' 2', bluetooth + ' -MCP')
+    const { a, inputs, send, plug } = access(name, 'Other ' + name, name + ' 2', name + ' -MCP')
     await midi.start(async () => a)
+    expect(midi.get().maps).toHaveLength(42)
+    expect(calls).toEqual([])
     for (let i = 0; i < inputs.size; i++) {
       for (const num of [26, 26, 25]) for (const v of [127, 0]) send(i, 0xb0, num, v)
       for (const v of [80, 78]) {
@@ -882,11 +911,133 @@ describe('Studio T7–8,12–14 pads', () => {
       send(i, 0xb0, 31, 104)
       send(i, 0xb0, i === 4 ? 26 : 25, 127)
     }
+    const stale = inputs.get('4')!.onmidimessage!
     inputs.delete('4')
+    stale({ data: new Uint8Array([0xb0, 26, 127]) } as MIDIMessageEvent)
     send(0, 0xb0, 31, 20) // Bluetooth wins before statechange, with a fresh anchor
     send(0, 0xb0, 31, 24)
     expect(calls.slice(5)).toEqual(['MidiCamTreatment', 'ArrowRight', 'MidiCamTreatment'])
     expect(saves()).toBe(0)
+  })
+
+  test.each([
+    { raw: undefined, profile: 'none' }, { raw: [], profile: 'cleared' },
+    { raw: [key], profile: 'saved' }, { raw: 'bad', profile: 'invalid' },
+  ])('W2 · try the preset on just the second identical input, then restore $profile', async ({ raw, profile }) => {
+    const { midi, calls, stored, saves, stopStrobe } = setup(raw)
+    const { a, send, plug } = access('Bluetooth MIDI IN', 'Bluetooth MIDI IN')
+    const play = (i: number) => {
+      for (const v of [127, 0]) send(i, 0xb0, 26, v)
+      send(i, 0x99, 36, 100)
+      for (const v of [40, 44]) send(i, 0xb0, 31, v)
+    }
+    await midi.start(async () => a)
+    const before = midi.get()
+    play(0)
+    play(1)
+    expect(calls).toEqual([])
+    midi.tryPreset(before, 1)
+    expect(midi.get()).toMatchObject({ trial: true, primary: 1, profile: 'preset' })
+    expect(midi.get().maps).toHaveLength(42)
+    plug()
+    midi.setLearn(true, true)
+    midi.arm(P)
+    midi.remove(0, true)
+    midi.clear()
+    expect(midi.get()).toMatchObject({ learn: false, armed: null })
+    play(0)
+    send(0, 0x90, 36, 100)
+    expect(calls).toEqual([])
+    play(1)
+    expect(calls.splice(0)).toEqual(['ArrowRight', 'KeyD', 'MidiCamTreatment'])
+    stopStrobe.mockClear()
+    midi.load()
+    expect(stopStrobe).toHaveBeenCalled()
+    expect(midi.get()).toMatchObject({ trial: false, smc: false, profile, maps: before.maps })
+    for (const i of [0, 1]) {
+      play(i)
+      send(i, 0x90, 36, 100)
+    }
+    expect(calls).toEqual(profile === 'saved' ? ['KeyT', 'KeyT'] : [])
+    expect(stored()).toEqual(raw)
+    expect(saves()).toBe(0)
+  })
+
+  test('W2 · refuse unsupported ports, unready, Learn and stale selections, never follow a matching name', async () => {
+    const { midi, calls, ready, saves } = setup([])
+    const { a, inputs, send, plug } = access('Other', 'SMC-PAD -MCP', 'MIDIIN3 (' + bt + ')', master + ' 2')
+    await midi.start(async () => a)
+    const before = midi.get()
+    for (const i of [1, 2, 3]) midi.tryPreset(before, i)
+    ready(false)
+    midi.tryPreset(before, 0)
+    ready(true)
+    expect(midi.get()).toBe(before)
+    midi.setLearn(true)
+    midi.arm(P)
+    midi.tryPreset(midi.get(), 0)
+    expect(midi.get()).toMatchObject({ learn: true, armed: P })
+    midi.setLearn(false)
+    const old = midi.get()
+    const stale = inputs.get('0')!.onmidimessage!
+    const replace = () => inputs.set('0', { name: 'Other', state: 'connected', onmidimessage: null })
+    replace()
+    plug()
+    midi.tryPreset(old, 0)
+    expect(midi.get().trial).toBe(false)
+    midi.tryPreset(midi.get(), 0)
+    expect(midi.get().trial).toBe(true)
+    stale({ data: new Uint8Array([0xb0, 26, 127]) } as MIDIMessageEvent)
+    replace()
+    plug()
+    send(0, 0xb0, 26, 127)
+    expect(midi.get()).toMatchObject({ trial: false, profile: 'cleared' })
+    midi.tryPreset(midi.get(), 0)
+    midi.stop()
+    await midi.start(async () => a)
+    send(0, 0xb0, 26, 127)
+    expect(midi.get()).toMatchObject({ trial: false, profile: 'cleared' })
+    expect(calls).toEqual([])
+    expect(saves()).toBe(0)
+  })
+
+  test('W2 · a recognised input takes over before statechange, only the usual winner can try the preset', async () => {
+    const { midi, calls, saves } = setup([key])
+    const { a, inputs, send, plug } = access('Other')
+    await midi.start(async () => a)
+    midi.tryPreset(midi.get(), 0)
+    send(0, 0xb0, 26, 127)
+    inputs.set('1', { name: bt, state: 'connected', onmidimessage: null })
+    send(0, 0xb0, 26, 127)
+    expect(midi.get()).toMatchObject({ trial: false, profile: 'saved' })
+    plug()
+    midi.tryPreset(midi.get(), 0)
+    expect(midi.get().trial).toBe(false)
+    midi.tryPreset(midi.get(), 1)
+    send(1, 0xb0, 26, 127)
+    inputs.set('2', { name: master, state: 'connected', onmidimessage: null })
+    plug()
+    expect(midi.get()).toMatchObject({ trial: false, primary: 2, profile: 'saved' })
+    midi.tryPreset(midi.get(), 1)
+    for (const i of [0, 1, 2]) send(i, 0xb0, 26, 127)
+    send(2, 0x90, 36, 100)
+    expect(calls).toEqual(['ArrowRight', 'ArrowRight', 'KeyT'])
+    expect(saves()).toBe(0)
+  })
+
+  test('W2 · library reload ends a trial and reads the new rows, automatic presets need no trial', async () => {
+    const { midi, kept } = rig([])
+    const { a } = access(bt)
+    await midi.start(async () => a)
+    midi.tryPreset(midi.get(), 0)
+    expect(midi.get().trial).toBe(true)
+    kept.v = [key]
+    midi.load()
+    expect(midi.get()).toMatchObject({ trial: false, profile: 'saved', maps: [key] })
+    kept.v = undefined
+    midi.load()
+    midi.tryPreset(midi.get(), 0)
+    expect(midi.get()).toMatchObject({ trial: false, profile: 'preset' })
   })
 
   test('C2 · prefer Master, then MIDIIN2, then bare, with rapid notes, immediate fallback and stale handlers', async () => {
@@ -910,11 +1061,11 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(midi.get().maps).toEqual([])
   })
 
-  test('C3 · library reload before ready supersedes the default, saved Learn still works globally', async () => {
+  test.each([master, bt, sinco])('C3 · library reload overrides %s, saved Learn still works globally', async name => {
     const { midi, calls, kept } = rig()
     kept.v = undefined
     midi.load()
-    const { a, send } = access(master, 'Other')
+    const { a, send } = access(name, 'Other')
     await midi.start(async () => a)
     expect(midi.get().maps).toHaveLength(42)
     kept.v = [key]

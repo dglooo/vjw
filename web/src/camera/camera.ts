@@ -20,7 +20,7 @@ import { RECYCLE_MS, route } from './host'
 import { accept, idle, life, type Host, type Lane } from './lane'
 import { halfToU8 } from './metrics'
 import * as P from './points'
-import { FGF_EPS, FGF_R, gate } from './smooth'
+import { AREA_MAX, FGF_EPS, FGF_R, gate } from './smooth'
 import type { Gate, MaskStats } from './smooth'
 import { count, FACE, HANDS, need, setPoints } from './users'
 import { coverFit } from './xf'
@@ -273,6 +273,7 @@ let fresh: (Request & { mask: MaskMsg }) | null = null
 let raw: Stamp | null = null, pair: Stamp | null = null
 let frameId = 0, epoch = 0, visibility = 0, refinedId = 0
 let pairing = false, rawChecked = false
+let revealing = false, tracked = false
 let heldAt: number | null = null // holdAir(): when the clock of the picture on air stopped
 const airNow = () => heldAt ?? performance.now()
 /** The picture on air stays as valid as it is now, with its mask, while a take away from a lost source waits (response M3).
@@ -298,9 +299,11 @@ export function clipStatus() {
   const rawAgeMs = raw ? now - raw.at : Infinity
   const ageMs = pair ? now - pair.at : Infinity
   const shown = cam.live && cam.video
+  const maskReady = shown && pair?.gen === rvcGen && pair.epoch === epoch && pair.id === refinedId && ageMs < 250
   return {
     videoReady: shown && rawChecked && raw?.gen === rvcGen && rawAgeMs < 250,
-    maskReady: shown && pair?.gen === rvcGen && pair.epoch === epoch && pair.id === refinedId && ageMs < 250,
+    maskReady,
+    subjectReady: maskReady && !camGate.held && cam.stats.area <= AREA_MAX && cam.stats.box[2] > 0,
     rawId: raw?.id ?? 0, rgbId: pair?.id ?? 0, pairId: pair ? refinedId : 0,
     rawAgeMs, ageMs, rawMediaTime: raw?.mediaTime ?? -1, mediaTime: pair?.mediaTime ?? -1, generation: rvcGen, epoch, visibility,
     take, // the generation that the last warm take made (air()); -1 after a cold change, which no generation equals
@@ -312,7 +315,8 @@ function closeCompanion(r: Request | null) {
   if (r) r.rgb = undefined
 }
 
-export function demandPair(on: boolean) {
+export function demandPair(on: boolean, reveal = false) {
+  revealing = on && reveal
   if (on === pairing) return
   pairing = on
   if (on) return
@@ -443,6 +447,7 @@ function resetMask() {
   pair = null
   dropRequests()
   camGate.area = camGate.held = 0
+  tracked = false
   cam.stats = EMPTY
   cam.bits = null
   for (const fb of G.fgf ? [...G.ema, G.fgf.out] : G.ema) {
@@ -524,13 +529,22 @@ function uploadMask(w: number, h: number, data: Uint8Array<ArrayBuffer>) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data)
     camMask.w = w
     camMask.h = h
-    // fresh targets are zero-filled: the mask fades in over the first ~10 frames; the texture objects stay (cam.mask)
+    // Fresh targets are zero-filled. The texture objects stay (cam.mask).
     if (G.ema[0].width !== w || G.ema[0].height !== h) for (const fb of G.ema) resizeFramebufferInfo(gl, fb, G.attach, w, h)
   }
 }
 
-function emaPass(area: number) {
-  const gk = gate(camGate, area)
+function emaPass({ area, box }: MaskStats, matched: boolean) {
+  let gk = gate(camGate, area)
+  if (!tracked && gk > 0 && box[2] > 0) {
+    tracked = true
+    // A lit cutout has no old subject to blend with. Seed both histories only after the gate accepts it.
+    if (revealing && matched) {
+      gk = 1
+      camGate.area = area
+      camGate.held = 0
+    }
+  }
   const k = gk === 0 ? 0 : G.float ? gk : Math.max(gk, 0.25) // an 8-bit EMA stalls below .25 (D2); k 0 (a freeze) is exact even in 8-bit
   const src = G.ema[ei]
   ei ^= 1
@@ -629,7 +643,7 @@ function camGl(now: number) {
       }
       pair = null // this pass replaces the shared mask
       uploadMask(m.w, m.h, m.data)
-      emaPass(m.stats.area)
+      emaPass(m.stats, !!r.rgb && pairing)
       fgfPass(guide)
     }
     if (imageFresh) {

@@ -84,6 +84,7 @@ export function SetMenu() {
   const starterNode = open && canStartExample ? presetsFor(SLIT_LOOP_SCENE) : undefined
   const starter = open && slitLoop(sets, starterNode?.ref, starterNode?.list.map((p) => p.name) ?? [])
   const eyes = open && eyesStarter(sets, starterNode?.ref, starterNode?.list.map((p) => p.name) ?? [])
+  const mix = open && hydrated && library.mixToAdd()
   const lock = snap.panel ? { label: 'Закрыть эффекты', action: () => setPanel(false), reason: 'открыта панель эффектов' }
     : snap.editor ? { label: 'Закрыть редактор', action: () => setEditor(false), reason: 'открыт редактор' }
     : snap.shader ? { label: 'Закрыть редактор шейдера', action: () => setShader(false), reason: 'открыт редактор шейдера' }
@@ -305,6 +306,11 @@ export function SetMenu() {
           </div>
         </section>}
         <div className="line set-manage">
+          {mix && <button className="set-start" onClick={() => {
+            const have = library.sets()
+            const next = library.mixToAdd()
+            if (next && write([...have, next])) choose(have.length)
+          }}>Добавить «{mix.name}»</button>}
           <button disabled={!hydrated} onClick={create}>Новый сет</button>
           {set && !naming && <button onClick={() => setNaming(true)}>Переименовать</button>}
           {set && !naming && <button data-confirm={sure || undefined} onClick={() => (sure ? remove() : setSure(true))}>{sure ? 'Да, удалить сет' : 'Удалить сет'}</button>}

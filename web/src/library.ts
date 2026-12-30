@@ -2,6 +2,7 @@
 // the list's marks, view and group in localStorage, the autopilot's public pool, and JSON files out and in:
 // every user scene in one, or one scene (GPU engine 8.2). The browser side is six seams (`Db`, `Kv`, `download`,
 // `Disk`, `known`, `drop`), so the logic runs in Vitest without a browser.
+import mixText from '../../docs/VJ-MIX-32.json?raw'
 import { ring } from './aidb'
 import { pointBits, SOURCE_IDS } from './bind'
 import { checkScene } from './check'
@@ -12,7 +13,7 @@ import { DRAW_REF, readsPoints, splitToy, type Issue } from './fx/toy'
 import type { Value } from './fx/types'
 import type { Preset } from './presets'
 import { BUILTIN } from './scenes/builtin'
-import { parseSets, type SetList } from './setlist'
+import { importSets, parseSets, type SetList } from './setlist'
 import { hasWorld, safeName } from './shaderfile'
 import { checkSize, codec, encodedLength, type Bundle, type Imported } from './world/portable'
 import { createSceneDb, worldKeys, type WorldAssets } from './worldAssets'
@@ -243,8 +244,9 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
   const stored = (key: string): unknown => {
     try {
       const text = kv.getItem(key)
-      // Only a missing MIDI profile may activate the connected device's defaults.
+      // Only absent data may activate a default. Preserve explicit nulls and empty lists.
       if (key === MIDI && text === null) return base.midi
+      if (key === SETS && text === null) return base.sets
       return JSON.parse(text ?? 'null')
     } catch (e) {
       if (key === SETS || key === MIDI) loadError = `Не удалось прочитать ${key}. ${reason(e)}`
@@ -286,14 +288,17 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
     const local = kv.getItem(COMPOSITIONS)
     if (local !== null) hydrate(COMPOSITIONS, JSON.parse(local))
   } catch (e) { blockCompositions(COMPOSITIONS, e) }
-  let sets = setsOf(stored(SETS) ?? base.sets)
+  // Keep the starter out of the mirror until the first successful Set edit.
+  const source = stored(SETS)
+  let sets = source === undefined ? undefined : setsOf(source)
+  let starter: SetList[] = []
   let presetFavs = favsOf(stored(PRESET_FAVS) ?? base.presetFavs)
   /** web/scene-marks.json's text: each mark's ids, sorted, then the user's stars over the built-ins, by id, then the
    *  user's presets, MIDI mappings, sets and preset favourites when there are any. */
   const file = () => {
     const on = Object.entries(stars).filter(([, s]) => typeof s === 'boolean').sort(([a], [b]) => (a < b ? -1 : 1))
     const includeMidi = Array.isArray(midi) ? midi.length > 0 : preserveInvalidMidi
-    const f = { ...Object.fromEntries(MARK_IDS.map((m) => [m, [...marks[m]].sort()])), stars: Object.fromEntries(on), ...(Object.keys(presets).length && { presets }), ...(includeMidi && { midi }), ...(sets.length && { sets }), ...(compositions && { compositions }), ...(Object.keys(presetFavs).length && { presetFavs }) }
+    const f = { ...Object.fromEntries(MARK_IDS.map((m) => [m, [...marks[m]].sort()])), stars: Object.fromEntries(on), ...(Object.keys(presets).length && { presets }), ...(includeMidi && { midi }), ...(sets?.length && { sets }), ...(compositions && { compositions }), ...(Object.keys(presetFavs).length && { presetFavs }) }
     return `${JSON.stringify(f, null, 2)}\n`
   }
   /** Dev: load() reads the file first, as it wins; a change before that is not written, so a hand edit survives. */
@@ -466,7 +471,7 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
             const restored = setsOf(f.sets)
             kv.setItem(SETS, JSON.stringify(restored))
             sets = restored
-          }
+          } else if ('sets' in f) sets ??= []
           if (rec(f.presetFavs)) kv.setItem(PRESET_FAVS, JSON.stringify((presetFavs = favsOf(f.presetFavs))))
         }
       } catch (e) {
@@ -484,9 +489,12 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
             console.error(`library: a stored scene skipped: ${(e as Error).message}`)
           }
         }
-        sets = setsOf(sets, get) // only legacy unlinked lists drop missing scenes. Linked lists keep their authored targets.
+        if (sets) sets = setsOf(sets, get) // only legacy unlinked lists drop missing scenes. Linked lists keep their authored targets.
         if (loadError !== null) throw Error(loadError)
         reloadMidi?.()
+        const { sets: mix, dropped } = importSets([], mixText)
+        if (!dropped.length && mix.length === 1 && mix[0].cues.length === 337 &&
+          mix[0].cues.every(c => c.bars === 32 && c.transition === 'own/crossfade' && get(c.scene))) starter = mix
         status = 'ready'
         readRotation()
         if (f === null || (rec(f) && !rec(f.stars))) save()
@@ -597,7 +605,11 @@ export function createLibrary(db: Db, kv: Kv, download: (name: string, text: str
       return i < 0 ? stale : writeCompositions(current.toSpliced(i, 1))
     },
     /** The set lists (setlist.ts), in the Set menu's order; a new array per change. */
-    sets: (): readonly SetList[] => sets,
+    sets: (): readonly SetList[] => sets ?? starter,
+    mixToAdd() {
+      const mix = starter[0]
+      return mix && sets && !sets.some(s => s.name === mix.name) ? mix : undefined
+    },
     /** Studio checks a draft alone. Quick edits can still reference the stage's unsaved scene. */
     validateSet(candidate: SetList): string | null {
       const { sets: parsed, dropped } = parseSets([candidate], get)

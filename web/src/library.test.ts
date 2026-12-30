@@ -1,5 +1,6 @@
 import { legacyEyes } from './legacyEyes.fixture'
 import { afterEach, expect, test, vi } from 'vitest'
+import mixFile from '../../docs/VJ-MIX-32.json'
 import { ZERO_SYNC } from './audio/sync'
 import { createDirector } from './director'
 import { SOURCE_IDS, type Binding } from './bind'
@@ -1069,6 +1070,70 @@ test('MIDI mappings (midi.ts): stored over a reload, mirrored into the marks fil
   expect((await loaded(browser(undefined, { midi: maps }))).midi()).toEqual(maps) // a build's defaults
 })
 
+test.each([
+  ['clean browser', undefined, 0],
+  ['missing mirror', {}, 1],
+  ['empty mirror', { text: '{}' }, 1],
+  ['previous marks and MIDI', { text: '{"stars":{},"favourite":["builtin:tunnel"],"midi":[]}' }, 0],
+] as const)('M1 · %s gets the complete Mix in memory only', async (_, disk, existingWrites) => {
+  const b = browser(disk)
+  const write = b.disk && vi.spyOn(b.disk, 'write')
+  const lib = b.open()
+  expect(lib.sets()).toEqual([])
+  await lib.load()
+  expect(lib.ready()).toBe(true)
+  expect(lib.sets()).toHaveLength(1)
+  expect(lib.sets()).toEqual(mixFile.sets)
+  const [mix] = lib.sets()
+  expect(mix.cues).toHaveLength(337)
+  expect(mix.cues.every(c => lib.get(c.scene) && c.bars === 32 && c.transition === 'own/crossfade')).toBe(true)
+  if (write) expect(write).toHaveBeenCalledTimes(existingWrites)
+  lib.mark('rework', 'builtin:tunnel', true)
+  expect(b.kv.has('vjw.sets')).toBe(false)
+  for (const [text] of write?.mock.calls ?? []) expect(JSON.parse(text)).not.toHaveProperty('sets')
+})
+
+test('M1 · mirror beats local beats baked, including edits, explicit empty arrays and malformed input', async () => {
+  const baked = [{ name: 'Friday', cues: [] }]
+  const edit = [{ name: mixFile.sets[0].name, cues: [{ scene: 'builtin:tunnel', bars: 4 }] }]
+  const disk = { text: '{"stars":{}}' }
+  const b = browser(disk, { sets: baked })
+  expect((await loaded(b)).sets()).toEqual(baked)
+  b.kv.set('vjw.sets', JSON.stringify(edit))
+  const edited = await loaded(b)
+  expect(edited.sets()).toEqual(edit)
+  expect(edited.mixToAdd()).toBeUndefined()
+  disk.text = '{"stars":{},"sets":[]}'
+  expect((await loaded(b)).sets()).toEqual([])
+  expect(b.kv.get('vjw.sets')).toBe('[]')
+  disk.text = '{"stars":{}}'
+  expect((await loaded(b)).sets()).toEqual([])
+  b.kv.set('vjw.sets', 'null')
+  expect((await loaded(b)).sets()).toEqual([])
+  expect((await loaded(browser({ text: '{"stars":{},"sets":{}}' }))).sets()).toEqual([])
+  expect((await loaded(browser(undefined, { sets: [] }))).sets()).toEqual([])
+})
+
+test('M1 · only a successful Set write owns the Mix, and deleting the last Set sticks', async () => {
+  const disk = { text: '{"stars":{}}' }
+  const b = browser(disk)
+  const lib = await loaded(b)
+  const initial = lib.sets()
+  vi.spyOn(b.kv, 'set').mockImplementationOnce(() => { throw Error('quota') })
+  expect(lib.setSets([])).toContain('quota')
+  expect(lib.sets()).toBe(initial)
+  lib.mark('trash', 'u', true)
+  expect(JSON.parse(disk.text)).not.toHaveProperty('sets')
+  expect(lib.setSets([])).toBeNull()
+  expect(JSON.parse(disk.text)).not.toHaveProperty('sets')
+  const reload = await loaded(b)
+  expect(reload.sets()).toEqual([])
+  expect(reload.mixToAdd()).toEqual(mixFile.sets[0])
+  expect(reload.setSets([reload.mixToAdd()!])).toBeNull()
+  expect(reload.mixToAdd()).toBeUndefined()
+  expect(JSON.parse(disk.text).sets).toEqual(mixFile.sets)
+})
+
 test('set lists (setlist.ts): stored over a reload, mirrored into the marks file (none: left out), back after a wipe, baked, a bad cue left out', async () => {
   const disk: { text?: string } = {}
   const b = browser(disk)
@@ -1362,6 +1427,8 @@ test('ST-T8 first run opens, failed sources stay closed even on later changes', 
     if (source === 'midi') lib.onMidiLoad(() => { throw Error('midi') })
     await lib.load()
     expect(lib.status()).toBe('failed')
+    expect(lib.sets()).toEqual([])
+    expect(lib.mixToAdd()).toBeUndefined()
     expect(lib.loadError()).toBeTruthy()
     expect(lib.publicListed()).toEqual([])
     expect(lib.pool(true, true)).toEqual([])

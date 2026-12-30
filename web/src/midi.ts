@@ -17,6 +17,7 @@ export type Target = ParamTarget | KeyTarget | PadTarget
 export interface Mapping { ctl: Control; target: Target }
 export interface MidiState {
   on: boolean; inputs: string[]; smc: boolean; profile: 'none' | 'preset' | 'saved' | 'cleared' | 'invalid'
+  primary: number; trial: boolean
   learn: boolean; armed: Target | null; maps: Mapping[]; disabled: Set<Mapping>; conflict: Mapping[]; bank: number; error: string | null
 }
 /** A MIDIAccess as far as we use it (the tests' fake is one; DOM types only). Setting an input's onmidimessage opens it. */
@@ -89,11 +90,20 @@ function smcPriority(name: string | null) {
   if (!name) return 0
   const label = name.trim().toUpperCase().replace(/\s*-\s*/g, '-')
   const win = /^MIDIIN(2?)\s*\(\s*(.*?)\s*\)$/.exec(label)
-  const device = /^(?:2-)?(?:M-?VAVE\s+)?SMC(?:-|\s+)PAD(?:(?:-|\s+)(MASTER|PRIVATE|BLUETOOTH))?$/.exec(win?.[2] ?? label)
+  const model = (win?.[2] ?? label).replace(/(?:-BT|\s+\(\s*BLUETOOTH\s+MIDI\s+IN\s*\))$/, '-BLUETOOTH')
+  const device = /^(?:2-)?(?:M-?VAVE\s+)?SMC(?:-|\s+)PAD(?:(?:-|\s+)(MASTER|PRIVATE|BLUETOOTH))?$/.exec(model)
   if (!device) return 0
   if (device[1] === 'BLUETOOTH') return 1
   if (device[1]) return device[1] === 'MASTER' ? 5 : 2
   return win?.[1] ? 4 : 3
+}
+
+export function canTryPreset(s: MidiState, index: number) {
+  const name = s.inputs[index]
+  if (!name || !s.on || s.learn || s.profile === 'preset') return false
+  if (s.smc) return index === s.primary
+  // An unknown bridge may carry the pads. Don't offer MCP, outputs or unsupported numbered SMC ports.
+  return !/\b(?:MCP|MIDI\s*OUT)\d*\b/i.test(name) && !(/SMC[-\s]+PAD/i.test(name) && /\d/.test(name))
 }
 
 function compatible(c: Control, t: Target, allowButton: boolean) {
@@ -169,10 +179,11 @@ export function createMidi(
   app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string, live: boolean): void; padMode?(): boolean; take?(position: number): string | null; stopStrobe?(): void },
   preferences?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
 ) {
-  let state: MidiState = { on: false, inputs: [], learn: false, armed: null, bank: 0, ...profile(store.load(), false), error: null }
+  let state: MidiState = { on: false, inputs: [], primary: -1, trial: false, learn: false, armed: null, bank: 0, ...profile(store.load(), false), error: null }
   let attempt = 0
   let access: Access | null = null
   let primary: MidiIn | undefined
+  let trial: MidiIn | undefined
   const turns = new Map<MidiIn | undefined, Map<KeyTarget, Turn>>()
   const subs = new Set<() => void>()
   function resetLive() {
@@ -187,7 +198,7 @@ export function createMidi(
 
   const ready = () => store.ready?.() ?? true
   function save(maps: Mapping[]) {
-    if (!ready()) return
+    if (!ready() || trial) return
     const error = store.save(maps)
     if (error) set({ learn: false, armed: null, error })
     else set({ ...profile(maps, state.smc), armed: null, error: null })
@@ -271,13 +282,16 @@ export function createMidi(
   }
   // Recheck the live ports on each message too. A mirror can take over before statechange.
   function selectInput(sender?: MidiIn) {
-    let present = false, best = 0, selected: MidiIn | undefined
+    let present = false, trialPresent = false, best = 0, selected: MidiIn | undefined
     access?.inputs.forEach(port => {
       if (port.state !== 'connected') return
       if (sender === port) present = true
+      if (trial === port) trialPresent = true
       const rank = smcPriority(port.name)
       if (rank > best) { best = rank; selected = port }
     })
+    if (!trialPresent || (selected && selected !== trial)) trial = undefined
+    selected ??= trial
     if (primary && primary !== selected) {
       turns.delete(primary)
       app.stopStrobe?.()
@@ -292,14 +306,17 @@ export function createMidi(
     if (!access) return
     const current = new Set<MidiIn>()
     selectInput()
-    const smc = !!primary
+    const smc = !!primary && smcPriority(primary.name) > 0
+    const changed = smc !== state.smc || !!trial !== state.trial
     access.inputs.forEach(i => {
       if (i.state !== 'connected') return
       current.add(i)
       if (ports.has(i)) return
       const handle = (e: MIDIMessageEvent) => {
-        if (!e.data || i.onmidimessage !== handle || !selectInput(i)) return
-        dispatch(e.data, primary === i, i)
+        if (!e.data || i.onmidimessage !== handle) return
+        const active = selectInput(i)
+        if (state.trial && !trial) scan() // restore the library before dispatch, even ahead of statechange
+        if (active) dispatch(e.data, primary === i, i)
       }
       i.onmidimessage = handle
     })
@@ -309,9 +326,11 @@ export function createMidi(
       lost = true
     }
     ports = current
-    set({ on: true, inputs: [...ports].map(i => i.name || 'MIDI input'), error: null,
-      ...(smc !== state.smc && profile(store.load(), smc)),
-      ...((lost || smc !== state.smc) && { learn: false, armed: null, conflict: [] }) })
+    const ordered = [...ports]
+    set({ on: true, inputs: ordered.map(i => i.name || 'MIDI input'), error: null,
+      ...(changed && (trial ? profile(undefined, true) : profile(store.load(), smc))),
+      smc, primary: primary ? ordered.indexOf(primary) : -1, trial: !!trial,
+      ...((lost || changed) && { learn: false, armed: null, conflict: [] }) })
   }
 
   return {
@@ -353,14 +372,27 @@ export function createMidi(
       })
       ports.clear()
       primary = undefined
+      trial = undefined
       access = null
-      set({ ...profile(store.load(), false), error: null, on: false, inputs: [], learn: false, armed: null })
+      set({ ...profile(store.load(), false), error: null, on: false, inputs: [], primary: -1, trial: false, learn: false, armed: null })
       try { preferences?.removeItem(ENABLED) } catch { set({ error: 'Не удалось отключить автоподключение MIDI.' }) }
     },
-    /** The store's mappings again (library.ts restores the dev mirror's after a browser data wipe, at load). */
-    load: () => set({ ...profile(store.load(), state.smc), learn: false, armed: null }),
+    tryPreset(snapshot: MidiState, index: number) {
+      // A rescan can put an identically named replacement at the same index.
+      if (snapshot !== state || !ready() || !canTryPreset(state, index)) return
+      trial = [...ports][index]
+      scan()
+    },
+    /** Return to the current library on request or when the dev mirror reloads. */
+    load() {
+      if (trial) {
+        trial = undefined
+        return scan()
+      }
+      set({ ...profile(store.load(), state.smc), learn: false, armed: null })
+    },
     setLearn(learn: boolean, copyPreset = false) {
-      if (learn && (!ready() || (state.profile === 'preset' && !copyPreset))) return
+      if (learn && (!ready() || trial || (state.profile === 'preset' && !copyPreset))) return
       set({ learn, armed: null, error: null, conflict: [] })
     },
     /** Learn mode: `t` waits for the next control; the armed one again cancels. */

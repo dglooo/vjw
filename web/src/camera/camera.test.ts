@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Angle } from './angles'
 import { cameraConstraints } from './camera'
+import { HOLD, KEEP, SLOW } from './smooth'
 
 vi.mock('../gl/engine', () => ({}))
 
@@ -97,8 +98,9 @@ async function rig(source = SOURCE, saved?: Map<string, string>) {
     }
     terminate = vi.fn()
     ready() { this.onmessage({ data: { type: 'ready' } }) }
-    reply(id = this.id, area = 0) {
-      this.onmessage({ data: { type: 'mask', id, w: 4, h: 4, data: new Uint8Array(16), stats: { area } } })
+    reply(id = this.id, area = 0, person = area > 0) {
+      const box = person ? [.25, .25, .75, .75] : [0, 0, 0, 0]
+      this.onmessage({ data: { type: 'mask', id, w: 4, h: 4, data: new Uint8Array(16), stats: { area, box } } })
     }
   }
   let texture: { id?: number; size?: string; points?: Float32Array }
@@ -211,6 +213,53 @@ async function rig(source = SOURCE, saved?: Map<string, string>) {
     videos, tracks, getUserMedia, saved, store, angles,
   }
 }
+
+test('V9: a lit cutout seeds its first accepted subject once, after HOLD, and keeps smoothing and jump protection', async () => {
+  const c = await rig()
+  c.demandPair(true, true)
+  c.frame(1)
+  c.at(251)
+  c.hosts[0].reply(undefined, .2) // delayed past expiry
+  c.at(252)
+  expect(c.clipStatus().maskReady).toBe(false)
+  let ms = 300
+  const step = (area: number, person?: boolean) => {
+    c.pass.mockClear()
+    c.frame(ms += 33)
+    c.hosts[0].reply(undefined, area, person)
+    c.at(ms + 1)
+    const { maskReady, subjectReady, pairId, rgbId } = c.clipStatus()
+    expect([maskReady, pairId]).toEqual([true, rgbId])
+    return [c.pass.mock.calls.find(([u]) => u.uRaw)?.[0].uK, subjectReady]
+  }
+  const empty = [step(0), step(.005, false)] // background confidence without a contour
+  const waiting = Array.from({ length: HOLD }, () => step(.2))
+  waiting.push(step(.95)) // even after HOLD, never accept a flood
+  expect(step(.2)).toEqual([1, true])
+  expect(empty).toEqual([[KEEP, false], [KEEP, false]])
+  expect(waiting).toEqual(Array(HOLD + 1).fill([0, false]))
+  expect(c.camGate).toEqual({ area: .2, held: 0 })
+  expect(step(.22)).toEqual([KEEP, true])
+  expect(step(.95)).toEqual([0, false])
+  for (let i = 0; i < HOLD; i++) expect(step(.5)).toEqual([0, false])
+  expect(step(.5)[0]).toBe(SLOW)
+  await c.reset()
+  c.demandPair(true, true)
+  for (let i = 0; i < HOLD; i++) expect(step(.2)).toEqual([0, false])
+  expect(step(.2)).toEqual([1, true])
+})
+
+test.each([true, false])('V9: ordinary masks keep their original entry smoothing (paired %s)', async pairing => {
+  const c = await rig()
+  c.demandPair(pairing)
+  for (let i = 0; i <= HOLD; i++) {
+    c.pass.mockClear()
+    c.frame(i * 33)
+    c.hosts[0].reply(undefined, .2)
+    c.at(i * 33 + 1)
+    expect(c.pass.mock.calls.find(([u]) => u.uRaw)?.[0].uK).toBe(i < HOLD ? 0 : SLOW)
+  }
+})
 
 test('T9: seven intervening images, zero mask, exact guide, expiry from arrival, then reuse matching raw', async () => {
   const c = await rig()
@@ -1035,7 +1084,8 @@ test('crop: a take cuts its own picture, then every upload and every worker fram
   /** The parts that one more picture brings to the textures (the raw one, the cutout's own of the picture before) and to the two workers. */
   const next = () => {
     const from = [c.uploaded.length, c.received.length]
-    for (const at of [0, 1]) c.hosts[at].onmessage({ data: { type: at ? 'points' : 'mask', id: c.hosts[at].id, w: 4, h: 4, data: new Uint8Array(16), stats: { area: 0 }, ms: 1 } })
+    c.hosts[0].reply()
+    c.hosts[1].onmessage({ data: { type: 'points', id: c.hosts[1].id, ms: 1 } })
     c.frame(ms += 33)
     c.at(ms)
     return [c.uploaded.slice(from[0]), c.received.slice(from[1])].map((a) => a.map((f) => f.visibleRect))
