@@ -59,7 +59,8 @@ void main() {
     }
     tone *= 1.-.6*burnt;
     float nv = max(.04,dot(n,v)), a = rough*rough, deep = 1.-.55*smoothstep(.3,.8,1.-face)*smoothstep(.0,.6,1.-abs(vPrint.z)/(.5*DEEP));
-    vec3 r = reflect(-v,n), F = tone+(1.-tone)*pow(1.-nv,5.)*(1.-rough)*.7, c = room(r,rough)*F*deep;
+    vec3 r = reflect(-v,n), F = tone+(1.-tone)*pow(1.-nv,5.)*(1.-rough)*.7, c = room(r,rough)*F*deep, hit = vec3(0.);
+    float full = 0.;
     for (int i=0; i<8; i++) {
         float power = uLamp[2*i].w;
         if (power < .002) continue;
@@ -70,9 +71,11 @@ void main() {
         float d2 = dot(L,L)+.003;
         L /= sqrt(d2);
         vec3 h = normalize(L+v), N = M-vAt;
-        float n2 = dot(N,N)+.012, nl = max(0.,dot(n,L)), wide = clamp(a+.03/sqrt(d2),0.,1.);
-        c += uHue[i]*power*free*(F*nl/(d2+.05)*min(ggx(max(0.,dot(n,h)),wide),14.)+(tone+.03)*1.15*max(0.,dot(n,N)/sqrt(n2))/(n2+.16));
+        float n2 = dot(N,N)+.012, nl = max(0.,dot(n,L)), wide = clamp(a+.03/sqrt(d2),0.,1.), near = 1.15*max(0.,dot(n,N)/sqrt(n2))/(n2+.16);
+        hit += uHue[i]*power*free*(F*nl/(d2+.05)*min(ggx(max(0.,dot(n,h)),wide),14.)+(tone+.03)*near);
+        full += power*free*near;
     }
+    c += hit/(1.+.12*full); // white belongs to the current: right beside it the steel still shows its scale, its edges and its colour
     if (vWire > .001) c *= .3; // the cables
     c += ember(fire*(.7+.6*s.w));
     frag = vec4(any(isnan(c)) ? vec3(0.) : c,dist);
