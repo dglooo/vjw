@@ -65,7 +65,7 @@ const SHOTS: Record<Setup, Shot> = {
   },
   bough: {
     ...base, eye: [0, 2.2, 0], at: [-.6, 4.4, -16], fov: 38, focus: 20, blur: 7, seed: 47, glow: [-4, 12, 1.6], wood: [24, 110, 5],
-    trees: [[3, -5.4, .12, 9.6, .02], [-6.4, -13, .38, 29, .02], [-3.4, -30, .25, 26], [6.6, -19, .3, 27, .03], [-10, -23, .31, 28]],
+    trees: [[3, -5.4, .12, 9.6, .02], [-7.4, -13, .38, 29, .02], [2.6, -31, .25, 26], [6.6, -19, .3, 27, .03], [-10, -23, .31, 28]],
     groups: [{ at: [-2.7, -21], lamp: [3, 13, 9], dark: .95, reach: 44, soft: .008, who: [one(['up', 'higher', 'up', 'higher'], 4.3, 78, COAT)] }],
   },
   // Nobody stays: they step back behind the trunks one after another.
