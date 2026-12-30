@@ -41,7 +41,9 @@ void main() {
     pic = 1.-exp(-1.15*pic*(uLive > .5 ? gain : 1.));
     pic = pic*pic*(.8+.2*pic);
     float y = dot(pic,vec3(.25,.64,.11));
+#ifndef BLUE
     pic = mix(y*vec3(.93,.975,1.04),pic,.5);
+#endif
     // The relief, and the fine folds of the picture itself.
     float zx = textureLod(uRelief,uv+vec2(e.x,0.),0.).r-textureLod(uRelief,uv-vec2(e.x,0.),0.).r, zy = textureLod(uRelief,uv+vec2(0.,e.y),0.).r-textureLod(uRelief,uv-vec2(0.,e.y),0.).r;
     vec2 fine = 1./vec2(textureSize(uImage,0));
@@ -61,7 +63,19 @@ void main() {
         float d2 = dot(L,L)+.03;
         L /= sqrt(d2);
         float nl = dot(n,L), fall = 1.05*power/(d2+.42);
-        c += uHue[i]*fall*(pic*1.9*max(0.,nl*.76+.24)+(.1+.7*y)*(.35*pow(max(0.,dot(n,normalize(L+v))),22.)+1.5*pow(turned,3.)*max(0.,nl+.25)));
+#ifdef BLUE
+        vec3 hue = mix(uHue[i],vec3(1.,.96,.93),.62); // the core is white: skin stays skin
+#else
+        vec3 hue = uHue[i];
+#endif
+        c += hue*fall*(pic*1.9*max(0.,nl*.76+.24)+(.1+.7*y)*(.35*pow(max(0.,dot(n,normalize(L+v))),22.)+1.5*pow(turned,3.)*max(0.,nl+.25)));
     }
+#ifdef BLUE
+    { // the red sign, from below
+        vec3 L = uRow[2].xyz+vec3(clamp(vAt.x-uRow[2].x,-1.3,1.3),.62,.1)-p;
+        float d2 = dot(L,L);
+        c += uGlow.x*vec3(1.,.035,.025)*(pic+.03)*.85*max(0.,dot(n,L/sqrt(d2))*.7+.3)/(d2+.3);
+    }
+#endif
     frag = vec4(c,1.)*m;
 }

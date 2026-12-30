@@ -34,8 +34,10 @@ export const KEYS: Readonly<Record<string, string>> = {
   KeyM: 'Закрепить маску · M (Ь)',
   KeyH: 'Скрыть или показать маску · H (Р)', KeyN: 'Следующая фигура · N (Т)',
   MidiCamNext: 'Следующий ракурс камеры', MidiCamPosition: 'Положение кадра камеры',
+  MidiCamCutout: 'Камера · силуэт или полный кадр', MidiCamFrame: 'Рамка камеры · убрать или вернуть',
   MidiCamShape: 'Форма кадра камеры', MidiCamTreatment: 'Обработка камеры',
   MidiCamBackground: 'Фон камеры внутри фигуры',
+  MidiVs3PresetTurn: 'Пресет VS3 · влево назад, вправо вперёд',
   MidiMaskTurn: 'Фигура маски · влево назад, вправо вперёд',
   MidiMaskPrev: 'Предыдущая фигура маски', MidiMaskNext: 'Следующая фигура маски',
   MidiMaskTransition: 'Переход маски · сразу или через чёрный', MidiStrobe: 'Стробоскоп вкл./выкл.',
@@ -47,11 +49,11 @@ export const KEYS: Readonly<Record<string, string>> = {
   Backquote: 'reactions default', Digit8: 'analyser ours', Digit9: 'analyser vs2', Digit0: 'analyser vs3',
 }
 
-const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiCamBackground', 'MidiMaskTurn', 'MidiMaskPrev', 'MidiMaskNext'])
+const turnKeys = new Set(['MidiCamShape', 'MidiCamTreatment', 'MidiCamBackground', 'MidiMaskTurn', 'MidiMaskPrev', 'MidiMaskNext', 'MidiVs3PresetTurn'])
 export const isTurn = (t: Target) => t.kind === 'key' && turnKeys.has(t.code)
 const liveKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyD', 'KeyC', 'KeyH', 'KeyN', 'MidiPlay', 'MidiStop', 'KeyR',
   'MidiGlitch', 'MidiInvert', 'MidiLookSave', 'MidiLookRecall',
-  'MidiMaskTransition', 'MidiStrobe', 'MidiPause', 'MidiCamNext', 'MidiCamPosition', ...turnKeys])
+  'MidiMaskTransition', 'MidiStrobe', 'MidiPause', 'MidiCamNext', 'MidiCamPosition', 'MidiCamCutout', 'MidiCamFrame', ...turnKeys])
 
 export async function midiFileAction(code: 'MidiPlay' | 'MidiPause' | 'MidiStop', source: 'file' | 'device' | undefined,
   player: Pick<HTMLMediaElement, 'paused' | 'currentTime' | 'play' | 'pause'>) {
@@ -82,15 +84,16 @@ const same = (a: Control, b: Control) => a.kind === b.kind && a.ch === b.ch && a
 
 const ENABLED = 'vjw.midi.enabled'
 
-// The measured Master and Private ports mirror one another. On Windows MIDIIN2 is the keyboard port, MIDIIN3 is MCP.
+// Prefer one wired port over Bluetooth. Master and Private mirror each other, MIDIIN3 is MCP.
 function smcPriority(name: string | null) {
   if (!name) return 0
   const label = name.trim().toUpperCase().replace(/\s*-\s*/g, '-')
   const win = /^MIDIIN(2?)\s*\(\s*(.*?)\s*\)$/.exec(label)
-  const device = /^(?:2-)?(?:M-?VAVE\s+)?SMC(?:-|\s+)PAD(?:(?:-|\s+)(MASTER|PRIVATE))?$/.exec(win?.[2] ?? label)
+  const device = /^(?:2-)?(?:M-?VAVE\s+)?SMC(?:-|\s+)PAD(?:(?:-|\s+)(MASTER|PRIVATE|BLUETOOTH))?$/.exec(win?.[2] ?? label)
   if (!device) return 0
-  if (device[1]) return device[1] === 'MASTER' ? 4 : 1
-  return win?.[1] ? 3 : 2
+  if (device[1] === 'BLUETOOTH') return 1
+  if (device[1]) return device[1] === 'MASTER' ? 5 : 2
+  return win?.[1] ? 4 : 3
 }
 
 function compatible(c: Control, t: Target, allowButton: boolean) {
@@ -156,7 +159,8 @@ export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolea
   return !blocked && !s.rehearsal && !s.editor && !s.shader && !s.panel && !s.browse && !s.analysisView && (!studio || pads)
 }
 
-interface Turn { anchor: number; last: number; moved: number; direction: number }
+interface Turn { low: number; high: number; direction?: 'up' | 'down' }
+const TURN_STEP = 4
 
 /** `store`: where the mappings live (library.ts: vjw.midi, mirrored and baked with the marks). `app`: the scene on
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
@@ -197,37 +201,29 @@ export function createMidi(
     if (error !== state.error) set({ error })
   }
 
-  // One step per gesture. Only the bidirectional mask knob can step again on a reversal.
-  function turnAction(port: MidiIn | undefined, key: KeyTarget, value: number, now: number) {
+  // Measure continued travel from the last step and a reversal from the furthest point reached.
+  function turnAction(port: MidiIn | undefined, key: KeyTarget, value: number) {
     let knobs = turns.get(port)
     if (!knobs) turns.set(port, knobs = new Map())
     const turn = knobs.get(key)
     if (!turn) {
-      knobs.set(key, { anchor: value, last: value, moved: now, direction: 0 })
+      knobs.set(key, { low: value, high: value })
       return
     }
-    if (value === turn.last) return
-    if (now - turn.moved >= 150) {
-      turn.anchor = turn.last
-      turn.direction = 0
-    }
-    turn.last = value
-    turn.moved = now
-    const bidirectional = key.code === 'MidiMaskTurn'
-    if (turn.direction && !bidirectional) return
-    const delta = value - turn.anchor
-    if (Math.sign(delta) === turn.direction) {
-      turn.anchor = value // measure a reversal from the furthest point reached
+    const up = value - turn.low >= TURN_STEP
+    if (!up && turn.high - value < TURN_STEP) {
+      if (turn.direction === 'up') turn.high = Math.max(turn.high, value)
+      if (turn.direction === 'down') turn.low = Math.min(turn.low, value)
       return
     }
-    if (Math.abs(delta) < 4) return
-    turn.anchor = value
-    turn.direction = Math.sign(delta)
-    if (!bidirectional) return key.code
-    return delta > 0 ? 'MidiMaskNext' : 'MidiMaskPrev'
+    turn.low = turn.high = value
+    turn.direction = up ? 'up' : 'down'
+    if (key.code === 'MidiMaskTurn') return up ? 'MidiMaskNext' : 'MidiMaskPrev'
+    if (key.code === 'MidiVs3PresetTurn') return up ? 'MidiVs3PresetNext' : 'MidiVs3PresetPrev'
+    return key.code
   }
 
-  function dispatch(d: ArrayLike<number>, smc: boolean, port?: MidiIn, time?: number) {
+  function dispatch(d: ArrayLike<number>, smc: boolean, port?: MidiIn) {
     if (!ready()) return resetLive()
     const m = parse(d)
     if (!m) return
@@ -257,7 +253,7 @@ export function createMidi(
     if (t.kind === 'key') {
       const live = liveKeys.has(t.code)
       if (live && app.padMode?.() === false) return resetLive()
-      const code = isTurn(t) ? turnAction(port, t, m.val, time ?? performance.now()) : t.code
+      const code = isTurn(t) ? turnAction(port, t, m.val) : t.code
       if (code) app.key(code, live)
     } else if (t.scene === '*') look(t, m.val)
     else if (t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
@@ -303,7 +299,7 @@ export function createMidi(
       if (ports.has(i)) return
       const handle = (e: MIDIMessageEvent) => {
         if (!e.data || i.onmidimessage !== handle || !selectInput(i)) return
-        dispatch(e.data, primary === i, i, e.timeStamp)
+        dispatch(e.data, primary === i, i)
       }
       i.onmidimessage = handle
     })

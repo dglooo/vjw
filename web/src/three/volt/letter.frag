@@ -4,6 +4,9 @@ precision highp int;
 uniform sampler2D uStuff, uSlope, uNoise;
 uniform vec4 uScar[8]; // on the print (x, y, z in metres, the lower word 9 m down), how hot it still is
 uniform float uWet, uBass;
+#ifdef BLUE
+uniform float uClock;
+#endif
 in vec3 vAt, vPrint, vFlat;
 flat in mat3 vTurn;
 flat in int vRow;
@@ -49,6 +52,15 @@ void main() {
     float rough = mix(mix(.46,.33,bare),.24,edge)+.16*(s.w-.5);
     tone *= 1.-.35*wet*(1.-edge);
     rough = clamp(mix(rough,.1,wet),.07,.8);
+#ifdef BLUE
+    {
+        // The print of DJ Тесла: silver, brushed along the word and pitted; the lower word is black behind its bars.
+        vec2 b = vPrint.xy/UNIT;
+        float brush = .55*vn(vec2(b.x*.03,b.y*.42)).r+.45*mix(.5,vn(vec2(b.x*.05,b.y*1.3)).g,smoothstep(.006,.003,foot)), pit = smoothstep(.66,.78,.55*m.w+.45*s.z);
+        tone = word > 0 ? vec3(.03,.028,.03)+.2*edge : mix(vec3(.62,.64,.68)*(.35+1.2*brush)*(1.-.8*pit),vec3(.9,.93,.97),.8*edge);
+        rough = word > 0 ? .28 : .2+.3*brush;
+    }
+#endif
     // Where it struck: a burnt hole, hot for a while.
     float fire = 0., burnt = 0.;
     vec3 on = vPrint-vec3(0.,9.*float(word),0.);
@@ -72,9 +84,31 @@ void main() {
         L /= sqrt(d2);
         vec3 h = normalize(L+v), N = M-vAt;
         float n2 = dot(N,N)+.012, nl = max(0.,dot(n,L)), wide = clamp(a+.03/sqrt(d2),0.,1.), near = 1.15*max(0.,dot(n,N)/sqrt(n2))/(n2+.16);
-        hit += uHue[i]*power*free*(F*nl/(d2+.05)*min(ggx(max(0.,dot(n,h)),wide),14.)+(tone+.03)*near);
+#ifdef BLUE
+        vec3 hue = mix(uHue[i],vec3(1.),.45); // silver stays silver
+#else
+        vec3 hue = uHue[i];
+#endif
+        hit += hue*power*free*(F*nl/(d2+.05)*min(ggx(max(0.,dot(n,h)),wide),14.)+(tone+.03)*near);
         full += power*free*near;
     }
+#ifdef BLUE
+    {
+        float front = step(0.,vFlat.z), rib = vPrint.y/UNIT/10.4, d = abs(fract(rib)-.5), wide = smoothstep(2.,4.2,10.4*UNIT/foot);
+        if (word > 0) {
+            // The sign: hot bars, dark between them, brighter where the heat wanders.
+            float hot = mix(.32,exp(-36.*d*d),wide), core = mix(.105,exp(-254.*d*d),wide), roam = .5+.5*cos(vPrint.x*7.-uBass*2.+3.*run.g);
+            c += uGlow.x*front*face*(vec3(.13,.0005,.0015)+vec3(1.6,.014,.011)*hot+core*(.45+.9*roam)*vec3(1.2,.3,.16));
+            c += uGlow.x*vec3(.55,.003,.004)*(bevel+.12*(1.-face));
+        } else {
+            // The charge sits on the rim, and the sign shines up from below.
+            float along = .45+.75*vn(vec2(q.x*5.+uClock*1.7,q.y*4.-uClock)).r;
+            c += uGlow.y*along*vec3(.035,.24,1.3)*(exp(-max(in_,0.)*62.)*face+.7*bevel);
+            c += uGlow.x*vec3(1.,.02,.02)*(tone+.03)*.3*max(0.,-n.y*.8+.12)*exp(-1.1*max(0.,vAt.y-.8));
+        }
+        hit /= 1.+.62*full;
+    }
+#endif
     c += hit/(1.+.12*full); // white belongs to the current: right beside it the steel still shows its scale, its edges and its colour
     if (vWire > .001) c *= .3; // the cables
     c += ember(fire*(.7+.6*s.w));

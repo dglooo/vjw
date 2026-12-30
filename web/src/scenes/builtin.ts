@@ -2743,6 +2743,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: false, tesla: true }, bind: TESLA_BIND }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:atletika-dj-tesla-2', name: 'АТЛЕТИКА ЗВУКА · DJ Тесла 2', star: false,
+    layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: false, tesla: true, volt: true }, bind: { drop: irisCoreBind.drop, kick: irisCoreBind.kick, bass: irisCoreBind.bass, hats: irisCoreBind.hats, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:atletika-plasma-tesla', name: 'АТЛЕТИКА ЗВУКА · Плазма Тесла', star: false,
     layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: true, tesla: true }, bind: TESLA_BIND }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
@@ -2757,6 +2761,10 @@ const SHOW: readonly SceneDoc[] = [
   {
     v: 1, id: 'builtin:atletika-volt', name: 'АТЛЕТИКА ЗВУКА · DJ Разряд', star: false,
     layers: [{ gen: { ref: 'native/atletika-volt', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:atletika-volt-blue', name: 'АТЛЕТИКА ЗВУКА · DJ Разряд · Синяя', star: false,
+    layers: [{ gen: { ref: 'native/atletika-volt', values: { blue: true }, bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
     v: 1, id: 'builtin:split-flap', name: 'АТЛЕТИКА ЗВУКА · Табло', star: false,

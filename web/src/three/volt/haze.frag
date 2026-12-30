@@ -1,10 +1,17 @@
-// АТЛЕТИКА ЗВУКА · DJ Разряд · half size: the air. Every bundle lights it from inside, and the letters cut shafts into it.
+// АТЛЕТИКА ЗВУКА · DJ Разряд · half size: the air. Every strike lights it from inside, and the letters cut shafts into it.
 precision highp float;
 precision highp int;
 uniform sampler2D uNoise, uDeep;
 uniform float uSmoke, uAir, uBass, uDither, uSheet, uBreath, uVeil;
 uniform vec3 uTint[2];
 out vec4 frag;
+#ifdef BLUE
+const vec3 STRIP = vec3(.07,.25,1.1);
+const float GREY = .1;
+#else
+const vec3 STRIP = vec3(.52,.68,1.);
+const float GREY = .36;
+#endif
 float vn(vec3 p) {
     float z = floor(p.z);
     vec3 f = fract(p);
@@ -39,10 +46,10 @@ void main() {
             vec3 q = nearest(p,j), r = nearest(p,j+1);
             if (dot(r-p,r-p) < dot(q-p,q-p)) q = r;
             float d2 = dot(q-p,q-p);
-            l += dull(uHue[j],.36)*power*.085/(d2+.12)*exp(-.9*sqrt(d2))*lit(p,q,.03);
+            l += dull(uHue[j],GREY)*power*.085/(d2+.12)*exp(-.9*sqrt(d2))*lit(p,q,.03);
         }
         // The cold strip behind the word: slow shafts between the letters.
-        l += uVeil*vec3(.52,.68,1.)*.15*lit(p,p+k*3.,.05)*exp(-.5*max(0.,-p.z-1.5))*mix(1.,.4,smoothstep(.2,1.2,p.z))*(.35+.65*smoothstep(-.2,.9,dot(rd,k)));
+        l += uVeil*STRIP*.15*lit(p,p+k*3.,.05)*exp(-.5*max(0.,-p.z-1.5))*mix(1.,.4,smoothstep(.2,1.2,p.z))*(.35+.65*smoothstep(-.2,.9,dot(rd,k)));
         l += uSheet*dull(mix(uTint[0],uTint[1],smoothstep(-.9,.9,p.x+.4*sin(p.y*3.))),.22)*1.45*lit(p,p+vec3(0.,.05,-1.)*3.,.04)*smoothstep(.6,-1.4,p.z);
         c += l*d;
     }
@@ -53,6 +60,10 @@ void main() {
         if (t < .1 || t > end+.12) continue;
         vec2 q = (a+b*t).xy;
         float d = outline(r,q);
+        // Both words glow into the air: red round the sign, blue round the steel.
+#ifdef BLUE
+        c += (r == 2 ? uGlow.x*vec3(.6,.006,.008) : uGlow.y*vec3(.02,.12,.8)*(.5+vn(vec3(q*6.,uAir*3.))))*.5*(d > 0. ? exp(-d*(r == 2 ? 15. : 22.)) : exp(d*110.));
+#endif
         if (d < -.01 || d > .13) continue;
         // Between two edges the distance has a ridge; along one edge alone nothing glows.
         vec2 g = vec2(outline(r,q+vec2(.008,0.))-outline(r,q-vec2(.008,0.)),outline(r,q+vec2(0.,.008))-outline(r,q-vec2(0.,.008)))/.016;

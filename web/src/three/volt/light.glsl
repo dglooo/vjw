@@ -1,7 +1,10 @@
-// The current is the lamp: four straight lamps for each bundle, in its colour. The letters throw hard shadows.
+// The current is the lamp: four straight lamps for each strike, in its colour. The letters throw hard shadows.
 uniform highp sampler2D uPrint; // distance to the outline in units of the print
 uniform vec4 uLamp[16]; // from, to; w = how strong
 uniform vec3 uHue[8];
+#ifdef BLUE // the colours of DJ Тесла
+uniform vec2 uGlow; // the red sign, the blue edges
+#endif
 uniform vec4 uKey; // the one cold light of the house: where it comes from, how strong
 vec3 nearest(vec3 p, int i) {
     vec3 a = uLamp[2*i].xyz, d = uLamp[2*i+1].xyz-a;
@@ -30,4 +33,8 @@ float lit(vec3 p, vec3 q, float soft) {
     }
     return free;
 }
+#ifdef BLUE
+vec3 ember(float h) { h = max(h,0.); return h*h*mix(vec3(2.6,.05,.03),vec3(2.3,2.5,2.9),smoothstep(.9,1.3,h))*(1.+h); } // white, then red
+#else
 vec3 ember(float h) { h = max(h,0.); return h*h*vec3(2.6,.95*h,.42*h*h*h)*(1.+h); } // dark red, orange, yellow, white
+#endif

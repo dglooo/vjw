@@ -25,5 +25,11 @@ void main() {
         c += uHue[i]*power*tone*1.6*max(0.,normalize(N+vec3(-lean.x,0.,-lean.y)*2.).y)/(n2+.1)*lit(vAt+vec3(0.,.01,0.),vAt+N,.02);
     }
     c += uKey.w*tone*vec3(.6,.75,1.)*.35;
+#ifdef BLUE
+    {
+        vec3 a = vAt-uRow[2].xyz; // the light of the sign lies on the ground in front of it
+        c += uGlow.x*vec3(1.,.012,.012)*tone*3.4*smoothstep(-.12,.25,a.z)/(.16+pow(max(0.,abs(a.x)-1.4),2.)+a.z*a.z*.7);
+    }
+#endif
     frag = vec4(c*exp(-.05*dist*dist*.35),dist);
 }

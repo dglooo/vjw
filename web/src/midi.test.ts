@@ -188,6 +188,7 @@ test('T-RK5: each of the 8 reaction codes is in KEYS, kept by mappingsOf, and a 
 test.each([
   ['KeyD', 'Дроп сцены · D (В)'], ['KeyM', 'Закрепить маску · M (Ь)'],
   ['KeyH', 'Скрыть или показать маску · H (Р)'], ['KeyN', 'Следующая фигура · N (Т)'],
+  ['MidiCamCutout', 'Камера · силуэт или полный кадр'], ['MidiCamFrame', 'Рамка камеры · убрать или вернуть'],
   ['MidiGlitch', 'Glitch вкл./выкл.'], ['MidiInvert', 'Invert вкл./выкл.'],
   ['MidiLookSave', 'Снимок · сохранить'], ['MidiLookRecall', 'Снимок · вернуть'],
 ])('MD1/GM5/H3: learn %s on note 36, then reload and fire once on note-on', async (code, label) => {
@@ -211,9 +212,9 @@ test.each([
   expect(next.calls.key).toEqual([code])
 })
 
-test('T-RK5b: the lead label is exact and KEYS includes all 41 actions', () => {
+test('T-RK5b: the lead label is exact and KEYS includes all 44 actions', () => {
   expect(KEYS.Digit4).toBe('lead (mids + highs) on/off')
-  expect(Object.keys(KEYS)).toHaveLength(41)
+  expect(Object.keys(KEYS)).toHaveLength(44)
 })
 
 test('L3/M1 · PLAY toggles, II pauses in place and only Stop rewinds a file, never a stale device player', async () => {
@@ -419,39 +420,30 @@ describe('Studio T7–8,12–14 pads', () => {
       ready: (v: boolean) => { ready = v }, block: (v: boolean) => { blocked = v }, fail: (v: boolean) => { quota = v } }
   }
 
-  const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private'
+  const master = 'SMC-PAD -Master', mirror = 'SMC-PAD -Private', bluetooth = 'SMC-PAD Bluetooth'
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
   const turnCodes = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext']
   const turns = turnCodes.map((code, i) => button(30 + i, { kind: 'key', code }))
   const maskTurn = button(32, { kind: 'key', code: 'MidiMaskTurn' })
   const background = button(33, { kind: 'key', code: 'MidiCamBackground' })
 
-  test('K1 · one mask step per direction, reversing four counts from each new extreme', ({ onTestFinished }) => {
+  test('K1 · mask steps repeat immediately, reversing four counts from each new extreme', () => {
     const { midi, calls } = setup([maskTurn])
-    let now = 0
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
-    onTestFinished(() => clock.mockRestore())
     const move = (value: number) => midi.message([0xb0, 32, value])
     for (const v of [64, 61, 64, 67, 64, 67]) move(v)
     expect(calls).toEqual([])
-    for (let v = 68; v <= 127; v++) move(v)
-    for (const v of [127, 126, 124, 126, 124]) move(v)
-    expect(calls).toEqual(['MidiMaskNext'])
-    for (let v = 123; v >= 0; v--) move(v)
-    for (const v of [0, 3, 0, 3]) move(v)
-    expect(calls).toEqual(['MidiMaskNext', 'MidiMaskPrev'])
-    move(4)
-    now = 149
-    move(60)
-    now = 298
-    move(60) // duplicates don't extend a gesture
-    now = 299
-    move(63)
-    expect(calls).toHaveLength(3)
-    for (const v of [64, 127, 127, 0, 0, 127]) move(v)
-    now += 500
+    for (const v of [68, 69, 68, 67, 71, 72, 75, 74, 72]) move(v)
+    expect(calls).toEqual(['MidiMaskNext', 'MidiMaskNext'])
+    for (const v of [71, 67, 65, 66, 68, 69]) move(v)
+    expect(calls.slice(2)).toEqual(['MidiMaskPrev', 'MidiMaskPrev', 'MidiMaskNext'])
     move(127)
-    expect(calls.slice(2)).toEqual(['MidiMaskNext', 'MidiMaskNext', 'MidiMaskPrev', 'MidiMaskNext'])
+    for (const v of [127, 126, 124, 126, 124]) move(v)
+    expect(calls.slice(5)).toEqual(['MidiMaskNext'])
+    for (const v of [123, 0]) move(v)
+    for (const v of [0, 3, 0, 3]) move(v)
+    expect(calls.slice(5)).toEqual(['MidiMaskNext', 'MidiMaskPrev', 'MidiMaskPrev'])
+    for (const v of [4, 127, 127, 0, 0, 127]) move(v)
+    expect(calls.slice(8)).toEqual(['MidiMaskNext', 'MidiMaskNext', 'MidiMaskPrev', 'MidiMaskNext'])
   })
 
   test('K1/K2 · Learn and reload independent continuous CCs, reset after blocking or mirror fallback', async () => {
@@ -478,7 +470,7 @@ describe('Studio T7–8,12–14 pads', () => {
     move(32, 76, 50)
     move(33, 44, 100, 0)
     move(32, 54)
-    expect(calls).toEqual(['MidiMaskPrev', 'MidiCamBackground', 'MidiMaskNext'])
+    expect(calls).toEqual(['MidiMaskPrev', 'MidiMaskPrev', 'MidiCamBackground', 'MidiCamBackground', 'MidiCamBackground', 'MidiMaskNext'])
     block(true)
     move(32, 0)
     move(33, 100)
@@ -488,10 +480,10 @@ describe('Studio T7–8,12–14 pads', () => {
     inputs.get('0')!.state = 'disconnected'
     move(32, 12)
     move(33, 12)
-    expect(calls).toHaveLength(3)
+    expect(calls).toHaveLength(6)
     move(33, 8, 0, 127)
     move(32, 16)
-    expect(calls.slice(3)).toEqual(['MidiCamBackground', 'MidiMaskNext'])
+    expect(calls.slice(6)).toEqual(['MidiCamBackground', 'MidiCamBackground', 'MidiCamBackground', 'MidiMaskNext'])
   })
 
   test('M2 · Learn, reload and guard mirrored mask transition, strobe and II presses', async () => {
@@ -554,35 +546,39 @@ describe('Studio T7–8,12–14 pads', () => {
     check(midi.stop)
   })
 
-  test('M1 · one step per mirrored SMC turn, including the long reversals, every other knob stays continuous', async ({ onTestFinished }) => {
+  test('M1 · mirrored SMC sweeps step every four counts in either direction, every other knob stays continuous', async () => {
     // Reconstruct the 578 Master values in capture.log lines 188–1343. Within each sweep the longest gap was 101 ms.
     const sweeps = [[1, 54, 0], [2, 83, 28], [1, 45, 45], [1, 37, 37], [1, 72, 71], [1, 45, 45], [1, 65, 65], [1, 68, 68]]
     const { midi, calls } = setup([...turns, ...[34, 35, 36, 37].map(n => button(n, P))])
     const { a, send } = access(master, mirror)
     await midi.start(async () => a)
-    let now = 0, count = 0
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
-    onTestFinished(() => clock.mockRestore())
+    let count = 0
     for (const [i, [first, peak, end]] of sweeps.entries()) {
       const move = (v: number) => {
         for (const port of [1, 0]) send(port, 0xb0, 30 + i, v)
-        now += 5
         count++
       }
       for (let v = first; v <= peak; v++) move(v)
-      now += 96
       for (let v = peak - 1; v >= end; v--) move(v)
-      now += 650
     }
     expect(count).toBe(578)
-    expect(calls).toEqual([...turnCodes, ...Array(251).fill('zoom')])
+    const steps = [13 + 13, 20 + 13, 11, 9]
+    expect(calls).toEqual([...turnCodes.flatMap((code, i) => Array(steps[i]).fill(code)), ...Array(251).fill('zoom')])
   })
 
-  test('M1 · displacement, independent latches, 150 ms since the last movement, no repeat or catch-up', ({ onTestFinished }) => {
+  test('M1 · CC31 steps on the threshold packet through pauses and batches from the Bluetooth trace', async () => {
     const { midi, calls } = setup(turns)
-    let now = 0
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
-    onTestFinished(() => clock.mockRestore())
+    const { a, inputs } = access(master)
+    await midi.start(async () => a)
+    const time = [0, 195, 1215, 6945, 7155, 7245, 7350, 7545, 7605, 7606, 7606, 7606, 7650]
+    for (const [i, timeStamp] of time.entries()) {
+      inputs.get('0')!.onmidimessage!({ data: Uint8Array.of(0xb0, 31, 126 - i), timeStamp } as MIDIMessageEvent)
+      expect(calls).toEqual(Array(Math.floor(i / 4)).fill('MidiCamTreatment'))
+    }
+  })
+
+  test('M1 · independent anchors, no duplicate or catch-up steps for sparse packets', () => {
+    const { midi, calls } = setup(turns)
     const move = (value: number, num = 30) => midi.message([0xb0, num, value])
     move(92)
     move(127, 31)
@@ -590,21 +586,16 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(calls).toEqual([])
     move(88)
     move(0, 31)
-    now = 149
-    move(10)
-    now = 298
-    move(50)
-    now = 399
-    move(50) // a duplicate does not extend the latch
     expect(calls).toEqual(turnCodes.slice(0, 2))
-    now = 448
+    move(10)
+    move(50)
+    move(50)
     move(53)
-    expect(calls).toHaveLength(2)
+    expect(calls.slice(2)).toEqual([turnCodes[0], turnCodes[0]])
     move(54)
     move(127)
-    now += 5000
     move(127)
-    expect(calls).toEqual([turnCodes[0], turnCodes[1], turnCodes[0]])
+    expect(calls.slice(4)).toEqual([turnCodes[0], turnCodes[0]])
   })
 
   test('M1 · different inputs have their own anchors, including immediate fallback and a returning Master', async () => {
@@ -710,12 +701,53 @@ describe('Studio T7–8,12–14 pads', () => {
   })
 
   const looks = { 46: 'MidiGlitch', 47: 'MidiInvert', 50: 'MidiLookSave', 51: 'MidiLookRecall' }
+  test('P2 · K7 learns a continuous CC, reverses immediately and ignores Learn and blocked input', async () => {
+    const { midi, calls, block } = setup([])
+    const { a, send } = access(bluetooth)
+    await midi.start(async () => a)
+    const preset = button(36, { kind: 'key', code: 'MidiVs3PresetTurn' })
+    const move = (...values: number[]) => values.forEach(v => send(0, 0xb0, 36, v))
+    midi.setLearn(true)
+    midi.arm(preset.target)
+    send(0, 0x99, 40, 90)
+    send(0, 0xb0, 25, 127)
+    move(0, 64, 127)
+    midi.load()
+    expect(midi.get().maps).toEqual([preset])
+    move(80)
+    block(true)
+    move(0, 127)
+    block(false)
+    move(62, 65)
+    expect(calls).toEqual([])
+    move(66, 68, 64, 60, 64)
+    expect(calls).toEqual(['MidiVs3PresetNext', 'MidiVs3PresetPrev', 'MidiVs3PresetPrev', 'MidiVs3PresetNext'])
+  })
+
+  test('P2 · K7 leaves K8 on trails and saved Slice still works on CC36', async () => {
+    const { midi, kept, calls, stage } = rig()
+    kept.v = undefined
+    const { a, send } = access(bluetooth)
+    await midi.start(async () => a)
+    stage('builtin:vs3-ink', layer('native/vs3-ink'))
+    send(0, 0xb0, 36, 0)
+    send(0, 0xb0, 36, 4)
+    send(0, 0xb0, 37, 127)
+    expect(calls.key).toEqual(['MidiVs3PresetNext'])
+    expect(calls.param).toEqual([['trails', 1]])
+    kept.v = [button(36, { ...P, scene: '*', input: 'slice', lo: 0, hi: 1 })]
+    midi.load()
+    send(0, 0xb0, 36, 127)
+    expect(calls.param).toEqual([['trails', 1], ['slice', 1]])
+  })
+
   test('M1 · a saved 36-row preset stays unchanged and a custom cue keeps its note in Learn', async () => {
     const { midi, kept, calls } = rig()
     kept.v = undefined
     const { a, send } = access(master)
     await midi.start(async () => a)
-    const old = midi.get().maps.slice(0, 36)
+    const old = midi.get().maps.filter(({ ctl }) => ctl.kind !== 'note' || (!(ctl.num in looks) && ![40, 41].includes(ctl.num)))
+    expect(old).toHaveLength(36)
     kept.v = old
     midi.load()
     expect(midi.get()).toMatchObject({ profile: 'saved', maps: old })
@@ -765,12 +797,13 @@ describe('Studio T7–8,12–14 pads', () => {
     }
     await midi.start(async () => a)
     const { maps, disabled } = midi.get()
-    expect(maps).toHaveLength(40)
+    expect(maps).toHaveLength(42)
     expect(mappingsOf(maps)).toEqual(maps)
     expect(disabled.size).toBe(0)
     const notes: Record<number, string> = {
       ...looks,
-      36: 'KeyD', 37: 'MidiCamNext', 38: 'MidiCamPosition', 39: 'KeyC', 42: 'MidiMaskTransition', 43: 'KeyH', 49: 'MidiStrobe',
+      36: 'KeyD', 37: 'MidiStrobe', 38: 'MidiCamNext', 39: 'KeyC', 40: 'MidiCamCutout', 41: 'MidiCamFrame',
+      42: 'MidiMaskTransition', 43: 'KeyH', 49: 'MidiStrobe',
       52: 'KeyD', 53: 'KeyT', 54: 'KeyM', 55: 'KeyC', 56: 'Digit1', 57: 'Digit2', 58: 'KeyN', 59: 'KeyH',
     }
     const addresses = new Set(maps.map(({ ctl: c }) => [c.kind, c.ch, c.num].join('/')))
@@ -778,10 +811,10 @@ describe('Studio T7–8,12–14 pads', () => {
       ...Array.from({ length: 21 }, (_, i) => 'cc/1/' + (25 + i)),
       ...Object.keys(notes).map(n => 'note/10/' + n),
     ]))
-    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([28, 0, 0, 12])
+    expect(['key', 'pad', 'bank', 'param'].map(k => maps.filter(m => m.target.kind === k).length)).toEqual([31, 0, 0, 11])
     expect(calls).toEqual([])
     block(true)
-    send(0, 0x99, 36, 90)
+    for (const n of [36, 37, 38, 39, 40, 41, 49]) both(0x99, n, 90)
     send(0, 0xb0, 27, 127)
     block(false)
     for (const n of [25, 26, 27, 28, 29]) for (const v of [127, 64, 0]) both(0xb0, n, v)
@@ -790,7 +823,8 @@ describe('Studio T7–8,12–14 pads', () => {
     const start = calls.length
     for (let n = 30; n <= 45; n++) for (const v of [0, 64, 127]) both(0xb0, n, v)
     both(0xb0, 32, 123)
-    expect(calls.slice(start)).toEqual(['MidiCamShape', 'MidiCamTreatment', 'MidiMaskNext', 'MidiCamBackground', 'MidiMaskPrev'])
+    const forward = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskNext', 'MidiCamBackground', 'MidiVs3PresetNext']
+    expect(calls.slice(start)).toEqual([...forward.flatMap(code => [code, code]), 'MidiMaskPrev'])
     expect(midi.get().bank).toBe(1)
     for (let n = 36; n <= 67; n++) {
       const before = calls.length
@@ -806,7 +840,7 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(saves()).toBe(0)
   })
 
-  test.each(['SMC-PAD', 'M-VAVE SMC-PAD', ' mvave   smc pad ', 'SMC-PAD - Master', 'smc-pad private',
+  test.each(['SMC-PAD', 'M-VAVE SMC-PAD', ' mvave   smc pad ', 'SMC-PAD - Master', 'smc-pad private', bluetooth, ' smc-pad  -  bluetooth ',
     'MIDIIN2 (SMC-PAD)', 'MIDIIN2(SMC-PAD)', 'MIDIIN(SMC-PAD)', '2- SMC-PAD'])(
     'C2 · %s supplies a default only while present', async name => {
       const { midi, calls } = setup(undefined)
@@ -815,7 +849,7 @@ describe('Studio T7–8,12–14 pads', () => {
       expect(midi.get().maps).toEqual([])
       inputs.set('5', { name, state: 'connected', onmidimessage: null })
       plug()
-      expect(midi.get().maps).toHaveLength(40)
+      expect(midi.get().maps).toHaveLength(42)
       for (let i = 0; i <= 5; i++) {
         send(i, 0x99, 36, 100)
         send(i, 0xb0, 27, 127)
@@ -826,6 +860,34 @@ describe('Studio T7–8,12–14 pads', () => {
       plug()
       expect(midi.get().maps).toEqual([])
     })
+
+  test('C2 · Bluetooth repeats presses immediately and yields to Private without carrying over partial turns', async () => {
+    const { midi, calls, saves } = setup(undefined)
+    const { a, inputs, send, plug } = access(bluetooth, 'Other ' + bluetooth, bluetooth + ' 2', bluetooth + ' -MCP')
+    await midi.start(async () => a)
+    for (let i = 0; i < inputs.size; i++) {
+      for (const num of [26, 26, 25]) for (const v of [127, 0]) send(i, 0xb0, num, v)
+      for (const v of [80, 78]) {
+        send(i, 0x99, 39, v)
+        send(i, 0x89, 39, 64)
+        send(i, 0x99, 39, 0)
+      }
+    }
+    expect(calls).toEqual(['ArrowRight', 'ArrowRight', 'ArrowLeft', 'KeyC', 'KeyC'])
+    send(0, 0xb0, 31, 0)
+    inputs.set('4', { name: mirror, state: 'connected', onmidimessage: null })
+    plug()
+    for (const i of [0, 4]) {
+      send(i, 0xb0, 31, 100)
+      send(i, 0xb0, 31, 104)
+      send(i, 0xb0, i === 4 ? 26 : 25, 127)
+    }
+    inputs.delete('4')
+    send(0, 0xb0, 31, 20) // Bluetooth wins before statechange, with a fresh anchor
+    send(0, 0xb0, 31, 24)
+    expect(calls.slice(5)).toEqual(['MidiCamTreatment', 'ArrowRight', 'MidiCamTreatment'])
+    expect(saves()).toBe(0)
+  })
 
   test('C2 · prefer Master, then MIDIIN2, then bare, with rapid notes, immediate fallback and stale handlers', async () => {
     const { midi, calls } = setup(undefined)
@@ -854,7 +916,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.load()
     const { a, send } = access(master, 'Other')
     await midi.start(async () => a)
-    expect(midi.get().maps).toHaveLength(40)
+    expect(midi.get().maps).toHaveLength(42)
     kept.v = [key]
     midi.load()
     for (const i of [0, 1]) {
@@ -915,7 +977,7 @@ describe('Studio T7–8,12–14 pads', () => {
     midi.arm(P)
     expect(saves()).toBe(0)
     send(0, 0xb0, 21, 70)
-    expect(stored()).toHaveLength(41)
+    expect(stored()).toHaveLength(43)
     expect(saves()).toBe(1)
   })
 

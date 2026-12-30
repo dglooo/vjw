@@ -6,6 +6,7 @@
 // S2.3: a KeyC pad train through the midi path (T-OV7b, D9).
 import { afterEach, expect, test, vi } from 'vitest'
 import { splitToy } from '../fx/toy'
+import { admitOnset, held } from '../gl/post'
 import { createMidi } from '../midi'
 import { cam, paired } from './camera'
 import { defaults, project, transform } from './frameSettings'
@@ -349,7 +350,169 @@ test('CC3: K2 cycles from a direct selection without touching the saved frame, p
   expect(kv).toEqual(before)
 })
 
-test('CC3: fire cannot show raw video during mask loss, the next full-camera treatment waits for a dark frame', async () => {
+test('V1: a live treatment changes on the first open frame at full opacity, paying once', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const onsets: number[] = []
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => admitOnset(onsets, t))
+  tick(0)
+  tick(.25)
+  o.cycleCamTreatment()
+  tick(.49)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedRevision: 0, treatment: 'mono', appliedTreatment: 'normal' })
+  expect([gate.last, ...onsets]).toEqual([0])
+  tick(.5)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedRevision: 1, appliedTreatment: 'mono' })
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uK: 1, uTone: [1, 0], uCut: 0 })
+  tick(1)
+  expect([gate.last, ...onsets]).toEqual([.5, .5])
+})
+
+test('V2: a K2 sweep across body effects to chrome before the first picture check never blanks a settled full view', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const onsets: number[] = []
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => admitOnset(onsets, t))
+  o.sample.maskReady = false
+  tick(0)
+  tick(.25)
+  for (let i = 0; i < 4; i++) o.cycleCamTreatment()
+  o.checkPicture(.3, gate) // camera tick runs before the overlay
+  tick(.3)
+  expect(o.frameStatus()).toMatchObject({ k: 1, treatment: 'chrome', appliedTreatment: 'normal', appliedRevision: 0 })
+  expect([gate.last, o.users.count(), ...onsets]).toEqual([0, 0])
+  tick(.5)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedTreatment: 'chrome', appliedRevision: 4 })
+  expect([gate.last, o.users.count(), ...onsets]).toEqual([.5, 0, .5])
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uK: 1, uTone: [4, 0], uCut: 0 })
+})
+
+test.each(['cut', 'mixed', 'K4', 'direct', 'generation', 'scene', 'rising'])('V2: K2 cannot cancel a privacy veto for %s', async reason => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  o.camOverlayFrame(0, gate)
+  o.camOverlayFrame(reason === 'rising' ? .1 : .25, gate)
+  for (let i = 0; i < 3; i++) o.cycleCamTreatment()
+  if (reason === 'direct') o.setCamTreatment('chrome')
+  else if (reason !== 'cut') o.cycleCamTreatment()
+  if (reason === 'mixed') o.cycleStageFrame()
+  if (reason === 'K4') o.cycleCamBackground()
+  if (reason === 'generation') took(o)
+  if (reason === 'scene') o.users.stageLayer({ nodes: [portrait] })
+  o.checkPicture(.3, gate)
+  expect(o.camOverlayDrawn()).toBe(false)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 0, dir: 0 })
+})
+
+test('V2: a reserved take slot keeps the old cutout lit, then the latest live controls commit together', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'cutout']]))
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 360 })
+  const gate = { last: -Infinity }
+  const onsets = [0]
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => admitOnset(onsets, t))
+  tick(0)
+  tick(.25)
+  o.cycleStageFrame()
+  held.n = 2
+  try {
+    tick(.5)
+    o.cycleCamTreatment()
+    o.cycleCamBackground()
+    o.cycleCamPosition()
+    tick(.75)
+    expect(o.frameStatus()).toMatchObject({ k: 1, revision: 4, appliedRevision: 0, appliedTreatment: 'normal' })
+    expect([gate.last, ...onsets]).toEqual([0, 0])
+  } finally {
+    held.n = 0
+  }
+  tick(.8)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedRevision: 4, appliedTreatment: 'mono' })
+  engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uCam: 'matched', uWindow: [1, 2, 1], uK: 1, uCut: 1 })
+  expect([gate.last, ...onsets]).toEqual([.8, 0, .8])
+})
+
+test('V2: switching to a cutout vetoes raw immediately and never spends an onset on a missing pair', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const admit = vi.fn(() => true)
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, admit)
+  tick(0)
+  tick(.25)
+  o.sample.maskReady = false
+  o.cycleCamBackground()
+  tick(.5)
+  expect([o.camOverlayDrawn(), gate.last, o.users.count()]).toEqual([false, .5, 1])
+  tick(1)
+  expect(o.camOverlayDrawn()).toBe(false)
+  o.sample.maskReady = true
+  tick(1.1)
+  tick(1.4)
+  expect(o.frameStatus()).toMatchObject({ k: 1, needsMask: true })
+  expect(admit).not.toHaveBeenCalled()
+})
+
+test.each(['generation', 'visibility', 'epoch'] as const)('V2: a pending live revision cannot outlive the cutout’s %s', async key => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'cutout']]))
+  const gate = { last: -Infinity }
+  const admit = vi.fn(() => true)
+  o.camOverlayFrame(0, gate)
+  o.camOverlayFrame(.25, gate)
+  o.cycleStageFrame()
+  o.sample[key]++
+  o.camOverlayFrame(.5, gate, false, admit)
+  expect([o.camOverlayDrawn(), gate.last]).toEqual([false, .5])
+  expect(admit).not.toHaveBeenCalled()
+})
+
+test('V2: a cutout holds only while safe when the requested whole picture is stale', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const admit = vi.fn(() => true)
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, admit)
+  o.setCamTreatment('fire')
+  tick(0)
+  tick(.25)
+  o.sample.videoReady = false
+  o.cycleCamTreatment()
+  tick(.5)
+  tick(.75)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedTreatment: 'fire', treatment: 'chrome' })
+  expect([gate.last, o.users.count()]).toEqual([0, 1])
+  expect(admit).not.toHaveBeenCalled()
+  o.sample.videoReady = true
+  tick(1)
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedTreatment: 'chrome' })
+  expect([gate.last, o.users.count()]).toEqual([1, 0])
+  o.cycleCamTreatment()
+  o.cam.video = false
+  tick(1.5)
+  expect([o.camOverlayDrawn(), gate.last]).toEqual([false, 1.5])
+  expect(admit).toHaveBeenCalledOnce()
+})
+
+test.each(['edit', 'recall', 'hide'])('V2: a cycle mixed with %s still ramps out', async action => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const gate = { last: -Infinity }
+  const admit = vi.fn(() => true)
+  o.camOverlayFrame(0, gate)
+  o.camOverlayFrame(.25, gate)
+  o.cycleStageFrame()
+  if (action === 'edit') o.setCamLook('corner') // reset overrides without changing the saved look or frame
+  if (action === 'recall') {
+    o.saveLook(lookFx)
+    o.recallLook()
+  }
+  o.cycleCamTreatment()
+  o.camOverlayFrame(.5, gate, action === 'hide', admit)
+  expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: -1 })
+  expect(o.frameStatus().appliedTreatment).toBe('normal')
+  expect(admit).not.toHaveBeenCalled()
+})
+
+test('CC3: fire never shows raw on mask loss and changes through dark without a flash gate', async () => {
   const o = await reload(new Map([['vjw.camLook', 'window'], ['vjw.camOverlay', '1']]))
   Object.assign(o.cam, { tex: 'raw', video: false })
   Object.assign(o.paired, { tex: 'matched', w: 640, h: 360 })
@@ -1291,4 +1454,183 @@ test('CC2: a replacement swaps textures only in the dark and loses the plate imm
   o.camOverlayFrame(2.6)
   expect(gl.deleteTexture).toHaveBeenCalledWith(second)
   expect(o.frameStatus()).toMatchObject({ stageFrame: 8, camBackground: 1, needsMask: true })
+})
+
+test('V3: pads 5 and 6 leave the other live controls and the hidden camera alone', async () => {
+  const kv = new Map<string, string>()
+  const o = await reload(kv)
+  o.cam.live = false
+  o.setStageFrame(7)
+  o.toggleStageRim()
+  o.cycleCamPosition()
+  o.setCamTreatment('fire')
+  o.setCamBackground(8)
+  const { effective } = o.frameStatus()
+  o.toggleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 0, stageRim: false, camBackground: 8, treatment: 'fire' })
+  o.toggleCamCutout()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 0, camBackground: 0, treatment: 'normal', needsMask: false })
+  o.toggleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 7, stageRim: false, effective: { ...effective, background: 'camera' } })
+  o.toggleCamCutout()
+  expect(o.frameStatus()).toMatchObject({ effective, camBackground: 8, treatment: 'fire', needsMask: true })
+  o.toggleCamCutout()
+  o.cycleCamTreatment()
+  o.toggleCamCutout()
+  expect(o.frameStatus()).toMatchObject({ effective, treatment: 'mono', needsMask: true })
+  o.toggleStageFrame()
+  o.cycleStageFrame()
+  o.cycleCamBackground()
+  o.toggleStageFrame()
+  o.toggleCamCutout()
+  o.toggleCamCutout()
+  o.toggleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 1, stageRim: false, camBackground: 9, treatment: 'mono' })
+  o.camOverlayFrame(1)
+  expect([o.camOverlayDrawn(), o.cam.live, o.users.count(), kv.size]).toEqual([false, false, 0, 0])
+  o.clearStageFrame()
+  o.toggleStageFrame()
+  o.toggleCamCutout()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 1, stageRim: true, camBackground: 1, treatment: 'normal' })
+})
+
+test.each(['corner', 'card', 'window', 'half', 'custom'])('V4: %s retains its geometry, crop and color through both toggles', async look => {
+  const saved = { ...defaults, x: .62, width: .5, height: .72, shape: 'rounded', zoom: 2, panY: .35,
+    background: 'color', swatch: '#37CAF0' }
+  const kv = new Map([['vjw.camLook', look], ['vjw.camFrame.v1', JSON.stringify(saved)]])
+  const o = await reload(kv)
+  const before = new Map(kv)
+  const { effective, needsMask } = o.frameStatus()
+  o.toggleCamCutout()
+  expect(o.frameStatus()).toMatchObject({ needsMask: !needsMask,
+    effective: { ...effective, background: needsMask ? 'camera' : 'scene' } })
+  o.toggleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 0, stageRim: false, needsMask: !needsMask })
+  o.toggleCamCutout()
+  o.toggleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ look, effective, needsMask, stageFrame: null, override: false })
+  expect(kv).toEqual(before)
+})
+
+test('V4: restoring a cut background respects the current image, snapshot and reset', async () => {
+  const kv = new Map([['vjw.camLook', 'cutout']])
+  const o = await reload(kv)
+  vi.stubGlobal('createImageBitmap', async () => bitmap())
+  o.toggleStageFrame()
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 1, needsMask: true })
+  await o.loadCamImage(png())
+  o.toggleCamCutout()
+  o.toggleStageFrame()
+  o.toggleCamCutout()
+  const still = o.camBackgrounds.length
+  expect(o.frameStatus()).toMatchObject({ camBackground: still, stageFrame: 0, needsMask: true })
+  expect(o.saveLook(lookFx)).toMatch(/сохранён$/)
+  const slot = JSON.parse(kv.get(snapshotKey)!)
+  expect(Object.keys(slot)).toHaveLength(10)
+  expect(slot.window).toEqual({ frame: 0, background: 'image', rim: true })
+  o.setStageFrame(7)
+  o.setCamBackground(3)
+  o.recallLook()
+  expect(o.frameStatus()).toMatchObject({ camBackground: still, stageFrame: 0 })
+  o.toggleCamCutout()
+  o.clearCamImage()
+  o.toggleCamCutout()
+  expect(o.frameStatus()).toMatchObject({ camBackground: 1, needsMask: true })
+  o.toggleStageFrame()
+  expect(o.frameStatus().stageFrame).toBe(1)
+})
+
+test('V4: K1, K2 and K4 wrap twice without a pause, including the local still, while a safe picture stays lit', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  vi.stubGlobal('createImageBitmap', async () => bitmap())
+  await o.loadCamImage(png())
+  o.setStageFrame(0)
+  o.setCamBackground(1)
+  const gate = { last: -Infinity }
+  const onsets: number[] = []
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => admitOnset(onsets, t))
+  tick(0)
+  tick(.25)
+  const tones = Object.keys(o.camTreatments)
+  const count = o.camBackgrounds.length + 1
+  for (let turn = 1; turn <= 2 * count; turn++) {
+    o.cycleStageFrame()
+    o.cycleCamTreatment()
+    o.cycleCamBackground()
+    expect(o.frameStatus()).toMatchObject({ stageFrame: turn % o.stageFrames.length,
+      treatment: tones[turn % tones.length], camBackground: (turn + 1) % count })
+    tick(.25 + turn / 1000)
+    expect(o.frameStatus().k).toBe(1)
+  }
+  tick(.5)
+  const { revision } = o.frameStatus()
+  expect(o.frameStatus()).toMatchObject({ k: 1, appliedRevision: revision, appliedTreatment: tones[2 * count % tones.length] })
+  expect(onsets).toEqual([.5])
+})
+
+test('V4: pad 5 vetoes raw immediately, then pads 5/6 use the live gate and lose stale or missing pictures', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  Object.assign(o.cam, { tex: 'raw' })
+  Object.assign(o.paired, { tex: 'paired', w: 1280, h: 720 })
+  const gate = { last: -Infinity }
+  const admit = vi.fn(() => true)
+  const tick = (t: number) => o.camOverlayFrame(t, gate, false, admit)
+  const draw = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  tick(0)
+  tick(.25)
+  const raw = draw()
+  expect(raw).toMatchObject({ uCam: 'raw', uCut: 0 })
+  o.sample.maskReady = false
+  o.toggleCamCutout()
+  o.checkPicture(.3, gate)
+  expect(o.camOverlayDrawn()).toBe(false)
+  tick(.9)
+  expect([o.camOverlayDrawn(), o.users.count()]).toEqual([false, 1])
+  o.sample.maskReady = true
+  tick(1)
+  tick(1.25)
+  expect(draw()).toMatchObject({ uCam: 'paired', uCut: 1, uXf: raw.uXf, uFrame: raw.uFrame, uBack: [0, 0, 0, 0] })
+  o.toggleStageFrame()
+  tick(1.49)
+  expect(draw().uK).toBe(1)
+  tick(1.5)
+  expect(draw()).toMatchObject({ uCam: 'paired', uCut: 1, uK: 1 })
+  expect(admit).toHaveBeenCalledOnce()
+  o.sample.epoch++
+  tick(1.6)
+  expect(o.camOverlayDrawn()).toBe(false)
+  tick(2.2)
+  tick(2.5)
+  o.toggleCamCutout()
+  tick(2.7)
+  expect(draw()).toMatchObject({ uCam: 'raw', uCut: 0, uK: 1 })
+  expect(admit).toHaveBeenCalledTimes(2)
+  o.cam.video = false
+  tick(2.8)
+  expect(o.camOverlayDrawn()).toBe(false)
+})
+
+test('V4: a snapshot of a pad-selected cut never recalls the original room, even on another session', async () => {
+  const kv = new Map<string, string>()
+  const o = await reload(kv)
+  o.toggleCamCutout()
+  const { effective } = o.frameStatus()
+  expect(o.saveLook(lookFx)).toMatch(/сохранён$/)
+  const next = await reload(kv)
+  next.recallLook()
+  expect(next.frameStatus()).toMatchObject({ effective, needsMask: true })
+  next.setStageFrame(7)
+  next.setCamBackground(8)
+  next.toggleStageRim()
+  next.saveLook(lookFx)
+  next.clearStageFrame()
+  next.recallLook()
+  next.toggleStageFrame()
+  next.toggleCamCutout()
+  next.toggleStageFrame()
+  next.toggleCamCutout()
+  expect(next.frameStatus()).toMatchObject({ stageFrame: 7, stageRim: false, camBackground: 8, needsMask: true })
 })
