@@ -787,6 +787,169 @@ test('T5: denied storage reads and writes keep the editor usable in memory', asy
   expect(o.frameStatus()).toMatchObject({ on: true, look: 'custom', requested: { panX: .8 } })
 })
 
+const snapshotKey = 'vjw.camSnapshot.v1'
+const lookFx = { glitch: true, invert: false }
+
+test('L1: save requested values, recall the editable crop and live overrides in one revision after resizing', async () => {
+  const kv = new Map<string, string>()
+  const o = await reload(kv)
+  const { masks, stageMask } = await import('../scenes/stageMask')
+  const frame = { ...defaults, width: .6, height: .81, panX: -.35, panY: .21, zoom: 2.5, edge: .13 }
+  o.setCamOverlay(true)
+  o.setCamLook('custom')
+  o.setFrame(frame)
+  o.cycleCamPosition()
+  o.cycleCamShape()
+  o.setCamTreatment('thermal')
+  masks.select('fineChevron')
+  masks.toggleVisibility()
+  masks.duration = 2
+  masks.seconds = .6
+  const before = o.frameStatus()
+  const fx = { ...lookFx }
+  expect(o.saveLook(fx)).toMatch(/сохранён$/)
+  expect(o.frameStatus()).toEqual(before)
+  Object.assign(engine.stage, { width: 720, height: 1280 })
+  const portrait = o.frameStatus().effective
+  fx.glitch = false
+  o.setFrame(defaults)
+  o.setCamLook('corner')
+  o.setCamOverlay(false)
+  masks.seconds = 0
+  masks.duration = 1
+  masks.select('grid')
+  stageMask.step(.05, 120, 0, 0, [])
+  const revision = o.frameStatus().revision
+  expect(o.recallLook()).toMatchObject({ fx: lookFx, seconds: .6 })
+  expect(o.frameStatus()).toMatchObject({ revision: revision + 1, look: 'custom', on: true,
+    requested: frame, treatment: 'thermal', effective: portrait, stageFrame: null })
+  Object.assign(engine.stage, { width: 1280, height: 720 })
+  expect(o.frameStatus().effective).toEqual(before.effective)
+  expect(JSON.parse(kv.get('vjw.camFrame.v1')!)).toEqual(frame)
+  expect(masks).toMatchObject({ duration: 2, seconds: .6 })
+  expect(stageMask.status).toMatchObject({ requested: 'Off', admitted: 'Grid', saved: 'Fine chevrons' })
+  stageMask.step(.3, 120, 0, 1, [])
+  expect(stageMask.black).toBe(.5)
+  stageMask.step(.3, 120, 0, 2, [])
+  stageMask.step(.6, 120, 0, 3, [])
+  expect(stageMask.mode).toBe('Off')
+  masks.toggleVisibility()
+  expect(stageMask.requested).toBe('Fine chevrons')
+  o.setFrame({ panY: -.3 })
+  expect(o.frameStatus()).toMatchObject({ requested: { ...frame, panY: -.3 }, override: false })
+})
+
+test('L1: replacement keeps aperture zero distinct from the saved view, including its background and rim', async () => {
+  const kv = new Map<string, string>()
+  const o = await reload(kv)
+  o.saveLook(lookFx)
+  o.setStageFrame(9)
+  o.toggleStageRim()
+  o.setCamBackground(6)
+  o.setStageFrame(0)
+  o.setCamTreatment('mono')
+  const fx = { glitch: false, invert: true }
+  o.saveLook(fx)
+  expect([...kv.keys()]).toEqual([snapshotKey])
+  o.setCamLook('corner')
+  expect(o.frameStatus().stageFrame).toBeNull()
+  expect(o.recallLook().fx).toEqual(fx)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 0, camBackground: 6, treatment: 'mono', on: false })
+  o.setStageFrame(9)
+  expect(o.frameStatus().stageRim).toBe(false)
+})
+
+test('L1: Scene follows the current cue, a pin recalls only its visible fixed pattern or Off', async () => {
+  const o = await reload(new Map())
+  const { masks, stageMask } = await import('../scenes/stageMask')
+  stageMask.step(.05, 120, 0, 0, [], { mask: 'Vertical' })
+  o.saveLook(lookFx)
+  masks.select('grid')
+  stageMask.step(.05, 120, 0, 1, [], { mask: 'Fine slits' })
+  o.recallLook()
+  expect(stageMask.manual).toBe('Scene')
+  expect(stageMask.requested).toBe('Fine slits')
+  masks.toggle()
+  o.saveLook(lookFx)
+  masks.release()
+  stageMask.step(.05, 120, 0, 2, [])
+  o.recallLook()
+  expect(stageMask.status).toMatchObject({ requested: 'Grid', pinned: false })
+  masks.toggle()
+  o.saveLook(lookFx)
+  masks.select('bars')
+  o.recallLook()
+  expect(stageMask.status).toMatchObject({ requested: 'Off', saved: 'Grid', pinned: false })
+})
+
+test('L1: a local still follows the current image or falls back to paired cutout on explicit recall only', async () => {
+  const kv = new Map<string, string>()
+  let o = await reload(kv)
+  vi.stubGlobal('createImageBitmap', async () => bitmap())
+  o.setCamOverlay(true)
+  o.setStageFrame(7)
+  await o.loadCamImage(png())
+  o.saveLook(lookFx)
+  const raw = kv.get(snapshotKey)!
+  expect(raw).not.toContain('image.png')
+  expect(JSON.parse(raw).window).toEqual({ frame: 7, background: 'image', rim: true })
+  o.setCamBackground(0)
+  o.recallLook()
+  expect(o.frameStatus()).toMatchObject({ camBackground: 10, camImage: true })
+  o.setCamOverlay(false)
+  o = await reload(kv)
+  expect(o.frameStatus()).toMatchObject({ on: false, stageFrame: null, camImage: false })
+  o.setCamOverlay(true)
+  o.camOverlayFrame(0)
+  o.camOverlayFrame(.25)
+  expect(o.camOverlayDrawn()).toBe(true)
+  o.sample.maskReady = false
+  expect(o.recallLook().status).toMatch(/фон — сцена/)
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 7, camBackground: 1, needsMask: true })
+  o.camOverlayFrame(.3)
+  expect(o.camOverlayDrawn()).toBe(false)
+  o.camOverlayFrame(1)
+  expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, ready: false })
+  expect(kv.get(snapshotKey)).toBe(raw)
+})
+
+test('L1: empty, corrupt, incomplete or denied slots change neither camera nor mask, failed writes are reported', async () => {
+  const kv = new Map<string, string>()
+  const o = await reload(kv)
+  const { masks } = await import('../scenes/stageMask')
+  expect(o.recallLook().fx).toBeUndefined()
+  o.setStageFrame(4)
+  masks.select('bars')
+  o.saveLook(lookFx)
+  const good = JSON.parse(kv.get(snapshotKey)!)
+  o.setCamLook('card')
+  masks.select('grid')
+  const before = o.frameStatus(), mask = masks.snapshot()
+  const invalid = [
+    { camLook: 'toString' }, { camLook: ['card'] }, { camOverlay: 1 }, { glitch: 1 }, { invert: null },
+    { frame: { ...defaults, panX: -1.01 } }, { frame: { ...defaults, x: undefined } }, { shape: 'triangle' },
+    { position: 5 }, { position: .1 }, { treatment: 'unknown' }, { window: null, source: 'device' },
+    { window: { ...good.window, frame: 11 } }, { window: { ...good.window, background: 10 } },
+    { window: { ...good.window, rim: 1 } }, { mask: null }, { mask: { ...good.mask, mode: 'unknown' } },
+    { mask: { ...good.mask, saved: 'Off' } }, { mask: { ...good.mask, seconds: -1 } },
+    { mask: { ...good.mask, duration: 0 } },
+  ]
+  for (const raw of ['', '{', 'null', '[]', ...invalid.map(patch => JSON.stringify({ ...good, ...patch }))]) {
+    kv.set(snapshotKey, raw)
+    expect(o.recallLook().fx, raw).toBeUndefined()
+    expect(o.frameStatus()).toEqual(before)
+    expect(masks.snapshot()).toEqual(mask)
+  }
+  kv.set(snapshotKey, JSON.stringify(good))
+  const deny = () => { throw new Error('denied') }
+  vi.spyOn(kv, 'set').mockImplementation(deny)
+  expect(o.saveLook(lookFx)).toMatch(/не сохранён/)
+  vi.spyOn(kv, 'get').mockImplementation(deny)
+  expect(o.recallLook().fx).toBeUndefined()
+  expect(o.frameStatus()).toEqual(before)
+  expect(masks.snapshot()).toEqual(mask)
+})
+
 test('T8: blocked color then crop edits freeze the lit plate and swap together at zero', async () => {
   const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'card']]))
   Object.assign(o.paired, { tex: 'matched', w: 640, h: 480 })

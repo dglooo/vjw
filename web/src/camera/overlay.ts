@@ -10,6 +10,7 @@
 import { copy, draw, engineFrame, gl, program, setStageOverlay, stage, VS } from '../gl/engine'
 import { CAMERA_DIM_EDGE } from '../scenes/camera'
 import { FRAME_LINE, FRAME_REACH, FRAME_SDF, frameUniforms } from '../scenes/frame'
+import { masks } from '../scenes/stageMask'
 import { store } from '../store'
 import { cam, camPlateMs, clipStatus, demandPair, paired, readCameraSetting, saveCameraSetting, timed } from './camera'
 import * as users from './users' // users.use(): a bare use() reads as React's hook to the rules-of-hooks lint
@@ -338,6 +339,7 @@ function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLT
 const ON_KEY = 'vjw.camOverlay'
 const LOOK_KEY = 'vjw.camLook'
 const FRAME_KEY = 'vjw.camFrame.v1'
+const SNAPSHOT_KEY = 'vjw.camSnapshot.v1'
 const FIRST = Object.keys(LOOKS)[0]
 const known = (name: string | null | undefined) => name && (name === 'custom' || Object.hasOwn(LOOKS, name)) ? name : FIRST
 function person(name: string, f: FrameSettings, l: Live = appliedLive) {
@@ -487,6 +489,67 @@ export function setFrame(patch: Partial<FrameSettings>) {
   const name = store.getSnapshot().camLook
   if (reset || name === 'custom') revise(name)
   if (!same) saveCameraSetting(FRAME_KEY, JSON.stringify(next))
+}
+
+type LookFx = { glitch: boolean; invert: boolean }
+type Snapshot = LookFx & {
+  camOverlay: boolean; camLook: string; frame: FrameSettings
+  position: number | null; shape: FrameSettings['shape'] | null; treatment: Treatment
+  window: { frame: number; background: number | 'image'; rim: boolean } | null
+  mask: ReturnType<typeof masks.snapshot>
+}
+
+function readSnapshot(raw: string) {
+  let s: Snapshot
+  try { s = JSON.parse(raw) } catch { return }
+  if (!s || Object.keys(s).length !== 10 || typeof s.camOverlay !== 'boolean' ||
+      typeof s.camLook !== 'string' || known(s.camLook) !== s.camLook ||
+      typeof s.glitch !== 'boolean' || typeof s.invert !== 'boolean' || !masks.validSnapshot(s.mask) ||
+      !treatments.includes(s.treatment) || (s.shape !== null && !shapeNames.includes(s.shape))) return
+  const index = (n: number, count: number) => Number.isInteger(n) && n >= 0 && n < count
+  if (s.position !== null && !index(s.position, corners.length)) return
+  const w = s.window
+  if (w !== null && (!w || s.shape !== null || Object.keys(w).length !== 3 || !index(w.frame, stageFrames.length) ||
+      typeof w.rim !== 'boolean' || (w.background !== 'image' && !index(w.background, camBackgrounds.length)))) return
+  const frame = validate(s.frame, true)
+  // A valid all-defaults frame gets its own copy. The singleton signals a validation failure.
+  if (frame !== defaults) return { ...s, frame }
+}
+
+export function saveLook({ glitch, invert }: LookFx) {
+  const { camOverlay, camLook } = store.getSnapshot()
+  const { position = null, shape = null, treatment, window } = live
+  const raw = JSON.stringify({
+    camOverlay, camLook, frame: requested, position, shape, treatment, mask: masks.snapshot(), glitch, invert,
+    window: window ? { ...window, background: window.background === camBackgrounds.length ? 'image' : window.background } : null,
+  } satisfies Snapshot)
+  if (!readSnapshot(raw)) return 'Не удалось сохранить снимок. Проверьте настройки.'
+  saveCameraSetting(SNAPSHOT_KEY, raw)
+  return readCameraSetting(SNAPSHOT_KEY) === raw ? 'Снимок сохранён' : 'Снимок не сохранён. Проверьте доступ к хранилищу.'
+}
+
+export function recallLook() {
+  const raw = readCameraSetting(SNAPSHOT_KEY)
+  if (!raw) return { status: 'Нет сохранённого снимка' }
+  const s = readSnapshot(raw)
+  if (!s) return { status: 'Снимок повреждён. Сохраните новый.' }
+  const { camLook, camOverlay, window, mask, glitch, invert } = s
+  const missing = window?.background === 'image' && !image
+  const imageBackground = image ? camBackgrounds.length : 1
+  // One request, including the live overrides that individual inspector edits would clear.
+  requested = s.frame
+  live = {
+    position: s.position ?? undefined, shape: s.shape ?? undefined, treatment: s.treatment,
+    window: window ? { ...window, background: window.background === 'image' ? imageBackground : window.background } : undefined,
+  }
+  revise(camLook)
+  masks.restore(mask)
+  store.patch({ camLook, camOverlay })
+  saveCameraSetting(FRAME_KEY, JSON.stringify(requested))
+  saveCameraSetting(LOOK_KEY, camLook)
+  saveCameraSetting(ON_KEY, camOverlay ? '1' : '0')
+  const status = missing ? 'Снимок применён. Картинка не загружена, фон — сцена.' : 'Снимок применён'
+  return { status, fx: { glitch, invert }, seconds: mask.seconds }
 }
 
 let sw: Switch = { k: 0, shown: FIRST, held: false, started: -Infinity, dir: 0 }
