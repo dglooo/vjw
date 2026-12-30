@@ -10,6 +10,7 @@ import type { Person } from '../cinder/person'
 import seenFrag from '../cinder/seen.frag?raw'
 import reliefFrag from '../volt/relief.frag?raw'
 import { silhouette, type Bits } from '../volt/silhouette'
+import { measure } from './body'
 import quadVert from '../rustle/quad.vert?raw'
 import { RINGS, type Take } from './score'
 import { hash, prisms, shatter } from './shatter'
@@ -48,11 +49,11 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
   const image = new ExternalTexture(), mask = new ExternalTexture(), reel = new ExternalTexture(tape.tex)
   const val = <T>(value: T) => ({ value }), vecs = (n: number) => val(new Float32Array(4 * n))
   const u = {
-    uImage: val(image), uMask: val(mask), uWas: val(wet.textures[0]), uNow: val(seen.texture), uRelief: val(relief.texture), uNowHim: val(figure.texture), uTape: val(reel), uReel: val([0, FRAMES, 0, RATE]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uCard: val([1, 1, 0, 0]), uHem: val([0, 0, .2, .2]), uClose: val(0),
+    uImage: val(image), uMask: val(mask), uWas: val(wet.textures[0]), uNow: val(seen.texture), uRelief: val(relief.texture), uNowHim: val(figure.texture), uTape: val(reel), uReel: val([0, FRAMES, 0, RATE]), uLive: val(0), uKeep: val(0), uPose: val(0), uWide: val(16 / 9), uUnit: val(1), uCard: val([1, 1, 0, 0]), uHem: val([0, 0, .2, .2]), 
     uWet: val(wet.textures[0]), uWave: val(wet.textures[1]), uUnder: val(under.texture), uRoom: val(world.texture), uSharp: val(plate.texture), uSoft: val(soft.texture),
     uRes: val([16, 16] as readonly number[]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([5, 0]), uFlip: val(1), uTrace: val(0),
     uFoot: vecs(MOST), uSlab: vecs(MOST), uMood: vecs(MOST), uFace: vecs(MOST), uGlare: vecs(MOST), uMore: vecs(MOST), uRing: vecs(RINGS), uBeam: vecs(4), uWell: val([0, 0, 1, 0]), uKey: val([1, .5, .2, 1]), uHeart: val(new Vector3()), uTall: val(1),
-    uSwirl: val(0), uRun: val(0), uSpark: val(0), uStorm: val(1), uOut: val(1), uDrift: val(0), uFlash: val(0), uLong: val(1), uMirror: val(.4), uCalm: val(1), uFilm: val(1), uMist: val(1), uHalo: val(0),
+    uSwirl: val(0), uRun: val(0), uSpark: val(0), uStorm: val(1), uOut: val(1), uDrift: val(0), uFlash: val(0), uLong: val(1), uMirror: val(.4), uCalm: val(1), uFilm: val(1), uMist: val(1), uHalo: val(0), uBank: val(1),
   }
   const flat = { depthTest: false, depthWrite: false }
   const make = (vertexShader: string, fragmentShader: string, more: object = {}, own: object = {}) => new RawShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, uniforms: { ...u, ...own }, defines: { MOST, RINGS, ...('MERGE' in more ? { MERGE: 1 } : {}) }, vertexShader, fragmentShader, ...Object.fromEntries(Object.entries(more).filter(([k]) => k !== 'MERGE')) })
@@ -102,7 +103,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
   }
 
   const rows = new Float32Array(2 * ROWS)
-  let hem = [0, .19, 0], clock = 0, away = 0, dark = false, here = 0, resets = 0
+  let hem = [0, .19], scale = 1.05, sure = 0, met = false, clock = 0, away = 0, dark = false, here = 0, resets = 0
   const x = new Vector3(), y = new Vector3(), z = new Vector3()
   /** One more picture of him for the tape. */
   function look(who: Person, eyes: Eyes | null, time: number, cut_: boolean) {
@@ -118,17 +119,19 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
     u.uPose.value = 1.7 * time
     u.uWide.value = who.wide
     u.uUnit.value = who.unit
-    // Feet that the camera sees stand on the ground of the water. Else his picture hangs from its crown, and cloth goes on below it.
-    // Where the lens cuts him off: his middle and half his width there. A face that fills the picture (as wide as ever a quarter below the crown) gets a smaller head and shoulders of cloth.
+    // Feet that the camera sees stand on the ground of the water. Else his picture hangs from its crown, and below it he goes on in the dark.
+    // Where the lens cuts him off: his middle and half his width there. How large he is, his head tells.
     if (live && eyes.bits && !eyes.empty) silhouette(eyes.bits, rows)
-    const wide = Array.from({ length: ROWS }, (_, i) => rows[2 * i + 1] - rows[2 * i]), most = max(...wide), end = ROWS - 2, crown = wide.findIndex((w) => w > .02)
-    const now = live && most > .05 && wide[end] > .03 ? [(rows[2 * end] + rows[2 * end + 1]) / 2 * who.place[0] + who.place[2], wide[end] / 2 * Math.abs(who.place[0]), smooth((wide[crown + Math.round((end - crown) / 4)] / most - .7) / .2)] : live ? hem : [0, .19, 0]
-    hem = hem.map((x, i) => x + (now[i] - x) * (cut_ || who.swap ? 1 : i < 2 ? .12 : .02))
-    const close = hem[2], top = who.up + who.high + .1, cut = smooth((who.low - .05) / .2), size = CROWN / top * (1 - cut) + (1.05 - .5 * close) * cut, foot = CROWN - top * size
-    const neck = min(.36, max(.07, .92 * hem[1])) * size
+    const [mx, my] = who.place.map(Math.abs), him = live ? measure(rows, mx, my) : { mid: .5, half: .15 * my, size: null }, fresh = cut_ || who.swap || !live || !met
+    met = !!live
+    // An arm at his side makes him wider there for a while, he himself stays as he is.
+    const arm = !!him && him.half > 1.2 * hem[1]
+    if (him) hem = [him.mid * who.place[0] + who.place[2], him.half].map((x, i) => fresh ? x : hem[i] + (x - hem[i]) * (arm ? .015 : .3 - .18 * i))
+    scale = fresh ? him?.size ?? 1.05 : scale + ((him?.size ?? scale) - scale) * (sure < 12 ? .18 : .02)
+    sure = fresh ? 0 : sure + +!!him?.size
+    const top = who.up + who.high + .1, cut = smooth((who.low - .05) / .2), size = CROWN / top * (1 - cut) + scale * cut, foot = CROWN - top * size, low = foot + who.low * size, broad = smooth((low - 1) * 4) // cut at the hips, or already at the shoulders
     u.uCard.value = [who.place[0] * size, who.place[1] * size, who.place[2] * size, foot + who.place[3] * size]
-    u.uHem.value = [cut * (foot + who.low * size), hem[0] * size, neck, neck * (1 - close) + .27 * close]
-    u.uClose.value = close
+    u.uHem.value = [cut * low, hem[0] * size, min(.24 + .05 * broad, max(.07, (.9 + .1 * broad) * hem[1] * size)), min(.36, max(.08, .8 * (1.47 - low)))]
     go(seen, scenes.see)
     go(relief, scenes.raise)
     go(figure, scenes.figure, FIGURE)
@@ -195,6 +198,7 @@ export function mirrorStage(gl: WebGL2RenderingContext, tile: boolean) {
       resets += +t.reset
       here = t.reset ? 1 : here + ((ghost || who.live ? 1 : 0) - here) * (1 - exp(-dt / .12))
       u.uKey.value = [1.1 * lamp, .42 + .2 * t.storm, .22 * lamp + .5 * t.storm, here]
+      u.uBank.value = t.setup === 'below' || t.setup === 'wheel' ? 0 : here
       clock += dt
       return guard('render', () => {
         gl.bindVertexArray(null)
