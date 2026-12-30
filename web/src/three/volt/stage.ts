@@ -47,6 +47,8 @@ const chunk = (src: string, part: string) => src.replace(/precision highp float;
 const HITS = 5, SCARS = 8, PROBE = 64, MAP = [448, 256] as const
 // The core is always white. Two colours at a time: electric blue for the person, amber or hot magenta for the letters.
 const PAIRS = [[[.24, .43, 1], [1, .42, .07]], [[.3, .34, 1], [1, .08, .33]]] as const
+// The colours of DJ Тесла: deep electric blue for the person, cyan for the letters, whatever the phrase.
+const TESLA = [[.06, .2, 1], [.03, .74, 1]] as const
 const POSE = 6 // s: the dark figure has one arm up
 const LAMP = 1.5 // how much light the current gives
 const NOBODY: Person = { live: false, swap: true, fresh: true, unit: .9, heart: .475, wide: 16 / 9, place: [2, -1.1, -.95, 2], box: [.2, .05, .8, 1], carry: [0, 0], torn: 1, up: 1.3, low: .9, high: .5, lost: 0, let: false }
@@ -89,7 +91,8 @@ function dust(n: number) {
   return g
 }
 
-export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
+/** `blue`: in the colours of DJ Тесла. Compiled apart, so that the other look keeps its shaders to the letter. */
+export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = false) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE), own = (o: object) => R.properties.get(o)
   const camera = new OrthographicCamera(), quad = new PlaneGeometry(2, 2)
   const SPARKS = tile ? 500 : 5000, GRAINS = tile ? 1200 : 26000, TILE = tile ? 256 : 1024
@@ -113,9 +116,9 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
     uRes: val([16, 16] as readonly number[]), uHalf: val([8, 8]), uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([4, 0]), uLimit: val(8), uFlip: val(1),
     uRow: vecs(12), uSway: vecs(52), uLamp: vecs(64), uHue: vecs(24), uKey: val([0, 1, 0, 1]), uScar: vecs(4 * SCARS), uWet: val(1), uBass: val(0),
     uArc: vecs(4 * SLOTS), uRun: vecs(4 * SLOTS), uPull: vecs(12), uTint: vecs(6), uClock: val(0), uBreak: val(0), uGirth: val(1), uHit: vecs(4 * HITS), uOut: vecs(4 * HITS),
-    uSmoke: val(1), uVeil: val(1), uAir: val(0), uDither: val(0), uSheet: val(0), uBreath: val(0), uStiff: val(0), uDrift: val(0), uTremble: val(0),
+    uGlow: val([0, 0]), uSmoke: val(1), uVeil: val(1), uAir: val(0), uDither: val(0), uSheet: val(0), uBreath: val(0), uStiff: val(0), uDrift: val(0), uTremble: val(0),
   }
-  const defines = { SLOTS, GREAT, SMALL, HITS }, flat = { depthTest: false, depthWrite: false }
+  const defines = { SLOTS, GREAT, SMALL, HITS, ...(blue ? { BLUE: 1 } : {}) }, flat = { depthTest: false, depthWrite: false }
   const make = (vertexShader: string, fragmentShader: string, more: object = {}, extra: object = {}) => new RawShaderMaterial({ glslVersion: GLSL3, side: DoubleSide, uniforms: { ...u, ...extra }, defines: { ...defines, ...('ROOM' in more ? { ROOM: 1 } : {}) }, vertexShader, fragmentShader, ...Object.fromEntries(Object.entries(more).filter(([k]) => k !== 'ROOM')) })
   const over = { transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendEquation: AddEquation, blendEquationAlpha: AddEquation, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } // what is far away stays in alpha
   const light = { ...over, ...flat }, hot = { ...light, blendDst: OneFactor, blendEquation: MaxEquation }
@@ -203,7 +206,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
   }
 
   const x = new Vector3(), y = new Vector3(), z = new Vector3()
-  let ready = false, shown = 1, grown = 1.7, top = .56, cut = .4, wasLeaving = false, hits = 0, scars = 0
+  let ready = false, sign = 0, shown = 1, grown = 1.7, top = .56, cut = .4, wasLeaving = false, hits = 0, scars = 0
   const spots: { at: P3; out: P3; born: number; much: number }[] = Array.from({ length: HITS }, () => ({ at: [0, -9, 0], out: [0, 1, 0], born: -99, much: 0 })), burns = Array.from({ length: SCARS }, () => ({ at: [0, 99, 0] as P3, born: -99 }))
   interface Way { shot: string; from: P3; to: P3; out: P3; spine: P3[]; pull: [P3, P3]; born: number }
   const ways: (Way | null)[] = [null, null], small: (readonly [P3, P3] | null)[] = Array.from({ length: SLOTS - 2 }, () => null)
@@ -211,7 +214,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
   return {
     warm() { guard('upload', () => { look(NOBODY, null); draw(16, 16) }) },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, who: Person, eyes: Sight | null, time: number, dt: number) {
-      const fresh = !ready || t.reset, aspect = w / h, upright = aspect < .9, tint = PAIRS[t.pair]
+      const fresh = !ready || t.reset, aspect = w / h, upright = aspect < .9, tint = blue ? TESLA : PAIRS[t.pair]
       // On a tall stage the view along the letters would put the bundle over the face: there it is the whole gate from the other side.
       const other = upright && t.setup === 'along', shot = SHOTS[other ? 'whole' : t.setup], s = framed(t.side < 0 !== other ? mirrored(shot) : shot, upright ? .45 * t.gate : 0, upright ? 1.22 : 1)
       ready = true
@@ -364,9 +367,13 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean) {
       spots.forEach((q, i) => { u.uHit.value.set([...q.at, max(0, t.matter - q.born)], 4 * i); u.uOut.value.set([...q.out, q.much], 4 * i) })
       burns.forEach((q, i) => u.uScar.value.set([...q.at, q.born < 0 ? 0 : 1.15 * exp(-.5 * (t.matter - q.born))], 4 * i))
 
+      // The red sign never goes out: it breathes with the bass, holds its breath in a build and burns in the hold. The blue edge is the charge.
+      sign = near(sign, t.on ? 1 + .12 * t.pressure : (t.tense ? .5 : .66) + .14 * t.pressure, fresh ? 1 : 1 - exp(-dt / .22))
+      u.uGlow.value = [sign, t.on ? .5 + .75 * t.light : .3 + .6 * t.load]
       const k_ = x.set(...s.key).normalize()
-      u.uKey.value = [k_.x, k_.y, k_.z, s.cold * t.cold]
-      u.uFill.value = s.fill * t.fill
+      const lift = blue ? t.tense ? 2.4 : 1.45 : 1 // silver wants light, and the build shot was nearly black
+      u.uKey.value = [k_.x, k_.y, k_.z, s.cold * t.cold * lift]
+      u.uFill.value = s.fill * t.fill * lift
       u.uSheet.value = s.sheet * min(1.2, t.light * 1.6)
       u.uBreath.value = t.breath
       u.uBass.value = t.pressure

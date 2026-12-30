@@ -17,7 +17,8 @@ import film from '../three/arcflash/film.frag?raw'
 export const voltBind = { ...tensionBind, build: firstLightBind.fold }
 type Rig = typeof import('../three/volt/stage')
 type Stage = ReturnType<Rig['voltStage']>
-let rig: Rig | undefined, loading: Promise<void> | undefined, prepared: Stage | undefined
+let rig: Rig | undefined, loading: Promise<void> | undefined
+const prepared: (Stage | undefined)[] = [] // one for each palette
 const load = () => loading ??= import('../three/volt/stage').then(m => { rig = m }, (e: unknown) => {
   console.error('native/atletika-volt: the load failed', e)
   loading = undefined
@@ -36,6 +37,7 @@ export const atletikaVolt: NativeDef = {
     { name: 'zoom', label: 'Рост диджея', type: 'float', min: .7, max: 1.4, default: 1, bindable: false },
     { name: 'fog', label: 'Густота дыма', type: 'float', min: 0, max: 2, default: 1, bindable: false },
     { name: 'spray', label: 'Искры', type: 'float', min: 0, max: 1.5, default: 1, bindable: false },
+    { name: 'blue', label: 'Цвета DJ Теслы', type: 'bool', default: false, bindable: false },
     { name: 'grain', label: 'Зерно плёнки', type: 'float', min: 0, max: 2, default: .7, bindable: false },
     { name: 'orbit', label: 'Ход камеры', type: 'float', min: 0, max: 1, default: 1, bindable: false },
     { ...weakHold, default: 6, label: 'Слабых долей до возврата', bindable: false },
@@ -44,22 +46,21 @@ export const atletikaVolt: NativeDef = {
   bind: voltBind, flash: ['drop'],
   async warm() {
     await load()
-    if (rig && !prepared) {
-      prepared = rig.voltStage(stageGl, false)
-      prepared.warm()
-    }
+    if (rig) for (const i of [0, 1]) (prepared[i] ??= rig.voltStage(stageGl, false, !!i)).warm()
   },
   create(gl, size) {
     void load()
     const release = users.use(!size), motion = pelagiaMotion(), direct = score(!!size), find = person(), print = fullscreenProgram(film)
-    let bloom: ReturnType<typeof createBloom> | undefined, stage: Stage | undefined, stats = cam.stats, masks = 0
+    let bloom: ReturnType<typeof createBloom> | undefined, stage: Stage | undefined, blue = false, stats = cam.stats, masks = 0
     return {
       hidden: () => !rig,
       draw(f, v, _src, s) {
         if (!rig || gl.isContextLost()) return
-        if (!stage) {
-          stage = (!size && prepared) || rig.voltStage(gl, !!size)
-          if (!size) prepared = undefined
+        if (!stage || blue !== !!v.blue) {
+          stage?.dispose()
+          blue = !!v.blue
+          stage = (!size && prepared[+blue]) || rig.voltStage(gl, !!size, blue)
+          if (!size) prepared[+blue] = undefined
         }
         const time = f.layerTime ?? f.time, music = frameMusic(f, s), drive = motion(time, f.sync.bpm, music, v)
         const on = !size && +v.camera > .5 && cam.live && cam.video && !cam.error && !!cam.w && !!cam.h, clip = clipStatus()
