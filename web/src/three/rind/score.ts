@@ -66,7 +66,7 @@ export function score(tile = false) {
       heavy: .5 * Math.sin(Math.min(1, since) * Math.PI) + .25 * t.pressure, light: t.on ? 1.2 : mix(.66, .4, t.hush), cold: t.on ? .8 : 1, glow: t.on ? 1 : mix(1.25, .1, shut),
       throat: [t.on ? .42 : 0, since, .25 * Math.sin(t.sim * .7)],
       bark: {
-        uGap: t.on ? .14 + (setup === 'burst' ? .3 : .16) * Math.exp(-2 * since) : t.tense ? .24 : .1 + .2 * t.pressure * breath, uMain: t.on ? .07 : mix(.16 + .2 * t.pressure * breath, .012 + .016 * throb, shut), uShut: t.tense ? 4.6 - 1.4 * steps : 20, uHair: t.tense ? shut * shut * (.6 + .4 * throb) : 0, uDrift: t.sim * .03,
+        uGap: t.on ? .14 + (setup === 'burst' ? .3 : .16) * Math.exp(-2 * since) : t.tense ? .24 : .1 + .2 * t.pressure * breath, uMain: t.on ? .07 : mix(.16 + .2 * t.pressure * breath, .012 + .016 * throb, shut), uShut: t.tense ? 4.6 - 1.4 * steps : 20, uHair: t.tense ? shut * shut * (.25 + .5 * throb) : 0, uDrift: t.sim * .03,
         uEye: 2.3 * eye, uHoleA: 2.3 * eye, uHoleB: 1.75 * (1 - .5 * gulp), uSwell: shut * (1 + .8 * throb), uThrow: t.on ? 3.4 : 1, uHigh: t.on ? 2.3 : 1, uBreath: t.sim * .9, uAir: .5 + t.pressure, uTick: tick, uTremble: t.tense ? .6 : t.flutter,
       },
     }

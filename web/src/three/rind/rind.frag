@@ -29,8 +29,9 @@ void main() {
         s = scene(p);
         if (s<px*t*.7 || t>uFar) break;
         go = .95*max(s,px*t);
-        // Lit vapour stands in the cracks and fills the hollow.
         float deep = -over(p);
+        if (deep<SILL && deep>-uHigh) go = min(go,max(.22,.03*t)); // the same plates as in near.frag
+        // Lit vapour stands in the cracks and fills the hollow.
         haze += go*(deep < SILL ? .05*exp(-max(0.,DEEP-deep)/.3)*step(-.2,deep) : uSmoke*(.1+.75*smoothstep(2.,18.,deep-uSink)));
         t += go;
         p = uEyeAt+rd*t;
