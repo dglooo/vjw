@@ -266,7 +266,9 @@ export function cinderStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uCrawl.value = crawl
       u.uAge.value = t.age
       // The person
-      const [mx, my, x0, y0] = who.place, [aside, back, grown] = SPOTS[t.on ? t.spot % SPOTS.length : 0], deep = s.foot * back, room = min(1, s.far / 3), large = s.size * (1 + (grown - 1) * room), stray = s.size * room
+      const [mx, my, x0, y0] = who.place, [aside, back, grown] = SPOTS[t.on ? t.spot % SPOTS.length : 0], deep = s.foot * back, room = min(1, s.far / 3), stray = s.size * room
+      // In a wide shot it grows only as far as the crown stays in the picture.
+      const fits = s.foot ? 2 * (.88 * s.far * Math.tan(camera.fov * PI / 360) / s.size + s.mark[1]) : 9, large = s.size * min(fits, 1 + (grown - 1) * room)
       const lift = root / large // a larger body grows from its middle
       u.uPlace.value = [mx, my, x0, y0 - who.up + lift]
       u.uStand.value = [flank * aside * stray, deep * stray, large, 0]
