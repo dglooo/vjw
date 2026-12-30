@@ -14,7 +14,7 @@ export interface Place {
   gobo?: Four // stripes in the light on the floor: how strong, width of a pair, what a shadow leaves of it
   field?: Four // the part of the floor in the light map
   tubes?: number // the amber lamps, 1 if not given
-  late?: boolean // it is still whole when we first see it
+  late?: number // so many blows go by before anything cracks
   bare?: number // how bright the wall is without glass
 }
 
@@ -34,6 +34,9 @@ const great: readonly Body[] = [
   { form: [0, 0, 0, 0], own: block(1.05, .38, .7), at: [.13, .39, -.3], turn: [.5, 0, 0], still: true },
   { form: [0, 0, 0, 0], own: block(.85, 1.07, .85), at: [3.5, 1.08, -.6], turn: [.35, 0, 0], still: true },
   splinter([1.5, 3.33, -.2], .26, [.5, .2, .4]), splinter([1.75, 2.88, .1], .2, [.2, .7, .9]), splinter([1.15, 2.63, .2], .16, [.9, .3, .6]), splinter([1.35, 2.38, 0], .18, [.3, .5, -.9]), splinter([1.85, 3.63, -.1], .13, [.8, .1, .2]), splinter([.95, 3.18, 0], .12, [.1, .4, .2]),
+  // Two rough panes above the picture: only their light is there, crawling over the floor.
+  { form: [0, 0, 0, 0], own: block(1.7, 1.3, .09), at: [-.75, 5.9, -.9], turn: [.2, 1.15, 0], work: [0, 0, .06], still: true, unseen: true, crawl: .035 },
+  { form: [0, 0, 0, 0], own: block(1.5, 1.1, .09), at: [-2.6, 6, -2.1], turn: [-.2, 1.1, .4], work: [0, 0, .06], still: true, unseen: true, crawl: -.03 },
 ]
 const room = { wall: [1.85, -12, 18], sun: [.16, -.8, .5], bubbles: [[.5, .43, 4.1, .035], [.42, .6, 4, .02], [.6, .33, 4.2, .02], [1.3, .33, 4.1, .012], [1.2, .55, 4.2, .014], [.75, .9, 3.9, .012], [-2.4, 3.8, .3, .04], [-2.9, 4.3, 0, .03]] } as const
 /** Four bodies of one size roll into one line: that is the eye. */
@@ -54,8 +57,8 @@ const PLACES: Record<Setup, Place> = {
   rings: { ...room, bodies: great, pull: [2] },
   deep: { ...room, bodies: great, pull: [4] },
   inside: {
-    bodies: [{ form: [1, 2.4, 0, 0], at: [0, 2.4, 0], mark: [.35, .2, -2.36, 2.2], work: [.42, 0, .05], swing: [.35, .1, .3], cracks: star(.5, .3, [6, .9, .2]) }],
-    wall: [1.85, -12, 18], sun: [.1, -.86, .5], pull: [0], bubbles: [[-.62, 2.05, .35, .17], [-.32, 2.62, -.1, .09], [.78, 1.72, .1, .12], [.42, 2.9, -.5, .07], [-.95, 2.95, -.6, .1], [.12, 1.75, .75, .045], [1.05, 2.5, -.4, .05], [-.2, 1.5, -.3, .06], [.3, 2.2, .7, .02], [-.45, 2.4, .8, .016]],
+    bodies: [{ form: [1, 2.4, 0, 0], at: [0, 2.4, 0], mark: [.3, .1, -2.37, 2.6], work: [1.3, 0, .04], swing: [.35, .1, .3], cracks: star(.5, .3, [6, .9, .2]) }],
+    wall: [1.85, -12, 18], sun: [.1, -.86, .5], pull: [0], late: 1, bubbles: [[-.62, 2.05, .35, .17], [-.32, 2.62, -.1, .09], [.78, 1.72, .1, .12], [.42, 2.9, -.5, .07], [-.95, 2.95, -.6, .1], [.12, 1.75, .75, .045], [1.05, 2.5, -.4, .05], [-.2, 1.5, -.3, .06], [.3, 2.2, .7, .02], [-.45, 2.4, .8, .016]],
   },
   window: {
     bodies: [
@@ -71,7 +74,7 @@ const PLACES: Record<Setup, Place> = {
       { form: [1, 1.05, 0, 0], at: [1.35, 1.05, -8], mark: [0, .1, 1.05, 1], work: [.7, 0, .1], swing: [.7, .35, .5] },
       { form: [2, .7, 0, 0], own: caps(1.3), at: [1.2, 3.4, -9.4], turn: [0, 0, .5], mark: [0, .1, .7, 1], work: [.5, 0, .1], swing: [1, 0, 0] },
     ],
-    wall: [1.85, -12, 18], sun: [.12, -.8, .6], pull: [2, 0, 0, 0], through: true, bare: .6, late: true,
+    wall: [1.85, -12, 18], sun: [.12, -.8, .6], pull: [2, 0, 0, 0], through: true, bare: .6, late: 1,
   },
   // The bodies hang between the lamp and the floor, out of the picture: only what they draw is seen.
   floor: {
@@ -101,6 +104,6 @@ export function shoot(setup: Setup, u: number, orbit: number, limit = 1): Shot {
     case 'inside': return make([-.3 + .5 * u, 2.3 - .1 * u, 1.75 - .3 * u], [.2, 2.35, -2.4], 62, { focus: 1.6, blur: 7, roll: .08 - .08 * u }, .06)
     case 'window': return make([.5 - .7 * u, 1.5, 6 - .5 * u], [.2, 2.05, 1.6], 46, { focus: 4.3, blur: 6, roll: -.03 }, .08)
     case 'giant': return make([-.1 + .5 * u, 2.2, 7.7 - .5 * u], [.15, 2.2, 2.6], 46, { focus: 4.4, blur: 4, roll: .02 }, .05)
-    case 'floor': return make([.5 - .3 * u, 8.6 - .5 * u, 1.2], [.45, 0, .15], 42, { focus: 8, blur: 3, roll: .12 + .1 * u }, .05)
+    case 'floor': return make([.3 - .3 * u, 7.6 - .7 * u, 1.1], [.2, 0, .1], 42, { focus: 8, blur: 3, roll: .12 + .1 * u }, .05)
   }
 }

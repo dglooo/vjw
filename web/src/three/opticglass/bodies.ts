@@ -11,9 +11,9 @@ export interface Body {
   mark?: readonly [number, number, number, number] // the worked place and how wide it is; the cracks run from here
   work?: readonly [cone: number, rings: number, waves: number]
   cracks?: readonly P3[] // seeds of the pieces
-  open?: number // how far from the mark the cracks are open to begin with
-  dense?: number // how much it bends the light, 1.52 if not given
   still?: boolean // a plinth: no blow moves it
+  unseen?: boolean // out of the picture, only its light on the floor is there; these stand last in a place
+  crawl?: number // it turns slowly about its own axis, and its light with it, 1/s
   loose?: P3 // a splinter: it came out of here
   from?: P3 // where it stands before a build brings it into line
   lunge?: number // how much its pieces fly at the lens

@@ -10,7 +10,7 @@ uniform vec4 uMark[MOST];     // the worked place on the body, how wide
 uniform vec4 uWork[MOST];     // depth of the cone there, of the rings there, height of the slow waves, how many planes are its own + 32 for every body before it
 uniform float uSeam[MOST];    // the cracks are open as far as this from the worked place
 uniform vec4 uCut[MOST*CUTS]; // normal and distance of a plane
-uniform float uDense[MOST];   // how much it bends the light
+const float DENSE = 1.52;     // how much it bends the light
 
 bool native_(int i, int face) { return face >= 20 || face < int(mod(uWork[i].w,32.)); }
 /** A crack that has not come this far, or has closed again: nothing is there. */
@@ -60,7 +60,7 @@ float brink(int i, int face, vec3 p, out vec3 m) {
     float gap = 9.;
     m = vec3(0.);
     int n = int(uHeart[i].w);
-    for (int j = 0; j < n; j++) if (j != face) {
+    for (int j = 0; j < n; j++) if (j != face && !shut(i,j,p)) { // a closed crack has no edge
         vec4 c = uCut[i*CUTS+j];
         float g = c.w-dot(c.xyz,p);
         if (g < gap) { gap = g; m = c.xyz; }

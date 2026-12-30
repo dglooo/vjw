@@ -29,7 +29,7 @@ test('a kick turns the body whose phrase it is. After the snare the glass stands
   for (let i = 0; i < 12 * HZ; i++) {
     const t = frame()
     if (t.seed === was.seed) {
-      const turned = t.row.flatMap((q, k) => t.place.bodies[q.body].loose || [0, 1, 2, 3].every(j => t.turn[4 * k + j] === was.turn[4 * k + j]) ? [] : [q.body])
+      const turned = t.row.flatMap((q, k) => t.place.bodies[q.body].loose || t.place.bodies[q.body].unseen || [0, 1, 2, 3].every(j => t.turn[4 * k + j] === was.turn[4 * k + j]) ? [] : [q.body])
       expect(turned.length).toBeLessThan(2)
       for (const k of turned) moved.set(t.seed, (moved.get(t.seed) ?? new Set()).add(k))
       if (t.still && was.still) {
@@ -131,7 +131,10 @@ test('on release nothing is cut: every splinter runs home, the cracks close, the
     was = t
     t = frame()
     expect(Math.abs(t.u - was.u)).toBeLessThan(.02) // the lens never jumps
-    if (t.healing) t.open.forEach((x, k) => expect(x).toBeLessThanOrEqual(was.open[k]))
+    if (!t.healing) break
+    t.open.forEach((x, k) => expect(x).toBeLessThanOrEqual(was.open[k]))
+    // No crack closes over a splinter that is still on its way.
+    t.row.forEach((q, i) => { if (Math.hypot(...q.pivot) > t.open[q.body] + .35) expect(Math.hypot(...[0, 1, 2].map(j => t.ball[4 * i + j] - film_home(t.setup)(q.body, q.pivot)[j]))).toBeLessThan(.12) })
   }
   expect([before > .5, far(was) < .05, Math.max(...was.open) < .3]).toEqual([true, true, true])
   for (let i = 0; i < 3 * HZ; i++) frame()

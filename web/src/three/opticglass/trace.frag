@@ -10,9 +10,10 @@ uniform float uAlone;       // every body draws for itself: what has passed one 
 uniform vec4 uGlass;        // how amber the glass is, how worn, how far the colours part, how bright the stripes are without glass
 uniform vec4 uEye;          // where the bodies stand in line: x, y; how far the stripes have closed into rings there, how much amber
 uniform float uPour;        // how much amber lies in the balls
+uniform vec2 uDust;         // how far it has drifted, how much it glints
 uniform vec4 uBubble[10];
 layout(location=0) out vec4 outColor;
-const int EVENTS = 13;
+const int EVENTS = 10;
 
 uniform vec3 uSun;
 bool shaded(vec3 p) {
@@ -30,6 +31,18 @@ vec4 worn(vec3 p, vec3 n, float lod) {
     vec3 a = abs(n);
     vec2 uv = a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz : p.xy;
     return textureLod(uWear,uv*.42+.37*vec2(float(a.x > a.y),float(a.z > a.y)),lod);
+}
+/** Dust in the lamplight, two layers of it: it drifts, and the hats make it glint. */
+vec3 motes(vec2 at, float pixel) {
+    vec3 c = vec3(0.);
+    for (int l = 0; l < 2; l++) {
+        float size = l == 0 ? .16 : .085;
+        vec2 x = (at+vec2(.013,.021)*uDust.x*(l == 0 ? 1.6 : 1.)+vec2(uEyeAt.x*.03,0.))/size+float(l)*7.3, i = floor(x);
+        vec4 r = fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3)),dot(i,vec2(113.5,71.9)),dot(i,vec2(41.3,289.1))))*43758.5453);
+        float d = length((x-i-.2-.6*r.xy)*size)/pixel, wide = (l == 0 ? 2.6 : 1.5)*(.6+.8*r.z)*uRes.y/1600.;
+        c += mix(CREAM,AMBER,.5*r.w)*smoothstep(wide,wide*.25,d)*step(.55,r.w)*(.1+uDust.y*step(.8,r.w)*.9)*(l == 0 ? .8 : .6);
+    }
+    return c;
 }
 void main() {
     vec2 at = (gl_FragCoord.xy/uRes*2.-1.)*uTan;
@@ -95,7 +108,7 @@ void main() {
             sum += pass*(fr*seen_+CREAM*((hurt*.7+rough*.35)*(.3+2.4*lamp)+hurt*.12+matt*(.3+.9*w.b+.8*w.r)*(.13+1.3*pow(max(dot(g,vec3(-.42,.72,.55)),0.),2.))));
             pass *= (1.-fr)*(1.-min(.75,.45*hurt+.25*rough+.5*matt*(.6+.5*w.b)));
             before = d;
-            d = refract(d,g,1./uDense[who]);
+            d = refract(d,g,1./DENSE);
             float lean = dot(d,flat_);
             if (lean > -.03) d = normalize(d-flat_*(lean+.05));
             o = p;
@@ -124,19 +137,19 @@ void main() {
             if (uForm[in_].x == 1.) {
                 vec3 m = o+d*near*.5-uBall[in_].xyz;
                 float a = near*uPour*smoothstep(.3,-.6,m.y/uForm[in_].y)*(.2+2.6*pow(textureLod(uWear,vec2(m.x*.35-m.y*.6,m.y*.22+m.z*.2),2.).b,2.5));
-                sum += pass*a*vec3(.62,.2,.025);
-                pass *= exp(-a*vec3(.35,1.3,3.2));
+                sum += pass*a/(1.+.7*a)*vec3(.75,.27,.045);
+                pass *= exp(-a*vec3(.45,.95,2.1));
             }
             if (b >= 0) {
                 o += d*near;
-                vec3 n = (o-uBubble[b].xyz)/uBubble[b].w, r = refract(d,n,uDense[in_]);
+                vec3 n = (o-uBubble[b].xyz)/uBubble[b].w, r = refract(d,n,DENSE);
                 before = d;
                 if (dot(r,r) < .5) { d = reflect(d,n); o += n*.001; }
                 else {
                     float s = -2.*dot(o-uBubble[b].xyz,r);
                     o += r*s;
                     n = (uBubble[b].xyz-o)/uBubble[b].w;
-                    vec3 z = refract(r,n,1./uDense[in_]);
+                    vec3 z = refract(r,n,1./DENSE);
                     d = dot(z,z) < .5 ? r : z;
                     o -= n*.001;
                 }
@@ -151,7 +164,7 @@ void main() {
             float bevel = own ? .02 : .009, rim = 1.-smoothstep(bevel*.6,bevel,gap);
             vec3 k = relief(in_,q,n,own);
             if (rim > 0.) k = normalize(mix(k,normalize(n+m),rim*.92));
-            vec3 g = spin(turn,k), flat_ = spin(turn,n), r = refract(d,-g,uDense[in_]);
+            vec3 g = spin(turn,k), flat_ = spin(turn,n), r = refract(d,-g,DENSE);
             o += d*way;
             vec4 w = worn(q,n,max(0.,log2(430.*far*pixel)));
             float hurt = uGlass.y*(w.r*.5+w.g*.35);
@@ -175,6 +188,7 @@ void main() {
             }
         }
     }
+    pass.g = max(pass.g,.6*pass.r); // deep glass is amber, not red
     // Where it ends. The colours part by the last bend of the ray.
     vec3 bend = (d-before)*uGlass.z, s = vec3(0.), end = in_ >= 0 ? AMBER*.02 : vec3(0.);
     vec2 wall = vec2(1e5);
@@ -189,5 +203,5 @@ void main() {
     }
     float width = max(length(vec2(dFdx(s.y),dFdy(s.y))),.6*abs(s.x-s.z));
     if (seen) end += CREAM*(.01+bars(s,width,soft))*lit(wall)*dim*(unfolded < 0. ? (wet ? 0. : mix(polish(d.y),1.,uEye.z*.7)) : 1.)*mix(vec3(1.),vec3(1.2,.6,.2),faced > 0 ? uEye.w*exp(-pow((length(vec2(wall.x-uEye.x,unfolded-uEye.y))-2.4)/1.5,2.)) : 0.);
-    outColor = vec4(sum+pass*end,first == 0. ? 30. : first);
+    outColor = vec4(sum+pass*end+(uWithin < 0 ? motes(at,pixel) : vec3(0.)),first == 0. ? 30. : first);
 }
