@@ -15,6 +15,7 @@ export interface Place {
   field?: Four // the part of the floor in the light map
   tubes?: number // the amber lamps, 1 if not given
   late?: number // so many blows go by before anything cracks
+  run?: number // how much further the cracks run with every blow; all the way at once if not given
   bare?: number // how bright the wall is without glass
 }
 
@@ -58,7 +59,7 @@ const PLACES: Record<Setup, Place> = {
   deep: { ...room, bodies: great, pull: [4] },
   inside: {
     bodies: [{ form: [1, 2.4, 0, 0], at: [0, 2.4, 0], mark: [.3, .1, -2.37, 2.6], work: [1.3, 0, .04], swing: [.35, .1, .3], cracks: star(.5, .3, [6, .9, .2]) }],
-    wall: [1.85, -12, 18], sun: [.1, -.86, .5], pull: [0], late: 1, bubbles: [[-.62, 2.05, .35, .17], [-.32, 2.62, -.1, .09], [.78, 1.72, .1, .12], [.42, 2.9, -.5, .07], [-.95, 2.95, -.6, .1], [.12, 1.75, .75, .045], [1.05, 2.5, -.4, .05], [-.2, 1.5, -.3, .06], [.3, 2.2, .7, .02], [-.45, 2.4, .8, .016]],
+    wall: [1.85, -12, 18], sun: [.1, -.86, .5], pull: [0], late: 1, run: 1.05, bubbles: [[-.62, 2.05, .35, .17], [-.32, 2.62, -.1, .09], [.78, 1.72, .1, .12], [.42, 2.9, -.5, .07], [-.95, 2.95, -.6, .1], [.12, 1.75, .75, .045], [1.05, 2.5, -.4, .05], [-.2, 1.5, -.3, .06], [.3, 2.2, .7, .02], [-.45, 2.4, .8, .016]],
   },
   window: {
     bodies: [

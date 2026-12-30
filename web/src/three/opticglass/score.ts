@@ -37,8 +37,8 @@ export function score(tile = false) {
     jolt = force
     if (!tear || !spot.bodies[k].cracks) return
     if (!reach[k]) open[k] = .15
-    reach[k] = FAR
-    want[k] += tear
+    reach[k] = spot.run ? Math.min(3.3, spot.run * blows) : FAR // they stop before the lens
+    want[k] = spot.run ? Math.min(.2, want[k] + tear) : want[k] + tear
     broke++
   }
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
@@ -104,7 +104,7 @@ export function score(tile = false) {
     if (!healing && (drum || heavy) && (since > 1.4 || (on && drum && since > .8))) {
       since = 0
       const force = v.force * (drum ? 1 : .6), k = spot.pull[on ? blows % spot.pull.length : tense ? blows % spot.pull.length : t.phrase % spot.pull.length]
-      strike(k, force * (on ? .5 : tense ? .3 * (1 - near) : 1), on && blows >= (spot.late ?? 0) ? burst ? .001 : .11 * force : 0)
+      strike(k, force * (on ? .5 : tense ? .3 * (1 - near) : 1), on && blows >= (spot.late ?? 0) ? burst ? .001 : (spot.run ? .06 : .11) * force : 0)
       if (burst) open[k] = Math.max(open[k], 1)
       if (burst) gear = .8
       blows++
