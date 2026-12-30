@@ -526,7 +526,8 @@ function hotkey(e: KeyboardEvent) {
       }
       break
     case 'MidiCamNext':
-      if (!e.shiftKey && dropAllowed()) takeNextAngle({ live: true })
+    case 'MidiCamPrev':
+      if (!e.shiftKey && dropAllowed()) takeNextAngle({ live: true, direction: e.code === 'MidiCamNext' ? 1 : -1 })
       break
     case 'MidiCamPosition':
       if (!e.shiftKey && dropAllowed()) cycleCamPosition()

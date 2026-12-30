@@ -540,6 +540,7 @@ test('A1, next leaves a forced return to main waiting for the light gate', () =>
 })
 
 const pad = () => takeNextAngle({ live: true })
+const prev = () => takeNextAngle({ live: true, direction: -1 })
 
 test.each(['beat', 'bar'] as const)('A2, the live pad cuts on the first eligible frame with %s timing', (timing) => {
   const s = stage(timing, [angle('a'), angle('b')])
@@ -602,6 +603,34 @@ test('A3, a named take replacing the live pad still waits for the bar', () => {
   takeAngle(2)
   expect([s.frame(80), store.getSnapshot().camPending]).toEqual([[], 2])
   expect(s.frame(2)).toEqual(['c'])
+})
+
+test('A3, previous and next both toggle two warm cameras', () => {
+  const s = stage('bar', [angle('a'), angle('b')])
+  prev()
+  expect(s.frame()).toEqual(['a'])
+  prev()
+  expect(s.frame(24)).toEqual(['b'])
+})
+
+test('A3, previous wraps past a cold camera, including when starting off air', () => {
+  const s = stage('bar', [angle('a'), angle('b'), angle('c'), angle('d')])
+  cold.add('a')
+  prev()
+  expect(s.frame()).toEqual(['d'])
+  setList(s.l)
+  prev()
+  expect(s.frame(24)).toEqual(['d'])
+})
+
+test('A3, reversing a live tap cancels it, and two backward taps count from the pending angle', () => {
+  const s = stage()
+  pad()
+  prev()
+  expect([s.frame(), s.light(), s.onsets]).toEqual([[], RESTS, []])
+  prev()
+  prev()
+  expect([s.frame(), s.onsets.length, opens]).toEqual([['c'], 1, []])
 })
 
 test.each<[string, Status, Angle?]>([
