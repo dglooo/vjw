@@ -25,8 +25,8 @@ const REST: readonly Phrase[] = [
 ]
 /** Hands of the build-up in the order of their arrival. */
 const CROWD: readonly Act[] = [
-  ['palm', .2, -.1, 2.5, .12, 1], ['claw', -4.6, .9, 2.1, .4, .95], ['palm', 4.5, .9, 2.1, -.3, .95], ['claw', -2.7, -2.5, 1.8, .9, .8],
-  ['palm', 2.4, 3, 1.8, -2.8, .85], ['claw', 3.2, -2.7, 1.8, -.8, .8], ['palm', -2.2, 3, 1.8, 2.9, .85], ['claw', 6.8, -1.6, 1.7, -.6, .75],
+  ['palm', .2, -.1, 2.5, .12, 1], ['claw', -4.6, .9, 2.1, .4, .95], ['palm', 4.5, .9, 2.1, -.3, .95], ['claw', -2.7, -1.5, 1.8, .9, .8],
+  ['palm', 2.4, 3, 1.8, -2.8, .85], ['claw', 3.2, -1.7, 1.8, -.8, .8], ['palm', -2.2, 3, 1.8, 2.9, .85], ['claw', 6.6, -.9, 1.7, -.6, .75],
 ]
 const HOLD: readonly { setup: Setup; moves: readonly number[] }[] = [
   { setup: 'open', moves: [0, 1, 2, 0] }, { setup: 'near', moves: [2, 1, 4, 0] }, { setup: 'wrap', moves: [4, 3, 2, 0] }, { setup: 'under', moves: [0, 4, 3, 2] },
@@ -201,9 +201,11 @@ export function score(tile = false) {
     if (tight) {
       // One more pair of hands on every half beat. They all lean in, the cloth comes for the lens.
       strain += step
-      const lean = 2.1 + .9 * smooth(strain / 7)
-      if ((half || !arrived) && arrived < CROWD.length) {
-        enter(slots[arrived], CROWD[arrived], -.4)
+      const lean = 1.9 + .4 * smooth(strain / 7)
+      if (half || !arrived) {
+        // When all of them are there, each one lets go in turn and strikes again beside its last print.
+        const i = arrived % CROWD.length, [part, x, y, size, turn, reach] = CROWD[i]
+        enter(slots[i], [part, arrived & 8 ? x * .8 : x, arrived & 8 ? y * .6 : y, size, arrived & 8 ? -turn : turn, reach], -.4)
         since = 0
         arrived++
       }
@@ -275,12 +277,12 @@ export function score(tile = false) {
       else seize(grips, tile, was, now, pull, side, .55)
     } else hang(grips, tile, caught < 9 ? smooth(caught / .28) * .9 + .1 : 1, tight ? 1.8 * smooth(strain / 7) : 0)
     return {
-      cut: cutting, reset, burst, on, tense, advance, sim, setup, side, orbit, hot, spot, beat, weight, phrase, birth, hush, narrow: hush * (.2 + .42 * smooth(strain / 8)),
+      cut: cutting, reset, burst, on, tense, advance, sim, setup, side, orbit, hot, spot, beat, weight, phrase, birth, hush, narrow: hush * (.08 + .44 * smooth((strain - 1) / 7)),
       u: clamp((beat - shotBeat) / span, 0, 1), still: still < freeze, open: p.uOpen, flutter: p.uFlutter, pressure: p.uPressure,
       parts: slots, knots: grips.knots, ties: grips.ties, waves, kicks, gesture: now,
       wind: (birth < .62 && on ? [0, 15, 36, 7] : on ? [air[0] * side, air[1], air[2], air[3]] : [0, 0, breath, .5]) as [number, number, number, number],
       cling: on ? (body ? 12 : 0) : 22, heavy: on ? 7 : 9.8, damp: on ? .5 : 1.2, free: +(on && !body),
-      light: on ? 1.1 + .12 * Math.exp(-3 * birth) : (.8 + .3 * p.uOpen) * (1 - .88 * hush), lamp: on ? 5 : 7 + 130 * hush, thin: on ? .17 : .1 * (1 - hush),
+      light: on ? 1.1 + .12 * Math.exp(-3 * birth) : (.8 + .3 * p.uOpen) * (1 - .88 * hush), lamp: on ? 5.5 : 5.6 + hush * (3.6 - 4.2 * smooth(strain / 7.5)), exposure: hush * (.55 - .22 * smooth(strain / 7.5)), thin: on ? .17 : .1 * (1 - hush),
     }
   }
 }

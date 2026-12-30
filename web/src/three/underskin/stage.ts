@@ -191,12 +191,12 @@ export function underskinStage(gl: WebGL2RenderingContext, tile: boolean) {
     return texture(optic)
   }
 
-  let ready = false, debt = 0, light = 0
+  let ready = false, debt = 0, light = 0, exposure = 0
   const ids = new Int32Array(SLOTS).fill(-1), knots = u.uKnot.value.slice()
   return {
     warm() { guard('upload', () => draw({ sim: 0 } as Take, 16, 16, 1)) },
     /** What the light of this moment is meant to be, for the iris. In the build only the cloth is lit, so it opens up. */
-    level: () => light + .36 * u.uNarrow.value,
+    level: () => light + exposure,
     render(w: number, h: number, t: Take, dt: number, v: Readonly<Record<string, Value>>) {
       const s = shoot(t.setup, t.u, t.orbit * +v.orbit, t.side, t.hot), first = !ready || t.reset
       camera.fov = tall(s.fov, w / h)
@@ -252,6 +252,7 @@ export function underskinStage(gl: WebGL2RenderingContext, tile: boolean) {
       })
 
       light = first || t.light > light ? t.light : light + (t.light - light) * (1 - Math.exp(-dt * 6))
+      ;({ exposure } = t)
       u.uGlow.value = light * s.light
       u.uHaze.value = s.haze * +v.fog
       u.uClear.value = s.clear
@@ -264,7 +265,7 @@ export function underskinStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uTremble.value = t.flutter
       u.uLamp.value = s.lamp
       u.uHot.value = [t.spot[0] + .9 * Math.sign(s.lamp[0]), t.spot[1] + .3]
-      u.uLampGain.value = s.lampGain * t.lamp
+      u.uLampGain.value = s.lampGain * t.lamp / Math.max(.01, u.uGlow.value) // the lamp does not dim with the fog
       u.uNarrow.value = t.narrow
       u.uThin.value = t.thin
       u.uSoak.value = +v.soak
