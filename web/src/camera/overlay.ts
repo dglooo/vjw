@@ -36,10 +36,20 @@ export type OverlayLook = {
   scene: { x: number; y: number; zoom: number } // the scene's centre and scale; identity = .5, .5, 1
 }
 
+// DJ and Cutout use the same live geometry, resolved at the actual pass size in layout().
+const dj: OverlayLook = {
+  person: 'full', popout: false, backdrop: [0, 0, 0, 0], side: 'in',
+  frame: { shape: 0, sides: 5, round: 0, size: 1.2, aspect: 4, x: .5, y: .5, rotation: 0 },
+  line: { width: 0, color: [1, 1, 1], glow: 0 },
+  cam: { x: .5, y: .5, zoom: 1 }, scene: { x: .5, y: .5, zoom: 1 },
+}
+const djLook = (name: string) => name === 'DJ' || name === 'cutout'
+
 // ⚠️ Assumption, needs confirmation: every value is a start value until the user's screenshot (D4); the aspects of
 // `window` and `half` assume a 16:9 stage. Plain objects, read every frame, not frozen: tuning is live (plan _b).
 // The first row is the fallback for an unknown name.
 export const LOOKS: Record<string, OverlayLook> = {
+  DJ: dj,
   corner: { // a circle, bottom right: the whole picture
     person: 'full', popout: false, backdrop: [0, 0, 0, 1], side: 'in',
     frame: { shape: 2, sides: 5, round: 0, size: 0.34, aspect: 1, x: 0.86, y: 0.22, rotation: 0 },
@@ -64,12 +74,7 @@ export const LOOKS: Record<string, OverlayLook> = {
     line: { width: 0.004, color: [1, 1, 1], glow: 0.3 },
     cam: { x: 0.5, y: 0.5, zoom: 1 }, scene: { x: 0.75, y: 0.5, zoom: 1 },
   },
-  cutout: { // frame = the stage (bigger than any stage up to 4:1), no line: the cut person over the scene
-    person: 'cut', popout: false, backdrop: [0, 0, 0, 0], side: 'in',
-    frame: { shape: 0, sides: 5, round: 0, size: 1.2, aspect: 4, x: 0.5, y: 0.5, rotation: 0 },
-    line: { width: 0, color: [1, 1, 1], glow: 0 },
-    cam: { x: 0.5, y: 0.5, zoom: 1 }, scene: { x: 0.5, y: 0.5, zoom: 1 },
-  },
+  cutout: { ...dj, person: 'cut' },
 }
 
 /** I-OV1's two knobs (s, real time; D8): module constants, so no look can change the bound. GAP's floor is 0.39 s
@@ -89,18 +94,25 @@ const moved = (l: Live) => l.position !== undefined || l.shape !== undefined || 
 const corners = [[0, 0], [-1, 1], [1, 1], [1, -1], [-1, -1]] // centre, then clockwise, Y up
 const positionOf = ({ x, y }: FrameSettings) =>
   Math.max(0, corners.findIndex(([i, j]) => i * (x - .5) > .16 && j * (y - .5) > .16))
+const bareCustom = (name: string, f: FrameSettings) => name === 'custom' && f.shape === 'rect' && !f.feather &&
+  f.width === 1 && f.height === 1 && f.x === .5 && f.y === .5
+
+// A pending camera take can already have new raw dimensions while only the old frame is safe.
+let shownAspect = 16 / 9
+const liveAspect = () => frameOnly ? shownAspect : cam.w && cam.h ? cam.w / cam.h : 16 / 9
 
 // Live controls never write the inspector's frame. Start from its uncropped size each time,
 // including after resize, so corner fitting never accumulates or changes the centre size.
 function layout(name: string, saved: FrameSettings, l: Live, aspect: number): FrameSettings {
   let f = saved
-  if (l.window) {
+  if (l.window || djLook(name)) {
+    const background = l.window?.background ?? Number(name === 'cutout')
     f = {
-      ...defaults, ...stageBox(l.window.frame, aspect),
-      background: l.window.background === 0 ? 'camera' : l.window.background === 1 ? 'scene' : 'color',
+      ...defaults, ...(bareCustom(name, saved) ? saved : stageBox(aspect, liveAspect())),
+      background: background === 0 ? 'camera' : background === 1 ? 'scene' : 'color',
       ...(name === 'custom' && { edge: saved.edge, softness: saved.softness }),
     }
-    if (!l.position) return f
+    if (l.window && !l.position) return f
   } else if (name !== 'custom') {
     const { frame, cam, backdrop, person } = LOOKS[name]
     const inset = name === 'corner' || name === 'card'
@@ -115,7 +127,7 @@ function layout(name: string, saved: FrameSettings, l: Live, aspect: number): Fr
   if (l.shape) f = { ...f, shape: l.shape, radius: f.radius || defaults.radius }
   const { width } = project(f, aspect, 1)
   if (l.unframed) f = { ...f, shape: 'rect', width, feather: 0, background: f.background === 'color' ? 'scene' : f.background }
-  if (!moved(l)) return f
+  if (!moved(l) || (djLook(name) && !l.position)) return f
   const [i, j] = corners[l.position ?? positionOf(f)]
   const scale = i ? Math.min(1, .45 / Math.max(width, f.height)) : 1
   const x = .03 + width * scale / 2, y = .03 + f.height * scale / 2
@@ -291,17 +303,18 @@ export function drawPlate(look: OverlayLook, k: number, uRes: number[], scene: W
 function drawFramed(f: FrameSettings, k: number, [W, H]: number[], scene: WebGLTexture, { treatment, window }: Live, preset?: OverlayLook) {
   const cut = f.background !== 'camera' || bodyEffect(treatment)
   const picture = cut ? paired : cam
-  const source = picture.w && picture.h ? picture.w / picture.h : 1
+  const manual = sw.shown === 'custom' && (!window || bareCustom(sw.shown, applied))
+  const source = manual && picture.w && picture.h ? picture.w / picture.h : shownAspect
   const { box, width } = project(f, W / H, source)
   const shape = shapeNames.indexOf(f.shape)
   const frame = { ...LOOKS.cutout.frame, shape, size: f.height, x: f.x, y: f.y, aspect: box, round: f.radius * 2 }
   if (preset && !window) return drawPlate({ ...preset, frame, side: 'in', scene: LOOKS.cutout.scene }, k, [W, H], scene, treatment)
   const u = plateUniforms({ ...LOOKS.cutout, frame }, k, { w: W, h: H }, { w: picture.w, h: picture.h, mirror: false }, treatment, drawTime)
-  const color = [1, 3, 5].map(i => parseInt(f.swatch.slice(i, i + 2), 16) / 255)
+  const color = f.background === 'color' ? [...[1, 3, 5].map(i => parseInt(f.swatch.slice(i, i + 2), 16) / 255), 1] : dj.backdrop
   draw(info, {
     ...u, uScene: scene, uStill: appliedImage ?? scene, ...pictureInputs(scene, picture.tex),
     uXf: transform(f, W, H, source, cam.xf[0] < 0),
-    uBack: [...color, Number(f.background === 'color')],
+    uBack: color,
     uCut: Number(cut),
     uWindow: window ? [window.frame, window.background, Number(window.rim && window.frame > 0)] : u.uWindow,
     uCustom: [1, .5 - .2 * f.edge, f.softness, f.feather * Math.min(width * W, f.height * H)],
@@ -395,9 +408,7 @@ export function cycleStageFrame() {
 
 export function toggleStageFrame() {
   const look = store.getSnapshot().camLook
-  const { shape, width, height, x, y, feather } = requested
-  const bare = look === 'cutout' || (look === 'custom' && shape === 'rect' && !feather &&
-    width === 1 && height === 1 && x === .5 && y === .5)
+  const bare = djLook(look) || bareCustom(look, requested)
   if (live.window || (bare && !live.shape)) {
     const bypass = !!live.window?.frame
     setWindow({ frame: bypass ? 0 : live.lastFrame ?? 1 }, live, bypass)
@@ -539,11 +550,12 @@ function readSnapshot(raw: string) {
 export function saveLook({ glitch, invert }: LookFx) {
   const { camOverlay, camLook } = store.getSnapshot()
   const { position = null, shape = null, treatment, window } = visibleLive()
-  // v1 has no switches for a saved look. Capture its visible crop and mask as an editable Custom frame.
-  const custom = !window && (live.background || live.unframed)
+  // Preserve the adaptive DJ pair across pad 5. Other switched looks need an editable v1 crop.
+  const look = djLook(camLook) && live.background ? (live.background === 'camera' ? 'DJ' : 'cutout') : camLook
+  const custom = !window && (live.unframed || (live.background && !djLook(camLook)))
   const frame = custom ? layout(camLook, requested, live, stage.width / stage.height) : requested
   const raw = JSON.stringify({
-    camOverlay, camLook: custom ? 'custom' : camLook, frame, position: custom ? null : position,
+    camOverlay, camLook: custom ? 'custom' : look, frame, position: custom ? null : position,
     shape: custom ? null : shape, treatment, mask: masks.snapshot(), glitch, invert,
     window: window ? { ...window, background: window.background === camBackgrounds.length ? 'image' : window.background } : null,
   } satisfies Snapshot)
@@ -644,7 +656,8 @@ function plate(uRes: number[], scene: WebGLTexture) {
   checkPicture(drawTime, drawGate)
   if (!sw.k) return copy({ uSrc: scene, uRes })
   timed(camPlateMs, () => {
-    let preset = LOOKS[sw.shown]
+    shownAspect = liveAspect()
+    let preset = djLook(sw.shown) ? undefined : LOOKS[sw.shown]
     if (preset && appliedLive.background) preset = { ...preset, backdrop: LOOKS.cutout.backdrop,
       person: appliedLive.background === 'camera' ? 'full' : 'cut' }
     if (preset && appliedLive.unframed) preset = { ...preset, line: LOOKS.cutout.line, backdrop: LOOKS.cutout.backdrop }

@@ -79,8 +79,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('D4: the rows, corner first (the fallback); only card and cutout need the mask', () => {
-  expect(Object.keys(LOOKS)).toEqual(['corner', 'card', 'window', 'half', 'cutout'])
+test('D4: the rows, DJ first (the fallback); only card and cutout need the mask', () => {
+  expect(Object.keys(LOOKS)).toEqual(['DJ', 'corner', 'card', 'window', 'half', 'cutout'])
   expect(Object.keys(LOOKS).filter((n) => LOOKS[n].person === 'cut')).toEqual(['card', 'cutout'])
 })
 
@@ -265,7 +265,7 @@ async function reload(kv: Map<string, string>, linked = true) {
   return { ...overlay, store, cam, users, sample, paired: camera.paired }
 }
 
-test.each(['corner', 'card', 'window', 'half', 'cutout', 'custom'])('V1: %s cycles fitted corners, shape and centre without saving or enabling a camera', async look => {
+test.each(['DJ', 'corner', 'card', 'window', 'half', 'cutout', 'custom'])('V1: %s cycles fitted corners, shape and centre without saving or enabling a camera', async look => {
   const saved = { ...defaults, width: .93, height: .79, feather: .12, panX: .4, panY: -.5, zoom: 2,
     background: 'color', swatch: '#CAFE00', edge: -.3, softness: .11 }
   const kv = new Map([['vjw.camLook', look], ['vjw.camFrame.v1', JSON.stringify(saved)]])
@@ -301,7 +301,8 @@ test.each(['corner', 'card', 'window', 'half', 'cutout', 'custom'])('V1: %s cycl
           expect((f.x - .5) * i + w / 2).toBeCloseTo(.47)
           expect((f.y - .5) * j + f.height / 2).toBeCloseTo(.47)
         } else {
-          expect([f.x, f.y, f.height]).toEqual([.5, .5, initial.height])
+          const y = look === 'DJ' || look === 'cutout' ? 1 / 3 : .5
+          expect([f.x, f.y, f.height]).toEqual([.5, y, initial.height])
           if (look === 'custom') expect(f.width).toBe(saved.width)
         }
         if (look === 'custom') expect(f).toMatchObject({ panX: .4, panY: -.5, zoom: 2, background: 'color',
@@ -505,7 +506,7 @@ test('V2: a cutout holds only while safe when the requested whole picture is sta
 })
 
 test.each(['edit', 'recall', 'hide'])('V2: a cycle mixed with %s only ramps out for an actual hide', async action => {
-  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'corner']]))
   const gate = { last: -Infinity }
   const admit = vi.fn(() => true)
   o.camOverlayFrame(0, gate)
@@ -605,11 +606,17 @@ test.each(['native', 'off', 'lost', 'visibility', 'cold', 'epoch', 'editor', 'hi
     expect(admit).not.toHaveBeenCalled()
   })
 
-test.each(['camera', 'color'] as const)('V5: a bare Custom rectangle over %s starts with frame 1', async background => {
-  const o = await reload(new Map([['vjw.camLook', 'custom']]))
-  o.setFrame({ background, swatch: '#ACADAC' })
+test.each(['camera', 'color'] as const)('V5: a bare Custom rectangle over %s keeps its crop through frame 1 and back', async background => {
+  const o = await reload(new Map([['vjw.camLook', 'custom'], ['vjw.camOverlay', '1']]))
+  Object.assign(o.paired, { tex: 'pair', w: 640, h: 360 })
+  o.setFrame({ background, swatch: '#ACADAC', zoom: 2, panX: .3, panY: -.4 })
+  const draw = livePlate(o)
+  const { uFrame, uXf } = draw(.25)
   o.toggleStageFrame()
   expect(o.frameStatus()).toMatchObject({ stageFrame: 1, stageRim: true, needsMask: background !== 'camera' })
+  expect(draw(.5)).toMatchObject({ uFrame, uXf })
+  o.toggleStageFrame()
+  expect(draw(1)).toMatchObject({ uFrame, uXf })
 })
 
 test('CC3: fire never shows raw on mask loss and changes through dark without a flash gate', async () => {
@@ -806,9 +813,10 @@ test('X3: sustained ownership never reacquires or recharges, then respects manua
 })
 
 test.each([
-  ['unset', {}, false, 'corner'], // off by default, the first row
-  ['vjw.camOverlay 1', { 'vjw.camOverlay': '1' }, true, 'corner'], // on after a reload
-  ['vjw.camLook nope', { 'vjw.camLook': 'nope' }, false, 'corner'], // a renamed row: the first
+  ['unset', {}, false, 'DJ'], // off by default, the first row
+  ['vjw.camOverlay 1', { 'vjw.camOverlay': '1' }, true, 'DJ'], // on after a reload
+  ['vjw.camLook nope', { 'vjw.camLook': 'nope' }, false, 'DJ'], // a renamed row: the first
+  ['vjw.camLook corner', { 'vjw.camLook': 'corner' }, false, 'corner'],
   ['vjw.camLook card', { 'vjw.camLook': 'card' }, false, 'card'], // kept
 ])('T-PER1: %s at import: camOverlay %s, camLook %s', async (_, kv, camOverlay, camLook) => {
   const { store } = await reload(new Map(Object.entries(kv)))
@@ -824,8 +832,8 @@ test('T-PER1: the setters keep the switch and the look over a reload; an unknown
   expect(o.store.getSnapshot()).toMatchObject({ camOverlay: true, camLook: 'cutout' })
   o.setCamOverlay(false)
   o.setCamLook('toString') // Object.prototype's, no row
-  expect(o.store.getSnapshot()).toMatchObject({ camOverlay: false, camLook: 'corner' })
-  expect(Object.fromEntries(kv)).toEqual({ 'vjw.camOverlay': '0', 'vjw.camLook': 'corner' })
+  expect(o.store.getSnapshot()).toMatchObject({ camOverlay: false, camLook: 'DJ' })
+  expect(Object.fromEntries(kv)).toEqual({ 'vjw.camOverlay': '0', 'vjw.camLook': 'DJ' })
 })
 
 test('T-FAIL1: a failed link (program null at import): no slot set through a whole on ramp, never drawn, mask count 0', async () => {
@@ -868,7 +876,7 @@ test('P-SLOT1: the slot is set as k leaves 0, cleared at k = 0, once each (C, a 
 })
 
 test.each([.10, .49])('T10: a raw → cut → raw request at %s vetoes once before points and keys', async t => {
-  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'corner']]))
   const gate = { last: -Infinity }
   o.camOverlayFrame(0, gate)
   o.camOverlayFrame(.05, gate)
@@ -963,8 +971,8 @@ test('V5: a late warm A → B take keeps the lit aperture and bevel until the ma
   tick(1)
   took(o) // takeStep runs between camOverlayFrame and the stage pass
   gate.last = 1
-  o.cam.tex = 'room-B' as never
-  const safe = { uK: 1, uFrame: a.uFrame, uWindow: a.uWindow, uPic: 0, uCam: 'scene', uMask: 'scene', uRef: 'scene' }
+  Object.assign(o.cam, { tex: 'room-B', w: 480, h: 640 })
+  const safe = { uK: 1, uFrame: a.uFrame, uXf: a.uXf, uWindow: a.uWindow, uPic: 0, uCam: 'scene', uMask: 'scene', uRef: 'scene' }
   expect(draw()).toMatchObject(safe)
   expect(o.camOverlaySwitch()).toMatchObject({ k: 1, dir: 0 })
   const { parseAngles } = await import('./angles')
@@ -988,7 +996,9 @@ test('V5: a late warm A → B take keeps the lit aperture and bevel until the ma
   tick(1.85)
   expect(draw()).toMatchObject(safe)
   tick(1.9)
-  expect(draw()).toMatchObject({ uK: 1, uPic: 1, uCam: 'pair-B', uMask: 'mask-B', uRef: 'ref-B', uFrame: a.uFrame, uWindow: a.uWindow })
+  const b = draw()
+  expect(b).toMatchObject({ uK: 1, uPic: 1, uCam: 'pair-B', uMask: 'mask-B', uRef: 'ref-B', uWindow: a.uWindow })
+  expectDJ(b, 480 / 640)
   tick(2.5)
   expect(admit).toHaveBeenCalledTimes(2)
   expect([gate.last, o.users.count()]).toEqual([1.9, 1])
@@ -1514,7 +1524,7 @@ test('SB-T5/11 hide never requests a lease while dark. Exit honors the current m
   expect(o.users.count()).toBe(0)
 })
 
-test('Stage cuts start large, keep a centred unwarped picture, fit each corner and restore without writing the inspector', async () => {
+test('Stage cuts keep the DJ alignment, fit each corner and restore without writing the inspector', async () => {
   const saved = { ...defaults, width: .27, height: .39, x: .8, y: .21, shape: 'circle', panX: 1, zoom: 3 }
   const kv = new Map([['vjw.camLook', 'custom'], ['vjw.camFrame.v1', JSON.stringify(saved)]])
   const o = await reload(kv)
@@ -1531,17 +1541,13 @@ test('Stage cuts start large, keep a centred unwarped picture, fit each corner a
       const id = n % 11
       const { effective: f } = o.frameStatus()
       expect(o.frameStatus()).toMatchObject({ stageFrame: id, camBackground: 1, stageRim: !!id, needsMask: true, on: false })
-      expect(f).toMatchObject({ zoom: 1, panX: 0 })
-      expect(f.height).toBeGreaterThanOrEqual(.75)
-      expect(f.width).toBeGreaterThan(.5)
-      if (id > 0 && id < 4) expect(f.y).toBeCloseTo(f.height / 2)
+      expect(f).toMatchObject({ zoom: 1, panX: 0, panY: 0, x: .5, y: 1 / 3, height: 2 / 3 })
+      expect(f.width * width).toBeCloseTo(height * 2 / 3 * 16 / 9)
       const [dx, dy, tx, ty] = transform(f, width, height, 16 / 9)
       expect(dx * 1280).toBeCloseTo(-dy * 720)
       expect(dx * width * f.x + tx).toBeCloseTo(.5)
-      if (id) {
-        expect(-dy * height * f.height).toBeGreaterThanOrEqual(.72)
-        expect(dy * height * (f.y + f.height / 2) + ty).toBeLessThan(.05)
-      }
+      expect(-dy * height * f.height).toBeCloseTo(1)
+      expect(dy * height * (f.y + f.height / 2) + ty).toBeCloseTo(0)
       for (const [i, j] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
         o.cycleCamPosition()
         const p = o.frameStatus().effective
@@ -1607,7 +1613,7 @@ test('Stage background, treatment and rim are independent. Clear resets to full 
   expect(o.frameStatus()).toMatchObject({ stageFrame: 0, camBackground: 8, treatment: 'solar', needsMask: true })
   o.clearStageFrame()
   expect(o.frameStatus()).toMatchObject({ stageFrame: 0, camBackground: 0, stageRim: false, needsMask: false, treatment: 'normal',
-    effective: { x: .5, y: .5, width: 1, height: 1, background: 'camera' } })
+    effective: { x: .5, y: 1 / 3, width: 2 / 3, height: 2 / 3, background: 'camera' } })
   o.setFrame({})
   expect(o.frameStatus()).toMatchObject({ look: 'card', stageFrame: null, override: false, needsMask: true })
 })
@@ -1924,12 +1930,104 @@ test('V4: a snapshot of a pad-selected cut never recalls the original room, even
   expect(next.frameStatus()).toMatchObject({ stageFrame: 7, stageRim: false, camBackground: 8, needsMask: true })
 })
 
+function expectDJ({ uXf, uFrame, uRes: [w, h] }: ReturnType<typeof plateUniforms>, aspect = 16 / 9, mirror = false) {
+  const [dx, dy, tx, ty] = uXf
+  const [x, y, , , hw, hh] = uFrame
+  const height = h * 2 / 3, width = height * aspect
+  // Project two interior landmarks and the camera centre back into stage pixels (GL y up).
+  for (const [u, v] of [[.43, .4], [.5, .5], [.57, .6]]) {
+    expect((u - tx) / dx).toBeCloseTo(w / 2 + (u - .5) * width * (mirror ? -1 : 1))
+    expect((v - ty) / dy).toBeCloseTo((1 - v) * height)
+  }
+  expect(x * w).toBeCloseTo(w / 2)
+  expect((y - hh) * h).toBeCloseTo(0)
+  expect((y + hh) * h).toBeCloseTo(height)
+  expect(2 * hw * h).toBeCloseTo(Math.min(w, width))
+}
+
+test('DJ anchor: fresh pad 4 shows the full room centred in the lower two thirds', async () => {
+  const o = await reload(new Map())
+  Object.assign(o.cam, { w: 0, h: 0 })
+  expect(o.frameStatus().effective.width).toBeCloseTo(2 / 3)
+  Object.assign(o.cam, { w: 1280, h: 720 })
+  o.setCamOverlay(true)
+  const draw = livePlate(o)
+  const first = draw(.25)
+  expect(first.uCut).toBe(0)
+  expect(o.users.count()).toBe(0)
+  expectDJ(first)
+  expectDJ(draw(.3, 960, 720)) // The pre-FX pass may differ from the stage.
+  o.toggleStageFrame()
+  expect(draw(.5)).toMatchObject({ uWindow: [1, 0, 1], uFrame: first.uFrame, uXf: first.uXf })
+})
+
+test('DJ anchor: cutout visor → pad 6 → pad 6 never moves or zooms the picture', async () => {
+  const o = await reload(new Map([['vjw.camOverlay', '1'], ['vjw.camLook', 'cutout']]))
+  Object.assign(o.paired, { tex: 'paired', w: 1280, h: 720 })
+  o.toggleStageFrame()
+  const draw = livePlate(o)
+  const visor = draw(.25)
+  o.toggleStageFrame()
+  const off = draw(.5)
+  o.toggleStageFrame()
+  const back = draw(1)
+  expect([visor, off, back].map(u => u.uWindow[0])).toEqual([1, 0, 1])
+  for (const u of [off, back]) {
+    expect(u).toMatchObject({ uCam: 'paired', uCut: 1, uXf: visor.uXf, uFrame: visor.uFrame })
+  }
+  expectDJ(visor)
+})
+
+test.each([[1280, 720], [640, 480]])('DJ anchor: %i×%i across all K1 apertures, K2, K4, mirror and resize', async (w, h) => {
+  const o = await reload(new Map([['vjw.camOverlay', '1']]))
+  Object.assign(o.cam, { tex: 'raw', w, h })
+  Object.assign(o.paired, { tex: 'paired', w: w / 2, h: h / 2 })
+  const draw = livePlate(o)
+  expectDJ(draw(.25), w / h)
+  let t = 0
+  for (const mirror of [false, true]) {
+    o.cam.xf[0] = mirror ? -1 : 1
+    for (const [width, height] of [[1280, 720], [720, 1280], [3840, 1080]]) {
+      Object.assign(engine.stage, { width, height })
+      for (let id = 0; id <= 10; id++) {
+        o.setStageFrame(id)
+        o.setCamTreatment(id % 2 ? 'mono' : 'normal')
+        o.setCamBackground(id % 3)
+        const u = draw(t += .5)
+        expect(u).toMatchObject({ uCam: id % 3 ? 'paired' : 'raw', uWindow: [id, id % 3, Number(id > 0)] })
+        expectDJ(u, w / h, mirror)
+        const f = o.frameStatus().effective
+        expect(f.width * width).toBeCloseTo(2 * u.uFrame[4] * height)
+      }
+    }
+  }
+})
+
+test.each([['DJ', 'cutout'], ['cutout', 'DJ']])('DJ anchor: pad 5 from %s recalls adaptive %s after a resize', async (from, to) => {
+  const frame = { ...defaults, width: .8, x: .33, zoom: 2 }
+  const kv = new Map([['vjw.camOverlay', '1'], ['vjw.camLook', from], ['vjw.camFrame.v1', JSON.stringify(frame)]])
+  const o = await reload(kv)
+  o.toggleCamCutout()
+  expect(o.saveLook(lookFx)).toMatch(/сохранён$/)
+  const next = await reload(kv)
+  Object.assign(next.paired, { tex: 'paired', w: 1280, h: 720 })
+  Object.assign(engine.stage, { width: 3440, height: 1440 })
+  next.recallLook()
+  expect(next.frameStatus()).toMatchObject({ look: to, requested: frame, needsMask: to === 'cutout' })
+  const draw = livePlate(next)
+  const first = draw(.25)
+  expect(first.uCut).toBe(Number(to === 'cutout'))
+  expectDJ(first)
+  next.toggleStageFrame()
+  expect(draw(.5)).toMatchObject({ uFrame: first.uFrame, uXf: first.uXf })
+})
+
 function livePlate(o: Rig) {
   const gate = { last: -Infinity }
   o.camOverlayFrame(0, gate)
-  return (t: number) => {
+  return (t: number, w = engine.stage.width, h = engine.stage.height) => {
     o.camOverlayFrame(t, gate, false, () => true)
-    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    engine.setStageOverlay.mock.lastCall![0]([w, h], 'scene')
     const u = engine.draw.mock.lastCall![1]
     expect(u.uK).toBe(1)
     return u
