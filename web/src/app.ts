@@ -683,7 +683,7 @@ const reactFrame: Step = (t, gate) => {
   const analyser = reactTick(rx, t, { editing: editor || shader, analyser: settings.get().analyser }, gate)
   if (analyser) settings.patch({ analyser })
 }
-const keys: Step[] = [reactFrame, (t, gate) => camOverlayFrame(t, gate, hideOverlay()),
+const keys: Step[] = [reactFrame, (t, gate) => camOverlayFrame(t, gate, hideOverlay(), () => admitOnset(flashOnsets, t)),
   (t, gate) => takeStep(t, gate, f.sync, () => admitTake(flashOnsets, t))] // this frame's grid: frame() sets f.sync before lightFrame
 let camNow = 0
 const camPoints = () => camTick(camNow, lightGate, checkPicture)
