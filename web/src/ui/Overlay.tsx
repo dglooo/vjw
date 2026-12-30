@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type PointerEvent } from 'react'
-import { DEBUG, director, hasParkedWorld, maskTransition, meter, recoverWorld, resumeAi, rotationCount, safeStart, startSafeScene, setEditor, setMaskTransition, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
+import { DEBUG, director, hasParkedWorld, lookStatus, maskTransition, meter, recoverWorld, resumeAi, rotationCount, safeStart, startSafeScene, setEditor, setMaskTransition, setPanel, setShader, settings, switchProfile, toggleStage } from '../app'
 import { allowDevices, player, selectDevice, start, togglePlay } from '../audio/input'
 import { FLOOR } from '../audio/meter'
 import { allOff, setAngle, setSource } from '../camera/angles'
@@ -7,7 +7,7 @@ import { allowCameras, setCamPoints, setVideo } from '../camera/camera'
 import { LOOKS, setCamLook, setCamOverlay } from '../camera/overlay'
 import { renderer } from '../gl/caps'
 import { panel } from '../gl/live'
-import { strobe } from '../gl/post'
+import { liveFx, strobe } from '../gl/post'
 import { library } from '../library'
 import { badge } from '../quality'
 import { motion } from '../scenes/liveMotion'
@@ -23,7 +23,7 @@ import { CameraFrame } from './CameraFrame'
 import { Bpm, Cue } from './Bpm'
 import { AllowClips, ClipsFolder } from './Clips'
 import { Studio } from './Studio'
-import { Midi } from './Midi'
+import { LookControls, Midi } from './Midi'
 import { Icon, Pop } from './Pop'
 import { Presets } from './Presets'
 import { RotationControls, RotationFailure } from './Rotation'
@@ -194,6 +194,7 @@ export function Overlay() {
   const { order } = useSyncExternalStore(library.onChange, library.rotation)
   const [shown, setShown] = useState(true)
   const [studio, setStudio] = useState(false)
+  const feedback = lookStatus()
   const studioButton = useRef<HTMLButtonElement>(null)
   const closeStudio = useCallback(() => {
     setShown(true)
@@ -278,6 +279,7 @@ export function Overlay() {
       {studio && <Studio close={closeStudio} />}
       <div hidden={studio} inert={studio}>
       {notice || hint}
+      {feedback && <div className="notice" role="status" style={{ top: 'auto', bottom: strobe.active ? 120 : 64 }}>{feedback}</div>}
       {strobe.active && (
         <div className="notice" style={{ top: 'auto', bottom: 64, opacity: 1, pointerEvents: 'auto' }}>
           <span role="status">Стробоскоп включён</span>
@@ -451,6 +453,11 @@ export function Overlay() {
             <span className="label">Кадр камеры</span>
           </button>
           <MaskControls />
+          {!studio && <Pop id="pop-look" aria-label="Эффекты и снимок" className={liveFx.glitch || liveFx.invert ? 'tool on' : 'tool'}
+            title="Глитч, инверсия и снимок" label="FX">
+            <LookControls />
+            <p className="hint">Один снимок на этом устройстве. Сохраняет эффекты, маску и вид камеры без фото и видео.</p>
+          </Pop>}
           <Tool icon="chart" label="Анализ" k="Y" aria-pressed={s.analysisView} title="История анализа за последние 30 с · Y" onClick={() => store.patch({ analysisView: !s.analysisView })} />
           <Tool icon="layers" label="Редактор" k="L" title="Редактор сцены · L" onClick={() => setEditor(true)} />
           <Tool icon="code" label="Шейдер" k="G" title="Редактор шейдера · G" onClick={() => setShader(true)} />

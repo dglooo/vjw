@@ -254,6 +254,9 @@
 .st-pads .st-flex > strong { margin-right: auto; color: var(--accent); font-size: 14px }
 .st-pads .st-flex button, .st-assignments button { flex: none }
 .st-pad-info { color: var(--quiet); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere }
+.st-pads .st-look { flex-wrap: wrap; margin-block: 4px; color: var(--ink) }
+.st-pads .st-look .st-flex { gap: 4px }
+.st-pads .st-look button { padding-inline: 7px }
 .st-pads .err { color: var(--accent) }
 .st-pads small { color: var(--quiet); font-size: 11px; font-weight: 450 }
 .st-pads .st-banks button { flex-direction: column; padding: 7px 3px; gap: 3px }
