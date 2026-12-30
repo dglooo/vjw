@@ -125,6 +125,7 @@ import { paradox } from '../scenes/paradox'
 import { exchange } from '../scenes/exchange'
 import { rustle } from '../scenes/rustle'
 import { twice } from '../scenes/twice'
+import { doubleline } from '../scenes/doubleline'
 import { underskin } from '../scenes/underskin'
 import { ash } from '../scenes/ash'
 import { rind } from '../scenes/rind'
@@ -253,6 +254,7 @@ catalog.set(section.id, section)
 catalog.set(inversion.id, inversion)
 catalog.set(rustle.id, rustle)
 catalog.set(twice.id, twice)
+catalog.set(doubleline.id, doubleline)
 catalog.set(underskin.id, underskin)
 catalog.set(ash.id, ash)
 catalog.set(rind.id, rind)
