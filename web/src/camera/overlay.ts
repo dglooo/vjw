@@ -17,8 +17,9 @@ import * as users from './users' // users.use(): a bare use() reads as React's h
 import { defaults, parseFrame, project, sameFrame, shapes, transform, validate, type FrameSettings } from './frameSettings'
 import { camBackgrounds, stageBox, stageFrames, STAGE_WINDOW } from './stageWindow'
 import { readStill } from './still'
-import { CAMERA_TONES } from './tones'
+import { bodyEffect, CAMERA_TONES, camTreatments, treatments, type Treatment } from './tones'
 import { coverFit } from './xf'
+export { camTreatments }
 export { camBackgrounds, stageFrames } from './stageWindow'
 
 /** One look: the whole plate as data (design _b). `frame` and `line` take native/frame's names, units and shape
@@ -76,13 +77,6 @@ export const LOOKS: Record<string, OverlayLook> = {
 export const RAMP = 0.2, GAP = 0.5
 
 const shapeNames = Object.keys(shapes) as FrameSettings['shape'][]
-export const camTreatments = {
-  normal: 'Оригинал', mono: 'Чёрно-белый', solar: 'Солнечная плазма', fire: 'Огонь', chrome: 'Хром',
-  thermal: 'Тепловизор', negative: 'Негатив', neon: 'Неоновый контур', halftone: 'Растр', duotone: 'Дуотон',
-} as const
-type Treatment = keyof typeof camTreatments
-const treatments = Object.keys(camTreatments) as Treatment[]
-const bodyEffect = (id: Treatment) => id === 'solar' || id === 'fire'
 type StageWindow = { frame: number; background: number; rim: boolean }
 type Live = { position?: number; shape?: FrameSettings['shape']; treatment: Treatment; window?: StageWindow }
 const original: Live = { treatment: 'normal' }
@@ -218,41 +212,6 @@ out vec4 outColor;
 const float uHot = 0.0;   // FRAME_LINE's ⚡ light: the overlay has no audio input, so no flash source (design _d)
 const float uLimit = 1.0; // CAMERA_DIM_EDGE's limiter, full: a filmed strobe dims as in a camera scene (design _d)
 ${FRAME_REACH}
-// VeeJay Wizard, after the paired magnetic poles in escape.frag and atletikaDj.frag.
-// Procedural grain keeps the camera plate independent of the scenes' texture banks.
-float cloud(vec2 p) {
-  vec4 a = floor(p).xyxy + vec4(0.,0.,1.,1.);
-  vec4 n = fract(a.xzxz * .1031 + a.yyww * .13787);
-  n *= n * (n + 33.33);
-  n = fract(n * n * 2.);
-  vec2 f = fract(p);
-  f = f*f*(3.-2.*f);
-  return mix(mix(n.x,n.y,f.x), mix(n.z,n.w,f.x), f.y) - .5;
-}
-vec3 solar(vec2 c, float luma) {
-  vec2 size = vec2(textureSize(uCam, 0));
-  vec2 p = (c-.5)*size/size.y;
-  float t = uTone.y*.52;
-  vec2 wind = vec2(-.37,.64)*t;
-  vec2 q = p + .075*vec2(cloud(8.*p+wind), cloud(8.*p.yx-wind));
-  q += .028*vec2(cloud(23.*q-wind),cloud(23.*q.yx+wind));
-  float grain = cloud(94.*q+wind);
-  q += .005*grain;
-  vec2 a = q-vec2(.13,-.21), b = q-vec2(-.17,-.05);
-  vec2 d = q-vec2(.21,.24), e = q-vec2(-.13,.33);
-  float flux = atan(a.x*b.y-a.y*b.x,dot(a,b)+1e-9) + atan(d.x*e.y-d.y*e.x,dot(d,e)+1e-9);
-  float path = 13.*q.y + 5.*q.x - t;
-  float fan = .5+.5*cos(5.*flux+path);
-  float threads = .5+.5*cos(29.*flux+3.*sin(path)+2.*t);
-  float veins = 1.-smoothstep(.015,.095,abs(cloud(39.*q-wind)+.25*grain));
-  float heat = .12 + .58*luma + .18*grain + .21*fan + .36*veins;
-  heat += (.15+.46*fan)*pow(threads,5.);
-  vec3 fire = vec3(1.68*heat,.79*heat*heat,.17*pow(heat,4.));
-  vec2 r = .008*size.y/size;
-  float inner = min(min(textureLod(uMask,c+vec2(r.x,0.),0.).r,textureLod(uMask,c-vec2(r.x,0.),0.).r),
-                    min(textureLod(uMask,c+vec2(0.,r.y),0.).r,textureLod(uMask,c-vec2(0.,r.y),0.).r));
-  return mix(min(vec3(1.),fire), vec3(1.,.87,.24), 1.-smoothstep(.32,.85,inner));
-}
 ${CAMERA_TONES}
 ${STAGE_WINDOW}
 void main() {
@@ -266,7 +225,7 @@ ${CAMERA_DIM_EDGE}
   vec3 person = texture(uCam, c).rgb;
   float f = frameIn(gl_FragCoord.xy, uRes);
   if (uTone.x > .5 && pic > 0. && (uOut > .5 || f > 0.)) {
-    person = cameraTone(c, person);
+    person = cameraTone(c, person, true);
   }
   person *= dim;
   if (uWindow.x >= 0.) {
