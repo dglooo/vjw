@@ -2599,6 +2599,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/rustle', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:twice', name: 'ДВА ВРЕМЕНИ', star: false,
+    layers: [{ gen: { ref: 'native/twice', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:techno-cube', name: 'Технокуб', star: false,
     layers: [{ gen: { ref: 'native/techno-cube', bind: irisCoreBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
