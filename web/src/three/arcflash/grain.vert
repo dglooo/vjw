@@ -56,7 +56,7 @@ void main() {
     float turn = 3.14159*uTurn*(q.x < .5 ? 1. : -1.)+(q.z-.5)*mix(1.5,.35,uGrip)+uLoose*9.*(q.y-.5);
     T = normalize(T*cos(turn)+over*sin(turn));
     vec3 v = seen(p), eye = normalize(uEyeAt-p);
-    float long_ = (.0012+.0078*pow(q.y,6.))*(r.x < .24 ? 1.5 : 1.), px = uRes.y*.5/(uTan.y*max(v.z,.02));
+    float long_ = (.0012+.0078*pow(q.y,12.))*(r.x < .24 ? 1.5 : 1.), px = uRes.y*.5/(uTan.y*max(v.z,.02));
     vec3 tip = seen(p+T*long_);
     vec2 way = onto(tip)*uTan-onto(v)*uTan;
     // A sprite holds no more than this: 128 pixels to its edge.

@@ -111,7 +111,7 @@ export function score(tile = false) {
       thick: t.on ? .62 + .5 * Math.exp(-age / .35) + .14 * jolt : .2, writhe: t.on ? .026 + .05 * smooth(age / 1.2) + .03 * jolt : .012, surge, gone: leaving ? smooth(1.7 * (1 - p.uOpen)) : 0,
       key: t.on ? .32 + .12 * smooth(age) : mix(1, .5, t.hush), corona: t.on ? .3 : .12 + .3 * Math.max(0, grip) + 1.1 * rope, rope, path: t.tense ? 100 + 50 * take + tries : seed, thread: t.tense ? .55 * smooth(strain / 2) * (1 - smooth((way - 1.75) / .25)) : 0,
       grain: {
-        uGrip: t.tense ? 1 + .15 * rope : t.on ? mix(.25, 1, loading) + .5 * grip : .45 + 1.1 * grip, uGain: 1.75 - .35 * pole, uTurn: turn, uFlow: t.sim * .035, uTick: tick, uHat: spark, uTremble: t.tense ? .35 + rope : .25 * p.uFlutter,
+        uGrip: t.tense ? 1 + .15 * rope : t.on ? mix(.7, 1, loading) + .5 * grip : .45 + 1.1 * grip, uGain: 1.75 - .35 * pole, uTurn: turn, uFlow: t.sim * .035, uTick: tick, uHat: spark, uTremble: t.tense ? .35 + rope : .25 * p.uFlutter,
         uLoose: gone < 1 ? smooth(gone) : 1 - smooth((gone - 1) / 4.5),
       },
       shock: [spill, t.on || leaving ? Math.exp(-.55 * spill) : 0, t.on ? PEAK[form] : 0],
