@@ -1,0 +1,77 @@
+// What stands in the mist, and the water: it holds the wood upside down, breaks the light into streaks, and the shadows lie on it.
+precision highp float;
+uniform highp sampler2D uWorld, uFog;
+uniform sampler2D uNoise;
+uniform vec2 uRes;
+uniform vec4 uRings[RINGS]; // where, how old (s), how strong
+uniform vec3 uDrip; // the last hat: its number, how old, how loud
+uniform float uFlow;
+out vec4 frag;
+vec4 noiseAt(vec2 p) { return texture(uNoise,p/256.*8.); }
+vec3 mist(vec2 uv, float z) { // in front of something as deep as z
+    ivec2 last = textureSize(uFog,0)-1;
+    vec2 p = uv*vec2(last+1)-.5, i = floor(p), f = p-i;
+    vec4 a = vec4(0.);
+    for (int k=0; k<4; k++) {
+        ivec2 o = ivec2(k&1,k>>1);
+        vec2 w = mix(1.-f,f,vec2(o));
+        vec4 s = texelFetch(uFog,clamp(ivec2(i)+o,ivec2(0),last),0);
+        float r = (s.w-z)/(z+.02);
+        a += vec4(s.xyz,1.)*(w.x*w.y+.002)/(.004+r*r);
+    }
+    return a.xyz/a.w;
+}
+void main() {
+    vec2 uv = gl_FragCoord.xy/uRes;
+    vec4 c = textureLod(uWorld,uv,0.);
+    vec3 look = uLook*vec3((uv*2.-1.)*uTan,1.), m = mist(uv,c.w);
+    float light = m.x+m.z*c.x;
+    vec2 lens = c.zw;
+    if (look.y < 0. && c.y < .99) {
+        float z = uEyeAt.y/max(-look.y,1e-4), d = z*length(look);
+        vec3 p = uEyeAt+look*z, v = -normalize(look);
+        float calm = 1./(1.+.035*d);
+        vec4 slow = noiseAt(p.xz*vec2(.5,.8)+vec2(.05,.11)*uFlow), chop = noiseAt(p.xz*vec2(1.7,3.1)-vec2(.13,.07)*uFlow+1.4*slow.rg), fine = noiseAt(p.xz*vec2(6.,9.)+chop.gb*2.+.2*uFlow);
+        vec2 slope = .034*(slow.ga-.5)+.05*(chop.rg-.5)*sqrt(calm)+.035*(fine.rb-.5)*calm;
+        float crest = 0.;
+        // A weight lands on the water as a ring.
+        for (int i=0; i<RINGS; i++) {
+            vec4 g = uRings[i];
+            if (g.w <= 0.) continue;
+            vec2 q = p.xz-g.xy;
+            float r = length(q), x = (r-5.2*g.z-.2)/(.16+.5*g.z), wave = exp(-x*x)*exp(-1.5*g.z)*g.w;
+            slope += .12*wave*sin(5.*x)*q/max(r,.1);
+            crest += wave*max(0.,cos(3.*x));
+        }
+        // Rain, and the drops that a hat shakes off the needles.
+        for (int i=0; i<2; i++) {
+            float size = i == 0 ? 1.9 : .8, old = 0.;
+            vec2 at = p.xz*size+float(i)*7.3, cell = floor(at);
+            vec4 drop = noiseAt(cell*1.7+.5+(i == 1 ? uDrip.x*3.1 : 0.));
+            old = i == 0 ? fract(uFlow*.45+drop.z*3.) : uDrip.y*1.6+.15*drop.z;
+            vec2 q = at-cell-.3-.4*drop.xy;
+            float ring = length(q)-.42*old, drip = exp(-ring*ring*(i == 0 ? 700. : 1100.))*max(0.,1.-old)*(i == 0 ? step(.5,drop.w)*.6 : uDrip.z*step(.35,drop.w));
+            drip *= smoothstep(26.,6.,d);
+            slope += .1*drip*q/max(length(q),.02);
+            crest += .6*drip;
+        }
+        vec3 n = normalize(vec3(slope.x,1.,slope.y)), r = reflect(-v,n);
+        // Seen flat, a ripple moves what it mirrors far up and down: long broken streaks.
+        vec2 bend = slope*vec2(.5,-2.6)*(.3+.7*min(1.,6./d));
+        float held = 0.;
+        for (int i=0; i<5; i++) {
+            vec2 q = clamp(uv+bend*(.55+.3*float(i))+vec2(0.,(float(i)-2.)*.004),vec2(.001),vec2(.999));
+            vec4 s = textureLod(uWorld,q,0.);
+            vec3 a = textureLod(uFog,q,0.).xyz;
+            float ok = step(s.y,.3)*step(q.y,uv.y+.5);
+            held += ok > 0. ? a.y+a.z*s.x : m.y;
+        }
+        held /= 5.;
+        float facing = clamp(dot(n,v),0.,1.), fresnel = .1+.9*pow(1.-facing,3.2), open = lit(vec3(p.x,.05,p.z)), to = glow(normalize(r));
+        float glint = pow(smoothstep(.46,.78,.6*chop.g+.4*fine.g+.9*slope.y),2.);
+        float water = held*fresnel*(.75+.9*glint)+uRed*to*open*fresnel*(.1+.6*glint+1.1*crest);
+        light = m.x+mix(water*exp(-uAir.x*(1.+uAir.y)*d),m.z*c.x,c.y);
+        lens = mix(kept(0.,0.,p).zw,c.zw,c.y);
+    }
+    frag = vec4(light,0.,lens);
+}
