@@ -30,7 +30,7 @@ export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
   q.base.groups.forEach((g, i) => {
     const o = q.own[i], sway = g.pair ? Math.cos(Math.PI * q.own[lead].s) : 0 // from one weight to the next
     let dark = g.dark, wide = 0, high = 0
-    if (q.tense) dark *= 1 - smooth((q.wait - 1.5 - 2.2 * i) / 2.6) // one after another
+    if (q.tense) dark *= 1 - smooth((q.wait - 1.5 - 4.2 * i) / 4) // one after another
     if (q.setup === 'home') dark *= i ? smooth(q.gone / 1.4) : 1 - smooth((q.gone - .4) / 3)
     if (q.setup === 'rise' && i) dark *= 1 - smooth((q.shot - .8) / .7)
     g.who.forEach((who, k) => {
@@ -46,7 +46,7 @@ export function play(q: Moment): { bodies: Body[]; lights: Light[] } {
         if (i) x = lerp(.25 * x, x, smooth(q.gone / 5))
         else s = 2 * smooth(q.gone / 4.4)
       }
-      if (q.tense) x += Math.sign(g.at[0] || 1) * 1.5 * smooth((q.wait - 1 - 2.2 * i) / 3) // behind the trunk beside it
+      if (q.tense) x += Math.sign(g.at[0] || 1) * 1.5 * smooth((q.wait - 1 - 4.2 * i) / 4.4) // behind the trunk beside it
       if (q.setup === 'rise') {
         if (i) x = lerp(who.at[0], 0, smooth(q.shot / 1.25 + .12))
         else { // from his knees to his full height, and round to the hall

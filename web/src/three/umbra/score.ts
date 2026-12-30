@@ -10,7 +10,7 @@ import { shoot, type Setup } from './shots'
 const REST: readonly Setup[] = ['hero', 'alone', 'pond', 'hero', 'bough']
 const HOLD: readonly Setup[] = ['gate', 'brow', 'water', 'palm', 'meet']
 const GLIDE = .86 // beats: how long the lens glides on after a snare
-const HOME = 8 // beats after the release until everything is as it was
+const HOME = 12 // beats after the release until everything is as it was
 export const RINGS = 6
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number; orbit: number }
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
@@ -100,7 +100,7 @@ export function score() {
       view: shoot(setup, Math.min(1, shot / 8) * v.orbit, orbit),
       push: [...base.groups[0].at, 15 * blow, power * Math.exp(-2.6 * blow)] as const,
       drip: [t.tick % 97, since, tense ? 0 : v.force] as const,
-      shut: tense ? smooth(wait / 9) : 0, swell: clamp(1.4 * (low - usual), -.1, .1), aside: own[0].way * pulled(own[0].held),
+      shut: tense ? smooth(wait / 15) : 0, swell: clamp(1.4 * (low - usual), -.1, .1), aside: own[0].way * pulled(own[0].held),
     }
   }
 }

@@ -91,7 +91,7 @@ test('the hold shows another meeting on every phrase; the release splits him, an
   cuts.slice(1).forEach((s, i) => expect(s).not.toBe(cuts[i]))
   expect(open.at(-1)!.active).toBe(true)
   frame({}, 'release')
-  const back = play(5), home = back.filter(t => t.setup === 'home')
+  const back = play(7), home = back.filter(t => t.setup === 'home')
   expect(back[0]).toMatchObject({ setup: 'home', active: false })
   expect(dark(home[0])[0]).toBeGreaterThan(.8)
   expect(dark(home.at(-1)!)[0]).toBeLessThan(.1)
@@ -105,7 +105,7 @@ test('a build right after a release still empties the wood', () => {
   frame({}, 'start')
   play(6)
   frame({}, 'release')
-  const end = play(13, { build: 1 }).at(-1)!
+  const end = play(15, { build: 1 }).at(-1)!
   expect(end.setup).toBe('last')
   expect(Math.max(...dark(end))).toBeLessThan(.01)
 })
