@@ -17,7 +17,7 @@ const OPEN = djType(1, 0, 0) // the poster in the hold: only what is seen of him
 export type Contour = readonly (readonly [y: number, left: number, right: number] | null)[]
 /** The poster now. The plane of the current is 2 high, y up, 0 in the middle of the stage. */
 export interface Poster { aspect: number; rows: readonly number[]; widths: readonly number[]; person: Contour | null }
-export interface Beat { dt: number; bpm: number; kick: number; snare: number; hats: number; bass: number; build: number; drop: number; reveal: number }
+export interface Beat { dt: number; pace: number; bpm: number; kick: number; snare: number; hats: number; bass: number; build: number; drop: number; reveal: number }
 /** A place that moves: with a letter (units of the print), with the person, or not at all. `at`: where it was when the current struck. */
 type Anchor = { at: P3; letter?: number; x?: number; y?: number; row?: number; left?: boolean }
 
@@ -53,7 +53,7 @@ export function teslaStorm(tile = false) {
   const piece = tile ? .08 : .022
   let dice = 11, seeds = 1
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647, pick = <T>(all: readonly T[]) => all[floor(rand() * all.length)]
-  let last = 0, on = false, high = false, kicking = false, snaring = false, hissing = false, tense = false, gone = 9, since = 0, big = 9, fuse = 9, strain = 0, tries = 0, turn = 0, sides = 0, next = 0, sparks = 0, charge = 0, dark = 9 // s since a strike lit the poster
+  let last = 0, on = false, high = false, kicking = false, snaring = false, hissing = false, tense = false, gone = 9, since = 0, big = 9, fuse = 9, strain = 0, tries = 0, turn = 0, sides = 0, next = 0, sparks = 0, charge = 0, dark = 9, quiet = 9 // s since a strike lit the poster, and since the last one was sent
   const all = Array.from({ length: BOLTS }, () => ({ ...OUT, laid: -1, way: [] as Anchor[], spine: [] as P3[] })) // `laid`: which stroke is drawn
   const arcs = Array.from({ length: ARCS }, () => ({ ends: [] as Anchor[], lines: null as P3[][] | null, age: 9, life: .01, force: 0, hue: 0, again: 0 }))
   let wrote: [tree: number, start: number, count: number][] = []
@@ -87,6 +87,7 @@ export function teslaStorm(tile = false) {
   const stand = (way: readonly Anchor[], p: Poster) => way.map(a => ({ ...a, at: where(a, p) }))
   /** `late`: s until its leader starts. `paid`: the light of it may fall on the picture. */
   function fire(i: number, p: Poster, force: number, paid: boolean, late = 0) {
+    quiet = 0
     Object.assign(all[i], strike(++seeds, force, force * (paid ? 1 : REFUSED)), { age: -late, laid: -1, way: stand(route(i, p, force > .9), p) }, tense ? { strokes: [], lit: 0, reach: min(.86, .5 + .03 * strain) } : {})
     trace(i, false)
   }
@@ -156,13 +157,14 @@ export function teslaStorm(tile = false) {
     const leaving = !on && b.reveal > 0
     gone = on || was ? 0 : gone + beats
     since += beats
-    big += beats
+    big += dt
     dark += dt
+    quiet += dt
     const ask = () => { const yes = fuse < .3 || dark > .5 && admit(); if (yes) dark = 0; return yes }
     fuse = drop ? 0 : fuse + dt // the letters start to move one frame after the drop
     tense = !on && b.reveal <= 0 && gone > 2 && b.build > (tense ? .06 : .25)
     strain = tense && charged ? strain + beats : 0
-    for (const x of all) x.age += dt
+    for (const x of all) x.age += dt * b.pace
     for (const x of arcs) x.age += dt
     for (let i = 0; i < HITS; i++) hit[4 * i + 2] += dt
 
@@ -172,19 +174,18 @@ export function teslaStorm(tile = false) {
       const paid = ask()
       since = big = 0
       for (let i = 0; i < BOLTS; i++) fire(i, p, FORCE[i], paid && CASCADE[i] < .2, CASCADE[i])
-    } else if (kick && on && since > .9) {
-      // Kick: one strike into him, now from the left, now from the right; a full one once a bar.
-      const full = big > 3.4
-      if (full) big = 0
-      fire(turn++ % 2, p, full ? .92 : .6, ask())
+    } else if (on && (kick && quiet > .3 || snare && quiet > .45)) {
+      // Every kick is a strike into him, a full one once a bar. A snare strikes when it has been dark for a moment, him or a letter.
+      const full = kick && big > 1.3
+      fire(kick ? turn++ % 2 : [2, 0, 5, 1, 4, 0, 3, 1][turn++ % 8], p, full ? .92 : .6, ask())
+      if (full) { big = 0; fire([4, 2, 5, 2][turn % 4], p, .5, false, .06) } // and a thin one into a letter
     } else if (kick && !on && !tense) {
       const [i, a] = away(p, () => { const i = [1, 5, 7, 2, 6, 0, 4, 3][turn++ % 8]; return [i, crown(i, turn % 2 ? .05 : .95)] as const }, q => where(q[1], p))
       ring(a, p, .34, turn % 2)
       throwOff(where(a, p), turn % 2 ? -.4 : .4, .8, .1, ground)
       jump(min(i, 6), 30 + 170 * rand(), p, .16, .3, turn % 2)
     }
-    // Snare: short arcs from letter to letter, and in the hold a thin strike over the tops. It asks for no light.
-    if (snare && on && !great && since > .9) fire(2 + turn % 4, p, .4, false)
+    // Snare: short arcs from letter to letter.
     if (snare) for (let n = 0; n < (on ? 2 : 1); n++) {
       const y = 40 + 160 * rand(), at = jump(away(p, () => floor(rand() * 7), i => sheet(p, ...bridge(i, i + 1, y)[0])), y, p, on ? .22 : .34, .55, n)
       if (!n) throwOff(at, .2, .6, .1, ground)

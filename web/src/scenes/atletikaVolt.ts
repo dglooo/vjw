@@ -1,4 +1,4 @@
-// АТЛЕТИКА ЗВУКА · DJ Разряд. The wordmark as a gate of steel, the person in front of the camera in its gap, and two bundles of current.
+// АТЛЕТИКА ЗВУКА · DJ Разряд. The wordmark as a gate of steel, the person in front of the camera in its gap, and lightning that strikes both.
 // The scene only reads a camera that is already on. Three.js loads on warm or on first use, alongside the other shared-context scenes.
 import { cam, clipStatus } from '../camera/camera'
 import * as users from '../camera/users'

@@ -172,7 +172,7 @@ export const atletikaDj: NativeDef = {
           }
         }
         const bolts = v.volt && v.tesla
-          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, bpm: f.sync.bpm, kick: +v.kick, snare: +v.snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
+          ? (strike ??= teslaStorm(!!size))({ dt: f.dt, pace: +v.speed, bpm: f.sync.bpm, kick: +v.kick, snare: +v.snare, hats: +v.hats, bass: +v.bass, build: +v.build, drop: +v.drop, reveal },
             { aspect: w / h, ...layout, person: xf && cam.bits ? contour(cam.bits, xf) : null }, () => !!f.flashBudget?.admit())
           : undefined
         const before = glState(gl, state)

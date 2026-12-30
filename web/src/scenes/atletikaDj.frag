@@ -22,7 +22,7 @@ vec4 soft(vec2 uv, float level) {
   return .25*(textureLod(uField,uv+d,level)+textureLod(uField,uv-d,level)+textureLod(uField,uv+vec2(d.x,-d.y),level)+textureLod(uField,uv+vec2(-d.x,d.y),level));
 }
 vec3 tint(vec4 f) { return vec3(.02,.13,1.42)*f.r + vec3(.02,.66,1.36)*f.g + vec3(1.55,1.75,2.1)*f.b + vec3(2.3,.06,.012)*f.a; }
-// The air is never white, and deeper blue than the strands.
+// The air is never white, and deeper blue than the current.
 vec3 halo(vec4 f) { return vec3(.02,.13,1.42)*(f.r+.75*f.b) + vec3(.012,.4,1.32)*(f.g+.35*f.b) + vec3(.13,.15,.18)*f.b + vec3(2.3,.06,.012)*f.a; }
 /** The light of a strike rises once and only falls, whatever its channel does (three/volt/strike.ts). */
 void lamps(vec2 at) {

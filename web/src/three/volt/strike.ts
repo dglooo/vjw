@@ -2,7 +2,7 @@
 // same channel at uneven times, and out. The channel flickers; the light it throws into the room rises once and only falls. Pure logic.
 const { exp, floor, max, min } = Math
 export const LEADER = .05 // s until the return stroke
-export const REFUSED = .12 // light of a strike that the flash budget refused: the channel burns, the room stays dark
+export const REFUSED = .2 // light of a strike that the flash budget refused: the channel burns, the room stays dark
 /** `strokes`: when they come, s; none: the leader does not arrive, it gets as far as `reach` and goes out. `lit`: how much light it throws. */
 export interface Strike { age: number; seed: number; force: number; strokes: readonly number[]; lit: number; reach: number }
 export const OUT: Strike = { age: 9, seed: 1, force: 0, strokes: [], lit: 0, reach: 0 }

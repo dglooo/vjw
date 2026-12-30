@@ -3,7 +3,7 @@ import { SLOTS, STRIDE } from '../three/volt/tree'
 import { djType } from './atletikaMotion'
 import { body, BOLTS, contour, face, LAMPS, sheet, teslaStorm, TREES, type Beat, type Poster } from './teslaStorm'
 
-const DT = 1 / 60, quiet: Beat = { dt: DT, bpm: 174, kick: 0, snare: 0, hats: 0, bass: 0, build: 0, drop: 0, reveal: 0 }
+const DT = 1 / 60, quiet: Beat = { dt: DT, pace: 1, bpm: 174, kick: 0, snare: 0, hats: 0, bass: 0, build: 0, drop: 0, reveal: 0 }
 // A person 1.1 wide at the shoulders and .3 at the head, in the middle of the stage.
 const person = Array.from({ length: 64 }, (_, i) => { const y = 1 - i / 32, half = y > .45 ? .15 : .55; return y > .95 ? null : [y, -half, half] as const })
 const poster = (reveal: number, who: Poster['person'] = person): Poster => ({ aspect: 16 / 9, ...djType(reveal, 0, 0), person: who })
@@ -81,7 +81,7 @@ describe('the current of DJ Тесла 2', () => {
     expect(up).toHaveLength(1)
     expect(Math.max(...lit)).toBeGreaterThan(.55)
     const no = play(130, kicks(60, 70), { from: 10, admit: () => false }).slice(66)
-    expect(Math.max(...no.map(f => f.light))).toBeLessThan(.13)
+    expect(Math.max(...no.map(f => f.light))).toBeLessThan(.21)
     expect(Math.max(...no.map(f => f.bolts[0]))).toBeGreaterThan(.5)
     for (const f of no) expect(f.lamps.length).toBe(8 * LAMPS)
   })

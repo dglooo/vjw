@@ -216,7 +216,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
     warm() { guard('upload', () => { look(NOBODY, null); draw(16, 16) }) },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, who: Person, eyes: Sight | null, time: number, dt: number) {
       const fresh = !ready || t.reset, aspect = w / h, upright = aspect < .9, tint = blue ? TESLA : PAIRS[t.pair]
-      // On a tall stage the view along the letters would put the bundle over the face: there it is the whole gate from the other side.
+      // On a tall stage the view along the letters would put the strike over the face: there it is the whole gate from the other side.
       const other = upright && t.setup === 'along', shot = SHOTS[other ? 'whole' : t.setup], s = framed(t.side < 0 !== other ? mirrored(shot) : shot, upright ? .45 * t.gate : 0, upright ? 1.22 : 1)
       ready = true
       // The person: as large as fits between the crown line and the lower word. Slowly, like a tripod head.
@@ -274,7 +274,7 @@ export function voltStage(gl: WebGL2RenderingContext, tile: boolean, blue = fals
       for (const i of [0, 1] as const) {
         const e = ends[i], end = e.at(-1)!, old = ways[i], b = t.burns[i]
         if (t.struck[i] || t.again[i]) {
-          const same = !t.struck[i] && old?.shot === view && far(end.at, old.to) < .3, way = same ? tree.again(i, b.seed, b.force) : tree.strike(i, b.seed, e.map(q => q.at), piece, tile ? .3 : b.force)
+          const same = !t.struck[i] && old?.shot === view && far(end.at, old.to) < .3, force = tile ? .3 : b.force, way = same ? tree.again(i, b.seed, force) : tree.strike(i, b.seed, e.map(q => q.at), piece, force)
           upload(way.wrote)
           ways[i] = { ...(same ? old : { shot: view, from: e[0].at, to: end.at, pull: [[0, 0, 0], [0, 0, 0]] }), spine: way.spine }
         }

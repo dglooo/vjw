@@ -20,7 +20,7 @@ export function score(tile = false) {
   let seed = 4, dice = 7 // both picked by eye
   const rand = () => (dice = dice * 16807 % 2147483647) / 2147483647
   let last = NaN, setup: Setup = 'word', take = 0, side = 1, strain = 0, tries = 0, on = false, gate = 0, slide = 0
-  let kick = 0, hat = 0, still = false, hit = 9, weight = NaN, beatOf = 0, gone = 9, big = 9, age = 9, jolt = 0, matter = 0, stiff = 0, pull = 0, load = 0, next = 0, beats = 0, dark = 9 // s since a strike lit the room
+  let kick = 0, snare = 0, hat = 0, still = false, hit = 9, weight = NaN, beatOf = 0, gone = 9, big = 9, age = 9, jolt = 0, matter = 0, stiff = 0, pull = 0, load = 0, next = 0, beats = 0, dark = 9, quiet = 9 // s since a strike lit the room, and since the last one was sent
   const letters = new Float32Array(4 * 13), speed = new Float32Array(2 * 13)
   const blows = [{ ...OUT }, { ...OUT }], laid = [-1, -1] // which stroke of each is drawn
   const arcs: Arc[] = Array.from({ length: ARCS }, (_, i) => ({ slot: i + 2, age: 9, life: 0, kind: 'creep', force: 0, of: 0, letter: 0, other: 0, seed: 0, turn: 0, again: 9 }))
@@ -40,11 +40,12 @@ export function score(tile = false) {
       blows[i] = { ...strike(++seed, force, SHOTS[setup].peak * (paid ? force : REFUSED)), age: -late - dt }
       laid[i] = -1
       struck[i] = true
+      quiet = 0
     }
     if (t.reset) {
       gate = p.uOpen > .5 ? 1 : 0
       slide = jolt = stiff = pull = load = 0
-      gone = age = big = dark = 9
+      gone = age = big = dark = quiet = 9
       letters.fill(0)
       speed.fill(0)
       for (const a of arcs) a.age = 9
@@ -76,28 +77,32 @@ export function score(tile = false) {
     strain = tense ? strain + step : 0
     age += dt
     dark += dt
-    big += step
+    quiet += dt
+    big += dt
     gone += step
 
-    // Kick. Closed: the letters take it, and one contact sparks. Open: a strike, now from one side, now from the other; a full one once a bar.
-    const heard = v.kick >= .45 && kick < .45, heavy = t.weight !== weight
+    // Kick. At rest the letters take it, and one contact sparks.
+    const heard = v.kick >= .45 && kick < .45, heavy = t.weight !== weight, clap = v.snare >= .5 && snare < .5
     kick = v.kick
+    snare = v.snare
     weight = t.weight
     hit += step
     if ((heard || heavy && hit > 1.7) && !t.reset) {
       hit = 0
       beats++
       pull += 9 * v.force
-      if (t.on && age > .22) {
-        const full = big > 3.4
-        if (full) big = 0
-        strikes((beatOf ^= 1) as 0 | 1, (full ? .9 : .55) * Math.min(1.1, v.force), ask())
-      } else if (!t.on && !tense) {
+      if (!t.on && !tense) {
         const i = [1, 5, 9, 2, 6, 11, 3, 0][beats % 8]
         for (let k = 0; k < 13; k++) knock(k, .25 * v.force * (k % 2 ? 1 : -1))
         knock(i, 1.5 * v.force)
         spawn('ring', i, -1, i > 3 && i < 8 ? 1 : 0, .3, .5 * v.force)
       } else if (tense) for (let k = 0; k < 13; k++) knock(k, .2 * v.force * (k % 2 ? 1 : -1))
+    }
+    // In the hold every kick is a strike, now from one side, now from the other, and a snare too when it has been dark for a moment. A full one once a bar.
+    if (t.on && !t.reset && quiet > (heard ? .3 : .45) && (heard || heavy || clap)) {
+      const full = big > 1.3
+      if (full) big = 0
+      strikes((beatOf ^= 1) as 0 | 1, (full ? .9 : .55) * Math.min(1.1, v.force), ask())
     }
     // Snare: an arc jumps from letter to letter, and then nothing moves but the lens.
     if (t.still && !still && !tense) {
