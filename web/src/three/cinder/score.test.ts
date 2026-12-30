@@ -1,3 +1,4 @@
+import lens from '../ash/lens.frag?raw'
 import { expect, test } from 'vitest'
 import type { ManualDrop } from '../../frame'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
@@ -90,3 +91,5 @@ test('D holds and releases by hand, everything comes home once, and only then a 
   expect(after.at(-1)).toMatchObject({ whole: expect.closeTo(1, 1), tense: true })
   for (const t of [...held, ...after]) expect(SHOTS[t.setup]).toBeDefined()
 })
+
+test('the lens of ПЕПЕЛ still has the line that stage.ts replaces', () => expect(lens).toContain('c.z*.5'))
