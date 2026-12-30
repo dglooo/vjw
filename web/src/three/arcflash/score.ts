@@ -18,7 +18,8 @@ export const burn = (age: number, paid: boolean, form: Form) => paid ? GLOW + (P
 
 export function score(tile = false) {
   const broken = clock(tile)
-  let used = false, last = NaN, setup: Setup = 'gap', form: Form = 'strike', take = 0, seed = 10, strain = 0, front = 0
+  let seed = 9 // the first strike takes the tenth bolt, picked by eye
+  let last = NaN, setup: Setup = 'gap', form: Form = 'strike', take = 0, strain = 0, front = 0
   let gap = 1.95, drift = 0, grip = 0, pull = 0, polarity = 1, pole = 1, turn = 0, turned = 0, still = false
   let surge = -1, age = 9, spill = 9, paid = true, gone = 9, on = false, kick = 0, hit = 9, weight = NaN, jolt = 0, tick = 0, hat = 0, roam = 0, spark = 0, load = 0
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop, budget?: FrameInput['flashBudget']) => {
@@ -32,25 +33,19 @@ export function score(tile = false) {
       polarity = pole = 1
       grip = pull = jolt = load = 0
     }
-    // The thread of the build is the path of the coming bolt: one seed from its first step to the end of the strike.
-    if (t.on && t.cut && !t.burst || (t.tense || t.burst) && used) {
-      seed++
-      used = false
-    }
-    used ||= t.on
     if (t.cut || t.reset) {
       take++
-      if (t.on) form = HOLD[t.phrase % HOLD.length]
-      else if (t.tense) form = 'strike'
-      setup = t.on ? form : t.tense ? 'thread' : REST[t.phrase % REST.length]
       polarity = 1
       if (t.on) {
+        form = HOLD[t.phrase % HOLD.length]
+        seed++
         // The drop input has paid for the first strike. Every other one asks the shared budget.
         paid = t.burst || !!budget?.admit()
         age = spill = 0
         drift += 1.9
         jolt = 1
-      }
+      } else if (t.tense) form = 'strike'
+      setup = t.on ? form : t.tense ? 'thread' : REST[t.phrase % REST.length]
     }
     // The last bolt tears: one more rain of molten metal, then the iron falls and finds its order again.
     if (on && !t.on) gone = spill = 0
@@ -107,8 +102,7 @@ export function score(tile = false) {
     const light = t.on ? burn(age, paid, form) * (1 - .72 * loading) + .04 * jolt * (1 - loading) : leaving ? .3 * p.uOpen ** 1.5 : t.tense ? .035 * smooth(strain) : 0
     const rope = t.tense ? smooth(strain / 5) : 0
     return {
-      cut: t.cut, burst: t.burst, on: t.on, tense: t.tense, still: t.still, sim: t.sim, advance: t.advance, hush: t.hush, birth: t.birth,
-      setup, form, seed, take, side: t.side, orbit: t.orbit, u: t.u, time, gap, home: HOME, roam, pressure: p.uPressure, pole, light, front, age, spill, paid,
+      cut: t.cut, burst: t.burst, on: t.on, tense: t.tense, sim: t.sim, setup, form, seed, side: t.side, orbit: t.orbit, u: t.u, time, gap, home: HOME, roam, pressure: p.uPressure, pole, light, front, age, spill, paid,
       near: form === 'lens' || form === 'channel', // the lens stands in it
       struck: t.on || leaving || gone < 5, boil: t.on ? 1 : 0, jolt,
       thick: t.on ? .62 + .5 * Math.exp(-age / .35) + .14 * jolt : .2, writhe: t.on ? .026 + .05 * smooth(age / 1.2) + .03 * jolt : .012, surge, gone: leaving ? smooth(1.7 * (1 - p.uOpen)) : 0,
