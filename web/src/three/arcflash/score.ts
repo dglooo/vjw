@@ -27,13 +27,16 @@ export function score(tile = false) {
     last = time
     age += dt
     spill += t.advance * .8
-    strain = t.tense ? strain + step : 0
     if (t.reset) {
       age = spill = gone = 9
       polarity = pole = 1
       grip = pull = jolt = load = 0
     }
-    if (t.cut || t.reset) {
+    // The last bolt tears: one more rain of molten metal, then the iron falls and finds its order again. No thread before that.
+    if (on && !t.on) gone = spill = 0
+    on = t.on
+    const tense = t.tense && gone >= 5 && !p.uOpen
+    if (t.cut || t.reset || tense !== strain > 0) {
       take++
       polarity = 1
       if (t.on) {
@@ -44,13 +47,11 @@ export function score(tile = false) {
         age = spill = 0
         drift += 1.9
         jolt = 1
-      } else if (t.tense) form = 'strike'
-      setup = t.on ? form : t.tense ? 'thread' : REST[t.phrase % REST.length]
+      } else if (tense) form = 'strike'
+      setup = t.on ? form : tense ? 'thread' : REST[t.phrase % REST.length]
     }
-    // The last bolt tears: one more rain of molten metal, then the iron falls and finds its order again.
-    if (on && !t.on) gone = spill = 0
-    on = t.on
 
+    strain = tense ? strain + step : 0
     // Kick: both spheres take charge, the cloud is pulled tight and springs back. Without a drum it still breathes on 1 and 3.
     const struck = v.kick >= .45 && kick < .45, heavy = t.weight !== weight
     kick = v.kick
@@ -66,12 +67,12 @@ export function score(tile = false) {
       }
     }
     // Snare: the poles are swapped, every grain turns over, then nothing moves but the lens.
-    if (t.still && !still && !t.tense) {
+    if (t.still && !still && !tense) {
       turned++
       if (!t.on) polarity = -polarity
     }
     still = t.still
-    if (t.tense) polarity = 1
+    if (tense) polarity = 1
     const ease = 1 - Math.exp(-dt * 24)
     pole += (polarity - pole) * ease
     turn += (turned - turn) * ease
@@ -82,8 +83,8 @@ export function score(tile = false) {
     // A build that is only felt closes the gap and tightens the field already, long before the thread comes.
     load += (t.on ? 0 : smooth(v.build / .4) - load) * (1 - Math.exp(-dt * 1.5))
     const calm = 1.95 - .85 * load
-    const want = t.tense ? Math.min(calm, 1.95 - .95 * smooth(strain / 4) - .4 * (1 - Math.exp(-strain / 14))) : t.on ? HOME : calm + .22 * (1 - load) * Math.sin(roam * .8)
-    for (let left = t.still && !t.tense ? 0 : dt; left > 0; left -= .01) {
+    const want = tense ? Math.min(calm, 1.95 - .95 * smooth(strain / 4) - .4 * (1 - Math.exp(-strain / 14))) : t.on ? HOME : calm + .22 * (1 - load) * Math.sin(roam * .8)
+    for (let left = t.still && !tense ? 0 : dt; left > 0; left -= .01) {
       const d = Math.min(left, .01)
       drift += ((want - gap) * 26 - drift * 7) * d
       gap += drift * d
@@ -97,18 +98,18 @@ export function score(tile = false) {
     jolt *= Math.exp(-t.advance * 5)
     // Every two beats the thread feels its way again: in steps, by another path, a little further. It never touches.
     const tries = Math.floor(strain / 2), way = strain - 2 * tries, reach = Math.min(.86, .42 + .12 * tries)
-    front = t.on ? Math.min(1.02, .4 + age / .05) : t.tense ? reach * Math.min(1, (1 + Math.floor(way * 5)) / 6) : p.uOpen > 0 ? 1.02 : 0
+    front = t.on ? Math.min(1.02, .4 + age / .05) : tense ? reach * Math.min(1, (1 + Math.floor(way * 5)) / 6) : p.uOpen > 0 ? 1.02 : 0
     const loading = t.on ? smooth((t.u - .84) / .15) : 0, leaving = !t.on && p.uOpen > 0
-    const light = t.on ? burn(age, paid, form) * (1 - .72 * loading) + .04 * jolt * (1 - loading) : leaving ? .3 * p.uOpen ** 1.5 : t.tense ? .035 * smooth(strain) : 0
-    const rope = t.tense ? smooth(strain / 5) : 0
+    const light = t.on ? burn(age, paid, form) * (1 - .72 * loading) + .04 * jolt * (1 - loading) : leaving ? .3 * p.uOpen ** 1.5 : tense ? .035 * smooth(strain) : 0
+    const rope = tense ? smooth(strain / 5) : 0
     return {
-      cut: t.cut, burst: t.burst, on: t.on, tense: t.tense, sim: t.sim, setup, form, seed, side: t.side, orbit: t.orbit, u: t.u, time, gap, home: HOME, roam, pressure: p.uPressure, pole, light, front, age, spill, paid,
+      cut: t.cut, burst: t.burst, on: t.on, tense, sim: t.sim, setup, form, seed, side: t.side, orbit: t.orbit, u: t.u, time, gap, home: HOME, roam, pressure: p.uPressure, pole, light, front, age, spill, paid,
       near: form === 'lens' || form === 'channel', // the lens stands in it
       struck: t.on || leaving || gone < 5, boil: t.on ? 1 : 0, jolt,
       thick: t.on ? .62 + .5 * Math.exp(-age / .35) + .14 * jolt : .2, writhe: t.on ? .026 + .05 * smooth(age / 1.2) + .03 * jolt : .012, surge, gone: leaving ? smooth(1.7 * (1 - p.uOpen)) : 0,
-      key: t.on ? .32 + .12 * smooth(age) : mix(1, .5, t.hush), corona: t.on ? .3 : .12 + .3 * Math.max(0, grip) + 1.1 * rope, rope, path: t.tense ? 100 + 50 * take + tries : seed, thread: t.tense ? .55 * smooth(strain / 2) * (1 - smooth((way - 1.75) / .25)) : 0,
+      key: t.on ? .32 + .12 * smooth(age) : mix(1, .5, t.hush), corona: t.on ? .3 : .12 + .3 * Math.max(0, grip) + 1.1 * rope, rope, path: tense ? 100 + 50 * take + tries : seed, thread: tense ? .55 * smooth(strain / 2) * (1 - smooth((way - 1.75) / .25)) : 0,
       grain: {
-        uGrip: t.tense ? 1 + .15 * rope : t.on ? mix(.7, 1, loading) + .5 * grip : .45 + 1.1 * grip + .5 * load, uGain: 1.75 - .35 * pole, uTurn: turn, uFlow: t.sim * .035, uTick: tick, uHat: spark, uTremble: t.tense ? .35 + rope : .25 * p.uFlutter + .6 * load,
+        uGrip: tense ? 1 + .15 * rope : t.on ? mix(.7, 1, loading) + .5 * grip : .45 + 1.1 * grip + .5 * load, uGain: 1.75 - .35 * pole, uTurn: turn, uFlow: t.sim * .035, uTick: tick, uHat: spark, uTremble: tense ? .35 + rope : .25 * p.uFlutter + .6 * load,
         uLoose: gone < 1 ? smooth(gone) : 1 - smooth((gone - 1) / 4.5),
       },
       shock: [spill, t.on || leaving ? Math.exp(-.55 * spill) : 0, t.on ? PEAK[form] : 0],

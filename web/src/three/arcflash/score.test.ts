@@ -103,6 +103,22 @@ test('on release the last bolt breaks, the iron falls and finds its order', () =
   expect(loose).toBeGreaterThan(.95)
 })
 
+test('a build right after the release waits until the broken bolt has fallen', () => {
+  const frame = film()
+  for (let i = 0; i < 3 * HZ; i++) frame()
+  frame({}, 'start')
+  for (let i = 0; i < 6 * HZ; i++) frame()
+  const { form, seed } = frame()
+  frame({}, 'release')
+  let t = frame({ build: .9 }), falling = 0
+  for (let i = 0; i < 6 * HZ; i++, t = frame({ build: .9 })) if (t.struck) {
+    falling++
+    expect([t.form, t.path, t.setup === 'thread', t.thread]).toEqual([form, seed, false, 0])
+  }
+  expect(falling).toBeGreaterThan(HZ)
+  expect([t.setup, t.form]).toEqual(['thread', 'strike'])
+})
+
 test('without a single drum the cloud still breathes', () => {
   const frame = film(), grip: number[] = []
   for (let i = 0; i < 8 * HZ; i++) grip.push(frame({ silent: true }).grain.uGrip)
