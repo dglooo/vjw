@@ -2603,6 +2603,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/twice', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:doubleline', name: 'ДВОЙНАЯ СПЛОШНАЯ', star: false,
+    layers: [{ gen: { ref: 'native/doubleline', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:underskin', name: 'ПОД КОЖЕЙ', star: false,
     layers: [{ gen: { ref: 'native/underskin', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
