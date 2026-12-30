@@ -3,10 +3,23 @@ precision highp float;
 uniform sampler2D uImage, uMask, uNow, uRelief, uWave;
 uniform vec2 uRes;
 uniform vec4 uCard; // metres = picture × xy + zw
-uniform vec4 uHem;  // where the picture of the camera ends below him, the middle of him there, half his width there and lower down
-uniform float uLive, uWide, uClose;
+uniform vec4 uHem;  // where the picture of the camera ends below him, the middle of him there, half his width there, how far up the dark reaches
+uniform float uLive, uWide, uDrift;
 layout(location=0) out vec4 frag;
 const vec2 STAGE = vec2(2.4,2.1);
+float limb(vec2 p, vec2 a, vec2 b, float r, float q) {
+    vec2 d = b-a;
+    float t = clamp(dot(p-a,d)/dot(d,d),0.,1.);
+    return length(p-a-d*t)-mix(r,q,t);
+}
+/** Metres to the outline of somebody who stands there, 1.72 m tall: shoulders, waist, hips, two legs apart. For all that the camera does not see. */
+float body(vec2 p) {
+    float w = .235*sqrt(clamp((1.45-p.y)/.1,0.,1.))*mix(.78,1.,smoothstep(.92,1.28,p.y));
+    float trunk = max(abs(p.x)-max(w,uHem.z*smoothstep(uHem.x-mix(.32,.62,smoothstep(1.,1.25,uHem.x)),uHem.x,p.y)),.8-p.y);
+    vec2 q = vec2(abs(p.x)*(p.x < 0. ? 1. : .93),p.y), knee = vec2(.105,.47);
+    float leg = min(limb(q,vec2(.085,.86),knee,.1,.082),limb(q,knee,vec2(.155,-.08),.082,.092)), h = max(.07-abs(trunk-leg),0.)/.07;
+    return min(trunk,leg)-h*h*.0175;
+}
 void main() {
     vec2 m = (gl_FragCoord.xy/uRes-vec2(.5,0.))*STAGE, uv = (m-uCard.zw)/uCard.xy, rim = min(uv,1.-uv);
     float in_ = step(0.,min(rim.x,rim.y)), cut = smoothstep(.02,.1,uHem.x);
@@ -39,25 +52,32 @@ void main() {
     }
     float zx = textureLod(uRelief,uv+vec2(e.x,0.),0.).r-textureLod(uRelief,uv-vec2(e.x,0.),0.).r, zy = textureLod(uRelief,uv+vec2(0.,e.y),0.).r-textureLod(uRelief,uv-vec2(0.,e.y),0.).r;
     vec3 n = normalize(vec3(-zx/(2.*e.x*uWide)*sign(uCard.x)-.55*lx*sign(uCard.x),zy/(2.*e.y)+.55*ly,1.));
-    // Below the picture of the camera he goes on as black wet cloth, down to the water.
-    float high = mix(1.,.24,uClose), fall = clamp(1.-m.y/max(uHem.x,.05),-1.,1.), half_ = mix(uHem.z,uHem.w,smoothstep(-.02,.17,uHem.x-m.y))*(.95+.3*max(0.,fall)*max(0.,fall)+.04*sin(5.*fall+1.)), x = (m.x-uHem.y)/max(half_,.01);
-    float there = smoothstep(.15,.5,textureLod(uNow,(vec2(uHem.y,uHem.x+.06)-uCard.zw)/uCard.xy,3.5).r), robe = there*cut*smoothstep(1.,.95,abs(x))*smoothstep(uHem.x+.34*high,uHem.x+.2*high,m.y);
-    vec2 cloth = vec2(x*.09+.012*sin(m.y*4.),m.y*.16), D = vec2(.004,0.);
-    vec2 crease = vec2(texture(uWave,cloth+D).a-texture(uWave,cloth-D).a,texture(uWave,cloth+D.yx).a-texture(uWave,cloth-D.yx).a)*vec2(5.5,3.)+vec2(texture(uWave,cloth*2.6+D).r-texture(uWave,cloth*2.6-D).r,texture(uWave,cloth*2.6+D.yx).r-texture(uWave,cloth*2.6-D.yx).r)*1.6;
-    vec3 k = normalize(vec3(.85*x-crease.x,-crease.y,.62));
-    float hem = cut*smoothstep(uHem.x+.36*high,uHem.x+.04*high,m.y);
-    y = mix(y,.02,hem);
-    n = normalize(mix(n,k,hem));
+    // Below the picture of the camera the light has left him: he goes on black, on two legs, and the mist takes his feet. When he leans they stay.
+    float low = uHem.x;
+    vec2 p = vec2(m.x-uHem.y*(1.-.75*clamp(1.-m.y/max(low,.3),0.,1.)),m.y);
+    float d = body(p), there = smoothstep(.15,.5,textureLod(uNow,(vec2(uHem.y,low+.06)-uCard.zw)/uCard.xy,3.5).r);
+    // An arm that the camera cuts off beside him goes back to him on a slant, as from an elbow, never on a line.
+    vec2 row = (vec2(m.x,low+.06)-uCard.zw)/uCard.xy;
+    float deep = (low+.05-m.y)/mix(.08,.17,smoothstep(1.,1.3,low)), elbow = step(m.y,low+.06)*smoothstep(0.,.03,min(row.x,1.-row.x))*smoothstep(-.04,.04,textureLod(uNow,row,log2(40./abs(uCard.x))).r-mix(.5,1.05,deep));
+    // A lens so close that it sees only a face and hands: the hands come out of the dark.
+    float loose = cut*smoothstep(1.3,1.4,low)*smoothstep(.2,.27,abs(p.x));
+    elbow *= 1.-loose;
+    float mine = cut*max(there*smoothstep(.012,-.012,d)*smoothstep(low+.06,low+.02,m.y),elbow), hem = cut*smoothstep(low+uHem.w,low+.1*uHem.w,m.y);
+    s *= (1.-cut*smoothstep(low+.05,low-.01,m.y))*(1.-loose*smoothstep(low+.2,low+.05,m.y));
     // The water closes around him, never on a straight line.
-    float line = smoothstep(.02,.07,m.y+.05*(texture(uWave,vec2(m.x*.6,.3)).g-.5)+.03*x*x*cut);
-    float inside = line*max(s*(1.-cut*smoothstep(uHem.x+.05,uHem.x-.01,m.y)),robe);
+    float smoke = texture(uWave,vec2(m.x*.33+.011*uDrift,m.y*.4-.035*uDrift)).g-.5;
+    float line = mix(smoothstep(.02,.07,m.y+.05*(texture(uWave,vec2(m.x*.6,.3)).g-.5)),smoothstep(.04,.5,m.y+.35*smoke),cut);
+    float inside = line*(1.-(1.-s)*(1.-mine));
     // A cold lamp from the side, the wet that answers it, and a little of the room.
     vec3 lamp = normalize(vec3(-.86,.36,.22)), away = lamp*vec3(-1.,1.,1.);
     vec2 key = vec2(max(0.,dot(n,lamp)*.85+.15),max(0.,dot(n,away)*.85+.15)), wet = vec2(max(0.,dot(n,normalize(lamp+vec3(0.,0.,1.)))),max(0.,dot(n,normalize(away+vec3(0.,0.,1.)))));
     float edge = 1.-smoothstep(.35,1.,textureLod(uNow,uv,2.5).r), turned = pow(1.-n.z,2.);
-    vec2 rimmed = (1.-hem)*edge*vec2(max(0.,g.x*sign(uCard.x)),max(0.,-g.x*sign(uCard.x)))*2.4+turned*key*.5;
-    vec2 lit = (.03+1.15*y)*pow(key,vec2(1.5))+pow(wet,vec2(mix(26.,34.,hem)))*(.05+.4*y+.06*hem)+rimmed*(.16+.6*y+1.1*(1.-uLive));
-    float front = y*(.55+.45*n.z);
+    vec2 rimmed = edge*vec2(max(0.,g.x*sign(uCard.x)),max(0.,-g.x*sign(uCard.x)))*2.4+turned*key*.5;
+    vec2 lit = (.03+1.15*y)*pow(key,vec2(1.5))+pow(wet,vec2(26.))*(.05+.4*y)+rimmed*(.16+.6*y+1.1*(1.-uLive));
+    // In the dark only what stands towards the lamp catches a little of it, in patches.
+    float lip = smoothstep(-.035,-.004,d)*smoothstep(.3,1.,m.y/max(low,.3))*smoothstep(.4,.75,texture(uWave,vec2(m.x*.4+.1,m.y*.6)).g), turn = (body(p+vec2(.012,0.))-d)/.012;
+    lit = mix(lit,lip*vec2(max(0.,-turn)*.13,max(0.,turn)*.05),hem);
+    float front = y*(.55+.45*n.z)*(1.-hem);
     frag = vec4(vec3(lit.x,inside,lit.y),front);
     frag.rba *= smoothstep(.0,.03,inside)*mix(1.,smoothstep(-.05,.5,m.y),.75);
 }

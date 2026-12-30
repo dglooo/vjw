@@ -28,7 +28,7 @@ export function score(tile = false) {
   const broken = clock(tile), F = () => new Float32Array(MOST)
   const turn = F(), speed = F(), goal = F(), due = F(), late = F(), hold = F(), shown = F(), crack = F(), torn = F(), away = F(), lit = F(), rings = new Float32Array(4 * RINGS)
   let last = NaN, setup: Setup = 'hero', spot = place('hero'), rank = order(spot), on = false, after = false, gone = 99, strain = 0, loose = 9, seed = 0
-  let kick = 0, snare = 0, hat = 0, weight = NaN, since = 9, blows = 0, struck = 0, held = 0, jolt = 0, low = 0, run = 0, haste = 0, spark = 0, swirl = 0, whirl = 0, birth = 9, wheel = 0, wheelTo = 0, wheelV = 0, slot = 0, sim = 0
+  let kick = 0, snare = 0, hat = 0, weight = NaN, since = 9, blows = 0, struck = 0, held = 0, jolt = 0, low = 0, run = 0, haste = 0, spark = 0, swirl = 0, whirl = 0, hang = 0, birth = 9, wheel = 0, wheelTo = 0, wheelV = 0, slot = 0, sim = 0
 
   function ring(x: number, z: number, force: number) {
     slot = (slot + 1) % RINGS
@@ -104,7 +104,8 @@ export function score(tile = false) {
     // The signal of a build comes in pieces: when it stops he comes back into one mirror after the other, and the next piece goes on from there.
     strain = on || after || t.reset ? 0 : tense ? strain + dt : Math.max(0, Math.min(LIMIT, strain) - dt)
     const near = nearer(strain), hush = tense ? smooth((near - .9) / .08) : 0 // one still moment before it all comes down
-    const pace = dt * v.pace, d = pace * (1 - hush) * (setup === 'burst' && t.still ? .05 : 1)
+    const pace = dt * v.pace, hangs = setup === 'burst' && t.still, d = pace * (1 - hush) * (hangs ? .05 : 1)
+    hang = setup === 'burst' ? hang + (hangs ? pace : 0) : 0 // time stands: the splinters only turn, and the lens goes in
     sim += d
     birth += d
 
@@ -152,7 +153,7 @@ export function score(tile = false) {
       wheel += wheelV * d / 24
     }
     whirl *= Math.exp(-d * 6)
-    swirl += d * (.1 + whirl) * (after ? .3 : 1)
+    swirl += d * (.1 + whirl) * (after ? .3 : 1) + (hangs ? .14 * pace : 0)
     haste *= Math.exp(-dt * 6)
     spark *= Math.exp(-dt * 7)
     jolt *= Math.exp(-dt * 6)
@@ -163,7 +164,7 @@ export function score(tile = false) {
     const calm = 1 - .55 * (tense ? smooth(near) : 0), storm = setup === 'burst' ? 1 : after ? away[MOST > 6 ? 6 : 0] : 0
     return {
       cut: t.cut, reset: t.reset, burst: t.burst, on, tense, healing, setup, place: spot, seed, struck, sim, step: d, near: tense ? near + .03 * Math.max(0, strain - LIMIT) : 0, hush, orbit: t.orbit,
-      u: after ? smooth(gone / MEND) : t.u,
+      u: after ? smooth(gone / MEND) : t.u + 1.1 * smooth(hang / .75),
       turn, late, shown, crack, away, lit, rings, swirl, wheel, run, spark, jolt, storm,
       beam: spot.beam * calm * (.8 + .55 * low) * (on ? 1.6 : 1), back: calm * (on ? 1.75 + .9 * storm : 1.15), halo: on ? spot.halo * (1.3 + .3 * low + (storm ? 1.6 * Math.exp(-1.4 * birth) : 0)) : spot.halo * calm, mist: calm * (.7 + .8 * low), long: 1 + 1.3 * low,
     }
