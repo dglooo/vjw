@@ -48,7 +48,7 @@ const HERO: Shot = {
   groups: [
     { at: [-4.8, -34], lamp: [9, 19, 28], dark: .95, reach: 51, soft: .008, who: [one(reach, 7, 78, COAT, 0, 0, -3)] },
     ...pair([5.6, -30], 5.7, -2.7, 13.5, 32, { dark: .95, reach: 58, soft: .007 }),
-    { at: [10.6, -48], lamp: [-6, 33, 26], dark: .95, reach: 34, soft: .01, who: [one(['bend', 'bow', 'bend', 'over'], 13.2, 84, COAT)] },
+    { at: [10.6, -48], lamp: [-6, 33, 26], dark: .95, reach: 34, soft: .01, who: [one(['bend', 'bow', 'bend', 'over'], 12.5, 84, COAT)] },
   ],
 }
 const SHOTS: Record<Setup, Shot> = {

@@ -26,21 +26,23 @@ export function score() {
   const rings = Array.from({ length: RINGS }, () => ({ at: [0, 0] as [number, number], age: 99, force: 0 }))
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, spb = 60 / clamp(sync.bpm || 174, 60, 240), step = dt / spb
+    // In a breakdown the tempo is a guess, and mostly too slow. What empties the wood and fills it again counts beats of 160 a minute or more.
+    const haste = Math.max(step, dt / .375)
     last = time
     const released = on && !t.on && !t.reset, struck = t.burst || t.weight !== weight
     weight = t.weight
     on = t.on
     // Beats since the low end last pushed. Two bars without it are a breakdown: the wood empties once. Later on in there a rising build
     // says that the drop is near, and it takes less of it. A track that has not pushed yet has nothing to lose.
-    hollow = t.reset ? 99 : on || gone < HOME || t.pressure > .4 ? 0 : hollow + step
-    if (struck || on) near = !on && (hollow > 7 && hollow < 20 || v.build > (near || wait || hollow > 7 ? .14 : .28))
-    const sign = t.tense || near
-    lull = sign ? 0 : lull + step
-    gone = released ? 0 : gone + step
-    const back = !on && gone < HOME, tense = (sign || wait > 0 && lull < 8) && !on && !t.reset && !back, waited = wait > 0 && !tense
-    // They come back no faster than they left: a tension that stops for a bar and goes on does not start again.
-    left = on || t.reset ? 0 : tense ? wait || left : Math.max(0, left - 1.5 * step)
-    wait = tense ? (wait || left) + step : 0
+    // The clock's own breath is not enough: it also comes when only the bass line dips.
+    hollow = t.reset ? 99 : on || gone < HOME || t.pressure > .4 ? 0 : hollow + haste
+    if (struck || on) near = !on && (hollow > 6 && hollow < 20 || v.build > (near || wait || hollow > 6 ? .14 : .28))
+    lull = near ? 0 : lull + haste * (hollow ? 1 : 2) // the low end is back: either it drops now, or that was no build
+    gone = released ? 0 : gone + haste
+    const back = !on && gone < HOME, tense = (near || wait > 0 && lull < 8) && !on && !t.reset && !back, waited = wait > 0 && !tense
+    // They come back no faster than they left: a tension that stops for a bar and goes on does not start again. Drums bring them back at once.
+    left = on || t.reset || !hollow && !tense ? 0 : tense ? wait || left : Math.max(0, left - 1.5 * haste)
+    wait = tense ? (wait || left) + haste : 0
     const next = tense ? 'last' : on ? t.phrase ? HOLD[(t.phrase - 1) % HOLD.length] : 'rise' : back ? 'home' : t.cut && shot > 3 || waited || t.reset || setup === 'home' ? REST[++takes % REST.length] : setup
     const cut = t.reset || t.burst || next !== setup
     if (t.reset) {

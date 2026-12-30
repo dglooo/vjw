@@ -113,15 +113,18 @@ test('a build right after a release still empties the wood', () => {
   expect(Math.max(...dark(end))).toBeLessThan(.01)
 })
 
-test('a build that stops for a bar and goes on does not start again', () => {
-  const { play } = film()
-  play(3)
-  play(10, { build: 1 })
-  while (play(1 / 60)[0].setup === 'last') { /* the tension runs out */ }
-  play(1)
-  const next = play(3, { build: 1 }).find(t => t.setup === 'last')!
-  expect(next.wait).toBeGreaterThan(6)
-  expect(dark(next)[0]).toBeLessThan(.01)
+test('a build that stops for a bar and goes on does not start again, unless the drums were back in between', () => {
+  const again = (between: Partial<typeof quiet>) => {
+    const { play } = film(), silence = { kick: 0, bass: 0 }
+    play(3)
+    play(10, { ...silence, build: 1 })
+    while (play(1 / 60, silence)[0].setup === 'last') { /* the tension runs out */ }
+    play(1, between)
+    return play(3, { ...silence, build: 1 }).find(t => t.setup === 'last')!
+  }
+  expect(again({ kick: 0, bass: 0 }).wait).toBeGreaterThan(6)
+  expect(dark(again({ kick: 0, bass: 0 }))[0]).toBeLessThan(.01)
+  expect(again({ bass: 1 }).wait).toBeLessThan(1)
 })
 
 test('a breakdown empties the wood before anything announces the drop; an intro without a low end does not', () => {
@@ -131,6 +134,11 @@ test('a breakdown empties the wood before anything announces the drop; an intro 
   expect(end.length).toBeGreaterThan(400)
   expect(Math.max(...dark(end.at(-1)!))).toBeLessThan(.01)
   expect(film().play(15, silence).some(t => t.setup === 'last')).toBe(false)
+})
+
+test('a dip of the bass line between two kicks empties nothing', () => {
+  const { play } = film()
+  expect([...play(14), ...play(.8, { bass: 0 }), ...play(5)].some(t => t.setup === 'last')).toBe(false)
 })
 
 test('no shadow blinks: between two cuts it comes and goes slowly', () => {
