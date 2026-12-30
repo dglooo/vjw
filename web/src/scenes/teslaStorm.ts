@@ -177,7 +177,7 @@ export function teslaStorm(tile = false) {
     // The metal is never still while there is music: thin arcs over the gaps and along the edges, more with the bass, the hats and a build.
     const load = on ? 0 : smooth(b.build / .4)
     if (hat) for (let n = 0; n < 5; n++) creep(p, .2 + .2 * rand(), .4 + .1 * load)
-    for (drizzle += dt * (44 * b.bass + 36 * load); drizzle >= 1; drizzle--) if (rand() < .4) { const y = 30 + 170 * rand(); jump(pair(p, y), y, p, .16 + .16 * rand(), .45, hue()) } else creep(p, .22 + .26 * rand(), .4 + .1 * load)
+    for (drizzle += dt * ((on ? 44 : 90) * b.bass + 36 * load); drizzle >= 1; drizzle--) if (rand() < .4) { const y = 30 + 170 * rand(); jump(pair(p, y), y, p, .16 + .16 * rand(), .45, hue()) } else creep(p, .22 + .26 * rand(), .4 + .1 * load)
 
     touch.fill(0)
     lamps.fill(0)
@@ -214,13 +214,13 @@ export function teslaStorm(tile = false) {
     burns.flatMap(({ x, now }) => { const him = x.way.find(a => a.row !== undefined); return him && p.person && now.channel > .02 ? [[...where(him, p).slice(0, 2), now.channel, 0]] : [] })
       .sort((a, b) => b[2] - a[2]).slice(0, 2).forEach((q, i) => touch.set(q, 4 * i))
     arcs.forEach((x, n) => {
-      const slot = STRIKES + n, k = 4 * slot, t = x.age / x.life, burn = t < 1 ? (1 - max(0, t - .5) / .5) * (on ? 1 : .8) : 0
+      const slot = STRIKES + n, k = 4 * slot, t = x.age / x.life, burn = t < 1 ? 1 - max(0, t - .5) / .5 : 0
       // It jumps again and again in the same place.
       if (t < 1 && x.age >= x.again) {
         x.again = x.age + .04 + .05 * rand()
         wrote.push(x.lines ? tree.creep(slot, seeds++, x.lines, x.force) : tree.arc(slot, seeds++, x.ends[0].at, x.ends[1].at, x.force))
       }
-      arc.set([burn, min(1.05, x.lines ? 1.8 * t : x.age / .03), x.lines ? max(0, 1.5 * t - .5) : 0, 1], k)
+      arc.set([burn, min(1.05, x.lines ? 1.8 * t : x.age / .03), x.lines ? max(0, 1.5 * t - .5) : 0, on ? 1 : 1.35], k) // at rest there is nothing else to see
       run.set([burn, 0, 0, x.hue], k)
       if (!burn) return
       pull.set([x.ends[0], x.ends.at(-1)!].flatMap(a => { const q = where(a, p); return [q[0] - a.at[0], q[1] - a.at[1]] }), k)
