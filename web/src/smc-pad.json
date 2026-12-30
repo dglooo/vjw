@@ -69,22 +69,33 @@
     "ctl": {
       "kind": "note",
       "ch": 10,
-      "num": 39
+      "num": 37
     },
     "target": {
       "kind": "key",
-      "code": "KeyC"
+      "code": "MidiCamNext"
     }
   },
   {
     "ctl": {
       "kind": "note",
       "ch": 10,
-      "num": 42
+      "num": 38
     },
     "target": {
       "kind": "key",
-      "code": "KeyN"
+      "code": "MidiCamPosition"
+    }
+  },
+  {
+    "ctl": {
+      "kind": "note",
+      "ch": 10,
+      "num": 39
+    },
+    "target": {
+      "kind": "key",
+      "code": "KeyC"
     }
   },
   {
@@ -329,14 +340,8 @@
       "num": 30
     },
     "target": {
-      "kind": "param",
-      "scene": "*",
-      "node": "gen",
-      "layer": 0,
-      "input": "zoom",
-      "lo": 0.9,
-      "hi": 1.3,
-      "label": "Зум · VS3"
+      "kind": "key",
+      "code": "MidiCamShape"
     }
   },
   {
@@ -346,14 +351,8 @@
       "num": 31
     },
     "target": {
-      "kind": "param",
-      "scene": "*",
-      "node": "gen",
-      "layer": 0,
-      "input": "spin",
-      "lo": -3,
-      "hi": 3,
-      "label": "Вращение · VS3"
+      "kind": "key",
+      "code": "MidiCamTreatment"
     }
   },
   {
@@ -363,14 +362,8 @@
       "num": 32
     },
     "target": {
-      "kind": "param",
-      "scene": "*",
-      "node": "gen",
-      "layer": 0,
-      "input": "mirror",
-      "lo": 0,
-      "hi": 12,
-      "label": "Зеркала · VS3"
+      "kind": "key",
+      "code": "MidiMaskPrev"
     }
   },
   {
@@ -380,14 +373,8 @@
       "num": 33
     },
     "target": {
-      "kind": "param",
-      "scene": "*",
-      "node": "gen",
-      "layer": 0,
-      "input": "tiles",
-      "lo": 0,
-      "hi": 6,
-      "label": "Плитка · VS3"
+      "kind": "key",
+      "code": "MidiMaskNext"
     }
   },
   {
