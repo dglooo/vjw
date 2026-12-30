@@ -314,6 +314,73 @@ test.each(['corner', 'card', 'window', 'half', 'cutout', 'custom'])('V1: %s cycl
   expect(kv).toEqual(before)
 })
 
+test('CC3: K2 cycles from a direct selection without touching the saved frame, placement, aperture, rim or interior', async () => {
+  const kv = new Map([['vjw.camLook', 'card']])
+  const o = await reload(kv)
+  const before = new Map(kv)
+  const order = ['normal', 'mono', 'solar', 'fire', 'chrome', 'thermal', 'negative', 'neon', 'halftone', 'duotone']
+  expect(Object.keys(o.camTreatments)).toEqual(order)
+  o.setStageFrame(9)
+  o.setCamBackground(6)
+  o.toggleStageRim()
+  o.cycleCamPosition()
+  o.setCamTreatment('duotone')
+  const { effective, revision } = o.frameStatus()
+  o.setCamTreatment('duotone')
+  o.setCamTreatment('constructor' as never)
+  expect(o.frameStatus()).toMatchObject({ treatment: 'duotone', revision })
+  for (const treatment of order) {
+    o.cycleCamTreatment()
+    expect(o.frameStatus()).toMatchObject({ treatment, effective, stageFrame: 9, stageRim: false,
+      camBackground: 6, needsMask: true, on: false })
+  }
+  o.setCamBackground(0)
+  for (const treatment of order) {
+    o.cycleCamTreatment()
+    expect(o.frameStatus()).toMatchObject({ treatment, needsMask: treatment === 'solar' || treatment === 'fire' })
+  }
+  o.setCamLook('card')
+  expect(o.frameStatus()).toMatchObject({ treatment: 'normal', override: false })
+  expect(kv).toEqual(before)
+})
+
+test('CC3: fire cannot show raw video during mask loss, the next full-camera treatment waits for a dark frame', async () => {
+  const o = await reload(new Map([['vjw.camLook', 'window'], ['vjw.camOverlay', '1']]))
+  Object.assign(o.cam, { tex: 'raw', video: false })
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 360 })
+  const gate = { last: -Infinity }
+  const tick = (t: number) => o.camOverlayFrame(t, gate)
+  const pass = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  o.setStageFrame(0)
+  o.setCamTreatment('fire')
+  tick(0)
+  expect([o.camOverlayDrawn(), o.users.count()]).toEqual([false, 0])
+  o.cam.video = true
+  tick(.1)
+  tick(.4)
+  expect(pass()).toMatchObject({ uCam: 'matched', uTone: [3, .4], uCut: 1 })
+  o.sample.maskReady = false
+  tick(.5)
+  tick(1)
+  expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, ready: false })
+  o.sample.maskReady = true
+  tick(1.1)
+  tick(1.4)
+  expect(pass().uCam).toBe('matched')
+  o.cycleCamTreatment()
+  tick(1.5)
+  expect(pass()).toMatchObject({ uCam: 'matched', uTone: [3, 1.5] })
+  tick(1.6)
+  tick(1.9)
+  expect([o.camOverlayDrawn(), o.users.count()]).toEqual([false, 0])
+  tick(2.2)
+  tick(2.5)
+  expect(pass()).toMatchObject({ uCam: 'raw', uTone: [4, 0], uCut: 0 })
+})
+
 test.each(['window', 'custom'])('V2: %s holds the last lit treatment, vetoes raw, drops and recovers with a matched pair only', async look => {
   const o = await reload(new Map([['vjw.camLook', look], ['vjw.camOverlay', '1']]))
   o.setFrame({ background: 'camera' })
@@ -337,7 +404,7 @@ test.each(['window', 'custom'])('V2: %s holds the last lit treatment, vetoes raw
   expect(pass()).toMatchObject({ uCam: 'raw', uTone: [1, 0] })
   o.sample.maskReady = false
   o.cycleCamTreatment()
-  o.cycleCamTreatment()
+  o.setCamTreatment('normal') // veto stays latched even when the operator immediately requests raw again
   o.cycleCamPosition()
   o.cycleCamShape()
   o.checkPicture(1.3, gate)
