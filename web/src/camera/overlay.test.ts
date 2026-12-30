@@ -8,14 +8,14 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { splitToy } from '../fx/toy'
 import { createMidi } from '../midi'
 import { cam, paired } from './camera'
-import { defaults, transform } from './frameSettings'
+import { defaults, project, transform } from './frameSettings'
 import { lightFrame } from '../lightGate'
 import { drawPlate, hold, LOOKS, plateUniforms, stepSwitch, type Switch, type SwitchIn } from './overlay'
 import * as users from './users'
 
-const engine = vi.hoisted(() => ({ frame: 0, copy: vi.fn(), draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
+const engine = vi.hoisted(() => ({ stage: { width: 1280, height: 720 }, frame: 0, copy: vi.fn(), draw: vi.fn(), setStageOverlay: vi.fn(), info: { program: 'plate' } as object | null, fs: '' }))
 // the engine takes the page's canvas + WebGL at import; program() records the FS it gets (T-OV9)
-vi.mock('../gl/engine', () => ({ VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, copy: engine.copy, setStageOverlay: engine.setStageOverlay, engineFrame: () => engine.frame }))
+vi.mock('../gl/engine', () => ({ stage: engine.stage, VS: '', program: (_vs: string, fs: string) => ((engine.fs = fs), engine.info), draw: engine.draw, copy: engine.copy, setStageOverlay: engine.setStageOverlay, engineFrame: () => engine.frame }))
 
 const ON: SwitchIn = { on: true, pick: 'window', editing: false, picture: true }
 const clear = (shown = 'window'): Switch => ({ k: 0, shown, held: false, started: -Infinity, dir: 0 })
@@ -243,6 +243,7 @@ test('P-DRAW1: the slot draws the plate program with the uniforms, cam.tex, cam.
  *  localStorage stub over `kv`. `linked` false: program() answers null at import (C7). */
 async function reload(kv: Map<string, string>, linked = true) {
   vi.resetModules()
+  Object.assign(engine.stage, { width: 1280, height: 720 })
   engine.frame = 0
   vi.stubGlobal('localStorage', { getItem: (k: string) => kv.get(k) ?? null, setItem: (k: string, v: string) => void kv.set(k, v) })
   engine.info = linked ? { program: 'plate' } : null
@@ -256,6 +257,121 @@ async function reload(kv: Map<string, string>, linked = true) {
   }))
   return { ...overlay, store, cam, users, sample, paired: camera.paired }
 }
+
+test.each(['corner', 'card', 'window', 'half', 'cutout', 'custom'])('V1: %s cycles fitted corners, shape and centre without saving or enabling a camera', async look => {
+  const saved = { ...defaults, width: .93, height: .79, feather: .12, panX: .4, panY: -.5, zoom: 2,
+    background: 'color', swatch: '#CAFE00', edge: -.3, softness: .11 }
+  const kv = new Map([['vjw.camLook', look], ['vjw.camFrame.v1', JSON.stringify(saved)]])
+  const o = await reload(kv)
+  const before = new Map(kv)
+  const presets = structuredClone(o.LOOKS)
+  o.cam.live = false
+  const initial = o.frameStatus().effective
+  const start = look === 'corner' || look === 'card' ? 3 : 0
+  if (start) {
+    Object.assign(engine.stage, { width: 720, height: 1280 })
+    o.cycleCamShape()
+    const f = o.frameStatus().effective
+    const w = project(f, 720 / 1280, 1).width
+    expect(f.x + w / 2).toBeLessThanOrEqual(.970001)
+    expect(f.y - f.height / 2).toBeGreaterThanOrEqual(.029999)
+    o.setCamLook(look)
+  }
+  const positions = [[0, 0], [-1, 1], [1, 1], [1, -1], [-1, -1]]
+  for (let n = 1; n <= 5; n++) {
+    o.cycleCamPosition()
+    const [i, j] = positions[(start + n) % 5]
+    for (let turn = 0; turn < 4; turn++) {
+      const previous = o.frameStatus().effective.shape
+      o.cycleCamShape()
+      expect(o.frameStatus().effective.shape).toBe(({ rect: 'rounded', rounded: 'circle', circle: 'hex', hex: 'rect' })[previous])
+      for (const [width, height] of [[1280, 720], [720, 1280]]) {
+        Object.assign(engine.stage, { width, height })
+        const f = o.frameStatus().effective
+        const w = project(f, width / height, 1).width
+        if (i) {
+          expect(Math.max(f.height, w), f.shape).toBeLessThanOrEqual(.450001)
+          expect((f.x - .5) * i + w / 2).toBeCloseTo(.47)
+          expect((f.y - .5) * j + f.height / 2).toBeCloseTo(.47)
+        } else {
+          expect([f.x, f.y, f.height]).toEqual([.5, .5, initial.height])
+          if (look === 'custom') expect(f.width).toBe(saved.width)
+        }
+        if (look === 'custom') expect(f).toMatchObject({ panX: .4, panY: -.5, zoom: 2, background: 'color',
+          edge: -.3, softness: .11, swatch: '#CAFE00', feather: .12 })
+      }
+    }
+    expect(o.frameStatus().effective.shape).toBe(initial.shape)
+  }
+  o.cycleCamTreatment()
+  o.cycleCamTreatment()
+  o.camOverlayFrame(1)
+  expect(o.frameStatus()).toMatchObject({ override: true, on: false, needsMask: true, treatment: 'solar', k: 0 })
+  expect([o.users.count(), o.cam.live]).toEqual([0, false])
+  o.setCamLook(look)
+  expect(o.frameStatus()).toMatchObject({ override: false, requested: saved, treatment: 'normal' })
+  expect(o.LOOKS).toEqual(presets)
+  expect(kv).toEqual(before)
+})
+
+test.each(['window', 'custom'])('V2: %s holds the last lit treatment, vetoes raw, drops and recovers with a matched pair only', async look => {
+  const o = await reload(new Map([['vjw.camLook', look], ['vjw.camOverlay', '1']]))
+  o.setFrame({ background: 'camera' })
+  Object.assign(o.cam, { tex: 'raw' })
+  Object.assign(o.paired, { tex: 'matched', w: 640, h: 480 })
+  const gate = { last: -Infinity }
+  const tick = (t: number) => o.camOverlayFrame(t, gate)
+  const pass = () => {
+    engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
+    return engine.draw.mock.lastCall![1]
+  }
+  tick(0)
+  tick(.25)
+  o.cycleCamTreatment()
+  tick(.49)
+  expect(pass()).toMatchObject({ uCam: 'raw', uTone: [0, 0], uCut: 0 })
+  tick(.5)
+  tick(.75)
+  tick(1)
+  tick(1.25)
+  expect(pass()).toMatchObject({ uCam: 'raw', uTone: [1, 0] })
+  o.sample.maskReady = false
+  o.cycleCamTreatment()
+  o.cycleCamTreatment()
+  o.cycleCamPosition()
+  o.cycleCamShape()
+  o.checkPicture(1.3, gate)
+  expect([o.camOverlayDrawn(), gate.last]).toEqual([false, 1.3])
+  o.cycleCamTreatment()
+  o.cycleCamTreatment()
+  tick(2)
+  expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, ready: false })
+  expect(o.users.count()).toBe(1)
+  o.sample.maskReady = true
+  tick(2.25)
+  tick(2.5)
+  expect(pass()).toMatchObject({ uCam: 'matched', uTone: [2, 2.5], uCut: 1, uK: 1 })
+  expect(pass().uBack[3]).toBe(0)
+  took(o)
+  o.checkPicture(2.6, gate)
+  expect([o.camOverlayDrawn(), gate.last]).toEqual([false, 2.6])
+  tick(3.2)
+  expect(o.camOverlayDrawn()).toBe(false)
+  o.sample.maskReady = true
+  tick(3.3)
+  tick(3.6)
+  expect(pass().uCam).toBe('matched')
+  engine.frame++
+  o.users.stageLayer({ nodes: [portrait] })
+  expect(o.camOverlayStatus(false)).toMatchObject({ visible: false, suppressed: true })
+  expect(o.users.count()).toBe(0)
+  o.setCamOverlay(false)
+  engine.frame++
+  tick(5)
+  expect([o.users.count(), o.camOverlayDrawn()]).toEqual([0, false])
+  o.setFrame({ panX: .6 })
+  expect(o.frameStatus()).toMatchObject({ override: false, treatment: 'normal', requested: { panX: .6, width: 1 } })
+})
 
 const native = (id: string, u: Record<string, unknown> = {}) => ({ def: { id: 'native/' + id }, u })
 const ordinary = native('canopy'), portrait = native('canopy-cam')
