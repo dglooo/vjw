@@ -134,6 +134,7 @@ import { quicksilver } from '../scenes/quicksilver'
 import { floe } from '../scenes/floe'
 import { hair } from '../scenes/hair'
 import { cinder } from '../scenes/cinder'
+import { atletikaVolt } from '../scenes/atletikaVolt'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
@@ -267,6 +268,7 @@ catalog.set(quicksilver.id, quicksilver)
 catalog.set(floe.id, floe)
 catalog.set(hair.id, hair)
 catalog.set(cinder.id, cinder)
+catalog.set(atletikaVolt.id, atletikaVolt)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
