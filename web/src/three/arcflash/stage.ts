@@ -50,7 +50,7 @@ export function arcflashStage(gl: WebGL2RenderingContext, tile: boolean) {
     uA: val([-2, 0, 0, COPPER]), uB: val([2, 0, 0, STEEL]), uQ: val(new Float32Array(20)), uRope: val(0), uLamp: val(new Float32Array(LAMPS * 8)), uBolt: val(0), uKey: val([0, 1, 0, 1]),
     uEyeAt: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]), uFocus: val([2, 0]),
     uFlow: val(0), uGrip: val(0), uGain: val(1), uTurn: val(0), uTremble: val(0), uTick: val(0), uHat: val(0), uLoose: val(0), uCorona: val(0), uThread: val(0), uShock: val([9, 0, 0]),
-    uFront: val(0), uLive: val(0), uAge: val(9), uWrithe: val(0), uThick: val(1), uBreak: val(0), uSurge: val([-1, 0]), uGlow: val(0), uShiftA: val(new Vector3()), uShiftB: val(new Vector3()),
+    uFront: val(0), uLive: val(0), uAge: val(9), uWrithe: val(0), uThick: val(1), uBreak: val(0), uSurge: val([-1, 0]), uGlow: val(0), uShiftA: val(new Vector3()), uShiftB: val(new Vector3()), uStood: val([0, 0, 0, 0]),
     uHitA: val(new Vector3()), uHitB: val(new Vector3()), uSpill: val(9), uSpray: val(0), uBoil: val(0), uSmoke: val(1), uGlare: val(0), uAir: val(0), uSpin: val([0, 0]), uScarA: val(new Float32Array(12)), uScarB: val(new Float32Array(12)),
   }
   const defines = { LINES, STEPS }
@@ -135,6 +135,7 @@ export function arcflashStage(gl: WebGL2RenderingContext, tile: boolean) {
         ;[a0, b0] = [-half - COPPER, half + STEEL]
         const count = tree.draw(t.form, t.path, { a: a0, b: b0, eye, ahead: [z.x, z.y, z.z], side: t.side }, tile ? .35 : t.tense ? .5 : 1)
         steps.instanceCount = count
+        u.uStood.value = [...eye, +(t.form === 'lens')]
         stream.clearUpdateRanges()
         stream.addUpdateRange(0, count * STRIDE)
         stream.needsUpdate = true

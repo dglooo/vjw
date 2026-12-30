@@ -20,7 +20,7 @@ export function score(tile = false) {
   const broken = clock(tile)
   let used = false, last = NaN, setup: Setup = 'gap', form: Form = 'strike', take = 0, seed = 10, strain = 0, front = 0
   let gap = 1.95, drift = 0, grip = 0, pull = 0, polarity = 1, pole = 1, turn = 0, turned = 0, still = false
-  let surge = -1, age = 9, spill = 9, paid = true, gone = 9, on = false, kick = 0, hit = 9, weight = NaN, jolt = 0, tick = 0, hat = 0, roam = 0, spark = 0
+  let surge = -1, age = 9, spill = 9, paid = true, gone = 9, on = false, kick = 0, hit = 9, weight = NaN, jolt = 0, tick = 0, hat = 0, roam = 0, spark = 0, load = 0
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop, budget?: FrameInput['flashBudget']) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, step = dt * (sync.bpm || 174) / 60
     last = time
@@ -30,7 +30,7 @@ export function score(tile = false) {
     if (t.reset) {
       age = spill = gone = 9
       polarity = pole = 1
-      grip = pull = jolt = 0
+      grip = pull = jolt = load = 0
     }
     // The thread of the build is the path of the coming bolt: one seed from its first step to the end of the strike.
     if (t.on && t.cut && !t.burst || (t.tense || t.burst) && used) {
@@ -84,7 +84,10 @@ export function score(tile = false) {
     spark = Math.max(spark * Math.exp(-dt * 16), v.hats >= .5 && hat < .5 ? 1 : 0)
     hat = v.hats
 
-    const want = t.tense ? 1.95 - .95 * smooth(strain / 4) - .4 * (1 - Math.exp(-strain / 14)) : t.on ? HOME : 1.95 + .22 * Math.sin(roam * .8)
+    // A build that is only felt closes the gap and tightens the field already, long before the thread comes.
+    load += (t.on ? 0 : smooth(v.build / .4) - load) * (1 - Math.exp(-dt * 1.5))
+    const calm = 1.95 - .85 * load
+    const want = t.tense ? Math.min(calm, 1.95 - .95 * smooth(strain / 4) - .4 * (1 - Math.exp(-strain / 14))) : t.on ? HOME : calm + .22 * (1 - load) * Math.sin(roam * .8)
     for (let left = t.still && !t.tense ? 0 : dt; left > 0; left -= .01) {
       const d = Math.min(left, .01)
       drift += ((want - gap) * 26 - drift * 7) * d
@@ -111,7 +114,7 @@ export function score(tile = false) {
       thick: t.on ? .62 + .5 * Math.exp(-age / .35) + .14 * jolt : .2, writhe: t.on ? .026 + .05 * smooth(age / 1.2) + .03 * jolt : .012, surge, gone: leaving ? smooth(1.7 * (1 - p.uOpen)) : 0,
       key: t.on ? .32 + .12 * smooth(age) : mix(1, .5, t.hush), corona: t.on ? .3 : .12 + .3 * Math.max(0, grip) + 1.1 * rope, rope, path: t.tense ? 100 + 50 * take + tries : seed, thread: t.tense ? .55 * smooth(strain / 2) * (1 - smooth((way - 1.75) / .25)) : 0,
       grain: {
-        uGrip: t.tense ? 1 + .15 * rope : t.on ? mix(.7, 1, loading) + .5 * grip : .45 + 1.1 * grip, uGain: 1.75 - .35 * pole, uTurn: turn, uFlow: t.sim * .035, uTick: tick, uHat: spark, uTremble: t.tense ? .35 + rope : .25 * p.uFlutter,
+        uGrip: t.tense ? 1 + .15 * rope : t.on ? mix(.7, 1, loading) + .5 * grip : .45 + 1.1 * grip + .5 * load, uGain: 1.75 - .35 * pole, uTurn: turn, uFlow: t.sim * .035, uTick: tick, uHat: spark, uTremble: t.tense ? .35 + rope : .25 * p.uFlutter + .6 * load,
         uLoose: gone < 1 ? smooth(gone) : 1 - smooth((gone - 1) / 4.5),
       },
       shock: [spill, t.on || leaving ? Math.exp(-.55 * spill) : 0, t.on ? PEAK[form] : 0],
