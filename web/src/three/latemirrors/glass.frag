@@ -5,6 +5,7 @@ precision highp sampler2DArray;
 uniform vec4 uFoot[MOST], uSlab[MOST], uMood[MOST], uFace[MOST], uGlare[MOST], uMore[MOST]; // late, shown, his size, seen from above · the streak: where, how wide, how strong, mist · spread, shaft, held, turned aside
 uniform mat3 uLook;
 uniform vec3 uEyeAt;
+uniform vec2 uRes, uTan;
 uniform float uFlip, uRun, uSpark, uStorm, uOut, uFlash;
 in vec3 vAt, vWorld, vNormal, vX, vY;
 in vec2 vSpan;
@@ -83,7 +84,7 @@ void main() {
         // The outline. On the frame a thin bright line. A crack is black, and its lip catches the light on some of the pieces.
         float d = vRim*px, lit = .3+.9*rough.b+.7*pow(rough.r,2.);
         float frame = float(vId.z), seam = (1.-frame)*smoothstep(.0,.08,mood.x);
-        float wide = uOut*(1.+12./far), lip = smoothstep(wide+1.8,wide+.6,d)*smoothstep(wide-1.,wide+.2,d);
+        float wide = max(.5,.0055*uRes.y/(uTan.y*far)), lip = smoothstep(wide+1.8,wide+.6,d)*smoothstep(wide-1.,wide+.2,d);
         c *= 1.-.94*seam*line(d,wide);
         c += COLD*lit*(frame*line(d,1.1*uOut)*(.24+.5*glare.z*smoothstep(.55,0.,abs(at.x-glare.x))+1.1*more.z+.6*uSpark*rough.b)+seam*lip*vCell.y*(.35+1.1*lobe*glare.z+.3*uFlash))*(1.-whole);
         c += COLD*whole*line(d,1.2*uOut)*(.5+.9*flat_)*uStorm*big;
