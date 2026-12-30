@@ -10,7 +10,8 @@ layout(location=0) out vec4 outColor;
 void main() {
     vec3 v = normalize(uEyeAt-vP), n = normalize(vN);
     vec4 a = texture(uGrain,vAt.xy*.37), b = texture(uGrain,vAt.xy*vec2(1.3,1.7)+.4), c = texture(uGrain,vAt.xy*4.1);
-    n = normalize(n+(vec3(a.r,b.r,a.a)-.5)*.34+(vec3(c.r,b.a,c.a)-.5)*.2);
+    // Far away the hammer marks melt together, else the highlight breaks into dashes.
+    n = normalize(n+((vec3(a.r,b.r,a.a)-.5)*.34+(vec3(c.r,b.a,c.a)-.5)*.2)*min(1.,30./(vZ*vZ)));
     float rust = smoothstep(.5,.72,a.r+.3*(b.r-.5)+(uPick >= 0 ? .09 : 0.)), scale = smoothstep(.02,.22,b.b), rough = mix(.36,.66,max(rust,.6*(1.-scale)));
     vec3 h = normalize(KEY+v);
     float nl = max(dot(n,KEY),0.), nh = max(dot(n,h),0.), nv = max(dot(n,v),.02), q = rough*rough, d = nh*nh*(q*q-1.)+1.;

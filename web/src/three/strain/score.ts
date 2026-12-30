@@ -26,7 +26,7 @@ export function score(tile = false) {
   function strike(k: number, force: number) {
     const b = spot.bundles[k], p = spot.rings[b.a].at, q = spot.rings[b.b].at, d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(...d) || 1, h = (x: number) => hash(struck * 2.3 + x)
     struck++
-    hit.set([8.5 * force, h(1) < .5 ? mix(.2, .36, h(2)) : mix(.64, .8, h(2)), .2, 5 + 1.4 * h(3)], 4 * k)
+    hit.set([11 * force, h(1) < .5 ? mix(.24, .4, h(2)) : mix(.6, .76, h(2)), .24, 3.4 + 1.2 * h(3)], 4 * k)
     // Across the bundle and mostly up and down: that is how a lens at its side sees it.
     const a = 1.2 + .7 * h(4), up: P3 = [Math.cos(a) * .4, Math.sin(a), Math.cos(a) * .6]
     push.set(up, 3 * k)
@@ -94,7 +94,7 @@ export function score(tile = false) {
     kick = v.kick
     weight = t.weight
     since += step
-    const turnOf = spot.pull[t.phrase % spot.pull.length]
+    const turnOf = spot.pull[on ? blows % spot.pull.length : 0] // at rest the big one; after the drop one after another
     if (first) strike(spot.pull[0], 1.2)
     if (tense) {
       if (strain > .45 * LIMIT && strain < LIMIT && strain >= came) { // the first fibres go, then it holds its breath
@@ -109,7 +109,7 @@ export function score(tile = false) {
       strike(turnOf, force * (on ? .8 : 1))
       if (on && matter > .1) {
         torn[turnOf] = Math.min(.72, torn[turnOf] + .11 * force)
-        const other = spot.pull[(t.phrase + struck) % spot.pull.length]
+        const other = spot.pull[(blows + 1) % spot.pull.length]
         if (other !== turnOf) torn[other] = Math.min(.6, torn[other] + .06 * force)
         snapped++
         parted += .06 * force // fibre by fibre
@@ -130,7 +130,7 @@ export function score(tile = false) {
     jolt *= Math.exp(-dt * 5)
     flare *= Math.exp(-dt * 4)
     low += (v.bass - low) * (1 - Math.exp(-dt * 1.6))
-    slow += d * (tense ? .02 : .05)
+    slow += d * (tense ? .02 : .035)
 
     spot.bundles.forEach((b, k) => {
       const mend = after ? smooth(gone / 4.2) : 0

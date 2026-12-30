@@ -10,7 +10,7 @@ uniform vec4 uTwang; // three single threads, speed
 uniform float uStep, uFresh, uFirst, uFall, uDrag;
 layout(location=0) out vec4 outPos;
 layout(location=1) out vec4 outVel;
-const float PULL = 90000., INNER = 46., STIFF = 1500.;
+const float PULL = 90000., INNER = 46., SWAY = 9., STIFF = 1500.; // stretch dies at once, a wave lives for a moment
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
     int i = at.x;
@@ -47,7 +47,8 @@ void main() {
         load = max(load,over/rest);
         // Two loose ends find each other slowly.
         f += q/l*PULL*min(over,gap && l > 2.*rest ? .035*rest : .5*rest);
-        f += (texelFetch(uVel,ivec2(j,at.y),0).xyz-v)*INNER;
+        vec3 other = texelFetch(uVel,ivec2(j,at.y),0).xyz-v;
+        f += torn ? other*INNER : other*SWAY+q/l*dot(other,q/l)*INNER;
     }
     f += (near[0]+near[1]-2.*p)*STIFF;
     v += f*uStep;

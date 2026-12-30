@@ -29,8 +29,8 @@ void main() {
     p = at+(fract(h.xyz+(drift-at)/room)-.5)*room;
     vec3 d = normalize(sin(uAir.x*(.25+.5*g.x)+g.yzw*6.283+vec3(0.,1.6,3.1))), e = normalize(cross(d,vec3(.3,.8,.5)));
     float span = .014+.16*g.x*g.x*g.x, c = q-.5;
-    p += span*(d*c+e*(c*c*(.6+g.y)+.12*sin(c*11.+g.z*6.)));
-    t = normalize(d+e*(2.*c*(.6+g.y)+1.3*cos(c*11.+g.z*6.)));
+    p += span*(d*c+e*(c*c*(.6+g.y)+.1*sin(c*8.+g.z*6.)));
+    t = normalize(d+e*(2.*c*(.6+g.y)+.8*cos(c*8.+g.z*6.)));
     wide = .0032*(.6+g.w)*(1.-.6*abs(2.*c));
     power = step(h.w*.5+g.x*.5,uAir.w)*.8;
 #endif

@@ -1,0 +1,118 @@
+import { expect, test } from 'vitest'
+import type { ManualDrop } from '../../frame'
+import { pelagiaMotion } from '../../scenes/pelagiaMotion'
+import { BUNDLES, CORDS, HOOKS, hook, quat, ROWS, strings } from './rig'
+import { score, type Take } from './score'
+import { place, shoot } from './shots'
+
+const BPM = 120, HZ = 60
+
+function film() {
+  const drive = pelagiaMotion(), direct = score()
+  let i = -1, owned = false
+  return (build = 0, action?: ManualDrop['action']): Take => {
+    const now = ++i / HZ, beat = now * BPM / 60, kick = +(beat % 2 < .2), snare = +((beat + 1) % 2 < .2), hand: ManualDrop = { action, owned, reversible: false, active: false }
+    const p = drive(now, BPM, { now, dt: 1 / HZ, kick, bass: .7, energy: .7, silent: false, manualDrop: hand }, { drop: +(action === 'start'), rate: 1, hold: 6, reveal: 0, kick, bass: .7, sub: .7, subBody: .7, hats: 0 })
+    const take = direct(now, { bpm: BPM, beat, bar: beat / 4, confidence: 1 }, p, { kick, snare, hats: +(beat % 1 > .5), bass: .7, build, pace: 1, force: 1 }, hand)
+    owned = hand.active
+    // The arrays are used again in the next frame.
+    return { ...take, tear: take.tear.slice(), hit: take.hit.slice(), warm: take.warm.slice(), rings: take.rings.slice() }
+  }
+}
+const torn = (t: Take) => t.spot.bundles.map((_, k) => t.tear[4 * k + 1])
+const struck = (t: Take) => t.spot.bundles.flatMap((_, k) => t.hit[4 * k] ? [k] : [])
+const apart = (t: Take) => { const { a, b } = t.spot.bundles[t.spot.pull[0]]; return Math.hypot(...[0, 1, 2].map(j => t.rings[4 * a + j] - t.rings[4 * b + j])) }
+
+test('a kick strikes one bundle, in the next phrase another one. The snare stops the matter in the air', () => {
+  const frame = film(), which = new Map<number, Set<number>>()
+  let stopped = 0
+  for (let i = 0; i < 16 * HZ; i++) {
+    const t = frame(), k = struck(t)
+    expect(k.length).toBeLessThan(2)
+    if (k.length) which.set(t.seed, (which.get(t.seed) ?? new Set()).add(k[0]))
+    if (!t.still) continue
+    expect(t.step).toBe(0)
+    stopped++
+  }
+  expect([...which.values()].every(s => s.size === 1)).toBe(true)
+  expect(new Set([...which.values()].flatMap(s => [...s])).size).toBeGreaterThan(1)
+  expect(stopped).toBeGreaterThan(HZ)
+})
+
+test('in a build the rings go apart, more and more threads glow, the first ones tear, then all of it holds still', () => {
+  const frame = film(), all: Take[] = []
+  for (let i = 0; i < 2 * HZ; i++) frame()
+  for (let i = 0; i < 16 * HZ; i++) {
+    const t = frame(.2 + .8 * i / (16 * HZ))
+    expect(t.burst).toBe(false)
+    if (t.tense) all.push(t)
+  }
+  const main = 4 * all[0].spot.pull[0], end = all[all.length - 1], late = all[all.length - 2 * HZ]
+  expect(apart(end)).toBeGreaterThan(apart(all[0]) + 1)
+  all.forEach((t, i) => i && expect(t.warm[main]).toBeGreaterThanOrEqual(all[i - 1].warm[main]))
+  expect([end.setup, end.warm[main]]).toEqual(['press', expect.closeTo(1, 1)])
+  expect(Math.max(...torn(end))).toBeGreaterThan(.1)
+  expect(Math.max(...torn(end))).toBeLessThan(.4)
+  expect([torn(late), apart(late)]).toEqual([torn(end), expect.closeTo(apart(end), 1)])
+})
+
+test('D: the first frame is torn already, every kick tears more, every phrase is woven anew', () => {
+  const frame = film(), seen: string[] = []
+  for (let i = 0; i < 3 * HZ; i++) frame()
+  let t = frame(0, 'start')
+  if (!t.on) t = frame()
+  expect([t.on, t.burst, t.setup, t.fresh, t.pre > 0]).toEqual([true, true, 'hero', true, true])
+  expect(torn(t).every((x, k) => x >= .2 && t.tear[4 * k] === 0)).toBe(true)
+  const cords = (x: Take) => x.spot.cords.filter((_, i) => x.tear[4 * (x.spot.bundles.length + i) + 1]).length
+  let gone = cords(t), was = t
+  expect(gone).toBe(1)
+  for (let i = 0; i < 20 * HZ; i++) {
+    t = frame()
+    if (seen[seen.length - 1] !== t.setup) seen.push(t.setup)
+    if (t.seed === was.seed) torn(t).forEach((x, k) => expect(x).toBeGreaterThanOrEqual(torn(was)[k]))
+    if (t.seed === was.seed && t.snapped > was.snapped) expect(Math.max(...torn(t).map((x, k) => x - torn(was)[k]))).toBeGreaterThan(0)
+    if (t.setup === 'hero' && seen.length < 2) gone = Math.max(gone, cords(t))
+    expect(Math.max(...torn(t))).toBeLessThan(.75)
+    was = t
+  }
+  expect(gone).toBeGreaterThan(2)
+  expect(seen.slice(0, 5)).toEqual(['hero', 'axis', 'cord', 'nave', 'net'])
+})
+
+test('on release nothing is cut: the loose threads are tied again and pulled tight. A build waits for that', () => {
+  const frame = film(), let_go = () => {
+    frame(0, 'start')
+    for (let i = 0; i < 2 * HZ; i++) frame()
+    let t = frame(0, 'release')
+    for (let i = 0; i < 2 * HZ && t.on; i++) t = frame()
+    return t
+  }
+  for (let i = 0; i < 2 * HZ; i++) frame()
+  let t = let_go(), was = t
+  expect([t.healing, t.setup, t.fresh]).toEqual([true, 'heal', false])
+  while (t.healing) {
+    was = t
+    t = frame()
+    if (t.healing) t.spot.bundles.forEach((_, k) => [1, 2].forEach(j => expect(t.tear[4 * k + j]).toBeLessThanOrEqual(was.tear[4 * k + j])))
+  }
+  expect(Math.max(...torn(was), ...was.spot.bundles.map((_, k) => was.tear[4 * k + 2]))).toBeLessThanOrEqual(0)
+  for (let i = 0; i < 3 * HZ; i++) frame()
+  t = let_go()
+  for (; t.healing; t = frame(.6)) expect(t.tense).toBe(false)
+  for (let i = 0; i < 2 * HZ; i++) t = frame(.6 + .2 * i / HZ)
+  expect([t.tense, t.setup]).toEqual([true, 'press'])
+})
+
+test('every place fits the arrays of the shaders and every thread hangs under load', () => {
+  for (const setup of ['wait', 'waist', 'comb', 'cage', 'press', 'heal', 'hero', 'axis', 'cord', 'nave', 'net'] as const) {
+    const { rings, bundles, cords } = place(setup), { rows, threads, count } = strings(rings, bundles, cords), s = shoot(setup, .4, .5)
+    expect([count <= ROWS, count - threads, bundles.length + cords.length <= BUNDLES, cords.length <= CORDS, rings.length + 2 * cords.length <= HOOKS]).toEqual([true, cords.length, true, true, true])
+    expect(threads).toBe(bundles.reduce((n, b) => n + b.n, 0))
+    expect([...rows, ...s.eye, ...s.at, s.fov].every(Number.isFinite)).toBe(true)
+    for (let i = 0; i < threads; i++) {
+      const [a, t, b, to, rest, cut] = rows.subarray(12 * i), end = (k: number, angle: number) => { const r = rings[Math.floor(k)]; return hook(r.at, r.r, quat(r.yaw, r.pitch, r.spin), angle, (k % 1 - .5) * 4) }, p = end(a, t), q = end(b, to)
+      expect(rest).toBeLessThan(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))
+      expect(Math.abs(cut - .5)).toBeLessThan(.44)
+    }
+  }
+})

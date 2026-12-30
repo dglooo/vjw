@@ -35,9 +35,9 @@ const PLACES: Record<Setup, Place> = {
   heal: { rings: great, bundles: strung, cords: torn, close: 8, pull: [4, 3, 2] },
   wait: { rings: great, bundles: strung, cords: torn.slice(0, 1), close: 8, pull: [4, 3, 2] },
   axis: {
-    rings: [{ at: [0, 0, -2.7], r: 1.75, spin: .2 }, { at: [.5, -.3, -15], r: 2.6, yaw: .12, pitch: .1 }, { at: [3.4, 2, -9], r: 1.6, yaw: 1.2 }, { at: [-6, -3, -10], r: 2.2, yaw: 1.3, far: true }],
+    rings: [{ at: [0, 0, -2.7], r: 1.75, spin: .2 }, { at: [.5, -.3, -15], r: 2.6, yaw: .12, pitch: .1 }, { at: [3.4, 2, -9], r: 1.6, yaw: 1.2, far: true }, { at: [-6, -3, -10], r: 2.2, yaw: 1.3, far: true }],
     bundles: [{ a: 2, b: 3, n: 260, twist: 2.3, tight: .06 }, { a: 1, b: 0, n: 1000, twist: 2.35, tight: .08, thick: .0075, heat: [.4, .55, .5, .2] }],
-    cords: [{ a: [-1.2, -1.24, -2.7], b: [.9, .4, -9], thick: .03, hurt: .3, wide: .2, heat: .8 }], close: -1, pull: [1, 0],
+    cords: [{ a: [-1.2, -1.24, -2.7], b: [.9, .4, -9], thick: .03, hurt: .3, wide: .2, heat: .8 }], close: -1, pull: [1],
   },
   cord: {
     rings: [{ at: [-5, 1.6, -6], r: 1.9, yaw: 1.2, pitch: .1 }, { at: [5.4, -.6, -6.4], r: 2.2, yaw: 1.1, pitch: -.2 }],
@@ -88,7 +88,7 @@ export function shoot(setup: Setup, u: number, orbit: number): Shot {
     return { ...house, ...more, eye: [at[0] + c * x + k * z, eye[1], at[2] + c * z - k * x], at, fov }
   }
   switch (setup) {
-    case 'axis': return make([.12 - .2 * u, .1, .25 - 1.9 * u], [.2, -.1, -9], 58, { focus: 4.5, blur: 8, roll: .12 * u }, .05)
+    case 'axis': return make([.12 - .16 * u, .1, .25 - 1.35 * u], [.2, -.1, -9], 58, { focus: 4.5, blur: 8, roll: -.05 * u }, .03)
     case 'cord': return make([-.25 + .5 * u, .1, .35], [.05 + .2 * u, .02, -1.65], 34, { focus: 1.95, blur: 14, roll: -.06 }, .14)
     case 'nave': return make([.9 - 1.1 * u, -1.75, 1.2 - 1.6 * u], [0, .55, -8.6], 58, { focus: 8, blur: 5, roll: .035 }, .1)
     case 'net': return make([-.6 + .8 * u, -.4, .4 - 1.1 * u], [.15, .1, -6.4], 40, { focus: 6.2, blur: 7, roll: .07 }, .14)

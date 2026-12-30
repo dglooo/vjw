@@ -91,7 +91,7 @@ export function strainStage(gl: WebGL2RenderingContext, tile: boolean) {
   ]
   const band = grid(tile ? 64 : 224, edge.length - 1, (s, t) => { const [a, b, x, y] = edge[Math.round(t * (edge.length - 1))]; return [s * 2 * Math.PI, a, b, x, y, 0] })
   const rivet = grid(tile ? 8 : 16, tile ? 3 : 6, (s, t) => { const a = s * 2 * Math.PI, b = t * Math.PI / 2, c = Math.cos(b), k = Math.sin(b); return [c * Math.cos(a), c * Math.sin(a), k * .62, c * Math.cos(a) * .8, c * Math.sin(a) * .8, k + .05] })
-  const threads = ribbon(2 * (NODES - 1)), fibres = ribbon(tile ? 24 : 90), lint = ribbon(8), sparks = ribbon(6), EACH = tile ? 90 : 340, LINT = tile ? 60 : 800, SPARKS = tile ? 30 : 260
+  const threads = ribbon(2 * (NODES - 1)), fibres = ribbon(tile ? 24 : 90), lint = ribbon(14), sparks = ribbon(6), EACH = tile ? 90 : 340, LINT = tile ? 60 : 800, SPARKS = tile ? 30 : 260
 
   const iron = new Scene().add(mesh(quad, { ...solid, vertexShader: quadVert, fragmentShader: chunk(backFrag) }))
   const metal = [mesh(band, { ...solid, vertexShader: chunk(ringVert), fragmentShader: chunk(ringFrag) }, 1), mesh(rivet, { ...solid, defines: { RIVETS }, vertexShader: chunk(ringVert), fragmentShader: chunk(ringFrag) }, 1)]
