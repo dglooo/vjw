@@ -2747,6 +2747,10 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/atletika-dj', values: { plasma: false, tesla: true, mantle: true, storm3d: true }, bind: TESLA_BIND }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:atletika-volt', name: 'АТЛЕТИКА ЗВУКА · DJ Разряд', star: false,
+    layers: [{ gen: { ref: 'native/atletika-volt', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:split-flap', name: 'АТЛЕТИКА ЗВУКА · Табло', star: false,
     layers: [{ gen: { ref: 'native/split-flap', bind: splitFlapBind }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
