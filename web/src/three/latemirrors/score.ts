@@ -101,7 +101,7 @@ export function score(tile = false) {
     const scene: Setup = on ? HOLD[t.phrase % HOLD.length] : after ? 'mend' : tense ? 'press' : REST[t.phrase % REST.length]
     if (scene !== setup || t.reset || (on && t.burst) || (after && gone === step)) enter(scene)
     // The signal of a build comes in pieces: when it stops he comes back into one mirror after the other, and the next piece goes on from there.
-    strain = on || after || t.reset ? 0 : tense ? strain + dt : Math.max(0, Math.min(LIMIT, strain) - 3 * dt)
+    strain = on || after || t.reset ? 0 : tense ? strain + dt : Math.max(0, Math.min(LIMIT, strain) - dt)
     const near = nearer(strain), hush = tense ? smooth((near - .9) / .08) : 0 // one still moment before it all comes down
     const pace = dt * v.pace, d = pace * (1 - hush) * (setup === 'burst' && t.still ? .05 : 1)
     sim += d

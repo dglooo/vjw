@@ -55,7 +55,7 @@ test('in a build he goes out of one mirror after the other, far ones first, and 
 test('a build that breaks off gives him back one by one, and goes on from there', () => {
   const frame = film()
   emptied(frame)
-  const pause = run(frame, 8), counts = new Set(pause.map(t => full(t).length))
+  const pause = run(frame, 11), counts = new Set(pause.map(t => full(t).length))
   expect(counts.size).toBeGreaterThan(4)
   const back = full(pause[pause.length - 1]).length, next = run(frame, 2.4, .8)
   expect(back).toBeGreaterThan(1)
