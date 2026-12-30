@@ -67,7 +67,7 @@ export const atletikaVolt: NativeDef = {
         stats = cam.stats
         const who = find(time, on ? { stats, aspect: cam.w / cam.h * (cam.xf[0] < 0 ? -1 : 1), cut: clip.generation, frame: masks, media: clip.rawMediaTime } : null)
         const pose = direct(time, f.sync, drive, { kick: +v.kick, snare: +v.snare, hats: +v.hats, build: +v.build, bass: music.bass, pace: +v.rate, force: +v.stroke }, f.manualDrop, f.flashBudget)
-        const src = stage.render(f.width, f.height, pose, v, who, on ? { image: cam.tex, mask: cam.mask, id: `${clip.rawId}/${clip.epoch}`, away: !(stats.area > .012) } : null, time, pose.reset ? 0 : f.dt)
+        const src = stage.render(f.width, f.height, pose, v, who, on ? { image: cam.tex, mask: cam.mask, bits: cam.bits, id: `${clip.rawId}/${clip.epoch}`, away: !(stats.area > .012) } : null, time, pose.reset ? 0 : f.dt)
         const keep = glState(gl, state)
         try {
           gl.bindVertexArray(null)
