@@ -136,6 +136,7 @@ import { strain } from '../scenes/strain'
 import { hair } from '../scenes/hair'
 import { cinder } from '../scenes/cinder'
 import { wrongshade } from '../scenes/wrongshade'
+import { atletikaVolt } from '../scenes/atletikaVolt'
 import { phaseShift } from '../scenes/phaseShift'
 import { copier } from '../scenes/copier'
 import { ratchet } from '../scenes/ratchet'
@@ -271,6 +272,7 @@ catalog.set(strain.id, strain)
 catalog.set(hair.id, hair)
 catalog.set(cinder.id, cinder)
 catalog.set(wrongshade.id, wrongshade)
+catalog.set(atletikaVolt.id, atletikaVolt)
 catalog.set(technoCube.id, technoCube)
 
 // The synScene adapter also hosts our own .glsl scenes with beat and bass clocks.
