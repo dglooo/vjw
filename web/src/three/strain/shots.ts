@@ -28,9 +28,9 @@ const strung: readonly Bundle[] = [
 const torn: readonly Cord[] = [
   { a: [-1.4, .1, -4.9], b: [4.9, .52, -5.4], thick: .035, hurt: .52, wide: .36, heat: 1 },
   { a: [1.75, -.08, -4.6], b: [-.5, -.62, -2], thick: .042, hurt: .62, wide: .16, heat: .12 },
-  { a: [2.9, -.32, -3.3], b: [-.3, -1.02, -2.3], thick: .036, hurt: .6, wide: .15, snaps: 3 },
-  { a: [-3, .8, -3.6], b: [1.9, -1.55, -1.7], thick: .03, hurt: .52, wide: .16, snaps: 1 },
-  { a: [.9, 2.6, -4.2], b: [-1.3, -1.5, -1.8], thick: .026, hurt: .5, wide: .16, snaps: 0 },
+  { a: [2.9, -.32, -3.3], b: [-.3, -1.02, -2.3], thick: .036, hurt: .6, wide: .15, snaps: 3, whip: [1, 7, 3] },
+  { a: [-3, .8, -3.6], b: [1.9, -1.55, -1.7], thick: .03, hurt: .52, wide: .16, snaps: 1, whip: [2, 9, 4] },
+  { a: [2.2, 1.6, -2.6], b: [.95, -1.5, -1.8], thick: .034, hurt: .25, wide: .14, snaps: 0, whip: [-2.4, .9, .5] },
 ]
 const PLACES: Record<Setup, Place> = {
   hero: { rings: great, bundles: strung, cords: torn, close: 8, pull: [4, 3, 2], rope: 5 },

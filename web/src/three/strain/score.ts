@@ -151,6 +151,10 @@ export function score(tile = false) {
         hit.set([1.3 * jolt, .5, .3, 1], 4 * k)
         push.set([.2, 1, .3], 3 * k)
       }
+      if (c.whip && torn[k] && !before[k] && !after) {
+        hit.set([1, c.hurt, .6, 0], 4 * k)
+        push.set(c.whip, 3 * k)
+      }
     })
     // The rings: tons of iron. They turn against each other with the bass, give a little under a blow, and swing free after the snap.
     const free = on ? smooth(matter / .5) : after ? 1 - smooth(gone / MEND) : 0, pull = tense ? near : 0

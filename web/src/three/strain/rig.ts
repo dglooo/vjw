@@ -13,7 +13,7 @@ export interface Bundle {
   middle?: boolean // the middle threads go first
 }
 /** A thick cord of many fibres near the lens: one row, drawn as a bunch. */
-export interface Cord { a: P3; b: P3; thick: number; hurt: number; wide?: number; heat?: number; snaps?: number } // `snaps`: the blow after the drop that breaks it, 0 = the drop
+export interface Cord { a: P3; b: P3; thick: number; hurt: number; wide?: number; heat?: number; snaps?: number; whip?: P3 } // `snaps`: the blow after the drop that breaks it, 0 = the drop; `whip`: where it flies then, m/s
 
 export const NODES = 40, ROWS = 3072, HOOKS = 24, BUNDLES = 12, CORDS = 6
 export const hash = (x: number) => { const s = Math.sin(x * 12.9898) * 43758.5453; return s - Math.floor(s) }
