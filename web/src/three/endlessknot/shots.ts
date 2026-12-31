@@ -10,7 +10,7 @@ export interface Shot {
 }
 const base = { form: 'great' as Shape, open: 0, roll: 0, focus: 8, blur: 0, move: [.1, .5, 0] as const }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, eye: [-2.35, -.35, 8.4], at: [-.42, -.02, 0], fov: 36.5, move: [.24, .5, .02] },
+  hero: { ...base, eye: [-2.35, -.35, 8.4], at: [-.42, -.02, 0], fov: 37.6, move: [.24, .5, .02] },
   corner: { ...base, eye: [-4.9, -1.9, 4], at: [-1.9, .02, 0], fov: 48, focus: 3.9, blur: 10, move: [.16, .5, .03], roll: -.05 },
   low: { ...base, eye: [2.6, -4.6, 5.6], at: [.1, .1, 0], fov: 50, focus: 6.6, blur: 14, move: [-.16, .6, 0], roll: .1 },
   macro: { ...base, eye: [-1.3, -1.25, 2.1], at: [-.35, .1, 0], fov: 52, focus: 2.2, blur: 12, move: [.3, .35, .05] },

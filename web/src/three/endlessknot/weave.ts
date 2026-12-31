@@ -7,14 +7,14 @@ type P3 = readonly [x: number, y: number, z: number]
 type Turn = readonly [p: number, q: number, layer?: -1 | 1]
 export interface Form { at: Float32Array; up: Float32Array; flat: boolean; length: number; keys: readonly (readonly [s: number, z: number])[]; bends: readonly number[] }
 
-const L = 2.6, R = 2.45, E = 2.95
+const L = 2.6, R = 2.45, E = 2.95, S = 2.13
 // The knot of the picture: small loops above and below, the great left corner, the great right corner. One line, eighteen turns.
 const GREAT: readonly Turn[] = [
-  [-1, -L, -1], [-L, -L, -1], [-L, -1, -1], [2, -1], [2, -2], [1, -2], [1, R, 1], [R, R, 1], [R, 0, 1],
-  [-L, 0, 1], [-L, -L, 1], [0, -L, 1], [0, R, -1], [R, R, -1], [R, 1, -1], [-2, 1], [-2, 2], [-1, 2],
+  [-1, -L, -1], [-L, -L, -1], [-L, -1, -1], [S, -1], [S, -S], [1, -S], [1, R, 1], [R, R, 1], [R, 0, 1],
+  [-L, 0, 1], [-L, -L, 1], [0, -L, 1], [0, R, -1], [R, R, -1], [R, 1, -1], [-S, 1], [-S, S], [-1, S],
 ]
 // The knot of the old temples: six closed loops round the same nine crossings.
-const TEMPLE: readonly Turn[] = [[-1, 2], [-2, 2], [-2, 1], [E, 1], [E, 0], [-E, 0], [-E, -1], [2, -1], [2, -2], [1, -2], [1, E], [0, E], [0, -E], [-1, -E]]
+const TEMPLE: readonly Turn[] = [[-1, S], [-S, S], [-S, 1], [E, 1], [E, 0], [-E, 0], [-E, -1], [S, -1], [S, -S], [1, -S], [1, E], [0, E], [0, -E], [-1, -E]]
 export const smoothstep = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
 
 /** Dense points on a closed line, laid out again at N equal steps. */
@@ -81,7 +81,7 @@ export const FORMS = {
   temple: woven(TEMPLE),
   other: woven(turned(TEMPLE), -1),
   // Wound round the middle, where the lens is: near passes and far ones, no sharp turn anywhere.
-  burst: loops(a => { const r = 5.4 + 2.7 * cos(5 * a); return [1.12 * r * cos(2 * a), 3.3 * sin(5 * a) + .8 * sin(2 * a), r * sin(2 * a)] }),
+  burst: loops(a => { const r = 4.7 + 2.6 * cos(5 * a); return [1.15 * r * cos(2 * a), 3.1 * sin(5 * a) + .8 * sin(2 * a), r * sin(2 * a)] }),
   halo: loops(a => { const r = 4.4 + 1.9 * cos(5 * a); return [1.3 * r * cos(3 * a), .82 * r * sin(3 * a), 3.4 * sin(5 * a)] }),
 }
 export type Shape = keyof typeof FORMS
