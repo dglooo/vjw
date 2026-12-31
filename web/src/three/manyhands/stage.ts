@@ -105,7 +105,8 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
     tape: () => kept.length,
     render(w: number, h: number, t: Take, _v: Readonly<Record<string, Value>>, eyes: Eyes | null, dt: number) {
       const there = !!eyes && eyes.stats.area > .012, way = eyes?.mirror ? -1 : 1
-      u.uFit.value = min(1, w / h / 1.62)
+      const fit = max(.56, min(1, w / h / 1.62)) // a tall stage shows less of the fan and more of him
+      u.uFit.value = fit
       u.uView.value = t.view
       u.uTime.value = t.sim
       u.uSun.value = t.sun
@@ -141,7 +142,7 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
           go(figure, scenes.matte, FIGURE)
           if (body) {
             // The picture of the camera ends below the frame, never in it.
-            const { half, top } = body.head, want = max(HALF / half, (1.12 + CROWN) / max(.2, 1 - top))
+            const { half, top } = body.head, want = max(HALF / half, (1.12 / fit + CROWN) / max(.2, 1 - top))
             scale = met ? scale + (want - scale) * .06 : want
             met = true
             if (since > .3 && !tile) keep(body, way, eyes.aspect)

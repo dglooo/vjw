@@ -23,7 +23,7 @@ void main() {
     for (int i=1; i<9; i++) { vec2 q = curve(a,b,c,mix(min(t,1.),1.,float(i)/8.)); far += length(q-last); last = q; }
     float wide = mix(.1,.27,smoothstep(.62,.42,far))*position.y;
     p += vec2(-way.y,way.x)*wide;
-    // Skin has light and shade; a wall is flat.
+    // Skin has light and shade; a wall is flat. A hand has fingers with air between them; a fist from behind is only a lump.
     vec4 from = uFrom[vArm];
     vec3 sum = vec3(0.);
     for (int i=0; i<36; i++) {
@@ -31,7 +31,7 @@ void main() {
         vec4 g = textureLod(uTape,vec3(s/vec2(uWide,1.),uTip[vArm].w),0.);
         sum += step(.5,g.r)*vec3(1.,g.g,g.g*g.g);
     }
-    vOwn = uLook[vArm].w*step(4.,sum.x)*step(.075,sqrt(max(0.,sum.z/max(sum.x,1.)-pow(sum.y/max(sum.x,1.),2.))));
+    vOwn = uLook[vArm].w*step(4.,sum.x)*step(sum.x,22.5)*step(.075,sqrt(max(0.,sum.z/max(sum.x,1.)-pow(sum.y/max(sum.x,1.),2.))));
     vAt = vec2(far,wide);
     vHere = p;
     gl_Position = uLook[vArm].x > .003 ? screen(p,.86) : vec4(9.,9.,9.,1.);

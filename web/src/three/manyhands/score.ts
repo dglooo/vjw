@@ -30,6 +30,7 @@ const REST: readonly Setup[] = ['hero', 'near', 'high']
 const HOLD: readonly Setup[] = ['hands', 'wheel', 'eclipse', 'giant', 'burst']
 /** How the fan stands on each weight of the hold: where it begins and the step from arm to arm, radians from straight up. */
 const FORMS: readonly (readonly [first: number, step: number])[] = [[.157, .314], [.06, .13], [.157, .314], [1.02, .125], [.157, .314], [.5, .19]]
+const HELD = .06 // s: how long the drop holds its breath, everything pulled together
 const HOME = 7 // beats after the release until everything is back
 const QUIET = 24 // so long after it a thinner bass is only the end of the drop, no sign of another one
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number }
@@ -77,10 +78,10 @@ export function score() {
     tight = ease(tight, tense ? 1 : 0, on ? 30 : 1.6)
     const fold = smooth(max(tight, clamp(1.15 * v.build, 0, 1) * +tense)), bass = clamp(1.5 * (low - usual), -.16, .22), quick = on ? 13 : 3.2
     // At rest the beat still sets the spacing: wide on one, close on three.
-    const form = on ? FORMS[(setup === 'wheel' ? n % 4 === 3 ? 1 : 0 : n) % FORMS.length] : [.2 + (tense ? 0 : .05 * (weight % 2)), .252 * (1 + bass) * (tense ? 1 : 1.05 - .16 * (weight % 2))]
+    const form = on ? FORMS[setup === 'wheel' ? 0 : n % FORMS.length] : [.2 + (tense ? 0 : .05 * (weight % 2)), .252 * (1 + bass) * (tense ? 1 : 1.05 - .16 * (weight % 2))]
     const goal = [form[0] * (1 - .75 * fold), form[1] * (1 - .8 * fold) * (on ? 1 + .5 * bass : 1)]
     if (hard) { swing[0] = goal[0]; swing[1] = goal[1] * .72; speed.fill(0) }
-    if (t.burst) {
+    if (on && t.birth < HELD) {
       swing[0] = .05
       swing[1] = .055
       speed.fill(0)
