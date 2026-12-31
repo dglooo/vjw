@@ -21,15 +21,15 @@ const SHOTS: Record<Setup, Shot> = {
   last: { ...base, view: [0, .02, 1.06, 0], sun: .5, rose: .62, moon: 1, drift: [0, 0, .22] },
   home: { ...base, view: [0, .04, .94, 0], drift: [0, -.04, .06] },
   burst: { ...base, view: [0, -.06, .84, 0], sun: 1.75, rose: 1.5, drift: [0, .03, .1] },
-  hands: { ...base, view: [.95, .28, 1.95, -.16], sun: 1.45, rose: 1.4, drift: [-.42, .22, -.2] },
+  hands: { ...base, view: [1.02, .5, 2.05, -.14], sun: 1.45, rose: 1.4, drift: [-.3, .12, -.14] },
   wheel: { ...base, view: [0, -.15, .97, 0], sun: .86, rose: 1.12, man: 0, hub: 1, drift: [0, 0, .12] },
   eclipse: { ...base, view: [0, .02, .95, 0], sun: .98, rose: 1.24, moon: 1, drift: [0, .03, .1] },
   giant: { ...base, view: [-.12, .02, 1.62, .07], sun: 1.5, rose: 1.3, drift: [.26, .1, .08] },
 }
 const REST: readonly Setup[] = ['hero', 'near', 'high']
-const HOLD: readonly Setup[] = ['hands', 'wheel', 'giant', 'eclipse', 'burst']
+const HOLD: readonly Setup[] = ['hands', 'wheel', 'eclipse', 'giant', 'burst']
 /** How the fan stands on each weight of the hold: where it begins and the step from arm to arm, radians from straight up. */
-const FORMS: readonly (readonly [first: number, step: number])[] = [[.157, .314], [.42, .2], [.157, .314], [.09, .125], [.157, .314], [.95, .17]]
+const FORMS: readonly (readonly [first: number, step: number])[] = [[.157, .314], [.06, .13], [.157, .314], [1.02, .125], [.157, .314], [.5, .19]]
 const HOME = 7 // beats after the release until everything is back
 const QUIET = 24 // so long after it a thinner bass is only the end of the drop, no sign of another one
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number }
@@ -46,7 +46,7 @@ export function score() {
     for (let k = 0; k < 4; k++) { const d = dt / 4; speed[i] += d * (stiff * stiff * (to - swing[i]) - 2 * loose * stiff * speed[i]); swing[i] += d * speed[i] }
     return swing[i]
   }
-  let first = .2, step_ = .25, walk = 20, steps = 80, reach = 1, sun = 1.02, moon = 0, rose = 1.15, open = 1, turn = 0, spin = 0, man = 1, hub = 0, tight = 0, sim = 0, count = 0
+  let first = .2, step_ = .25, walk = 20, steps = 80, reach = 1, sun = 1.02, moon = 0, rose = 1.15, open = 1, turn = 0, spin = 0, man = 1, hub = 0, tight = 0, sim = 0, count = 0, whirl = 0
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, spb = 60 / clamp(sync.bpm || 174, 60, 240), step = dt / spb
     last = time
@@ -76,16 +76,29 @@ export function score() {
     usual += (v.bass - usual) * (1 - exp(-dt / 5))
     tight = ease(tight, tense ? 1 : 0, on ? 30 : 1.6)
     const fold = smooth(max(tight, clamp(1.15 * v.build, 0, 1) * +tense)), bass = clamp(1.5 * (low - usual), -.16, .22), quick = on ? 13 : 3.2
-    const form = on ? FORMS[(setup === 'wheel' ? n % 2 * 3 : n) % FORMS.length] : [.2, .252 * (1 + bass)]
+    // At rest the beat still sets the spacing: wide on one, close on three.
+    const form = on ? FORMS[(setup === 'wheel' ? n % 4 === 3 ? 1 : 0 : n) % FORMS.length] : [.2 + (tense ? 0 : .05 * (weight % 2)), .252 * (1 + bass) * (tense ? 1 : 1.05 - .16 * (weight % 2))]
     const goal = [form[0] * (1 - .75 * fold), form[1] * (1 - .8 * fold) * (on ? 1 + .5 * bass : 1)]
     if (hard) { swing[0] = goal[0]; swing[1] = goal[1] * .72; speed.fill(0) }
-    first = spring(0, goal[0], dt, on ? 19 : quick, on ? .62 : 1)
-    step_ = spring(1, goal[1], dt, on ? 19 : quick, on ? .5 : 1)
+    if (t.burst) {
+      swing[0] = .05
+      swing[1] = .055
+      speed.fill(0)
+      sun = .46
+      rose = .6
+      moon = 1
+      open = .5
+      reach = .78
+    }
+    first = spring(0, goal[0], dt, on ? 21 : tense ? quick : 11, on ? .5 : .8)
+    step_ = spring(1, goal[1], dt, on ? 21 : tense ? quick : 11, on ? .42 : .8)
     reach = ease(reach, on ? 1.12 : 1 - .2 * fold, quick)
     sun = ease(sun, s.sun * (tense ? 1 - .18 * fold : 1), t.birth < .6 ? 9 : 2.2)
     moon = ease(moon, s.moon * (tense ? fold : 1), on ? 14 : 3)
     rose = ease(rose, s.rose, on ? 10 : 2.4)
-    open = ease(open, tense ? .55 : on ? 1.12 + .3 * (n % 2) : 1, on ? 8 : 2)
+    open = ease(open, tense ? .55 : on ? 1.12 + .3 * (n % 2) : 1.04 + .16 * exp(-kicked * 7), on ? 10 : tense ? 2 : 12)
+    // The wheel goes on by one arm with every weight.
+    whirl = hard ? 0 : whirl + ((s.hub ? PI / PAIRS * n : 0) - whirl) * (1 - exp(-dt * 11))
     man = ease(man, s.man, 9)
     hub = ease(hub, s.hub, 9)
     // The rose is a wheel with twelve teeth: it goes on by one with every weight of the hold.
@@ -102,14 +115,14 @@ export function score() {
     if (hit || t.burst) {
       kicked = 0
       slot = (slot + 1) % 4
-      rings.set([.1, (t.burst ? 1.7 : on ? 1 : .8) * v.force, t.burst ? .2 : .075, 0], 4 * slot)
+      rings.set([.1, (t.burst ? 2.6 : on ? 1.25 : 1.05) * v.force, t.burst ? .24 : .085, 0], 4 * slot)
     }
     for (let i = 0; i < 4; i++) { rings[4 * i] += dt * (t.burst ? 3 : 2.1); rings[4 * i + 1] *= exp(-dt * 2.6); rings[4 * i + 2] += dt * .05 }
     if (v.snare >= .5 && snare < .5 && !t.reset) { frozen = 0; sharp = (sharp + 3) % 7 }
     snare = v.snare
     if (t.tick !== hat && !t.reset) { threw = 0; thrown = .5 + .5 * v.hats }
     hat = t.tick
-    const u = min(1, shot / 8), arrive = on && t.birth < 1 ? .55 * exp(-t.birth * 8.5) : 0, jolt = on ? .05 * exp(-t.birth * 5) * sin(t.birth * 34) : 0
+    const u = min(1, shot / 8), arrive = on && t.birth < 1 ? .62 * exp(-t.birth * 9) : 0, jolt = on ? .05 * exp(-t.birth * 5) * sin(t.birth * 34) : 0
     return {
       ...t, tense, back, cut, setup, count: n, shot, fold, first, step: step_, reach, walk, hub, man, moon, burst, tight, sim, frozen, sharp, kicked, on,
       view: [s.view[0] + s.drift[0] * u, s.view[1] + s.drift[1] * u, s.view[2] * (1 + s.drift[2] * u) * (1 + arrive) + .012 * exp(-kicked * 9), s.view[3] + jolt] as [number, number, number, number],
@@ -117,6 +130,7 @@ export function score() {
       rose: [rose, turn, open, tense ? 1.25 : 1] as [number, number, number, number],
       throw: [threw, thrown * v.force * (on ? 1.2 : .9), burst, .55] as [number, number, number, number],
       flare: on ? exp(-t.birth * 2.4) : 0,
+      whirl,
     }
   }
 }
@@ -127,12 +141,16 @@ export interface Joints { shoulder: [number, number]; elbow: [number, number]; h
 export function place(t: Take, rank: number, side: number): Joints {
   const still = t.frozen < .7 && Math.round(rank) % 7 === t.sharp, sway = still ? 0 : 1
   const a = t.first + (rank - .5) * t.step + sway * .022 * sin(t.sim * .9 + rank * 1.7), sa = sin(a), ca = cos(a), mix = (x: number, y: number) => x + (y - x) * t.hub
-  const blow = .055 * exp(-(((t.kicked - .035 * rank) / .07) ** 2)) + (still ? .05 : 0)
+  const blow = (t.on ? .1 : .075) * exp(-(((t.kicked - .035 * rank) / .07) ** 2)) + (still ? .05 : 0)
   const far = mix((1.12 + .4 * sa * sa - (ca < 0 ? .1 * ca * ca : 0)) * t.reach, 1.02) * (1 + blow + sway * .014 * sin(t.sim * .7 + rank * 2.3))
   const cy = mix(-.4, t.sun[1]), hand: [number, number] = [side * far * sa, cy + far * ca]
   const shoulder: [number, number] = [side * mix(.27 + .11 * sa, .14 * sa), mix(-.42 + .08 * ca, cy + .14 * ca)]
   const bow = mix(.085 + .025 * sin(rank * 2.1 + t.sim * .4), .1), l = .53
   const elbow: [number, number] = [shoulder[0] + (hand[0] - shoulder[0]) * l + side * bow * ca, shoulder[1] + (hand[1] - shoulder[1]) * l - bow * sa]
+  if (t.hub > 0 && t.whirl) {
+    const c = cos(t.whirl), k = sin(t.whirl)
+    for (const p of [hand, shoulder, elbow]) { const x = p[0], y = p[1] - cy; p[0] = c * x + k * y; p[1] = cy + c * y - k * x }
+  }
   // A new one comes out of him, the last one goes to dust.
   const end = t.on ? PAIRS - .6 : 8.2, fresh = smooth((rank + .1) / .7), old = clamp((rank - (end - 2.4)) / 2.4, 0, 1)
   return { shoulder, elbow, hand, solid: fresh * (1 - smooth((old - .6) / .4)) * (1 - .1 * old), sharp: still ? 1 - .6 * t.frozen : 0, dust: .1 + .62 * old + .1 * rank / PAIRS }
