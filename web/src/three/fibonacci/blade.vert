@@ -41,7 +41,7 @@ void main() {
     S *= .8+2.7*smoothstep(-.8,.45,t)*(1.-uHorn.w);
     S *= smoothstep(.25,.98,distance(p+U*S*.6+(T*.75-C*.66)*S,uEye)/S); // nothing grows into the lens
     L = S*(2.75+.45*(s2-.5))*(1.+.1*lift);
-    W = S*.325*mix(1.,2.3,flat_); // lying down they close into armour
+    W = S*.325*mix(1.,3.1,flat_); // lying down they close into armour
     twist = mix(-.62,-.1,flat_)-.25*lift;
     bow = -.3;
     // The drop tears them off the wall for a moment, wherever its front has just passed.
@@ -63,7 +63,9 @@ void main() {
     float lit = arm(a,t,1.)*smoothstep(-5.6,-3.4,t)*smoothstep(-.7,-1.9,t)*uArm.w, all = pow(arm(a,t,5.),7.);
     vec2 g = (vec2(t)-uGlint.xz)/.16;
     float wave = exp(-pow2((t-uOpen.x+.5)/.9))*step(uSnap.w,.9);
-    vI = vec4(s1,s2,lit+.9*wave+.55*crest*smoothstep(-6.,-3.,t)*smoothstep(.35,-.6,t)+.35*family*uSnap.y+uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t)));
-    vJ = vec4(L,lift,flat_,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
+    // Whatever fills the frame keeps a steady, lower light: the music may only light what is small in the picture.
+    float small = 1.-smoothstep(.45,1.5,L/max(.05,distance(p,uEye))/uTan.y);
+    vI = vec4(s1,s2,lit*mix(.45,1.,small)+small*(.7*wave+.3*crest*smoothstep(-6.,-3.,t)*smoothstep(.35,-.6,t)+.2*family*uSnap.y)+mix(.35,1.,small)*uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t))*mix(.6,1.,small));
+    vJ = vec4(L,lift,flat_,small*dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
     gl_Position = lens(x);
 }

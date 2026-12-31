@@ -25,7 +25,7 @@ void main() {
     inner = inner < .8 ? inner : .8+.45*(1.-exp(-(inner-.8)/.45)); // the pale end belongs to the lit arm
     inner += .2*exp(-thick*9.)+.22*back*heart;
     inner *= mix(.3,1.,smoothstep(.0,.2,u))*mix(1.12,.62,smoothstep(.35,.95,u))*(.7+.55*s1)*mix(.55,1.,smoothstep(.01,.09,size));
-    inner *= 1.+.35*clamp(vJ.y,0.,1.2);
+    inner *= 1.+.12*clamp(vJ.y,0.,1.2);
     inner *= 1.-.5*vJ.z;
     inner = inner*amb*(.95+.5*glow)+glow*amb*(.3+.72*tip)*(.4+1.15*top.z)+vJ.w*amb*(.5+1.2*tip);
     float hue = clamp(s2*.3+.6*smoothstep(.15,-.9,vPos.y)-glow-.3*plate*heart,0.,1.);
