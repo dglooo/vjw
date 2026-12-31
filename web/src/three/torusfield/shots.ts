@@ -20,13 +20,13 @@ const SHOTS: Record<Setup, Shot> = {
   flank: { ...base, eye: [1.35, .18, 1.35], at: [-.05, .02, 0], fov: 44, focus: 1.1, blur: 5, near: .5, roll: -.12 },
   last: { ...base, eye: [0, .56, 1.72], at: [0, .02, 0], fov: 40, focus: 1.4, blur: 2, near: .5, move: [.6, .25, 0], lean: .1, pinch: 0 },
   home: { ...base, eye: [0, 1.05, 2.7], at: [0, .02, 0], fov: 43, focus: 1.9, move: [.4, .7, -.18] },
-  fall: { ...base, eye: [.07, 1.95, .25], at: [0, -1.4, 0], fov: 78, focus: .9, blur: 2.4, throat: .3, size: 1.9, move: [0, 0, 0], pinch: 0, jet: .5, dark: .35 },
+  fall: { ...base, eye: [.07, 1.95, .25], at: [0, -1.4, 0], fov: 78, focus: .9, blur: 2.4, throat: .3, size: 1.9, move: [0, 0, 0], pinch: 0, jet: .5, dark: 0 },
   burst: { ...base, eye: [.2, -.3, 2.7], at: [0, .05, 0], fov: 64, focus: 1.3, blur: 3.4, size: 2.1, jet: 1.5, tall: 1.25, move: [.5, .5, .4] },
   wide: { ...base, eye: [0, .9, 3.7], at: [0, .05, 0], fov: 52, focus: 2.8, blur: 3, size: 1.5, jet: 1.8, tall: 1.2, pinch: .4 },
   skim: { ...base, eye: [-1.32, .9, 1.66], at: [.7, .16, -.2], fov: 72, focus: 1.1, blur: 4.5, size: 1.9, roll: .2, move: [2.4, .4, 0], jet: 1.3, dark: .6 },
-  down: { ...base, eye: [.12, 3.1, .5], at: [0, 0, 0], up: [0, 0, -1], fov: 56, focus: 2.6, blur: 5, size: 1.6, throat: .16, lean: .04, pinch: 0, move: [.6, .9, 0], jet: .25, dark: .5 },
+  down: { ...base, eye: [.55, 2.3, .85], at: [.05, 0, 0], up: [0, 0, -1], fov: 58, focus: 2, blur: 4, size: 1.6, throat: .24, lean: .04, pinch: 0, move: [1.6, .8, 0], jet: .3, dark: .2, roll: .2 },
   up: { ...base, eye: [.09, -.86, .12], at: [-.05, 2, -.1], up: [0, 0, 1], fov: 98, focus: .8, blur: 2.6, size: 1.7, throat: .3, lean: .05, pinch: 0, move: [.6, .1, .26], jet: .22, dark: 0 },
-  giant: { ...base, eye: [.15, .8, 2.05], at: [-.1, .1, 0], fov: 60, focus: 1, blur: 5, size: 1.75, jet: 1.4, near: .8, roll: -.07 },
+  giant: { ...base, eye: [.15, 1.12, 2.15], at: [-.1, -.02, 0], fov: 60, focus: 1.2, blur: 4, size: 1.75, jet: 1.4, near: .8, roll: -.07 },
 }
 export function shoot(setup: Setup, u = 0, orbit = 0): Shot {
   const s = SHOTS[setup], [swing, dolly, rise] = s.move, a = swing * orbit, c = Math.cos(a), k = Math.sin(a), d = [0, 1, 2].map(i => s.eye[i] - s.at[i]), q = 1 - dolly * u / Math.hypot(...d)
@@ -36,9 +36,9 @@ export function shoot(setup: Setup, u = 0, orbit = 0): Shot {
 /** The drop, one flight without a cut: the ring in front of the lens bursts, its rim sweeps by below, then the mouth and the throat. */
 const FLIGHT: readonly (readonly number[])[] = [ // when · eye · where to · angle · roll
   [0, 0, .56, 1.72, 0, .02, 0, 40, 0],
-  [.15, 0, 1.16, 1.72, 0, .05, -.1, 74, -.12],
-  [.42, .12, 1.3, .98, 0, -.4, -.25, 80, .2],
-  [.76, .08, .5, .34, 0, -1.2, -.12, 84, .5],
+  [.12, 0, 1.16, 1.72, 0, .05, -.1, 74, -.12],
+  [.33, .12, 1.24, .94, 0, -.4, -.25, 82, .2],
+  [.66, .08, .52, .34, 0, -1.2, -.12, 86, .5],
   [1, .04, -.06, .16, 0, -2, -.1, 90, .85],
 ]
 export function flight(q: number): Pick<Shot, 'eye' | 'at' | 'fov' | 'roll'> {

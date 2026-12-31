@@ -17,7 +17,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 export function score() {
   const broken = clock()
   let last = NaN, weight = NaN, setup: Setup = REST[0], shot = 0, cuts = -1, orbit = 0, side = 1, takes = 0
-  let on = false, near = false, wait = 0, lull = 0, gone = 99, born = 0, first = 0
+  let on = false, near = false, twice = false, wait = 0, lull = 0, gone = 99, born = 0, first = 0
   let flow = 0, shut = 0, turned = 9, grown = 1, small = 1, span = 4, bump = 0, thrown = 0, twist = 0, spin = 0, still = false, way = 1, kicked = 9, slot = 0, tick = 0, fresh = 0, hats = 0, lean = 0, jet = .5, drift = 0
   const rings = Array.from({ length: 4 }, () => ({ age: 9, force: 0 }))
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
@@ -61,7 +61,10 @@ export function score() {
     else shut += (goal - shut) * (1 - Math.exp(-step / (goal < shut ? .7 : t.hush > .5 ? 1.2 : 2.6)))
 
     // Inside out: a new field comes up through the throat and is the outer wall a moment later; the old one flies past the lens.
-    if (t.burst || on && struck && (cut || setup === 'fall' || (weight - first) % 2 === 0)) turned = 0
+    // Once more when the lens is over the mouth.
+    const again = setup === 'fall' && !twice && t.beat / 2 - born > .45 * FALL
+    twice = t.burst ? false : twice || again
+    if (t.burst || again || on && struck && (cut || (weight - first) % 2 === 0)) turned = 0
     else turned += dt
     const u = clamp(turned / TURN, 0, 1), grow = 1 - (1 - clamp(turned / (.7 * TURN), 0, 1)) ** 3, fly = u * u
     grown = turned < TURN ? grow + .22 * Math.sin(Math.PI * smooth(u)) : 1
