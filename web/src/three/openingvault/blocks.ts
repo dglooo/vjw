@@ -42,8 +42,8 @@ export function blocks() {
         }
       }
       const rows: (readonly [number, number, number, number])[] = [...ROWS]
-      for (let i = 0; i < 13; i++) { // splinters that hang close round the star
-        const h = (n: number) => hash(n + 17 * i + 5 * s), angle = 45 * ((i + h(1)) / 13 - .5), fold = Math.abs(angle) * PI / 180
+      for (let i = 0; i < 10; i++) { // splinters that hang close round the star
+        const h = (n: number) => hash(n + 17 * i + 5 * s), angle = 45 * ((i + h(1)) / 10 - .5), fold = Math.abs(angle) * PI / 180
         rows.push([angle, 1.3 / (cos(fold) + sin(fold)) + .5 * h(2) * h(3), .05 + .06 * h(4), .16 + .3 * h(5)])
       }
       if (near) for (const [i, [angle, r, arm, far]] of rows.entries()) {

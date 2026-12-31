@@ -3,6 +3,7 @@ precision highp float;
 precision highp int;
 precision highp sampler3D;
 uniform sampler3D uNoise;
+uniform vec3 uDust;
 in vec3 vP, vQ, vI;
 out vec4 frag;
 void main() {
@@ -24,12 +25,12 @@ void main() {
     float turn = atan(vP.y,vP.x)*2.546, patch_ = smoothstep(.5,.56,texture(uNoise,vec3(turn+uRake.x*.8+.02*uTime,(vP.z-uTravel)*1.1+r*.6,3.3+.03*uTime)/32.*2.).r)*smoothstep(.95,1.25,r);
     float grazing = pow(1.-max(dot(N,V),0.),3.);
     float star = vI.x < 1.5 ? 0. : vI.x < 2.5 ? 1.9 : .3, direct = key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(.62+1.5*bevel+4.4*patch_)/(1.+.26*r*r));
-    float bounce = (.42*max(N.z,0.)*(.5+.9*mid.b)*(star > 1. ? 1.5 : .62)+.08+.55*bevel)*exp(-.62*max(r-.95,0.))*uLight+.07*uLight*(1.+4.*bevel)*max(dot(N,V),0.);
+    float bounce = (.42*max(N.z,0.)*(.5+.9*mid.b)*(star > 1. ? 1.5 : .62)+.08+.55*bevel)*exp(-.62*max(r-.95,0.))*uLight+.07*uLight*(1.+4.*bevel)*max(dot(N,V),0.)+.3*lit.y*max(N.z,0.);
     float glint = smoothstep(.02,.2,face)*(lit.x+3.*lit.y+(.34+2.2*patch_)*uLight)*(spec*mix(.8,3.4,polish)+.22*grazing*fall);
     vec3 stone = mix(vec3(.62,.86,.76),vec3(.1,.78,.46),polish*.85)*body*(1.-.6*crack);
     vec3 c = stone*(direct*vec3(.55,1.,.78)*1.5+bounce*vec3(.5,1.,.76)*1.5)+vec3(.42,1.,.72)*glint*(.12+.75*chip.w*chip.w*mid.g);
     c += vec3(.12,.9,.5)*crack*(direct+.25*bounce)*.22;
     c *= mix(.05,1.,clamp(vI.x,0.,1.)*clamp(vI.x,0.,1.))*(vI.y > 1.5 ? .7 : 1.);
-    c *= mix(.14,1.,smoothstep(.3,1.9,far)); // what passes close to the lens stays a dark frame for the star
+    c *= mix(.14,1.,smoothstep(.3,1.9+.8*uDust.y,far)); // what passes close to the lens stays a dark frame for the star
     frag = vec4(c,far);
 }

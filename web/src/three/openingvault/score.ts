@@ -83,24 +83,27 @@ export function score() {
     low += (v.bass - low) * (1 - Math.exp(-dt * 7))
 
     const cruise = SHOTS[setup].speed * (1 - .8 * shut) * v.pace, surge = Math.min(...open.map(o => o.since))
-    way += dt * (cruise * (.7 + 1.3 * Math.exp(-surge * 5)) + (since < 4 && on ? 13 * v.pace * Math.exp(-since * 3) : 0))
-    light += ((on ? 1.25 : tense ? 1.15 : 1) - light) * (1 - Math.exp(-dt * 5))
+    way += dt * (cruise * (.7 + 1.3 * Math.exp(-surge * 5)) + (since < 4 && on ? 15 * v.pace * Math.exp(-since * 3) : 0))
+    light += ((on ? 1.2 + .5 * Math.exp(-since * 1.6) : 1 + 1.3 * shut) - light) * (1 - Math.exp(-dt * (on ? 9 : 5)))
     const u = clamp(shot / (on ? 8 : 16), 0, 1), view = shoot(setup, u, side, time * .55, v.orbit), sign = 'back' in view && view.back ? -1 : 1
+    const rush = on ? smooth(since / .05) * Math.exp(-since * 2.8) : 0
+    view.fov += 30 * rush
+    view.roll += .05 * Math.sin(since * 44) * Math.exp(-since * 7) * v.orbit
     const first = sign > 0 ? Math.floor(way) : Math.floor(way) + 2
     for (let i = 0; i < TIERS; i++) {
       const id = first + sign * i, rel = id - way, ahead = Math.abs(rel), odd = id % 2 ? 1 : -1
       const late = since - .03 * ahead, fold = on ? iris(struck - .028 * ahead) * +(since > .5) : 0 // the drop runs from near to far, and so does every fold
       const burst = on ? 1 - Math.exp(-Math.max(0, late) * 13) : back ? 1 - smooth(gone / 4) : 0, clear = smooth((ahead - .08) / .35)
       const closed = on ? held * (1 - burst) : smooth(1.7 * shut - .7 * (1 - Math.min(1, ahead / 7)))
-      const free = open.reduce((s, o) => o.tier === id ? s + o.force * unlock(o.since) : s, 0), fling = on ? .5 * Math.exp(-Math.max(0, late) * 2.4) * burst : 0
+      const free = open.reduce((s, o) => o.tier === id ? s + o.force * unlock(o.since) : s, 0), fling = on ? .8 * Math.exp(-Math.max(0, late) * 1.9) * burst : 0
       const swing = turns - 1 + smooth((struck - .028 * ahead) / .19)
       tiers.set([
-        1 + .3 * burst + .3 * fling + .06 * free - .62 * fold * clear * v.force,
+        1 + .3 * burst + .4 * fling + .06 * free - .62 * fold * clear * v.force,
         odd * (.012 + .1 * low * (1 - .7 * shut)) + (turns ? odd * swing * Math.PI / 8 : 0) + .012 * Math.sin(time * .5 + id * 2.1),
         .17 * free + fling + .1 * burst * (1 - fold), closed * clear,
       ], 4 * i)
     }
-    return { ...t, tense, cut, back, setup, view, shut, tiers, way, first, sign, light, turns, rake: [rake, .5 + 1.5 * Math.exp(-raked * 3.5), smooth((shut - .72) / .25)] as const, spark, streak: Math.min(1.6, on ? 1.9 * Math.exp(-since * 2.6) : 0), flip: false }
+    return { ...t, tense, cut, back, setup, view, shut, tiers, way, first, sign, light, turns, rake: [rake, .5 + 1.5 * Math.exp(-raked * 3.5), smooth((shut - .72) / .25)] as const, spark, streak: rush * 1.6, rush }
   }
 }
 export type Take = ReturnType<ReturnType<typeof score>>

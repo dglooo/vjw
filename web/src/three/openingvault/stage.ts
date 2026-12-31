@@ -78,6 +78,11 @@ export function vaultStage(gl: WebGL2RenderingContext, tile: boolean) {
   const x = new Vector3(), y = new Vector3(), z = new Vector3()
   return {
     warm() { guard('upload', () => draw(16, 16)) },
+    /** Where the axis meets the picture: the light, or the dark below when the lens looks back. */
+    end() {
+      const e = u.uLook.value.elements, [tx, ty] = u.uTan.value, q = -Math.sign(e[8]) || 1
+      return [.5 - .5 * q * e[2] / Math.max(.05, Math.abs(e[8])) / tx, .5 - .5 * q * e[5] / Math.max(.05, Math.abs(e[8])) / ty]
+    },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, time: number) {
       const s = t.view, aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), c = Math.cos(s.pitch)
       z.set(Math.sin(-s.yaw) * c, Math.sin(s.pitch), -Math.cos(s.yaw) * c * t.sign).normalize()

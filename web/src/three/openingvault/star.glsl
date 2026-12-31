@@ -14,9 +14,9 @@ float starR(vec2 p, float turn) {
 /** Hard thin rays: a bundle on every tip, a few strays that the snare rakes round. */
 float rays(float a, float id) {
     float x = a*4./PI, c = fract(x+.5)-.5, s = (x+uRake.x)*5.5, cell = floor(s), h = hash1(mod(cell,44.)+17.*mod(id,5.));
-    float comb = .2+.8*smoothstep(.22,.5,abs(fract(c*27.+.3*id)-.5)*2.)*(.25+.75*hash1(floor(c*27.+.3*id)+id))*(.5+.8*hash1(floor(x+.5)*3.1+mod(id,7.))), w = mix(.07,.02,uRake.z);
-    float tip = smoothstep(w,w*.8,abs(c))*comb, blade = mod(floor(x+.5),4.) < .5 ? 1. : 0.;
-    return tip*mix(1.,2.6*blade,uRake.z)+uRake.y*step(.8,h)*smoothstep(.32,.26,abs(fract(s)-.5))*(1.-uRake.z);
+    float g = c*34.+.3*id, comb = (.12+smoothstep(.2,.42,abs(fract(g)-.5)*2.)*(.15+.95*hash1(floor(g)+id)))*(.45+.8*hash1(floor(x+.5)*3.1+mod(id,7.))), w = mix(.075,.03,uRake.z);
+    float tip = smoothstep(w,w*.8,abs(c)), blade = mod(floor(x+.5),4.) < .5 ? 1. : 0.;
+    return tip*mix(comb,3.*blade,uRake.z)+uRake.y*step(.8,h)*smoothstep(.2,.16,abs(fract(s)-.5))*(.55+.75*step(.5,fract(s*9.+h*7.)))*(1.-uRake.z);
 }
 /** How much light comes through the star behind a point: x all of it, y only the hard rays. */
 vec2 through(vec3 p, float soft) {
@@ -28,5 +28,6 @@ vec2 through(vec3 p, float soft) {
     // the seams between shutters that stand apart let light through as well
     float a = mod(atan(q.y,q.x)-T.y,PI/4.)-PI/8.;
     open = max(open,smoothstep(.0,.03,T.z*.38-abs(a)*length(q))*smoothstep(R+1.6,R,length(q)));
-    return vec2(open,open*rays(atan(p.y,p.x)-T.y,id))*uLight;
+    // shut, the light comes out as one thin blade across everything
+    return vec2(open,max(open,uRake.z*smoothstep(2.6,.3,length(p.xy)))*rays(atan(p.y,p.x)-T.y*(1.-uRake.z),id))*uLight;
 }
