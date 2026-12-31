@@ -11,7 +11,7 @@
     'catalog screen inspect' minmax(0, 1fr)
     'catalog program inspect' auto
     'catalog rows inspect' min(32vh, 380px)
-    / clamp(256px, 20vw, 320px) minmax(0, 1fr) clamp(292px, 22vw, 360px);
+    / var(--catalog-width, clamp(256px, 20vw, 320px)) minmax(0, 1fr) clamp(292px, 22vw, 360px);
   pointer-events: auto;
   cursor: auto;
   font-variant-numeric: tabular-nums;
@@ -54,18 +54,15 @@
 .studio aside > .st-flex > :last-child { margin-left: auto }
 .studio aside strong { color: var(--ink); font-size: 15px }
 .studio .st-catalog { grid-area: catalog; border-right: var(--edge) }
-.st-catalog input { background: #101215; color: var(--ink); flex: none }
+.studio:not(.sb) .st-catalog { gap: 8px }
+.st-search, .st-filters { display: flex; flex: none; gap: 8px }
+.st-search input { background: #101215; color: var(--ink); flex: 1 }
+.st-filters select { flex: 1; color: var(--ink); padding-inline: 6px }
 .st-grid { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 8px; align-content: start; overflow-y: auto }
 .st-grid p { grid-column: 1/-1 }
 .studio .st-grid button { display: block; padding: 0; background: none; border: 0; color: #d3d7dc; text-align: left; font-size: 12px }
 .st-grid > div { position: relative }
-.st-grid .st-private {
-  grid-column: 1 / -1;
-  padding: 2px 34px 2px 7px;
-  background: #101215;
-  border-radius: 5px;
-  color: var(--ink);
-}
+.st-grid .ico-lock { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; color: var(--accent) }
 .st-grid [data-scene] { width: 100% }
 .st-grid .st-still:not(:has(canvas)) { padding: 3px 30px 3px 3px; line-height: 1.2; overflow-wrap: anywhere }
 .st-grid .st-clip { padding: 6px 2px }
@@ -154,11 +151,18 @@
 .st-rows p { margin-inline: 16px }
 .studio :is(.st-grid,.st-inspector,.st-rows) { scrollbar-width: thin; scrollbar-color: #4d5359 transparent }
 
-@media (width < 1200px) {
-  .st-tech { display: none }
+@media (width >= 1200px) {
+  .studio:not(.sb) { --catalog-width: clamp(350px, 28vw, 540px) }
+  .studio:not(.sb) .st-grid { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)) }
+}
+@media (width < 1500px) {
   .studio > header { font-size: 12px; gap: 6px; padding-inline: 8px }
   .studio > header button { padding-inline: 7px }
   .studio > header select { width: 16vw }
+}
+@media (width < 1200px) {
+  .st-tech { display: none }
+  .st-filters select { font-size: 12px; padding-inline: 3px }
   .studio h1 { font-size: 15px; margin-right: 0 }
   .studio {
     grid-template:
@@ -469,4 +473,102 @@
   .ap-editor[data-ap-monitor=true] .ap-state { order: -1 }
   .ap-group { --ap-label-width: 104px }
   .ap-fields input { width: 78px }
+}
+
+/* Studio's local track occupies the next full row, independent of the cue list scroll. */
+.st-track {
+  grid-column: 1 / -1;
+  grid-row: 6;
+  font-size: 12px;
+  color: var(--quiet);
+  border-top: var(--edge);
+  background: #131619;
+  padding: 4px 12px;
+}
+.st-track:not([hidden]) { display: flex; flex-direction: column; max-height: 42vh }
+.st-track-body { overflow-y: auto; scrollbar-width: thin; padding-bottom: 2px }
+.st-track-line, .st-track-zoom, .st-track-line label, .st-track-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.st-track-line { white-space: nowrap; overflow-x: auto; scrollbar-width: thin; padding-block: 2px }
+.st-track-line > * { flex: none }
+.st-track-bar { flex: none }
+.st-track-line .st-clip { flex: 1 }
+.st-track strong { color: var(--ink) }
+.st-track :is(button,input,select) { min-height: 27px; padding: 3px 8px; color: var(--ink) }
+.st-track-bar [aria-expanded] { border-color: transparent; background: transparent; padding-left: 0; color: var(--mint); font-size: 13px }
+.st-track-bar [data-track=play] { width: 110px }
+.st-track-notice { justify-content: space-between; font-size: 11.5px; line-height: 16px; padding-block: 2px }
+.st-track-notice > :last-child { text-align: right; max-width: 50% }
+.st-track-error { color: var(--accent) }
+.st-track input[aria-invalid=true] { border-color: var(--accent); color: var(--accent) }
+.st-track input { margin: 0; background: #101215; width: 83px }
+.st-track input[type=range] { padding: 0; border: 0; accent-color: var(--mint); cursor: pointer }
+.st-track [data-track=clock] { font-size: 13px; font-weight: 550 }
+.st-track [data-track=seek] { flex: 1; min-width: 84px }
+.st-track [data-track=pan] { width: clamp(72px, 10vw, 174px) }
+.st-track [data-track=bpm] { width: 59px }
+.st-track-zoom { margin-left: 6px; border-left: var(--edge); padding-left: 12px }
+.st-track-zoom button:is([data-track=in],[data-track=out]) { width: 28px; font-size: 16px; line-height: 1 }
+.st-track-settings .st-clip { text-align: right; color: #a4dbfd }
+.st-track-settings, .st-track-selection { gap: 9px }
+.st-track-selection select { width: clamp(115px, 17vw, 320px); color: var(--mint) }
+.st-track [data-track=bounds] { color: var(--ink) }
+.st-wave {
+  position: relative;
+  isolation: isolate;
+  height: clamp(82px, 11vh, 140px);
+  margin: 3px 0;
+  background: #090e11;
+  border-radius: 4px;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.st-wave canvas { position: absolute; inset: 22px 0 0; width: 100%; height: calc(100% - 22px) }
+.st-segment, .st-now, .st-pin { position: absolute; top: 0; bottom: 17px; min-width: 1px }
+.st-segment { container-type: inline-size; border-left: 1px solid #99a9b4a6 }
+.st-segment .st-clip { height: 22px; line-height: 22px; background: #29323a; color: #e6ebef; text-indent: 5px }
+.st-segment[data-uncertain=true] { border-left-style: dashed }
+.st-segment[data-uncertain=true] .st-clip { border-bottom: 1px dashed currentColor }
+.st-segment[data-selected=true] { border-color: var(--mint); background: #9aebce10 }
+.st-segment[data-selected=true] .st-clip { color: #b9f5df; background: #235144 }
+.st-segment[data-open=true] .st-clip { width: max-content; padding-right: 8px; background: transparent; color: var(--mint) }
+@container (width < 65px) {
+  .st-segment:not([data-open=true]) .st-clip > span { display: none }
+}
+@container (width < 28px) {
+  .st-segment:not([data-open=true]) .st-clip { color: transparent }
+}
+.st-now { background: #7fd0ff12; border-bottom: 2px solid #8dcfff }
+.st-pin { color: #ffcf84; font-size: 10px; z-index: 1; border-left: 1px solid; line-height: 10px }
+.st-track-head { position: absolute; inset: 0; pointer-events: none; z-index: 2 }
+.st-track-head i { position: absolute; inset: 0 auto 17px -1px; width: 2px; background: #fff1c4; box-shadow: 0 0 5px #131518 }
+.st-track-head i::before { content: ''; position: absolute; left: -3px; border: 4px solid transparent; border-top: 7px solid #fff1c4 }
+@media (width < 1200px) {
+  .st-track { grid-row: 7; padding-inline: 8px }
+  .st-track :is(button,input,select) { padding-inline: 6px }
+  .st-track-line, .st-track-zoom { gap: 4px }
+  .st-track-zoom { margin: 0; padding-left: 5px }
+  .st-track [data-track=pan] { width: 70px }
+  .st-track-notice { font-size: 11px }
+  .st-track [data-track=clock] { font-size: 12px }
+}
+@media (width >= 1200px) {
+  .studio:has(.st-track:not([hidden]) [aria-expanded=true]) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto min(20vh, 320px);
+  }
+}
+@media (850px <= width < 1200px) {
+  .studio:has(.st-track:not([hidden]) [aria-expanded=true]) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto min(20vh, 320px);
+  }
+}
+
+@media (width < 940px) {
+  .st-track-limit { display: none }
+  .st-track-selection select { width: 114px }
 }

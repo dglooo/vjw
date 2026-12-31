@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
+import { createSettings } from './audio/settings'
 import { ZERO_SYNC } from './audio/sync'
 import { legacyEyes } from './legacyEyes.fixture'
 import { createDirector } from './director'
@@ -10,20 +11,39 @@ import { store } from './store'
 const initial = store.getSnapshot()
 afterEach(() => store.patch({ ...initial, rehearsalText: undefined }))
 
-function setup() {
+function setup(inputTime = () => 0) {
   const row: Cue = { ...compositionCue(legacyEyes()), id: 'inbound', time: 4 }
   const plain: Cue = { scene: row.scene, bars: 'hold' }
   const saved: SetList = { name: 'Test', cues: [plain, { scene: 'missing', bars: 1 }, row] }
   const d = createDirector([row.scene], { cueBpm: 240 })
   const valid = { current: true }
   const p = createProgram(d, { sets: () => [saved], ready: () => true }, c => c.scene !== 'missing',
-    c => () => !c.composition || valid.current)
-  const update = (t: number) => {
-    d.update(t, ZERO_SYNC)
+    c => () => !c.composition || valid.current, inputTime)
+  const update = (t: number, onset?: number) => {
+    d.update(t, ZERO_SYNC, false, onset)
     p.afterUpdate(d.cue())
   }
   return { row, plain, saved, valid, d, p, update }
 }
+
+test('T1 quick launch and Studio use fresh cutoffs, a library refresh keeps the current one', () => {
+  let input = 4
+  const { p, d, saved, update } = setup(() => input)
+  p.armSet(0)
+  update(1, 3.99)
+  expect(d.cueStatus()?.phase).toBe('waiting')
+  input = 5
+  p.rearm()
+  update(2, 4.9)
+  update(2.5)
+  expect(d.cue()?.at).toBe(.5)
+  p.stop()
+  expect(p.start(saved)).toBeNull()
+  update(3, 4.99)
+  expect(d.cueStatus()?.phase).toBe('waiting')
+  update(5, 5.1)
+  expect(d.cueStatus()?.phase).toBe('timecode')
+})
 
 test('ROT T8 rename keeps a queued public arrow. ROT T9 Stop drops an armed arrow and anchors on the latest source', () => {
   const hidden: Cue = { scene: 'private', bars: 'hold', onDrop: 'next' }
@@ -36,7 +56,7 @@ test('ROT T8 rename keeps a queued public arrow. ROT T9 Stop drops an armed arro
   expect(d.update(0, ZERO_SYNC)?.to).toBe('B')
   expect(d.cut('private')).toBe(false)
   expect(p.start(saved)).toBeNull()
-  expect(d.update(1, ZERO_SYNC)?.to).toBe('private')
+  expect(d.update(1, ZERO_SYNC, false, 1)?.to).toBe('private')
   d.setPlaylist(['D', 'C'], { source: 'list:next', order: 'shuffle' })
   p.rearm()
   expect(d.peek()).toBe('last')
@@ -71,6 +91,65 @@ test('ROT T3/T9 an empty public pool allows an explicit rehearsal, and a Set fro
   d.next()
   expect(d.update(1000, ZERO_SYNC)?.from).toBe('private')
   expect(d.cue()).toBeNull()
+})
+
+test('R1 replace a Set rehearsal only after validation, clearing its temporary look and switches', () => {
+  const { row, plain, valid, d, p, update } = setup()
+  const settings = createSettings({ getItem: () => null, setItem: () => {} })
+  d.setHold(true)
+  expect(p.rehearse({ ...row, analysis: false, text: true })).toBeNull()
+  expect(p.rehearse(plain)).toBeTruthy() // first entry pending
+  update(0)
+  const first = d.cue()!.of
+  p.switches(first, settings, () => { throw Error('wrote global text') })
+  valid.current = false
+  expect(p.rehearse(row)).toBeTruthy()
+  valid.current = true
+  store.patch({ recording: true })
+  expect(p.rehearse(plain)).toBeTruthy()
+  store.patch({ recording: false })
+  expect(d.cue()!.of).toBe(first)
+  expect(p.treatment()?.cue).toBe(first)
+  expect(p.audio(settings.get()).analyser).toBe('off')
+  expect(store.getSnapshot().rehearsalText).toBe(true)
+
+  const next: Cue = { scene: 'B', bars: 8, onDrop: 'next', time: 5 }
+  expect(p.rehearse(next)).toBeNull()
+  next.scene = 'edited'
+  expect(p.treatment()).toBeNull()
+  expect(p.audio(settings.get())).toBe(settings.get())
+  expect(store.getSnapshot().rehearsalText).toBeUndefined()
+  update(1)
+  d.next()
+  update(4)
+  expect(d.switches()).toBe(2)
+  expect(p.cues()).toEqual([{ scene: 'B', bars: 'hold' }])
+  expect(d.cue()!.of).toBe(p.cues()![0])
+  d.setPlaylist(['B', 'C'])
+  p.returnToPlaylist()
+  expect(d.cue()).toBeNull()
+  expect(d.due()).toBe(Infinity)
+  d.next()
+  expect(d.update(5, ZERO_SYNC)?.to).toBe('C')
+})
+
+test('R1 a rehearsal cannot take over a running Set or a Builder audition', () => {
+  const { row, plain, saved, p, update } = setup()
+  expect(p.start(saved)).toBeNull()
+  update(0)
+  expect(p.rehearse(plain)).toBeTruthy()
+  expect(p.running()).toBe(saved)
+  p.stop()
+  for (const clip of [0, 'all'] as const) {
+    expect(p.rehearse(row, clip)).toBeNull()
+    update(1)
+    expect(p.rehearse(plain)).toBeTruthy()
+    p.returnToPlaylist()
+  }
+  expect(p.rehearse(plain)).toBeNull()
+  update(2)
+  expect(p.rehearse(row, 0)).toBeTruthy()
+  expect(p.rehearse(row, 'all')).toBeTruthy()
 })
 
 test('SB-T6 SB-T8 one clip and all clips use a private finite row until Return', () => {
@@ -112,7 +191,7 @@ test('SB-T11 SB-T12 refuse invalid explicit launches, warn and keep parent time 
   expect(p.rehearse(row)).toBeTruthy()
   valid.current = true
   expect(p.start(saved)).toBeNull()
-  update(0)
+  update(0, .1)
   expect(d.cueStatus()!.skipped).toEqual([1])
   valid.current = false
   expect(p.takePosition(2)).toBeTruthy()

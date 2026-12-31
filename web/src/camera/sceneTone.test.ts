@@ -119,6 +119,29 @@ test('K3: only the incoming RGB draw takes K2. Bursts keep the last request thro
   sceneCamera.clear()
 })
 
+test('K2 wraps the incoming camera treatment in both directions from the last pending turn', () => {
+  sceneCamera.clear()
+  const gate = { last: 1 }, flashes: number[] = []
+  const raw = cam.tex
+  const draw = (t: number) => sceneCamera.draw('a', 'native/camera', t, () => cam.tex)
+  sceneCamera.stage({ from: 'a', to: null, mix: 0 })
+  sceneCamera.begin('a')
+  expect(sceneCamera.cycle(-1)).toBe(false)
+  expect(draw(1)).toBe(raw)
+  expect(sceneCamera.cycle(-1)).toBe(true)
+  sceneCamera.step(1.2, gate, .5, flashes)
+  expect(draw(1.2)).toBe(raw)
+  sceneCamera.cycle(-1)
+  sceneCamera.cycle()
+  sceneCamera.step(1.5, gate, .5, flashes)
+  expect(draw(1.5)).not.toBe(raw)
+  expect(pass.draw).toHaveBeenLastCalledWith(expect.objectContaining({ uTone: [9, 0] }))
+  sceneCamera.cycle()
+  sceneCamera.step(2, gate, .5, flashes)
+  expect(draw(2)).toBe(raw)
+  sceneCamera.clear()
+})
+
 test('K3: keep only the outgoing applied tone. Replay, interrupted fades and cuts discard pending turns', () => {
   sceneCamera.clear()
   const gate = { last: -Infinity }, flashes: number[] = []

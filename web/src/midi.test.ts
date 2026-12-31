@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { createMidi, KEYS, mappingsOf, midiFileAction, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
+import { createMidi, KEYS, mappingsOf, midiFileAction, padAction, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
 import look from './vs3/look.json'
 
 const P: ParamTarget = { kind: 'param', scene: 's1', layer: 0, node: 'gen', input: 'zoom', lo: 0.5, hi: 2, label: 'zoom' }
@@ -424,9 +424,23 @@ describe('Studio T7–8,12–14 pads', () => {
   const bt = 'SMC-PAD-bt', sinco = 'SMC-PAD (Bluetooth MIDI IN)'
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
   const turnCodes = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext']
+  const turnBack = ['MidiCamShapePrev', 'MidiCamTreatmentPrev', 'MidiMaskPrev', 'MidiMaskNext']
   const turns = turnCodes.map((code, i) => button(30 + i, { kind: 'key', code }))
   const maskTurn = button(32, { kind: 'key', code: 'MidiMaskTurn' })
   const background = button(33, { kind: 'key', code: 'MidiCamBackground' })
+
+  test('K1–K4 · the preset reverses each selection four counts from its peak', async () => {
+    const { midi, calls } = setup(undefined)
+    const { a, send } = access(master)
+    await midi.start(async () => a)
+    for (const [i, [next, prev]] of [
+      ['MidiCamShape', 'MidiCamShapePrev'], ['MidiCamTreatment', 'MidiCamTreatmentPrev'],
+      ['MidiMaskNext', 'MidiMaskPrev'], ['MidiCamBackground', 'MidiCamBackgroundPrev'],
+    ].entries()) {
+      for (const value of [64, 67, 68, 71, 67, 63]) send(0, 0xb0, 30 + i, value)
+      expect(calls.splice(0)).toEqual([next, prev, prev])
+    }
+  })
 
   test('K1 · mask steps repeat immediately, reversing four counts from each new extreme', () => {
     const { midi, calls } = setup([maskTurn])
@@ -471,7 +485,7 @@ describe('Studio T7–8,12–14 pads', () => {
     move(32, 76, 50)
     move(33, 44, 100, 0)
     move(32, 54)
-    expect(calls).toEqual(['MidiMaskPrev', 'MidiMaskPrev', 'MidiCamBackground', 'MidiCamBackground', 'MidiCamBackground', 'MidiMaskNext'])
+    expect(calls).toEqual(['MidiMaskPrev', 'MidiMaskPrev', 'MidiCamBackground', 'MidiCamBackground', 'MidiCamBackgroundPrev', 'MidiMaskNext'])
     block(true)
     move(32, 0)
     move(33, 100)
@@ -484,7 +498,7 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(calls).toHaveLength(6)
     move(33, 8, 0, 127)
     move(32, 16)
-    expect(calls.slice(6)).toEqual(['MidiCamBackground', 'MidiCamBackground', 'MidiCamBackground', 'MidiMaskNext'])
+    expect(calls.slice(6)).toEqual(['MidiCamBackgroundPrev', 'MidiCamBackgroundPrev', 'MidiCamBackground', 'MidiMaskNext'])
   })
 
   test('M2 · Learn, reload and guard mirrored mask transition, strobe and II presses', async () => {
@@ -563,8 +577,11 @@ describe('Studio T7–8,12–14 pads', () => {
       for (let v = peak - 1; v >= end; v--) move(v)
     }
     expect(count).toBe(578)
-    const steps = [13 + 13, 20 + 13, 11, 9]
-    expect(calls).toEqual([...turnCodes.flatMap((code, i) => Array(steps[i]).fill(code)), ...Array(251).fill('zoom')])
+    expect(calls).toEqual([
+      ...Array(13).fill(turnCodes[0]), ...Array(13).fill(turnBack[0]),
+      ...Array(20).fill(turnCodes[1]), ...Array(13).fill(turnBack[1]),
+      ...Array(11).fill(turnCodes[2]), ...Array(9).fill(turnCodes[3]), ...Array(251).fill('zoom'),
+    ])
   })
 
   test('M1 · CC31 steps on the threshold packet through pauses and batches from the Bluetooth trace', async () => {
@@ -574,7 +591,7 @@ describe('Studio T7–8,12–14 pads', () => {
     const time = [0, 195, 1215, 6945, 7155, 7245, 7350, 7545, 7605, 7606, 7606, 7606, 7650]
     for (const [i, timeStamp] of time.entries()) {
       inputs.get('0')!.onmidimessage!({ data: Uint8Array.of(0xb0, 31, 126 - i), timeStamp } as MIDIMessageEvent)
-      expect(calls).toEqual(Array(Math.floor(i / 4)).fill('MidiCamTreatment'))
+      expect(calls).toEqual(Array(Math.floor(i / 4)).fill('MidiCamTreatmentPrev'))
     }
   })
 
@@ -587,12 +604,12 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(calls).toEqual([])
     move(88)
     move(0, 31)
-    expect(calls).toEqual(turnCodes.slice(0, 2))
+    expect(calls).toEqual(turnBack.slice(0, 2))
     move(10)
     move(50)
     move(50)
     move(53)
-    expect(calls.slice(2)).toEqual([turnCodes[0], turnCodes[0]])
+    expect(calls.slice(2)).toEqual([turnBack[0], turnCodes[0]])
     move(54)
     move(127)
     move(127)
@@ -614,7 +631,7 @@ describe('Studio T7–8,12–14 pads', () => {
     port.state = 'disconnected'
     move(1, 20)
     move(1, 24)
-    expect(calls).toEqual(Array(3).fill(turnCodes[0]))
+    expect(calls).toEqual([turnCodes[0], turnBack[0], turnCodes[0]])
     plug()
     port.state = 'connected'
     plug()
@@ -680,7 +697,7 @@ describe('Studio T7–8,12–14 pads', () => {
         send(0, 0x89, ctl.num, 64)
       }
     }
-    expect(calls).toEqual([...turnCodes, 'MidiCamNext', 'MidiCamPosition', 'KeyN'])
+    expect(calls).toEqual([...turnBack, 'MidiCamNext', 'MidiCamPosition', 'KeyN'])
   })
 
   test('M2 · invalid bindings are rejected and a turn conflicts with a parameter or another turn until unbound', () => {
@@ -1498,12 +1515,48 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(calls).toEqual([1, 1])
   })
 
-  test('only ordinary performance and Studio Pads accept presses, never blocked focus or editors', () => {
-    const s = { rehearsal: false, editor: false, shader: false, panel: false, browse: false, analysisView: false }
-    expect(padMode(s, false, false, false)).toBe(true)
-    expect(padMode(s, true, false, false)).toBe(false)
-    expect(padMode(s, true, true, false)).toBe(true)
-    expect(padMode(s, true, true, true)).toBe(false)
-    for (const key of Object.keys(s)) expect(padMode({ ...s, [key]: true }, false, false, false)).toBe(false)
+  const show = { rehearsal: false, editor: false, shader: false, panel: false, browse: false, analysisView: false }
+  test('Set and Pads accept live controls, Builder and blocked screens never do', () => {
+    for (const action of ['live', 'program', 'pad'] as const) {
+      expect(padMode(show, 'builder', false, action)).toBe(false)
+      for (const surface of ['show', 'set', 'pads'] as const) {
+        expect(padMode(show, surface, false, action)).toBe(surface !== 'set' || action !== 'pad')
+        expect(padMode(show, surface, true, action)).toBe(false)
+        for (const key of Object.keys(show)) {
+          expect(padMode({ ...show, [key]: true }, surface, false, action))
+            .toBe(key === 'rehearsal' && surface === 'set' && action === 'live')
+        }
+      }
+    }
+  })
+
+  test('rehearsal permits visual gestures and protects the single cue and transport', () => {
+    for (const code of ['KeyD', 'KeyF', 'KeyC', 'KeyH', 'MidiCamNext', 'MidiMaskTurn', 'MidiGlitch', 'Digit1'])
+      expect(padAction(code)).toBe('live')
+    for (const code of ['Space', 'KeyR', 'KeyP', 'MidiPlay', 'ArrowRight', 'ArrowUp', 'MidiVs3PresetTurn'])
+      expect(padAction(code)).toBe('program')
+  })
+
+  test('Set routes Note 36 once even in rehearsal, without enabling learned row or bank triggers', () => {
+    const calls: (string | number)[] = []
+    const state = { ...show }
+    const midi = createMidi({
+      load: () => [{ ctl: PAD36, target: { kind: 'key', code: 'KeyD' } },
+        { ctl: { ...PAD36, num: 37 }, target: { kind: 'key', code: 'ArrowRight' } },
+        note(38, 1), note(39, 2, 'bank')],
+      save: vi.fn(),
+    }, {
+      scene: () => 's1', layers: () => [], param: vi.fn(), key: code => calls.push(code),
+      take: pos => { calls.push(pos); return null }, padMode: action => padMode(state, 'set', false, action),
+    })
+    for (const rehearsal of [false, true]) {
+      state.rehearsal = rehearsal
+      for (const n of [36, 37, 38, 39]) {
+        midi.message([144, n, 127])
+        midi.message([144, n, 0])
+      }
+      expect(calls.splice(0)).toEqual(rehearsal ? ['KeyD'] : ['KeyD', 'ArrowRight'])
+      expect(midi.get().bank).toBe(0)
+    }
   })
 })

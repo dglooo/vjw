@@ -15,9 +15,9 @@ export interface Treatment { cue: Cue; switches: number; target?: ClipTarget; ch
 
 /** The quick menu can rearm an edited Set. Studio commands pin the saved objects until entry. */
 export function createProgram(director: Director, library: { ready(): boolean; sets(): readonly SetList[] },
-  playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => CueGuard) {
+  playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => CueGuard, inputTime = () => 0) {
   let armed: readonly Cue[] | null = null
-  let rehearsal: Cue | null = null
+  let rehearsal: { cue: Cue; builder: boolean } | null = null
   let audio: AudioSettings | null = null
   let active: (Treatment & { revision: number }) | null = null
   let entered = -1
@@ -45,7 +45,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   function rearm() {
     if (!armed && store.getSnapshot().armedSet === null) return
     if (rehearsal) {
-      if (!playable(rehearsal)) {
+      if (!playable(rehearsal.cue)) {
         director.arm(null)
         clear(missing)
       } else if (active) validate()
@@ -89,7 +89,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     if (armed) director.arm(null)
     active = null
     armed = cues
-    director.arm(cues, saved.cues, check)
+    director.arm(cues, saved.cues, check, { waitAfter: inputTime() })
     store.patch({ armedSet: index, cue: '', setWarning: '' })
     return null
   }
@@ -114,13 +114,15 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     return saved ? take(saved, saved.cues[index]) : 'Сначала запустите сет.'
   }
 
-  function rehearse(row: Cue, ordinal?: number) {
+  function rehearse(row: Cue, ordinal?: number | 'all') {
     if (!library.ready()) return loading
-    if (armed || director.pending()) return 'Репетиция доступна только на автопилоте без ожидающего переключения.'
+    const builder = ordinal !== undefined
+    if (armed && (!rehearsal || rehearsal.builder || builder)) return 'Сначала остановите сет или завершите репетицию.'
+    if (director.pending()) return 'Дождитесь переключения.'
     if (store.getSnapshot().recording) return 'Сначала остановите запись.'
     if (cueError(row) || !playable(row)) return missing
     const copy = structuredClone(row)
-    if (ordinal !== undefined) {
+    if (typeof ordinal === 'number') {
       const fragment = copy.composition?.fragments[ordinal]
       if (!fragment || !copy.composition) return missing
       copy.composition.fragments = [fragment]
@@ -133,10 +135,14 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     const guard = presetGuard(copy)
     const check = () => library.ready() && !store.getSnapshot().recording && playable(copy) && guard()
     if (!check()) return invalid
-    rehearsal = copy
+    // A second arm without disarming edits the current cue in place and skips entry.
+    if (rehearsal) director.arm(null)
+    active = null
+    audio = null
+    rehearsal = { cue: copy, builder }
     armed = [copy]
     director.arm(armed, armed, check, 'rehearsal')
-    store.patch({ rehearsal: true, cue: '', setWarning: '' })
+    store.patch({ rehearsal: true, rehearsalText: undefined, cue: '', setWarning: '' })
     return null
   }
 

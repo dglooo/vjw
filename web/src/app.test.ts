@@ -37,8 +37,8 @@ function setup() {
     if (cue && director.switches() !== before) p.switches(cue.of, settings, text)
   }
   const frame = programFrame()
-  function draw(t: number) {
-    const shot = director.update(t, ZERO_SYNC)!
+  function draw(t: number, onset?: number) {
+    const shot = director.update(t, ZERO_SYNC, false, onset)!
     const cue = director.cue(), previous = p.treatment()
     p.afterUpdate(cue)
     return frame.step(shot, cue, director.switches(), p.treatment(), previous, p.cues())
@@ -198,7 +198,7 @@ test('SB-T6 one compound position, outgoing treatment survives only its own fade
   delete b.preset
   a.composition = b.composition = { name: '2 + 2', fragments: [{ bars: 2 }, { bars: 2, mask: 'Grid' }] }
   expect(p.start(saved)).toBeNull()
-  expect(draw(0)?.ordinal).toBe(0)
+  expect(draw(0, .1)?.ordinal).toBe(0)
   const first = draw(3.5)
   expect(first?.ordinal).toBe(1)
   expect(p.take(saved, b)).toBeNull()

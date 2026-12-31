@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { legacyEyes } from './legacyEyes.fixture'
-import { appendComposition, applySelectedBars, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
+import { appendComposition, applySelectedBars, BARS, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -169,7 +169,11 @@ test('Studio T5 session keys move, select the copy and neighbor, ignore stale ev
   expect(reviseRow(removed, b, 'delete').selected).toBe(copied.selected)
 })
 
-test.each([16, 186])('Studio applies %i bars from the selected key to plain timed rows only', bars => {
+test('Set duration menu offers 48 bars between 32 and 64', () => {
+  expect(BARS).toEqual([1, 2, 4, 8, 16, 32, 48, 64, 128, 256])
+})
+
+test.each([16, 48, 186])('Studio applies %i bars from the selected key to plain timed rows only', bars => {
   const base: SetList = { name: 'Микс · 32 такта', cues: [
     { scene: 'a', bars: 32, time: 10, id: 'a', onDrop: { cueId: 'b' }, preset: 'Original', transition: 'own/crossfade' },
     { scene: 'b', bars, onDrop: 'next' },

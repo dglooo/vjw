@@ -22,7 +22,7 @@ export interface Cue {
 }
 export interface SetList { name: string; cues: Cue[] }
 /** The lengths the Set menu offers, in bars (a file may hold any whole number). */
-export const BARS = [1, 2, 4, 8, 16, 32, 64, 128, 256]
+export const BARS = [1, 2, 4, 8, 16, 32, 48, 64, 128, 256]
 
 export { SLIT_LOOP_SCENE, validBars }
 
