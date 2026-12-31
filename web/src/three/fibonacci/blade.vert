@@ -1,0 +1,55 @@
+in vec3 position; // along, across, face and side
+in vec2 aCell; // number, its share of a turn
+out vec3 vPos, vN;
+out vec4 vQ; // along, across, half width, side of the keel
+out vec3 vAlong;
+flat out vec4 vI; // two seeds, light of the arm, ambient light
+flat out vec4 vJ; // length, lift, growth, glint
+float hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
+vec3 at(float t, float a) { vec2 h = horn(t); return vec3(h.x*cos(a),h.x*sin(a),h.y); }
+vec3 root, A, B, U; float L, W, lean, curl, twist, bow;
+float wide(float u) { return pow(max(0.,sin(3.14159*pow(u,.7))),.82); }
+vec3 blade(vec2 q, float face) {
+    float u = q.x, w = wide(u), ph = lean+curl*u, r = twist*(.55+.6*u);
+    vec3 c = root+L*(A*(sin(ph)-sin(lean))+U*(cos(lean)-cos(ph)))/curl, n = U*cos(ph)-A*sin(ph);
+    c += B*L*bow*(u-u*u);
+    vec3 b = B*cos(r)+n*sin(r), m = n*cos(r)-B*sin(r);
+    return c+b*(q.y*w*W)+m*(face*.3*W*w*(1.-abs(q.y)));
+}
+void main() {
+    float i = aCell.x, id = mod(i-uShift+10920.,10920.), m = i+uCoil.y, t = (m-N0)*uCoil.x;
+    float a = TAU*fract(aCell.y+uCoil.z)+uCoil.w*(m-N0);
+    vec3 p = at(t,a), out1 = at(t+.01,a)-p;
+    float R = length(p.xy), S = sqrt(TAU*R*length(out1)*100.*uCoil.x), s1 = hash(id), s2 = hash(id+371.7);
+    vec3 T = normalize(out1), C = vec3(-sin(a),cos(a),0.);
+    U = normalize(cross(T,C)); // away from the wall
+    // What lifts this scale: the ridges of the kick, one family of arms for the snare, the front of the drop.
+    vec2 far = (vec2(t)-uRidge.xz)/.34;
+    float lift = dot(exp(-far*far),uRidge.yw), family = step(mod(mod(id,13.)+uSnap.x,4.),.5);
+    lift += family*uSnap.y+uOpen.y*smoothstep(.35,-.35,t-uOpen.x);
+    lift += .07*sin(uSnap.z*.9+id*2.39996+t*3.);
+    float flat_ = uOpen.z*(1.-min(1.,uOpen.y));
+    lean = clamp(mix(.34+.1*(s1-.5)+.75*lift,.02,flat_),.015,1.45);
+    curl = mix(.42,.05,flat_)+.3*lift;
+    float turn = mix(-.92,-1.02,flat_)+.14*(s2-.5)+.25*lift*(1.-uHorn.w);
+    A = T*cos(turn)+C*sin(turn);
+    B = cross(U,A);
+    L = S*(1.78+.35*(s2-.5))*(1.+.1*lift);
+    W = S*.36*mix(1.,1.18,flat_);
+    twist = mix(-.62,-.1,flat_)-.25*lift;
+    bow = -.2;
+    root = p-U*S*.05;
+    float keel = sign(position.z), side = abs(position.z) < 1.5 ? 1. : -1., u = position.x, v = position.y, e = .004; // z: which face, 1 or 2 the side of the keel
+    vec3 x = blade(vec2(u,v),keel), dx = blade(vec2(min(.985,max(.02,u))+e,v*.98),keel)-blade(vec2(min(.985,max(.02,u))-e,v*.98),keel);
+    float uu = clamp(u,.03,.97);
+    vec3 dy = blade(vec2(uu,side),keel)-blade(vec2(uu,0.),keel);
+    vN = normalize(cross(dy,dx))*side*keel*-1.;
+    vPos = x;
+    vAlong = normalize(dx);
+    vQ = vec4(u,v,wide(u),side);
+    float lit = arm(a,t,1.)*smoothstep(-6.5,-2.2,t)*smoothstep(.3,-1.2,t)*uArm.w, all = arm(a,t,5.);
+    vec2 g = (vec2(t)-uGlint.xz)/.16;
+    vI = vec4(s1,s2,lit+uOpen.w*all*smoothstep(-7.,-2.,t),smoothstep(-2.35,-.5,p.z+1.6*uHorn.w));
+    vJ = vec4(L,lift,t,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
+    gl_Position = lens(x);
+}
