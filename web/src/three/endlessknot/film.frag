@@ -12,7 +12,7 @@ void main() {
     float peak = max(c.r,max(c.g,c.b)), l = 1.-exp(-1.55*peak);
     c *= l/max(peak,1e-4);
     c = mix(c,vec3(l),.55*smoothstep(1.6,7.,peak)); // only the packet itself burns out to white
-    c = pow(c,vec3(.80,.86,.92));
+    c = pow(c,vec3(.90,.98,1.02));
     c *= 1.-.25*smoothstep(.5,.95,length(at*vec2(1.05,.95)));
     c += uGrain*(hash(gl_FragCoord.xy+vec2(uFrame*7.13,uFrame*3.7))-.5)*(.004+.05*sqrt(max(c.r,0.))*(1.-.5*c.r));
     outColor = vec4(max(c-.004,0.),1.);

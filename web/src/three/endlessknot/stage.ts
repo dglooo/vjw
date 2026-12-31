@@ -19,7 +19,7 @@ import { tall } from './shots'
 import { N } from './weave'
 
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 3 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
-const GIRTH = [.275, .118] as const, BOX = [6.4, 4, 5] as const
+const GIRTH = [.292, .125] as const, BOX = [6.4, 4, 5] as const
 const shared = (src: string) => src.replace('precision highp float;\n', m => m + glass)
 
 /** A rounded flat section, `sides` round it, swept over the line in `parts` parts; the seam lies on the back. */

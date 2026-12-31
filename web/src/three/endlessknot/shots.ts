@@ -10,12 +10,12 @@ export interface Shot {
 }
 const base = { form: 'great' as Shape, open: 0, roll: 0, focus: 8, blur: 0, move: [.1, .5, 0] as const }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, eye: [-1.9, -.35, 8.5], at: [.02, .02, 0], fov: 40 },
+  hero: { ...base, eye: [-2.35, -.35, 8.4], at: [-.42, -.02, 0], fov: 36.5 },
   corner: { ...base, eye: [-4.9, -1.9, 4], at: [-1.9, .02, 0], fov: 48, focus: 3.9, blur: 10, move: [.16, .5, .03], roll: -.05 },
   low: { ...base, eye: [2.6, -4.6, 5.6], at: [.1, .1, 0], fov: 50, focus: 6.6, blur: 14, move: [-.16, .6, 0], roll: .1 },
   macro: { ...base, eye: [-1.3, -1.25, 2.1], at: [-.35, .1, 0], fov: 52, focus: 2.2, blur: 12, move: [.3, .35, .05] },
-  last: { ...base, eye: [-1.2, -.3, 7.6], at: [0, 0, 0], fov: 39, move: [.05, 1.5, 0] },
-  home: { ...base, eye: [-2.9, .5, 10.4], at: [.02, .02, 0], fov: 40, move: [.1, 1.8, 0] },
+  last: { ...base, eye: [-1.6, -.3, 7.6], at: [-.25, 0, 0], fov: 36, move: [.05, 1.5, 0] },
+  home: { ...base, eye: [-3.2, .5, 10.4], at: [-.42, -.02, 0], fov: 36.5, move: [.1, 1.8, 0] },
   burst: { ...base, form: 'burst', open: 1, eye: [.6, .1, 5.2], at: [-.3, .1, -4], fov: 82, focus: 4, blur: 12, move: [0, 3.4, .5] },
   wide: { ...base, form: 'burst', open: 1, eye: [5, 2.6, 11.4], at: [0, 0, 0], fov: 50, focus: 9, blur: 26, move: [.5, 2, -.12] },
   ride: { ...base, form: 'temple', eye: [0, 0, 0], at: [0, 0, 0], fov: 68, focus: 1.5, blur: 9, move: [0, 0, 0] },

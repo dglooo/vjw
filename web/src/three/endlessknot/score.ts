@@ -26,9 +26,10 @@ export function score() {
   let from: Shape = 'great', to: Shape = 'great', since = 9, over = .3
   const place = (u: number, k: number) => line[4 * (((Math.round(u * N) % N) + N) % N) + k]
   const along = (u: number, w = .004): P3 => { const d = [0, 1, 2].map(k => place(u + w, k) - place(u - w, k)), l = Math.hypot(...d) || 1; return [d[0] / l, d[1] / l, d[2] / l] }
-  function drop(u: number, speed: readonly number[], span: number, size: number, heat: number) {
-    Object.assign(shed[count++ % BEADS], { from: [place(u, 0), place(u, 1), place(u, 2) + .1], speed, age: 0, span, size, heat })
+  function drop(at: readonly number[], speed: readonly number[], span: number, size: number, heat: number) {
+    Object.assign(shed[count++ % BEADS], { from: at, speed, age: 0, span, size, heat })
   }
+  const spot = (u: number): P3 => [place(u, 0), place(u, 1), place(u, 2)]
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, spb = 60 / clamp(sync.bpm || 174, 60, 240), step = dt / spb
     last = time
@@ -107,12 +108,12 @@ export function score() {
     const q = [place(head, 0) / tight, place(head, 1) / tight], outer = Math.abs(q[0] / 1.6 - q[1] / 1.2) > 1.2 || Math.abs(q[0] / 1.6 + q[1] / 1.2) > 1.2
     owed += dt * (outer || !FORMS[to].flat ? 21 : 0)
     for (; owed >= 1; owed--) {
-      const d = along(head), l = Math.hypot(q[0], q[1]) || 1, a = grain(count, 1), away = .38 + .30 * grain(count, 5)
-      drop(head, [d[0] * 1.1 + away * q[0] / l * 1.25, d[1] * 1.1 + away * q[1] / l * 1.25, .18 + .3 * (a - .5)], 1.25 + .5 * a, .026 + .045 * grain(count, 2) ** 1.6, .7)
+      const d = along(head), [x, y, z] = spot(head), out = Math.sign(x * d[1] - y * d[0]) || 1, n = [out * d[1], -out * d[0]], a = grain(count, 1), away = .30 + .22 * grain(count, 5), fast = pace * SPAN * .34
+      drop([x + .27 * n[0], y + .27 * n[1], z + .05], [d[0] * fast + away * n[0], d[1] * fast + away * n[1], .25 * (a - .3)], 1.3 + .5 * a, .030 + .050 * grain(count, 2) ** 1.5, .8)
     }
     if (v.snare >= .5 && snared < .5 && !t.reset) for (const u of FORMS[to].bends) for (let k = 0; k < 4; k++) {
       const d = along(u - .001 * k), f = v.force * (1.8 + 3.4 * grain(count, 3))
-      drop(u, [d[0] * f, d[1] * f, d[2] * f + .5 + 1.6 * grain(count, 4)], .5 + .35 * grain(count, 6), .018 + .034 * grain(count, 2) ** 1.5, .5)
+      drop(spot(u - .001 * k), [d[0] * f, d[1] * f, d[2] * f + .5 + 1.6 * grain(count, 4)], .5 + .35 * grain(count, 6), .018 + .034 * grain(count, 2) ** 1.5, .5)
     }
     snared = v.snare
     shed.forEach((b, i) => {
