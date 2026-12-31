@@ -48,11 +48,11 @@ void main() {
     float deep = a.x, along = fract((bead+b.y)/uFamily.y+uFlow*(.05+.05*deep));
     vec2 at = vec2(mix(-.02,.78,deep)+along*1.25,-1.2+along*mix(1.4,.9,deep)+.1*sin(along*3.+a.y*6.))+(c.xy-.5)*.013*(1.+2.*deep);
     at.x += uNear.y*(.3+deep);
-    float r = mix(3.5,54.,pow(deep,2.1))*mix(.5,1.3,c.z)*uRes.y/1080.;
+    float r = mix(3.5,66.,pow(deep,2.))*mix(.5,1.3,c.z)*uRes.y/1080.;
     colour = mix(CYAN,VIOLET,step(.52,fract(b.x+.33*floor(along*2.+a.z))*.7+.42*deep));
-    light *= uNear.x*mix(1.1,.7,deep)*mix(.3,1.,c.w)*smoothstep(0.,.1,along)*smoothstep(1.,.85,along);
+    light *= uNear.x*mix(1.1,.85,deep)*mix(.3,1.,c.w)*smoothstep(0.,.1,along)*smoothstep(1.,.85,along);
     vLight = vec4(colour*light,.35*light*(1.-deep));
-    vEdge = mix(.55,.72,deep);
+    vEdge = mix(.6,.22,deep);
     gl_Position = vec4(at+vPut*r*2./uRes,0.,1.);
     if (light < .004) gl_Position = vec4(0.,0.,2.,1.);
 #else
