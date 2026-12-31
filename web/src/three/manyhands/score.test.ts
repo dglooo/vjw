@@ -39,7 +39,7 @@ test('the arms of the fan stand evenly, mirror each other, and never jump except
   const all = play(12, 5)
   for (const t of all) for (let r = 0; r < PAIRS; r++) {
     const a = place(t, r, -1), b = place(t, r, 1)
-    expect(a.hand[0]).toBeCloseTo(-b.hand[0], 6)
+    if (!t.hub || !t.whirl) expect(a.hand[0]).toBeCloseTo(-b.hand[0], 6) // the wheel turns as a whole
     expect([...b.hand, ...b.elbow, ...b.shoulder, b.solid, b.dust].every(Number.isFinite)).toBe(true)
   }
   for (let i = 1; i < all.length; i++) if (!all[i].cut) {
@@ -58,7 +58,7 @@ test('the arm finder sees a raised hand, not the head, not an arm that hangs', (
   bar(205, 105, 250, 125, 9)
   bar(250, 125, 262, 45, 8) // his arm on the right of the picture goes up
   let out: ReturnType<typeof find> = null
-  for (let i = 0; i < 12; i++) out = find({ w, h, data }, 16 / 9, .5, i === 0)
+  for (let i = 0; i < 12; i++) out = find({ w, h, data }, 16 / 9, .5, .65, i === 0)
   const [left, right] = out!.sides
   expect(right!.good).toBeGreaterThan(.33)
   expect(Math.hypot(right!.hand[0] * h - 262, right!.hand[1] * h - 38)).toBeLessThan(9)

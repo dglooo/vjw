@@ -12,29 +12,41 @@ export function arms() {
   const on = new Uint8Array(W * H), far = new Float32Array(W * H), from = new Int16Array(W * H), queue = new Int16Array(W * H)
   let head: Head = { x: .89, top: .12, half: .11 }, sure = 0
   const was: [number, number][] = [[0, 0], [0, 0]], rush = [9, 9] // where each hand was, how it hurries
-  /** `aspect` of the picture; `cx` the middle of the outline 0..1. Null: nobody can be measured in this picture. */
-  return (bits: Bits, aspect: number, cx: number, fresh: boolean): { head: Head; sides: [Arm | null, Arm | null] } | null => {
+  /** `aspect` of the picture; `cx`, `cy` the middle of the outline 0..1. Null: nobody can be measured in this picture. */
+  return (bits: Bits, aspect: number, cx: number, cy: number, fresh: boolean): { head: Head; sides: [Arm | null, Arm | null] } | null => {
     const cw = aspect / W, ch = 1 / H
     for (let y = 0; y < H; y++) {
       const row = Math.floor((y + .5) / H * bits.h) * bits.w
       for (let x = 0; x < W; x++) on[y * W + x] = +(bits.data[row + Math.floor((x + .5) / W * bits.w)] > 120)
     }
-    // Up along the middle of the trunk to the crown. The head is as wide as most rows below it; hands at the face only ever make it wider.
+    // Up through the middle of him to the crown, wherever he leans; a small hole does not stop it.
     if (fresh) sure = 0
-    let c = Math.round((sure ? head.x / aspect : cx) * W), top = H - 1
-    c = min(W - 2, max(1, c))
-    while (top > 0 && (on[(top - 1) * W + c] || on[(top - 1) * W + c - 1] || on[(top - 1) * W + c + 1])) top--
-    if (top > H * .8) return null
-    const wide: [number, number][] = []
-    for (let y = top + 2; y < min(H, top + 10); y++) {
-      let a = c, b = c
-      while (a > 0 && on[y * W + a - 1]) a--
-      while (b < W - 1 && on[y * W + b + 1]) b++
-      wide.push([(b - a + 1) / 2 * cw, (a + b + 1) / 2 * cw])
+    const run = (x: number, y: number) => {
+      for (const o of [0, -1, 1, -2, 2]) if (x + o >= 0 && x + o < W && on[y * W + x + o]) {
+        let a = x + o, b = a
+        while (a > 0 && on[y * W + a - 1]) a--
+        while (b < W - 1 && on[y * W + b + 1]) b++
+        return [a, b] as const
+      }
+      return null
     }
+    let c = min(W - 1, Math.floor(cx * W)), y = min(H - 1, Math.floor(cy * H)), top = H, hole = 0
+    const rows: [number, number][] = []
+    for (; y >= 0 && hole < 3; y--) {
+      const at = run(c, y)
+      hole = at ? 0 : hole + 1
+      if (!at) continue
+      const mid = (at[0] + at[1]) / 2
+      c = Math.round(min(c + 1, max(c - 1, mid)))
+      top = y
+      rows.unshift([(at[1] - at[0] + 1) / 2 * cw, (mid + .5) * cw])
+    }
+    if (rows.length < 5) return null
+    // The head is as wide as most rows below the crown; hands at the face only ever make it wider.
+    const wide = rows.slice(2, 10)
     wide.sort((a, b) => a[0] - b[0])
     const [half, mid] = wide[Math.floor(wide.length * .4)] ?? [head.half, head.x]
-    const size = min(.3, max(.03, half)), k = sure < 6 ? .5 : size < head.half ? .12 : .015, q = sure < 3 ? 1 : abs(size / head.half - 1) < .35 ? .16 : .02
+    const size = min(.3, max(.03, half)), k = sure < 6 ? .5 : size < head.half ? .12 : .015, q = sure < 3 ? 1 : abs(size / head.half - 1) < .35 ? .16 : .06
     head = sure ? { x: head.x + (mid - head.x) * q, top: head.top + (top * ch - head.top) * .16, half: head.half + (size - head.half) * k } : { x: mid, top: top * ch, half: size }
     sure++
     const { half: h } = head, neck = head.top + 3.5 * h

@@ -24,7 +24,7 @@ const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation',
 const ARMS = 2 * PAIRS, LAYERS = 16, MOTES = 9600, GOOD = .33
 const GONE = 8 // s without anybody until the tape forgets him
 const CROWN = .075, HALF = .158 // where his crown is in the world, half the width of his head there
-export interface Eyes { image: WebGLTexture; mask: WebGLTexture; bits: Bits | null; stats: { area: number; cx: number }; aspect: number; mirror: boolean; cut: number; frame: string }
+export interface Eyes { image: WebGLTexture; mask: WebGLTexture; bits: Bits | null; stats: { area: number; cx: number; cy: number }; aspect: number; mirror: boolean; cut: number; frame: string }
 interface Gesture { layer: number; head: Head; sides: readonly [Arm | null, Arm | null]; way: number }
 const COPY = 'precision highp float;\nuniform sampler2D uFigure;\nuniform vec2 uRes;\nlayout(location=0) out vec4 frag;\nvoid main() { frag = texture(uFigure,gl_FragCoord.xy/uRes); }'
 
@@ -135,7 +135,7 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
           u.uImage.value = image
           u.uMask.value = mask
           u.uWide.value = eyes.aspect
-          body = eyes.bits ? find(eyes.bits, eyes.aspect, eyes.stats.cx, !met) : body
+          body = eyes.bits ? find(eyes.bits, eyes.aspect, eyes.stats.cx, eyes.stats.cy, !met) : body
           if (body) u.uBody.value = [body.head.x, body.head.top, body.head.half, 1]
           go(seen, scenes.see, SEEN)
           go(figure, scenes.matte, FIGURE)
