@@ -424,10 +424,36 @@ describe('Studio T7–8,12–14 pads', () => {
   const bt = 'SMC-PAD-bt', sinco = 'SMC-PAD (Bluetooth MIDI IN)'
   const button = (num: number, target: Mapping['target']): Mapping => ({ ctl: { ...CC21, num }, target })
   const turnCodes = ['MidiCamShape', 'MidiCamTreatment', 'MidiMaskPrev', 'MidiMaskNext']
-  const turnBack = ['MidiCamShapePrev', 'MidiCamTreatmentPrev', 'MidiMaskPrev', 'MidiMaskNext']
+  const turnBack = ['MidiCamShapePrev', 'MidiCamTreatmentPrev', 'MidiMaskPrev', 'MidiMaskPrev']
   const turns = turnCodes.map((code, i) => button(30 + i, { kind: 'key', code }))
   const maskTurn = button(32, { kind: 'key', code: 'MidiMaskTurn' })
   const background = button(33, { kind: 'key', code: 'MidiCamBackground' })
+
+  test.each([
+    { num: 32, code: 'MidiMaskNext' }, { num: 45, code: 'MidiMaskPrev' },
+  ])('B1 · saved $code on SMC CC$num follows the turn, with the original binding intact', async ({ num, code }) => {
+    const maps = [button(num, { kind: 'key', code })]
+    const { midi, calls, saves } = setup(maps)
+    const { a, send } = access(master, mirror, 'Other')
+    await midi.start(async () => a)
+    for (const value of [64, 67, 68, 71, 67, 63]) {
+      send(1, 0xb0, num, value)
+      send(0, 0xb0, num, value)
+    }
+    expect(calls.splice(0)).toEqual(['MidiMaskNext', 'MidiMaskPrev', 'MidiMaskPrev'])
+    for (const value of [64, 68, 64]) send(2, 0xb0, num, value)
+    expect(calls).toEqual([code, code])
+    expect(midi.get()).toMatchObject({ profile: 'saved', maps })
+    expect(saves()).toBe(0)
+  })
+
+  test.each([[1, 21], [1, 46], [2, 32]])('B1 · fixed mask direction outside SMC knobs on channel %i CC%i', async (ch, num) => {
+    const { midi, calls } = setup([{ ctl: { kind: 'cc', ch, num }, target: { kind: 'key', code: 'MidiMaskNext' } }])
+    const { a, send } = access(master)
+    await midi.start(async () => a)
+    for (const value of [64, 68, 64]) send(0, 0xb0 + ch - 1, num, value)
+    expect(calls).toEqual(['MidiMaskNext', 'MidiMaskNext'])
+  })
 
   test('K1–K4 · the preset reverses each selection four counts from its peak', async () => {
     const { midi, calls } = setup(undefined)
@@ -580,7 +606,7 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(calls).toEqual([
       ...Array(13).fill(turnCodes[0]), ...Array(13).fill(turnBack[0]),
       ...Array(20).fill(turnCodes[1]), ...Array(13).fill(turnBack[1]),
-      ...Array(11).fill(turnCodes[2]), ...Array(9).fill(turnCodes[3]), ...Array(251).fill('zoom'),
+      ...Array(20).fill('MidiMaskNext'), ...Array(251).fill('zoom'),
     ])
   })
 

@@ -223,7 +223,7 @@ export function createMidi(
   }
 
   // Measure continued travel from the last step and a reversal from the furthest point reached.
-  function turnAction(port: MidiIn | undefined, key: KeyTarget, value: number) {
+  function turnAction(port: MidiIn | undefined, key: KeyTarget, value: number, smcKnob: boolean) {
     let knobs = turns.get(port)
     if (!knobs) turns.set(port, knobs = new Map())
     const turn = knobs.get(key)
@@ -239,7 +239,9 @@ export function createMidi(
     }
     turn.low = turn.high = value
     turn.direction = up ? 'up' : 'down'
-    if (key.code === 'MidiMaskTurn') return up ? 'MidiMaskNext' : 'MidiMaskPrev'
+    // Older SMC bindings named one direction even though the knob reports both.
+    if (key.code === 'MidiMaskTurn' || (smcKnob && (key.code === 'MidiMaskPrev' || key.code === 'MidiMaskNext')))
+      return up ? 'MidiMaskNext' : 'MidiMaskPrev'
     if (key.code === 'MidiVs3PresetTurn') return up ? 'MidiVs3PresetNext' : 'MidiVs3PresetPrev'
     if (!up && key.code === 'MidiCamShape') return 'MidiCamShapePrev'
     if (!up && key.code === 'MidiCamTreatment') return 'MidiCamTreatmentPrev'
@@ -277,7 +279,8 @@ export function createMidi(
     if (t.kind === 'key') {
       const live = liveKeys.has(t.code)
       if (live && app.padMode?.(padAction(t.code)) === false) return resetLive()
-      const code = isTurn(t) ? turnAction(port, t, m.val) : t.code
+      const smcKnob = smc && m.ch === 1 && m.num >= 30 && m.num <= 45
+      const code = isTurn(t) ? turnAction(port, t, m.val, smcKnob) : t.code
       if (code) app.key(code, live)
     } else if (t.scene === '*') look(t, m.val)
     else if (t.scene === app.scene()) app.param(t, scale(m.val, t.lo, t.hi)) // ponytail: another scene's knob waits
