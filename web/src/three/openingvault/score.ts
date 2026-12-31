@@ -87,7 +87,7 @@ export function score() {
     low += (v.bass - low) * (1 - Math.exp(-dt * 7))
 
     const cruise = SHOTS[setup].speed * (1 - .8 * shut) * v.pace, surge = Math.min(...open.map(o => o.since))
-    way += dt * (cruise * (.7 + 1.3 * Math.exp(-surge * 5)) + (since < 4 && on ? 12 * v.pace * Math.exp(-since * 3.2) : 0))
+    way += dt * (cruise * (.7 + 1.3 * Math.exp(-surge * 5)) + (since < 4 && on ? 10.5 * v.pace * Math.exp(-since * 3.2) : 0))
     light += ((on ? 1.2 + .5 * Math.exp(-since * 1.6) : 1 + 1.3 * shut) - light) * (1 - Math.exp(-dt * (on ? 9 : 5)))
     const u = clamp(shot / (on ? 8 : 16), 0, 1), view = shoot(setup, u, side, time * .55, v.orbit), sign = 'back' in view && view.back ? -1 : 1
     const rush = on ? smooth(since / .05) * Math.exp(-since * 2.8) : 0
@@ -107,7 +107,7 @@ export function score() {
         .17 * free + fling + .1 * burst * (1 - fold), closed * clear,
       ], 4 * i)
     }
-    return { ...t, tense, cut, back, setup, view, shut, tiers, way, first, sign, light, turns, rake: [rake, .5 + 1.5 * Math.exp(-raked * 3.5), smooth((shut - .5) / .35)] as const, pulse: [11 * Math.min(surge, since), (on ? 1.5 : 1.1) * Math.exp(-3.2 * Math.min(surge, since)) + 1.6 * rush] as const, spark, streak: rush * 1.6, rush }
+    return { ...t, tense, cut, back, setup, view, shut, tiers, way, first, sign, light, turns, rake: [rake, .5 + 1.5 * Math.exp(-raked * 3.5), smooth((shut - .5) / .35)] as const, pulse: [11 * Math.min(surge, since), (on ? 1.2 : 1.1) * Math.exp(-3.2 * Math.min(surge, since)) + 1.6 * rush] as const, spark, streak: rush * 1.6, rush }
   }
 }
 export type Take = ReturnType<ReturnType<typeof score>>
