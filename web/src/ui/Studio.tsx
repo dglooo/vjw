@@ -237,6 +237,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const rows = useRef<HTMLElement>(null)
   const inspector = useRef<HTMLElement>(null)
   const drag = useRef<number | null>(null)
+  const follow = useRef<{ owner: Cue; key: number } | null>(null)
   const [line, mark] = useState(-1)
   const set = draft?.value
   const base = draft?.base
@@ -266,6 +267,20 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const frozen = locked || stale
   const saved = !dirty && !stale ? base : null
   const replaceBlocked = !!base && base === running
+  const canRehearse = !running && !builder && !pads && !recording && !stale && !question && !pending
+  useLayoutEffect(() => {
+    const request = follow.current
+    if (!request) return
+    if (!canRehearse || !rehearsal || !selected || request.key !== draft?.selected) {
+      follow.current = null
+      return
+    }
+    if (!starting) queueMicrotask(() => {
+      if (follow.current !== request) return
+      follow.current = null
+      if (store.getSnapshot().rehearsal && request.owner === program.cues()?.[0]) report(program.rehearse(selected))
+    })
+  }, [canRehearse, rehearsal, starting, selected, draft?.selected])
   useLayoutEffect(() => {
     tiles.studio(library.get)
     const stop = fitStage(cell.current!)
@@ -331,6 +346,23 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       el?.focus({ preventScroll: true })
       el?.scrollIntoView({ block: 'nearest' })
     })
+  }
+  function selectRow(key: number, focus = false) {
+    if (!draft || question || pending) return
+    const target = draft.value.cues[draft.keys.indexOf(key)]
+    if (!target) {
+      follow.current = null
+      return
+    }
+    change({ ...draft, selected: key }, focus)
+    if (!focus && compact) view('inspector')
+    if (draft.selected === key) return
+    follow.current = null
+    const owner = program.cues()?.[0]
+    if (!canRehearse || !rehearsal || !store.getSnapshot().rehearsal || !owner) return
+    // Director protects the current entry. Only the last choice may follow that exact copy.
+    if (director.pending()) follow.current = { owner, key }
+    else report(program.rehearse(target))
   }
   const add = useCallback((scene: string) => {
     if (!draft || frozen || pending) return
@@ -464,7 +496,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
         return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
           aria-current={on} disabled={!!question || pending}
-          onClick={() => { change({ ...draft, selected: key }); if (compact) view('inspector') }}>
+          onClick={() => selectRow(key)}>
           <span draggable={!frozen && !pending} title="Перетащить строку" onDragStart={e => {
             drag.current = key
             e.dataTransfer.setData('application/x-vjw-studio', String(key))
@@ -505,10 +537,12 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             onClick={queue}>Со следующего такта</button>
         </>}
         {!running && <>
-          <p>{recording ? 'Сначала остановите запись.' : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
-          <button className={rehearsal ? 'st-primary' : undefined} disabled={!!question || stale || pending || !playable || recording}
+          <p>{recording ? 'Сначала остановите запись.' : rehearsal
+            ? 'При выборе строки сцена и пресет сразу выходят в эфир. Esc — завершить репетицию.'
+            : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
+          <button disabled={!canRehearse || !playable || starting}
             onClick={() => report(program.rehearse(selected))}>
-            {rehearsal ? 'Репетировать выбранную' : 'Репетировать в эфире'}
+            {rehearsal ? 'Повторить репетицию' : 'Репетировать в эфире'}
           </button>
         </>}
         <fieldset className="st-order" disabled={frozen || pending}>
@@ -542,8 +576,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       rows={draft ? draft.value.cues.map((cue, i) => ({
         cue, key: draft.keys[i], playable: program.playable(cue), name: name(cue),
       })) : []} selected={selected && draft ? draft.selected : null}
-      select={draft && !question && !pending ? key => {
-        if (draft.keys.includes(key)) change({ ...draft, selected: key }, true)
-      } : undefined} />
+      select={draft && !question && !pending ? key => selectRow(key, true) : undefined} />
   </main>
 })
