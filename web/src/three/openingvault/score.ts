@@ -7,8 +7,8 @@ import { TIERS } from './blocks'
 import { shoot, SHOTS, type Setup, type Shot } from './shots'
 
 const REST: readonly Setup[] = ['hero', 'lean', 'hero', 'ribs']
-const HOLD: readonly Setup[] = ['axis', 'along', 'between', 'back', 'edge']
-const FLY = 2 // bar halves the lens flies up the open shaft before the first cut
+const HOLD: readonly Setup[] = ['back', 'along', 'axis', 'between', 'edge']
+const FLY = 1.2, HOLDS = 2.4 // seconds: the next beat 1 or 3 after them cuts; the clock may count a fast track at half its speed
 const HOME = 6 // beats until the vault is itself again
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number; orbit: number }
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
@@ -18,7 +18,7 @@ const iris = (s: number) => smooth(s / .085) * (1 - smooth((s - .13) / .27))
 
 export function score() {
   const broken = clock(), tiers = new Float32Array(4 * TIERS)
-  let last = NaN, setup: Setup = 'hero', shot = 0, side = 1, takes = 0, way = .35, weight = NaN, born = 0, struck = 9
+  let last = NaN, setup: Setup = 'hero', shot = 0, side = 1, takes = 0, way = .35, weight = NaN, struck = 9, seen = 0, closedAt = 0
   let on = false, near = false, wait = 0, shut = 0, held = 0, gone = 99, since = 99, kicked = 9, next = 0, low = 0, light = 1, turns = 0, swung = 9, tick = 0, spark = 0
   let rake = 0, raked = 9, snare = 0, force = 1
   const open = [0, 1, 2].map(() => ({ tier: -99, since: 9, force: 0 }))
@@ -42,20 +42,21 @@ export function score() {
     }
 
     // The set-up: rests change with the phrases of the clock, the hold cuts on every phrase.
-    const want: Setup = tense ? 'last' : on ? t.phrase ? HOLD[(t.phrase - 1) % HOLD.length] : weight - born < FLY || t.burst ? 'launch' : 'axis' : back ? 'home' : setup === 'home' || setup === 'last' ? 'hero' : t.cut && !t.reset ? REST[++takes % REST.length] : t.reset ? 'hero' : setup
+    const want: Setup = tense ? 'last' : t.burst ? 'launch' : on ? main && seen > (setup === 'launch' ? FLY : HOLDS) ? HOLD[held++ % HOLD.length] : setup : back ? 'home' : setup === 'home' || setup === 'last' ? 'hero' : t.cut && !t.reset ? REST[++takes % REST.length] : t.reset ? 'hero' : setup
     const cut = t.reset || t.burst || want !== setup
     if (t.burst) {
-      born = weight
-      held = shut
+      held = 0
+      closedAt = shut
     }
     if (cut) {
       const stay = (SHOTS[want] as Shot).stay
       setup = want
-      shot = 0
+      shot = seen = 0
       side = -side
       if (stay !== undefined) way = Math.floor(way) + stay
     }
     shot += step
+    seen += dt
 
     // The shutters close from the far end to the lens. Nobody knows how long a build lasts: after sixteen beats they breathe once every eight.
     const goal = tense ? wait > 16 && wait % 8 < 1.5 ? .5 : clamp(.3 + .9 * Math.max(v.build, t.hush * .8), 0, 1) : 0
@@ -97,7 +98,7 @@ export function score() {
       const id = first + sign * i, rel = id - way, ahead = Math.abs(rel), odd = id % 2 ? 1 : -1
       const late = since - .03 * ahead, fold = on ? iris(struck - .028 * ahead) * +(since > .5) : 0 // the drop runs from near to far, and so does every fold
       const burst = on ? 1 - Math.exp(-Math.max(0, late) * 13) : back ? 1 - smooth(gone / 4) : 0, clear = smooth((ahead - .08) / .35)
-      const closed = on ? held * (1 - burst) : smooth(1.7 * shut - .7 * (1 - Math.min(1, ahead / 7)))
+      const closed = on ? closedAt * (1 - burst) : smooth(1.7 * shut - .7 * (1 - Math.min(1, ahead / 7)))
       const free = open.reduce((s, o) => o.tier === id ? s + o.force * unlock(o.since) : s, 0), fling = on ? .8 * Math.exp(-Math.max(0, late) * 1.9) * burst : 0
       const swing = turns - 1 + smooth((swung - .028 * ahead) / .19)
       tiers.set([
