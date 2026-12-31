@@ -111,6 +111,7 @@ export function compose(out: Float32Array, o: Pull) {
       p[0] += g * x; p[1] += g * y; p[2] += g * z
       u[0] += g * ux; u[1] += g * f.up[3 * i + 1]; u[2] += g * uz
     }
+    if (a !== b && a.flat && b.flat) p[2] += 1.5 * sin(Math.PI * m) * sin(3 * w + 1) // from one weave to the next the passes go round each other, not through
     const q = o.shake * sin(61 * w + 83 * o.time) * sin(7 * w - 9 * o.time)
     out.set([p[0] + .6 * q, p[1] + .8 * q, p[2] + q, 1], 4 * i)
     out.set([...u, 0], 4 * (N + i))
