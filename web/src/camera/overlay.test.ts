@@ -432,7 +432,7 @@ test('V2: a reserved take slot keeps the old cutout lit, then the latest live co
   tick(.8)
   expect(o.frameStatus()).toMatchObject({ k: 1, appliedRevision: 4, appliedTreatment: 'mono' })
   engine.setStageOverlay.mock.lastCall![0]([1280, 720], 'scene')
-  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uCam: 'matched', uWindow: [1, 2, 1], uK: 1, uCut: 1 })
+  expect(engine.draw.mock.lastCall![1]).toMatchObject({ uCam: 'matched', uWindow: [1, 4, 1], uK: 1, uCut: 1 })
   expect([gate.last, ...onsets]).toEqual([.8, 0, .8])
 })
 
@@ -567,7 +567,7 @@ test('V5: K1/K2/K4 turns through uncommitted cutouts keep a safe full picture du
   o.setCamLook('window')
   o.cycleStageFrame()
   for (let i = 0; i < 4; i++) o.cycleCamTreatment()
-  for (let i = 0; i < o.camBackgrounds.length; i++) o.cycleCamBackground()
+  for (let i = 0; i < 6; i++) o.cycleCamBackground()
   for (const t of [.3, .48, .5]) {
     o.checkPicture(t, gate)
     tick(t)
@@ -1608,20 +1608,40 @@ test('K1/K2/K4 wrap in both directions from the latest request before admission'
   expect(o.frameStatus()).toMatchObject({ stageFrame: 10, treatment: 'normal', camBackground: 0, appliedRevision: 0 })
 })
 
+test.each([[1, 0, 4], [2, 0, 4], [3, 0, 4], [6, 5, 7]])(
+  'K4 leaves a recalled hidden background %i in either direction without renumbering it', async (id, prev, next) => {
+    const o = await reload(new Map())
+    o.setCamBackground(id)
+    o.saveLook(lookFx)
+    o.clearStageFrame()
+    o.recallLook()
+    expect(o.frameStatus()).toMatchObject({ camBackground: id, needsMask: true })
+    o.cycleCamBackground(-1)
+    expect(o.frameStatus().camBackground).toBe(prev)
+    o.recallLook()
+    o.cycleCamBackground()
+    expect(o.frameStatus().camBackground).toBe(next)
+  },
+)
+
 test('Stage background, treatment and rim are independent. Clear resets to full video without replacing the saved look', async () => {
   const o = await reload(new Map([['vjw.camLook', 'card']]))
   o.cycleCamBackground()
-  expect(o.frameStatus()).toMatchObject({ stageFrame: 1, camBackground: 1, needsMask: true })
+  expect(o.frameStatus()).toMatchObject({ stageFrame: 1, camBackground: 4, needsMask: true })
   o.toggleStageRim()
   o.cycleCamTreatment()
   o.setStageFrame(7)
   o.cycleCamPosition()
   const { x, y, width, height } = o.frameStatus().effective
   expect(new Set(o.camBackgrounds).size).toBe(10)
-  for (let i = 2; i <= 10; i++) {
+  for (const camBackground of [5, 7, 8, 9, 0]) {
     o.cycleCamBackground()
-    expect(o.frameStatus()).toMatchObject({ stageFrame: 7, camBackground: i % 10, stageRim: false,
-      needsMask: i < 10, treatment: 'mono', effective: { x, y, width, height } })
+    expect(o.frameStatus()).toMatchObject({ stageFrame: 7, camBackground, stageRim: false,
+      needsMask: camBackground !== 0, treatment: 'mono', effective: { x, y, width, height } })
+  }
+  for (const id of [9, 8, 7, 5, 4, 0]) {
+    o.cycleCamBackground(-1)
+    expect(o.frameStatus().camBackground).toBe(id)
   }
   o.cycleCamTreatment()
   expect(o.frameStatus().needsMask).toBe(true)
@@ -1722,6 +1742,8 @@ test('CC2: local still is optional, transient and cut only. A stale decode, fail
   await pending
   expect(bmp.close).toHaveBeenCalledTimes(2)
   expect(o.frameStatus()).toMatchObject({ camImage: false, camBackground: 1, needsMask: true })
+  o.cycleCamBackground()
+  expect(o.frameStatus().camBackground).toBe(4)
   o.setCamBackground(9)
   o.cycleCamBackground()
   expect(o.frameStatus().camBackground).toBe(0)
@@ -1868,20 +1890,21 @@ test('V4: K1, K2 and K4 wrap twice without a pause, including the local still, w
   vi.stubGlobal('createImageBitmap', async () => bitmap())
   await o.loadCamImage(png())
   o.setStageFrame(0)
-  o.setCamBackground(2) // Both K1 wraps now land while cut. Full-room wraps skip 0.
+  o.setCamBackground(5) // Both K1 wraps now land while cut. Full-room wraps skip 0.
   const gate = { last: -Infinity }
   const onsets: number[] = []
   const tick = (t: number) => o.camOverlayFrame(t, gate, false, () => admitOnset(onsets, t))
   tick(0)
   tick(.25)
   const tones = Object.keys(o.camTreatments)
-  const count = o.camBackgrounds.length + 1
+  const ids = [0, 4, 5, 7, 8, 9, 10]
+  const count = o.stageFrames.length
   for (let turn = 1; turn <= 2 * count; turn++) {
     o.cycleStageFrame()
     o.cycleCamTreatment()
     o.cycleCamBackground()
     expect(o.frameStatus()).toMatchObject({ stageFrame: turn % o.stageFrames.length,
-      treatment: tones[turn % tones.length], camBackground: (turn + 2) % count })
+      treatment: tones[turn % tones.length], camBackground: ids[(turn + 2) % ids.length] })
     tick(.25 + turn / 1000)
     expect(o.frameStatus().k).toBe(1)
   }
@@ -2139,7 +2162,7 @@ test.each([-1, 1] as const)('DJ: K4 %i starts at the scene behind a bare Cutout'
   o.cycleCamBackground(direction)
   expect(draw(.5)).toMatchObject(direction < 0
     ? { uCam: 'room', uCut: 0, uWindow: [10, 0, 1] }
-    : { uCam: 'person', uCut: 1, uWindow: [1, 2, 1] })
+    : { uCam: 'person', uCut: 1, uWindow: [1, 4, 1] })
 })
 
 test('DJ anchor: cutout visor → pad 6 → pad 6 never moves or zooms the picture', async () => {
