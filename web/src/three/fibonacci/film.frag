@@ -8,8 +8,8 @@ out vec4 outColor;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 tone(vec2 uv) {
     vec3 c = max(vec3(0.),texture(uImage,uv).rgb);
-    c = 1.-exp(-1.55*c);
-    return pow(c,vec3(.62))*smoothstep(-.004,.03,max(c.r,max(c.g,c.b)));
+    c = 1.-exp(-1.85*c);
+    return pow(c,vec3(.7))*smoothstep(-.004,.03,max(c.r,max(c.g,c.b)));
 }
 float luma(vec3 c) { return dot(c,vec3(.3,.6,.1)); }
 void main() {

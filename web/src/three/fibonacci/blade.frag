@@ -20,7 +20,7 @@ void main() {
     // Light inside: it gathers in the thick heart, breaks on the plates, and leaves at the thin edges.
     float back = pow(max(0.,.5-.5*dot(V,KEY)),1.5), tip = smoothstep(.3,1.,u), glow = vI.z, amb = vI.w, heart = exp(-(u-.4)*(u-.4)/.058);
     float plate = smoothstep(.42,.9,low.x+.25*(mid.x-.5)), key = smoothstep(.25,.95,face);
-    float inner = .06+.2*key+(.14+1.05*heart*(1.+.35*smoothstep(.12,.6,size)))*plate*(.35+.9*key)+.22*mid.y*(.25+heart*low.w)+.42*low.y*heart*(.3+key)+.3*(mid.w-.5);
+    float inner = .06+.2*key+(.14+1.05*heart*(1.+.35*smoothstep(.12,.6,size)))*plate*(.35+.9*key)+.3*mid.y*(.35+heart)*fine+.6*low.y*(.2+heart)*(.3+key)+.3*(mid.w-.5);
     inner = max(0.,inner)*(.2+1.55*top.z);
     inner += .2*exp(-thick*9.)+.22*back*heart;
     inner *= mix(.3,1.,smoothstep(.0,.3,u))*(.66+.6*s1);
@@ -37,10 +37,10 @@ void main() {
     float ground = fine*smoothstep(.66,.69,abs(v)+.05*(low.w-.5))*smoothstep(-.1,.5,dot(Y*vQ.w,KEY))*smoothstep(.02,.2,w);
     vec3 F = normalize(N+Y*vQ.w*.75+X*.25*(mid.w-.5));
     color = mix(color,crystal(.38+.75*key*top.z+.6*glow,hue)*amb,ground*.7);
-    color += occ*ground*(2.6*pow(max(0.,dot(F,H)),30.)+.8*studio(reflect(-V,F)))*2.*smoothstep(.35,.95,top.z)*vec3(.95,1.,.84);
+    color += occ*ground*(2.6*pow(max(0.,dot(F,H)),30.)+.8*studio(reflect(-V,F)))*3.*smoothstep(.35,.95,top.z)*vec3(.95,1.,.84);
     rim *= fine;
     float bright = .2+1.15*smoothstep(-.35,.8,dot(normalize(N+Y*vQ.w*1.2),KEY));
-    color += occ*rim*bright*(crystal(1.+.4*glow,hue)*.8+vec3(.8,.86,.66)*bright*bright);
+    color += occ*rim*bright*(crystal(1.+.4*glow,hue)*.95+vec3(.95,1.,.75)*bright*bright);
     color += occ*fine*smoothstep(.03+hair,.0,abs(v))*.03/(.03+hair)*.5*crystal(.9*key+.25,hue);
     frag = shot(color,far);
 }
