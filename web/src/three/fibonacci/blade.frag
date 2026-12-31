@@ -19,8 +19,8 @@ void main() {
     float face = .5+.5*dot(n,KEY), facing = max(0.,dot(N,V)), fres = .04+.96*pow(1.-facing,5.);
     // Light inside: it gathers in the thick heart, breaks on the plates, and leaves at the thin edges.
     float back = pow(max(0.,.5-.5*dot(V,KEY)),1.5), tip = smoothstep(.3,1.,u), glow = vI.z, amb = vI.w, heart = exp(-(u-.35)*(u-.35)/.045);
-    float plate = mix(.42,smoothstep(.42,.9,low.x+.25*(mid.x-.5)),smoothstep(.1,.5,size)), key = smoothstep(.25,.95,face);
-    float inner = .06+.2*key+(.14+1.05*heart*(1.+.35*smoothstep(.12,.6,size)))*plate*(.35+.9*key)+.3*mid.y*(.35+heart)*fine+.75*low.y*(.25+heart)*(.35+key)+.3*(mid.w-.5);
+    float plate = mix(.42,smoothstep(.42,.9,low.x+.25*(mid.x-.5)),smoothstep(.2,.75,size)), key = smoothstep(.25,.95,face);
+    float inner = .06+.2*key+(.14+1.05*heart*(1.+.35*smoothstep(.12,.6,size)))*plate*(.35+.9*key)+.3*mid.y*(.35+heart)*fine+(.75+.6*smoothstep(.6,.2,size))*low.y*(.3+heart)*(.35+key)+.3*(mid.w-.5);
     inner = max(0.,inner)*(.2+1.55*top.z);
     inner = inner < .8 ? inner : .8+.45*(1.-exp(-(inner-.8)/.45)); // the pale end belongs to the lit arm
     inner += .2*exp(-thick*9.)+.22*back*heart;
@@ -44,7 +44,7 @@ void main() {
     // The long box lies along that facet as one white streak.
     color += occ*ground*smoothstep(.12,.4,u)*smoothstep(.98,.55,u)*smoothstep(.5,.85,top.z+.35*(low.w-.5))*vec3(1.9,2.,1.6)*smoothstep(.05,.3,size);
     float bright = .2+1.15*smoothstep(-.35,.8,dot(normalize(N+Y*vQ.w*1.2),KEY));
-    color += occ*rim*bright*(crystal(1.+.4*glow,hue)*.95+vec3(.95,1.,.75)*bright*bright);
+    color += (1.+.7*smoothstep(.5,.15,size))*occ*rim*bright*(crystal(1.+.4*glow,hue)*.95+vec3(.95,1.,.75)*bright*bright);
     color += occ*fine*smoothstep(.03+hair,.0,abs(v))*.03/(.03+hair)*.5*crystal(.9*key+.25,hue);
     frag = shot(color,far);
 }

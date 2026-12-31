@@ -38,8 +38,8 @@ void main() {
     float turn = mix(-.72,-1.02,flat_)+.14*(s2-.5)+.25*lift*(1.-uHorn.w);
     A = T*cos(turn)+C*sin(turn);
     B = cross(U,A);
-    S *= .8+1.9*smoothstep(-.95,.45,t)*(1.-uHorn.w);
-    S *= smoothstep(.3,1.15,distance(p+U*S*.6+(T*.75-C*.66)*S,uEye)/S); // nothing grows into the lens
+    S *= .8+2.7*smoothstep(-.8,.45,t)*(1.-uHorn.w);
+    S *= smoothstep(.25,.98,distance(p+U*S*.6+(T*.75-C*.66)*S,uEye)/S); // nothing grows into the lens
     L = S*(2.75+.45*(s2-.5))*(1.+.1*lift);
     W = S*.325*mix(1.,2.3,flat_); // lying down they close into armour
     twist = mix(-.62,-.1,flat_)-.25*lift;
@@ -63,7 +63,7 @@ void main() {
     float lit = arm(a,t,1.)*smoothstep(-5.6,-3.4,t)*smoothstep(-.7,-1.9,t)*uArm.w, all = pow(arm(a,t,5.),7.);
     vec2 g = (vec2(t)-uGlint.xz)/.16;
     float wave = exp(-pow2((t-uOpen.x+.5)/.9))*step(uSnap.w,.9);
-    vI = vec4(s1,s2,lit+.9*wave+.55*crest*smoothstep(-6.,-3.,t)+.35*family*uSnap.y+uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t)));
+    vI = vec4(s1,s2,lit+.9*wave+.55*crest*smoothstep(-6.,-3.,t)*smoothstep(.35,-.6,t)+.35*family*uSnap.y+uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t)));
     vJ = vec4(L,lift,flat_,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
     gl_Position = lens(x);
 }
