@@ -12,20 +12,21 @@ void main() {
     vec2 more = texture(uStuff,s*1.1+.2*bend-a*1.4).ra-.5;
     float cloud = texture(uStuff,s*.46+.3*bend-a).r-.5, big = texture(uStuff,s*.95+.2*bend+a*1.2).r-.5;
     float thread = texture(uStuff,s*.8+.2*bend+.07*more+a*1.6).g, fine = texture(uStuff,s*2.1+.12*bend+.05*more-a*2.).g;
-    float grain = texture(uStuff,s*2.7+.09*more+a*2.6).b, dust = texture(uStuff,s*4.3-a*3.).a-.5;
+    float grain = texture(uStuff,s*2.7+.09*more+a*2.6).b, dust = texture(uStuff,s*4.3-a*3.).a-.5, hairs = texture(uStuff,s*3.9+.16*more+.05*bend+a*2.2).g;
     float hot = .5+.95*cloud+.5*big;
-    float heat = .2+.4*hot+(.12+.72*max(0.,cloud+.35*big+.06))*thread*1.3+.26*fine*(.3+hot)+.2*(grain-.5)+.17*dust;
+    float heat = .2+.4*hot+(.12+.72*max(0.,cloud+.35*big+.06))*thread*1.3+.3*fine*(.25+hot)+.24*(grain-.5)+.17*dust+.24*(hairs-.22)*(.35+hot);
+    heat = .5+(heat-.5)*1.16;
     // Darker towards the limb, then the bright line of the limb itself, strongest above him.
     heat *= .72+.34*sqrt(max(0.,1.-k*k));
     float over = smoothstep(-.6,.85,q.y), limb = exp(-pow((r-.965)/.034,2.))*(.25+1.5*thread+.5*fine);
     heat += limb*mix(.18,.62,over);
-    heat += .46*exp(-dot(p,p)*9.)+.12*exp(-dot(p,p)*2.2)+.34*w.z*(.4+thread+.6*fine);
+    heat += .42*exp(-dot(p,p)*11.)+.07*exp(-dot(p,p)*2.2)+.34*w.z*(.4+thread+.6*fine);
     vec3 c = fire(heat);
     // The red air around it.
     vec2 u = p*.24, v = texture(uStuff,u*.7+a*1.5).ra-.5;
     float air = texture(uStuff,u+.22*v+vec2(.002,-.006)*t).r, wisps = texture(uStuff,u*2.1+.3*v+vec2(-.003,-.009)*t).g, out_ = max(0.,len-R);
-    float red = exp(-out_*1.9)*(.1+1.25*smoothstep(.34,.78,air))+.5*exp(-out_*6.);
-    vec3 fog = fire(.5*red*(.62+.8*wisps))+vec3(.02,.0006,.0002)*exp(-out_*1.);
+    float red = exp(-out_*1.25)*(.24+1.3*smoothstep(.3,.8,air))+.5*exp(-out_*6.);
+    vec3 fog = fire(.62*red*(.6+.8*wisps))+vec3(.06,.0012,.0005)*exp(-out_*1.);
     float disc = smoothstep(1.014,.978,r+.03*cloud);
     c = mix(fog,c,disc);
     // An eclipse: only a ring of it is left, and long rays in the air.
@@ -39,6 +40,6 @@ void main() {
     c += moon*vec3(.012,.0008,.0004)*(1.+4.*fine*thread);
     // Black at the edges of the frame.
     vec2 f = (gl_FragCoord.xy/uRes-.5)*2.;
-    c *= 1.-.85*smoothstep(.62,1.12,length(f*vec2(.98,.72)));
+    c *= 1.-.94*smoothstep(.66,1.16,length(f*vec2(1.,.7)));
     frag = vec4(c,1.);
 }

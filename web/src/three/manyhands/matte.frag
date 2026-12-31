@@ -24,12 +24,13 @@ void main() {
     float doubt = 1.-textureLod(uHim,uv,2.6).a-textureLod(uWall,uv,2.6).a, cloud = smoothstep(.3,.62,doubt)*smoothstep(.93,.8,m)*smoothstep(.02,.1,max(m,textureLod(uHim,uv,2.).a));
     // Beside his trunk and his head there are only arms: there the colour may also cut into a mask that is sure of itself and wrong.
     vec2 z = vec2(abs(uv.x*uWide-uBody.x),uv.y-uBody.y)/uBody.z;
-    float limb = uBody.w*max(smoothstep(3.3,3.8,z.x),smoothstep(3.2,2.8,z.y)*smoothstep(1.3,1.6,z.x));
-    float over = limb*smoothstep(.3,.75,far)*smoothstep(.03,.12,max(m,textureLod(uHim,uv,3.).a));
+    float limb = uBody.w*max(smoothstep(3.7,4.3,z.x),smoothstep(3.2,2.8,z.y)*smoothstep(1.3,1.6,z.x));
+    float over = limb*smoothstep(.1,.36,far)*smoothstep(.03,.12,max(m,textureLod(uHim,uv,3.).a));
     cloud *= smoothstep(.015,.07,far)*mix(1.,step(1.,z.y)*smoothstep(2.4,3.4,z.x),uBody.w);
     float sure = max(cloud,over)*smoothstep(.02,.1,f.a)*smoothstep(.02,.1,b.a);
     float s = mix(smoothstep(.36,.64,m),smoothstep(.34,.66,like),sure);
-    float y = dot(c,L), at = dot(F,L);
+    vec4 skin = textureLod(uHim,uv,2.8);
+    float y = dot(c,L), at = mix(dot(F,L),dot(skin.rgb,L)/max(skin.a,.02),.6*smoothstep(.1,.5,skin.a));
     float deep = .5*textureLod(uHim,uv,2.6).a+.5*textureLod(uHim,uv,3.8).a;
     frag = vec4(s*smoothstep(0.,.03,min(uv.x,1.-uv.x)),clamp(.5*y/max(at,.03),0.,1.),deep,y);
 }

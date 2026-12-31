@@ -41,10 +41,13 @@ void main() {
         float edge = 1.-smoothstep(.35,.95,g.b);
         side = mix(side,edge,m*smoothstep(.5,.3,a));
     } else {
-        float d = hand(vec2(.222-a,v)/1.5,(.35+.25*sin(float(vArm)*2.4+uTime*.31))*head.w,.55+.35*sin(float(vArm)*1.7+uTime*.23),-head.w)*1.5;
+        float d = hand(vec2(.222-a,v)/1.5,-(.5+.3*sin(float(vArm/2)*2.4+uTime*.31))*head.w,.5+.3*sin(float(vArm/2)*1.7+uTime*.23),head.w)*1.5;
         m = smoothstep(px,-px,d);
         side = mix(side,smoothstep(-.013,-.001,d)*.7,smoothstep(.3,.2,a));
-        detail = .38+.4*smoothstep(-.002,-.034,d)+.35*(texture(uStuff,vAt*2.2+float(vArm)*.1).r-.5);
+        // Light from above and from the sun, on every finger.
+        vec2 lean = vec2(dFdx(d),dFdy(d));
+        float round_ = smoothstep(-.02,-.001,d);
+        detail = .5+.3*round_*dot(lean/max(length(lean),1e-5),normalize(vec2(uSun.xy-vHere)*.6+vec2(0.,.9)))-.12*(1.-round_)+.3*(texture(uStuff,vAt*2.2+float(vArm/2)*.1).r-.5);
     }
     limb *= mix(1.,smoothstep(.2,.33,a),step(.5,look.w));
     m = max(m,limb);
@@ -52,7 +55,7 @@ void main() {
     float crumbs = texture(uStuff,vHere*1.7+float(vArm)*.21).a*.6+texture(uStuff,vHere*5.1).a*.4, gone = look.z*(.35+.65*smoothstep(.6,-.05,a))+.16*side;
     m *= smoothstep(gone-.05,gone+.1,crumbs+.18*(1.-look.z));
     float shine = palm*mix(.5,1.25,smoothstep(.25,.72,detail)), solid = look.x*mix(.5,.94,smoothstep(.95,.25,a))*smoothstep(1.25,.7,a);
-    vec3 c = mix(vec3(.13,.006,.004),vec3(.26,.015,.008),1.-abs(n))*(1.+1.4*fold);
+    vec3 c = mix(vec3(.2,.009,.006),vec3(.4,.029,.015),sqrt(1.-n*n))*(1.+1.6*fold);
     c = mix(c,vec3(.74,.165,.1)*shine*shine,palm*mix(.85,1.,look.y));
     c += vec3(1.1,.17,.035)*side*side*mix(.34,1.1,look.y)*(.6+.4*palm)+vec3(1.4,.4,.1)*look.y*side*side*side*.6;
     c = mix(c,vec3(1.2,.24,.05)*pow(side,3.),uDark);

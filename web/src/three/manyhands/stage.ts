@@ -23,7 +23,7 @@ import manFrag from './man.frag?raw'
 const { exp, floor, max, min } = Math
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 7 }, (_, i) => `unit${i + 1}.TEXTURE_2D`), ...Array.from({ length: 8 }, (_, i) => `unit${i}.TEXTURE_2D_ARRAY`)]
 const ARMS = 2 * PAIRS, LAYERS = 16, MOTES = 9600, GOOD = .33
-const CROWN = .065, HALF = .15 // where his crown is in the world, half the width of his head there
+const CROWN = .075, HALF = .158 // where his crown is in the world, half the width of his head there
 export interface Eyes { image: WebGLTexture; mask: WebGLTexture; bits: Bits | null; stats: { area: number; cx: number }; aspect: number; mirror: boolean; cut: number; frame: string }
 interface Gesture { layer: number; head: Head; sides: readonly [Arm | null, Arm | null]; way: number; wide: number; born: number }
 const COPY = 'precision highp float;\nuniform sampler2D uFigure;\nuniform vec2 uRes;\nlayout(location=0) out vec4 frag;\nvoid main() { frag = texture(uFigure,gl_FragCoord.xy/uRes); }'
@@ -154,9 +154,9 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
         for (let j = 0; j < PAIRS; j++) {
           const id = floor(t.walk) - ((floor(t.walk) - j) % PAIRS + PAIRS) % PAIRS, rank = t.walk - id
           if (id !== ids[j]) {
-            // Newer gestures first; when he has had his arms down for long, the best of the last ones go round.
+            // Newer gestures first; when he has had his arms down for long, the last ones go round. Until he has made a few, some hands are drawn.
             ids[j] = id
-            cast[j] = kept.length ? [...kept].reverse().find(g => !cast.includes(g)) ?? kept[turn++ % kept.length] : null
+            cast[j] = [...kept].reverse().find(g => !cast.includes(g)) ?? (kept.length > 3 ? kept[turn++ % kept.length] : null)
           }
           const g = cast[j]
           for (const side of [-1, 1]) {
