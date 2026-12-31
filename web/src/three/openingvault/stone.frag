@@ -18,6 +18,8 @@ void main() {
     float crack = smoothstep(.45,.5,max(e.x,max(e.y,e.z)))*fine*smoothstep(.35,.7,broad.b);
     N = normalize(N+(.5*(chip.xyz-.5)+.4*(tiny.xyz-.5))*fine*mix(1.,.6,bevel));
     float polish = smoothstep(.56,.72,broad.r*.5+mid.g*.5+.12*bevel), body = (.035+.62*broad.g*mid.r*tiny.g+.2*chip.w*chip.w*mid.b)*(.55+.9*dust.r)+.1*smoothstep(.73,.8,dust.g*.6+tiny.b*.4);
+    float lip = vI.x > 1.5 && vI.x < 2.5 ? smoothstep(.35,.8,dot(N,vec3(-vP.xy/max(r,.01),0.))) : 0.; // the inside of a star: polished by the light
+    body = mix(body,.17+.1*mid.g+.05*tiny.r,.72*lip);
     vec3 L = normalize(vec3(-vP.xy,-.62*DEEP)), H = normalize(L+V);
     vec2 lit = through(vP+N*.02,.012);
     float fall = 1.7/(.55+r*r), key = max(dot(N,L),0.)*fall, spec = pow(max(dot(N,H),0.),mix(14.,60.,polish))*fall;
