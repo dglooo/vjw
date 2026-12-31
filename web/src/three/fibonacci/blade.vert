@@ -4,7 +4,7 @@ out vec3 vPos, vN;
 out vec4 vQ; // along, across, half width, side of the keel
 out vec3 vAlong;
 flat out vec4 vI; // two seeds, light of the arm, ambient light
-flat out vec4 vJ; // length, lift, growth, glint
+flat out vec4 vJ; // length, lift, how flat, glint
 float hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
 vec3 at(float t, float a) { vec2 h = horn(t); return vec3(h.x*cos(a),h.x*sin(a),h.y); }
 vec3 root, A, B, U; float L, W, lean, curl, twist, bow, sideNow;
@@ -42,7 +42,7 @@ void main() {
     S *= .8+1.9*smoothstep(-.95,.45,t)*(1.-uHorn.w);
     S *= smoothstep(.3,1.15,distance(p+U*S*.6+(T*.75-C*.66)*S,uEye)/S); // nothing grows into the lens
     L = S*(2.75+.45*(s2-.5))*(1.+.1*lift);
-    W = S*.325*mix(1.,1.15,flat_);
+    W = S*.325*mix(1.,1.75,flat_); // lying down they close into armour
     twist = mix(-.62,-.1,flat_)-.25*lift;
     bow = -.3;
     // The drop tears them off the wall for a moment, wherever its front has just passed.
@@ -64,6 +64,6 @@ void main() {
     vec2 g = (vec2(t)-uGlint.xz)/.16;
     float wave = exp(-pow2((t-uOpen.x+.5)/.9))*step(uSnap.w,.9);
     vI = vec4(s1,s2,lit+.9*wave+uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t)));
-    vJ = vec4(L,lift,t,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
+    vJ = vec4(L,lift,flat_,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
     gl_Position = lens(x);
 }

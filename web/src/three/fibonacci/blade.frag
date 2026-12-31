@@ -26,6 +26,7 @@ void main() {
     inner += .2*exp(-thick*9.)+.22*back*heart;
     inner *= mix(.3,1.,smoothstep(.0,.2,u))*mix(1.12,.62,smoothstep(.35,.95,u))*(.7+.55*s1)*mix(.55,1.,smoothstep(.01,.09,size));
     inner *= 1.+.35*clamp(vJ.y,0.,1.2);
+    inner *= 1.-.5*vJ.z;
     inner = inner*amb*(.95+.5*glow)+glow*amb*(.38+.85*tip+.5*(top.z-.4))+vJ.w*amb*(.5+1.2*tip);
     float hue = clamp(s2*.3+.6*smoothstep(.15,-.9,vPos.y)-glow-.3*plate*heart,0.,1.);
     vec3 color = crystal(inner,hue);
