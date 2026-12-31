@@ -98,6 +98,8 @@ export function score() {
     if (setup === 'fall') { // through the mouth, out of the other side
       const q = clamp(t.beat / 2 - born, 0, FALL) / FALL, e = 1 - (1 - q) ** 2
       view.eye = [.07 + .1 * Math.sin(q * 3), 1.95 - 2.15 * e, .25 - .2 * e] as P3
+      view.roll = 1.1 * (1 - e) - .5
+      view.fov += 34 * Math.exp(-9 * q)
     }
     if (setup === 'home') view.size = 1 + .9 * (1 - smooth(shot / 4))
     return {

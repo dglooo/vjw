@@ -93,7 +93,7 @@ void main() {
         // Trains of beads show the current, however fast it runs.
         float train = rim ? c.x : .5+.5*sin(TAU*(s*(2.+floor(b.y*3.))-way*uFlow*(1.2+b.z))+a.z*TAU);
         train *= train;
-        light *= mix(uKind == 0 ? .75 : .5,1.35,train)*(uKind == 0 ? mix(.7,1.3,a.z) : mix(.28,1.25,a.z*a.z))*(1.+.9*wave)*(1.+7.*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
+        light *= mix(uKind == 0 ? .75 : .5,1.35,train)*(uKind == 0 ? mix(.7,1.3,a.z) : mix(.28,1.25,a.z*a.z))*(1.+.9*wave)*(1.+4.5*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
         size *= mix(.8,1.2,train)*mix(.65,1.3,a.z)*(uKind == 0 ? mix(.75,1.2,c.x) : 1.)*(1.+.4*wave)*(1.+.7*hat);
         colour = tint(p.x+(b.w-.5)*.22+(uKind > 0 && b.y > .94 ? -1.4*p.x : 0.));
         colour = mix(colour,PALE,.5*smoothstep(.2,.03,q.x)+.1*min(1.,wave)+.4*min(1.,hat));
@@ -112,7 +112,7 @@ void main() {
     if (v.z < .03) return;
     float px = uRes.y*.5/uTan.y, r = size*uShell.x*px/v.z, off = (v.z-uFocus.x)/v.z;
     float soft = min(uFocus.z,uFocus.y*(off > 0. ? .4*off : -off)), full = r+soft, most = max(full,.85);
-    light *= r*r/(most*most)*(1.+.9*smoothstep(1.,10.,soft))*smoothstep(.03,.2,v.z);
+    light *= r*r/(most*most)*(1.+.9*smoothstep(1.,10.,soft))*smoothstep(.03,.2,v.z)*min(1.,9.*uRes.y/1080./r); // right at the lens a bead is large, not bright
     if (light < .003) return;
     vec2 at = v.xy/(v.z*uTan);
     if (abs(at.x) > 1.1 || abs(at.y) > 1.1) return;
