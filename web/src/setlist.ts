@@ -227,6 +227,7 @@ export interface Draft {
   base: SetList | null
   value: SetList
   keys: number[]
+  gaps: Record<number, number> // Empty bars after each shortened Studio row, by session key.
   selected: number | null
   dirty: boolean
 }
@@ -240,7 +241,7 @@ export function suggestName(sets: readonly SetList[], stem = 'Новый сет'
 export function openDraft(sets: readonly SetList[], base: SetList | null, row = 0): Draft {
   const value = base ? structuredClone(base) : { name: suggestName(sets), cues: [] }
   const keys = value.cues.map(() => ++serial)
-  return { base, value, keys, selected: keys[row] ?? keys[0] ?? null, dirty: false }
+  return { base, value, keys, gaps: {}, selected: keys[row] ?? keys[0] ?? null, dirty: false }
 }
 
 export function eyesStarter(have: readonly SetList[], ref: string | undefined, presets: readonly string[]): SetList | undefined {
@@ -292,6 +293,7 @@ export function reviseRow(draft: Draft, key: number, action: number | 'copy' | '
     keys = keys.toSpliced(from + 1, 0, selected)
     cues = duplicateCue(cues, from)
   } else if (action === 'delete') {
+    if (draft.gaps[key]) return draft
     keys = keys.toSpliced(from, 1)
     selected = keys[from] ?? keys.at(-1) ?? null
     cues = deleteCue(cues, from).cues
@@ -304,27 +306,44 @@ export function reviseRow(draft: Draft, key: number, action: number | 'copy' | '
 
 export const canApplyBars = (cue: Cue) => !cue.composition && validBars(cue.bars)
 
-// Only Studio field edits move the shared boundary. Growing back stops at equal lengths.
-export function carryBars(draft: Draft, cues: Cue[], playable: (cue: Cue) => boolean): Cue[] {
-  const row = draft.keys.indexOf(draft.selected ?? -1)
+export const gapWarning = 'Заполните пустые места перед сохранением.'
+export const hasGaps = (draft: Draft) => Object.keys(draft.gaps).length > 0
+
+export function editFields(draft: Draft, cues: Cue[], playable: (cue: Cue) => boolean): Draft | string {
+  const key = draft.selected
+  if (key === null) return draft
+  const row = draft.keys.indexOf(key)
   const before = draft.value.cues[row]
   const edited = cues[row]
-  const next = cues[row + 1]
-  if (!before || !edited || !next || before.bars === edited.bars ||
-    before.composition || edited.composition || next.composition ||
-    before.time !== undefined || edited.time !== undefined || next.time !== undefined ||
-    !validBars(before.bars) || !validBars(edited.bars) || !validBars(next.bars) ||
-    !playable(edited) || !playable(next)) return cues
-  // A timecode on the next playable cue already fixes the exit, even on loop.
-  const after = cues.find((cue, i) => i > row + 1 && playable(cue)) ?? cues.find(playable)
-  if (after?.time !== undefined) return cues
-  const delta = before.bars - edited.bars
-  const bars = next.bars + delta
-  if (!validBars(bars) || (delta < 0 && bars < edited.bars)) return cues
-  return cues.with(row + 1, { ...next, bars })
+  if (!before || !edited) return draft
+  const next = reviseRow(draft, key, cues)
+  if (before.bars === edited.bars || before.composition || edited.composition || !validBars(before.bars)) return next
+  const gap = draft.gaps[key] ?? 0
+  if (!validBars(edited.bars)) return gap ? gapWarning : next
+  if (!gap && !playable(edited)) return next
+  const budget = before.bars + gap
+  if (gap && edited.bars > budget && row < cues.length - 1) return 'До следующей строки доступно тактов — ' + budget
+  if (!gap && edited.bars >= budget) return next
+  const gaps = { ...draft.gaps }
+  if (edited.bars < budget) gaps[key] = budget - edited.bars
+  else delete gaps[key]
+  return { ...next, gaps }
+}
+
+export function fillGap(draft: Draft, key: number, scene: SceneId): Draft {
+  const bars = draft.gaps[key]
+  const row = draft.keys.indexOf(key)
+  if (!bars || row < 0) return draft
+  const gaps = { ...draft.gaps }
+  delete gaps[key]
+  const selected = ++serial
+  const keys = draft.keys.toSpliced(row + 1, 0, selected)
+  const cues = draft.value.cues.toSpliced(row + 1, 0, { scene, bars })
+  return { ...draft, gaps, keys, selected, value: { ...draft.value, cues }, dirty: true }
 }
 
 export function applySelectedBars(draft: Draft): Draft {
+  if (hasGaps(draft)) return draft
   const { selected, keys, value } = draft
   if (selected === null) return draft
   const source = value.cues[keys.indexOf(selected)]
@@ -342,6 +361,7 @@ export const liveConflict = 'Сначала остановите сет или �
 export const staleConflict = 'Сет изменён или удалён. Откройте сет заново или сохраните копию.'
 
 export function prepareDraft(draft: Draft, sets: readonly SetList[], running: SetList | null, copy?: string) {
+  if (hasGaps(draft)) return gapWarning
   const { base, value } = draft
   const overwrite = base && copy === undefined
   const index = overwrite ? sets.indexOf(base) : sets.length

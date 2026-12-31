@@ -3,7 +3,7 @@ import { director, program, studioTrackLink } from '../app'
 import { player } from '../audio/input'
 import { store } from '../store'
 import { matchesDuration, MAX_BINS, type PeakPacket, type PeakRange } from '../studioPeaks'
-import { alignGrid, clampSeek, editGrid, followTrack, initialGrid, preRoll, projectTrack, type Grid, type Span, type TrackRow } from '../studioTrack'
+import { alignGrid, clampSeek, editGrid, followTrack, initialGrid, mediaStart, preRoll, projectTrack, type Grid, type Span, type TrackRow } from '../studioTrack'
 import { openTrack, type TrackStatus } from '../studioTrackSession'
 
 export type TrackSession = ReturnType<typeof openTrack>
@@ -91,7 +91,7 @@ function stamp(time: number, precise = true) {
 function detail(s: Span) {
   const bars = s.bars === 'hold' ? 'Удержание' : s.bars + ' такт.'
   const mark = s.mark === null ? '' : 'Метка файла в эфире ' + stamp(s.mark)
-  const length = s.start !== null && s.end !== null ? stamp(s.end - s.start) : ''
+  const length = s.start !== null && s.end !== null ? stamp((s.gapStart ?? s.end) - s.start) : ''
   return [bars, length, mark, s.reason, s.drop].filter(Boolean).join(' · ')
 }
 
@@ -173,14 +173,18 @@ function band(s: Span, view: View) {
 const Strip = memo(function Strip({ spans, selected, start, end }: View & { spans: Span[]; selected: number | null }) {
   const view = { start, end }
   return <>{spans.map(s => {
-    const style = s.start === null ? null : band(s, view)
+    const style = s.start === null ? null : band(s.gapStart === undefined ? s : { ...s, end: s.gapStart }, view)
+    const gap = s.gapStart === undefined ? null : band({ ...s, start: s.gapStart }, view)
     const pin = s.mark !== null && s.mark >= start && s.mark < end
-    if (!style && !pin) return null
+    if (!style && !gap && !pin) return null
     const title = '№' + (s.row + 1) + ' ' + s.name + ' · ' + detail(s)
     return <div key={s.key} title={title}>
       {style && <div className="st-segment" style={style} data-selected={selected === s.key}
         data-uncertain={s.conditional || s.end === null} data-open={s.end === null}>
         <span className="st-clip">{s.row + 1}<span> · {s.name} · {detail(s)}</span></span>
+      </div>}
+      {gap && <div className="st-segment st-empty" style={gap} title="Пусто · сохраняется предыдущая сцена">
+        <span className="st-clip">Пусто</span>
       </div>}
       {pin && <i style={{ left: pct(s.mark!, view) }} className="st-pin">◆</i>}
     </div>
@@ -190,6 +194,7 @@ const Strip = memo(function Strip({ spans, selected, start, end }: View & { span
 interface Editor {
   rows: TrackRow[]
   selected: number | null
+  jumpRef: Ref<(key: number) => void>
   select?: (key: number) => void
   confirm(key: number): void
   rejoin(key?: number): void
@@ -198,7 +203,7 @@ interface Editor {
   blocked: boolean
 }
 
-function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, track, visible, ref }:
+function Timeline({ rows, selected, select, jumpRef, confirm, rejoin, prepare, blocked, track, visible, ref }:
   Editor & { track: Selection; visible: boolean; ref: Ref<() => void> }) {
   const { status, session, peaks } = track
   const { duration, phase, linked } = status
@@ -265,6 +270,14 @@ function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, t
     return true
   }
 
+  function jump(key: number) {
+    const { projection, rows, duration } = revision.current
+    const span = projection.spans.find(s => s.key === key)
+    if (span?.start == null || span.start >= duration || !program.trackEntry(rows[span.row].cue))
+      return session.explain('Начало неизвестно, вне файла или сцена недоступна.')
+    link(mediaStart(span.start))
+  }
+
   function link(preview?: number) {
     if (session.status().linked) {
       if (preview !== undefined) seek(preview)
@@ -284,16 +297,11 @@ function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, t
         return !latest.blocked && latest.grid === grid && latest.duration === duration && latest.session === session
           ? '' : 'Разметка изменилась. Запустите репетицию заново.'
       },
-      select(key) {
-        const { projection, rows } = revision.current
-        const span = projection.spans.find(s => s.key === key)
-        if (span?.start == null || span.start >= duration || !program.trackEntry(rows[span.row].cue))
-          return session.explain('Начало неизвестно, вне файла или сцена недоступна.')
-        seek(span.start)
-      },
+      select: jump,
     }, preview)
   }
   useImperativeHandle(ref, () => link)
+  useImperativeHandle(visible ? jumpRef : null, () => jump)
 
   function zoom(size: number) {
     const next = Math.min(duration, Math.max(5, size))
@@ -387,7 +395,7 @@ function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, t
       </span>
       <span className="st-clip" title={picked && detail(picked)}>{picked && detail(picked)}</span>
       <button data-track="goto" title={seekReason} disabled={!canSeek}
-        onClick={() => seek(picked!.start!)}>К выбранной</button>
+        onClick={() => seek(mediaStart(picked!.start!))}>К выбранной</button>
       <button data-track="preroll" title={seekReason} disabled={!canSeek}
         onClick={() => seek(preRoll(picked!)!)}>За 2 с до перехода</button>
       <button data-track="select" title={atCursor} disabled={!!atCursor}
@@ -472,7 +480,7 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
     </div>
     <div hidden={!expanded} className="st-track-body">
       <div className="st-track-notice">
-        <span>{track && <b>Клик по волне выводит сцену в эфир. </b>}Системный выход · используйте наушники. Микрофон или петля могут вернуть звук в эфир.</span>
+        <span>{track && <b>Клик по волне или строке сета перематывает трек и выводит сцену в эфир. </b>}Системный выход · используйте наушники. Микрофон или петля могут вернуть звук в эфир.</span>
         <span role="status" data-track="status" className={message || mode === 'unavailable' ? 'st-track-error' : ''}>
           {message || (track ? wave : 'Волна для WAV и MP3 CBR')}
         </span>

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { cam } from '../camera/camera'
 import { defaults, dragFrame, project, ranges, validate, type Axis, type FrameSettings } from '../camera/frameSettings'
 import {
-  camBackgrounds, camTreatments, clearCamImage, clearStageFrame, cycleCamBackground, frameStatus, loadCamImage, LOOKS,
+  camBackgroundIds, camBackgrounds, camTreatments, clearCamImage, clearStageFrame, cycleCamBackground, frameStatus, loadCamImage, LOOKS,
   setCamBackground, setCamLook, setCamOverlay, setCamTreatment, setFrame, setStageFrame, stageFrames, toggleStageRim,
 } from '../camera/overlay'
 import { fitStage, stage } from '../gl/engine'
@@ -44,6 +44,7 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
   const [preview, setPreview] = useState<Delta | null>(null)
   const [signal, setSignal] = useState(status)
   const { requested, look, on, revision, effective, treatment, override, stageFrame, stageRim, camBackground, camImage } = frameStatus()
+  const backgroundIds = camBackgroundIds()
   const [, refresh] = useState(revision)
   const custom = look === 'custom' && !override
   const f = preview ? validate({ ...requested, ...preview }) : requested
@@ -220,8 +221,9 @@ export function CameraFrame({ close, recording }: { close: () => void; recording
           <label><small>K4</small>Фон
             <select value={camBackground ?? ''} onChange={e => live(() => setCamBackground(Number(e.target.value)))}>
               {camBackground === null && <option value="" disabled hidden>Из вида · {backgrounds[effective.background]}</option>}
-              {camBackgrounds.map((name, i) => <option key={name} value={i}>{name}</option>)}
-              {camImage && <option value={camBackgrounds.length}>Своя картинка</option>}
+              {camBackground !== null && !backgroundIds.includes(camBackground) &&
+                <option value={camBackground} disabled hidden>{camBackgrounds[camBackground]}</option>}
+              {backgroundIds.map(id => <option key={id} value={id}>{camBackgrounds[id] ?? 'Своя картинка'}</option>)}
             </select>
           </label>
           <div className="cf-row">

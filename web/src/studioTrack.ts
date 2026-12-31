@@ -5,7 +5,7 @@ import type { Cue } from './setlist'
 
 export interface Grid { bpm: number; downbeatSec: number }
 export const initialGrid: Grid = { bpm: 174, downbeatSec: 0 }
-export interface TrackRow { key: number; cue: Cue; name: string; playable: boolean }
+export interface TrackRow { key: number; cue: Cue; name: string; playable: boolean; gap?: number }
 export interface Span {
   key: number
   row: number // authored, zero-based
@@ -13,6 +13,7 @@ export interface Span {
   bars: Cue['bars']
   start: number | null
   end: number | null
+  gapStart?: number
   mark: number | null
   reason: string
   drop: string
@@ -36,6 +37,12 @@ export function alignGrid(grid: Grid, selected: Span, at: number): Grid | null {
 
 export const clampSeek = (seconds: number, duration: number) => Math.min(duration, Math.max(0, seconds))
 export const preRoll = (selected: Span) => selected.start === null ? null : Math.max(0, selected.start - 2)
+
+// Chrome reports whole microseconds. Use the first one on or after the authored boundary.
+export function mediaStart(start: number) {
+  const us = Math.round(start * 1e6)
+  return us / 1e6 < start ? (us + 1) / 1e6 : us / 1e6
+}
 
 export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: number) {
   const targets = new Map<string, number>()
@@ -111,12 +118,17 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
       if (Number.isFinite(s.before)) s.end = s.before
       else s.reason = waiting ? 'Ожидание метки вне файла' : 'Вручную'
     } else {
+      // A draft gap holds this same scene without adding a playable row.
+      const gap = rows[s.row].gap ?? 0
       bars += s.bars
+      if (gap) s.gapStart = anchor + bars * 240 / grid.bpm
+      bars += gap
       const end = anchor + bars * 240 / grid.bpm
       if (!validBars(s.bars) || !Number.isSafeInteger(bars) || !Number.isFinite(end) || end <= start)
         s.reason = 'Длительность вне точного диапазона'
       else s.end = Math.min(end, s.before)
     }
+    if (s.gapStart !== undefined && (s.end === null || s.gapStart >= s.end)) delete s.gapStart
     if (s.end === s.before) s.reason = 'До метки'
     if (!next && order[0].mark !== null) s.reason += (s.reason ? ' · ' : '') + 'Возврат к первой метке только в эфире'
     s.before = Math.min(s.before, duration)
@@ -136,7 +148,9 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
   }
   function at(seconds: number): Span | null {
     const s = preceding(seconds)
-    return s && (seconds === s.start || (s.end !== null && seconds < s.end)) ? s : null
+    if (!s) return null
+    if (s.end !== null) return seconds < s.end ? s : null
+    return seconds === s.start || seconds === mediaStart(s.start!) ? s : null
   }
   return { spans, intervals, at, preceding }
 }
@@ -167,7 +181,7 @@ export function followTrack(bpm: number, program: ReturnType<typeof createProgra
       if (!here) {
         const last = projection.preceding(seconds)
         const entered = hold ?? current?.span
-        hold = last?.end === null && ((origin !== null ? last.start! >= origin : last.start! > previous) ||
+        hold = last?.end === null && ((origin !== null ? mediaStart(last.start!) >= origin : last.start! > previous) ||
           (entered?.key === last.key && entered.start === last.start)) ? last : null
       } else if (here.end === null) hold = here
       previous = seconds

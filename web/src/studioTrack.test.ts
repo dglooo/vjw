@@ -4,7 +4,7 @@ import { ZERO_SYNC } from './audio/sync'
 import { createDirector } from './director'
 import { createProgram } from './program'
 import { openDraft, reviseRow, type Cue, type Draft } from './setlist'
-import { alignGrid, editGrid, followTrack, initialGrid, preRoll, projectTrack } from './studioTrack'
+import { alignGrid, editGrid, followTrack, initialGrid, mediaStart, preRoll, projectTrack } from './studioTrack'
 import { openTrack, type TrackLink, type TrackStatus } from './studioTrackSession'
 
 const grid = { bpm: 120, downbeatSec: 2 }
@@ -13,7 +13,7 @@ const pin = (time: number) => cue(1, { time })
 const draft = (...cues: Cue[]) => openDraft([], { name: 'S', cues })
 function project(d: Draft, g = grid) {
   return projectTrack(d.value.cues.map((c, row) =>
-    ({ key: d.keys[row], cue: c, name: c.scene, playable: c.scene !== 'missing' })), g, 300)
+    ({ key: d.keys[row], gap: d.gaps[d.keys[row]], cue: c, name: c.scene, playable: c.scene !== 'missing' })), g, 300)
 }
 
 test('ST31-01 · cumulative bars, half-open boundaries, named variants and stable draft keys', () => {
@@ -28,6 +28,28 @@ test('ST31-01 · cumulative bars, half-open boundaries, named variants and stabl
   expect(project(reviseRow(moved, d.keys[0], 'delete')).at(98)?.key).toBe(d.keys[1])
   const edited = project(draft(cue(16), cue(48), cue(48)))
   expect(edited.spans[2].start).toBe(130)
+})
+
+test('Studio holds a shortened row through its gap without moving later entries', () => {
+  const d = draft(cue(32), cue(32), cue(16), cue(32), cue(32))
+  d.gaps[d.keys[2]] = 16
+  const p = project(d, { bpm: 120, downbeatSec: 0 })
+  expect(p.spans.map(s => s.start)).toEqual([0, 64, 128, 192, 256])
+  expect(p.spans[2]).toMatchObject({ bars: 16, gapStart: 160, end: 192 })
+  expect(p.at(160)?.key).toBe(d.keys[2])
+  expect(p.at(192)?.key).toBe(d.keys[3])
+})
+
+test('STSYNC-07 · a fractional cue starts on the first media microsecond, including a delayed Hold', () => {
+  const start = 2 + 32 * 240 / 174
+  expect([0, 2, 1.000003, start].map(mediaStart)).toEqual([0, 2, 1.000003, 46.137932])
+  const p = project(draft(cue(32), cue('hold')), { bpm: 174, downbeatSec: 2 })
+  expect(p.spans[1].start).toBe(start)
+  expect(p.at(46.137931)?.row).toBe(0)
+  expect(p.at(46.137932)?.row).toBe(1)
+  expect(p.at(46.137933)).toBeNull()
+  const { frame } = follower(cue(32), cue('hold', { time: start, preset: 'B' }))
+  expect(frame(46.2, 46.137932)?.preset).toBe('B')
 })
 
 test('ST31-01 · missing rows do not consume time or own pins, scores use fragment totals', () => {
@@ -483,12 +505,13 @@ function follower(...cues: Cue[]) {
   const director = createDirector(['a'])
   const program = createProgram(director, { ready: () => true, sets: () => [] }, () => true, () => () => true)
   const owner = Symbol()
-  function project(cues: Cue[]) {
-    const rows = cues.map((cue, key) => ({ cue, key, name: cue.scene, playable: cue.scene !== 'missing' }))
+  function project(cues: Cue[], keys?: number[]) {
+    const rows = cues.map((cue, i) => ({ cue, key: keys?.[i] ?? i, name: cue.scene, playable: cue.scene !== 'missing' }))
     return { rows, projection: projectTrack(rows, grid, 300) }
   }
   let revision = project(cues)
   const edit = (...next: Cue[]) => { revision = project(next) }
+  const revise = (d: Draft) => { revision = project(d.value.cues, d.keys) }
   const select = vi.fn(), stop = vi.fn(), explain = vi.fn()
   const follow = followTrack(grid.bpm, program, director, select, explain, stop)
   expect(program.reserveTrack(owner, () => undefined)).toBeNull()
@@ -504,8 +527,38 @@ function follower(...cues: Cue[]) {
     return director.cue()?.of
   }
   onTestFinished(() => program.releaseTrack(owner))
-  return { director, frame, edit, select, explain }
+  return { director, frame, edit, revise, select, explain }
 }
+
+test('linked order · only the latest key at the playhead enters, even after the last row is removed', () => {
+  const { frame, revise, select, director, explain } = follower()
+  let d = draft(cue(16), cue(16), cue(16))
+  const [a, b, c] = d.keys
+  revise(d)
+  const first = frame(3, 3)
+  const switches = director.switches()
+  revise(d = reviseRow(d, b, 3)) // a c b
+  expect(frame(4)).toBe(first)
+  expect(director.switches()).toBe(switches)
+  vi.spyOn(director, 'pending').mockReturnValueOnce(true)
+  revise(d = reviseRow(d, b, 0)) // b a c
+  expect(frame(4)).toBe(first)
+  revise(d = reviseRow(d, c, 0)) // c b a
+  const next = frame(4)
+  expect(next).not.toBe(first)
+  expect(frame(4)).toBe(next)
+  expect(director.switches()).toBe(switches + 1)
+  revise(d = reviseRow(d, c, 'delete'))
+  const last = frame(4)
+  expect(last).not.toBe(next)
+  revise(d = reviseRow(d, a, 'delete'))
+  expect(frame(4)).toBe(last)
+  revise(reviseRow(d, b, 'delete'))
+  expect(frame(5)).toBe(last)
+  expect(explain).toHaveBeenLastCalledWith(expect.stringContaining('Вне разметки'))
+  expect(select.mock.calls.flat()).toEqual([a, c, b])
+  expect(director.switches()).toBe(switches + 2)
+})
 
 test('linked edits · appending and retiming preserve the live copy and take the latest scene at its new start', () => {
   const { frame, edit, select, director } = follower(cue(16), cue(16))

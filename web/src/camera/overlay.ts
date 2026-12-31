@@ -466,6 +466,10 @@ if (typeof document !== 'undefined') stage.addEventListener('webglcontextlost', 
   image = appliedImage = null // app.ts reloads the whole runtime on loss
 })
 
+// Only the picker and K4 are filtered. Cutout and saved looks keep their original shader IDs.
+const visibleBackgrounds: readonly number[] = [0, 4, 5, 7, 8, 9]
+export const camBackgroundIds = () => image ? [...visibleBackgrounds, camBackgrounds.length] : visibleBackgrounds
+
 const backgroundCount = () => camBackgrounds.length + Number(!!image)
 export function setCamBackground(background: number) {
   if (!Number.isInteger(background) || background < 0 || background >= backgroundCount()) return
@@ -478,9 +482,11 @@ function requestRoom(frame = live.window?.frame) {
 }
 
 export function cycleCamBackground(direction: 1 | -1 = 1) {
-  const count = backgroundCount()
+  const ids = camBackgroundIds()
   const current = live.window?.background ?? Number(store.getSnapshot().camLook === 'cutout')
-  const background = (current + direction + count) % count
+  const background = direction === 1
+    ? ids.find(id => id > current) ?? ids[0]
+    : ids.findLast(id => id < current) ?? ids[ids.length - 1]
   if (background === 0) requestRoom()
   else setWindow({ background })
 }
