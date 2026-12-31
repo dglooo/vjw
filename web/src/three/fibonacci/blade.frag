@@ -11,7 +11,7 @@ void main() {
     float across = mix(-.34,vQ.w,abs(v))*w*.5, size = vJ.x/far/uTan.y, fine = smoothstep(.012,.07,size);
     vec2 q = vec2(u*2.9,across), seed = vec2(s1*7.3,s2*5.1), slide = -l.xy/l.z;
     // Growth lines run along the splinter; inside some plates they turn, as they do where a crystal has grown twice.
-    vec4 low = texture(uSkin,(q+slide*.24)*vec2(.34,.5)+seed*1.7), mid = texture(uSkin,mat2(.93,-.37,.37,.93)*(q+slide*.1)*vec2(.7,1.1)+seed.yx+.37);
+    vec4 low = texture(uSkin,(q+slide*.24)*vec2(.34,.5)+seed*1.7), mid = texture(uSkin,mat2(.985,-.17,.17,.985)*(q+slide*.1)*vec2(.34,1.5)+seed.yx+.37);
     float grown = smoothstep(.5,.56,low.x), a = mix(.05,.75,grown)*vQ.w, c = cos(a), k = sin(a);
     vec4 top = mix(texture(uSkin,mat2(.9987,-.05,.05,.9987)*q*vec2(.3,.95)+seed),texture(uSkin,mat2(.73,-.68,.68,.73)*q*vec2(.5,.8)+seed),grown);
     float groove = (top.z-.5)*fine, edge = 1.-abs(v), hair = 1.4*fwidth(v), rim = smoothstep(.08+hair,.02,edge)*.08/(.08+.6*hair), thick = edge*w;
@@ -34,7 +34,7 @@ void main() {
     rough = length(fwidth(N));
     vec3 R = reflect(-V,n), H = normalize(V+KEY), D = normalize(X*c+Y*k);
     float occ = amb*smoothstep(0.,.3,u), sheen = pow(max(0.,1.-dot(H,D)*dot(H,D)),26.)*pow(max(0.,dot(n,H)),5.);
-    color += occ*mix(.3,1.,fine)*((.05+.9*fres)*studio(R)*(.2+top.z)+1.1*sheen*smoothstep(.45,.95,top.z+.15*mid.w))*vec3(.95,1.,.86);
+    color += occ*mix(.3,1.,fine)*((.05+.13*smoothstep(.15,.5,size)+.85*fres)*studio(R)*(.2+top.z)+1.1*sheen*smoothstep(.45,.95,top.z+.15*mid.w))*vec3(.95,1.,.86);
     // One long edge is ground to a second facet: it carries the white of the box, combed by the grooves.
     float ground = fine*smoothstep(.66,.69,abs(v)+.05*(low.w-.5))*smoothstep(-.1,.5,dot(Y*vQ.w,KEY))*smoothstep(.02,.2,w);
     vec3 F = normalize(N+Y*vQ.w*.75+X*.25*(mid.w-.5));

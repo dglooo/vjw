@@ -1,6 +1,6 @@
 // ФИБОНАЧЧИ · the set-ups. The axis of the vortex is z: its throat lies at -2.6, its rim behind the lens. In the flower the same scales grow outwards.
 type P3 = readonly [x: number, y: number, z: number]
-export type Setup = 'hero' | 'low' | 'near' | 'shards' | 'dive' | 'blade' | 'flower' | 'back' | 'rake'
+export type Setup = 'hero' | 'low' | 'near' | 'shards' | 'dive' | 'blade' | 'flower' | 'crown' | 'back' | 'rake'
 export interface Shot {
   eye: P3; at: P3; fov: number; roll: number; focus: number; blur: number
   move: P3 // how far the lens goes over the shot
@@ -19,6 +19,7 @@ const SHOTS: Record<Setup, Shot> = {
   dive: { ...base, eye: [0, .02, 1], at: [.06, -.02, -1], fov: 84, spin: .4, move: [0, 0, -.35] },
   blade: { ...base, eye: [-.6, .1, 1.05], at: [-.95, .25, .3], fov: 44, flow: .4, focus: .7, blur: .8, move: [.04, .06, -.08] },
   flower: { ...base, eye: [.55, -.95, 2.3], at: [.12, .02, .5], fov: 50, flower: 1, focus: 2.6, spin: .1, move: [-.3, .3, -.4] },
+  crown: { ...base, eye: [-.35, .3, 2.75], at: [-.1, .05, .5], fov: 54, flower: 1, focus: 2.2, spin: .35, move: [.2, -.1, -.45] },
   back: { ...base, eye: [.05, .03, -.5], at: [.4, .28, .6], fov: 84, focus: .6, spin: .5, deep: .75, move: [0, 0, .15] },
   rake: { ...base, eye: [-.5, -.45, .85], at: [-1, .2, .45], fov: 50, roll: .2, flow: .6, focus: .8 },
 }

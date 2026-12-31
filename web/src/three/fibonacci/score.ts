@@ -6,9 +6,10 @@ import { score as clock, type Drive } from '../rustle/score'
 import { shoot, type Setup } from './shots'
 
 const REST: readonly Setup[] = ['hero', 'near', 'low', 'hero', 'shards']
-const HOLD: readonly Setup[] = ['blade', 'flower', 'rake', 'back', 'flower']
+const HOLD: readonly Setup[] = ['blade', 'flower', 'back', 'rake', 'crown']
 const DEEP = -9, NEAR = 1.6 // where a ridge starts in the throat, where it has passed the lens
 const REST_FLOW = 13 // scales a second
+const STAY = 2.4 // s: in the hold the lens moves on at the first weight after that
 // How far the golden angle is bent on every weight of the hold: the arms wind up, straighten into rays and wind back.
 const COILS = [-.0064, 0, .0055, .0012] // -.0064 stands the 21 arms up as rays
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number; orbit: number }
@@ -19,7 +20,7 @@ export function score() {
   let last = NaN, weight = NaN, on = false, since = 99, gone = 99, setup: Setup = 'hero', shot = 0, takes = 0, cuts = 0, still = false, tick = 0, kicked = 9
   let fly = 4000, angle = 0, twist = 0, coil = 0, flat = 0, low = 0, usual = 0, push = 0, drift = 0, bristle = 0, inv = 0, snap = 0, family = 0, near = false, quiet = 0
   const ridges = [0, 1].map(() => ({ at: 99, high: 0 })), glints = [0, 1].map(() => ({ at: 99, high: 0 }))
-  let ridge = 0, glint = 0, coils = 0
+  let ridge = 0, glint = 0, coils = 0, place = 0
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, spb = 60 / clamp(sync.bpm || 174, 60, 240), ease = (k: number) => 1 - Math.exp(-dt * k)
     last = time
@@ -47,7 +48,9 @@ export function score() {
 
     // Cuts: the drop opens where the lens is and dives; every phrase after it is another place. The release comes home.
     quiet += dt
-    const next: Setup = on ? t.phrase ? HOLD[(t.phrase - 1) % HOLD.length] : 'dive' : released || t.reset ? 'hero' : t.cut && !tense && quiet > 10 * spb ? REST[++takes % REST.length] : setup
+    if (t.burst) place = 0
+    else if (on && struck && shot > STAY) place++
+    const next: Setup = on ? place ? HOLD[(place - 1) % HOLD.length] : 'dive' : released || t.reset ? 'hero' : t.cut && !tense && quiet > 10 * spb ? REST[++takes % REST.length] : setup
     const cut = t.reset || t.burst || released || next !== setup
     if (cut) {
       setup = next
