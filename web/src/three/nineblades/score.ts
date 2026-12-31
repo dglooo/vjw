@@ -13,7 +13,7 @@ const HIGH = [1, .66, .5, .4, .3], STEP = [.24, .17, .11, .07, 0] // of the ring
 const FLAT = .5, SUNK = -.17, SPIN = [.45, .63, .63, .785] // where the snare aligns them; how far a ring turns on a beat
 const TIPS = [5, 13, 3, 8, 0, 10, 2, 7, 12, 4, 9, 1, 6] // the order in which the outer blades throw filings
 export const VEIL = 11 // the left tip never stops
-export const HANDS = 4
+export const HANDS = 6
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number; orbit: number }
 export interface Hand { at: [number, number, number]; dir: [number, number]; since: number; force: number; wide: number; count: number }
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
@@ -41,7 +41,7 @@ export function score() {
   const broken = clock(), pose = new Float32Array(4 * PARTS), speed = new Float32Array(4 * PARTS), heat = new Float32Array(PARTS).fill(1), flare = new Float32Array(PARTS), spins = new Float32Array(9), swing = new Float32Array(9)
   const hands: Hand[] = Array.from({ length: HANDS }, () => ({ at: [0, 0, 0], dir: [0, 0], since: 9, force: 0, wide: 0, count: 0 }))
   let last = NaN, setup: Setup = 'hero', shot = 0, orbit = 0, side = 1, cuts = 0, takes = 0, on = false, near = false, gone = 99, weight = NaN, kicked = 9, still = false
-  let open = 0, sunk = 0, throws = 0, stamp = 0, wave = 0, glint = 0, jolt = 0
+  let open = 0, sunk = 0, throws = 0, stamp = 0, wave = 0, glint = 0, jolt = 0, slid = 9
   const tip = (i: number): [number, number, number] => {
     const c = CELLS[i], [x, z] = c.corners.reduce((a, b) => Math.hypot(...b) > Math.hypot(...a) ? b : a), a = pose[4 * i + 1], r = Math.hypot(c.centre[0] * STRETCH, c.centre[1]) || 1
     const px = x * STRETCH + c.centre[0] * STRETCH / r * pose[4 * i + 2], pz = z + c.centre[1] / r * pose[4 * i + 2]
@@ -60,7 +60,8 @@ export function score() {
     near = !on && v.build > (near ? .14 : .28)
     gone = released ? 0 : gone + step
     const back = !on && gone < HOME, tense = (t.tense || near) && !on && !back && !t.reset
-    const next = t.reset ? 'hero' : tense ? 'sink' : on ? t.phrase ? HOLD[(t.phrase - 1) % HOLD.length] : 'burst' : back ? 'home' : setup === 'home' || setup === 'sink' ? 'hero' : t.cut && shot > 8 ? REST[++takes % REST.length] : setup
+    const part = t.phrase * (sync.bpm < 120 ? 2 : 1) + +(sync.bpm < 120 && t.u >= .5) // a grid at half time would hold a shot for six seconds
+    const next = t.reset ? 'hero' : tense ? 'sink' : on ? part ? HOLD[(part - 1) % HOLD.length] : 'burst' : back ? 'home' : setup === 'home' || setup === 'sink' ? 'hero' : t.cut && shot > 8 ? REST[++takes % REST.length] : setup
     const cut = t.reset || t.burst || next !== setup
     if (cut) {
       setup = next
@@ -84,17 +85,19 @@ export function score() {
     if (on) sunk = 0
     open = clamp(open + (on ? dt / .22 : -dt / 1.1), 0, 1)
 
-    // Beats 1 and 3: the levels slide against each other. In between a kick stamps one group into the ash.
-    if (struck && on) {
+    const kick = Math.min(...t.kicks), hit = !t.reset && kick < kicked && !tense, snare = t.still && !still && !tense
+    kicked = kick
+    still = t.still
+    slid += dt
+    // In the hold the levels slide against each other on beats 1 and 3 and on every kick; at rest a kick stamps one group into the ash.
+    if (on && (struck || hit) && slid > .2) {
+      slid = 0
       wave++
       for (let g = 0; g < 8; g++) spins[g] += (g >> 1) % 2 ? SPIN[g >> 1] : -SPIN[g >> 1]
       for (let k = 0; k < 9; k++) if ((k + wave) % 3) swing[k] += (k % 2 ? 1 : -1) * Math.PI / 3 // a sixth of a turn: tips up become tips down
     }
     if (released) for (let i = 0; i < WALL; i++) pose[4 * i + 1] -= 2 * Math.PI * Math.round(pose[4 * i + 1] / 2 / Math.PI) // the short way home
     if (released) for (let g = 0; g < 9; g++) spins[g] = swing[g] = 0
-    const kick = Math.min(...t.kicks), hit = !t.reset && kick < kicked && !tense, snare = t.still && !still && !tense
-    kicked = kick
-    still = t.still
     jolt = Math.max(jolt * Math.exp(-dt * 9), hit ? v.force : 0)
     for (let i = 0; i < PARTS; i++) flare[i] *= Math.exp(-dt * 4.5)
     if (t.burst) {
@@ -110,6 +113,7 @@ export function score() {
           speed[4 * i] -= (on ? 7 : 8.5) * v.force
           flare[i] = 1
         })
+        fling([0, .15, 0], .3 * v.force, on ? 4 : 3.4)
       }
       const i = TIPS[throws % TIPS.length]
       flare[i] = 1

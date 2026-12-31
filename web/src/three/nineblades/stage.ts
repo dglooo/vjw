@@ -18,7 +18,7 @@ import skinFrag from './skin.frag?raw'
 import { BINDU, CELLS, figure, FRAMES, type Mesh as Solid, PARTS, shaft, STRETCH } from './yantra'
 
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 4 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
-const VEIL = 8000, BURST = 2000, REACH = 9, SHADE = 2048
+const VEIL = 8000, BURST = 1500, REACH = 9, SHADE = 2048
 
 export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE), val = <T>(value: T) => ({ value })
@@ -80,7 +80,7 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   return {
     warm() { guard('upload', () => draw(16, 16)) },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, time: number) {
-      const s = t.view, aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), shake = .035 * t.jolt * +v.orbit
+      const s = t.view, aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), shake = .06 * t.jolt * +v.orbit
       const eye = u.uEye.value.set(s.eye[0], s.eye[1] - shake, s.eye[2])
       z.set(s.at[0], s.at[1], s.at[2]).sub(eye).normalize()
       x.crossVectors(z, y.set(...(s.up ?? [0, 1, 0]))).normalize()
@@ -102,7 +102,7 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uGlint.value = [t.glint, t.flutter * (t.tense ? .3 : 1), +v.embers, s.key[2] * (1 - .8 * t.sunk)]
       u.uLamp.value[0].set(0, t.pose[4 * BINDU] + .12, 0, .5 * t.heat[BINDU] * (1 + 1.6 * t.sunk))
       u.uLamp.value[1].set(t.veil[0], t.veil[1] + .25, t.veil[2], .75 * (1 - t.sunk))
-      u.uLamp.value[2].set(0, -5, 0, 13 * open)
+      u.uLamp.value[2].set(0, s.form === 'well' ? -5 : -1.2, 0, (s.form === 'well' ? 6 : 15) * open)
       u.uStar.value.set(0, t.pose[4 * BINDU] + .1, 0, .7 + .5 * t.heat[BINDU])
       u.uTip.value[0].set(...t.veil, 0)
       u.uThrow.value[0].set(.25, -1.05, t.sunk < .5 && !t.on ? 1 : 0, .05)

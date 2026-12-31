@@ -32,8 +32,7 @@ float relief(vec2 p) {
     for (float n=6.; n<400.; n*=2.) { h += a*value(p*n,n); a *= .56; }
     h -= .34*(1.-pits(p*18.,18.));
     h -= .16*(1.-pits(p*47.,47.));
-    vec2 q = p*vec2(3.,130.)+vec2(0.,2.*value(p*3.,3.));
-    return h+.07*value(q,390.);
+    return h+.06*value(p*390.,390.);
 }
 void main() {
     vec2 p = gl_FragCoord.xy/uRes, e = vec2(1./uRes.x,0.);

@@ -20,10 +20,10 @@ void main() {
     vec3 v = vec3(push.x,0.,push.y)*(.35+1.35*q.z)+vec3(cos(a),0.,sin(a))*spread*(hand == 0 ? .5 : .85), g = vec3(wind,-3.4,.12);
     v.y = (hand == 0 ? 1.5+2.6*q.w*q.z : 1.1+2.7*q.w*q.w)*(hand == 0 ? 1. : abs(push.z));
     vec3 start = tip.xyz+vec3(cos(a*3.),0.,sin(a*3.))*sqrt(q.y)*push.w;
-    if (push.w > 1.) v = vec3(cos(a*3.),0.,sin(a*3.))*(1.4+3.4*q.z)+vec3(0.,1.5+8.*q.w*r.z*push.z*.5,0.);
+    if (push.w > 1.) v = (vec3(cos(a*3.),0.,sin(a*3.))*(1.4+3.4*q.z)+vec3(0.,1.5+4.*q.w*r.z*push.z,0.))*min(1.,1.6*push.z);
     vec3 swirl = .16*age*vec3(sin(3.*age+9.*r.z),.4*sin(4.*age+7.*r.w),cos(2.6*age+8.*r.x));
     vec3 p = start+v*age+.5*g*age*age+swirl, speed = v+g*age;
-    bool clod = push.w > 1. && r.w > .35; // the drop throws ash as well
+    bool clod = push.w > 1. && r.w > (push.z < .7 ? .06 : .35); // the drop throws ash as well
     vec4 head = uClip*vec4(p,1.), tail = uClip*vec4(p-speed*.026*(.5+r.w),1.);
     bool dead = age < 0. || age > life || p.y < -.05 && hand == 0 || push.z == 0. || head.w < .2 || tail.w < .2;
     vec2 h = head.xy/head.w, d = (h-tail.xy/tail.w)*uRes*.5;
