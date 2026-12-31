@@ -36,7 +36,7 @@ export function vaultStage(gl: WebGL2RenderingContext, tile: boolean) {
   const world = fit(null, 16, 16, 4), air = new WebGLRenderTarget(16, 16, { type: HalfFloatType, depthBuffer: false }), whole = new WebGLRenderTarget(16, 16, { type: HalfFloatType, depthBuffer: false })
   const u = {
     uTier: val(new Float32Array(4 * TIERS)), uRings: val([...RINGS, ...RIBS]), uFirst: val(0), uSign: val(1), uStart: val(0), uTime: val(0), uLight: val(1), uTravel: val(0), uEyeAt: val(new Vector3()), uRake: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1]),
-    uNoise: val(noise), uWorld: val(world.texture), uAir: val(air.texture), uRes: val([16, 16] as readonly number[]), uFrame: val(0), uMist: val(1), uCore: val(1), uDust: val(new Vector3()),
+    uNoise: val(noise), uWorld: val(world.texture), uAir: val(air.texture), uRes: val([16, 16] as readonly number[]), uFrame: val(0), uMist: val(1), uCore: val(1), uDust: val(new Vector3()), uPulse: val([0, 0] as readonly number[]),
   }
   const flat = { glslVersion: GLSL3, uniforms: u, defines, depthTest: false, depthWrite: false } as const
   const pass = (fragmentShader: string) => {
@@ -103,6 +103,7 @@ export function vaultStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uLight.value = t.light
       u.uRake.value.set(...t.rake)
       u.uDust.value.set(t.way * PITCH % 9, .012 + t.streak, t.spark)
+      u.uPulse.value = t.pulse
       u.uMist.value = +v.mist
       u.uCore.value = t.light
       return guard('render', () => draw(w, h), world.width === w && world.height === h ? state : undefined)

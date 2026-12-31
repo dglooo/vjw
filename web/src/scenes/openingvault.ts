@@ -62,7 +62,7 @@ export const openingvault: NativeDef = {
           const uImage = (bloom ??= createBloom(gl, 5)).apply(src, f.width, f.height, .16)
           gl.bindFramebuffer(gl.FRAMEBUFFER, keep.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
           gl.viewport(...(keep.get('VIEWPORT') as [number, number, number, number]))
-          print({ uRes: [f.width, f.height], uImage, uFrame: Math.floor(time * 24) % 4096, uGrain: +v.grain, uRush: .07 * pose.rush, uEnd: stage.end() })
+          print({ uRes: [f.width, f.height], uImage, uFrame: Math.floor(time * 24) % 4096, uGrain: +v.grain, uRush: .055 * pose.rush, uEnd: stage.end() })
         } finally {
           restore(gl, keep)
         }

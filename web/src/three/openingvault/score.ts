@@ -107,7 +107,7 @@ export function score() {
         .17 * free + fling + .1 * burst * (1 - fold), closed * clear,
       ], 4 * i)
     }
-    return { ...t, tense, cut, back, setup, view, shut, tiers, way, first, sign, light, turns, rake: [rake, .5 + 1.5 * Math.exp(-raked * 3.5), smooth((shut - .72) / .25)] as const, spark, streak: rush * 1.6, rush }
+    return { ...t, tense, cut, back, setup, view, shut, tiers, way, first, sign, light, turns, rake: [rake, .5 + 1.5 * Math.exp(-raked * 3.5), smooth((shut - .5) / .35)] as const, pulse: [11 * Math.min(surge, since), (on ? 1.5 : 1.1) * Math.exp(-3.2 * Math.min(surge, since)) + 1.6 * rush] as const, spark, streak: rush * 1.6, rush }
   }
 }
 export type Take = ReturnType<ReturnType<typeof score>>
