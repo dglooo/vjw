@@ -4,10 +4,10 @@ import { createDropOutput, createLiveRoute } from './audio/liveReturn'
 import { createArrangement, dropKick, shouldCut, SILENT_RMS, type ArrangeOut } from './audio/arrange'
 import { createDonor, mixStep, type DonorIn } from './audio/donor'
 import { BAND_COUNT, createEnergy, rms } from './audio/energy'
-import { createFeatures } from './audio/features'
+import { createFeatures, freshOdf } from './audio/features'
 import { createHistory } from './audio/history'
 import { meter } from './audio/meter' // the HUD's input meter (dsp_linein_2026-11-16 fix 5): fed here, read live by the overlay
-import { analyser, analyser2k, analyser4k, analyserL, analyserR, audioNow, configure, ctx, featQueue, hitQueue, inputLatency, odfQueue, onsetQueue, player, recDest, togglePlay } from './audio/input'
+import { analyser, analyser2k, analyser4k, analyserL, analyserR, audioNow, configure, ctx, featQueue, hitQueue, inputLatency, odfQueue, onsetQueue, player, recDest, selectAnalysis, togglePlay } from './audio/input'
 import { createMelody } from './audio/melody'
 import { cutsOn, PRESETS, snapOctave, type Band, type PresetId } from './audio/presets'
 import { activePreset, bandKey, createSettings, workletBands } from './audio/settings'
@@ -340,7 +340,9 @@ watchDpr()
 /** Audio-clock time of what the room hears now (frame.ts heardAt): a file through our speakers (audioNow); line-in live at
  *  capture, so the context's time plus the capture path's latency. Never the output's: a Bluetooth output misreports it,
  *  and it reads 0 for the first ≈ 0.3 s (dsp_linein_2026-11-16 fix 4). */
-const heard = () => heardAt(store.getSnapshot().source?.kind === 'file', audioNow(), ctx.currentTime, inputLatency())
+let studioInput: AudioNode | null | undefined // undefined = live hub, null = linked but silent
+const fileTiming = () => studioInput !== undefined || store.getSnapshot().source?.kind === 'file'
+const heard = () => heardAt(fileTiming(), audioNow(), ctx.currentTime, inputLatency())
 
 let holdBefore = false // the hold when the panel or the editor opened (never both: the editor closes the panel)
 /** The panel holds the autopilot while open, so the edited scene stays; closing restores the hold from before (E6). */
@@ -434,7 +436,8 @@ export function lookAllowed() {
   return !!onStage && !gpu.ended() && document.hasFocus() && !document.documentElement.classList.contains('midi-learn') &&
     midiPadMode() && playback.active?.fragment.portrait !== 'photo' && playback.outgoing?.fragment.portrait !== 'photo'
 }
-const strobeAudio = () => !cueDisabled() && quietFor < PAUSE && programAnalysis !== 'off'
+const audible = () => studioInput === undefined ? !cueDisabled() : !!studioInput && ctx.state === 'running'
+const strobeAudio = () => audible() && quietFor < PAUSE && programAnalysis !== 'off'
 let fxVisible = false // A release can still be fading after both buttons go dark.
 export function stopLive() {
   strobe.stop()
@@ -696,6 +699,7 @@ function hotkey(e: KeyboardEvent) {
         void stopRec().then(() => store.patch({ recording: false })) // the size stays frozen until the file is out
         stopRec = null
       } else if (!store.getSnapshot().recording) {
+        if (program.trackReserved()) return store.patch({ setWarning: 'Сначала остановите «Трек + сцены».' })
         stopRec = startRecording(stage, recDest.stream.getAudioTracks()[0], VIDEO_BPS)
         store.patch({ recording: true })
       }
@@ -726,7 +730,7 @@ const idle: FrameInput = { ...f }
 const heardFrame: FrameInput = { ...f, energy: { bands: f.energy.bands, level: { ...AVERAGE }, att: { ...AVERAGE } } }
 const FLAT = new Float32Array(analyser.frequencyBinCount) // a waveform at 0
 const REST = { gain: 1, flash: 0 } // postFor at rest
-const features = createFeatures() // kick/snare/hats envelopes from the worklet's hits (S1.4)
+let features = createFeatures() // kick/snare/hats envelopes from the worklet's hits (S1.4)
 const history = createHistory() // the analysis screen's record (ui/Analysis.tsx), every frame, open or not
 const settings = createSettings(localStorage, ctx.sampleRate) // vjw.audio: the user's sens, the preset pick
 // The manual BPM lock (user 2026-11-20): the stored BPM holds the grid's tempo until cleared (sync.ts setManual).
@@ -826,6 +830,7 @@ const pending = () => ({ generation, revision })
 let changedAt = 0
 
 function cueDisabled() {
+  if (studioInput !== undefined) return 'Сначала остановите «Трек + сцены».'
   if (!source) return 'Выберите вход или файл'
   if (ctx.state !== 'running') return 'Запустите звук'
   if (source.kind === 'device') return ''
@@ -963,6 +968,28 @@ let styleOut: StyleOut = { detected: null, scores: { dnb: 0, dubstep: 0, techno:
 const remap = createRemap() // the 2 s crossfade of the Auto-style map (design C5)
 const styledOut: Sources = {} // restyle's output, allocated once
 const hits8: Hit[] = [] // recent hits, newest last: the classifier's 8 s kick/hat counts
+let analysisEpoch = -Infinity
+export const studioTrackLink = {
+  ctx, program,
+  route(node?: AudioNode | null) {
+    selectAnalysis(node)
+    studioInput = node
+    resetTransport()
+    analysisEpoch = inputEpoch
+    onsetQueue.length = hitQueue.length = odfQueue.length = featQueue.length = hits8.length = 0
+    f.onsets = []
+    f.lastOnset = null
+    features = createFeatures(analysisEpoch)
+    tempo.seek(analysisEpoch) // sync.seek() would discard the operator's CUE
+    trial?.reset()
+    arrangement.seek(performance.now() / 1000)
+    dropAt = -Infinity
+    kickAt = undefined
+    strobe.stop()
+    manualDrop.cancel()
+    status()
+  },
+}
 if (DEBUG) Object.assign(window, { __styled: styledOut, __style: () => styleOut }) // ?debug: the styled overlay and detection (S4.3)
 let last = 0
 let quietFor = 0 // s the input has sat at or under SILENT_RMS (PAUSE)
@@ -982,8 +1009,8 @@ let toConfident: number | null = null
 /** T1: a file is heard through our speakers ≈ the output latency after the worklet stamps its onset, so a file's
  *  onsets (and hits) wait in the queue until audible. Line-in is heard live in the room: they apply on arrival. */
 function drain<T extends { t: number }>(q: T[]): T[] {
-  const held = store.getSnapshot().source?.kind === 'file' ? q.findIndex((o) => o.t > f.audioNow) : -1
-  return q.splice(0, held < 0 ? q.length : held).filter((o) => f.audioNow - o.t < STALE)
+  const held = fileTiming() ? q.findIndex((o) => o.t > f.audioNow) : -1
+  return q.splice(0, held < 0 ? q.length : held).filter((o) => studioInput !== null && o.t > analysisEpoch && f.audioNow - o.t < STALE)
 }
 
 function frame(now: number) {
@@ -1009,7 +1036,8 @@ function frame(now: number) {
   analyserR.getFloatTimeDomainData(waveR)
   // This snapshot governs the entire draw, including gain() after a cue changes analysis.
   const st = program.audio(settings.get())
-  const dropMode = store.getSnapshot().liveReturn
+  const linked = studioInput !== undefined
+  const dropMode = linked ? false : store.getSnapshot().liveReturn
   const off = st.analyser === 'off'
   if (off) setAudio(IDLE_DB, FLAT, FLAT, FLAT)
   else setAudio(magDb, wave, waveL, waveR)
@@ -1018,12 +1046,12 @@ function frame(now: number) {
   // slip by, a clipping feed cannot. Read all 1024 if a single over must light CLIP.
   meter.update(waveL, waveR, f.time)
   quietFor = frameRms <= SILENT_RMS ? quietFor + f.dt : 0
-  const paused = quietFor >= PAUSE
+  const paused = studioInput === null || quietFor >= PAUSE
   f.energy = energy.update(magDb, 1 / f.dt, paused) // first frame: dt 0 → fps ∞ → averages hold
   f.audioNow = heard() // the onsets' clock: a line-in onset's age runs from its capture, not from the output's lag
   f.onsets = drain(onsetQueue)
   f.lastOnset = f.onsets.at(-1) ?? f.lastOnset
-  const route = trial && !off && source && (trial.mode !== 'fx' || ctx.state === 'running') &&
+  const route = !linked && trial && !off && source && (trial.mode !== 'fx' || ctx.state === 'running') &&
     (source.kind !== 'file' || (!player.paused && !player.seeking)) ? trial : null
   let kickThisFrame = false, otherHit = false
   for (const h of drain(hitQueue)) {
@@ -1037,8 +1065,8 @@ function frame(now: number) {
   }
   // S2.4: work the feat batches through every hop up to the heard time (a file's audioNow, line-in the newest) before
   // fill() reads the sustained sources and the u:* bands.
-  for (const m of featQueue.splice(0)) features.push(m)
-  features.at(store.getSnapshot().source?.kind === 'file' ? f.audioNow : Infinity, paused)
+  for (const m of featQueue.splice(0)) if (studioInput !== null) features.push(m)
+  features.at(fileTiming() ? f.audioNow : Infinity, paused)
   // S4.3: the classifier runs every frame; its pick (or a manual pick) sets the active preset, which drives the tempo
   // band (S3.2) and the band configs (features.fill). f.sync here is the previous frame's grid — fine for a smoothed score.
   const cutoff = f.audioNow - HIT_WINDOW_S
@@ -1065,7 +1093,7 @@ function frame(now: number) {
     if (drop.fired) director.fired(f.time) // the preset autopilot leaves the drop its bar, cut or not
     // R1: the drop's kick is the downbeat (as B; on a grid at the arrangement's lock, ≥ .3), before this frame's phase
     const k = dropKick(hits8, f.audioNow)
-    if (k !== null && f.sync.confidence >= 0.3) sync.downbeat(k)
+    if (!linked && k !== null && f.sync.confidence >= 0.3) sync.downbeat(k)
     kickAt = k === null ? undefined : f.time - (f.audioNow - k)
   }
   const freeze = (lvl.bass < SILENCE && lvl.mid < SILENCE && lvl.treb < SILENCE) || arrangeOut.sparse
@@ -1097,7 +1125,10 @@ function frame(now: number) {
   const t = f.audioNow
   const { beat: b0, bpm: bpm0 } = f.sync // last frame's grid, before this frame's onsets correct it
   // paused: silent ODF, so the tempo's start settle (tempo.ts) arms on a line-in's noise floor too (its ODF is level-free)
-  for (const b of odfQueue.splice(0)) tempo.pushOdf(paused ? b.values.fill(0) : b.values, b.t0, b.hop)
+  for (const batch of odfQueue.splice(0)) {
+    const b = freshOdf(batch, analysisEpoch)
+    if (b) tempo.pushOdf(paused ? b.values.fill(0) : b.values, b.t0, b.hop)
+  }
   for (const o of f.onsets) {
     if (DEBUG && bpm0) {
       const x = b0 + ((o.t - lastHeard) * bpm0) / 60
@@ -1123,15 +1154,17 @@ function frame(now: number) {
   // A time-code cue (setlist.ts `time`): the playing file crossing its track time (a seek forward too) starts it at once
   const tt = store.getSnapshot().source?.kind === 'file' ? player.currentTime : -1
   const armedCues = program.cues()
-  const timed = tt > trackAt && armedCues?.findLast((c) => c.time !== undefined && trackAt < c.time && c.time <= tt)
+  const timed = !linked && tt > trackAt && armedCues?.findLast((c) => c.time !== undefined && trackAt < c.time && c.time <= tt)
   if (timed) director.jump(timed, true)
   trackAt = tt
-  if (intro.frame(store.getSnapshot().source, frameRms, f.dt)) director.intro(f.time)
-  const shot = director.update(f.time, f.sync, eligibleFire, heardAttack(frameRms))
+  if (!linked && intro.frame(store.getSnapshot().source, frameRms, f.dt)) director.intro(f.time)
+  const afterTrack = program.trackFrame()
+  const shot = director.update(f.time, f.sync, !linked && eligibleFire, linked ? undefined : heardAttack(frameRms))
   const currentCue = director.cue()
   if (director.switches() !== switched) store.patch({ setWarning: '' })
   const previous = program.treatment()
   program.afterUpdate(currentCue)
+  afterTrack?.()
   onStage = shot
   if (!shot) {
     sceneCamera.clear()
@@ -1211,7 +1244,7 @@ function frame(now: number) {
   // A confident drop cuts once confirmed (0.5 s on, D3′), unless LOCK/panel, or an armed set: its cues hold the bars.
   // R2: the shot counts from the drop's kick, not from this frame (+0.6 bar after the impact); a fade begun on the
   // drop's line already shows its change (director.drop)
-  if (!safeStart && !armedCues && !off && shouldCut(drop.confirmed, store.getSnapshot().hold)) {
+  if (!linked && !safeStart && !armedCues && !off && shouldCut(drop.confirmed, store.getSnapshot().hold)) {
     director.drop(kickAt)
     sceneCamera.stage(shot)
   }
@@ -1225,7 +1258,7 @@ function frame(now: number) {
   if (drop.muteBang) src.syn_PrimeBang = 0
   gain(src, st) // the Sources tab's gain and mute, on every source once all are in, before anything reads them; off: all 0
   apply(rx, src) // S3.2 funnel 1 (reactions.ts): the muted reactions' sources × their g, after gain() so both multiply; at rest it writes nothing
-  const strength = clip && playback.sample(src, !off && !cueDisabled(), st.mute, wallDt)
+  const strength = clip && playback.sample(src, !off && audible(), st.mute, wallDt)
   const styled = restyle(src, rmFrom, rmTo, rmW, styledOut) // after gain(): the built-ins read the muted sources too
   analysis.off = off // every binding bypassed: a bound input reads its stored value (live.ts)
   const fs = off ? Object.assign(idle, f, IDLE_FRAME) : reactBands(rx, f, heardFrame) // what the scenes read; D4: the natives' band levels through the reactions

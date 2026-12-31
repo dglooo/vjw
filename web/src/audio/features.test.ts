@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { gain, SOURCE_IDS, type Sources } from '../bind'
 import { createAnalysis } from './analysis'
 import type { Drum, Hit } from './drums'
-import { createFeatures, knee } from './features'
+import { createFeatures, freshOdf, knee } from './features'
 import type { WorkletMsg } from './onset.worklet'
 import { PRESETS, type Preset } from './presets'
 import { workletBands, type AudioSettings, type CustomBand } from './settings'
@@ -391,4 +391,19 @@ describe('sustained sources through analysis.ts (fixtures)', () => {
     const high = med(listen(sub(6 * SR, 0.5, 120), 2, s))
     expect(low).toBeGreaterThan(high * 5)
   })
+})
+
+test('STSYNC-03 · late feature and tempo batches retain only hops strictly beyond the routing epoch', () => {
+  const f = createFeatures(1)
+  const batch: Feat = { kind: 'feat', t0: 1, hop: .01, rev: 1, values: Float32Array.of(9, 9, 8, 8, 7, 7, 3, 3, 2, 2, 1, 1) }
+  f.push({ ...batch, t0: .5 })
+  f.push(batch)
+  f.at(1)
+  expect(f.raw.sub).toBe(0)
+  f.at(1.01)
+  expect(f.raw.sub).toBe(3)
+  const odf = { kind: 'odf' as const, t0: .75, hop: .25, values: Float32Array.of(8, 9, 1, 2) }
+  expect(freshOdf(odf, .5)).toBe(odf)
+  expect(freshOdf(odf, 1)).toMatchObject({ t0: 1.25, values: Float32Array.of(1, 2) })
+  expect(freshOdf(odf, 1.5)).toBeUndefined()
 })

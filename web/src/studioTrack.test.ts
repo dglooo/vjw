@@ -1,7 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { analysisInput } from './audio/analysisInput'
+import { createDirector } from './director'
+import { createProgram } from './program'
 import { openDraft, reviseRow, type Cue, type Draft } from './setlist'
 import { alignGrid, editGrid, initialGrid, preRoll, projectTrack } from './studioTrack'
-import { openTrack, type TrackStatus } from './studioTrackSession'
+import { openTrack, type TrackLink, type TrackStatus } from './studioTrackSession'
 
 const grid = { bpm: 120, downbeatSec: 2 }
 const cue = (bars: Cue['bars'], patch?: Partial<Cue>): Cue => ({ scene: 'a', bars, ...patch })
@@ -111,6 +114,8 @@ class Media extends EventTarget {
   duration = 300
   currentTime = 0
   paused = true
+  muted = false
+  volume = 1
   ended = false
   seeking = false
   play = vi.fn(() => {
@@ -138,10 +143,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function setup() {
+function setup(host?: TrackLink) {
   const page = Object.assign(new EventTarget(), { hidden: false })
   const player = new Media()
-  const live = { armedSet: null as number | null, rehearsal: false, recording: false, source: { kind: 'device' } }
+  const live = { armedSet: null as number | null, rehearsal: false, recording: false, source: { kind: 'device' } as { kind: string } | null }
   const subs = new Set<() => void>()
   const store = {
     getSnapshot: () => live,
@@ -149,12 +154,13 @@ function setup() {
     patch(change: Partial<typeof live>) { Object.assign(live, change); subs.forEach(cb => cb()) },
   }
   vi.stubGlobal('document', page)
+  vi.stubGlobal('window', page)
   const revoke = vi.spyOn(URL, 'revokeObjectURL')
   const open = (duration = 300) => {
     const audio = new Media()
     vi.stubGlobal('Audio', class { constructor() { return audio } })
     const changed = vi.fn<(s: TrackStatus) => void>()
-    const session = openTrack(new File([], 'track.wav'), store, player, changed)
+    const session = openTrack(new File([], 'track.wav'), store, player, changed, host)
     audio.duration = duration
     audio.emit('loadedmetadata')
     return { audio, session, changed }
@@ -283,3 +289,159 @@ test('ST31-05 · seek confirmation uses actual position, handle rejection, end a
   session.dispose()
   expect(open(Infinity).session.signal.aborted).toBe(true)
 })
+
+function linked() {
+  const hub = { connect: vi.fn(), disconnect: vi.fn() }
+  const bus = {} as AudioNode
+  const route = vi.fn(analysisInput(hub as unknown as AudioNode, bus))
+  const node = { connect: vi.fn(), disconnect: vi.fn() }
+  const ctx = Object.assign(new EventTarget(), {
+    state: 'running', destination: {}, createMediaElementSource: vi.fn(() => node),
+    resume: vi.fn(async () => { ctx.state = 'running' }),
+  })
+  const program = createProgram(createDirector(['a']), { ready: () => true, sets: () => [] }, () => true, () => () => true)
+  const follow = { check: vi.fn(() => ''), frame: vi.fn(), after: vi.fn() }
+  return { ...setup({ ctx: ctx as unknown as AudioContext, program, route }), ctx, node, hub, bus, route, follow, program }
+}
+
+test('STSYNC-01 · refuse invalid draft, unsettled seek, inaudible link, REC, Set and main playback before binding', async () => {
+  const { session, audio, player, store, program, follow, ctx } = linked()
+  async function refused() {
+    await session.link(follow)
+    expect(session.status().reason).toBeTruthy()
+    expect(program.trackReserved()).toBe(false)
+  }
+  follow.check.mockReturnValueOnce('Сетка')
+  await refused()
+  audio.muted = true
+  await refused()
+  audio.muted = false
+  session.seek(2)
+  await refused()
+  audio.emit('seeked')
+  store.patch({ recording: true })
+  await refused()
+  store.patch({ recording: false, armedSet: 0 })
+  await refused()
+  store.patch({ armedSet: null, rehearsal: true })
+  await refused()
+  store.patch({ rehearsal: false })
+  player.paused = false
+  await refused()
+  expect(ctx.createMediaElementSource).not.toHaveBeenCalled()
+  expect(audio.play).not.toHaveBeenCalled()
+  session.dispose()
+})
+
+test('STSYNC-01/04 · reserve across awaits, no entry on denied play or cancellation, stale completions leave successor alone', async () => {
+  const { session, audio, program, ctx, follow, store } = linked()
+  ctx.state = 'suspended'
+  let complete!: () => void
+  ctx.resume.mockImplementationOnce(() => new Promise<void>(resolve => { complete = resolve }))
+  const pending = session.link(follow)
+  expect(program.trackReserved()).toBe(true)
+  expect(session.status()).toMatchObject({ linked: true, phase: 'pending' })
+  program.trackFrame()
+  store.patch({ recording: true })
+  store.patch({ recording: false })
+  expect(program.trackReserved()).toBe(false)
+  complete()
+  await pending
+  expect(audio.play).not.toHaveBeenCalled()
+  audio.play.mockRejectedValueOnce(Error())
+  await session.link(follow)
+  expect(program.trackReserved()).toBe(false)
+  const late = delayed(audio)
+  const stale = session.link(follow)
+  program.trackFrame()
+  session.stop()
+  expect(follow.frame).not.toHaveBeenCalled()
+  await session.link(follow)
+  late.resolve()
+  await stale
+  expect(audio.paused).toBe(false)
+  expect(program.trackReserved()).toBe(true)
+  program.trackFrame()?.()
+  expect(follow.frame).toHaveBeenCalledOnce()
+  session.dispose()
+})
+
+test('STSYNC-02/03 · one speaker edge across promotion, muted pause, seek, relink and private play', async () => {
+  const { session, audio, program, ctx, follow, node, bus, hub } = linked()
+  await session.play()
+  expect(ctx.createMediaElementSource).not.toHaveBeenCalled()
+  audio.currentTime = 3
+  await session.link(follow)
+  expect(hub.disconnect.mock.calls).toEqual([[bus]])
+  expect(node.connect.mock.calls).toEqual([[ctx.destination], [bus]])
+  audio.currentTime = 3.2
+  program.trackFrame()?.()
+  expect(follow.frame).toHaveBeenCalledWith(expect.any(Symbol), 3.2, 3)
+  audio.volume = 0
+  audio.emit('volumechange')
+  expect(session.status()).toMatchObject({ linked: true, phase: 'paused', reason: expect.stringContaining('громкость') })
+  expect(node.disconnect.mock.calls).toEqual([[bus]])
+  session.seek(5)
+  session.seek(10)
+  program.trackFrame()
+  expect(follow.frame).toHaveBeenCalledOnce()
+  audio.emit('seeked')
+  program.trackFrame()?.()
+  expect(follow.frame).toHaveBeenLastCalledWith(expect.any(Symbol), 10, 10)
+  expect(audio.paused).toBe(true)
+  audio.volume = 1
+  await session.resume()
+  expect(node.connect).toHaveBeenLastCalledWith(bus)
+  session.seek(2)
+  expect(node.disconnect).toHaveBeenCalledTimes(2)
+  audio.emit('seeked')
+  expect(node.connect).toHaveBeenCalledTimes(4)
+  const late = program.trackFrame()
+  session.stop()
+  await session.link(follow)
+  late?.()
+  expect(follow.after).toHaveBeenCalledTimes(2)
+  session.stop()
+  ctx.state = 'suspended'
+  await session.play()
+  expect(ctx.resume).toHaveBeenCalledOnce()
+  expect(ctx.createMediaElementSource).toHaveBeenCalledExactlyOnceWith(audio)
+  expect(node.connect.mock.calls.filter(([to]) => to === ctx.destination)).toHaveLength(1)
+  expect(hub.connect.mock.calls).toEqual([[bus], [bus], [bus]])
+  session.dispose()
+  expect(node.disconnect).toHaveBeenLastCalledWith(ctx.destination)
+})
+
+test.each(['hide', 'pagehide', 'freeze', 'device', 'context', 'duration', 'error', 'ended', 'draft', 'dispose', 'foreign'])(
+  'STSYNC-04 · %s releases a paused link without an armed row exactly once', async cause => {
+    const { session, program, follow, audio, page, store, ctx, hub } = linked()
+    await session.link(follow)
+    session.pause()
+    if (cause === 'hide') session.setVisible(false)
+    if (cause === 'pagehide' || cause === 'freeze') page.dispatchEvent(new Event(cause))
+    if (cause === 'device') store.patch({ source: null })
+    if (cause === 'context') {
+      ctx.state = 'suspended'
+      ctx.dispatchEvent(new Event('statechange'))
+    }
+    if (cause === 'duration') {
+      audio.duration = 302
+      audio.emit('durationchange')
+    }
+    if (cause === 'error') audio.emit('error')
+    if (cause === 'ended') {
+      audio.ended = true
+      audio.emit('ended')
+    }
+    if (cause === 'draft') {
+      follow.check.mockReturnValue('Сет изменился')
+      program.trackFrame()
+    }
+    if (cause === 'dispose') session.dispose()
+    if (cause === 'foreign') store.patch({ rehearsal: true })
+    expect(program.trackReserved()).toBe(false)
+    expect(audio.paused).toBe(true)
+    session.stop()
+    session.dispose()
+    expect(hub.connect).toHaveBeenCalledTimes(2)
+  })

@@ -9,6 +9,7 @@ const loading = 'Библиотека недоступна. Дождитесь �
 const changed = 'Сет изменился. Выберите его заново.'
 const missing = 'Строка недоступна. Проверьте сцену и позицию в сете.'
 const invalid = 'Проверьте сцену и выберите доступный пресет заново.'
+const linked = 'Сначала остановите «Трек + сцены».'
 const fallback = 'Составная сцена недоступна. Оставлен исходный вид. Проверьте сцену и пресеты.'
 
 export interface Treatment { cue: Cue; switches: number; target?: ClipTarget; check: CueGuard }
@@ -17,7 +18,8 @@ export interface Treatment { cue: Cue; switches: number; target?: ClipTarget; ch
 export function createProgram(director: Director, library: { ready(): boolean; sets(): readonly SetList[] },
   playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => CueGuard, inputTime = () => 0) {
   let armed: readonly Cue[] | null = null
-  let rehearsal: { cue: Cue; builder: boolean } | null = null
+  let rehearsal: { cue: Cue; builder: boolean; owner?: symbol } | null = null
+  let track: { owner: symbol; frame: () => (() => void) | undefined; failed?: boolean } | null = null
   let audio: AudioSettings | null = null
   let active: (Treatment & { revision: number }) | null = null
   let entered = -1
@@ -28,6 +30,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   }
 
   function clear(setWarning = '') {
+    if (track && rehearsal?.owner === track.owner) track.failed = true
     active = null
     armed = null
     rehearsal = null
@@ -37,6 +40,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   }
 
   function stop() {
+    if (track) return linked
     if (!armed) return null
     director.arm(null)
     return clear()
@@ -64,6 +68,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   }
 
   function armSet(i: number | null) {
+    if (track) return store.patch({ setWarning: linked })
     if (rehearsal || (i !== null && !library.ready())) return
     if (i === null) return stop()
     const saved = library.sets()[i]
@@ -72,6 +77,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
   }
 
   function start(saved: SetList) {
+    if (track) return linked
     if (!library.ready()) return loading
     if (armed) return 'Сначала остановите сет или завершите репетицию.'
     const index = library.sets().indexOf(saved)
@@ -114,7 +120,30 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     return saved ? take(saved, saved.cues[index]) : 'Сначала запустите сет.'
   }
 
-  function rehearse(row: Cue, ordinal?: number | 'all') {
+  function reserveTrack(owner: symbol, frame: () => (() => void) | undefined) {
+    if (track) return linked
+    if (!library.ready()) return loading
+    if (armed) return 'Сначала остановите сет или завершите репетицию.'
+    if (director.pending()) return 'Дождитесь переключения.'
+    if (store.getSnapshot().recording) return 'Сначала остановите запись.'
+    track = { owner, frame }
+    return null
+  }
+
+  function releaseTrack(owner: symbol) {
+    if (track?.owner !== owner) return
+    track = null
+    if (rehearsal?.owner === owner) stop()
+  }
+
+  function trackConflict(owner: symbol, rehearsing = store.getSnapshot().rehearsal) {
+    if (track?.owner !== owner || track.failed || !!rehearsal !== rehearsing ||
+      (armed && rehearsal?.owner !== owner)) return invalid
+    return library.ready() ? '' : loading
+  }
+
+  function rehearse(row: Cue, ordinal?: number | 'all', owner?: symbol) {
+    if (track?.owner !== owner || (owner && (ordinal !== undefined || trackConflict(owner)))) return linked
     if (!library.ready()) return loading
     const builder = ordinal !== undefined
     if (armed && (!rehearsal || rehearsal.builder || builder)) return 'Сначала остановите сет или завершите репетицию.'
@@ -133,13 +162,13 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     delete copy.onDrop
     delete copy.time
     const guard = presetGuard(copy)
-    const check = () => library.ready() && !store.getSnapshot().recording && playable(copy) && guard()
+    const check = () => track?.owner === owner && library.ready() && !store.getSnapshot().recording && playable(copy) && guard()
     if (!check()) return invalid
     // A second arm without disarming edits the current cue in place and skips entry.
     if (rehearsal) director.arm(null)
     active = null
     audio = null
-    rehearsal = { cue: copy, builder }
+    rehearsal = { cue: copy, builder, owner }
     armed = [copy]
     director.arm(armed, armed, check, 'rehearsal')
     store.patch({ rehearsal: true, rehearsalText: undefined, cue: '', setWarning: '' })
@@ -190,6 +219,11 @@ export function createProgram(director: Director, library: { ready(): boolean; s
 
   return {
     start, stop, take, takePosition, rehearse, running, playable, armSet, rearm, afterUpdate, switches,
+    reserveTrack, releaseTrack, trackConflict,
+    trackReserved: () => !!track,
+    ownsTrack: (owner: symbol) => track?.owner === owner,
+    trackEntry: (row: Cue) => library.ready() && !cueError(row) && playable(row) && presetGuard(row)(),
+    trackFrame: () => track?.frame(),
     returnToPlaylist: () => rehearsal ? stop() : null,
     treatment: (): Treatment | null => active,
     cues: () => armed,

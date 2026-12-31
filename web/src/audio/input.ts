@@ -2,6 +2,7 @@
 // Module-level singletons, never created in Effects (design S1).
 import { isClip } from '../clips'
 import { pickSaved, store, type UiSnapshot } from '../store'
+import { analysisInput } from './analysisInput'
 import type { Hit } from './drums'
 import { rms } from './energy'
 import type { Onset } from './onset'
@@ -14,6 +15,8 @@ const ODF_KEEP = 64 // ≈3 s of 'odf' batches: app.ts drains them each frame, t
 
 export const ctx = new AudioContext({ latencyHint: 'interactive' })
 const hub = ctx.createGain() // the current source connects here
+const analysis = ctx.createGain()
+export const selectAnalysis = analysisInput(hub, analysis)
 export const analyser = new AnalyserNode(ctx, { fftSize: 1024, smoothingTimeConstant: 0 }) // (i) → (a) energy
 const split = ctx.createChannelSplitter(2) // S0.2: always on → the per-channel analysers (waveLR + the ?debug meters)
 export const analyserL = new AnalyserNode(ctx, { fftSize: 1024, smoothingTimeConstant: 0 }) // (i) channel 0
@@ -22,10 +25,10 @@ export const analyser2k = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeCo
 export const analyser4k = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0 }) // (i) the melodic layer's (audio/melody.ts): 11.7 Hz bins
 export const recDest = ctx.createMediaStreamDestination() // (iii) REC audio track, S4.3
 const recDelay = ctx.createDelay() // (iii) a file's REC audio waits like its onsets (T1), set in setSource
-hub.connect(analyser)
-hub.connect(analyser2k)
-hub.connect(analyser4k)
-hub.connect(split)
+analysis.connect(analyser)
+analysis.connect(analyser2k)
+analysis.connect(analyser4k)
+analysis.connect(split)
 split.connect(analyserL, 0)
 split.connect(analyserR, 1)
 hub.connect(recDelay).connect(recDest)
@@ -44,7 +47,7 @@ export function configure(c: WorkletIn) {
   else pendingConfig = c
 }
 
-// (ii) the onset worklet: hub → node, no outputs. addModule works on a suspended context, so it loads at import.
+// (ii) the onset worklet: analysis → node, no outputs. It can arrive during a linked rehearsal.
 ctx.audioWorklet.addModule(onsetWorklet).then(
   () => {
     const worklet = new AudioWorkletNode(ctx, 'onset', { numberOfOutputs: 0 })
@@ -67,7 +70,7 @@ ctx.audioWorklet.addModule(onsetWorklet).then(
       onsetQueue.push(data)
       if (DEBUG) console.info('onset', data.t.toFixed(3), data.strength.toFixed(2))
     }
-    hub.connect(worklet)
+    analysis.connect(worklet)
   },
   (e) => console.error('onset worklet', e),
 )

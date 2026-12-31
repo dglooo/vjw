@@ -46,7 +46,16 @@ function relative() {
   }
 }
 
-export function createFeatures() {
+/** Worklet batches can straddle a change of input. Keep only hops from the new input. */
+export function freshOdf(batch: Extract<WorkletMsg, { kind: 'odf' }>, epoch: number) {
+  let skip = 0
+  while (skip < batch.values.length && batch.t0 + skip * batch.hop <= epoch) skip++
+  if (!skip) return batch
+  if (skip < batch.values.length)
+    return { values: batch.values.subarray(skip), t0: batch.t0 + skip * batch.hop, hop: batch.hop }
+}
+
+export function createFeatures(epoch = -Infinity) {
   // s since each drum's last hit. ponytail: counted in frame dt from the drain, not audioNow − t, so a file's hit reads
   // up to a frame young (bind.ts's onset age is within a frame of it); at()'s clock can supply it if that ever shows.
   const age: Record<Drum, number> = { kick: Infinity, snare: Infinity, hats: Infinity }
@@ -109,6 +118,7 @@ export function createFeatures() {
       for (let m = queue[0]; m; m = queue[0]) {
         for (; hop < FEAT_HOPS; hop++) {
           const th = m.t0 + hop * m.hop
+          if (th <= epoch) continue
           if (th > t) return
           frame(m.values, (hop * m.values.length) / FEAT_HOPS, th, m.hop, quiet)
         }
