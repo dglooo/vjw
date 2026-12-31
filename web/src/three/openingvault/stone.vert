@@ -10,7 +10,7 @@ void main() {
     bool ring = aMark.y > -.5;
     float slide = T.z*(ring ? .8+.08*float(k) : 1.+.7*aMark.w);
     if (ring && k < 6) d = mix(d-aCut.x,(d-aCut.x)*.5,1.-T.w)+aCut.x;
-    if (ring) d += (k < 6 ? mix(uRings[k]+T.x-1.,SHUT+.19*float(k),T.w) : uRings[k]+T.x-1.)/1.41421356;
+    if (ring) d += (k < 6 ? mix(T.x+(uRings[k]-1.)*(1.+2.3*max(T.x-1.,0.)),SHUT+.19*float(k),T.w) : uRings[k]+T.x-1.)/1.41421356;
     vec2 at = mix(aLine.xy+aMitre.xy*d,aLine.zw+aMitre.zw*d,position.z);
     vQ = vec3(at,z)+vec3(hash1(mod(id,64.)),aMark.w,aMark.w*3.7)*9.;
     at += vec2(cos(aMark.z),sin(aMark.z))*(slide+(ring ? 0. : T.x-1.));

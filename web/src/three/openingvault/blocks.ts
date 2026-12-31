@@ -1,7 +1,7 @@
 // СВОД · the masonry. Every stone is one mitred bar between two points of a plan, cut at `d` (across) and `z` (along the axis, + is towards us). Pure numbers, no GL.
 // A star of tip radius 1 is two squares turned by 45°. Moving its outline outwards by d moves the tips by d·√2, so a ring needs no corners of its own.
 export const PITCH = 1.35, TIERS = 16, FULL = 7 // tiers with all their stones; the ones behind them are too small to show any
-export const RINGS = [1, 1.085, 1.11, 1.165, 1.185, 1.23], RIBS = [1.98, 2.62]
+export const RINGS = [1, 1.06, 1.078, 1.096, 1.114, 1.14], RIBS = [2.62]
 const { PI, cos, sin, SQRT2 } = Math, NOTCH = SQRT2 / (cos(PI / 8) + sin(PI / 8))
 const hash = (n: number) => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 
@@ -25,8 +25,8 @@ export function blocks() {
     for (let s = 0; s < 8; s++) {
       const way = s * PI / 4
       for (let k = 0; k < RINGS.length + (near ? RIBS.length : 0); k++) for (const side of [-1, 1]) {
-        const n = way + side * PI / 8, rib = k >= RINGS.length, z = rib ? 0 : k * .05
-        bar([0, 0, 0, 0], [SQRT2 * cos(way), SQRT2 * sin(way), NOTCH * cos(n), NOTCH * sin(n)], rib ? [0, .06, -.1, .16] : [0, .15, z - (k ? .06 : .12), z + .035], tier, k, way)
+        const n = way + side * PI / 8, rib = k >= RINGS.length, z = rib ? 0 : k * .022
+        bar([0, 0, 0, 0], [SQRT2 * cos(way), SQRT2 * sin(way), NOTCH * cos(n), NOTCH * sin(n)], rib ? [0, .06, -.1, .16] : [0, .15, z - (k ? .05 : .11), z + .02], tier, k, way)
       }
       for (const [i, [angle, r, size, tall]] of CELLS.entries()) {
         if (!near && i) break
@@ -41,12 +41,17 @@ export function blocks() {
           }
         }
       }
-      if (near) for (const [i, [angle, r, arm, far]] of ROWS.entries()) {
-        const a = way + angle * PI / 180, count = Math.round(far / .068)
+      const rows: (readonly [number, number, number, number])[] = [...ROWS]
+      for (let i = 0; i < 13; i++) { // splinters that hang close round the star
+        const h = (n: number) => hash(n + 17 * i + 5 * s), angle = 45 * ((i + h(1)) / 13 - .5), fold = Math.abs(angle) * PI / 180
+        rows.push([angle, 1.3 / (cos(fold) + sin(fold)) + .5 * h(2) * h(3), .05 + .06 * h(4), .16 + .3 * h(5)])
+      }
+      if (near) for (const [i, [angle, r, arm, far]] of rows.entries()) {
+        const a = way + angle * PI / 180 + (i < ROWS.length ? 0 : .9 * (hash(i + s) - .5)), at0 = way + angle * PI / 180, count = Math.round(far / .068)
         for (let j = 0; j < count; j++) {
-          const h = (n: number) => hash(n + 13 * j + 101 * i + 7 * s), out = r + .16 * j / count + .03 * (j % 3) + .07 * (h(1) - .5), z = .06 + far * j / count
+          const h = (n: number) => hash(n + 13 * j + 101 * i + 7 * s), out = r + .16 * j / count + .03 * (j % 3) + (i < ROWS.length ? .1 : .05) * (h(1) - .5), z = .06 + far * j / count
           for (const side of [-1, 1]) {
-            const open = (.92 + .16 * (h(2) - .5)) * side, e = a + open, n = e - side * PI / 2, long = arm * (.8 + .5 * h(3 + side)), at = [out * cos(a), out * sin(a)]
+            const open = (.92 + .16 * (h(2) - .5)) * side, e = a + open, n = e - side * PI / 2, long = arm * (.8 + .5 * h(3 + side)), at = [out * cos(at0), out * sin(at0)]
             const m = 1 / sin(Math.abs(open))
             bar([...at, at[0] + long * cos(e), at[1] + long * sin(e)], [m * cos(a), m * sin(a), cos(n), sin(n)], [0, .1 + .07 * h(5), z, z + .05 + .012 * h(6)], tier, -1 - .25 * h(7), a)
           }

@@ -14,6 +14,7 @@ void main() {
     c = mix(c,vec3(l),.72*smoothstep(.9,5.,l));
     c = 1.-exp(-2.3*c);
     c = pow(c,vec3(.74));
+    c = mix(vec3(dot(c,vec3(.3,.5,.2))),c,.8+.2*smoothstep(.1,.6,l)); // the stone itself is nearly grey
     c = mix(c,c*c*(3.-2.*c),.8)*(1.-.3*smoothstep(.45,.95,length(at*vec2(1.05,.95))));
     float n = hash(gl_FragCoord.xy+vec2(hash(vec2(uFrame,3.)),hash(vec2(uFrame,7.)))*917.)-.5;
     c += uGrain*n*(.008+.05*sqrt(l)*(1.-.8*clamp(l,0.,1.)));

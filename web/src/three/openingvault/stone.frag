@@ -23,7 +23,7 @@ void main() {
     // light that has found its way round: broad hard patches that wander over the outer stones
     float turn = atan(vP.y,vP.x)*2.546, patch_ = smoothstep(.5,.56,texture(uNoise,vec3(turn+uRake.x*.8+.02*uTime,(vP.z-uTravel)*1.1+r*.6,3.3+.03*uTime)/32.*2.).r)*smoothstep(.95,1.25,r);
     float grazing = pow(1.-max(dot(N,V),0.),3.);
-    float star = vI.x < 1.5 ? 0. : vI.x < 2.5 ? 1.5 : .32, direct = key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(.62+1.5*bevel+4.4*patch_)/(1.+.26*r*r));
+    float star = vI.x < 1.5 ? 0. : vI.x < 2.5 ? 1.9 : .3, direct = key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(.62+1.5*bevel+4.4*patch_)/(1.+.26*r*r));
     float bounce = (.42*max(N.z,0.)*(.5+.9*mid.b)*(star > 1. ? 1.5 : .62)+.08+.55*bevel)*exp(-.62*max(r-.95,0.))*uLight+.07*uLight*(1.+4.*bevel)*max(dot(N,V),0.);
     float glint = smoothstep(.02,.2,face)*(lit.x+3.*lit.y+(.34+2.2*patch_)*uLight)*(spec*mix(.8,3.4,polish)+.22*grazing*fall);
     vec3 stone = mix(vec3(.62,.86,.76),vec3(.1,.78,.46),polish*.85)*body*(1.-.6*crack);

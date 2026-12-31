@@ -20,7 +20,7 @@ void main() {
         vec2 l = through(p,.03);
         float r2 = dot(p.xy,p.xy), dust = .45+1.1*texture(uNoise,vec3(p.xy*.055,(p.z-uTravel)*.03)+vec3(.013,.007,-.004)*uTime).r;
         float near = smoothstep(.1,.9,t);
-        sum += vec2(l.x*.0026/(.03+r2),l.y*.15*smoothstep(.02,.7,r2)/(.3+r2))*dust*dt*near;
+        sum += vec2(l.x*.0026/(.03+r2),l.y*.23*smoothstep(.06,.95,r2)/(.28+r2*r2))*dust*dt*near;
     }
     float open = 1.;
     if (deep > 0.) for (int i=0; i<10; i++) {
