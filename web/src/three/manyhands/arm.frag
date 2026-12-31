@@ -51,9 +51,9 @@ void main() {
     // Old gestures go to dust, from the fingertips and from the skin inwards.
     float crumbs = texture(uStuff,vHere*1.7+float(vArm)*.21).a*.6+texture(uStuff,vHere*5.1).a*.4, gone = look.z*(.35+.65*smoothstep(.6,-.05,a))+.16*side;
     m *= smoothstep(gone-.05,gone+.1,crumbs+.18*(1.-look.z));
-    float shine = palm*mix(.55,1.25,smoothstep(.3,.75,detail)), solid = look.x*mix(.5,.94,smoothstep(.95,.25,a))*smoothstep(1.25,.7,a);
+    float shine = palm*mix(.5,1.25,smoothstep(.25,.72,detail)), solid = look.x*mix(.5,.94,smoothstep(.95,.25,a))*smoothstep(1.25,.7,a);
     vec3 c = mix(vec3(.13,.006,.004),vec3(.26,.015,.008),1.-abs(n))*(1.+1.4*fold);
-    c = mix(c,vec3(.6,.115,.066)*shine,palm*mix(.8,1.,look.y));
+    c = mix(c,vec3(.74,.165,.1)*shine*shine,palm*mix(.85,1.,look.y));
     c += vec3(1.1,.17,.035)*side*side*mix(.34,1.1,look.y)*(.6+.4*palm)+vec3(1.4,.4,.1)*look.y*side*side*side*.6;
     c = mix(c,vec3(1.2,.24,.05)*pow(side,3.),uDark);
     frag = vec4(c,1.)*clamp(m*solid,0.,1.);

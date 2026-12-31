@@ -22,7 +22,7 @@ import manFrag from './man.frag?raw'
 
 const { exp, floor, max, min } = Math
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 7 }, (_, i) => `unit${i + 1}.TEXTURE_2D`), ...Array.from({ length: 8 }, (_, i) => `unit${i}.TEXTURE_2D_ARRAY`)]
-const ARMS = 2 * PAIRS, LAYERS = 16, MOTES = 5200, GOOD = .3
+const ARMS = 2 * PAIRS, LAYERS = 16, MOTES = 9600, GOOD = .33
 const CROWN = .065, HALF = .15 // where his crown is in the world, half the width of his head there
 export interface Eyes { image: WebGLTexture; mask: WebGLTexture; bits: Bits | null; stats: { area: number; cx: number }; aspect: number; mirror: boolean; cut: number; frame: string }
 interface Gesture { layer: number; head: Head; sides: readonly [Arm | null, Arm | null]; way: number; wide: number; born: number }
@@ -40,7 +40,7 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
   const val = <T>(value: T) => ({ value }), vecs = (n: number) => val(new Float32Array(4 * n))
   const u = {
     uImage: val(image), uMask: val(mask), uHim: val(seen.textures[0]), uWall: val(seen.textures[1]), uFigure: val(figure.texture), uTape: val(tape.texture), uStuff: val(stuff.texture),
-    uRes: val([16, 16] as readonly number[]), uView: val([0, 0, 1, 0]), uFit: val(1), uTime: val(0), uSun: val([0, 0, 1, 0]), uRing: vecs(4), uRose: val([1, 0, 1, 1]), uTight: val(0), uDark: val(0), uWide: val(16 / 9),
+    uRes: val([16, 16] as readonly number[]), uView: val([0, 0, 1, 0]), uFit: val(1), uTime: val(0), uSun: val([0, 0, 1, 0]), uRing: vecs(4), uRose: val([1, 0, 1, 1]), uTight: val(0), uDark: val(0), uFlare: val(0), uWide: val(16 / 9), uBody: val([.9, .1, .1, 0]),
     uBone: vecs(ARMS), uTip: vecs(ARMS), uLook: vecs(ARMS), uFrom: vecs(ARMS), uHead: vecs(ARMS), uThrow: val([9, 0, 9, 0]), uPlace: val([.9, .1, 1, 0]), uStand: val([0, CROWN, 1, 1]),
   }
   const flat = { depthTest: false, depthWrite: false }, over = { transparent: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }, glow = { ...over, blendDst: OneFactor }
@@ -74,12 +74,12 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
     R.render(scene, camera)
   }
   const find = arms(), kept: Gesture[] = [], cast: (Gesture | null)[] = Array(PAIRS).fill(null), ids: number[] = Array(PAIRS).fill(-1)
-  let baked = false, frame = '', cut = NaN, here = 0, met = false, scale = 1.35, body: ReturnType<typeof find> = null, halves = -1, count = 0, turn = 0
+  let baked = false, frame = '', cut = NaN, here = 0, met = false, scale = 1.35, body: ReturnType<typeof find> = null, since = 9, count = 0, turn = 0
 
-  /** Keeps this moment on the tape, in place of the oldest one that is not in the fan. */
+  /** Keeps this moment on the tape, if a hand is up, clear and somewhere new, in place of the oldest one that is not in the fan. */
   function keep(now: NonNullable<typeof body>, way: number, wide: number) {
     const last = kept.at(-1), best = max(now.sides[0]?.good ?? 0, now.sides[1]?.good ?? 0)
-    if (best < GOOD || last && [0, 1].every(i => { const a = now.sides[i], b = last.sides[i]; return !a || a.good < GOOD || !!b && Math.hypot(a.hand[0] - b.hand[0], a.hand[1] - b.hand[1]) < .9 * now.head.half })) return
+    if (best < GOOD || last && [0, 1].every(i => { const a = now.sides[i], b = last.sides[i]; return !a || a.good < GOOD || !!b && Math.hypot(a.hand[0] - b.hand[0], a.hand[1] - b.hand[1]) < (since > 2.5 ? .4 : 1.2) * now.head.half })) return
     let layer = kept.length < LAYERS ? kept.length : -1
     if (layer < 0) {
       const old = kept.findIndex(g => !cast.includes(g))
@@ -87,6 +87,7 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
       layer = kept.splice(old, 1)[0].layer
     }
     go(tape as never, scenes.keep, FIGURE, layer)
+    since = 0
     kept.push({ layer, head: { ...now.head }, sides: now.sides, way, wide, born: count++ })
     const empty = cast.indexOf(null)
     if (empty >= 0) cast[empty] = kept.at(-1)!
@@ -111,6 +112,7 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uRing.value.set(t.rings)
       u.uRose.value = t.rose
       u.uTight.value = t.tight
+      u.uFlare.value = t.flare
       u.uThrow.value = t.throw
       const dark = t.moon * (t.on ? 1 : .55 * t.fold)
       u.uDark.value = dark
@@ -133,18 +135,19 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
           u.uImage.value = image
           u.uMask.value = mask
           u.uWide.value = eyes.aspect
+          body = eyes.bits ? find(eyes.bits, eyes.aspect, eyes.stats.cx, !met) : body
+          if (body) u.uBody.value = [body.head.x, body.head.top, body.head.half, 1]
           go(seen, scenes.see, SEEN)
           go(figure, scenes.matte, FIGURE)
-          body = eyes.bits ? find(eyes.bits, eyes.aspect, eyes.stats.cx, !met) : body
           if (body) {
             // The picture of the camera ends below the frame, never in it.
             const { half, top } = body.head, want = max(HALF / half, (1.12 + CROWN) / max(.2, 1 - top))
             scale = met ? scale + (want - scale) * .06 : want
             met = true
+            if (since > .3 && !tile) keep(body, way, eyes.aspect)
           }
         }
-        if (there && body && t.halves !== halves && !tile) keep(body, way, eyes.aspect)
-        halves = t.halves
+        since += dt
         if (!there && here < .01) met = false
         here = t.reset ? +(there && !!body) : here + (+(there && !!body) - here) * (1 - exp(-dt / .22))
 

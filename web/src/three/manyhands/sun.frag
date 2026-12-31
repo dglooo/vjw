@@ -1,5 +1,6 @@
 // МНОГОРУКОСТЬ · the sun: a surface of threads and granules that boils slowly, its limb, its red air. The moon of the build comes in front of it.
 precision highp float;
+uniform float uFlare;
 layout(location=0) out vec4 frag;
 void main() {
     vec2 p = plane(gl_FragCoord.xy,.55)-uSun.xy;
@@ -33,6 +34,8 @@ void main() {
     float rays = pow(texture(uStuff,way*.42+vec2(.004*t,0.)).r,2.)+.5*texture(uStuff,way*1.3-vec2(0.,.003*t)).g;
     c = mix(c,c*.55,e*disc)*(1.-moon);
     c += e*(fire(1.25)*ring*(.75+.6*thread)+fire(.9*rays*exp(-out_/(.2*R+.05))+.25*exp(-out_*3.))*(1.-smoothstep(1.,.95,r)));
+    // The drop: fire stands up all round the limb.
+    c += uFlare*(1.-disc)*fire(1.5*rays*exp(-out_/(.12+.5*uFlare))+.3*exp(-out_*4.));
     c += moon*vec3(.012,.0008,.0004)*(1.+4.*fine*thread);
     // Black at the edges of the frame.
     vec2 f = (gl_FragCoord.xy/uRes-.5)*2.;

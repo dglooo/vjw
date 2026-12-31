@@ -3,6 +3,8 @@
 precision highp float;
 uniform sampler2D uImage, uMask, uHim, uWall;
 uniform vec2 uRes;
+uniform vec4 uBody; // head x, crown, half its width, known
+uniform float uWide;
 layout(location=0) out vec4 frag;
 const vec3 L = vec3(.3,.55,.15);
 void main() {
@@ -20,7 +22,12 @@ void main() {
     float far = dot(d,d), like = clamp(dot(c-B,d)/max(far,1e-3),0.,1.);
     // A crisp edge is only a pixel or two of doubt and stays as it is; a cloud is doubt all around.
     float doubt = 1.-textureLod(uHim,uv,2.6).a-textureLod(uWall,uv,2.6).a, cloud = smoothstep(.3,.62,doubt)*smoothstep(.93,.8,m)*smoothstep(.02,.1,max(m,textureLod(uHim,uv,2.).a));
-    float sure = cloud*smoothstep(.015,.07,far)*smoothstep(.02,.1,f.a)*smoothstep(.02,.1,b.a);
+    // Beside his trunk and his head there are only arms: there the colour may also cut into a mask that is sure of itself and wrong.
+    vec2 z = vec2(abs(uv.x*uWide-uBody.x),uv.y-uBody.y)/uBody.z;
+    float limb = uBody.w*max(smoothstep(3.3,3.8,z.x),smoothstep(3.2,2.8,z.y)*smoothstep(1.3,1.6,z.x));
+    float over = limb*smoothstep(.3,.75,far)*smoothstep(.03,.12,max(m,textureLod(uHim,uv,3.).a));
+    cloud *= smoothstep(.015,.07,far)*mix(1.,step(1.,z.y)*smoothstep(2.4,3.4,z.x),uBody.w);
+    float sure = max(cloud,over)*smoothstep(.02,.1,f.a)*smoothstep(.02,.1,b.a);
     float s = mix(smoothstep(.36,.64,m),smoothstep(.34,.66,like),sure);
     float y = dot(c,L), at = dot(F,L);
     float deep = .5*textureLod(uHim,uv,2.6).a+.5*textureLod(uHim,uv,3.8).a;

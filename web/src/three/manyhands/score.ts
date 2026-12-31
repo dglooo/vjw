@@ -39,6 +39,12 @@ export function score() {
   const broken = clock(), rings = new Float32Array(16).fill(9)
   let last = NaN, weight = NaN, setup: Setup = 'hero', shot = 0, takes = 0, on = false, near = false, wait = 0, lull = 0, gone = 99
   let kicked = 9, slot = 0, hat = 0, threw = 9, thrown = 0, burst = 99, snare = 0, frozen = 9, sharp = 0, low = 0, usual = 0
+  // The fan has weight: thrown open it swings past its place and comes back.
+  const swing = [.2, .25], speed = [0, 0]
+  const spring = (i: number, to: number, dt: number, stiff: number, loose: number) => {
+    for (let k = 0; k < 4; k++) { const d = dt / 4; speed[i] += d * (stiff * stiff * (to - swing[i]) - 2 * loose * stiff * speed[i]); swing[i] += d * speed[i] }
+    return swing[i]
+  }
   let first = .2, step_ = .25, walk = 20, steps = 80, reach = 1, sun = 1.02, moon = 0, rose = 1.15, open = 1, turn = 0, spin = 0, man = 1, hub = 0, tight = 0, sim = 0, count = 0
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, spb = 60 / clamp(sync.bpm || 174, 60, 240), step = dt / spb
@@ -68,10 +74,12 @@ export function score() {
     low += (v.bass - low) * (1 - exp(-dt * 5))
     usual += (v.bass - usual) * (1 - exp(-dt / 5))
     tight = ease(tight, tense ? 1 : 0, on ? 30 : 1.6)
-    const fold = smooth(max(tight, clamp(1.15 * v.build, 0, 1) * +tense)), bass = clamp(1.5 * (low - usual), -.16, .22), quick = on ? t.birth < .5 ? 11 : 13 : 3.2
+    const fold = smooth(max(tight, clamp(1.15 * v.build, 0, 1) * +tense)), bass = clamp(1.5 * (low - usual), -.16, .22), quick = on ? 13 : 3.2
     const form = on ? FORMS[(setup === 'wheel' ? n % 2 * 3 : n) % FORMS.length] : [.2, .252 * (1 + bass)]
-    first = ease(first, form[0] * (1 - .75 * fold), quick)
-    step_ = ease(step_, form[1] * (1 - .8 * fold) * (on ? 1 + .5 * bass : 1), quick)
+    const goal = [form[0] * (1 - .75 * fold), form[1] * (1 - .8 * fold) * (on ? 1 + .5 * bass : 1)]
+    if (hard) { swing[0] = goal[0]; swing[1] = goal[1] * .72; speed.fill(0) }
+    first = spring(0, goal[0], dt, on ? 19 : quick, on ? .62 : 1)
+    step_ = spring(1, goal[1], dt, on ? 19 : quick, on ? .5 : 1)
     reach = ease(reach, on ? 1.12 : 1 - .2 * fold, quick)
     sun = ease(sun, s.sun * (tense ? 1 - .18 * fold : 1), t.birth < .6 ? 9 : 2.2)
     moon = ease(moon, s.moon * (tense ? fold : 1), on ? 14 : 3)
@@ -100,14 +108,14 @@ export function score() {
     snare = v.snare
     if (t.tick !== hat && !t.reset) { threw = 0; thrown = .5 + .5 * v.hats }
     hat = t.tick
-    const u = min(1, shot / 8), arrive = on && t.birth < 1 ? .16 * exp(-t.birth * 7) : 0
+    const u = min(1, shot / 8), arrive = on && t.birth < 1 ? .55 * exp(-t.birth * 8.5) : 0, jolt = on ? .05 * exp(-t.birth * 5) * sin(t.birth * 34) : 0
     return {
       ...t, tense, back, cut, setup, count: n, shot, fold, first, step: step_, reach, walk, hub, man, moon, burst, tight, sim, frozen, sharp, kicked, on,
-      view: [s.view[0] + s.drift[0] * u, s.view[1] + s.drift[1] * u, s.view[2] * (1 + s.drift[2] * u) * (1 + arrive) + .012 * exp(-kicked * 9), s.view[3]] as [number, number, number, number],
+      view: [s.view[0] + s.drift[0] * u, s.view[1] + s.drift[1] * u, s.view[2] * (1 + s.drift[2] * u) * (1 + arrive) + .012 * exp(-kicked * 9), s.view[3] + jolt] as [number, number, number, number],
       sun: [0, -.15, sun, moon] as [number, number, number, number], rings,
       rose: [rose, turn, open, tense ? 1.25 : 1] as [number, number, number, number],
       throw: [threw, thrown * v.force * (on ? 1.2 : .9), burst, .55] as [number, number, number, number],
-      halves: floor(t.beat * 2 + 1e-6),
+      flare: on ? exp(-t.birth * 2.4) : 0,
     }
   }
 }

@@ -11,6 +11,7 @@ export const REACH = 5.6 // heads (half its width) from the elbow to the fingert
 export function arms() {
   const on = new Uint8Array(W * H), far = new Float32Array(W * H), from = new Int16Array(W * H), queue = new Int16Array(W * H)
   let head: Head = { x: .89, top: .12, half: .11 }, sure = 0
+  const was: [number, number][] = [[0, 0], [0, 0]], rush = [9, 9] // where each hand was, how it hurries
   /** `aspect` of the picture; `cx` the middle of the outline 0..1. Null: nobody can be measured in this picture. */
   return (bits: Bits, aspect: number, cx: number, fresh: boolean): { head: Head; sides: [Arm | null, Arm | null] } | null => {
     const cw = aspect / W, ch = 1 / H
@@ -86,8 +87,10 @@ export function arms() {
         clear += abs(bits.data[y * bits.w + x] / 127.5 - 1)
         m++
       }
-      const lift = (sy - hand[1]) / h
-      return { hand, elbow, dir: [dx / d, dy / d], lift, good: ramp(3.4, 6, length / h) * ramp(2, 4.2, d / h) * ramp(-3, 2.5, lift) * ramp(.05, .6, edge) * ramp(.35, .75, m ? clear / m : 0) }
+      const lift = (sy - hand[1]) / h, i = s > 0 ? 1 : 0
+      rush[i] = max(hypot(hand[0] - was[i][0], hand[1] - was[i][1]) / h, .6 * rush[i])
+      was[i] = [hand[0], hand[1]]
+      return { hand, elbow, dir: [dx / d, dy / d], lift, good: ramp(3.4, 6, length / h) * ramp(2, 4.2, d / h) * ramp(-3, 2.5, lift) * ramp(.05, .6, edge) * ramp(.35, .75, m ? clear / m : 0) * ramp(1.1, .45, rush[i]) }
     }
     return { head, sides: [side(-1), side(1)] }
   }
