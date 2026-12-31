@@ -4,7 +4,9 @@ import { clips } from '../clips'
 import type { SceneDoc } from '../doc'
 import { Still } from '../editor/Library'
 import { hasMilk, tiles, visible } from '../editor/tiles'
+import { catalog as effects } from '../fx/catalog'
 import { fitStage } from '../gl/engine'
+import { finish } from '../gl/finish'
 import { byName, GROUPS, library } from '../library'
 import { insertIndex } from '../editor/dnd'
 import { cuePresetGuard, docs, panel } from '../gl/live'
@@ -17,6 +19,7 @@ import { appendScene, applySelectedBars, canApplyBars, carryBars, deleteCue, liv
 import { clock, store } from '../store'
 import { Icon } from './Pop'
 import { REASONS } from './bar'
+import { studioDrop } from './studioDrop'
 import './studio.css'
 
 const tablet = matchMedia('(850px <= width < 1200px)')
@@ -28,7 +31,9 @@ const onTabletChange = (notify: () => void) => {
 function readCatalog() {
   const publicScenes = library.publicListed('all', 'all')
   const byId = new Map([...publicScenes, ...library.privateScenes()].map(d => [d.id, d]))
-  return { publicScenes, byId, scenes: [...byId.values()].sort(byName) }
+  const scenes = [...byId.values()].sort(byName)
+  const drops = new Set(scenes.filter(d => studioDrop(d, effects, finish)).map(d => d.id))
+  return { publicScenes, byId, scenes, drops }
 }
 let catalog: ReturnType<typeof readCatalog> | undefined
 library.onChange(() => { catalog = undefined })
@@ -63,6 +68,7 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
   const [rating, filterRating] = useState('all')
   const [group, filterGroup] = useState<'all' | 'vs2' | 'vs3'>('all')
   const { privateIds } = library.rotation()
+  const { drops } = catalogSnapshot()
   const [shown, show] = useState(new Set<string>())
   const list = useRef<HTMLDivElement>(null)
   const matches = useMemo(() => {
@@ -117,16 +123,23 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
       </select>
     </div>}
     <div ref={list} className="st-grid">
-      {matches.map(d => <div key={d.id}>
-        <button data-scene={d.id} aria-label={d.name} title={d.name}
-          aria-description={privateIds.includes(d.id) ? 'Только для сетов' : undefined}
-          disabled={locked} aria-pressed={selected === d.id} onClick={() => select(d.id)}>
-          <span className="st-still">{shown.has(d.id) && <Snapshot doc={d} />}</span>
-          <span className="st-clip">{privateIds.includes(d.id) && <span title="Только для сетов"><Icon name="lock" /></span>}{d.name}</span>
-        </button>
-        {add && <button disabled={locked} className="st-add" title={'Добавить ' + d.name + ' в сет'}
-          aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id)}>+</button>}
-      </div>)}
+      {matches.map(d => {
+        const isPrivate = privateIds.includes(d.id), drop = drops.has(d.id)
+        const hint = [isPrivate && 'Только для сетов', drop && 'D — дроп в эфире'].filter(Boolean).join(' · ')
+        return <div key={d.id}>
+          <button data-scene={d.id} aria-label={d.name} title={hint ? d.name + ' · ' + hint : d.name}
+            aria-description={hint || undefined}
+            disabled={locked} aria-pressed={selected === d.id} onClick={() => select(d.id)}>
+            <span className="st-still">
+              {shown.has(d.id) && <Snapshot doc={d} />}
+              {drop && <kbd className="st-drop-key" aria-hidden="true">D</kbd>}
+            </span>
+            <span className="st-clip">{isPrivate && <span title="Только для сетов"><Icon name="lock" /></span>}{d.name}</span>
+          </button>
+          {add && <button disabled={locked} className="st-add" title={'Добавить ' + d.name + ' в сет'}
+            aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id)}>+</button>}
+        </div>
+      })}
       {!matches.length && <p>Нет подходящих сцен</p>}
     </div>
   </aside>

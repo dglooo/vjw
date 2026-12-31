@@ -64,7 +64,15 @@
 .st-grid > div { position: relative }
 .st-grid .ico-lock { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; color: var(--accent) }
 .st-grid [data-scene] { width: 100% }
+.st-grid .st-still { position: relative }
 .st-grid .st-still:not(:has(canvas)) { padding: 3px 30px 3px 3px; line-height: 1.2; overflow-wrap: anywhere }
+.st-grid .st-still:has(.st-drop-key):not(:has(canvas)) { padding-left: 23px }
+.st-drop-key {
+  position: absolute; bottom: 4px; left: 4px; pointer-events: none;
+  display: grid; place-items: center; width: 17px; height: 17px;
+  color: var(--mint); background: #101416f5; font: 700 12px/1 monospace;
+  border: 1px solid #9aebceba; border-bottom-width: 2px; border-radius: 4px;
+}
 .st-grid .st-clip { padding: 6px 2px }
 .studio .st-grid .st-add {
   position: absolute; right: 3px; top: 3px;
