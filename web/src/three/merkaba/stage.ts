@@ -8,7 +8,7 @@ import { noiseBytes } from '../../scenes/echo'
 import { MODEL_SPIKE } from '../../scenes/model'
 import { fit, RENDER_LIST, three } from '../host'
 import quadVert from '../rustle/quad.vert?raw'
-import { FACES, frame, shard, WALLS } from './frame'
+import { FACES, frame, REACH, shard, WALLS } from './frame'
 import { tall } from './shots'
 import star from './star.glsl?raw'
 import skyGlsl from './sky.glsl?raw'
@@ -99,7 +99,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
     R.setRenderTarget(to)
     R.render(scene, none)
   }
-  const flipped = new Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * WATER, 0, 0, 1, 0, 0, 0, 0, 1), eye = new Vector3(), tip = new Vector3(), view = new Matrix4(), squeeze = new Matrix4()
+  const flipped = new Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * WATER, 0, 0, 1, 0, 0, 0, 0, 1), eye = new Vector3(), tip = new Vector3(), top = new Vector3(), view = new Matrix4(), squeeze = new Matrix4()
   function draw(w: number, h: number) {
     gl.bindVertexArray(null)
     if (!ready) {
@@ -115,7 +115,8 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
     eye.copy(u.uEye.value)
     // A low lens sees only the tip mirrored: swell stretches the image towards it, so more of the star is drawn into the strip of water.
     tip.set(0, WATER, 0).applyMatrix4(view)
-    const k = .2 + .8 * Math.min(1, Math.max(0, Math.abs(u.uLook.value.elements[7]) * 2.6 - .6))
+    const tall = top.set(0, REACH, 0).applyMatrix4(view).y - tip.y, seen = Math.min(1, Math.max(.2, (tip.y + 1) / Math.max(.1, .62 * tall)))
+    const k = seen + (1 - seen) * Math.min(1, Math.max(0, Math.abs(u.uLook.value.elements[7]) * 2.6 - .6))
     u.uView.value.multiply(flipped).premultiply(squeeze.set(1, 0, 0, 0, 0, k, 0, tip.y * (1 - k), 0, 0, 1, 0, 0, 0, 0, 1))
     u.uEye.value.y = 2 * WATER - eye.y
     u.uSide.value = -1

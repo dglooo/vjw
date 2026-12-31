@@ -9,7 +9,7 @@ void main() {
     vec3 r = refract(-V,N,.7), h = normalize(uKey+V), e = fwidth(vBary)*1.1+.012, q = smoothstep(vec3(0.),e,vBary);
     float line = 1.-min(q.x,min(q.y,q.z)), small = smoothstep(.05,.012,vSize);
     float w = texture(uVein,vWorld.xy*1.7+r.xy*.4).x;
-    vec3 c = studio(reflect(-V,N))*(f+.1)+studio(r.yxz*vec3(1.,-1.,1.))*.16+COBALT*(.1+.45*w)+ICE*.16*w*w;
+    vec3 c = studio(reflect(-V,N))*(f+.05)+studio(r.yxz*vec3(1.,-1.,1.))*.16+COBALT*(.1+.45*w)+ICE*.16*w*w;
     c += ICE*pow(max(dot(N,h),0.),40.)*2.4;
     // Solid glass: every facet has its own weight of light, the edges only finish it.
     float lit = max(dot(N,uKey),0.), rim = max(dot(N,normalize(vec3(.8,.3,-.6))),0.);

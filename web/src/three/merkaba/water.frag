@@ -15,7 +15,7 @@ void main() {
     for (int i=0; i<3; i++) {
         vec2 q = p-uRing[i].xy;
         float l = length(q), x = l-uRing[i].z*5.4-.2, w = uRing[i].w*exp(-x*x*3.4)/(1.+.2*l);
-        g += q/(l+.05)*cos(x*7.)*w*.36;
+        g += q/(l+.05)*cos(x*7.)*w*.29;
         rings += w*smoothstep(.0,1.,cos(x*7.+1.2))*calm;
     }
     vec3 N = normalize(vec3(-g.x*calm,1.,-g.y*calm)), d = way/far, R = reflect(d,N);
