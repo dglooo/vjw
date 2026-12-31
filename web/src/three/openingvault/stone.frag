@@ -37,14 +37,14 @@ void main() {
     N = normalize(N+(.5*(chip.xyz-.5)+.4*(tiny.xyz-.5))*fine*mix(1.,.6,bevel));
     float polish = smoothstep(.56,.72,broad.r*.5+mid.g*.5+.12*bevel), body = (1.-.85*carved)*(.035+.62*broad.g*mid.r*tiny.g+.2*chip.w*chip.w*mid.b)*(.55+.9*dust.r)+.1*smoothstep(.73,.8,dust.g*.6+tiny.b*.4);
     float lip = vI.x > 1.5 && vI.x < 2.5 ? smoothstep(.35,.8,dot(N,vec3(-vP.xy/max(r,.01),0.))) : 0.; // the inside of a star: polished by the light
-    body = mix(body,.17+.1*mid.g+.05*tiny.r,.72*lip);
+    body = mix(body,.12+.16*mid.g+.05*tiny.r,.7*lip);
     vec3 L = normalize(vec3(-vP.xy,-.62*DEEP)), H = normalize(L+V);
     vec2 lit = through(vP+flat_*.02,.012);
     float fall = 1.7/(.55+r*r), key = max(dot(N,L),0.)*fall, spec = pow(max(dot(N,H),0.),mix(14.,60.,polish))*fall;
     // light that has found its way round: broad hard patches that wander over the outer stones
     float turn = atan(vP.y,vP.x)*2.546, patch_ = smoothstep(.5,.56,texture(uNoise,vec3(turn+uRake.x*.8+.02*uTime,(vP.z-uTravel)*1.1+r*.6,3.3+.03*uTime)/32.*2.).r)*smoothstep(.95,1.25,r);
     float grazing = pow(1.-max(dot(N,V),0.),3.);
-    float star = vI.x < 1.5 ? 0. : vI.x < 2.5 ? 1.9 : .3, off = abs(uEyeAt.z-vP.z)/PITCH, wave = off-uPulse.x, lamp = 1.+uPulse.y*exp(-1.6*wave*wave)*smoothstep(.9,2.2,off)*(star > 1. ? 1.6 : .8), direct = lamp*key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(1.5+2.8*bevel+8.*patch_)/(1.+.26*r*r)*(star > 0. ? .4 : 1.));
+    float star = vI.x < 1.5 ? 0. : vI.x < 2.5 ? 1.7 : .3, off = abs(uEyeAt.z-vP.z)/PITCH, wave = off-uPulse.x, lamp = 1.+uPulse.y*exp(-1.6*wave*wave)*smoothstep(.9,2.2,off)*(star > 1. ? 1.6 : .8), direct = lamp*key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(1.5+2.8*bevel+8.*patch_)/(1.+.26*r*r)*(star > 0. ? .4 : 1.));
     float bounce = (.42*max(N.z,0.)*(.5+.9*mid.b)*(star > 1. ? 1.5 : .62)+.08+.55*bevel)*exp(-.62*max(r-.95,0.))*uLight+.07*uLight*(1.+4.*bevel)*max(dot(N,V),0.)+(.3+uRake.z)*lit.y*max(flat_.z,0.);
     float glint = smoothstep(.02,.2,face)*(lit.x+3.*lit.y+(.34+2.2*patch_)*uLight)*(spec*mix(.8,3.4,polish)+.22*grazing*fall);
     vec3 stone = mix(vec3(.62,.86,.76),vec3(.1,.78,.46),polish*.85)*body*(1.-.6*crack);

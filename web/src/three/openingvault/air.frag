@@ -10,7 +10,8 @@ out vec4 frag;
 void main() {
     vec2 uv = gl_FragCoord.xy/uRes;
     vec3 d = normalize(uLook*vec3((uv*2.-1.)*uTan,1.));
-    float deep = textureLod(uWorld,uv,0.).w, end = min(deep <= 0. ? 30. : deep,16.);
+    float deep = textureLod(uWorld,uv,0.).w, side = max(dot(d.xy,d.xy),1e-5), in_ = dot(uEyeAt.xy,d.xy);
+    float end = min(min(deep <= 0. ? 30. : deep,16.),(sqrt(max(in_*in_-side*(dot(uEyeAt.xy,uEyeAt.xy)-11.6),0.))-in_)/side); // beyond the stones there is nothing to light
     float jig = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy)+5.588238*mod(uFrame,8.),vec2(.06711056,.00583715))));
     vec2 sum = vec2(0.);
     float last = 0.;
