@@ -32,6 +32,10 @@ void main() {
         at += B*(c.x+crack*cos(k*2.4))+F*(c.y+crack*sin(k*2.4));
         own = mix(half_*vec2(1./12.,.5),vec2(.047+.03*fract(k*.43)),smoothstep(0.,.5,uOpen));
     }
+    if (split > .5) { // the strands part round the lens, none goes through it
+        vec3 off = at-uEyeAt;
+        at = uEyeAt+off*sqrt(1.+1.1*uOpen/max(dot(off,off),1e-4));
+    }
     at += B*q.x*own.x+F*q.y*own.y;
     vec2 n = sign(q)*pow(abs(q),vec2(1.7))/own;
     vN = B*n.x+F*n.y;
