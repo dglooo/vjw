@@ -91,7 +91,7 @@ function stamp(time: number, precise = true) {
 function detail(s: Span) {
   const bars = s.bars === 'hold' ? 'Удержание' : s.bars + ' такт.'
   const mark = s.mark === null ? '' : 'Метка файла в эфире ' + stamp(s.mark)
-  const length = s.start !== null && s.end !== null ? stamp((s.gapStart ?? s.end) - s.start) : ''
+  const length = s.start !== null && s.end !== null ? stamp(s.end - s.start) : ''
   return [bars, length, mark, s.reason, s.drop].filter(Boolean).join(' · ')
 }
 
@@ -173,18 +173,14 @@ function band(s: Span, view: View) {
 const Strip = memo(function Strip({ spans, selected, start, end }: View & { spans: Span[]; selected: number | null }) {
   const view = { start, end }
   return <>{spans.map(s => {
-    const style = s.start === null ? null : band(s.gapStart === undefined ? s : { ...s, end: s.gapStart }, view)
-    const gap = s.gapStart === undefined ? null : band({ ...s, start: s.gapStart }, view)
+    const style = s.start === null ? null : band(s, view)
     const pin = s.mark !== null && s.mark >= start && s.mark < end
-    if (!style && !gap && !pin) return null
+    if (!style && !pin) return null
     const title = '№' + (s.row + 1) + ' ' + s.name + ' · ' + detail(s)
     return <div key={s.key} title={title}>
       {style && <div className="st-segment" style={style} data-selected={selected === s.key}
         data-uncertain={s.conditional || s.end === null} data-open={s.end === null}>
         <span className="st-clip">{s.row + 1}<span> · {s.name} · {detail(s)}</span></span>
-      </div>}
-      {gap && <div className="st-segment st-empty" style={gap} title="Пусто · сохраняется предыдущая сцена">
-        <span className="st-clip">Пусто</span>
       </div>}
       {pin && <i style={{ left: pct(s.mark!, view) }} className="st-pin">◆</i>}
     </div>

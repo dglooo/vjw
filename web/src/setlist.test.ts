@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { legacyEyes } from './legacyEyes.fixture'
-import { appendComposition, applySelectedBars, BARS, editFields, fillGap, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type Draft, type SetList } from './setlist'
+import { appendComposition, applySelectedBars, BARS, replaceScene, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type Draft, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -177,56 +177,46 @@ function changeBars(draft: Draft, bars: Cue['bars']) {
   const row = draft.keys.indexOf(draft.selected!)
   const cues = draft.value.cues
   const edit = cues.with(row, { ...cues[row], bars })
-  const next = editFields(draft, edit, cue => cue.scene !== 'missing')
-  if (typeof next === 'string') throw Error(next)
-  return next
+  return reviseRow(draft, draft.selected!, edit)
 }
 
-test('Studio keeps downstream marks with draft-only gaps until each is filled or restored', () => {
-  const base: SetList = { name: 'Set', cues: ['a', 'b', 'c', 'd', 'e'].map(scene => ({ scene, bars: 32 })) }
-  base.cues = targetDrop(base.cues, 2, 3)
-  base.cues[3].preset = 'Original'
-  const draft = openDraft([base], base, 2)
-  const before = structuredClone(draft)
-  const next = changeBars(draft, 16)
-  const lengths = (d: typeof draft) => d.value.cues.map(c => c.bars)
-  expect(lengths(next)).toEqual([32, 32, 16, 32, 32])
-  const [, , key, other] = draft.keys
+test('Studio replaces the selected scene in place, preserving routes, timing and row settings', () => {
+  const old: Cue = { scene: 'b', bars: 58, time: 12, preset: 'Original', transition: 'own/crossfade',
+    id: 'target', onDrop: { cueId: 'exit' }, analysis: false, text: true, stageFx: 'vignette' }
+  const base: SetList = { name: 'Set', cues: [
+    { scene: 'a', bars: 4, onDrop: { cueId: 'target' } }, old, { scene: 'c', bars: 32, id: 'exit' },
+  ] }
+  const draft = openDraft([base], base, 1)
+  const next = replaceScene(draft, 'x')
   expect(next.keys).toBe(draft.keys)
-  expect(next.selected).toBe(key)
-  expect(next.gaps).toEqual({ [key]: 16 })
-  for (const i of [0, 1, 3, 4]) expect(next.value.cues[i]).toBe(draft.value.cues[i])
-  const smaller = changeBars(next, 8)
-  expect(smaller.gaps).toEqual({ [key]: 24 })
-  const bigger = changeBars(smaller, 17)
-  expect(bigger.gaps).toEqual({ [key]: 15 })
-  const undo = changeBars(bigger, 32)
-  expect(undo.gaps).toEqual({})
-  expect(undo.value).toEqual(base)
-  expect(() => changeBars(next, 33)).toThrow(/32/)
-  expect(() => changeBars(next, 'hold')).toThrow(/пустые/)
-  expect(changeBars(draft, 48).value.cues[2].bars).toBe(48)
-  expect(applySelectedBars(next)).toBe(next)
-  expect(reviseRow(next, key, 'delete')).toBe(next)
-  expect(reviseRow(next, key, 'copy').gaps).toEqual(next.gaps)
-  expect(reviseRow(next, key, 0).gaps).toEqual(next.gaps)
-  const two = changeBars({ ...next, selected: other }, 8)
-  expect(two.gaps).toEqual({ [key]: 16, [other]: 24 })
-  const one = fillGap(two, other, 'y')
-  expect(one.gaps).toEqual({ [key]: 16 })
-  expect(prepareDraft(one, [base], null)).toMatch(/пустые/)
-  expect(prepareDraft(one, [base], null, 'Copy')).toMatch(/пустые/)
-  const full = fillGap(one, key, 'x')
-  expect(full.gaps).toEqual({})
-  expect(full.selected).toBe(full.keys[3])
-  expect(full.keys.filter(k => draft.keys.includes(k))).toEqual(draft.keys)
-  expect(draft).toEqual(before)
-  const saved = prepareDraft(full, [base], null)
+  expect(next.selected).toBe(draft.keys[1])
+  expect(next.dirty).toBe(true)
+  expect(next.value.cues).toEqual([base.cues[0], { ...old, scene: 'x', preset: undefined }, base.cues[2]])
+  expect(next.value.cues[1]).not.toHaveProperty('preset')
+  expect(draft.value.cues[1]).toMatchObject({ scene: 'b', preset: 'Original' })
+  expect(replaceScene(draft, 'b')).toBe(draft)
+  const score = openDraft([], { name: 'Score', cues: [compositionCue(legacyEyes())] })
+  expect(replaceScene(score, 'x')).toBe(score)
+  const empty = openDraft([], null)
+  expect(replaceScene(empty, 'x')).toBe(empty)
+})
+
+test('Studio shortening 58 to 16 bars saves immediately and keeps the next rows unchanged', () => {
+  const base: SetList = { name: 'Set', cues: [
+    { scene: 'a', bars: 58 }, { scene: 'b', bars: 32 }, { scene: 'c', bars: 32 },
+  ] }
+  const original = structuredClone(base)
+  const draft = openDraft([base], base)
+  const next = changeBars(draft, 16)
+  expect(next.value.cues.map(c => c.bars)).toEqual([16, 32, 32])
+  expect(next.keys).toBe(draft.keys)
+  expect(next.selected).toBe(draft.selected)
+  for (const i of [1, 2]) expect(next.value.cues[i]).toBe(draft.value.cues[i])
+  expect(changeBars(next, 58).value).toEqual(original)
+  expect(base).toEqual(original)
+  const saved = prepareDraft(next, [base], null)
   if (typeof saved === 'string') throw Error(saved)
-  const [a, b, c, d, e] = base.cues
-  expect(importSets([], setFile(saved.next)).sets).toEqual([{ ...base, cues: [
-    a, b, { ...c, bars: 16 }, { scene: 'x', bars: 16 }, { ...d, bars: 8 }, { scene: 'y', bars: 24 }, e,
-  ] }])
+  expect(importSets([], setFile(saved.next)).sets).toEqual([next.value])
 })
 
 test('Studio duration changes leave neighbours intact across holds, pins, scores and missing scenes', () => {
@@ -247,9 +237,6 @@ test('Studio duration changes leave neighbours intact across holds, pins, scores
   const waiting = openDraft([], { name: 'Set', cues: [pin, a, b] }, 1)
   expect(changeBars(waiting, 16).value.cues[2]).toBe(waiting.value.cues[2])
   const draft = openDraft([], { name: 'Set', cues: [a, b] })
-  const drop = targetDrop(draft.value.cues, 0, 1)
-  expect(editFields(draft, drop, () => true)).toMatchObject({ gaps: {}, value: { cues: drop } })
-  expect(changeBars(openDraft([], { name: 'Set', cues: [missing, b] }), 16).gaps).toEqual({})
   expect(changeBars(draft, 'hold').value.cues).toEqual([{ ...a, bars: 'hold' }, b])
 })
 

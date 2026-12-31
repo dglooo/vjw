@@ -13,7 +13,7 @@ const pin = (time: number) => cue(1, { time })
 const draft = (...cues: Cue[]) => openDraft([], { name: 'S', cues })
 function project(d: Draft, g = grid) {
   return projectTrack(d.value.cues.map((c, row) =>
-    ({ key: d.keys[row], gap: d.gaps[d.keys[row]], cue: c, name: c.scene, playable: c.scene !== 'missing' })), g, 300)
+    ({ key: d.keys[row], cue: c, name: c.scene, playable: c.scene !== 'missing' })), g, 300)
 }
 
 test('ST31-01 · cumulative bars, half-open boundaries, named variants and stable draft keys', () => {
@@ -30,14 +30,12 @@ test('ST31-01 · cumulative bars, half-open boundaries, named variants and stabl
   expect(edited.spans[2].start).toBe(130)
 })
 
-test('Studio holds a shortened row through its gap without moving later entries', () => {
-  const d = draft(cue(32), cue(32), cue(16), cue(32), cue(32))
-  d.gaps[d.keys[2]] = 16
-  const p = project(d, { bpm: 120, downbeatSec: 0 })
-  expect(p.spans.map(s => s.start)).toEqual([0, 64, 128, 192, 256])
-  expect(p.spans[2]).toMatchObject({ bars: 16, gapStart: 160, end: 192 })
-  expect(p.at(160)?.key).toBe(d.keys[2])
-  expect(p.at(192)?.key).toBe(d.keys[3])
+test('Studio shortening 58 to 16 bars shifts every automatic start until the next pin', () => {
+  const d = draft(cue(58), cue(32), cue(32), pin(268))
+  const starts = (next: Draft) => project(next, { bpm: 120, downbeatSec: 0 }).spans.map(s => s.start)
+  expect(starts(d)).toEqual([0, 116, 180, 268])
+  const next = reviseRow(d, d.keys[0], d.value.cues.with(0, cue(16)))
+  expect(starts(next)).toEqual([0, 32, 96, 268])
 })
 
 test('STSYNC-07 · a fractional cue starts on the first media microsecond, including a delayed Hold', () => {

@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
 import { director, mirrorStage, program, settings } from '../app'
 import { clips } from '../clips'
 import type { SceneDoc } from '../doc'
@@ -15,7 +15,7 @@ import { CompositionStatus, SceneBuilder } from './SceneBuilder'
 import { StudioTrack, type TrackSession } from './StudioTrack'
 import { Pads } from './Midi'
 import { CueFields } from './SetList'
-import { appendScene, applySelectedBars, canApplyBars, deleteCue, editFields, fillGap, gapWarning, hasGaps, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
+import { appendScene, applySelectedBars, canApplyBars, deleteCue, liveConflict, openDraft, prepareDraft, replaceScene, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
 import { clock, store } from '../store'
 import { Icon } from './Pop'
 import { REASONS } from './bar'
@@ -63,7 +63,7 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
   scenes: SceneDoc[]; set?: SetList; selected?: string; select(id: string): void; add?(id: string): void; locked: boolean; children?: ReactNode
 }) {
   const [text, search] = useState('')
-  const [inSet, filterSet] = useState(false)
+  const [membership, filterSet] = useState<'all' | 'in' | 'out'>('all')
   const [personal, filterPrivate] = useState(false)
   const [rating, filterRating] = useState('all')
   const [group, filterGroup] = useState<'all' | 'vs2' | 'vs3'>('all')
@@ -75,14 +75,15 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
     const q = text.trim().toLowerCase()
     const { favourite } = library.marks()
     const { byId } = catalogSnapshot()
-    const docs = inSet && set ? Array.from(new Set(set.cues.map(c => c.scene)))
-      .flatMap(id => byId.get(id) ?? []) : scenes
+    const used = new Set(set?.cues.map(c => c.scene))
+    const docs = membership === 'in' ? Array.from(used).flatMap(id => byId.get(id) ?? []) : scenes
     return docs.filter(d => d.name.toLowerCase().includes(q)
+      && (membership !== 'out' || !used.has(d.id))
       && (!personal || privateIds.includes(d.id))
       && (rating === 'all' || favourite.has(d.id) === (rating === 'liked'))
       && (group === 'all' || GROUPS[group](d)))
-  }, [text, scenes, personal, privateIds, rating, group, inSet, set])
-  useEffect(() => { list.current!.scrollTop = 0 }, [text, inSet, personal, rating, group])
+  }, [text, scenes, personal, privateIds, rating, group, membership, set])
+  useEffect(() => { list.current!.scrollTop = 0 }, [text, membership, personal, rating, group])
   // Observe lightweight buttons. Allocate a canvas only for a visible, completed still.
   useEffect(() => {
     const root = list.current!
@@ -108,7 +109,10 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
     </div>
     <div className="st-search">
       <input type="search" aria-label="Поиск сцен" placeholder="Поиск сцен" value={text} onChange={e => search(e.target.value)} />
-      {(inSet || !!set?.cues.length) && <button aria-pressed={inSet} onClick={() => filterSet(!inSet)}>В сете</button>}
+      {add && <>
+        <button aria-pressed={membership === 'in'} onClick={() => filterSet(membership === 'in' ? 'all' : 'in')}>В сете</button>
+        <button aria-pressed={membership === 'out'} onClick={() => filterSet(membership === 'out' ? 'all' : 'out')}>Не в сете</button>
+      </>}
     </div>
     {add && <div className="st-filters">
       <select aria-label="Отметки сцен" value={rating} onChange={e => filterRating(e.target.value)}>
@@ -255,7 +259,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   }, [draft, bars, time])
   const pinned = useRef(false)
   const [browsed, browse] = useState('')
-  const [gapTarget, armGap] = useState<number | null>(null)
   const browseScene = useCallback((id: string) => {
     pinned.current = true
     browse(id)
@@ -284,16 +287,15 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const [line, mark] = useState(-1)
   const set = draft?.value
   const keys = draft?.keys
-  const gaps = draft?.gaps
-  const incomplete = !!draft && hasGaps(draft)
   const trackRows = useMemo(() => set && keys ? set.cues.map((cue, i) => ({
-    cue, key: keys[i], gap: gaps?.[keys[i]], playable: program.playable(cue), name: byId.get(cue.scene)?.name ?? cue.scene,
-  })) : [], [set, keys, gaps, byId])
+    cue, key: keys[i], playable: program.playable(cue), name: byId.get(cue.scene)?.name ?? cue.scene,
+  })) : [], [set, keys, byId])
   const base = draft?.base
   const index = base ? sets.indexOf(base) : -1
   const stale = !!base && index < 0
   const row = draft?.keys.indexOf(draft.selected ?? -1) ?? -1
-  const selected = !scene && gapTarget === null ? set?.cues[row] : undefined
+  const target = set?.cues[row]
+  const selected = !scene ? target : undefined
   const timed = selected && canApplyBars(selected)
   const missing = set?.cues.map(c => {
     const source = docs.get(c.scene) ?? library.get(c.scene)
@@ -383,7 +385,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     ask(null)
     const all = library.sets()
     if (!library.ready() || (next && !all.includes(next))) return report(staleConflict)
-    armGap(null)
     update(openDraft(all, next, position))
     typeBars(null)
     typeTime(null)
@@ -396,7 +397,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     else open(next)
   }
   function save(copy?: string) {
-    if (!draft || pending || incomplete || !library.ready()) return
+    if (!draft || pending || !library.ready()) return
     if (track ? !track.status().linked || store.getSnapshot().recording || copy !== undefined
       : rehearsal ? !owned || !ownsRehearsal(owned.owner) || copy !== undefined : store.getSnapshot().rehearsal) return
     const result = prepareDraft(draft, library.sets(), program.running(), copy)
@@ -417,7 +418,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     follow.current = null
     if (owned && !ownsRehearsal(owned.owner)) return
     if (track) pinned.current = true
-    armGap(null)
     update(next)
     browse('')
     ask(null)
@@ -429,7 +429,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     })
   }
   function followRow(key: number) {
-    armGap(null)
     browse('')
     report(null)
     update(d => d && d.value === set && d.selected !== key ? { ...d, selected: key } : d)
@@ -452,17 +451,23 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     if (!draft || readOnly || pending || !catalogSnapshot().byId.has(scene)) return
     if (owned && !ownsRehearsal(owned.owner)) return
     follow.current = null
-    const next = gapTarget === null ? appendScene(draft, scene) : fillGap(draft, gapTarget, scene)
-    if (next === draft) return
-    const added = next.value.cues[next.keys.indexOf(next.selected!)]
-    if ((track || gapTarget !== null) && !program.trackEntry(added)) return report('Сцена недоступна.')
-    if (track) pinned.current = true
-    armGap(null)
+    const next = appendScene(draft, scene)
+    if (track) {
+      if (!program.trackEntry(next.value.cues.at(-1)!)) return report('Сцена недоступна.')
+      pinned.current = true
+    }
     update(next)
     report(null)
     browse('')
     requestAnimationFrame(() => rows.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }))
-  }, [draft, readOnly, pending, track, owned, gapTarget])
+  }, [draft, readOnly, pending, track, owned])
+  function replace(id: string) {
+    if (!draft || readOnly || pending) return
+    const next = replaceScene(draft, id)
+    if (next === draft) return
+    if (!catalogSnapshot().byId.has(id) || !program.trackEntry(next.value.cues[row])) return report('Сцена недоступна.')
+    change(next)
+  }
   function revise(key: number, action: number | 'copy' | 'delete') {
     if (!draft || readOnly || pending) return
     const next = reviseRow(draft, key, action)
@@ -522,9 +527,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             update({ ...draft, dirty: true, value: { ...set, name: e.target.value } })
             report(null)
           }} />
-        <button className="st-primary" disabled={readOnly || pending || incomplete || replaceBlocked || (!dirty && !!base)}
+        <button className="st-primary" disabled={readOnly || pending || replaceBlocked || (!dirty && !!base)}
           onClick={() => save()}>{dirty ? '● Сохранить' : base ? 'Сохранено' : 'Сохранить'}</button>
-        <button disabled={locked || pending || incomplete} onClick={() => {
+        <button disabled={locked || pending} onClick={() => {
           report(null)
           const title = set.name.trim() || 'Новый сет'
           ask({ copy: suggestName(sets, title === base?.name.trim() ? title + ' · копия' : title) })
@@ -538,11 +543,11 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       </button>}
       <button ref={exit} onClick={close}><Icon name="left" /> К шоу</button>
     </header>
-    {!builder && (question || warning || incomplete) && <div className="st-warning">
+    {!builder && (question || warning) && <div className="st-warning">
       {question && draft && <div className="st-flex" role="group" aria-label="Подтверждение">
         {'open' in question ? <>
           <span>Сохранить изменения?</span>
-          <button disabled={replaceBlocked || stale || incomplete} onClick={() => save()}>Сохранить</button>
+          <button disabled={replaceBlocked || stale} onClick={() => save()}>Сохранить</button>
           <button onClick={() => open(question.open)}>Не сохранять</button>
         </> : 'remove' in question ? <>
           <span>Удаление строки сбросит переходы по дропу ({question.cleared}).</span>
@@ -550,13 +555,10 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             onClick={() => change(reviseRow(draft, question.remove, 'delete'), true)}>Удалить</button>
         </> : <>
           <input aria-label="Название копии" value={question.copy} onChange={e => ask({ copy: e.target.value })} />
-          <button disabled={incomplete} onClick={() => save(question.copy)}>Сохранить как новый сет</button>
+          <button onClick={() => save(question.copy)}>Сохранить как новый сет</button>
         </>}
         <button onClick={() => { ask(null); report(null) }}>Отмена</button>
       </div>}
-      {incomplete && <span role="status">{gapTarget !== null
-        ? 'Нажмите + у сцены, чтобы заполнить пустое место. '
-        : 'Выберите «Пусто», затем нажмите + у сцены. '}{gapWarning} </span>}
       {warning && <span role="alert">{warning} {library.loadError() && <button onClick={() => location.reload()}>Перезагрузить</button>}</span>}
     </div>}
     {pads && <Pads />}
@@ -591,12 +593,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         const on = track ? key === onAir : !!live && live === current && !starting
         const queued = live && live === queuedCue
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
-        const gap = draft.gaps[key]
-        return <Fragment key={key}>
-        <button data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
+        return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
           aria-current={on} disabled={!!question || pending}
           onClick={() => {
-            armGap(null)
             if (compact) view('inspector')
             if (jumpToRow.current) jumpToRow.current(key)
             else selectRow(key)
@@ -616,16 +615,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           <span className="st-clip" title={length(c)}>{length(c)}</span>
           <span>{!program.playable(c) ? 'Недоступно' : on ? 'В эфире' : queued ? '→ ' + number(i) : selected === c ? 'Выбрано' : ''}</span>
         </button>
-        {gap && <button className="st-gap" aria-pressed={gapTarget === key} disabled={readOnly || pending}
-          onClick={() => {
-            follow.current = null
-            pinned.current = true
-            armGap(gapTarget === key ? null : key)
-            report(null)
-            browse('')
-            if (compact) view('catalog')
-          }}>Пусто · {gap} тактов · нажмите + у сцены</button>}
-        </Fragment>
       })}
     </section>
     <aside ref={inspector} className="st-inspector" aria-label="Выбрано"
@@ -642,12 +631,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           </select>
         </label>
         {selected && !selected.composition && <label>Сцена строки
-          <select aria-label="Сцена строки" value={selected.scene} onChange={e => {
-            const cue = { ...selected, scene: e.target.value }
-            delete cue.preset
-            if (!catalogSnapshot().byId.has(cue.scene) || !program.trackEntry(cue)) return report('Сцена недоступна.')
-            change(reviseRow(draft, draft.keys[row], set.cues.with(row, cue)))
-          }}>
+          <select aria-label="Сцена строки" value={selected.scene} onChange={e => replace(e.target.value)}>
             {!byId.has(selected.scene) && <option disabled value={selected.scene}>{name(selected)} · недоступна</option>}
             {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
@@ -664,7 +648,11 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         {!showLive && <div className="st-still">{doc ? <Snapshot doc={doc} /> : 'Снимок недоступен'}</div>}
         <h2 title={doc?.name ?? id} className="st-clip">{doc?.name ?? id}</h2>
       </> : <p>Выберите сцену и нажмите «+», чтобы добавить её в сет.</p>}
-      {scene && doc && <button className="st-primary" disabled={readOnly || pending} onClick={() => add(scene)}>+ Добавить в сет</button>}
+      {scene && doc && <>
+        <button className="st-primary" disabled={readOnly || pending} onClick={() => add(scene)}>+ Добавить в сет</button>
+        {target && !target.composition && <button disabled={readOnly || pending || target.scene === scene}
+          onClick={() => replace(scene)}>Заменить строку №{number(row)}</button>}
+      </>}
       {selected && draft && set && <>
         {missing[row].length > 0 && <div className="clips">
           {missing[row].map(name => <ClipWarning key={name} name={name} />)}
@@ -693,7 +681,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           <button aria-label="Опустить строку" title="Опустить строку" disabled={row === set.cues.length - 1}
             onClick={() => revise(draft.keys[row], row + 2)}>↓</button>
           <button onClick={() => revise(draft.keys[row], 'copy')}>Дублировать</button>
-          <button disabled={!!draft.gaps[draft.keys[row]]} onClick={() => {
+          <button onClick={() => {
             const { cleared } = deleteCue(set.cues, row)
             if (!cleared) return revise(draft.keys[row], 'delete')
             if (track) pinned.current = true
@@ -701,7 +689,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           }}>Удалить</button>
         </fieldset>
         <fieldset className="st-settings" disabled={editLocked || (stale && !pending)}>
-          <button disabled={readOnly || pending || incomplete || !timed} aria-describedby="st-duration-note" onClick={() => {
+          <button disabled={readOnly || pending || !timed} aria-describedby="st-duration-note" onClick={() => {
             const next = applySelectedBars(draft)
             const changed = next.value.cues.filter((cue, i) => cue !== set.cues[i]).length
             const skipped = set.cues.filter(cue => cue.composition).length
@@ -711,7 +699,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           }}>Применить {timed ? length(selected) : 'длительность'} ко всему сету</button>
           <p id="st-duration-note" role="status">{bars !== null ? 'В поле «Свои такты» нажмите «Применить» или «Отмена».'
             : time !== null ? 'Завершите метку (м:сс) или нажмите «Отмена».'
-            : incomplete ? gapWarning
             : durationResult?.draft === draft ? durationResult.message
             : timed ? 'Строки с удержанием тоже получат эту длительность. Композиции не изменятся.'
             : 'Выберите обычную строку с длительностью в тактах.'}</p>
@@ -720,12 +707,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
               report('Проверьте сцену и пресет.')
               return false
             }
-            const edit = editFields(draft, next.cues, program.playable)
-            if (typeof edit === 'string') {
-              report(edit)
-              return false
-            }
-            change(edit)
+            change(reviseRow(draft, draft.keys[row], next.cues))
             return true
           }} />
           <p>Переход действует между разными сценами.</p>
@@ -754,7 +736,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       }}
       rejoin={key => {
         if (pending) return
-        armGap(null)
         pinned.current = false
         if (key === onAir) followRow(key)
       }}

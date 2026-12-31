@@ -56,7 +56,9 @@
 .studio .st-catalog { grid-area: catalog; border-right: var(--edge) }
 .studio:not(.sb) .st-catalog { gap: 8px }
 .st-search, .st-filters { display: flex; flex: none; gap: 8px }
-.st-search input { background: #101215; color: var(--ink); flex: 1 }
+.st-search { flex-wrap: wrap }
+.st-search input { background: #101215; color: var(--ink); flex: 1 0 100% }
+.st-search button { flex: 1 }
 .st-filters select { flex: 1; color: var(--ink); padding-inline: 6px }
 .st-grid { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 8px; align-content: start; overflow-y: auto }
 .st-grid p { grid-column: 1/-1 }
@@ -151,7 +153,6 @@
   font-weight: 400;
 }
 .studio button.st-line { scroll-margin-top: 32px }
-.studio button.st-gap { width: 100%; border: 1px dashed currentColor; color: var(--accent); background-color: #29251c }
 .studio button.st-before { border-top: 2px solid var(--mint) }
 .studio button.st-after { border-bottom: 2px solid var(--mint) }
 .studio .st-line[draggable=true] { cursor: grab; user-select: none }
@@ -547,8 +548,6 @@
 .st-segment, .st-now, .st-pin { position: absolute; top: 0; bottom: 17px; min-width: 1px }
 .st-segment { container-type: inline-size; border-left: 1px solid #99a9b4a6 }
 .st-segment .st-clip { height: 22px; line-height: 22px; background: #29323a; color: #e6ebef; text-indent: 5px }
-.st-segment.st-empty { border-left: 1px dashed var(--accent); background: repeating-linear-gradient(-45deg, #ffba5019 0 3px, transparent 3px 7px) }
-.st-segment.st-empty .st-clip { color: var(--accent); background: #352c22 }
 .st-segment[data-uncertain=true] { border-left-style: dashed }
 .st-segment[data-uncertain=true] .st-clip { border-bottom: 1px dashed currentColor }
 .st-segment[data-selected=true] { border-color: var(--mint); background: #9aebce10 }
