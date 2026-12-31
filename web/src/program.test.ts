@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'vitest'
+import { createSettings } from './audio/settings'
 import { ZERO_SYNC } from './audio/sync'
 import { legacyEyes } from './legacyEyes.fixture'
 import { createDirector } from './director'
@@ -71,6 +72,65 @@ test('ROT T3/T9 an empty public pool allows an explicit rehearsal, and a Set fro
   d.next()
   expect(d.update(1000, ZERO_SYNC)?.from).toBe('private')
   expect(d.cue()).toBeNull()
+})
+
+test('R1 replace a Set rehearsal only after validation, clearing its temporary look and switches', () => {
+  const { row, plain, valid, d, p, update } = setup()
+  const settings = createSettings({ getItem: () => null, setItem: () => {} })
+  d.setHold(true)
+  expect(p.rehearse({ ...row, analysis: false, text: true })).toBeNull()
+  expect(p.rehearse(plain)).toBeTruthy() // first entry pending
+  update(0)
+  const first = d.cue()!.of
+  p.switches(first, settings, () => { throw Error('wrote global text') })
+  valid.current = false
+  expect(p.rehearse(row)).toBeTruthy()
+  valid.current = true
+  store.patch({ recording: true })
+  expect(p.rehearse(plain)).toBeTruthy()
+  store.patch({ recording: false })
+  expect(d.cue()!.of).toBe(first)
+  expect(p.treatment()?.cue).toBe(first)
+  expect(p.audio(settings.get()).analyser).toBe('off')
+  expect(store.getSnapshot().rehearsalText).toBe(true)
+
+  const next: Cue = { scene: 'B', bars: 8, onDrop: 'next', time: 5 }
+  expect(p.rehearse(next)).toBeNull()
+  next.scene = 'edited'
+  expect(p.treatment()).toBeNull()
+  expect(p.audio(settings.get())).toBe(settings.get())
+  expect(store.getSnapshot().rehearsalText).toBeUndefined()
+  update(1)
+  d.next()
+  update(4)
+  expect(d.switches()).toBe(2)
+  expect(p.cues()).toEqual([{ scene: 'B', bars: 'hold' }])
+  expect(d.cue()!.of).toBe(p.cues()![0])
+  d.setPlaylist(['B', 'C'])
+  p.returnToPlaylist()
+  expect(d.cue()).toBeNull()
+  expect(d.due()).toBe(Infinity)
+  d.next()
+  expect(d.update(5, ZERO_SYNC)?.to).toBe('C')
+})
+
+test('R1 a rehearsal cannot take over a running Set or a Builder audition', () => {
+  const { row, plain, saved, p, update } = setup()
+  expect(p.start(saved)).toBeNull()
+  update(0)
+  expect(p.rehearse(plain)).toBeTruthy()
+  expect(p.running()).toBe(saved)
+  p.stop()
+  for (const clip of [0, 'all'] as const) {
+    expect(p.rehearse(row, clip)).toBeNull()
+    update(1)
+    expect(p.rehearse(plain)).toBeTruthy()
+    p.returnToPlaylist()
+  }
+  expect(p.rehearse(plain)).toBeNull()
+  update(2)
+  expect(p.rehearse(row, 0)).toBeTruthy()
+  expect(p.rehearse(row, 'all')).toBeTruthy()
 })
 
 test('SB-T6 SB-T8 one clip and all clips use a private finite row until Return', () => {

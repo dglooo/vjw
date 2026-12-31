@@ -189,7 +189,7 @@ export function SceneBuilder({ destination, request, accept, catalog, setSolo, s
     if (audition || typeof source === 'string') return
     if (!base && !target && !library.canTake(scene)) return
     setSolo(index)
-    report(program.rehearse(compositionCue(source), index))
+    report(program.rehearse(compositionCue(source), index ?? 'all'))
   }
   function over(e: DragEvent) {
     if (blocked || drag.current === null || !e.dataTransfer.types.includes(mime)) return -1

@@ -141,7 +141,7 @@ function Monitor({ set, report, blocked, builder, solo }: { builder: boolean; so
         {!running && !s.rehearsal && set && <div title={launch} className="st-clip">{launch}</div>}
         {s.rehearsal && <div>Автопилот продолжит с текущего кадра.</div>}
       </div>
-      {s.rehearsal ? <button onClick={() => report(program.returnToPlaylist())}>Вернуться к автопилоту</button>
+      {s.rehearsal ? <button className="st-stop" onClick={() => report(program.returnToPlaylist())}>Вернуться к автопилоту · Esc</button>
         : running ? <>
           <button title="Назад" aria-label="Предыдущая строка" onClick={() => director.prev()}><Icon name="left" /></button>
           <button title="Вперёд" aria-label="Следующая строка" onClick={() => director.next()}><Icon name="right" /></button>
@@ -434,7 +434,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         const queued = live && live === queuedCue
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
         return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
-          aria-current={on} disabled={locked || pending}
+          aria-current={on} disabled={!!question || pending}
           onClick={() => { change({ ...draft, selected: key }); if (compact) view('inspector') }}>
           <span draggable={!frozen && !pending} title="Перетащить строку" onDragStart={e => {
             drag.current = key
@@ -475,9 +475,12 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           <button disabled={!saved || locked || !playable || current === running.cues[row]}
             onClick={queue}>Со следующего такта</button>
         </>}
-        {!running && !rehearsal && <>
+        {!running && <>
           <p>{recording ? 'Сначала остановите запись.' : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
-          <button disabled={frozen || pending || !playable || recording} onClick={() => report(program.rehearse(selected))}>Репетировать в эфире</button>
+          <button className={rehearsal ? 'st-primary' : undefined} disabled={!!question || stale || pending || !playable || recording}
+            onClick={() => report(program.rehearse(selected))}>
+            {rehearsal ? 'Репетировать выбранную' : 'Репетировать в эфире'}
+          </button>
         </>}
         <fieldset className="st-order" disabled={frozen || pending}>
           <button aria-label="Поднять строку" title="Поднять строку" disabled={!row} onClick={() => revise(draft.keys[row], row - 1)}>↑</button>
