@@ -11,6 +11,7 @@ uniform vec2 uRings[4]; // where the wave is on its way from the throat to the e
 uniform vec2 uHat; // which hat, how fresh
 uniform vec2 uNear; // the beads at the lens: how many of them, how far they have drifted
 uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell, uDark;
+uniform vec2 uMouth; // the ring that opens it: radius, height
 uniform int uKind;
 out vec4 vLight; // colour; the white heart
 out float vEdge;
@@ -57,7 +58,7 @@ void main() {
 #else
 
     if (uKind == 3) { // the jets: open lines out of the throat, both ways
-        float q = fract((bead+a.w)/uFamily.y+uFlow*.55*(.6+.8*b.x)), up = way, h = pow(q,1.45)*2.7, spread = pow(a.y,1.35);
+        float q = fract((bead+a.w)/uFamily.y+uFlow*.55*(.6+.8*b.x)), up = way, h = pow(q,1.45)*2.7, spread = pow(a.y,1.35)*(up < 0. ? .62 : 1.);
         float pulse = 0.;
         for (int i=0; i<4; i++) { float d = (h-uRings[i].x*2.6)/.2; pulse += uRings[i].y*exp(-d*d); }
         float open = (.005+.022*b.z*b.z+uThroat*.7)*(1.-.6*uNeedle)*(1.+.35*pulse)+(1.-uNeedle)*spread*(.03*h+.8*pow(h,2.))*(1.+.09*pulse), phi = a.x*TAU+way*uFlow*.12+.25*h*(b.y-.5);
@@ -70,11 +71,11 @@ void main() {
     } else {
         float turn = .5+.5*b.x, s = (bead+a.w)/uFamily.y+way*uFlow*.16*turn, phi = (strand+(a.x-.5)*.7)/uFamily.x*TAU, swell = 1.;
         bool rim = uKind == 6; // these run round, not over
-        if (rim) { phi = (bead+a.w)/uFamily.y*TAU+way*uFlow*.05*turn; s = uRim+(a.x-.5)*.03; }
+        if (rim) { phi = (bead+a.w)/uFamily.y*TAU+way*uFlow*.05*turn; s = uRim+(a.x-.5)*.014; }
         if (uKind == 2) { s += (c.x-.5)*.02; phi += (c.y-.5)*.05; swell += (c.z+c.w+a.y-1.5)*.035; if (b.y < .35) swell *= mix(.3,.95,b.y/.35); } // the dust has a thickness
         else {
             swell += (a.y-.5)*(uKind == 1 ? .03 : .012);
-            if (uKind < 2 && b.y < .5) swell *= mix(.3,.95,b.y*2.); // the inner shells, loop within loop
+            if (uKind < 2 && b.y < .45) swell *= mix(.3,.93,b.y/.45); // the inner shells, loop within loop
         }
         if (uKind == 4) { swell = 1.05+.8*a.y*a.y; phi += (b.z-.5)*1.6*sin(s*TAU); }
         s = fract(s);
@@ -87,21 +88,23 @@ void main() {
         q += n*smoothstep(.2,.65,d)*(.007*ripple+uSwell*wave);
         float side = cos(phi), back = -sin(phi), dent = uPinch*exp(-pow(acos(clamp(back,-1.,1.))/.55,2.))*smoothstep(.1,.5,d)*step(s,.62);
         q.x *= swell*(1.-.42*dent);
-        q.y = q.y*mix(1.,swell,.6)-.1*dent;
+        q.y = mix(q.y,-.2,1.-mix(1.,swell,uKind == 4 ? .6 : 1.))-.1*dent;
         p = vec3(q.x*side*1.2,q.y+uLean*q.x*side*smoothstep(.04,.6,q.x),q.x*sin(phi));
         // Trains of beads show the current, however fast it runs.
         float train = rim ? c.x : .5+.5*sin(TAU*(s*(2.+floor(b.y*3.))-way*uFlow*(1.2+b.z))+a.z*TAU);
         train *= train;
-        light *= mix(.5,1.35,train)*(uKind == 0 ? mix(.42,1.25,a.z) : mix(.28,1.25,a.z*a.z))*(1.+.9*wave)*(1.+7.*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
+        light *= mix(uKind == 0 ? .75 : .5,1.35,train)*(uKind == 0 ? mix(.7,1.3,a.z) : mix(.28,1.25,a.z*a.z))*(1.+.9*wave)*(1.+7.*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
         size *= mix(.8,1.2,train)*mix(.65,1.3,a.z)*(uKind == 0 ? mix(.75,1.2,c.x) : 1.)*(1.+.4*wave)*(1.+.7*hat);
         colour = tint(p.x+(b.w-.5)*.22+(uKind > 0 && b.y > .94 ? -1.4*p.x : 0.));
         colour = mix(colour,PALE,.5*smoothstep(.2,.03,q.x)+.1*min(1.,wave)+.4*min(1.,hat));
         white = .16+.4*train+hat;
         p *= uShell.x;
-        // The far wall is dim; where the mouth is, it is almost gone.
-        vec3 o = uBody*p;
-        float k = dot(o,uLook[2])/(uShell.x*1.05);
-        light *= mix(1.,rim ? .5 : .26,smoothstep(-.45,.6,k))*(1.-uDark*max(smoothstep(uRim*1.8,uRim*1.25,d),step(swell,.92))*smoothstep(-.55,-.12,k)*step(s,.5));
+        // The far wall is dim. What is seen through the mouth is all but gone: only the lip of the inner wall catches light.
+        vec3 o = uBody*p, e3 = uEye*uBody, ray = p-e3;
+        float k = dot(o,uLook[2])/(uShell.x*1.05), above = e3.y-uLean*e3.x-uMouth.y*uShell.x, below = p.y-uLean*p.x-uMouth.y*uShell.x, through = 0.;
+        if (above > 0. && below < 0.) through = uDark*smoothstep(1.03,.95,length((e3+ray*above/(above-below)).xz/(uMouth.x*uShell.x*vec2(1.2,1.))));
+        light *= mix(1.,rim ? .55 : .3,smoothstep(-.45,.6,k));
+        if (!rim) light *= mix(1.,s < uRim && swell > .94 ? exp(-(uRim-s)/uRim*mix(2.6,9.,smoothstep(-.25,.4,k))) : .015,through);
         light *= mix(1.,.14,smoothstep(.8,.5,d)*step(.5,s)*uDark);
         light *= uShell.y*mix(.1+.5*(1.-uDark),1.,smoothstep(.02,.4,q.x));
     }
