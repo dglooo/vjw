@@ -96,7 +96,7 @@ export function score() {
     twist += (coil - twist) * ease(on ? 7 : 2)
 
     // The front of the drop: every rank bristles from the throat outwards in a third of a second, then the scales stay half open.
-    const front = on ? DEEP + 34 * since : NEAR + 2
+    const front = on ? -5 + 22 * since : NEAR + 2 // the same numbers as in blade.vert
     bristle = on ? .5 + .75 * Math.exp(-Math.max(0, since - .28) / .5) : bristle * Math.exp(-dt * 2.2)
     inv += ((on ? view.flower : 0) - inv) * (cut && !on ? 1 : ease(4.2))
     if (cut && on && !view.flower) inv = 0

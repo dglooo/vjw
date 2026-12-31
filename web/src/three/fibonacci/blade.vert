@@ -45,7 +45,7 @@ void main() {
     twist = mix(-.62,-.1,flat_)-.25*lift;
     bow = -.3;
     // The drop tears them off the wall for a moment, wherever its front has just passed.
-    float late = uSnap.w-(t+9.)/34., leap = late > 0. ? late/.07*exp(1.-late/.07) : 0.;
+    float late = uSnap.w-(t+5.)/22., leap = late > 0. ? late/.07*exp(1.-late/.07) : 0.;
     lean = min(1.4,lean+.8*leap*(s1-.2));
     twist += leap*3.*(s2-.5);
     W *= 1.-.25*leap;
