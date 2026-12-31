@@ -13,7 +13,8 @@ void main() {
     float lead = (fract(u-uPulse[0].x+.5)-.5)*uSpan;
     // Hairs of glass: they wander a little, run together at the packet, and some lie deeper than the others.
     float w1 = ring(vec2(u*58.,c*2.4),58.)-.5, w2 = ring(vec2(u*43.,c*1.7+9.),43.)-.5, pull = mix(.34,1.,smoothstep(0.,1.5,abs(lead)));
-    float x = vArc.w > .5 ? c : .68+(c-.68)/pull, c1 = x+.16*w1, c2 = x-.20*w2+.07*dot(V,B)/max(nv,.3);
+    // The back has a middle of its own: the hairs meet at the edge of the band, never in a seam behind it.
+    float middle = c < .34 || c > 1.02 ? 1.36 : .68, x = vArc.w > .5 ? c : middle+((c < .34 ? c+1.36 : c)-middle)/pull, c1 = x+.16*w1, c2 = x-.20*w2+.07*dot(V,B)/max(nv,.3);
     vec4 h = hairs(u,c1,40.,3.), k = hairs(u,c1+.05*w2,96.,57.), g = hairs(u,c2,27.,170.), fine = hairs(u,c1+.02*w2,260.,390.);
     float hair = h.x*h.x*h.z+1.15*k.x*k.x*k.z, deep = g.x*g.z;
     // Light that the glass has gathered: slow pools, sharp where the hairs focus it.
