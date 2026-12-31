@@ -34,14 +34,14 @@ export function score() {
     const back = !on && gone < HOME, tense = !on && !back && !t.reset && (t.tense || near)
     wait = tense ? wait + step : 0
     if (t.reset) {
-      Object.assign(open[0], { tier: -99 })
+      for (const o of open) o.tier = -99
       shut = held = low = takes = rake = turns = 0
       since = struck = 99
       way = .35
       light = 1
     }
 
-    // The set-up: rests change with the phrases of the clock, the hold cuts on every phrase.
+    // The set-up: rests change with the phrases of the clock, the hold cuts on beats 1 and 3.
     const want: Setup = tense ? 'last' : t.burst ? 'launch' : on ? main && seen > (setup === 'launch' ? FLY : HOLDS) ? HOLD[held++ % HOLD.length] : setup : back ? 'home' : setup === 'home' || setup === 'last' ? 'hero' : t.cut && !t.reset ? REST[++takes % REST.length] : t.reset ? 'hero' : setup
     const cut = t.reset || t.burst || want !== setup
     if (t.burst) {

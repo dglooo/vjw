@@ -42,7 +42,7 @@ void main() {
     vec2 lit = through(vP+flat_*.02,.012);
     float fall = 1.7/(.55+r*r), key = max(dot(N,L),0.)*fall, spec = pow(max(dot(N,H),0.),mix(14.,60.,polish))*fall;
     // light that has found its way round: broad hard patches that wander over the outer stones
-    float turn = atan(vP.y,vP.x)*2.546, patch_ = smoothstep(.5,.56,texture(uNoise,vec3(turn+uRake.x*.8+.02*uTime,(vP.z-uTravel)*1.1+r*.6,3.3+.03*uTime)/32.*2.).r)*smoothstep(.95,1.25,r);
+    float turn = atan(vP.y,vP.x)*2.546, patch_ = smoothstep(.5,.56,texture(uNoise,vec3(turn+uRake.x*.8+.02*uTime,(vP.z-uTravel)*.96+r*.6,3.3+.03*uTime)/32.*2.).r)*smoothstep(.95,1.25,r);
     float grazing = pow(1.-max(dot(N,V),0.),3.);
     float star = vI.x < 1.5 ? 0. : vI.x < 2.5 ? 1.7 : .3, off = abs(uEyeAt.z-vP.z)/PITCH, wave = off-uPulse.x, lamp = 1.+uPulse.y*exp(-1.6*wave*wave)*smoothstep(.9,2.2,off)*(star > 1. ? 1.6 : .8), direct = lamp*key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(1.5+2.8*bevel+8.*patch_)/(1.+.26*r*r)*(star > 0. ? .4 : 1.));
     float bounce = (.42*max(N.z,0.)*(.5+.9*mid.b)*(star > 1. ? 1.5 : .62)+.08+.55*bevel)*exp(-.62*max(r-.95,0.))*uLight+.07*uLight*(1.+4.*bevel)*max(dot(N,V),0.)+(.3+uRake.z)*lit.y*max(flat_.z,0.);

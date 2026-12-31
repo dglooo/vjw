@@ -94,7 +94,7 @@ export function vaultStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uTan.value = [tan * aspect, tan]
       u.uEyeAt.value.set(s.eye[0], s.eye[1], 0)
       u.uTier.value = t.tiers
-      u.uFirst.value = t.first % 320 // the pattern of the tiers and of their rays comes round without a seam
+      u.uFirst.value = t.first % 2240 // the pattern of the tiers and of their rays comes round without a seam
       u.uSign.value = t.sign
       u.uStart.value = (t.way - t.first) * PITCH
       u.uTravel.value = t.way * PITCH % (32 / .96)
