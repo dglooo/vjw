@@ -158,7 +158,7 @@ function Monitor({ set, report, blocked, builder, solo, track }: { track: TrackS
     : status.drop === 'unavailable' ? 'Цель дропа недоступна'
     : analyser === 'off' ? 'Анализ выключен'
     : 'Дроп → ' + number(status.drop.row)
-  const bars = cue?.of.bars
+  const bars = cue?.effectiveBars ?? cue?.of.bars
   return <section className="st-program" aria-label="Программа">
     <div className="st-air st-flex">
       <b>● В эфире</b>
@@ -168,7 +168,7 @@ function Monitor({ set, report, blocked, builder, solo, track }: { track: TrackS
         {!s.camLive ? 'Камера не подключена' : s.camVideo ? 'Камера подключена' : 'Видео камеры скрыто'}
       </small>}
       {cue && typeof bars === 'number' &&
-        <span>{cue.sure ? '' : '≈ '}{Math.floor(cue.at)} / {bars} такт.</span>}
+        <span>{cue.sure ? '' : '≈ '}{Math.floor(cue.at)} / {Math.ceil(bars)} такт.</span>}
     </div>
     {cue && typeof bars === 'number' && <progress aria-label="Сыграно тактов" max={bars} value={cue.at} />}
     {(builder || cue?.of.composition || s.camOverlay) && <CompositionStatus solo={builder && s.rehearsal ? solo : undefined} />}

@@ -91,10 +91,10 @@ export function SetMenu() {
     : { label: 'Снять блокировку', action: () => press('Space'), reason: 'включена блокировка · пробел' }
   const badge = current && running ? `${running.name} · ${current.authoredIndex + 1}/${current.authoredCount}` : ''
   const activePreset = open && current ? panel.presetNode()?.now?.name : undefined
-  const bars = current?.of.bars
+  const bars = current?.effectiveBars ?? current?.of.bars
   const total = typeof bars === 'number' ? bars : undefined
   const elapsed = Math.max(0, Math.floor(current?.at ?? 0))
-  const remaining = Math.max(0, (total ?? 0) - elapsed)
+  const remaining = current?.effectiveBars !== undefined ? current.left : Math.max(0, (total ?? 0) - elapsed)
   const dropLabel = status?.drop && status.drop !== 'unavailable' ? describeTarget(status.drop) : null
   const ready = dropLabel && analyser !== 'off'
   const nextCondition = status?.phase === 'starting' ? 'Первый кадр сета…'
@@ -117,7 +117,7 @@ export function SetMenu() {
       const el = c && (strip.current?.children[c.authoredIndex] as HTMLElement | undefined)
       if (!c || !el || !head.current) return
       const at = Math.max(0, c.at)
-      const f = c.of.bars === 'hold' ? at % 1 : Math.min(1, at / c.of.bars)
+      const f = c.of.bars === 'hold' ? at % 1 : Math.min(1, at / (c.effectiveBars ?? c.of.bars))
       head.current.style.transform = `translateX(${el.offsetLeft + el.offsetWidth * f}px)`
     }
     raf = requestAnimationFrame(loop)
@@ -283,7 +283,7 @@ export function SetMenu() {
           <Banks compact />
           <div className="set-current"><b>{current.authoredIndex + 1} из {current.authoredCount}</b> {snap.sceneName || sceneName(current.of.scene) || current.of.scene}{activePreset && ` · ${activePreset}`}</div>
           <div className="set-clock">
-            <span>{total === undefined ? `${elapsed} такт. · удержание` : `${Math.min(elapsed, total)} / ${total} такт. · осталось ${remaining}`}</span>
+            <span>{total === undefined ? `${elapsed} такт. · удержание` : `${Math.min(elapsed, Math.ceil(total))} / ${Math.ceil(total)} такт. · осталось ${remaining}`}</span>
             <span>{current.sure ? `По сетке · ${snap.bpm} BPM` : `По времени · ${FALLBACK_BPM} BPM`}</span>
           </div>
           {total !== undefined && <>

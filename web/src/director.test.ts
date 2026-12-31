@@ -528,7 +528,7 @@ describe('Studio T1 · count a Set from the first heard attack', () => {
     d.next()
     d.update(1, ZERO_SYNC)
     d.update(10, ZERO_SYNC)
-    expect(d.cue()).toMatchObject({ index: 1, at: 0 })
+    expect(d.cue()).toMatchObject({ index: 1, at: 0, left: 4 })
     d.prev()
     d.update(11, ZERO_SYNC)
     expect(d.take(rows[1])).toBeNull()
@@ -548,6 +548,143 @@ describe('Studio T1 · count a Set from the first heard attack', () => {
     expect(d.cue()?.at).toBeCloseTo(1.99)
     d.update(32, ZERO_SYNC)
     expect(d.cue()?.index).toBe(1)
+  })
+})
+
+describe('early NEXT in a timed Set', () => {
+  const grid = bars(() => 1)
+  const options = { cueBpm: 240, confidentBars: 0 }
+  const rows: Cue[] = [...playlist, playlist[0]].map(scene => ({ scene, bars: 32 }))
+  const score = compositionCue(legacyEyes())
+  function start(cues = rows, authored = cues) {
+    const d = createDirector(playlist, options)
+    d.arm(cues, authored)
+    d.update(0, grid(0))
+    return d
+  }
+
+  test.each([80, 80.25])('at %s keeps row five at bar 128, then resumes authored lengths', time => {
+    const saved = structuredClone(rows)
+    const d = start()
+    for (const t of [32, 64, 79]) d.update(t, grid(t))
+    d.next()
+    expect(d.update(time, grid(time))?.to).toBe(rows[3].scene)
+    expect(d.cue()?.of).toBe(rows[3])
+    expect(d.cue()).toMatchObject({ index: 3, reason: 'manual', at: 0, left: 48, effectiveBars: 128 - time })
+    d.update(81, grid(81))
+    expect(d.cue()).toMatchObject({ at: 81 - time, left: 47 })
+    d.update(127.99, grid(127.99))
+    expect(d.cue()).toMatchObject({ index: 3, left: 1 })
+    d.update(128, grid(128))
+    expect(d.cue()).toMatchObject({ index: 4, reason: 'timer', left: 32 })
+    d.update(160, grid(160))
+    expect(d.cue()).toMatchObject({ index: 0, left: 32 })
+    expect(rows).toEqual(saved)
+  })
+
+  test('a second NEXT transfers only the remaining time, including during a fade to a repeated scene', () => {
+    const d = start()
+    for (const t of [32, 64]) d.update(t, grid(t))
+    for (const t of [80.25, 96]) {
+      d.next()
+      d.update(t, grid(t))
+    }
+    expect(d.cue()).toMatchObject({ index: 4, left: 64 })
+    d.next()
+    d.update(96.25, grid(96.25))
+    expect(d.cue()).toMatchObject({ index: 0, left: 32 }) // no wrap
+
+    const repeated = start(rows.with(2, { ...rows[1], preset: 'B' }))
+    repeated.next()
+    repeated.update(.25, grid(.25))
+    repeated.next()
+    expect(repeated.update(.5, grid(.5))?.to).toBeNull()
+    expect(repeated.cue()).toMatchObject({ index: 2, at: 0, effectiveBars: 95.5 })
+  })
+
+  test.each([false, true])('off-grid first attack, fallback and confidence changes (start synced %s)', synced => {
+    const d = createDirector(playlist, options)
+    d.arm(rows, rows, undefined, { waitAfter: 0 })
+    d.update(0, ZERO_SYNC)
+    d.update(.5, synced ? grid(10.5) : ZERO_SYNC, false, .5)
+    d.next()
+    d.update(16.75, synced ? grid(26.75) : ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 1, at: 0, left: 48, effectiveBars: 47.75 })
+    d.update(17, synced ? ZERO_SYNC : grid(100))
+    d.update(64.49, synced ? ZERO_SYNC : grid(147.49))
+    expect(d.cue()).toMatchObject({ index: 1, left: 1 })
+    d.update(64.5, synced ? ZERO_SYNC : grid(147.5))
+    expect(d.cue()).toMatchObject({ index: 2, left: 32 })
+  })
+
+  test('without a grid, the deadline uses exact elapsed seconds at the fallback tempo', () => {
+    const d = createDirector(playlist, { cueBpm: 120 })
+    d.arm(rows)
+    for (const t of [0, 64, 128]) d.update(t, ZERO_SYNC)
+    d.next()
+    d.update(160.5, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 3, effectiveBars: 47.75, left: 48 })
+    d.update(255.99, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 3, left: 1 })
+    d.update(256, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 4, left: 32 })
+  })
+
+  test('only a single forward step between adjacent playable ordinary rows qualifies', () => {
+    const hold: Cue = { ...rows[0], bars: 'hold' }
+    const pin: Cue = { ...rows[0], time: 0 }
+    for (const cues of [rows.with(0, pin), rows.with(1, pin), rows.with(2, pin), rows.with(0, hold),
+      rows.with(1, hold), rows.with(0, score), rows.with(1, score), rows.filter((_, i) => i !== 1)]) {
+      const d = start(cues, cues.length === rows.length ? cues : rows)
+      d.next()
+      d.update(1, grid(1))
+      expect(d.cue()?.of).toBe(cues[1])
+      expect(d.cue()?.effectiveBars).toBeUndefined()
+      if (cues[2] === pin) expect(d.cue()?.left).toBe(Infinity)
+    }
+  })
+
+  test('other commands, a lock, missed deadline and stand-in leave no time to carry', () => {
+    const cues = rows.with(0, { ...rows[0], onDrop: 'next' })
+    for (const action of ['take', 'jump', 'drop', 'lock', 'late', 'cut', 'double', 'mixed', 'prev']) {
+      const d = start(cues)
+      if (action === 'take') expect(d.take(cues[1])).toBeNull()
+      else if (action === 'jump') d.jump(cues[1])
+      else if (action === 'prev') d.prev()
+      else if (action !== 'drop') {
+        if (action === 'lock') d.setHold(true)
+        if (action === 'cut') d.cut(playlist[3])
+        if (action === 'double') d.next()
+        if (action === 'mixed') {
+          d.next()
+          d.prev()
+        }
+        d.next()
+      }
+      const t = action === 'late' ? 33 : 1
+      d.update(t, grid(t), action === 'drop')
+      expect(d.cue(), action).toMatchObject({ index: action === 'prev' ? 4 : action === 'double' ? 2 : 1, left: 32 })
+    }
+  })
+
+  test('a refresh keeps the active visit, replacement, time-code wait, cut and stop clear it', () => {
+    for (const action of ['replace', 'pin', 'cut', 'stop']) {
+      const d = start()
+      d.next()
+      d.update(16, grid(16))
+      d.arm([...rows])
+      expect(d.cue()?.effectiveBars).toBe(48)
+      if (action === 'replace') d.arm(rows.with(1, { ...rows[1] }))
+      if (action === 'pin') d.arm(rows.with(2, { ...rows[2], time: 100 }))
+      if (action === 'cut') d.cut(playlist[2])
+      if (action === 'stop') {
+        d.arm(null)
+        d.arm(rows)
+        d.update(17, grid(17))
+      }
+      expect(d.cue()?.effectiveBars, action).toBeUndefined()
+      expect(d.cue()?.left, action).toBe(action === 'pin' ? Infinity : 32)
+    }
   })
 })
 
