@@ -11,7 +11,7 @@
     'catalog screen inspect' minmax(0, 1fr)
     'catalog program inspect' auto
     'catalog rows inspect' min(32vh, 380px)
-    / clamp(256px, 20vw, 320px) minmax(0, 1fr) clamp(292px, 22vw, 360px);
+    / var(--catalog-width, clamp(256px, 20vw, 320px)) minmax(0, 1fr) clamp(292px, 22vw, 360px);
   pointer-events: auto;
   cursor: auto;
   font-variant-numeric: tabular-nums;
@@ -54,18 +54,15 @@
 .studio aside > .st-flex > :last-child { margin-left: auto }
 .studio aside strong { color: var(--ink); font-size: 15px }
 .studio .st-catalog { grid-area: catalog; border-right: var(--edge) }
-.st-catalog input { background: #101215; color: var(--ink); flex: none }
+.studio:not(.sb) .st-catalog { gap: 8px }
+.st-search, .st-filters { display: flex; flex: none; gap: 8px }
+.st-search input { background: #101215; color: var(--ink); flex: 1 }
+.st-filters select { flex: 1; color: var(--ink); padding-inline: 6px }
 .st-grid { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 8px; align-content: start; overflow-y: auto }
 .st-grid p { grid-column: 1/-1 }
 .studio .st-grid button { display: block; padding: 0; background: none; border: 0; color: #d3d7dc; text-align: left; font-size: 12px }
 .st-grid > div { position: relative }
-.st-grid .st-private {
-  grid-column: 1 / -1;
-  padding: 2px 34px 2px 7px;
-  background: #101215;
-  border-radius: 5px;
-  color: var(--ink);
-}
+.st-grid .ico-lock { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; color: var(--accent) }
 .st-grid [data-scene] { width: 100% }
 .st-grid .st-still:not(:has(canvas)) { padding: 3px 30px 3px 3px; line-height: 1.2; overflow-wrap: anywhere }
 .st-grid .st-clip { padding: 6px 2px }
@@ -154,11 +151,18 @@
 .st-rows p { margin-inline: 16px }
 .studio :is(.st-grid,.st-inspector,.st-rows) { scrollbar-width: thin; scrollbar-color: #4d5359 transparent }
 
-@media (width < 1200px) {
-  .st-tech { display: none }
+@media (width >= 1200px) {
+  .studio:not(.sb) { --catalog-width: clamp(350px, 28vw, 540px) }
+  .studio:not(.sb) .st-grid { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)) }
+}
+@media (width < 1500px) {
   .studio > header { font-size: 12px; gap: 6px; padding-inline: 8px }
   .studio > header button { padding-inline: 7px }
   .studio > header select { width: 16vw }
+}
+@media (width < 1200px) {
+  .st-tech { display: none }
+  .st-filters select { font-size: 12px; padding-inline: 3px }
   .studio h1 { font-size: 15px; margin-right: 0 }
   .studio {
     grid-template:

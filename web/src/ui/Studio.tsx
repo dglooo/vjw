@@ -5,7 +5,7 @@ import type { SceneDoc } from '../doc'
 import { Still } from '../editor/Library'
 import { hasMilk, tiles, visible } from '../editor/tiles'
 import { fitStage } from '../gl/engine'
-import { library } from '../library'
+import { byName, GROUPS, library } from '../library'
 import { insertIndex } from '../editor/dnd'
 import { cuePresetGuard, docs, panel } from '../gl/live'
 import { ClipsFolder, ClipWarning } from './Clips'
@@ -24,9 +24,14 @@ const onTabletChange = (notify: () => void) => {
   return () => tablet.removeEventListener('change', notify)
 }
 
-let catalog: SceneDoc[] | undefined
+function readCatalog() {
+  const publicScenes = library.publicListed('all', 'all')
+  const byId = new Map([...publicScenes, ...library.privateScenes()].map(d => [d.id, d]))
+  return { publicScenes, byId, scenes: [...byId.values()].sort(byName) }
+}
+let catalog: ReturnType<typeof readCatalog> | undefined
 library.onChange(() => { catalog = undefined })
-const catalogSnapshot = () => catalog ??= library.publicListed('all', 'all')
+const catalogSnapshot = () => catalog ??= readCatalog()
 const number = (i: number) => String(i + 1).padStart(2, '0')
 const name = (c: Cue) => library.get(c.scene)?.name ?? c.scene
 const length = (c: Cue) => c.bars === 'hold' ? 'Удержание' : c.bars + ' такт.'
@@ -34,7 +39,6 @@ const length = (c: Cue) => c.bars === 'hold' ? 'Удержание' : c.bars + '
 function Snapshot({ doc }: { doc: SceneDoc }) {
   const image = useSyncExternalStore(tiles.onChange, () => tiles.get(doc.id))
   const rec = useSyncExternalStore(store.subscribe, () => store.getSnapshot().recording)
-  if (library.rotation().privateIds.includes(doc.id)) return 'Только для сетов'
   return image ? <Still key={doc.id} id={doc.id} observe={false} />
     : !tiles.allow(doc.id) ? 'Недоступно'
     : hasMilk(doc) ? 'Снимок MilkDrop отложен'
@@ -42,20 +46,28 @@ function Snapshot({ doc }: { doc: SceneDoc }) {
 }
 
 const Catalog = memo(function Catalog({ scenes, set, selected, select, add, locked, children }: {
-  scenes: SceneDoc[]; set?: SetList; selected?: string; select(id: string): void; add?(id: string, personal: boolean): void; locked: boolean; children?: ReactNode
+  scenes: SceneDoc[]; set?: SetList; selected?: string; select(id: string): void; add?(id: string): void; locked: boolean; children?: ReactNode
 }) {
   const [text, search] = useState('')
-  const [scope, filter] = useState<'all' | 'set' | 'private'>('all')
-  const personal = !!add && scope === 'private'
+  const [inSet, filterSet] = useState(false)
+  const [personal, filterPrivate] = useState(false)
+  const [rating, filterRating] = useState('all')
+  const [group, filterGroup] = useState<'all' | 'vs2' | 'vs3'>('all')
+  const { privateIds } = library.rotation()
   const [shown, show] = useState(new Set<string>())
   const list = useRef<HTMLDivElement>(null)
   const matches = useMemo(() => {
     const q = text.trim().toLowerCase()
-    const docs = personal ? library.privateScenes() : scope === 'set' && set?.cues.length ? Array.from(new Set(set.cues.map(c => c.scene)))
-      .flatMap(id => scenes.find(s => s.id === id) ?? []) : scenes
-    return docs.filter(d => d.name.toLowerCase().includes(q))
-  }, [text, scenes, personal, scope, set])
-  useEffect(() => { list.current!.scrollTop = 0 }, [text, scope])
+    const { favourite } = library.marks()
+    const { byId } = catalogSnapshot()
+    const docs = inSet && set ? Array.from(new Set(set.cues.map(c => c.scene)))
+      .flatMap(id => byId.get(id) ?? []) : scenes
+    return docs.filter(d => d.name.toLowerCase().includes(q)
+      && (!personal || privateIds.includes(d.id))
+      && (rating === 'all' || favourite.has(d.id) === (rating === 'liked'))
+      && (group === 'all' || GROUPS[group](d)))
+  }, [text, scenes, personal, privateIds, rating, group, inSet, set])
+  useEffect(() => { list.current!.scrollTop = 0 }, [text, inSet, personal, rating, group])
   // Observe lightweight buttons. Allocate a canvas only for a visible, completed still.
   useEffect(() => {
     const root = list.current!
@@ -75,21 +87,36 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
     {children}
     <div className="st-flex">
       <strong>{add ? 'Сцены' : 'Новый источник'}</strong><span>{matches.length}</span>
-      {!!set?.cues.length && <button aria-pressed={scope === 'set'} onClick={() => filter(scope === 'set' ? 'all' : 'set')}>В сете</button>}
+      {add && <button aria-pressed={personal} onClick={() => filterPrivate(!personal)}>
+        <Icon name="lock" />Только для сетов
+      </button>}
     </div>
-    <input type="search" aria-label="Поиск сцен" placeholder="Поиск сцен" value={text} onChange={e => search(e.target.value)} />
-    {add && <button aria-pressed={personal} onClick={() => filter(personal ? 'all' : 'private')}>
-      <Icon name="lock" />Только для сетов
-    </button>}
+    <div className="st-search">
+      <input type="search" aria-label="Поиск сцен" placeholder="Поиск сцен" value={text} onChange={e => search(e.target.value)} />
+      {(inSet || !!set?.cues.length) && <button aria-pressed={inSet} onClick={() => filterSet(!inSet)}>В сете</button>}
+    </div>
+    {add && <div className="st-filters">
+      <select aria-label="Отметки сцен" value={rating} onChange={e => filterRating(e.target.value)}>
+        <option value="all">Все отметки</option>
+        <option value="liked">Избранные</option>
+        <option value="unliked">Не избранные</option>
+      </select>
+      <select aria-label="Группа сцен" value={group} onChange={e => filterGroup(e.target.value as typeof group)}>
+        <option value="all">Все группы</option>
+        <option value="vs2">VS2</option>
+        <option value="vs3">VS3</option>
+      </select>
+    </div>}
     <div ref={list} className="st-grid">
-      {matches.map(d => <div key={d.id} className={personal ? 'st-private' : undefined}>
-        {personal ? <span className="st-clip" title={d.name}>{d.name}</span> : <button data-scene={d.id} aria-label={d.name} title={d.name}
+      {matches.map(d => <div key={d.id}>
+        <button data-scene={d.id} aria-label={d.name} title={d.name}
+          aria-description={privateIds.includes(d.id) ? 'Только для сетов' : undefined}
           disabled={locked} aria-pressed={selected === d.id} onClick={() => select(d.id)}>
           <span className="st-still">{shown.has(d.id) && <Snapshot doc={d} />}</span>
-          <span className="st-clip">{d.name}</span>
-        </button>}
+          <span className="st-clip">{privateIds.includes(d.id) && <span title="Только для сетов"><Icon name="lock" /></span>}{d.name}</span>
+        </button>
         {add && <button disabled={locked} className="st-add" title={'Добавить ' + d.name + ' в сет'}
-          aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id, personal)}>+</button>}
+          aria-label={'Добавить ' + d.name + ' в сет'} onClick={() => add(d.id)}>+</button>}
       </div>)}
       {!matches.length && <p>Нет подходящих сцен</p>}
     </div>
@@ -183,7 +210,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const recording = useSyncExternalStore(store.subscribe, () => store.getSnapshot().recording)
   const setWarning = useSyncExternalStore(store.subscribe, () => store.getSnapshot().setWarning)
   useSyncExternalStore(clips.onChange, () => clips.rev)
-  const scenes = useSyncExternalStore(library.onChange, catalogSnapshot)
+  const { scenes, publicScenes, byId } = useSyncExternalStore(library.onChange, catalogSnapshot)
   const sets = library.sets()
   const [draft, update] = useState(() => library.ready() ?
     retained?.draft ?? openDraft(sets, program.running() ?? sets[0] ?? null) : undefined)
@@ -193,7 +220,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     if (draft) retain({ draft, bars, time })
   }, [draft, bars, time])
   const [browsed, browse] = useState('')
-  const scene = browsed && scenes.some(d => d.id === browsed) ? browsed : ''
+  const scene = byId.has(browsed) ? browsed : ''
   const [pads, setPads] = useState(false)
   const [builder, build] = useState(false)
   const [request, embed] = useState<{ key: number; cue: Cue }>()
@@ -222,7 +249,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     return clips.unavailable(source, c.preset, target)
   }) ?? []
   const id = scene || selected?.scene || ''
-  const preview = tiles.allow(id) ? id : ''
   const doc = library.get(id)
   const running = useSyncExternalStore(store.subscribe, program.running)
   const current = useSyncExternalStore(store.subscribe, () => {
@@ -245,13 +271,14 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     return () => {
       program.returnToPlaylist()
       tiles.studio(null)
+      tiles.prune()
       stop()
     }
   }, [])
   useLayoutEffect(() => {
-    if (!builder) tiles.selected = preview
+    if (!builder) tiles.selected = tiles.allow(id) ? id : ''
     inspector.current?.scrollTo(0, 0)
-  }, [preview, draft?.selected, builder])
+  }, [id, draft?.selected, builder])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.querySelector(':modal, :popover-open')) return
@@ -303,9 +330,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       el?.scrollIntoView({ block: 'nearest' })
     })
   }
-  const add = useCallback((scene: string, personal = false) => {
+  const add = useCallback((scene: string) => {
     if (!draft || frozen || pending) return
-    if (personal ? !library.privateScenes().some(d => d.id === scene) : !library.isPublic(scene)) return
+    if (!library.isPublic(scene) && !library.privateScenes().some(d => d.id === scene)) return
     const next = appendScene(draft, scene)
     update(next)
     report(null)
@@ -408,7 +435,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       pane={pane} view={view} solo={solo} setSolo={setSolo} report={report} notice={warning || null}
       accept={next => { switchView(false); change(next, true) }}
       catalog={(id, select, disabled, controls) =>
-        <Catalog scenes={scenes} selected={id} select={select} locked={disabled}>{controls}</Catalog>} /> : <>
+        <Catalog scenes={publicScenes} selected={id} select={select} locked={disabled}>{controls}</Catalog>} /> : <>
     <nav aria-label="Рабочая область">
       {Object.entries({ rows: 'Сет', catalog: 'Сцены', inspector: 'Выбрано' }).map(([key, label]) =>
         <button key={key} aria-pressed={key === tab} onClick={() => view(key)}>{label}</button>)}
@@ -454,7 +481,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     <aside ref={inspector} className="st-inspector" aria-label="Выбрано">
       <div className="st-flex">
         <strong>Выбрано{selected ? ' · ' + number(row) : ''}</strong>
-        {id && <span>Снимок сцены</span>}
+        {id && <span>{library.rotation().privateIds.includes(id) ? 'Только для сетов' : 'Снимок сцены'}</span>}
       </div>
       {id ? <>
         <div className="st-still">{doc ? <Snapshot doc={doc} /> : 'Снимок недоступен'}</div>

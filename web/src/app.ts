@@ -84,7 +84,9 @@ setTransition(transition)
 const lost = readLoss()
 export const safeStart = !!lost?.safe
 let waitingForPick = safeStart
-tiles.allow = id => !safeStart && library.canTake(id)
+tiles.allow = id => !safeStart && (library.canTake(id) ||
+  (tiles.inStudio() && library.ready() && !library.rotationError() &&
+    library.rotation().privateIds.includes(id) && !!library.get(id) && library.renderable(id)))
 library.onChange(tiles.prune)
 if (lost) {
   for (const id of lost.stage) library.quarantine.add(id)
