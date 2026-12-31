@@ -220,6 +220,12 @@ function retain(session: Session) {
 
 type Question = { open: SetList | null } | { remove: number; cleared: number } | { copy: string }
 
+type ManualTake = { owner: Cue; key: number; source: Cue }
+function ownsRehearsal(owner: Cue) {
+  const live = store.getSnapshot()
+  return live.rehearsal && !live.recording && !program.running() && !program.trackReserved() && owner === program.cues()?.[0]
+}
+
 export const Studio = memo(function Studio({ close }: { close(): void }) {
   const status = useSyncExternalStore(library.onChange, library.status)
   return <Workspace key={status} close={close} />
@@ -268,7 +274,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const rows = useRef<HTMLElement>(null)
   const inspector = useRef<HTMLElement>(null)
   const drag = useRef<number | null>(null)
-  const follow = useRef<{ owner: Cue; key: number } | null>(null)
+  const follow = useRef<ManualTake | null>(null)
+  const [taken, setTaken] = useState<ManualTake>()
   const manual = useRef<Cue | undefined>(undefined)
   const [track, bindTrack] = useState<TrackSession | null>(null)
   const [onAir, setOnAir] = useState<number | null>(null)
@@ -304,38 +311,46 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const dirty = draft?.dirty || pending
   const locked = !draft || !!track || rehearsal || !!question
   const frozen = locked || stale
-  const conflict = track ? recording || !!running || !track.status().linked : rehearsal
+  const owned = rehearsal && !track && !builder && !pads && taken && ownsRehearsal(taken.owner) ? taken : null
+  const conflict = track ? recording || !!running || !track.status().linked : rehearsal && !owned
   const editLocked = !draft || !!question || conflict
   const readOnly = editLocked || stale
   const saved = !dirty && !stale ? base : null
   const replaceBlocked = !!base && base === running
-  const canRehearse = !track && !running && !builder && !pads && !recording && !stale && !question && !pending
+  const canRehearse = !track && !running && !builder && !pads && !recording && !conflict && !stale && !question && !pending
   useLayoutEffect(() => {
     if (builder && rehearsal) manual.current = program.cues()?.[0]
   }, [builder, rehearsal])
-  const rehearse = useCallback((cue: Cue) => {
-    const reason = program.rehearse(cue)
-    if (!reason) manual.current = program.cues()?.[0]
+  const rehearse = useCallback((key: number, source: Cue) => {
+    follow.current = null
+    if (rehearsal ? !owned || !ownsRehearsal(owned.owner) : store.getSnapshot().rehearsal) return
+    const reason = program.rehearse(source)
+    const owner = program.cues()?.[0]
+    if (!reason && owner) {
+      manual.current = owner
+      setTaken({ owner, key, source })
+    }
     report(reason)
-  }, [])
+  }, [rehearsal, owned])
   useLayoutEffect(() => {
     const request = follow.current
     if (!request) return
-    if (!canRehearse || !rehearsal || !selected || request.key !== draft?.selected) {
+    if (!canRehearse || !owned || request.source !== selected || request.key !== draft?.selected) {
       follow.current = null
       return
     }
     if (!starting) queueMicrotask(() => {
       if (follow.current !== request) return
       follow.current = null
-      if (store.getSnapshot().rehearsal && request.owner === program.cues()?.[0]) rehearse(selected)
+      if (ownsRehearsal(request.owner)) rehearse(request.key, request.source)
     })
-  }, [canRehearse, rehearsal, starting, selected, draft?.selected, rehearse])
+  }, [canRehearse, owned, starting, selected, draft?.selected, rehearse])
   useLayoutEffect(() => {
     tiles.studio(library.get)
     const stop = fitStage(cell.current!)
     exit.current!.focus()
     return () => {
+      follow.current = null
       if (manual.current && manual.current === program.cues()?.[0]) program.returnToPlaylist()
       tiles.studio(null)
       tiles.prune()
@@ -378,7 +393,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   function save(copy?: string) {
     if (!draft || pending || !library.ready()) return
     if (track ? !track.status().linked || store.getSnapshot().recording || copy !== undefined
-      : store.getSnapshot().rehearsal) return
+      : rehearsal ? !owned || !ownsRehearsal(owned.owner) || copy !== undefined : store.getSnapshot().rehearsal) return
     const result = prepareDraft(draft, library.sets(), program.running(), copy)
     if (typeof result === 'string') return report(result)
     const message = library.validateSet(result.saved) ?? library.setSets(result.next)
@@ -386,13 +401,16 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       if (question && 'open' in question) ask(null)
       return report(message)
     }
-    if (track) {
+    if (track || owned) {
+      follow.current = null
       update({ ...draft, base: result.saved, value: result.saved, dirty: false })
       report(null)
     } else if (question && 'open' in question && question.open !== base) open(question.open)
     else open(result.saved, row)
   }
   function change(next: Draft, focus = false) {
+    follow.current = null
+    if (owned && !ownsRehearsal(owned.owner)) return
     if (track) pinned.current = true
     update(next)
     browse('')
@@ -418,16 +436,16 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     }
     change({ ...draft, selected: key }, focus)
     if (!focus && compact) view('inspector')
-    if (track || draft.selected === key) return
-    follow.current = null
-    const owner = program.cues()?.[0]
-    if (!canRehearse || !rehearsal || !store.getSnapshot().rehearsal || !owner) return
+    if (!canRehearse || !owned || !ownsRehearsal(owned.owner)) return
+    if (owned.key === key && owned.source === target) return
     // Director protects the current entry. Only the last choice may follow that exact copy.
-    if (director.pending()) follow.current = { owner, key }
-    else rehearse(target)
+    if (director.pending()) follow.current = { owner: owned.owner, key, source: target }
+    else rehearse(key, target)
   }
   const add = useCallback((scene: string) => {
     if (!draft || readOnly || pending || !catalogSnapshot().byId.has(scene)) return
+    if (owned && !ownsRehearsal(owned.owner)) return
+    follow.current = null
     const next = appendScene(draft, scene)
     if (track) {
       if (!program.trackEntry(next.value.cues.at(-1)!)) return report('Сцена недоступна.')
@@ -437,7 +455,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     report(null)
     browse('')
     requestAnimationFrame(() => rows.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }))
-  }, [draft, readOnly, pending, track])
+  }, [draft, readOnly, pending, track, owned])
   function revise(key: number, action: number | 'copy' | 'delete') {
     if (!draft || readOnly || pending) return
     const next = reviseRow(draft, key, action)
@@ -586,7 +604,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     <aside ref={inspector} className="st-inspector" aria-label="Выбрано"
       onFocusCapture={() => { if (track) pinned.current = true }}>
       {showLive && <LiveOutput />}
-      {track && draft && set && <fieldset className="st-linked-edit" disabled={readOnly || pending}>
+      {(track || owned) && draft && set && <fieldset className="st-linked-edit" disabled={readOnly || pending}>
         <label>Редактировать строку
           <select aria-label="Редактировать строку" value={selected ? draft.selected! : ''}
             onChange={e => change({ ...draft, selected: Number(e.target.value) })}>
@@ -607,8 +625,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>}
-        <p>Клик по строке выбирает её без перемотки. Для перехода нажмите «К выбранной».</p>
-        {selected?.bars === 'hold' && <p>После удержания начало следующей строки неизвестно до метки.</p>}
+        <p>{track ? 'Клик по строке выбирает её без перемотки. Для перехода нажмите «К выбранной».'
+          : 'Правки здесь не меняют эфир. Чтобы показать сцену, нажмите на строку в сете.'}</p>
+        {track && selected?.bars === 'hold' && <p>После удержания начало следующей строки неизвестно до метки.</p>}
       </fieldset>}
       <div className="st-flex">
         <strong>Выбрано{selected ? ' · ' + number(row) : ''}</strong>
@@ -635,10 +654,10 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         </>}
         {!running && !track && <>
           <p>{recording ? 'Сначала остановите запись.' : rehearsal
-            ? 'При выборе строки сцена и пресет сразу выходят в эфир. Esc — завершить репетицию.'
+            ? 'Клик по строке выводит сцену и пресет в эфир. Esc — завершить репетицию.'
             : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
           <button disabled={!canRehearse || !playable || starting}
-            onClick={() => rehearse(selected)}>
+            onClick={() => rehearse(draft.keys[row], selected)}>
             {rehearsal ? 'Повторить репетицию' : 'Репетировать в эфире'}
           </button>
         </>}
