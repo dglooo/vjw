@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
-import { createMidi, KEYS, mappingsOf, midiFileAction, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
+import { createMidi, KEYS, mappingsOf, midiFileAction, padAction, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
 import look from './vs3/look.json'
 
 const P: ParamTarget = { kind: 'param', scene: 's1', layer: 0, node: 'gen', input: 'zoom', lo: 0.5, hi: 2, label: 'zoom' }
@@ -1515,12 +1515,48 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(calls).toEqual([1, 1])
   })
 
-  test('only ordinary performance and Studio Pads accept presses, never blocked focus or editors', () => {
-    const s = { rehearsal: false, editor: false, shader: false, panel: false, browse: false, analysisView: false }
-    expect(padMode(s, false, false, false)).toBe(true)
-    expect(padMode(s, true, false, false)).toBe(false)
-    expect(padMode(s, true, true, false)).toBe(true)
-    expect(padMode(s, true, true, true)).toBe(false)
-    for (const key of Object.keys(s)) expect(padMode({ ...s, [key]: true }, false, false, false)).toBe(false)
+  const show = { rehearsal: false, editor: false, shader: false, panel: false, browse: false, analysisView: false }
+  test('Set and Pads accept live controls, Builder and blocked screens never do', () => {
+    for (const action of ['live', 'program', 'pad'] as const) {
+      expect(padMode(show, 'builder', false, action)).toBe(false)
+      for (const surface of ['show', 'set', 'pads'] as const) {
+        expect(padMode(show, surface, false, action)).toBe(surface !== 'set' || action !== 'pad')
+        expect(padMode(show, surface, true, action)).toBe(false)
+        for (const key of Object.keys(show)) {
+          expect(padMode({ ...show, [key]: true }, surface, false, action))
+            .toBe(key === 'rehearsal' && surface === 'set' && action === 'live')
+        }
+      }
+    }
+  })
+
+  test('rehearsal permits visual gestures and protects the single cue and transport', () => {
+    for (const code of ['KeyD', 'KeyF', 'KeyC', 'KeyH', 'MidiCamNext', 'MidiMaskTurn', 'MidiGlitch', 'Digit1'])
+      expect(padAction(code)).toBe('live')
+    for (const code of ['Space', 'KeyR', 'KeyP', 'MidiPlay', 'ArrowRight', 'ArrowUp', 'MidiVs3PresetTurn'])
+      expect(padAction(code)).toBe('program')
+  })
+
+  test('Set routes Note 36 once even in rehearsal, without enabling learned row or bank triggers', () => {
+    const calls: (string | number)[] = []
+    const state = { ...show }
+    const midi = createMidi({
+      load: () => [{ ctl: PAD36, target: { kind: 'key', code: 'KeyD' } },
+        { ctl: { ...PAD36, num: 37 }, target: { kind: 'key', code: 'ArrowRight' } },
+        note(38, 1), note(39, 2, 'bank')],
+      save: vi.fn(),
+    }, {
+      scene: () => 's1', layers: () => [], param: vi.fn(), key: code => calls.push(code),
+      take: pos => { calls.push(pos); return null }, padMode: action => padMode(state, 'set', false, action),
+    })
+    for (const rehearsal of [false, true]) {
+      state.rehearsal = rehearsal
+      for (const n of [36, 37, 38, 39]) {
+        midi.message([144, n, 127])
+        midi.message([144, n, 0])
+      }
+      expect(calls.splice(0)).toEqual(rehearsal ? ['KeyD'] : ['KeyD', 'ArrowRight'])
+      expect(midi.get().bank).toBe(0)
+    }
   })
 })

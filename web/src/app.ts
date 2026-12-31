@@ -37,7 +37,7 @@ import { builds, cuePresetGuard, evict, flashOnsets, gpu, live, manualDrop, pane
 import { admitOnset, admitTake, liveFx, postFor, strobe } from './gl/post'
 import { isBuiltin, library } from './library'
 import { lightFrame, type LightGate, type Step } from './lightGate'
-import { padMode } from './midi'
+import { padAction, padMode, type PadAction } from './midi'
 import { createProgram } from './program'
 import { postEpoch, programFrame } from './programFrame'
 import { createGovernor, flipProfile, nextMode, outputFor, PROFILES, startProfile, type QualityMode } from './quality'
@@ -362,19 +362,26 @@ addEventListener('keydown', (e) => {
 let vHeld = false
 document.addEventListener('visibilitychange', manualDrop.discard)
 document.addEventListener('visibilitychange', stopLive)
-const studioPads = () => !!document.querySelector('.st-pads')
-function dropAllowed() {
-  const { editor, shader, rehearsal } = store.getSnapshot()
-  const el = document.activeElement // a learned MIDI pad dispatches its key on window
-  return !document.hidden && !editor && !shader && !rehearsal && !waitingForPick && (!tiles.inStudio() || studioPads()) &&
-    !(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable))
+function editing(el: EventTarget | null) {
+  return el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLElement && el.isContentEditable)
 }
-export function midiPadMode() {
+function dropAllowed() {
+  if (tiles.inStudio()) return midiPadMode()
+  const { editor, shader, rehearsal } = store.getSnapshot()
+  return !document.hidden && !editor && !shader && !rehearsal && !waitingForPick && !editing(document.activeElement)
+}
+export function midiPadMode(action: PadAction = 'live') {
   const s = store.getSnapshot()
+  const studio = tiles.inStudio()
+  const root = studio && document.querySelector<HTMLElement>('.studio')
+  const surface = !studio ? 'show' : !root || root.classList.contains('sb') ? 'builder' : root.dataset.pane === 'pads' ? 'pads' : 'set'
   // A fullscreen stage matches :modal too. A dialog above it must still block MIDI.
-  const blocked = safeStart || s.needsStart || !dropAllowed() ||
-    !!document.querySelector(':modal:not(#stage:fullscreen), [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open')
-  return padMode(s, tiles.inStudio(), studioPads(), blocked)
+  const blocked = safeStart || s.needsStart || waitingForPick || document.hidden || editing(document.activeElement) ||
+    !!document.querySelector(':modal:not(#stage:fullscreen), [role=dialog], .cf, #pop-set:popover-open :is(form, .cue-fields, [data-confirm]), #pop-midi:popover-open') ||
+    (studio && (!document.hasFocus() || gpu.ended() || document.documentElement.classList.contains('midi-learn') ||
+      !!document.querySelector('dialog[open], :popover-open, .st-warning [role=group], .st-settings [aria-invalid=true], .st-settings .exact-bars button[type=button]')))
+  return padMode(s, surface, blocked, action)
 }
 export function lookAllowed() {
   return !!onStage && !gpu.ended() && document.hasFocus() && !document.documentElement.classList.contains('midi-learn') &&
@@ -413,21 +420,23 @@ export const maskTransition = () => masks.seconds ? `Через чёрный · 
 addEventListener('keyup', e => { if (e.code === 'KeyV') vHeld = false })
 addEventListener('blur', () => { vHeld = false; manualDrop.discard(); stopLive() })
 addEventListener('focusin', guardLive)
-// Only the guarded live MIDI mappings can reach the show from Studio. Its keyboard stays local.
 export function studioPadKey(code: string) {
-  if (tiles.inStudio() && studioPads()) hotkey(new KeyboardEvent('keydown', { code }))
+  if (tiles.inStudio()) hotkey(new KeyboardEvent('keydown', { code }))
 }
-addEventListener('keydown', e => { if (!tiles.inStudio()) hotkey(e) })
+addEventListener('keydown', hotkey)
 function handPreset(direction: 1 | -1) {
   panel.stepPreset(direction)
   director.handPreset() // the hand wins: the preset autopilot counts its phrase again from here
 }
 function hotkey(e: KeyboardEvent) {
-  if (waitingForPick || store.getSnapshot().rehearsal || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
-  if (e.isComposing || (e.target instanceof HTMLElement && e.target.isContentEditable)) return
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return
+  if (waitingForPick || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || editing(e.target)) return
+  const { editor, shader, rehearsal } = store.getSnapshot()
+  if (tiles.inStudio()) {
+    if (['Escape', 'KeyL', 'KeyG', 'KeyE', 'KeyW', 'KeyY'].includes(e.code) || !midiPadMode(padAction(e.code))) return
+    if (e.code === 'Space' && (e.target instanceof HTMLButtonElement || document.activeElement instanceof HTMLButtonElement)) return
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+  } else if (rehearsal) return
   // Nothing cuts away from the edited scene (2b S1): on the editor screens only L, G and Esc
-  const { editor, shader } = store.getSnapshot()
   if ((editor || shader) && e.code !== 'KeyL' && e.code !== 'KeyG' && e.code !== 'Escape') return
   switch (e.code) {
     case 'KeyL':

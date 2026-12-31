@@ -164,9 +164,19 @@ function profile(raw: unknown, smc: boolean) {
   return { smc, profile, ...bindings(maps) }
 }
 
+// A Set rehearsal owns one cue, its transport and its presets. Allow the live visual controls.
+export type PadAction = 'live' | 'program' | 'pad'
+const visualKeys = new Set(['KeyD', 'KeyF', 'KeyQ', 'KeyC', 'KeyM', 'KeyH', 'KeyN',
+  'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Backquote', 'MidiStrobe', 'MidiGlitch', 'MidiInvert', 'MidiLookSave', 'MidiLookRecall'])
+export function padAction(code: string): PadAction {
+  return visualKeys.has(code) || code.startsWith('MidiCam') || code.startsWith('MidiMask') ? 'live' : 'program'
+}
+
 export function padMode(s: { rehearsal: boolean; editor: boolean; shader: boolean; panel: boolean; browse: boolean; analysisView: boolean },
-  studio: boolean, pads: boolean, blocked: boolean) {
-  return !blocked && !s.rehearsal && !s.editor && !s.shader && !s.panel && !s.browse && !s.analysisView && (!studio || pads)
+  surface: 'show' | 'set' | 'pads' | 'builder', blocked: boolean, action: PadAction) {
+  if (blocked || s.editor || s.shader || s.panel || s.browse || s.analysisView || surface === 'builder') return false
+  if (s.rehearsal) return surface === 'set' && action === 'live'
+  return surface !== 'set' || action !== 'pad'
 }
 
 interface Turn { low: number; high: number; direction?: 'up' | 'down' }
@@ -176,7 +186,7 @@ const TURN_STEP = 4
  *  stage and its layers (none before Start), its input set, a hotkey pressed. */
 export function createMidi(
   store: { load(): unknown; save(maps: Mapping[]): string | null | void; ready?(): boolean },
-  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string, live: boolean): void; padMode?(): boolean; take?(position: number): string | null; stopStrobe?(): void },
+  app: { scene(): SceneId; layers(): readonly { gen: { ref: string }; fx: readonly { ref: string }[] }[]; param(t: ParamTarget, v: number): void; key(code: string, live: boolean): void; padMode?(action: PadAction): boolean; take?(position: number): string | null; stopStrobe?(): void },
   preferences?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
 ) {
   let state: MidiState = { on: false, inputs: [], primary: -1, trial: false, learn: false, armed: null, bank: 0, ...profile(store.load(), false), error: null }
@@ -205,7 +215,7 @@ export function createMidi(
   }
 
   function press(t: PadTarget) {
-    if (!ready() || state.learn || !app.padMode?.()) return resetLive()
+    if (!ready() || state.learn || !app.padMode?.('pad')) return resetLive()
     if (!target(t)) return
     if (t.kind === 'bank') return set({ bank: t.index, error: null })
     const error = app.take?.(state.bank * 16 + t.index) ?? null
@@ -266,7 +276,7 @@ export function createMidi(
     if (isPad(t)) return press(t)
     if (t.kind === 'key') {
       const live = liveKeys.has(t.code)
-      if (live && app.padMode?.() === false) return resetLive()
+      if (live && app.padMode?.(padAction(t.code)) === false) return resetLive()
       const code = isTurn(t) ? turnAction(port, t, m.val) : t.code
       if (code) app.key(code, live)
     } else if (t.scene === '*') look(t, m.val)
