@@ -36,13 +36,13 @@ void main() {
     float occ = amb*smoothstep(0.,.3,u), sheen = pow(max(0.,1.-dot(H,D)*dot(H,D)),26.)*pow(max(0.,dot(n,H)),5.);
     color += occ*mix(.3,1.,fine)*((.05+.13*smoothstep(.15,.5,size)+.85*fres)*studio(R)*(.2+top.z)+1.1*sheen*smoothstep(.45,.95,top.z+.15*mid.w))*vec3(.95,1.,.86);
     // One long edge is ground to a second facet: it carries the white of the box, combed by the grooves.
-    float ground = fine*smoothstep(.66,.69,abs(v)+.05*(low.w-.5))*smoothstep(-.1,.5,dot(Y*vQ.w,KEY))*smoothstep(.02,.2,w);
+    float ground = fine*smoothstep(.66,.69,abs(v)+.05*(low.w-.5))*smoothstep(-.45,.3,dot(Y*vQ.w,KEY))*smoothstep(.02,.2,w);
     vec3 F = normalize(N+Y*vQ.w*.75+X*.25*(mid.w-.5));
     color = mix(color,crystal(.38+.75*key*top.z+.6*glow,hue)*amb,ground*.7);
     color += occ*ground*(2.6*pow(max(0.,dot(F,H)),30.)+.8*studio(reflect(-V,F)))*3.*smoothstep(.35,.95,top.z)*vec3(.95,1.,.84);
     rim *= fine;
     // The long box lies along that facet as one white streak.
-    color += occ*ground*smoothstep(.12,.4,u)*smoothstep(.98,.55,u)*smoothstep(.5,.85,top.z+.35*(low.w-.5))*vec3(1.5,1.6,1.25)*smoothstep(.05,.3,size);
+    color += occ*ground*smoothstep(.12,.4,u)*smoothstep(.98,.55,u)*smoothstep(.5,.85,top.z+.35*(low.w-.5))*vec3(1.9,2.,1.6)*smoothstep(.05,.3,size);
     float bright = .2+1.15*smoothstep(-.35,.8,dot(normalize(N+Y*vQ.w*1.2),KEY));
     color += occ*rim*bright*(crystal(1.+.4*glow,hue)*.95+vec3(.95,1.,.75)*bright*bright);
     color += occ*fine*smoothstep(.03+hair,.0,abs(v))*.03/(.03+hair)*.5*crystal(.9*key+.25,hue);
