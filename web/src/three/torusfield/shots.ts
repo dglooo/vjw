@@ -14,7 +14,7 @@ export interface Shot {
 }
 const base = { roll: 0, focus: 1.35, blur: 2.6, move: [.9, .3, .06] as const, size: 1, throat: 0, tall: 1, lean: .17, pinch: 1, near: 0, jet: 1, dark: .95 }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, eye: [.03, .86, 2.06], at: [.03, -.13, 0], fov: 43, near: 1 },
+  hero: { ...base, eye: [.03, .86, 2.06], at: [.03, -.13, 0], fov: 43, near: 1, move: [.8, .08, .03] },
   rim: { ...base, eye: [-.95, .62, 1.12], at: [.12, .2, -.1], fov: 50, focus: .8, blur: 4, near: .3, roll: .08 },
   mouth: { ...base, eye: [.3, 1.75, .95], at: [0, .05, 0], fov: 46, focus: 1.6, blur: 3, lean: .08, jet: .6 },
   flank: { ...base, eye: [1.35, .18, 1.35], at: [-.05, .02, 0], fov: 44, focus: 1.1, blur: 5, near: .5, roll: -.12 },
@@ -39,7 +39,7 @@ const FLIGHT: readonly (readonly number[])[] = [ // when · eye · where to · a
   [.15, 0, 1.16, 1.72, 0, .05, -.1, 74, -.12],
   [.42, .12, 1.3, .98, 0, -.4, -.25, 80, .2],
   [.76, .08, .5, .34, 0, -1.2, -.12, 84, .5],
-  [1, .03, -.42, .12, 0, -2, -.1, 90, .85],
+  [1, .04, -.06, .16, 0, -2, -.1, 90, .85],
 ]
 export function flight(q: number): Pick<Shot, 'eye' | 'at' | 'fov' | 'roll'> {
   const n = FLIGHT.length - 1

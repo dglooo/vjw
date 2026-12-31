@@ -10,7 +10,7 @@ uniform vec4 uFamily; // strands, beads on each, radius of a bead, light
 uniform vec2 uRings[4]; // where the wave is on its way from the throat to the equator, how high
 uniform vec2 uHat; // which hat, how fresh
 uniform vec2 uNear; // the beads at the lens: how many of them, how far they have drifted
-uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell, uDark, uWide;
+uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell, uDark, uWide, uSpark;
 uniform vec2 uMouth; // the ring that opens it: radius, height
 uniform int uKind;
 out vec4 vLight; // colour; the white heart
@@ -79,6 +79,8 @@ void main() {
         }
         if (uKind == 4) { swell = 1.05+.8*a.y*a.y; phi += (b.z-.5)*1.6*sin(s*TAU); }
         s = fract(s);
+        float run = fract(s-way*(1.-uHat.y)*.9-a.x)-.5; // a hat runs along its meridian
+        hat *= .35+1.3*exp(-run*run*36.);
         float d = 1.-abs(2.*s-1.), wave = 0.; // 0 in the throat, 1 on the equator
         for (int i=0; i<4; i++) { float e = (d-uRings[i].x)/.12; wave += uRings[i].y*exp(-e*e); }
         phi += way*uTwist*(.5-.5*cos(s*TAU))+(b.w > .72 ? (b.z-.5)*.55*sin(s*TAU) : 0.);
@@ -86,6 +88,7 @@ void main() {
         // It is never round and never still: slow swells run round it, and where it was hit it opens.
         float ripple = .5*sin(phi*3.+s*TAU*2.-uTime*.9)+.5*sin(phi*5.-s*TAU+uTime*.63+2.);
         q += n*smoothstep(.2,.65,d)*(.007*ripple+uSwell*wave);
+        wave *= uSpark;
         float side = cos(phi), back = -sin(phi), dent = uPinch*exp(-pow(acos(clamp(back,-1.,1.))/.55,2.))*smoothstep(.1,.5,d)*step(s,.62);
         q.x *= swell*(1.-.42*dent);
         q.y = mix(q.y,-.2,1.-mix(1.,swell,uKind == 4 ? .6 : 1.))-.1*dent;
@@ -93,7 +96,7 @@ void main() {
         // Trains of beads show the current, however fast it runs.
         float train = rim ? c.x : .5+.5*sin(TAU*(s*(2.+floor(b.y*3.))-way*uFlow*(1.2+b.z))+a.z*TAU);
         train *= train;
-        light *= mix(uKind == 0 ? .75 : .5,1.35,train)*(uKind == 0 ? mix(.7,1.3,a.z) : mix(.28,1.25,a.z*a.z))*(1.+.9*wave)*(1.+4.5*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
+        light *= mix(uKind == 0 ? .75 : .5,1.35,train)*(uKind == 0 ? mix(.7,1.3,a.z) : mix(.28,1.25,a.z*a.z))*(1.+.9*wave)*(1.+3.6*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
         size *= mix(.8,1.2,train)*mix(.65,1.3,a.z)*(uKind == 0 ? mix(.75,1.2,c.x) : 1.)*(1.+.4*wave)*(1.+.7*hat);
         colour = tint(p.x+(b.w-.5)*.22+(uKind > 0 && b.y > .94 ? -1.4*p.x : 0.));
         colour = mix(colour,PALE,.5*smoothstep(.2,.03,q.x)+.1*min(1.,wave)+.4*min(1.,hat));
