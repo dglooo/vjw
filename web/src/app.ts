@@ -146,7 +146,7 @@ library.onChange(project)
 // track time. A cue whose scene is gone (a deleted user scene, New's draft after a reload) sits out: `live` throws on an
 // unknown id. An edit of the armed set re-arms it (the same cue objects: the cue on stage plays on); a set with no
 // playable cue disarms.
-export const program = createProgram(director, library, (c) => !safeStart && library.renderable(c.scene), cuePresetGuard)
+export const program = createProgram(director, library, (c) => !safeStart && library.renderable(c.scene), cuePresetGuard, () => ctx.currentTime)
 export const armSet = program.armSet
 library.onChange(program.rearm)
 const playback = programFrame()
@@ -661,6 +661,7 @@ function hotkey(e: KeyboardEvent) {
 const energy = createEnergy(ctx.sampleRate, analyser.fftSize)
 const magDb = new Float32Array(analyser.frequencyBinCount).fill(-Infinity) // silence until the first read
 const wave = new Float32Array(analyser.frequencyBinCount) // the first 512 samples of the analyser's 1024
+const attackWave = new Float32Array(analyser4k.fftSize)
 const waveL = new Float32Array(analyserL.frequencyBinCount) // S0.2: the per-channel waves (first 512 of each analyser's 1024)
 const waveR = new Float32Array(analyserR.frequencyBinCount)
 const f: FrameInput = {
@@ -807,14 +808,30 @@ export function markCue() {
   store.patch({ cuePosition: point.position, cueBeat: sync.at(t).bpm ? 0 : null })
 }
 
-const resetDrums = () => {
-  playback.drums.reset(ctx.currentTime)
+// A file attack can still be queued for output when its source or position changes.
+let inputEpoch = 0
+const resetTransport = () => {
+  inputEpoch = ctx.currentTime
+  playback.drums.reset(inputEpoch)
+}
+function heardAttack(frameRms: number) {
+  const onset = f.onsets.at(-1)
+  if (!onset || !director.waitingForBeat() || !(onset.t > inputEpoch && onset.strength > 0) || cueDisabled()) return
+  if (source?.kind === 'file' && (player.muted || player.volume === 0)) return
+  // A short attack can fall between the meter's 512-sample snapshots, especially while queued for output.
+  const n = Math.floor((ctx.currentTime - inputEpoch) * ctx.sampleRate)
+  if (n < analyser.fftSize || frameRms <= SILENT_RMS) {
+    analyser4k.getFloatTimeDomainData(attackWave)
+    const recent = n < attackWave.length ? attackWave.subarray(attackWave.length - n) : attackWave
+    if (!(rms(recent) > SILENT_RMS)) return
+  }
+  return onset.t
 }
 let programAnalysis = program.audio(settings.get()).analyser
 function trackAnalysis() {
   const next = program.audio(settings.get()).analyser
   if (next !== programAnalysis) {
-    resetDrums()
+    playback.drums.reset(ctx.currentTime)
     if (next === 'off') {
       strobe.stop()
       trial?.reset()
@@ -825,7 +842,7 @@ function trackAnalysis() {
 settings.onChange(trackAnalysis)
 ctx.addEventListener('statechange', () => {
   strobe.stop()
-  resetDrums()
+  resetTransport()
   if (trial?.mode === 'fx') trial.reset()
 })
 // A rapid pause/play can queue both events before a single draw. Neither
@@ -835,7 +852,7 @@ for (const event of ['pause', 'play', 'seeking', 'seeked']) {
     if (source?.kind !== 'file') return
     if (event === 'pause' || event === 'seeking') strobe.stop()
     if (event === 'seeking' || event === 'seeked') manualDrop.cancel()
-    resetDrums()
+    resetTransport()
   })
 }
 store.subscribe(() => {
@@ -849,7 +866,7 @@ store.subscribe(() => {
   source = next
   strobe.stop()
   manualDrop.cancel()
-  resetDrums()
+  resetTransport()
   generation++
   trial?.reset()
   changedAt = performance.now()
@@ -1065,7 +1082,7 @@ function frame(now: number) {
   if (timed) director.jump(timed, true)
   trackAt = tt
   if (intro.frame(store.getSnapshot().source, frameRms, f.dt)) director.intro(f.time)
-  const shot = director.update(f.time, f.sync, eligibleFire) // rAF's now is on the performance.now() clock
+  const shot = director.update(f.time, f.sync, eligibleFire, heardAttack(frameRms))
   const currentCue = director.cue()
   if (director.switches() !== switched) store.patch({ setWarning: '' })
   const previous = program.treatment()

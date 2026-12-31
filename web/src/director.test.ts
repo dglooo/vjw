@@ -495,6 +495,62 @@ describe.each(timelines)('fps independence: %s', (_, sync, want, opts) => {
   })
 })
 
+describe('Studio T1 · count a Set from the first heard attack', () => {
+  const grid = bars(() => 1)
+  const options = { cueBpm: 240, confidentBars: 0 }
+  const rows: Cue[] = [{ scene: playlist[1], bars: 2, onDrop: 'next' }, { scene: playlist[0], bars: 4 }]
+
+  test('a moving grid and stale attacks leave the fade running but consume no bars or drops', () => {
+    const d = createDirector(playlist, options)
+    d.arm(rows, rows, undefined, { waitAfter: 7 })
+    d.update(1, grid(1))
+    d.jump(rows[1], true)
+    expect(d.update(20, grid(20), true, 6.99)).toMatchObject({ from: rows[0].scene, to: null })
+    d.arm([...rows])
+    d.update(21, grid(80), true)
+    expect(d.cueStatus()?.phase).toBe('waiting')
+    expect(d.cue()).toMatchObject({ index: 0, at: 0, seconds: 0, left: 2 })
+    d.update(22, grid(80.875), true, 8)
+    expect(d.cue()).toMatchObject({ index: 0, at: 0, seconds: 0 })
+    d.update(22.125, grid(81), false, 8.125)
+    expect(d.cue()?.at).toBe(.125)
+    d.arm([...rows])
+    d.update(23.99, grid(82.865))
+    expect(d.cue()).toMatchObject({ index: 0, left: 1 })
+    d.update(24, grid(82.875))
+    expect(d.cue()).toMatchObject({ index: 1, reason: 'timer' })
+  })
+
+  test('manual navigation and Take retain the wait, Stop clears it, relaunch has a new cutoff', () => {
+    const d = createDirector(playlist, options)
+    d.arm(rows, rows, undefined, { waitAfter: 3 })
+    d.update(0, ZERO_SYNC)
+    d.next()
+    d.update(1, ZERO_SYNC)
+    d.update(10, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 1, at: 0 })
+    d.prev()
+    d.update(11, ZERO_SYNC)
+    expect(d.take(rows[1])).toBeNull()
+    d.update(12, ZERO_SYNC)
+    d.update(20, ZERO_SYNC, false, 4)
+    expect(d.cue()).toMatchObject({ index: 1, at: 0 })
+    d.update(21, ZERO_SYNC)
+    expect(d.cue()?.at).toBe(1)
+    d.arm(null)
+    expect(d.cueStatus()).toBeNull()
+    d.arm(rows, rows, undefined, { waitAfter: 12 })
+    d.update(22, ZERO_SYNC, false, 11)
+    d.update(25, ZERO_SYNC)
+    expect(d.cue()).toMatchObject({ index: 0, at: 0 })
+    d.update(30, ZERO_SYNC, false, 13)
+    d.update(31.99, ZERO_SYNC)
+    expect(d.cue()?.at).toBeCloseTo(1.99)
+    d.update(32, ZERO_SYNC)
+    expect(d.cue()?.index).toBe(1)
+  })
+})
+
 describe('an armed set (setlist.ts)', () => {
   const cues: Cue[] = [{ scene: 'spectrum', bars: 4 }, { scene: 'particles', bars: 4 }, { scene: 'glitch', bars: 'hold' }]
   const sure = bars(() => 1) // sure from bar 2
@@ -1422,6 +1478,21 @@ describe('Scene Builder · compound clock', () => {
     d.update(6, grid(203))
     expect(d.switches()).toBe(2)
     expect(d.cue()!.seconds).toBe(0)
+  })
+
+  test('T1 compound bars and seconds start at the later of the attack and fade completion', () => {
+    for (const attack of [.25, 20]) {
+      const d = createDirector(playlist, opts)
+      const rows = [score(playlist[1]), plain]
+      d.arm(rows, rows, undefined, { waitAfter: 0 })
+      d.update(0, grid(0))
+      d.update(attack, grid(attack), false, attack)
+      const start = Math.max(1, attack)
+      d.update(start, grid(start))
+      expect(d.cue()).toMatchObject({ index: 0, at: 0, seconds: 0 })
+      d.update(start + .25, grid(start + .25))
+      expect(d.cue()).toMatchObject({ index: 0, at: .25, seconds: .25 })
+    }
   })
 
   test('SB-T6 SB-T10 offset corrections never replay a span and one late frame wraps once', () => {

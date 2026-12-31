@@ -98,6 +98,7 @@ export function SetMenu() {
   const dropLabel = status?.drop && status.drop !== 'unavailable' ? describeTarget(status.drop) : null
   const ready = dropLabel && analyser !== 'off'
   const nextCondition = status?.phase === 'starting' ? 'Первый кадр сета…'
+    : status?.phase === 'waiting' ? 'Ждём первый бит'
     : status?.queued ? `В очереди · ${describeTarget(status.queued)} · с начала следующего такта`
     : status?.timecode ? `Ждём ${clock(status.timecode.of.time!)} в аудиофайле · ${describeTarget(status.timecode)}${snap.source?.kind === 'file' ? '' : ' · загрузите аудиофайл или переключите вручную'}`
     : status?.phase === 'hold' ? `Автосмена приостановлена · ${lock.reason}. Такты продолжают идти.`

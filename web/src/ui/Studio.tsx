@@ -136,6 +136,7 @@ function Monitor({ set, report, blocked, builder, solo }: { builder: boolean; so
     : (skipped ? 'Пропусков ' + skipped + ' · ' : '') + 'Старт с ' + number(first) + ' · ' + set.name
   const wait = !cue || !status ? s.hold ? 'Автопилот на паузе' : 'Автопилот'
     : status.phase === 'starting' ? 'Запуск…'
+    : status.phase === 'waiting' ? 'Ждём первый бит'
     : s.rehearsal ? typeof cue.of.bars === 'number' && cue.at >= cue.of.bars
       ? 'Репетиция · удержание финала' : 'Репетиция в эфире'
     : status.queued ? 'В очереди → ' + target(status.queued)

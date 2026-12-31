@@ -15,7 +15,7 @@ export interface Treatment { cue: Cue; switches: number; target?: ClipTarget; ch
 
 /** The quick menu can rearm an edited Set. Studio commands pin the saved objects until entry. */
 export function createProgram(director: Director, library: { ready(): boolean; sets(): readonly SetList[] },
-  playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => CueGuard) {
+  playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => CueGuard, inputTime = () => 0) {
   let armed: readonly Cue[] | null = null
   let rehearsal: { cue: Cue; builder: boolean } | null = null
   let audio: AudioSettings | null = null
@@ -89,7 +89,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     if (armed) director.arm(null)
     active = null
     armed = cues
-    director.arm(cues, saved.cues, check)
+    director.arm(cues, saved.cues, check, { waitAfter: inputTime() })
     store.patch({ armedSet: index, cue: '', setWarning: '' })
     return null
   }
