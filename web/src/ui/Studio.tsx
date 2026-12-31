@@ -13,7 +13,7 @@ import { CompositionStatus, SceneBuilder } from './SceneBuilder'
 import { StudioTrack, type TrackSession } from './StudioTrack'
 import { Pads } from './Midi'
 import { CueFields } from './SetList'
-import { appendScene, applySelectedBars, canApplyBars, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
+import { appendScene, applySelectedBars, canApplyBars, carryBars, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
 import { clock, store } from '../store'
 import { Icon } from './Pop'
 import { REASONS } from './bar'
@@ -653,7 +653,10 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
               report('Проверьте сцену и пресет.')
               return false
             }
-            change(reviseRow(draft, draft.keys[row], next.cues))
+            const cues = carryBars(draft, next.cues, program.playable)
+            const edit = reviseRow(draft, draft.keys[row], cues)
+            change(edit)
+            if (cues !== next.cues) showDurationResult({ draft: edit, message: `Строка ${number(row + 1)} · ${length(cues[row + 1])}` })
             return true
           }} />
           <p>Переход действует между разными сценами.</p>

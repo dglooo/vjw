@@ -304,6 +304,26 @@ export function reviseRow(draft: Draft, key: number, action: number | 'copy' | '
 
 export const canApplyBars = (cue: Cue) => !cue.composition && validBars(cue.bars)
 
+// Only Studio field edits move the shared boundary. Growing back stops at equal lengths.
+export function carryBars(draft: Draft, cues: Cue[], playable: (cue: Cue) => boolean): Cue[] {
+  const row = draft.keys.indexOf(draft.selected ?? -1)
+  const before = draft.value.cues[row]
+  const edited = cues[row]
+  const next = cues[row + 1]
+  if (!before || !edited || !next || before.bars === edited.bars ||
+    before.composition || edited.composition || next.composition ||
+    before.time !== undefined || edited.time !== undefined || next.time !== undefined ||
+    !validBars(before.bars) || !validBars(edited.bars) || !validBars(next.bars) ||
+    !playable(edited) || !playable(next)) return cues
+  // A timecode on the next playable cue already fixes the exit, even on loop.
+  const after = cues.find((cue, i) => i > row + 1 && playable(cue)) ?? cues.find(playable)
+  if (after?.time !== undefined) return cues
+  const delta = before.bars - edited.bars
+  const bars = next.bars + delta
+  if (!validBars(bars) || (delta < 0 && bars < edited.bars)) return cues
+  return cues.with(row + 1, { ...next, bars })
+}
+
 export function applySelectedBars(draft: Draft): Draft {
   const { selected, keys, value } = draft
   if (selected === null) return draft

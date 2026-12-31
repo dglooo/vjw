@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { legacyEyes } from './legacyEyes.fixture'
-import { appendComposition, applySelectedBars, BARS, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type SetList } from './setlist'
+import { appendComposition, applySelectedBars, BARS, carryBars, compositionCue, recipeKey, replaceComposition, appendScene, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, SLIT_LOOP_NODE, SLIT_LOOP_SCENE, deleteCue, duplicateCue, eyesStarter, importSets, parseSets, reorder, seconds, setFile, slitLoop, targetDrop, type Cue, type Draft, type SetList } from './setlist'
 
 test('parseSets keeps the good cues and sets, and drops each bad one with its reason', () => {
   const good = { scene: 'builtin:tunnel', preset: 'hall', bars: 16, transition: 'gl/Swirl' }
@@ -171,6 +171,63 @@ test('Studio T5 session keys move, select the copy and neighbor, ignore stale ev
 
 test('Set duration menu offers 48 bars between 32 and 64', () => {
   expect(BARS).toEqual([1, 2, 4, 8, 16, 32, 48, 64, 128, 256])
+})
+
+function changeBars(draft: Draft, bars: Cue['bars']) {
+  const row = draft.keys.indexOf(draft.selected!)
+  const cues = draft.value.cues
+  const edit = cues.with(row, { ...cues[row], bars })
+  return reviseRow(draft, draft.selected!, carryBars(draft, edit, cue => cue.scene !== 'missing'))
+}
+
+test('Studio keeps downstream marks when editing one boundary and reverses up to parity', () => {
+  const base: SetList = { name: 'Set', cues: ['a', 'b', 'c', 'd', 'e'].map(scene => ({ scene, bars: 32 })) }
+  base.cues = targetDrop(base.cues, 2, 3)
+  base.cues[3].preset = 'Original'
+  const draft = openDraft([base], base, 2)
+  const before = structuredClone(draft)
+  const next = changeBars(draft, 16)
+  const lengths = (d: typeof draft) => d.value.cues.map(c => c.bars)
+  expect(lengths(next)).toEqual([32, 32, 16, 48, 32])
+  expect(next.keys).toBe(draft.keys)
+  expect(next.selected).toBe(draft.keys[2])
+  for (const i of [0, 1, 4]) expect(next.value.cues[i]).toBe(draft.value.cues[i])
+  expect(changeBars(next, 32).value).toEqual(base)
+  expect(lengths(changeBars(next, 8))).toEqual([32, 32, 8, 56, 32])
+  expect(lengths(changeBars({ ...next, selected: next.keys[3] }, 16))).toEqual([32, 32, 16, 16, 64])
+  expect(lengths(changeBars({ ...draft, selected: draft.keys[4] }, 16))).toEqual([32, 32, 32, 32, 16])
+  expect(lengths(changeBars(draft, 17))).toEqual([32, 32, 17, 47, 32])
+  expect(lengths(changeBars(next, 33))).toEqual([32, 32, 33, 48, 32])
+  expect(lengths(changeBars(draft, 48))).toEqual([32, 32, 48, 32, 32])
+  expect(lengths(applySelectedBars(next))).toEqual([16, 16, 16, 16, 16])
+  expect(draft).toEqual(before)
+  const saved = prepareDraft(next, [base], null)
+  if (typeof saved === 'string') throw Error(saved)
+  const [a, b, c, d, e] = base.cues
+  expect(importSets([], setFile(saved.next)).sets).toEqual([{ ...base, cues: [a, b, { ...c, bars: 16 }, { ...d, bars: 48 }, e] }])
+})
+
+test('Studio edits only the selected row when its adjacent pair cannot trade duration', () => {
+  const a = { scene: 'a', bars: 32 }
+  const b = { scene: 'b', bars: 32 }
+  const missing = { scene: 'missing', bars: 32 }
+  const pin = { scene: 'p', bars: 32, time: 0 }
+  const hold: Cue = { scene: 'h', bars: 'hold' }
+  const score = compositionCue(legacyEyes())
+  for (const cues of [
+    [a], [a, missing, b], [missing, b], [pin, b], [a, pin], [a, b, pin], [a, b, missing, pin],
+    [a, hold], [hold, b], [a, score], [score, b], [a, { ...b, bars: Math.floor(Number.MAX_SAFE_INTEGER / 4) }],
+  ]) {
+    const draft = openDraft([], { name: 'Set', cues })
+    const next = changeBars(draft, 16)
+    expect(next.value.cues).toEqual([{ ...cues[0], bars: 16 }, ...cues.slice(1)])
+  }
+  const waiting = openDraft([], { name: 'Set', cues: [pin, a, b] }, 1)
+  expect(changeBars(waiting, 16).value.cues[2]).toBe(waiting.value.cues[2])
+  const draft = openDraft([], { name: 'Set', cues: [a, b] })
+  const drop = targetDrop(draft.value.cues, 0, 1)
+  expect(carryBars(draft, drop, () => true)).toBe(drop)
+  expect(changeBars(draft, 'hold').value.cues).toEqual([{ ...a, bars: 'hold' }, b])
 })
 
 test('Studio applies 32 bars to newly appended manual scenes', () => {
