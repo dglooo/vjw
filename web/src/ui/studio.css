@@ -151,10 +151,11 @@
   font-weight: 400;
 }
 .studio button.st-line { scroll-margin-top: 32px }
-.studio .st-before { border-top: 2px solid var(--mint) }
-.studio .st-after { border-bottom: 2px solid var(--mint) }
-.st-line [draggable=true] { cursor: grab; padding: 10px 0 }
+.studio button.st-before { border-top: 2px solid var(--mint) }
+.studio button.st-after { border-bottom: 2px solid var(--mint) }
+.studio .st-line[draggable=true] { cursor: grab; user-select: none }
 .st-line i { font-style: normal; margin-right: 4px; color: #889098 }
+.st-line[draggable=true] i { color: var(--mint); font-size: 16px; vertical-align: middle }
 .st-line span:first-child { color: var(--quiet) }
 .st-line span:last-child { text-align: right; font-size: 12px }
 .studio .st-line[aria-pressed=true] { box-shadow: inset 3px 0 var(--mint) }

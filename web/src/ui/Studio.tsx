@@ -304,7 +304,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const dirty = draft?.dirty || pending
   const locked = !draft || !!track || rehearsal || !!question
   const frozen = locked || stale
-  const editLocked = !draft || !!question || (track ? recording || !!running || !track.status().linked : rehearsal)
+  const conflict = track ? recording || !!running || !track.status().linked : rehearsal
+  const editLocked = !draft || !!question || conflict
   const readOnly = editLocked || stale
   const saved = !dirty && !stale ? base : null
   const replaceBlocked = !!base && base === running
@@ -410,7 +411,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   }
   function selectRow(key: number, focus = false) {
     if (!draft || question || pending) return
-    if (track) return track.select(key)
     const target = draft.value.cues[draft.keys.indexOf(key)]
     if (!target) {
       follow.current = null
@@ -418,7 +418,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     }
     change({ ...draft, selected: key }, focus)
     if (!focus && compact) view('inspector')
-    if (draft.selected === key) return
+    if (track || draft.selected === key) return
     follow.current = null
     const owner = program.cues()?.[0]
     if (!canRehearse || !rehearsal || !store.getSnapshot().rehearsal || !owner) return
@@ -439,14 +439,15 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     requestAnimationFrame(() => rows.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }))
   }, [draft, readOnly, pending, track])
   function revise(key: number, action: number | 'copy' | 'delete') {
-    if (!draft || frozen || pending) return
+    if (!draft || readOnly || pending) return
     const next = reviseRow(draft, key, action)
     if (draft !== next) change(next, true)
   }
   function over(e: DragEvent) {
-    if (drag.current === null || frozen || pending || !e.dataTransfer.types.includes('application/x-vjw-studio')) return -1
+    if (drag.current === null || readOnly || pending || !e.dataTransfer.types.includes('application/x-vjw-studio')) return -1
     e.preventDefault()
     e.stopPropagation()
+    e.dataTransfer.dropEffect = 'move'
     return insertIndex(e.clientY, Array.from(e.currentTarget.querySelectorAll('[data-key]'), el => {
       const box = el.getBoundingClientRect()
       return box.y + box.height / 2
@@ -520,7 +521,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           <button onClick={() => open(question.open)}>Не сохранять</button>
         </> : 'remove' in question ? <>
           <span>Удаление строки сбросит переходы по дропу ({question.cleared}).</span>
-          <button onClick={() => change(reviseRow(draft, question.remove, 'delete'), true)}>Удалить</button>
+          <button disabled={conflict || stale || pending || draft.selected !== question.remove || row < 0}
+            onClick={() => change(reviseRow(draft, question.remove, 'delete'), true)}>Удалить</button>
         </> : <>
           <input aria-label="Название копии" value={question.copy} onChange={e => ask({ copy: e.target.value })} />
           <button onClick={() => save(question.copy)}>Сохранить как новый сет</button>
@@ -546,7 +548,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     <Monitor track={track} builder={builder} solo={solo} set={builder ? undefined : saved ?? set} blocked={!saved || locked} report={report} />
     {!builder && !pads && <>
     <section ref={rows} className="st-rows" aria-label="Последовательность"
-      onDragOver={e => mark(over(e))} onDrop={e => {
+      onDragOver={e => mark(over(e))}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) mark(-1) }}
+      onDrop={e => {
         const at = over(e)
         if (drag.current !== null && at >= 0) revise(drag.current, at)
         end()
@@ -561,12 +565,14 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
         return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
           aria-current={on} disabled={!!question || pending}
-          onClick={() => selectRow(key)}>
-          <span draggable={!frozen && !pending} title="Перетащить строку" onDragStart={e => {
+          onClick={() => selectRow(key)}
+          draggable={!readOnly && !pending} onDragStart={e => {
+            if (readOnly || pending) return e.preventDefault()
             drag.current = key
             e.dataTransfer.setData('application/x-vjw-studio', String(key))
             e.dataTransfer.effectAllowed = 'move'
-          }}><i aria-hidden="true">⠿</i>{number(i)}</span>
+          }}>
+          <span title="Перетащить строку"><i aria-hidden="true">⠿</i>{number(i)}</span>
           <strong className="st-clip" title={c.composition?.name ?? name(c)}>
             {missing[i].length > 0 && <b style={{ color: 'var(--alarm)' }}>⚠ Видео · </b>}
             {c.composition?.name ?? name(c)}
@@ -601,7 +607,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>}
-        <p>Здесь можно править без перемотки. Клик по строке в сете переносит трек к её началу.</p>
+        <p>Клик по строке выбирает её без перемотки. Для перехода нажмите «К выбранной».</p>
         {selected?.bars === 'hold' && <p>После удержания начало следующей строки неизвестно до метки.</p>}
       </fieldset>}
       <div className="st-flex">
@@ -636,15 +642,16 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             {rehearsal ? 'Повторить репетицию' : 'Репетировать в эфире'}
           </button>
         </>}
-        <fieldset className="st-order" disabled={frozen || pending}>
+        <fieldset className="st-order" disabled={readOnly || pending}>
           <button aria-label="Поднять строку" title="Поднять строку" disabled={!row} onClick={() => revise(draft.keys[row], row - 1)}>↑</button>
           <button aria-label="Опустить строку" title="Опустить строку" disabled={row === set.cues.length - 1}
             onClick={() => revise(draft.keys[row], row + 2)}>↓</button>
           <button onClick={() => revise(draft.keys[row], 'copy')}>Дублировать</button>
           <button onClick={() => {
             const { cleared } = deleteCue(set.cues, row)
-            if (cleared) ask({ remove: draft.keys[row], cleared })
-            else revise(draft.keys[row], 'delete')
+            if (!cleared) return revise(draft.keys[row], 'delete')
+            if (track) pinned.current = true
+            ask({ remove: draft.keys[row], cleared })
           }}>Удалить</button>
         </fieldset>
         <fieldset className="st-settings" disabled={editLocked || (stale && !pending)}>
@@ -679,8 +686,10 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     </>}
     <StudioTrack active={!builder && !pads} rowsPane={pane === 'rows'}
       rows={trackRows} selected={selected && draft ? draft.selected : null}
-      blocked={!draft || stale || !!question}
+      blocked={!draft || stale || (!!question && !(track && 'remove' in question))}
       bind={session => {
+        ask(q => q && 'remove' in q ? null : q)
+        end()
         pinned.current = false
         setOnAir(null)
         bindTrack(session)
@@ -699,6 +708,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         pinned.current = false
         if (key === onAir) followRow(key)
       }}
-      select={draft && !question && !pending ? key => selectRow(key, true) : undefined} />
+      select={draft && !question && !pending ? key => track ? track.select(key) : selectRow(key, true) : undefined} />
   </main>
 })
