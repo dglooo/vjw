@@ -8,8 +8,8 @@ import frag from './bead.frag?raw'
 import type { Take } from './score'
 
 /** kind, strands, beads on each, radius, light. */
-const FIELD = [[2, 460, 520, .0011, .2], [1, 340, 300, .0017, .5], [4, 34, 380, .0022, .55], [0, 104, 210, .0036, 1.25]] as const
-const JETS = [3, 210, 210, .0021, 1.25] as const, LENS = [5, 15, 30, 1, .8] as const
+const FIELD = [[2, 460, 520, .0012, .3], [1, 340, 300, .0018, .7], [4, 44, 340, .0024, .95], [0, 136, 200, .0038, 1.2]] as const
+const JETS = [3, 240, 210, .0019, 1.5] as const, LENS = [5, 15, 30, 1, .8] as const
 const quad = (src: string) => src.replace('#version 300 es\n', '#version 300 es\n#define QUAD\n')
 
 export function torusStage(gl: WebGL2RenderingContext, tile: boolean) {
@@ -45,7 +45,7 @@ export function torusStage(gl: WebGL2RenderingContext, tile: boolean) {
       const u = {
         uLoop: curve, uLook: [...x, ...y, ...z], uBody: [lc, ls, 0, -ls, lc, 0, 0, 0, 1], uEye: s.eye, uTan: [tan * aspect, tan], uRes: [w, h],
         uFocus: [s.focus, s.blur * h / 1080, 34 * h / 1080], uRings: t.rings.flat(), uHat: t.hat, uNear: [s.near * (1 - .5 * t.shut), t.drift],
-        uFlow: t.flow, uTwist: t.twist, uTime: time, uLean: s.lean * (1 - .7 * t.shut), uJet: t.jet * s.jet, uNeedle: t.shut, uThroat: t.throat, uPinch: s.pinch * (1 - t.shut), uRim,
+        uFlow: t.flow, uTwist: t.twist, uTime: time, uLean: s.lean * (1 - .7 * t.shut), uJet: t.jet * s.jet, uNeedle: t.shut, uThroat: t.throat, uPinch: s.pinch * (1 - t.shut), uRim, uSwell: s.size > 1 ? .08 : .045,
       }
       const info = beads()
       gl.useProgram(info.program)

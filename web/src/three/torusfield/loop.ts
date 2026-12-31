@@ -3,7 +3,7 @@ export const LOOP = 512
 type Line = readonly (readonly [radius: number, height: number])[]
 
 // From the middle of the throat up, over the rim, down the outside and back. The rim is wide, the throat a needle.
-const FIELD: Line = [[.03, -.1], [.042, -.03], [.09, .05], [.24, .15], [.46, .275], [.7, .385], [.86, .41], [.98, .32], [1.03, .12], [.94, -.08], [.72, -.21], [.42, -.27], [.18, -.25], [.06, -.185]]
+const FIELD: Line = [[.03, -.1], [.042, -.03], [.09, .05], [.24, .14], [.47, .245], [.73, .355], [.91, .415], [1.01, .385], [1.05, .22], [1.01, .03], [.88, -.12], [.62, -.235], [.3, -.265], [.07, -.2]]
 const RING: Line = [[.01, -.03], [.012, .02], [.03, .07], [.1, .13], [.2, .175], [.33, .185], [.43, .16], [.5, .09], [.52, 0], [.47, -.09], [.36, -.145], [.22, -.155], [.1, -.13], [.025, -.08]]
 const FINE = 8 // steps of the curve per entry
 

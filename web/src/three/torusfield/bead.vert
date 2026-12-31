@@ -10,7 +10,7 @@ uniform vec4 uFamily; // strands, beads on each, radius of a bead, light
 uniform vec2 uRings[4]; // where the wave is on its way from the throat to the equator, how high
 uniform vec2 uHat; // which hat, how fresh
 uniform vec2 uNear; // the beads at the lens: how many of them, how far they have drifted
-uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim;
+uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell;
 uniform int uKind;
 out vec4 vLight; // colour; the white heart
 out float vEdge;
@@ -45,9 +45,9 @@ void main() {
 #ifdef QUAD
     // Right at the lens: rows that cross the lower right corner, larger and softer the nearer they are.
     float deep = a.x, along = fract((bead+b.y)/uFamily.y+uFlow*(.05+.05*deep));
-    vec2 at = vec2(mix(-.02,.78,deep)+along*1.25,-1.2+along*mix(1.4,.9,deep)+.1*sin(along*3.+a.y*6.))+(c.xy-.5)*.022*(1.+2.*deep);
+    vec2 at = vec2(mix(-.02,.78,deep)+along*1.25,-1.2+along*mix(1.4,.9,deep)+.1*sin(along*3.+a.y*6.))+(c.xy-.5)*.013*(1.+2.*deep);
     at.x += uNear.y*(.3+deep);
-    float r = mix(3.5,46.,pow(deep,2.2))*mix(.6,1.25,c.z)*uRes.y/1080.;
+    float r = mix(3.5,54.,pow(deep,2.1))*mix(.6,1.25,c.z)*uRes.y/1080.;
     colour = mix(CYAN,VIOLET,step(.52,fract(b.x+.33*floor(along*2.+a.z))*.7+.42*deep));
     light *= uNear.x*mix(1.,.42,deep)*mix(.35,1.,c.w)*smoothstep(0.,.1,along)*smoothstep(1.,.85,along);
     vLight = vec4(colour*light,.35*light*(1.-deep));
@@ -57,10 +57,10 @@ void main() {
 #else
 
     if (uKind == 3) { // the jets: open lines out of the throat, both ways
-        float q = fract((bead+a.w)/uFamily.y+uFlow*.55*(.6+.8*b.x)), up = way, h = pow(q,1.45)*2.7, spread = a.y*a.y;
+        float q = fract((bead+a.w)/uFamily.y+uFlow*.55*(.6+.8*b.x)), up = way, h = pow(q,1.45)*2.7, spread = pow(a.y,1.6);
         float pulse = 0.;
         for (int i=0; i<4; i++) { float d = (h-uRings[i].x*2.6)/.2; pulse += uRings[i].y*exp(-d*d); }
-        float open = (.018+.02*b.z+uThroat*.7)*(1.+.8*pulse)+(1.-uNeedle)*spread*(.05*h+.62*pow(h,1.75))*(1.+.35*pulse), phi = a.x*TAU+way*uFlow*.12+.25*h*(b.y-.5);
+        float open = (.005+.022*b.z*b.z+uThroat*.7)*(1.-.6*uNeedle)*(1.+.8*pulse)+(1.-uNeedle)*spread*(.05*h+.62*pow(h,1.75))*(1.+.35*pulse), phi = a.x*TAU+way*uFlow*.12+.25*h*(b.y-.5);
         p = vec3(open*cos(phi),up*h,open*sin(phi));
         light *= mix(.5,1.3,c.z*c.z)*(uJet+1.8*pulse)*mix(1.,.3,smoothstep(.1,1.6,h))*mix(1.25,.7,a.y);
         size *= mix(.55,1.35,c.w)*(1.+.5*pulse)*(1.+.35*h);
@@ -79,7 +79,7 @@ void main() {
         vec2 q = loop(s), e = loop(s+.006)-loop(s-.006), n = normalize(vec2(e.y,-e.x)+1e-6);
         // It is never round and never still: slow swells run round it, and where it was hit it opens.
         float ripple = .5*sin(phi*3.+s*TAU*2.-uTime*.9)+.5*sin(phi*5.-s*TAU+uTime*.63+2.);
-        q += n*smoothstep(.05,.5,d)*(.013*ripple+.055*wave);
+        q += n*smoothstep(.05,.5,d)*(.012*ripple+uSwell*wave);
         float side = cos(phi), back = -sin(phi), dent = uPinch*exp(-pow(acos(clamp(back,-1.,1.))/.55,2.))*smoothstep(.1,.5,d)*step(s,.62);
         q.x *= swell*(1.-.42*dent);
         q.y = q.y*mix(1.,swell,.6)-.1*dent;
@@ -87,17 +87,17 @@ void main() {
         // Trains of beads show the current, however fast it runs.
         float train = .5+.5*sin(TAU*(s*(2.+floor(b.y*3.))-way*uFlow*(1.2+b.z))+a.z*TAU);
         train *= train;
-        light *= mix(.5,1.35,train)*mix(.28,1.25,a.z*a.z)*(1.+1.5*wave)*(1.+7.*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
+        light *= mix(.5,1.35,train)*(uKind == 0 ? mix(.42,1.25,a.z) : mix(.28,1.25,a.z*a.z))*(1.+.9*wave)*(1.+7.*hat)*(1.+1.7*exp(-pow((s-uRim)/.035,2.)));
         size *= mix(.8,1.2,train)*mix(.65,1.3,a.z)*(uKind == 0 ? mix(.75,1.2,c.x) : 1.)*(1.+.4*wave)*(1.+.7*hat);
-        colour = tint(p.x+(b.w-.5)*.22+(b.y > .93 ? -1.4*p.x : 0.));
-        colour = mix(colour,PALE,.5*smoothstep(.2,.03,q.x)+.25*min(1.,wave)+.4*min(1.,hat));
+        colour = tint(p.x+(b.w-.5)*.22+(uKind > 0 && b.y > .94 ? -1.4*p.x : 0.));
+        colour = mix(colour,PALE,.5*smoothstep(.2,.03,q.x)+.1*min(1.,wave)+.4*min(1.,hat));
         white = .16+.4*train+hat;
         p *= uShell.x;
         // The far wall is dim; where the mouth is, it is almost gone.
         vec3 o = uBody*p;
         float k = dot(o,uLook[2])/(uShell.x*1.05);
-        light *= mix(1.,.34,smoothstep(-.45,.75,k))*(1.-.94*smoothstep(uRim*1.92,uRim*1.5,d)*smoothstep(-.2,.12,k)*step(s,.5));
-        light *= mix(1.,.4,smoothstep(.7,.45,d)*step(.5,s));
+        light *= mix(1.,.34,smoothstep(-.45,.75,k))*(1.-.94*smoothstep(uRim*1.8,uRim*1.25,d)*smoothstep(-.55,-.12,k)*step(s,.5));
+        light *= mix(1.,.24,smoothstep(.74,.45,d)*step(.5,s));
         light *= uShell.y*mix(.1,1.,smoothstep(.02,.4,q.x));
     }
     vec3 v = (uBody*p-uEye)*uLook;

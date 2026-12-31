@@ -97,11 +97,11 @@ export function score() {
     const m = clamp(shot / 8, 0, 1) * v.orbit, view = shoot(setup, setup === 'home' ? smooth(shot / HOME) * v.orbit : m, orbit)
     if (setup === 'fall') { // through the mouth, out of the other side
       const q = clamp(t.beat / 2 - born, 0, FALL) / FALL, e = 1 - (1 - q) ** 1.7
-      view.eye = [.07 + .1 * Math.sin(q * 3), 1.95 - 3.5 * e, .25 - .2 * e] as P3
+      view.eye = [.07 + .1 * Math.sin(q * 3), 1.95 - 2.15 * e, .25 - .2 * e] as P3
     }
     if (setup === 'home') view.size = 1 + .9 * (1 - smooth(shot / 4))
     return {
-      ...t, tense, cut, setup, view, orbit, flip: cuts % 2 > 0, back, shut, gone, flow, twist, lean, shells, jet, drift,
+      ...t, tense, cut, setup, view, orbit, flip: on && cuts % 2 > 0, back, shut, gone, flow, twist, lean, shells, jet, drift,
       throat: view.throat * (1 - .62 * t.pressure) * (1 - shut), squeeze: t.pressure, hat: [hats % 97, fresh] as const,
       rings: rings.map(r => [r.age * 2.1, r.force * Math.exp(-r.age * 2.4)] as const),
     }
