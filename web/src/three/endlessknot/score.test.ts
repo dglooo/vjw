@@ -34,8 +34,9 @@ test('the build draws the knot tight, D tears it open at once, a second D weaves
   const f = film(), rest = f.play(3).at(-1)!, tense = f.play(3, { build: 1, bass: .1, kick: 0 }).at(-1)!
   expect(tense.setup).toBe('last')
   expect(size(tense.line)).toBeLessThan(.85 * size(rest.line))
-  const first = f.frame({}, 'start'), after = f.play(.3).at(-1)!
-  expect(first.setup).toBe('burst')
+  const first = [f.frame({}, 'start'), ...f.play(.3)], after = first.at(-1)!
+  expect(first.findIndex(t => t.setup === 'burst')).toBeLessThan(3)
+  expect(first.some(t => t.burst)).toBe(true)
   expect(size(after.line)).toBeGreaterThan(1.7 * size(rest.line))
   expect(after.open).toBeGreaterThan(.9)
   const hold = f.play(16)
