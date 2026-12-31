@@ -1,0 +1,94 @@
+// МНОГОРУКОСТЬ · where his arms are. The outline of the camera on a coarse grid: head, shoulders, and for each side the way along the arm
+// out to the fingertips. Pure logic, no GL. All lengths are heights of the picture, y goes down.
+export interface Bits { w: number; h: number; data: Uint8Array }
+export interface Head { x: number; top: number; half: number }
+export interface Arm { hand: readonly [number, number]; dir: readonly [number, number]; elbow: readonly [number, number]; good: number; lift: number }
+const W = 96, H = 54
+const { abs, hypot, max, min } = Math
+const ramp = (a: number, b: number, x: number) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x) }
+export const REACH = 5.6 // heads (half its width) from the elbow to the fingertips
+
+export function arms() {
+  const on = new Uint8Array(W * H), far = new Float32Array(W * H), from = new Int16Array(W * H), queue = new Int16Array(W * H)
+  let head: Head = { x: .89, top: .12, half: .11 }, sure = 0
+  /** `aspect` of the picture; `cx` the middle of the outline 0..1. Null: nobody can be measured in this picture. */
+  return (bits: Bits, aspect: number, cx: number, fresh: boolean): { head: Head; sides: [Arm | null, Arm | null] } | null => {
+    const cw = aspect / W, ch = 1 / H
+    for (let y = 0; y < H; y++) {
+      const row = Math.floor((y + .5) / H * bits.h) * bits.w
+      for (let x = 0; x < W; x++) on[y * W + x] = +(bits.data[row + Math.floor((x + .5) / W * bits.w)] > 120)
+    }
+    // Up along the middle of the trunk to the crown. The head is as wide as most rows below it; hands at the face only ever make it wider.
+    if (fresh) sure = 0
+    let c = Math.round((sure ? head.x / aspect : cx) * W), top = H - 1
+    c = min(W - 2, max(1, c))
+    while (top > 0 && (on[(top - 1) * W + c] || on[(top - 1) * W + c - 1] || on[(top - 1) * W + c + 1])) top--
+    if (top > H * .8) return null
+    const wide: [number, number][] = []
+    for (let y = top + 2; y < min(H, top + 10); y++) {
+      let a = c, b = c
+      while (a > 0 && on[y * W + a - 1]) a--
+      while (b < W - 1 && on[y * W + b + 1]) b++
+      wide.push([(b - a + 1) / 2 * cw, (a + b + 1) / 2 * cw])
+    }
+    wide.sort((a, b) => a[0] - b[0])
+    const [half, mid] = wide[Math.floor(wide.length * .4)] ?? [head.half, head.x]
+    const size = min(.3, max(.03, half)), k = sure < 6 ? .5 : size < head.half ? .12 : .015, q = sure < 3 ? 1 : abs(size / head.half - 1) < .35 ? .16 : .02
+    head = sure ? { x: head.x + (mid - head.x) * q, top: head.top + (top * ch - head.top) * .16, half: head.half + (size - head.half) * k } : { x: mid, top: top * ch, half: size }
+    sure++
+    const { half: h } = head, neck = head.top + 3.5 * h
+    const side = (s: -1 | 1): Arm | null => {
+      const sx = head.x + s * 2.5 * h, sy = head.top + 4.3 * h
+      far.fill(-1)
+      let n = 0, tip = -1, best = 9
+      const free = (x: number, y: number) => {
+        if (!on[y * W + x]) return false
+        const dx = ((x + .5) * cw - head.x) * s, py = (y + .5) * ch
+        return dx > (py > neck ? 2.15 : 1.45) * h
+      }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (free(x, y)) {
+        const d = hypot((x + .5) * cw - sx, (y + .5) * ch - sy)
+        if (d < best) { best = d; tip = y * W + x }
+      }
+      if (tip < 0 || best > 2.2 * h) return null
+      far[tip] = 0
+      from[tip] = -1
+      queue[n++] = tip
+      // Outwards along the flesh; the last one to be reached is a fingertip.
+      for (let i = 0; i < n; i++) {
+        const at = queue[i], x = at % W, y = (at - x) / W
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          const nx = x + ox, ny = y + oy, to = ny * W + nx
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H || far[to] >= 0 || !free(nx, ny)) continue
+          far[to] = far[at] + hypot(ox * cw, oy * ch)
+          from[to] = at
+          queue[n++] = to
+        }
+      }
+      const spot = (i: number) => [(i % W + .5) * cw, (Math.floor(i / W) + .5) * ch] as const
+      // Fingertips are high and far out: an elbow that hangs lower down is not a hand.
+      let high = -1
+      for (let i = 0; i < n; i++) {
+        const v = far[queue[i]] - .55 * spot(queue[i])[1]
+        if (v > high || i === 0) { high = v; tip = queue[i] }
+      }
+      const hand = spot(tip), length = far[tip]
+      let elbow = spot(tip), back = tip
+      while (from[back] >= 0 && hypot(spot(back)[0] - hand[0], spot(back)[1] - hand[1]) < REACH * .8 * h) back = from[back]
+      elbow = spot(back)
+      const dx = hand[0] - elbow[0], dy = hand[1] - elbow[1], d = hypot(dx, dy) || 1
+      const edge = min(hand[0], aspect - hand[0], hand[1]) / h
+      // How sure the outline is round the hand: a quick one is only a cloud.
+      let clear = 0, m = 0
+      for (let oy = -8; oy <= 8; oy += 2) for (let ox = -8; ox <= 8; ox += 2) {
+        const x = Math.floor((hand[0] / aspect + ox / 90 * h * 3 / aspect) * bits.w), y = Math.floor((hand[1] + oy / 90 * h * 3) * bits.h)
+        if (x < 0 || y < 0 || x >= bits.w || y >= bits.h) continue
+        clear += abs(bits.data[y * bits.w + x] / 127.5 - 1)
+        m++
+      }
+      const lift = (sy - hand[1]) / h
+      return { hand, elbow, dir: [dx / d, dy / d], lift, good: ramp(3.4, 6, length / h) * ramp(2, 4.2, d / h) * ramp(-3, 2.5, lift) * ramp(.05, .6, edge) * ramp(.35, .75, m ? clear / m : 0) }
+    }
+    return { head, sides: [side(-1), side(1)] }
+  }
+}

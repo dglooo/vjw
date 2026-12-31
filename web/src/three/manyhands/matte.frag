@@ -1,0 +1,27 @@
+// МНОГОРУКОСТЬ · a clean outline. Where the mask is only a cloud (a quick hand) the colour decides: like him or like the wall.
+// r: he is there; g: his own light against the light around it, .5 the same; b: how deep inside, wide and soft; a: his light.
+precision highp float;
+uniform sampler2D uImage, uMask, uHim, uWall;
+uniform vec2 uRes;
+layout(location=0) out vec4 frag;
+const vec3 L = vec3(.3,.55,.15);
+void main() {
+    vec2 uv = gl_FragCoord.xy/uRes, e = 1./uRes;
+    float m = 0.;
+    vec3 c = vec3(0.);
+    for (int y=-1; y<2; y++) for (int x=-1; x<2; x++) {
+        vec2 q = uv+e*vec2(x,y)*.9;
+        float w = float((2-abs(x))*(2-abs(y)))/16.;
+        m += w*texture(uMask,q).r;
+        c += w*texture(uImage,q).rgb;
+    }
+    vec4 f = textureLod(uHim,uv,4.)+textureLod(uHim,uv,5.5)*.35, b = textureLod(uWall,uv,4.)+textureLod(uWall,uv,5.5)*.35;
+    vec3 F = f.rgb/max(f.a,.01), B = b.rgb/max(b.a,.01), d = F-B;
+    float far = dot(d,d), like = clamp(dot(c-B,d)/max(far,1e-3),0.,1.);
+    float near = textureLod(uHim,uv,1.5).a, cloud = smoothstep(.02,.12,max(m,near))*smoothstep(.985,.9,min(m,mix(1.,near,.6)));
+    float sure = cloud*smoothstep(.015,.07,far)*smoothstep(.02,.1,f.a)*smoothstep(.02,.1,b.a);
+    float s = mix(smoothstep(.36,.64,m),smoothstep(.34,.66,like),sure);
+    float y = dot(c,L), at = dot(F,L);
+    float deep = .5*textureLod(uHim,uv,2.6).a+.5*textureLod(uHim,uv,3.8).a;
+    frag = vec4(s*smoothstep(0.,.03,min(uv.x,1.-uv.x)),clamp(.5*y/max(at,.03),0.,1.),deep,y);
+}
