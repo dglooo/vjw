@@ -205,6 +205,7 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
   const [bpm, setBpm] = useState(String(grid.bpm))
   const [offset, setOffset] = useState(String(grid.downbeatSec))
   const [entry, typeTime] = useState<string | null>(null)
+  const [frozenTime, freezeTime] = useState<string | null>(null)
   const [viewport, pan] = useState({ at: 0, length: Infinity })
   const length = Math.min(duration, viewport.length)
   const start = clampSeek(viewport.at, duration - length)
@@ -291,6 +292,7 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
     setOffset(String(next.downbeatSec))
   }
   function exact() {
+    freezeTime(null)
     if (entry === null) return
     const seconds = Number(entry.replace(',', '.'))
     if (entry.trim() && session.seek(seconds)) typeTime(null)
@@ -307,8 +309,13 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
         value={status.seeking ? session.currentTime() : time} aria-valuetext={stamp(time)} onChange={e => session.seek(e.target.valueAsNumber)} />
       <button data-track="back" onClick={() => session.seek(session.currentTime() - .1)}>−0,1 с</button>
       <label>Сек.
-        <input data-track="time" inputMode="decimal" value={entry ?? time.toFixed(3)} aria-label="Позиция в секундах"
+        <input data-track="time" inputMode="decimal" value={entry ?? frozenTime ?? time.toFixed(3)} aria-label="Позиция в секундах"
           aria-invalid={entry !== null && (!entry.trim() || !Number.isFinite(Number(entry.replace(',', '.'))))}
+          onFocus={e => freezeTime(e.currentTarget.value)}
+          onSelect={e => {
+            const input = e.currentTarget
+            if (input.selectionStart !== input.selectionEnd) freezeTime(input.value)
+          }}
           onChange={e => typeTime(e.target.value)} onBlur={exact} onKeyDown={e => { if (e.key === 'Enter') exact() }} />
       </label>
       <button data-track="forward" onClick={() => session.seek(session.currentTime() + .1)}>+0,1 с</button>
