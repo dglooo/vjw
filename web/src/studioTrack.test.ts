@@ -1,9 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { analysisInput } from './audio/analysisInput'
+import { ZERO_SYNC } from './audio/sync'
 import { createDirector } from './director'
 import { createProgram } from './program'
 import { openDraft, reviseRow, type Cue, type Draft } from './setlist'
-import { alignGrid, editGrid, initialGrid, preRoll, projectTrack } from './studioTrack'
+import { alignGrid, editGrid, followTrack, initialGrid, preRoll, projectTrack } from './studioTrack'
 import { openTrack, type TrackLink, type TrackStatus } from './studioTrackSession'
 
 const grid = { bpm: 120, downbeatSec: 2 }
@@ -445,3 +446,87 @@ test.each(['hide', 'pagehide', 'freeze', 'device', 'context', 'duration', 'error
     session.dispose()
     expect(hub.connect).toHaveBeenCalledTimes(2)
   })
+
+
+test('STSYNC-05/07 · silent waveform preview, latest seek only, guarded resume and release', async () => {
+  const { session, audio, ctx, program, follow } = linked()
+  audio.muted = true
+  ctx.state = 'suspended'
+  session.seek(3)
+  await session.link(follow, 105)
+  session.seek(8)
+  expect(session.status()).toMatchObject({ linked: true, phase: 'paused', seeking: true })
+  program.trackFrame()
+  expect(follow.frame).not.toHaveBeenCalled()
+  audio.emit('seeked')
+  program.trackFrame()?.()
+  expect(follow.frame).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 8, 8)
+  await session.resume()
+  expect(audio.play).not.toHaveBeenCalled()
+  expect(ctx.createMediaElementSource).not.toHaveBeenCalled()
+  audio.muted = false
+  await session.resume()
+  expect(audio.play).toHaveBeenCalledOnce()
+  expect(audio.currentTime).toBe(8)
+  session.stop()
+  expect(program.trackReserved()).toBe(false)
+  await session.play()
+  audio.pause.mockClear()
+  await session.link(follow, 105)
+  expect(audio.pause).not.toHaveBeenCalled()
+  expect(session.status()).toMatchObject({ linked: true, phase: 'playing' })
+  expect(audio.currentTime).toBe(105)
+  session.dispose()
+})
+
+function follower(...cues: Cue[]) {
+  const director = createDirector(['a'])
+  const program = createProgram(director, { ready: () => true, sets: () => [] }, () => true, () => () => true)
+  const owner = Symbol()
+  const rows = cues.map((cue, key) => ({ cue, key, name: 'a', playable: cue.scene !== 'missing' }))
+  const select = vi.fn(), stop = vi.fn(), explain = vi.fn()
+  const follow = followTrack(projectTrack(rows, grid, 300), rows, grid.bpm, program, director, select, explain, stop)
+  expect(program.reserveTrack(owner, () => undefined)).toBeNull()
+  let elapsed = 0
+  const frame = (seconds: number, origin: number | null = null) => {
+    const confirmed = select.mock.calls.length
+    follow.frame(owner, seconds, origin)
+    expect(select).toHaveBeenCalledTimes(confirmed)
+    director.update(elapsed += .1, ZERO_SYNC)
+    program.afterUpdate(director.cue())
+    follow.after(owner)
+    expect(stop).not.toHaveBeenCalled()
+    return director.cue()?.of
+  }
+  return { director, frame, select, explain, release: () => program.releaseTrack(owner) }
+}
+
+test('STSYNC-06/07 · take one confirmed copy per entered key, preserve the same scene’s distinct presets', () => {
+  const { frame, select, release } = follower(cue(16, { preset: 'A' }), cue(32, { scene: 'missing' }),
+    cue(32), cue(48, { preset: 'C' }))
+  expect(frame(1, 0)).toBeUndefined()
+  const a = frame(2)
+  expect(a?.preset).toBe('A')
+  expect(frame(33.99)).toBe(a)
+  frame(34)
+  const c = frame(98)
+  expect(c?.preset).toBe('C')
+  expect(frame(194)).toBe(c)
+  expect(frame(3, 3)?.preset).toBe('A')
+  expect(frame(105, 105)?.preset).toBe('C')
+  expect(select.mock.calls.flat()).toEqual([0, 2, 3, 0, 3])
+  release()
+})
+
+test.each(['play', 'cross', 'supersede'])('STSYNC-06 · %s delayed Hold never invents an interval', mode => {
+  const { frame, director, select, explain, release } = follower(cue(16), cue('hold'), cue(4))
+  frame(3, 3)
+  vi.spyOn(director, 'pending').mockReturnValueOnce(true)
+  frame(34.1, mode === 'cross' ? null : 34)
+  expect(select.mock.calls.flat()).toEqual([0])
+  frame(34.2, mode === 'supersede' ? 34.2 : null)
+  frame(34.3)
+  expect(select.mock.calls.flat()).toEqual(mode === 'supersede' ? [0] : [0, 1])
+  expect(explain).toHaveBeenLastCalledWith(expect.stringContaining('Вне разметки'))
+  release()
+})

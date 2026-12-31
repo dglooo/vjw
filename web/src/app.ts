@@ -1283,7 +1283,7 @@ function frame(now: number) {
     const { preset } = presetDue
     const t = panel.presetNode()
     const p = t?.list.find((x) => x.name === preset)
-    if (t && p) panel.setValues(t.path, p.values, id === snap.edited)
+    if (t && p) panel.setValues(t.path, p.values, id === snap.edited && !currentCue?.trackJump)
     else if (preset && currentCue && !currentCue.suspended) store.patch({ setWarning: `Пресет «${preset}» недоступен. Оставлен текущий вид.` })
     presetDue = null
   }

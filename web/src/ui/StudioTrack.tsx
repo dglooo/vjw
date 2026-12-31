@@ -1,13 +1,14 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type PointerEvent } from 'react'
+import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type PointerEvent, type Ref } from 'react'
+import { director, program, studioTrackLink } from '../app'
 import { player } from '../audio/input'
 import { store } from '../store'
 import { matchesDuration, MAX_BINS, type PeakPacket, type PeakRange } from '../studioPeaks'
-import { alignGrid, clampSeek, editGrid, initialGrid, preRoll, projectTrack, type Grid, type Span, type TrackRow } from '../studioTrack'
+import { alignGrid, clampSeek, editGrid, followTrack, initialGrid, preRoll, projectTrack, type Grid, type Span, type TrackRow } from '../studioTrack'
 import { openTrack, type TrackStatus } from '../studioTrackSession'
 
-type Session = ReturnType<typeof openTrack>
+export type TrackSession = ReturnType<typeof openTrack>
 type Peaks = (PeakRange & { count: number }) | { reason: string } | null
-type Selection = { name: string; session: Session; status: TrackStatus; peaks: Peaks }
+type Selection = { name: string; session: TrackSession; status: TrackStatus; peaks: Peaks }
 type View = { start: number; end: number }
 
 const narrow = matchMedia('(width < 850px)')
@@ -17,15 +18,20 @@ function watchWidth(notify: () => void) {
 }
 
 // A worker belongs to the individual file, never to a render or a new duration estimate.
-function load(file: File, changed: (next: Selection) => void) {
+function load(file: File, changed: (next: Selection) => void, bind: Editor['bind']) {
+  let linked = false
   let worker: Worker | null = null
   let peaks: Peaks = null
   const session = openTrack(file, store, player, status => {
     if (status.phase === 'error') peaks = null
     if (peaks && 'pairs' in peaks && !matchesDuration(peaks, status.duration)) mismatch()
     else if (status.duration && !worker && !peaks) read()
+    if (linked !== status.linked) {
+      linked = status.linked
+      bind(linked ? session : null)
+    }
     publish(status)
-  })
+  }, studioTrackLink)
   function publish(status = session.status()) {
     changed({ name: file.name, session, status, peaks })
   }
@@ -67,13 +73,10 @@ function load(file: File, changed: (next: Selection) => void) {
       source.postMessage({ file, duration: session.status().duration })
     } catch { fail() }
   }
-  function leaving() {
-    const { phase } = session.status()
-    if (phase === 'playing' || phase === 'pending') session.pause('Пауза при уходе со страницы')
-  }
-  window.addEventListener('pagehide', leaving, { signal: session.signal })
-  document.addEventListener('freeze', leaving, { signal: session.signal })
-  session.signal.addEventListener('abort', stop, { once: true })
+  session.signal.addEventListener('abort', () => {
+    stop()
+    if (linked) bind(null)
+  }, { once: true })
   publish()
   return session
 }
@@ -188,11 +191,16 @@ interface Editor {
   rows: TrackRow[]
   selected: number | null
   select?: (key: number) => void
+  confirm(key: number): void
+  bind(session: TrackSession | null): void
+  prepare(): void
+  blocked: boolean
 }
 
-function Timeline({ rows, selected, select, track, visible }: Editor & { track: Selection; visible: boolean }) {
+function Timeline({ rows, selected, select, confirm, prepare, blocked, track, visible, ref }:
+  Editor & { track: Selection; visible: boolean; ref: Ref<() => void> }) {
   const { status, session, peaks } = track
-  const { duration, phase } = status
+  const { duration, phase, linked } = status
   const [grid, setGrid] = useState(initialGrid)
   const [bpm, setBpm] = useState(String(grid.bpm))
   const [offset, setOffset] = useState(String(grid.downbeatSec))
@@ -241,13 +249,41 @@ function Timeline({ rows, selected, select, track, visible }: Editor & { track: 
     return () => cancelAnimationFrame(id)
   }, [session, phase, status.time, status.seeking, visible, start, length])
 
+  const revision = useRef<typeof projection | null>(null)
+  useLayoutEffect(() => {
+    revision.current = blocked || invalidBpm || invalidOffset ? null : projection
+  }, [projection, blocked, invalidBpm, invalidOffset])
+
+  function link(preview?: number) {
+    if (session.status().linked) {
+      if (preview !== undefined) session.seek(preview)
+      return
+    }
+    if (invalidBpm || invalidOffset) return session.explain('Проверьте BPM и первую долю.')
+    if (blocked) return session.explain('Завершите правку или откройте сет заново.')
+    if (!projection.intervals.some(s => s.start! < duration && program.trackEntry(rows[s.row].cue)))
+      return session.explain('Нет доступных сцен в пределах трека.')
+    if (preview !== undefined) prepare()
+    void session.link({
+      ...followTrack(projection, rows, grid.bpm, program, director, confirm, session.explain, session.stop),
+      check: () => revision.current === projection ? '' : 'Разметка изменилась. Запустите репетицию заново.',
+      select(key) {
+        const span = projection.spans.find(s => s.key === key)
+        if (span?.start == null || span.start >= duration || !program.trackEntry(rows[span.row].cue))
+          return session.explain('Начало неизвестно, вне файла или сцена недоступна.')
+        session.seek(span.start)
+      },
+    }, preview)
+  }
+  useImperativeHandle(ref, () => link)
+
   function zoom(size: number) {
     const next = Math.min(duration, Math.max(5, size))
     pan({ at: clampSeek(session.currentTime() - next / 2, duration - next), length: next })
   }
   function scrub(e: PointerEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect()
-    session.seek(start + clampSeek((e.clientX - box.left) / box.width, 1) * length)
+    link(start + clampSeek((e.clientX - box.left) / box.width, 1) * length)
   }
   function moveGrid(next: Grid | null) {
     if (!next) return
@@ -268,7 +304,7 @@ function Timeline({ rows, selected, select, track, visible }: Editor & { track: 
     <div className="st-track-line">
       <strong data-track="clock">{stamp(time)} / {stamp(duration)}</strong>
       <input data-track="seek" type="range" aria-label="Позиция в треке" min="0" max={duration} step="0.001"
-        value={time} aria-valuetext={stamp(time)} onChange={e => session.seek(e.target.valueAsNumber)} />
+        value={status.seeking ? session.currentTime() : time} aria-valuetext={stamp(time)} onChange={e => session.seek(e.target.valueAsNumber)} />
       <button data-track="back" onClick={() => session.seek(session.currentTime() - .1)}>−0,1 с</button>
       <label>Сек.
         <input data-track="time" inputMode="decimal" value={entry ?? time.toFixed(3)} aria-label="Позиция в секундах"
@@ -299,21 +335,21 @@ function Timeline({ rows, selected, select, track, visible }: Editor & { track: 
     </div>
     <div className="st-track-line st-track-settings">
       <label>BPM
-        <input data-track="bpm" inputMode="decimal" value={bpm} aria-invalid={invalidBpm} onChange={e => {
+        <input data-track="bpm" disabled={linked} inputMode="decimal" value={bpm} aria-invalid={invalidBpm} onChange={e => {
           const raw = e.target.value
           setBpm(raw)
           setGrid(editGrid(grid, 'bpm', raw, duration) ?? grid)
         }} />
       </label>
       <label>Первая доля, с
-        <input data-track="offset" inputMode="decimal" value={offset} aria-invalid={invalidOffset} onChange={e => {
+        <input data-track="offset" disabled={linked} inputMode="decimal" value={offset} aria-invalid={invalidOffset} onChange={e => {
           const raw = e.target.value
           setOffset(raw)
           setGrid(editGrid(grid, 'downbeatSec', raw, duration) ?? grid)
         }} />
       </label>
-      <button data-track="first" onClick={() => moveGrid({ ...grid, downbeatSec: session.currentTime() })}>Первая доля здесь</button>
-      <button data-track="align" disabled={!align} title={alignReason || 'Совместить начало выбранной с курсором. Метки файла останутся на месте.'}
+      <button data-track="first" disabled={linked} onClick={() => moveGrid({ ...grid, downbeatSec: session.currentTime() })}>Первая доля здесь</button>
+      <button data-track="align" disabled={linked || !align} title={alignReason || 'Совместить начало выбранной с курсором. Метки файла останутся на месте.'}
         onClick={() => moveGrid(picked ? alignGrid(grid, picked, session.currentTime()) : null)}>Совместить начало</button>
       {invalidBpm || invalidOffset ? <span className="st-track-error" role="alert">Проверьте ввод · действует прежняя сетка</span>
         : <span title="В эфире сет ждёт первую долю. Ручное переключение и дроп могут изменить порядок. Метки привязаны к файлу в эфире.">
@@ -333,7 +369,7 @@ function Timeline({ rows, selected, select, track, visible }: Editor & { track: 
       <button data-track="select" title={atCursor} disabled={!!atCursor}
         onClick={() => {
           const at = projection.at(session.currentTime())
-          if (at) select?.(at.key)
+          if (at && !linked) select?.(at.key)
         }}>К сцене под курсором</button>
     </div>
   </>
@@ -344,12 +380,14 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
   const [expanded, expand] = useState(false)
   const [track, update] = useState<Selection>()
   const [hint, showHint] = useState(false)
-  const owner = useRef<Session | null>(null)
+  const owner = useRef<TrackSession | null>(null)
+  const start = useRef<() => void>(null)
   const picker = useRef<HTMLInputElement>(null)
   const hidden = !active || small && !rowsPane
   const visible = !hidden && expanded
   const session = track?.session
   const status = track?.status
+  const linked = status?.linked
   const listening = status?.phase === 'playing' || status?.phase === 'pending'
   const peaks = track?.peaks
   const mode = status?.phase === 'error' || peaks && 'reason' in peaks ? 'unavailable' : peaks?.complete ? 'ready' : 'pending'
@@ -362,7 +400,7 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
 
   function choose(file?: File) {
     owner.current?.dispose()
-    owner.current = file ? load(file, update) : null
+    owner.current = file ? load(file, update, editor.bind) : null
     if (!file) update(undefined)
     showHint(false)
   }
@@ -372,7 +410,7 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
     if (e.type === 'drop' && e.dataTransfer.files.length) showHint(true)
   }
   return <section className="st-track" aria-label="Трек для разметки" hidden={hidden}
-    data-peaks={track && mode} onDragOver={block} onDrop={block}
+    data-link={linked ? status.phase : 'off'} data-peaks={track && mode} onDragOver={block} onDrop={block}
     onKeyDown={e => {
       if (e.key !== 'Escape' && (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement ||
         e.key === ' ' || e.key === 'Enter' || e.key.startsWith('Arrow'))) e.stopPropagation()
@@ -388,8 +426,17 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
           if (file) choose(file)
           e.target.value = ''
         }} />
-        {track && <button data-track="play" disabled={!status?.duration} className="st-primary"
-          onClick={() => listening ? session?.pause() : void session?.play()}>{listening ? 'Пауза' : 'Слушать трек'}</button>}
+        {track && <>
+          <button data-track="link" className="st-primary" disabled={!status?.duration || status.phase === 'pending'}
+            onClick={() => {
+              if (!linked) start.current?.()
+              else if (listening) session?.pause()
+              else void session?.resume()
+            }}>{!linked ? '▶ Трек + сцены · в эфир' : listening ? 'Пауза' : '▶ Продолжить'}</button>
+          {linked && <button data-track="stop" className="st-stop" onClick={() => session?.stop()}>■ Стоп · Esc</button>}
+          <button data-track="play" disabled={!status?.duration || linked}
+            onClick={() => listening ? session?.pause() : void session?.play()}>{!linked && listening ? 'Пауза' : 'Слушать трек'}</button>
+        </>}
         <button onClick={() => picker.current?.click()}>{track ? 'Заменить' : 'Выбрать файл'}</button>
         {track && <button data-track="remove" onClick={() => choose()}>Убрать</button>}
       </>}
@@ -398,12 +445,12 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
     </div>
     <div hidden={!expanded} className="st-track-body">
       <div className="st-track-notice">
-        <span>Системный выход · используйте наушники. Микрофон или петля могут вернуть звук в эфир.</span>
+        <span>{track && <b>Клик по волне выводит сцену в эфир. </b>}Системный выход · используйте наушники. Микрофон или петля могут вернуть звук в эфир.</span>
         <span role="status" data-track="status" className={message || mode === 'unavailable' ? 'st-track-error' : ''}>
           {message || (track ? wave : 'Волна для WAV и MP3 CBR')}
         </span>
       </div>
-      {!!status?.duration && track && <Timeline {...editor} track={track} visible={visible} />}
+      {!!status?.duration && track && <Timeline ref={start} {...editor} track={track} visible={visible} />}
     </div>
   </section>
 }

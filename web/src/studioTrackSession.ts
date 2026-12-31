@@ -25,6 +25,7 @@ export interface TrackFollow {
   check(): string // current draft and grid, empty when valid
   frame(owner: symbol, seconds: number, origin: number | null): void
   after?(owner: symbol): void
+  select?(key: number): void
 }
 
 const silent = 'Включите звук трека и увеличьте громкость.'
@@ -58,7 +59,7 @@ export function openTrack(file: File, store: LiveStore, player: EventTarget & { 
     if (!player.paused && !player.ended) return 'Играет файл в эфире'
     if (host && link) {
       if (live.source !== link.source || audio.duration !== state.duration) return moved
-      if (host.ctx.state === 'closed' || (link.confirmed && host.ctx.state !== 'running')) return unavailable
+      if (host.ctx.state === 'closed' || (link.confirmed && node && host.ctx.state !== 'running')) return unavailable
       return host.program.trackConflict(link.owner, live.rehearsal) || link.follow.check()
     }
     return ''
@@ -163,18 +164,23 @@ export function openTrack(file: File, store: LiveStore, player: EventTarget & { 
     }
   }
 
-  async function linkTrack(follow: TrackFollow) {
+  async function linkTrack(follow: TrackFollow, preview?: number) {
     if (!host || signal.aborted || link || state.phase === 'pending') return
     const owner = Symbol()
-    const reason = conflict() || (!state.duration || audio.duration !== state.duration || audio.seeking ||
-      state.seeking || !Number.isFinite(audio.currentTime) ? 'Дождитесь загрузки и конца перемотки.' : '') ||
-      (audio.muted || audio.volume === 0 ? silent : '') || follow.check() || host.program.reserveTrack(owner, frame)
+    const paused = preview !== undefined && audio.paused
+    const unsettled = preview === undefined && (audio.seeking || state.seeking)
+    const reason = conflict() || (!state.duration || audio.duration !== state.duration ||
+      unsettled || !Number.isFinite(audio.currentTime) ? 'Дождитесь загрузки и конца перемотки.' : '') ||
+      (!paused && (audio.muted || audio.volume === 0) ? silent : '') || follow.check() || host.program.reserveTrack(owner, frame)
     if (reason) return update({ reason })
-    link = { owner, follow, source: store.getSnapshot().source, confirmed: false, origin: audio.currentTime }
-    host.route(null)
-    if (link?.owner !== owner) return
-    if (audio.ended && !seek(0)) return stop('Перемотка недоступна')
-    if (link?.owner === owner) await start()
+    link = { owner, follow, source: store.getSnapshot().source, confirmed: paused, origin: audio.currentTime }
+    // A waveform preview takes the stage without touching play or allocating an audio source.
+    if (preview !== undefined) {
+      if (!seek(preview)) return stop('Перемотка недоступна')
+    } else if (audio.ended) {
+      if (!seek(0)) return stop('Перемотка недоступна')
+    } else host.route(null)
+    if (link?.owner === owner && !paused) await start()
   }
 
   async function resume() {
@@ -202,10 +208,20 @@ export function openTrack(file: File, store: LiveStore, player: EventTarget & { 
 
   const unsubscribe = store.subscribe(guard)
   const starts = ['play', 'playing']
+  function leaving() {
+    const reason = 'Пауза при уходе со страницы'
+    if (link) stop(reason)
+    else if (intent) pause(reason)
+  }
   function dispose() {
     if (signal.aborted) return
     lifetime.abort()
     unsubscribe()
+    if (host) {
+      document.removeEventListener('freeze', leaving)
+      window.removeEventListener('pagehide', leaving)
+      host.ctx.removeEventListener('statechange', guard)
+    }
     for (const event of starts) player.removeEventListener(event, guard)
     release()
     if (node) node.disconnect(host!.ctx.destination)
@@ -233,14 +249,9 @@ export function openTrack(file: File, store: LiveStore, player: EventTarget & { 
   }
   document.addEventListener('visibilitychange', guard, { signal })
   if (host) {
-    const leaving = () => {
-      const reason = 'Пауза при уходе со страницы'
-      if (link) stop(reason)
-      else if (intent) pause(reason)
-    }
-    document.addEventListener('freeze', leaving, { signal })
-    window.addEventListener('pagehide', leaving, { signal })
-    host.ctx.addEventListener('statechange', guard, { signal })
+    document.addEventListener('freeze', leaving)
+    window.addEventListener('pagehide', leaving)
+    host.ctx.addEventListener('statechange', guard)
     audio.addEventListener('volumechange', guard, { signal })
   }
   audio.addEventListener('error', fail, { signal })
@@ -267,6 +278,10 @@ export function openTrack(file: File, store: LiveStore, player: EventTarget & { 
   return {
     signal, play, link: linkTrack, pause, resume, stop, seek, dispose,
     status: () => state,
+    select: (key: number) => link?.follow.select?.(key),
+    explain(reason: string) {
+      if (!signal.aborted && state.reason !== reason) update({ reason })
+    },
     currentTime: () => audio.currentTime,
     setVisible(show: boolean) {
       visible = show
