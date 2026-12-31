@@ -5,7 +5,7 @@ import { smooth } from '../../scenes/flight'
 import { score as clock, type Drive } from '../rustle/score'
 import { shoot, type Setup } from './shots'
 
-const REST: readonly Setup[] = ['hero', 'near', 'hero', 'low']
+const REST: readonly Setup[] = ['hero', 'near', 'low', 'hero', 'shards']
 const HOLD: readonly Setup[] = ['blade', 'flower', 'rake', 'back', 'flower']
 const DEEP = -9, NEAR = 1.6 // where a ridge starts in the throat, where it has passed the lens
 const REST_FLOW = 13 // scales a second
