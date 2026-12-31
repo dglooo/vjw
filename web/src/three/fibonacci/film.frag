@@ -6,12 +6,13 @@ uniform vec2 uRes;
 uniform float uFrame, uGrain, uFlip;
 out vec4 outColor;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float luma(vec3 c) { return dot(c,vec3(.3,.6,.1)); }
 vec3 tone(vec2 uv) {
     vec3 c = max(vec3(0.),texture(uImage,uv).rgb);
     c = 1.-exp(-1.85*c);
-    return pow(c,vec3(.7))*smoothstep(-.004,.03,max(c.r,max(c.g,c.b)));
+    c = pow(c,vec3(.7))*smoothstep(-.004,.03,max(c.r,max(c.g,c.b)));
+    return max(vec3(0.),mix(vec3(luma(c)),c,1.42)); // the curve pales the green, this gives it back
 }
-float luma(vec3 c) { return dot(c,vec3(.3,.6,.1)); }
 void main() {
     vec2 uv = .5+(gl_FragCoord.xy/uRes-.5)*vec2(uFlip,1.), e = 1./uRes, at = uv-.5;
     vec3 c = tone(uv);
