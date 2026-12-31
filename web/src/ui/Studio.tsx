@@ -10,6 +10,7 @@ import { insertIndex } from '../editor/dnd'
 import { cuePresetGuard, docs, panel } from '../gl/live'
 import { ClipsFolder, ClipWarning } from './Clips'
 import { CompositionStatus, SceneBuilder } from './SceneBuilder'
+import { StudioTrack } from './StudioTrack'
 import { Pads } from './Midi'
 import { CueFields } from './SetList'
 import { appendScene, applySelectedBars, canApplyBars, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
@@ -537,5 +538,12 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       </>}
     </aside>
     </>}
+    <StudioTrack active={!builder && !pads} rowsPane={pane === 'rows'}
+      rows={draft ? draft.value.cues.map((cue, i) => ({
+        cue, key: draft.keys[i], playable: program.playable(cue), name: name(cue),
+      })) : []} selected={selected && draft ? draft.selected : null}
+      select={draft && !question && !pending ? key => {
+        if (draft.keys.includes(key)) change({ ...draft, selected: key }, true)
+      } : undefined} />
   </main>
 })
