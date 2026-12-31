@@ -58,14 +58,14 @@ void main() {
     slope += pit.xy*.0048;
     float flake = smoothstep(.3,.62,.5*pit.z+.5*fine.z);
     body = mix(vec3(.03,.0285,.03),vec3(.07,.034,.019),rust*.42)*(.12+1.45*flake);
-    f0 = mix(vec3(.2,.172,.155),vec3(.07,.036,.02),rust*.8)*(.35+.9*flake);
+    f0 = mix(vec3(.17,.15,.138),vec3(.06,.033,.02),rust*.8)*(.28+.9*flake);
     rough = mix(.44,.74,rust)-.08*flake;
     float edge = vData.z;
     if (kind == 0) hot = (1.-smoothstep(.0,.045,edge+.05*(fine.w-.5)))*.3*smoothstep(.47,.68,fine.w)+.012*exp(-edge*8.);
     if (kind == 1) { // the cut: molten in places, cooler where it looks away from the lens
         float face = smoothstep(-.8,.75,dot(normalize(vNormal.xz+1e-4),vec2(.62,.78))), own = fract(sin(dot(vec2(vData.x,floor(atan(vNormal.x,vNormal.z)*3.)),vec2(12.99,78.23)))*43758.5);
         float scale = .5*pit.z+.3*fine.z+.35*pit.w; // the fire has eaten the edge: scales of slag over straw-coloured steel
-        hot = (.03+.6*face*face*(.35+.8*own))*(.07+1.35*smoothstep(.38,.66,scale))*(.65+.55*smoothstep(.35,.65,broad.w))*(1.1-.3*edge);
+        hot = (.028+.5*face*face*(.3+.8*own))*(.06+1.2*smoothstep(.4,.7,scale))*(.4+.95*smoothstep(.36,.62,.6*broad.w+.4*fine.w))*(1.15-.4*edge);
         hot *= 1.+uGlint.y*3.*exp(-90.*pow(abs(fract(vData.w*.45-uGlint.x+.13*vData.x)-.5),2.));
     }
     if (kind == 2) {
@@ -80,14 +80,14 @@ void main() {
     if (kind == 3) { // worn gold on the labyrinth
         float worn = smoothstep(.0,.13,.5*fine.w+.5*broad.w+.09*fine.z-.77+.1*sin(vSkin.x*.9+vSkin.z*.7+1.2)+.5*(pit.w-.5)+.25*(pit.z-.5));
         body = mix(body,vec3(.19,.066,.012)*(.25+1.3*flake),worn*.85);
-        f0 = mix(f0,vec3(.38,.165,.04)*(.4+.8*flake),worn);
+        f0 = mix(f0,vec3(.36,.132,.028)*(.35+.85*flake),worn);
         rough = mix(rough,.5,worn);
-        glow += vec3(1.,.3,.045)*worn*(.01+.1*pit.z*pit.z)*(1.+4.*vHeat);
+        glow += vec3(1.,.25,.032)*worn*(.01+.1*pit.z*pit.z)*(1.+4.*vHeat);
     }
     if (kind == 4) { frag = vec4(vec3(1.,.72,.38)*(7.+5.*vHeat),1.); return; }
     // Iron remembers the fire: from dull red over orange to straw.
     float heat = hot*vHeat*uGlint.z;
-    glow += heat*mix(vec3(1.,.17,.02),vec3(1.,.47,.12),smoothstep(.1,.95,heat))*1.75;
+    glow += heat*mix(vec3(1.,.15,.016),vec3(1.,.42,.1),smoothstep(.08,.8,heat))*1.8;
 #endif
     n = normalize(n-t*slope.x-b*slope.y*(kind == 2 ? 1. : -1.));
     float sun = shade(vAt,normalize(vNormal));

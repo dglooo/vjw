@@ -18,7 +18,7 @@ const SHOTS: Record<Setup, Shot> = {
   sink: { ...base, form: 'sunk', eye: [0, 7.4, 4], at: [0, .1, .15], fov: 42, move: [.05, 3, 0, .06] },
   burst: { ...base, form: 'spire', eye: [.6, 8.9, 7.3], at: [0, 2.5, -.3], fov: 62, move: [.8, .8, -1.6, .05], key: [-50, 34, 5.6] },
   shaft: { ...base, form: 'well', eye: [.2, 6.4, .4], at: [0, -6, 0], up: [.25, 0, -1], fov: 60, move: [.2, 3.2, 0, .7], key: [-30, 52, 4.4] },
-  inside: { ...base, form: 'spire', eye: [3.9, 1.7, 4.9], at: [-.3, 3.6, -.2], fov: 62, move: [1.2, .7, .5, 0], roll: .12, key: [48, 46, 6] },
+  inside: { ...base, form: 'spire', eye: [3.9, 1.7, 4.9], at: [-.3, 3.6, -.2], fov: 62, move: [1.2, .7, .5, 0], roll: .12, key: [48, 46, 8.5] },
   wheel: { ...base, form: 'wheel', eye: [0, 8.2, 5], at: [0, .9, .1], fov: 48, move: [.5, 1.4, 0, .1], key: [-50, 32, 6] },
   maze: { ...base, form: 'maze', eye: [-3.4, 9.4, 6.4], at: [0, .9, .1], fov: 50, move: [.9, 1.8, -.8, .08], roll: -.06, key: [-58, 28, 6] },
   home: { ...base, form: 'relief', eye: [0, 10.2, 5.6], at: [0, .1, .25], fov: 42.5, move: [.05, 2.4, 0, 0] },
