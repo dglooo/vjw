@@ -46,7 +46,7 @@ export function frame(nx: number, ny: number) {
   return { position, normal, along, uv, rim, index }
 }
 
-/** One long flat splinter of cast glass: twelve real facets, three corners each. */
+/** One long flat splinter of cast glass: eight real facets, three corners each. */
 export function shard() {
   const ring: V[] = [[-.34, .1, .02], [-.05, .3, -.13], [.3, .06, .03], [.12, -.22, .15]], ends: V[] = [[.06, 1, .04], [-.1, -.72, -.03]]
   const position: number[] = [], normal: number[] = [], bary: number[] = []

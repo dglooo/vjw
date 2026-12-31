@@ -46,6 +46,7 @@ void main() {
             vec3 o = refract(r,-m,1.43+.014*float(k));
             if (dot(o,o) < .01) { p = q; r = reflect(r,m); left *= .8; continue; }
             vec3 w3 = body*o, at = uTurn[vPiece]*(uBody[1]*q)+uShift[vPiece], h;
+            // ponytail: a ray that leaves the wedge sees the rock and the studio, never the other glass; trace the glass pieces here too if that ever shows.
             float hit = rocks(at,w3,h);
             sum += left*dot(tint,hit < 90. ? vec3(.02,.028,.045)+vec3(.09,.1,.12)*max(dot(h,uKey),0.)+COBALT*.12*pow(1.-abs(dot(h,w3)),2.) : studio(w3)*(.22+1.9*min(w,.7)));
             break;
