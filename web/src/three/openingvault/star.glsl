@@ -14,7 +14,7 @@ float starR(vec2 p, float turn) {
 /** Hard thin rays: a bundle on every tip, a few strays that the snare rakes round. */
 float rays(float a, float id) {
     float x = a*4./PI, c = fract(x+.5)-.5, s = (x+uRake.x)*5.5, cell = floor(s), h = hash1(mod(cell,44.)+17.*mod(id,5.));
-    float comb = .35+.65*smoothstep(.25,.5,abs(fract(c*31.+.3*id)-.5)*2.), w = mix(.045,.02,uRake.z);
+    float comb = .2+.8*smoothstep(.3,.62,abs(fract(c*47.+.3*id)-.5)*2.)*(.45+.55*hash1(floor(c*47.+.3*id)+id))*(.5+.8*hash1(floor(x+.5)*3.1+mod(id,7.))), w = mix(.045,.02,uRake.z);
     float tip = smoothstep(w,w*.55,abs(c))*comb, blade = mod(floor(x+.5),4.) < .5 ? 1. : 0.;
     return tip*mix(1.,2.6*blade,uRake.z)+uRake.y*step(.8,h)*smoothstep(.34,.24,abs(fract(s)-.5))*(1.-uRake.z);
 }

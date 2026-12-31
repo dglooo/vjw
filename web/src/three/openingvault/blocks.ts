@@ -8,7 +8,7 @@ const hash = (n: number) => { const x = sin(n * 127.1 + 311.7) * 43758.5453; ret
 /** Cells of the honeycomb in one eighth of the plan: angle in degrees from the tip, distance, size, height. */
 const CELLS = [[22.5, 1.2, .185, .26], [10.4, 1.44, .115, .3], [-10.4, 1.44, .115, .3], [22.5, 1.61, .2, .5], [9.4, 1.76, .16, .42], [-9.4, 1.76, .16, .42], [22.5, 2.06, .22, .7], [8, 2.16, .2, .8], [-8, 2.16, .2, .8], [22.5, 2.56, .25, .95], [7, 2.62, .24, .9], [-7, 2.62, .24, .9]] as const
 /** Rows of corbels that run along the axis: angle, distance of the first one, arm, how far they come towards us. */
-const ROWS = [[0, 1.4, .17, .98], [15.6, 1.4, .1, .6], [-15.6, 1.4, .1, .6], [15.4, 1.86, .15, 1.08], [-15.4, 1.86, .15, 1.08], [0, 2.02, .16, .7]] as const
+const ROWS = [[0, 1.42, .24, 1.2], [15.2, 1.36, .13, .74], [-15.2, 1.36, .13, .74], [14.6, 1.84, .24, 1.24], [-14.6, 1.84, .24, 1.24], [0, 2.1, .24, .9]] as const
 
 export function blocks() {
   const line: number[] = [], mitre: number[] = [], cut: number[] = [], mark: number[] = []
@@ -44,11 +44,11 @@ export function blocks() {
       if (near) for (const [i, [angle, r, arm, far]] of ROWS.entries()) {
         const a = way + angle * PI / 180, count = Math.round(far / .068)
         for (let j = 0; j < count; j++) {
-          const h = (n: number) => hash(n + 13 * j + 101 * i + 7 * s), out = r + .1 * j / count + .035 * (j % 2) + .05 * (h(1) - .5), z = .06 + far * j / count
+          const h = (n: number) => hash(n + 13 * j + 101 * i + 7 * s), out = r + .16 * j / count + .03 * (j % 3) + .07 * (h(1) - .5), z = .06 + far * j / count
           for (const side of [-1, 1]) {
             const open = (.92 + .16 * (h(2) - .5)) * side, e = a + open, n = e - side * PI / 2, long = arm * (.8 + .5 * h(3 + side)), at = [out * cos(a), out * sin(a)]
             const m = 1 / sin(Math.abs(open))
-            bar([...at, at[0] + long * cos(e), at[1] + long * sin(e)], [m * cos(a), m * sin(a), cos(n), sin(n)], [0, .1 + .05 * h(5), z, z + .05 + .012 * h(6)], tier, -1 - .25 * h(7), a)
+            bar([...at, at[0] + long * cos(e), at[1] + long * sin(e)], [m * cos(a), m * sin(a), cos(n), sin(n)], [0, .1 + .07 * h(5), z, z + .05 + .012 * h(6)], tier, -1 - .25 * h(7), a)
           }
         }
       }

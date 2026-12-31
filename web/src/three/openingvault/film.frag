@@ -12,7 +12,7 @@ void main() {
     float l = max(c.r,max(c.g,c.b));
     // strong light bleaches towards frosted white, weak light keeps its colour
     c = mix(c,vec3(l),.72*smoothstep(.9,5.,l));
-    c = 1.-exp(-1.55*c);
+    c = 1.-exp(-1.9*c);
     c = pow(c,vec3(.74));
     c = mix(c,c*c*(3.-2.*c),.45)*(1.-.3*smoothstep(.45,.95,length(at*vec2(1.05,.95))));
     float n = hash(gl_FragCoord.xy+vec2(hash(vec2(uFrame,3.)),hash(vec2(uFrame,7.)))*917.)-.5;
