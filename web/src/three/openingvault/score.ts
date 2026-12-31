@@ -19,7 +19,7 @@ const iris = (s: number) => smooth(s / .085) * (1 - smooth((s - .13) / .27))
 export function score() {
   const broken = clock(), tiers = new Float32Array(4 * TIERS)
   let last = NaN, setup: Setup = 'hero', shot = 0, side = 1, takes = 0, way = .35, weight = NaN, born = 0, struck = 9
-  let on = false, near = false, wait = 0, shut = 0, held = 0, gone = 99, since = 99, kicked = 9, next = 0, low = 0, light = 1, turns = 0, tick = 0, spark = 0
+  let on = false, near = false, wait = 0, shut = 0, held = 0, gone = 99, since = 99, kicked = 9, next = 0, low = 0, light = 1, turns = 0, swung = 9, tick = 0, spark = 0
   let rake = 0, raked = 9, snare = 0, force = 1
   const open = [0, 1, 2].map(() => ({ tier: -99, since: 9, force: 0 }))
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
@@ -71,8 +71,11 @@ export function score() {
       next++
     }
     struck = main ? 0 : struck + dt
-    if (main && on) turns++
-    else if (main && turns % 2) turns++ // back at rest the two squares lie one over the other again
+    swung += dt
+    if (main && (on || turns % 2)) { // back at rest the stars lie one behind the other again
+      turns++
+      swung = 0
+    }
     // Snare: the thin rays are raked round over the next ring. Hats: grains catch the light.
     raked += dt
     if (v.snare >= .5 && snare < .5 && raked > .12) raked = 0
@@ -96,7 +99,7 @@ export function score() {
       const burst = on ? 1 - Math.exp(-Math.max(0, late) * 13) : back ? 1 - smooth(gone / 4) : 0, clear = smooth((ahead - .08) / .35)
       const closed = on ? held * (1 - burst) : smooth(1.7 * shut - .7 * (1 - Math.min(1, ahead / 7)))
       const free = open.reduce((s, o) => o.tier === id ? s + o.force * unlock(o.since) : s, 0), fling = on ? .8 * Math.exp(-Math.max(0, late) * 1.9) * burst : 0
-      const swing = turns - 1 + smooth((struck - .028 * ahead) / .19)
+      const swing = turns - 1 + smooth((swung - .028 * ahead) / .19)
       tiers.set([
         1 + .3 * burst + .4 * fling + .06 * free - .62 * fold * clear * v.force,
         odd * (.012 + .1 * low * (1 - .7 * shut)) + (turns ? odd * swing * Math.PI / 8 : 0) + .012 * Math.sin(time * .5 + id * 2.1),
