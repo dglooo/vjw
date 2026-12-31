@@ -207,10 +207,10 @@ function retain(session: Session) {
 
 type Question = { open: SetList | null } | { remove: number; cleared: number } | { copy: string }
 
-export function Studio({ close }: { close(): void }) {
+export const Studio = memo(function Studio({ close }: { close(): void }) {
   const status = useSyncExternalStore(library.onChange, library.status)
   return <Workspace key={status} close={close} />
-}
+})
 
 function StudioRate() {
   const bpm = useSyncExternalStore(store.subscribe, () => Math.round(store.getSnapshot().bpm))
