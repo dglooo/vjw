@@ -115,7 +115,7 @@ export function knotStage(gl: WebGL2RenderingContext, tile: boolean) {
       }
       u.uGirth.value.set(GIRTH[0] * (1 + .13 * t.shut), GIRTH[1] * (1 + .1 * t.shut))
       u.uOpen.value = t.open
-      u.uShade.value = Math.max(0, 1 - 3 * t.open)
+      u.uShade.value = Math.max(0, 1 - 3 * t.open) * (s.eye[2] < 0 ? .8 : 1) // from behind the whole back lies in the shade
       u.uCool.value = 1 - .45 * t.open
       u.uHeat.value = t.heat
       u.uWhip.value = t.whip

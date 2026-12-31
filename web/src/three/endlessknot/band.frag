@@ -54,6 +54,8 @@ void main() {
     // One hair at a time catches the hats.
     float one = floor(c1*50.), lit = step(.90,hash(vec2(one,uTick)))*pow(.5+.5*sin(6.2832*(u*38.+hash(vec2(one,3.)))-9.*uTime),6.);
     hot += uHats*lit*1.5*h.x*nv*open_;
+    float close = smoothstep(.3,2.3,length(E)); // what brushes the lens goes dark and red: the red of the whole frame stays level
+    hot *= mix(.3,1.,close);
     vec3 col = ember(hot);
     col = mix(col,vec3(1.85,.045,.022)*hot+vec3(.7,.24,.10)*max(hot-.55,0.),.9*cool);
     col += vec3(1.,.66,.16)*white*2.6+vec3(.1,.5,.5)*white*white*.35;
@@ -67,6 +69,6 @@ void main() {
     float line = pow(1.-l1*l1,34.)+.7*pow(1.-l2*l2,34.), wire = smoothstep(.42,.0,abs(h.y-.22));
     col += line*wire*wire*(.04+3.4*h.z*h.z+1.4*h.w)*(.3+1.4*pool2)*vec3(1.,.80,.60)*3.*open_*mix(1.,.55,cool);
     col += wire*h.z*(.05+gather)*mix(vec3(1.,.55,.14),vec3(1.,.20,.10),cool)*.7*nv*open_;
-    col *= mix(.16,1.,smoothstep(.3,2.3,length(E))); // what brushes the lens goes dark: the red of the whole frame stays level
+    col *= mix(.4,1.,close);
     frag = vec4(max(col,0.),1./length(E));
 }

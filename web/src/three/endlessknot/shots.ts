@@ -16,7 +16,7 @@ const SHOTS: Record<Setup, Shot> = {
   macro: { ...base, eye: [-1.3, -1.25, 2.1], at: [-.35, .1, 0], fov: 52, focus: 2.2, blur: 12, move: [.3, .35, .05] },
   last: { ...base, eye: [-1.7, -.3, 7.9], at: [-.3, 0, 0], fov: 36, move: [.05, 2.5, .03] },
   home: { ...base, eye: [-2.9, .4, 8.9], at: [-.42, -.02, 0], fov: 36.5, move: [.1, .9, 0] },
-  burst: { ...base, form: 'burst', open: 1, eye: [.3, .2, 2.4], at: [-.5, .1, -5], fov: 84, focus: 4.4, blur: 12, move: [0, -1.5, .35] }, // the blow throws the lens back into the middle of the loops
+  burst: { ...base, form: 'burst', open: 1, eye: [.3, .2, 3.4], at: [-.4, .1, -5], fov: 84, focus: 4.4, blur: 12, move: [0, 2.7, .35] }, // the lens dives through the blow into the middle of the loops
   wide: { ...base, form: 'burst', open: 1, eye: [4.6, 5.4, 12.4], at: [0, -.3, 0], fov: 50, focus: 9, blur: 26, move: [.6, 2.4, -.14] },
   ride: { ...base, form: 'temple', eye: [0, 0, 0], at: [0, 0, 0], fov: 62, focus: 2.1, blur: 9, move: [0, 0, 0] },
   cross: { ...base, form: 'other', eye: [1.5, -1.5, 1.7], at: [.1, .05, 0], fov: 56, focus: 2.1, blur: 15, move: [.9, .3, .1], roll: .2 },

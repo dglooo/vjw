@@ -139,7 +139,7 @@ export function score() {
     if (setup === 'ride') { // behind the packet, just above the glass
       const mean = (a: number, w: number): P3 => [0, 1, 2].map(k => [-2, -1, 0, 1, 2].reduce((n, i) => n + place(head + (a + i * w) / SPAN, k), 0) / 5) as unknown as P3
       const eye = mean(-1.6, .3), at = mean(.9, .4), far = Math.hypot(eye[0], eye[1]) || 1 // the lens leans out, so the rest of the knot lies behind the packet
-      view = { ...view, eye: [eye[0] + .55 * eye[0] / far, eye[1] + .55 * eye[1] / far, eye[2] + 1.5 - .5 * u], at: [.62 * at[0], .62 * at[1], at[2] - .1] }
+      view = { ...view, eye: [eye[0] + .55 * eye[0] / far, eye[1] + .55 * eye[1] / far, eye[2] + 1.5 - .5 * u], at: [.62 * at[0], .62 * at[1], at[2] - .55] }
       above = [0, 0, 1]
     }
     if (setup === 'burst') view = { ...view, fov: view.fov + 26 * Math.exp(-t.birth * 9) * v.orbit, roll: view.roll + .16 * Math.exp(-t.birth * 6) * Math.sin(t.birth * 31) * v.orbit }
