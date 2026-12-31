@@ -111,9 +111,13 @@ export function score() {
       const d = along(head), [x, y, z] = spot(head), out = Math.sign(x * d[1] - y * d[0]) || 1, n = [out * d[1], -out * d[0]], a = grain(count, 1), away = .30 + .22 * grain(count, 5), fast = pace * SPAN * .34
       drop([x + .37 * n[0], y + .37 * n[1], z + .12], [d[0] * fast + away * n[0], d[1] * fast + away * n[1], .25 * (a - .3)], 1.3 + .5 * a, .030 + .050 * grain(count, 2) ** 1.5, .8)
     }
-    if (v.snare >= .5 && snared < .5 && !t.reset) for (const u of FORMS[to].bends) for (let k = 0; k < 4; k++) {
-      const d = along(u - .001 * k), f = v.force * (1.8 + 3.4 * grain(count, 3))
-      drop(spot(u - .001 * k), [d[0] * f, d[1] * f, d[2] * f + .5 + 1.6 * grain(count, 4)], .5 + .35 * grain(count, 6), .018 + .034 * grain(count, 2) ** 1.5, .5)
+    if (v.snare >= .5 && snared < .5 && !t.reset) for (const u of FORMS[to].bends) for (let k = 0; k < 4; k++) { // one string of drops from every turn, the smallest flies farthest
+      const d = along(u), f = v.force * (1.5 + 1.15 * k), at = spot(u)
+      drop([0, 1, 2].map(i => at[i] + .3 * d[i]), [d[0] * f, d[1] * f, d[2] * f + .35], .42 + .05 * k, .050 - .009 * k, .7)
+    }
+    if (t.burst) for (let k = 0; k < 200; k++) { // the drop: glass flies off the whole line, most of it at the lens
+      const at = spot(k / 200), l = Math.hypot(...at) || 1, f = v.force * (4 + 9 * grain(k, 7))
+      drop(at, [at[0] / l * f + 2 * (grain(k, 8) - .5), at[1] / l * f + 2 * (grain(k, 9) - .5), f * (1.4 * grain(k, 10) - .35)], .6 + .9 * grain(k, 11), .03 + .06 * grain(k, 12) ** 2, 1)
     }
     snared = v.snare
     shed.forEach((b, i) => {
@@ -127,14 +131,15 @@ export function score() {
     hats += (v.hats - hats) * (1 - Math.exp(-dt * (v.hats > hats ? 60 : 9)))
 
     orbit += side * v.orbit * dt * (tense ? .1 : on ? .32 : .16)
-    const u = Math.min(1, setup === 'burst' ? t.birth / (4 * spb) : shot / (on ? 8 : 16))
+    const u = Math.min(1, setup === 'burst' ? ease(t.birth / .45) * .8 + .2 * t.birth / (4 * spb) : shot / (on || tense ? 8 : 16))
     let view = shoot(setup, u * v.orbit, orbit), above: P3 = [0, 1, 0]
     if (setup === 'ride') { // behind the packet, just above the glass
       const mean = (a: number, w: number): P3 => [0, 1, 2].map(k => [-2, -1, 0, 1, 2].reduce((n, i) => n + place(head + (a + i * w) / SPAN, k), 0) / 5) as unknown as P3
-      const eye = mean(-1.75, .22), at = mean(1.1, .3)
-      view = { ...view, eye: [eye[0], eye[1], eye[2] + .60 - .1 * u], at: [at[0], at[1], at[2] - .1] }
+      const eye = mean(-1.5, .24), at = mean(.8, .3)
+      view = { ...view, eye: [eye[0], eye[1], eye[2] + 1.35 - .35 * u], at: [at[0], at[1], at[2] - .1] }
       above = [0, 0, 1]
     }
+    if (setup === 'burst') view = { ...view, fov: view.fov + 26 * Math.exp(-t.birth * 9) * v.orbit, roll: view.roll + .16 * Math.exp(-t.birth * 6) * Math.sin(t.birth * 31) * v.orbit }
     return { ...t, tense, cut, setup, view, above, flip: cuts % 2 > 0 && setup !== 'home' && setup !== 'hero' && setup !== 'last', u, back, shut, open, mix, from, to, tight, line, pulses, beads, life, head, thud: beat, hats, gone, heat: .55 * shut }
   }
 }

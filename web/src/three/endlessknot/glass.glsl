@@ -6,11 +6,11 @@ float ring(vec2 p, float K) {
     float x = mod(i.x,K), y = mod(i.x+1.,K);
     return mix(mix(hash(vec2(x,i.y)),hash(vec2(y,i.y)),f.x),mix(hash(vec2(x,i.y+1.)),hash(vec2(y,i.y+1.)),f.x),f.y);
 }
-/** One layer of glass hairs, F to a unit. x: how thick the hair is here, y: its tilt across, z: light it carries along, w: glints. Too fine for the pixel, it turns into its mean. */
+/** One layer of glass hairs, about F to a unit, no two of one width. x: how thick the hair is here, y: its tilt across, z: light it carries (few carry much), w: glints. Too fine for the pixel, it turns into its mean. */
 vec4 hairs(float u, float c, float F, float seed) {
-    float y = c*F, id = floor(y)+seed, f = 2.*fract(y)-1., blur = smoothstep(.35,1.1,fwidth(c)*F);
-    float slow = ring(vec2(u*58.,id*7.31),58.), dash = ring(vec2(u*211.,id*3.77+40.),211.), own = hash(vec2(id,seed+2.));
-    return mix(vec4(1.-f*f,f,own*(.25+.75*slow),slow*slow*dash*dash*dash*dash),vec4(.62,0.,.32,.07),blur);
+    float y = c*F+1.5*ring(vec2(c*F*.43+seed,seed),4096.), id = floor(y)+seed, f = 2.*fract(y)-1., blur = smoothstep(.35,1.1,fwidth(c)*F);
+    float slow = smoothstep(.22,.85,ring(vec2(u*58.,id*7.31),58.)), dash = ring(vec2(u*197.,id*3.77+40.),197.), own = hash(vec2(id,seed+2.));
+    return mix(vec4(1.-f*f,f,(.12+.88*own*own)*slow,slow*own*dash*dash*dash*dash),vec4(.62,0.,.20,.05),blur);
 }
 /** Three soft boxes round the knot. */
 float studio(vec3 r) {
@@ -20,5 +20,5 @@ float studio(vec3 r) {
 vec3 ember(float x) {
     x = max(x,0.);
     float r = 1.3*(1.-exp(-1.9*x));
-    return vec3(r,r*(.07+.60*smoothstep(.05,1.5,x)+.22*smoothstep(1.5,3.2,x)),r*(.008+.05*min(x*x,1.5))+.62*smoothstep(1.5,3.4,x));
+    return vec3(r,r*(.07+.60*smoothstep(.05,1.5,x)+.22*smoothstep(1.5,3.2,x)),r*(.004+.035*min(x*x,1.5))+.62*smoothstep(1.7,3.6,x));
 }

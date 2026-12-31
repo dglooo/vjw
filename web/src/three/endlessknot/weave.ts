@@ -80,7 +80,8 @@ export const FORMS = {
   great: woven(GREAT),
   temple: woven(TEMPLE),
   other: woven(turned(TEMPLE), -1),
-  burst: loops(a => [6.2 * sin(2 * a + .4) + 1.9 * sin(5 * a), 3.6 * cos(3 * a) + 1.3 * sin(4 * a + 1), 5.4 * cos(2 * a + 1.1) + 2.6 * sin(3 * a)]),
+  // Wound round the middle, where the lens is: near passes and far ones, no sharp turn anywhere.
+  burst: loops(a => { const r = 5.4 + 2.7 * cos(5 * a); return [1.12 * r * cos(2 * a), 3.3 * sin(5 * a) + .8 * sin(2 * a), r * sin(2 * a)] }),
   halo: loops(a => { const r = 4.4 + 1.9 * cos(5 * a); return [1.3 * r * cos(3 * a), .82 * r * sin(3 * a), 3.4 * sin(5 * a)] }),
 }
 export type Shape = keyof typeof FORMS
