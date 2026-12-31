@@ -17,11 +17,10 @@ import wallFrag from './wall.frag?raw'
 import skinFrag from './skin.frag?raw'
 import lensFrag from './lens.frag?raw'
 import mixFrag from './mix.frag?raw'
-import type { Take } from './score'
+import { count, GOLDEN, type Take } from './score'
 
-const COUNT = 2480, CLOSE = 420, GOLDEN = 0.38196601125010515, CLASSES = 10920 // 8 · 3 · 5 · 7 · 13: the arms keep their numbers when the count starts again
+const COUNT = 2480, CLOSE = 420
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...[1, 2].map(i => `unit${i}.TEXTURE_2D`)]
-const mod = (x: number, n: number) => ((x % n) + n) % n
 
 export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
@@ -31,7 +30,7 @@ export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
   const world = fit(null, 16, 16, 4), soft = new WebGLRenderTarget(16, 16, bare), sharp = new WebGLRenderTarget(16, 16, bare)
   const four = () => val([0, 0, 0, 0] as readonly number[])
   const u = {
-    uSkin: val(skin.texture), uWorld: val(world.texture), uSoft: val(soft.texture), uRes: val([16, 16] as readonly number[]), uShift: val(0), uDeep: val(0), uSmear: val([.5, .5, 0] as readonly number[]),
+    uSkin: val(skin.texture), uWorld: val(world.texture), uSoft: val(soft.texture), uRes: val([16, 16] as readonly number[]), uShift: val(0), uFold: val([0, 0] as readonly number[]), uDeep: val(0), uSmear: val([.5, .5, 0] as readonly number[]),
     uHorn: four(), uCoil: four(), uArm: four(), uGlint: four(), uRidge: four(), uOpen: four(), uSnap: four(),
     uEye: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1] as readonly number[]), uFocus: val([1, 1, 1] as readonly number[]),
   }
@@ -87,7 +86,7 @@ export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
   return {
     warm() { guard('upload', () => draw(16, 16)) },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, time: number) {
-      const s = t.view, aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), whole = Math.floor(t.fly)
+      const s = t.view, aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), n = count(t.fly)
       z.set(s.at[0] - s.eye[0], s.at[1] - s.eye[1], s.at[2] - s.eye[2]).normalize()
       x.crossVectors(z, y.set(0, 1, 0)).normalize()
       y.crossVectors(x, z)
@@ -98,8 +97,9 @@ export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uTan.value = [tan * aspect, tan]
       u.uFocus.value = [s.focus, s.blur * h / 720, 13 * h / 720]
       u.uHorn.value = t.horn
-      u.uCoil.value = [.008, t.fly - whole, mod(-whole * GOLDEN, 1) + t.angle, t.twist]
-      u.uShift.value = mod(whole, CLASSES)
+      u.uCoil.value = [.008, n.part, n.turn + t.angle, t.twist]
+      u.uShift.value = n.shift
+      u.uFold.value = n.fold
       u.uArm.value = [t.arm[0], t.arm[1], t.arm[2], t.arm[3] * +v.glow]
       u.uGlint.value = t.glint
       u.uRidge.value = t.ridge

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { ManualDrop } from '../../frame'
 import { pelagiaMotion } from '../../scenes/pelagiaMotion'
-import { score } from './score'
+import { count, GOLDEN, score } from './score'
 
 const BPM = 120, quiet = { kick: 0, snare: 0, hats: 0, build: 0, bass: .4 }
 function film(hz = 60) {
@@ -59,4 +59,20 @@ test('D holds through phrases in different places, turns the throat inside out, 
   expect(home.at(-1)!.on).toBe(false)
   expect(home.at(-1)!.horn[3]).toBeLessThan(.01)
   expect(home.at(-1)!.open[1]).toBeLessThan(.02)
+})
+
+test('no step of the flight moves a fold of the wall or renumbers a scale', () => {
+  // The same point of the wall just before and just after a whole step, as wall.vert reads it.
+  const read = (fly: number, turn: number, m: number) => {
+    const n = count(fly), x = turn - n.turn, y = m - n.part
+    return [-21 * x + (21 * GOLDEN - 8) * y + n.fold[0], 13 * x + (5 - 13 * GOLDEN) * y + n.fold[1]]
+  }
+  for (const step of [4001, 10920, 98765]) read(step - 1e-7, .3, 2100).forEach((was, i) => {
+    const gap = Math.abs(read(step, .3, 2100)[i] - was) % 273
+    expect(Math.min(gap, 273 - gap)).toBeLessThan(1e-4)
+  })
+  // One scale: its place on the spiral and its angle go on where they were.
+  const a = count(4000.9999999), b = count(4001)
+  expect(((2000 * GOLDEN + a.turn) % 1)).toBeCloseTo((2001 * GOLDEN + b.turn) % 1, 6)
+  expect((2000 - a.shift + 10920) % 10920).toBe((2001 - b.shift + 10920) % 10920)
 })

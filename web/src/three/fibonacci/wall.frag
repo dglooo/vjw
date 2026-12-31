@@ -1,7 +1,7 @@
 in vec3 vPos, vN, vT;
 in vec4 vL;
-float relief(vec2 p) { // folds of porcelain that run from root to root
-    float slow = texture(uSkin,p*vec2(.021,.034)).w, y = p.y+.5*slow+.035*sin(TAU*p.x);
+float relief(vec2 p) { // folds of porcelain that run from root to root; every texture closes after 21 and 13 arms, so there is no seam
+    float slow = texture(uSkin,p/vec2(21.,13.)).w, y = p.y+.36*slow+.035*sin(TAU*p.x);
     return .5+.5*cos(TAU*y)+.2*cos(TAU*(2.*y+.3))+.05*cos(TAU*(5.*y+slow));
 }
 void main() {
@@ -18,7 +18,7 @@ void main() {
     float lit = arm(vL.w,t,1.)*uArm.w*smoothstep(-5.6,-3.4,t)*smoothstep(-.7,-1.9,t)+uOpen.w*pow(arm(vL.w,t,5.),7.);
     rough = length(fwidth(n));
     float gleam = gloss(dot(n,normalize(V+KEY)),120.)+.8*gloss(dot(n,normalize(V+RIM)),140.)+.5*gloss(dot(n,normalize(V+vec3(.3,-.75,.59))),150.)+.4*gloss(dot(n,normalize(V+vec3(-.8,-.3,-.5))),140.);
-    float strand = smoothstep(.5,.98,texture(uSkin,vec2(p.x*.02+.3*p.y,p.y*.42)).z)+.6*smoothstep(.55,.95,texture(uSkin,vec2(p.x*.04+.7*p.y,p.y*1.3)).z);
+    float strand = smoothstep(.5,.98,texture(uSkin,vec2(p.x/21.+p.y*4./13.,p.y*5./13.)).z)+.6*smoothstep(.55,.95,texture(uSkin,vec2(p.x/21.+p.y*9./13.,p.y*17./13.)).z);
     gleam *= .16+3.4*strand;
     vec3 color = amb*hollow*(3.6*gleam*vec3(.95,1.,.98)+(.16+.84*fres)*studio(R)*vec3(.92,.98,1.)*.7+vec3(.0025,.0035,.003));
     color += amb*hollow*(.25+fres)*crystal(.35+.5*lit,.3)*(.06+.5*lit)*(.4+.6*smoothstep(0.,1.,dot(R,-N)+.6));

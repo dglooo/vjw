@@ -7,13 +7,21 @@ import { shoot, type Setup } from './shots'
 
 const REST: readonly Setup[] = ['hero', 'near', 'low', 'hero', 'shards']
 const HOLD: readonly Setup[] = ['blade', 'flower', 'back', 'rake', 'crown']
-const DEEP = -9, NEAR = 1.6 // where a ridge starts in the throat, where it has passed the lens
+const DEEP = -4, NEAR = 1.6 // where a ridge starts in the throat, where it has passed the lens
 const REST_FLOW = 13 // scales a second
 const STAY = 2.4 // s: in the hold the lens moves on at the first weight after that
 // How far the golden angle is bent on every weight of the hold: the arms wind up, straighten into rays and wind back.
 const COILS = [-.0064, 0, .0055, .0012] // -.0064 stands the 21 arms up as rays
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number; orbit: number }
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
+export const GOLDEN = 0.38196601125010515, CLASSES = 10920 // 8 · 3 · 5 · 7 · 13: the arms keep their numbers when the count starts again
+const REPEAT = 273 // 13 · 21: every texture of the wall repeats after so many arms
+const mod = (x: number, n: number) => ((x % n) + n) % n
+/** The flight as the shaders take it: a part of one step, and what the whole steps have done to the numbering, so that nothing on the wall or on a scale ever jumps. */
+export function count(fly: number) {
+  const whole = Math.floor(fly), turns = Math.floor(-whole * GOLDEN)
+  return { part: fly - whole, turn: -whole * GOLDEN - turns, shift: mod(whole, CLASSES), fold: [mod(8 * whole + 21 * turns, REPEAT), mod(-5 * whole - 13 * turns, REPEAT)] as const }
+}
 
 export function score() {
   const broken = clock()
@@ -63,12 +71,12 @@ export function score() {
     // Kick: a ridge of raised scales runs from the throat to the lens. Beats 1 and 3 send one also where no kick is detected.
     const kick = Math.min(...t.kicks), hit = kick < kicked
     kicked = kick
-    if ((hit || struck && on || struck && v.bass > .1) && !t.reset && ridges[ridge].at > DEEP + 3) {
+    if ((hit || struck && on || struck && v.bass > .1) && !t.reset && ridges[ridge].at > DEEP + 1.4) {
       ridge = 1 - ridge
-      Object.assign(ridges[ridge], { at: DEEP + 5, high: (on ? 1.2 : 1.05) * v.force * (1 - .8 * flat) })
+      Object.assign(ridges[ridge], { at: DEEP, high: (on ? 1.2 : 1.05) * v.force * (1 - .8 * flat) })
       push += on ? 10 : 5
     }
-    for (const r of ridges) r.at += dt * (8.5 + 3 * +on)
+    for (const r of ridges) r.at += dt * (on ? 8 : 6)
     // Snare: one family of arms snaps up like armour, the next one takes over.
     if (t.still && !still) {
       snap = (on ? 1.15 : 1) * v.force * (1 - .8 * flat)

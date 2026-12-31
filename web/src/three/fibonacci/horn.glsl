@@ -14,9 +14,9 @@ uniform vec3 uEye;
 uniform mat3 uLook;
 uniform vec2 uTan;
 const float TAU = 6.2831853, N0 = 2300.; // N0: the number at radius 1
-float ridge(float t) { // the kick: a swell in the porcelain itself
-    vec2 d = (vec2(t)-uRidge.xz)/.36;
-    return dot(exp(-d*d),uRidge.yw);
+float ridge(float t) { // the kick: a swell in the porcelain itself; close to the lens it only rocks the blades
+    vec2 d = (vec2(t)-uRidge.xz)/.5;
+    return dot(exp(-d*d),uRidge.yw)*mix(.3,1.,smoothstep(.5,-1.1,t));
 }
 vec2 horn(float t) { // radius, height; the throat lies far below, the rim passes the lens
     float e = exp(min(t,2.4)), deep = uHorn.y*log(1.+.3*exp(-t));
