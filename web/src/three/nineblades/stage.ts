@@ -57,7 +57,7 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   grains.setAttribute('position', quad.getAttribute('position'))
   grains.setIndex(quad.index)
   grains.instanceCount = VEIL + HANDS * BURST
-  stage.add(new Mesh(grains, new RawShaderMaterial({ glslVersion: GLSL3, uniforms: u, defines, vertexShader: filingsVert, fragmentShader: filingsFrag, transparent: true, blending: AdditiveBlending, depthWrite: false })))
+  stage.add(new Mesh(grains, new RawShaderMaterial({ glslVersion: GLSL3, uniforms: u, defines, vertexShader: filingsVert, fragmentShader: filingsFrag, transparent: true, premultipliedAlpha: true, blending: AdditiveBlending, depthWrite: false })))
   const lay = new Scene().add(new Mesh(quad, new RawShaderMaterial({ glslVersion: GLSL3, uniforms: u, vertexShader: quadVert, fragmentShader: skinFrag, depthTest: false, depthWrite: false })))
   for (const s of [stage, dark, lay]) for (const m of s.children) m.frustumCulled = false
 

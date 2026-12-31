@@ -18,16 +18,16 @@ export const CELLS: readonly Cell[] = RINGS.flatMap((cells, ring) => cells.map((
 }))
 /** The labyrinth: two stepped channels, the right half. The inner one runs through, the outer one has a gate at the side. */
 const HALF: readonly (readonly P2[])[] = [
-  [[1.05, -6.6], [1.05, -4.2], [3.35, -4.2], [3.35, -2.85], [4.95, -2.85], [4.95, 2.35], [3.5, 2.35], [3.5, 3.75], [1.3, 3.75], [1.3, 6.4]],
-  [[1.75, -6.6], [1.75, -4.95], [4.1, -4.95], [4.1, -3.6], [5.75, -3.6], [5.75, -.95]],
-  [[5.75, .35], [5.75, 3.1], [4.3, 3.1], [4.3, 4.5], [2.05, 4.5], [2.05, 6.4]],
+  [[1, -6.8], [1, -3.4], [3.3, -3.4], [3.3, -2.25], [4.75, -2.25], [4.75, 1.95], [3.42, 1.95], [3.42, 3.05], [1.25, 3.05], [1.25, 6.4]],
+  [[1.7, -6.8], [1.7, -4.1], [4, -4.1], [4, -2.95], [5.45, -2.95], [5.45, -.75]],
+  [[5.45, .3], [5.45, 2.65], [4.12, 2.65], [4.12, 3.75], [1.95, 3.75], [1.95, 6.4]],
 ]
 export const WALLS = HALF.flatMap(line => [line, line.map(([x, z]) => [-x, z] as const)])
 /** The mouth of the shaft: the inner channel closed. */
-const MOUTH: readonly P2[] = [[-3.35, -4.2], [3.35, -4.2], [3.35, -2.85], [4.95, -2.85], [4.95, 2.35], [3.5, 2.35], [3.5, 3.75], [-3.5, 3.75], [-3.5, 2.35], [-4.95, 2.35], [-4.95, -2.85], [-3.35, -2.85]]
+const MOUTH: readonly P2[] = [[-3.3, -3.4], [3.3, -3.4], [3.3, -2.25], [4.75, -2.25], [4.75, 1.95], [3.42, 1.95], [3.42, 3.05], [-3.42, 3.05], [-3.42, 1.95], [-4.75, 1.95], [-4.75, -2.25], [-3.3, -2.25]]
 export const BINDU = CELLS.length + WALLS.length, PARTS = BINDU + 1
 export const FACE = 0, BEVEL = 1, SIDE = 2, GOLD = 3, SPARK = 4
-const WIDE = .3, CUT = .046
+const WIDE = .27, CUT = .03
 
 type V3 = readonly [number, number, number]
 /** Flat triangles: position (y = 0 on top, -1 at the foot), normal, centre of the part, and [part, kind, distance to the edge, way along the edge]. */
@@ -56,7 +56,7 @@ const at = (p: P2, y: number): V3 => [p[0], y, p[1]]
 function blade(m: Mesh, part: number, { corners, centre }: Cell) {
   const len = [0, 1, 2].map(i => Math.hypot(corners[(i + 1) % 3][0] - corners[(i + 2) % 3][0], corners[(i + 1) % 3][1] - corners[(i + 2) % 3][1])), round = len[0] + len[1] + len[2]
   const heart = [0, 1].map(k => (len[0] * corners[0][k] + len[1] * corners[1][k] + len[2] * corners[2][k]) / round) as unknown as P2
-  const [a, b, c] = corners, inner = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / round, cut = Math.min(CUT, .3 * inner)
+  const [a, b, c] = corners, inner = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / round, cut = Math.min(.075, .21 * inner)
   const inset = corners.map(p => [0, 1].map(k => heart[k] + (p[k] - heart[k]) * (1 - cut / inner)) as unknown as P2)
   for (let i = 0, way = 0; i < 3; i++) {
     const j = (i + 1) % 3, l = len[(i + 2) % 3], out: V3 = [(corners[i][0] + corners[j][0]) / 2 - heart[0], .01, (corners[i][1] + corners[j][1]) / 2 - heart[1]], run = [way, way + l]

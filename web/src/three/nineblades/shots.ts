@@ -10,9 +10,9 @@ export interface Shot {
   move: readonly [swing: number, dolly: number, rise: number, spin: number]
   key: readonly [side: number, height: number, power: number] // degrees: from the far side to the right, above the ground
 }
-const base = { roll: 0, move: [.1, .5, 0, 0] as const, key: [-38, 27, 5.2] as const }
+const base = { roll: 0, move: [.1, .5, 0, 0] as const, key: [-40, 25, 5.4] as const }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, form: 'relief', eye: [0, 9.6, 5.3], at: [0, .2, .1], fov: 41 },
+  hero: { ...base, form: 'relief', eye: [0, 7.9, 4.35], at: [0, .1, .25], fov: 42.5 },
   bevel: { ...base, form: 'relief', eye: [6.1, 2.3, 3.1], at: [2.7, .5, .2], fov: 40, move: [.35, .5, 0, 0] },
   low: { ...base, form: 'relief', eye: [-3.6, 2.5, 5.8], at: [.1, .3, .1], fov: 44, move: [.4, .8, 0, 0], roll: -.03 },
   sink: { ...base, form: 'sunk', eye: [0, 8.2, 3.9], at: [0, .1, 0], fov: 40, move: [.05, 2.6, 0, .05] },

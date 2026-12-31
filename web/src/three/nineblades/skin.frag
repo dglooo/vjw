@@ -16,9 +16,9 @@ float pits(vec2 p, float n) {
     vec2 i = floor(p), f = fract(p);
     float d = 9.;
     for (int y=-1; y<=1; y++) for (int x=-1; x<=1; x++) {
-        vec2 c = vec2(x,y), o = vec2(hash(i+c,n),hash(i+c+vec2(0.,n*.5+7.),n));
-        float size = .25+.75*hash(i+c+vec2(n*.5+3.,0.),n);
-        d = min(d,length(c+.2+.6*o-f)/size);
+        vec2 c = vec2(x,y), o = vec2(hash(i+c,n),hash(i+c+vec2(3.,7.),n));
+        float size = hash(i+c+vec2(5.,2.),n);
+        d = min(d,length((c+o-f)*mat2(1.,.4*o.x,-.3*o.y,1.3-.6*size))/(.04+.8*size*size));
     }
     return smoothstep(.05,.62,d);
 }

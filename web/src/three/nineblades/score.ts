@@ -9,7 +9,7 @@ import { BINDU, CELLS, PARTS, STRETCH, WALLS } from './yantra'
 const REST: readonly Setup[] = ['hero', 'bevel', 'hero', 'low']
 const HOLD: readonly Setup[] = ['shaft', 'inside', 'wheel', 'maze', 'burst']
 const HOME = 7 // beats after the release until everything is back
-const HIGH = [.98, .66, .52, .43, .33], STEP = [.17, .13, .1, .07, 0] // of the rings at rest, and between neighbours
+const HIGH = [1, .66, .5, .4, .3], STEP = [.24, .17, .11, .07, 0] // of the rings at rest, and between neighbours
 const FLAT = .5, SUNK = -.17, SPIN = [.45, .63, .63, .785] // where the snare aligns them; how far a ring turns on a beat
 const TIPS = [5, 13, 3, 8, 0, 10, 2, 7, 12, 4, 9, 1, 6] // the order in which the outer blades throw filings
 export const VEIL = 11 // the left tip never stops
@@ -137,6 +137,7 @@ export function score() {
         }
       }
     }
+    for (let i = CELLS.length; i < BINDU; i++) heat[i] = .12
     heat[BINDU] = .3 + .5 * t.pressure + .8 * sunk
     glint += (t.tick * .31 - glint) * (1 - Math.exp(-dt * 16))
     orbit += side * v.orbit * (dt * (tense ? .03 : on ? .13 : .06) + (t.still ? dt * .22 : 0))
