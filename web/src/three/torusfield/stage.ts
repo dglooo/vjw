@@ -45,7 +45,7 @@ export function torusStage(gl: WebGL2RenderingContext, tile: boolean) {
       const u = {
         uLoop: curve, uLook: [...x, ...y, ...z], uBody: [lc, ls, 0, -ls, lc, 0, 0, 0, 1], uEye: s.eye, uTan: [tan * aspect, tan], uRes: [w, h],
         uFocus: [s.focus, s.blur * h / 1080, 34 * h / 1080], uRings: t.rings.flat(), uHat: t.hat, uNear: [s.near * (1 - .5 * t.shut), t.drift],
-        uFlow: t.flow, uTwist: t.twist, uTime: time, uLean: s.lean * (1 - .7 * t.shut), uJet: t.jet * s.jet, uNeedle: t.shut, uThroat: t.throat, uPinch: s.pinch * (1 - t.shut), uRim, uSwell: s.size > 1 ? .08 : .045,
+        uFlow: t.flow, uTwist: t.twist, uTime: time, uLean: s.lean * (1 - .7 * t.shut), uJet: t.jet * s.jet, uNeedle: t.shut, uThroat: t.throat, uPinch: s.pinch * (1 - t.shut), uRim, uDark: s.dark, uSwell: s.size > 1 ? .065 : .045,
       }
       const info = beads()
       gl.useProgram(info.program)
@@ -55,8 +55,8 @@ export function torusStage(gl: WebGL2RenderingContext, tile: boolean) {
         setUniforms(info, { uKind: kind, uFamily: [strands, n, radius, light], uShell: shell })
         gl.drawArrays(gl.POINTS, 0, strands * Math.round(n * part))
       }
-      for (const shell of t.shells) for (const f of FIELD) put(f, shell)
-      put(JETS, [s.size > 1 ? 1.3 : 1, 1])
+      for (const [size, light] of t.shells) for (const f of FIELD) put(f, [size * s.size, light])
+      put(JETS, [s.size, 1])
       if (s.near > 0) {
         const near = lens(), [kind, strands, n, radius, light] = LENS
         gl.useProgram(near.program)

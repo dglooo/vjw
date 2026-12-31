@@ -10,21 +10,22 @@ export interface Shot {
   size: number; throat: number; tall: number; lean: number; pinch: number
   near: number // the soft beads right at the lens
   jet: number
+  dark: number // how black the mouth is
 }
-const base = { roll: 0, focus: 1.35, blur: 2.6, move: [.5, .12, .03] as const, size: 1, throat: 0, tall: 1, lean: .17, pinch: 1, near: 0, jet: 1 }
+const base = { roll: 0, focus: 1.35, blur: 2.6, move: [.5, .12, .03] as const, size: 1, throat: 0, tall: 1, lean: .17, pinch: 1, near: 0, jet: 1, dark: .95 }
 const SHOTS: Record<Setup, Shot> = {
   hero: { ...base, eye: [0, .74, 2.02], at: [0, .03, 0], fov: 43, near: 1 },
   rim: { ...base, eye: [-.95, .62, 1.12], at: [.12, .2, -.1], fov: 50, focus: .8, blur: 4, near: .3, roll: .08 },
   mouth: { ...base, eye: [.3, 1.75, .95], at: [0, .05, 0], fov: 46, focus: 1.6, blur: 4, lean: .08 },
   flank: { ...base, eye: [1.35, .18, 1.35], at: [-.05, .02, 0], fov: 44, focus: 1.1, blur: 5, near: .5, roll: -.12 },
-  last: { ...base, eye: [0, .5, 1.42], at: [0, .01, 0], fov: 40, focus: 1.2, blur: 2, near: .5, move: [.6, .25, 0], lean: .1, pinch: 0 },
+  last: { ...base, eye: [0, .56, 1.72], at: [0, .02, 0], fov: 40, focus: 1.4, blur: 2, near: .5, move: [.6, .25, 0], lean: .1, pinch: 0 },
   home: { ...base, eye: [0, 1.05, 2.7], at: [0, .02, 0], fov: 43, focus: 1.9, move: [.4, .7, -.18] },
-  fall: { ...base, eye: [.07, 1.95, .25], at: [0, -1.4, 0], up: [0, 0, -1], fov: 78, focus: .9, blur: 4, throat: .3, size: 1.5, move: [0, 0, 0], pinch: 0 },
-  burst: { ...base, eye: [.2, -.35, 2.95], at: [0, .05, 0], fov: 60, focus: 1.6, blur: 4, size: 1.9, jet: 1.5, tall: 1.25, move: [.5, .5, .4] },
+  fall: { ...base, eye: [.07, 1.95, .25], at: [0, -1.4, 0], up: [0, 0, -1], fov: 78, focus: .9, blur: 4, throat: .26, size: 1.5, move: [0, 0, 0], pinch: 0, jet: .3, dark: 0 },
+  burst: { ...base, eye: [.2, -.3, 2.7], at: [0, .05, 0], fov: 64, focus: 1.3, blur: 3.4, size: 2.1, jet: 1.5, tall: 1.25, move: [.5, .5, .4] },
   wide: { ...base, eye: [0, .9, 3.7], at: [0, .05, 0], fov: 52, focus: 2.8, blur: 3, size: 1.5, jet: 1.8, tall: 1.2, pinch: .4 },
-  skim: { ...base, eye: [-.55, .93, 1.95], at: [.75, .42, -.7], fov: 66, focus: 1.3, blur: 7, size: 1.9, roll: .16, move: [.9, .5, 0], jet: 1.3 },
-  down: { ...base, eye: [.12, 3.1, .5], at: [0, 0, 0], up: [0, 0, -1], fov: 56, focus: 2.6, blur: 5, size: 1.6, throat: .1, lean: .04, pinch: 0, move: [.6, .9, 0] },
-  up: { ...base, eye: [.05, -.42, .12], at: [-.04, 2, -.1], up: [0, 0, 1], fov: 92, focus: .9, blur: 6, size: 1.7, throat: .24, lean: .05, pinch: 0, move: [.6, .1, .22] },
+  skim: { ...base, eye: [-1.05, 1.02, 1.42], at: [.9, .3, -.1], fov: 68, focus: 1.1, blur: 5, size: 1.9, roll: .16, move: [.9, .5, 0], jet: 1.3 },
+  down: { ...base, eye: [.12, 3.1, .5], at: [0, 0, 0], up: [0, 0, -1], fov: 56, focus: 2.6, blur: 5, size: 1.6, throat: .16, lean: .04, pinch: 0, move: [.6, .9, 0], jet: .6, dark: .5 },
+  up: { ...base, eye: [.06, -.3, .1], at: [-.04, 2, -.1], up: [0, 0, 1], fov: 96, focus: .8, blur: 2.6, size: 1.7, throat: .3, lean: .05, pinch: 0, move: [.6, .1, .22], jet: .4, dark: 0 },
   giant: { ...base, eye: [.15, .8, 2.05], at: [-.1, .1, 0], fov: 60, focus: 1, blur: 5, size: 1.75, jet: 1.4, near: .8, roll: -.07 },
 }
 export function shoot(setup: Setup, u = 0, orbit = 0): Shot {

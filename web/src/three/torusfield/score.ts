@@ -58,7 +58,7 @@ export function score() {
     else shut += (goal - shut) * (1 - Math.exp(-step / (goal < shut ? .7 : t.hush > .5 ? 1.2 : 2.6)))
 
     // Inside out: a new field comes up through the throat and is the outer wall a moment later; the old one flies past the lens.
-    if (t.burst || on && struck && (cut || (weight - first) % 2 === 0)) turned = 0
+    if (t.burst || on && struck && (cut || setup === 'fall' || (weight - first) % 2 === 0)) turned = 0
     else turned += dt
     const u = clamp(turned / TURN, 0, 1), grow = 1 - (1 - clamp(turned / (.7 * TURN), 0, 1)) ** 3, fly = u * u
     grown = turned < TURN ? grow + .22 * Math.sin(Math.PI * smooth(u)) : 1
@@ -96,7 +96,7 @@ export function score() {
 
     const m = clamp(shot / 8, 0, 1) * v.orbit, view = shoot(setup, setup === 'home' ? smooth(shot / HOME) * v.orbit : m, orbit)
     if (setup === 'fall') { // through the mouth, out of the other side
-      const q = clamp(t.beat / 2 - born, 0, FALL) / FALL, e = 1 - (1 - q) ** 1.7
+      const q = clamp(t.beat / 2 - born, 0, FALL) / FALL, e = 1 - (1 - q) ** 2
       view.eye = [.07 + .1 * Math.sin(q * 3), 1.95 - 2.15 * e, .25 - .2 * e] as P3
     }
     if (setup === 'home') view.size = 1 + .9 * (1 - smooth(shot / 4))

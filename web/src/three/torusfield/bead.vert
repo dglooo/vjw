@@ -10,7 +10,7 @@ uniform vec4 uFamily; // strands, beads on each, radius of a bead, light
 uniform vec2 uRings[4]; // where the wave is on its way from the throat to the equator, how high
 uniform vec2 uHat; // which hat, how fresh
 uniform vec2 uNear; // the beads at the lens: how many of them, how far they have drifted
-uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell;
+uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell, uDark;
 uniform int uKind;
 out vec4 vLight; // colour; the white heart
 out float vEdge;
@@ -60,7 +60,7 @@ void main() {
         float q = fract((bead+a.w)/uFamily.y+uFlow*.55*(.6+.8*b.x)), up = way, h = pow(q,1.45)*2.7, spread = pow(a.y,1.6);
         float pulse = 0.;
         for (int i=0; i<4; i++) { float d = (h-uRings[i].x*2.6)/.2; pulse += uRings[i].y*exp(-d*d); }
-        float open = (.005+.022*b.z*b.z+uThroat*.7)*(1.-.6*uNeedle)*(1.+.8*pulse)+(1.-uNeedle)*spread*(.05*h+.62*pow(h,1.75))*(1.+.35*pulse), phi = a.x*TAU+way*uFlow*.12+.25*h*(b.y-.5);
+        float open = (.005+.022*b.z*b.z+uThroat*.7)*(1.-.6*uNeedle)*(1.+.35*pulse)+(1.-uNeedle)*spread*(.05*h+.62*pow(h,1.75))*(1.+.09*pulse), phi = a.x*TAU+way*uFlow*.12+.25*h*(b.y-.5);
         p = vec3(open*cos(phi),up*h,open*sin(phi));
         light *= mix(.5,1.3,c.z*c.z)*(uJet+1.8*pulse)*mix(1.,.3,smoothstep(.1,1.6,h))*mix(1.25,.7,a.y);
         size *= mix(.55,1.35,c.w)*(1.+.5*pulse)*(1.+.35*h);
@@ -70,7 +70,10 @@ void main() {
     } else {
         float turn = .5+.5*b.x, s = (bead+a.w)/uFamily.y+way*uFlow*.16*turn, phi = (strand+(a.x-.5)*.7)/uFamily.x*TAU, swell = 1.;
         if (uKind == 2) { s += (c.x-.5)*.02; phi += (c.y-.5)*.05; swell += (c.z+c.w+a.y-1.5)*.05; } // the dust has a thickness
-        else swell += (a.y-.5)*(uKind == 1 ? .06 : .02);
+        else {
+            swell += (a.y-.5)*(uKind == 1 ? .06 : .02);
+            if (uKind < 2 && b.y < .3) swell *= mix(.34,.9,b.y/.3); // the inner shells, loop within loop
+        }
         if (uKind == 4) { swell = 1.05+.75*a.y*a.y; phi += (b.z-.5)*1.6*sin(s*TAU); }
         s = fract(s);
         float d = 1.-abs(2.*s-1.), wave = 0.; // 0 in the throat, 1 on the equator
@@ -79,7 +82,7 @@ void main() {
         vec2 q = loop(s), e = loop(s+.006)-loop(s-.006), n = normalize(vec2(e.y,-e.x)+1e-6);
         // It is never round and never still: slow swells run round it, and where it was hit it opens.
         float ripple = .5*sin(phi*3.+s*TAU*2.-uTime*.9)+.5*sin(phi*5.-s*TAU+uTime*.63+2.);
-        q += n*smoothstep(.05,.5,d)*(.012*ripple+uSwell*wave);
+        q += n*smoothstep(.2,.65,d)*(.012*ripple+uSwell*wave);
         float side = cos(phi), back = -sin(phi), dent = uPinch*exp(-pow(acos(clamp(back,-1.,1.))/.55,2.))*smoothstep(.1,.5,d)*step(s,.62);
         q.x *= swell*(1.-.42*dent);
         q.y = q.y*mix(1.,swell,.6)-.1*dent;
@@ -96,9 +99,9 @@ void main() {
         // The far wall is dim; where the mouth is, it is almost gone.
         vec3 o = uBody*p;
         float k = dot(o,uLook[2])/(uShell.x*1.05);
-        light *= mix(1.,.34,smoothstep(-.45,.75,k))*(1.-.94*smoothstep(uRim*1.8,uRim*1.25,d)*smoothstep(-.55,-.12,k)*step(s,.5));
-        light *= mix(1.,.24,smoothstep(.74,.45,d)*step(.5,s));
-        light *= uShell.y*mix(.1,1.,smoothstep(.02,.4,q.x));
+        light *= mix(1.,.34,smoothstep(-.45,.75,k))*(1.-uDark*max(smoothstep(uRim*1.8,uRim*1.25,d),step(swell,.92))*smoothstep(-.55,-.12,k)*step(s,.5));
+        light *= mix(1.,.14,smoothstep(.8,.5,d)*step(.5,s)*uDark);
+        light *= uShell.y*mix(.1+.5*(1.-uDark),1.,smoothstep(.02,.4,q.x));
     }
     vec3 v = (uBody*p-uEye)*uLook;
     if (v.z < .03) return;
