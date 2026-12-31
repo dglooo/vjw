@@ -111,9 +111,9 @@ export function score() {
       const d = along(head), [x, y, z] = spot(head), out = Math.sign(x * d[1] - y * d[0]) || 1, n = [out * d[1], -out * d[0]], a = grain(count, 1), away = .30 + .22 * grain(count, 5), fast = pace * SPAN * .34
       drop([x + .37 * n[0], y + .37 * n[1], z + .12], [d[0] * fast + away * n[0], d[1] * fast + away * n[1], .25 * (a - .3)], 1.3 + .5 * a, .030 + .050 * grain(count, 2) ** 1.5, .8)
     }
-    if (v.snare >= .5 && snared < .5 && !t.reset) for (const u of FORMS[to].bends) for (let k = 0; k < 4; k++) { // one string of drops from every turn, the smallest flies farthest
-      const d = along(u), f = v.force * (1.5 + 1.15 * k), at = spot(u)
-      drop([0, 1, 2].map(i => at[i] + .3 * d[i]), [d[0] * f, d[1] * f, d[2] * f + .35], .42 + .05 * k, .050 - .009 * k, .7)
+    if (v.snare >= .5 && snared < .5 && !t.reset) for (const u of FORMS[to].bends) for (let k = 0; k < 4; k++) { // a string of drops from every turn, along its tangent
+      const d = along(u + .0016 * (grain(count, 1) - .5)), f = v.force * (1.3 + 3.6 * grain(count, 2)), at = spot(u)
+      drop([0, 1, 2].map(i => at[i] + .3 * d[i]), [d[0] * f, d[1] * f, d[2] * f + .5 * grain(count, 3)], .34 + .3 * grain(count, 4), .016 + .042 * grain(count, 5) ** 2, .8)
     }
     if (t.burst) for (let k = 0; k < 200; k++) { // the drop: glass flies off the whole line, most of it at the lens
       const at = spot(k / 200), l = Math.hypot(...at) || 1, f = v.force * (4 + 9 * grain(k, 7))

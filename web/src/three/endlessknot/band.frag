@@ -31,8 +31,9 @@ void main() {
     }
     float open_ = 1.-min(.95,1.75*shade), cool = uCool*smoothstep(.1,3.5,vAt.x+.3*vAt.y);
     float body = ring(vec2(u*31.,c*5.+3.),31.); // broad dark and light veins
-    float hot = .10+.12*body+.12*h.x*k.x+hair*(.26+.55*body+1.35*gather)+deep*(.34+.4*body+gather)+(h.w*h.x*2.4+k.w*k.x*2.+g.w*g.x*1.6)*(.3+1.8*gather)+.30*gather*gather+.3*fine.x*fine.z*(.3+gather);
-    hot = 1.55*hot*hot/(hot+.26); // clear glass: deep between the hairs, bright where they carry light
+    float hot = .10+.12*body+.12*h.x*k.x+hair*(.26+.55*body+1.35*gather)+deep*(.34+.4*body+gather)+.30*gather*gather+.3*fine.x*fine.z*(.3+gather);
+    hot = .80*hot*hot/(hot+.26); // clear glass: deep between the hairs, bright where they carry light
+    hot += (h.w*h.x*h.x*2.6+k.w*k.x*k.x*2.2+.7*g.w*g.x)*(.12+1.9*gather)+.5*pow(gather,3.)*hair;
     hot *= mix(.30,1.,pow(nv,.6))*open_*mix(1.,.66,cool);
     hot += uHeat*(.16+.5*pow(deep,2.)*nv);
     // The packets: a white core, hairs on fire behind it, a short bow wave before it.
@@ -41,10 +42,11 @@ void main() {
         vec4 p = uPulse[i];
         if (p.y <= 0.) continue;
         float d = (fract(u-p.x+.5)-.5)*uSpan, back = max(-d,0.), fore = max(d,0.), across = vArc.z;
-        float core = exp(-(d*d*95.+across*across*15.)*p.z), tail = exp(-back*p.w)*exp(-fore*4.5)*(.03+2.1*hair+1.2*deep+2.6*h.w);
-        float ray = hair+.6*deep+1.6*h.w;
-        white += p.y*(core*3.+exp(-abs(d)*(d > 0. ? 4.6 : 2.5))*(.02+1.5*ray*ray+.25*ray)*(.35+exp(-across*across*3.)));
-        hot += p.y*tail*.95;
+        float core = exp(-(d*d*150.+across*across*22.)*p.z), tail = exp(-back*p.w)*exp(-fore*4.5)*(.03+2.1*hair+1.2*deep+2.6*h.w);
+        // Every hair takes the light a different way along itself: the packet is a star, not a disc.
+        float reach = pow(ring(vec2(c1*46.,3.),4096.),2.5), ray = exp(-abs(d)*mix(11.,d > 0. ? 3.2 : 1.7,reach))*(.25+.75*h.x);
+        white += p.y*(core*3.+ray*(.25+1.6*reach)*(.25+.75*exp(-across*across*2.5)));
+        hot += p.y*tail*.62;
         vec3 l = uSpot[i].xyz-vAt; // its light on the other passes, through the glass too
         float r2 = dot(l,l), other = smoothstep(.5,1.6,abs(d));
         hot += p.y*other*uSpot[i].w*(.12+2.*hair+deep)*(.45+.55*max(0.,dot(N,normalize(l))))/(1.+5.*r2);
@@ -53,7 +55,7 @@ void main() {
     float one = floor(c1*50.), lit = step(.90,hash(vec2(one,uTick)))*pow(.5+.5*sin(6.2832*(u*38.+hash(vec2(one,3.)))-9.*uTime),6.);
     hot += uHats*lit*1.5*h.x*nv*open_;
     vec3 col = ember(hot);
-    col = mix(col,vec3(.80,.030,.012)*(hot*.95+.4*hot*hot)+vec3(.35,.10,.03)*max(hot-.9,0.),.9*cool);
+    col = mix(col,vec3(1.85,.045,.022)*hot+vec3(.7,.24,.10)*max(hot-.55,0.),.9*cool);
     col += vec3(1.,.66,.16)*white*2.6+vec3(.1,.5,.5)*white*white*.35;
     // Polish: every hair is a small lens of its own.
     vec3 M = normalize(N+B*(h.y*.75+k.y*.5+fine.y*.35)+T*(pool2-.5)*.22), S = reflect(-V,M);

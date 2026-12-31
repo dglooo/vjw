@@ -16,9 +16,8 @@ vec4 hairs(float u, float c, float F, float seed) {
 float studio(vec3 r) {
     return 2.2*smoothstep(.10,.0,abs(r.y-.52-.12*r.x))*smoothstep(-.9,.1,r.z)+1.3*smoothstep(.09,.0,abs(r.x+.62-.2*r.y))*smoothstep(-.4,.5,r.z)+.6*smoothstep(.14,.0,abs(r.y+.66))+.05;
 }
-/** From nearly cold to molten. */
+/** From nearly cold to molten: blood red, tangerine, lemon. Fitted to the colours of the picture. */
 vec3 ember(float x) {
     x = max(x,0.);
-    float r = 1.3*(1.-exp(-1.9*x));
-    return vec3(r,r*(.07+.60*smoothstep(.05,1.5,x)+.22*smoothstep(1.5,3.2,x)),r*(.004+.035*min(x*x,1.5))+.62*smoothstep(1.7,3.6,x));
+    return 2.1*x*vec3(1.,.02+.62*(1.-exp(-1.25*max(x-.1,0.)))+.24*smoothstep(1.1,3.,x),.004+.03*min(x,1.)+.30*smoothstep(1.6,3.6,x));
 }
