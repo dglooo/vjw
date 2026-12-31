@@ -6,7 +6,7 @@ import { score as clock, type Drive } from '../rustle/score'
 import { shoot, type Setup } from './shots'
 
 const REST: readonly Setup[] = ['hero', 'side', 'hero', 'tip']
-const HOLD: readonly Setup[] = ['inside', 'crown', 'rift', 'surface', 'side']
+const HOLD: readonly Setup[] = ['surface', 'crown', 'rift', 'side', 'inside']
 const THIRD = 2 * Math.PI / 3 // the star is itself again after every third of a turn
 /** Where each piece goes when the star is torn: along the seam, away from it, towards the lens; and how it tips. */
 const FLY = [
@@ -83,7 +83,7 @@ export function score() {
     hot = 1 + .4 * thin + .22 * blast + .15 * low
 
     // On every weight of the hold it is torn along the seam, hangs, and locks again just before the next one. The first tear goes furthest.
-    const w = clamp(t.beat / 2 - t.weight, 0, 1), first = on && !t.phrase, wide = !on ? 0 : force * (t.birth < 1 ? 1.35 : first ? 1 : setup === 'inside' ? .75 : setup === 'crown' ? .9 : .62)
+    const w = clamp(t.beat / 2 - t.weight, 0, 1), first = on && !t.phrase, wide = !on ? 0 : force * (t.birth < 1 ? 1.35 : first ? 1 : setup === 'inside' ? .45 : setup === 'crown' ? .6 : .66)
     const want = on ? wide * smooth(w / .1) * (1 - .97 * smooth((w - .5) / .38)) : .09 * blast * force * (tense ? 0 : 1)
     tear = t.burst || on && cut ? want : ease(tear, want, on ? 30 : 9)
     flow += dt * v.pace * (tense ? -.32 * smooth(wait / 2) : .016 + .05 * low + .34 * blast ** 2 + (on ? .07 : 0))
@@ -102,17 +102,20 @@ export function score() {
     for (const r of rings) r.age += dt
     const knock = tense ? 0 : force * Math.exp(-jolt * 6.5), sway = Math.sin(jolt * 34) * knock * (jolts % 2 ? 1 : -1), shiver = press * .006
     orbit += side * v.orbit * dt * (tense ? .03 : on ? .13 : .035)
-    const view = shoot(setup, Math.min(1, shot / 12) * v.orbit, orbit)
+    const birth = setup === 'wide' ? Math.exp(-t.birth * 3.4) : 0, view = shoot(setup, birth ? (1 - birth) * v.orbit : Math.min(1, shot / 12) * v.orbit, orbit)
+    view.fov += 16 * birth ** 2 * v.orbit // thrown back by the blow
+    const turned = on && t.weight % 2 ? -1 : 1 // every other tear goes the other way
     const pieces = FLY.map((f, i) => {
       const open = (i % 2 ? -.5 : .5) * gap, rock = i < 2 ? 1 : 0
       return {
-        shift: [f.shift[0] * tear + rock * sway * .07, f.shift[1] * tear + open + .28 * tear + (i > 1 ? 0 : .3 * gap) + rock * knock * .05, f.shift[2] * tear + rock * knock * .1 + (view.star ? 0 : rock ? .34 : -.3)] as const,
-        tip: [f.tip[0] * tear + shiver * Math.sin(time * 61 + i), f.tip[1] * tear, f.tip[2] * tear + rock * sway * .07 + shiver * Math.sin(time * 73 + 2 * i)] as const,
+        shift: [turned * f.shift[0] * tear + rock * sway * .07, f.shift[1] * tear + open + .28 * tear + (i > 1 ? 0 : .3 * gap) + rock * knock * .05, f.shift[2] * tear + rock * knock * .1 + (view.star ? 0 : rock ? .34 : -.3)] as const,
+        tip: [f.tip[0] * tear + shiver * Math.sin(time * 61 + i), turned * f.tip[1] * tear, turned * f.tip[2] * tear + rock * sway * .07 + shiver * Math.sin(time * 73 + 2 * i)] as const,
       }
     })
     const blow = Math.min(1, storm / .06) * gale * force * (1 - Math.exp(-storm * 2.1)) * (1 - smooth((storm - 1.6) / 2.4))
+    const rush = on ? gale * Math.exp(-storm * 4.2) : 0
     return {
-      ...t, tense, cut, setup, view, flip, back, press,
+      ...t, rush, tense, cut, setup, view, flip, back, press,
       turn: [.28 + yaw + rel / 2, .08 + yaw - rel / 2 + (view.star ? .2 : Math.PI / 3)] as const, pieces, tear, gap, thin, hot, flow, suck, blast, storm: blow, rings, hat: tick % 512 + Math.min(.99, heardHat),
       shake: on ? .035 * force * Math.exp(-t.birth * 3.2) * Math.sin(t.birth * 47) : 0,
     }

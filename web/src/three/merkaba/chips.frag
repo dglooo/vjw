@@ -13,5 +13,5 @@ void main() {
     c += ICE*pow(max(dot(N,h),0.),40.)*2.4;
     c += mix(COBALT,ICE,.62)*line*(.95-.4*small);
     c += (COBALT*.5+ICE*.3)*small*(.3+pow(max(dot(N,uKey),0.),3.)*1.8);
-    frag = vec4(c*vBurn,1.);
+    frag = vec4(sane(c*vBurn),1.);
 }

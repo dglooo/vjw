@@ -7,14 +7,12 @@ out vec4 frag;
 void main() {
     float s = seam(vStar), above = vPiece%2 == 0 ? 1. : -1.;
     if (s*above < 0. || vWorld.y < uWater && uSide < 0.) discard;
-    s = abs(s);
+    s = abs(s)*max(1.,3.6/length(uEye-vWorld)); // a line of light stays a line when the lens is close
     vec3 V = normalize(uEye-vWorld);
-    if (gl_FrontFacing != (uSide > 0.)) { // looking into the broken wedge
-        frag = vec4(mix(COBALT*.9*exp(-s*2.5),vec3(.8,.93,1.)*2.6,exp(-s*24.))*uHot,1.);
-        return;
-    }
+    float inner = gl_FrontFacing != (uSide > 0.) ? 1. : 0.; // looking into the broken wedge
     vec4 skin = texture(uSkin,vUv*.42);
-    vec3 T = normalize(vT), N = normalize(vN), B = cross(N,T), flake = normalize(cross(dFdx(vWorld),dFdy(vWorld)))*uSide;
+    vec3 T = normalize(vT), N = normalize(vN)*(1.-2.*inner), B = cross(N,T), flake = cross(dFdx(vWorld),dFdy(vWorld));
+    flake = dot(flake,flake) > 1e-18 ? normalize(flake)*uSide : N;
     float edge = min(vRim.x,vRim.y), bevel = smoothstep(.022,.0,vRim.x+.012*(skin.x-.5));
     N = normalize(mix(N,flake,.6)+(T*skin.y+B*skin.z)*.042);
     if (dot(N,V) < 0.) N = normalize(N-1.02*dot(N,V)*V);
@@ -29,13 +27,14 @@ void main() {
     c += vec3(.5,.72,1.)*.015*dirt*wall*grain*(.6+.6*N.y+.3*N.z);
     // Two cobalt lamps behind, and the glass bodies between the wedges.
     vec3 L = normalize(vec3(.8,.3,-.62)), M = normalize(vec3(-.85,.16,-.5));
-    c += COBALT*dirt*(.35+.9*skin.x)*(max(dot(R,L),0.)*.8+max(dot(R,M),0.)*.9+1.5*pow(1.-max(dot(R,V),0.),5.)*wall);
-    if (vRim.w > .5) c += COBALT*dirt*(.5+.5*skin.x)*(.75*smoothstep(.75,.0,length(vStar.xy)*.42)+.18);
+    c += COBALT*dirt*(.35+.9*skin.x)*(pow(max(dot(R,L),0.),1.6)*.55+pow(max(dot(R,M),0.),1.6)*.6+1.5*pow(1.-max(dot(R,V),0.),5.)*wall);
+    if (vRim.w > .5) c += COBALT*dirt*(.5+.5*skin.x)*(.6*smoothstep(.75,.0,length(vStar.xy)*.42)+.1);
     c += COBALT*.13*max(-R.y,0.)*dirt;
     c += (COBALT*.7+ICE*.35)*bevel*(.35+.65*lit)*(.3+.9*skin.x);
     // The seam lights the stone next to it.
     vec3 toSeam = -uTurn[vPiece]*uCut*above;
-    c += uHot*(COBALT*1.7*exp(-s*3.4)+ICE*.5*exp(-s*15.))*(.2+.8*max(dot(N,toSeam),0.))*dirt;
+    c += uHot/(1.+2.2*uPart)*(COBALT*1.7*exp(-s*3.4)+ICE*.5*exp(-s*15.))*(.2+.8*max(dot(N,toSeam),0.))*dirt;
     c += uHot*(COBALT*1.4+ICE*.5)*smoothstep(.03,.0,s);
-    frag = vec4(c,1.);
+    c = mix(c,c*.5+uHot*(COBALT*.55*exp(-s*3.)*(.3+skin.x)*dirt+vec3(.8,.93,1.)*2.4*exp(-s*26.)),inner);
+    frag = vec4(sane(c),1.);
 }

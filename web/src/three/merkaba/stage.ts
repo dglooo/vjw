@@ -59,7 +59,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
     uFace: val(FACES.map(f => new Vector4(...f))), uWall: val(WALLS.map(f => new Vector4(...f))), uBody: val([new Matrix3(), new Matrix3()]), uTurn: val([0, 1, 2, 3].map(() => new Matrix3())), uShift: val([0, 1, 2, 3].map(() => new Vector3())),
     uCut: val(across), uAlong: val(along), uEye: val(new Vector3(0, 0, 8)), uKey: val(new Vector3(-.42, .62, .66).normalize()), uView: val(new Matrix4()), uTime: val(0), uHot: val(1), uGap: val(.05), uWater: val(WATER), uSide: val(1),
     uNoise: val(noise), uSkin: val(stone.texture), uVein: val(veins.texture), uMirror: val(sharp.texture), uRes: val([16, 16] as readonly number[]), uTan: val([1, 1] as readonly number[]), uLook: val(new Matrix3()),
-    uFlow: val(0), uSuck: val(0), uBlast: val(0), uStorm: val(0), uTick: val(0), uThin: val(0), uPart: val(0), uRing: val([0, 1, 2].map(() => new Vector4(0, 0, 9, 0))),
+    uFlow: val(0), uSuck: val(0), uBlast: val(0), uStorm: val(0), uTick: val(0), uThin: val(0), uRush: val(0), uPart: val(0), uRing: val([0, 1, 2].map(() => new Vector4(0, 0, 9, 0))),
   }
   const flat = { glslVersion: GLSL3, uniforms: u, side: DoubleSide, blending: NoBlending } as const, screen = { ...flat, depthTest: false, depthWrite: false } as const
   const pass = (fragment: string, defines = {}) => {
@@ -159,7 +159,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
         u.uShift.value[i].set(0, 0, 0).addScaledVector(along, p.shift[0]).addScaledVector(across, p.shift[1]).addScaledVector(deep, p.shift[2])
       })
       t.rings.forEach((r, i) => u.uRing.value[i].set(...r.at, r.age, r.force))
-      for (const [to, from] of [[u.uTime, time], [u.uHot, t.hot * +v.glow], [u.uGap, t.gap], [u.uFlow, t.flow], [u.uSuck, t.suck], [u.uBlast, t.blast], [u.uStorm, t.storm], [u.uTick, t.hat], [u.uThin, t.thin], [u.uPart, t.tear]] as const) to.value = from
+      for (const [to, from] of [[u.uTime, time], [u.uHot, t.hot * +v.glow], [u.uGap, t.gap], [u.uFlow, t.flow], [u.uSuck, t.suck], [u.uBlast, t.blast], [u.uStorm, t.storm], [u.uTick, t.hat], [u.uThin, t.thin], [u.uPart, t.tear], [u.uRush, t.rush]] as const) to.value = from
       return guard('render', () => draw(w, h), world.width === w && world.height === h ? state : undefined)
     },
     dispose() {

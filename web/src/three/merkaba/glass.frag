@@ -12,12 +12,14 @@ float vein(vec3 p, vec3 n, vec3 t, float shift) {
 void main() {
     float s = seam(vStar), above = vPiece%2 == 0 ? 1. : -1.;
     if (s*above < 0. || vWorld.y < uWater && uSide < 0.) discard;
-    s = abs(s);
-    if (gl_FrontFacing == (uSide > 0.)) { // the glass is the frame turned through its middle: inside out
-        frag = vec4(mix(COBALT*.8*exp(-s*2.5),vec3(.8,.93,1.)*2.4,exp(-s*24.))*uHot,1.);
+    s = abs(s)*max(1.,3.6/length(uEye-vWorld));
+    mat3 body = uTurn[vPiece]*uBody[1], back = transpose(body);
+    if (gl_FrontFacing == (uSide > 0.)) { // the far wall of a broken wedge; the glass is the frame turned through its middle: inside out
+        vec3 r = reflect(normalize(vWorld-uEye),normalize(vN));
+        float w = vein(vLocal,back*normalize(vN),normalize(back*vT),0.);
+        frag = vec4(studio(r)*.35+COBALT*(.05+.5*exp(-s*4.)*uHot)+mix(COBALT,ICE,w)*w*.8+vec3(.8,.93,1.)*2.2*exp(-s*26.)*uHot,1.);
         return;
     }
-    mat3 body = uTurn[vPiece]*uBody[1], back = transpose(body);
     vec3 V = normalize(uEye-vWorld), N = normalize(vN), d = -(back*V), n = back*N;
     float nv = max(dot(N,V),0.), fres = .04+.96*pow(1.-nv,5.);
     int beam = int(vRim.z+.5);
@@ -39,8 +41,8 @@ void main() {
             // The far edges burn cobalt, the veins are light focused by the casting, the seam shines through.
             sum += left*dot(tint,mix(COBALT,ICE,.3)*.95*exp(-fold*60.)+COBALT*.2*exp(-fold*9.));
             float w = vein(q,m,T,.0022*float(k))*(.35+.9*glow);
-            sum += left*dot(tint,mix(COBALT*1.2,vec3(1.1,1.35,1.6),smoothstep(.16,.62,w)))*w*1.5;
-            sum += left*uHot*dot(tint,COBALT*.12*glow+ICE*.3*exp(-abs(dot(q,cut))*11.));
+            sum += left*dot(tint,mix(COBALT*1.2,vec3(1.1,1.35,1.6),smoothstep(.12,.5,w)))*w*(.7+2.6*w);
+            sum += left*uHot*dot(tint,COBALT*.07*glow+ICE*.3*exp(-abs(dot(q,cut))*11.));
             vec3 o = refract(r,-m,1.43+.014*float(k));
             if (dot(o,o) < .01) { p = q; r = reflect(r,m); left *= .8; continue; }
             vec3 w3 = body*o, at = uTurn[vPiece]*(uBody[1]*q)+uShift[vPiece], h;
@@ -50,12 +52,13 @@ void main() {
         }
         c += tint*sum*(1.-fres);
     }
-    c.r = min(c.r,.03+1.35*c.g); // the split is a hint of amber, never a rainbow
+    c.g = min(c.g,.02+1.06*c.b);
+    c.r = min(c.r,.03+1.25*c.g); // the split is a hint of amber, never a rainbow
     c += studio(reflect(-V,N))*(fres*1.1+.03);
     // Its own edges: ground flat, so they hold a line of light.
     float a = min(vRim.x,vRim.y), px = fwidth(a)+1e-4;
     c += mix(COBALT,ICE,.5)*2.1*smoothstep(.012+px,.0,a)*(.55+.45*step(vRim.x,vRim.y));
     c += COBALT*.7*exp(-a*17.);
     c += uHot*(COBALT*.9*exp(-s*4.)+(COBALT*1.4+ICE*.6)*smoothstep(.03,.0,s));
-    frag = vec4(c,1.);
+    frag = vec4(sane(c),1.);
 }
