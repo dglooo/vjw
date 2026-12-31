@@ -37,7 +37,7 @@ function seeds(n: number) {
   for (let i = 0; i < n; i++) {
     seed.set([even(), even(), even(), even()], 4 * i)
     // A few large ones, some you can count, and dust.
-    more.set([normal(), normal(), normal(), i < 26 ? .1 + .13 * even() : i < 420 ? .026 + .05 * even() ** 2 : .005 + .014 * even() ** 2], 4 * i)
+    more.set([normal(), normal(), normal(), i < 30 ? .1 + .13 * even() : i < 900 ? .026 + .06 * even() ** 2 : .006 + .016 * even() ** 2], 4 * i)
   }
   return { seed, more }
 }
@@ -54,9 +54,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
   const side = tile ? 1024 : 2048, bare = { type: HalfFloatType, depthBuffer: false }
   const skin = (n: number) => new WebGLRenderTarget(n, n, { ...bare, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: 8 })
   const stone = skin(side), veins = skin(1024), world = fit(null, 16, 16, 4), sharp = new WebGLRenderTarget(16, 16, { type: HalfFloatType, depthBuffer: true })
-  const along = new Vector3(Math.cos(SLOPE), Math.sin(SLOPE), 0), across = new Vector3(-Math.sin(SLOPE), Math.cos(SLOPE), .12).normalize()
-  across.addScaledVector(along, -across.dot(along)).normalize()
-  const deep = along.clone().cross(across)
+  const along = new Vector3(Math.cos(SLOPE), Math.sin(SLOPE), 0), across = new Vector3(0, 1, 0), deep = new Vector3(0, 0, 1)
   const u = {
     uFace: val(FACES.map(f => new Vector4(...f))), uWall: val(WALLS.map(f => new Vector4(...f))), uBody: val([new Matrix3(), new Matrix3()]), uTurn: val([0, 1, 2, 3].map(() => new Matrix3())), uShift: val([0, 1, 2, 3].map(() => new Vector3())),
     uCut: val(across), uAlong: val(along), uEye: val(new Vector3(0, 0, 8)), uKey: val(new Vector3(-.42, .62, .66).normalize()), uView: val(new Matrix4()), uTime: val(0), uHot: val(1), uGap: val(.05), uWater: val(WATER), uSide: val(1),
@@ -127,7 +125,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
     go(world, stage, [w, h])
     return texture(world)
   }
-  const x = new Vector3(), y = new Vector3(), z = new Vector3(), turn = new Matrix4(), basis = new Matrix4().makeBasis(along, across, deep), home = basis.clone().transpose()
+  const x = new Vector3(), y = new Vector3(), z = new Vector3(), turn = new Matrix4(), basis = new Matrix4(), home = new Matrix4()
   return {
     warm() { guard('upload', () => draw(16, 16)) },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, time: number) {
@@ -146,6 +144,10 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uEye.value.copy(lens.position)
       const tan = Math.tan(lens.fov * Math.PI / 360)
       u.uTan.value = [tan * aspect, tan]
+      // The cut runs through the lens: from everywhere it is one line of light through every wedge.
+      across.copy(lens.position).addScaledVector(y, -.2).cross(along).normalize()
+      deep.crossVectors(along, across)
+      home.copy(basis.makeBasis(along, across, deep)).transpose()
       // The rock stands on its base, the glass on its tip: the same frame, turned through the middle.
       u.uBody.value.forEach((m, i) => { m.setFromMatrix4(turn.makeRotationY(t.turn[i])).multiplyScalar(i ? -1 : 1) })
       t.pieces.forEach((p, i) => {

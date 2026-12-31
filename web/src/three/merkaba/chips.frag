@@ -2,7 +2,7 @@ in vec3 vWorld, vN, vBary;
 in float vBurn, vSize;
 out vec4 frag;
 void main() {
-    if ((vWorld.y-uWater)*uSide < 0. && uSide < 0.) discard;
+    if (vWorld.y < uWater && uSide < 0.) discard;
     vec3 V = normalize(uEye-vWorld), N = normalize(vN);
     if (dot(N,V) < 0.) N = -N;
     float nv = max(dot(N,V),0.), f = .05+.95*pow(1.-nv,4.);

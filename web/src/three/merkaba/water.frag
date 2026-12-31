@@ -9,7 +9,7 @@ void main() {
     float far = length(way), calm = 1./(1.+far*far*.004);
     vec2 p = vWorld.xz, g = vec2(0.);
     vec4 a = texture(uNoise,vec3(p*.055,uTime*.021)), b = texture(uNoise,vec3(p*.021+.4,uTime*.014)), c = texture(uNoise,vec3(p.yx*.16,uTime*.05));
-    g += (a.xy-.5)*.1+(b.zw-.5)*.09+(c.xy-.5)*.035;
+    g += (a.xy-.5)*.06+(b.zw-.5)*.07+(c.xy-.5)*.02;
     float r = length(p), rings = 0.;
     g += p/(r+.05)*cos(r*9.-uTime*2.4)*.03*exp(-r*.5);
     for (int i=0; i<3; i++) {

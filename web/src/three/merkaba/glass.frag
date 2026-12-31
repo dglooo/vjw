@@ -11,10 +11,10 @@ float vein(vec3 p, vec3 n, float shift) {
 }
 void main() {
     float s = seam(vStar), above = vPiece%2 == 0 ? 1. : -1.;
-    if (s*above < 0. || (vWorld.y-uWater)*uSide < 0. && uSide < 0.) discard;
+    if (s*above < 0. || vWorld.y < uWater && uSide < 0.) discard;
     s = abs(s);
     if (gl_FrontFacing == (uSide > 0.)) { // the glass is the frame turned through its middle: inside out
-        frag = vec4(mix(COBALT*1.2,vec3(.8,.93,1.),exp(-s*7.))*(.15+2.4*exp(-s*5.))*uHot,1.);
+        frag = vec4(mix(COBALT*.8*exp(-s*2.5),vec3(.8,.93,1.)*2.4,exp(-s*24.))*uHot,1.);
         return;
     }
     mat3 body = uTurn[vPiece]*uBody[1], back = transpose(body);
@@ -37,10 +37,10 @@ void main() {
             vec3 q = p+r*t;
             float fold = (u-t)*(.3+dot(m,r)), glow = exp(-abs(dot(q,cut))*1.9);
             // The far edges burn cobalt, the veins are light focused by the casting, the seam shines through.
-            sum += left*dot(tint,mix(COBALT,ICE,.3)*1.5*exp(-fold*46.)+COBALT*.5*exp(-fold*9.));
-            float w = vein(q,m,.006*float(k))*(.4+.9*glow);
-            sum += left*dot(tint,mix(COBALT*1.6,vec3(1.),smoothstep(.3,1.1,w)))*w*.95;
-            sum += left*uHot*dot(tint,COBALT*1.3*glow+ICE*.5*exp(-abs(dot(q,cut))*9.));
+            sum += left*dot(tint,mix(COBALT,ICE,.3)*.95*exp(-fold*60.)+COBALT*.2*exp(-fold*9.));
+            float w = vein(q,m,.006*float(k))*(.35+.9*glow);
+            sum += left*dot(tint,mix(COBALT*1.1,vec3(1.5),smoothstep(.25,.95,w)))*w*w*1.5;
+            sum += left*uHot*dot(tint,COBALT*.12*glow+ICE*.3*exp(-abs(dot(q,cut))*11.));
             vec3 o = refract(r,-m,1.42+.035*float(k));
             if (dot(o,o) < .01) { p = q; r = reflect(r,m); left *= .8; continue; }
             vec3 w3 = body*o, at = uTurn[vPiece]*(uBody[1]*q)+uShift[vPiece], h;
@@ -55,6 +55,6 @@ void main() {
     float a = min(vRim.x,vRim.y), px = fwidth(a)+1e-4;
     c += mix(COBALT,ICE,.5)*2.1*smoothstep(.012+px,.0,a)*(.55+.45*step(vRim.x,vRim.y));
     c += COBALT*.7*exp(-a*17.);
-    c += uHot*(COBALT*1.8*exp(-s*3.)+vec3(.85,.95,1.)*3.*smoothstep(.03,.0,s));
+    c += uHot*(COBALT*.9*exp(-s*4.)+vec3(.85,.95,1.)*3.*smoothstep(.03,.0,s));
     frag = vec4(c,1.);
 }

@@ -11,7 +11,7 @@ uniform sampler2D uSkin, uVein;
 const vec3 COBALT = vec3(.03,.16,1.), ICE = vec3(.62,.82,1.);
 float jag(vec3 q) {
     vec4 a = texture(uNoise,q*.21+.13), b = texture(uNoise,q*.83+.4);
-    return (a.x+a.y-1.)*.13+(b.x-.5)*.07;
+    return (a.x+a.y-1.)*.09+(b.x-.5)*.06;
 }
 float seam(vec3 q) { return dot(q,uCut)-jag(q); }
 bool clip(vec4 f, vec3 o, vec3 d, inout float a, inout float b, inout vec3 n) {
@@ -52,6 +52,6 @@ vec3 studio(vec3 d) {
     float a = atan(d.x,-d.z);
     c += mix(COBALT,ICE,.35)*3.*smoothstep(.09,.05,abs(a-.95))*smoothstep(-.35,-.1,d.y)*smoothstep(.85,.5,d.y);
     c += mix(COBALT,ICE,.2)*2.6*smoothstep(.13,.07,abs(a+1.25))*smoothstep(-.5,-.2,d.y)*smoothstep(.7,.4,d.y);
-    c += COBALT*(1.1*exp(-abs(d.y)*9.)+.1);
+    c += COBALT*(.9*exp(-abs(d.y)*11.)+.03);
     return c;
 }

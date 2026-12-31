@@ -7,13 +7,15 @@ vec2 hash(vec2 p) {
     q += dot(q,q.yzx+33.33);
     return fract((q.xx+q.yz)*q.zy);
 }
-float noise(vec2 p, float n) {
+float noise(vec2 p, vec2 n) {
     vec2 i = floor(p), f = fract(p);
     f = f*f*(3.-2.*f);
     #define H(a) hash(mod(i+a,n)).x
     return mix(mix(H(vec2(0.,0.)),H(vec2(1.,0.)),f.x),mix(H(vec2(0.,1.)),H(vec2(1.,1.)),f.x),f.y);
 }
-float fbm(vec2 p, float n) { float s = 0., a = .5; for (int i=0; i<6; i++) { s += a*noise(p,n); p = p*2.+17.; n *= 2.; a *= .5; } return s; }
+float noise(vec2 p, float n) { return noise(p,vec2(n)); }
+float fbm(vec2 p, vec2 n) { float s = 0., a = .5; for (int i=0; i<6; i++) { s += a*noise(p,n); p = p*2.+17.; n *= 2.; a *= .5; } return s; }
+float fbm(vec2 p, float n) { return fbm(p,vec2(n)); }
 // Flakes: each cell is a tilted plate, its border a crack.
 vec2 plates(vec2 p, vec2 n, float tilt) {
     vec2 i = floor(p), f = fract(p), id = vec2(0.), at = vec2(0.);
@@ -34,17 +36,18 @@ void main() {
     frag = vec4(exp(-a*42.)*(.25+broad)+.5*exp(-b*60.),broad,exp(-a*16.)*.6,1.);
 }
 #else
-float height(vec2 uv) {
-    float warp = fbm(uv*5.,5.)-.5;
-    vec2 p = uv+vec2(.05,.03)*warp; // plates lie along the beam, their steps run across it
-    vec2 a = plates(p*vec2(4.,9.),vec2(4.,9.),1.1), b = plates(p*vec2(13.,24.)+.3,vec2(13.,24.),1.), c = plates(p*vec2(38.,60.)+.7,vec2(38.,60.),.9);
-    float h = a.x*.55+b.x*.2+c.x*.06;
-    h -= .34*smoothstep(.07,.0,a.y)*smoothstep(.35,.6,noise(uv*6.,6.)+.18)+.08*smoothstep(.08,0.,b.y);
-    return h+.13*(fbm(uv*24.,24.)-.5)+.05*(noise(uv*256.,256.)-.5);
+// Slate: long tilted slabs that step down across the beam, a few of them split off, fine striation and grit.
+vec2 stone(vec2 uv) {
+    float warp = fbm(uv*4.,4.)-.5;
+    vec2 p = uv+vec2(.07,.035)*warp;
+    p.y += .12*sin(6.28318*p.x)*.25;
+    vec2 a = plates(p*vec2(3.,8.),vec2(3.,8.),1.5), b = plates(p*vec2(9.,22.)+.3,vec2(9.,22.),1.4), c = plates(p*vec2(31.,64.)+.7,vec2(31.,64.),1.2);
+    float some = smoothstep(.5,.62,noise(uv*5.+3.,5.)), crack = smoothstep(.055,.0,a.y)*(.25+.75*some)+.5*smoothstep(.07,0.,b.y)*(1.-some);
+    float h = a.x*.6+b.x*.22+c.x*.055+.12*(fbm(uv*vec2(12.,48.),vec2(12.,48.))-.5)+.03*(noise(uv*vec2(256.,512.),vec2(256.,512.))-.5);
+    return vec2(h-.22*crack,1.-min(crack,1.));
 }
 void main() {
-    vec2 uv = gl_FragCoord.xy/uRes, e = vec2(1.2/uRes.x,0.);
-    float h = height(uv);
-    frag = vec4(h,(height(uv-e)-height(uv+e))/(2.4/uRes.x),(height(uv-e.yx)-height(uv+e.yx))/(2.4/uRes.x),smoothstep(.12,.42,h));
+    vec2 uv = gl_FragCoord.xy/uRes, e = vec2(1.2/uRes.x,0.), h = stone(uv);
+    frag = vec4(h.x,(stone(uv-e).x-stone(uv+e).x)/(2.4/uRes.x),(stone(uv-e.yx).x-stone(uv+e.yx).x)/(2.4/uRes.x),h.y);
 }
 #endif

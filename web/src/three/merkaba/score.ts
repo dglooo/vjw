@@ -76,7 +76,7 @@ export function score() {
     rel += (aim - rel) * (1 - Math.exp(-dt * (on ? 8 : tense ? 12 : 10)))
     yaw += dt * v.pace * (on ? .3 : tense ? .1 : .09 * Math.cos(time * .21))
     const ease = (from: number, to: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate))
-    gap = ease(gap, tense ? .02 : .05 + .16 * low * force + .1 * blast * force, tense ? 5 : 18)
+    gap = ease(gap, tense ? .012 : .03 + .1 * low * force + .08 * blast * force, tense ? 5 : 18)
     thin = ease(thin, press, 5)
     suck = ease(suck, tense ? smooth(wait / 3) : 0, tense ? 3 : 9)
     blast *= Math.exp(-dt * (on ? 3.2 : 4.4))
@@ -101,18 +101,19 @@ export function score() {
     heardHat += dt
     for (const r of rings) r.age += dt
     const knock = tense ? 0 : force * Math.exp(-jolt * 6.5), sway = Math.sin(jolt * 34) * knock * (jolts % 2 ? 1 : -1), shiver = press * .006
+    orbit += side * v.orbit * dt * (tense ? .03 : on ? .13 : .035)
+    const view = shoot(setup, Math.min(1, shot / 12) * v.orbit, orbit)
     const pieces = FLY.map((f, i) => {
       const open = (i % 2 ? -.5 : .5) * gap, rock = i < 2 ? 1 : 0
       return {
-        shift: [f.shift[0] * tear + rock * sway * .07, f.shift[1] * tear + open + .28 * tear + (i > 1 ? 0 : .3 * gap) + rock * knock * .05, f.shift[2] * tear + rock * knock * .1] as const,
+        shift: [f.shift[0] * tear + rock * sway * .07, f.shift[1] * tear + open + .28 * tear + (i > 1 ? 0 : .3 * gap) + rock * knock * .05, f.shift[2] * tear + rock * knock * .1 + (view.star ? 0 : rock ? .34 : -.3)] as const,
         tip: [f.tip[0] * tear + shiver * Math.sin(time * 61 + i), f.tip[1] * tear, f.tip[2] * tear + rock * sway * .07 + shiver * Math.sin(time * 73 + 2 * i)] as const,
       }
     })
-    orbit += side * v.orbit * dt * (tense ? .03 : on ? .13 : .035)
     const blow = Math.min(1, storm / .06) * gale * force * (1 - Math.exp(-storm * 2.1)) * (1 - smooth((storm - 1.6) / 2.4))
     return {
-      ...t, tense, cut, setup, view: shoot(setup, Math.min(1, shot / 12) * v.orbit, orbit), flip, back, press,
-      turn: [yaw + rel / 2, yaw - rel / 2] as const, pieces, tear, gap, thin, hot, flow, suck, blast, storm: blow, rings, hat: tick % 512 + Math.min(.99, heardHat),
+      ...t, tense, cut, setup, view, flip, back, press,
+      turn: [.28 + yaw + rel / 2, .28 + yaw - rel / 2 + (view.star ? 0 : Math.PI / 3)] as const, pieces, tear, gap, thin, hot, flow, suck, blast, storm: blow, rings, hat: tick % 512 + Math.min(.99, heardHat),
       shake: on ? .035 * force * Math.exp(-t.birth * 3.2) * Math.sin(t.birth * 47) : 0,
     }
   }
