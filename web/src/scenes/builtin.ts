@@ -2659,6 +2659,34 @@ const SHOW: readonly SceneDoc[] = [
     layers: [{ gen: { ref: 'native/pillars', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },
   {
+    v: 1, id: 'builtin:merkaba', name: 'МЕРКАБА', star: false,
+    layers: [{ gen: { ref: 'native/merkaba', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:nineblades', name: 'ДЕВЯТЬ ЛЕЗВИЙ', star: false,
+    layers: [{ gen: { ref: 'native/nineblades', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:fibonacci', name: 'ФИБОНАЧЧИ', star: false,
+    layers: [{ gen: { ref: 'native/fibonacci', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:endlessknot', name: 'БЕСКОНЕЧНЫЙ УЗЕЛ', star: false,
+    layers: [{ gen: { ref: 'native/endlessknot', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:openingvault', name: 'СВОД', star: false,
+    layers: [{ gen: { ref: 'native/openingvault', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:torusfield', name: 'ТОР', star: false,
+    layers: [{ gen: { ref: 'native/torusfield', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
+    v: 1, id: 'builtin:manyhands', name: 'МНОГОРУКОСТЬ', star: false,
+    layers: [{ gen: { ref: 'native/manyhands', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
+  },
+  {
     v: 1, id: 'builtin:umbra', name: 'ТЕНИ', star: false,
     layers: [{ gen: { ref: 'native/umbra', bind: { ...tensionBind, build: firstLightBind.fold } }, fx: [], blend: 'normal', opacity: 1, speed: 1, res: 1 }],
   },

@@ -139,6 +139,13 @@ import { hair } from '../scenes/hair'
 import { cinder } from '../scenes/cinder'
 import { wrongshade } from '../scenes/wrongshade'
 import { pillars } from '../scenes/pillars'
+import { merkaba } from '../scenes/merkaba'
+import { nineblades } from '../scenes/nineblades'
+import { fibonacci } from '../scenes/fibonacci'
+import { endlessknot } from '../scenes/endlessknot'
+import { openingvault } from '../scenes/openingvault'
+import { torusfield } from '../scenes/torusfield'
+import { manyhands } from '../scenes/manyhands'
 import { umbra } from '../scenes/umbra'
 import { atletikaVolt } from '../scenes/atletikaVolt'
 import { phaseShift } from '../scenes/phaseShift'
@@ -279,6 +286,13 @@ catalog.set(hair.id, hair)
 catalog.set(cinder.id, cinder)
 catalog.set(wrongshade.id, wrongshade)
 catalog.set(pillars.id, pillars)
+catalog.set(merkaba.id, merkaba)
+catalog.set(nineblades.id, nineblades)
+catalog.set(fibonacci.id, fibonacci)
+catalog.set(endlessknot.id, endlessknot)
+catalog.set(openingvault.id, openingvault)
+catalog.set(torusfield.id, torusfield)
+catalog.set(manyhands.id, manyhands)
 catalog.set(umbra.id, umbra)
 catalog.set(atletikaVolt.id, atletikaVolt)
 catalog.set(technoCube.id, technoCube)
