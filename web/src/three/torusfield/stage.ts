@@ -8,8 +8,8 @@ import frag from './bead.frag?raw'
 import type { Take } from './score'
 
 /** kind, strands, beads on each, radius, light. */
-const FIELD = [[2, 460, 520, .0012, .3], [1, 340, 300, .0018, .7], [4, 44, 340, .0024, .95], [0, 136, 200, .0038, 1.2]] as const
-const JETS = [3, 240, 210, .0019, 1.5] as const, LENS = [5, 15, 30, 1, .8] as const
+const FIELD = [[2, 460, 520, .0012, .3], [1, 340, 300, .0018, .7], [4, 34, 340, .0025, 1.5], [6, 9, 900, .0024, 1.1], [0, 150, 200, .0036, 1.25]] as const
+const JETS = [3, 250, 200, .0019, 1.9] as const, LENS = [5, 14, 23, 1, .95] as const
 const quad = (src: string) => src.replace('#version 300 es\n', '#version 300 es\n#define QUAD\n')
 
 export function torusStage(gl: WebGL2RenderingContext, tile: boolean) {

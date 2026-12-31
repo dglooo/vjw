@@ -40,7 +40,7 @@ export const torusfield: NativeDef = {
         try {
           stage ??= torusStage(gl, !!size)
           const src = stage.render(f.width, f.height, pose, time)
-          const uImage = (bloom ??= createBloom(gl, 5)).apply(src, f.width, f.height, .55 * +v.glow)
+          const uImage = (bloom ??= createBloom(gl, 5)).apply(src, f.width, f.height, .45 * +v.glow)
           gl.bindFramebuffer(gl.FRAMEBUFFER, keep.get('DRAW_FRAMEBUFFER_BINDING') as WebGLFramebuffer | null)
           gl.viewport(...(keep.get('VIEWPORT') as [number, number, number, number]))
           print({ uRes: [f.width, f.height], uImage, uFrame: Math.floor(time * 24) % 512, uGrain: +v.grain, uFlip: pose.flip ? -1 : 1 })

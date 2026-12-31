@@ -14,7 +14,7 @@ export interface Shot {
 }
 const base = { roll: 0, focus: 1.35, blur: 2.6, move: [.5, .12, .03] as const, size: 1, throat: 0, tall: 1, lean: .17, pinch: 1, near: 0, jet: 1, dark: .95 }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, eye: [0, .74, 2.02], at: [0, .03, 0], fov: 43, near: 1 },
+  hero: { ...base, eye: [.03, .86, 2.06], at: [.03, -.13, 0], fov: 43, near: 1 },
   rim: { ...base, eye: [-.95, .62, 1.12], at: [.12, .2, -.1], fov: 50, focus: .8, blur: 4, near: .3, roll: .08 },
   mouth: { ...base, eye: [.3, 1.75, .95], at: [0, .05, 0], fov: 46, focus: 1.6, blur: 4, lean: .08 },
   flank: { ...base, eye: [1.35, .18, 1.35], at: [-.05, .02, 0], fov: 44, focus: 1.1, blur: 5, near: .5, roll: -.12 },
