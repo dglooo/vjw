@@ -34,6 +34,8 @@ void main() {
     float hot = .07+.10*body+.14*h.x*k.x+hair*(.26+.6*body+1.9*gather)+deep*(.30+.4*body+1.2*gather)+.14*gather*gather+.3*fine.x*fine.z*(.3+gather);
     hot = .80*hot*hot/(hot+.26); // clear glass: deep between the hairs, bright where they carry light
     hot += (h.w*h.x*h.x*4.6+k.w*k.x*k.x*6.+1.2*g.w*g.x)*(.22+2.3*gather)+.9*pow(gather,3.)*hair;
+    float wire = smoothstep(.42,.0,abs(h.y-.22))*h.x;
+    hot += wire*h.z*(.05+gather)*.55;
     hot *= mix(.30,1.,pow(nv,.6))*open_*mix(1.,.66,cool);
     hot += uHeat*(.16+.5*pow(deep,2.)*nv);
     // The packets: a white core, hairs on fire behind it, a short bow wave before it.
@@ -60,15 +62,15 @@ void main() {
     col = mix(col,vec3(1.85,.045,.022)*hot+vec3(.7,.24,.10)*max(hot-.55,0.),.9*cool);
     col += vec3(1.,.66,.16)*white*2.6+vec3(.1,.5,.5)*white*white*.35;
     // Polish: every hair is a small lens of its own.
+    vec3 tint = mix(mix(vec3(1.,.10,.02),vec3(1.,.58,.28),smoothstep(.05,.9,hot)),vec3(1.,.16,.09),cool);
     vec3 M = normalize(N+B*(h.y*.75+k.y*.5+fine.y*.35)+T*(pool2-.5)*.22), S = reflect(-V,M);
     float fres = .045+.955*pow(1.-clamp(dot(M,V),0.,1.),5.);
-    col += studio(S)*(fres*1.2+.03)*(.25+1.9*h.z)*mix(vec3(1.,.50,.22),vec3(1.,.24,.14),cool)*open_;
+    col += studio(S)*(fres*1.2+.03)*(.25+1.9*h.z)*tint*open_;
     // Two far lamps on the left: they run along the hairs only where the band turns.
     vec3 Tw = normalize(T+B*w1*.6);
     float l1 = dot(Tw,normalize(normalize(vec3(-.9,.5,.25))+V)), l2 = dot(Tw,normalize(normalize(vec3(-.9,-.45,.3))+V));
-    float line = pow(1.-l1*l1,34.)+.7*pow(1.-l2*l2,34.), wire = smoothstep(.42,.0,abs(h.y-.22));
-    col += line*wire*wire*(.04+3.4*h.z*h.z+1.4*h.w)*(.3+1.4*pool2)*vec3(1.,.80,.60)*3.*open_*mix(1.,.55,cool);
-    col += wire*h.z*(.05+gather)*mix(vec3(1.,.55,.14),vec3(1.,.20,.10),cool)*.7*nv*open_;
+    float line = pow(1.-l1*l1,34.)+.7*pow(1.-l2*l2,34.), wire2 = wire*wire;
+    col += line*wire2*(.04+3.4*h.z*h.z+1.4*h.w)*(.3+1.4*pool2)*mix(tint,vec3(1.,.84,.66),.55)*3.2*open_*mix(1.,.55,cool);
     col *= mix(.4,1.,close);
     frag = vec4(max(col,0.),1./length(E));
 }
