@@ -5,7 +5,7 @@ import type { Cue } from './setlist'
 
 export interface Grid { bpm: number; downbeatSec: number }
 export const initialGrid: Grid = { bpm: 174, downbeatSec: 0 }
-export interface TrackRow { key: number; cue: Cue; name: string; playable: boolean }
+export interface TrackRow { key: number; cue: Cue; name: string; playable: boolean; gap?: number }
 export interface Span {
   key: number
   row: number // authored, zero-based
@@ -13,6 +13,7 @@ export interface Span {
   bars: Cue['bars']
   start: number | null
   end: number | null
+  gapStart?: number
   mark: number | null
   reason: string
   drop: string
@@ -117,12 +118,17 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
       if (Number.isFinite(s.before)) s.end = s.before
       else s.reason = waiting ? 'Ожидание метки вне файла' : 'Вручную'
     } else {
+      // A draft gap holds this same scene without adding a playable row.
+      const gap = rows[s.row].gap ?? 0
       bars += s.bars
+      if (gap) s.gapStart = anchor + bars * 240 / grid.bpm
+      bars += gap
       const end = anchor + bars * 240 / grid.bpm
       if (!validBars(s.bars) || !Number.isSafeInteger(bars) || !Number.isFinite(end) || end <= start)
         s.reason = 'Длительность вне точного диапазона'
       else s.end = Math.min(end, s.before)
     }
+    if (s.gapStart !== undefined && (s.end === null || s.gapStart >= s.end)) delete s.gapStart
     if (s.end === s.before) s.reason = 'До метки'
     if (!next && order[0].mark !== null) s.reason += (s.reason ? ' · ' : '') + 'Возврат к первой метке только в эфире'
     s.before = Math.min(s.before, duration)
