@@ -35,7 +35,7 @@ void main() {
 #endif
     vec3 v = normalize(uEye-vAt), n = normalize(vNormal), t = normalize(vTangent), b = cross(n,t);
     int kind = int(vData.y+.5);
-    vec2 uv = kind == 2 ? vec2(dot(vSkin.xz,t.xz)+.37*vData.x,vSkin.y < -.5 ? -1. : vAt.y) : vSkin.xz;
+    vec2 uv = kind == 2 ? vSkin.xy : vSkin.xz;
     vec4 broad = texture(uSkin,mat2(.86,.51,-.51,.86)*uv*.17+.11*vData.x), fine = texture(uSkin,mat2(.94,-.34,.34,.94)*uv*.47+.31);
     float far = length(uEye-vAt), ao = 1., rough, hot = 0.;
     vec3 body, f0, glow = vec3(0.);
@@ -57,9 +57,9 @@ void main() {
     vec4 pit = texture(uSkin,mat2(.78,.62,-.62,.78)*uv*1.05+.19);
     slope += pit.xy*.0048;
     float flake = smoothstep(.3,.62,.5*pit.z+.5*fine.z);
-    body = mix(vec3(.042,.04,.041),vec3(.085,.043,.025),rust*.5)*(.12+1.5*flake);
-    f0 = mix(vec3(.12,.1,.088),vec3(.07,.035,.018),rust);
-    rough = mix(.5,.78,rust);
+    body = mix(vec3(.03,.0285,.03),vec3(.07,.034,.019),rust*.42)*(.12+1.45*flake);
+    f0 = mix(vec3(.2,.172,.155),vec3(.07,.036,.02),rust*.8)*(.35+.9*flake);
+    rough = mix(.44,.74,rust)-.08*flake;
     float edge = vData.z;
     if (kind == 0) hot = (1.-smoothstep(.0,.045,edge+.05*(fine.w-.5)))*.3*smoothstep(.47,.68,fine.w)+.012*exp(-edge*8.);
     if (kind == 1) { // the cut: molten in places, cooler where it looks away from the lens
@@ -79,10 +79,10 @@ void main() {
     }
     if (kind == 3) { // worn gold on the labyrinth
         float worn = smoothstep(.0,.13,.5*fine.w+.5*broad.w+.09*fine.z-.77+.1*sin(vSkin.x*.9+vSkin.z*.7+1.2)+.5*(pit.w-.5)+.25*(pit.z-.5));
-        body = mix(body,vec3(.25,.098,.02)*(.25+1.3*flake),worn*.85);
-        f0 = mix(f0,vec3(.3,.15,.04),worn);
+        body = mix(body,vec3(.19,.066,.012)*(.25+1.3*flake),worn*.85);
+        f0 = mix(f0,vec3(.38,.165,.04)*(.4+.8*flake),worn);
         rough = mix(rough,.5,worn);
-        glow += vec3(1.,.36,.06)*worn*(.01+.09*pit.z*pit.z)*(1.+5.*vHeat);
+        glow += vec3(1.,.3,.045)*worn*(.01+.1*pit.z*pit.z)*(1.+4.*vHeat);
     }
     if (kind == 4) { frag = vec4(vec3(1.,.72,.38)*(7.+5.*vHeat),1.); return; }
     // Iron remembers the fire: from dull red over orange to straw.

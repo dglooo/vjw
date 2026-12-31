@@ -29,12 +29,13 @@ void main() {
 #else
     vData = data;
     int i = int(data.x);
+    if (data.y > 1.5 && data.y < 2.5) vSkin = vec3(dot(position.xz,normalize(vec2(-normal.z,normal.x)+1e-5))+.37*data.x,position.y < -.5 ? -1.2 : position.y,0.);
 #ifdef SHAFT
     float k = float(gl_InstanceID);
     p.xz *= 1.-.062*k-.012*k*k*.5;
     p.y = (p.y < -.5 ? -1.9 : p.y)-.12-1.5*k;
     p.y -= 12.*(1.-uShape.z);
-    vSkin += vec3(3.7*k,0.,1.9*k);
+    vSkin += vec3(3.7*k,1.9*k,1.9*k);
 #else
     bool blade = i < CELLS+FRAMES;
     vec4 pose = uPose[i];

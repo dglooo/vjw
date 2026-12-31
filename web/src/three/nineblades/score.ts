@@ -21,20 +21,19 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 /** Where a part wants to be: height, turn, slide outwards, lean. */
 function goal(form: Form, i: number, spin: number, wave: number): [number, number, number, number] {
   if (i === BINDU) return [form === 'spire' ? 7.4 : form === 'well' ? -9.6 : form === 'sunk' ? .1 : form === 'wheel' ? 2.7 : .62, 0, 0, 0]
-  if (i >= WALL) return [form === 'maze' ? 1 + .6 * Math.sin(wave * 1.5708 + (i - WALL) * 1.9) : .44, 0, 0, 0]
+  if (i >= WALL) return [form === 'maze' ? 1.75 + 1.35 * Math.sin(wave * 1.5708 + (i - WALL) * 1.9) : .44, 0, 0, 0]
   if (i >= TOWER) {
     const k = i - TOWER, axis = -Math.abs(FRAMES[k].centre[1]) // on the way up every triangle comes onto the axis
     if (form === 'spire') return [.95 + .72 * k, spin, axis, .07 * Math.sin(wave * 1.5708 + k)]
     if (form === 'well') return [.9 - 1.25 * k, spin, axis, 0]
     if (form === 'wheel') return [1.5 + .13 * k, spin + k * .698, axis, 0]
-    if (form === 'maze') return [.9 + .3 * k, spin, axis, 0]
     return [-1.3, 0, 0, 0]
   }
   const { ring, at, group } = CELLS[i], odd = at % 2 - .5
   if (form === 'spire') return [.55 + .12 * ring + .3 * odd, .3 * spin, 1.05 - .28 * ring, ring === 4 ? 0 : .62 + .3 * odd * (wave % 2 < 1 ? 1 : -1)]
   if (form === 'well') return [1.3 - 1.2 * group, spin, .62 - .08 * ring, 0]
   if (form === 'wheel') return [1.1 - .16 * ring + .3 * odd, spin, .95 - .22 * ring, ring === 4 ? 0 : .75 + .5 * odd * (wave % 2 < 1 ? 1 : -1)]
-  if (form === 'maze') return [.5 + .3 * odd, spin, .1, 0]
+  if (form === 'maze') return [HIGH[ring] + .5 * odd + .25 * Math.sin(wave * 1.5708 + ring), 0, 0, 0]
   return [HIGH[ring] + STEP[ring] * 2 * odd, 0, 0, 0]
 }
 

@@ -18,7 +18,7 @@ import skinFrag from './skin.frag?raw'
 import { BINDU, CELLS, figure, FRAMES, type Mesh as Solid, PARTS, shaft, STRETCH } from './yantra'
 
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 4 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
-const VEIL = 5200, BURST = 1500, REACH = 9, SHADE = 2048
+const VEIL = 8000, BURST = 2000, REACH = 9, SHADE = 2048
 
 export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE), val = <T>(value: T) => ({ value })
