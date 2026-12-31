@@ -73,7 +73,7 @@ function blade(m: Mesh, part: number, { corners, centre }: Cell) {
     m.quad(part, SIDE, centre, out, [at(corners[i], -cut), at(corners[j], -cut), at(corners[j], -1), at(corners[i], -1)], [0, 0, 1, 1], [...run, run[1], run[0]])
     way += l
   }
-  m.tri(part, SIDE, centre, [0, -1, 0], corners.map(p => at(p, -1)), [1, 1, 1], [0, 0, 0])
+  m.tri(part, FACE, centre, [0, -1, 0], corners.map(p => at(p, -1)), [1, 1, 1], [0, 0, 0])
 }
 
 /** A bar of steel along a stepped line, its corners mitred, its top worn to gold. */
@@ -98,7 +98,7 @@ export function bar(m: Mesh, part: number, line: readonly P2[], closed = false, 
       m.quad(part, rim, mid, [out[0], 1, out[2]], [off(i, s * w, -cut), off(j, s * w, -cut), off(j, s * (w - cut), 0), off(i, s * (w - cut), 0)], frame ? [0, 0, 1, 1] : [0, 0, 0, 0], run)
       m.quad(part, SIDE, mid, out, [off(i, s * w, -cut), off(j, s * w, -cut), off(j, s * w, -1), off(i, s * w, -1)], [0, 0, 1, 1], run)
     }
-    if (frame) m.quad(part, SIDE, mid, [0, -1, 0], [off(i, w, -1), off(j, w, -1), off(j, -w, -1), off(i, -w, -1)], [1, 1, 1, 1], run)
+    if (frame) m.quad(part, FACE, mid, [0, -1, 0], [off(i, w, -1), off(j, w, -1), off(j, -w, -1), off(i, -w, -1)], [1, 1, 1, 1], run)
     way += l
     for (const [e, s] of closed ? [] : [[0, -1], [n - 1, 1]]) if (e === (s < 0 ? i : j)) m.quad(part, SIDE, mid, [d[0] * s, 0, d[1] * s], [off(e, w, -cut), off(e, -w, -cut), off(e, -w, -1), off(e, w, -1)], [0, 0, 1, 1], [0, wide, wide, 0])
   }

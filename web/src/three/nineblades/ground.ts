@@ -14,7 +14,7 @@ export function ash() {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), [wall, blade] = near(x, z), r = Math.hypot(x / STRETCH, z), dune = noise(x * .42 + 9, z * .6 + 4) * .6 + noise(x * 1.1, z * 1.5) * .28 + noise(x * 2.7, z * 3.1) * .12
     const out = Math.max(0, Math.hypot(x / 1.25, z) - 5), drift = Math.max(0, noise(x * .75 + 40, z * .75) - .3) * 1.4, ridge = Math.abs(noise(x * .55 + 20, z * .8 + 7) - .5)
-    const y = -.1 + .22 * (dune - .45) + Math.exp(-wall * 2.6) * .42 * drift + (r > 3 ? Math.exp(-blade * 2.4) * .62 * drift : 0) + out * .34 * dune + Math.min(1, .3 * out) * .5 * (.5 - ridge)
+    const y = -.1 + .22 * (dune - .45) + Math.exp(-wall * 2.2) * .62 * drift + (r > 3 ? Math.exp(-blade * 2.1) * .9 * drift : 0) + out * .34 * dune + Math.min(1, .3 * out) * .5 * (.5 - ridge)
     p.setY(i, r < 3.3 ? Math.min(y, .06) : y)
     away[2 * i] = wall
     away[2 * i + 1] = blade

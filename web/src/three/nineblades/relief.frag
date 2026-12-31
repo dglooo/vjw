@@ -45,11 +45,11 @@ void main() {
     fine = texture(uDust,mat2(.94,-.34,.34,.94)*uv*.41+.31);
     vec4 grain = texture(uDust,mat2(.6,.8,-.8,.6)*uv*1.17+.77);
     slope = broad.xy*.017+fine.xy*.0085+grain.xy*.0036;
-    body = mix(vec3(.045,.036,.031),vec3(.17,.135,.112),smoothstep(.12,.6,fine.z*.6+grain.z*.4))*(.45+.95*broad.w);
+    body = mix(vec3(.045,.036,.031),vec3(.21,.165,.135),smoothstep(.12,.6,fine.z*.6+grain.z*.4))*(.5+1.*broad.w);
     f0 = vec3(.03);
     rough = .92;
     float inside = smoothstep(3.7,3.2,length(vAt.xz*vec2(.77,1.)));
-    ao = (.25+.75*smoothstep(0.,.55,vData.z))*mix(1.,.3+.4*smoothstep(0.,.5,vData.w),inside*uClose);
+    ao = (.3+.7*smoothstep(0.,.5,vData.z))*mix(1.,.3+.5*smoothstep(0.,.4,vData.w),inside*uClose);
     float speck = smoothstep(.70,.8,texture(uSkin,mat2(.3,.95,-.95,.3)*uv*5.1).z)*smoothstep(.45,.6,grain.w); // filings that came down
     glow += vec3(1.,.36,.08)*speck*.5*exp(-1.1*max(0.,length(vAt.xz-uLamp[1].xz)-.4));
 #else
