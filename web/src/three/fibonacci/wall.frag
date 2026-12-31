@@ -19,7 +19,9 @@ void main() {
     vec3 R = reflect(-V,n);
     float lit = arm(vL.w,t,1.)*uArm.w*smoothstep(-5.6,-3.4,t)*smoothstep(-.1,-1.5,t)+uOpen.w*pow(arm(vL.w,t,5.),7.);
     rough = length(fwidth(n));
-    float gleam = gloss(dot(n,normalize(V+KEY)),260.)+.8*gloss(dot(n,normalize(V+RIM)),300.)+.5*gloss(dot(n,normalize(V+vec3(.3,-.75,.59))),320.)+.4*gloss(dot(n,normalize(V+vec3(-.8,-.3,-.5))),300.);
+    float gleam = gloss(dot(n,normalize(V+KEY)),120.)+.8*gloss(dot(n,normalize(V+RIM)),140.)+.5*gloss(dot(n,normalize(V+vec3(.3,-.75,.59))),150.)+.4*gloss(dot(n,normalize(V+vec3(-.8,-.3,-.5))),140.);
+    float strand = smoothstep(.5,.98,texture(uSkin,vec2(p.x*.05+.3*p.y,p.y*.42)).z);
+    gleam *= .16+3.4*strand;
     vec3 color = amb*hollow*(2.6*gleam*vec3(.95,1.,.98)+(.16+.84*fres)*studio(R)*vec3(.92,.98,1.)*.7+vec3(.0025,.0035,.003));
     color += amb*hollow*(.25+fres)*crystal(.35+.5*lit,.3)*(.06+.5*lit)*(.4+.6*smoothstep(0.,1.,dot(R,-N)+.6));
     frag = shot(color,far);

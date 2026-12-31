@@ -12,7 +12,7 @@ export interface Shot {
 }
 const base = { roll: 0, focus: 1.5, blur: .5, move: [.05, .02, -.1] as const, spin: .05, flow: 1, flower: 0, deep: 0, arm: [.45, .2, .055, 2] as const }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, eye: [-.35, .02, .95], at: [-.56, .0, -.03], fov: 60 },
+  hero: { ...base, eye: [-.2, .02, .95], at: [-.53, .0, .01], fov: 60 },
   low: { ...base, eye: [.3, -.62, .72], at: [.02, -.3, -.4], fov: 58, roll: -.25 },
   near: { ...base, eye: [-.62, .3, .62], at: [-.4, .12, -.4], fov: 52, roll: .3 },
   dive: { ...base, eye: [0, .02, 1], at: [.06, -.02, -1], fov: 84, spin: .4, move: [0, 0, -.35] },

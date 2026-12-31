@@ -47,7 +47,7 @@ export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
   const scales = (from: number, count: number, parts: number) => {
     const g = new InstancedBufferGeometry(), at: number[] = [], index: number[] = []
     for (const face of [1, -1]) for (const s of [1, -1]) for (let i = 0; i <= parts; i++) {
-      const q = i / parts, along = q + .1 * Math.sin(2 * Math.PI * q) * -.6, n = at.length / 3
+      const q = i / parts, along = q < .5 ? .84 * q : 1.16 * q - .16, n = at.length / 3
       at.push(along, 0, face * (s > 0 ? 1 : 2), along, s, face * (s > 0 ? 1 : 2))
       if (i < parts) index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2)
     }
@@ -61,7 +61,7 @@ export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
   shell.setAttribute('position', new BufferAttribute(new Float32Array(rows.flatMap(m => Array.from({ length: turns + 1 }, (_, i) => [i / turns, m, 0]).flat())), 3))
   shell.setIndex(rows.slice(1).flatMap((_, r) => Array.from({ length: turns }, (_, i) => r * (turns + 1) + i).flatMap(i => [i, i + 1, i + turns + 1, i + 1, i + turns + 2, i + turns + 1])))
   shell.instanceCount = 1
-  stage.add(scales(COUNT - 1, CLOSE, 18), scales(COUNT - 1 - CLOSE, COUNT - CLOSE, 7), new Mesh(shell, new RawShaderMaterial({ ...solid, vertexShader: horn + wallVert, fragmentShader: horn + light + wallFrag })))
+  stage.add(scales(COUNT - 1, CLOSE, 18), scales(COUNT - 1 - CLOSE, COUNT - CLOSE, 8), new Mesh(shell, new RawShaderMaterial({ ...solid, vertexShader: horn + wallVert, fragmentShader: horn + light + wallFrag })))
   for (const m of stage.children) m.frustumCulled = false
 
   let ready = false

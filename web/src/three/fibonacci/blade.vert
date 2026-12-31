@@ -8,7 +8,7 @@ flat out vec4 vJ; // length, lift, growth, glint
 float hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
 vec3 at(float t, float a) { vec2 h = horn(t); return vec3(h.x*cos(a),h.x*sin(a),h.y); }
 vec3 root, A, B, U; float L, W, lean, curl, twist, bow;
-float wide(float u) { return 5.12*pow(max(u,0.),1.24)*pow(max(1.-u,0.),1.1); } // sharp at both ends
+float wide(float u) { return pow(max(0.,min(u/.42,(1.-u)/.58)),.86); } // cut like a gem: straight to both ends from one shoulder
 vec3 blade(vec2 q, float face) {
     float u = q.x, w = wide(u), ph = lean+curl*u, r = twist*(.55+.6*u);
     vec3 c = root+L*(A*(sin(ph)-sin(lean))+U*(cos(lean)-cos(ph)))/curl, n = U*cos(ph)-A*sin(ph);
@@ -37,12 +37,12 @@ void main() {
     float turn = mix(-.92,-1.02,flat_)+.14*(s2-.5)+.25*lift*(1.-uHorn.w);
     A = T*cos(turn)+C*sin(turn);
     B = cross(U,A);
-    S *= .86+.8*smoothstep(-1.3,.5,t)*(1.-uHorn.w);
+    S *= .84+1.25*smoothstep(-1.1,.5,t)*(1.-uHorn.w);
     S *= smoothstep(.45,1.7,distance(p+U*S*.6+(T*cos(-.92)+C*sin(-.92))*S,uEye)/S); // nothing grows into the lens
     L = S*(2.35+.4*(s2-.5))*(1.+.1*lift);
-    W = S*.33*mix(1.,1.15,flat_);
+    W = S*.35*mix(1.,1.15,flat_);
     twist = mix(-.62,-.1,flat_)-.25*lift;
-    bow = -.42;
+    bow = -.3;
     // The drop tears them off the wall for a moment, wherever its front has just passed.
     float late = uSnap.w-(t+9.)/34., leap = late > 0. ? late/.07*exp(1.-late/.07) : 0.;
     lean = min(1.35,lean+.5*leap*(s1-.3));

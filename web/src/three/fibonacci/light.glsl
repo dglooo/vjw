@@ -17,7 +17,7 @@ float studio(vec3 r) { // three boxes over black: what glass and porcelain see
 }
 vec3 crystal(float x, float hue) { // the thicker, the greener: black, forest, lime, almost white
     x = max(x,0.);
-    vec3 a = mix(vec3(.012,.085,.004),vec3(.0,.095,.018),hue), b = mix(vec3(.24,.5,.0),vec3(.03,.4,.035),hue), c = mix(vec3(.84,1.08,.01),vec3(.42,1.,.04),hue), d = vec3(1.35,1.5,.42);
+    vec3 a = mix(vec3(.012,.085,.004),vec3(.0,.095,.018),hue), b = mix(vec3(.24,.5,.0),vec3(.03,.4,.035),hue), c = mix(vec3(.8,1.02,.0),vec3(.42,1.,.04),hue), d = vec3(1.4,1.5,.3);
     if (x < .3) return a*x/.3;
     if (x < .62) return mix(a,b,(x-.3)/.32);
     if (x < 1.) return mix(b,c,(x-.62)/.38);
