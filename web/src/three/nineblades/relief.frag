@@ -37,7 +37,7 @@ void main() {
     int kind = int(vData.y+.5);
     vec2 uv = kind == 2 ? vSkin.xy : vSkin.xz;
     vec4 broad = texture(uSkin,mat2(.86,.51,-.51,.86)*uv*.17+.11*vData.x), fine = texture(uSkin,mat2(.94,-.34,.34,.94)*uv*.47+.31);
-    float far = length(uEye-vAt), ao = 1., rough, hot = 0.;
+    float ao = 1., rough, hot = 0.;
     vec3 body, f0, glow = vec3(0.);
     vec2 slope = broad.xy*.0045+fine.xy*.0034;
 #ifdef ASH
@@ -103,5 +103,5 @@ void main() {
     float deep = smoothstep(-2.5,-15.,vAt.y)*uShape.z;
     c = mix(c,vec3(1.,.27,.045)*deep*(.25+.9*deep),.85*deep);
     c *= mix(1.,.05,smoothstep(7.,14.5,length(vAt.xz)));
-    frag = vec4(max(c,0.),far);
+    frag = vec4(max(c,0.),1.);
 }

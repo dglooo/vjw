@@ -96,6 +96,9 @@ export function score() {
       for (let g = 0; g < 8; g++) spins[g] += (g >> 1) % 2 ? SPIN[g >> 1] : -SPIN[g >> 1]
       for (let k = 0; k < 9; k++) if ((k + wave) % 3) swing[k] += (k % 2 ? 1 : -1) * Math.PI / 3 // a sixth of a turn: tips up become tips down
     }
+    // Between the beats they never stand still: the drop leaves them spinning, neighbours against each other.
+    if (on) for (let k = 0; k < 9; k++) swing[k] += dt * v.pace * (k % 2 ? 1 : -1) * (.3 + .04 * k + 2.4 * Math.exp(-1.5 * t.birth))
+    if (on) for (let g = 0; g < 8; g++) spins[g] += dt * v.pace * ((g >> 1) % 2 ? .16 : -.16)
     if (released) for (let i = 0; i < WALL; i++) pose[4 * i + 1] -= 2 * Math.PI * Math.round(pose[4 * i + 1] / 2 / Math.PI) // the short way home
     if (released) for (let g = 0; g < 9; g++) spins[g] = swing[g] = 0
     jolt = Math.max(jolt * Math.exp(-dt * 9), hit ? v.force : 0)
@@ -136,6 +139,7 @@ export function score() {
         } else if (on) to[0] += low * (cell.at % 2 === pair ? .5 : -.1) * (t.still ? 0 : 1)
         if (form !== 'sunk') heat[i] += ((on ? 1.25 : 1) + 1.1 * flare[i] - heat[i]) * (1 - Math.exp(-dt * 14))
       }
+      if (!cell && i < WALL && form === 'spire') to[0] *= .94 + .2 * t.pressure // the bass pulls the tower apart
       for (let k = 0; k < 4; k++) {
         const n = 4 * i + k, stiff = k ? 11 : on ? 17 : t.still ? 30 : back ? 8 : 15, damp = k ? .9 : on ? .62 : .55
         if (t.reset || cut && !t.burst && !back && !tense && form !== 'relief') {
@@ -154,7 +158,7 @@ export function score() {
     for (let i = TOWER; i < BINDU; i++) heat[i] = i < WALL ? 1.15 + .5 * t.pressure * ((i + t.weight) % 2) : form === 'maze' ? .7 : .12
     heat[BINDU] = .3 + .5 * t.pressure + .8 * sunk
     glint += (t.tick * .31 - glint) * (1 - Math.exp(-dt * 16))
-    orbit += side * v.orbit * (dt * (tense ? .03 : on ? .13 : .06) + (t.still ? dt * .22 : 0))
+    orbit += side * v.orbit * (dt * (tense ? .03 : on ? .2 : .07) + (t.still ? dt * .22 : 0))
     const u = clamp(shot / (on ? 8 : tense ? 14 : 16), 0, 1)
     return { ...t, tense, cut, setup, view: shoot(setup, u * v.orbit, orbit, setup === 'burst' && t.phrase === 0 ? Math.exp(-7 * t.birth) : 0), orbit, flip: cuts % 2 > 0 && setup !== 'hero' && setup !== 'sink', back, open, sunk, pose, heat, hands, veil: tip(VEIL), glint, jolt }
   }

@@ -27,7 +27,7 @@ export const WALLS = HALF.flatMap(line => [line, line.map(([x, z]) => [-x, z] as
 const MOUTH: readonly P2[] = [[-3.3, -3.4], [3.3, -3.4], [3.3, -2.25], [4.75, -2.25], [4.75, 1.95], [3.42, 1.95], [3.42, 3.05], [-3.42, 3.05], [-3.42, 1.95], [-4.75, 1.95], [-4.75, -2.25], [-3.3, -2.25]]
 /** The nine triangles themselves, the widest first: base, half its width, tip. They lie under the ash until the drop; the small ones are drawn larger there, or the tower would end in a needle. */
 const NINE = [[.278, .961, -1], [-.26, .966, 1], [.486, .666, -.749], [-.496, .689, .729], [.729, .558, -.098], [-.749, .502, .278], [-.098, .351, .486], [.177, .31, -.496], [.06, .256, -.26]]
-const GROW = [1, 1, 1.12, 1.12, 1.45, 1.4, 1.75, 1.7, 2.2]
+const GROW = [1.08, 1.08, 1.24, 1.24, 1.6, 1.55, 1.95, 1.9, 2.45]
 export const FRAMES = NINE.map(([y, w, tip], i) => {
   const mid = (2 * y + tip) / 3, k = GROW[i] * R
   return { centre: [0, -mid * R] as P2, corners: [[-w, y], [w, y], [0, tip]].map(([a, b]) => [a * k, -mid * R - (b - mid) * k] as const) }
