@@ -40,14 +40,14 @@ void main() {
             float fold = (u-t)*(.3+dot(m,r)), glow = exp(-abs(dot(q,cut))*1.9);
             // The far edges burn cobalt, the veins are light focused by the casting, the seam shines through.
             sum += left*dot(tint,mix(COBALT,ICE,.3)*.95*exp(-fold*60.)+COBALT*.2*exp(-fold*9.));
-            float w = vein(q,m,T,.0022*float(k))*(.35+.9*glow);
-            sum += left*dot(tint,mix(COBALT*1.2,vec3(1.1,1.35,1.6),smoothstep(.12,.5,w)))*w*(.7+2.6*w);
+            float w = vein(q,m,T,.0022*float(k))*(.42+.9*glow);
+            sum += left*dot(tint,mix(COBALT*1.1,vec3(1.15,1.4,1.6),smoothstep(.1,.42,w)))*w*(.35+4.6*w);
             sum += left*uHot*dot(tint,COBALT*.07*glow+ICE*.3*exp(-abs(dot(q,cut))*11.));
             vec3 o = refract(r,-m,1.43+.014*float(k));
             if (dot(o,o) < .01) { p = q; r = reflect(r,m); left *= .8; continue; }
             vec3 w3 = body*o, at = uTurn[vPiece]*(uBody[1]*q)+uShift[vPiece], h;
             float hit = rocks(at,w3,h);
-            sum += left*dot(tint,hit < 90. ? vec3(.02,.028,.045)+vec3(.09,.1,.12)*max(dot(h,uKey),0.)+COBALT*.12*pow(1.-abs(dot(h,w3)),2.) : studio(w3));
+            sum += left*dot(tint,hit < 90. ? vec3(.02,.028,.045)+vec3(.09,.1,.12)*max(dot(h,uKey),0.)+COBALT*.12*pow(1.-abs(dot(h,w3)),2.) : studio(w3)*(.35+.65*smoothstep(.0,.5,studio(w3).y)));
             break;
         }
         c += tint*sum*(1.-fres);

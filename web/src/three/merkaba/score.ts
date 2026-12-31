@@ -83,8 +83,8 @@ export function score() {
     hot = 1 + .4 * thin + .22 * blast + .15 * low
 
     // On every weight of the hold it is torn along the seam, hangs, and locks again just before the next one. The first tear goes furthest.
-    const w = clamp(t.beat / 2 - t.weight, 0, 1), first = on && !t.phrase, wide = !on ? 0 : force * (t.birth < 1 ? 1.35 : first ? 1 : setup === 'inside' ? .45 : setup === 'crown' ? .6 : .66)
-    const want = on ? wide * smooth(w / .1) * (1 - .97 * smooth((w - .5) / .38)) : .09 * blast * force * (tense ? 0 : 1)
+    const w = clamp(t.beat / 2 - t.weight, 0, 1), first = on && !t.phrase, wide = !on ? 0 : force * (t.birth < 1 ? 1.35 : first ? 1 : setup === 'inside' ? .45 : setup === 'crown' ? .75 : .85)
+    const want = on ? wide * smooth(w / .1) * (1 - .97 * smooth((w - .56) / .34)) : .09 * blast * force * (tense ? 0 : 1)
     tear = t.burst || on && cut ? want : ease(tear, want, on ? 30 : 9)
     flow += dt * v.pace * (tense ? -.32 * smooth(wait / 2) : .016 + .05 * low + .34 * blast ** 2 + (on ? .07 : 0))
     storm += dt

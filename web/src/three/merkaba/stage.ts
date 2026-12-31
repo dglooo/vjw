@@ -57,7 +57,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
   const along = new Vector3(Math.cos(SLOPE), Math.sin(SLOPE), 0), across = new Vector3(0, 1, 0), deep = new Vector3(0, 0, 1)
   const u = {
     uFace: val(FACES.map(f => new Vector4(...f))), uWall: val(WALLS.map(f => new Vector4(...f))), uBody: val([new Matrix3(), new Matrix3()]), uTurn: val([0, 1, 2, 3].map(() => new Matrix3())), uShift: val([0, 1, 2, 3].map(() => new Vector3())),
-    uCut: val(across), uAlong: val(along), uEye: val(new Vector3(0, 0, 8)), uKey: val(new Vector3(-.42, .62, .66).normalize()), uView: val(new Matrix4()), uTime: val(0), uHot: val(1), uGap: val(.05), uWater: val(WATER), uSide: val(1),
+    uCut: val(across), uAlong: val(along), uEye: val(new Vector3(0, 0, 8)), uKey: val(new Vector3(-.74, .6, .42).normalize()), uView: val(new Matrix4()), uTime: val(0), uHot: val(1), uGap: val(.05), uWater: val(WATER), uSide: val(1),
     uNoise: val(noise), uSkin: val(stone.texture), uVein: val(veins.texture), uMirror: val(sharp.texture), uRes: val([16, 16] as readonly number[]), uTan: val([1, 1] as readonly number[]), uLook: val(new Matrix3()),
     uFlow: val(0), uSuck: val(0), uBlast: val(0), uStorm: val(0), uTick: val(0), uThin: val(0), uRush: val(0), uPart: val(0), uRing: val([0, 1, 2].map(() => new Vector4(0, 0, 9, 0))),
   }
@@ -115,7 +115,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
     eye.copy(u.uEye.value)
     // A low lens sees only the tip mirrored: swell stretches the image towards it, so more of the star is drawn into the strip of water.
     tip.set(0, WATER, 0).applyMatrix4(view)
-    const k = .34 + .66 * Math.min(1, Math.max(0, Math.abs(u.uLook.value.elements[7]) * 2.6 - .6))
+    const k = .2 + .8 * Math.min(1, Math.max(0, Math.abs(u.uLook.value.elements[7]) * 2.6 - .6))
     u.uView.value.multiply(flipped).premultiply(squeeze.set(1, 0, 0, 0, 0, k, 0, tip.y * (1 - k), 0, 0, 1, 0, 0, 0, 0, 1))
     u.uEye.value.y = 2 * WATER - eye.y
     u.uSide.value = -1

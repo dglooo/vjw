@@ -20,10 +20,10 @@ void main() {
     }
     vec3 N = normalize(vec3(-g.x*calm,1.,-g.y*calm)), d = way/far, R = reflect(d,N);
     R.y = abs(R.y);
-    vec2 uv = gl_FragCoord.xy/uRes+vec2(g.x*1.3,g.y*.8)*calm*min(1.,3./far+.25);
+    vec2 uv = gl_FragCoord.xy/uRes+vec2(g.x*1.7,g.y*.7)*calm*min(1.,3./far+.25);
     float f = .06+.94*pow(1.-max(dot(-d,N),0.),4.);
     vec4 m = texture(uMirror,clamp(uv,.002,.998));
-    vec3 col = (mix(sky(R)*.75,m.rgb,min(m.a,1.))*1.25)*(.3+.7*f)+COBALT*.006;
+    vec3 col = (mix(sky(R)*.75,m.rgb,min(m.a,1.))*1.5)*(.34+.66*f)+COBALT*.006;
     col += (COBALT*.6+ICE*.1)*rings*(.15+f);
     frag = vec4(col,1.);
 }
