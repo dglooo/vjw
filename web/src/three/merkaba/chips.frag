@@ -11,7 +11,10 @@ void main() {
     float w = texture(uVein,vWorld.xy*1.7+r.xy*.4).x;
     vec3 c = studio(reflect(-V,N))*(f+.1)+studio(r.yxz*vec3(1.,-1.,1.))*.16+COBALT*(.1+.45*w)+ICE*.16*w*w;
     c += ICE*pow(max(dot(N,h),0.),40.)*2.4;
-    c += mix(COBALT,ICE,.62)*line*(.95-.4*small);
+    // Solid glass: every facet has its own weight of light, the edges only finish it.
+    float lit = max(dot(N,uKey),0.), rim = max(dot(N,normalize(vec3(.8,.3,-.6))),0.);
+    c += (COBALT*.35+ICE*.3)*lit*lit*(.4+w*2.2)+COBALT*rim*.8+ICE*.5*pow(texture(uVein,(vWorld.xy+vWorld.zz)*.9+N.xy*.3).x,1.4);
+    c += mix(COBALT,ICE,.6)*line*(.62-.2*small);
     c += (COBALT*.5+ICE*.3)*small*(.3+pow(max(dot(N,uKey),0.),3.)*1.8);
     frag = vec4(sane(c*vBurn),1.);
 }

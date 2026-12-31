@@ -50,7 +50,7 @@ float rocks(vec3 o, vec3 d, out vec3 n) {
 vec3 studio(vec3 d) {
     vec2 k = vec2(dot(d,normalize(cross(vec3(0.,1.,0.),uKey))),d.y-uKey.y);
     float front = smoothstep(.0,.3,dot(d,uKey)), pane = front*smoothstep(.34,.3,abs(k.x))*smoothstep(.3,.26,abs(k.y))*smoothstep(.012,.03,abs(k.x+.06));
-    vec3 c = ICE*3.2*pane;
+    vec3 c = ICE*3.4*pane*(.25+.75*smoothstep(-.3,.28,k.y+.4*k.x));
     float a = atan(d.x,-d.z);
     c += mix(COBALT,ICE,.35)*3.*smoothstep(.09,.05,abs(a-.95))*smoothstep(-.35,-.1,d.y)*smoothstep(.85,.5,d.y);
     c += mix(COBALT,ICE,.2)*2.6*smoothstep(.13,.07,abs(a+1.25))*smoothstep(-.5,-.2,d.y)*smoothstep(.7,.4,d.y);

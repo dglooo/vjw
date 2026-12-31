@@ -72,7 +72,7 @@ export function score() {
     heard += step
     // Pressed together they counter-rotate faster and faster; at rest they drift apart until the next kick.
     if (tense) aim += dt * v.pace * (.8 + 5.5 * press)
-    else if (!on && heard > .7) aim += dt * v.pace * .55
+    else if (!on && heard > .7) aim += dt * v.pace * .6 * Math.max(0, 1 - Math.abs(aim - Math.round(aim / THIRD) * THIRD) / .6) // never as far as the next face
     rel += (aim - rel) * (1 - Math.exp(-dt * (on ? 8 : tense ? 12 : 10)))
     yaw += dt * v.pace * (on ? .3 : tense ? .1 : .09 * Math.cos(time * .21))
     const ease = (from: number, to: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate))
@@ -116,7 +116,7 @@ export function score() {
     const rush = on ? gale * Math.exp(-storm * 4.2) : 0
     return {
       ...t, rush, tense, cut, setup, view, flip, back, press,
-      turn: [.28 + yaw + rel / 2, .08 + yaw - rel / 2 + (view.star ? .2 : Math.PI / 3)] as const, pieces, tear, gap, thin, hot, flow, suck, blast, storm: blow, rings, hat: tick % 512 + Math.min(.99, heardHat),
+      turn: [.06 + yaw + rel / 2, .02 + yaw - rel / 2 + (view.star ? .2 : Math.PI / 3)] as const, pieces, tear, gap, thin, hot, flow, suck, blast, storm: blow, rings, hat: tick % 512 + Math.min(.99, heardHat),
       shake: on ? .035 * force * Math.exp(-t.birth * 3.2) * Math.sin(t.birth * 47) : 0,
     }
   }

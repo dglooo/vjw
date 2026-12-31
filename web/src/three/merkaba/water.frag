@@ -16,7 +16,7 @@ void main() {
         vec2 q = p-uRing[i].xy;
         float l = length(q), x = l-uRing[i].z*5.4-.2, w = uRing[i].w*exp(-x*x*3.4)/(1.+.2*l);
         g += q/(l+.05)*cos(x*7.)*w*.36;
-        rings += w*smoothstep(.2,1.,cos(x*7.+1.2));
+        rings += w*smoothstep(.0,1.,cos(x*7.+1.2))*calm;
     }
     vec3 N = normalize(vec3(-g.x*calm,1.,-g.y*calm)), d = way/far, R = reflect(d,N);
     R.y = abs(R.y);
@@ -24,6 +24,6 @@ void main() {
     float f = .06+.94*pow(1.-max(dot(-d,N),0.),4.);
     vec4 m = texture(uMirror,clamp(uv,.002,.998));
     vec3 col = (mix(sky(R)*.75,m.rgb,min(m.a,1.))*1.5)*(.34+.66*f)+COBALT*.006;
-    col += (COBALT*.6+ICE*.1)*rings*(.15+f);
+    col += (COBALT*.6+ICE*.1)*rings*(.1+.6*f);
     frag = vec4(col,1.);
 }
