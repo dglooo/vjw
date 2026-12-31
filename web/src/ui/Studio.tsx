@@ -593,7 +593,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         const on = track ? key === onAir : !!live && live === current && !starting
         const queued = live && live === queuedCue
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
-        return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
+        return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={draft.selected === key}
           aria-current={on} disabled={!!question || pending}
           onClick={() => {
             if (compact) view('inspector')
@@ -613,7 +613,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           </strong>
           <span className="st-clip" title={c.composition ? name(c) : c.preset}>{c.composition ? c.composition.fragments.length + ' фр. · ' + name(c) : c.preset ?? '—'}</span>
           <span className="st-clip" title={length(c)}>{length(c)}</span>
-          <span>{!program.playable(c) ? 'Недоступно' : on ? 'В эфире' : queued ? '→ ' + number(i) : selected === c ? 'Выбрано' : ''}</span>
+          <span>{!program.playable(c) ? 'Недоступно' : on ? 'В эфире' : queued ? '→ ' + number(i) : draft.selected === key ? 'Выбрано' : ''}</span>
         </button>
       })}
     </section>
@@ -622,7 +622,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       {showLive && <LiveOutput />}
       {(track || owned) && draft && set && <fieldset className="st-linked-edit" disabled={readOnly || pending}>
         <label>Редактировать строку
-          <select aria-label="Редактировать строку" value={selected ? draft.selected! : ''}
+          <select aria-label="Редактировать строку" value={draft.selected ?? ''}
             onChange={e => change({ ...draft, selected: Number(e.target.value) })}>
             <option disabled value="">Выберите строку</option>
             {set.cues.map((c, i) => <option key={draft.keys[i]} value={draft.keys[i]}>
@@ -716,7 +716,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     </aside>
     </>}
     <StudioTrack active={!builder && !pads} rowsPane={pane === 'rows'} jumpRef={jumpToRow}
-      rows={trackRows} selected={selected && draft ? draft.selected : null}
+      rows={trackRows} selected={draft?.selected ?? null}
       blocked={!draft || stale || (!!question && !(track && 'remove' in question))}
       bind={session => {
         ask(q => q && 'remove' in q ? null : q)
