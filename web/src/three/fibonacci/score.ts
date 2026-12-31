@@ -65,13 +65,13 @@ export function score() {
     kicked = kick
     if ((hit || struck && on || struck && v.bass > .1) && !t.reset && ridges[ridge].at > DEEP + 3) {
       ridge = 1 - ridge
-      Object.assign(ridges[ridge], { at: DEEP + 5, high: (on ? 1.15 : .8) * v.force * (1 - .8 * flat) })
+      Object.assign(ridges[ridge], { at: DEEP + 5, high: (on ? 1.2 : 1.05) * v.force * (1 - .8 * flat) })
       push += on ? 10 : 5
     }
     for (const r of ridges) r.at += dt * (8.5 + 3 * +on)
     // Snare: one family of arms snaps up like armour, the next one takes over.
     if (t.still && !still) {
-      snap = (on ? .95 : .7) * v.force * (1 - .8 * flat)
+      snap = (on ? 1.15 : 1) * v.force * (1 - .8 * flat)
       family++
     }
     still = t.still
@@ -79,7 +79,7 @@ export function score() {
     // Hats: a glint runs out along the lit arm and pulls the flight along.
     if (t.tick !== tick) {
       glint = 1 - glint
-      Object.assign(glints[glint], { at: -5, high: .75 })
+      Object.assign(glints[glint], { at: -5, high: 1.2 })
       push += 1.6
     }
     tick = t.tick
@@ -87,7 +87,7 @@ export function score() {
 
     const view = shoot(setup, Math.min(1, shot / (8 * spb)), drift)
     push *= Math.exp(-dt * 5)
-    const burst = 520 * Math.exp(-since / .22) * +on
+    const burst = 760 * Math.exp(-since / .2) * +on
     fly += dt * v.pace * (view.flow * (REST_FLOW * (1 - .8 * flat) * (on ? 2.1 : 1) + 5 * push * (1 - .7 * flat)) + burst)
     angle = (angle - dt * v.pace * (.006 + .008 * +on)) % 1 // the slow unwinding
     if (t.burst) coils = 0
@@ -102,7 +102,7 @@ export function score() {
     if (cut && on && !view.flower) inv = 0
     const rays = on ? .35 + .65 * Math.exp(-Math.max(0, since - .3) / .7) : .35 * Math.exp(-gone * 3)
     // The lens is thrown forward with the drop: wide open at first, rolling, then it settles.
-    const thrown = on ? Math.exp(-since / .2) : 0, eyes = { ...view, fov: view.fov + 34 * thrown * v.orbit, roll: view.roll - .55 * thrown * v.orbit }
+    const thrown = on ? Math.exp(-since / .2) : 0, eyes = { ...view, fov: view.fov + 34 * thrown * v.orbit, roll: view.roll - .55 * thrown * v.orbit + .07 * swell * Math.sin(1.7 * drift), at: [view.at[0] + .05 * swell * Math.sin(1.1 * drift), view.at[1] - .07 * swell, view.at[2]] as const }
     return {
       ...t, setup, view: eyes, cut, smear: on ? .13 * Math.exp(-since / .13) * v.orbit : 0, tense, flat, since, gone, fly, angle, twist, inv, flip: cuts % 2 > 0,
       horn: [.085 * (1 - .62 * flat) + .035 * swell + .05 * bristle * +on, .11 * (1 - .3 * flat), .62 + .3 * flat - .16 * swell, smooth(inv)] as readonly number[],

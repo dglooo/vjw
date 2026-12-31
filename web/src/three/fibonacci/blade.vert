@@ -28,8 +28,7 @@ void main() {
     vec3 T = normalize(out1), C = vec3(-sin(a),cos(a),0.);
     U = normalize(cross(T,C)); // away from the wall
     // What lifts this scale: the ridges of the kick, one family of arms for the snare, the front of the drop.
-    vec2 far = (vec2(t)-uRidge.xz)/.34;
-    float lift = dot(exp(-far*far),uRidge.yw), family = step(mod(mod(id,13.)+uSnap.x,4.),.5);
+    float crest = ridge(t), lift = crest, family = step(mod(mod(id,13.)+uSnap.x,4.),.5);
     lift += family*uSnap.y+uOpen.y*smoothstep(.35,-.35,t-uOpen.x);
     lift += .07*sin(uSnap.z*.9+id*2.39996+t*3.);
     float flat_ = uOpen.z*(1.-min(1.,uOpen.y));
@@ -64,7 +63,7 @@ void main() {
     float lit = arm(a,t,1.)*smoothstep(-5.6,-3.4,t)*smoothstep(-.7,-1.9,t)*uArm.w, all = pow(arm(a,t,5.),7.);
     vec2 g = (vec2(t)-uGlint.xz)/.16;
     float wave = exp(-pow2((t-uOpen.x+.5)/.9))*step(uSnap.w,.9);
-    vI = vec4(s1,s2,lit+.9*wave+uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t)));
+    vI = vec4(s1,s2,lit+.9*wave+.55*crest*smoothstep(-6.,-3.,t)+.35*family*uSnap.y+uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t)));
     vJ = vec4(L,lift,flat_,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
     gl_Position = lens(x);
 }
