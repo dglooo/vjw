@@ -1,6 +1,7 @@
 import { toggleAnalysis, type AudioSettings, type createSettings } from './audio/settings'
 import type { Director } from './director'
 import { rev } from './edit'
+import type { Rotation } from './library'
 import type { ClipTarget, CueGuard } from './presetNode'
 import { cueError, type Cue, type SetList } from './setlist'
 import { store } from './store'
@@ -14,8 +15,16 @@ const fallback = 'Составная сцена недоступна. Остав
 
 export interface Treatment { cue: Cue; switches: number; target?: ClipTarget; check: CueGuard }
 
+interface ProgramLibrary {
+  ready(): boolean
+  sets(): readonly SetList[]
+  rotation?(): Rotation
+  setRotation?(rotation: Rotation): string | null
+  rotationError?(): string | null
+}
+
 /** The quick menu can rearm an edited Set. Studio commands pin the saved objects until entry. */
-export function createProgram(director: Director, library: { ready(): boolean; sets(): readonly SetList[] },
+export function createProgram(director: Director, library: ProgramLibrary,
   playable: (cue: Cue) => boolean, presetGuard: (cue: Cue) => CueGuard, inputTime = () => 0) {
   let armed: readonly Cue[] | null = null
   let rehearsal: { cue: Cue; builder: boolean; owner?: symbol } | null = null
@@ -95,9 +104,36 @@ export function createProgram(director: Director, library: { ready(): boolean; s
     if (armed) director.arm(null)
     active = null
     armed = cues
-    director.arm(cues, saved.cues, check, { waitAfter: inputTime() })
+    director.arm(cues, saved.cues, check, { waitAfter: inputTime(), finish })
     store.patch({ armedSet: index, cue: '', setWarning: '' })
     return null
+  }
+
+  function finish(cue: Cue, owner?: symbol) {
+    if (armed?.at(-1) !== cue || track?.owner !== owner || !library.rotation || !library.setRotation) return false
+    if (owner ? rehearsal?.cue !== cue || trackConflict(owner) : !running() || rehearsal) return false
+    // A rotation write synchronously refreshes the playlist and rearms the current Set.
+    director.arm(null)
+    rehearsal = null // release only the copy, keeping linked audio and the reservation
+    clear()
+    const rotation = library.rotation()
+    const error = library.rotationError?.() ?? (rotation.source === 'favourite' && rotation.order === 'shuffle'
+      ? null : library.setRotation({ ...rotation, source: 'favourite', order: 'shuffle' }))
+    if (error) {
+      director.setHold(true)
+      store.patch({ hold: true, setWarning: error })
+      return false
+    }
+    if (armed) return false
+    if (!director.peek()) {
+      store.patch({ setWarning: 'В «Избранном» нет доступных сцен.' })
+      return false
+    }
+    const { autopilot, hold } = store.getSnapshot()
+    if (hold) return false
+    if (autopilot.mode === 'off') store.patch({ autopilot: { ...autopilot, mode: 'bars' } })
+    if (owner) director.next()
+    return true
   }
 
   function take(saved: SetList, cue: Cue) {
@@ -219,7 +255,7 @@ export function createProgram(director: Director, library: { ready(): boolean; s
 
   return {
     start, stop, take, takePosition, rehearse, running, playable, armSet, rearm, afterUpdate, switches,
-    reserveTrack, releaseTrack, trackConflict,
+    reserveTrack, releaseTrack, trackConflict, finish,
     trackReserved: () => !!track,
     ownsTrack: (owner: symbol) => track?.owner === owner,
     trackEntry: (row: Cue) => library.ready() && !cueError(row) && playable(row) && presetGuard(row)(),

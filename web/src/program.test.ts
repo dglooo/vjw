@@ -4,6 +4,7 @@ import { ZERO_SYNC } from './audio/sync'
 import { legacyEyes } from './legacyEyes.fixture'
 import { createDirector } from './director'
 import { nextScene } from './edit'
+import type { Rotation } from './library'
 import { createProgram } from './program'
 import { compositionCue, type Cue, type SetList } from './setlist'
 import { store } from './store'
@@ -17,7 +18,9 @@ function setup(inputTime = () => 0) {
   const saved: SetList = { name: 'Test', cues: [plain, { scene: 'missing', bars: 1 }, row] }
   const d = createDirector([row.scene], { cueBpm: 240 })
   const valid = { current: true }
-  const p = createProgram(d, { sets: () => [saved], ready: () => true }, c => c.scene !== 'missing',
+  const p = createProgram(d, { sets: () => [saved], ready: () => true,
+    rotation: () => ({ source: 'favourite', order: 'shuffle', lists: [], privateIds: [] }), setRotation: () => null,
+  }, c => c.scene !== 'missing',
     c => () => !c.composition || valid.current, inputTime)
   const update = (t: number, onset?: number) => {
     d.update(t, ZERO_SYNC, false, onset)
@@ -25,6 +28,111 @@ function setup(inputTime = () => 0) {
   }
   return { row, plain, saved, valid, d, p, update }
 }
+
+function finishSetup(favourites = ['A', 'B', 'private']) {
+  const saved: SetList = { name: 'Show', cues: [{ scene: 'private', bars: 4 }, { scene: 'missing', bars: 1 }] }
+  const other: SetList = { name: 'Other', cues: [{ scene: 'other', bars: 'hold' }] }
+  let rotation: Rotation = { source: 'all', order: 'ordered', privateIds: ['private'], lists: [] }
+  const writes: Rotation[] = []
+  const d = createDirector(['old', 'other'], { cueBpm: 240, random: () => .9, auto: () => store.getSnapshot().autopilot })
+  const library = {
+    ready: () => true, sets: () => [saved, other], rotation: () => rotation,
+    setRotation(next: Rotation): string | null {
+      writes.push(next)
+      rotation = next
+      d.setPlaylist(favourites.filter(id => !rotation.privateIds.includes(id)), rotation)
+      p.rearm()
+      return null
+    },
+  }
+  const p = createProgram(d, library, cue => cue.scene !== 'missing', () => () => true)
+  const update = (t: number, fire = false) => {
+    const shot = d.update(t, ZERO_SYNC, fire, t)
+    p.afterUpdate(d.cue())
+    return shot?.to ?? shot?.from
+  }
+  return { d, p, saved, library, writes, update }
+}
+
+test('F1 final live timer hands off once to shuffled public favourites and keeps playing', () => {
+  const { d, p, saved, writes, update } = finishSetup()
+  store.patch({ autopilot: { ...initial.autopilot, mode: 'off', bars: 8 } })
+  expect(p.start(saved)).toBeNull()
+  expect(update(1)).toBe('private')
+  p.rearm()
+  expect(update(4.9)).toBe('private')
+  const first = update(5)
+  expect(['A', 'B']).toContain(first)
+  expect(writes).toEqual([{ source: 'favourite', order: 'shuffle', privateIds: ['private'], lists: [] }])
+  expect(d.cue()).toBeNull()
+  expect(p.running()).toBeNull()
+  expect(p.treatment()).toBeNull()
+  expect(store.getSnapshot().setWarning).toBe('')
+  expect(update(12.9)).toBe(first)
+  expect(update(13)).toBe(first === 'A' ? 'B' : 'A')
+  expect(writes).toHaveLength(1)
+})
+
+test('F1 first pin does not block a final timer extended by an early NEXT, even across rearm', () => {
+  const { p, saved, d, update } = finishSetup()
+  saved.cues.unshift({ scene: 'first', bars: 4, time: 0 }, { scene: 'middle', bars: 4 })
+  p.armSet(0)
+  expect(update(1)).toBe('first')
+  expect(update(5)).toBe('middle')
+  d.next()
+  expect(update(7)).toBe('private')
+  p.rearm()
+  expect(d.cue()).toMatchObject({ effectiveBars: 6, waitsForTime: false })
+  expect(d.cueStatus()).toMatchObject({ favourites: true, timecode: null, next: { row: 0 } })
+  expect(update(12.99)).toBe('private')
+  expect(['A', 'B']).toContain(update(13))
+})
+
+test.each(['restart', 'replace', 'hold', 'authored hold', 'stop', 'manual', 'drop', 'cut'])('F2 %s takes priority over final expiry', action => {
+  const { p, saved, d, writes, update } = finishSetup()
+  if (action === 'authored hold') saved.cues[0].bars = 'hold'
+  if (action === 'drop') saved.cues[0].onDrop = 'next'
+  p.armSet(0)
+  update(1)
+  if (action === 'restart' || action === 'replace') p.armSet(action === 'restart' ? 0 : 1)
+  if (action === 'hold') d.setHold(true)
+  if (action === 'stop') p.stop()
+  if (action === 'manual') d.next()
+  if (action === 'cut') expect(d.cut('other', 1)).toBe(true)
+  update(5, action === 'drop')
+  expect(writes).toHaveLength(0)
+  expect(p.running()?.name).toBe(action === 'stop' ? undefined : action === 'replace' ? 'Other' : 'Show')
+  if (action === 'manual' || action === 'drop') expect(d.cue()?.reason).toBe(action)
+  if (action === 'restart') expect(d.cue()?.at).toBe(0)
+})
+
+test('F2 empty favourites and a rotation write failure never run the old pool', () => {
+  for (const failed of [false, true]) {
+    const { p, saved, d, library, update } = finishSetup(['private'])
+    if (failed) library.setRotation = () => 'quota'
+    expect(p.start(saved)).toBeNull()
+    update(1)
+    expect(update(5)).toBe('private')
+    expect(d.cue()).toBeNull()
+    expect(update(500)).toBe('private')
+    expect(store.getSnapshot().setWarning).toBe(failed ? 'quota' : 'В «Избранном» нет доступных сцен.')
+    expect(store.getSnapshot().hold).toBe(failed)
+  }
+})
+
+test('F2 a singleton keeps the active seconds interval', () => {
+  const { p, d, update, writes } = finishSetup(['A'])
+  store.patch({ autopilot: { ...initial.autopilot, mode: 'seconds', seconds: 10 } })
+  p.armSet(0)
+  update(1)
+  expect(update(5)).toBe('A')
+  expect(d.due()).toBe(10)
+  expect(update(14.99)).toBe('A')
+  expect(d.switches()).toBe(2)
+  expect(update(15)).toBe('A')
+  expect(d.switches()).toBe(3)
+  expect(writes).toHaveLength(1)
+})
 
 test('T1 quick launch and Studio use fresh cutoffs, a library refresh keeps the current one', () => {
   let input = 4
@@ -204,8 +312,11 @@ test('SB-T11 SB-T12 refuse invalid explicit launches, warn and keep parent time 
   update(5)
   expect(p.treatment()).toBeNull()
   expect(d.cue()!.at).toBe(1)
+  update(35.9)
+  expect(d.cue()?.index).toBe(1)
   update(36)
-  expect(d.cue()!.index).toBe(0)
+  expect(d.cue()).toBeNull()
+  expect(p.running()).toBeNull()
 })
 
 test('SB-T11 live edits expire the snapshot and preset invalidation ends rehearsal', () => {

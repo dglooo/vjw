@@ -124,7 +124,6 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
       else s.end = Math.min(end, s.before)
     }
     if (s.end === s.before) s.reason = 'До метки'
-    if (!next && order[0].mark !== null) s.reason += (s.reason ? ' · ' : '') + 'Возврат к первой метке только в эфире'
     s.before = Math.min(s.before, duration)
     start = s.end
   }
@@ -146,7 +145,7 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
     if (s.end !== null) return seconds < s.end ? s : null
     return seconds === s.start || seconds === mediaStart(s.start!) ? s : null
   }
-  return { spans, intervals, at, preceding }
+  return { spans, intervals, at, preceding, final: order.at(-1) }
 }
 
 
@@ -174,6 +173,17 @@ export function followTrack(bpm: number, program: ReturnType<typeof createProgra
       if (origin !== null || seconds < previous || here) hold = null
       if (!here) {
         const last = projection.preceding(seconds)
+        // Only a natural crossing of the confirmed final span, never a seek or a new edit.
+        if (origin === null && last && last === projection.final && last === current?.span &&
+            last.bars !== 'hold' && last.end !== null && previous < last.end && seconds >= last.end &&
+            !director.pending() && director.cue()?.of === current.copy) {
+          const playing = program.finish(current.copy, owner)
+          if (playing || !program.cues()) {
+            current = pending = null
+            gap = true
+            explain(playing ? 'Избранное · вразброс' : 'Вне разметки · эфир без изменений')
+          }
+        }
         const entered = hold ?? current?.span
         hold = last?.end === null && ((origin !== null ? mediaStart(last.start!) >= origin : last.start! > previous) ||
           (entered?.key === last.key && entered.start === last.start)) ? last : null

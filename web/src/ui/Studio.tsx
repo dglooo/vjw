@@ -170,7 +170,7 @@ function Monitor({ set, report, blocked, builder, solo, track }: { track: TrackS
     : status.phase === 'hold' ? 'Автосмена на паузе'
     : status.phase === 'fade' ? 'Переход между сценами'
     : cue.of.bars === 'hold' ? 'Удержание'
-    : 'Далее → ' + target(status.next)
+    : 'Далее → ' + (status.favourites ? 'Избранное · вразброс' : target(status.next))
   const drop = !status?.drop || status.timecode ? ''
     : status.drop === 'unavailable' ? 'Цель дропа недоступна'
     : analyser === 'off' ? 'Анализ выключен'
@@ -590,7 +590,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       {draft && set?.cues.map((c, i) => {
         const key = draft.keys[i]
         const live = saved && saved === running && saved.cues[i]
-        const on = track ? key === onAir : !!live && live === current && !starting
+        const on = track ? rehearsal && key === onAir : !!live && live === current && !starting
         const queued = live && live === queuedCue
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
         return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={draft.selected === key}

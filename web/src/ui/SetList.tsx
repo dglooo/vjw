@@ -104,7 +104,7 @@ export function SetMenu() {
     : status?.phase === 'hold' ? `Автосмена приостановлена · ${lock.reason}. Такты продолжают идти.`
     : status?.phase === 'fade' ? 'Идёт переход между сценами'
     : bars === 'hold' ? `Удержание · ${ready ? `ждём дроп → ${dropLabel}` : 'переключение вручную'}`
-    : `Следом по таймеру${remaining === 0 && current?.sure ? ' на начале такта' : ''} · ${status ? describeTarget(status.next) : ''}`
+    : `Следом по таймеру${remaining === 0 && current?.sure ? ' на начале такта' : ''} · ${status?.favourites ? 'Избранное · вразброс' : status ? describeTarget(status.next) : ''}`
 
   // The playhead, open and armed: through the cue on stage's block by its bars played, round a hold's each bar. One rAF
   // loop writes its transform, no React state (as the input meter).

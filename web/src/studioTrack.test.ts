@@ -107,7 +107,7 @@ test('ST31-02 · stop at earliest disputed crossing, resume after all conflictin
   expect(passed.spans[3].reason).toContain('вне файла')
   const first = project(draft(pin(1), cue(2)))
   expect(first.at(1)?.row).toBe(0)
-  expect(first.spans[1].reason).toContain('Возврат')
+  expect(first.final).toMatchObject({ row: 1, end: 7, reason: '' })
   expect(first.at(7)).toBeNull()
 })
 
@@ -501,7 +501,10 @@ test('STSYNC-05/07 · silent waveform preview, latest seek only, guarded resume 
 
 function follower(...cues: Cue[]) {
   const director = createDirector(['a'])
-  const program = createProgram(director, { ready: () => true, sets: () => [] }, () => true, () => () => true)
+  const rotation = { source: 'favourite', order: 'shuffle', privateIds: [], lists: [] } as const
+  director.setPlaylist(['starred'], rotation)
+  const setRotation = vi.fn(() => null)
+  const program = createProgram(director, { ready: () => true, sets: () => [], rotation: () => rotation, setRotation }, () => true, () => () => true)
   const owner = Symbol()
   function project(cues: Cue[], keys?: number[]) {
     const rows = cues.map((cue, i) => ({ cue, key: keys?.[i] ?? i, name: cue.scene, playable: cue.scene !== 'missing' }))
@@ -525,8 +528,33 @@ function follower(...cues: Cue[]) {
     return director.cue()?.of
   }
   onTestFinished(() => program.releaseTrack(owner))
-  return { director, frame, edit, revise, select, explain }
+  return { director, frame, edit, revise, select, explain, program, owner, setRotation }
 }
+
+test('F3 final linked crossing retains its owner and can re-enter the same row on a backward seek', () => {
+  const { director, frame, program, owner, select, explain, setRotation } = follower(cue(4), cue(2, { scene: 'missing' }))
+  const first = frame(3, 3)
+  expect(frame(9.99)).toBe(first)
+  const before = director.switches()
+  expect(frame(10.1)).toBeUndefined()
+  expect(program.trackConflict(owner)).toBe('')
+  expect(director.peek()).toBe('starred')
+  expect(explain).toHaveBeenLastCalledWith('Избранное · вразброс')
+  expect(frame(12)).toBeUndefined()
+  expect(director.switches()).toBe(before + 1)
+  expect(frame(3, 3)).not.toBe(first)
+  expect(select.mock.calls.flat()).toEqual([0, 0])
+  expect(frame(10)).toBeUndefined()
+  expect(setRotation).not.toHaveBeenCalled()
+})
+
+test.each(['seek', 'hold', 'edit', 'media end', 'unknown exit'])('F3 %s does not hand off', kind => {
+  const { frame, edit, director } = follower(cue(kind === 'hold' ? 'hold' : 4), ...(kind === 'unknown exit' ? [pin(301)] : []))
+  const copy = frame(2, 2)
+  if (kind === 'edit') edit(cue(1))
+  expect(frame(kind === 'media end' ? 300 : 10, kind === 'seek' ? 10 : null)).toBe(copy)
+  expect(director.switches()).toBe(1)
+})
 
 test('linked order · only the latest key at the playhead enters, even after the last row is removed', () => {
   const { frame, revise, select, director, explain } = follower()
@@ -628,9 +656,8 @@ test('STSYNC-06/07 · take one confirmed copy per entered key, preserve the same
   expect(a?.preset).toBe('A')
   expect(frame(33.99)).toBe(a)
   frame(34)
-  const c = frame(98)
-  expect(c?.preset).toBe('C')
-  expect(frame(194)).toBe(c)
+  expect(frame(98)?.preset).toBe('C')
+  expect(frame(194)).toBeUndefined()
   expect(frame(3, 3)?.preset).toBe('A')
   expect(frame(105, 105)?.preset).toBe('C')
   expect(select.mock.calls.flat()).toEqual([0, 2, 3, 0, 3])

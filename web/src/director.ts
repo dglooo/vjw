@@ -42,6 +42,7 @@ interface CueDestination { of: Cue; row: number; restart: boolean }
 interface CueStatus {
   phase: 'starting' | 'waiting' | 'queued' | 'timecode' | 'hold' | 'fade' | 'ready'
   next: CueDestination
+  favourites: boolean
   timecode: CueDestination | null
   queued: CueDestination | null
   drop: CueDestination | 'unavailable' | null
@@ -70,7 +71,7 @@ export interface Director {
   intro(at: number | null): void
   /** A set's cues in place of the playlist, faded to from the first at the next update; the armed set again (an edit:
    *  the same cue objects) keeps the cue on stage. Null or none: back to the playlist, the scene on stage playing on. */
-  arm(cues: readonly Cue[] | null, authored?: readonly Cue[], beforeEntry?: () => boolean, mode?: 'rehearsal' | { waitAfter: number }): void
+  arm(cues: readonly Cue[] | null, authored?: readonly Cue[], beforeEntry?: () => boolean, mode?: 'rehearsal' | { waitAfter: number; finish?: (cue: Cue) => boolean }): void
   waitingForBeat(): boolean
   /** A manual Take by playable object identity. Null accepts it for the next update. Check again before entry. */
   take(of: Cue, check?: () => boolean): 'missing' | 'pending' | 'active' | 'invalid' | null
@@ -168,6 +169,7 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
   let trackJump = false
   let position: { seconds: number; bpm: number } | undefined
   let waitAfter: number | undefined
+  let finish: ((cue: Cue) => boolean) | undefined
   let step = 0 // ←/→ presses, applied on the next update
   let presses = 0 // several presses can add up to +1 without being a single NEXT
   let last: { now: number; bar: number } | null = null // the previous update
@@ -251,7 +253,16 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
     presetFrom = presetQ = 0
   }
 
-  const waitsForTime = (index = cur) => cues && cues[(index + 1) % cues.length].time !== undefined
+  const finalTimer = (index = cur, list = cues) =>
+    !!(finish && list && index === list.length - 1 && list[index].bars !== 'hold')
+  const waitsForTime = (index = cur, list = cues) =>
+    list && !finalTimer(index, list) && list[(index + 1) % list.length].time !== undefined
+
+  function timer(mix: number, at: number, bar: number) {
+    // The Program disarms and projects the public pool synchronously, before this draw.
+    if (!suspended && finalTimer() && !finish!(cues![cur])) return
+    begin(advance(1), mix, at, bar)
+  }
   /** The shot's length in bars: the cue's (a hold never ends; nor does the cue before a time-code one, which its track
    *  time starts), else the playlist's (Infinity: off, or seconds, which update times itself). */
   function length() {
@@ -460,16 +471,16 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
             begin(advance(1), (now - at) / o.fallbackTransition, at, line)
           }
         } else if (clock) {
-          if (clock.at >= n) begin(advance(1), 0, now, line)
+          if (clock.at >= n) timer(0, now, line)
         } else if (sure) {
           // On the first frame past the bar line (the n-th; timed, the first once the seconds are up), already faded by
           // the part of the bar that has passed. ponytail: timed on frame times, so seconds that are a whole number of
           // bars (120 s at 174 BPM: 87) land on that bar line or the next by the frames' phase; time the bar line itself
           // (now − (bar − line) × 240 / bpm) if a bar's drift ever shows.
-          if (line > Math.floor(last.bar) && (timed ? now - switchedAt >= secs : line - switchedBar >= n)) begin(advance(1), (bar - line) / o.barsTransition, now, line)
+          if (line > Math.floor(last.bar) && (timed ? now - switchedAt >= secs : line - switchedBar >= n)) timer((bar - line) / o.barsTransition, now, line)
         } else if (now - start >= secs) {
           const at = Math.max(start + secs, last.now) // on time; when overdue (after a lock), from now
-          begin(advance(1), (now - at) / o.fallbackTransition, at, line)
+          timer((now - at) / o.fallbackTransition, at, line)
         }
       }
 
@@ -581,6 +592,7 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
       rehearsal = mode === 'rehearsal'
       if (!next?.length || !cues) {
         waitAfter = next?.length && typeof mode === 'object' ? mode.waitAfter : undefined
+        finish = next?.length && typeof mode === 'object' ? mode.finish : undefined
         presses = step = 0
         take = jumpTo = null
         guard = next?.length ? beforeEntry : undefined
@@ -615,7 +627,7 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
         // one, else the cue after a deleted one, which one step on then lands on (away), past the end the first
         const i = next.indexOf(cues[cur])
         cur = i < 0 ? cur % next.length : i
-        if (clock?.effectiveBars !== undefined && (i < 0 || rehearsal || next[(cur + 1) % next.length].time !== undefined)) clock = null
+        if (clock?.effectiveBars !== undefined && (i < 0 || rehearsal || waitsForTime(cur, next))) clock = null
         if (i < 0 && !enter && (clock?.compound || next[cur].composition)) {
           clock = null
           suspended = true
@@ -671,7 +683,7 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
       const timecode = waitsForTime() ? target((cur + 1) % cues.length) : null
       return {
         phase: enter ? 'starting' : waitAfter !== undefined ? 'waiting' : queued >= 0 ? 'queued' : timecode ? 'timecode' : hold || rehearsal ? 'hold' : shot?.to ? 'fade' : 'ready',
-        next: target(away(1)), timecode, queued: queued < 0 ? null : target(queued),
+        next: target(away(1)), favourites: !suspended && finalTimer(), timecode, queued: queued < 0 ? null : target(queued),
         drop: drop >= 0 ? target(drop) : cues[cur].onDrop ? 'unavailable' : null,
         skipped,
       }
