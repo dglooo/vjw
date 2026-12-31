@@ -127,9 +127,12 @@ export function createLiveFx() {
   const off = { glitch: false, invert: false }
   let requested = off, admitted = off
   let glitch = 0, invert = 0, previous = -Infinity
+  let manual = false, next = 0, selected = 0, mode = 0
 
   function stop() {
     requested = admitted = off
+    manual = false
+    mode = selected
     glitch = invert = 0
     previous = -Infinity
   }
@@ -137,25 +140,37 @@ export function createLiveFx() {
   return {
     get glitch() { return requested.glitch },
     get invert() { return requested.invert },
-    toggle(key: keyof typeof off) { requested = { ...requested, [key]: !requested[key] } },
-    set({ glitch, invert }: typeof off) { requested = { glitch, invert } },
+    toggle(key: keyof typeof off) {
+      requested = { ...requested, [key]: !requested[key] }
+      if (key === 'glitch') manual = requested.glitch
+    },
+    set({ glitch, invert }: typeof off) {
+      requested = { glitch, invert }
+      manual = false // Boolean snapshots reuse the last selection.
+    },
     stop,
     frame(t: number, onsets: number[]) {
       if (!Number.isFinite(t) || t < 0 || t < previous) {
         stop()
-        return { glitch, invert }
+        return { glitch, invert, mode }
       }
       const rise = (requested.glitch && !admitted.glitch) || (requested.invert && !admitted.invert)
       if (rise && !admitOnset(onsets, t)) {
         // Releases always go through, including a simultaneous swap.
         requested = { glitch: requested.glitch && admitted.glitch, invert: requested.invert && admitted.invert }
+      } else if (manual && !admitted.glitch) {
+        selected = next
+        next = (next + 1) % 4
       }
+      manual = false
       admitted = requested
       const step = toyStep(t - previous)
       previous = t
-      glitch = unit(glitch + (admitted.glitch ? step : -step))
+      // A quick re-arm finishes the old tail before changing the sampled image.
+      if (!glitch) mode = selected
+      glitch = unit(glitch + (admitted.glitch && mode === selected ? step : -step))
       invert = unit(invert + (admitted.invert ? step : -step))
-      return { glitch, invert }
+      return { glitch, invert, mode }
     },
   }
 }

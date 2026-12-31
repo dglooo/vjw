@@ -267,7 +267,7 @@ export function LookControls({ studio = false }: { studio?: boolean }) {
   const key = studio ? studioPadKey : press
   return <div className="line st-flex st-look" role="group" aria-label="Эффекты и снимок">
     <div className="line st-flex">
-      <button disabled={!enabled} aria-pressed={glitch} title="Glitch · сдвиг полос" onClick={() => key('MidiGlitch')}>Глитч</button>
+      <button disabled={!enabled} aria-pressed={glitch} title="Каждое второе нажатие выключает эффект. По кругу — сдвиг полос, RGB-призма, зеркало, пиксельные блоки." onClick={() => key('MidiGlitch')}>Глитч</button>
       <button disabled={!enabled} aria-pressed={invert} title="Invert · негатив" onClick={() => key('MidiInvert')}>Инверсия</button>
       <button disabled={!glitch && !invert} aria-label="Выключить оба эффекта" onClick={() => liveFx.set({ glitch: false, invert: false })}>Стоп</button>
     </div>

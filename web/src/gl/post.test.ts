@@ -76,8 +76,67 @@ describe('postFor', () => {
 
 describe('F1 live stage effects', () => {
   afterEach(() => { held.n = 0 })
-  const off = { glitch: 0, invert: 0 }
+  const off = { glitch: 0, invert: 0, mode: 0 }
   const both = { glitch: true, invert: true }
+
+  test('manual Glitch cycles slices, prism, mirror, blocks and wraps, with off between taps', () => {
+    const fx = createLiveFx(), onsets: number[] = []
+    for (const [second, mode] of [0, 1, 2, 3, 0].entries()) {
+      fx.toggle('glitch')
+      for (let i = 0; i < 20; i++) fx.frame(second + i / 60, onsets)
+      expect(fx.frame(second + .4, onsets)).toEqual({ ...off, glitch: 1, mode })
+      fx.toggle('glitch')
+      for (let i = 0; i < 20; i++) expect(fx.frame(second + .5 + i / 60, onsets).mode).toBe(mode)
+      expect(fx.frame(second + .9, onsets)).toEqual({ ...off, mode })
+    }
+  })
+
+  test('only admitted manual rises advance the look, even across stop and boolean recall', () => {
+    const fx = createLiveFx(), onsets: number[] = []
+    fx.set(both)
+    expect(fx.frame(0, onsets).mode).toBe(0)
+    fx.stop()
+    fx.toggle('glitch')
+    fx.toggle('glitch')
+    expect(fx.frame(.1, onsets)).toEqual(off)
+    held.n = 2
+    fx.toggle('glitch')
+    expect(fx.frame(.2, onsets)).toEqual(off)
+    held.n = 0
+    expect(fx.frame(.3, onsets)).toEqual(off)
+    fx.toggle('glitch')
+    fx.toggle('invert')
+    expect(fx.frame(.4, onsets).mode).toBe(0)
+    fx.stop()
+    fx.toggle('glitch')
+    fx.stop()
+    fx.toggle('glitch')
+    expect(fx.frame(.5, onsets).mode).toBe(1)
+    fx.stop()
+    expect(fx.frame(.6, onsets)).toEqual({ ...off, mode: 1 })
+    expect(onsets).toEqual([0, .4, .5])
+    fx.toggle('glitch')
+    fx.set(both)
+    expect(fx.frame(2, onsets)).toEqual({ glitch: TOY_STEP, invert: TOY_STEP, mode: 1 })
+    fx.stop()
+    fx.toggle('glitch')
+    expect(fx.frame(2.1, onsets).mode).toBe(2)
+  })
+
+  test('a quick re-arm fades through identity before switching the visible look', () => {
+    const fx = createLiveFx(), onsets: number[] = []
+    fx.toggle('glitch')
+    for (let i = 0; i < 20; i++) fx.frame(i / 60, onsets)
+    fx.toggle('glitch')
+    const tail = fx.frame(.4, onsets)
+    fx.toggle('glitch')
+    const turn = fx.frame(.42, onsets)
+    expect(turn.mode).toBe(0)
+    expect(turn.glitch).toBeCloseTo(tail.glitch - TOY_STEP)
+    for (let i = 1; i <= 40; i++) fx.frame(.42 + i / 60, onsets)
+    expect(fx.frame(1.2, onsets)).toEqual({ ...off, glitch: 1, mode: 1 })
+    expect(onsets).toEqual([0, .42])
+  })
 
   test('a silent frame coalesces both edges, cancels double taps and ramps to full negative', () => {
     const fx = createLiveFx(), onsets: number[] = []
@@ -95,7 +154,7 @@ describe('F1 live stage effects', () => {
     expect(fx.frame(.11, onsets)).toEqual(start)
     fx.set(both)
     for (let i = 1; i < 30; i++) fx.frame(.11 + i / 60, onsets)
-    expect(fx.frame(.7, onsets)).toEqual({ glitch: 1, invert: 1 })
+    expect(fx.frame(.7, onsets)).toEqual({ glitch: 1, invert: 1, mode: 0 })
     expect(onsets).toEqual([.11])
   })
 

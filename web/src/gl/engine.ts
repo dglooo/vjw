@@ -270,8 +270,8 @@ function drawScene(id: SceneId, f: FrameInput, src: Sources, styled: Sources | n
 }
 
 /** Optional liveFx.frame() mixes apply to the composed picture before heat, flash and the final black mask. */
-export interface Post { gain: number; flash: number; fx?: { glitch: number; invert: number } }
-// Wrap each cut horizontally to keep the row's light. Only the sampled image moves.
+export interface Post { gain: number; flash: number; fx?: { glitch: number; invert: number; mode?: number } }
+// Only the sampled image moves. All four looks share the final negative.
 const liveLook = fullscreenProgram(`#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
@@ -279,6 +279,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uGlitch;
 uniform float uInvert;
+uniform int uMode;
 out vec4 outColor;
 float slice(float row, float phase) {
   row = mod(row, 211.); // keep the seed's fractional bits through long sets
@@ -290,7 +291,7 @@ float slice(float row, float phase) {
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   vec3 c;
-  if (uGlitch > 0.) {
+  if (uGlitch > 0. && uMode == 0) {
     float wide = slice(floor(uv.y * 18. + .7 * uTime), 3.6 * uTime);
     float fine = slice(floor(uv.y * 139. - 5. * uTime), 8.4 * uTime);
     uv.x += uGlitch * (.068 * wide + .023 * fine);
@@ -298,6 +299,21 @@ void main() {
     c.r = texture(uSrc, vec2(fract(uv.x + split), uv.y)).r;
     c.g = texture(uSrc, vec2(fract(uv.x), uv.y)).g;
     c.b = texture(uSrc, vec2(fract(uv.x - split), uv.y)).b;
+  } else if (uGlitch > 0.) {
+    vec3 base = texture(uSrc, uv).rgb;
+    if (uMode == 1) {
+      vec2 spread = (uv - .5) * (.11 + .04 * sin(2.1 * uTime));
+      c = vec3(texture(uSrc, uv + spread).r, base.g, texture(uSrc, uv - spread).b);
+    } else if (uMode == 2) {
+      vec2 drift = .09 * vec2(sin(.85 * uTime), cos(.67 * uTime));
+      c = texture(uSrc, abs(2. * fract(uv + drift) - 1.)).rgb;
+    } else {
+      vec2 grid = vec2(max(1., round(36. * uRes.x / uRes.y)), 36.);
+      vec2 block = floor(uv * grid) + .5;
+      block.x += 3. * sin(2.2 * uTime + 2.4 * block.y);
+      c = texture(uSrc, fract(block / grid)).rgb;
+    }
+    c = mix(base, c, uGlitch);
   } else c = texture(uSrc, uv).rgb;
   outColor = vec4(mix(c, 1. - c, uInvert), 1.);
 }`)
@@ -385,7 +401,7 @@ export function render(shot: Shot, f: FrameInput, src: Sources, styled: Sources 
   }
   bindFramebufferInfo(gl, null)
   const uRes = [stage.width, stage.height]
-  if (fx) liveLook({ uSrc: source.attachments[0], uRes, uTime: f.time, uGlitch: fx.glitch, uInvert: fx.invert })
+  if (fx) liveLook({ uSrc: source.attachments[0], uRes, uTime: f.time, uGlitch: fx.glitch, uInvert: fx.invert, uMode: fx.mode ?? 0 })
   else if (overlay) overlay(uRes, source.attachments[0])
   else if (!shot.to) copy({ uSrc: a.attachments[0], uRes })
   else transition(shot.mix, uRes)
