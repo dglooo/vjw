@@ -27,4 +27,4 @@ vec3 wave(vec2 p) {
     return a;
 }
 /** Embers: h 0 black, .4 dark red, .7 vermilion, 1 orange, more: gold. */
-vec3 fire(float h) { h = max(h,0.); return vec3(1.38*h,.44*h*h*h,.05*h*h*h*h*h); }
+vec3 fire(float h) { h = max(h,0.); return vec3(1.4*h,.35*h*h*h,.026*h*h*h*h*h); }

@@ -43,8 +43,8 @@ void main() {
     } else {
         float d = hand(vec2(.222-a,v)/1.5,(.35+.25*sin(float(vArm)*2.4+uTime*.31))*head.w,.55+.35*sin(float(vArm)*1.7+uTime*.23),-head.w)*1.5;
         m = smoothstep(px,-px,d);
-        side = mix(side,smoothstep(-.02,-.002,d),smoothstep(.3,.2,a));
-        detail = .5+.25*smoothstep(-.012,-.03,d);
+        side = mix(side,smoothstep(-.013,-.001,d)*.7,smoothstep(.3,.2,a));
+        detail = .38+.4*smoothstep(-.002,-.034,d)+.35*(texture(uStuff,vAt*2.2+float(vArm)*.1).r-.5);
     }
     limb *= mix(1.,smoothstep(.2,.33,a),step(.5,look.w));
     m = max(m,limb);
@@ -52,9 +52,9 @@ void main() {
     float crumbs = texture(uStuff,vHere*1.7+float(vArm)*.21).a*.6+texture(uStuff,vHere*5.1).a*.4, gone = look.z*(.35+.65*smoothstep(.6,-.05,a))+.16*side;
     m *= smoothstep(gone-.05,gone+.1,crumbs+.18*(1.-look.z));
     float shine = palm*mix(.55,1.25,smoothstep(.3,.75,detail)), solid = look.x*mix(.5,.94,smoothstep(.95,.25,a))*smoothstep(1.25,.7,a);
-    vec3 c = mix(vec3(.105,.0045,.003),vec3(.2,.012,.006),1.-abs(n))*(1.+.8*fold);
+    vec3 c = mix(vec3(.13,.006,.004),vec3(.26,.015,.008),1.-abs(n))*(1.+1.4*fold);
     c = mix(c,vec3(.6,.115,.066)*shine,palm*mix(.8,1.,look.y));
-    c += vec3(1.1,.17,.035)*side*side*mix(.22,1.3,look.y)*(.6+.4*palm)+vec3(1.4,.4,.1)*look.y*side*side*side*.6;
+    c += vec3(1.1,.17,.035)*side*side*mix(.34,1.1,look.y)*(.6+.4*palm)+vec3(1.4,.4,.1)*look.y*side*side*side*.6;
     c = mix(c,vec3(1.2,.24,.05)*pow(side,3.),uDark);
     frag = vec4(c,1.)*clamp(m*solid,0.,1.);
 }

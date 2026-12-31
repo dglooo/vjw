@@ -18,7 +18,8 @@ void main() {
     vec4 f = textureLod(uHim,uv,4.)+textureLod(uHim,uv,5.5)*.35, b = textureLod(uWall,uv,4.)+textureLod(uWall,uv,5.5)*.35;
     vec3 F = f.rgb/max(f.a,.01), B = b.rgb/max(b.a,.01), d = F-B;
     float far = dot(d,d), like = clamp(dot(c-B,d)/max(far,1e-3),0.,1.);
-    float near = textureLod(uHim,uv,1.5).a, cloud = smoothstep(.02,.12,max(m,near))*smoothstep(.985,.9,min(m,mix(1.,near,.6)));
+    // A crisp edge is only a pixel or two of doubt and stays as it is; a cloud is doubt all around.
+    float doubt = 1.-textureLod(uHim,uv,2.6).a-textureLod(uWall,uv,2.6).a, cloud = smoothstep(.3,.62,doubt)*smoothstep(.93,.8,m)*smoothstep(.02,.1,max(m,textureLod(uHim,uv,2.).a));
     float sure = cloud*smoothstep(.015,.07,far)*smoothstep(.02,.1,f.a)*smoothstep(.02,.1,b.a);
     float s = mix(smoothstep(.36,.64,m),smoothstep(.34,.66,like),sure);
     float y = dot(c,L), at = dot(F,L);

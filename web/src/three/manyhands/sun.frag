@@ -13,12 +13,12 @@ void main() {
     float thread = texture(uStuff,s*.8+.2*bend+.07*more+a*1.6).g, fine = texture(uStuff,s*2.1+.12*bend+.05*more-a*2.).g;
     float grain = texture(uStuff,s*2.7+.09*more+a*2.6).b, dust = texture(uStuff,s*4.3-a*3.).a-.5;
     float hot = .5+.95*cloud+.5*big;
-    float heat = .3+.42*hot+(.16+.62*max(0.,cloud+.35*big+.1))*thread*1.25+.24*fine*(.4+hot)+.2*(grain-.5)+.16*dust;
+    float heat = .2+.4*hot+(.12+.72*max(0.,cloud+.35*big+.06))*thread*1.3+.26*fine*(.3+hot)+.2*(grain-.5)+.17*dust;
     // Darker towards the limb, then the bright line of the limb itself, strongest above him.
     heat *= .72+.34*sqrt(max(0.,1.-k*k));
     float over = smoothstep(-.6,.85,q.y), limb = exp(-pow((r-.965)/.034,2.))*(.25+1.5*thread+.5*fine);
     heat += limb*mix(.18,.62,over);
-    heat += .6*exp(-dot(p,p)*7.)+.16*exp(-dot(p,p)*1.6)+.34*w.z*(.4+thread+.6*fine);
+    heat += .46*exp(-dot(p,p)*9.)+.12*exp(-dot(p,p)*2.2)+.34*w.z*(.4+thread+.6*fine);
     vec3 c = fire(heat);
     // The red air around it.
     vec2 u = p*.24, v = texture(uStuff,u*.7+a*1.5).ra-.5;

@@ -37,7 +37,7 @@ const clamp = (x: number, a: number, b: number) => min(b, max(a, x))
 
 export function score() {
   const broken = clock(), rings = new Float32Array(16).fill(9)
-  let last = NaN, weight = NaN, setup: Setup = 'hero', shot = 0, takes = 0, on = false, near = false, wait = 0, lull = 0, gone = 99, born = 0
+  let last = NaN, weight = NaN, setup: Setup = 'hero', shot = 0, takes = 0, on = false, near = false, wait = 0, lull = 0, gone = 99
   let kicked = 9, slot = 0, hat = 0, threw = 9, thrown = 0, burst = 99, snare = 0, frozen = 9, sharp = 0, low = 0, usual = 0
   let first = .2, step_ = .25, walk = 20, steps = 80, reach = 1, sun = 1.02, moon = 0, rose = 1.15, open = 1, turn = 0, spin = 0, man = 1, hub = 0, tight = 0, sim = 0, count = 0
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
@@ -46,7 +46,7 @@ export function score() {
     const released = on && !t.on && !t.reset, struck = t.burst || t.weight !== weight
     weight = t.weight
     on = t.on
-    if (t.burst) { born = weight; burst = 0 }
+    if (t.burst) burst = 0
     // A long breakdown has no bass to lose. There a rising build says that the drop is near.
     if (struck || on) near = !on && v.build > (near ? .14 : .28)
     const sign = t.tense || near
