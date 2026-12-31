@@ -37,6 +37,12 @@ export function alignGrid(grid: Grid, selected: Span, at: number): Grid | null {
 export const clampSeek = (seconds: number, duration: number) => Math.min(duration, Math.max(0, seconds))
 export const preRoll = (selected: Span) => selected.start === null ? null : Math.max(0, selected.start - 2)
 
+// Chrome reports whole microseconds. Use the first one on or after the authored boundary.
+export function mediaStart(start: number) {
+  const us = Math.round(start * 1e6)
+  return us / 1e6 < start ? (us + 1) / 1e6 : us / 1e6
+}
+
 export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: number) {
   const targets = new Map<string, number>()
   const marks = new Map<number, number>()
@@ -136,7 +142,9 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
   }
   function at(seconds: number): Span | null {
     const s = preceding(seconds)
-    return s && (seconds === s.start || (s.end !== null && seconds < s.end)) ? s : null
+    if (!s) return null
+    if (s.end !== null) return seconds < s.end ? s : null
+    return seconds === s.start || seconds === mediaStart(s.start!) ? s : null
   }
   return { spans, intervals, at, preceding }
 }
@@ -167,7 +175,7 @@ export function followTrack(bpm: number, program: ReturnType<typeof createProgra
       if (!here) {
         const last = projection.preceding(seconds)
         const entered = hold ?? current?.span
-        hold = last?.end === null && ((origin !== null ? last.start! >= origin : last.start! > previous) ||
+        hold = last?.end === null && ((origin !== null ? mediaStart(last.start!) >= origin : last.start! > previous) ||
           (entered?.key === last.key && entered.start === last.start)) ? last : null
       } else if (here.end === null) hold = here
       previous = seconds

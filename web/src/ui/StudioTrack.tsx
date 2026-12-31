@@ -3,7 +3,7 @@ import { director, program, studioTrackLink } from '../app'
 import { player } from '../audio/input'
 import { store } from '../store'
 import { matchesDuration, MAX_BINS, type PeakPacket, type PeakRange } from '../studioPeaks'
-import { alignGrid, clampSeek, editGrid, followTrack, initialGrid, preRoll, projectTrack, type Grid, type Span, type TrackRow } from '../studioTrack'
+import { alignGrid, clampSeek, editGrid, followTrack, initialGrid, mediaStart, preRoll, projectTrack, type Grid, type Span, type TrackRow } from '../studioTrack'
 import { openTrack, type TrackStatus } from '../studioTrackSession'
 
 export type TrackSession = ReturnType<typeof openTrack>
@@ -190,7 +190,7 @@ const Strip = memo(function Strip({ spans, selected, start, end }: View & { span
 interface Editor {
   rows: TrackRow[]
   selected: number | null
-  jumpRef: Ref<((key: number) => void) | null>
+  jumpRef: Ref<(key: number) => void>
   select?: (key: number) => void
   confirm(key: number): void
   rejoin(key?: number): void
@@ -271,7 +271,7 @@ function Timeline({ rows, selected, select, jumpRef, confirm, rejoin, prepare, b
     const span = projection.spans.find(s => s.key === key)
     if (span?.start == null || span.start >= duration || !program.trackEntry(rows[span.row].cue))
       return session.explain('Начало неизвестно, вне файла или сцена недоступна.')
-    link(span.start)
+    link(mediaStart(span.start))
   }
 
   function link(preview?: number) {
@@ -297,7 +297,7 @@ function Timeline({ rows, selected, select, jumpRef, confirm, rejoin, prepare, b
     }, preview)
   }
   useImperativeHandle(ref, () => link)
-  useImperativeHandle(jumpRef, () => visible ? jump : null)
+  useImperativeHandle(visible ? jumpRef : null, () => jump)
 
   function zoom(size: number) {
     const next = Math.min(duration, Math.max(5, size))
@@ -391,7 +391,7 @@ function Timeline({ rows, selected, select, jumpRef, confirm, rejoin, prepare, b
       </span>
       <span className="st-clip" title={picked && detail(picked)}>{picked && detail(picked)}</span>
       <button data-track="goto" title={seekReason} disabled={!canSeek}
-        onClick={() => seek(picked!.start!)}>К выбранной</button>
+        onClick={() => seek(mediaStart(picked!.start!))}>К выбранной</button>
       <button data-track="preroll" title={seekReason} disabled={!canSeek}
         onClick={() => seek(preRoll(picked!)!)}>За 2 с до перехода</button>
       <button data-track="select" title={atCursor} disabled={!!atCursor}

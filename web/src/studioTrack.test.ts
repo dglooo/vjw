@@ -4,7 +4,7 @@ import { ZERO_SYNC } from './audio/sync'
 import { createDirector } from './director'
 import { createProgram } from './program'
 import { openDraft, reviseRow, type Cue, type Draft } from './setlist'
-import { alignGrid, editGrid, followTrack, initialGrid, preRoll, projectTrack } from './studioTrack'
+import { alignGrid, editGrid, followTrack, initialGrid, mediaStart, preRoll, projectTrack } from './studioTrack'
 import { openTrack, type TrackLink, type TrackStatus } from './studioTrackSession'
 
 const grid = { bpm: 120, downbeatSec: 2 }
@@ -28,6 +28,18 @@ test('ST31-01 · cumulative bars, half-open boundaries, named variants and stabl
   expect(project(reviseRow(moved, d.keys[0], 'delete')).at(98)?.key).toBe(d.keys[1])
   const edited = project(draft(cue(16), cue(48), cue(48)))
   expect(edited.spans[2].start).toBe(130)
+})
+
+test('STSYNC-07 · a fractional cue starts on the first media microsecond, including a delayed Hold', () => {
+  const start = 2 + 32 * 240 / 174
+  expect([0, 2, 1.000003, start].map(mediaStart)).toEqual([0, 2, 1.000003, 46.137932])
+  const p = project(draft(cue(32), cue('hold')), { bpm: 174, downbeatSec: 2 })
+  expect(p.spans[1].start).toBe(start)
+  expect(p.at(46.137931)?.row).toBe(0)
+  expect(p.at(46.137932)?.row).toBe(1)
+  expect(p.at(46.137933)).toBeNull()
+  const { frame } = follower(cue(32), cue('hold', { time: start, preset: 'B' }))
+  expect(frame(46.2, 46.137932)?.preset).toBe('B')
 })
 
 test('ST31-01 · missing rows do not consume time or own pins, scores use fragment totals', () => {
