@@ -111,6 +111,7 @@ export interface DirectorOpts {
    *  playlist[slot]. Used only in ordered All. */
   slot?: (id: SceneId) => number | undefined
   canTake?: (id: SceneId) => boolean
+  onCut?: (shot: Shot) => void // A new visit without a counted switch. Finishing a recent fade keeps its visit.
   random: () => number
   cueBpm: number // knob: while unsure, a bar lasts 4 beats at this tempo (the user's DnB): an armed set's cue, a bars shot
   /** The preset autopilot (Autopilot.presets): the scene on stage's preset count, read on a phrase line only (2 or more:
@@ -317,7 +318,7 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
     return target
   }
 
-  function land(id: SceneId, at?: number) {
+  function land(id: SceneId, at?: number, newVisit = true) {
     clock = null
     // A confirmed drop can land after update() and before render() on this same frame.
     shot ??= { from: id, to: null, mix: 0 }
@@ -328,6 +329,7 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
     last = null
     cutAt = at
     introEnd = null
+    if (newVisit) o.onCut?.(shot)
   }
 
   function translate(now: number, bar: number, progress: number) {
@@ -539,7 +541,7 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
       if (cues || !shot || !playlist.length) return
       const incoming = shot.to && last && last.now - switchedAt <= barS && playlist[cur] === shot.to
       if (!incoming) cur = advance(1)
-      land(playlist[cur], at)
+      land(playlist[cur], at, !incoming)
     },
     intro(at) {
       introEnd = at === null ? null : at + INTRO_BARS * barS

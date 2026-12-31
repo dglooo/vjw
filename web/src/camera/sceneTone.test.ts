@@ -1,4 +1,6 @@
 import { expect, test, vi } from 'vitest'
+import { ZERO_SYNC } from '../audio/sync'
+import { createDirector } from '../director'
 import { cam, paired } from './camera'
 import { sceneCamera, sceneTone, tonedPair } from './sceneTone'
 import { treatments } from './tones'
@@ -140,6 +142,69 @@ test('K2 wraps the incoming camera treatment in both directions from the last pe
   sceneCamera.step(2, gate, .5, flashes)
   expect(draw(2)).toBe(raw)
   sceneCamera.clear()
+})
+
+function cameraVisit(playlist: string[]) {
+  sceneCamera.clear()
+  const d = createDirector(playlist, {
+    canTake: id => playlist.includes(id),
+    onCut: shot => sceneCamera.stage(shot, true),
+  })
+  const gate = { last: -Infinity }, flashes: number[] = []
+  let switched = 0
+  function frame(t: number) {
+    const shot = d.update(t, ZERO_SYNC)!
+    sceneCamera.stage(shot, d.switches() !== switched)
+    switched = d.switches()
+    sceneCamera.step(t, gate, .5, flashes)
+    pass.frame++
+    const { from, to } = shot
+    return (to ? [from, to] : [from]).map(id => {
+      sceneCamera.begin(id)
+      return sceneCamera.draw(id, 'native/camera', t, () => cam.tex)
+    })
+  }
+  return { d, frame, gate }
+}
+
+test.each(['same cut', 'quick return', 'single scene drop'])('A1: %s forgets both mono and a pending fire', entry => {
+  const { d, frame, gate } = cameraVisit(entry === 'single scene drop' ? ['a'] : ['a', 'b'])
+  const raw = cam.tex
+  expect(frame(0)[0]).toBe(raw)
+  sceneCamera.cycle()
+  expect(frame(1)[0]).not.toBe(raw)
+  sceneCamera.cycle()
+  sceneCamera.cycle()
+  expect(d.cut('missing')).toBe(false)
+  expect(frame(1.1)[0]).not.toBe(raw)
+  if (entry === 'single scene drop') d.drop()
+  else {
+    if (entry === 'quick return') expect(d.cut('b')).toBe(true)
+    expect(d.cut('a')).toBe(true)
+  }
+  expect(frame(1.2)[0]).toBe(raw)
+  expect(frame(2)[0]).toBe(raw)
+  expect(gate.last).toBe(1)
+  expect(d.switches()).toBe(0)
+  expect(sceneCamera.cycle()).toBe(true)
+  expect(frame(3)[0]).not.toBe(raw)
+  expect(pass.draw).toHaveBeenLastCalledWith(expect.objectContaining({ uTone: [1, 0] }))
+})
+
+test('A2: landing a recent fade by drop keeps the incoming visit', () => {
+  const { d, frame } = cameraVisit(['a', 'b'])
+  frame(0)
+  sceneCamera.cycle()
+  frame(1)
+  d.next()
+  const [outgoing, incoming] = frame(1.2)
+  expect(outgoing).not.toBe(cam.tex)
+  expect(incoming).toBe(cam.tex)
+  sceneCamera.cycle()
+  expect(frame(1.8)[1]).not.toBe(cam.tex)
+  d.drop()
+  expect(frame(1.9)[0]).not.toBe(cam.tex)
+  expect(sceneCamera.draw('a', 'native/camera', 1.9, () => cam.tex)).toBe(cam.tex)
 })
 
 test('K3: keep only the outgoing applied tone. Replay, interrupted fades and cuts discard pending turns', () => {

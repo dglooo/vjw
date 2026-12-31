@@ -122,6 +122,7 @@ const manual = { ...store.getSnapshot().autopilot, mode: 'off' as const, presets
 const director = createDirector(safeStart ? [] : null, {
   marked: () => !!sync.point(),
   canTake: library.canTake,
+  onCut: shot => sceneCamera.stage(shot, true),
   confidentTheta: CONFIDENT, slot: (id) => library.slot(id, playLive, playPts),
   auto: () => safeStart ? manual : store.getSnapshot().autopilot,
   presetCount: () => panel.presetNode()?.list.length ?? 0, stepPreset: () => panel.stepPreset(1),
