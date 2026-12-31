@@ -63,7 +63,7 @@ void main() {
         for (int i=0; i<4; i++) { float d = (h-uRings[i].x*2.6)/.2; pulse += uRings[i].y*exp(-d*d); }
         float open = (.005+.022*b.z*b.z+uThroat*.7)*(1.-.6*uNeedle)*(1.+.35*pulse)+(1.-uNeedle)*spread*(.03*h+.8*pow(h,2.))*(1.+.09*pulse), phi = a.x*TAU+way*uFlow*.12+.25*h*(b.y-.5);
         p = vec3(open*cos(phi),up*h,open*sin(phi));
-        light *= mix(.5,1.3,c.z*c.z)*(uJet+1.8*pulse)*mix(1.,.5,smoothstep(.1,1.6,h))*1.2;
+        light *= mix(.5,1.3,c.z*c.z)*(uJet+1.5*pulse)/(1.+11.*uThroat)*mix(1.,.5,smoothstep(.1,1.6,h))*1.2;
         size *= mix(.55,1.35,c.w)*(1.+.5*pulse)*(1.+.6*h);
         colour = mix(PALE,tint(p.x*2.),.08+.2*a.y*smoothstep(.0,.4,h));
         white = .8;
