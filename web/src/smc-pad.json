@@ -84,7 +84,7 @@
     },
     "target": {
       "kind": "key",
-      "code": "MidiCamNext"
+      "code": "KeyC"
     }
   },
   {
@@ -95,7 +95,7 @@
     },
     "target": {
       "kind": "key",
-      "code": "KeyC"
+      "code": "MidiCamNext"
     }
   },
   {

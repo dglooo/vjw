@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { createMidi, KEYS, mappingsOf, midiFileAction, padAction, padMode, parse, scale, type Access, type Mapping, type ParamTarget } from './midi'
+import SMC_PAD from './smc-pad.json'
 import look from './vs3/look.json'
 
 const P: ParamTarget = { kind: 'param', scene: 's1', layer: 0, node: 'gen', input: 'zoom', lo: 0.5, hi: 2, label: 'zoom' }
@@ -846,7 +847,7 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(disabled.size).toBe(0)
     const notes: Record<number, string> = {
       ...looks,
-      36: 'KeyD', 37: 'MidiStrobe', 38: 'MidiCamNext', 39: 'KeyC', 40: 'MidiCamCutout', 41: 'MidiCamFrame',
+      36: 'KeyD', 37: 'MidiStrobe', 38: 'KeyC', 39: 'MidiCamNext', 40: 'MidiCamCutout', 41: 'MidiCamFrame',
       42: 'MidiMaskTransition', 43: 'KeyH', 49: 'MidiStrobe',
       52: 'KeyD', 53: 'KeyT', 54: 'KeyM', 55: 'KeyC', 56: 'Digit1', 57: 'Digit2', 58: 'KeyN', 59: 'KeyH',
     }
@@ -882,6 +883,34 @@ describe('Studio T7–8,12–14 pads', () => {
     both(0xb0, 28, 127)
     expect(calls.at(-1)).toBe('MidiPause')
     expect(saves()).toBe(0)
+  })
+
+  test('P1 · only the exact previous factory layout gets the new camera order, in memory', async () => {
+    const old = structuredClone(SMC_PAD)
+    for (const { ctl, target } of old) {
+      if (ctl.kind !== 'note' || ctl.ch !== 10) continue
+      if (ctl.num === 38) target.code = 'MidiCamNext'
+      if (ctl.num === 39) target.code = 'KeyC'
+    }
+    const edited = structuredClone(old)
+    edited[0].target.code = 'KeyT'
+    for (const raw of [old, edited, old.slice(0, 36), [...old, null]]) {
+      const before = structuredClone(raw)
+      const { midi, calls, saves, stored } = setup(raw)
+      const { a, send } = access(master, mirror)
+      await midi.start(async () => a)
+      midi.load()
+      expect(midi.get()).toMatchObject({ profile: 'saved', maps: raw === old ? SMC_PAD : mappingsOf(before) })
+      for (const n of [38, 39, 54, 55]) for (const i of [0, 1]) {
+        send(i, 0x99, n, 100)
+        send(i, 0x89, n, 64)
+        send(i, 0x99, n, 0)
+      }
+      const camera = raw === old ? ['KeyC', 'MidiCamNext'] : ['MidiCamNext', 'KeyC']
+      expect(calls).toEqual([...camera, 'KeyM', 'KeyC'])
+      expect(stored()).toEqual(before)
+      expect(saves()).toBe(0)
+    }
   })
 
   test('W1 · unrelated Bluetooth inputs, outputs, MCP and partial model names never load the preset', async () => {
@@ -939,13 +968,13 @@ describe('Studio T7–8,12–14 pads', () => {
     expect(calls).toEqual([])
     for (let i = 0; i < inputs.size; i++) {
       for (const num of [26, 26, 25]) for (const v of [127, 0]) send(i, 0xb0, num, v)
-      for (const v of [80, 78]) {
-        send(i, 0x99, 39, v)
-        send(i, 0x89, 39, 64)
-        send(i, 0x99, 39, 0)
+      for (const n of [38, 39]) for (const v of [80, 78]) {
+        send(i, 0x99, n, v)
+        send(i, 0x89, n, 64)
+        send(i, 0x99, n, 0)
       }
     }
-    expect(calls).toEqual(['ArrowRight', 'ArrowRight', 'ArrowLeft', 'KeyC', 'KeyC'])
+    expect(calls).toEqual(['ArrowRight', 'ArrowRight', 'ArrowLeft', 'KeyC', 'KeyC', 'MidiCamNext', 'MidiCamNext'])
     send(0, 0xb0, 31, 0)
     inputs.set('4', { name: mirror, state: 'connected', onmidimessage: null })
     plug()
@@ -959,7 +988,7 @@ describe('Studio T7–8,12–14 pads', () => {
     stale({ data: new Uint8Array([0xb0, 26, 127]) } as MIDIMessageEvent)
     send(0, 0xb0, 31, 20) // Bluetooth wins before statechange, with a fresh anchor
     send(0, 0xb0, 31, 24)
-    expect(calls.slice(5)).toEqual(['MidiCamTreatment', 'ArrowRight', 'MidiCamTreatment'])
+    expect(calls.slice(7)).toEqual(['MidiCamTreatment', 'ArrowRight', 'MidiCamTreatment'])
     expect(saves()).toBe(0)
   })
 
@@ -971,7 +1000,7 @@ describe('Studio T7–8,12–14 pads', () => {
     const { a, send, plug } = access('Bluetooth MIDI IN', 'Bluetooth MIDI IN')
     const play = (i: number) => {
       for (const v of [127, 0]) send(i, 0xb0, 26, v)
-      send(i, 0x99, 36, 100)
+      for (const n of [36, 38, 39]) send(i, 0x99, n, 100)
       for (const v of [40, 44]) send(i, 0xb0, 31, v)
     }
     await midi.start(async () => a)
@@ -992,7 +1021,7 @@ describe('Studio T7–8,12–14 pads', () => {
     send(0, 0x90, 36, 100)
     expect(calls).toEqual([])
     play(1)
-    expect(calls.splice(0)).toEqual(['ArrowRight', 'KeyD', 'MidiCamTreatment'])
+    expect(calls.splice(0)).toEqual(['ArrowRight', 'KeyD', 'KeyC', 'MidiCamNext', 'MidiCamTreatment'])
     stopStrobe.mockClear()
     midi.load()
     expect(stopStrobe).toHaveBeenCalled()

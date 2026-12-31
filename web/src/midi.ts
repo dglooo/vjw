@@ -156,9 +156,17 @@ function bindings(maps: Mapping[]) {
   return { maps, disabled, conflict: [] }
 }
 
+// Match the entire saved layout before validation can discard extra rows.
+const previousSmc = JSON.stringify(SMC_PAD.map(row => {
+  const { ctl } = row
+  if (ctl.kind !== 'note' || ctl.ch !== 10 || (ctl.num !== 38 && ctl.num !== 39)) return row
+  return { ctl, target: { kind: 'key', code: ctl.num === 38 ? 'MidiCamNext' : 'KeyC' } }
+}))
+
 function profile(raw: unknown, smc: boolean) {
   const preset = raw === undefined && smc
-  const maps = mappingsOf(preset ? SMC_PAD : raw)
+  const previous = Array.isArray(raw) && raw.length === SMC_PAD.length && JSON.stringify(raw) === previousSmc
+  const maps = mappingsOf(preset || previous ? SMC_PAD : raw)
   const profile: MidiState['profile'] = preset ? 'preset' : raw === undefined ? 'none' : maps.length ? 'saved'
     : Array.isArray(raw) && !raw.length ? 'cleared' : 'invalid'
   return { smc, profile, ...bindings(maps) }
