@@ -25,7 +25,7 @@ vec4 lens(vec3 p) {
     vec3 c = (p-uEye)*uLook;
     return vec4(c.xy/uTan,c.z*1.0006-.03,c.z);
 }
-float lamp(float z) { return smoothstep(-.85,.42,z+1.6*uHorn.w+uDeep); }
+float lamp(float z) { return smoothstep(-.75,.5,z+1.6*uHorn.w+uDeep); }
 float arm(float angle, float t, float ways) { // 1 on the lit spiral
     float d = angle/TAU-uArm.x-uArm.y*t;
     d = abs(fract(d*ways+.5)-.5)/ways;

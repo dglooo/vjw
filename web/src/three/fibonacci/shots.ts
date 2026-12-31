@@ -10,14 +10,14 @@ export interface Shot {
   deep: number // how far down the light reaches
   arm: readonly [angle: number, winding: number, width: number, light: number] // in turns
 }
-const base = { roll: 0, focus: 1.5, blur: .5, move: [.05, .02, -.1] as const, spin: .05, flow: 1, flower: 0, deep: 0, arm: [.45, .2, .055, 2] as const }
+const base = { roll: 0, focus: 1.5, blur: .5, move: [.05, .02, -.1] as const, spin: .05, flow: 1, flower: 0, deep: 0, arm: [.52, .25, .055, 1.4] as const }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, eye: [-.2, .02, .95], at: [-.53, .0, .01], fov: 60 },
+  hero: { ...base, eye: [-.26, .02, .95], at: [-.535, .02, -.01], fov: 60 },
   low: { ...base, eye: [.3, -.62, .72], at: [.02, -.3, -.4], fov: 58, roll: -.25 },
   near: { ...base, eye: [-.62, .3, .62], at: [-.4, .12, -.4], fov: 52, roll: .3 },
   dive: { ...base, eye: [0, .02, 1], at: [.06, -.02, -1], fov: 84, spin: .4, move: [0, 0, -.35] },
   blade: { ...base, eye: [-.2, -.95, 1.05], at: [-.75, -.35, .35], fov: 46, flow: .4, focus: .9, blur: 1.2 },
-  flower: { ...base, eye: [.75, -1.15, 2.5], at: [.04, .16, .5], fov: 45, flower: 1, focus: 2.6, spin: .1, move: [-.3, .3, -.4] },
+  flower: { ...base, eye: [.55, -.95, 2.3], at: [.12, .02, .5], fov: 50, flower: 1, focus: 2.6, spin: .1, move: [-.3, .3, -.4] },
   back: { ...base, eye: [.05, .03, -.5], at: [.4, .28, .6], fov: 84, focus: .6, spin: .5, deep: .75, move: [0, 0, .15] },
   rake: { ...base, eye: [-.55, -.5, .75], at: [-1, .3, .35], fov: 50, roll: .2, flow: .6, focus: .8 },
 }

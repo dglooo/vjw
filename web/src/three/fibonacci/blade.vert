@@ -7,15 +7,17 @@ flat out vec4 vI; // two seeds, light of the arm, ambient light
 flat out vec4 vJ; // length, lift, growth, glint
 float hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
 vec3 at(float t, float a) { vec2 h = horn(t); return vec3(h.x*cos(a),h.x*sin(a),h.y); }
-vec3 root, A, B, U; float L, W, lean, curl, twist, bow;
-float wide(float u) { return pow(max(0.,min(u/.42,(1.-u)/.58)),.86); } // cut like a gem: straight to both ends from one shoulder
+vec3 root, A, B, U; float L, W, lean, curl, twist, bow, sideNow;
+float wide(float u, float side) { // one long edge is a bow, the other is cut straight to both ends from a shoulder
+    return side > 0. ? 4.*max(0.,u-u*u) : pow(max(0.,min(u/.42,(1.-u)/.58)),.86);
+}
 vec3 blade(vec2 q, float face) {
-    float u = q.x, w = wide(u), ph = lean+curl*u, r = twist*(.55+.6*u);
+    float u = q.x, w = wide(u,sideNow), ph = lean+curl*u, r = twist*(.55+.6*u);
     vec3 c = root+L*(A*(sin(ph)-sin(lean))+U*(cos(lean)-cos(ph)))/curl, n = U*cos(ph)-A*sin(ph);
     c += B*L*bow*(u-u*u);
     vec3 b = B*cos(r)+n*sin(r), m = n*cos(r)-B*sin(r);
     float y = mix(-.34,sign(q.y),abs(q.y)); // the keel lies off the middle: a splinter, not a leaf
-    return c+b*(y*w*W)+m*(face*.46*W*w*(1.-abs(q.y)));
+    return c+b*(y*w*W)+m*(face*.46*W*wide(u,-1.)*(1.-abs(q.y)));
 }
 float pow2(float x) { return x*x; }
 void main() {
@@ -37,10 +39,10 @@ void main() {
     float turn = mix(-.92,-1.02,flat_)+.14*(s2-.5)+.25*lift*(1.-uHorn.w);
     A = T*cos(turn)+C*sin(turn);
     B = cross(U,A);
-    S *= .84+1.25*smoothstep(-1.1,.5,t)*(1.-uHorn.w);
+    S *= .8+1.9*smoothstep(-.95,.45,t)*(1.-uHorn.w);
     S *= smoothstep(.45,1.7,distance(p+U*S*.6+(T*cos(-.92)+C*sin(-.92))*S,uEye)/S); // nothing grows into the lens
     L = S*(2.35+.4*(s2-.5))*(1.+.1*lift);
-    W = S*.35*mix(1.,1.15,flat_);
+    W = S*.325*mix(1.,1.15,flat_);
     twist = mix(-.62,-.1,flat_)-.25*lift;
     bow = -.3;
     // The drop tears them off the wall for a moment, wherever its front has just passed.
@@ -48,15 +50,17 @@ void main() {
     lean = min(1.35,lean+.5*leap*(s1-.3));
     twist += leap*1.6*(s2-.5);
     root = p-U*S*.05+leap*(U*(.2+1.*s2)+T*.5*s1)*S;
-    float keel = sign(position.z), side = abs(position.z) < 1.5 ? 1. : -1., u = position.x, v = position.y, e = .004; // z: which face, 1 or 2 the side of the keel
+    float keel = sign(position.z), side = abs(position.z) < 1.5 ? 1. : -1.;
+    sideNow = side;
+    float u = position.x, v = position.y, e = .004; // z: which face, 1 or 2 the side of the keel
     vec3 x = blade(vec2(u,v),keel), dx = blade(vec2(min(.985,max(.02,u))+e,v*.98),keel)-blade(vec2(min(.985,max(.02,u))-e,v*.98),keel);
     float uu = clamp(u,.03,.97);
     vec3 dy = blade(vec2(uu,side),keel)-blade(vec2(uu,0.),keel);
     vN = normalize(cross(dy,dx))*side*keel*-1.;
     vPos = x;
     vAlong = normalize(dx);
-    vQ = vec4(u,v,wide(u),side); // across: 0 on the keel, 1 on either edge
-    float lit = arm(a,t,1.)*smoothstep(-5.6,-3.4,t)*smoothstep(-.1,-1.5,t)*uArm.w, all = pow(arm(a,t,5.),7.);
+    vQ = vec4(u,v,wide(u,side),side); // across: 0 on the keel, 1 on either edge
+    float lit = arm(a,t,1.)*smoothstep(-5.6,-3.4,t)*smoothstep(-.7,-1.9,t)*uArm.w, all = pow(arm(a,t,5.),7.);
     vec2 g = (vec2(t)-uGlint.xz)/.16;
     float wave = exp(-pow2((t-uOpen.x+.5)/.9))*step(uSnap.w,.9);
     vI = vec4(s1,s2,lit+.9*wave+uOpen.w*all*smoothstep(-7.,-2.,t),max(lamp(p.z),.75*lit*smoothstep(-5.5,-3.4,t)));
