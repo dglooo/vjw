@@ -15,6 +15,6 @@ void main() {
     c.b = max(c.b,l*.90*smoothstep(3.6,10.,peak));
     c = pow(c,vec3(.90,.98,1.02));
     c *= 1.-.25*smoothstep(.5,.95,length(at*vec2(1.05,.95)));
-    c += uGrain*(hash(gl_FragCoord.xy+vec2(uFrame*7.13,uFrame*3.7))-.5)*(.004+.05*sqrt(max(c.r,0.))*(1.-.5*c.r));
+    c += uGrain*(hash(gl_FragCoord.xy+vec2(uFrame*7.13,uFrame*3.7))-.5)*(.004+.05*sqrt(max(c.r,0.))*(1.-.6*c.r)*(1.-.9*c.g));
     outColor = vec4(max(c-.004,0.),1.);
 }
