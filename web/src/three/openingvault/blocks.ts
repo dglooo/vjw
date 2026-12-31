@@ -6,9 +6,9 @@ const { PI, cos, sin, SQRT2 } = Math, NOTCH = SQRT2 / (cos(PI / 8) + sin(PI / 8)
 const hash = (n: number) => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 
 /** Cells of the honeycomb in one eighth of the plan: angle in degrees from the tip, distance, size, height. */
-const CELLS = [[22.5, 1.2, .185, .26], [10.4, 1.44, .115, .3], [-10.4, 1.44, .115, .3], [22.5, 1.61, .2, .5], [9.4, 1.76, .16, .42], [-9.4, 1.76, .16, .42], [22.5, 2.06, .22, .7], [8, 2.16, .2, .8], [-8, 2.16, .2, .8], [22.5, 2.56, .25, .95], [7, 2.62, .24, .9], [-7, 2.62, .24, .9]] as const
+const CELLS = [[22.5, 1.2, .19, .42], [11.2, 1.4, .1, .3], [-11.2, 1.4, .1, .3], [22.5, 1.72, .3, .92], [10.6, 1.76, .13, .5], [-10.6, 1.76, .13, .5], [7, 2.2, .25, 1.05], [-7, 2.2, .25, 1.05], [22.5, 2.42, .36, 1.12], [13.6, 2.78, .26, 1], [-13.6, 2.78, .26, 1], [0, 2.75, .28, .9]] as const
 /** Rows of corbels that run along the axis: angle, distance of the first one, arm, how far they come towards us. */
-const ROWS = [[0, 1.42, .24, 1.2], [15.2, 1.36, .13, .74], [-15.2, 1.36, .13, .74], [14.6, 1.84, .24, 1.24], [-14.6, 1.84, .24, 1.24], [0, 2.1, .24, .9]] as const
+const ROWS = [[0, 1.42, .27, 1.22], [13.2, 1.5, .17, 1.1], [-13.2, 1.5, .17, 1.1], [14.6, 2.08, .3, 1.26], [-14.6, 2.08, .3, 1.26]] as const
 
 export function blocks() {
   const line: number[] = [], mitre: number[] = [], cut: number[] = [], mark: number[] = []

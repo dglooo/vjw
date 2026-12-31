@@ -16,7 +16,7 @@ void main() {
     at += vec2(cos(aMark.z),sin(aMark.z))*(slide+(ring ? 0. : T.x-1.));
     float c = cos(T.y), s = sin(T.y);
     vP = vec3(c*at.x-s*at.y,s*at.x+c*at.y,uStart-uSign*float(i)*PITCH+z);
-    vI = vec3(ring ? 2. : 2.+aMark.y,aBevel.z,aMark.w); // light that is left in the cavity, kind of face, seed
+    vI = vec3(ring ? 2.+float(k) : 2.+aMark.y,aBevel.z,aMark.w); // 2 and up: ring of the star; below: light that is left in the cavity; kind of face, seed
     vec3 e = (vP-uEyeAt)*uLook;
     gl_Position = vec4(e.xy/uTan,(e.z*(60.+.03)-2.*60.*.03)/(60.-.03),e.z);
 }

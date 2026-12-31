@@ -8,26 +8,28 @@ out vec4 frag;
 void main() {
     vec3 to = uEyeAt-vP, V = normalize(to), N = normalize(cross(dFdx(vP),dFdy(vP)));
     if (dot(N,V) < 0.) N = -N;
+    float face = dot(N,V);
     float far = length(to), r = length(vP.xy), fine = 1./(1.+.12*far*far), bevel = vI.y > .5 && vI.y < 1.5 ? 1. : 0.;
-    vec4 broad = texture(uNoise,vQ*.23), mid = texture(uNoise,vQ*1.1), tiny = texture(uNoise,vQ*4.7);
+    vec4 broad = texture(uNoise,vQ*.23), mid = texture(uNoise,vQ*1.1), tiny = texture(uNoise,vQ*4.7), dust = texture(uNoise,vQ.yzx*12.3);
     // shards: every splinter has its own slope
     vec3 h = mat3(.8,.5,-.33,-.45,.86,.2,.38,-.1,.92)*(vQ*vec3(31.,19.,43.))+1.1*(mid.xyz-.5)+.5*(tiny.xyz-.5), e = abs(fract(h)-.5);
     vec4 chip = texelFetch(uNoise,ivec3(floor(h))&31,0);
     float crack = smoothstep(.45,.5,max(e.x,max(e.y,e.z)))*fine*smoothstep(.35,.7,broad.b);
     N = normalize(N+(.5*(chip.xyz-.5)+.4*(tiny.xyz-.5))*fine*mix(1.,.6,bevel));
-    float polish = smoothstep(.56,.72,broad.r*.5+mid.g*.5+.12*bevel), body = .05+.55*broad.g*mid.r*tiny.g+.16*chip.w*chip.w*mid.b;
+    float polish = smoothstep(.56,.72,broad.r*.5+mid.g*.5+.12*bevel), body = (.035+.62*broad.g*mid.r*tiny.g+.2*chip.w*chip.w*mid.b)*(.55+.9*dust.r)+.1*smoothstep(.73,.8,dust.g*.6+tiny.b*.4);
     vec3 L = normalize(vec3(-vP.xy,-.62*DEEP)), H = normalize(L+V);
     vec2 lit = through(vP+N*.02,.012);
     float fall = 1.7/(.55+r*r), key = max(dot(N,L),0.)*fall, spec = pow(max(dot(N,H),0.),mix(14.,60.,polish))*fall;
     // light that has found its way round: broad hard patches that wander over the outer stones
     float turn = atan(vP.y,vP.x)*2.546, patch_ = smoothstep(.5,.56,texture(uNoise,vec3(turn+uRake.x*.8+.02*uTime,(vP.z-uTravel)*1.1+r*.6,3.3+.03*uTime)/32.*2.).r)*smoothstep(.95,1.25,r);
     float grazing = pow(1.-max(dot(N,V),0.),3.);
-    float star = step(1.5,vI.x), direct = key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(.3+.5*bevel+2.4*patch_)/(1.+.32*r*r));
-    float bounce = (.42*max(N.z,0.)*(.6+.8*mid.b)+.12+.6*bevel)*exp(-.62*max(r-.95,0.))*uLight+.07*uLight*(1.+4.*bevel)*max(dot(N,V),0.);
-    float glint = (lit.x+3.*lit.y+(.3+1.3*patch_)*uLight)*(spec*mix(.8,3.4,polish)+.22*grazing*fall);
+    float star = vI.x < 1.5 ? 0. : vI.x < 2.5 ? 1.5 : .32, direct = key*(lit.x*(.8+.5*bevel+2.6*star)+3.2*lit.y+uLight*(.62+1.5*bevel+4.4*patch_)/(1.+.26*r*r));
+    float bounce = (.42*max(N.z,0.)*(.5+.9*mid.b)*(star > 1. ? 1.5 : .62)+.08+.55*bevel)*exp(-.62*max(r-.95,0.))*uLight+.07*uLight*(1.+4.*bevel)*max(dot(N,V),0.);
+    float glint = smoothstep(.02,.2,face)*(lit.x+3.*lit.y+(.34+2.2*patch_)*uLight)*(spec*mix(.8,3.4,polish)+.22*grazing*fall);
     vec3 stone = mix(vec3(.62,.86,.76),vec3(.1,.78,.46),polish*.85)*body*(1.-.6*crack);
     vec3 c = stone*(direct*vec3(.55,1.,.78)*1.5+bounce*vec3(.5,1.,.76)*1.5)+vec3(.42,1.,.72)*glint*(.12+.75*chip.w*chip.w*mid.g);
     c += vec3(.12,.9,.5)*crack*(direct+.25*bounce)*.22;
     c *= mix(.05,1.,clamp(vI.x,0.,1.)*clamp(vI.x,0.,1.))*(vI.y > 1.5 ? .7 : 1.);
+    c *= mix(.14,1.,smoothstep(.3,1.9,far)); // what passes close to the lens stays a dark frame for the star
     frag = vec4(c,far);
 }
