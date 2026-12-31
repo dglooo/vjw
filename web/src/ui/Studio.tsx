@@ -10,7 +10,7 @@ import { insertIndex } from '../editor/dnd'
 import { cuePresetGuard, docs, panel } from '../gl/live'
 import { ClipsFolder, ClipWarning } from './Clips'
 import { CompositionStatus, SceneBuilder } from './SceneBuilder'
-import { StudioTrack } from './StudioTrack'
+import { StudioTrack, type TrackSession } from './StudioTrack'
 import { Pads } from './Midi'
 import { CueFields } from './SetList'
 import { appendScene, applySelectedBars, canApplyBars, deleteCue, liveConflict, openDraft, prepareDraft, reviseRow, staleConflict, suggestName, type Cue, type Draft, type SetList } from '../setlist'
@@ -132,7 +132,7 @@ const Catalog = memo(function Catalog({ scenes, set, selected, select, add, lock
   </aside>
 })
 
-function Monitor({ set, report, blocked, builder, solo }: { builder: boolean; solo?: number; set?: SetList; blocked: boolean; report(error: string | null): void }) {
+function Monitor({ set, report, blocked, builder, solo, track }: { track: TrackSession | null; builder: boolean; solo?: number; set?: SetList; blocked: boolean; report(error: string | null): void }) {
   const s = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const analyser = useSyncExternalStore(settings.onChange, () => settings.get().analyser)
   const running = program.running()
@@ -181,7 +181,8 @@ function Monitor({ set, report, blocked, builder, solo }: { builder: boolean; so
         {!running && !s.rehearsal && set && <div title={launch} className="st-clip">{launch}</div>}
         {s.rehearsal && <div>Автопилот продолжит с текущего кадра.</div>}
       </div>
-      {s.rehearsal ? <button className="st-stop" onClick={() => report(program.returnToPlaylist())}>Вернуться к автопилоту · Esc</button>
+      {track ? <button className="st-stop" onClick={() => track.stop()}>Вернуться к автопилоту · Esc</button>
+        : s.rehearsal ? <button className="st-stop" onClick={() => report(program.returnToPlaylist())}>Вернуться к автопилоту · Esc</button>
         : running ? <>
           <button title="Назад" aria-label="Предыдущая строка" onClick={() => director.prev()}><Icon name="left" /></button>
           <button title="Вперёд" aria-label="Следующая строка" onClick={() => director.next()}><Icon name="right" /></button>
@@ -249,8 +250,14 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const inspector = useRef<HTMLElement>(null)
   const drag = useRef<number | null>(null)
   const follow = useRef<{ owner: Cue; key: number } | null>(null)
+  const manual = useRef<Cue | undefined>(undefined)
+  const [track, bindTrack] = useState<TrackSession | null>(null)
   const [line, mark] = useState(-1)
   const set = draft?.value
+  const keys = draft?.keys
+  const trackRows = useMemo(() => set && keys ? set.cues.map((cue, i) => ({
+    cue, key: keys[i], playable: program.playable(cue), name: byId.get(cue.scene)?.name ?? cue.scene,
+  })) : [], [set, keys, byId])
   const base = draft?.base
   const index = base ? sets.indexOf(base) : -1
   const stale = !!base && index < 0
@@ -275,11 +282,19 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const playable = selected && program.playable(selected)
   const pending = bars !== null || time !== null
   const dirty = draft?.dirty || pending
-  const locked = !draft || rehearsal || !!question
+  const locked = !draft || !!track || rehearsal || !!question
   const frozen = locked || stale
   const saved = !dirty && !stale ? base : null
   const replaceBlocked = !!base && base === running
-  const canRehearse = !running && !builder && !pads && !recording && !stale && !question && !pending
+  const canRehearse = !track && !running && !builder && !pads && !recording && !stale && !question && !pending
+  useLayoutEffect(() => {
+    if (builder && rehearsal) manual.current = program.cues()?.[0]
+  }, [builder, rehearsal])
+  const rehearse = useCallback((cue: Cue) => {
+    const reason = program.rehearse(cue)
+    if (!reason) manual.current = program.cues()?.[0]
+    report(reason)
+  }, [])
   useLayoutEffect(() => {
     const request = follow.current
     if (!request) return
@@ -290,15 +305,15 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     if (!starting) queueMicrotask(() => {
       if (follow.current !== request) return
       follow.current = null
-      if (store.getSnapshot().rehearsal && request.owner === program.cues()?.[0]) report(program.rehearse(selected))
+      if (store.getSnapshot().rehearsal && request.owner === program.cues()?.[0]) rehearse(selected)
     })
-  }, [canRehearse, rehearsal, starting, selected, draft?.selected])
+  }, [canRehearse, rehearsal, starting, selected, draft?.selected, rehearse])
   useLayoutEffect(() => {
     tiles.studio(library.get)
     const stop = fitStage(cell.current!)
     exit.current!.focus()
     return () => {
-      program.returnToPlaylist()
+      if (manual.current && manual.current === program.cues()?.[0]) program.returnToPlaylist()
       tiles.studio(null)
       tiles.prune()
       stop()
@@ -312,6 +327,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.querySelector(':modal, :popover-open')) return
       if (question) { ask(null); report(null) }
+      else if (track) track.stop()
       else if (store.getSnapshot().rehearsal) {
         report(program.returnToPlaylist())
         exit.current?.focus()
@@ -319,7 +335,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [close, question])
+  }, [close, question, track])
 
   function open(next: SetList | null, position = 0) {
     ask(null)
@@ -361,6 +377,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   }
   function selectRow(key: number, focus = false) {
     if (!draft || question || pending) return
+    if (track) return track.select(key)
     const target = draft.value.cues[draft.keys.indexOf(key)]
     if (!target) {
       follow.current = null
@@ -374,7 +391,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     if (!canRehearse || !rehearsal || !store.getSnapshot().rehearsal || !owner) return
     // Director protects the current entry. Only the last choice may follow that exact copy.
     if (director.pending()) follow.current = { owner, key }
-    else report(program.rehearse(target))
+    else rehearse(target)
   }
   const add = useCallback((scene: string) => {
     if (!draft || frozen || pending) return
@@ -490,7 +507,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       select={browse} add={add} />
     </>}
     <div className="st-screen" ref={cell} />
-    <Monitor builder={builder} solo={solo} set={builder ? undefined : saved ?? set} blocked={!saved || locked} report={report} />
+    <Monitor track={track} builder={builder} solo={solo} set={builder ? undefined : saved ?? set} blocked={!saved || locked} report={report} />
     {!builder && !pads && <>
     <section ref={rows} className="st-rows" aria-label="Последовательность"
       onDragOver={e => mark(over(e))} onDrop={e => {
@@ -554,7 +571,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             ? 'При выборе строки сцена и пресет сразу выходят в эфир. Esc — завершить репетицию.'
             : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
           <button disabled={!canRehearse || !playable || starting}
-            onClick={() => report(program.rehearse(selected))}>
+            onClick={() => rehearse(selected)}>
             {rehearsal ? 'Повторить репетицию' : 'Репетировать в эфире'}
           </button>
         </>}
@@ -586,9 +603,19 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     </aside>
     </>}
     <StudioTrack active={!builder && !pads} rowsPane={pane === 'rows'}
-      rows={draft ? draft.value.cues.map((cue, i) => ({
-        cue, key: draft.keys[i], playable: program.playable(cue), name: name(cue),
-      })) : []} selected={selected && draft ? draft.selected : null}
+      rows={trackRows} selected={selected && draft ? draft.selected : null}
+      blocked={!draft || stale || pending || !!question}
+      bind={bindTrack}
+      prepare={() => {
+        follow.current = null
+        if (!store.getSnapshot().recording && manual.current && manual.current === program.cues()?.[0]) program.returnToPlaylist()
+      }}
+      confirm={key => {
+        follow.current = null
+        browse('')
+        report(null)
+        update(d => d && d.value === set && d.selected !== key ? { ...d, selected: key } : d)
+      }}
       select={draft && !question && !pending ? key => selectRow(key, true) : undefined} />
   </main>
 })

@@ -75,6 +75,7 @@ export interface Director {
   /** A manual Take by playable object identity. Null accepts it for the next update. Check again before entry. */
   take(of: Cue, check?: () => boolean): 'missing' | 'pending' | 'active' | 'invalid' | null
   pending(): boolean
+  positionTrack(of: Cue, seconds: number, bpm: number, jump?: boolean): void
   /** The armed set's cue `of` from its next bar line (the Set menu's timeline), or `now` at once (a time-code cue's
    *  track time, app.ts): a fade into it, as a step's. Its own cue on stage: none. ←/→ or an arm drop it; a cue gone from
    *  the set by then is skipped. */
@@ -83,7 +84,7 @@ export interface Director {
    *  and the bars played, fractional; not `sure`, timed at cueBpm. `jump`: the cue a jump waits to play. Null: no set
    *  armed. */
   cue(): {
-    index: number; of: Cue; left: number; at: number; seconds: number; sure: boolean; jump: Cue | null
+    index: number; of: Cue; left: number; at: number; seconds: number; trackBpm?: number; trackJump?: boolean; sure: boolean; jump: Cue | null
     authoredIndex: number; authoredCount: number; reason: EntryReason | null; suspended: boolean; automated: boolean; waitsForTime: boolean
   } | null
   /** Operator readout, sampled by the overlay. Destinations use authored row indices. */
@@ -163,6 +164,8 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
   let cur = 0 // playlist index of the current scene (the incoming one during a fade), or the slot it left (setPlaylist)
   let hold = false
   let rehearsal = false // private arm blocks navigation and automation independently of the operator’s Hold
+  let trackJump = false
+  let position: { seconds: number; bpm: number } | undefined
   let waitAfter: number | undefined
   let step = 0 // ←/→ presses, applied on the next update
   let last: { now: number; bar: number } | null = null // the previous update
@@ -451,6 +454,12 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
         }
       }
 
+      // A deliberate scrub must show the destination immediately, including during a fade.
+      if (trackJump && shot?.to && shot.to === cues?.[cur].scene) {
+        shot.from = shot.to
+        shot.to = null
+        shot.mix = 0
+      }
       const firstBeat = waitAfter !== undefined && onset !== undefined && onset > waitAfter
       if (firstBeat) {
         waitAfter = undefined
@@ -545,6 +554,8 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
       introEnd = at === null ? null : at + INTRO_BARS * barS
     },
     arm(next, authored, beforeEntry, mode) {
+      position = undefined
+      trackJump = false
       rehearsal = mode === 'rehearsal'
       if (!next?.length || !cues) {
         waitAfter = next?.length && typeof mode === 'object' ? mode.waitAfter : undefined
@@ -614,12 +625,19 @@ export function createDirector(initial: readonly SceneId[] | null, opts?: Partia
     pending() {
       return !!(step || enter || take || jumpTo)
     },
+    positionTrack(of, seconds, bpm, jump = false) {
+      if (!rehearsal || cues?.[cur] !== of) return
+      trackJump = jump
+      if (of.composition) position = { seconds, bpm }
+    },
     cue() {
       if (!cues) return null
-      const at = enter && cues[cur].composition ? 0 : played()
+      const at = position ? position.seconds * position.bpm / 240 : enter && cues[cur].composition ? 0 : played()
       const bars = cues[cur].bars
       const remaining = clock?.compound && bars !== 'hold' ? Math.max(0, Math.ceil(bars - at)) : left(length(), at)
-      return { index: cur, of: cues[cur], left: remaining, at, seconds: clock ? clock.now - clock.started : 0, sure, jump: take?.of ?? jumpTo,
+      return { index: cur, of: cues[cur], left: remaining, at,
+        seconds: position?.seconds ?? (clock ? clock.now - clock.started : 0),
+        trackBpm: position?.bpm, trackJump, sure: !!position || sure, jump: take?.of ?? jumpTo,
         authoredIndex: rows[cur], authoredCount, reason, suspended, automated, waitsForTime: !!waitsForTime() }
     },
     cueStatus() {

@@ -1,4 +1,6 @@
 import { span, validBars } from './composition'
+import type { Director } from './director'
+import type { createProgram } from './program'
 import type { Cue } from './setlist'
 
 export interface Grid { bpm: number; downbeatSec: number }
@@ -122,7 +124,7 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
   }
 
   // Unknown exits contribute a single selectable entrance, never an inferred range.
-  function at(seconds: number): Span | null {
+  function preceding(seconds: number): Span | null {
     if (!(seconds >= 0 && seconds < duration)) return null
     let lo = 0, hi = intervals.length
     while (lo < hi) {
@@ -130,8 +132,62 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
       if (intervals[mid].start! <= seconds) lo = mid + 1
       else hi = mid
     }
-    const s = intervals[lo - 1]
+    return intervals[lo - 1] ?? null
+  }
+  function at(seconds: number): Span | null {
+    const s = preceding(seconds)
     return s && (seconds === s.start || (s.end !== null && seconds < s.end)) ? s : null
   }
-  return { spans, intervals, at }
+  return { spans, intervals, at, preceding }
+}
+
+
+/** Sample before Director.update and publish the actual copy only after its entry guard. */
+export function followTrack(projection: ReturnType<typeof projectTrack>, rows: TrackRow[], bpm: number,
+  program: ReturnType<typeof createProgram>, director: Director, select: (key: number) => void,
+  explain: (message: string) => void, stop: (reason: string) => void) {
+  let previous = Infinity
+  let hold: Span | null = null
+  let current: Span | null = null
+  let pending: { span: Span; copy: Cue; switches: number } | null = null
+  let gap = false, jump = false
+  return {
+    frame(owner: symbol, seconds: number, origin: number | null) {
+      const here = projection.at(seconds)
+      // A Hold with no known exit contributes exactly one entrance, even if the frame was late.
+      if (origin !== null || seconds < previous || here) hold = null
+      if (!here) {
+        const last = projection.preceding(seconds)
+        if (last?.end === null && (origin !== null ? last.start! >= origin : last.start! > previous)) hold = last
+      } else if (here.end === null) hold = here
+      previous = seconds
+      if ((here === null) !== gap || origin !== null) {
+        gap = !here
+        explain(gap ? 'Вне разметки · эфир без изменений' : '')
+      }
+      const target = here ?? hold
+      if (origin !== null || !target) jump = !!target && origin !== null && origin >= target.start!
+      if (!target || director.pending()) return
+      hold = null
+      if (target !== current) {
+        const switches = director.switches()
+        const reason = program.rehearse(rows[target.row].cue, undefined, owner)
+        if (reason) return stop(reason)
+        if (!program.ownsTrack(owner)) return
+        pending = { span: target, copy: program.cues()![0], switches }
+      }
+      const copy = program.cues()?.[0]
+      if (copy) director.positionTrack(copy, Math.max(0, seconds - target.start!), bpm, jump)
+      jump = false
+    },
+    after(owner: symbol) {
+      if (!pending || !program.ownsTrack(owner)) return
+      const { copy, span, switches } = pending
+      pending = null
+      if (director.switches() === switches || director.cue()?.of !== copy || program.cues()?.[0] !== copy)
+        return stop('Не удалось включить сцену. Проверьте строку и пресет.')
+      current = span
+      select(span.key)
+    },
+  }
 }

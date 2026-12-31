@@ -109,14 +109,17 @@ export function programFrame() {
       active.held = cue.at >= total
       // Hold keeps the last winners, including none. An unseen final fragment starts at zero.
       delta = undefined
-      if (entering || !active.held) {
-        const seconds = cue.seconds - origin
+      if (entering || !active.held || cue.trackBpm) {
+        const seconds = cue.trackBpm ? local * 240 / cue.trackBpm : cue.seconds - origin
         delta = seconds - active.seconds
         active.seconds = seconds
         const { maps } = active.fragment
         if (maps) for (const target of targets) {
-          const point = lastPoint(maps[target], active.held ? 0 : local, seconds)
-          if (point && active.signals[target]?.point !== point) {
+          const point = lastPoint(maps[target], active.held && !cue.trackBpm ? 0 : local, seconds)
+          if (!point && active.signals[target]) {
+            delete active.signals[target]
+            if (target === 'eyeOrbit') active.portraitLook = active.portraitPitch = undefined
+          } else if (point && active.signals[target]?.point !== point) {
             active.signals[target] = { point, level: 0, value: 0, available: false }
           }
         }

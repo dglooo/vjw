@@ -26,8 +26,8 @@ function setup(...fragments: Fragment[]) {
   const frame = programFrame()
   let entry = { switches: d.switches(), cue: row, check: () => true }
   const src = { kick: .5, hats: 1, snare: .25 }
-  const draw = (at: number, seconds: number, available = true, mute: string[] = [], dt = .05) => {
-    const clip = frame.step(shot, { ...d.cue()!, at, seconds }, entry.switches, entry, entry, [row])!
+  const draw = (at: number, seconds: number, available = true, mute: string[] = [], dt = .05, trackBpm?: number) => {
+    const clip = frame.step(shot, { ...d.cue()!, at, seconds, trackBpm }, entry.switches, entry, entry, [row])!
     const strength = frame.sample(src, available, mute, dt)
     return { clip, strength }
   }
@@ -118,4 +118,21 @@ test('AP-T4 missing, muted and invalid levels go silent, fixed and off stay inde
   Reflect.deleteProperty(src, 'hats')
   expect(draw(1, 1).clip.signals.eyeOrbit?.level).toBe(0)
   expect(draw(2, 2, false)).toMatchObject({ strength: 0, clip: { phaserDepth: .65 } })
+})
+
+test('STSYNC-08 · late entry and reverse rebuild fragment-local millisecond and tick winners', () => {
+  const { draw } = setup({ bars: 16 }, { ...phrase, maps: {
+    scanlines: { unit: 'ms', points: [{ at: 2000, source: 'fixed', amount: .25 }] },
+    eyeOrbit: { unit: 'ms', points: [{ at: 2000, source: 'fixed', amount: .5, speed: 1 }] },
+    phaserDepth: { unit: 'tick', points: [{ at: 16, source: 'fixed', amount: .4 }] },
+  } })
+  const seek = (sec: number) => draw(sec / 2, sec, true, [], .05, 120)
+  expect(seek(34)).toMatchObject({ strength: .25, clip: { ordinal: 1, local: 1, seconds: 2, phaserDepth: .4 } })
+  const early = seek(33)
+  expect(early.clip.signals).toEqual({})
+  expect(early.clip.portraitPitch).toBeUndefined()
+  expect(early.clip.portraitLook).toBeUndefined()
+  expect(early.clip.phaserDepth).toBeUndefined()
+  expect(early.strength).toBeUndefined()
+  expect(seek(34).strength).toBe(.25)
 })
