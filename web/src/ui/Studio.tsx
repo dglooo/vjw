@@ -234,7 +234,12 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   useLayoutEffect(() => {
     if (draft) retain({ draft, bars, time })
   }, [draft, bars, time])
+  const pinned = useRef(false)
   const [browsed, browse] = useState('')
+  const browseScene = useCallback((id: string) => {
+    pinned.current = true
+    browse(id)
+  }, [])
   const scene = byId.has(browsed) ? browsed : ''
   const [pads, setPads] = useState(false)
   const [builder, build] = useState(false)
@@ -253,6 +258,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const follow = useRef<{ owner: Cue; key: number } | null>(null)
   const manual = useRef<Cue | undefined>(undefined)
   const [track, bindTrack] = useState<TrackSession | null>(null)
+  const [onAir, setOnAir] = useState<number | null>(null)
   const [line, mark] = useState(-1)
   const set = draft?.value
   const keys = draft?.keys
@@ -285,6 +291,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const dirty = draft?.dirty || pending
   const locked = !draft || !!track || rehearsal || !!question
   const frozen = locked || stale
+  const editLocked = !draft || !!question || (track ? recording || !!running || !track.status().linked : rehearsal)
+  const readOnly = editLocked || stale
   const saved = !dirty && !stale ? base : null
   const replaceBlocked = !!base && base === running
   const canRehearse = !track && !running && !builder && !pads && !recording && !stale && !question && !pending
@@ -354,7 +362,9 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     else open(next)
   }
   function save(copy?: string) {
-    if (!draft || pending || !library.ready() || store.getSnapshot().rehearsal) return
+    if (!draft || pending || !library.ready()) return
+    if (track ? !track.status().linked || store.getSnapshot().recording || copy !== undefined
+      : store.getSnapshot().rehearsal) return
     const result = prepareDraft(draft, library.sets(), program.running(), copy)
     if (typeof result === 'string') return report(result)
     const message = library.validateSet(result.saved) ?? library.setSets(result.next)
@@ -362,10 +372,14 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       if (question && 'open' in question) ask(null)
       return report(message)
     }
-    if (question && 'open' in question && question.open !== base) open(question.open)
+    if (track) {
+      update({ ...draft, base: result.saved, value: result.saved, dirty: false })
+      report(null)
+    } else if (question && 'open' in question && question.open !== base) open(question.open)
     else open(result.saved, row)
   }
   function change(next: Draft, focus = false) {
+    if (track) pinned.current = true
     update(next)
     browse('')
     ask(null)
@@ -375,6 +389,11 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       el?.focus({ preventScroll: true })
       el?.scrollIntoView({ block: 'nearest' })
     })
+  }
+  function followRow(key: number) {
+    browse('')
+    report(null)
+    update(d => d && d.value === set && d.selected !== key ? { ...d, selected: key } : d)
   }
   function selectRow(key: number, focus = false) {
     if (!draft || question || pending) return
@@ -395,14 +414,17 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     else rehearse(target)
   }
   const add = useCallback((scene: string) => {
-    if (!draft || frozen || pending) return
-    if (!library.isPublic(scene) && !library.privateScenes().some(d => d.id === scene)) return
+    if (!draft || readOnly || pending || !catalogSnapshot().byId.has(scene)) return
     const next = appendScene(draft, scene)
+    if (track) {
+      if (!program.trackEntry(next.value.cues.at(-1)!)) return report('Сцена недоступна.')
+      pinned.current = true
+    }
     update(next)
     report(null)
     browse('')
     requestAnimationFrame(() => rows.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }))
-  }, [draft, frozen, pending])
+  }, [draft, readOnly, pending, track])
   function revise(key: number, action: number | 'copy' | 'delete') {
     if (!draft || frozen || pending) return
     const next = reviseRow(draft, key, action)
@@ -461,7 +483,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             update({ ...draft, dirty: true, value: { ...set, name: e.target.value } })
             report(null)
           }} />
-        <button className="st-primary" disabled={frozen || pending || replaceBlocked || (!dirty && !!base)}
+        <button className="st-primary" disabled={readOnly || pending || replaceBlocked || (!dirty && !!base)}
           onClick={() => save()}>{dirty ? '● Сохранить' : base ? 'Сохранено' : 'Сохранить'}</button>
         <button disabled={locked || pending} onClick={() => {
           report(null)
@@ -504,8 +526,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       {Object.entries({ rows: 'Сет', catalog: 'Сцены', inspector: 'Выбрано' }).map(([key, label]) =>
         <button key={key} aria-pressed={key === tab} onClick={() => view(key)}>{label}</button>)}
     </nav>
-    <Catalog scenes={scenes} set={set} selected={id} locked={frozen || pending}
-      select={browse} add={add} />
+    <Catalog scenes={scenes} set={set} selected={id} locked={readOnly || pending}
+      select={browseScene} add={add} />
     </>}
     <div className="st-screen" ref={cell} />
     <Monitor track={track} builder={builder} solo={solo} set={builder ? undefined : saved ?? set} blocked={!saved || locked} report={report} />
@@ -521,7 +543,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       {draft && set?.cues.map((c, i) => {
         const key = draft.keys[i]
         const live = saved && saved === running && saved.cues[i]
-        const on = !!live && live === current && !starting
+        const on = track ? key === onAir : !!live && live === current && !starting
         const queued = live && live === queuedCue
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
         return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
@@ -542,8 +564,33 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         </button>
       })}
     </section>
-    <aside ref={inspector} className="st-inspector" aria-label="Выбрано">
+    <aside ref={inspector} className="st-inspector" aria-label="Выбрано"
+      onFocusCapture={() => { if (track) pinned.current = true }}>
       {showLive && <LiveOutput />}
+      {track && draft && set && <fieldset className="st-linked-edit" disabled={readOnly || pending}>
+        <label>Редактировать строку
+          <select aria-label="Редактировать строку" value={selected ? draft.selected! : ''}
+            onChange={e => change({ ...draft, selected: Number(e.target.value) })}>
+            <option disabled value="">Выберите строку</option>
+            {set.cues.map((c, i) => <option key={draft.keys[i]} value={draft.keys[i]}>
+              {number(i)} · {c.composition?.name ?? name(c)}{c.preset && ' · ' + c.preset}
+            </option>)}
+          </select>
+        </label>
+        {selected && !selected.composition && <label>Сцена строки
+          <select aria-label="Сцена строки" value={selected.scene} onChange={e => {
+            const cue = { ...selected, scene: e.target.value }
+            delete cue.preset
+            if (!catalogSnapshot().byId.has(cue.scene) || !program.trackEntry(cue)) return report('Сцена недоступна.')
+            change(reviseRow(draft, draft.keys[row], set.cues.with(row, cue)))
+          }}>
+            {!byId.has(selected.scene) && <option disabled value={selected.scene}>{name(selected)} · недоступна</option>}
+            {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>}
+        <p>Здесь можно править без перемотки. Клик по строке в сете переносит трек к её началу.</p>
+        {selected?.bars === 'hold' && <p>После удержания начало следующей строки неизвестно до метки.</p>}
+      </fieldset>}
       <div className="st-flex">
         <strong>Выбрано{selected ? ' · ' + number(row) : ''}</strong>
         {id && <span>{library.rotation().privateIds.includes(id) ? 'Только для сетов' : !showLive && 'Снимок сцены'}</span>}
@@ -552,7 +599,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         {!showLive && <div className="st-still">{doc ? <Snapshot doc={doc} /> : 'Снимок недоступен'}</div>}
         <h2 title={doc?.name ?? id} className="st-clip">{doc?.name ?? id}</h2>
       </> : <p>Выберите сцену и нажмите «+», чтобы добавить её в сет.</p>}
-      {scene && doc && <button className="st-primary" disabled={frozen || pending} onClick={() => add(scene)}>+ Добавить в сет</button>}
+      {scene && doc && <button className="st-primary" disabled={readOnly || pending} onClick={() => add(scene)}>+ Добавить в сет</button>}
       {selected && draft && set && <>
         {missing[row].length > 0 && <div className="clips">
           {missing[row].map(name => <ClipWarning key={name} name={name} />)}
@@ -567,7 +614,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
           <button disabled={!saved || locked || !playable || current === running.cues[row]}
             onClick={queue}>Со следующего такта</button>
         </>}
-        {!running && <>
+        {!running && !track && <>
           <p>{recording ? 'Сначала остановите запись.' : rehearsal
             ? 'При выборе строки сцена и пресет сразу выходят в эфир. Esc — завершить репетицию.'
             : 'Репетиция изменит эфир и может сменить рабочий пресет.'}</p>
@@ -587,8 +634,8 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             else revise(draft.keys[row], 'delete')
           }}>Удалить</button>
         </fieldset>
-        <fieldset className="st-settings" disabled={locked || (stale && !pending)}>
-          <button disabled={frozen || pending || !timed} aria-describedby="st-duration-note" onClick={() => {
+        <fieldset className="st-settings" disabled={editLocked || (stale && !pending)}>
+          <button disabled={readOnly || pending || !timed} aria-describedby="st-duration-note" onClick={() => {
             const next = applySelectedBars(draft)
             const changed = next.value.cues.filter((cue, i) => cue !== set.cues[i]).length
             const skipped = set.cues.filter(cue => cue.composition).length
@@ -602,6 +649,10 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             : timed ? 'Строки с удержанием тоже получат эту длительность. Композиции не изменятся.'
             : 'Выберите обычную строку с длительностью в тактах.'}</p>
           <CueFields set={set} k={row} studio={{ bars, typeBars, time, typeTime }} save={next => {
+            if (track && !program.trackEntry(next.cues[row])) {
+              report('Проверьте сцену и пресет.')
+              return false
+            }
             change(reviseRow(draft, draft.keys[row], next.cues))
             return true
           }} />
@@ -612,17 +663,25 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     </>}
     <StudioTrack active={!builder && !pads} rowsPane={pane === 'rows'}
       rows={trackRows} selected={selected && draft ? draft.selected : null}
-      blocked={!draft || stale || pending || !!question}
-      bind={bindTrack}
+      blocked={!draft || stale || !!question}
+      bind={session => {
+        pinned.current = false
+        setOnAir(null)
+        bindTrack(session)
+      }}
       prepare={() => {
         follow.current = null
         if (!store.getSnapshot().recording && manual.current && manual.current === program.cues()?.[0]) program.returnToPlaylist()
       }}
       confirm={key => {
         follow.current = null
-        browse('')
-        report(null)
-        update(d => d && d.value === set && d.selected !== key ? { ...d, selected: key } : d)
+        setOnAir(key)
+        if (!pinned.current && !pending) followRow(key)
+      }}
+      rejoin={key => {
+        if (pending) return
+        pinned.current = false
+        if (key === onAir) followRow(key)
       }}
       select={draft && !question && !pending ? key => selectRow(key, true) : undefined} />
   </main>

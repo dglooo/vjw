@@ -192,12 +192,13 @@ interface Editor {
   selected: number | null
   select?: (key: number) => void
   confirm(key: number): void
+  rejoin(key?: number): void
   bind(session: TrackSession | null): void
   prepare(): void
   blocked: boolean
 }
 
-function Timeline({ rows, selected, select, confirm, prepare, blocked, track, visible, ref }:
+function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, track, visible, ref }:
   Editor & { track: Selection; visible: boolean; ref: Ref<() => void> }) {
   const { status, session, peaks } = track
   const { duration, phase, linked } = status
@@ -250,29 +251,45 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
     return () => cancelAnimationFrame(id)
   }, [session, phase, status.time, status.seeking, visible, start, length])
 
-  const revision = useRef<typeof projection | null>(null)
+  // Only committed edits reach the media clock. Incomplete fields block entry, not playback.
+  const snapshot = { projection, rows, grid, duration, session, confirm, select, rejoin, blocked: blocked || invalidBpm || invalidOffset }
+  const revision = useRef(snapshot)
   useLayoutEffect(() => {
-    revision.current = blocked || invalidBpm || invalidOffset ? null : projection
-  }, [projection, blocked, invalidBpm, invalidOffset])
+    revision.current = snapshot
+  })
+
+  function seek(seconds: number) {
+    if (!session.seek(seconds)) return false
+    const latest = revision.current
+    if (session.status().linked && latest.select) latest.rejoin(latest.projection.at(seconds)?.key)
+    return true
+  }
 
   function link(preview?: number) {
     if (session.status().linked) {
-      if (preview !== undefined) session.seek(preview)
+      if (preview !== undefined) seek(preview)
       return
     }
     if (invalidBpm || invalidOffset) return session.explain('Проверьте BPM и первую долю.')
-    if (blocked) return session.explain('Завершите правку или откройте сет заново.')
+    if (blocked || !select) return session.explain('Завершите правку или откройте сет заново.')
     if (!projection.intervals.some(s => s.start! < duration && program.trackEntry(rows[s.row].cue)))
       return session.explain('Нет доступных сцен в пределах трека.')
     if (preview !== undefined) prepare()
+    const follow = followTrack(grid.bpm, program, director, key => revision.current.confirm(key), session.explain, session.stop)
     void session.link({
-      ...followTrack(projection, rows, grid.bpm, program, director, confirm, session.explain, session.stop),
-      check: () => revision.current === projection ? '' : 'Разметка изменилась. Запустите репетицию заново.',
+      frame: (owner, seconds, origin) => follow.frame(owner, seconds, origin, revision.current),
+      after: follow.after,
+      check() {
+        const latest = revision.current
+        return !latest.blocked && latest.grid === grid && latest.duration === duration && latest.session === session
+          ? '' : 'Разметка изменилась. Запустите репетицию заново.'
+      },
       select(key) {
+        const { projection, rows } = revision.current
         const span = projection.spans.find(s => s.key === key)
         if (span?.start == null || span.start >= duration || !program.trackEntry(rows[span.row].cue))
           return session.explain('Начало неизвестно, вне файла или сцена недоступна.')
-        session.seek(span.start)
+        seek(span.start)
       },
     }, preview)
   }
@@ -295,7 +312,7 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
     freezeTime(null)
     if (entry === null) return
     const seconds = Number(entry.replace(',', '.'))
-    if (entry.trim() && session.seek(seconds)) typeTime(null)
+    if (entry.trim() && seek(seconds)) typeTime(null)
   }
   const seekReason = !picked ? 'Сначала выберите строку' : !canSeek ? 'Начало неизвестно или вне файла' : ''
   const alignReason = !picked || picked.gridBars === null ? 'Можно двигать только начало до первой метки'
@@ -306,8 +323,8 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
     <div className="st-track-line">
       <strong data-track="clock">{stamp(time)} / {stamp(duration)}</strong>
       <input data-track="seek" type="range" aria-label="Позиция в треке" min="0" max={duration} step="0.001"
-        value={status.seeking ? session.currentTime() : time} aria-valuetext={stamp(time)} onChange={e => session.seek(e.target.valueAsNumber)} />
-      <button data-track="back" onClick={() => session.seek(session.currentTime() - .1)}>−0,1 с</button>
+        value={status.seeking ? session.currentTime() : time} aria-valuetext={stamp(time)} onChange={e => seek(e.target.valueAsNumber)} />
+      <button data-track="back" onClick={() => seek(session.currentTime() - .1)}>−0,1 с</button>
       <label>Сек.
         <input data-track="time" inputMode="decimal" value={entry ?? frozenTime ?? time.toFixed(3)} aria-label="Позиция в секундах"
           aria-invalid={entry !== null && (!entry.trim() || !Number.isFinite(Number(entry.replace(',', '.'))))}
@@ -318,7 +335,7 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
           }}
           onChange={e => typeTime(e.target.value)} onBlur={exact} onKeyDown={e => { if (e.key === 'Enter') exact() }} />
       </label>
-      <button data-track="forward" onClick={() => session.seek(session.currentTime() + .1)}>+0,1 с</button>
+      <button data-track="forward" onClick={() => seek(session.currentTime() + .1)}>+0,1 с</button>
       <div className="st-track-zoom">
         <button data-track="out" aria-label="Отдалить" disabled={length >= duration} onClick={() => zoom(length * 2)}>−</button>
         <button data-track="in" aria-label="Приблизить" disabled={length <= 5} onClick={() => zoom(length / 2)}>+</button>
@@ -370,13 +387,16 @@ function Timeline({ rows, selected, select, confirm, prepare, blocked, track, vi
       </span>
       <span className="st-clip" title={picked && detail(picked)}>{picked && detail(picked)}</span>
       <button data-track="goto" title={seekReason} disabled={!canSeek}
-        onClick={() => session.seek(picked!.start!)}>К выбранной</button>
+        onClick={() => seek(picked!.start!)}>К выбранной</button>
       <button data-track="preroll" title={seekReason} disabled={!canSeek}
-        onClick={() => session.seek(preRoll(picked!)!)}>За 2 с до перехода</button>
+        onClick={() => seek(preRoll(picked!)!)}>За 2 с до перехода</button>
       <button data-track="select" title={atCursor} disabled={!!atCursor}
         onClick={() => {
           const at = projection.at(session.currentTime())
-          if (at && !linked) select?.(at.key)
+          if (at) {
+            if (linked) rejoin(at.key)
+            else select?.(at.key)
+          }
         }}>К сцене под курсором</button>
     </div>
   </>
@@ -390,7 +410,7 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
   const owner = useRef<TrackSession | null>(null)
   const start = useRef<() => void>(null)
   const picker = useRef<HTMLInputElement>(null)
-  const hidden = !active || small && !rowsPane
+  const hidden = !active || small && !rowsPane && !track?.status.linked
   const visible = !hidden && expanded
   const session = track?.session
   const status = track?.status

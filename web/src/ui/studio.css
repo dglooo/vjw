@@ -97,6 +97,8 @@
 .st-inspector p { margin: 0; font-size: 12px; line-height: 1.4 }
 .studio .st-inspector button:enabled { color: var(--ink) }
 .st-inspector fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; font-size: 12px }
+.st-linked-edit label { display: grid; gap: 4px }
+.st-linked-edit select { width: 100%; color: var(--ink) }
 .st-inspector .st-order { grid-template-columns: 32px 32px 1fr auto; gap: 4px; padding: 3px 0 10px; border-bottom: var(--edge) }
 .st-order button { padding-inline: 5px }
 .st-order button:nth-child(-n+2) { font-size: 16px }

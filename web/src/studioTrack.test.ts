@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 import { analysisInput } from './audio/analysisInput'
 import { ZERO_SYNC } from './audio/sync'
 import { createDirector } from './director'
@@ -483,14 +483,19 @@ function follower(...cues: Cue[]) {
   const director = createDirector(['a'])
   const program = createProgram(director, { ready: () => true, sets: () => [] }, () => true, () => () => true)
   const owner = Symbol()
-  const rows = cues.map((cue, key) => ({ cue, key, name: 'a', playable: cue.scene !== 'missing' }))
+  function project(cues: Cue[]) {
+    const rows = cues.map((cue, key) => ({ cue, key, name: cue.scene, playable: cue.scene !== 'missing' }))
+    return { rows, projection: projectTrack(rows, grid, 300) }
+  }
+  let revision = project(cues)
+  const edit = (...next: Cue[]) => { revision = project(next) }
   const select = vi.fn(), stop = vi.fn(), explain = vi.fn()
-  const follow = followTrack(projectTrack(rows, grid, 300), rows, grid.bpm, program, director, select, explain, stop)
+  const follow = followTrack(grid.bpm, program, director, select, explain, stop)
   expect(program.reserveTrack(owner, () => undefined)).toBeNull()
   let elapsed = 0
   const frame = (seconds: number, origin: number | null = null) => {
     const confirmed = select.mock.calls.length
-    follow.frame(owner, seconds, origin)
+    follow.frame(owner, seconds, origin, revision)
     expect(select).toHaveBeenCalledTimes(confirmed)
     director.update(elapsed += .1, ZERO_SYNC)
     program.afterUpdate(director.cue())
@@ -498,11 +503,74 @@ function follower(...cues: Cue[]) {
     expect(stop).not.toHaveBeenCalled()
     return director.cue()?.of
   }
-  return { director, frame, select, explain, release: () => program.releaseTrack(owner) }
+  onTestFinished(() => program.releaseTrack(owner))
+  return { director, frame, edit, select, explain }
 }
 
+test('linked edits · appending and retiming preserve the live copy and take the latest scene at its new start', () => {
+  const { frame, edit, select, director } = follower(cue(16), cue(16))
+  const first = frame(3, 3)
+  const switches = director.switches()
+  edit(cue(32, { time: 2, id: 'first', onDrop: 'next' }), cue(16, { preset: 'new' }), cue('hold', { scene: 'b' }))
+  expect(frame(34)).toBe(first)
+  expect(director.switches()).toBe(switches)
+  expect(frame(66)?.preset).toBe('new')
+  expect(frame(98.1)?.scene).toBe('b')
+  expect(frame(34, 34)?.preset).toBeUndefined()
+  expect(select.mock.calls.flat()).toEqual([0, 1, 2, 0])
+})
+
+test('linked edits · same-key preset and scene changes take once while paused, superseded edits never enter', () => {
+  const { frame, edit, select, director } = follower(cue(16))
+  const first = frame(3, 3)
+  const switches = director.switches()
+  edit(cue(16, { preset: 'A' }))
+  const preset = frame(3)
+  expect(preset).not.toBe(first)
+  expect(preset?.preset).toBe('A')
+  vi.spyOn(director, 'pending').mockReturnValueOnce(true)
+  edit(cue(16, { preset: 'discard' }))
+  expect(frame(3)).toBe(preset)
+  edit(cue(16, { scene: 'b' }))
+  const scene = frame(3)
+  expect(scene).toEqual(cue('hold', { scene: 'b' }))
+  expect(frame(3)).toBe(scene)
+  expect(director.switches()).toBe(switches + 2)
+  expect(select.mock.calls.flat()).toEqual([0, 0, 0])
+})
+
+test('linked edits · shifted composition jumps in place and a bulk remap takes the new key', () => {
+  const score = cue(48, { composition: { name: 'Score', fragments: [{ bars: 48 }] } })
+  const { frame, edit, select, director } = follower(cue(16), score, cue(16))
+  const copy = frame(75, 75)
+  edit(cue(32), score, cue(32))
+  expect(frame(75)).toBe(copy)
+  expect(director.cue()).toMatchObject({ seconds: 9, at: 4.5, trackJump: true })
+  expect(frame(75)).toBe(copy)
+  expect(director.cue()?.trackJump).toBe(false)
+  edit(cue(4), score, cue(4))
+  frame(107)
+  edit(cue(32), score, cue(32))
+  expect(frame(107)?.composition).toEqual(score.composition)
+  expect(select.mock.calls.flat()).toEqual([1, 2, 1])
+})
+
+test.each([false, true])('linked edits · delayed Hold rechecks its entrance (moved %s) and never guesses an exit', moved => {
+  const { frame, edit, select, director } = follower(cue(16), cue('hold'))
+  const first = frame(3, 3)
+  vi.spyOn(director, 'pending').mockReturnValueOnce(true)
+  frame(34.1)
+  edit(cue(moved ? 8 : 16), cue('hold', { preset: 'new' }), cue(4))
+  const hold = frame(34.2)
+  if (moved) expect(hold).toBe(first)
+  else expect(hold?.preset).toBe('new')
+  edit(cue(moved ? 8 : 16), cue('hold', { scene: 'b' }), cue(4))
+  expect(frame(45)?.scene).toBe(moved ? 'a' : 'b')
+  expect(select.mock.calls.flat()).toEqual(moved ? [0] : [0, 1, 1])
+})
+
 test('STSYNC-06/07 · take one confirmed copy per entered key, preserve the same scene’s distinct presets', () => {
-  const { frame, select, release } = follower(cue(16, { preset: 'A' }), cue(32, { scene: 'missing' }),
+  const { frame, select } = follower(cue(16, { preset: 'A' }), cue(32, { scene: 'missing' }),
     cue(32), cue(48, { preset: 'C' }))
   expect(frame(1, 0)).toBeUndefined()
   const a = frame(2)
@@ -515,11 +583,10 @@ test('STSYNC-06/07 · take one confirmed copy per entered key, preserve the same
   expect(frame(3, 3)?.preset).toBe('A')
   expect(frame(105, 105)?.preset).toBe('C')
   expect(select.mock.calls.flat()).toEqual([0, 2, 3, 0, 3])
-  release()
 })
 
 test.each(['play', 'cross', 'supersede'])('STSYNC-06 · %s delayed Hold never invents an interval', mode => {
-  const { frame, director, select, explain, release } = follower(cue(16), cue('hold'), cue(4))
+  const { frame, director, select, explain } = follower(cue(16), cue('hold'), cue(4))
   frame(3, 3)
   vi.spyOn(director, 'pending').mockReturnValueOnce(true)
   frame(34.1, mode === 'cross' ? null : 34)
@@ -528,5 +595,4 @@ test.each(['play', 'cross', 'supersede'])('STSYNC-06 · %s delayed Hold never in
   frame(34.3)
   expect(select.mock.calls.flat()).toEqual(mode === 'supersede' ? [0] : [0, 1])
   expect(explain).toHaveBeenLastCalledWith(expect.stringContaining('Вне разметки'))
-  release()
 })

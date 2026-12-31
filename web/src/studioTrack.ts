@@ -142,23 +142,33 @@ export function projectTrack(rows: readonly TrackRow[], grid: Grid, duration: nu
 }
 
 
+// Rehearsal strips timing and drop routing. Scores stay immutable while linked.
+function sameEntry(a: Cue, b: Cue) {
+  return a === b || (a.scene === b.scene && a.preset === b.preset && a.composition === b.composition &&
+    a.transition === b.transition && a.text === b.text && a.analysis === b.analysis &&
+    a.mask === b.mask && a.stageFx === b.stageFx)
+}
+
 /** Sample before Director.update and publish the actual copy only after its entry guard. */
-export function followTrack(projection: ReturnType<typeof projectTrack>, rows: TrackRow[], bpm: number,
-  program: ReturnType<typeof createProgram>, director: Director, select: (key: number) => void,
+export function followTrack(bpm: number, program: ReturnType<typeof createProgram>, director: Director, select: (key: number) => void,
   explain: (message: string) => void, stop: (reason: string) => void) {
   let previous = Infinity
   let hold: Span | null = null
-  let current: Span | null = null
-  let pending: { span: Span; copy: Cue; switches: number } | null = null
+  type Entry = { span: Span; cue: Cue; copy: Cue; switches: number }
+  let current: Entry | null = null
+  let pending: Entry | null = null
   let gap = false, jump = false
   return {
-    frame(owner: symbol, seconds: number, origin: number | null) {
+    frame(owner: symbol, seconds: number, origin: number | null,
+      { projection, rows }: { projection: ReturnType<typeof projectTrack>; rows: TrackRow[] }) {
       const here = projection.at(seconds)
       // A Hold with no known exit contributes exactly one entrance, even if the frame was late.
       if (origin !== null || seconds < previous || here) hold = null
       if (!here) {
         const last = projection.preceding(seconds)
-        if (last?.end === null && (origin !== null ? last.start! >= origin : last.start! > previous)) hold = last
+        const entered = hold ?? current?.span
+        hold = last?.end === null && ((origin !== null ? last.start! >= origin : last.start! > previous) ||
+          (entered?.key === last.key && entered.start === last.start)) ? last : null
       } else if (here.end === null) hold = here
       previous = seconds
       if ((here === null) !== gap || origin !== null) {
@@ -169,12 +179,16 @@ export function followTrack(projection: ReturnType<typeof projectTrack>, rows: T
       if (origin !== null || !target) jump = !!target && origin !== null && origin >= target.start!
       if (!target || director.pending()) return
       hold = null
-      if (target !== current) {
+      const cue = rows[target.row].cue
+      if (target.key !== current?.span.key || !sameEntry(current.cue, cue)) {
         const switches = director.switches()
-        const reason = program.rehearse(rows[target.row].cue, undefined, owner)
+        const reason = program.rehearse(cue, undefined, owner)
         if (reason) return stop(reason)
         if (!program.ownsTrack(owner)) return
-        pending = { span: target, copy: program.cues()![0], switches }
+        pending = { span: target, cue, copy: program.cues()![0], switches }
+      } else {
+        if (cue.composition && target.start !== current.span.start) jump = true
+        current.span = target
       }
       const copy = program.cues()?.[0]
       if (copy) director.positionTrack(copy, Math.max(0, seconds - target.start!), bpm, jump)
@@ -182,11 +196,12 @@ export function followTrack(projection: ReturnType<typeof projectTrack>, rows: T
     },
     after(owner: symbol) {
       if (!pending || !program.ownsTrack(owner)) return
-      const { copy, span, switches } = pending
+      const entry = pending
+      const { copy, span, switches } = entry
       pending = null
       if (director.switches() === switches || director.cue()?.of !== copy || program.cues()?.[0] !== copy)
         return stop('Не удалось включить сцену. Проверьте строку и пресет.')
-      current = span
+      current = entry
       select(span.key)
     },
   }
