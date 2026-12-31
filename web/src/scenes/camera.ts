@@ -52,7 +52,7 @@ export const camera: NativeDef = {
       draw(f, v) {
         out({ uCam: cam.tex, uMask: cam.mask, uRef: cam.ref, uRes: [f.width, f.height], uXf: cam.xf, uCut: v.cut, uLimit: v.limit, uGain: v.gain })
       },
-      hidden: () => !cam.live || !cam.video || !cam.w, // cam.w 0: no frame of this source yet
+      hidden: () => !!size || !cam.live || !cam.video || !cam.w, // never cache a camera frame in a tile
       dispose: release,
     }
   },
@@ -107,6 +107,7 @@ export const outline: NativeDef = {
         held = !!v.hueStep
         out({ uMask: cam.mask, uRes: [f.width, f.height], uXf: cam.xf, uWidth: v.width, uGlow: v.glow, uHue: hue })
       },
+      hidden: () => !!size,
       dispose: release,
     }
   },

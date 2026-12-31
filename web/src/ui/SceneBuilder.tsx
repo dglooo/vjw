@@ -48,7 +48,7 @@ export function CompositionStatus({ solo }: { solo?: number }) {
       {fading && 'Переход · '}
       {portrait && portrait !== 'ready' && (portrait === 'failed' ? 'Ошибка фото · ' : 'Загрузка фото · ')}
       Общая маска · {maskStatus(mask)}
-      {' · Камера '}{camera.visible ? Math.round(100 * camera.opacity) + '%' : !camera.manual ? 'выкл.' : camera.suppressed ? 'скрыта' : camera.ready ? '0%' : 'нет сигнала'}
+      {' · Слой камеры '}{camera.visible ? Math.round(100 * camera.opacity) + '%' : !camera.manual ? 'выкл.' : camera.suppressed ? 'скрыт' : camera.ready ? '0%' : 'нет сигнала'}
     </span>
     {camera.manual && <button onClick={() => setCamOverlay(false)}>Выключить слой камеры</button>}
   </div>

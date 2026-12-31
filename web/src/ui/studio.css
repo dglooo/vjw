@@ -73,7 +73,7 @@
   font-size: 19px; text-align: center; line-height: 1;
 }
 .studio .st-grid .st-add:enabled:hover { color: #131518; background: var(--mint) }
-.st-still {
+.st-still, .st-live {
   display: grid;
   place-items: center;
   text-align: center;
@@ -87,6 +87,7 @@
   flex: none;
 }
 .st-still canvas { width: 100%; transform: scaleY(-1) }
+.st-live { object-fit: contain }
 .st-grid [aria-pressed=true] .st-still { outline: 2px solid var(--mint); outline-offset: -2px }
 .studio .st-inspector { grid-area: inspect; border-left: var(--edge); overflow-y: auto; overflow-wrap: anywhere }
 .studio .st-inspector strong { color: var(--mint) }
@@ -109,6 +110,8 @@
 .st-settings input[aria-invalid=true] { border-color: var(--accent) }
 .st-program { grid-area: program; background: #141619; border-bottom: var(--edge) }
 .st-air { padding: 9px 16px; font-size: 14px }
+.st-video { color: var(--quiet); white-space: nowrap; flex: none }
+.studio[data-pane=pads] .st-video { display: none }
 .st-air b, .st-air > span { flex: none; font-size: 13px; color: var(--accent) }
 .st-air > span { margin-left: auto; color: var(--ink) }
 .st-program progress { display: block; appearance: none; width: 100%; height: 3px; border: 0 }

@@ -91,7 +91,8 @@ test('K2: only drawn stage RGB reads share the treatment, and raw video survives
     expect(sceneCamera.used(id)).toBe(true)
     sceneCamera.set(id, 'mono')
     expect(render(preview)).toHaveLength(0)
-    expect(pictures().every(t => t === raw)).toBe(true)
+    expect(pictures()).toEqual([])
+    expect(preview.hidden()).toBe(true) // neither the picture nor its outline belongs in the tile cache
     expect(sceneCamera.used(id)).toBe(true)
     stage.mute(0,true)
     stage.mute(2,true)

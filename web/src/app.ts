@@ -153,6 +153,51 @@ const playback = programFrame()
 library.onChange(playback.invalidate)
 const hideOverlay = () => playback.active?.fragment.camera === 'hide'
 
+// A local Studio preview of the finished stage. Read layout only on visibility or size changes.
+let studioMirror: CanvasRenderingContext2D | null = null
+export function mirrorStage(canvas: HTMLCanvasElement | null) {
+  if (!canvas) return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  let visible = false
+  const update = () => {
+    const width = visible && !document.hidden && !gpu.ended() && canvas.isConnected ? canvas.clientWidth : 0
+    if (canvas.width !== width) canvas.width = width // zero discards the last picture
+    if (width) studioMirror = ctx
+    else if (studioMirror === ctx) studioMirror = null
+  }
+  const resize = new ResizeObserver(update)
+  const view = new IntersectionObserver(entries => {
+    visible = entries[entries.length - 1].isIntersecting
+    update()
+  })
+  resize.observe(canvas)
+  view.observe(canvas)
+  document.addEventListener('visibilitychange', update)
+  stage.addEventListener('webglcontextlost', update)
+  return () => {
+    resize.disconnect()
+    view.disconnect()
+    document.removeEventListener('visibilitychange', update)
+    stage.removeEventListener('webglcontextlost', update)
+    visible = false
+    update()
+  }
+}
+
+function copyStage(ctx: CanvasRenderingContext2D) {
+  const canvas = ctx.canvas
+  if (!canvas.isConnected) return
+  try {
+    const h = stage.width ? Math.round(canvas.width * stage.height / stage.width) : 0
+    if (canvas.height !== h) canvas.height = h
+    if (h) ctx.drawImage(stage, 0, 0, canvas.width, h)
+  } catch {
+    studioMirror = null
+    canvas.width = 0
+  }
+}
+
 /** Read by the Studio monitor at UI cadence, never published per draw. */
 export function programStatus() {
   const clip = playback.active?.entry === program.treatment() ? playback.active : undefined
@@ -1226,6 +1271,7 @@ function frame(now: number) {
   if (glitch !== liveFx.glitch || invert !== liveFx.invert) reportLook('Лимит вспышек. Эффект не включён.')
   fxVisible = !!(fx.glitch || fx.invert)
   render(shot, fs, src, styled, fxVisible ? { ...post, fx } : post, clip, playback.outgoing) // sets fs.width/height to the internal size
+  if (studioMirror) copyStage(studioMirror) // before WebGL discards the drawing buffer
   governor.frame(now, performance.now() - start, gpuMs.get(id)) // fed only on rendered frames; GPU3D N4: + the scene's GL ms
   if (now - badgeAt >= BADGE_MS) {
     badgeAt = now

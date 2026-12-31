@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
-import { director, program, settings } from '../app'
+import { director, mirrorStage, program, settings } from '../app'
 import { clips } from '../clips'
 import type { SceneDoc } from '../doc'
 import { Still } from '../editor/Library'
@@ -44,6 +44,14 @@ function Snapshot({ doc }: { doc: SceneDoc }) {
     : !tiles.allow(doc.id) ? 'Недоступно'
     : hasMilk(doc) ? 'Снимок MilkDrop отложен'
     : rec ? 'Пауза · REC' : 'Ждём снимок…'
+}
+
+function LiveOutput() {
+  const scene = useSyncExternalStore(store.subscribe, () => store.getSnapshot().sceneName)
+  return <>
+    <div className="st-flex"><strong>Эфир</strong><span className="st-clip" title={scene}>{scene}</span></div>
+    <canvas className="st-live" ref={mirrorStage} aria-label={'Эфир · ' + scene} />
+  </>
 }
 
 const Catalog = memo(function Catalog({ scenes, set, selected, select, add, locked, children }: {
@@ -156,6 +164,9 @@ function Monitor({ set, report, blocked, builder, solo }: { builder: boolean; so
       <b>● В эфире</b>
       {running && cue && <strong>{number(cue.authoredIndex)}/{cue.authoredCount}</strong>}
       <strong className="st-clip">{s.sceneName}</strong>
+      {!builder && (running || s.rehearsal || s.camLive || s.camOverlay) && <small className="st-video">
+        {!s.camLive ? 'Камера не подключена' : s.camVideo ? 'Камера подключена' : 'Видео камеры скрыто'}
+      </small>}
       {cue && typeof bars === 'number' &&
         <span>{cue.sure ? '' : '≈ '}{Math.floor(cue.at)} / {bars} такт.</span>}
     </div>
@@ -254,6 +265,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const id = scene || selected?.scene || ''
   const doc = library.get(id)
   const running = useSyncExternalStore(store.subscribe, program.running)
+  const showLive = !!running || rehearsal
   const current = useSyncExternalStore(store.subscribe, () => {
     const cue = director.cue()
     return cue && !cue.suspended ? cue.of : null
@@ -513,12 +525,13 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       })}
     </section>
     <aside ref={inspector} className="st-inspector" aria-label="Выбрано">
+      {showLive && <LiveOutput />}
       <div className="st-flex">
         <strong>Выбрано{selected ? ' · ' + number(row) : ''}</strong>
-        {id && <span>{library.rotation().privateIds.includes(id) ? 'Только для сетов' : 'Снимок сцены'}</span>}
+        {id && <span>{library.rotation().privateIds.includes(id) ? 'Только для сетов' : !showLive && 'Снимок сцены'}</span>}
       </div>
       {id ? <>
-        <div className="st-still">{doc ? <Snapshot doc={doc} /> : 'Снимок недоступен'}</div>
+        {!showLive && <div className="st-still">{doc ? <Snapshot doc={doc} /> : 'Снимок недоступен'}</div>}
         <h2 title={doc?.name ?? id} className="st-clip">{doc?.name ?? id}</h2>
       </> : <p>Выберите сцену и нажмите «+», чтобы добавить её в сет.</p>}
       {scene && doc && <button className="st-primary" disabled={frozen || pending} onClick={() => add(scene)}>+ Добавить в сет</button>}
