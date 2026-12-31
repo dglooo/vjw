@@ -60,7 +60,7 @@ export const manyhands: NativeDef = {
         const on = !size && +v.camera > .5 && cam.live && cam.video && !cam.error && !!cam.w && !!cam.h, clip = clipStatus()
         const eyes = on ? { image: cam.tex, mask: cam.mask, bits: cam.bits, stats: cam.stats, aspect: cam.w / cam.h, mirror: cam.xf[0] < 0, cut: clip.generation, frame: `${clip.rawId}/${clip.epoch}` } : null
         const pose = direct(time, f.sync, drive, { kick: +v.kick, snare: +v.snare, hats: +v.hats, build: +v.build, bass: music.bass, pace: +v.rate, force: +v.stroke }, f.manualDrop)
-        const src = stage.render(f.width, f.height, pose, v, eyes, pose.reset ? 0 : f.dt)
+        const src = stage.render(f.width, f.height, pose, eyes, pose.reset ? 0 : f.dt)
         const keep = glState(gl, state)
         try {
           gl.bindVertexArray(null)

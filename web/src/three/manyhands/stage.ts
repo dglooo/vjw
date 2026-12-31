@@ -2,7 +2,6 @@
 import {
   AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, ExternalTexture, GLSL3, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, OrthographicCamera, PlaneGeometry, Points, RawShaderMaterial, RepeatWrapping, Scene, WebGLArrayRenderTarget, WebGLRenderTarget,
 } from 'three'
-import type { Value } from '../../fx/types'
 import { MODEL_SPIKE } from '../../scenes/model'
 import { RENDER_LIST, three } from '../host'
 import quadVert from '../rustle/quad.vert?raw'
@@ -23,9 +22,10 @@ import manFrag from './man.frag?raw'
 const { exp, floor, max, min } = Math
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 7 }, (_, i) => `unit${i + 1}.TEXTURE_2D`), ...Array.from({ length: 8 }, (_, i) => `unit${i}.TEXTURE_2D_ARRAY`)]
 const ARMS = 2 * PAIRS, LAYERS = 16, MOTES = 9600, GOOD = .33
+const GONE = 8 // s without anybody until the tape forgets him
 const CROWN = .075, HALF = .158 // where his crown is in the world, half the width of his head there
 export interface Eyes { image: WebGLTexture; mask: WebGLTexture; bits: Bits | null; stats: { area: number; cx: number }; aspect: number; mirror: boolean; cut: number; frame: string }
-interface Gesture { layer: number; head: Head; sides: readonly [Arm | null, Arm | null]; way: number; wide: number; born: number }
+interface Gesture { layer: number; head: Head; sides: readonly [Arm | null, Arm | null]; way: number }
 const COPY = 'precision highp float;\nuniform sampler2D uFigure;\nuniform vec2 uRes;\nlayout(location=0) out vec4 frag;\nvoid main() { frag = texture(uFigure,gl_FragCoord.xy/uRes); }'
 
 export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
@@ -74,10 +74,10 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
     R.render(scene, camera)
   }
   const find = arms(), kept: Gesture[] = [], cast: (Gesture | null)[] = Array(PAIRS).fill(null), ids: number[] = Array(PAIRS).fill(-1)
-  let baked = false, frame = '', cut = NaN, here = 0, met = false, scale = 1.35, body: ReturnType<typeof find> = null, since = 9, count = 0, turn = 0
+  let baked = false, frame = '', cut = NaN, here = 0, met = false, scale = 1.35, body: ReturnType<typeof find> = null, since = 9, away = 0, turn = 0
 
   /** Keeps this moment on the tape, if a hand is up, clear and somewhere new, in place of the oldest one that is not in the fan. */
-  function keep(now: NonNullable<typeof body>, way: number, wide: number) {
+  function keep(now: NonNullable<typeof body>, way: number) {
     const last = kept.at(-1), best = max(now.sides[0]?.good ?? 0, now.sides[1]?.good ?? 0)
     if (best < GOOD || last && [0, 1].every(i => { const a = now.sides[i], b = last.sides[i]; return !a || a.good < GOOD || !!b && Math.hypot(a.hand[0] - b.hand[0], a.hand[1] - b.hand[1]) < (since > 2.5 ? .4 : 1.2) * now.head.half })) return
     let layer = kept.length < LAYERS ? kept.length : -1
@@ -88,7 +88,7 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
     }
     go(tape as never, scenes.keep, FIGURE, layer)
     since = 0
-    kept.push({ layer, head: { ...now.head }, sides: now.sides, way, wide, born: count++ })
+    kept.push({ layer, head: { ...now.head }, sides: now.sides, way })
     const empty = cast.indexOf(null)
     if (empty >= 0) cast[empty] = kept.at(-1)!
   }
@@ -101,9 +101,7 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
         for (const [to, s] of [[seen, scenes.see], [figure, scenes.matte], [tape, scenes.keep], [world, scenes.world]] as const) go(to as never, s, [16, 16])
       })
     },
-    /** For the test and the tool: how many of his gestures are on the tape. */
-    tape: () => kept.length,
-    render(w: number, h: number, t: Take, _v: Readonly<Record<string, Value>>, eyes: Eyes | null, dt: number) {
+    render(w: number, h: number, t: Take, eyes: Eyes | null, dt: number) {
       const there = !!eyes && eyes.stats.area > .012, way = eyes?.mirror ? -1 : 1
       const fit = max(.56, min(1, w / h / 1.62)) // a tall stage shows less of the fan and more of him
       u.uFit.value = fit
@@ -122,9 +120,10 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
         if (!baked) go(stuff, scenes.bake, [BAKE, BAKE])
         baked = true
         world.setSize(w, h)
-        if (eyes && (eyes.cut !== cut || t.reset)) {
-          // Another take or another camera: the gestures of the old one are gone.
-          cut = eyes.cut
+        away = there ? 0 : away + dt
+        if (eyes && eyes.cut !== cut || t.reset || away > GONE) {
+          // Another take, another camera, or nobody for a while: the gestures of the last one are gone.
+          cut = eyes?.cut ?? cut
           kept.length = 0
           cast.fill(null)
           met = false
@@ -142,10 +141,10 @@ export function handsStage(gl: WebGL2RenderingContext, tile: boolean) {
           go(figure, scenes.matte, FIGURE)
           if (body) {
             // The picture of the camera ends below the frame, never in it.
-            const { half, top } = body.head, want = max(HALF / half, (1.12 / fit + CROWN) / max(.2, 1 - top))
+            const { half, top } = body.head, want = max(HALF / half, (1.22 / fit + CROWN) / max(.2, 1 - top))
             scale = met ? scale + (want - scale) * .06 : want
             met = true
-            if (since > .3 && !tile) keep(body, way, eyes.aspect)
+            if (since > .3 && !tile) keep(body, way)
           }
         }
         since += dt

@@ -48,7 +48,7 @@ export function score() {
     for (let k = 0; k < 4; k++) { const d = dt / 4; speed[i] += d * (stiff * stiff * (to - swing[i]) - 2 * loose * stiff * speed[i]); swing[i] += d * speed[i] }
     return swing[i]
   }
-  let first = .2, step_ = .25, walk = 20, steps = 80, reach = 1, sun = 1.02, moon = 0, rose = 1.15, open = 1, turn = 0, spin = 0, man = 1, hub = 0, tight = 0, sim = 0, count = 0, whirl = 0
+  let first = .2, step_ = .25, reach = 1, sun = 1.02, moon = 0, rose = 1.15, open = 1, turn = 0, spin = 0, man = 1, hub = 0, tight = 0, sim = 0, count = 0, whirl = 0
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, spb = 60 / clamp(sync.bpm || 174, 60, 240), step = dt / spb
     last = time
@@ -69,7 +69,7 @@ export function score() {
     if (cut) { setup = t.reset ? 'hero' : next; shot = 0; count = weight }
     shot += step
     sim += dt * v.pace
-    const s = SHOTS[setup], hard = t.reset || cut && (on || setup === 'home' && false) && !t.burst, n = weight - count
+    const s = SHOTS[setup], hard = t.reset || cut && on && !t.burst, n = weight - count
     const ease = (now: number, to: number, rate: number) => hard ? to : now + (to - now) * (1 - exp(-dt * rate))
 
     // The bass opens the fan, a build folds it up behind him, the drop throws it round the whole circle.
@@ -109,9 +109,8 @@ export function score() {
     turn = hard && !on ? spin : turn + (spin - turn) * (1 - exp(-dt * (on ? 7 : 8)))
 
     // From beat to beat every gesture goes one place on, away from him: a quick move, then it hangs there.
-    if (!t.reset) steps = max(steps, floor(t.beat + 1e-6) >= 0 ? steps : 0) + step
-    const whole = floor(steps), q = steps - whole
-    walk = (whole + smooth(q / .42)) * (tense ? .5 : .5)
+    const whole = floor(t.beat + 1e-6)
+    const walk = 40 + (whole + smooth((t.beat - whole) / .42)) / 2
     kicked += dt; threw += dt; burst += dt; frozen += step
     const kick = min(...t.kicks), hit = kick < .02 && kicked > .1
     if (hit || t.burst) {
