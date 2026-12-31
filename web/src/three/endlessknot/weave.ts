@@ -98,23 +98,32 @@ export interface Pull { from: Shape; to: Shape; mix: number; tight: number; pres
 /** The line of this frame: place and how much the band swells there; then the way its flat side looks. */
 export function compose(out: Float32Array, o: Pull) {
   const a = FORMS[o.from], b = FORMS[o.to], m = o.mix, c = cos(o.spin), k = sin(o.spin), wave = o.wave * Math.exp(-3 * o.since) * smoothstep(o.since / .05)
+  const flat = a !== b && a.flat && b.flat
   for (let i = 0; i < N; i++) {
-    const w = i / N * 2 * Math.PI, p = [0, 0, 0], u = [0, 0, 0]
-    for (const [f, g] of [[a, 1 - m], [b, m]] as const) {
+    const w = i / N * 2 * Math.PI
+    let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0
+    for (let j = 0; j < 2; j++) {
+      const f = j ? b : a, g = j ? m : 1 - m
       if (!g) continue
       let x = f.at[3 * i], y = f.at[3 * i + 1], z = f.at[3 * i + 2], ux = f.up[3 * i], uz = f.up[3 * i + 2]
       if (f.flat) {
         x *= o.tight
         y *= o.tight
-        z = z * o.press + wave * sin(3.4 * Math.hypot(x, y) - 15 * o.since) // a snare runs through the glass like a ring through water
-      } else [x, z, ux, uz] = [c * x + k * z, c * z - k * x, c * ux + k * uz, c * uz - k * ux]
-      p[0] += g * x; p[1] += g * y; p[2] += g * z
-      u[0] += g * ux; u[1] += g * f.up[3 * i + 1]; u[2] += g * uz
+        z = z * o.press + wave * sin(3.4 * Math.sqrt(x * x + y * y) - 15 * o.since) // a snare runs through the glass like a ring through water
+      } else {
+        const x0 = x, u0 = ux
+        x = c * x + k * z
+        z = c * z - k * x0
+        ux = c * ux + k * uz
+        uz = c * uz - k * u0
+      }
+      px += g * x; py += g * y; pz += g * z
+      nx += g * ux; ny += g * f.up[3 * i + 1]; nz += g * uz
     }
-    if (a !== b && a.flat && b.flat) p[2] += 1.5 * sin(Math.PI * m) * sin(3 * w + 1) // from one weave to the next the passes go round each other, not through
-    const q = o.shake * sin(61 * w + 83 * o.time) * sin(7 * w - 9 * o.time)
-    out.set([p[0] + .6 * q, p[1] + .8 * q, p[2] + q, 1], 4 * i)
-    out.set([...u, 0], 4 * (N + i))
+    if (flat) pz += 1.5 * sin(Math.PI * m) * sin(3 * w + 1) // from one weave to the next the passes go round each other, not through
+    const q = o.shake * sin(61 * w + 83 * o.time) * sin(7 * w - 9 * o.time), n = 4 * i, e = 4 * (N + i)
+    out[n] = px + .6 * q; out[n + 1] = py + .8 * q; out[n + 2] = pz + q
+    out[e] = nx; out[e + 1] = ny; out[e + 2] = nz
   }
   return out
 }
