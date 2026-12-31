@@ -86,10 +86,10 @@ export const FORMS = {
 }
 export type Shape = keyof typeof FORMS
 
-export interface Pull { from: Shape; to: Shape; mix: number; tight: number; press: number; shake: number; spin: number; time: number }
+export interface Pull { from: Shape; to: Shape; mix: number; tight: number; press: number; shake: number; spin: number; time: number; wave: number; since: number }
 /** The line of this frame: place and how much the band swells there; then the way its flat side looks. */
 export function compose(out: Float32Array, o: Pull) {
-  const a = FORMS[o.from], b = FORMS[o.to], m = o.mix, c = cos(o.spin), k = sin(o.spin)
+  const a = FORMS[o.from], b = FORMS[o.to], m = o.mix, c = cos(o.spin), k = sin(o.spin), wave = o.wave * Math.exp(-3 * o.since) * smoothstep(o.since / .05)
   for (let i = 0; i < N; i++) {
     const w = i / N * 2 * Math.PI, p = [0, 0, 0], u = [0, 0, 0]
     for (const [f, g] of [[a, 1 - m], [b, m]] as const) {
@@ -98,7 +98,7 @@ export function compose(out: Float32Array, o: Pull) {
       if (f.flat) {
         x *= o.tight
         y *= o.tight
-        z *= o.press
+        z = z * o.press + wave * sin(3.4 * Math.hypot(x, y) - 15 * o.since) // a snare runs through the glass like a ring through water
       } else [x, z, ux, uz] = [c * x + k * z, c * z - k * x, c * ux + k * uz, c * uz - k * ux]
       p[0] += g * x; p[1] += g * y; p[2] += g * z
       u[0] += g * ux; u[1] += g * f.up[3 * i + 1]; u[2] += g * uz

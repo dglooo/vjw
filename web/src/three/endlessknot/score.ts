@@ -22,7 +22,7 @@ export function score() {
   const kicks = Array.from({ length: 4 }, () => ({ at: 0, age: 9 })), shed = Array.from({ length: BEADS }, () => ({ from: [0, 0, 0], speed: [0, 0, 0], age: 9, span: 1, size: 0, heat: 0 }))
   let last = NaN, weight = NaN, setup: Setup = 'hero', shot = 0, side = 1, orbit = 0, cuts = 0, takes = 0, born = 0
   let on = false, near = false, wait = 0, lull = 0, gone = 99, shut = 0, low = 0, usual = 0, hats = 0
-  let head = START, owed = 0, slot = 0, count = 0, kicked = 0, snared = 0, open = 0, blow = 9, spin = 0, turn = 0
+  let head = START, owed = 0, slot = 0, count = 0, kicked = 0, snared = 0, open = 0, blow = 9, spin = 0, turn = 0, whirl = 0, ring = 9
   let from: Shape = 'great', to: Shape = 'great', since = 9, over = .3
   const place = (u: number, k: number) => line[4 * (((Math.round(u * N) % N) + N) % N) + k]
   const along = (u: number, w = .004): P3 => { const d = [0, 1, 2].map(k => place(u + w, k) - place(u - w, k)), l = Math.hypot(...d) || 1; return [d[0] / l, d[1] / l, d[2] / l] }
@@ -50,9 +50,9 @@ export function score() {
       takes = cuts = 0
       head = START
       gone = 99
-      shut = open = spin = turn = owed = 0
+      shut = open = spin = turn = owed = whirl = 0
       from = to = 'great'
-      since = blow = 9
+      since = blow = ring = 9
       for (const k of kicks) k.age = 9
       for (const b of shed) b.age = 9
     }
@@ -83,11 +83,14 @@ export function score() {
     open += (apart - open) * (1 - Math.exp(-dt * (apart > open ? 11 : 6)))
     if (struck) blow = 0
     blow += dt
-    if (struck && on) turn += .42 * side
-    turn += dt * .16 * side
-    spin += (turn - spin) * (1 - Math.exp(-dt * 7))
-    const beat = Math.exp(-blow * 6) * v.force, tight = (1 - .30 * shut) * (1 - .05 * clamp(2 * (low - usual) + .25 * low, -.5, 1)) * (1 + (on ? .13 : .022) * beat)
-    compose(line, { from, to, mix, tight, press: 1 - .22 * clamp(low * 1.2, 0, 1) - .1 * shut, shake: .022 * shut * shut + .010 * Math.exp(-blow * 9) * v.force, spin, time })
+    if (t.burst) whirl = 6.5 * side // the blow sends the loops round the lens
+    else if (struck && on) turn += .5 * side
+    whirl *= Math.exp(-dt * 2.4)
+    turn += dt * (.16 * side + whirl)
+    ring = v.snare >= .5 && snared < .5 && !t.reset ? 0 : ring + dt
+    spin += (turn - spin) * (1 - Math.exp(-dt * 9))
+    const beat = Math.exp(-blow * 6) * v.force, tight = (1 - .30 * shut) * (1 - .05 * clamp(2 * (low - usual) + .25 * low, -.5, 1)) * (1 + (on ? .13 : .034) * beat)
+    compose(line, { from, to, mix, tight, press: 1 - .22 * clamp(low * 1.2, 0, 1) - .1 * shut, shake: .022 * shut * shut + .010 * Math.exp(-blow * 9) * v.force, spin, time, wave: (on ? .15 : .085) * v.force * (1 - .8 * shut), since: ring })
 
     // The packet never stops. A kick sends a pulse ahead of it, and the band swells where it has passed.
     const pace = (on ? 7.6 : back ? 5 : tense ? 4.4 : 3.1) * v.pace / SPAN
@@ -135,12 +138,12 @@ export function score() {
     let view = shoot(setup, u * v.orbit, orbit), above: P3 = [0, 1, 0]
     if (setup === 'ride') { // behind the packet, just above the glass
       const mean = (a: number, w: number): P3 => [0, 1, 2].map(k => [-2, -1, 0, 1, 2].reduce((n, i) => n + place(head + (a + i * w) / SPAN, k), 0) / 5) as unknown as P3
-      const eye = mean(-1.5, .24), at = mean(.8, .3)
-      view = { ...view, eye: [eye[0], eye[1], eye[2] + 1.35 - .35 * u], at: [at[0], at[1], at[2] - .1] }
+      const eye = mean(-1.6, .3), at = mean(.9, .4), far = Math.hypot(eye[0], eye[1]) || 1 // the lens leans out, so the rest of the knot lies behind the packet
+      view = { ...view, eye: [eye[0] + .55 * eye[0] / far, eye[1] + .55 * eye[1] / far, eye[2] + 1.5 - .5 * u], at: [.62 * at[0], .62 * at[1], at[2] - .1] }
       above = [0, 0, 1]
     }
     if (setup === 'burst') view = { ...view, fov: view.fov + 26 * Math.exp(-t.birth * 9) * v.orbit, roll: view.roll + .16 * Math.exp(-t.birth * 6) * Math.sin(t.birth * 31) * v.orbit }
-    return { ...t, tense, cut, setup, view, above, flip: cuts % 2 > 0 && setup !== 'home' && setup !== 'hero' && setup !== 'last', u, back, shut, open, mix, from, to, tight, line, pulses, beads, life, head, thud: beat, hats, gone, heat: .55 * shut }
+    return { ...t, tense, cut, setup, view, above, flip: cuts % 2 > 0 && setup !== 'home' && setup !== 'hero' && setup !== 'last', u, back, shut, open, mix, from, to, tight, line, pulses, beads, life, head, thud: beat, whip: on ? beat : 0, hats, gone, heat: .55 * shut }
   }
 }
 export type Take = ReturnType<ReturnType<typeof score>>

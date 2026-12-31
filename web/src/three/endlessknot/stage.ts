@@ -52,7 +52,7 @@ export function knotStage(gl: WebGL2RenderingContext, tile: boolean) {
   const u = {
     uLine: val(path), uHigh: val(high.texture), uWorld: val(world.texture), uRes: val([16, 16] as readonly number[]), uFocus: val([8, 0, 1]),
     uEyeAt: val(new Vector3(0, 0, 8)), uLook: val(new Matrix3()), uTan: val(new Vector2(1, 1)), uGirth: val(new Vector2(...GIRTH)), uBox: val(new Vector4(...BOX, 0)),
-    uPulse: val(vectors()), uSpot: val(vectors()), uSpan: val(SPAN), uOpen: val(0), uTime: val(0), uSwell: val(.17), uHeat: val(0), uHats: val(0), uTick: val(0), uShade: val(1), uCool: val(1), uFlow: val(0),
+    uPulse: val(vectors()), uSpot: val(vectors()), uSpan: val(SPAN), uOpen: val(0), uTime: val(0), uSwell: val(.15), uWhip: val(0), uHeat: val(0), uHats: val(0), uTick: val(0), uShade: val(1), uCool: val(1), uFlow: val(0),
   }
   const flat = { glslVersion: GLSL3, uniforms: u, depthTest: false, depthWrite: false } as const, solid = { ...flat, depthTest: true, depthWrite: true, side: DoubleSide } as const
   const make = (vertexShader: string, fragmentShader: string, more: object = flat) => new RawShaderMaterial({ ...more, vertexShader, fragmentShader })
@@ -118,6 +118,7 @@ export function knotStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uShade.value = Math.max(0, 1 - 3 * t.open)
       u.uCool.value = 1 - .45 * t.open
       u.uHeat.value = t.heat
+      u.uWhip.value = t.whip
       u.uHats.value = t.hats * +v.shimmer
       u.uTick.value = t.tick % 97
       u.uFlow.value = .35 * time

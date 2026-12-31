@@ -54,5 +54,5 @@ test('the packet never jumps, a kick sends a pulse ahead of it, a snare throws b
   expect(Math.max(...step)).toBeLessThan(.004)
   expect(takes.filter(t => t.pulses[5] > .3 || t.pulses[9] > .3).length).toBeGreaterThan(60)
   expect(Math.max(...takes.map(t => t.beads.filter((x, i) => i % 4 === 3 && x > 0).length))).toBeGreaterThan(40)
-  expect(compose(new Float32Array(8 * N), { from: 'great', to: 'burst', mix: .5, tight: 1, press: 1, shake: 0, spin: 1, time: 0 }).every(Number.isFinite)).toBe(true)
+  expect(compose(new Float32Array(8 * N), { from: 'great', to: 'burst', mix: .5, tight: 1, press: 1, shake: 0, spin: 1, time: 0, wave: .1, since: .1 }).every(Number.isFinite)).toBe(true)
 })
