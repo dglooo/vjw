@@ -7,7 +7,7 @@ import { frameMusic, weakHold } from './musicTail'
 import { pelagiaMotion } from './pelagiaMotion'
 import { rustleBind } from './rustle'
 import { score } from '../three/torusfield/score'
-import { torusStage } from '../three/torusfield/stage'
+import { torusStage, warmTorus } from '../three/torusfield/stage'
 import film from '../three/torusfield/film.frag?raw'
 
 const state = [...PASS_LIST, 'VIEWPORT', 'DRAW_FRAMEBUFFER_BINDING', 'READ_FRAMEBUFFER_BINDING', 'VERTEX_ARRAY_BINDING', 'BLEND', 'PIXEL_UNPACK_BUFFER_BINDING', 'UNPACK_ALIGNMENT', 'UNPACK_FLIP_Y_WEBGL']
@@ -27,6 +27,7 @@ export const torusfield: NativeDef = {
     ...Object.keys(rustleBind).map(name => ({ name, type: 'float' as const, group: 'rhythm', min: 0, max: 1, default: 0 })),
   ],
   bind: rustleBind, flash: ['drop'],
+  async warm() { await warmTorus() },
   create(gl, size) {
     const motion = pelagiaMotion(), direct = score(), print = fullscreenProgram(film)
     let bloom: ReturnType<typeof createBloom> | undefined

@@ -58,7 +58,7 @@ void main() {
 #else
 
     if (uKind == 3) { // the jets: open lines out of the throat, both ways
-        float q = fract((bead+a.w)/uFamily.y+uFlow*.55*(.6+.8*b.x)), up = way, h = pow(q,1.45)*2.7, spread = pow(a.y,1.35)*(up < 0. ? .62 : 1.);
+        float q = fract((bead+a.w)/uFamily.y+uFlow*.55*(.6+.8*b.x)), up = way, h = pow(q,1.45)*2.7, spread = pow(a.y,1.35)*(up < 0. ? .42 : 1.);
         float pulse = 0.;
         for (int i=0; i<4; i++) { float d = (h-uRings[i].x*2.6)/.2; pulse += uRings[i].y*exp(-d*d); }
         float open = (.005+.022*b.z*b.z+uThroat*.7)*(1.-.6*uNeedle)*(1.+.35*pulse)+(1.-uNeedle)*spread*(.03*h+.8*pow(h,2.))*(1.+.09*pulse), phi = a.x*TAU+way*uFlow*.12+.25*h*(b.y-.5);
