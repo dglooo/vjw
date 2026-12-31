@@ -1,0 +1,110 @@
+// БЕСКОНЕЧНЫЙ УЗЕЛ · the one closed line, in every shape it takes. Pure logic, no GL.
+export const N = 2048
+export const LIFT = .15 // how far a pass lies above or below the middle
+const STEP = .8, RISE = .6, BEND = .3
+type P3 = readonly [x: number, y: number, z: number]
+/** A turn on the lattice: p counts the lines that rise to the right, q the ones that fall. Where two edges share a place, layer says which one lies on top. */
+type Turn = readonly [p: number, q: number, layer?: -1 | 1]
+export interface Form { at: Float32Array; up: Float32Array; flat: boolean; length: number; keys: readonly (readonly [s: number, z: number])[]; bends: readonly number[] }
+
+const L = 2.6, R = 2.45, E = 2.95
+// The knot of the picture: small loops above and below, the great left corner, the great right corner. One line, eighteen turns.
+const GREAT: readonly Turn[] = [
+  [-1, -L, -1], [-L, -L, -1], [-L, -1, -1], [2, -1], [2, -2], [1, -2], [1, R, 1], [R, R, 1], [R, 0, 1],
+  [-L, 0, 1], [-L, -L, 1], [0, -L, 1], [0, R, -1], [R, R, -1], [R, 1, -1], [-2, 1], [-2, 2], [-1, 2],
+]
+// The knot of the old temples: six closed loops round the same nine crossings.
+const TEMPLE: readonly Turn[] = [[-1, 2], [-2, 2], [-2, 1], [E, 1], [E, 0], [-E, 0], [-E, -1], [2, -1], [2, -2], [1, -2], [1, E], [0, E], [0, -E], [-1, -E]]
+export const smoothstep = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
+
+/** Dense points on a closed line, laid out again at N equal steps. */
+function even(dense: readonly (readonly number[])[]) {
+  const run = [0], n = dense.length, at = new Float32Array(3 * N)
+  for (let i = 1; i <= n; i++) run.push(run[i - 1] + Math.hypot(...[0, 1, 2].map(k => dense[i % n][k] - dense[i - 1][k])))
+  for (let i = 0, j = 0; i < N; i++) {
+    const s = i / N * run[n]
+    while (run[j + 1] < s) j++
+    const f = (s - run[j]) / (run[j + 1] - run[j] || 1)
+    for (let k = 0; k < 3; k++) at[3 * i + k] = dense[j][k] + f * (dense[(j + 1) % n][k] - dense[j][k])
+  }
+  return { at, length: run[n] }
+}
+
+/** Straight bands with round turns; at every crossing the line goes over one time and under the next. */
+function woven(turns: readonly Turn[], sign = 1): Form {
+  const n = turns.length, plan = turns.map(([p, q]) => [STEP * (p + q), RISE * (q - p)]), dense: number[][] = [], keys: [number, number][] = [], bends: number[] = []
+  const way = plan.map((a, i) => { const b = plan[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, l] })
+  const cut = way.map((d, i) => { const e = way[(i + n - 1) % n]; return BEND * Math.tan(Math.acos(d[0] * e[0] + d[1] * e[1]) / 2) })
+  let s = 0
+  for (let i = 0; i < n; i++) {
+    const d = way[i], e = way[(i + n - 1) % n], angle = Math.acos(d[0] * e[0] + d[1] * e[1]), turn = Math.sign(e[0] * d[1] - e[1] * d[0]), [x, y] = [plan[i][0] - e[0] * cut[i], plan[i][1] - e[1] * cut[i]]
+    const layer = turns[i][2]
+    bends.push(s + BEND * angle / 2)
+    if (layer) keys.push([s + BEND * angle / 2, layer])
+    for (let k = 0; k < 24; k++) {
+      const a = angle * k / 24
+      dense.push([x + BEND * (Math.sin(a) * e[0] - turn * (1 - Math.cos(a)) * e[1]), y + BEND * (Math.sin(a) * e[1] + turn * (1 - Math.cos(a)) * e[0]), 0])
+    }
+    s += BEND * angle
+    for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) {
+      const [ax, ay] = [STEP * (p + q) - plan[i][0], RISE * (q - p) - plan[i][1]], t = ax * d[0] + ay * d[1]
+      if (Math.abs(ax * d[1] - ay * d[0]) < 1e-6 && t > cut[i] && t < d[2] - cut[(i + 1) % n]) keys.push([s + t - cut[i], sign * ((p + q) % 2 ? 1 : -1) * Math.sign(d[0] * d[1])])
+    }
+    const long = d[2] - cut[i] - cut[(i + 1) % n], m = Math.ceil(long / .03)
+    for (let k = 0; k < m; k++) dense.push([plan[i][0] + d[0] * (cut[i] + long * k / m), plan[i][1] + d[1] * (cut[i] + long * k / m), 0])
+    s += long
+  }
+  keys.sort((a, b) => a[0] - b[0])
+  const { at, length } = even(dense), up = new Float32Array(3 * N)
+  for (let i = 0; i < N; i++) {
+    const x = i / N * length, k = keys.findIndex(([y]) => y > x), b = keys[k < 0 ? 0 : k], a = keys[(k < 0 ? 0 : k) - 1] ?? keys[keys.length - 1]
+    const from = a[0] > x ? a[0] - length : a[0], to = b[0] < x ? b[0] + length : b[0]
+    at[3 * i + 2] = LIFT * (a[1] + (b[1] - a[1]) * smoothstep((x - from) / (to - from)))
+    up[3 * i + 2] = 1
+  }
+  return { at, up, flat: true, length, keys, bends: bends.map(b => b / length) }
+}
+
+/** Huge loops right through the room. The band shows its flat side to the middle, where the lens flies. */
+function loops(f: (a: number) => P3): Form {
+  const { at, length } = even(Array.from({ length: 6000 }, (_, i) => f(i / 6000 * 2 * Math.PI))), up = new Float32Array(3 * N)
+  for (let i = 0; i < N; i++) {
+    const l = Math.hypot(at[3 * i], at[3 * i + 1], at[3 * i + 2]) || 1
+    for (let k = 0; k < 3; k++) up[3 * i + k] = -at[3 * i + k] / l
+  }
+  return { at, up, flat: false, length, keys: [], bends: Array.from({ length: 16 }, (_, i) => i / 16) }
+}
+const { sin, cos } = Math
+const turned = (t: readonly Turn[]): Turn[] => t.map(([p, q, l]) => [q, -p, l] as const)
+export const FORMS = {
+  great: woven(GREAT),
+  temple: woven(TEMPLE),
+  other: woven(turned(TEMPLE), -1),
+  burst: loops(a => [6.2 * sin(2 * a + .4) + 1.9 * sin(5 * a), 3.6 * cos(3 * a) + 1.3 * sin(4 * a + 1), 5.4 * cos(2 * a + 1.1) + 2.6 * sin(3 * a)]),
+  halo: loops(a => { const r = 4.4 + 1.9 * cos(5 * a); return [1.3 * r * cos(3 * a), .82 * r * sin(3 * a), 3.4 * sin(5 * a)] }),
+}
+export type Shape = keyof typeof FORMS
+
+export interface Pull { from: Shape; to: Shape; mix: number; tight: number; press: number; shake: number; spin: number; time: number }
+/** The line of this frame: place and how much the band swells there; then the way its flat side looks. */
+export function compose(out: Float32Array, o: Pull) {
+  const a = FORMS[o.from], b = FORMS[o.to], m = o.mix, c = cos(o.spin), k = sin(o.spin)
+  for (let i = 0; i < N; i++) {
+    const w = i / N * 2 * Math.PI, p = [0, 0, 0], u = [0, 0, 0]
+    for (const [f, g] of [[a, 1 - m], [b, m]] as const) {
+      if (!g) continue
+      let x = f.at[3 * i], y = f.at[3 * i + 1], z = f.at[3 * i + 2], ux = f.up[3 * i], uz = f.up[3 * i + 2]
+      if (f.flat) {
+        x *= o.tight
+        y *= o.tight
+        z *= o.press
+      } else [x, z, ux, uz] = [c * x + k * z, c * z - k * x, c * ux + k * uz, c * uz - k * ux]
+      p[0] += g * x; p[1] += g * y; p[2] += g * z
+      u[0] += g * ux; u[1] += g * f.up[3 * i + 1]; u[2] += g * uz
+    }
+    const q = o.shake * sin(61 * w + 83 * o.time) * sin(7 * w - 9 * o.time)
+    out.set([p[0] + .6 * q, p[1] + .8 * q, p[2] + q, 1], 4 * i)
+    out.set([...u, 0], 4 * (N + i))
+  }
+  return out
+}

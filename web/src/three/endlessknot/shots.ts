@@ -1,0 +1,29 @@
+// БЕСКОНЕЧНЫЙ УЗЕЛ · the set-ups: where the lens is, what shape the line has there, whether the band is whole.
+import type { Shape } from './weave'
+export { tall } from '../quicksilver/shots'
+export type P3 = readonly [x: number, y: number, z: number]
+export type Setup = 'hero' | 'corner' | 'low' | 'macro' | 'last' | 'home' | 'burst' | 'wide' | 'ride' | 'cross' | 'hole' | 'halo'
+export interface Shot {
+  form: Shape; open: number // 0 a whole band, 1 strands
+  eye: P3; at: P3; fov: number; roll: number; focus: number; blur: number
+  move: readonly [swing: number, dolly: number, spin: number] // over the shot: radians round the subject, how far the lens goes in, radians about its axis
+}
+const base = { form: 'great' as Shape, open: 0, roll: 0, focus: 8, blur: 0, move: [.1, .5, 0] as const }
+const SHOTS: Record<Setup, Shot> = {
+  hero: { ...base, eye: [-1.9, -.35, 8.5], at: [.02, .02, 0], fov: 40 },
+  corner: { ...base, eye: [-4.9, -1.9, 4], at: [-1.9, .02, 0], fov: 48, focus: 3.9, blur: 10, move: [.16, .5, .03], roll: -.05 },
+  low: { ...base, eye: [2.6, -4.6, 5.6], at: [.1, .1, 0], fov: 50, focus: 6.6, blur: 14, move: [-.16, .6, 0], roll: .1 },
+  macro: { ...base, eye: [-1.3, -1.25, 2.1], at: [-.35, .1, 0], fov: 52, focus: 2.2, blur: 12, move: [.3, .35, .05] },
+  last: { ...base, eye: [-1.2, -.3, 7.6], at: [0, 0, 0], fov: 39, move: [.05, 1.5, 0] },
+  home: { ...base, eye: [-2.9, .5, 10.4], at: [.02, .02, 0], fov: 40, move: [.1, 1.8, 0] },
+  burst: { ...base, form: 'burst', open: 1, eye: [.6, .1, 5.2], at: [-.3, .1, -4], fov: 82, focus: 4, blur: 12, move: [0, 3.4, .5] },
+  wide: { ...base, form: 'burst', open: 1, eye: [5, 2.6, 11.4], at: [0, 0, 0], fov: 50, focus: 9, blur: 26, move: [.5, 2, -.12] },
+  ride: { ...base, form: 'temple', eye: [0, 0, 0], at: [0, 0, 0], fov: 68, focus: 1.5, blur: 9, move: [0, 0, 0] },
+  cross: { ...base, form: 'other', eye: [1.5, -1.5, 1.7], at: [.1, .05, 0], fov: 56, focus: 2.1, blur: 15, move: [.9, .3, .1], roll: .2 },
+  hole: { ...base, form: 'temple', eye: [.9, .3, -4.4], at: [.8, 0, 1.4], fov: 66, focus: 3, blur: 9, move: [.1, 3.1, .7] },
+  halo: { ...base, form: 'halo', open: .8, eye: [-2.4, -3, 9.8], at: [0, 0, 0], fov: 60, focus: 8, blur: 22, move: [.45, 2.4, .2] },
+}
+export function shoot(setup: Setup, u = 0, orbit = 0): Shot {
+  const s = SHOTS[setup], [swing, dolly, spin] = s.move, a = swing * orbit, c = Math.cos(a), k = Math.sin(a), d = [0, 1, 2].map(i => s.eye[i] - s.at[i]), q = 1 - dolly * u / (Math.hypot(...d) || 1)
+  return { ...s, eye: [s.at[0] + q * (c * d[0] + k * d[2]), s.at[1] + q * d[1], s.at[2] + q * (c * d[2] - k * d[0])], roll: s.roll + spin * u }
+}
