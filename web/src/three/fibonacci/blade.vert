@@ -8,13 +8,13 @@ flat out vec4 vJ; // length, lift, growth, glint
 float hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
 vec3 at(float t, float a) { vec2 h = horn(t); return vec3(h.x*cos(a),h.x*sin(a),h.y); }
 vec3 root, A, B, U; float L, W, lean, curl, twist, bow;
-float wide(float u) { return pow(max(0.,sin(3.14159*pow(u,.7))),.82); }
+float wide(float u) { return 4.05*pow(max(u,0.),.95)*pow(max(1.-u,0.),1.07); } // sharp at both ends
 vec3 blade(vec2 q, float face) {
     float u = q.x, w = wide(u), ph = lean+curl*u, r = twist*(.55+.6*u);
     vec3 c = root+L*(A*(sin(ph)-sin(lean))+U*(cos(lean)-cos(ph)))/curl, n = U*cos(ph)-A*sin(ph);
     c += B*L*bow*(u-u*u);
     vec3 b = B*cos(r)+n*sin(r), m = n*cos(r)-B*sin(r);
-    return c+b*(q.y*w*W)+m*(face*.3*W*w*(1.-abs(q.y)));
+    return c+b*(q.y*w*W)+m*(face*.46*W*w*(1.-abs(q.y)));
 }
 void main() {
     float i = aCell.x, id = mod(i-uShift+10920.,10920.), m = i+uCoil.y, t = (m-N0)*uCoil.x;
@@ -29,15 +29,17 @@ void main() {
     lift += family*uSnap.y+uOpen.y*smoothstep(.35,-.35,t-uOpen.x);
     lift += .07*sin(uSnap.z*.9+id*2.39996+t*3.);
     float flat_ = uOpen.z*(1.-min(1.,uOpen.y));
-    lean = clamp(mix(.34+.1*(s1-.5)+.75*lift,.02,flat_),.015,1.45);
-    curl = mix(.42,.05,flat_)+.3*lift;
+    float calm = mix(1.,smoothstep(-6.,-1.6,t),1.-uHorn.w); // the throat stays open
+    lean = clamp(mix(.34+.12*(s1-.5)+.75*lift,.02,flat_)*mix(.3,1.,calm),.015,1.45);
+    curl = (mix(.42,.05,flat_)+.3*lift)*mix(.3,1.,calm);
     float turn = mix(-.92,-1.02,flat_)+.14*(s2-.5)+.25*lift*(1.-uHorn.w);
     A = T*cos(turn)+C*sin(turn);
     B = cross(U,A);
-    L = S*(1.78+.35*(s2-.5))*(1.+.1*lift);
-    W = S*.36*mix(1.,1.18,flat_);
+    S *= .86+.8*smoothstep(-1.3,.5,t)*(1.-uHorn.w);
+    L = S*(2.35+.4*(s2-.5))*(1.+.1*lift);
+    W = S*.335*mix(1.,1.15,flat_);
     twist = mix(-.62,-.1,flat_)-.25*lift;
-    bow = -.2;
+    bow = -.42;
     root = p-U*S*.05;
     float keel = sign(position.z), side = abs(position.z) < 1.5 ? 1. : -1., u = position.x, v = position.y, e = .004; // z: which face, 1 or 2 the side of the keel
     vec3 x = blade(vec2(u,v),keel), dx = blade(vec2(min(.985,max(.02,u))+e,v*.98),keel)-blade(vec2(min(.985,max(.02,u))-e,v*.98),keel);
@@ -47,9 +49,9 @@ void main() {
     vPos = x;
     vAlong = normalize(dx);
     vQ = vec4(u,v,wide(u),side);
-    float lit = arm(a,t,1.)*smoothstep(-6.5,-2.2,t)*smoothstep(.3,-1.2,t)*uArm.w, all = arm(a,t,5.);
+    float lit = arm(a,t,1.)*smoothstep(-4.6,-2.6,t)*smoothstep(-.1,-1.5,t)*uArm.w, all = arm(a,t,5.);
     vec2 g = (vec2(t)-uGlint.xz)/.16;
-    vI = vec4(s1,s2,lit+uOpen.w*all*smoothstep(-7.,-2.,t),smoothstep(-2.35,-.5,p.z+1.6*uHorn.w));
+    vI = vec4(s1,s2,lit+uOpen.w*all*smoothstep(-7.,-2.,t),smoothstep(-.85,.42,p.z+1.6*uHorn.w));
     vJ = vec4(L,lift,t,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
     gl_Position = lens(x);
 }

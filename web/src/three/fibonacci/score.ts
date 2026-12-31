@@ -99,7 +99,7 @@ export function score() {
     const rays = on ? .35 + .65 * Math.exp(-Math.max(0, since - .3) / .7) : .35 * Math.exp(-gone * 3)
     return {
       ...t, setup, view, cut, tense, flat, since, gone, fly, angle, twist, inv, flip: cuts % 2 > 0,
-      horn: [.06 * (1 - .62 * flat) + .035 * swell + .05 * bristle * +on, .15 * (1 - .3 * flat), .62 + .3 * flat - .16 * swell, smooth(inv)] as readonly number[],
+      horn: [.085 * (1 - .62 * flat) + .035 * swell + .05 * bristle * +on, .11 * (1 - .3 * flat), .62 + .3 * flat - .16 * swell, smooth(inv)] as readonly number[],
       arm: [view.arm[0] + .02 * Math.sin(drift), view.arm[1] + .12 * flat, view.arm[2] * (1 + .4 * swell), view.arm[3] * (1 - .35 * flat)] as readonly number[],
       ridge: ridges.flatMap(r => [r.at, r.at < NEAR + 1 ? r.high : 0]) as readonly number[],
       glint: glints.flatMap(g => [g.at, g.at < NEAR ? g.high : 0]) as readonly number[],

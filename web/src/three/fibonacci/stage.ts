@@ -26,7 +26,7 @@ const mod = (x: number, n: number) => ((x % n) + n) % n
 export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE)
   const camera = new OrthographicCamera(), quad = new PlaneGeometry(2, 2), val = <T>(value: T) => ({ value })
-  const side = tile ? 512 : 1024, bare = { type: HalfFloatType, depthBuffer: false }
+  const side = tile ? 512 : 2048, bare = { type: HalfFloatType, depthBuffer: false }
   const skin = new WebGLRenderTarget(side, side, { ...bare, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: 8 })
   const world = fit(null, 16, 16, 4), soft = new WebGLRenderTarget(16, 16, bare), sharp = new WebGLRenderTarget(16, 16, bare)
   const four = () => val([0, 0, 0, 0] as readonly number[])

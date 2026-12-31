@@ -13,24 +13,31 @@ void main() {
     float a = .62*vQ.w, c = cos(a), k = sin(a);
     mat2 m = mat2(c,-k,k,c);
     vec4 top = texture(uSkin,m*q*vec2(.5,.9)+seed), mid = texture(uSkin,m*(q+slide*.1)*vec2(.42,.55)+seed.yx+.37), low = texture(uSkin,(q+slide*.24)*vec2(.3,.42)+seed*1.7);
-    float groove = top.z-.5, edge = 1.-abs(v), rim = smoothstep(.1,.015,edge)*smoothstep(.0,.1,w), thick = edge*w;
+    float groove = top.z-.5, edge = 1.-abs(v), rim = smoothstep(.09,.02,edge), thick = edge*w;
     vec3 n = normalize(N+Y*groove*.42*w+X*(mid.x-.5)*.12);
     float face = .5+.5*dot(n,KEY), facing = max(0.,dot(N,V)), fres = .04+.96*pow(1.-facing,5.);
-    // Light inside: it enters at the thin edges and the tip, breaks on the plates and dies in the thick root.
-    float back = pow(max(0.,.5-.5*dot(V,KEY)),1.5), tip = smoothstep(.25,1.,u), glow = vI.z, amb = vI.w;
-    float plate = smoothstep(.28,.95,low.x)*(.35+.9*mid.x);
-    float inner = .08+.62*plate*(.45+.8*face)+.4*face*face*(.5+mid.w)+.24*(mid.w-.5)+.42*mid.y*(.3+low.w)+.26*low.y;
-    inner *= .62+.75*top.z;
-    inner += .28*exp(-thick*7.)+.22*tip*face+.25*back;
-    inner *= mix(.34,1.,smoothstep(.0,.42,u))*(.72+.5*s1);
+    // Light inside: it gathers in the thick heart, breaks on the plates, and leaves at the thin edges.
+    float back = pow(max(0.,.5-.5*dot(V,KEY)),1.5), tip = smoothstep(.3,1.,u), glow = vI.z, amb = vI.w, heart = exp(-pow((u-.36)/.24,2.));
+    float plate = smoothstep(.42,.9,low.x+.25*(mid.x-.5)), key = smoothstep(.25,.95,face);
+    float inner = .1+.26*key+(.16+.62*heart)*plate*(.35+.9*key)+.22*mid.y*(.25+heart*low.w)+.42*low.y*heart*(.3+key)+.3*(mid.w-.5);
+    inner = max(0.,inner)*(.2+1.55*top.z);
+    inner += .2*exp(-thick*9.)+.22*back*heart;
+    inner *= mix(.3,1.,smoothstep(.0,.3,u))*(.66+.6*s1);
     inner *= 1.+.35*clamp(vJ.y,0.,1.2);
-    inner = inner*amb*(.86+.5*glow)+glow*amb*(.42+.75*tip+.35*top.z)+vJ.w*amb*(.5+1.2*tip);
-    vec3 color = crystal(inner,s2*.75*(1.-glow));
+    inner = inner*amb*(.95+.5*glow)+glow*amb*(.38+.85*tip+.5*(top.z-.4))+vJ.w*amb*(.5+1.2*tip);
+    float hue = clamp(s2*.45+.5*smoothstep(.1,-.9,vPos.y)-glow,0.,1.);
+    vec3 color = crystal(inner,hue);
     // The skin: grooves break the boxes into threads, the ground edge holds one bright line.
-    vec3 R = reflect(-V,n), Re = reflect(-V,normalize(N+Y*vQ.w*.9));
-    float occ = amb*smoothstep(0.,.35,u);
-    color += occ*(.16+.84*fres)*studio(R)*vec3(.93,1.,.86)*(.35+.9*top.z);
-    color += occ*rim*(crystal(.75+.7*face+.5*glow,s2*.4)*.75+.55*studio(Re)*vec3(1.,1.,.9));
-    color += occ*smoothstep(.05,.0,abs(v))*.22*crystal(.9*face+.3,s2);
+    vec3 R = reflect(-V,n), H = normalize(V+KEY), D = normalize(X*c+Y*k);
+    float occ = amb*smoothstep(0.,.3,u), sheen = pow(max(0.,1.-pow(dot(H,D),2.)),26.)*pow(max(0.,dot(n,H)),5.);
+    color += occ*((.12+.88*fres)*studio(R)*(.25+top.z)+1.1*sheen*smoothstep(.45,.95,top.z+.15*mid.w))*vec3(.95,1.,.86);
+    // One long edge is ground to a second facet: it carries the white of the box, combed by the grooves.
+    float ground = smoothstep(.66,.69,abs(v)+.05*(low.w-.5))*smoothstep(-.1,.5,dot(Y*vQ.w,KEY))*smoothstep(.02,.2,w);
+    vec3 F = normalize(N+Y*vQ.w*.75+X*.25*(mid.w-.5));
+    color = mix(color,crystal(.38+.75*key*top.z+.6*glow,hue)*amb,ground*.7);
+    color += occ*ground*(1.5*pow(max(0.,dot(F,H)),14.)+studio(reflect(-V,F)))*(.15+1.3*top.z*top.z)*vec3(.95,1.,.84);
+    float bright = .25+.9*smoothstep(-.35,.8,dot(normalize(N+Y*vQ.w*1.2),KEY));
+    color += occ*rim*bright*(crystal(1.+.4*glow,hue)*.8+vec3(.5,.55,.42)*bright);
+    color += occ*smoothstep(.035,.0,abs(v))*.3*crystal(.9*key+.25,hue);
     frag = shot(color,far);
 }

@@ -30,6 +30,6 @@ void main() {
     float crack = .9*smoothstep(.035,.0,a.y)+.65*smoothstep(.05,.0,b.y)*smoothstep(.45,.7,soft(uv*6.+3.,vec2(6.)));
     crack += .5*smoothstep(.05,.0,abs(soft(uv*vec2(8.,20.)+w*3.,vec2(8.,20.))-.5))*soft(uv*9.,vec2(9.));
     float line = 0., k = 1.;
-    for (int o=0; o<4; o++) { vec2 n = vec2(2.+float(o),44.*k); line += (soft(uv*n+vec2(0.,w.x*1.5),n)-.5)/sqrt(k); k *= 2.; }
+    for (int o=0; o<5; o++) { vec2 n = vec2(2.+float(o),44.*k); line += (soft(uv*n+vec2(0.,w.x*1.5),n)-.5)/sqrt(k); k *= 2.; }
     frag = vec4(clamp(a.x+1.1*a.z+.35*(b.x-.5),0.,1.),clamp(crack,0.,1.),clamp(.5+.62*line,0.,1.),cloud);
 }

@@ -9,9 +9,9 @@ float strip(vec3 r, vec3 to, vec3 along, float wide, float tall) { // one long s
 }
 const vec3 KEY = vec3(-.496,.62,.608), RIM = vec3(.74,.5,-.45);
 float studio(vec3 r) { // three boxes over black: what glass and porcelain see
-    return 2.6*strip(r,KEY,normalize(vec3(.7,.71,-.153)),.13,.75)
-        +1.1*strip(r,normalize(vec3(.35,.86,.36)),normalize(vec3(-.9,.4,-.1)),.05,.85)
-        +.8*strip(r,RIM,normalize(vec3(-.2,.75,.5)),.07,.6)
+    return 2.6*strip(r,KEY,normalize(vec3(.7,.71,-.153)),.24,.85)
+        +1.1*strip(r,normalize(vec3(.35,.86,.36)),normalize(vec3(-.9,.4,-.1)),.09,.9)
+        +.8*strip(r,RIM,normalize(vec3(-.2,.75,.5)),.12,.7)
         +.035*smoothstep(-.2,1.,dot(r,KEY));
 }
 vec3 crystal(float x, float hue) { // the thicker, the greener: black, forest, lime, almost white

@@ -9,9 +9,9 @@ export interface Shot {
   flower: number // 1: the throat is turned inside out
   arm: readonly [angle: number, winding: number, width: number, light: number] // in turns
 }
-const base = { roll: 0, focus: 1.6, blur: 2, move: [.05, .02, -.1] as const, spin: .05, flow: 1, flower: 0, arm: [.36, .25, .075, 1] as const }
+const base = { roll: 0, focus: 1.5, blur: .5, move: [.05, .02, -.1] as const, spin: .05, flow: 1, flower: 0, arm: [.32, .19, .07, 1] as const }
 const SHOTS: Record<Setup, Shot> = {
-  hero: { ...base, eye: [-.35, .02, .95], at: [-.72, .05, .02], fov: 60 },
+  hero: { ...base, eye: [-.35, .02, .95], at: [-.56, .0, -.03], fov: 60 },
   low: { ...base, eye: [.3, -.62, .72], at: [.02, -.3, -.4], fov: 58, roll: -.25 },
   near: { ...base, eye: [-.62, .3, .62], at: [-.4, .12, -.4], fov: 52, roll: .3 },
   dive: { ...base, eye: [0, .02, 1], at: [.06, -.02, -1], fov: 84, spin: .5, move: [0, 0, -.45] },
