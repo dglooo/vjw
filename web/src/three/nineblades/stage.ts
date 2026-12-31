@@ -17,20 +17,20 @@ import { tall } from './shots'
 import skinFrag from './skin.frag?raw'
 import { BINDU, CELLS, figure, FRAMES, type Mesh as Solid, PARTS, shaft, STRETCH } from './yantra'
 
-const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 3 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
+const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 4 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
 const VEIL = 5200, BURST = 1500, REACH = 9, SHADE = 2048
 
 export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   const { R, guard, texture } = three(gl, MODEL_SPIKE), val = <T>(value: T) => ({ value })
   const camera = new OrthographicCamera(), quad = new PlaneGeometry(2, 2), size = tile ? 512 : 1024
-  const skin = new WebGLRenderTarget(size, size, { type: HalfFloatType, depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: 8 })
+  const skins = [0, 1].map(() => new WebGLRenderTarget(size, size, { type: HalfFloatType, depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: 8 }))
   const depth = new DepthTexture(SHADE, SHADE, UnsignedIntType)
   depth.compareFunction = LessEqualCompare
   depth.minFilter = depth.magFilter = LinearFilter
   const shade = new WebGLRenderTarget(SHADE, SHADE, { depthTexture: depth }), world = fit(null, 16, 16, 4)
   const vec4s = (n: number) => Array.from({ length: n }, () => new Vector4())
   const u = {
-    uRes: val([16, 16] as readonly number[]), uClip: val(new Matrix4()), uSun: val(new Matrix4()), uSkin: val(skin.texture), uShade: val(depth), uTime: val(0), uClose: val(1),
+    uRes: val([16, 16] as readonly number[]), uClip: val(new Matrix4()), uSun: val(new Matrix4()), uSkin: val(skins[0].texture), uDust: val(skins[1].texture), uShade: val(depth), uTime: val(0), uClose: val(1),
     uPose: val(new Float32Array(4 * PARTS)), uHeat: val(new Float32Array(PARTS)), uShape: val([STRETCH, 1.6, 0, 0] as readonly number[]), uEye: val(new Vector3(0, 9, 5)), uKey: val(new Vector3(0, 1, 0)),
     uLamp: val(vec4s(3)), uGlint: val([0, 0, 1, 5] as readonly number[]), uTip: val(vec4s(HANDS + 1)), uThrow: val(vec4s(HANDS + 1)),
   }
@@ -58,8 +58,8 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   grains.setIndex(quad.index)
   grains.instanceCount = VEIL + HANDS * BURST
   stage.add(new Mesh(grains, new RawShaderMaterial({ glslVersion: GLSL3, uniforms: u, defines, vertexShader: filingsVert, fragmentShader: filingsFrag, transparent: true, premultipliedAlpha: true, blending: AdditiveBlending, depthWrite: false })))
-  const lay = new Scene().add(new Mesh(quad, new RawShaderMaterial({ glslVersion: GLSL3, uniforms: u, vertexShader: quadVert, fragmentShader: skinFrag, depthTest: false, depthWrite: false })))
-  for (const s of [stage, dark, lay]) for (const m of s.children) m.frustumCulled = false
+  const lay = [{}, { DUST: 1 }].map(defines => new Scene().add(new Mesh(quad, new RawShaderMaterial({ glslVersion: GLSL3, uniforms: { uRes: u.uRes }, defines, vertexShader: quadVert, fragmentShader: skinFrag, depthTest: false, depthWrite: false }))))
+  for (const s of [stage, dark, ...lay]) for (const m of s.children) m.frustumCulled = false
 
   let ready = false
   function go(to: InstanceType<typeof WebGLRenderTarget>, scene: InstanceType<typeof Scene>, w: number, h: number) {
@@ -69,7 +69,7 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   }
   function draw(w: number, h: number) {
     gl.bindVertexArray(null)
-    if (!ready) go(skin, lay, size, size)
+    if (!ready) lay.forEach((s, i) => go(skins[i], s, size, size))
     ready = true
     world.setSize(w, h)
     go(shade, dark, SHADE, SHADE)
@@ -99,10 +99,10 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
       const open = t.open * t.open * (3 - 2 * t.open)
       u.uShape.value = [STRETCH - .18 * open, 1.6 - 1.05 * open, open, .5 * time + .8 * t.weight]
       u.uClose.value = 1 - open
-      u.uGlint.value = [t.glint, t.flutter * (t.tense ? .3 : 1), +v.embers, s.key[2]]
-      u.uLamp.value[0].set(0, t.pose[4 * BINDU] + .12, 0, .5 * t.heat[BINDU])
+      u.uGlint.value = [t.glint, t.flutter * (t.tense ? .3 : 1), +v.embers, s.key[2] * (1 - .8 * t.sunk)]
+      u.uLamp.value[0].set(0, t.pose[4 * BINDU] + .12, 0, .5 * t.heat[BINDU] * (1 + 1.6 * t.sunk))
       u.uLamp.value[1].set(t.veil[0], t.veil[1] + .25, t.veil[2], .75 * (1 - t.sunk))
-      u.uLamp.value[2].set(0, -9, 0, 34 * open)
+      u.uLamp.value[2].set(0, -3.4, 0, 20 * open)
       u.uTip.value[0].set(...t.veil, 0)
       u.uThrow.value[0].set(.25, -1.05, t.sunk < .5 && !t.on ? 1 : 0, .05)
       t.hands.forEach((h, i) => {
@@ -114,11 +114,11 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
     },
     dispose() {
       guard('dispose', () => {
-        for (const s of [stage, dark, lay]) for (const o of s.children) {
+        for (const s of [stage, dark, ...lay]) for (const o of s.children) {
           o.material.dispose()
           o.geometry.dispose()
         }
-        for (const o of [quad, skin, depth, shade, world]) o.dispose()
+        for (const o of [quad, ...skins, depth, shade, world]) o.dispose()
       })
     },
   }

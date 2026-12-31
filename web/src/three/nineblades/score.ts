@@ -21,7 +21,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 /** Where a part wants to be: height, turn, slide outwards, lean. */
 function goal(form: Form, i: number, spin: number, wave: number): [number, number, number, number] {
   if (i === BINDU) return [form === 'spire' ? 7.4 : form === 'well' ? -9.6 : form === 'sunk' ? .1 : form === 'wheel' ? 2.7 : .62, 0, 0, 0]
-  if (i >= WALL) return [form === 'maze' ? 1.15 + .85 * Math.sin(wave * 1.5708 + (i - WALL) * 1.9) : .44, 0, 0, 0]
+  if (i >= WALL) return [form === 'maze' ? 1 + .6 * Math.sin(wave * 1.5708 + (i - WALL) * 1.9) : .44, 0, 0, 0]
   if (i >= TOWER) {
     const k = i - TOWER, axis = -Math.abs(FRAMES[k].centre[1]) // on the way up every triangle comes onto the axis
     if (form === 'spire') return [.95 + .72 * k, spin, axis, .07 * Math.sin(wave * 1.5708 + k)]
@@ -50,7 +50,7 @@ export function score() {
   }
   const fling = (at: [number, number, number], force: number, wide = 0) => {
     const l = Math.hypot(at[0], at[2]) || 1, h = hands[throws % HANDS]
-    Object.assign(h, { at, dir: [.55 * at[0] / l, .55 * at[2] / l], since: 0, force, wide, count: ++throws })
+    Object.assign(h, { at, dir: [1.3 * at[0] / l, 1.3 * at[2] / l], since: 0, force, wide, count: ++throws })
   }
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
     const t = broken(time, sync, p, v, hand), dt = t.reset ? 0 : time - last, step = dt * clamp(sync.bpm || 174, 60, 240) / 60
@@ -148,12 +148,12 @@ export function score() {
         }
       }
     }
-    for (let i = TOWER; i < BINDU; i++) heat[i] = i < WALL ? 1.15 + .5 * t.pressure * ((i + t.weight) % 2) : .12
+    for (let i = TOWER; i < BINDU; i++) heat[i] = i < WALL ? 1.15 + .5 * t.pressure * ((i + t.weight) % 2) : form === 'maze' ? .7 : .12
     heat[BINDU] = .3 + .5 * t.pressure + .8 * sunk
     glint += (t.tick * .31 - glint) * (1 - Math.exp(-dt * 16))
     orbit += side * v.orbit * (dt * (tense ? .03 : on ? .13 : .06) + (t.still ? dt * .22 : 0))
     const u = clamp(shot / (on ? 8 : tense ? 14 : 16), 0, 1)
-    return { ...t, tense, cut, setup, view: shoot(setup, u * v.orbit, orbit), orbit, flip: cuts % 2 > 0 && setup !== 'hero' && setup !== 'sink', back, open, sunk, pose, heat, hands, veil: tip(VEIL), glint, jolt }
+    return { ...t, tense, cut, setup, view: shoot(setup, u * v.orbit, orbit, setup === 'burst' && t.phrase === 0 ? Math.exp(-7 * t.birth) : 0), orbit, flip: cuts % 2 > 0 && setup !== 'hero' && setup !== 'sink', back, open, sunk, pose, heat, hands, veil: tip(VEIL), glint, jolt }
   }
 }
 export type Take = ReturnType<ReturnType<typeof score>>

@@ -15,8 +15,8 @@ void main() {
     float life = hand == 0 ? 1.5+1.3*r.x : 1.1+1.2*r.x, turn = uTime/life+r.y, age = hand == 0 ? fract(turn)*life : tip.w-.2*r.y*r.y;
     q = rand(float(gl_InstanceID)*1.7+(hand == 0 ? floor(turn)*7.31 : push.z*91.7)+3.5);
     float a = 6.2832*q.x, spread = q.y*q.y, wind = hand == 0 ? 1.25 : .3;
-    vec3 v = vec3(push.x,0.,push.y)*(.35+1.35*q.z)+vec3(cos(a),0.,sin(a))*spread*(hand == 0 ? .5 : 1.15), g = vec3(wind,-3.4,.12);
-    v.y = (hand == 0 ? 1.5+2.6*q.w*q.z : 1.6+3.1*q.w)*(hand == 0 ? 1. : abs(push.z));
+    vec3 v = vec3(push.x,0.,push.y)*(.35+1.35*q.z)+vec3(cos(a),0.,sin(a))*spread*(hand == 0 ? .5 : .85), g = vec3(wind,-3.4,.12);
+    v.y = (hand == 0 ? 1.5+2.6*q.w*q.z : 1.1+2.7*q.w*q.w)*(hand == 0 ? 1. : abs(push.z));
     vec3 start = tip.xyz+vec3(cos(a*3.),0.,sin(a*3.))*sqrt(q.y)*push.w;
     vec3 swirl = .16*age*vec3(sin(3.*age+9.*r.z),.4*sin(4.*age+7.*r.w),cos(2.6*age+8.*r.x));
     vec3 p = start+v*age+.5*g*age*age+swirl, speed = v+g*age;

@@ -24,6 +24,11 @@ float pits(vec2 p, float n) {
 }
 float relief(vec2 p) {
     float h = 0., a = .5;
+#ifdef DUST // ash: soft clods and wind ripples, no pits
+    vec2 w = p+.035*vec2(value(p*5.,5.),value(p*5.+2.,5.));
+    for (float n=5.; n<600.; n*=2.) { h += a*abs(value(w*n+.5,n)-.5)*1.5; a *= .6; }
+    return h+.05*value(p*331.,331.);
+#endif
     for (float n=6.; n<400.; n*=2.) { h += a*value(p*n,n); a *= .56; }
     h -= .34*(1.-pits(p*18.,18.));
     h -= .16*(1.-pits(p*47.,47.));

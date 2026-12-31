@@ -1,7 +1,7 @@
 // ДЕВЯТЬ ЛЕЗВИЙ · pitted black iron, bevels that still glow, worn gold and volcanic ash under one low amber light.
 precision highp float;
 precision highp sampler2DShadow;
-uniform sampler2D uSkin;
+uniform sampler2D uSkin, uDust;
 uniform sampler2DShadow uShade;
 uniform mat4 uSun;
 uniform vec3 uEye, uKey;
@@ -41,14 +41,16 @@ void main() {
     vec3 body, f0, glow = vec3(0.);
     vec2 slope = broad.xy*.0045+fine.xy*.0034;
 #ifdef ASH
-    vec4 grain = texture(uSkin,mat2(.6,.8,-.8,.6)*uv*1.17+.77);
-    slope = broad.xy*.011+fine.xy*.0062+grain.xy*.0028;
-    body = mix(vec3(.06,.048,.041),vec3(.17,.135,.11),smoothstep(.25,.8,fine.z))*(.5+.9*broad.w);
+    broad = texture(uDust,mat2(.86,.51,-.51,.86)*uv*.13);
+    fine = texture(uDust,mat2(.94,-.34,.34,.94)*uv*.41+.31);
+    vec4 grain = texture(uDust,mat2(.6,.8,-.8,.6)*uv*1.17+.77);
+    slope = broad.xy*.017+fine.xy*.0085+grain.xy*.0036;
+    body = mix(vec3(.045,.036,.031),vec3(.17,.135,.112),smoothstep(.12,.6,fine.z*.6+grain.z*.4))*(.45+.95*broad.w);
     f0 = vec3(.03);
     rough = .92;
     float inside = smoothstep(3.7,3.2,length(vAt.xz*vec2(.77,1.)));
     ao = (.25+.75*smoothstep(0.,.55,vData.z))*mix(1.,.3+.4*smoothstep(0.,.5,vData.w),inside*uClose);
-    float speck = smoothstep(.70,.8,texture(uSkin,mat2(.3,.95,-.95,.3)*uv*2.3).z); // filings that came down
+    float speck = smoothstep(.70,.8,texture(uSkin,mat2(.3,.95,-.95,.3)*uv*2.3).z)*step(.5,grain.w); // filings that came down
     glow += vec3(1.,.36,.08)*speck*.5*exp(-1.1*max(0.,length(vAt.xz-uLamp[1].xz)-.4));
 #else
     float rust = smoothstep(.44,.74,broad.w+.25*(fine.w-.5));
@@ -79,7 +81,7 @@ void main() {
         body = mix(body,vec3(.26,.115,.026),worn*.8);
         f0 = mix(f0,vec3(.3,.15,.04),worn);
         rough = mix(rough,.5,worn);
-        glow += vec3(1.,.36,.06)*worn*(.01+.09*pit.z*pit.z);
+        glow += vec3(1.,.36,.06)*worn*(.01+.09*pit.z*pit.z)*(1.+5.*vHeat);
     }
     if (kind == 4) { frag = vec4(vec3(1.,.72,.38)*(7.+5.*vHeat),1.); return; }
     // Iron remembers the fire: from dull red over orange to straw.

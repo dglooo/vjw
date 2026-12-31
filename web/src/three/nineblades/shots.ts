@@ -23,7 +23,9 @@ const SHOTS: Record<Setup, Shot> = {
   maze: { ...base, form: 'maze', eye: [-7, 5.6, 7.2], at: [-.3, .5, .2], fov: 50, move: [.6, 1.8, -.8, 0], roll: -.05, key: [48, 26, 7] },
   home: { ...base, form: 'relief', eye: [0, 12.2, 6.6], at: [0, .1, .1], fov: 41, move: [.05, 2.6, 0, 0] },
 }
-export function shoot(setup: Setup, u = 0, orbit = 0): Shot {
+/** `near`: how much of the last shot before the drop is still in this one. The lens is flung back from there. */
+export function shoot(setup: Setup, u = 0, orbit = 0, near = 0): Shot {
   const s = SHOTS[setup], [swing, dolly, rise, spin] = s.move, a = swing * orbit, c = Math.cos(a), k = Math.sin(a), d = [0, 1, 2].map(i => s.eye[i] - s.at[i]), q = 1 - dolly * u / Math.hypot(...d)
-  return { ...s, eye: [s.at[0] + q * (c * d[0] + k * d[2]), s.at[1] + q * d[1] + rise * u, s.at[2] + q * (c * d[2] - k * d[0])], roll: s.roll + spin * u }
+  const eye: P3 = [s.at[0] + q * (c * d[0] + k * d[2]), s.at[1] + q * d[1] + rise * u, s.at[2] + q * (c * d[2] - k * d[0])], mix = (a: P3, b: P3): P3 => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * near) as unknown as P3
+  return { ...s, eye: mix(eye, [0, 5.4, 2.8]), at: mix(s.at, [0, .1, .1]), fov: s.fov + 14 * near, roll: s.roll + spin * u }
 }

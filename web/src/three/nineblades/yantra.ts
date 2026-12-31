@@ -98,7 +98,7 @@ export function bar(m: Mesh, part: number, line: readonly P2[], closed = false, 
       m.quad(part, rim, mid, [out[0], 1, out[2]], [off(i, s * w, -cut), off(j, s * w, -cut), off(j, s * (w - cut), 0), off(i, s * (w - cut), 0)], frame ? [0, 0, 1, 1] : [0, 0, 0, 0], run)
       m.quad(part, SIDE, mid, out, [off(i, s * w, -cut), off(j, s * w, -cut), off(j, s * w, -1), off(i, s * w, -1)], [0, 0, 1, 1], run)
     }
-    if (frame) m.quad(part, SIDE, mid, [0, -1, 0], [off(i, w, -1), off(j, w, -1), off(j, -w, -1), off(i, -w, -1)], [0, 0, 0, 0], run)
+    if (frame) m.quad(part, SIDE, mid, [0, -1, 0], [off(i, w, -1), off(j, w, -1), off(j, -w, -1), off(i, -w, -1)], [1, 1, 1, 1], run)
     way += l
     for (const [e, s] of closed ? [] : [[0, -1], [n - 1, 1]]) if (e === (s < 0 ? i : j)) m.quad(part, SIDE, mid, [d[0] * s, 0, d[1] * s], [off(e, w, -cut), off(e, -w, -cut), off(e, -w, -1), off(e, w, -1)], [0, 0, 1, 1], [0, wide, wide, 0])
   }
