@@ -1,6 +1,5 @@
 uniform sampler2D uSkin;
 uniform vec3 uFocus; // distance in focus, blur, limit
-uniform float uTime;
 out vec4 frag;
 float rough = 0.; // how much the surface turns within a pixel: thin lights widen instead of breaking into dots
 float strip(vec3 r, vec3 to, vec3 along, float wide, float tall) { // one long soft box

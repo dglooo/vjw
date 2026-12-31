@@ -7,7 +7,7 @@ uniform vec4 uArm;  // the lit arm: angle, winding, width, light
 uniform vec4 uGlint; // two glints on the arms: where, how bright
 uniform vec4 uRidge; // two ridges: where, how high
 uniform vec4 uOpen; // the front of the drop, how far it bristles, how flat everything lies, light on all arms
-uniform vec4 uSnap; // which arms stand up, how far, time, seconds since the drop
+uniform vec4 uSnap; // which arms stand up, how far, a slow breath, seconds since the drop
 uniform float uDeep; // how far down the light reaches
 uniform float uShift;
 uniform vec3 uEye;

@@ -31,7 +31,7 @@ export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
   const world = fit(null, 16, 16, 4), soft = new WebGLRenderTarget(16, 16, bare), sharp = new WebGLRenderTarget(16, 16, bare)
   const four = () => val([0, 0, 0, 0] as readonly number[])
   const u = {
-    uSkin: val(skin.texture), uWorld: val(world.texture), uSoft: val(soft.texture), uRes: val([16, 16] as readonly number[]), uTime: val(0), uShift: val(0), uDeep: val(0), uSmear: val([.5, .5, 0] as readonly number[]),
+    uSkin: val(skin.texture), uWorld: val(world.texture), uSoft: val(soft.texture), uRes: val([16, 16] as readonly number[]), uShift: val(0), uDeep: val(0), uSmear: val([.5, .5, 0] as readonly number[]),
     uHorn: four(), uCoil: four(), uArm: four(), uGlint: four(), uRidge: four(), uOpen: four(), uSnap: four(),
     uEye: val(new Vector3()), uLook: val(new Matrix3()), uTan: val([1, 1] as readonly number[]), uFocus: val([1, 1, 1] as readonly number[]),
   }
@@ -104,12 +104,11 @@ export function fibonacciStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uGlint.value = t.glint
       u.uRidge.value = t.ridge
       u.uOpen.value = t.open
-      u.uSnap.value = [t.snap[0], t.snap[1], time % 600, t.since]
+      u.uSnap.value = [t.snap[0], t.snap[1], time * .9 % (2 * Math.PI), t.since]
       u.uDeep.value = s.deep
       // The smear runs from the throat, wherever it stands in the picture.
       const [dx, dy, dz] = [0 - s.eye[0], 0 - s.eye[1], -2 - s.eye[2]], far = Math.max(.2, dx * z.x + dy * z.y + dz * z.z)
       u.uSmear.value = [.5 + .5 * (dx * r.x + dy * r.y + dz * r.z) / far / (tan * aspect), .5 + .5 * (dx * y.x + dy * y.y + dz * y.z) / far / tan, t.smear]
-      u.uTime.value = time
       return guard('render', () => draw(w, h), world.width === w && world.height === h ? state : undefined)
     },
     dispose() {

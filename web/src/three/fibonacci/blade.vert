@@ -30,7 +30,7 @@ void main() {
     // What lifts this scale: the ridges of the kick, one family of arms for the snare, the front of the drop.
     float crest = ridge(t), lift = crest, family = step(mod(mod(id,13.)+uSnap.x,4.),.5);
     lift += family*uSnap.y+uOpen.y*smoothstep(.35,-.35,t-uOpen.x);
-    lift += .07*sin(uSnap.z*.9+id*2.39996+t*3.);
+    lift += .07*sin(uSnap.z+id*2.39996+t*3.);
     float flat_ = uOpen.z*(1.-min(1.,uOpen.y));
     float calm = mix(1.,smoothstep(-6.,-1.6,t),1.-uHorn.w); // the throat stays open
     lean = clamp(mix(.3+.12*(s1-.5)+.78*lift,.02,flat_)*mix(.3,1.,calm),.015,1.12);
