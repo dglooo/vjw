@@ -19,7 +19,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 export function score() {
   const broken = clock(), rings = [0, 1, 2].map(() => ({ at: [0, 0] as [number, number], age: 9, force: 0 }))
   let last = NaN, weight = NaN, setup: Setup = REST[0], shot = 0, orbit = 0, side = 1, flip = false, takes = 0
-  let on = false, near = false, wait = 0, lull = 0, gone = 99, kicked = 9, still = false, tick = 0, heard = 9
+  let on = false, near = false, wait = 0, lull = 0, gone = 99, kicked = 9, still = false, tick = 0, heard = 9, air = 0
   let yaw = 0, rel = 0, aim = 0, gap = .06, tear = 0, thin = 0, flow = 0, suck = 0, blast = 0, storm = 9, gale = 0, jolt = 9, jolts = 0, heardHat = 9, hot = 1, ring = 0, low = 0
   const splash = (x: number, z: number, force: number) => Object.assign(rings[ring = (ring + 1) % 3], { at: [x, z], age: 0, force })
   return (time: number, sync: Sync, p: Drive, v: Levels, hand?: ManualDrop) => {
@@ -86,8 +86,9 @@ export function score() {
     const w = clamp(t.beat / 2 - t.weight, 0, 1), first = on && !t.phrase, wide = !on ? 0 : force * (t.birth < 1 ? 1.35 : first ? 1 : setup === 'inside' ? .3 : setup === 'crown' ? .75 : .85)
     const want = on ? wide * smooth(w / .1) * (1 - .97 * smooth((w - .56) / .34)) : .09 * blast * force * (tense ? 0 : 1)
     tear = t.burst || on && cut ? want : ease(tear, want, on ? 30 : 9)
-    flow += dt * v.pace * (tense ? -.32 * smooth(wait / 2) : .016 + .05 * low + .34 * blast ** 2 + (on ? .07 : 0))
+    flow += dt * v.pace * (tense ? -.32 * smooth(wait / 2) : .016 + .05 * low + .34 * blast ** 2 + (on ? .15 : 0))
     storm += dt
+    air = struck || !on ? 0 : air + dt * v.pace
 
     // A snare jolts the rock. The glass does not feel it.
     if (t.still && !still) {
@@ -101,15 +102,16 @@ export function score() {
     heardHat += dt
     for (const r of rings) r.age += dt
     const knock = tense ? 0 : force * Math.exp(-jolt * 6.5), sway = Math.sin(jolt * 34) * knock * (jolts % 2 ? 1 : -1), shiver = press * .006
-    orbit += side * v.orbit * dt * (tense ? .03 : on ? .13 : .035)
+    orbit += side * v.orbit * dt * (tense ? .03 : on ? .2 : .04)
     const birth = setup === 'wide' ? Math.exp(-t.birth * 3.4) : 0, view = shoot(setup, birth ? (1 - birth) * v.orbit : Math.min(1, shot / 12) * v.orbit, orbit)
     view.fov += 16 * birth ** 2 * v.orbit // thrown back by the blow
     const turned = on && t.weight % 2 ? -1 : 1 // every other tear goes the other way
+    const out = tear * (1 + .34 * air), roll = tear * (1 + 1.25 * air) // torn apart they never stand still: they drift on and tumble
     const pieces = FLY.map((f, i) => {
       const open = (i % 2 ? -.5 : .5) * gap, rock = i < 2 ? 1 : 0
       return {
-        shift: [turned * f.shift[0] * tear + rock * sway * .07, f.shift[1] * tear + open + .28 * tear + (i > 1 ? 0 : .3 * gap) + rock * knock * .05, f.shift[2] * tear + rock * knock * .1 + (view.star ? 0 : rock ? .34 : -.3)] as const,
-        tip: [f.tip[0] * tear + shiver * Math.sin(time * 61 + i), turned * f.tip[1] * tear, turned * f.tip[2] * tear + rock * sway * .07 + shiver * Math.sin(time * 73 + 2 * i)] as const,
+        shift: [turned * f.shift[0] * out + rock * sway * .07, f.shift[1] * out + open + .28 * tear + (i > 1 ? 0 : .3 * gap) + rock * knock * .05, f.shift[2] * out + rock * knock * .1 + (view.star ? 0 : rock ? .34 : -.3)] as const,
+        tip: [f.tip[0] * roll + shiver * Math.sin(time * 61 + i), turned * f.tip[1] * roll, turned * f.tip[2] * roll + rock * sway * .07 + shiver * Math.sin(time * 73 + 2 * i)] as const,
       }
     })
     const blow = Math.min(1, storm / .06) * gale * force * (1 - Math.exp(-storm * 2.1)) * (1 - smooth((storm - 1.6) / 2.4))
