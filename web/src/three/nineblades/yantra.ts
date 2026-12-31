@@ -25,7 +25,15 @@ const HALF: readonly (readonly P2[])[] = [
 export const WALLS = HALF.flatMap(line => [line, line.map(([x, z]) => [-x, z] as const)])
 /** The mouth of the shaft: the inner channel closed. */
 const MOUTH: readonly P2[] = [[-3.3, -3.4], [3.3, -3.4], [3.3, -2.25], [4.75, -2.25], [4.75, 1.95], [3.42, 1.95], [3.42, 3.05], [-3.42, 3.05], [-3.42, 1.95], [-4.75, 1.95], [-4.75, -2.25], [-3.3, -2.25]]
-export const BINDU = CELLS.length + WALLS.length, PARTS = BINDU + 1
+/** The nine triangles themselves, the widest first: base, half its width, tip. They lie under the ash until the drop; the small ones are drawn larger there, or the tower would end in a needle. */
+const NINE = [[.278, .961, -1], [-.26, .966, 1], [.486, .666, -.749], [-.496, .689, .729], [.729, .558, -.098], [-.749, .502, .278], [-.098, .351, .486], [.177, .31, -.496], [.06, .256, -.26]]
+const GROW = [1, 1, 1.12, 1.12, 1.45, 1.4, 1.75, 1.7, 2.2]
+export const FRAMES = NINE.map(([y, w, tip], i) => {
+  const mid = (2 * y + tip) / 3, k = GROW[i] * R
+  return { centre: [0, -mid * R] as P2, corners: [[-w, y], [w, y], [0, tip]].map(([a, b]) => [a * k, -mid * R - (b - mid) * k] as const) }
+})
+/** Parts in the pose arrays: blades, frames, walls, the point in the middle. */
+export const TOWER = CELLS.length, WALL = TOWER + FRAMES.length, BINDU = WALL + WALLS.length, PARTS = BINDU + 1
 export const FACE = 0, BEVEL = 1, SIDE = 2, GOLD = 3, SPARK = 4
 const WIDE = .27, CUT = .03
 
@@ -69,34 +77,38 @@ function blade(m: Mesh, part: number, { corners, centre }: Cell) {
 }
 
 /** A bar of steel along a stepped line, its corners mitred, its top worn to gold. */
-export function bar(m: Mesh, part: number, line: readonly P2[], closed = false) {
+export function bar(m: Mesh, part: number, line: readonly P2[], closed = false, frame?: P2) {
+  const top = frame ? FACE : GOLD, rim = frame ? BEVEL : GOLD, cut = frame ? .075 : CUT, wide = frame ? .46 : WIDE
   const n = line.length, dir = (i: number): P2 => {
     const a = line[(i + n) % n], b = line[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1])
     return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
   }
   const across = line.map((_, i): P2 => {
     const p = closed || i > 0 ? dir(i - 1) : undefined, q = closed || i < n - 1 ? dir(i) : undefined
-    return [-((p?.[1] ?? 0) + (q?.[1] ?? 0)), (p?.[0] ?? 0) + (q?.[0] ?? 0)]
+    const mitre = p && q ? 1 + p[0] * q[0] + p[1] * q[1] : 1
+    return [-((p?.[1] ?? 0) + (q?.[1] ?? 0)) / mitre, ((p?.[0] ?? 0) + (q?.[0] ?? 0)) / mitre]
   })
   const off = (i: number, w: number, y: number): V3 => [line[i][0] + across[i][0] * w, y, line[i][1] + across[i][1] * w]
   let way = 0
   for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const j = (i + 1) % n, d = dir(i), l = Math.hypot(line[j][0] - line[i][0], line[j][1] - line[i][1]), run = [way, way + l, way + l, way], w = WIDE / 2, mid: P2 = closed ? [0, 0] : line[1]
-    m.quad(part, GOLD, mid, [0, 1, 0], [off(i, w - CUT, 0), off(j, w - CUT, 0), off(j, CUT - w, 0), off(i, CUT - w, 0)], [0, 0, 1, 1], run)
+    const j = (i + 1) % n, d = dir(i), l = Math.hypot(line[j][0] - line[i][0], line[j][1] - line[i][1]), run = [way, way + l, way + l, way], w = wide / 2, mid: P2 = frame ?? (closed ? [0, 0] : line[1])
+    m.quad(part, top, mid, [0, 1, 0], [off(i, w - cut, 0), off(j, w - cut, 0), off(j, cut - w, 0), off(i, cut - w, 0)], frame ? [.1, .1, .1, .1] : [0, 0, 1, 1], run)
     for (const s of [1, -1]) {
       const out: V3 = [-d[1] * s, .01, d[0] * s]
-      m.quad(part, GOLD, mid, [out[0], 1, out[2]], [off(i, s * w, -CUT), off(j, s * w, -CUT), off(j, s * (w - CUT), 0), off(i, s * (w - CUT), 0)], [0, 0, 0, 0], run)
-      m.quad(part, SIDE, mid, out, [off(i, s * w, -CUT), off(j, s * w, -CUT), off(j, s * w, -1), off(i, s * w, -1)], [0, 0, 1, 1], run)
+      m.quad(part, rim, mid, [out[0], 1, out[2]], [off(i, s * w, -cut), off(j, s * w, -cut), off(j, s * (w - cut), 0), off(i, s * (w - cut), 0)], frame ? [0, 0, 1, 1] : [0, 0, 0, 0], run)
+      m.quad(part, SIDE, mid, out, [off(i, s * w, -cut), off(j, s * w, -cut), off(j, s * w, -1), off(i, s * w, -1)], [0, 0, 1, 1], run)
     }
+    if (frame) m.quad(part, SIDE, mid, [0, -1, 0], [off(i, w, -1), off(j, w, -1), off(j, -w, -1), off(i, -w, -1)], [0, 0, 0, 0], run)
     way += l
-    for (const [e, s] of closed ? [] : [[0, -1], [n - 1, 1]]) if (e === (s < 0 ? i : j)) m.quad(part, SIDE, mid, [d[0] * s, 0, d[1] * s], [off(e, w, -CUT), off(e, -w, -CUT), off(e, -w, -1), off(e, w, -1)], [0, 0, 1, 1], [0, WIDE, WIDE, 0])
+    for (const [e, s] of closed ? [] : [[0, -1], [n - 1, 1]]) if (e === (s < 0 ? i : j)) m.quad(part, SIDE, mid, [d[0] * s, 0, d[1] * s], [off(e, w, -cut), off(e, -w, -cut), off(e, -w, -1), off(e, w, -1)], [0, 0, 1, 1], [0, wide, wide, 0])
   }
 }
 
 export function figure() {
   const m = mesh()
   CELLS.forEach((cell, i) => blade(m, i, cell))
-  WALLS.forEach((line, i) => bar(m, CELLS.length + i, line))
+  FRAMES.forEach((f, i) => bar(m, TOWER + i, f.corners, true, f.centre))
+  WALLS.forEach((line, i) => bar(m, WALL + i, line))
   const r = .055, tips: V3[] = [[r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r]]
   for (let i = 0; i < 4; i++) for (const y of [1.5 * r, -1.5 * r]) {
     const a = tips[i], b = tips[(i + 1) % 4]

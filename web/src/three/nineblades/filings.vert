@@ -29,5 +29,5 @@ void main() {
     gl_Position = dead ? vec4(2.,2.,2.,1.) : vec4(at/uRes*2.*head.w,head.z,head.w);
     vUv = position.xy;
     float hot = exp(-1.25*age)*(.5+.9*r.w), fade = smoothstep(life,life*.6,age);
-    vColor = mix(vec3(.8,.2,.045),vec3(1.,.5,.18),hot)*(.5+2.2*hot*hot+1.6*step(.95,r.z))*fade;
+    vColor = mix(vec3(.8,.2,.045),vec3(1.,.5,.18),hot)*(.5+2.2*hot*hot+1.6*step(.95,r.z))*fade*smoothstep(-.02,.2,age);
 }

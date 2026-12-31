@@ -99,6 +99,6 @@ void main() {
     c += glow;
     float deep = smoothstep(-1.5,-14.,vAt.y)*uShape.z;
     c = mix(c,vec3(1.,.33,.06)*(.12+.8*deep),deep*.75);
-    c *= mix(1.,.25,smoothstep(9.,20.,length(vAt.xz)));
+    c *= mix(1.,.05,smoothstep(7.,14.5,length(vAt.xz)));
     frag = vec4(max(c,0.),far);
 }

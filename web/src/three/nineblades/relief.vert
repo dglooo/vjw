@@ -36,14 +36,14 @@ void main() {
     p.y -= 12.*(1.-uShape.z);
     vSkin += vec3(3.7*k,0.,1.9*k);
 #else
-    bool blade = i < CELLS;
+    bool blade = i < CELLS+FRAMES;
     vec4 pose = uPose[i];
     vHeat = uHeat[i];
     if (blade) {
         vec2 c = centre*vec2(uShape.x,1.), r = length(c) > .1 ? normalize(c) : vec2(0.,1.);
         p.x *= uShape.x;
         n = normalize(n*vec3(1./uShape.x,1.,1.));
-        if (p.y < -.5) p.y = -uShape.y;
+        if (p.y < -.5) p.y = i < CELLS ? -uShape.y : -.34;
 #ifdef DEEP
         float k = float(gl_InstanceID);
         pose = vec4(-10.5-1.6*k,uShape.w*(mod(k,2.) < .5 ? 1. : -1.)*(1.+.4*k),.7-.2*k,.5*sin(uShape.w+k));

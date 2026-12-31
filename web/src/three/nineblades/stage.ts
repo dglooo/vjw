@@ -15,7 +15,7 @@ import reliefVert from './relief.vert?raw'
 import { HANDS, type Take } from './score'
 import { tall } from './shots'
 import skinFrag from './skin.frag?raw'
-import { BINDU, CELLS, figure, type Mesh as Solid, PARTS, shaft, STRETCH } from './yantra'
+import { BINDU, CELLS, figure, FRAMES, type Mesh as Solid, PARTS, shaft, STRETCH } from './yantra'
 
 const state = [...RENDER_LIST, 'VERTEX_ARRAY_BINDING', 'BLEND', 'blendEquation', 'DEPTH_TEST', 'DEPTH_WRITEMASK', 'CULL_FACE', 'SCISSOR_TEST', ...Array.from({ length: 3 }, (_, i) => `unit${i + 1}.TEXTURE_2D`)]
 const VEIL = 5200, BURST = 1500, REACH = 9, SHADE = 2048
@@ -34,7 +34,7 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
     uPose: val(new Float32Array(4 * PARTS)), uHeat: val(new Float32Array(PARTS)), uShape: val([STRETCH, 1.6, 0, 0] as readonly number[]), uEye: val(new Vector3(0, 9, 5)), uKey: val(new Vector3(0, 1, 0)),
     uLamp: val(vec4s(3)), uGlint: val([0, 0, 1, 5] as readonly number[]), uTip: val(vec4s(HANDS + 1)), uThrow: val(vec4s(HANDS + 1)),
   }
-  const defines = { PARTS, CELLS: CELLS.length, VEIL, BURST, HANDS }
+  const defines = { PARTS, CELLS: CELLS.length, FRAMES: FRAMES.length, VEIL, BURST, HANDS }
   const solid = (m: Solid, count?: number, copies = 0) => {
     const g = new InstancedBufferGeometry()
     for (const [name, list, n] of [['position', m.position, 3], ['normal', m.normal, 3], ['centre', m.centre, 2], ['data', m.data, 4]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(list), n))
@@ -97,7 +97,7 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uHeat.value = t.heat
       u.uTime.value = time
       const open = t.open * t.open * (3 - 2 * t.open)
-      u.uShape.value = [STRETCH, 1.6 - 1.1 * open, open, .5 * time + .8 * t.weight]
+      u.uShape.value = [STRETCH - .18 * open, 1.6 - 1.05 * open, open, .5 * time + .8 * t.weight]
       u.uClose.value = 1 - open
       u.uGlint.value = [t.glint, t.flutter * (t.tense ? .3 : 1), +v.embers, s.key[2]]
       u.uLamp.value[0].set(0, t.pose[4 * BINDU] + .12, 0, .5 * t.heat[BINDU])
