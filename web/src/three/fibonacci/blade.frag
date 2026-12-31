@@ -1,8 +1,8 @@
 in vec3 vPos, vN, vAlong;
-in vec4 vQ;
+in vec4 vQ; // clamped below: a tiny triangle hands out values from far outside itself
 flat in vec4 vI, vJ;
 void main() {
-    float u = vQ.x, v = vQ.y, w = vQ.z, s1 = vI.x, s2 = vI.y, far = dot(vPos-uEye,uLook[2]);
+    float u = clamp(vQ.x,0.,1.), v = clamp(vQ.y,-1.,1.), w = clamp(vQ.z,0.,1.), s1 = vI.x, s2 = vI.y, far = dot(vPos-uEye,uLook[2]);
     vec3 V = normalize(uEye-vPos), X = normalize(vAlong), N = normalize(vN);
     N = normalize(N-X*dot(N,X));
     vec3 Y = cross(N,X);
@@ -18,7 +18,7 @@ void main() {
     vec3 n = normalize(N+Y*groove*.42*w+X*(mid.x-.5)*.12);
     float face = .5+.5*dot(n,KEY), facing = max(0.,dot(N,V)), fres = .04+.96*pow(1.-facing,5.);
     // Light inside: it gathers in the thick heart, breaks on the plates, and leaves at the thin edges.
-    float back = pow(max(0.,.5-.5*dot(V,KEY)),1.5), tip = smoothstep(.3,1.,u), glow = vI.z, amb = vI.w, heart = exp(-pow((u-.36)/.24,2.));
+    float back = pow(max(0.,.5-.5*dot(V,KEY)),1.5), tip = smoothstep(.3,1.,u), glow = vI.z, amb = vI.w, heart = exp(-(u-.4)*(u-.4)/.058);
     float plate = smoothstep(.42,.9,low.x+.25*(mid.x-.5)), key = smoothstep(.25,.95,face);
     float inner = .06+.2*key+(.14+1.05*heart*(1.+.35*smoothstep(.12,.6,size)))*plate*(.35+.9*key)+.22*mid.y*(.25+heart*low.w)+.42*low.y*heart*(.3+key)+.3*(mid.w-.5);
     inner = max(0.,inner)*(.2+1.55*top.z);
@@ -31,7 +31,7 @@ void main() {
     // The skin: grooves break the boxes into threads, the ground edge holds one bright line.
     rough = length(fwidth(N));
     vec3 R = reflect(-V,n), H = normalize(V+KEY), D = normalize(X*c+Y*k);
-    float occ = amb*smoothstep(0.,.3,u), sheen = pow(max(0.,1.-pow(dot(H,D),2.)),26.)*pow(max(0.,dot(n,H)),5.);
+    float occ = amb*smoothstep(0.,.3,u), sheen = pow(max(0.,1.-dot(H,D)*dot(H,D)),26.)*pow(max(0.,dot(n,H)),5.);
     color += occ*mix(.3,1.,fine)*((.14+.86*fres)*studio(R)*(.25+top.z)+1.1*sheen*smoothstep(.45,.95,top.z+.15*mid.w))*vec3(.95,1.,.86);
     // One long edge is ground to a second facet: it carries the white of the box, combed by the grooves.
     float ground = fine*smoothstep(.66,.69,abs(v)+.05*(low.w-.5))*smoothstep(-.1,.5,dot(Y*vQ.w,KEY))*smoothstep(.02,.2,w);

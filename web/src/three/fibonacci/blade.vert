@@ -8,7 +8,7 @@ flat out vec4 vJ; // length, lift, growth, glint
 float hash(float n) { return fract(sin(n*12.9898)*43758.5453); }
 vec3 at(float t, float a) { vec2 h = horn(t); return vec3(h.x*cos(a),h.x*sin(a),h.y); }
 vec3 root, A, B, U; float L, W, lean, curl, twist, bow;
-float wide(float u) { return 4.05*pow(max(u,0.),.95)*pow(max(1.-u,0.),1.07); } // sharp at both ends
+float wide(float u) { return 4.7*pow(max(u,0.),1.12)*pow(max(1.-u,0.),1.1); } // sharp at both ends
 vec3 blade(vec2 q, float face) {
     float u = q.x, w = wide(u), ph = lean+curl*u, r = twist*(.55+.6*u);
     vec3 c = root+L*(A*(sin(ph)-sin(lean))+U*(cos(lean)-cos(ph)))/curl, n = U*cos(ph)-A*sin(ph);
@@ -17,6 +17,7 @@ vec3 blade(vec2 q, float face) {
     float y = mix(-.34,sign(q.y),abs(q.y)); // the keel lies off the middle: a splinter, not a leaf
     return c+b*(y*w*W)+m*(face*.46*W*w*(1.-abs(q.y)));
 }
+float pow2(float x) { return x*x; }
 void main() {
     float i = aCell.x, id = mod(i-uShift+10920.,10920.), m = i+uCoil.y, t = (m-N0)*uCoil.x;
     float a = TAU*fract(aCell.y+uCoil.z)+uCoil.w*(m-N0);
@@ -41,7 +42,11 @@ void main() {
     W = S*.335*mix(1.,1.15,flat_);
     twist = mix(-.62,-.1,flat_)-.25*lift;
     bow = -.42;
-    root = p-U*S*.05;
+    // The drop tears them off the wall for a moment, wherever its front has just passed.
+    float late = uSnap.w-(t+9.)/34., leap = late > 0. ? late/.085*exp(1.-late/.085) : 0.;
+    lean = min(1.35,lean+.5*leap*(s1-.3));
+    twist += leap*1.6*(s2-.5);
+    root = p-U*S*.05+leap*(U*(.35+1.1*s2)+T*.5*s1)*S;
     float keel = sign(position.z), side = abs(position.z) < 1.5 ? 1. : -1., u = position.x, v = position.y, e = .004; // z: which face, 1 or 2 the side of the keel
     vec3 x = blade(vec2(u,v),keel), dx = blade(vec2(min(.985,max(.02,u))+e,v*.98),keel)-blade(vec2(min(.985,max(.02,u))-e,v*.98),keel);
     float uu = clamp(u,.03,.97);
@@ -52,7 +57,8 @@ void main() {
     vQ = vec4(u,v,wide(u),side); // across: 0 on the keel, 1 on either edge
     float lit = arm(a,t,1.)*smoothstep(-4.6,-2.6,t)*smoothstep(-.1,-1.5,t)*uArm.w, all = pow(arm(a,t,5.),7.);
     vec2 g = (vec2(t)-uGlint.xz)/.16;
-    vI = vec4(s1,s2,lit+uOpen.w*all*smoothstep(-7.,-2.,t),smoothstep(-.85,.42,p.z+1.6*uHorn.w));
+    float wave = exp(-pow2((t-uOpen.x+.5)/.9))*step(uSnap.w,.9);
+    vI = vec4(s1,s2,lit+.9*wave+uOpen.w*all*smoothstep(-7.,-2.,t),lamp(p.z));
     vJ = vec4(L,lift,t,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
     gl_Position = lens(x);
 }

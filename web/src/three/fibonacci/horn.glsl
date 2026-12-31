@@ -7,7 +7,8 @@ uniform vec4 uArm;  // the lit arm: angle, winding, width, light
 uniform vec4 uGlint; // two glints on the arms: where, how bright
 uniform vec4 uRidge; // two ridges: where, how high
 uniform vec4 uOpen; // the front of the drop, how far it bristles, how flat everything lies, light on all arms
-uniform vec4 uSnap; // which arms stand up, how far, time, first growth
+uniform vec4 uSnap; // which arms stand up, how far, time, seconds since the drop
+uniform float uDeep; // how far down the light reaches
 uniform float uShift;
 uniform vec3 uEye;
 uniform mat3 uLook;
@@ -24,6 +25,7 @@ vec4 lens(vec3 p) {
     vec3 c = (p-uEye)*uLook;
     return vec4(c.xy/uTan,c.z*1.0006-.03,c.z);
 }
+float lamp(float z) { return smoothstep(-.85,.42,z+1.6*uHorn.w+uDeep); }
 float arm(float angle, float t, float ways) { // 1 on the lit spiral
     float d = angle/TAU-uArm.x-uArm.y*t;
     d = abs(fract(d*ways+.5)-.5)/ways;
