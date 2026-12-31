@@ -37,7 +37,7 @@ function seeds(n: number) {
   for (let i = 0; i < n; i++) {
     seed.set([even(), even(), even(), even()], 4 * i)
     // A few large ones, some you can count, and dust.
-    more.set([normal(), normal(), normal(), i < 30 ? .1 + .13 * even() : i < 900 ? .026 + .06 * even() ** 2 : .006 + .016 * even() ** 2], 4 * i)
+    more.set([normal(), normal(), normal(), i < 44 ? .1 + .13 * even() : i < 1100 ? .03 + .065 * even() ** 2 : .006 + .017 * even() ** 2], 4 * i)
   }
   return { seed, more }
 }

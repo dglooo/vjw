@@ -39,7 +39,7 @@ void main() {
             vec3 q = p+r*t;
             float fold = (u-t)*(.3+dot(m,r)), glow = exp(-abs(dot(q,cut))*1.9);
             // The far edges burn cobalt, the veins are light focused by the casting, the seam shines through.
-            sum += left*dot(tint,mix(COBALT,ICE,.3)*.95*exp(-fold*60.)+COBALT*.2*exp(-fold*9.));
+            sum += left*dot(tint,mix(COBALT,ICE,.5)*1.05*exp(-fold*60.)+COBALT*.2*exp(-fold*9.));
             float w = vein(q,m,T,.0022*float(k))*(.42+.9*glow);
             sum += left*dot(tint,mix(COBALT*1.1,vec3(1.15,1.4,1.6),smoothstep(.1,.42,w)))*w*(.35+4.6*w);
             sum += left*uHot*dot(tint,COBALT*.07*glow+ICE*.3*exp(-abs(dot(q,cut))*11.));
@@ -57,7 +57,7 @@ void main() {
     c += studio(reflect(-V,N))*(fres*1.1+.03);
     // Its own edges: ground flat, so they hold a line of light.
     float a = min(vRim.x,vRim.y), px = fwidth(a)+1e-4;
-    c += mix(COBALT,ICE,.5)*2.1*smoothstep(.012+px,.0,a)*(.55+.45*step(vRim.x,vRim.y));
+    c += mix(COBALT,ICE,.62)*2.3*smoothstep(.012+px,.0,a)*(.55+.45*step(vRim.x,vRim.y));
     c += COBALT*.7*exp(-a*17.);
     c += uHot*(COBALT*.9*exp(-s*4.)+(COBALT*1.4+ICE*.6)*smoothstep(.03,.0,s));
     frag = vec4(sane(c),1.);

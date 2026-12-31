@@ -15,6 +15,6 @@ void main() {
     float lit = max(dot(N,uKey),0.), rim = max(dot(N,normalize(vec3(.8,.3,-.6))),0.);
     c += (COBALT*.35+ICE*.3)*lit*lit*(.4+w*2.2)+COBALT*rim*.8+ICE*.5*pow(texture(uVein,(vWorld.xy+vWorld.zz)*.9+N.xy*.3).x,1.4);
     c += mix(COBALT,ICE,.6)*line*(.62-.2*small);
-    c += (COBALT*.5+ICE*.3)*small*(.3+pow(max(dot(N,uKey),0.),3.)*1.8);
+    c += (COBALT*.8+ICE*.16)*small*(.3+pow(max(dot(N,uKey),0.),3.)*2.4);
     frag = vec4(sane(c*vBurn),1.);
 }

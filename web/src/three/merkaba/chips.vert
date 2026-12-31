@@ -13,8 +13,8 @@ void main() {
     float run = fract(aSeed.y+uFlow*(.55+.9*aSeed.z)*(1.-.5*big)), near = pow(run,.85);
     float s = side*(.12+6.4*near*mix(1.,.3,uSuck)), far = abs(s);
     vec3 deep = cross(uAlong,uCut);
-    float wide = (.045+.13*far)*mix(.42,1.15,big)*(aSeed.w < .5 ? .45 : 1.3)*mix(1.,.14,uSuck)*(1.+1.4*uBlast);
-    vec3 p = uAlong*s+uCut*(side > 0. ? .085 : .036)*side*s*s*(1.-.7*uSuck);
+    float wide = ((aSeed.w > .72 ? .24 : .05)+.125*far)*mix(.42,1.15,big)*(aSeed.w < .5 ? .45 : 1.3)*mix(1.,.14,uSuck)*(1.+1.4*uBlast);
+    vec3 p = uAlong*s+uCut*(side > 0. ? .125 : .055)*side*pow(max(far-1.3,0.),2.)*(1.-.7*uSuck);
     p += uCut*aMore.x*wide+deep*aMore.y*wide*1.2+uAlong*aMore.z*.1;
     // The blow of the drop: a shell of splinters that runs out past the lens.
     vec3 out3 = normalize(vec3(aMore.xy,aMore.z)+uAlong*.4*side+1e-3);

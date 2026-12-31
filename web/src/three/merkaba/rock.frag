@@ -19,7 +19,7 @@ void main() {
     vec3 R = normalize(mix(normalize(vN),N,.4)); // the lamps behind see the block, not every grain
     vec3 m, from = vWorld+normalize(vN)*.05;
     float lit = rocks(from,uKey,m) < 100. ? 0. : 1., nl = max(dot(N,uKey),0.), nv = max(dot(N,V),0.);
-    float dirt = mix(.05,1.,skin.w), wall = vRim.w > .5 ? .5 : 1.;
+    float dirt = mix(.02,1.,skin.w), wall = vRim.w > .5 ? .5 : 1.;
     vec3 H = normalize(uKey+V);
     float grain = .55+.9*skin.x, gloss = pow(max(dot(N,H),0.),26.);
     vec3 c = vec3(.86,.94,1.)*lit*dirt*(nl*nl*.3*grain*grain+gloss*.8*grain);
@@ -29,7 +29,7 @@ void main() {
     float tone = grain*grain*(.25+1.1*pow(.5+.5*dot(N,normalize(vec3(-.35,.75,.55))),2.));
     // Two cobalt lamps behind, and the glass bodies between the wedges.
     vec3 L = normalize(vec3(.8,.3,-.62)), M = normalize(vec3(-.85,.16,-.5));
-    c += COBALT*dirt*tone*(pow(max(dot(R,L),0.),1.6)*.55+pow(max(dot(R,M),0.),1.6)*.6+1.5*pow(1.-max(dot(R,V),0.),5.)*wall);
+    c += COBALT*dirt*tone*(pow(max(dot(R,L),0.),1.6)*.34+pow(max(dot(R,M),0.),1.6)*.38+1.5*pow(1.-max(dot(R,V),0.),5.)*wall);
     if (vRim.w > .5) c += COBALT*dirt*tone*(.62*smoothstep(.75,.0,length(vStar.xy)*.42)+.1)/(1.+2.4*uPart);
     c += COBALT*.2*max(-R.y,0.)*dirt*tone;
     c += (COBALT*.7+ICE*.35)*bevel*(.35+.65*lit)*(.3+.9*skin.x);

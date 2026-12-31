@@ -23,7 +23,7 @@ void main() {
     vec2 uv = gl_FragCoord.xy/uRes+vec2(g.x*1.7,g.y*.7)*calm*min(1.,3./far+.25);
     float f = .06+.94*pow(1.-max(dot(-d,N),0.),4.);
     vec4 m = texture(uMirror,clamp(uv,.002,.998));
-    vec3 col = (mix(sky(R)*.75,m.rgb,min(m.a,1.))*1.5)*(.34+.66*f)+COBALT*.006;
+    vec3 col = (mix(sky(R)*.4,m.rgb,min(m.a,1.))*1.5)*(.34+.66*f)+COBALT*.006;
     col += (COBALT*.6+ICE*.1)*rings*(.1+.6*f);
     frag = vec4(col,1.);
 }
