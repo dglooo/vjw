@@ -84,7 +84,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
   cloud.setAttribute('aMore', new InstancedBufferAttribute(born.more, 4))
   cloud.instanceCount = count
   const chips = new Mesh(cloud, new RawShaderMaterial({ ...flat, vertexShader: star + chipsVert, fragmentShader: star + chipsFrag }))
-  const light = new Mesh(quad, new RawShaderMaterial({ ...flat, blending: AdditiveBlending, transparent: true, depthWrite: false, vertexShader: star + seamVert, fragmentShader: star + seamFrag }))
+  const light = new Mesh(quad, new RawShaderMaterial({ ...flat, blending: AdditiveBlending, transparent: true, depthTest: false, depthWrite: false, vertexShader: star + seamVert, fragmentShader: star + seamFrag }))
   const sky = new Mesh(quad, new RawShaderMaterial({ ...screen, vertexShader: quadVert, fragmentShader: star + skyGlsl + skyFrag })), water = new Mesh(quad, new RawShaderMaterial({ ...flat, vertexShader: star + waterVert, fragmentShader: star + skyGlsl + waterFrag }))
   const stage = new Scene()
   ;[sky, water, rock, glass, chips, light].forEach((m, i) => {
@@ -99,7 +99,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
     R.setRenderTarget(to)
     R.render(scene, none)
   }
-  const flipped = new Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * WATER, 0, 0, 1, 0, 0, 0, 0, 1), eye = new Vector3(), view = new Matrix4()
+  const flipped = new Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * WATER, 0, 0, 1, 0, 0, 0, 0, 1), eye = new Vector3(), tip = new Vector3(), view = new Matrix4(), squeeze = new Matrix4()
   function draw(w: number, h: number) {
     gl.bindVertexArray(null)
     if (!ready) {
@@ -113,7 +113,10 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
     // First what the water sees: the same star from under its surface.
     view.copy(u.uView.value)
     eye.copy(u.uEye.value)
-    u.uView.value.multiply(flipped)
+    // A low lens sees only the tip mirrored: swell stretches the image towards it, so more of the star is drawn into the strip of water.
+    tip.set(0, WATER, 0).applyMatrix4(view)
+    const k = .34 + .66 * Math.min(1, Math.max(0, Math.abs(u.uLook.value.elements[7]) * 2.6 - .6))
+    u.uView.value.multiply(flipped).premultiply(squeeze.set(1, 0, 0, 0, 0, k, 0, tip.y * (1 - k), 0, 0, 1, 0, 0, 0, 0, 1))
     u.uEye.value.y = 2 * WATER - eye.y
     u.uSide.value = -1
     sky.visible = water.visible = false
@@ -156,7 +159,7 @@ export function merkabaStage(gl: WebGL2RenderingContext, tile: boolean) {
         u.uShift.value[i].set(0, 0, 0).addScaledVector(along, p.shift[0]).addScaledVector(across, p.shift[1]).addScaledVector(deep, p.shift[2])
       })
       t.rings.forEach((r, i) => u.uRing.value[i].set(...r.at, r.age, r.force))
-      for (const [to, from] of [[u.uTime, time], [u.uHot, t.hot * +v.glow], [u.uGap, t.gap], [u.uFlow, t.flow], [u.uSuck, t.suck], [u.uBlast, t.blast], [u.uStorm, t.storm], [u.uTick, t.hat], [u.uThin, t.thin]] as const) to.value = from
+      for (const [to, from] of [[u.uTime, time], [u.uHot, t.hot * +v.glow], [u.uGap, t.gap], [u.uFlow, t.flow], [u.uSuck, t.suck], [u.uBlast, t.blast], [u.uStorm, t.storm], [u.uTick, t.hat], [u.uThin, t.thin], [u.uPart, t.tear]] as const) to.value = from
       return guard('render', () => draw(w, h), world.width === w && world.height === h ? state : undefined)
     },
     dispose() {

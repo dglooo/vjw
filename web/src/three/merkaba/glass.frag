@@ -4,10 +4,10 @@ in vec2 vUv;
 in vec4 vRim;
 flat in int vPiece;
 out vec4 frag;
-float vein(vec3 p, vec3 n, float shift) {
-    vec3 a = abs(n);
-    vec2 q = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy;
-    return texture(uVein,q*.23+vec2(.013*uTime+shift,.007*uTime)).x;
+// Long streaks: the glass was drawn along the wedge while it was hot.
+float vein(vec3 p, vec3 n, vec3 t, float shift) {
+    vec2 q = vec2(dot(p,t),dot(p,cross(n,t)));
+    return texture(uVein,q*vec2(.17,.52)+vec2(.011*uTime+shift,.005*uTime)).x+.5*texture(uVein,q*vec2(.4,.3)+.37-vec2(.008*uTime,shift)).x;
 }
 void main() {
     float s = seam(vStar), above = vPiece%2 == 0 ? 1. : -1.;
@@ -21,9 +21,9 @@ void main() {
     vec3 V = normalize(uEye-vWorld), N = normalize(vN), d = -(back*V), n = back*N;
     float nv = max(dot(N,V),0.), fres = .04+.96*pow(1.-nv,5.);
     int beam = int(vRim.z+.5);
-    vec3 cut = transpose(uBody[1])*uCut, c = vec3(0.);
+    vec3 T = normalize(back*vT), cut = transpose(uBody[1])*uCut, c = vec3(0.);
     for (int k=0; k<3; k++) {
-        vec3 tint = vec3(k == 0,k == 1,k == 2), p = vLocal, r = refract(d,n,1./(1.42+.035*float(k)));
+        vec3 tint = vec3(k == 0,k == 1,k == 2), p = vLocal, r = refract(d,n,1./(1.43+.014*float(k)));
         float left = 1., sum = 0.;
         for (int j=0; j<3; j++) {
             float t = 1e3, u = 1e3; vec3 m = n;
@@ -38,10 +38,10 @@ void main() {
             float fold = (u-t)*(.3+dot(m,r)), glow = exp(-abs(dot(q,cut))*1.9);
             // The far edges burn cobalt, the veins are light focused by the casting, the seam shines through.
             sum += left*dot(tint,mix(COBALT,ICE,.3)*.95*exp(-fold*60.)+COBALT*.2*exp(-fold*9.));
-            float w = vein(q,m,.006*float(k))*(.35+.9*glow);
-            sum += left*dot(tint,mix(COBALT*1.1,vec3(1.5),smoothstep(.25,.95,w)))*w*w*1.5;
+            float w = vein(q,m,T,.0022*float(k))*(.35+.9*glow);
+            sum += left*dot(tint,mix(COBALT*1.2,vec3(1.1,1.35,1.6),smoothstep(.16,.62,w)))*w*1.5;
             sum += left*uHot*dot(tint,COBALT*.12*glow+ICE*.3*exp(-abs(dot(q,cut))*11.));
-            vec3 o = refract(r,-m,1.42+.035*float(k));
+            vec3 o = refract(r,-m,1.43+.014*float(k));
             if (dot(o,o) < .01) { p = q; r = reflect(r,m); left *= .8; continue; }
             vec3 w3 = body*o, at = uTurn[vPiece]*(uBody[1]*q)+uShift[vPiece], h;
             float hit = rocks(at,w3,h);
@@ -50,11 +50,12 @@ void main() {
         }
         c += tint*sum*(1.-fres);
     }
+    c.r = min(c.r,.03+1.35*c.g); // the split is a hint of amber, never a rainbow
     c += studio(reflect(-V,N))*(fres*1.1+.03);
     // Its own edges: ground flat, so they hold a line of light.
     float a = min(vRim.x,vRim.y), px = fwidth(a)+1e-4;
     c += mix(COBALT,ICE,.5)*2.1*smoothstep(.012+px,.0,a)*(.55+.45*step(vRim.x,vRim.y));
     c += COBALT*.7*exp(-a*17.);
-    c += uHot*(COBALT*.9*exp(-s*4.)+vec3(.85,.95,1.)*3.*smoothstep(.03,.0,s));
+    c += uHot*(COBALT*.9*exp(-s*4.)+(COBALT*1.4+ICE*.6)*smoothstep(.03,.0,s));
     frag = vec4(c,1.);
 }

@@ -113,7 +113,7 @@ export function score() {
     const blow = Math.min(1, storm / .06) * gale * force * (1 - Math.exp(-storm * 2.1)) * (1 - smooth((storm - 1.6) / 2.4))
     return {
       ...t, tense, cut, setup, view, flip, back, press,
-      turn: [.28 + yaw + rel / 2, .28 + yaw - rel / 2 + (view.star ? 0 : Math.PI / 3)] as const, pieces, tear, gap, thin, hot, flow, suck, blast, storm: blow, rings, hat: tick % 512 + Math.min(.99, heardHat),
+      turn: [.28 + yaw + rel / 2, .08 + yaw - rel / 2 + (view.star ? .2 : Math.PI / 3)] as const, pieces, tear, gap, thin, hot, flow, suck, blast, storm: blow, rings, hat: tick % 512 + Math.min(.99, heardHat),
       shake: on ? .035 * force * Math.exp(-t.birth * 3.2) * Math.sin(t.birth * 47) : 0,
     }
   }

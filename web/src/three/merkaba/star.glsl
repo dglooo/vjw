@@ -8,7 +8,7 @@ uniform mat4 uView;
 uniform float uTime, uHot, uGap, uWater, uSide;
 uniform sampler3D uNoise;
 uniform sampler2D uSkin, uVein;
-const vec3 COBALT = vec3(.03,.16,1.), ICE = vec3(.62,.82,1.);
+const vec3 COBALT = vec3(.01,.17,1.), ICE = vec3(.62,.82,1.);
 float jag(vec3 q) {
     vec4 a = texture(uNoise,q*.21+.13), b = texture(uNoise,q*.83+.4);
     return (a.x+a.y-1.)*.09+(b.x-.5)*.06;

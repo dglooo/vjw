@@ -12,7 +12,7 @@ void main() {
     // Split stone: whole flakes are missing, most of all at the edges.
     vec3 a = texture(uNoise,position*.075+.2).xyz-.5, b = texture(uNoise,position*.21+.7).xyz-.5;
     float inner = smoothstep(0.,.1,min(rim.x,rim.y));
-    p += a*.045+floor(b*5.)/5.*.075;
+    p += a*.025+floor(b*5.)/5.*.055;
     p += normal*(textureLod(uSkin,uv*.42,2.).x-.55)*.12*inner;
 #endif
     vPiece = gl_InstanceID+2*BODY;

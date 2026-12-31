@@ -38,12 +38,12 @@ void main() {
 #else
 // Slate: long tilted slabs that step down across the beam, a few of them split off, fine striation and grit.
 vec2 stone(vec2 uv) {
-    float warp = fbm(uv*4.,4.)-.5;
+    float warp = noise(uv*4.,4.)-.5;
     vec2 p = uv+vec2(.07,.035)*warp;
     p.y += .12*sin(6.28318*p.x)*.25;
-    vec2 a = plates(p*vec2(3.,8.),vec2(3.,8.),1.5), b = plates(p*vec2(9.,22.)+.3,vec2(9.,22.),1.4), c = plates(p*vec2(31.,64.)+.7,vec2(31.,64.),1.2);
+    vec2 a = plates(p*vec2(3.,8.),vec2(3.,8.),1.5), b = plates(p*vec2(9.,22.)+.3,vec2(9.,22.),1.4), c = plates(p*vec2(31.,64.)+.7,vec2(31.,64.),1.5), d = plates(uv*vec2(84.,150.)+.2,vec2(84.,150.),1.6);
     float some = smoothstep(.5,.62,noise(uv*5.+3.,5.)), crack = smoothstep(.055,.0,a.y)*(.25+.75*some)+.5*smoothstep(.07,0.,b.y)*(1.-some);
-    float h = a.x*.6+b.x*.22+c.x*.055+.12*(fbm(uv*vec2(12.,48.),vec2(12.,48.))-.5)+.03*(noise(uv*vec2(256.,512.),vec2(256.,512.))-.5);
+    float h = a.x*.6+b.x*.24+c.x*.075+d.x*.02+.12*(fbm(uv*vec2(12.,48.),vec2(12.,48.))-.5)+.03*(noise(uv*vec2(256.,512.),vec2(256.,512.))-.5);
     return vec2(h-.22*crack,1.-min(crack,1.));
 }
 void main() {
