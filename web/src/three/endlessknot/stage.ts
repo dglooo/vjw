@@ -96,7 +96,7 @@ export function knotStage(gl: WebGL2RenderingContext, tile: boolean) {
       })
     },
     render(w: number, h: number, t: Take, v: Readonly<Record<string, Value>>, time: number) {
-      const s = t.view, aspect = w / h, tan = Math.tan(tall(s.fov, aspect) * Math.PI / 360), jolt = t.thud * +v.orbit
+      const s = t.view, aspect = w / h, tan = s.whole ? Math.tan(s.fov * Math.PI / 360) * Math.max(1, 1.64 / aspect) : Math.tan(tall(s.fov, aspect) * Math.PI / 360), jolt = t.thud * +v.orbit
       z.set(s.at[0] - s.eye[0], s.at[1] - s.eye[1], s.at[2] - s.eye[2]).normalize()
       x.crossVectors(z, y.set(...t.above)).normalize()
       y.crossVectors(x, z)

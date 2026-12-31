@@ -30,6 +30,11 @@ test.each(['great', 'temple', 'other'] as const)('%s is one closed line that goe
   expect(met).toBeGreaterThan(9)
 })
 
+test.each(['burst', 'halo'] as const)('%s has no cut and no fold: the line and its section run on smoothly over the end', name => {
+  const { at, up, length } = FORMS[name], gap = (a: Float32Array, i: number) => { const j = (i + 1) % N; return Math.hypot(a[3 * i] - a[3 * j], a[3 * i + 1] - a[3 * j + 1], a[3 * i + 2] - a[3 * j + 2]) }
+  for (let i = 0; i < N; i++) { expect(gap(at, i)).toBeLessThan(1.05 * length / N); expect(gap(up, i)).toBeLessThan(.06) }
+})
+
 test('the build draws the knot tight, D tears it open at once, a second D weaves it again', () => {
   const f = film(), rest = f.play(3).at(-1)!, tense = f.play(3, { build: 1, bass: .1, kick: 0 }).at(-1)!
   expect(tense.setup).toBe('last')

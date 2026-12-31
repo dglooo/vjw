@@ -65,12 +65,20 @@ function woven(turns: readonly Turn[], sign = 1): Form {
   return { at, up, flat: true, length, keys, bends: bends.map(b => b / length) }
 }
 
-/** Huge loops right through the room. The band shows its flat side to the middle, where the lens flies. */
+/** Huge loops right through the room. The section is carried along without a twist, so no strand ever folds over; what is missing at the end is spread over the whole line. */
 function loops(f: (a: number) => P3): Form {
   const { at, length } = even(Array.from({ length: 6000 }, (_, i) => f(i / 6000 * 2 * Math.PI))), up = new Float32Array(3 * N)
+  const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a: number[]) => { const l = Math.hypot(...a) || 1; return a.map(x => x / l) }
+  const cross = (a: readonly number[], b: readonly number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const way = (i: number) => unit([0, 1, 2].map(k => at[3 * ((i + 1) % N) + k] - at[3 * ((i + N - 1) % N) + k])), sides: number[][] = []
+  for (let i = 0, v = [.3, 1, .2]; i <= N; i++) {
+    const t = way(i % N), d = dot(v, t)
+    sides.push(v = unit(v.map((x, k) => x - d * t[k])))
+  }
+  const rest = Math.atan2(dot(cross(sides[0], sides[N]), way(0)), dot(sides[0], sides[N]))
   for (let i = 0; i < N; i++) {
-    const l = Math.hypot(at[3 * i], at[3 * i + 1], at[3 * i + 2]) || 1
-    for (let k = 0; k < 3; k++) up[3 * i + k] = -at[3 * i + k] / l
+    const c = Math.cos(rest * i / N), k = Math.sin(rest * i / N), w = cross(way(i), sides[i])
+    up.set(sides[i].map((x, j) => c * x - k * w[j]), 3 * i)
   }
   return { at, up, flat: false, length, keys: [], bends: Array.from({ length: 16 }, (_, i) => i / 16) }
 }
