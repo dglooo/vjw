@@ -104,7 +104,7 @@ export function score() {
     // The lens is thrown forward with the drop: wide open at first, rolling, then it settles.
     const thrown = on ? Math.exp(-since / .2) : 0, eyes = { ...view, fov: view.fov + 34 * thrown * v.orbit, roll: view.roll - .55 * thrown * v.orbit }
     return {
-      ...t, setup, view: eyes, cut, smear: on ? .2 * Math.exp(-since / .16) * v.orbit : 0, tense, flat, since, gone, fly, angle, twist, inv, flip: cuts % 2 > 0,
+      ...t, setup, view: eyes, cut, smear: on ? .13 * Math.exp(-since / .13) * v.orbit : 0, tense, flat, since, gone, fly, angle, twist, inv, flip: cuts % 2 > 0,
       horn: [.085 * (1 - .62 * flat) + .035 * swell + .05 * bristle * +on, .11 * (1 - .3 * flat), .62 + .3 * flat - .16 * swell, smooth(inv)] as readonly number[],
       arm: [view.arm[0] + .02 * Math.sin(drift), view.arm[1] + .12 * flat, view.arm[2] * (1 + .4 * swell), view.arm[3] * (1 - .35 * flat)] as readonly number[],
       ridge: ridges.flatMap(r => [r.at, r.at < NEAR + 1 ? r.high : 0]) as readonly number[],

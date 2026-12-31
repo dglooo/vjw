@@ -42,14 +42,15 @@ void main() {
     S *= .8+1.9*smoothstep(-.95,.45,t)*(1.-uHorn.w);
     S *= smoothstep(.3,1.15,distance(p+U*S*.6+(T*.75-C*.66)*S,uEye)/S); // nothing grows into the lens
     L = S*(2.75+.45*(s2-.5))*(1.+.1*lift);
-    W = S*.325*mix(1.,1.75,flat_); // lying down they close into armour
+    W = S*.325*mix(1.,2.3,flat_); // lying down they close into armour
     twist = mix(-.62,-.1,flat_)-.25*lift;
     bow = -.3;
     // The drop tears them off the wall for a moment, wherever its front has just passed.
     float late = uSnap.w-(t+9.)/34., leap = late > 0. ? late/.07*exp(1.-late/.07) : 0.;
-    lean = min(1.35,lean+.5*leap*(s1-.3));
-    twist += leap*1.6*(s2-.5);
-    root = p-U*S*.05+leap*(U*(.2+1.*s2)+T*.5*s1)*S;
+    lean = min(1.4,lean+.8*leap*(s1-.2));
+    twist += leap*3.*(s2-.5);
+    W *= 1.-.25*leap;
+    root = p-U*S*.05+leap*(U*(.25+1.5*s2)+T*(1.2*s1-.2)+C*(s2-.5))*S;
     float keel = sign(position.z), side = abs(position.z) < 1.5 ? 1. : -1.;
     sideNow = side;
     float u = position.x, v = position.y, e = .004; // z: which face, 1 or 2 the side of the keel
