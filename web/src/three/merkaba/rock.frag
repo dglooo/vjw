@@ -21,16 +21,16 @@ void main() {
     float lit = rocks(from,uKey,m) < 100. ? 0. : 1., nl = max(dot(N,uKey),0.), nv = max(dot(N,V),0.);
     float dirt = mix(.02,1.,skin.w), wall = vRim.w > .5 ? .5 : 1.;
     vec3 H = normalize(uKey+V);
-    float grain = .55+.9*skin.x, gloss = pow(max(dot(N,H),0.),26.);
-    vec3 c = vec3(.86,.94,1.)*lit*dirt*(nl*nl*.3*grain*grain+gloss*.8*grain);
+    float grain = .55+.9*skin.x, shine = max(dot(N,H),0.), gloss = .13*pow(shine,16.)+.75*grain*pow(shine,90.);
+    vec3 c = vec3(.86,.94,1.)*lit*dirt*(.38*nl*nl/(1.+1.7*nl*nl)*grain*grain+gloss*grain);
     // The sky side of the room: enough to read the stone in its own shadow.
     c += vec3(.5,.72,1.)*.015*dirt*wall*grain*(.6+.6*N.y+.3*N.z);
     // Even in blue light every facet has its own tone.
-    float tone = grain*grain*(.25+1.1*pow(.5+.5*dot(N,normalize(vec3(-.35,.75,.55))),2.));
+    float tone = min(1.,.2+.8*length(uEye-vWorld)/3.2)*grain*grain*(.25+1.1*pow(.5+.5*dot(N,normalize(vec3(-.35,.75,.55))),2.));
     // Two cobalt lamps behind, and the glass bodies between the wedges.
     vec3 L = normalize(vec3(.8,.3,-.62)), M = normalize(vec3(-.85,.16,-.5));
     c += COBALT*dirt*tone*(pow(max(dot(R,L),0.),1.6)*.34+pow(max(dot(R,M),0.),1.6)*.38+1.5*pow(1.-max(dot(R,V),0.),5.)*wall);
-    if (vRim.w > .5) c += COBALT*dirt*tone*(.62*smoothstep(.75,.0,length(vStar.xy)*.42)+.1)/(1.+2.4*uPart);
+    if (vRim.w > .5) c += COBALT*dirt*tone*(.5*smoothstep(.75,.0,length(vStar.xy)*.42)+.1)/(1.+2.4*uPart);
     c += COBALT*.2*max(-R.y,0.)*dirt*tone;
     c += (COBALT*.7+ICE*.35)*bevel*(.35+.65*lit)*(.3+.9*skin.x);
     // The seam lights the stone next to it.

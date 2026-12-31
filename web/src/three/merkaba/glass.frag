@@ -47,7 +47,7 @@ void main() {
             if (dot(o,o) < .01) { p = q; r = reflect(r,m); left *= .8; continue; }
             vec3 w3 = body*o, at = uTurn[vPiece]*(uBody[1]*q)+uShift[vPiece], h;
             float hit = rocks(at,w3,h);
-            sum += left*dot(tint,hit < 90. ? vec3(.02,.028,.045)+vec3(.09,.1,.12)*max(dot(h,uKey),0.)+COBALT*.12*pow(1.-abs(dot(h,w3)),2.) : studio(w3)*(.35+.65*smoothstep(.0,.5,studio(w3).y)));
+            sum += left*dot(tint,hit < 90. ? vec3(.02,.028,.045)+vec3(.09,.1,.12)*max(dot(h,uKey),0.)+COBALT*.12*pow(1.-abs(dot(h,w3)),2.) : studio(w3)*(.22+1.9*min(w,.7)));
             break;
         }
         c += tint*sum*(1.-fres);
