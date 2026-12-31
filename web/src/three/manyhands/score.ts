@@ -30,6 +30,7 @@ const REST: readonly Setup[] = ['hero', 'near', 'high']
 const HOLD: readonly Setup[] = ['hands', 'wheel', 'eclipse', 'giant', 'burst']
 /** How the fan stands on each weight of the hold: where it begins and the step from arm to arm, radians from straight up. */
 const FORMS: readonly (readonly [first: number, step: number])[] = [[.157, .314], [.06, .13], [.157, .314], [1.02, .125], [.157, .314], [.5, .19]]
+const CLOSE = [[.157, .314], [.36, .2]] as const // near his hands the hands stay in the frame
 const HELD = .06 // s: how long the drop holds its breath, everything pulled together
 const HOME = 7 // beats after the release until everything is back
 const QUIET = 24 // so long after it a thinner bass is only the end of the drop, no sign of another one
@@ -78,7 +79,7 @@ export function score() {
     tight = ease(tight, tense ? 1 : 0, on ? 30 : 1.6)
     const fold = smooth(max(tight, clamp(1.15 * v.build, 0, 1) * +tense)), bass = clamp(1.5 * (low - usual), -.16, .22), quick = on ? 13 : 3.2
     // At rest the beat still sets the spacing: wide on one, close on three.
-    const form = on ? FORMS[setup === 'wheel' ? 0 : n % FORMS.length] : [.2 + (tense ? 0 : .05 * (weight % 2)), .252 * (1 + bass) * (tense ? 1 : 1.05 - .16 * (weight % 2))]
+    const form = on ? setup === 'hands' ? CLOSE[n % 2] : FORMS[setup === 'wheel' ? 0 : n % FORMS.length] : [.2 + (tense ? 0 : .05 * (weight % 2)), .252 * (1 + bass) * (tense ? 1 : 1.05 - .16 * (weight % 2))]
     const goal = [form[0] * (1 - .75 * fold), form[1] * (1 - .8 * fold) * (on ? 1 + .5 * bass : 1)]
     if (hard) { swing[0] = goal[0]; swing[1] = goal[1] * .72; speed.fill(0) }
     if (on && t.birth < HELD) {
@@ -126,7 +127,7 @@ export function score() {
     const u = min(1, shot / 8), arrive = on && t.birth < 1 ? .62 * exp(-t.birth * 9) : 0, jolt = on ? .05 * exp(-t.birth * 5) * sin(t.birth * 34) : 0
     return {
       ...t, tense, back, cut, setup, count: n, shot, fold, first, step: step_, reach, walk, hub, man, moon, burst, tight, sim, frozen, sharp, kicked, on,
-      view: [s.view[0] + s.drift[0] * u, s.view[1] + s.drift[1] * u, s.view[2] * (1 + s.drift[2] * u) * (1 + arrive) + .012 * exp(-kicked * 9), s.view[3] + jolt] as [number, number, number, number],
+      view: [s.view[0] + s.drift[0] * u, s.view[1] + s.drift[1] * u, s.view[2] * (1 + s.drift[2] * u) * (1 + arrive) + .02 * exp(-kicked * 8), s.view[3] + jolt] as [number, number, number, number],
       sun: [0, -.15, sun, moon] as [number, number, number, number], rings,
       rose: [rose, turn, open, tense ? 1.25 : 1] as [number, number, number, number],
       throw: [threw, thrown * v.force * (on ? 1.2 : .9), burst, .55] as [number, number, number, number],

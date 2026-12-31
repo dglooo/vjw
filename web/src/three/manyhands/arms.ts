@@ -74,10 +74,9 @@ export function arms() {
         if (v > high || i === 0) { high = v; tip = queue[i] }
       }
       const hand = spot(tip), length = far[tip]
-      let elbow = spot(tip), back = tip
+      let back = tip
       while (from[back] >= 0 && hypot(spot(back)[0] - hand[0], spot(back)[1] - hand[1]) < REACH * .8 * h) back = from[back]
-      elbow = spot(back)
-      const dx = hand[0] - elbow[0], dy = hand[1] - elbow[1], d = hypot(dx, dy) || 1
+      const elbow = spot(back), dx = hand[0] - elbow[0], dy = hand[1] - elbow[1], d = hypot(dx, dy) || 1
       const edge = min(hand[0], aspect - hand[0], hand[1]) / h
       // How sure the outline is round the hand: a quick one is only a cloud.
       let clear = 0, m = 0
