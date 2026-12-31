@@ -32,7 +32,7 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
   const u = {
     uRes: val([16, 16] as readonly number[]), uClip: val(new Matrix4()), uSun: val(new Matrix4()), uSkin: val(skins[0].texture), uDust: val(skins[1].texture), uShade: val(depth), uTime: val(0), uClose: val(1),
     uPose: val(new Float32Array(4 * PARTS)), uHeat: val(new Float32Array(PARTS)), uShape: val([STRETCH, 1.6, 0, 0] as readonly number[]), uEye: val(new Vector3(0, 9, 5)), uKey: val(new Vector3(0, 1, 0)),
-    uLamp: val(vec4s(3)), uGlint: val([0, 0, 1, 5] as readonly number[]), uTip: val(vec4s(HANDS + 1)), uThrow: val(vec4s(HANDS + 1)),
+    uLamp: val(vec4s(3)), uGlint: val([0, 0, 1, 5] as readonly number[]), uStar: val(new Vector4()), uTip: val(vec4s(HANDS + 1)), uThrow: val(vec4s(HANDS + 1)),
   }
   const defines = { PARTS, CELLS: CELLS.length, FRAMES: FRAMES.length, VEIL, BURST, HANDS }
   const solid = (m: Solid, count?: number, copies = 0) => {
@@ -102,7 +102,8 @@ export function bladesStage(gl: WebGL2RenderingContext, tile: boolean) {
       u.uGlint.value = [t.glint, t.flutter * (t.tense ? .3 : 1), +v.embers, s.key[2] * (1 - .8 * t.sunk)]
       u.uLamp.value[0].set(0, t.pose[4 * BINDU] + .12, 0, .5 * t.heat[BINDU] * (1 + 1.6 * t.sunk))
       u.uLamp.value[1].set(t.veil[0], t.veil[1] + .25, t.veil[2], .75 * (1 - t.sunk))
-      u.uLamp.value[2].set(0, -3.4, 0, 20 * open)
+      u.uLamp.value[2].set(0, -5, 0, 13 * open)
+      u.uStar.value.set(0, t.pose[4 * BINDU] + .1, 0, .7 + .5 * t.heat[BINDU])
       u.uTip.value[0].set(...t.veil, 0)
       u.uThrow.value[0].set(.25, -1.05, t.sunk < .5 && !t.on ? 1 : 0, .05)
       t.hands.forEach((h, i) => {

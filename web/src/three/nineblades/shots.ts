@@ -18,14 +18,14 @@ const SHOTS: Record<Setup, Shot> = {
   sink: { ...base, form: 'sunk', eye: [0, 7.4, 4], at: [0, .1, .15], fov: 42, move: [.05, 3, 0, .06] },
   burst: { ...base, form: 'spire', eye: [.6, 8.9, 7.3], at: [0, 2.5, -.3], fov: 62, move: [.8, .8, -1.6, .05], key: [-50, 34, 6] },
   shaft: { ...base, form: 'well', eye: [.2, 6.4, .4], at: [0, -6, 0], up: [.25, 0, -1], fov: 60, move: [.2, 3.2, 0, .7], key: [-30, 58, 5.5] },
-  inside: { ...base, form: 'spire', eye: [3.9, 2.3, 4.6], at: [-.2, 3.5, 0], fov: 60, move: [1.1, .8, .5, 0], roll: .08, key: [-62, 30, 7] },
+  inside: { ...base, form: 'spire', eye: [3.9, 2.3, 4.6], at: [-.2, 3.5, 0], fov: 60, move: [1.1, .8, .5, 0], roll: .08, key: [84, 34, 8] },
   wheel: { ...base, form: 'wheel', eye: [0, 8.2, 5], at: [0, .9, .1], fov: 48, move: [.5, 1.4, 0, .1], key: [-50, 32, 6] },
-  maze: { ...base, form: 'maze', eye: [-7, 5.6, 7.2], at: [-.3, .5, .2], fov: 50, move: [.6, 1.8, -.8, 0], roll: -.05, key: [48, 26, 7] },
+  maze: { ...base, form: 'maze', eye: [-7, 5.6, 7.2], at: [-.3, .5, .2], fov: 50, move: [.6, 1.8, -.8, 0], roll: -.05, key: [-88, 30, 7.5] },
   home: { ...base, form: 'relief', eye: [0, 12.2, 6.6], at: [0, .1, .1], fov: 41, move: [.05, 2.6, 0, 0] },
 }
 /** `near`: how much of the last shot before the drop is still in this one. The lens is flung back from there. */
 export function shoot(setup: Setup, u = 0, orbit = 0, near = 0): Shot {
   const s = SHOTS[setup], [swing, dolly, rise, spin] = s.move, a = swing * orbit, c = Math.cos(a), k = Math.sin(a), d = [0, 1, 2].map(i => s.eye[i] - s.at[i]), q = 1 - dolly * u / Math.hypot(...d)
   const eye: P3 = [s.at[0] + q * (c * d[0] + k * d[2]), s.at[1] + q * d[1] + rise * u, s.at[2] + q * (c * d[2] - k * d[0])], mix = (a: P3, b: P3): P3 => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * near) as unknown as P3
-  return { ...s, eye: mix(eye, [0, 5.4, 2.8]), at: mix(s.at, [0, .1, .1]), fov: s.fov + 14 * near, roll: s.roll + spin * u }
+  return { ...s, eye: mix(eye, [0, 5.4, 2.8]), at: mix(s.at, [0, .1, .1]), fov: s.fov - 14 * near, roll: s.roll + spin * u }
 }

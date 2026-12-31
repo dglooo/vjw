@@ -5,9 +5,11 @@ uniform vec4 uTip[HANDS+1]; // place, seconds since the blow
 uniform vec4 uThrow[HANDS+1]; // direction, force, how wide the start is
 uniform vec2 uRes;
 uniform float uTime;
+uniform vec4 uStar; // the point in the middle, how bright
 in vec3 position;
 out vec2 vUv;
 out vec3 vColor;
+flat out float vStar;
 vec4 rand(float n) { vec4 p = fract(vec4(n)*vec4(.1031,.1030,.0973,.1099)); p += dot(p,p.wzxy+33.33); return fract((p.xxyz+p.yzzw)*p.zywx); }
 void main() {
     int hand = gl_InstanceID < VEIL ? 0 : 1+(gl_InstanceID-VEIL)/BURST;
@@ -29,5 +31,12 @@ void main() {
     gl_Position = dead ? vec4(2.,2.,2.,1.) : vec4(at/uRes*2.*head.w,head.z,head.w);
     vUv = position.xy;
     float hot = exp(-1.25*age)*(.5+.9*r.w), fade = smoothstep(life,life*.6,age);
-    vColor = mix(vec3(.8,.2,.045),vec3(1.,.5,.18),hot)*(.5+2.2*hot*hot+1.6*step(.95,r.z))*fade*smoothstep(-.02,.2,age);
+    vColor = mix(vec3(.8,.2,.045),vec3(1.,.5,.18),hot)*(.4+1.5*hot*hot+1.4*step(.95,r.z))*fade*smoothstep(-.02,.2,age);
+    vStar = gl_InstanceID == 0 ? 1. : 0.;
+    if (vStar > .5) { // the point in the middle keeps its glint through everything
+        head = uClip*vec4(uStar.xyz,1.);
+        vec2 size = .2*uStar.w*vec2(uRes.y/uRes.x,1.)*min(1.4,8./head.w);
+        gl_Position = head+vec4(position.xy*size*head.w,-.02*head.w,0.);
+        vColor = vec3(1.,.45,.12);
+    }
 }

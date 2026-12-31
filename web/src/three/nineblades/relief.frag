@@ -50,22 +50,23 @@ void main() {
     rough = .92;
     float inside = smoothstep(3.7,3.2,length(vAt.xz*vec2(.77,1.)));
     ao = (.25+.75*smoothstep(0.,.55,vData.z))*mix(1.,.3+.4*smoothstep(0.,.5,vData.w),inside*uClose);
-    float speck = smoothstep(.70,.8,texture(uSkin,mat2(.3,.95,-.95,.3)*uv*2.3).z)*step(.5,grain.w); // filings that came down
+    float speck = smoothstep(.70,.8,texture(uSkin,mat2(.3,.95,-.95,.3)*uv*5.1).z)*smoothstep(.45,.6,grain.w); // filings that came down
     glow += vec3(1.,.36,.08)*speck*.5*exp(-1.1*max(0.,length(vAt.xz-uLamp[1].xz)-.4));
 #else
     float rust = smoothstep(.44,.74,broad.w+.25*(fine.w-.5));
     vec4 pit = texture(uSkin,mat2(.78,.62,-.62,.78)*uv*1.05+.19);
-    slope += pit.xy*.0022;
-    body = mix(vec3(.05,.047,.047),vec3(.085,.045,.027),rust*.5)*(.3+.75*fine.z+.55*pit.z);
+    slope += pit.xy*.0048;
+    float flake = smoothstep(.3,.62,.5*pit.z+.5*fine.z);
+    body = mix(vec3(.042,.04,.041),vec3(.085,.043,.025),rust*.5)*(.12+1.5*flake);
     f0 = mix(vec3(.12,.1,.088),vec3(.07,.035,.018),rust);
     rough = mix(.5,.78,rust);
     float edge = vData.z;
     if (kind == 0) hot = (1.-smoothstep(.0,.045,edge+.05*(fine.w-.5)))*.3*smoothstep(.47,.68,fine.w)+.012*exp(-edge*8.);
     if (kind == 1) { // the cut: molten in places, cooler where it looks away from the lens
         float face = smoothstep(-.8,.75,dot(normalize(vNormal.xz+1e-4),vec2(.62,.78))), own = fract(sin(dot(vec2(vData.x,floor(atan(vNormal.x,vNormal.z)*3.)),vec2(12.99,78.23)))*43758.5);
-        hot = (.035+.62*face*face*(.35+.8*own))*(.12+1.3*smoothstep(.4,.62,fine.w*.45+broad.w*.2+pit.w*.35))*(1.12-.35*edge);
+        float scale = .5*pit.z+.3*fine.z+.35*pit.w; // the fire has eaten the edge: scales of slag over straw-coloured steel
+        hot = (.03+.6*face*face*(.35+.8*own))*(.07+1.35*smoothstep(.38,.66,scale))*(.65+.55*smoothstep(.35,.65,broad.w))*(1.1-.3*edge);
         hot *= 1.+uGlint.y*3.*exp(-90.*pow(abs(fract(vData.w*.45-uGlint.x+.13*vData.x)-.5),2.));
-        slope *= .6;
     }
     if (kind == 2) {
         hot = .05*exp(-14.*max(0.,edge-.02))*(.2+1.1*fine.w);
@@ -77,8 +78,8 @@ void main() {
 #endif
     }
     if (kind == 3) { // worn gold on the labyrinth
-        float worn = smoothstep(.0,.13,.5*fine.w+.5*broad.w+.09*fine.z-.74+.1*sin(vSkin.x*.9+vSkin.z*.7+1.2)+.3*(pit.w-.5));
-        body = mix(body,vec3(.26,.115,.026),worn*.8);
+        float worn = smoothstep(.0,.13,.5*fine.w+.5*broad.w+.09*fine.z-.77+.1*sin(vSkin.x*.9+vSkin.z*.7+1.2)+.5*(pit.w-.5)+.25*(pit.z-.5));
+        body = mix(body,vec3(.25,.098,.02)*(.25+1.3*flake),worn*.85);
         f0 = mix(f0,vec3(.3,.15,.04),worn);
         rough = mix(rough,.5,worn);
         glow += vec3(1.,.36,.06)*worn*(.01+.09*pit.z*pit.z)*(1.+5.*vHeat);
@@ -86,21 +87,21 @@ void main() {
     if (kind == 4) { frag = vec4(vec3(1.,.72,.38)*(7.+5.*vHeat),1.); return; }
     // Iron remembers the fire: from dull red over orange to straw.
     float heat = hot*vHeat*uGlint.z;
-    glow += heat*mix(vec3(1.,.2,.025),vec3(1.,.53,.15),smoothstep(.15,1.,heat))*1.9;
+    glow += heat*mix(vec3(1.,.17,.02),vec3(1.,.47,.12),smoothstep(.1,.95,heat))*1.75;
 #endif
     n = normalize(n-t*slope.x-b*slope.y*(kind == 2 ? 1. : -1.));
     float sun = shade(vAt,normalize(vNormal));
     vec3 c = lit(n,v,uKey,body,f0,rough)*vec3(1.,.75,.52)*uGlint.w*sun;
     c += lit(n,v,normalize(vec3(.62,.5,.6)),body,f0,rough)*vec3(1.,.6,.38)*.16*ao; // a weak bounce from the lens side
-    c += body*(.5+.5*n.y)*vec3(.085,.078,.084)*ao;
+    c += body*(.5+.5*n.y)*vec3(.06,.055,.06)*ao;
     for (int i=0; i<3; i++) {
         vec3 l = uLamp[i].xyz-vAt;
         float d = dot(l,l);
         c += (body+.25*f0)*vec3(1.,.42,.13)*uLamp[i].w*max(0.,dot(n,l)/sqrt(d)+.12)/(d+.14);
     }
     c += glow;
-    float deep = smoothstep(-1.5,-14.,vAt.y)*uShape.z;
-    c = mix(c,vec3(1.,.33,.06)*(.12+.8*deep),deep*.75);
+    float deep = smoothstep(-2.5,-15.,vAt.y)*uShape.z;
+    c = mix(c,vec3(1.,.27,.045)*deep*(.25+.9*deep),.85*deep);
     c *= mix(1.,.05,smoothstep(7.,14.5,length(vAt.xz)));
     frag = vec4(max(c,0.),far);
 }
