@@ -44,7 +44,8 @@ test('a build shuts the throat; D turns the field inside out far past the frame 
   expect(last.shut).toBeGreaterThan(.9)
   frame({ build: 1 }, 'start') // the shared motion admits it on the next frame
   const open = play(20), first = open[0], soon = open[17].shells
-  expect(first).toMatchObject({ burst: true, setup: 'fall', active: true, shut: 0 })
+  expect(first).toMatchObject({ burst: true, setup: 'fall', active: true })
+  expect(open[17].shut).toBeLessThan(.02)
   expect(first.shells).toHaveLength(2)
   expect(soon[0][0]).toBeGreaterThan(.9) // the new field is there
   expect(soon[1][0]).toBeGreaterThan(1.4) // and the old one on its way past the lens

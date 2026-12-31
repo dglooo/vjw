@@ -10,7 +10,7 @@ uniform vec4 uFamily; // strands, beads on each, radius of a bead, light
 uniform vec2 uRings[4]; // where the wave is on its way from the throat to the equator, how high
 uniform vec2 uHat; // which hat, how fresh
 uniform vec2 uNear; // the beads at the lens: how many of them, how far they have drifted
-uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell, uDark;
+uniform float uFlow, uTwist, uTime, uLean, uJet, uNeedle, uThroat, uPinch, uRim, uSwell, uDark, uWide;
 uniform vec2 uMouth; // the ring that opens it: radius, height
 uniform int uKind;
 out vec4 vLight; // colour; the white heart
@@ -89,7 +89,7 @@ void main() {
         float side = cos(phi), back = -sin(phi), dent = uPinch*exp(-pow(acos(clamp(back,-1.,1.))/.55,2.))*smoothstep(.1,.5,d)*step(s,.62);
         q.x *= swell*(1.-.42*dent);
         q.y = mix(q.y,-.2,1.-mix(1.,swell,uKind == 4 ? .6 : 1.))-.1*dent;
-        p = vec3(q.x*side*1.2,q.y+uLean*q.x*side*smoothstep(.04,.6,q.x),q.x*sin(phi));
+        p = vec3(q.x*side*uWide,q.y+uLean*q.x*side*smoothstep(.04,.6,q.x),q.x*sin(phi));
         // Trains of beads show the current, however fast it runs.
         float train = rim ? c.x : .5+.5*sin(TAU*(s*(2.+floor(b.y*3.))-way*uFlow*(1.2+b.z))+a.z*TAU);
         train *= train;
@@ -102,7 +102,7 @@ void main() {
         // The far wall is dim. What is seen through the mouth is all but gone: only the lip of the inner wall catches light.
         vec3 o = uBody*p, e3 = uEye*uBody, ray = p-e3;
         float k = dot(o,uLook[2])/(uShell.x*1.05), above = e3.y-uLean*e3.x-uMouth.y*uShell.x, below = p.y-uLean*p.x-uMouth.y*uShell.x, through = 0.;
-        if (above > 0. && below < 0.) through = uDark*smoothstep(1.03,.95,length((e3+ray*above/(above-below)).xz/(uMouth.x*uShell.x*vec2(1.2,1.))));
+        if (above > 0. && below < 0.) through = uDark*smoothstep(1.03,.95,length((e3+ray*above/(above-below)).xz/(uMouth.x*uShell.x*vec2(uWide,1.))));
         light *= mix(1.,rim ? .55 : .3,smoothstep(-.45,.6,k));
         if (!rim) light *= mix(1.,s < uRim && swell > .94 ? exp(-(uRim-s)/uRim*mix(2.6,9.,smoothstep(-.25,.4,k))) : .015,through);
         light *= mix(1.,.14,smoothstep(.8,.5,d)*step(.5,s)*uDark);
