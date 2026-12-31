@@ -10,7 +10,7 @@ void main() {
     if (r > 1.) discard;
     vec3 n = vec3(vQ,sqrt(1.-r*r));
     float rim = smoothstep(.55,.95,r), low = .5-.5*n.y;
-    float hot = .16+.75*pow(low,3.)+1.1*rim*(.35+.65*low)+1.6*vLife.x;
+    float hot = .10+.60*pow(low,3.)+1.3*pow(rim,2.)*(.35+.65*low)+1.6*vLife.x;
     vec3 col = ember(hot);
     col += vec3(1.,.8,.55)*(2.6*smoothstep(.2,.08,length(vQ-vec2(-.32,.40)))+.9*smoothstep(.14,.03,length(vQ-vec2(.34,-.48))));
     frag = vec4(col*smoothstep(1.,.93,r),1./length(uEyeAt-vAt));

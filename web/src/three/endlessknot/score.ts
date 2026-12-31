@@ -109,7 +109,7 @@ export function score() {
     owed += dt * (outer || !FORMS[to].flat ? 21 : 0)
     for (; owed >= 1; owed--) {
       const d = along(head), [x, y, z] = spot(head), out = Math.sign(x * d[1] - y * d[0]) || 1, n = [out * d[1], -out * d[0]], a = grain(count, 1), away = .30 + .22 * grain(count, 5), fast = pace * SPAN * .34
-      drop([x + .27 * n[0], y + .27 * n[1], z + .05], [d[0] * fast + away * n[0], d[1] * fast + away * n[1], .25 * (a - .3)], 1.3 + .5 * a, .030 + .050 * grain(count, 2) ** 1.5, .8)
+      drop([x + .37 * n[0], y + .37 * n[1], z + .12], [d[0] * fast + away * n[0], d[1] * fast + away * n[1], .25 * (a - .3)], 1.3 + .5 * a, .030 + .050 * grain(count, 2) ** 1.5, .8)
     }
     if (v.snare >= .5 && snared < .5 && !t.reset) for (const u of FORMS[to].bends) for (let k = 0; k < 4; k++) {
       const d = along(u - .001 * k), f = v.force * (1.8 + 3.4 * grain(count, 3))
@@ -120,7 +120,7 @@ export function score() {
       b.age += dt
       const x = b.age / b.span, go = (1 - Math.exp(-2.2 * b.age)) / 2.2
       beads.set([0, 1, 2].map(k => b.from[k] + b.speed[k] * go), 4 * i)
-      beads[4 * i + 3] = x < 1 ? b.size * smoothstep(b.age / .06) * (1 - smoothstep((x - .45) / .55)) : 0
+      beads[4 * i + 3] = x < 1 ? b.size * (.3 + .7 * smoothstep(x / .4)) * smoothstep(b.age / .04) * (1 - smoothstep((x - .5) / .5)) : 0
       life[2 * i] = b.heat * Math.exp(-4 * b.age)
       life[2 * i + 1] = i
     })

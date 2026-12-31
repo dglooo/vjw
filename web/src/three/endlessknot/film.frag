@@ -11,7 +11,8 @@ void main() {
     vec3 c = max(texture(uImage,uv).rgb,0.);
     float peak = max(c.r,max(c.g,c.b)), l = 1.-exp(-1.55*peak);
     c *= l/max(peak,1e-4);
-    c = mix(c,vec3(l),.55*smoothstep(1.6,7.,peak)); // only the packet itself burns out to white
+    c.g = max(c.g,l*.95*smoothstep(1.3,3.6,peak)); // the packet burns out through yellow to white
+    c.b = max(c.b,l*.90*smoothstep(2.4,7.5,peak));
     c = pow(c,vec3(.90,.98,1.02));
     c *= 1.-.25*smoothstep(.5,.95,length(at*vec2(1.05,.95)));
     c += uGrain*(hash(gl_FragCoord.xy+vec2(uFrame*7.13,uFrame*3.7))-.5)*(.004+.05*sqrt(max(c.r,0.))*(1.-.5*c.r));
