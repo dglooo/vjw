@@ -2,10 +2,11 @@ uniform sampler2D uSkin;
 uniform vec3 uFocus; // distance in focus, blur, limit
 uniform float uTime;
 out vec4 frag;
+float rough = 0.; // how much the surface turns within a pixel: thin lights widen instead of breaking into dots
 float strip(vec3 r, vec3 to, vec3 along, float wide, float tall) { // one long soft box
     vec3 across = normalize(cross(to,along));
     float x = abs(dot(r,across)), y = abs(dot(r,along));
-    return smoothstep(wide,wide*.25,x)*smoothstep(tall,tall*.6,y)*step(0.,dot(r,to));
+    return smoothstep(wide+rough,wide*.25-rough,x)*wide/(wide+.6*rough)*smoothstep(tall,tall*.6,y)*step(0.,dot(r,to));
 }
 const vec3 KEY = vec3(-.496,.62,.608), RIM = vec3(.74,.5,-.45);
 float studio(vec3 r) { // three boxes over black: what glass and porcelain see
@@ -22,4 +23,5 @@ vec3 crystal(float x, float hue) { // the thicker, the greener: black, forest, l
     if (x < 1.) return mix(b,c,(x-.62)/.38);
     return mix(c,d,min(1.,(x-1.)/.9))*(1.+.55*max(0.,x-1.));
 }
+float gloss(float x, float sharp) { float k = 1./(1.+.5*rough*rough*sharp); return k*pow(max(0.,x),sharp*k); }
 vec4 shot(vec3 c, float far) { return vec4(min(c,vec3(5.)),clamp(uFocus.y*(uFocus.x/far-1.),-uFocus.z,uFocus.z)); }

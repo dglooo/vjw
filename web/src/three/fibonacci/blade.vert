@@ -14,7 +14,8 @@ vec3 blade(vec2 q, float face) {
     vec3 c = root+L*(A*(sin(ph)-sin(lean))+U*(cos(lean)-cos(ph)))/curl, n = U*cos(ph)-A*sin(ph);
     c += B*L*bow*(u-u*u);
     vec3 b = B*cos(r)+n*sin(r), m = n*cos(r)-B*sin(r);
-    return c+b*(q.y*w*W)+m*(face*.46*W*w*(1.-abs(q.y)));
+    float y = mix(-.34,sign(q.y),abs(q.y)); // the keel lies off the middle: a splinter, not a leaf
+    return c+b*(y*w*W)+m*(face*.46*W*w*(1.-abs(q.y)));
 }
 void main() {
     float i = aCell.x, id = mod(i-uShift+10920.,10920.), m = i+uCoil.y, t = (m-N0)*uCoil.x;
@@ -30,8 +31,8 @@ void main() {
     lift += .07*sin(uSnap.z*.9+id*2.39996+t*3.);
     float flat_ = uOpen.z*(1.-min(1.,uOpen.y));
     float calm = mix(1.,smoothstep(-6.,-1.6,t),1.-uHorn.w); // the throat stays open
-    lean = clamp(mix(.34+.12*(s1-.5)+.75*lift,.02,flat_)*mix(.3,1.,calm),.015,1.45);
-    curl = (mix(.42,.05,flat_)+.3*lift)*mix(.3,1.,calm);
+    lean = clamp(mix(.34+.12*(s1-.5)+.75*lift,.02,flat_)*mix(.3,1.,calm),.015,1.12);
+    curl = (mix(.42,.05,flat_)-.42*clamp(lift,0.,1.))*mix(.3,1.,calm)+.011;
     float turn = mix(-.92,-1.02,flat_)+.14*(s2-.5)+.25*lift*(1.-uHorn.w);
     A = T*cos(turn)+C*sin(turn);
     B = cross(U,A);
@@ -48,8 +49,8 @@ void main() {
     vN = normalize(cross(dy,dx))*side*keel*-1.;
     vPos = x;
     vAlong = normalize(dx);
-    vQ = vec4(u,v,wide(u),side);
-    float lit = arm(a,t,1.)*smoothstep(-4.6,-2.6,t)*smoothstep(-.1,-1.5,t)*uArm.w, all = arm(a,t,5.);
+    vQ = vec4(u,v,wide(u),side); // across: 0 on the keel, 1 on either edge
+    float lit = arm(a,t,1.)*smoothstep(-4.6,-2.6,t)*smoothstep(-.1,-1.5,t)*uArm.w, all = pow(arm(a,t,5.),7.);
     vec2 g = (vec2(t)-uGlint.xz)/.16;
     vI = vec4(s1,s2,lit+uOpen.w*all*smoothstep(-7.,-2.,t),smoothstep(-.85,.42,p.z+1.6*uHorn.w));
     vJ = vec4(L,lift,t,dot(exp(-g*g),uGlint.yw)*max(arm(a,t,1.),.5*all*min(1.,uOpen.w)));
