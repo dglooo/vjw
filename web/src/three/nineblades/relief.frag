@@ -43,7 +43,7 @@ void main() {
 #ifdef ASH
     vec4 grain = texture(uSkin,mat2(.6,.8,-.8,.6)*uv*1.17+.77);
     slope = broad.xy*.011+fine.xy*.0062+grain.xy*.0028;
-    body = mix(vec3(.05,.039,.032),vec3(.13,.1,.08),smoothstep(.25,.85,fine.z))*(.45+.8*broad.w);
+    body = mix(vec3(.06,.048,.041),vec3(.17,.135,.11),smoothstep(.25,.8,fine.z))*(.5+.9*broad.w);
     f0 = vec3(.03);
     rough = .92;
     float inside = smoothstep(3.7,3.2,length(vAt.xz*vec2(.77,1.)));
@@ -54,14 +54,14 @@ void main() {
     float rust = smoothstep(.44,.74,broad.w+.25*(fine.w-.5));
     vec4 pit = texture(uSkin,mat2(.78,.62,-.62,.78)*uv*1.05+.19);
     slope += pit.xy*.0022;
-    body = mix(vec3(.052,.046,.044),vec3(.1,.047,.024),rust*.55)*(.3+.75*fine.z+.55*pit.z);
+    body = mix(vec3(.05,.047,.047),vec3(.085,.045,.027),rust*.5)*(.3+.75*fine.z+.55*pit.z);
     f0 = mix(vec3(.12,.1,.088),vec3(.07,.035,.018),rust);
     rough = mix(.5,.78,rust);
     float edge = vData.z;
     if (kind == 0) hot = (1.-smoothstep(.0,.045,edge+.05*(fine.w-.5)))*.3*smoothstep(.47,.68,fine.w)+.012*exp(-edge*8.);
     if (kind == 1) { // the cut: molten in places, cooler where it looks away from the lens
         float face = smoothstep(-.8,.75,dot(normalize(vNormal.xz+1e-4),vec2(.62,.78))), own = fract(sin(dot(vec2(vData.x,floor(atan(vNormal.x,vNormal.z)*3.)),vec2(12.99,78.23)))*43758.5);
-        hot = (.035+.62*face*face*(.35+.8*own))*(.16+1.25*smoothstep(.36,.7,fine.w*.55+broad.w*.25+pit.w*.25))*(1.3-.75*edge);
+        hot = (.035+.62*face*face*(.35+.8*own))*(.12+1.3*smoothstep(.4,.62,fine.w*.45+broad.w*.2+pit.w*.35))*(1.12-.35*edge);
         hot *= 1.+uGlint.y*3.*exp(-90.*pow(abs(fract(vData.w*.45-uGlint.x+.13*vData.x)-.5),2.));
         slope *= .6;
     }
@@ -75,7 +75,7 @@ void main() {
 #endif
     }
     if (kind == 3) { // worn gold on the labyrinth
-        float worn = smoothstep(.0,.13,.5*fine.w+.5*broad.w+.09*fine.z-.7+.085*sin(vSkin.x*.9+vSkin.z*.7+1.2)+.12*(pit.w-.5));
+        float worn = smoothstep(.0,.13,.5*fine.w+.5*broad.w+.09*fine.z-.74+.1*sin(vSkin.x*.9+vSkin.z*.7+1.2)+.3*(pit.w-.5));
         body = mix(body,vec3(.26,.115,.026),worn*.8);
         f0 = mix(f0,vec3(.3,.15,.04),worn);
         rough = mix(rough,.5,worn);
@@ -88,7 +88,7 @@ void main() {
 #endif
     n = normalize(n-t*slope.x-b*slope.y*(kind == 2 ? 1. : -1.));
     float sun = shade(vAt,normalize(vNormal));
-    vec3 c = lit(n,v,uKey,body,f0,rough)*vec3(1.,.69,.43)*uGlint.w*sun;
+    vec3 c = lit(n,v,uKey,body,f0,rough)*vec3(1.,.75,.52)*uGlint.w*sun;
     c += lit(n,v,normalize(vec3(.62,.5,.6)),body,f0,rough)*vec3(1.,.6,.38)*.16*ao; // a weak bounce from the lens side
     c += body*(.5+.5*n.y)*vec3(.085,.078,.084)*ao;
     for (int i=0; i<3; i++) {
