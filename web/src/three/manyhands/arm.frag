@@ -3,6 +3,7 @@ precision highp float;
 precision highp sampler2DArray;
 in vec2 vAt, vHere;
 flat in int vArm;
+flat in float vOwn;
 uniform vec4 uTip[ARMS];
 uniform vec4 uLook[ARMS];
 uniform vec4 uFrom[ARMS]; // on the tape: fingertips, the way the forearm points
@@ -30,12 +31,12 @@ void main() {
     // The sleeve: a drawn limb with folds, up to the wrist.
     float fold = texture(uStuff,vec2(a*.9+float(vArm)*.13,v*.7)).r-.5, w = mix(.031,.064,smoothstep(.2,.8,a))+.009*exp(-pow((a-.42)/.13,2.))+.012*fold*smoothstep(.3,.5,a);
     float limb = smoothstep(px*1.2,-px*1.2,length(vec2(max(0.,.235-a),v))-w), n = clamp(v/w,-1.,1.), side = smoothstep(.45,1.,abs(n)), m, detail, palm = smoothstep(.36,.26,a);
-    if (look.w > .5) {
+    if (vOwn > .5) {
         vec2 d = from.zw, s = from.xy-d*a/k+vec2(d.y,-d.x)*head.w*v/k, uv = s/vec2(uWide,1.);
         vec4 g = texture(uTape,vec3(uv,uTip[vArm].w));
         vec2 q = (s-vec2(head.x,head.y+1.5*head.z))/head.z;
         float body = min(length(q/vec2(1.42,2.05))-1.,max(abs(q.x)-2.1,1.7-q.y)); // no second head, no second trunk
-        float in_ = step(0.,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)))*smoothstep(.02,.3,body)*smoothstep(.27,.22,abs(v))*smoothstep(.62,.45,a);
+        float in_ = step(0.,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)))*smoothstep(.02,.3,body)*smoothstep(1.,.8,abs(v)/mix(.27,.075,smoothstep(.2,.38,a)))*smoothstep(.5,.36,a);
         m = smoothstep(.3,.7,g.r)*in_;
         detail = g.g;
         float edge = 1.-smoothstep(.35,.95,g.b);
@@ -49,7 +50,7 @@ void main() {
         float round_ = smoothstep(-.02,-.001,d);
         detail = .5+.3*round_*dot(lean/max(length(lean),1e-5),normalize(vec2(uSun.xy-vHere)*.6+vec2(0.,.9)))-.12*(1.-round_)+.3*(texture(uStuff,vAt*2.2+float(vArm/2)*.1).r-.5);
     }
-    limb *= mix(1.,smoothstep(.2,.33,a),step(.5,look.w));
+    limb *= mix(1.,smoothstep(.2,.33,a),vOwn);
     m = max(m,limb);
     // Old gestures go to dust, from the fingertips and from the skin inwards.
     float crumbs = texture(uStuff,vHere*1.7+float(vArm)*.21).a*.6+texture(uStuff,vHere*5.1).a*.4, gone = look.z*(.35+.65*smoothstep(.6,-.05,a))+.16*side;

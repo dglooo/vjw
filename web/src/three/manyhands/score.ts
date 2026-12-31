@@ -31,6 +31,7 @@ const HOLD: readonly Setup[] = ['hands', 'wheel', 'giant', 'eclipse', 'burst']
 /** How the fan stands on each weight of the hold: where it begins and the step from arm to arm, radians from straight up. */
 const FORMS: readonly (readonly [first: number, step: number])[] = [[.157, .314], [.42, .2], [.157, .314], [.09, .125], [.157, .314], [.95, .17]]
 const HOME = 7 // beats after the release until everything is back
+const QUIET = 24 // so long after it a thinner bass is only the end of the drop, no sign of another one
 interface Levels { kick: number; snare: number; hats: number; build: number; bass: number; pace: number; force: number }
 const { PI, cos, exp, floor, max, min, sin } = Math
 const clamp = (x: number, a: number, b: number) => min(b, max(a, x))
@@ -55,7 +56,7 @@ export function score() {
     if (t.burst) burst = 0
     // A long breakdown has no bass to lose. There a rising build says that the drop is near.
     if (struck || on) near = !on && v.build > (near ? .14 : .28)
-    const sign = t.tense || near
+    const sign = t.tense && gone > QUIET || near
     lull = sign ? 0 : lull + step
     gone = released ? 0 : gone + step
     const back = !on && gone < HOME, tense = (sign || wait > 0 && lull < 6) && !on && !t.reset && !back, waited = wait > 0 && !tense

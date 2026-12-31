@@ -18,7 +18,7 @@ void main() {
     vec2 q = p-uSun.xy*1.;
     float behind = mix(.32,1.,smoothstep(uSun.z*1.25,uSun.z*.5,length(q))), up = .62+.38*clamp(out_.y*6.,-1.,1.);
     float line = smoothstep(.93,.5,textureLod(uFigure,uv,1.9).r)*m, glow = smoothstep(.98,.5,wide.r)*m;
-    vec3 cloth = vec3(.0075,.0022,.0018)+vec3(.055,.0125,.0062)*pow(clamp(g.a*1.1,0.,1.),1.6)*(.35+.65*smoothstep(.75,.25,g.g-.1))*uStand.z;
+    vec3 cloth = vec3(.0075,.0022,.0018)+vec3(.11,.022,.011)*pow(clamp(g.g*1.15,0.,1.),2.2)*uStand.z*smoothstep(-1.,-.1,p.y);
     cloth += vec3(.16,.018,.006)*glow*glow*behind;
     vec3 c = cloth+(vec3(2.2,.62,.12)*line*1.5+vec3(.9,.1,.02)*glow*glow*.5)*behind*up*uStand.w;
     frag = vec4(c,1.)*m*uPlace.w;
