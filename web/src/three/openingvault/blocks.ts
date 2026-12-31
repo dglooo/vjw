@@ -8,7 +8,7 @@ const hash = (n: number) => { const x = sin(n * 127.1 + 311.7) * 43758.5453; ret
 /** Cells of the honeycomb in one eighth of the plan: angle in degrees from the tip, distance, size, height. */
 const CELLS = [[22.5, 1.2, .19, .42], [11.2, 1.4, .1, .3], [-11.2, 1.4, .1, .3], [22.5, 1.72, .3, .92], [10.6, 1.76, .13, .5], [-10.6, 1.76, .13, .5], [7, 2.2, .25, 1.05], [-7, 2.2, .25, 1.05], [22.5, 2.42, .36, 1.12], [13.6, 2.78, .26, 1], [-13.6, 2.78, .26, 1], [0, 2.75, .28, .9]] as const
 /** Rows of corbels that run along the axis: angle, distance of the first one, arm, how far they come towards us. */
-const ROWS = [[0, 1.42, .27, 1.22], [13.2, 1.5, .17, 1.1], [-13.2, 1.5, .17, 1.1], [14.6, 2.08, .3, 1.26], [-14.6, 2.08, .3, 1.26]] as const
+const ROWS = [[0, 1.42, .27, 1.22], [13.6, 1.42, .26, 1.16], [-13.6, 1.42, .26, 1.16], [15.4, 2, .42, 1.26], [-15.4, 2, .42, 1.26]] as const
 
 export function blocks() {
   const line: number[] = [], mitre: number[] = [], cut: number[] = [], mark: number[] = []
@@ -47,11 +47,11 @@ export function blocks() {
         rows.push([angle, 1.3 / (cos(fold) + sin(fold)) + .5 * h(2) * h(3), .05 + .06 * h(4), .16 + .3 * h(5)])
       }
       if (near) for (const [i, [angle, r, arm, far]] of rows.entries()) {
-        const a = way + angle * PI / 180 + (i < ROWS.length ? 0 : .9 * (hash(i + s) - .5)), at0 = way + angle * PI / 180, count = Math.round(far / .068)
+        const a = way + angle * PI / 180 + (i < ROWS.length ? -.5 * Math.sign(angle) : .9 * (hash(i + s) - .5)), at0 = way + angle * PI / 180, count = Math.round(far / .068)
         for (let j = 0; j < count; j++) {
           const h = (n: number) => hash(n + 13 * j + 101 * i + 7 * s), out = r + .16 * j / count + .03 * (j % 3) + (i < ROWS.length ? .1 : .05) * (h(1) - .5), z = .06 + far * j / count
           for (const side of [-1, 1]) {
-            const open = (.92 + .16 * (h(2) - .5)) * side, e = a + open, n = e - side * PI / 2, long = arm * (.8 + .5 * h(3 + side)), at = [out * cos(at0), out * sin(at0)]
+            const open = (.92 + .16 * (h(2) - .5)) * side, e = a + open, n = e - side * PI / 2, long = arm * (.7 + .7 * h(3 + side)), at = [out * cos(at0), out * sin(at0)]
             const m = 1 / sin(Math.abs(open))
             bar([...at, at[0] + long * cos(e), at[1] + long * sin(e)], [m * cos(a), m * sin(a), cos(n), sin(n)], [0, .1 + .07 * h(5), z, z + .05 + .012 * h(6)], tier, -1 - .25 * h(7), a)
           }
