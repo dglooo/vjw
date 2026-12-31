@@ -190,6 +190,7 @@ const Strip = memo(function Strip({ spans, selected, start, end }: View & { span
 interface Editor {
   rows: TrackRow[]
   selected: number | null
+  jumpRef: Ref<((key: number) => void) | null>
   select?: (key: number) => void
   confirm(key: number): void
   rejoin(key?: number): void
@@ -198,7 +199,7 @@ interface Editor {
   blocked: boolean
 }
 
-function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, track, visible, ref }:
+function Timeline({ rows, selected, select, jumpRef, confirm, rejoin, prepare, blocked, track, visible, ref }:
   Editor & { track: Selection; visible: boolean; ref: Ref<() => void> }) {
   const { status, session, peaks } = track
   const { duration, phase, linked } = status
@@ -265,6 +266,14 @@ function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, t
     return true
   }
 
+  function jump(key: number) {
+    const { projection, rows, duration } = revision.current
+    const span = projection.spans.find(s => s.key === key)
+    if (span?.start == null || span.start >= duration || !program.trackEntry(rows[span.row].cue))
+      return session.explain('Начало неизвестно, вне файла или сцена недоступна.')
+    link(span.start)
+  }
+
   function link(preview?: number) {
     if (session.status().linked) {
       if (preview !== undefined) seek(preview)
@@ -284,16 +293,11 @@ function Timeline({ rows, selected, select, confirm, rejoin, prepare, blocked, t
         return !latest.blocked && latest.grid === grid && latest.duration === duration && latest.session === session
           ? '' : 'Разметка изменилась. Запустите репетицию заново.'
       },
-      select(key) {
-        const { projection, rows } = revision.current
-        const span = projection.spans.find(s => s.key === key)
-        if (span?.start == null || span.start >= duration || !program.trackEntry(rows[span.row].cue))
-          return session.explain('Начало неизвестно, вне файла или сцена недоступна.')
-        seek(span.start)
-      },
+      select: jump,
     }, preview)
   }
   useImperativeHandle(ref, () => link)
+  useImperativeHandle(jumpRef, () => visible ? jump : null)
 
   function zoom(size: number) {
     const next = Math.min(duration, Math.max(5, size))
@@ -472,7 +476,7 @@ export function StudioTrack({ active, rowsPane, ...editor }: Editor & { active: 
     </div>
     <div hidden={!expanded} className="st-track-body">
       <div className="st-track-notice">
-        <span>{track && <b>Клик по волне выводит сцену в эфир. </b>}Системный выход · используйте наушники. Микрофон или петля могут вернуть звук в эфир.</span>
+        <span>{track && <b>Клик по волне или строке сета перематывает трек и выводит сцену в эфир. </b>}Системный выход · используйте наушники. Микрофон или петля могут вернуть звук в эфир.</span>
         <span role="status" data-track="status" className={message || mode === 'unavailable' ? 'st-track-error' : ''}>
           {message || (track ? wave : 'Волна для WAV и MP3 CBR')}
         </span>

@@ -278,6 +278,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
   const [taken, setTaken] = useState<ManualTake>()
   const manual = useRef<Cue | undefined>(undefined)
   const [track, bindTrack] = useState<TrackSession | null>(null)
+  const jumpToRow = useRef<((key: number) => void) | null>(null)
   const [onAir, setOnAir] = useState<number | null>(null)
   const [line, mark] = useState(-1)
   const set = draft?.value
@@ -435,7 +436,6 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       return
     }
     change({ ...draft, selected: key }, focus)
-    if (!focus && compact) view('inspector')
     if (!canRehearse || !owned || !ownsRehearsal(owned.owner)) return
     if (owned.key === key && owned.source === target) return
     // Director protects the current entry. Only the last choice may follow that exact copy.
@@ -583,7 +583,11 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         const insert = line === i ? ' st-before' : line === set.cues.length && i === line - 1 ? ' st-after' : ''
         return <button key={key} data-key={key} className={'st-line' + insert} aria-pressed={selected === c}
           aria-current={on} disabled={!!question || pending}
-          onClick={() => selectRow(key)}
+          onClick={() => {
+            if (compact) view('inspector')
+            if (jumpToRow.current) jumpToRow.current(key)
+            else selectRow(key)
+          }}
           draggable={!readOnly && !pending} onDragStart={e => {
             if (readOnly || pending) return e.preventDefault()
             drag.current = key
@@ -625,7 +629,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
             {scenes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>}
-        <p>{track ? 'Клик по строке выбирает её без перемотки. Для перехода нажмите «К выбранной».'
+        <p>{track ? 'Клик по строке перематывает трек к её началу и выводит сцену в эфир. Для правок без перемотки выберите строку в списке выше.'
           : 'Правки здесь не меняют эфир. Чтобы показать сцену, нажмите на строку в сете.'}</p>
         {track && selected?.bars === 'hold' && <p>После удержания начало следующей строки неизвестно до метки.</p>}
       </fieldset>}
@@ -703,7 +707,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
       </>}
     </aside>
     </>}
-    <StudioTrack active={!builder && !pads} rowsPane={pane === 'rows'}
+    <StudioTrack active={!builder && !pads} rowsPane={pane === 'rows'} jumpRef={jumpToRow}
       rows={trackRows} selected={selected && draft ? draft.selected : null}
       blocked={!draft || stale || (!!question && !(track && 'remove' in question))}
       bind={session => {
