@@ -311,7 +311,7 @@ export function applySelectedBars(draft: Draft): Draft {
   if (!source || !canApplyBars(source)) return draft
   let changed = false
   const cues = value.cues.map(cue => {
-    if (!canApplyBars(cue) || cue.bars === source.bars) return cue
+    if (cue.composition || cue.bars === source.bars) return cue
     changed = true
     return { ...cue, bars: source.bars }
   })

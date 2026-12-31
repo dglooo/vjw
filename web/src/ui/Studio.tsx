@@ -230,6 +230,7 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
     retained?.draft ?? openDraft(sets, program.running() ?? sets[0] ?? null) : undefined)
   const [bars, typeBars] = useState(retained?.bars ?? null)
   const [time, typeTime] = useState(retained?.time ?? null)
+  const [durationResult, showDurationResult] = useState<{ draft: Draft; message: string }>()
   useLayoutEffect(() => {
     if (draft) retain({ draft, bars, time })
   }, [draft, bars, time])
@@ -589,9 +590,16 @@ const Workspace = memo(function Workspace({ close }: { close(): void }) {
         <fieldset className="st-settings" disabled={locked || (stale && !pending)}>
           <button disabled={frozen || pending || !timed} aria-describedby="st-duration-note" onClick={() => {
             const next = applySelectedBars(draft)
+            const changed = next.value.cues.filter((cue, i) => cue !== set.cues[i]).length
+            const skipped = set.cues.filter(cue => cue.composition).length
             if (next !== draft) change(next)
+            const result = changed ? `Изменено строк — ${changed}.` : 'Длительность уже применена.'
+            showDurationResult({ draft: next, message: `${result} Пропущено композиций — ${skipped}.` })
           }}>Применить {timed ? length(selected) : 'длительность'} ко всему сету</button>
-          <p id="st-duration-note">{timed ? 'Удержание и композиции останутся без изменений.'
+          <p id="st-duration-note" role="status">{bars !== null ? 'В поле «Свои такты» нажмите «Применить» или «Отмена».'
+            : time !== null ? 'Завершите метку (м:сс) или нажмите «Отмена».'
+            : durationResult?.draft === draft ? durationResult.message
+            : timed ? 'Строки с удержанием тоже получат эту длительность. Композиции не изменятся.'
             : 'Выберите обычную строку с длительностью в тактах.'}</p>
           <CueFields set={set} k={row} studio={{ bars, typeBars, time, typeTime }} save={next => {
             change(reviseRow(draft, draft.keys[row], next.cues))

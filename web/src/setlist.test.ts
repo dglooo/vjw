@@ -173,11 +173,23 @@ test('Set duration menu offers 48 bars between 32 and 64', () => {
   expect(BARS).toEqual([1, 2, 4, 8, 16, 32, 48, 64, 128, 256])
 })
 
-test.each([16, 48, 186])('Studio applies %i bars from the selected key to plain timed rows only', bars => {
+test('Studio applies 32 bars to newly appended manual scenes', () => {
+  const added = ['a', 'b', 'c'].reduce(appendScene, openDraft([], null))
+  const first = { ...added, selected: added.keys[0] }
+  const draft = reviseRow(first, first.selected, first.value.cues.with(0, { scene: 'a', bars: 32 }))
+  expect(draft.value.cues.map(c => c.bars)).toEqual([32, 'hold', 'hold'])
+  const next = applySelectedBars(draft)
+  expect(next.value.cues.map(c => c.bars)).toEqual([32, 32, 32])
+  expect(next.selected).toBe(first.selected)
+  expect(next.keys).toBe(first.keys)
+  expect(applySelectedBars(next)).toBe(next)
+})
+
+test.each([16, 48, 186])('Studio applies %i bars to all ordinary rows without changing marks or compositions', bars => {
   const base: SetList = { name: 'Микс · 32 такта', cues: [
     { scene: 'a', bars: 32, time: 10, id: 'a', onDrop: { cueId: 'b' }, preset: 'Original', transition: 'own/crossfade' },
     { scene: 'b', bars, onDrop: 'next' },
-    { scene: 'c', bars: 'hold' },
+    { scene: 'c', bars: 'hold', time: 90, preset: 'Manual' },
     compositionCue(legacyEyes()),
     { scene: 'd', bars: 8, id: 'b', mask: 'Vertical', stageFx: 'scanlines', analysis: true, text: false },
   ] }
@@ -185,23 +197,23 @@ test.each([16, 48, 186])('Studio applies %i bars from the selected key to plain 
   const before = structuredClone(draft)
   const [a, b, hold, score, d] = before.value.cues
   const next = applySelectedBars(draft)
-  expect(next).toEqual({ ...before, dirty: true, value: { ...base, cues: [{ ...a, bars }, b, hold, score, { ...d, bars }] } })
+  expect(next).toEqual({ ...before, dirty: true, value: { ...base, cues: [{ ...a, bars }, b, { ...hold, bars }, score, { ...d, bars }] } })
   expect(draft).toEqual(before)
   expect(next.base).toBe(base)
   expect(next.keys).toBe(draft.keys)
-  for (const i of [1, 2, 3]) expect(next.value.cues[i]).toBe(draft.value.cues[i])
+  for (const i of [1, 3]) expect(next.value.cues[i]).toBe(draft.value.cues[i])
   expect(applySelectedBars(next)).toBe(next)
 })
 
 test('Studio skips a missing, held, scored or invalid source and leaves a uniform draft clean', () => {
   const draft = openDraft([], { name: 'A', cues: [
-    { scene: 'a', bars: 16 }, { scene: 'b', bars: 16 }, { scene: 'c', bars: 'hold' }, compositionCue(legacyEyes()),
+    { scene: 'a', bars: 16 }, { scene: 'b', bars: 16 }, compositionCue(legacyEyes()),
   ] })
   for (const selected of [null, -1, ...draft.keys]) {
     const pick = { ...draft, selected }
     expect(applySelectedBars(pick)).toBe(pick)
   }
-  for (const bars of [0, 1.5, Infinity]) {
+  for (const bars of ['hold', 0, 1.5, Infinity] as const) {
     const bad = openDraft([], { name: 'B', cues: [{ scene: 'a', bars }, { scene: 'b', bars: 8 }] })
     expect(applySelectedBars(bad)).toBe(bad)
   }
@@ -209,7 +221,7 @@ test('Studio skips a missing, held, scored or invalid source and leaves a unifor
 })
 
 test('Studio bulk duration edits can save a copy while live and round-trip after an inactive save', () => {
-  const base = { name: 'Микс · 32 такта', cues: [{ scene: 'a', bars: 16 }, { scene: 'b', bars: 32, transition: 'own/crossfade' }] }
+  const base: SetList = { name: 'Микс · 32 такта', cues: [{ scene: 'a', bars: 16 }, { scene: 'b', bars: 'hold', transition: 'own/crossfade' }] }
   const edit = applySelectedBars(openDraft([base], base))
   const expected = { ...base, cues: [base.cues[0], { ...base.cues[1], bars: 16 }] }
   expect(prepareDraft(edit, [base], base)).toBe(liveConflict)
@@ -218,7 +230,7 @@ test('Studio bulk duration edits can save a copy while live and round-trip after
   if (typeof copy === 'string' || typeof save === 'string') throw Error('Cannot save draft')
   expect(copy.next).toEqual([base, { ...expected, name: 'Копия' }])
   expect(copy.next[0]).toBe(base)
-  expect(base.cues[1].bars).toBe(32)
+  expect(base.cues[1].bars).toBe('hold')
   expect(importSets([], setFile(save.next))).toEqual({ sets: [expected], dropped: [] })
 })
 
